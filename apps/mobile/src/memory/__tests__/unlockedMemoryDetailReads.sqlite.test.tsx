@@ -4,8 +4,12 @@ import '../../../test-support/mocks/localE5Backend';
 import '../../../test-support/mocks/ownedRepositories';
 import '../../../test-support/mocks/typedDeviceKeychain';
 import '../testSupport/mockLookupStorage';
-import { act, waitFor, type render } from '@testing-library/react-native';
-import type { LockedPhone } from '../../aiFeatures/integration/testSupport/lockedPhone';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  lockedPhone,
+  type LockedPhone,
+} from '../../aiFeatures/integration/testSupport/lockedPhone';
+import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { saveMemoriesOfEveryKind } from '../testSupport/lockedSavedMemories';
 import {
   all,
@@ -91,7 +95,7 @@ test.each(places)(
 );
 
 test.each(all)(
-  'the %s reads once more for a lock and then says that the read failed',
+  'the %s says that its read failed when it fails again without a lock',
   name =>
     withDetail(file, name, async ({ phone, show, shown }) => {
       const reads = await countReads(phone, show, shown);
@@ -140,3 +144,44 @@ test.each(all)('the closed %s reads nothing after the unlock', name =>
     }
   }),
 );
+
+test('a read that never ends after a lock starts again instead of failing', async () => {
+  const phone = lockedPhone();
+  jest.useFakeTimers();
+  try {
+    const text = 'Synthetic memory after the wait';
+    const load = jest
+      .fn()
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValueOnce([
+        {
+          id: 'memory',
+          text,
+          kind: 'preference',
+          createdAt: 1000,
+          provenance: { sourceIds: [], reviewState: 'user_confirmed' },
+        },
+      ])
+      .mockReturnValue(new Promise(() => {}));
+    const view = await render(
+      <SavedMemoryDetail memoryId="memory" load={load} />,
+    );
+    await phone.lock();
+    await phone.unlock();
+    await act(async () => jest.advanceTimersByTime(10_000));
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(failed()).toBeNull();
+    expect(screen.getByText(text)).toBeTruthy();
+    await view.unmount();
+
+    // Without a lock the wait still ends with the failure text.
+    load.mockClear();
+    await render(<SavedMemoryDetail memoryId="memory" load={load} />);
+    await act(async () => jest.advanceTimersByTime(10_000));
+    expect(failed()).toBeTruthy();
+    expect(load).toHaveBeenCalledTimes(1);
+  } finally {
+    jest.useRealTimers();
+    phone.restore();
+  }
+});
