@@ -51,7 +51,7 @@ export async function loadTurnReport(
   const source: CarriedSummarySource = {
     kind: 'turn',
     id: turn.id,
-    revision: '',
+    revision: carriedRevision.turn(turn.visitQuestions),
     sessionId: turn.sessionId,
   };
   const base = {

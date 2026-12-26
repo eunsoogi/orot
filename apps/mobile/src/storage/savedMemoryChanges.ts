@@ -106,6 +106,7 @@ export const conversationPhotos = 'conversation_direct_photo_replies';
 const photoOf = (reply: string) =>
   `s.record_kind IN ('conversation_photo', '') AND substr(s.record_id, 1, length(${reply}) + 1) = ${reply} || '#'`;
 const statement = 'conversation_user_statement';
+const savedTurn = { table: 'conversation_artifacts', event: 'UPDATE' } as const;
 
 /** Every write to a source that takes a saved memory out of use by AI. See also
  * savedMemoryClosures and, for AI results, memoriesOverClosedSources. */
@@ -144,10 +145,15 @@ export const savedMemorySourceChanges: readonly SourceChange[] = [
   // The memory holds the person's words and their time, not the answer.
   {
     name: 'edited_statement',
-    table: 'conversation_artifacts',
-    event: 'UPDATE',
+    ...savedTurn,
     when: fieldsChanged('result_json', 'question', 'createdAt', 'status'),
     cited: cites(statement),
+  },
+  {
+    name: 'edited_answer', // Also when it stays without its deleted questions.
+    ...savedTurn,
+    when: 'OLD.result_json IS NOT NEW.result_json',
+    cited: "s.record_kind = 'generated_conversation' AND s.record_id = OLD.id",
   },
   {
     name: 'hidden_statement',
