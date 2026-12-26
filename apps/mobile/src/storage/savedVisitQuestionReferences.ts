@@ -7,6 +7,7 @@ import {
   createArchivedVisitBookmarkAccess,
   type VisitBookmarkQuestion,
 } from './archivedVisitBookmarkAccess';
+import { archivedVisitContent } from './archivedVisitContent';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
@@ -97,12 +98,7 @@ export function createSavedVisitQuestionReferences(
     return {
       target,
       revision: fingerprint(a),
-      questions: v.candidates.map(c => ({
-        id: c.identity!.id,
-        questionText: c.questionText,
-        rationale: c.rationale,
-        priority: c.priority,
-      })),
+      ...archivedVisitContent(v, a),
     };
   };
   async function bookmarkVisitQuestions(

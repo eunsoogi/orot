@@ -1,6 +1,7 @@
 import '../testSupport/mockReportReader';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { protectedData } from '../../../test-support/mocks/unlockedDevice';
 import {
   act,
   fireEvent,
@@ -10,7 +11,6 @@ import {
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { renderRecordsRouteTest } from '../../routes/testSupport/renderRecordsRouteTest';
 import { GeneratedReportContent } from '../GeneratedReportContent';
@@ -59,13 +59,11 @@ test.each([83, 'beats/min'])(
           citations[0]!.ordinal,
           new AbortController().signal,
         );
-      const verify = jest.mocked(
-        conversationExecutionNative()!.protectedDataAvailable,
-      );
-      // A user-opened source asks no app-side protection witness.
-      verify.mockResolvedValueOnce(false);
+      // Each press asks the device whether the protected data can be read.
+      protectedData.available = false;
+      await expect(openSource()).resolves.toBeUndefined();
+      protectedData.available = true;
       const selected = await openSource();
-      expect(verify).not.toHaveBeenCalled();
       expect(selected).toBeDefined();
       const source = await selected?.read(new AbortController().signal);
       expect(source).toMatchObject({
@@ -104,11 +102,15 @@ test.each([83, 'beats/min'])(
         { target: sources.target, ordinal: sources.citations[0]!.ordinal },
         sources.citations[0],
       );
-      // A lock notification does not cancel a pressed source read.
+      // A read while the device is locked ends, and the next one opens.
+      protectedData.available = false;
+      expect(await selected?.read(new AbortController().signal)).toEqual({
+        status: 'unavailable',
+      });
+      protectedData.available = true;
       expect(await selected?.read(new AbortController().signal)).toMatchObject({
         status: 'available',
       });
-      expect(verify).not.toHaveBeenCalled();
       await ui.unmount();
       await f.quarantine();
       // An unverified period stops new use, not what is already saved.

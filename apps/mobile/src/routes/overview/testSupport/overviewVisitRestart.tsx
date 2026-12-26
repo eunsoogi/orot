@@ -7,6 +7,7 @@ import { loadSavedVisitQuestionState } from '../../../aiFeatures/integration/sav
 import { openSavedGeneratedReportReferences } from '../../../memory/openSavedGeneratedReportReferences';
 import { theme } from '../../../nextVisitQuestions/testSupport/fixtures';
 import { ArchivedConversationVisitQuestions } from '../../../ragConversation/ArchivedConversationVisitQuestions';
+import { ConversationMessage } from '../../../ragConversation/ConversationMessage';
 import { savedHistoryTranscript } from '../../../ragConversation/conversationSavedHistoryDisplay';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { openLocalStorage } from '../../../storage/secureDatabase';
@@ -27,14 +28,17 @@ export async function expectVisitAfterRestart(
   expected: {
     readonly home: readonly string[];
     readonly conversation: readonly string[];
+    /** While the reopened answer is mounted, with its read-only card below. */
+    readonly whileShown?: () => Promise<unknown>;
   },
 ) {
   await leave();
   for (const text of [...expected.home, ...expected.conversation])
     expect(screen.queryByText(text)).toBeNull();
-  jest
-    .mocked(openSavedGeneratedReportReferences)
-    .mockResolvedValue(withUnownedBookmarkCatalogFixture(storage));
+  jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue({
+    ...withUnownedBookmarkCatalogFixture(storage),
+    isCurrentDatabase: () => true,
+  });
   jest.mocked(openLocalStorage).mockResolvedValue(f.records as never);
   const registry = new LocalEvidenceReferenceRegistry();
   const data = {
@@ -76,18 +80,26 @@ export async function expectVisitAfterRestart(
   const { sessions, activeId } = store.getSnapshot();
   const restored = sessions.find(item => item.id === activeId)!;
   const history = await render(
-    <ArchivedConversationVisitQuestions
+    <ConversationMessage
       message={savedHistoryTranscript(
         restored.savedHistoryDisplay!,
         restored.messages,
       ).at(-1)!}
-      sessionId={restored.id}
-      store={store}
-      theme={theme}
+      onOpenSource={() => undefined}
+      onLinkError={() => undefined}
+      renderVisitQuestions={message => (
+        <ArchivedConversationVisitQuestions
+          message={message}
+          sessionId={restored.id}
+          store={store}
+          theme={theme}
+        />
+      )}
     />,
   );
   for (const text of expected.conversation)
     expect(await screen.findByText(text)).toBeVisible();
+  await expected.whileShown?.();
   await history.unmount();
   store.dispose();
 }

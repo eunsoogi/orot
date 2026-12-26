@@ -7,6 +7,7 @@ import { NavigationWindowActionAttachment } from './NavigationWindowActionAttach
 export function useNativeRailDispatch(
   handler: NavigationGlassActionEventHandler | undefined,
   measured: boolean,
+  presentationRevision?: string,
 ) {
   const id = useId();
   const { epoch, isCurrent, retainedRailActivation } = useContext(
@@ -15,7 +16,7 @@ export function useNativeRailDispatch(
   const wasMeasured = useRef(measured);
   const [presentationEpoch, setPresentationEpoch] = useState(0);
   const actionOwner = measured
-    ? `${id}:${epoch}:${presentationEpoch}${retainedRailActivation ? ':' + retainedRailActivation.revision : ''}`
+    ? `${id}:${epoch}:${presentationEpoch}${retainedRailActivation ? ':' + retainedRailActivation.revision : ''}${presentationRevision ? ':' + presentationRevision : ''}`
     : undefined;
   const committed = useRef<{
     actionOwner?: string;

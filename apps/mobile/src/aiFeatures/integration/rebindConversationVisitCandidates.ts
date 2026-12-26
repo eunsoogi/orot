@@ -2,10 +2,12 @@ import { t } from '../../i18n';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ConversationVisitQuestionReference } from '../../ragConversation/conversationVisitQuestionReference';
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
+import { readVisitQuestionGeneration } from '../../ragConversation/conversationVisitQuestionGeneration';
+import type { ConversationArtifact } from '../../storage/conversationArtifactTypes';
 import { stableJson } from './evidenceUtils';
 
 /** Replace durable source IDs with source-checked aliases before exposing a restored candidate. */
-export function rebindConversationVisitCandidates(
+function rebindConversationVisitCandidates(
   visit: ConversationVisitQuestionReference,
   bySource: ReadonlyMap<string, EvidenceReference>,
 ) {
@@ -29,6 +31,27 @@ export function rebindConversationVisitCandidates(
   return candidates.some(item => !item)
     ? null
     : (candidates as NonNullable<(typeof candidates)[number]>[]);
+}
+
+/** The visit part of a restored turn: undefined without one, null when a cited
+ * source is not available. Unreadable generation data only drops its notes. */
+export function restoredVisitQuestions(
+  saved: ConversationArtifact,
+  bySource: ReadonlyMap<string, EvidenceReference>,
+) {
+  if (!saved.visitQuestions) return undefined;
+  const candidates = rebindConversationVisitCandidates(
+    saved.visitQuestions,
+    bySource,
+  );
+  const generation = readVisitQuestionGeneration(saved);
+  return (
+    candidates && {
+      appointmentId: saved.visitQuestions.appointmentId,
+      candidates,
+      ...(generation ? { generation } : {}),
+    }
+  );
 }
 
 export const selectedVisitView = 'selected_visit_questions';

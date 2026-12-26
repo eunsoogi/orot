@@ -1,6 +1,7 @@
 // These route/consent fixtures omit native protected storage; continuity is exercised with real SQLite separately.
 import '../../../../test-support/mocks/availableAppleOption';
 import '../../../../test-support/mocks/safeArea';
+import '../../../../test-support/mocks/unlockedDevice';
 jest.mock('../continuousSessionOption', () => ({
   continuousSessionOption: () => ({}),
 }));

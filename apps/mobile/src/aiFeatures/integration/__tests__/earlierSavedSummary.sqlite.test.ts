@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 // Summaries can no longer be made, so these rows stand for ones saved earlier.
 // All records are synthetic and stay in a host SQLite database.
 import { createAiFeatureServices } from '../featureServices';

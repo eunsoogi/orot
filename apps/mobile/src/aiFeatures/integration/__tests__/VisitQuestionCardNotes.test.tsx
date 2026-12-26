@@ -13,6 +13,7 @@ import {
   expectLinesInOrder,
   mealNotice,
   photoNotice,
+  shownTimes,
 } from '../../../agent/visitQuestions/testSupport/notedVisitQuestionFixture';
 import {
   appointment,
@@ -162,9 +163,6 @@ async function show(place: string, visitQuestions: ConversationVisitQuestions) {
   await render(<View />);
   return { store, save };
 }
-
-const shownTimes = (line: string) =>
-  JSON.stringify(screen.toJSON()).split(line).length - 1;
 
 describe.each(['Conversation', 'Overview'])('%s', place => {
   test('new questions show what their own generation holds, not the saved list', async () => {

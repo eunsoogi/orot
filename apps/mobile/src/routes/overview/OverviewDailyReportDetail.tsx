@@ -138,15 +138,24 @@ function OverviewDailyReportModalFrame({
   readonly presentation: RailPreservingFullscreenPresentation;
   readonly children: (measure?: ModalShortCloseScrollMeasure) => ReactNode;
 }) {
-  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
-    useMeasuredModalClosePlacement(0, onClose, presentation);
+  const {
+    rail,
+    showCompactClose,
+    recoverClose,
+    activateCompactClose,
+    activateRailEscape,
+    activateAccessibilityEscape,
+  } = useMeasuredModalClosePlacement(0, onClose, presentation, {
+    testID: 'daily-report-detail-close',
+    label: t('dailyReport.overview.closeDetails'),
+    allowEscape: true,
+  });
   const label = t('dailyReport.overview.closeDetails');
   const closeAction = topCloseAction(
     'page:daily-report-detail-close',
     'daily-report-detail-close',
     label,
   );
-  const recoverClose = !rail && occupiedShort;
   const measure = useMeasuredModalShortCloseContent(recoverClose, reading);
   return (
     <View
@@ -154,7 +163,7 @@ function OverviewDailyReportModalFrame({
       accessibilityViewIsModal
       ref={measure.root}
       onLayout={recoverClose ? measure.invalidate : undefined}
-      onAccessibilityEscape={onClose}
+      onAccessibilityEscape={activateAccessibilityEscape}
     >
       <FloatingTopActionHost
         actions={showCompactClose ? [closeAction] : []}
@@ -167,19 +176,14 @@ function OverviewDailyReportModalFrame({
       {recoverClose && measure.clearance && (
         <ModalShortRailCloseEscape
           action={closeAction}
-          onClose={onClose}
+          onClose={activateRailEscape}
+          ownedSide={rail?.rail.side}
+          ownedAxis={rail?.rail.ownedAxis}
           testID="daily-report-detail-close-escape"
           contentClearance={measure.clearance}
         />
       )}
-      {rail && (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={onClose}
-          label={label}
-          testID="daily-report-detail-close"
-        />
-      )}
+      {rail && <MeasuredModalCloseButton measurement={rail} />}
     </View>
   );
 }

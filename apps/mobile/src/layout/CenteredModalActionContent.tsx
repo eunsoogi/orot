@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   StyleSheet,
   View,
@@ -45,12 +45,14 @@ export function CenteredModalActionContent({
   children,
   contentTop,
   onLayout,
+  contentRef,
   testID,
 }: {
   readonly children: ReactNode;
   /** Set when the centred content would be under the buttons. */
   readonly contentTop?: number;
   readonly onLayout: (event: LayoutChangeEvent) => void;
+  readonly contentRef?: Ref<ComponentRef<typeof View>>;
   readonly testID: string;
 }) {
   return (
@@ -60,7 +62,13 @@ export function CenteredModalActionContent({
         contentTop !== undefined && { paddingTop: contentTop },
       ]}
     >
-      <View style={styles.block} onLayout={onLayout} testID={testID}>
+      <View
+        ref={contentRef}
+        collapsable={contentRef ? false : undefined}
+        style={styles.block}
+        onLayout={onLayout}
+        testID={testID}
+      >
         {children}
       </View>
     </View>

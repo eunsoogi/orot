@@ -76,6 +76,9 @@ export function NavigationTopChrome({
   const split = splitPageActions(actions, placement.capacity);
   const showMore = useBottomActionMenu({
     routeKey,
+    presentationKey: JSON.stringify(
+      actions.map(action => [action.id, action.registrationRevision]),
+    ),
     isPresentationCurrent: live,
     navigation: [],
     pages: actions,

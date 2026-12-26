@@ -45,6 +45,7 @@ test('log tails keep the last actions and drop arguments, settings and credentia
       '  xcrun simctl boot synthetic-argument',
       'OROT_SYNTHETIC_VALUE=visible',
       '{"operation":"simctl","arguments":["list","-j"],"phase":"started"}',
+      '{"operation":"host-spotlight","args":["synthetic-volume"],"phase":"started"}',
       `remote said ${token}`,
       'Authorization: Bearer synthetic-credential',
       'api_key=synthetic-key',
@@ -54,6 +55,7 @@ test('log tails keep the last actions and drop arguments, settings and credentia
   );
   assert.doesNotMatch(tail, /xctestrun|visible|synthetic-|ghs_|"list"/);
   assert.match(tail, /"operation":"simctl","arguments":"omitted","phase":"started"/);
+  assert.match(tail, /"operation":"host-spotlight","args":"omitted"/);
   assert.match(tail, /Find the "encounter-probe-ready" StaticText\nTest Case '-\[OrotUITests/);
   assert.equal(
     logTail(Array.from({ length: 5000 }, (_, i) => 'line ' + i).join('\n')).split('\n').length,

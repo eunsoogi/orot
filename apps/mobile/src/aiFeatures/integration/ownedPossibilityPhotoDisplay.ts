@@ -7,6 +7,7 @@ import type {
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
 import { readOwnedPossibilityPhoto } from './possibilityPhotoSourceReader';
 import { fingerprint } from './evidenceUtils';
+import { readOnPress } from './openAnswerSource';
 
 type Owner = {
   current(): boolean;
@@ -64,23 +65,30 @@ export function ownedPossibilityPhotoDisplay(
   photos: NonNullable<ReturnType<typeof readPossibilityPhotoSources>>['photos'],
   owner: Owner,
 ) {
+  /** The report asks this by itself to know which photos it can offer. */
+  const inspect = async (index: number, signal: AbortSignal) => {
+    const photo = photos[index];
+    if (!photo || signal.aborted || !owner.current())
+      return { status: 'missing' } as const;
+    const native = createNativeProtectedDataWitness();
+    if (
+      !native?.isForeground() ||
+      !(await native.confirmAvailable()) ||
+      !native.isForeground() ||
+      signal.aborted ||
+      !owner.current()
+    )
+      return { status: 'unavailable' } as const;
+    return readOwnedPossibilityPhoto(photo, signal, owner);
+  };
   return {
     photos,
     current: owner.current,
-    async open(index: number, signal: AbortSignal) {
-      const photo = photos[index];
-      if (!photo || signal.aborted || !owner.current())
-        return { status: 'missing' } as const;
-      const native = createNativeProtectedDataWitness();
-      if (
-        !native?.isForeground() ||
-        !(await native.confirmAvailable()) ||
-        !native.isForeground() ||
-        signal.aborted ||
-        !owner.current()
-      )
-        return { status: 'unavailable' } as const;
-      return readOwnedPossibilityPhoto(photo, signal, owner);
-    },
+    inspect,
+    /** A press on a photo. A lock during the read is not a missing photo. */
+    open: (index: number, signal: AbortSignal) =>
+      readOnPress(signal, () => inspect(index, signal), {
+        status: 'unavailable',
+      } as const),
   };
 }

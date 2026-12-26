@@ -194,6 +194,27 @@ export function useMeasuredModalShortCloseContent(
   };
 }
 
+/** Reuse the measured inline content owner for titleless/centered sheets. */
+export function useMeasuredModalInlineCloseContent(
+  enabled: boolean,
+  key: unknown,
+) {
+  const heading = useRef<ComponentRef<typeof View>>(null);
+  const body = useRef<ModalShortExternalBody | null>(null);
+  const external = useMemo(() => ({ heading, body }), []);
+  const measured = useMeasuredModalShortCloseContent(enabled, key, external);
+  const { replaceBody } = measured;
+  const bind = useCallback(
+    (host: ComponentRef<typeof View> | null) => {
+      heading.current = host;
+      body.current = host ? { kind: 'inline', host } : null;
+      replaceBody();
+    },
+    [replaceBody],
+  );
+  return { ...measured, bind };
+}
+
 /** Geometry-only port supplied to existing, never nested, modal scroll owners. */
 export type ModalShortCloseScrollMeasure = Pick<
   ReturnType<typeof useMeasuredModalShortCloseContent>,

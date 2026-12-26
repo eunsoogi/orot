@@ -58,8 +58,18 @@ const prepareUi = createIosTestUiPreparationGate({
     command(
       'ios-ui-preparation',
       log,
-      'scripts/ci/prepare-ios-test-ui.mjs',
-      [preparationProfile, preparationRunFile, preparationOwnerFile, preparationDirectory],
+      // Its own stage gives preparation a time and a limit apart from the planned tests.
+      'scripts/ci/run-ios-stage.mjs',
+      [
+        'app-preparation',
+        '--',
+        process.execPath,
+        'scripts/ci/prepare-ios-test-ui.mjs',
+        preparationProfile,
+        preparationRunFile,
+        preparationOwnerFile,
+        preparationDirectory,
+      ],
       preparationSuite,
     ),
 });

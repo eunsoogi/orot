@@ -111,6 +111,7 @@ export function measurePhotoViewerRail(
   // every remaining slot without moving the owned rail to the header.
   return {
     side,
+    ...(mountedInset === undefined ? {} : { ownedAxis: mounted }),
     edge,
     top,
     bottom,

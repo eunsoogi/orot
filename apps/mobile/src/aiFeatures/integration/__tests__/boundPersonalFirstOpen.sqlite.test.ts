@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import { createBoundToolSourceRoutes } from '../verifiedBoundToolRead';
 import { preparePersonalSourceByResolver } from '../../../ragConversation/personalToolSourceRoute';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';

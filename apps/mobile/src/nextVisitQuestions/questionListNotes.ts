@@ -24,3 +24,10 @@ export function questionListNotes(
     ],
   };
 }
+
+/** The photo and meal lines for a card below an answer. A line that the answer
+ * text already holds is not drawn a second time, before or after a restart. */
+export const noticesBelowAnswer = (
+  notices: readonly string[],
+  answerText?: string,
+) => notices.filter(line => !answerText?.includes(line));
