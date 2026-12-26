@@ -201,6 +201,28 @@ struct TopActionNativeHostRegression {
         near(calendar.convert(calendar.bounds, to: view).minY, 34 + 16 + 12, "rail calendar")
         near(calendar.header.frame.width, calendar.bounds.width, "rail month row")
         precondition(calendar.nextButton.convert(calendar.nextButton.bounds, to: calendar).maxX > calendar.bounds.width - 1)
+        let surface = all(NavigationGlassSurfaceView.self, in: view)[0]
+        precondition(surface.scrollRailPlan == nil)
+        let originalIDs = ["page:date-selection-cancel", "page:date-selection-done"]
+        precondition((surface.actions as? [[String: Any]])?.compactMap { $0["id"] as? String } == originalIDs)
+        /// Use the real shipping plan over a measured 47pt aperture, not an invented menu.
+        func shorten(to height: CGFloat) {
+            HostWindow.rail = ("right", CGRect(x: 816, y: 42, width: 48, height: height))
+            controller.updateRail(DateSelectionSheetRail([
+                "side": "right", "laneWidth": 80, "railRightInset": 16, "top": 42,
+                "bottom": 844 - 42 - height, "windowWidth": 880, "windowHeight": 844,
+            ]))
+            layout(view)
+            layout(view)
+        }
+        shorten(to: 47)
+        precondition(!surface.isHidden && all(FloatingTopActionRow.self, in: view)[0].isHidden)
+        precondition(surface.scrollRailPlan?["pages"] as? [[String]] == originalIDs.map { [$0] })
+        let clip = surface.scrollRailPlan?["clip"] as? [String: CGFloat]
+        precondition(clip?["height"] == 47 && clip?["width"] == 48 && clip?["x"] == 816)
+        shorten(to: 43)
+        precondition(surface.scrollRailPlan == nil && surface.actions.count == 0)
+        precondition(all(FloatingTopActionRow.self, in: view)[0].isHidden)
         // The rail goes away while the sheet is open: the same actions come to the top.
         HostWindow.rail = ("bottom", .zero)
         controller.updateRail(nil)

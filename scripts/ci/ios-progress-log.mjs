@@ -24,7 +24,7 @@ export function logTail(text) {
       block = true;
     else if (block && !line.trim()) block = false;
     if (block || omittedLine.some((pattern) => pattern.test(line))) continue;
-    let kept = line.replace(/"arguments":\s*\[[^\]]*\]/g, '"arguments":"omitted"');
+    let kept = line.replace(/"(arguments|args)":\s*\[[^\]]*\]/g, '"$1":"omitted"');
     for (const pattern of secrets) kept = kept.replace(pattern, '[omitted]');
     lines.push(kept);
   }

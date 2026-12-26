@@ -50,8 +50,18 @@ function ArchivedPairedDetailBody({
   readonly fullWindow: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
-    useMeasuredModalClosePlacement(0, close, fullWindow);
+  const {
+    rail,
+    showCompactClose,
+    recoverClose,
+    activateCompactClose,
+    activateRailEscape,
+    activateAccessibilityEscape,
+  } = useMeasuredModalClosePlacement(0, close, fullWindow, {
+    testID: 'saved-paired-details-close',
+    label: t('savedMemory.close'),
+    allowEscape: fullWindow,
+  });
   const clearance = useTopActionClearance();
   const label = t('savedMemory.close');
   const closeAction = topCloseAction(
@@ -61,14 +71,13 @@ function ArchivedPairedDetailBody({
   );
   // Only the active full-window archive can recover Close. The same reader,
   // lease and scroll body stay mounted; this cannot admit archived content.
-  const recoverClose = fullWindow && !rail && occupiedShort;
   const content = useMeasuredModalShortCloseContent(recoverClose, body);
   return (
     <View
       accessibilityViewIsModal
       ref={content.root}
       onLayout={recoverClose ? content.invalidate : undefined}
-      onAccessibilityEscape={close}
+      onAccessibilityEscape={activateAccessibilityEscape}
       style={styles.window}
     >
       <FloatingTopActionHost
@@ -102,19 +111,14 @@ function ArchivedPairedDetailBody({
       {recoverClose && content.clearance && (
         <ModalShortRailCloseEscape
           action={closeAction}
-          onClose={close}
+          onClose={activateRailEscape}
+          ownedSide={rail?.rail.side}
+          ownedAxis={rail?.rail.ownedAxis}
           testID="saved-paired-details-close-escape"
           contentClearance={content.clearance}
         />
       )}
-      {rail && (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={close}
-          label={label}
-          testID="saved-paired-details-close"
-        />
-      )}
+      {rail && <MeasuredModalCloseButton measurement={rail} />}
     </View>
   );
 }

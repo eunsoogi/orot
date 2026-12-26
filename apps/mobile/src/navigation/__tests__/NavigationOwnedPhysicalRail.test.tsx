@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/safeArea';
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import { reportShortRailMount } from '../testSupport/reportShortRailMount';
 import { ActionSheetIOS } from 'react-native';
 import { openGeometry } from '../testSupport/navigationOpenGeometry';
 import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
@@ -49,28 +50,20 @@ test.each([
       expect(screen.queryByTestId(topID)).toBeNull();
       expect(screen.queryByTestId('feature-model-commit')).toBeNull();
       expect(screen.queryByTestId('navigation-bottom-single-row')).toBeNull();
-      await fireEvent.press(within(rail).getByTestId(moreID));
-      const [menu, choose] = show.mock.calls[0]!;
-      expect(menu.options).toEqual(
-        expect.arrayContaining(['Add', 'Save', 'Delete']),
-      );
-      const busyIndex = menu.options.findIndex(label =>
-        label.startsWith('Voice'),
-      );
-      expect(busyIndex).toBeGreaterThanOrEqual(0);
-      expect(menu.disabledButtonIndices).toContain(busyIndex);
-      await act(() => choose(busyIndex));
+      expect(within(rail).queryByTestId(moreID)).toBeNull();
+      expect(rail.props.scrollRailPlan.pages).toContainEqual(['page:voice']);
+      await reportShortRailMount(rail, true, 1);
+      const dispatch = (id: string) =>
+        fireEvent(rail, 'action', {
+          nativeEvent: { id, railActionOwner: rail.props.railActionOwner },
+        });
+      await dispatch('page:voice');
       expect(h.onVoice).not.toHaveBeenCalled();
-      await fireEvent.press(within(rail).getByTestId(moreID));
-      const [, chooseSave] = show.mock.calls[1]!;
-      expect(menu.destructiveButtonIndex).toContain(
-        menu.options.indexOf('Delete'),
-      );
-      await act(() => chooseSave(menu.options.indexOf('Save')));
+      await dispatch('page:save');
       expect(h.onSave).toHaveBeenCalledTimes(1);
       expect(h.onAdd).not.toHaveBeenCalled();
       expect(h.onDelete).not.toHaveBeenCalled();
-      expect(h.onVoice).not.toHaveBeenCalled();
+      expect(show).not.toHaveBeenCalled();
       await fireEvent.press(
         within(screen.getByTestId('navigation-floating-settings')).getByTestId(
           'fixture-settings',
@@ -78,18 +71,18 @@ test.each([
       );
       expect(h.onSettings).toHaveBeenCalledTimes(1);
 
-      const smaller = keyboardBelow(payload, keyboardTop - 1);
+      const smaller = keyboardBelow(payload, keyboardTop - 6);
       await h.report({ ...measured, dockedKeyboardFrame: smaller });
       await h.resizeForKeyboard(smaller.height);
       expect(screen.getByTestId(railID)).toHaveProp('layoutMode', side);
-      // The same side still owns the route, but its last 48pt native target
-      // has disappeared. A single safe escape may sit beside, never in, it.
+      // Only below a complete 44pt target may the measured independent
+      // safe-slot pager take over; it never changes the side owner.
       expect(
         within(screen.getByTestId(railID)).queryByTestId(moreID),
       ).toBeNull();
       const escape = screen.getByTestId('navigation-unfit-rail-escape');
-      expect(within(escape).getByTestId(moreID)).toBeVisible();
-      expect(screen.getAllByTestId(moreID)).toHaveLength(1);
+      expect(within(escape).getByTestId('fixture-add')).toBeVisible();
+      expect(screen.queryByTestId(moreID)).toBeNull();
       expect(screen.queryByTestId(topID)).toBeNull();
       expect(screen.queryByTestId('feature-model-commit')).toBeNull();
 
@@ -156,10 +149,13 @@ test('same attached portrait rail keeps ownership when UIKit reports the one-but
   await h.resizeForKeyboard(occlusion.height);
   await h.report(singleton);
   expect(screen.getByTestId(railID)).toHaveProp('layoutMode', 'right');
-  expect(within(screen.getByTestId(railID)).getByTestId(moreID)).toBeTruthy();
+  expect(within(screen.getByTestId(railID)).queryByTestId(moreID)).toBeNull();
+  expect(
+    screen.getByTestId(railID).props.scrollRailPlan.pages.flat(),
+  ).toContain('page:save');
   expect(screen.queryByTestId(topID)).toBeNull();
 
-  // The native publisher may have no mounted frame at all for More-only.
+  // The native publisher may temporarily omit the mounted frame.
   await h.report({
     ...singleton,
     navigationFrame: undefined,
@@ -168,11 +164,17 @@ test('same attached portrait rail keeps ownership when UIKit reports the one-but
     attachedRailReceipt: undefined,
     safeAreaInsets: { ...folded.safeAreaInsets, top: 71 },
   });
-  expect(within(screen.getByTestId(railID)).getByTestId(moreID)).toBeTruthy();
+  expect(within(screen.getByTestId(railID)).queryByTestId(moreID)).toBeNull();
+  expect(
+    screen.getByTestId(railID).props.scrollRailPlan.pages.flat(),
+  ).toContain('page:save');
 
   expect(screen.getByTestId(railID)).toHaveProp('railTopInset', 75);
   await h.measureViewport(folded.windowBounds.width, occlusion.y);
-  expect(within(screen.getByTestId(railID)).getByTestId(moreID)).toBeTruthy();
+  expect(within(screen.getByTestId(railID)).queryByTestId(moreID)).toBeNull();
+  expect(
+    screen.getByTestId(railID).props.scrollRailPlan.pages.flat(),
+  ).toContain('page:save');
   await h.report({ windowDetached: windowID });
   await h.report({
     ...singleton,

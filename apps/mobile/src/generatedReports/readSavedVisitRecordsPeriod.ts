@@ -12,7 +12,7 @@ import {
 } from '@orot/storage';
 import { localEvidenceFingerprint } from '../agent/visitQuestions/evidence';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
-import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenceSourceDocument';
+import { readForDisplay } from '../aiFeatures/integration/openAnswerSource';
 import { isValidSavedVisitQuestion } from '../aiFeatures/integration/savedVisitQuestionValidation';
 import { readHealthContextReport } from '../healthEvidence/healthContext/reader';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
@@ -168,7 +168,8 @@ export async function openSavedVisitRecordsPeriod(
     reference,
     ownerCurrent: input.current,
     unrelatedNotice: undefined,
-    async read(signal: AbortSignal): Promise<EvidenceSourceReadResult> {
+    // The device can be locked after the period was found.
+    read: readForDisplay(async signal => {
       const document = await withReadOnlyVisitPeriod(
         {
           ...input,
@@ -192,6 +193,6 @@ export async function openSavedVisitRecordsPeriod(
         },
       );
       return document ? { status: 'available', document } : unavailable;
-    },
+    }),
   };
 }

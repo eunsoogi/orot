@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import { createAiFeatureServices } from '../featureServices';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import {

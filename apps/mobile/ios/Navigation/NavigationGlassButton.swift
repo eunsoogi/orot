@@ -2,12 +2,19 @@ import UIKit
 
 /// Builds native controls while keeping persistent selection exclusive to root tabs.
 enum NavigationGlassButton {
+    static let minimumTouchTarget = FloatingTopActionGeometry.target
+
+    /// Normal rail height remains unchanged; a proven short page can compact to the shared hit minimum.
+    static func railControlHeight(_ action: NavigationActionDescriptor, aperture: CGFloat = .infinity) -> CGFloat {
+        min(action.rootTab ? 52 : 48, aperture)
+    }
+
     /// Back uses its own text size; the taller root-tab surface must not inflate the contextual target.
-    static func setHeight(_ height: CGFloat, for action: NavigationActionDescriptor, button: UIButton, usesRightRail: Bool) {
+    static func setHeight(_ height: CGFloat, for action: NavigationActionDescriptor, button: UIButton, usesRightRail: Bool, railAperture: CGFloat = .infinity) {
         let target = if !usesRightRail, action.isIconOnlyPageAction {
             NavigationTextMetrics.pageIconDiameter
         } else if usesRightRail {
-            action.rootTab ? CGFloat(52) : CGFloat(48)
+            railControlHeight(action, aperture: railAperture)
         } else if action.id == "back" {
             NavigationTextMetrics.height(for: action, traits: button.traitCollection)
         } else {
@@ -83,7 +90,7 @@ enum NavigationGlassButton {
         let heightConstraint = button.heightAnchor.constraint(equalToConstant: height)
         heightConstraint.identifier = "navigation-control-height"
         NSLayoutConstraint.activate([
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: minimumTouchTarget),
             heightConstraint,
         ])
         let symbolName = action.systemImageName ?? (action.id == "back" ? "chevron.backward" : nil)
@@ -202,8 +209,8 @@ extension NavigationGlassSurfaceView {
         if layoutMode != "bottom" {
             guard let window, button.window === window, button.isEnabled,
                   NavigationSurfaceGeometry.isVisible(self), NavigationSurfaceGeometry.isVisible(button),
-                  button.isDescendant(of: innerActions) || button.isDescendant(of: rootBar),
-                  renderedActions.contains(where: { $0.id == id && !$0.disabled }), !button.bounds.isEmpty
+                  scrollRailPlan != nil ? shortRail.owns(button) : (button.isDescendant(of: innerActions) || button.isDescendant(of: rootBar)),
+                  renderedActions.contains(where: { $0.id == id && !$0.disabled && !$0.busy }), !button.bounds.isEmpty
             else { return }
             let center = CGPoint(x: button.bounds.midX, y: button.bounds.midY)
             guard let hit = window.hitTest(button.convert(center, to: window), with: nil),

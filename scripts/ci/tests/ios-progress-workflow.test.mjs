@@ -45,13 +45,33 @@ test('every hosted test job records in the background and always ends its record
 
 test('checkpoints come before the test stop, and once more before the job limit', () => {
   const action = workflow('.github/actions/ios-progress-evidence/action.yml').runs.steps;
-  const due = action.flatMap((step) => step.run ?? []).map((run) => Number(/ (\d+)$/.exec(run)[1]));
-  assert.deepEqual(due, [300, 600, 900, 1140]);
+  const [reader, ...commands] = action.flatMap((step) => step.run ?? []);
+  assert.match(reader, /ios-process-reader\.mjs start "\$EVIDENCE_DIRECTORY"$/);
+  const parts = commands.map((run) => / record "\$EVIDENCE_DIRECTORY" (\S+) (\d+)(.*)$/.exec(run));
+  assert.deepEqual(
+    parts.map(([, name, , after]) => name + after),
+    [
+      'minute-5',
+      'app-preparation app-preparation 180',
+      'minute-10',
+      'app-preparation app-preparation 180',
+      'minute-15',
+      'minute-19',
+    ],
+  );
+  const due = parts.map(([, , seconds]) => Number(seconds));
+  // The preparation checkpoint never holds back the next one of the job.
+  assert.deepEqual(due, [300, 600, 600, 900, 900, 1140]);
   assert.ok(due.at(-2) < stageDeadlineSeconds['test-invocation']);
   assert.ok(due.at(-1) < jobLimitSeconds);
   for (const step of action) assert.equal(step['continue-on-error'], true);
   for (const step of action.filter((value) => value.uses)) {
-    const [, name] = /\/progress\/(minute-\d+)$/.exec(step.with.path);
-    assert.equal(step.if, `steps.${name}.outputs.written == 'true'`);
+    const [, name] = /\/progress\/([a-z0-9-]+)$/.exec(step.with.path);
+    const late = step.name.endsWith('late start') ? '-late' : '';
+    assert.equal(step.if, `steps.${name}${late}.outputs.written == 'true'`);
+    assert.ok(step.with.name.startsWith('ios-progress-${{ github.job }}-' + name + '-'));
   }
+  // Both steps use one artifact name, so only one of them may write.
+  const late = action.find((step) => step.id === 'app-preparation-late');
+  assert.equal(late.if, "steps.app-preparation.outputs.written != 'true'");
 });

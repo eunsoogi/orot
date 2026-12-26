@@ -16,6 +16,7 @@ export {
 import { openSavedVisitRecordsPeriod } from './readSavedVisitRecordsPeriod';
 import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenceSourceDocument';
+import { readForDisplay } from '../aiFeatures/integration/openAnswerSource';
 import { loadSavedVisitQuestionState } from '../aiFeatures/integration/savedVisitQuestions';
 import { registerSavedSpanCitation } from '../aiFeatures/integration/savedVisitQuestionCitation';
 import { mealModelFact } from '../healthEvidence/mealRecordEvidence';
@@ -179,7 +180,8 @@ export function createSavedVisitRecordsSource(
       reference,
       ownerCurrent: current,
       unrelatedNotice,
-      async read(reading: AbortSignal): Promise<EvidenceSourceReadResult> {
+      // The device can be locked after the source was found.
+      read: readForDisplay(async reading => {
         if (!(await exact(records, database, reading))) return unavailable;
         if (meal && meal.kind === 'meal_record') {
           return records.transaction<EvidenceSourceReadResult>(
@@ -222,7 +224,7 @@ export function createSavedVisitRecordsSource(
           (await exact(records, database, reading))
           ? document
           : unavailable;
-      },
+      }),
     };
   };
 }

@@ -2,10 +2,16 @@
 // signals only the step's main process and a shell would keep a cancellation from reaching this command.
 import { spawn } from 'node:child_process';
 import { constants } from 'node:os';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { recordStage, remainingStageMs, stageStopGraceMs } from './ios-job-stages.mjs';
+import {
+  recordStage,
+  remainingStageMs,
+  stageLimitSeconds,
+  stageStopGraceMs,
+} from './ios-job-stages.mjs';
+import { endStall, lastOutcome } from './ios-stall-end.mjs';
 import { readProcessSnapshotAsync } from './ios-test-owned-process-supervisor.mjs';
 
 /** Same status as `timeout(1)`, so a stopped stage never looks like a test result. */
@@ -18,6 +24,8 @@ export const timedOutStatus = 124;
 const processListMs = 1_000;
 /** Time for the killed command to be reaped before the stage ends without it. */
 const reapMs = 2_000;
+/** A stall ends long before the job limit, so `xcodebuild` gets the time it needs to save its result bundle. */
+const stallGraceMs = 45_000;
 const within = (promise, ms, late) =>
   Promise.race([promise, delay(ms, undefined, { ref: false }).then(() => late)]);
 
@@ -137,10 +145,14 @@ export async function runStage(
   const cancel = (signal) => stop('cancelled', 128 + constants.signals[signal], cancelGraceMs);
   events.on('SIGINT', cancel);
   events.on('SIGTERM', cancel);
-  const timer =
-    remaining === null
-      ? undefined
-      : setTimeout(() => stop('timed-out', timedOutStatus, stopGraceMs), remaining);
+  const limit = (stageLimitSeconds[stage] ?? Infinity) * 1000;
+  let timer;
+  if (remaining !== null && limit < remaining) {
+    // The interrupted command must still be gone when the job deadline of this stage comes.
+    const graceMs = Math.min(stallGraceMs, Math.max(stopGraceMs, remaining - limit));
+    timer = setTimeout(() => stop('stalled', timedOutStatus, graceMs), limit);
+  } else if (remaining !== null)
+    timer = setTimeout(() => stop('timed-out', timedOutStatus, stopGraceMs), remaining);
   try {
     const exited = new Promise((accept, reject) => {
       child.once('error', reject);
@@ -170,6 +182,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (separator !== '--' || !command.length)
     throw new Error('Usage: run-ios-stage.mjs <stage> -- <command> [args...]');
   process.exitCode = await runStage(stage, command);
+  if (process.env.OROT_JOB_STAGES && lastOutcome(process.env.OROT_JOB_STAGES) === 'stalled')
+    await endStall(dirname(process.env.OROT_JOB_STAGES));
   // A killed process that the host has not reaped would otherwise keep this one alive.
   setTimeout(() => process.exit(), 1_000).unref();
 }

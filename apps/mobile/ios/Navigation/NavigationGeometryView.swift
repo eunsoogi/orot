@@ -175,6 +175,7 @@ final class NavigationGeometryView: UIView {
         }
         if let mounted = NavigationSurfaceGeometry.mountedFrame(in: window, dockedKeyboard: sameWindowKeyboard) {
             payload["attachedRailReceipt"] = NavigationSurfaceGeometry.attachedRailReceipt(in: window)
+            payload["attachedRailIsPaged"] = NavigationSurfaceGeometry.attachedRailIsPaged(in: window) ? true : nil
             payload["navigationFrame"] = rectPayload(mounted.frame)
             payload["navigationSide"] = mounted.side
             if mounted.side != "bottom" {
