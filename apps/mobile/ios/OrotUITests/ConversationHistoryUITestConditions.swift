@@ -40,7 +40,7 @@ enum ConversationHistoryUITestConditions {
             ]
             return true
         }, object: nil)
-        let result = UITestConditions.wait(for: [ready])
+        let result = UITestConditions.wait(for: [ready], on: [app, window, viewport, answer, composer])
         let data = try JSONSerialization.data(withJSONObject: [
             "launchRequestedUptimeSeconds": launchRequestedAt, "launchReturnedUptimeSeconds": launchReturnedAt,
             "firstUsableSample": sample.map { $0 as Any } ?? NSNull(),

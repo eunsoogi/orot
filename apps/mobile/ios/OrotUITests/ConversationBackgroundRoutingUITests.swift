@@ -42,7 +42,7 @@ final class ConversationBackgroundRoutingUITests: OrotFailFastTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             status.label.contains("proposal-ready") || signal.received || app.state == .notRunning
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [status, app]), .completed)
         guard status.label.contains("proposal-ready"), !signal.received, app.state != .notRunning else {
             XCTFail("The owned proposal did not reach its foreground hold")
             return
@@ -60,7 +60,7 @@ final class ConversationBackgroundRoutingUITests: OrotFailFastTestCase {
         guard outcome == .completed, signal.succeeded else { return }
         app.buttons["routing-probe-refresh"].tap()
         let persisted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "proposals:1 dispatches:1 requests:1 completions:1"), object: status)
-        XCTAssertEqual(UITestConditions.wait(for: [persisted]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [persisted], on: [status]), .completed)
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["Synthetic routed response"]))
     }
 

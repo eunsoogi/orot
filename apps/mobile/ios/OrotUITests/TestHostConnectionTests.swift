@@ -127,7 +127,7 @@ final class TestHostConnectionTests: OrotFailFastTestCase {
             }
             return abs(frame.width - initial.width) > 0.5
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [window, browser]), .completed)
     }
 
     /// A first connection check proves an actual XCUI runner can launch the app and read its test-only host.

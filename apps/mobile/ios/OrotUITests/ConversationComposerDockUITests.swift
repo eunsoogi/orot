@@ -206,7 +206,7 @@ enum ConversationComposerDockUITestConditions {
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             keyboard.exists && keyboard.isHittable && !keyboard.frame.intersection(app.frame).isEmpty
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [visible]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [visible], on: [keyboard]), .completed)
     }
 
     static func assertReachable(_ control: XCUIElement, in app: XCUIApplication) {

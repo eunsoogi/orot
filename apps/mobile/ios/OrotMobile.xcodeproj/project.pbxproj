@@ -133,6 +133,8 @@
 		062044E1CF9785EE1624BF5D /* AppearanceUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95CF6C7473278808A9F1E511 /* AppearanceUITestConditions.swift */; };
 		06A9F32CD67B3D539A7D4511 /* RoutesAppearanceUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4512 /* RoutesAppearanceUITestConditions.swift */; };
 		9D0A61C27E5B4F1893C4A701 /* FixtureSetupUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D0A61C27E5B4F1893C4A702 /* FixtureSetupUITestConditions.swift */; };
+		9D0A61C27E5B4F1893C4B201 /* UITestWaitEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D0A61C27E5B4F1893C4B202 /* UITestWaitEvidence.swift */; };
+		9D0A61C27E5B4F1893C4B101 /* UITestConditionWaits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D0A61C27E5B4F1893C4B102 /* UITestConditionWaits.swift */; };
 		06A9F32CD67B3D539A7D4521 /* GeneratedRecordsRoutesUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4522 /* GeneratedRecordsRoutesUITestConditions.swift */; };
 		06A9F32CD67B3D539A7D4523 /* RoutesVisibleContentUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4524 /* RoutesVisibleContentUITestConditions.swift */; };
 		06A9F32CD67B3D539A7D4525 /* RoutesVisibleInterval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4526 /* RoutesVisibleInterval.swift */; };
@@ -238,6 +240,7 @@
 		A652EBA3110F4C94A4E35003 /* ConversationA2UIAccessibilityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A652EBA3110F4C94A4E35004 /* ConversationA2UIAccessibilityUITests.swift */; };
 		8F8F6C104A42FB5DDB18E1CD /* KeyboardSafeAreaUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF6446E6093512FA197B75C6 /* KeyboardSafeAreaUITests.swift */; };
 		91F6C9596417D23704B50D29 /* OrotFailFastTestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30BB9F6ADDD67E1E7C35C22 /* OrotFailFastTestCase.swift */; };
+		9D0A61C27E5B4F1893C4B301 /* OrotTestWaitLimit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D0A61C27E5B4F1893C4B302 /* OrotTestWaitLimit.swift */; };
 		A989C53E0100000000000031 /* TestControlReplyFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A989C53E0100000000000032 /* TestControlReplyFixture.swift */; };
 		9352FF95C6EAF9A0517D5B83 /* TestControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9422961FF39A9392CEC9AE63 /* TestControl.swift */; };
 		93F8311434907E588FD371E4 /* NavigationUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EF88F1E409293D4CBB0D0F3 /* NavigationUITestConditions.swift */; };
@@ -531,6 +534,7 @@
 		A11200000000000000000007 /* OpenAIProviderAuthCopy.strings in Resources */ = {isa = PBXBuildFile; fileRef = B11200000000000000000007 /* OpenAIProviderAuthCopy.strings */; };
 		B0F97BFD4EE41B662A08312E /* HermesDomainIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35C6C9C343F99A62D3CF29F5 /* HermesDomainIntegrationTests.swift */; };
 		B2850AD9AAFAE36D783F2D67 /* OrotFailFastTestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30BB9F6ADDD67E1E7C35C22 /* OrotFailFastTestCase.swift */; };
+		9D0A61C27E5B4F1893C4B303 /* OrotTestWaitLimit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D0A61C27E5B4F1893C4B302 /* OrotTestWaitLimit.swift */; };
 		B53FBEEC48A74AA28EA98A97 /* SummaryAndLiteratureUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46208A52F4674EE1936A196A /* SummaryAndLiteratureUITests.swift */; };
 		E137A8BCA000000000000001 /* LiteratureActionGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = E137A8BCA000000000000003 /* LiteratureActionGeometry.swift */; };
 		E137A8BCA000000000000002 /* LiteratureActionReveal.swift in Sources */ = {isa = PBXBuildFile; fileRef = E137A8BCA000000000000004 /* LiteratureActionReveal.swift */; };
@@ -898,6 +902,8 @@
 		95CF6C7473278808A9F1E511 /* AppearanceUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppearanceUITestConditions.swift; sourceTree = "<group>"; };
 		06A9F32CD67B3D539A7D4512 /* RoutesAppearanceUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutesAppearanceUITestConditions.swift; sourceTree = "<group>"; };
 		9D0A61C27E5B4F1893C4A702 /* FixtureSetupUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FixtureSetupUITestConditions.swift; sourceTree = "<group>"; };
+		9D0A61C27E5B4F1893C4B202 /* UITestWaitEvidence.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UITestWaitEvidence.swift; sourceTree = "<group>"; };
+		9D0A61C27E5B4F1893C4B102 /* UITestConditionWaits.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UITestConditionWaits.swift; sourceTree = "<group>"; };
 		06A9F32CD67B3D539A7D4522 /* GeneratedRecordsRoutesUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GeneratedRecordsRoutesUITestConditions.swift; sourceTree = "<group>"; };
 		06A9F32CD67B3D539A7D4524 /* RoutesVisibleContentUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutesVisibleContentUITestConditions.swift; sourceTree = "<group>"; };
 		06A9F32CD67B3D539A7D4526 /* RoutesVisibleInterval.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutesVisibleInterval.swift; sourceTree = "<group>"; };
@@ -1227,6 +1233,7 @@
 		BE2F722F9A5281E9B9A73231 /* TestControl.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = TestControl.m; path = OrotMobile/TestControl.m; sourceTree = "<group>"; };
 		C12D46B0C240DC6518A5EF57 /* OrotUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OrotUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C30BB9F6ADDD67E1E7C35C22 /* OrotFailFastTestCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotFailFastTestCase.swift; sourceTree = "<group>"; };
+		9D0A61C27E5B4F1893C4B302 /* OrotTestWaitLimit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotTestWaitLimit.swift; sourceTree = "<group>"; };
 		C341C63DE1282F3A1AC6BE91 /* RagWorkflowIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RagWorkflowIntegrationTests.swift; sourceTree = "<group>"; };
 		C4E159D73A594E0796941B26 /* BackupMigrationProbeSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupMigrationProbeSupport.swift; path = OrotMobile/BackupMigrationProbeSupport.swift; sourceTree = "<group>"; };
 		C60F4CF70A8C3D12CEC24152 /* BackupProbeBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BackupProbeBridge.swift; path = OrotMobile/BackupProbeBridge.swift; sourceTree = "<group>"; };
@@ -2092,6 +2099,8 @@
 				95CF6C7473278808A9F1E511 /* AppearanceUITestConditions.swift */,
 				06A9F32CD67B3D539A7D4512 /* RoutesAppearanceUITestConditions.swift */,
 				9D0A61C27E5B4F1893C4A702 /* FixtureSetupUITestConditions.swift */,
+				9D0A61C27E5B4F1893C4B202 /* UITestWaitEvidence.swift */,
+				9D0A61C27E5B4F1893C4B102 /* UITestConditionWaits.swift */,
 				06A9F32CD67B3D539A7D4522 /* GeneratedRecordsRoutesUITestConditions.swift */,
 				06A9F32CD67B3D539A7D4524 /* RoutesVisibleContentUITestConditions.swift */,
 				06A9F32CD67B3D539A7D4526 /* RoutesVisibleInterval.swift */,
@@ -2138,6 +2147,7 @@
 			isa = PBXGroup;
 			children = (
 				C30BB9F6ADDD67E1E7C35C22 /* OrotFailFastTestCase.swift */,
+				9D0A61C27E5B4F1893C4B302 /* OrotTestWaitLimit.swift */,
 			);
 			path = OrotTestSupport;
 			sourceTree = "<group>";
@@ -2837,6 +2847,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B2850AD9AAFAE36D783F2D67 /* OrotFailFastTestCase.swift in Sources */,
+				9D0A61C27E5B4F1893C4B303 /* OrotTestWaitLimit.swift in Sources */,
 				BFE2E63FDD5B34C5C8D0BDB9 /* TestHostConnectionTests.swift in Sources */,
 				32E95890ED81D9F662C886C9 /* UITestConditions.swift in Sources */,
 				A74211B10000000000000001 /* NavigationRotationUITestConditions.swift in Sources */,
@@ -2957,6 +2968,8 @@
 				062044E1CF9785EE1624BF5D /* AppearanceUITestConditions.swift in Sources */,
 				06A9F32CD67B3D539A7D4511 /* RoutesAppearanceUITestConditions.swift in Sources */,
 				9D0A61C27E5B4F1893C4A701 /* FixtureSetupUITestConditions.swift in Sources */,
+				9D0A61C27E5B4F1893C4B201 /* UITestWaitEvidence.swift in Sources */,
+				9D0A61C27E5B4F1893C4B101 /* UITestConditionWaits.swift in Sources */,
 				06A9F32CD67B3D539A7D4521 /* GeneratedRecordsRoutesUITestConditions.swift in Sources */,
 				06A9F32CD67B3D539A7D4523 /* RoutesVisibleContentUITestConditions.swift in Sources */,
 				06A9F32CD67B3D539A7D4525 /* RoutesVisibleInterval.swift in Sources */,
@@ -3041,6 +3054,7 @@
 				CE1178000000000000000003 /* VoiceDuplexSystemLifecycleTests.swift in Sources */,
 				5B7E3E3D246EBD004E71D1D5 /* RealtimeVoiceLifecycleTests.swift in Sources */,
 				91F6C9596417D23704B50D29 /* OrotFailFastTestCase.swift in Sources */,
+				9D0A61C27E5B4F1893C4B301 /* OrotTestWaitLimit.swift in Sources */,
 				761BB559E6B44B51D6F155FF /* SpeechCancellationTests.swift in Sources */,
 				C2291949AD21549ED53E3D13 /* SpeechFixture.swift in Sources */,
 				C14A6327A548E7F88C2E55E4 /* SpeechIntegrationTests.swift in Sources */,

@@ -30,7 +30,7 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(voiceApproval))
         XCTAssertTrue(UITestConditions.text(voiceApproval).contains("OpenAI Live API"))
         ExternalConsentUITestConditions.approve(app)
-        XCTAssertTrue(wait { UITestConditions.text(voiceApproval).contains("OpenAI Responses (Live)") })
+        XCTAssertTrue(wait(on: voiceApproval) { UITestConditions.text(voiceApproval).contains("OpenAI Responses (Live)") })
         ExternalConsentUITestConditions.approve(app)
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["음성 설정을 저장했습니다. 통화는 대화 화면에서 별도로 시작해 주세요."]))
         XCTAssertTrue(node(app, "voice-model-gpt-live-1.1").isSelected, "The committed speech model remains selected")
@@ -46,7 +46,7 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         launch(app, identifier, "cleanup")
         let cleanup = node(app, "settings-consent-native-setup")
         XCTAssertTrue(UITestConditions.exists(cleanup))
-        XCTAssertTrue(wait { UITestConditions.text(cleanup).contains("synthetic-cleanup-complete") })
+        XCTAssertTrue(wait(on: cleanup) { UITestConditions.text(cleanup).contains("synthetic-cleanup-complete") })
         verifyNativeBoundaries(app)
     }
 
@@ -90,7 +90,7 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
             } else {
                 review.buttons[scenario == "open-decline" ? "음성만 사용" : "이번 통화에 사용"].tap()
             }
-            XCTAssertTrue(wait { UITestConditions.text(status) == scenario + "-passed" })
+            XCTAssertTrue(wait(on: status) { UITestConditions.text(status) == scenario + "-passed" })
         }
     }
 
@@ -102,17 +102,17 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         let invocations = node(app, prefix + "invocations")
         let completed = node(app, prefix + "completed")
         func expectStatus(_ expected: String) {
-            XCTAssertTrue(wait { UITestConditions.text(status) == expected })
+            XCTAssertTrue(wait(on: status) { UITestConditions.text(status) == expected })
         }
         func expectInvocations(_ expected: Int) {
-            XCTAssertTrue(wait { UITestConditions.text(invocations) == String(expected) })
+            XCTAssertTrue(wait(on: invocations) { UITestConditions.text(invocations) == String(expected) })
         }
         tap(app, prefix + "review")
         expectStatus("review")
         tap(app, prefix + "deny-review")
         expectStatus("rejected")
         tap(app, prefix + "allow")
-        XCTAssertTrue(wait { UITestConditions.text(completed) == "2" })
+        XCTAssertTrue(wait(on: completed) { UITestConditions.text(completed) == "2" })
         expectStatus("rejected")
         expectInvocations(0)
         tap(app, prefix + "review")
@@ -131,7 +131,7 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
             XCTAssertEqual(app.alerts.count, 0)
             self.tap(app, "settings-canonical-" + scenario)
             // Observe the real app alert surface before each terminal receipt.
-            XCTAssertTrue(self.wait {
+            XCTAssertTrue(self.wait(on: openStatus) {
                 XCTAssertEqual(app.alerts.count, 0)
                 return UITestConditions.text(openStatus) == scenario + "-" + outcome
             })
@@ -149,7 +149,7 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         expectStatus("rejected")
         expectInvocations(3)
         tap(app, prefix + "allow")
-        XCTAssertTrue(wait { UITestConditions.text(completed) == "8" })
+        XCTAssertTrue(wait(on: completed) { UITestConditions.text(completed) == "8" })
         expectStatus("rejected")
         expectInvocations(3)
         runHeadless("open-headless-granted", "blocked")
@@ -197,7 +197,7 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
 
     @MainActor
     private func boundaryStatus(_ app: XCUIApplication, _ expected: String) {
-        XCTAssertTrue(wait { UITestConditions.text(self.node(app, "settings-boundary-status")).contains(expected) })
+        XCTAssertTrue(wait(on: node(app, "settings-boundary-status")) { UITestConditions.text(self.node(app, "settings-boundary-status")).contains(expected) })
     }
 
     @MainActor
@@ -208,15 +208,15 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(disclosure))
         XCTAssertTrue(UITestConditions.text(disclosure).contains(recipient))
         ExternalConsentUITestConditions.approve(app)
-        XCTAssertTrue(wait { !disclosure.exists })
-        XCTAssertTrue(wait { !self.node(app, "provider-selection-confirm").exists })
+        XCTAssertTrue(wait(on: disclosure) { !disclosure.exists })
+        XCTAssertTrue(wait(on: node(app, "provider-selection-confirm")) { !self.node(app, "provider-selection-confirm").exists })
     }
 
     @MainActor
     private func inspect(_ app: XCUIApplication, expected: String) {
         tap(app, "settings-consent-native-inspect")
         let status = node(app, "settings-consent-native-status")
-        XCTAssertTrue(wait {
+        XCTAssertTrue(wait(on: status) {
             let text = UITestConditions.text(status)
             return ["conversation", "calendar", "voice", "voiceResponses"].allSatisfy {
                 text.contains("\"\($0)\":\"\(expected)\"")
@@ -231,7 +231,7 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         if let scroll {
             FormUITestConditions.reveal(target, in: app, scroll: node(app, scroll), towardTop: identifier.hasPrefix("model-tab-"))
         }
-        XCTAssertTrue(wait { target.isHittable && target.isEnabled })
+        XCTAssertTrue(wait(on: target) { target.isHittable && target.isEnabled })
         target.tap()
     }
 
@@ -241,8 +241,8 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func wait(_ condition: @escaping @MainActor () -> Bool) -> Bool {
+    private func wait(on elements: XCUIElement..., until condition: @escaping @MainActor () -> Bool) -> Bool {
         // A failed probe status is final; the default target is the app this case launched.
-        FixtureSetupUITestConditions.wait(in: XCUIApplication(), until: condition)
+        FixtureSetupUITestConditions.wait(in: XCUIApplication(), on: elements, until: condition)
     }
 }

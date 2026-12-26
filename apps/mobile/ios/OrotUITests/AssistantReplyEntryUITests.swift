@@ -30,7 +30,7 @@ final class AssistantReplyEntryUITests: OrotFailFastTestCase {
         let bannerReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             banner.body.exists && banner.body.isHittable
         }, object: nil)
-        let bannerResult = UITestConditions.wait(for: [bannerReady])
+        let bannerResult = UITestConditions.wait(for: [bannerReady], on: [banner.body])
         XCTAssertEqual(bannerResult, .completed, banner.body.debugDescription)
         guard bannerResult == .completed else { return }
         banner.body.tap()
@@ -57,12 +57,12 @@ final class AssistantReplyEntryUITests: OrotFailFastTestCase {
             }
         }
         let initialReply = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in visibleReply() }, object: nil)
-        let initialResult = UITestConditions.wait(for: [initialReply])
+        let initialResult = UITestConditions.wait(for: [initialReply], on: [histories.firstMatch, answers.firstMatch])
         XCTAssertEqual(initialResult, .completed, app.debugDescription)
         guard initialResult == .completed else { return }
         XCUIDevice.shared.press(.home)
         app.activate()
         let returnedReply = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in visibleReply() }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [returnedReply]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [returnedReply], on: [histories.firstMatch, answers.firstMatch]), .completed, app.debugDescription)
     }
 }

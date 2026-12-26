@@ -143,7 +143,7 @@ extension EvidenceSourceDuoUITests {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             transcript.exists && history.exists && answer.exists && citation.exists && !keyboard.exists
         }, object: nil)
-        let outcome = UITestConditions.wait(for: [ready], cancelled: { ProcessInfo.processInfo.systemUptime >= end })
+        let outcome = UITestConditions.wait(for: [ready], on: [transcript, history, answer, citation, keyboard], cancelled: { ProcessInfo.processInfo.systemUptime >= end })
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = name
         screenshot.lifetime = .keepAlways

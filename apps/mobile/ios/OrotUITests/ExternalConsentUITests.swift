@@ -108,7 +108,7 @@ enum ExternalConsentUITestConditions {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             MainActor.assumeIsolated { element.exists && element.isHittable && element.isEnabled }
         }, object: nil)
-        return UITestConditions.wait(for: [ready]) == .completed
+        return UITestConditions.wait(for: [ready], on: [element]) == .completed
     }
 
     /// Presses the consent button, after scrolling to it only when the page scrolls.

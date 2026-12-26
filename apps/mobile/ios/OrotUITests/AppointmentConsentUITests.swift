@@ -233,6 +233,6 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
             predicate: NSPredicate { _, _ in abs(element.frame.width - width) > 1 },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [element]), .completed)
     }
 }

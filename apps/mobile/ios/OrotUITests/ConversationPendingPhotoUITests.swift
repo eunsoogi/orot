@@ -89,7 +89,7 @@ import XCTest
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 history.exists && history.isEnabled && history.isHittable
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "History must be reachable during Send.")
+            XCTAssertEqual(UITestConditions.wait(for: [ready], on: [history]), .completed, "History must be reachable during Send.")
             history.tap()
             NavigationUITestConditions.route(app, markers: ["conversation-read-only-transcript"])
         }
@@ -113,7 +113,7 @@ import XCTest
                 guard draft.exists, let value = draft.value as? String else { return false }
                 return value.isEmpty || value == draft.placeholderValue
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [cleared]), .completed, "The accepted caption should leave the composer.")
+            XCTAssertEqual(UITestConditions.wait(for: [cleared], on: [draft]), .completed, "The accepted caption should leave the composer.")
             assertNoOutgoingPhoto(app, caption: caption)
             try openPendingHistory(app)
             try assertPendingPhoto(app, caption: caption, colors: colors)
@@ -128,7 +128,7 @@ import XCTest
 
             XCUIDevice.shared.press(.home)
             let suspended = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningBackground || app.state == .runningBackgroundSuspended || app.state == .notRunning }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [suspended]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [suspended], on: [app]), .completed)
             XCTAssertNotEqual(app.state, .notRunning, "This journey must keep the original process.")
             app.activate()
             try assertPendingPhoto(app, caption: caption, colors: colors)
@@ -190,7 +190,7 @@ import XCTest
                     scroll.staticTexts["Synthetic photo receipt"].exists &&
                     photo.exists
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [settled], on: [sendingReceipts(scroll).firstMatch, captionQuery(scroll, caption).firstMatch, scroll.staticTexts["Synthetic photo receipt"], photo]), .completed)
             XCTAssertEqual(scroll.buttons.matching(identifier: "conversation-sent-photo-open").count, 1)
             UITestConditions.scrollTo(photo, in: scroll)
             XCTAssertTrue(photo.isHittable && transcript.frame.intersects(photo.frame))
@@ -212,7 +212,7 @@ import XCTest
                     !self.sendingReceipts(scroll).firstMatch.exists &&
                     scroll.buttons.matching(identifier: "conversation-sent-photo-open").count <= 1
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [gone]), .completed,
+            XCTAssertEqual(UITestConditions.wait(for: [gone], on: [scroll, captionElement(scroll, revokedCaption), sendingReceipts(scroll).firstMatch, scroll.buttons.matching(identifier: "conversation-sent-photo-open").firstMatch]), .completed,
                            "Expected only the earlier committed photo to be eligible for display \(phase).")
             let photos = scroll.buttons.matching(identifier: "conversation-sent-photo-open")
             guard photos.count == 1 else { return }
@@ -241,7 +241,7 @@ import XCTest
             try action()
             let arrived = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in receipt.withLock { $0 } }, object: nil)
             withExtendedLifetime(observed) {
-                XCTAssertEqual(UITestConditions.wait(for: [arrived]), .completed, "Fixture did not report \(result)")
+                XCTAssertEqual(UITestConditions.wait(for: [arrived], on: [XCUIApplication()]), .completed, "Fixture did not report \(result)")
             }
         }
     }

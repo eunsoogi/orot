@@ -219,7 +219,7 @@ extension AppointmentConsentUITests {
                 && abs(currentCircle.width - returned.width) <= 2
                 && abs(currentCircle.height - returned.height) <= 2
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [center]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [center], on: [node(app, "medical-appointment-progress"), slot, laneNode]), .completed)
         XCTAssertFalse(node(app, "classification-result-list").exists)
         XCTAssertFalse(button.exists)
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "classification-circle-slot").count, 1)

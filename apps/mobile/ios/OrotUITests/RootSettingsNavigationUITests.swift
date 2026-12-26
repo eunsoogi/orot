@@ -195,7 +195,7 @@ extension RootNavigationUITests {
         XCTAssertTrue(option.isSelected)
         XCUIDevice.shared.orientation = .landscapeLeft
         let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.frame.width > app.frame.height }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [landscape]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [landscape], on: [app]), .completed)
         XCTAssertTrue(option.isSelected, "A pending provider choice must survive native reflow")
         _ = try verifyAdaptivePanels(app, prefix: "settings-provider-panels", navigationID: "navigation-back")
         tap(app, "provider-selection-confirm")

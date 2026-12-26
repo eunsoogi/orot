@@ -99,7 +99,7 @@ final class AutomaticTranscriptionUITests: OrotFailFastTestCase {
             let frame = app.frame
             return frame.width > frame.height && abs(frame.width - recordingWidth) > 0.5
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [landscape]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [landscape], on: [app]), .completed, app.debugDescription)
         waitForPhase(app, "complete")
 
         let result = try report(app, id: "automatic-transcription-result", name: "duo-automatic-saved-result")

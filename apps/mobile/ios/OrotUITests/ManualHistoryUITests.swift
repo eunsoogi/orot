@@ -197,7 +197,7 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
             let frame = app.frame
             return frame.width > frame.height && abs(frame.width - portraitWidth) > 0.5
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [landscape]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [landscape], on: [app]), .completed)
         XCTAssertTrue(retry.isHittable, app.debugDescription)
 
         retry.tap()

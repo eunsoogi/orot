@@ -118,6 +118,6 @@ test('foreground return waits for runningForeground and settled navigation contr
     nav.includes('FormScrollGeometry.containsNavigationControl(control.frame, in: barFrame)'),
   );
   assert.ok(nav.includes('activeNavigationAction(app, identifier: identifier, query: query)'));
-  assert.ok(nav.includes('UITestConditions.wait(for: [ready])'));
+  assert.ok(nav.includes('UITestConditions.wait(for: [ready], on: [query.firstMatch])'));
   assert.ok(nav.includes('NSError(domain: "NavigationUITests", code: 1'));
 });

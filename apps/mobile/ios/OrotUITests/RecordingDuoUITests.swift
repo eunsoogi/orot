@@ -211,7 +211,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             alert.exists || UITestConditions.text(status) == "녹음 중"
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [alert, status]), .completed, app.debugDescription)
     }
 
     @MainActor
@@ -239,6 +239,6 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
                 guidanceFrame != previousGuidanceFrame &&
                 !sessionFrame.intersects(guidanceFrame)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [window, session, guidance, status, duration]), .completed, app.debugDescription)
     }
 }

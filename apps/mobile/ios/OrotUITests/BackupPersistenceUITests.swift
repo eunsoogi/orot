@@ -110,7 +110,7 @@ final class BackupPersistenceUITests: OrotFailFastTestCase {
         let finished = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             success.exists || failure.exists
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [finished]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [finished], on: [success, failure]), .completed, app.debugDescription)
         if mode == "rollback", failure.exists {
             attachRollbackFailureStep(app)
         }

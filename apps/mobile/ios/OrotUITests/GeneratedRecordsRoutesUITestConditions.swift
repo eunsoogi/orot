@@ -129,14 +129,14 @@ enum GeneratedRecordsRoutesUITestConditions {
             XCTAssertTrue(UITestConditions.exists(confirmation), app.debugDescription)
             confirmation.buttons[choice].tap()
             let closed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !confirmation.exists }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [closed]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [closed], on: [confirmation]), .completed)
             if choice == "취소" {
                 XCTAssertTrue(detail.exists, app.debugDescription)
             }
         }
         NavigationUITestConditions.route(app, markers: ["generated-report-browser"])
         let removed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !detail.exists && !row.exists }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [removed]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [removed], on: [detail, row]), .completed, app.debugDescription)
         XCTAssertFalse(app.alerts["자료를 삭제하지 못했어요."].exists)
     }
 

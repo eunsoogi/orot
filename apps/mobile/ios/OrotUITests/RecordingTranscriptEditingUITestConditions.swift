@@ -141,7 +141,7 @@ enum RecordingTranscriptEditingUITestConditions {
             usable = (data, category)
             return true
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [observed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [observed], on: [marker]), .completed)
         let (data, category) = try XCTUnwrap(usable)
         let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
         attachment.name = "saved-route-accessibility-xxxl"

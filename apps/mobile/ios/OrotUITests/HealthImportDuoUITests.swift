@@ -224,7 +224,7 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
             },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [element]), .completed)
     }
 
     @MainActor

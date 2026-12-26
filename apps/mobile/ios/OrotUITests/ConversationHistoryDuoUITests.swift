@@ -123,7 +123,7 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         let backgrounded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [backgrounded]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [backgrounded], on: [app]), .completed)
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
         XCTAssertTrue(UITestConditions.exists(text))

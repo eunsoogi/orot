@@ -57,9 +57,62 @@ enum UITestConditionsHostRegression {
             }
             try report("existence read cost \(cost)", passed: passed, expected: expected, actual: actual, element: element)
         }
+        try limits(&failed)
         if failed > 0 {
             FileHandle.standardError.write(Data("\(failed) controlled observation contracts failed\n".utf8))
             exit(1)
+        }
+    }
+
+    /// The end of a wait whose element never appears, and the waits that must not end there.
+    @MainActor
+    private static func limits(_ failed: inout Int) throws {
+        let never = UIObservationFrame(at: 0, label: "", present: false)
+        let cases: [(name: String, frames: [UIObservationFrame], readCost: TimeInterval, limit: Duration?, ends: ClosedRange<Double>?)] = [
+            ("an element that never appears ends at the default limit", [never], 0.25, nil, 180 ... 183),
+            ("an element that appears late passes", [never, .init(at: 170, label: "late")], 0.25, nil, nil),
+            ("the first look after a stalled read passes", [never, .init(at: 205, label: "late")], 200, nil, nil),
+            ("a shorter limit of the case is kept", [never, .init(at: 100, label: "late")], 0.25, .seconds(90), 90 ... 93),
+            ("a longer limit of the case is kept", [never, .init(at: 250, label: "late")], 0.25, .seconds(300), nil),
+        ]
+        for (name, frames, readCost, limit, ends) in cases {
+            UIObservationHost.reset()
+            UITestConditions.waitLimit = limit
+            defer { UITestConditions.waitLimit = nil }
+            let element = XCUIElement(frames, readCost: readCost)
+            let appeared = UITestConditions.exists(element)
+            let failures = UIObservationHost.failures
+            var passed = appeared == (ends == nil) && failures.count == (ends == nil ? 0 : 1) &&
+                UIObservationHost.evidence == failures.count && UIObservationHost.endedCases == failures.count
+            let lines = ends == nil ? UIObservationHost.waitLines : UIObservationHost.waitLinesAtFailure
+            passed = passed && lines.count == 1 && lines[0].hasPrefix("OROT_UI_WAIT end=\(ends == nil ? "met" : "limit") ")
+            if let ends, let message = failures.first {
+                // The failure names the element and says how long the wait really ran.
+                let waited = message.components(separatedBy: "ended after ").last.flatMap { Double($0.prefix { $0 != " " }) }
+                passed = passed && message.contains("missing: \"awaited-element\" Any") && waited.map(ends.contains) == true
+            }
+            if !passed {
+                failed += 1
+            }
+            try report(name, passed: passed, expected: ends == nil, actual: appeared, element: element)
+        }
+        // On an installation with a person's records the wait still fails and names its element, and keeps no screen.
+        UIObservationHost.reset()
+        UITestConditions.keepsEvidence = false
+        let appeared = UITestConditions.exists(XCUIElement([never]))
+        UITestConditions.keepsEvidence = true
+        if appeared || UIObservationHost.evidence != 0 || UIObservationHost.endedCases != 1 || UIObservationHost.failures.count != 1 ||
+            UIObservationHost.failures.first?.contains("missing: \"awaited-element\" Any") != true
+        {
+            failed += 1
+        }
+        // A caller that ends its own wait reports that itself, so the wait adds no failure and no evidence.
+        UIObservationHost.reset()
+        let ended = UITestConditions.exists(XCUIElement([never]), cancelled: { UIObservationHost.time >= 45 })
+        if ended || !UIObservationHost.failures.isEmpty || UIObservationHost.evidence > 0 ||
+            UIObservationHost.waitLines.map({ $0.hasPrefix("OROT_UI_WAIT end=cancelled ") }) != [true]
+        {
+            failed += 1
         }
     }
 
@@ -72,6 +125,6 @@ enum UITestConditionsHostRegression {
             "assertionFailures": UIObservationHost.failures.count,
         ]
         let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
-        print(String(decoding: data, as: UTF8.self))
+        Swift.print(String(decoding: data, as: UTF8.self))
     }
 }

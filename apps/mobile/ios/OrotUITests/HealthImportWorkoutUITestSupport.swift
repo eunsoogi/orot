@@ -133,7 +133,7 @@ extension HealthImportUITests {
             let previous = chart.label
             chart.swipeDown()
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in chart.label != previous }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, chart.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [changed], on: [chart]), .completed, chart.debugDescription)
         }
         XCTAssertTrue(chart.label.contains(range), chart.label)
         XCTAssertFalse(chart.label.contains("측정되지 않음"), chart.label)
@@ -225,7 +225,7 @@ enum HealthImportSelectionUITestConditions {
         XCTAssertTrue(choice.waitForAppearance(), app.debugDescription)
         FormUITestConditions.reveal(choice, in: app, scrollID: "settings-permissions-and-sync-scroll")
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in choice.isEnabled }, object: nil)
-        guard UITestConditions.wait(for: [ready]) == .completed else {
+        guard UITestConditions.wait(for: [ready], on: [choice]) == .completed else {
             XCTFail("Selection never became available: \(feature)")
             return
         }
@@ -236,6 +236,6 @@ enum HealthImportSelectionUITestConditions {
             predicate: NSPredicate { _, _ in choice.isEnabled && UITestConditions.checkboxIsChecked(choice) == enabled },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [saved]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [saved], on: [choice]), .completed, app.debugDescription)
     }
 }

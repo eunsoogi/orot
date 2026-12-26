@@ -4,6 +4,17 @@ import XCTest
 /// Opt-in observation of an existing production installation. No fixture state or consent is injected.
 @MainActor
 final class ProductionRagConversationUITests: XCTestCase {
+    /// The installation can hold a person's records, so a wait that ends at its limit keeps no screen and no text.
+    override func setUp() async throws {
+        try await super.setUp()
+        UITestConditions.keepsEvidence = false
+    }
+
+    override func tearDown() async throws {
+        UITestConditions.keepsEvidence = true
+        try await super.tearDown()
+    }
+
     /// The opt-in probe never enters the conversation path or submits a question.
     func testProductionCancellationBeforeSend() async throws {
         let environment = ProcessInfo.processInfo.environment
@@ -84,7 +95,7 @@ final class ProductionRagConversationUITests: XCTestCase {
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             self.node(app, "ai-feature-select-provider").label.contains("Apple Intelligence")
         }, object: nil)
-        guard UITestConditions.wait(for: [selected]) == .completed else {
+        guard UITestConditions.wait(for: [selected], on: [node(app, "ai-feature-select-provider")]) == .completed else {
             throw failure("apple_selection_not_confirmed")
         }
         stage("apple_intelligence_selected")
@@ -125,7 +136,7 @@ final class ProductionRagConversationUITests: XCTestCase {
             sourceLists.count > 0 || self.node(app, "inference-disclosure-sheet").exists ||
                 failures.contains { app.staticTexts[$0.0].exists }
         }, object: nil)
-        guard UITestConditions.wait(for: [newSources]) == .completed else { throw failure("validated_citations_unavailable") }
+        guard UITestConditions.wait(for: [newSources], on: [sourceLists.firstMatch, node(app, "inference-disclosure-sheet")]) == .completed else { throw failure("validated_citations_unavailable") }
         if node(app, "inference-disclosure-sheet").exists {
             throw failure("consent_required")
         }
@@ -146,12 +157,12 @@ final class ProductionRagConversationUITests: XCTestCase {
             try tap(app, "rag-conversation-send")
             stage("same_turn_retried_once")
             let cleared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !error.exists }, object: nil)
-            guard UITestConditions.wait(for: [cleared]) == .completed else { throw failure("retry_not_started") }
+            guard UITestConditions.wait(for: [cleared], on: [error]) == .completed else { throw failure("retry_not_started") }
             let retryFinished = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 sourceLists.count > 0 || error.exists || self.node(app, "inference-disclosure-sheet").exists ||
                     failures.prefix(2).contains { app.staticTexts[$0.0].exists }
             }, object: nil)
-            guard UITestConditions.wait(for: [retryFinished]) == .completed else { throw failure("retry_result_unavailable") }
+            guard UITestConditions.wait(for: [retryFinished], on: [sourceLists.firstMatch, error, node(app, "inference-disclosure-sheet")]) == .completed else { throw failure("retry_result_unavailable") }
             if node(app, "inference-disclosure-sheet").exists {
                 throw failure("retry_consent_required")
             }

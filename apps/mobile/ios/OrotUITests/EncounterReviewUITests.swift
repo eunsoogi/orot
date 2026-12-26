@@ -202,7 +202,7 @@ final class EncounterReviewUITests: OrotFailFastTestCase {
     private func status(_ app: XCUIApplication, contains expected: String) {
         let element = UITestConditions.element(app, "encounter-status")
         let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", expected), object: element)
-        XCTAssertEqual(UITestConditions.wait(for: [updated]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [updated], on: [element]), .completed)
         FormUITestConditions.reveal(element, in: app, scrollID: "navigation-route-scroll", towardTop: true, requireHittable: false)
         XCTAssertTrue(UITestConditions.text(element).contains(expected))
     }
@@ -217,7 +217,7 @@ final class EncounterReviewUITests: OrotFailFastTestCase {
         button.tap()
         let element = UITestConditions.element(app, "encounter-probe-report")
         let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "\"readback\":\(readbackSequence),"), object: element)
-        XCTAssertEqual(UITestConditions.wait(for: [loaded]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [loaded], on: [element]), .completed)
         return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(UITestConditions.text(element).utf8)) as? [String: Any])
     }
 
@@ -230,10 +230,10 @@ final class EncounterReviewUITests: OrotFailFastTestCase {
         let button = UITestConditions.element(app, open ? "encounter-probe-tools" : "encounter-probe-close")
         // The toolbar is pinned above the scroller; wait for rotation/layout to settle without scrolling it.
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in button.exists && button.isEnabled && button.isHittable && app.frame.contains(button.frame) }, object: button)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [button]), .completed)
         button.tap()
         let state = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == %@", NSNumber(value: open)), object: modal)
-        XCTAssertEqual(UITestConditions.wait(for: [state]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [state], on: [modal]), .completed)
     }
 
     @MainActor

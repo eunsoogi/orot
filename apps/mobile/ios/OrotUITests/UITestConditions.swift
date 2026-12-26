@@ -10,56 +10,10 @@ enum UITestConditions {
         }
     }
 
-    /// Await the condition itself. Poll pacing yields the run loop; it does not impose a completion budget.
-    /// Cancellation never reports success. Synchronous Apple AX IPC still cannot be interrupted here.
-    static func wait(for conditions: [XCTNSPredicateExpectation], cancelled: () -> Bool = { withUnsafeCurrentTask { $0?.isCancelled ?? false } }) -> XCTWaiter.Result {
-        precondition(!conditions.isEmpty && conditions.allSatisfy { !$0.isInverted })
-        var pending = conditions
-        let deadline = waitLimit.map { ContinuousClock.now.advanced(by: $0) }
-        while !cancelled(), deadline.map({ $0 > .now }) ?? true {
-            pending.removeAll { condition in
-                condition.predicate.evaluate(with: condition.object) && (condition.handler?() ?? true)
-            }
-            // A synchronous AX read or handler may return after cancellation has arrived.
-            guard !cancelled() else { return .interrupted }
-            if pending.isEmpty {
-                return .completed
-            }
-            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
-        }
-        return .interrupted
-    }
-
-    /// A case sets this so each wait, also inside shared helpers, ends as a failure; nil leaves the condition as the only end.
-    static var waitLimit: Duration?
-
-    static func exists(_ element: XCUIElement, cancelled: () -> Bool = { withUnsafeCurrentTask { $0?.isCancelled ?? false } }) -> Bool {
-        let condition = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in element.exists }, object: nil)
-        return wait(for: [condition], cancelled: cancelled) == .completed
-    }
-
     /// Wait for SpringBoard to return the app to foreground before reading live AX geometry.
-    static func waitForForeground(_ app: XCUIApplication) {
-        XCTAssertEqual(wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)]), .completed)
-    }
-
-    /// One snapshot keeps slow reads and lets callers report a known terminal failure immediately.
-    static func value(_ element: XCUIElement, equals expected: String, rejectingLabelPrefix: String? = nil, cancelled: () -> Bool = { withUnsafeCurrentTask { $0?.isCancelled ?? false } }) {
-        var lastObservation: (label: String, value: String?)?
-        let predicate = NSPredicate { _, _ in
-            guard let snapshot = try? element.snapshot() else {
-                lastObservation = nil
-                return false
-            }
-            lastObservation = (snapshot.label, snapshot.value as? String)
-            return snapshot.label == expected || snapshot.value as? String == expected ||
-                (rejectingLabelPrefix.map { snapshot.label.hasPrefix($0) } ?? false)
-        }
-        // Passing a live element to XCTest can cause extra hierarchy queries unrelated to this oracle.
-        let condition = XCTNSPredicateExpectation(predicate: predicate, object: nil)
-        let settled = wait(for: [condition], cancelled: cancelled) == .completed
-        XCTAssertTrue(settled && (lastObservation?.label == expected || lastObservation?.value == expected),
-                      "Expected \(expected); last observation \(String(describing: lastObservation))")
+    static func waitForForeground(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)],
+                            on: [app], file: file, line: line), .completed, file: file, line: line)
     }
 
     static func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
@@ -74,7 +28,7 @@ enum UITestConditions {
             identity = marker.label
             return identity.hasPrefix("appointment-") && identity != previous
         }, object: nil)
-        XCTAssertEqual(wait(for: [updated]), .completed)
+        XCTAssertEqual(wait(for: [updated], on: [marker]), .completed)
         let matches = app.buttons.matching(identifier: "appointment-select-\(identity)")
         XCTAssertTrue(matches.firstMatch.waitForAppearance())
         XCTAssertEqual(matches.count, 1, "Expected one selection control for the created appointment")
@@ -92,7 +46,7 @@ enum UITestConditions {
             },
             object: nil,
         )
-        XCTAssertEqual(wait(for: [boundsChanged]), .completed, "Appointments must observe the device's updated UIKit bounds.")
+        XCTAssertEqual(wait(for: [boundsChanged], on: [app]), .completed, "Appointments must observe the device's updated UIKit bounds.")
     }
 
     /// Requests real scene geometry and requires a correlated callback before checking AX reflow.
@@ -238,13 +192,5 @@ enum UITestConditions {
             }
         }
         XCTAssertTrue(element.exists && element.isHittable, element.debugDescription)
-    }
-}
-
-@MainActor
-extension XCUIElement {
-    /// Shares the completion-based existence policy with callers using a fluent element query.
-    func waitForAppearance() -> Bool {
-        UITestConditions.exists(self)
     }
 }

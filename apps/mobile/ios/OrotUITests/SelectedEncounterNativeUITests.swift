@@ -69,7 +69,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
         let held = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             (try? report.snapshot().label.contains(#""held":true"#)) == true
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [held]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [held], on: [report]), .completed)
         try control(app, "release", receipt: "release")
         try verifyCandidates(app)
         try checkWidths(app, expected: ["9": [8, 1], "65": [8, 8, 8, 8, 8, 8, 8, 8, 1]])
@@ -130,7 +130,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
             }
             return terminal != nil
         }, object: nil)
-        guard UITestConditions.wait(for: [outcome]) == .completed else {
+        guard UITestConditions.wait(for: [outcome], on: [status]) == .completed else {
             XCTFail("Selected encounter fixture setup was interrupted")
             return false
         }
@@ -182,7 +182,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
             return (report["unexpected"] as? Int ?? 0) > 0
                 || (report["widths"] as? [String: [Int]] == expected && report["completed"] as? Int == count)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [current]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [current], on: [target]), .completed)
         XCTAssertEqual(observed["widths"] as? [String: [Int]], expected)
         XCTAssertEqual(observed["starts"] as? Int, count)
         XCTAssertEqual(observed["completed"] as? Int, count)
@@ -202,7 +202,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
         let current = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             (try? target.snapshot().label.hasPrefix(prefix)) == true
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [current]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [current], on: [target]), .completed)
         let raw = try Data(target.snapshot().label.dropFirst(prefix.count).utf8)
         let attachment = XCTAttachment(data: raw, uniformTypeIdentifier: "public.json")
         attachment.name = "selected-encounter-detail-receipt-\(sequence)"
@@ -217,7 +217,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
         let actionable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             element.exists && element.isHittable
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [actionable]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [actionable], on: [element]), .completed)
         element.tap()
     }
 
@@ -241,7 +241,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
                 && value["armed"] as? Int == starts && value["completed"] as? Int == 1
                 && value["unexpected"] as? Int == 0
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [expectation]), .completed, observed)
+        XCTAssertEqual(UITestConditions.wait(for: [expectation], on: [target]), .completed, observed)
         let attachment = XCTAttachment(string: observed)
         attachment.name = "selected-encounter-native-\(prepared)-\(arms)-\(cancellations)"
         attachment.lifetime = .keepAlways

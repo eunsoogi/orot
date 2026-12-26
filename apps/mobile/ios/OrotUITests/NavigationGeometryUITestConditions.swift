@@ -29,7 +29,7 @@ enum NavigationGeometryUITestConditions {
             observed = value
             return true
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [UITestConditions.element(app, "navigation-test-observation")]), .completed)
         return try XCTUnwrap(observed)
     }
 
@@ -163,7 +163,7 @@ enum NavigationGeometryUITestConditions {
             last = shared
             return sameWindow(content.frame, available) && sameWindow(action.toolbar.frame, navigation)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "Native content and navigation must match their reported window frames")
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [marker, content, action.toolbar]), .completed, "Native content and navigation must match their reported window frames")
         let measuredContent = content.frame, measuredBar = action.toolbar.frame
         if measuredBar.height > measuredBar.width {
             let shared = try XCTUnwrap(last)

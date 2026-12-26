@@ -31,12 +31,12 @@ final class ReplyFocusGeometryUITests: OrotFailFastTestCase {
                 guard answer.exists, scroll.exists else { return false }
                 return scroll.frame.contains(answer.frame) && !answer.frame.isEmpty
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [revealed]), .completed, app.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [revealed], on: [answer, scroll]), .completed, app.debugDescription)
             XCTAssertTrue(answer.exists && answer.isHittable, answer.debugDescription)
             XCTAssertTrue(scroll.frame.contains(answer.frame), answer.debugDescription)
             XCTAssertTrue(UITestConditions.exists(app.staticTexts["idle"]), app.debugDescription)
             let completed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", "completed:\(id):"), object: receipt)
-            XCTAssertEqual(UITestConditions.wait(for: [completed]), .completed, receipt.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [completed], on: [receipt]), .completed, receipt.debugDescription)
             let next = Int(receipt.label.split(separator: ":").last ?? "") ?? 0
             XCTAssertGreaterThan(next, generation, receipt.debugDescription)
             return next
@@ -46,7 +46,7 @@ final class ReplyFocusGeometryUITests: OrotFailFastTestCase {
         let bottomSettled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             latest.exists && scroll.exists && scroll.frame.contains(latest.frame) && !latest.frame.isEmpty
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [bottomSettled]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [bottomSettled], on: [latest, scroll]), .completed, app.debugDescription)
         assertOutside("Synthetic reply 4")
         trigger.tap()
         let first = assertRevealed("Synthetic reply 4", id: "synthetic-reply-4", after: 0)

@@ -74,7 +74,7 @@ final class MicrophoneMeteringUITests: OrotFailFastTestCase {
         let permissionOrRecording = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             alert.exists || UITestConditions.text(self.node(app, "metering-status")) == "recording"
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [permissionOrRecording]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [permissionOrRecording], on: [alert]), .completed, app.debugDescription)
         if alert.exists {
             let description = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
             XCTAssertTrue(description.localizedCaseInsensitiveContains("microphone") || description.contains("마이크"), description)
