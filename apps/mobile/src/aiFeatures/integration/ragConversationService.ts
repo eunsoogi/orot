@@ -212,7 +212,7 @@ export function createRagConversationService(
               opening.bindFinal?.(mutation.execution) ?? mutation.execution,
               historyIsCurrent,
               guardHistory,
-              searchPlan,
+              { ...searchPlan, ...run.liveConversationTurn(observer, request) },
             ),
             initialSearch: searchPlan.initialSearch,
           },

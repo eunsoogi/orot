@@ -29,7 +29,12 @@ export interface LanguageModelGuidance {
 }
 
 /** Adapter declarations that describe the wire and processing boundary only. */
-export type LanguageModelDeclarations = LanguageModelGuidance & ProcessingDeclaration;
+export interface LanguageModelDeclarations extends LanguageModelGuidance, ProcessingDeclaration {
+  /** Window tokens one Conversation turn needs beside its saved history: instructions,
+   * tools, response format, this turn's evidence and the reply. Saved history is
+   * summarized before it grows into this room. Omitted means no declared need. */
+  readonly conversationTurnReserveTokens?: number;
+}
 
 /** A disabled or missing stream must keep its ordinary completion path.
  * `structuredOutputStreaming: false` only hides partial output from display;

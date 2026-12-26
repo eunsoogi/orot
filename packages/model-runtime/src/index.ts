@@ -1,4 +1,5 @@
 export * from './contracts';
+export type { ConversationInvocation } from './execution-options';
 export { canStreamOrderedResult } from './languageModelGuidance';
 export {
   carryTerminalGenerationLimit,

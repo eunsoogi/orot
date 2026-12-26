@@ -4,14 +4,19 @@ import {
   AppleOnDeviceFoundationModelsProvider,
 } from '@orot/provider-apple';
 import { appleContextTokenCounter } from './contextTokenCounter';
+import { keepAppleConversation } from './keptConversationBridge';
 import {
   appleFoundationModelsNativeBridge,
+  appleKeptConversationTransport,
   applePrivateCloudComputeNativeBridge,
 } from './nativeBridge';
 
 export const appleFoundationModelsProvider =
   new AppleOnDeviceFoundationModelsProvider(
-    appleFoundationModelsNativeBridge,
+    keepAppleConversation(
+      appleFoundationModelsNativeBridge,
+      appleKeptConversationTransport,
+    ),
     appleContextTokenCounter,
   );
 

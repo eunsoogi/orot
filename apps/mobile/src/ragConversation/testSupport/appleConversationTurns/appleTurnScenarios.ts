@@ -11,9 +11,12 @@ export interface AppleTurnScenario {
     readonly role: 'user' | 'assistant';
     readonly content: string;
   }[];
+  /** Turn number in one live conversation. Turn 1 starts it; each later turn
+   * follows the saved question and the model's own answer of the turn before. */
+  readonly liveTurn?: number;
 }
 
-const allowedKeys = ['id', 'title', 'question', 'history'];
+const allowedKeys = ['id', 'title', 'question', 'history', 'liveTurn'];
 
 /** Rejects anything that could carry a hand-written prompt into the host. */
 export function defineAppleTurnScenario(
@@ -73,11 +76,25 @@ const sleepConversation = [
 ] as const;
 
 function conversationHistory(exchanges: number) {
-  return sleepConversation.slice(0, exchanges).flatMap(([user, assistant]) => [
-    { role: 'user' as const, content: user },
-    { role: 'assistant' as const, content: assistant },
-  ]);
+  return Array.from({ length: exchanges }, (_, index) => {
+    const [user, assistant] =
+      sleepConversation[index % sleepConversation.length]!;
+    return [
+      { role: 'user' as const, content: user },
+      { role: 'assistant' as const, content: assistant },
+    ];
+  }).flat();
 }
+
+/** One conversation in order. Turn 4 reads records; the others need no lookup. */
+const liveConversation = [
+  '안녕하세요. 오늘부터 여기서 이야기해 보려고요.',
+  '요즘은 저녁에 책을 읽으면서 쉬고 있어요.',
+  '그 시간이 참 좋더라고요.',
+  '지난 2주 동안 수면 시간이 어땠는지 알려 주세요.',
+  '알려 줘서 고마워요. 도움이 됐어요.',
+  '오늘도 이야기 나눠 줘서 고마워요. 좋은 저녁 보내세요.',
+];
 
 const followUp = '그럼 지난 2주 동안 수면 시간은 어땠어요?';
 
@@ -113,4 +130,17 @@ export const APPLE_TURN_SCENARIOS: readonly AppleTurnScenario[] = [
     question: followUp,
     history: conversationHistory(5),
   },
+  {
+    id: 'long-conversation',
+    title: 'Follow-up after 40 exchanges, which need a summary to fit',
+    question: followUp,
+    history: conversationHistory(40),
+  },
+  ...liveConversation.map((question, index) => ({
+    id: `live-${index + 1}`,
+    title: `Live conversation, turn ${index + 1} of ${liveConversation.length}`,
+    question,
+    history: [],
+    liveTurn: index + 1,
+  })),
 ].map(scenario => defineAppleTurnScenario(scenario));

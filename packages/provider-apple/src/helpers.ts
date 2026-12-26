@@ -7,9 +7,11 @@ import type {
 } from '@orot/model-runtime';
 import type {
   AppleAvailabilityStatus,
+  AppleConversationInvocation,
   AppleGenerationOptions,
   AppleModelAvailability,
   AppleNativeStreamPacket,
+  AppleRequestSession,
 } from './types';
 
 export function validateRequest(request: LanguageModelRequest): ProviderError | undefined {
@@ -35,10 +37,38 @@ export function validateRequest(request: LanguageModelRequest): ProviderError | 
     : undefined;
 }
 
+export function appleConversation({
+  conversation,
+  expectedReplies,
+}: AppleGenerationOptions): AppleConversationInvocation | undefined {
+  return conversation && expectedReplies ? { ...conversation, expectedReplies } : conversation;
+}
+
 export function analysisArguments(options: AppleGenerationOptions): [number?, 'repeat'?] {
   const window = options.analysisContextWindow;
   if (options.repeated) return [window, 'repeat'];
   return window === undefined ? [] : [window];
+}
+
+export function generateArguments(
+  options: AppleGenerationOptions,
+): [number?, 'repeat'?, AppleConversationInvocation?] {
+  const conversation = appleConversation(options);
+  const [window, session] = analysisArguments(options);
+  return conversation ? [window, session, conversation] : analysisArguments(options);
+}
+
+/** `owned` streams end their native request through `cancel`; so does a live conversation. */
+export function streamArguments(
+  options: AppleGenerationOptions,
+  session: AppleRequestSession | undefined,
+  cancel: () => void,
+  owned?: boolean,
+): [number?, AppleRequestSession?, (() => void)?, AppleConversationInvocation?] {
+  const conversation = appleConversation(options);
+  const { analysisContextWindow } = options;
+  if (conversation) return [analysisContextWindow, session, cancel, conversation];
+  return owned ? [analysisContextWindow, session, cancel] : analysisArguments(options);
 }
 
 export function appleAvailabilityFailure(

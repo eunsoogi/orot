@@ -10,6 +10,7 @@ import type {
   ContextTokenPiece,
   LanguageModelProvider,
 } from '@orot/model-runtime';
+import { utf8ByteLength } from './evidenceUtils';
 import {
   fitsRemoteConversationHistory,
   type onDeviceConversationHistory,
@@ -23,7 +24,7 @@ type Local = ReturnType<typeof onDeviceConversationHistory>;
 function historyPieces({
   summary,
   turns,
-}: ConversationPromptContext): ContextTokenPiece[] {
+}: ConversationPromptContext): Extract<ContextTokenPiece, { text: string }>[] {
   return [
     ...(summary === undefined
       ? []
@@ -33,6 +34,15 @@ function historyPieces({
       text: JSON.stringify({ question, answer }),
     })),
   ];
+}
+
+/** Most tokens the on-device tokenizer uses for ordinary conversation text.
+ * Measured on the host: one per digit, 0.6 per character of Korean prose, less
+ * than one per other ASCII character. The shared estimate charges Hangul three.
+ * Letters outside ASCII and Hangul syllables keep their UTF-8 byte cost. */
+function proseTokenCeiling(text: string) {
+  const other = text.replace(/[ -~가-힣]/g, '');
+  return text.length - other.length + utf8ByteLength(other);
 }
 
 /**
@@ -58,6 +68,17 @@ export function onDeviceNativeHistoryPorts(
     (await meter.count(historyPieces(context))).reduce((a, b) => a + b, 0);
   return {
     async fits(context) {
+      // A model count takes the model away from the open conversation, whose
+      // next answer then rereads everything. History that fits by known counts
+      // plus a ceiling for the rest needs no new count.
+      const pieces = historyPieces(context);
+      const known = meter.known(pieces);
+      const upper = pieces.reduce(
+        (total, { text }, index) =>
+          total + (known[index] ?? proseTokenCeiling(text)),
+        0,
+      );
+      if (upper <= local.budget) return true;
       try {
         return (await tokens(context)) <= local.budget;
       } catch {

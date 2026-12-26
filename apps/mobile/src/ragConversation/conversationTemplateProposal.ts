@@ -4,6 +4,7 @@ import {
   DEFAULT_MULTI_AGENT_BUDGET,
   generateConversationTemplatePrelude,
 } from '@orot/agent-runtime';
+import { forLiveConversation } from '../providers/liveConversation';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { RagConversationObserver } from './conversationObserver';
 import { requestsArtifactContinuation } from './artifactContinuation';
@@ -140,7 +141,11 @@ export async function proposeConversationTemplate(input: {
         };
       const request: Parameters<typeof generateConversationTemplatePrelude>[0] =
         {
-          provider: selected.provider,
+          provider: forLiveConversation(
+            selected.provider,
+            observer.retentionSession,
+            { aside: true },
+          ),
           execution: {
             operationRunId: operationRunId(),
             providerId: selected.provider.id,

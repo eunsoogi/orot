@@ -123,6 +123,7 @@ export async function generateContextualInitialReply(input: {
     system: string,
     content: string,
     tokens: number,
+    expectedReplies?: readonly string[],
   ) => {
     activeStage = stage;
     report(stage, 'started');
@@ -154,6 +155,7 @@ export async function generateContextualInitialReply(input: {
     };
     const result = await dispatchContextualOpening({
       provider: input.provider,
+      expectedReplies,
       request,
       execution,
       consent,
@@ -223,6 +225,7 @@ export async function generateContextualInitialReply(input: {
       openingReviewInstructions,
       JSON.stringify({ request: input.request, candidate }),
       64,
+      ['ALLOW', 'DENY'],
     );
     if (verdict === undefined) return;
     const allowed =

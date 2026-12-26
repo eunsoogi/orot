@@ -19,10 +19,12 @@ import type {
 } from '@orot/agent-runtime';
 import { isKnownModelCheckpointScope } from './conversationModelCheckpointScope';
 export { modelCheckpointScope } from './conversationModelCheckpointScope';
+export { liveConversationTurn } from './liveConversationTurn';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import type { DefaultPublicSearchResult } from './defaultPublicSearch';
+import type * as PublicSearch from './defaultPublicSearch';
 import { budgetAfterPublicSearch } from './defaultPublicSearch';
+import { inLiveTurn, type LiveTurn } from '../../providers/liveConversation';
 import { guardHistory } from './conversationHistoryProviderGuard';
 import { conversationStreamObservers } from './conversationStreamObservers';
 import type * as Rag from '../../ragConversation/service';
@@ -39,10 +41,10 @@ export function conversationRunWorkflow<
   execution: T,
   current: () => Promise<boolean>,
   hasHistory: boolean,
-  search: { eager: DefaultPublicSearchResult; chargeEagerSearch: boolean },
+  search: PublicSearch.PublicSearchCharge & LiveTurn,
 ) {
   return {
-    ...guardHistory(execution, current, hasHistory),
+    ...guardHistory(inLiveTurn(execution, search), current, hasHistory),
     execution: {
       ...execution.execution,
       budget: budgetAfterPublicSearch(
@@ -104,7 +106,7 @@ export function conversationRunRequest(input: {
   readonly history: Parameters<typeof admittedDialogueSummary>[0];
   readonly retention: ReturnType<typeof createConversationRetentionBridge>;
   readonly rag: Rag.RagConversationRunOptions['rag'];
-  readonly search: DefaultPublicSearchResult;
+  readonly search: PublicSearch.DefaultPublicSearchResult;
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly workflow: Rag.RagConversationRunOptions['workflow'];
 }): Rag.RagConversationRunOptions {

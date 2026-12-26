@@ -47,6 +47,15 @@ test('reviews model-authored contextual text with exact consent and no evidence 
   expect(f.run.search).not.toHaveBeenCalled();
 });
 
+test('only the review declares its closed replies, outside the request', async () => {
+  const f = fixture();
+  await generateContextualInitialReply(f.input);
+  const [opening, review] = f.run.provider.generate.mock.calls;
+  expect(opening![1]).not.toHaveProperty('expectedReplies');
+  expect(review![1]).toMatchObject({ expectedReplies: ['ALLOW', 'DENY'] });
+  expect(JSON.stringify(review![0])).not.toContain('expectedReplies');
+});
+
 test('a denied preview has no provider effect and does not throw', async () => {
   const f = fixture();
   f.authorize.mockResolvedValue('renewal_required');

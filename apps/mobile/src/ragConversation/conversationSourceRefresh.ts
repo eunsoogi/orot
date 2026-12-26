@@ -26,6 +26,8 @@ export function refreshConversationSources(input: {
 }) {
   const { snapshot, options, requests, restoration, update } = input;
   const [origin, deletedIds] = input.event ?? [];
+  // An answer read from a deleted source must not stay in a kept model context.
+  options.releaseLiveContext?.();
   for (const session of snapshot.sessions) requests.clearSteering(session.id);
   if (origin === 'healthkit') {
     for (const session of snapshot.sessions) {

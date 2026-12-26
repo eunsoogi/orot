@@ -198,6 +198,7 @@ export function createConversationSessionRemoval(input: {
     invalidate() {
       drafts.clear();
       deleting = false;
+      input.options.releaseLiveContext?.();
     },
     remove(id: number, owner?: ConversationHistoryRemoveOwner) {
       if (input.disposed()) return;
@@ -211,13 +212,12 @@ export function createConversationSessionRemoval(input: {
     },
     async confirm(expected: DeletedConversation) {
       const { retention } = input.options;
-      const snapshot = input.snapshot();
       // An alert opened for an earlier Undo entry cannot authorize the latest one.
       if (
         !retention ||
         input.disposed() ||
         deleting ||
-        snapshot.deleted !== expected ||
+        input.snapshot().deleted !== expected ||
         expected.handle === undefined
       )
         return;

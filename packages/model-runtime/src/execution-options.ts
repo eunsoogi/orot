@@ -3,12 +3,34 @@ export type NativeRequestHandoffFence = () => Promise<
   { current(): boolean; dispose(): void } | undefined
 >;
 
+export interface ConversationInvocation {
+  readonly id: string;
+  /** A small request beside the turn, such as a template choice. It has no earlier
+   * dialogue, and its reply never becomes part of the conversation. */
+  readonly aside?: true;
+  /** Optional reply fields whose value this turn's validation would always discard.
+   * An adapter may leave them out of guided output. */
+  readonly unusedReplyFields?: readonly string[];
+}
+
+export interface LiveConversationOwner {
+  /** Drop any context kept for a live conversation. Safe to call at any time. */
+  readonly releaseConversation?: () => void;
+}
+
 /** Invocation-local steering; acceptance is not proof the successor applied the input. */
 export interface LanguageModelExecutionOptions {
   readonly signal?: AbortSignal;
   readonly nativeHandoffFence?: NativeRequestHandoffFence;
   /** Host context budget for an authenticated in-process counter; never a provider prompt field. */
   readonly analysisContextWindow?: number;
+  /** The live Conversation this request belongs to. An adapter may keep that
+   * conversation's context ready between turns. Never included in the request or
+   * its identity, so a saved run replays the same complete request without it. */
+  readonly conversation?: ConversationInvocation;
+  /** The only complete replies the caller accepts, such as a review verdict. An
+   * adapter may limit guided output to them. Never included in the request. */
+  readonly expectedReplies?: readonly string[];
   /** The most output tokens this reply may produce, blanks included and reasoning
    * excluded. The runtime counts the text it receives. An adapter sends this value as
    * its provider's own limit only when that limit counts the same output, because a

@@ -212,3 +212,15 @@ test('refuses a natively overflowing request before dispatch, and defers to main
     expect(authorize).not.toHaveBeenCalled();
   }
 });
+
+test('reports counts it already has without asking the model', async () => {
+  const counter = nativeCounter();
+  const meter = new NativeContextTokenMeter(counter);
+  const [known, unknown] = nativeFixtures.map(({ text }): ContextTokenPiece => ({
+    kind: 'prompt',
+    text,
+  }));
+  await meter.count([known!]);
+  expect(meter.known([known!, unknown!])).toEqual([nativeFixtures[0].native, undefined]);
+  expect(counter.countPieces).toHaveBeenCalledTimes(1);
+});

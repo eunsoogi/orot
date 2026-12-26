@@ -16,7 +16,11 @@ import Foundation
                     guard model.supportsLocale(Locale(identifier: "ko-KR")) else { return ["status": "unsupportedLanguage"] }
                     // A capability of the selected local system model, not a measured request size.
                     if #available(iOS 26.4, macOS 26.4, *) {
-                        return ["status": "available", "contextWindowTokens": model.contextSize, "nativeContextAdmission": true]
+                        var value: [String: Any] = ["status": "available", "contextWindowTokens": model.contextSize, "nativeContextAdmission": true]
+                        if #available(iOS 27.0, macOS 27.0, *) {
+                            value["keepsConversationSession"] = true
+                        }
+                        return value
                     }
                     return ["status": "available"]
                 case let .unavailable(reason):
@@ -96,7 +100,7 @@ import Foundation
                 guard let name = profile as? String, name == "recap-transformation",
                       request["mode"] as? String == "text", request["schema"] == nil,
                       request["nativeResponseSchema"] == nil,
-                      !usesNativeTools(request), (request["toolNames"] as? [Any] ?? []).isEmpty,
+                      !AppleFoundationModelsCodec.usesNativeTools(request), (request["toolNames"] as? [Any] ?? []).isEmpty,
                       (request["nativeToolCalls"] as? [Any] ?? []).isEmpty,
                       request["nativeToolChoice"] as? String != "required"
                 else { throw appleFoundationModelsFailure("INVALID_REQUEST", "Invalid Recap transformation request.", nil) }
@@ -113,7 +117,11 @@ import Foundation
                 return ["text": text, "toolCalls": [], "finishReason": "complete"]
             }
             #if !(OROT_TESTS && targetEnvironment(simulator))
-                if usesNativeTools(request) {
+                if #available(iOS 27.0, macOS 27.0, *), let kept = request["keptAside"] as? String {
+                    return try await AppleKeptConversation.aside(request, session: kept, requestId: requestId)
+                }
+                appleModelUsedOutsideKeptConversation(request)
+                if AppleFoundationModelsCodec.usesNativeTools(request) {
                     if let admission {
                         guard pageOwner != nil, await admission(true) else { throw CancellationError() }
                     }
@@ -192,7 +200,8 @@ import Foundation
                 throw appleFoundationModelsFailure("INVALID_REQUEST", "Transformation requests cannot stream.", nil)
             }
             #if !(OROT_TESTS && targetEnvironment(simulator))
-                if usesNativeTools(request) {
+                appleModelUsedOutsideKeptConversation(request)
+                if AppleFoundationModelsCodec.usesNativeTools(request) {
                     return try await AppleNativeToolRegistry.shared.run(request, requestId: requestId, protectionEpoch: { OrotAppleProtectionEpoch() }) { generation in
                         try await AppleNativeToolSession.respond(request, generation: generation, snapshot: snapshot)
                     }
@@ -235,14 +244,6 @@ import Foundation
             let reply = try schema == nil ? ["text": finalText, "toolCalls": [], "finishReason": "complete"]
                 : AppleFoundationModelsCodec.normalize(finalText, request, requestId: requestId)
             return AppleFoundationModelsCodec.counted(reply, from: 0, to: count)
-        }
-
-        private static func usesNativeTools(_ request: [String: Any]) -> Bool {
-            // A fresh Daily stage may have drained its last tool callback.
-            // Its native protection receipt must still go through the registry.
-            request["dailyOwner"] != nil || request["dailyProtection"] != nil ||
-                !(request["nativeTools"] as? [Any] ?? []).isEmpty ||
-                !(request["nativeToolResults"] as? [Any] ?? []).isEmpty
         }
     }
 #endif

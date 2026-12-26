@@ -97,10 +97,17 @@ private final class HostServer: @unchecked Sendable {
             AppleNativeToolRegistry.shared.cancel(requestId)
             lock.lock(); let task = tasks.removeValue(forKey: requestId); lock.unlock()
             task?.cancel()
+        case "releaseKeptConversation":
+            AppleKeptConversation.slot.release()
         case "drain":
             let timeout = message["timeoutMs"] as? Double ?? 120_000
+            let countLater = message["countLater"] as? Bool ?? false
             Task { [self] in
-                await write(["id": id, "result": ["requests": HostProbe.drain(timeoutMs: timeout)]])
+                await write(["id": id, "result": ["requests": HostProbe.drain(timeoutMs: timeout, countLater: countLater)]])
+            }
+        case "countInputs":
+            Task { [self] in
+                await write(["id": id, "result": ["requests": HostProbe.countInputs()]])
             }
         case "countTokens":
             // The app may pack several requests concurrently. Keep each promise's

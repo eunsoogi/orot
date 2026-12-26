@@ -114,7 +114,15 @@ export function createConversationSessionReadPorts(input: {
       historyHasMore: history.hasMore,
       historyUnlisted: history.unlisted,
     },
-    listed: { ...listed, refreshTitles: () => refreshTitles() },
+    listed: {
+      ...listed,
+      refreshTitles: () => refreshTitles(),
+      /** Another conversation opens, so the model context of the last one ends. */
+      open(id: number) {
+        options.releaseLiveContext?.();
+        listed.open(id);
+      },
+    },
     retrySave,
   };
 }

@@ -214,13 +214,17 @@ describe.each(['Claude', 'Gemini', 'ChatGPT'] as const)(
 );
 
 describe('on-device history', () => {
-  it.each(['Apple Intelligence', 'Private Cloud Compute'] as const)(
-    '%s keeps its earlier single history layout',
-    async route => {
+  // The kept Apple Intelligence session needs history that a turn only appends to.
+  it.each([
+    ['Apple Intelligence', 'the append-only', true],
+    ['Private Cloud Compute', 'its earlier single', false],
+  ] as const)(
+    '%s uses %s history layout',
+    async (route, _layout, appendOnly) => {
       const wires = await turn(route, exchanges[2][0], context(2));
       const sent = JSON.stringify(wires);
       expect(sent).toContain(exchanges[1][1]);
-      expect(sent).not.toContain('historyLayout');
+      expect(sent.includes('historyLayout')).toBe(appendOnly);
       expect(sent).not.toContain('cache_control');
     },
   );

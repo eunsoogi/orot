@@ -67,6 +67,11 @@ export class NativeContextTokenMeter {
     return Promise.all(keys.map((key) => this.read(key) ?? this.pending.get(key)!));
   }
 
+  /** Counts already known, without asking the model. */
+  known(pieces: readonly ContextTokenPiece[]): (number | undefined)[] {
+    return pieces.map((piece) => this.read(pieceKey(piece)));
+  }
+
   /** The same sum of prompt, instructions, tools and schema as the send-time check. */
   async requestTokens(request: LanguageModelRequest): Promise<number> {
     const counts = await this.count(this.counter.requestPieces(request));

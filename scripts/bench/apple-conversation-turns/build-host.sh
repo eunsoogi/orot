@@ -13,6 +13,8 @@ xcrun swiftc -parse-as-library -emit-module -emit-library -static -module-name R
 xcrun swiftc -O -parse-as-library -module-name AppleConversationTurnHost -I "$out" -L "$out" -lReact \
   "$bridge/AppleFoundationModelsSession.swift" \
   "$bridge/AppleNativeToolSession.swift" \
+  "$bridge/AppleKeptConversation.swift" \
+  "$bridge/AppleKeptSessionSlot.swift" \
   "$bridge/AppleNativeToolGeneration.swift" \
   "$bridge/AppleNativeToolRegistry.swift" \
   "$bridge/AppleNativeToolTrace.swift" \
