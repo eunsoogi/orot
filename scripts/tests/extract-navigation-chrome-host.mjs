@@ -21,10 +21,22 @@ const [, compact] = split(read('Navigation/NavigationGlassSurfacePresentation.sw
 assert.ok(button.includes('enum NavigationGlassButton {'));
 assert.ok(bar.includes('final class NavigationRootGlassBar: UIVisualEffectView {'));
 assert.ok(!tab.includes(material.trim()), 'Compact material must have one shipping owner');
+const pagerSource = read('Navigation/NavigationShortRailScrollView.swift');
+const [pager] = split(
+  pagerSource,
+  '\n/// Reports actual mounted portal outcomes once per current request.',
+);
+assert.ok(pager.startsWith('import React\nimport UIKit\n'));
+assert.ok(pager.includes('final class NavigationShortRailScrollView: UIScrollView'));
+assert.ok(
+  !pager.includes('RCTDirectEventBlock'),
+  'Pager must remain independent of the React mount reporter',
+);
 
 const output = process.argv[2];
 writeFileSync(`${output}/NavigationGlassButton.swift`, button);
 writeFileSync(`${output}/NavigationRootGlassBar.swift`, bar);
+writeFileSync(`${output}/NavigationShortRailScrollView.swift`, pager.replace('import React\n', ''));
 writeFileSync(
   `${output}/NavigationRootTabContent.swift`,
   `import UIKit\n${content}${tab}${material}${compact}`,
