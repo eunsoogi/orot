@@ -52,14 +52,24 @@ function retire(current: Reader) {
   return closed;
 }
 
+const companions = new Set<() => Promise<void>>();
+/** Adds another kept read-only connection to every close of this one. `close`
+ * follows the same rules as `closeScreenReader`. */
+export function closeWithScreenReader(close: () => Promise<void>) {
+  companions.add(close);
+}
+
 /** Closes the reader after its running reads end, including a reader that is
  * already closing; a close without a native receipt rejects. A later read
  * reopens it. */
 export async function closeScreenReader() {
   if (reader) retire(reader).catch(() => undefined);
-  const pending = [...closing];
+  const pending = [...closing, ...[...companions].map(close => close())];
   await Promise.all(pending);
 }
+
+/** True while no kept connection may be opened. */
+export const screenReadsSuspended = () => suspended > 0;
 
 /**
  * Data clear, restore, backup and database close run `work` with the reader

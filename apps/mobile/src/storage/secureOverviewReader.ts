@@ -2,6 +2,7 @@ import { bindOverviewComparisonOwner } from '../routes/overview/overviewComparis
 import { createSecureOverviewComparisonSourceRead } from './secureOverviewComparisonSourceRead';
 import { readOverviewStepsClockFacet } from '../routes/overview/readOverviewStepsClockFacet';
 import { createSecureOverviewChartReads } from './secureOverviewChartReads';
+import { createSecureOverviewEvidenceReads } from './secureOverviewEvidenceReads';
 import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import {
   isOverviewKeychainTemporarilyLocked,
@@ -10,17 +11,14 @@ import {
 import { projectOverviewDisplaySteps } from '../routes/overview/overviewDisplaySteps';
 import type { OverviewStepReadPlan } from '../routes/overview/overviewStepReadPlan';
 import type { OverviewProjectionPublication } from './overviewReadContinuity';
-import { readSelectedOverviewWorkoutDurationEvidence } from '../routes/overview/selectedOverviewWorkoutDurationEvidence';
-import { readSelectedOverviewBodyMass } from '../routes/overview/selectedOverviewBodyMass';
-import { readSelectedOverviewStepChange } from '../routes/overview/selectedOverviewStepChange';
-import { readSelectedOverviewStepEvidence } from '../routes/overview/selectedOverviewStepEvidence';
-import { readSelectedOverviewHeartRate } from '../routes/overview/selectedOverviewHeartRate';
+import type { OverviewReadScope } from './secureOverviewSelectedChartRead';
 import { AppState, Platform } from 'react-native';
 import { isSQLCipher, type DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
 import { openProtectedOverviewReader } from './openProtectedOverviewReader';
 import { awaitInitialProtectedForeground } from './nativeProtectedData';
 import type { OverviewReadOutcome } from '../routes/overview/independentOverviewSnapshot';
+import { readForOverviewAnswer } from './overviewAnswerReads';
 import {
   protectedOverviewUnavailable,
   readSecureOverviewProjection,
@@ -44,7 +42,7 @@ export function createSecureOverviewReader(
     onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
     reborrow?: OpenOverviewReborrow,
     retryInitialContention = false,
-    scope?: { beforeRead?: (owner: DB) => void; current?: () => boolean },
+    scope?: OverviewReadScope,
   ): Promise<OverviewReadOutcome> => {
     if (signal.aborted || scope?.current?.() === false) return 'discarded';
     if (Platform.OS !== 'ios') return 'unavailable';
@@ -91,24 +89,31 @@ export function createSecureOverviewReader(
     }
     if (!encryptionKey || !ownerIsCurrent() || signal.aborted)
       return 'discarded';
-    return readSecureOverviewProjection({
+    const source = {
       owner,
       ownerIsCurrent,
       open: () =>
         openProtectedOverviewReader(name, encryptionKey, protectedChart),
-      project: async tx => {
-        // The stored finding survives ordinary tab/phase changes; only its
-        // canonical database owner can grant a later source read.
-        bindOverviewComparisonOwner(tx, () => currentWriter() === owner);
-        return project(tx);
-      },
-      signal,
-      publish,
-      protectedChart,
-      retryInitialContention,
-      onInitialProtectionDenied,
-      reborrow,
-    });
+    };
+    return readForOverviewAnswer(scope?.answer, source, open =>
+      readSecureOverviewProjection({
+        owner,
+        ownerIsCurrent,
+        open,
+        project: async tx => {
+          // The stored finding survives ordinary tab/phase changes; only its
+          // canonical database owner can grant a later source read.
+          bindOverviewComparisonOwner(tx, () => currentWriter() === owner);
+          return project(tx);
+        },
+        signal,
+        publish,
+        protectedChart,
+        retryInitialContention,
+        onInitialProtectionDenied,
+        reborrow,
+      }),
+    );
   };
   const {
     chart,
@@ -116,20 +121,7 @@ export function createSecureOverviewReader(
     readBodyMassDisplay,
     readWorkoutsDisplay,
     readBloodPressureDisplay,
-    readSleepEpisode,
   } = createSecureOverviewChartReads(run);
-  const readSteps = (
-    now: Date,
-    signal: AbortSignal,
-    publish: (
-      value: Awaited<ReturnType<typeof readSelectedOverviewStepEvidence>>,
-    ) => void,
-  ) =>
-    run(
-      tx => readSelectedOverviewStepEvidence(tx, now, signal),
-      signal,
-      publish,
-    );
   const readDisplaySteps = (
     plan: OverviewStepReadPlan,
     signal: AbortSignal,
@@ -137,19 +129,6 @@ export function createSecureOverviewReader(
       Awaited<ReturnType<typeof projectOverviewDisplaySteps>>
     >,
   ) => run(tx => projectOverviewDisplaySteps(tx, plan), signal, publish, true);
-  const readStepChange = (
-    now: Date,
-    signal: AbortSignal,
-    publish: (
-      value: Awaited<ReturnType<typeof readSelectedOverviewStepChange>>,
-    ) => void,
-    metric?: Parameters<typeof readSelectedOverviewStepChange>[3],
-  ) =>
-    run(
-      tx => readSelectedOverviewStepChange(tx, now, signal, metric),
-      signal,
-      publish,
-    );
   const readStepsClockDisplay = (
     now: Date,
     signal: AbortSignal,
@@ -177,56 +156,16 @@ export function createSecureOverviewReader(
       false,
       { current },
     );
-  const readBodyMass = (
-    now: Date,
-    signal: AbortSignal,
-    publish: (
-      value: Awaited<ReturnType<typeof readSelectedOverviewBodyMass>>,
-    ) => void,
-  ) =>
-    run(tx => readSelectedOverviewBodyMass(tx, now, signal), signal, publish);
-  const readWorkoutDuration = (
-    now: Date,
-    signal: AbortSignal,
-    publish: (
-      value: Awaited<
-        ReturnType<typeof readSelectedOverviewWorkoutDurationEvidence>
-      >,
-    ) => void,
-  ) =>
-    run(
-      tx => readSelectedOverviewWorkoutDurationEvidence(tx, now, signal),
-      signal,
-      publish,
-    );
-  const readHeartRate = (
-    now: Date,
-    signal: AbortSignal,
-    publish: (
-      value: Awaited<ReturnType<typeof readSelectedOverviewHeartRate>>,
-    ) => void,
-    category?: Parameters<typeof readSelectedOverviewHeartRate>[3],
-  ) =>
-    run(
-      tx => readSelectedOverviewHeartRate(tx, now, signal, category),
-      signal,
-      publish,
-    );
   return Object.assign(chart('ordinary'), {
     readComparisonSource: createSecureOverviewComparisonSourceRead(run),
     readInitial: chart('initial'),
     readCommitted: chart('committed'),
-    readHeartRate,
-    readSleepEpisode,
+    ...createSecureOverviewEvidenceReads(run),
     readSleepDisplay,
     readBodyMassDisplay,
     readWorkoutsDisplay,
     readStepsClockDisplay,
     readBloodPressureDisplay,
-    readWorkoutDuration,
-    readBodyMass,
-    readSteps,
     readDisplaySteps,
-    readStepChange,
   });
 }
