@@ -224,6 +224,7 @@ test.each([
         expect(unavailable).toHaveTextContent(
           t('ragConversation.conversation.savedVisitQuestionsUnavailable'),
         );
+        expect(screen.queryByTestId('archived-visit-read-only')).toBeNull();
         expect(open).toHaveBeenCalledTimes(1);
         await move('inactive');
         await move('active');

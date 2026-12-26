@@ -10,6 +10,7 @@ export function archivedVisitContent(
   artifact: Parameters<typeof readVisitQuestionGeneration>[0],
 ) {
   return {
+    appointmentId: visit.appointmentId,
     questions: visit.candidates.map(question => ({
       id: question.identity!.id,
       questionText: question.questionText,
