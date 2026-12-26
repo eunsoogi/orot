@@ -1,6 +1,11 @@
 import { createPublicWebEvidence } from '../../../aiFeatures/integration/publicWebEvidence';
 import { publicEvidenceFixture } from '../../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
-import { parsePublicWebQuery } from '../../../agent/execution/publicWebQuery';
+import {
+  query,
+  citation,
+  searchReply,
+  citedReply,
+} from '../testSupport/syntheticAnthropicSearchFixture';
 import { canDiscloseDirectPhoto } from '../../../agent/execution/directPhotoConsentScope';
 import {
   setupPhotoSend,
@@ -171,25 +176,6 @@ describe.each(['anthropic-api', 'gemini-api'] as const)(
   },
 );
 
-const query = String(parsePublicWebQuery({ topics: ['sleep'] })!.query);
-const citation = { url: 'https://example.org/source', title: 'Source' };
-const searchReply = {
-  type: 'message',
-  stop_reason: 'end_turn',
-  usage: { server_tool_use: { web_search_requests: 1 } },
-  content: [
-    {
-      type: 'web_search_tool_result',
-      content: [{ type: 'web_search_result', ...citation }],
-    },
-    {
-      type: 'text',
-      text: 'answer',
-      citations: [{ type: 'web_search_result_location', ...citation }],
-    },
-  ],
-};
-const citedReply = { status: 200, json: searchReply };
 it('accepts only controlled public topics and returns links without search history', async () => {
   const { provider, http, requestKey } = fixture('anthropic-api', citedReply);
   const search = provider.searchPublicWeb!;

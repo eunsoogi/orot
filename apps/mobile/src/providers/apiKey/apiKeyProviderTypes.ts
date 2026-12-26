@@ -11,6 +11,12 @@ import type { ModelCatalogResponseSignals } from '../modelCatalogResponseSignals
 
 /** Vendor API identifiers handled by the shared API-key provider. Each identifier is also
  * the persisted `providerId`, so it must never change once shipped. */
+/** Non-secret provider-attested account route, stored with the same credential epoch. */
+export type AnthropicWorkspaceScope = Readonly<{
+  organizationId: string;
+  workspaceId: string;
+}>;
+
 export type ApiKeyProviderId = 'anthropic-api' | 'gemini-api';
 
 /** One HTTP exchange. Credentials live only in `headers`, never in the URL or body,
@@ -26,6 +32,11 @@ export interface ApiHttpResponse {
   readonly status: number;
   /** Parsed JSON body, or `undefined` when the body was not valid JSON. */
   readonly json: unknown;
+  /** Only the dedicated authenticated Anthropic metadata read may expose these scope IDs. */
+  readonly accountIdentity?: {
+    readonly organizationId?: string;
+    readonly workspaceId?: string;
+  };
   /** Present only for a complete-inventory transport, never ordinary sends. */
   readonly catalogPageSignals?: ModelCatalogResponseSignals;
 }

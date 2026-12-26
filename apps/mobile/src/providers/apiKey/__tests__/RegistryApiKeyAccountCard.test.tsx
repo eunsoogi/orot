@@ -183,17 +183,20 @@ it('opens each vendor key page from the registry', async () => {
 it('explains an organization-scoped Claude key and preserves a working key', async () => {
   const store = createApiKeyCredentialStore(anthropic!);
   await store.saveKey('synthetic-saved');
-  const http = syntheticApiHttp({
-    status: 400,
-    json: {
-      type: 'error',
-      error: {
-        type: 'invalid_request_error',
-        message:
-          'This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header. Synthetic vendor detail.',
+  const http = syntheticApiHttp(
+    {
+      status: 400,
+      json: {
+        type: 'error',
+        error: {
+          type: 'invalid_request_error',
+          message:
+            'This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header. Synthetic vendor detail.',
+        },
       },
     },
-  });
+    { status: 403, json: {} },
+  );
   const view = await render(
     <RegistryApiKeyAccountCard store={store} transport={http.transport} />,
   );

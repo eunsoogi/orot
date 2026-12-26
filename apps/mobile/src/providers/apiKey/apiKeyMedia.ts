@@ -147,16 +147,20 @@ export function apiPublicSearch(
     providerFailure(providerErrorFor(kind, descriptor.displayName));
   return async ({ query }, { signal } = {}) => {
     if (!isControlledPublicWebQuery(query)) return fail('invalid-request');
+    // A credential replacement retires both a pending key lookup and its result,
+    // even when the public query itself contains no private record text.
+    const current = () =>
+      !signal?.aborted && options.credentialCurrent?.() !== false;
     try {
-      if (signal?.aborted) return fail('cancelled');
+      if (!current()) return fail('cancelled');
       const key = await requestKey();
-      if (signal?.aborted) return fail('cancelled');
+      if (!current()) return fail('cancelled');
       if (!key) return fail('invalid-key');
       const response = await transport(
         wire.request(key, modelId, query),
         signal,
       );
-      if (signal?.aborted) return fail('cancelled');
+      if (!current()) return fail('cancelled');
       if (response.status < 200 || response.status >= 300) {
         const kind = descriptor.wire.classifyFailure(
           response.status,
@@ -174,7 +178,7 @@ export function apiPublicSearch(
       }
       return wire.parse(response.json);
     } catch (error) {
-      return fail(signal?.aborted ? 'cancelled' : connectionErrorKind(error));
+      return fail(!current() ? 'cancelled' : connectionErrorKind(error));
     }
   };
 }
