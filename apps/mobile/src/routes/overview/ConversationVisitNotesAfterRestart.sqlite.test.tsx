@@ -9,6 +9,7 @@ import {
   expectLinesInOrder,
   mealNotice,
   photoNotice,
+  shownTimes,
 } from '../../agent/visitQuestions/testSupport/notedVisitQuestionFixture';
 import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { evidenceCaveatCopy } from '../../nextVisitQuestions/copy';
@@ -110,18 +111,18 @@ const afterRestart = (
   });
 
 test.each(visitModelKinds)(
-  'shows the document mark, the notices and the caveat below the questions: %s',
+  'shows the document mark and the caveat on the card, and each notice once in the message: %s',
   async model => {
     const expectShownThroughout = watchAppSwitches();
     await afterRestart(model, async ({ emit }) => {
-      const lines = [
-        generated,
-        documentNotice,
-        photoNotice,
-        mealNotice,
-        caveat,
-      ];
+      const lines = [generated, documentNotice, caveat];
       expectLinesInOrder(lines);
+      // The answer text above the card already holds both notices.
+      const tree = JSON.stringify(screen.toJSON());
+      for (const notice of [photoNotice, mealNotice]) {
+        expect(shownTimes(notice)).toBe(1);
+        expect(tree.indexOf(notice)).toBeLessThan(tree.indexOf(generated));
+      }
       expect(
         screen.queryByTestId('next-visit-caveat-truncated_results'),
       ).toBeNull();
@@ -130,6 +131,21 @@ test.each(visitModelKinds)(
     });
   },
 );
+
+test('shows a notice on the card that the answer text does not hold', async () => {
+  const otherNotice = '합성 사진 2장을 반영하지 못했어요.';
+  mockOtherVersion = {
+    visitQuestionGeneration: {
+      version: 1,
+      caveats: ['incomplete_coverage'],
+      notices: [photoNotice, otherNotice],
+    },
+  };
+  await afterRestart('account', async () => {
+    expectLinesInOrder([generated, documentNotice, otherNotice, caveat]);
+    expect(shownTimes(otherNotice)).toBe(1);
+  });
+});
 
 test.each([
   ['made before the notes were stored', {}],

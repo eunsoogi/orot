@@ -5,6 +5,7 @@ import { SavedVisitQuestionNotes } from '../generatedReports/SavedVisitQuestionN
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { QuestionCard } from '../nextVisitQuestions/QuestionCard';
+import { noticesBelowAnswer } from '../nextVisitQuestions/questionListNotes';
 import { storedQuestionNotes } from '../nextVisitQuestions/storedQuestionNotes';
 import { VisitQuestionTemplate } from '../nextVisitQuestions/VisitQuestionTemplate';
 import type { NextVisitQuestionsTheme } from '../nextVisitQuestions/types';
@@ -182,6 +183,10 @@ export function ArchivedConversationVisitQuestions({
           <SavedVisitQuestionNotes
             notes={storedQuestionNotes({
               ...display.notes,
+              localNotices: noticesBelowAnswer(
+                display.notes.localNotices,
+                message.content,
+              ),
               questions: display.questions.map(({ undatedDocumentIds }) => ({
                 citations: [],
                 undatedDocumentIds,

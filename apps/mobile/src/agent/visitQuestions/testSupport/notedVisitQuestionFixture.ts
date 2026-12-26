@@ -82,6 +82,10 @@ export function putNotedVisitQuestion(
   );
 }
 
+/** How often the mounted tree holds a line, also inside a longer text. */
+export const shownTimes = (line: string) =>
+  JSON.stringify(screen.toJSON()).split(line).length - 1;
+
 /** Each line is one visible text element of its own, and the tree, which is
  * the order VoiceOver follows, holds the given lines in the given order. */
 export function expectLinesInOrder(lines: readonly string[]) {
