@@ -2,8 +2,15 @@ name: OAuth execution
 on:
   workflow_call:
     inputs:
+      artifact_name: { required: true, type: string }
       archive_digest: { required: true, type: string }
       manifest_digest: { required: true, type: string }
+    outputs:
+      # The receipt names the attempt that built the products, not the one that ran them.
+      products_artifact:
+        value: ${{ inputs.artifact_name }}
+      receipt_artifact:
+        value: ${{ jobs.execution.outputs.receipt_artifact }}
 permissions: { contents: read }
 env:
   CI: 'true'
@@ -15,6 +22,8 @@ jobs:
     name: OAuth
     runs-on: xcode-27
     timeout-minutes: 15
+    outputs:
+      receipt_artifact: ios-oauth-execution-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
@@ -23,12 +32,13 @@ jobs:
         with: { log_directory: artifacts/ios-oauth }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with: { node-version-file: .nvmrc }
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: ./.github/actions/ios-run-artifact
         with:
-          name: ios-oauth-products-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ inputs.artifact_name }}
           path: artifacts/ios-oauth/products
       - name: Verify products and execute every discovered XCTest without compilation
         env:
+          OROT_OAUTH_PRODUCT_ARTIFACT: ${{ inputs.artifact_name }}
           ARCHIVE_DIGEST: ${{ inputs.archive_digest }}
           MANIFEST_DIGEST: ${{ inputs.manifest_digest }}
         run: scripts/ci/run-command.sh oauth-test-execution artifacts/ios-oauth/execution.log -- node scripts/ci/oauth-test-products.mjs execute artifacts/ios-oauth/products "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST"

@@ -44,7 +44,15 @@ export function verifyProductionBuildReceipt(receipt, env) {
     !/^[a-f0-9]{64}$/.test(receipt.appArtifacts?.infoPlistSha256 ?? '')
   )
     throw new Error('Production receipt lacks inspected app artifacts');
-  verifyProductionDefaults(receipt.defaultsEvidence, env, { inputDigest: receipt.inputDigest });
+  // The defaults may come from an earlier attempt. The producer compared that attempt before writing.
+  const defaultsAttempt = receipt.defaultsEvidence?.context?.attempt;
+  verifyProductionDefaults(
+    receipt.defaultsEvidence,
+    Number(defaultsAttempt) <= Number(receipt.attempt)
+      ? { ...env, GITHUB_RUN_ATTEMPT: defaultsAttempt }
+      : env,
+    { inputDigest: receipt.inputDigest },
+  );
   return receipt;
 }
 
@@ -57,7 +65,8 @@ export function verifyProductionReceipt(receipt, env, selection) {
     throw new Error('Production validation requires an explicit OAuth selection');
 
   verifyProductionBuildReceipt(receipt, env);
-  if (selection.oauthRequired) verifyOAuthReceipt(selection.oauthReceipt, env);
+  if (selection.oauthRequired)
+    verifyOAuthReceipt(selection.oauthReceipt, selection.oauthEnv ?? env);
   else if (selection.oauthReceipt !== undefined)
     throw new Error('Unexpected OAuth execution receipt for a non-OAuth selection');
 
