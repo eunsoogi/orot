@@ -1,5 +1,10 @@
 import type { SqlExecutor } from '@orot/storage';
 import { preserveAuthoredVisitAnswers } from './preserveAuthoredVisitAnswers';
+import { followReducedAnswers } from './savedVisitQuestionRevisions';
+import {
+  DELETED_VISIT_QUESTIONS,
+  ensureVisitQuestionDeletions,
+} from './visitQuestionsTakenOut';
 
 /** Delete the revalidated selection and its copies without losing authored answers. */
 export async function deletePreparedVisitQuestions(
@@ -17,13 +22,11 @@ export async function deletePreparedVisitQuestions(
 /** Keep only opaque IDs. An older open review cannot save these candidates
  * again after the deletion commits, even when it still holds the draft. */
 export async function setupDeletedGeneratedVisitQuestions(tx: SqlExecutor) {
-  await tx.execute(`CREATE TABLE IF NOT EXISTS deleted_generated_visit_questions (
-    id TEXT PRIMARY KEY NOT NULL
-  )`);
+  await ensureVisitQuestionDeletions(tx);
   for (const event of ['INSERT', 'UPDATE OF id'] as const)
     await tx.execute(`CREATE TRIGGER IF NOT EXISTS deleted_generated_visit_question_${event === 'INSERT' ? 'insert' : 'update'}
       BEFORE ${event} ON visit_questions
-      WHEN EXISTS (SELECT 1 FROM deleted_generated_visit_questions WHERE id=NEW.id)
+      WHEN EXISTS (SELECT 1 FROM ${DELETED_VISIT_QUESTIONS} WHERE id=NEW.id)
       BEGIN SELECT RAISE(ABORT, 'Deleted generated question cannot be restored.'); END`);
 }
 
@@ -35,10 +38,9 @@ async function deleteSelection(
   const ids = JSON.stringify(questionIds);
   const selected = 'SELECT value FROM json_each(?)';
   await setupDeletedGeneratedVisitQuestions(tx);
-  await tx.execute(
-    `INSERT INTO deleted_generated_visit_questions(id) ${selected}`,
-    [ids],
-  );
+  await tx.execute(`INSERT INTO ${DELETED_VISIT_QUESTIONS}(id) ${selected}`, [
+    ids,
+  ]);
   const result = await tx.execute(
     `DELETE FROM visit_questions WHERE id IN (${selected})
       AND CASE WHEN json_valid(payload_json)
@@ -65,15 +67,27 @@ async function deleteSelection(
       [appointmentId, ids, ids],
     );
     // A single draft can include unsaved candidates. Erase only the archived
-    // copies we own and let the existing mutation fence retire the old render.
+    // copies we own, and the short opening that a model wrote before them: it
+    // can repeat one of them. The answer stays with the other questions (see
+    // visitQuestionsTakenOut).
+    const affected = `${draft}
+          AND EXISTS (SELECT 1 FROM ${candidates} c WHERE ${matches})`;
+    // The request of the answer keeps a copy of that opening.
     await tx.execute(
-      `UPDATE conversation_artifacts
-        SET result_json=json_set(result_json,'$.visitQuestions.candidates',
+      `UPDATE conversation_requests SET reviewed_opening_json = NULL
+        WHERE reviewed_opening_json IS NOT NULL
+          AND id IN (SELECT id FROM conversation_artifacts WHERE ${affected})`,
+      [appointmentId, ids],
+    );
+    await followReducedAnswers(tx, affected, [appointmentId, ids], () =>
+      tx.execute(
+        `UPDATE conversation_artifacts
+        SET result_json=json_remove(json_set(result_json,'$.visitQuestions.candidates',
           json((SELECT json_group_array(json(c.value))
-            FROM ${candidates} c WHERE NOT ${matches})))
-        WHERE ${draft}
-          AND EXISTS (SELECT 1 FROM ${candidates} c WHERE ${matches})`,
-      [ids, appointmentId, ids],
+            FROM ${candidates} c WHERE NOT ${matches}))),'$.initialResponse')
+        WHERE ${affected}`,
+        [ids, appointmentId, ids],
+      ),
     );
   }
   return true;

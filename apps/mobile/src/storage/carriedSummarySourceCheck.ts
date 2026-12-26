@@ -19,7 +19,14 @@ export async function carriedSourceUnchanged(
     );
     return rows.length > 0;
   }
-  if (source.kind === 'turn') return !!(await readCarriedTurn(tx, source.id));
+  if (source.kind === 'turn') {
+    // The person can delete some of its prepared questions while the request
+    // runs. The turn stays, but the request still holds their text.
+    const turn = await readCarriedTurn(tx, source.id);
+    return (
+      !!turn && carriedRevision.turn(turn.visitQuestions) === source.revision
+    );
+  }
   if (source.kind === 'call')
     return (await readCarriedCall(tx, source.id))?.call === source.revision;
   if (source.kind === 'recap') {
