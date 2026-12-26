@@ -13,7 +13,11 @@ import {
 } from './ios-test-cohort-execution.mjs';
 import { readIosTestObservations } from './ios-test-results.mjs';
 import { nameDeadlineStop, readDeadlineStop } from './ios-deadline-stop.mjs';
-import { nameSimulatorStop, readSimulatorStop } from './ios-simulator-stop-record.mjs';
+import {
+  clearSimulatorStop,
+  nameSimulatorStop,
+  readSimulatorStop,
+} from './ios-simulator-stop-record.mjs';
 import { remainingStageMs } from './ios-job-stages.mjs';
 
 const [cohort, runFile, ownerFile, output] = process.argv.slice(2);
@@ -184,6 +188,7 @@ const executeTask = async (task) => {
   return observations;
 };
 const report = await executeIosTestCohortTasks(tasks, async (task) => {
+  clearSimulatorStop();
   try {
     return await executeTask(task);
   } catch (error) {

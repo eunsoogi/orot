@@ -9,8 +9,8 @@ case "${1:-}" in
     exit 2
     ;;
 esac
-[[ $# == 1 && "${GITHUB_ACTIONS:-false}" == true ]] || {
-  printf 'Runtime provisioning is restricted to the ephemeral CI runner.\n' >&2
+[[ $# == 1 && "${GITHUB_ACTIONS:-false}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || {
+  printf 'Runtime provisioning is restricted to a GitHub-hosted runner.\n' >&2
   exit 2
 }
 

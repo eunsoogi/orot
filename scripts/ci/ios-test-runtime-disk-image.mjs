@@ -9,8 +9,16 @@ import { matchingRuntimeImages } from './ios-simulator-runtime-mount.mjs';
 import { iosTestConfig } from './ios-test-config.mjs';
 
 const REMOVAL_ATTEMPTS = 30;
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** These commands remove a runtime for every Simulator of the Mac, so only a disposable GitHub Mac may run them. */
+function requireDisposableRunner(env = process.env) {
+  if (env.GITHUB_ACTIONS !== 'true' || env.RUNNER_ENVIRONMENT !== 'github-hosted')
+    throw new Error('Runtime registration is restricted to a GitHub-hosted runner');
+}
 
 function simctlRuntime(...args) {
+  requireDisposableRunner();
   return execFileSync('xcrun', ['simctl', 'runtime', ...args], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -26,10 +34,14 @@ export async function registerRuntimeDiskImage(
   config,
   { run = simctlRuntime, exists = existsSync, wait = () => delay(10_000) } = {},
 ) {
+  if (!config?.runtime || !config.runtimeBuild)
+    throw new Error('Runtime registration requires one pinned runtime build');
   const registrations = () => matchingRuntimeImages(JSON.parse(run('list', '-j')), config);
   const assets = new Set();
   for (let attempt = 1; ; attempt++) {
     let current = registrations();
+    if (current.some(({ identifier }) => !uuid.test(identifier ?? '')))
+      throw new Error('A runtime registration has no exact identifier');
     for (const { path } of current) if (path) assets.add(path);
     for (const { identifier } of current) {
       try {
@@ -54,7 +66,7 @@ export async function registerRuntimeDiskImage(
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.env.GITHUB_ACTIONS !== 'true' || !process.argv[2])
-    throw new Error('Usage on the ephemeral CI runner: ios-test-runtime-disk-image.mjs <image>');
+  requireDisposableRunner();
+  if (!process.argv[2]) throw new Error('Usage: ios-test-runtime-disk-image.mjs <image>');
   await registerRuntimeDiskImage(resolve(process.argv[2]), iosTestConfig('speech'));
 }
