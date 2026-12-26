@@ -1,15 +1,11 @@
 import { act, waitFor } from '@testing-library/react-native';
-import { DeviceEventEmitter, Platform } from 'react-native';
-import { installNativeModule } from '../../../test-support/installNativeModule';
+import { DeviceEventEmitter } from 'react-native';
 import { widestLiveCommonPolicy } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import { liveCommonConversationRun } from '../liveCommonConversationRun';
 import { liveCommonConversationStartup } from '../liveCommonConversationStartup';
 import { liveCommonCatalog } from '../liveConversationReadCatalog';
-import {
-  emitFakeLiveCommonBatch,
-  fakeLiveCommonNative,
-  witness,
-} from './fakeLiveCommonNative';
+import { emitFakeLiveCommonBatch, witness } from './fakeLiveCommonNative';
+import { installFakeLiveNative } from './installFakeLiveNative';
 
 export type LookupAnswer = {
   readonly items: readonly { readonly content: string }[];
@@ -21,18 +17,11 @@ export type LookupAnswer = {
  * request and gives what the voice model receives; it fails when the call
  * sends nothing. Import `mockLookupCallOwners` first. */
 export async function openLookupCall() {
-  const bridge = fakeLiveCommonNative();
+  const { bridge, begin, remove } = installFakeLiveNative();
   bridge.readLiveCommonConversationToolsWitness.mockResolvedValue({
     ...witness,
     policy: widestLiveCommonPolicy,
   });
-  let challenge = '';
-  bridge.isLiveCommonConversationToolCurrent.mockImplementation(
-    (_call, _session, _delegation, _response, id) => id === challenge,
-  );
-  const priorPlatform = Object.getOwnPropertyDescriptor(Platform, 'OS')!;
-  const removeBridge = installNativeModule('VoiceRealtimeModule', bridge);
-  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
   const startup = liveCommonConversationStartup();
   const live = () => true;
   const call = liveCommonConversationRun(() => startup.port(), live);
@@ -67,7 +56,7 @@ export async function openLookupCall() {
     async receive(name: string, args: string): Promise<string> {
       const settle = bridge.settleLiveCommonConversationResult;
       const before = settle.mock.calls.length;
-      challenge = `challenge-${++turn}`;
+      const challenge = begin(`challenge-${++turn}`);
       await act(async () => {
         emitFakeLiveCommonBatch(
           callId,
@@ -93,8 +82,7 @@ export async function openLookupCall() {
     close() {
       call.retire();
       startup.retire();
-      removeBridge();
-      Object.defineProperty(Platform, 'OS', priorPlatform);
+      remove();
     },
   };
 }
