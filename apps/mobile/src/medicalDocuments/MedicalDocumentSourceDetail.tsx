@@ -1,5 +1,7 @@
 import { MedicalDocumentDeleteAction } from './MedicalDocumentDeleteAction';
 import type { EvidenceSpan } from '@orot/domain';
+import { isDeletionStopped } from '../storage/stoppedSourceDeletions';
+import { locatorText, reviewStateText } from './medicalDocumentSourceText';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatDateTime, t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
@@ -47,6 +49,8 @@ export function MedicalDocumentSourceView({
   const hasSharedBack = useNavigationBackAction(
     usesStackBack ? undefined : onBack,
   );
+  // Only its title and a new deletion are offered until the deletion is done.
+  const stopped = isDeletionStopped(document);
   return (
     <AdaptiveColumns
       primary={
@@ -70,12 +74,14 @@ export function MedicalDocumentSourceView({
             <PageHeading testID="medical-document-source-title">
               {document.title ?? t('medicalDocument.source.untitled')}
             </PageHeading>
-            <Text
-              style={styles.detailStatus}
-              testID="medical-document-source-review-state"
-            >
-              {reviewStateText(document.reviewState.status)}
-            </Text>
+            {stopped ? null : (
+              <Text
+                style={styles.detailStatus}
+                testID="medical-document-source-review-state"
+              >
+                {reviewStateText(document.reviewState.status)}
+              </Text>
+            )}
             <Text
               style={styles.ingestedAt}
               testID="medical-document-source-imported-at"
@@ -84,25 +90,26 @@ export function MedicalDocumentSourceView({
                 date: formatDateTime(new Date(document.ingestedAt)),
               })}
             </Text>
-            {setExamDate ? (
+            {stopped || !setExamDate ? null : (
               <MedicalDocumentExamDateControl
                 key={document.id}
                 sourceId={document.id}
                 effectiveAt={document.effectiveAt}
                 setExamDate={setExamDate}
               />
-            ) : null}
+            )}
           </View>
           {onDeleted && onDeletionBusyChange ? (
             <MedicalDocumentDeleteAction
               key={document.id}
               sourceId={document.id}
+              stopped={stopped}
               onDeleted={onDeleted}
               onCommitted={onDeletionCommitted}
               onBusyChange={onDeletionBusyChange}
             />
           ) : null}
-          {isSavedMedicalDocumentPhoto(document.title) ? (
+          {stopped ? null : isSavedMedicalDocumentPhoto(document.title) ? (
             <MedicalDocumentOriginalPhoto
               currentOwner={originalCurrent}
               expectedContentHash={document.contentHash ?? null}
@@ -115,20 +122,22 @@ export function MedicalDocumentSourceView({
               subscribeOwner={subscribeOriginalOwner}
             />
           ) : null}
-          <View
-            style={[styles.panel, styles.evidenceContent]}
-            testID="medical-document-source-evidence"
-          >
-            {document.evidenceSpans.length === 0 ? (
-              <Text testID="medical-document-source-empty">
-                {t('medicalDocument.source.empty')}
-              </Text>
-            ) : (
-              document.evidenceSpans.map((span, index) => (
-                <EvidenceExcerpt key={span.id} span={span} index={index} />
-              ))
-            )}
-          </View>
+          {stopped ? null : (
+            <View
+              style={[styles.panel, styles.evidenceContent]}
+              testID="medical-document-source-evidence"
+            >
+              {document.evidenceSpans.length === 0 ? (
+                <Text testID="medical-document-source-empty">
+                  {t('medicalDocument.source.empty')}
+                </Text>
+              ) : (
+                document.evidenceSpans.map((span, index) => (
+                  <EvidenceExcerpt key={span.id} span={span} index={index} />
+                ))
+              )}
+            </View>
+          )}
         </View>
       }
       testID="medical-document-source-detail-layout"
@@ -162,36 +171,6 @@ function EvidenceExcerpt({
   );
 }
 
-function reviewStateText(status: string): string {
-  switch (status) {
-    case 'reviewed':
-      return t('medicalDocument.source.status.reviewed');
-    case 'needs_review':
-      return t('medicalDocument.source.status.needsReview');
-    default:
-      return t('medicalDocument.source.status.unreviewed');
-  }
-}
-
-function locatorText(span: EvidenceSpan): string {
-  if (span.locator?.kind === 'document_range') {
-    return t('medicalDocument.source.documentRange', {
-      page: span.locator.pageNumber,
-      start: span.locator.startOffset + 1,
-      end: span.locator.endOffset,
-    });
-  }
-  if (span.locator?.kind === 'text_range') {
-    return t('medicalDocument.source.textRange', {
-      start: span.locator.startOffset + 1,
-      end: span.locator.endOffset,
-    });
-  }
-  if (span.pageNumber !== undefined) {
-    return t('medicalDocument.source.page', { page: span.pageNumber });
-  }
-  return t('medicalDocument.source.noLocator');
-}
 const styles = StyleSheet.create({
   panel: { minWidth: 0, minHeight: 0, backgroundColor: appColors.background },
   summaryContent: {
