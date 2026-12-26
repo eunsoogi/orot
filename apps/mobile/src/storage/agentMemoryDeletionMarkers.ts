@@ -1,12 +1,17 @@
 import type { SqlExecutor } from '@orot/storage';
 
-/** Record typed fences in the same transaction that removes source-linked memory. */
+/** Record typed fences in the same transaction that removes source-linked memory.
+ * The end of a write context marks the results over a health period (see
+ * setupPeriodRecordMarks), which is slow to compile. A caller with many sources
+ * ends all contexts with one statement (`together`). */
 export async function writeAgentMemoryDeletionMarkers(
   transaction: SqlExecutor,
   removedSourceIdsToAdd: Set<string>,
   removedKinds: Map<string, readonly string[] | undefined>,
+  together = false,
 ) {
   let changed = false;
+  const open: string[] = [];
   for (const sourceId of removedSourceIdsToAdd) {
     // Read the legacy and typed state together, then write this source's kinds
     // in one step. Keep sources ordered: the insert below can trigger cascades.
@@ -44,11 +49,21 @@ export async function writeAgentMemoryDeletionMarkers(
       'INSERT OR IGNORE INTO agent_memory_removed_sources (source_id) VALUES (?)',
       [sourceId],
     );
-    await transaction.execute(
-      "DELETE FROM typed_deletion_write_context WHERE marker_table = 'agent_memory_removed_sources' AND source_id = ?",
-      [sourceId],
-    );
+    // A trigger can write the ID of an AI result again for a later source. That
+    // write has no kind and must not run in this context.
+    if (together && !sourceId.startsWith('generated-artifact:'))
+      open.push(sourceId);
+    else
+      await transaction.execute(
+        "DELETE FROM typed_deletion_write_context WHERE marker_table = 'agent_memory_removed_sources' AND source_id = ?",
+        [sourceId],
+      );
   }
+  if (open.length)
+    await transaction.execute(
+      "DELETE FROM typed_deletion_write_context WHERE marker_table = 'agent_memory_removed_sources' AND source_id IN (SELECT value FROM json_each(?))",
+      [JSON.stringify(open)],
+    );
   return changed;
 }
 

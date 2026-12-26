@@ -12,6 +12,7 @@ import type {
   SqlValue,
 } from '@orot/storage';
 import type { PersistedEvidenceReader } from '../src/persistedRecords';
+import { reuseStatements } from '../../../apps/mobile/test-support/reusedSqliteStatements';
 
 declare const require: (specifier: string) => unknown;
 
@@ -31,11 +32,12 @@ const { DatabaseSync } = require('node:sqlite') as {
 
 export function createCountedSqliteDatabase() {
   const connection = new DatabaseSync(':memory:');
+  const prepare = reuseStatements(connection);
   let queryCount = 0;
   const execute = async (query: string, parameters: SqlValue[] = []): Promise<SqlResult> => {
     queryCount += 1;
     const normalized = query.trim().toUpperCase();
-    const statement = connection.prepare(query);
+    const statement = prepare(query);
     if (normalized.startsWith('SELECT') || /^PRAGMA [A-Z_]+(?:\([^)]*\))?$/.test(normalized)) {
       return { rows: statement.all(...parameters) };
     }
