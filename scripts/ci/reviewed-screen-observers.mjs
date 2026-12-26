@@ -145,9 +145,9 @@ export const reviewedScreenObservers = {
   // Keep retained route data separate from gesture eligibility and real owner changes.
   'src/navigation/retainedAccessState.ts': 'phase',
   'src/navigation/useRetainedRouteDataAccess.ts': 'retained',
-  // Resume only a mounted detail read whose current admission failed, once the live owner returns.
-  // Keep a settled body or still-pending read unchanged; do not renew retired actions.
-  'src/memory/useRetryUnsettledMemoryRead.ts': 'phase',
+  // Read again only what a mounted detail or report card could not read: after an unlock or a
+  // return. Keep a settled body or still-pending read unchanged; do not renew retired actions.
+  'src/storage/unreadDisplay.ts': 'lock lock phase',
   // Retire only a queued scroll frame. On return, check the retained page and focus again.
   'src/memory/SavedMemoryBrowser.tsx': 'phase',
   'src/routes/OverviewPreparedVisits.tsx': 'phase',

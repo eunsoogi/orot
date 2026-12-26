@@ -25,37 +25,35 @@ export function SavedConversationAnswerDetail({
   const [value, setValue] = useState<{
     artifactId: string;
     answer: string | null;
+    failed?: true;
   }>();
   const settled = useRef(false);
-  const { attempt, begin } = useRetryUnsettledMemoryRead(
+  const { attempt, read } = useRetryUnsettledMemoryRead(
     blocked,
     settled,
     isReadCurrent,
     readOwnership,
   );
-  useEffect(() => {
-    let mounted = true;
-    const admitted = begin();
-    const current = () => mounted && admitted();
-    const publish = (answer: string | null) => {
-      if (!current()) return;
-      settled.current = true;
-      setValue({ artifactId, answer });
-    };
-    if (current())
-      openSavedGeneratedReportReferences(current)
-        .then(storage => {
+  useEffect(
+    () =>
+      read(
+        async current => {
+          const storage = await openSavedGeneratedReportReferences(current);
           const owns = () =>
             current() && storage.isCurrentDatabase?.() !== false;
-          return owns()
-            ? storage.readSavedConversationAnswer(artifactId, owns)
-            : null;
-        })
-        .then(publish, () => publish(null));
-    return () => {
-      mounted = false;
-    };
-  }, [artifactId, attempt, begin]);
+          const answer = await storage.readSavedConversationAnswer(
+            artifactId,
+            owns,
+          );
+          // Without its database an empty result says nothing about the answer.
+          if (!owns()) throw new Error('The saved answer could not be read.');
+          return answer;
+        },
+        answer => setValue({ artifactId, answer }),
+        () => setValue({ artifactId, answer: null, failed: true }),
+      ),
+    [artifactId, attempt, read],
+  );
   if (!canDisplay()) return null;
   if (value?.artifactId !== artifactId)
     return <Text>{t('savedMemory.loading')}</Text>;
@@ -64,8 +62,13 @@ export function SavedConversationAnswerDetail({
       <Text accessibilityRole="header" style={appTypography.title3}>
         {t('historyDisplay.answerMemoryTitle')}
       </Text>
-      <Text selectable style={appTypography.body}>
-        {value.answer ?? t('savedMemory.notFound')}
+      <Text
+        selectable
+        accessibilityRole={value.failed && 'alert'}
+        style={appTypography.body}
+      >
+        {value.answer ??
+          t(value.failed ? 'savedMemory.failed' : 'savedMemory.notFound')}
       </Text>
     </View>
   );

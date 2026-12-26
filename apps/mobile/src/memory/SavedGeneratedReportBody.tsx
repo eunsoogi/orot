@@ -38,9 +38,12 @@ export type SavedGeneratedReportProjection =
 export function SavedGeneratedReportBody({
   reportKind,
   result,
+  failed = false,
 }: {
   reportKind?: SavedGeneratedReportKind;
   result: SavedGeneratedReportProjection;
+  /** The last read failed, which says nothing about the original. */
+  failed?: boolean;
 }) {
   const origin = (grouped: boolean) => (
     <AppText
@@ -74,7 +77,9 @@ export function SavedGeneratedReportBody({
                   : 'savedMemory.generatedReportDaily',
         )}
       </AppText>
-      {result === undefined ? (
+      {failed ? (
+        <AppText accessibilityRole="alert">{t('savedMemory.failed')}</AppText>
+      ) : result === undefined ? (
         <AppText>{t('savedMemory.loading')}</AppText>
       ) : !result ? (
         <AppText accessibilityRole="alert">
