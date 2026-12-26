@@ -170,3 +170,32 @@ export const isMarkedRewritten = async (db: SqlDatabase) =>
       [answerId],
     )
   ).rows.length > 0;
+
+/** What can happen to the answer after it was saved, and whether the person
+ * and a model can still read what is left of it. */
+export const visitAnswerStates = [
+  {
+    name: 'an answer that lost only deleted questions',
+    readable: true,
+    change: (db: SqlDatabase) => deleteQuestions(db, 'q5'),
+  },
+  {
+    name: 'an answer rewritten in another way',
+    readable: false,
+    change: (db: SqlDatabase) =>
+      rewriteAnswer(db, "json_set(result_json, '$.answer', 'Rewritten')"),
+  },
+  {
+    name: 'an answer hidden by an earlier version',
+    readable: false,
+    async change(db: SqlDatabase) {
+      await deleteQuestions(db, 'q5');
+      // The earlier version wrote this mark and knew no reduced answers.
+      await db.execute('DELETE FROM visit_answers_with_deleted_questions');
+      await db.execute(
+        'INSERT INTO conversation_invalid_parents (id) VALUES (?)',
+        [answerId],
+      );
+    },
+  },
+] as const;

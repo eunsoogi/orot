@@ -2,6 +2,7 @@ import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { researchInvalid } from './savedReportDisplayAccess';
 import { usedPeriodRecordChanged } from './periodRecordMarks';
 import { savedMemoryChanges, savedMemorySources } from './savedMemorySources';
+import { answerRewritten } from './rewrittenAnswer';
 import {
   overEarlierQuestions,
   reportSourceEdited,
@@ -29,7 +30,7 @@ type SavedResultKind =
 const answerWithdrawn = (id: string) =>
   `(${[
     `EXISTS (SELECT 1 FROM conversation_deleted_artifacts m WHERE m.id = ${id})`,
-    `EXISTS (SELECT 1 FROM conversation_invalid_parents m WHERE m.id = ${id})`,
+    answerRewritten(id),
     `EXISTS (SELECT 1 FROM conversation_artifact_withdrawn_sources m WHERE m.artifact_id = ${id})`,
   ].join(' OR ')})`;
 

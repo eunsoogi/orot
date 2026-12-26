@@ -139,12 +139,12 @@ export const openTo = (left: readonly string[]) => ({
   'source of a new answer': 1,
   'closed to models': false,
 });
-/** The tool search and the read that continues a conversation never looked at
- * the mark of a rewritten answer, so they are left out here. */
 export const closedToAll = {
   history: 0,
   'turn for the carried summary': [],
   'tool read': [],
+  'tool search': false,
+  'read that continues the conversation': [],
   'parent of a new answer': 'refused',
   'source of a new answer': 0,
   'closed to models': true,
