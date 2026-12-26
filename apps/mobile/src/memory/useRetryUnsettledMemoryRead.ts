@@ -2,14 +2,14 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type RefObject,
 } from 'react';
 import {
-  displayReadInterrupted,
+  createDisplayReads,
   displayReadLocked,
-  onDisplayReadable,
 } from '../storage/unreadDisplay';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 
@@ -24,6 +24,8 @@ export function useRetryUnsettledMemoryRead(
 ) {
   const deferred = useRef(false);
   const [attempt, setAttempt] = useState(0);
+  const [display] = useState(createDisplayReads);
+  const [wakes, setWakes] = useState(0);
   /** Starts what the detail shows and returns its cleanup. Only a read that
    * finished settles the detail, also when it found nothing. A lock leaves it
    * loading, and `failed` is for every other failure. */
@@ -44,6 +46,7 @@ export function useRetryUnsettledMemoryRead(
         deferred.current = true;
         return false;
       };
+      const begun = display.begin();
       const run = async () => {
         if (!current()) return;
         const waits = await displayReadLocked();
@@ -56,10 +59,11 @@ export function useRetryUnsettledMemoryRead(
         try {
           value = await load(current);
         } catch {
-          const interrupted = await displayReadInterrupted();
+          const reason = await begun.reason();
           if (!current()) return;
           deferred.current = true;
-          if (!interrupted) failed();
+          if (reason === 'again') setWakes(previous => previous + 1);
+          if (reason === 'failed') failed();
           return;
         }
         if (!current()) return;
@@ -71,7 +75,7 @@ export function useRetryUnsettledMemoryRead(
         mounted = false;
       };
     },
-    [isReadCurrent, settled],
+    [display, isReadCurrent, settled],
   );
   const resume = useEffectEvent(() => {
     if (
@@ -84,17 +88,15 @@ export function useRetryUnsettledMemoryRead(
       setAttempt(previous => previous + 1);
     }
   });
+  // Before the read of the detail, which can start in its layout effect.
+  useLayoutEffect(() => display.onReadable(() => resume()), [display]);
   useEffect(() => {
-    const stop = onDisplayReadable(() => resume());
     const leave = ownership?.subscribe(() => resume());
     resume();
-    return () => {
-      leave?.();
-      stop();
-    };
+    return leave;
   }, [ownership]);
   useEffect(() => {
     resume();
-  }, [blocked]);
+  }, [blocked, wakes]);
   return { attempt, read };
 }

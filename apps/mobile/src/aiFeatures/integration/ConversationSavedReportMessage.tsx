@@ -1,9 +1,8 @@
 import { dailyReportSectionDisplay } from '../../ragConversation/dailyReportSectionDisplay';
 import type { DailyReportSectionDisplay } from '../../ragConversation/dailyReportSectionLayout';
 import {
-  displayReadInterrupted,
+  createDisplayReads,
   displayReadLocked,
-  onDisplayReadable,
 } from '../../storage/unreadDisplay';
 import {
   subscribeLocalDataClear,
@@ -74,6 +73,7 @@ function SavedReportMessage({
     useState<readonly DailyReportSectionDisplay[]>();
   useEffect(() => {
     let controller: AbortController | undefined;
+    const display = createDisplayReads();
     // The last read gave no result: a lock kept it waiting, or it failed.
     let unread = false;
     async function restore(read: AbortController) {
@@ -116,11 +116,13 @@ function SavedReportMessage({
       unread = false;
       const read = new AbortController();
       controller = read;
+      const begun = display.begin();
       restore(read).catch(async () => {
-        const interrupted = await displayReadInterrupted();
+        const reason = await begun.reason();
         if (read.signal.aborted) return;
+        if (reason === 'again') return start();
         unread = true;
-        if (interrupted) return;
+        if (reason === 'waiting') return;
         setDisplayKey(targetKey);
         setContent(t('dailyReport.lookupError'));
       });
@@ -135,7 +137,7 @@ function SavedReportMessage({
       start();
     };
     // A card that shows its report, or a changed one, reads nothing here.
-    const stopReadable = onDisplayReadable(() => {
+    const stopReadable = display.onReadable(() => {
       if (unread) start();
     });
     const unsubscribeClear = subscribeLocalDataClear(refresh);

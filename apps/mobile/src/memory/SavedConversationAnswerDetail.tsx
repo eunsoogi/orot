@@ -62,7 +62,11 @@ export function SavedConversationAnswerDetail({
       <Text accessibilityRole="header" style={appTypography.title3}>
         {t('historyDisplay.answerMemoryTitle')}
       </Text>
-      <Text selectable style={appTypography.body}>
+      <Text
+        selectable
+        accessibilityRole={value.failed && 'alert'}
+        style={appTypography.body}
+      >
         {value.answer ??
           t(value.failed ? 'savedMemory.failed' : 'savedMemory.notFound')}
       </Text>

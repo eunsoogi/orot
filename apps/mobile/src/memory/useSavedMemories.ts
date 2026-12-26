@@ -8,10 +8,7 @@ import {
   type ReadySavedMemoryRead,
   type SavedMemoryTarget,
 } from './savedMemoryReadOwnership';
-import {
-  displayReadInterrupted,
-  displayReadLocked,
-} from '../storage/unreadDisplay';
+import { displayReadLocked } from '../storage/unreadDisplay';
 import { useSavedMemoryWait } from './useSavedMemoryWait';
 import { useUnreadMemoryDetail } from './useUnreadMemoryDetail';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -83,7 +80,7 @@ export function useSavedMemories(
       const base = generation.current;
       const token = ++quietToken.current;
       let request = base;
-      const attempt = { resumeMaintenance, quiet };
+      const attempt = unread.begin(resumeMaintenance, quiet);
       const listing = historicalDetailId === undefined;
       if (!quiet) {
         started.current = true;
@@ -98,6 +95,7 @@ export function useSavedMemories(
           if (generation.current !== request) return;
           generation.current += 1;
           reportSavedMemoryRead('saved_memory_wait', 'timeout');
+          if (!listing && attempt.changed()) return unread.again(attempt);
           setState('failed');
           unread.hold(attempt);
         });
@@ -185,11 +183,12 @@ export function useSavedMemories(
         )
           resumeStatementMemoryAfterRead(isCurrent);
       } catch {
-        const interrupted = !listing && (await displayReadInterrupted());
+        const reason = listing ? 'failed' : await attempt.reason();
         const live = !quiet || quietToken.current === token;
         if (live && generation.current === request && ownsData()) {
-          unread.hold(attempt);
-          if (interrupted) return wait.cancel();
+          if (reason === 'again') unread.again(attempt);
+          else unread.hold(attempt);
+          if (reason !== 'failed') return wait.cancel();
           if (!quiet) reportSavedMemoryRead('saved_memory_wait', 'failed');
           setState(selectedOwner?.() === false ? 'invalidated' : 'failed');
         }

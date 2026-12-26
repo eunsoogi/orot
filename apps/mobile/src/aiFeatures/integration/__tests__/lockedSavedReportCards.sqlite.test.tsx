@@ -157,6 +157,58 @@ test.each(cards)(
     }),
 );
 
+const lock = 'a lock and its unlock';
+test.each(cards)(
+  'the card of a %s shows itself when its read fails only after the unlock',
+  card =>
+    withCard(card, 'on-device', async ({ phone, show }) => {
+      phone.overAtRead = 1;
+      const departure = 'a departure and the return';
+      for (const over of [[lock], [lock, lock], [departure]] as const) {
+        phone.over = [...over];
+        const view = await show();
+        await waitFor(() => expect(body()).toBeTruthy());
+        expect(phone.over).toEqual([]);
+        for (const text of [changed, failed]) expect(text()).toBeNull();
+        phone.reads = 0;
+        await settle();
+        expect(phone.reads).toBe(0);
+        await view.unmount();
+      }
+
+      // The second failure met no lock, so it is said and not read again.
+      phone.over = [lock];
+      phone.onOver = () => {
+        phone.failing = true;
+      };
+      await show();
+      await waitFor(() => expect(failed()).toBeTruthy());
+      phone.reads = 0;
+      await settle();
+      expect(phone.reads).toBe(0);
+    }),
+);
+
+test.each(cards)('the closed card of a %s reads nothing', card =>
+  withCard(card, 'on-device', async ({ phone, show }) => {
+    const listeners = phone.listeners();
+    const answer = phone.holdAnswer();
+    phone.overAtRead = 1;
+    phone.over = [lock];
+    const view = await show();
+    await settle();
+    expect(phone.over).toEqual([]);
+    await view.unmount();
+    phone.reads = 0;
+    await act(async () => answer());
+    await phone.lock();
+    await phone.unlock();
+    await settle();
+    expect(phone.reads).toBe(0);
+    expect(phone.listeners()).toBe(listeners);
+  }),
+);
+
 test('a changed or deleted report still says so, also after an unlock', () =>
   withCard('report', 'on-device', async ({ phone, show }) => {
     const other = await show(99);
