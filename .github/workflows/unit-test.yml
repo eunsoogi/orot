@@ -37,7 +37,7 @@ jobs:
       typecheck: ${{ steps.select.outputs.typecheck }}
       unit_tests: ${{ steps.select.outputs.unit_tests }}
       host_regressions: ${{ steps.select.outputs.host_regressions }}
-      deletion_sweep: ${{ steps.sweep.outputs.deletion_sweep }}
+      deletion_sweep: ${{ steps.sweep.outputs.deletion_sweep }}-${{ steps.sweep.outputs.equal_files }}
       mobile_mode: ${{ steps.mobile.outputs.mobile_mode }}
       # Reruns of failed jobs keep the attempt that made the plan.
       mobile_plan: ci-mobile-plan-${{ github.run_id }}-${{ github.run_attempt }}

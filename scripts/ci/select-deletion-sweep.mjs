@@ -48,23 +48,46 @@ export const FULL_SWEEP_PATHS = Object.freeze([
   'scripts/jest/',
   'vendor/patches/',
 ]);
+/**
+ * What decides that two files or two calls are equal, and what turns these checks on. Only a change
+ * here also repeats each check of equal files in a pull request, because a wrong rule would hide
+ * itself: the shorter way would trust it. Each path is also on the list above.
+ */
+export const EQUALITY_PATHS = Object.freeze([
+  'apps/mobile/src/storage/testSupport/callsOfFlow.ts',
+  'apps/mobile/src/storage/testSupport/checksAfterDeletion.ts',
+  'apps/mobile/src/storage/testSupport/deletionPositions.ts',
+  'apps/mobile/src/storage/testSupport/findingsByContent.ts',
+  'apps/mobile/src/storage/testSupport/lateMemoryWrites.ts',
+  'apps/mobile/src/storage/testSupport/savedMemoryFile.ts',
+  '.github/workflows/unit-test-lane.yml',
+  '.github/workflows/unit-test.yml',
+  'scripts/ci/select-deletion-sweep.mjs',
+]);
 const STORAGE = /^(?:apps\/mobile\/src|packages)\/storage\//;
 // No sweep loads a test file from elsewhere. Shared helpers are in other directories.
 const isOtherTest = (path) =>
   !STORAGE.test(path) && (path.includes('/__tests__/') || /\.test\.[jt]sx?$/.test(path));
 
-/** Decide whether the deletion sweeps run every database call. Any doubt runs all of them. */
+/**
+ * Decide whether the deletion sweeps run every database call (`full`), and whether they also repeat
+ * the check of each equal file (`equalFiles`). Any doubt runs every call.
+ */
 export function selectDeletionSweep(eventName, payload, { force, runDiff } = {}) {
-  if (fullChecksForced(force)) return { full: true, reason: 'repository-switch' };
+  if (fullChecksForced(force)) return { full: true, equalFiles: true, reason: 'repository-switch' };
   // The daily run on main covers what several merges change together.
-  if (eventName === 'push') return { full: false, reason: 'daily-run-covers-main' };
+  if (eventName === 'push')
+    return { full: false, equalFiles: false, reason: 'daily-run-covers-main' };
   const comparison = resolveChangedPaths(eventName, payload, runDiff);
-  if (comparison.forceAll || !comparison.complete) return { full: true, reason: comparison.reason };
+  if (comparison.forceAll || !comparison.complete)
+    return { full: true, equalFiles: eventName !== 'pull_request', reason: comparison.reason };
+  const rule = comparison.paths.find((changed) => EQUALITY_PATHS.includes(changed));
+  if (rule) return { full: true, equalFiles: true, reason: rule };
   const path = comparison.paths.find(
     (changed) =>
       !isOtherTest(changed) && FULL_SWEEP_PATHS.some((prefix) => changed.startsWith(prefix)),
   );
-  return path ? { full: true, reason: path } : { full: false, reason: 'no-related-path' };
+  return { full: path !== undefined, equalFiles: false, reason: path ?? 'no-related-path' };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -74,10 +97,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   } catch {
     // Missing event details fail the comparison, which runs every call.
   }
-  const { full, reason } = selectDeletionSweep(process.env.GITHUB_EVENT_NAME ?? '', payload, {
-    force: process.env.OROT_FULL_DELETION_SWEEP,
-  });
+  const { full, equalFiles, reason } = selectDeletionSweep(
+    process.env.GITHUB_EVENT_NAME ?? '',
+    payload,
+    { force: process.env.OROT_FULL_DELETION_SWEEP },
+  );
   const sweep = full ? 'full' : 'short';
-  process.stdout.write(`Deletion sweeps: ${sweep} (${JSON.stringify(reason)})\n`);
-  appendFileSync(process.env.GITHUB_OUTPUT, `deletion_sweep=${sweep}\n`);
+  const equal = equalFiles ? 'repeat' : 'reuse';
+  process.stdout.write(
+    `Deletion sweeps: ${sweep}, checks of equal files: ${equal} (${JSON.stringify(reason)})\n`,
+  );
+  appendFileSync(process.env.GITHUB_OUTPUT, `deletion_sweep=${sweep}\nequal_files=${equal}\n`);
 }
