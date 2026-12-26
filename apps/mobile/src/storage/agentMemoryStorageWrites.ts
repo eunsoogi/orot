@@ -159,6 +159,7 @@ export async function commitAgentMemoryWrites(
             transaction,
             removedSourceIdsToAdd,
             removedKinds,
+            true,
           ),
         )) || changed;
       if (derived && changed) {
