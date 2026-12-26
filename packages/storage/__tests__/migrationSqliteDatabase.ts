@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlResult, SqlTransaction, SqlValue } from '../src';
+import { reuseStatements } from '../../../apps/mobile/test-support/reusedSqliteStatements';
 
 type Statement = {
   all(...parameters: SqlValue[]): Array<Record<string, SqlValue>>;
@@ -10,9 +11,10 @@ const { DatabaseSync } = require('node:sqlite') as { DatabaseSync: new (path: st
 /** Models op-sqlite transaction completion for migration tests, using unencrypted Node SQLite. */
 export function openMigrationSqlite(path: string) {
   const handle = new DatabaseSync(path);
+  const prepare = reuseStatements(handle);
   let tail = Promise.resolve();
   function executeSync(query: string, parameters: SqlValue[] = []): SqlResult {
-    const statement = handle.prepare(query);
+    const statement = prepare(query);
     if (/^\s*(SELECT|PRAGMA|EXPLAIN)\b/i.test(query)) return { rows: statement.all(...parameters) };
     return { rows: [], rowsAffected: Number(statement.run(...parameters).changes) };
   }
