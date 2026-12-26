@@ -41,7 +41,7 @@ type Calls = Awaited<ReturnType<typeof launch>>;
 const groupCheck =
   /rootpage|tap_schema_cookie|name, sql FROM main\.sqlite_master WHERE name IN \(SELECT/u;
 
-/** How often the setup got the stored text of each trigger. The schema did not
+/** How often the setup got the definition of each trigger. The schema did not
  * change, so the same reads still return the same rows. */
 async function definitionReads(database: SqlDatabase, calls: Calls) {
   const reads = new Map<string, number>();
@@ -54,11 +54,11 @@ async function definitionReads(database: SqlDatabase, calls: Calls) {
       continue;
     }
     const { rows } = await database.execute(sql, parameters as never);
-    const found = rows
-      .map(row => String(row.sql))
-      .filter(text => text.startsWith('CREATE TRIGGER'));
-    if (found.length) statements++;
-    for (const text of found) reads.set(text, (reads.get(text) ?? 0) + 1);
+    const names = rows.flatMap(
+      row => /^CREATE TRIGGER (\w+)/u.exec(String(row.sql))?.[1] ?? [],
+    );
+    if (names.length) statements++;
+    for (const name of names) reads.set(name, (reads.get(name) ?? 0) + 1);
   }
   return { statements, groups, reads };
 }
@@ -83,9 +83,7 @@ test('starting an installed database reads each trigger once and repairs nothing
       calls,
     );
     expect(reads.size).toBeGreaterThan(300);
-    expect(
-      [...reads].filter(([, count]) => count > 1).map(([text]) => text),
-    ).toEqual([]);
+    expect([...reads].filter(([, count]) => count > 1)).toEqual([]);
     // Eight look-ups by name at most, then one for all the others.
     expect(statements).toBeLessThanOrEqual(9);
     expect(groups).toBeLessThanOrEqual(6);
