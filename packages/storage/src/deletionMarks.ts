@@ -34,9 +34,12 @@ export const recordMarkedDeleted = (id: string, kind: string) =>
  * stored record with it is kept. A mark for one kind leaves a record of another
  * kind with the same ID readable. */
 export const everyRecordMarkedDeleted = (id: string) =>
-  `((${recordMarkedDeleted(id, 'NULL')}) AND NOT (${Object.entries(STORAGE_TABLES)
+  `((${recordMarkedDeleted(id, 'NULL')}) AND NOT (${[
+    ...Object.entries(STORAGE_TABLES).map(([kind, { table }]) => [kind, table]),
+    ['manual_history', 'manual_history_entries'],
+  ]
     .map(
-      ([kind, { table }]) =>
+      ([kind, table]) =>
         `EXISTS (SELECT 1 FROM ${table} kept WHERE kept.id = ${id} AND NOT (${recordMarkedDeleted('kept.id', `'${kind}'`)}))`,
     )
     .join(' OR ')}))`;

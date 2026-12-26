@@ -228,6 +228,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await setupConversationPeriodGuards(tx);
   await setupPeriodRecordMarks(tx, 'generated_conversation');
   await setupPeriodRecordMarks(tx, 'voice_delivery');
+  await setupPeriodRecordMarks(tx, 'visit_question');
   await setupMarkedConversationParents(tx);
   await setupVisitQuestionGeneratedSourceGuards(tx);
   await setupConversationToolGuards(tx);

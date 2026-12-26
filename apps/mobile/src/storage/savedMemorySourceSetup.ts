@@ -6,6 +6,10 @@ import {
 import { setupMemoryParentQuarantine } from './agentMemoryParentQuarantine';
 import { setupPeriodRecordMarks } from './periodRecordMarks';
 import {
+  hasPeriodRecordMarks,
+  usedPeriodRecordDeleted,
+} from './periodRecordOwners';
+import {
   conversationPhotos,
   markSavedMemories,
   savedMemoryChangeTriggers,
@@ -108,11 +112,22 @@ export async function completeSavedMemorySources(tx: SqlExecutor) {
   const upgraded = await installed(tx, savedMemoryLinksReady);
   if (!upgraded) await saveLinksOfStoredMemories(tx);
   // After the fill: the periods of earlier memories have no known save time.
+  const deletionsFollowed = await installed(
+    tx,
+    'period_record_source_marked_reviewed_memory',
+  );
   await setupPeriodRecordMarks(tx, 'reviewed_memory');
   await replaceTriggerDefinitions(tx, [
     ...savedMemoryChangeTriggers(await tableNames(tx)),
     savedMemoryFence,
   ]);
+  // The marks of deletions that had stopped before came ahead of the triggers.
+  if (!deletionsFollowed && (await hasPeriodRecordMarks(tx)))
+    await tx.execute(
+      markSavedMemories(
+        usedPeriodRecordDeleted('reviewed_memory', 's.memory_id'),
+      ),
+    );
   if (!upgraded) {
     // After the fence, which carries each mark on to what cites the memory.
     await markSourcesAlreadyGone(tx);
