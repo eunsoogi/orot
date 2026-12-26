@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { stageRunEnvironment } from '../ios-job-stages.mjs';
-import { readSimulatorStop, writeSimulatorStop } from '../ios-simulator-stop-record.mjs';
+import {
+  failedStageOutcome,
+  readSimulatorStop,
+  writeSimulatorStop,
+} from '../ios-simulator-stop-record.mjs';
 import { hostedStep, report } from './fixtures/ios-simulator-stop.mjs';
 import { workflow } from './fixtures/ios-workflow.mjs';
 
@@ -146,4 +150,13 @@ test('a stop belongs to its own stage run and to the stage around it', (t) => {
   assert.equal(readSimulatorStop(tests).message, 'stop');
   for (const other of [job, start('tests', job), start('app-preparation', tests)])
     assert.equal(readSimulatorStop(other), null);
+});
+
+test('a truncated stop record preserves the original test failure', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'orot-stop-scope-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const env = { OROT_JOB_STAGES: join(root, 'stages.jsonl'), OROT_JOB_STAGE_RUN: 'tests' };
+  writeFileSync(join(root, 'simulator-stop.json'), '{"stageRun":"tests",');
+  assert.equal(failedStageOutcome('tests', env), 'failed');
+  assert.equal(readSimulatorStop(env), null);
 });

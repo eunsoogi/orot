@@ -1,5 +1,5 @@
 // Keep a recorded Simulator stop readable for the stage runner and the cohort report of the same job.
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /** Stage outcome of such a job, so its report does not show the stage as failed tests. */
@@ -25,10 +25,17 @@ export function writeSimulatorStop(stop, env = process.env) {
 export function readSimulatorStop(env = process.env) {
   const path = simulatorStopPath(env);
   const run = env.OROT_JOB_STAGE_RUN;
-  if (!path || !run || !existsSync(path)) return null;
-  const stop = JSON.parse(readFileSync(path, 'utf8'));
+  if (!path || !run) return null;
+  let stop;
+  try {
+    stop = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    // Missing or interrupted diagnostic writes must never replace the original test failure.
+    return null;
+  }
+  if (typeof stop?.stageRun !== 'string' || typeof stop.message !== 'string') return null;
   // A stage inside this one, such as app preparation in a cohort, extends its identity.
-  return stop.stageRun === run || stop.stageRun?.startsWith(run + '/') ? stop : null;
+  return stop.stageRun === run || stop.stageRun.startsWith(run + '/') ? stop : null;
 }
 
 /** Forget the stop before the next task of the same stage starts, so it cannot explain that task's failure. */
