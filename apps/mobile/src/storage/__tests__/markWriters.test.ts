@@ -66,7 +66,8 @@ const receiptsByName = 'olderReportClosures.ts';
 const receivesItsTable: Readonly<Record<string, readonly string[]>> = {
   [receiptsByName]: ['${receipts}'],
   'authoredMemoryRetirement.ts': ['${suppression}'],
-  'carriedSummarySchema.ts': ['${summary}'],
+  'carriedSummarySchema.ts': ['${summary}', '${copies}'],
+  'conversationSessionStarts.ts': ['${summaries}'],
   'conversationVoiceObservedCaptionStorage.ts': ['${copy}'],
   'legacySymptomDeletion.ts': ['${pendingTable}'],
 };

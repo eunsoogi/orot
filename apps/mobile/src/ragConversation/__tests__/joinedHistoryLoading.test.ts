@@ -28,7 +28,7 @@ const turn = (
     },
     ...extra,
   }) as JoinedHistoryEntry;
-const begins = { begins: 'conversation' } as Partial<JoinedHistoryEntry>;
+const begins = { begins: 'session' } as Partial<JoinedHistoryEntry>;
 const cursor = {} as NonNullable<JoinedHistoryPage['nextCursor']>;
 const live = [
   { id: 1, role: 'user', content: 'Live question' },
@@ -41,7 +41,12 @@ const drawn = (entries: JoinedHistoryEntry[], messages = live) =>
     messages,
   ).flatMap(message =>
     message.timelineMark
-      ? [message.timelineMark.kind]
+      ? [
+          message.timelineMark.kind === 'session-start' &&
+          !message.timelineMark.words
+            ? 'plain-start'
+            : message.timelineMark.kind,
+        ]
       : message.role === 'assistant'
         ? [message.content]
         : [],
@@ -68,7 +73,7 @@ test('the divider is above the first live turns of a conversation that stored no
   ]);
   // The current conversation began with a row that cannot be read.
   expect(
-    drawn([...earlier, { kind: 'unreadable', begins: 'conversation' }]),
+    drawn([...earlier, { kind: 'unreadable', begins: 'session' }]),
   ).toEqual([
     'Answer a',
     'session-start',
@@ -77,6 +82,23 @@ test('the divider is above the first live turns of a conversation that stored no
     'unreadable',
     'Live answer',
   ]);
+  // The same conversation, after the app started again.
+  const past = { pastSession: true } as Partial<JoinedHistoryEntry>;
+  expect(drawn([turn('c', 'current', past)])).toEqual([
+    'Answer c',
+    'session-start',
+    'Live answer',
+  ]);
+  expect(
+    drawn([turn('c', 'current', past), turn('d', 'current', begins)]),
+  ).toEqual(['Answer c', 'session-start', 'Answer d', 'Live answer']);
+  // Only the change of conversation is known from before starts were recorded.
+  expect(
+    drawn([
+      turn('a', 'first'),
+      turn('c', 'current', { begins: 'conversation' } as typeof begins),
+    ]),
+  ).toEqual(['Answer a', 'plain-start', 'Answer c', 'Live answer']);
   expect(drawn([])).toEqual(['Live answer']);
 });
 

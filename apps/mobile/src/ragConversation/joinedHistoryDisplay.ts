@@ -23,8 +23,10 @@ export type JoinedHistoryEntry =
       readonly conversation: StoredConversationLease;
       /** Stored outside the current session, so it can only be read. */
       readonly earlier: boolean;
-      /** A conversation starts with this entry. */
+      /** A session or a conversation starts with this entry. */
       readonly begins?: JoinedTimelineItem['begins'];
+      /** Before the newest session of the current conversation. */
+      readonly pastSession?: true;
     } & (
       | {
           readonly kind: 'turn';
@@ -73,7 +75,8 @@ export type JoinedHistoryItem = {
 
 /** What the transcript draws at a place that holds no message. */
 export type TimelineMark =
-  | { readonly kind: 'session-start' }
+  /** Without words where only a change of conversation is known. */
+  | { readonly kind: 'session-start'; readonly words?: true }
   | { readonly kind: 'unreadable' }
   | {
       readonly kind: 'card';

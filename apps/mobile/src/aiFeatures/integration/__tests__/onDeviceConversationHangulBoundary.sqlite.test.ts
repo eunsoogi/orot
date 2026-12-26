@@ -124,7 +124,7 @@ test.each<Mode>([
           ).length,
         });
       }
-      const noCall = ['over', 'partialOver', 'pcc', 'huge', 'room255'];
+      const noCall = ['over', 'partialOver', 'huge', 'room255'];
       for (const sent of stats) {
         expect(sent.outcome.status).toBe('answer');
         expect(sent.calls).toBeLessThanOrEqual(1);
@@ -135,7 +135,11 @@ test.each<Mode>([
           expect(sent.notice).toBe(true);
         }
         // The notice shows exactly while no summary represents older turns.
-        expect(sent.notice).toBe(!sent.used);
+        // Without a declared window the same rule has room for every turn.
+        if (mode === 'pcc') {
+          expect(sent).toMatchObject({ calls: 0, notice: false });
+          for (const { answer } of turns) expect(sent.wire).toContain(answer);
+        } else expect(sent.notice).toBe(!sent.used);
       }
       if (['max', 'catch', 'room256', 'room257'].includes(mode))
         expect(stats.at(-1)!.used).toBe(true);
