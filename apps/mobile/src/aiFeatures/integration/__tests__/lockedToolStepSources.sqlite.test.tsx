@@ -145,20 +145,23 @@ test.each(['live', 'reopened'] as const)(
         );
       const failed = () =>
         screen.queryByText(t('aiFeatures.source.unavailable'));
-      for (const refusing of [false, true]) {
-        phone.refusing = refusing;
-        await phone.lock();
-        phone.reads = 0;
-        await press();
-        await waitFor(() => expect(failed()).toBeVisible());
-        expect(phone.reads).toBe(0);
-        expect(open).not.toHaveBeenCalled();
-        await phone.unlock();
-        await press();
-        await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
-        expect(failed()).toBeNull();
-        open.mockClear();
-      }
+      for (const refusing of [false, true])
+        for (const during of [false, true]) {
+          phone.refusing = refusing;
+          if (!during) await phone.lock();
+          phone.reads = 0;
+          if (during) phone.lockAtRead = 1;
+          await press();
+          await waitFor(() => expect(failed()).toBeVisible());
+          if (during) expect(phone.lockAtRead).toBeUndefined();
+          else expect(phone.reads).toBe(0);
+          expect(open).not.toHaveBeenCalled();
+          await phone.unlock();
+          await press();
+          await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+          expect(failed()).toBeNull();
+          open.mockClear();
+        }
       expect(linkError).not.toHaveBeenCalled();
       await view.unmount();
     }),

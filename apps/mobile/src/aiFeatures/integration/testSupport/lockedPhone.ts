@@ -25,6 +25,8 @@ export function lockedPhone() {
   const phone = {
     refusing: false,
     reads: 0,
+    /** Locks at this statement, before the app has heard of the lock. */
+    lockAtRead: undefined as number | undefined,
     /** The person locks the phone and is back in the app before the unlock. */
     async lock() {
       await act(async () => {
@@ -51,7 +53,14 @@ export function lockedPhone() {
   };
   let locked = false;
   DatabaseSync.prototype.prepare = function (sql) {
-    if (!/^\s*(?:PRAGMA|BEGIN|COMMIT)/iu.test(sql)) phone.reads++;
+    if (
+      !/^\s*(?:PRAGMA|BEGIN|COMMIT)/iu.test(sql) &&
+      ++phone.reads === phone.lockAtRead
+    ) {
+      phone.lockAtRead = undefined;
+      locked = true;
+      device.lock();
+    }
     if (phone.refusing && locked) throw new Error('Synthetic protected file.');
     return prepare.call(this, sql);
   };

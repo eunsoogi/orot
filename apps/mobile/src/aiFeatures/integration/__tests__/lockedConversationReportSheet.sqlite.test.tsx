@@ -118,18 +118,22 @@ test.each(models)(
   'the source sheet of a report in Conversation opens after the unlock: %s',
   kind =>
     withSheet(kind, async ({ phone, open }) => {
-      await phone.lock();
-      phone.reads = 0;
-      await pressReport();
-      await waitFor(() => expect(unavailable()).toBeTruthy());
-      expect(changed()).toBeNull();
-      expect(links()).toHaveLength(0);
-      expect(phone.reads).toBe(0);
+      for (const during of [false, true]) {
+        if (!during) await phone.lock();
+        phone.reads = 0;
+        if (during) phone.lockAtRead = 1;
+        await pressReport();
+        await waitFor(() => expect(unavailable()).toBeTruthy());
+        expect(changed()).toBeNull();
+        expect(links()).toHaveLength(0);
+        if (during) expect(phone.lockAtRead).toBeUndefined();
+        else expect(phone.reads).toBe(0);
 
-      await phone.unlock();
-      await fireEvent.press(
-        screen.getByTestId('conversation-personal-source-close'),
-      );
+        await phone.unlock();
+        await fireEvent.press(
+          screen.getByTestId('conversation-personal-source-close'),
+        );
+      }
       await list();
       expect(unavailable()).toBeNull();
       await select(0);
@@ -139,7 +143,7 @@ test.each(models)(
 );
 
 test.each(models)(
-  'a link in the open sheet reads nothing while locked and opens after the unlock: %s',
+  'a link in the open sheet opens only after the unlock: %s',
   kind =>
     withSheet(kind, async ({ phone, open }) => {
       await list();
@@ -153,15 +157,19 @@ test.each(models)(
         screen.getByTestId('conversation-personal-source-close'),
       );
 
-      for (let index = 0; index < count; index++) {
+      for (let press = 0; press < 2 * count; press++) {
+        const index = press % count;
+        const during = press >= count;
         await list();
-        await phone.lock();
+        if (!during) await phone.lock();
         phone.reads = 0;
+        if (during) phone.lockAtRead = 1;
         await select(index);
         await waitFor(() => expect(unavailable() ?? changed()).toBeTruthy());
         expect(changed()).toBeNull();
         expect(unavailable()).toBeTruthy();
-        expect(phone.reads).toBe(0);
+        if (during) expect(phone.lockAtRead).toBeUndefined();
+        else expect(phone.reads).toBe(0);
         expect(open).not.toHaveBeenCalled();
 
         await phone.unlock();

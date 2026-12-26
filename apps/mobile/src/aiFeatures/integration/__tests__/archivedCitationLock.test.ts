@@ -51,3 +51,26 @@ test.each([
     expect(load).not.toHaveBeenCalled();
   },
 );
+
+test('a lock during the read of a saved link says nothing about the source', async () => {
+  const load = jest.fn(async () => {
+    protectedData.available = false;
+    return {
+      openConversationArtifactStorage: async () => ({
+        readSelectedArchivedCitation: async () => undefined,
+      }),
+    } as unknown as AiFeatureLocalData;
+  });
+  const archive = createArchivedCitationService(load);
+  const { signal } = new AbortController();
+  // Pressed while locked, so that only the read below looks the source up.
+  protectedData.available = false;
+  const link = await archive.resolve(target, 0, signal, 'personal_record');
+  if (link?.kind !== 'detail') throw new Error('The source did not open.');
+  expect(load).not.toHaveBeenCalled();
+  protectedData.available = true;
+  expect(await archive.read(link.owner, link.reference, signal)).toEqual({
+    status: 'unavailable',
+  });
+  expect(load).toHaveBeenCalled();
+});

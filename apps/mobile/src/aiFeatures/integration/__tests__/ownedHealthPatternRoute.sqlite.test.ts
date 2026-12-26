@@ -202,6 +202,29 @@ for (const failure of [
         );
         expect(source.status).toBe('available');
         expect(evidenceReads).toBeGreaterThan(0);
+        // A lock that the app has not heard of yet, during the read of a press.
+        for (const [index, refusing] of [false, true].entries()) {
+          let locked = false;
+          const lock = () => {
+            if (!locked) generation = generation.replace(/^./u, String(index));
+            locked = true;
+            if (refusing) throw new Error('Synthetic protected file.');
+          };
+          f.hooks.direct = lock;
+          f.hooks.beforeStatement = lock;
+          const press = () =>
+            owned.readSource(
+              result,
+              result.references[0]!,
+              () => true,
+              controller.signal,
+            );
+          expect(await press()).toEqual({ status: 'unavailable' });
+          expect(locked).toBe(true);
+          f.hooks.direct = undefined;
+          f.hooks.beforeStatement = undefined;
+          expect((await press()).status).toBe('available');
+        }
         const completions = await storage.listCompletionIdentities();
         expect(completions).toHaveLength(1);
         const [stored] = completions;

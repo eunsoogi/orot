@@ -43,30 +43,34 @@ export async function expectOpenSourceStays(
   await view.unmount();
 }
 
-/** A press while the device is locked reads nothing and says so. After the
- * unlock the same source opens: with the retry, if there is one, and by a new
- * press. */
+/** A press while the device is locked reads nothing and says so. A lock during
+ * the read of a press says the same, and never that the source is missing or
+ * changed. After the unlock the same source opens: with the retry, if there is
+ * one, and by a new press. */
 export async function expectLockedPress(
   phone: LockedPhone,
   source: ReactElement,
   photo = false,
 ) {
-  for (const refusing of [false, true]) {
-    phone.refusing = refusing;
-    await phone.lock();
-    phone.reads = 0;
-    const view = await press(source);
-    expect(screen.getByText(t('aiFeatures.source.unavailable'))).toBeTruthy();
-    expect(opened()).toBeNull();
-    expect(phone.reads).toBe(0);
-    await phone.unlock();
-    phone.refusing = false;
-    const retry = screen.queryByTestId('ai-feature-source-retry');
-    if (retry) {
-      await fireEvent.press(retry);
-      await waitFor(() => expect(opened()).toBeTruthy());
+  for (const refusing of [false, true])
+    for (const during of [false, true]) {
+      phone.refusing = refusing;
+      if (!during) await phone.lock();
+      phone.reads = 0;
+      if (during) phone.lockAtRead = 1;
+      const view = await press(source);
+      expect(screen.getByText(t('aiFeatures.source.unavailable'))).toBeTruthy();
+      expect(opened()).toBeNull();
+      if (during) expect(phone.lockAtRead).toBeUndefined();
+      else expect(phone.reads).toBe(0);
+      await phone.unlock();
+      phone.refusing = false;
+      const retry = screen.queryByTestId('ai-feature-source-retry');
+      if (retry) {
+        await fireEvent.press(retry);
+        await waitFor(() => expect(opened()).toBeTruthy());
+      }
+      await view.unmount();
+      await expectOpenSourceStays(phone, source, photo);
     }
-    await view.unmount();
-    await expectOpenSourceStays(phone, source, photo);
-  }
 }

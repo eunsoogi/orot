@@ -33,9 +33,14 @@ export async function readOnPress<T, L>(
 ): Promise<T | L> {
   const allowed = protectedDataCheck();
   if (!(await allowed(signal))) return locked;
-  const result = await read();
-  // A lock during the read may have cut it short.
-  return (await allowed(signal)) ? result : locked;
+  // A lock during the read may have cut it short or made it fail.
+  try {
+    const result = await read();
+    return (await allowed(signal)) ? result : locked;
+  } catch (error) {
+    if (await allowed(signal)) throw error;
+    return locked;
+  }
 }
 
 /** A tapped source gets a read of its own, for display only. */

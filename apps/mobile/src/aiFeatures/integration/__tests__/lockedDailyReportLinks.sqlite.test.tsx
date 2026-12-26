@@ -103,6 +103,28 @@ test.each(cases)(
         await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
         open.mockClear();
         await view.unmount();
+
+        // The device locks while a press still reads.
+        const again = await render(links);
+        phone.reads = 0;
+        phone.lockAtRead = 1;
+        await fireEvent.press(launcher()!);
+        await waitFor(() => expect(failed()).toBeTruthy());
+        expect(phone.lockAtRead).toBeUndefined();
+        await phone.unlock();
+        await list();
+        phone.reads = 0;
+        phone.lockAtRead = 1;
+        await select();
+        await waitFor(() => expect(failed()).toBeTruthy());
+        expect(phone.lockAtRead).toBeUndefined();
+        expect(open).not.toHaveBeenCalled();
+        await phone.unlock();
+        await list();
+        await select();
+        await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+        open.mockClear();
+        await again.unmount();
       }
     }),
 );
