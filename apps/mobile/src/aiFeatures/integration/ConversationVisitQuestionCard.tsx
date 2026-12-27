@@ -172,13 +172,14 @@ export function ConversationVisitQuestionCard({
               );
               const count = refused?.length;
               if (count)
-                setNotice(
-                  announceSaveNotice(
-                    t('visitQuestions.save.refusedCount', { count }),
-                  ),
+                announceSaveNotice(
+                  t('visitQuestions.save.refusedCount', { count }),
                 );
-              // The review keeps this line, so it outlives a card drawn anew.
-              else announceSaveNotice(storedSaveNotice(stored));
+              if (
+                outcome.result.questions.length &&
+                (!count || stored === 'memory_pending')
+              )
+                announceSaveNotice(storedSaveNotice(stored));
             } else if (outcome.status === 'failed' && outcome.deliverToOwner)
               setNotice(announceSaveNotice(failedSaveNotice(outcome.error)));
           } finally {
