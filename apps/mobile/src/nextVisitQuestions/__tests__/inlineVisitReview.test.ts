@@ -1,4 +1,5 @@
 import { questions } from '../testSupport/fixtures';
+import { inlineReviewChanges } from '../inlineReviewChanges';
 import {
   createInlineVisitReview,
   inlineReviewCommitted,
@@ -85,4 +86,72 @@ test('a late save acknowledgement cannot change a different conversation owner',
     },
   ];
   expect(inlineReviewCommitted(other, 'session-a:turn-a', saved)).toBe(other);
+});
+
+test('only a stored retry can settle pending review memory, even with a refusal', () => {
+  const owner = 'owner';
+  const saved = [questions[0]!, questions[1]!];
+  const initial = createInlineVisitReview(
+    owner,
+    saved,
+    [questions[2]!],
+    [],
+    () => 'rejected',
+  );
+  const pending = inlineReviewCommitted(
+    initial,
+    owner,
+    saved,
+    [],
+    'memory_pending',
+  );
+  const refused = [{ id: 'rejected', reason: 'source_deleted' }] as const;
+
+  // All selected rows were refused: the actual save response stores nothing.
+  const onlyCandidate = inlineReviewToggle(
+    inlineReviewToggle(inlineReviewToggle(pending, 'fixture-1'), 'fixture-2'),
+    'rejected',
+  );
+  const noWrite = inlineReviewCommitted(
+    onlyCandidate,
+    owner,
+    [],
+    refused,
+    'saved',
+  );
+  expect(noWrite.lastSave).toBe('memory_pending');
+  expect(noWrite.lastRefusedCount).toBe(1);
+  expect(noWrite.savedQuestions).toEqual(pending.savedQuestions);
+  expect(noWrite.expectedSavedQuestions).toEqual(
+    pending.expectedSavedQuestions,
+  );
+  const restoreStored = inlineReviewToggle(
+    inlineReviewToggle(inlineReviewToggle(noWrite, 'rejected'), 'fixture-1'),
+    'fixture-2',
+  );
+  expect(restoreStored.lastSave).toBe('memory_pending');
+  expect(restoreStored).not.toHaveProperty('lastRefusedCount');
+  expect(inlineReviewChanges(restoreStored)).toEqual({
+    changed: false,
+    count: 0,
+  });
+
+  // A nonempty partial save can complete the memory but still refuse another candidate.
+  const partial = inlineReviewCommitted(
+    inlineReviewToggle(pending, 'rejected'),
+    owner,
+    saved,
+    refused,
+    'saved',
+  );
+  expect(partial).not.toHaveProperty('lastSave');
+  expect(partial.lastRefusedCount).toBe(1);
+  expect(partial.savedQuestions).toEqual(pending.savedQuestions);
+  const clearRefusal = inlineReviewToggle(partial, 'rejected');
+  expect(clearRefusal).not.toHaveProperty('lastSave');
+  expect(clearRefusal).not.toHaveProperty('lastRefusedCount');
+  expect(inlineReviewChanges(clearRefusal)).toEqual({
+    changed: false,
+    count: 0,
+  });
 });
