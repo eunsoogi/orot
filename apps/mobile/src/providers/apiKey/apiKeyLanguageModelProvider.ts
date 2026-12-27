@@ -14,6 +14,7 @@ import {
   connectionErrorKind,
   fetchApiHttpTransport,
   providerErrorFor,
+  inferenceErrorFor,
 } from './apiKeyHttp';
 import { hasNonTextInput } from './wireJson';
 import { bindApiDocument } from './apiKeyDocumentMedia';
@@ -96,8 +97,13 @@ export function createApiKeyLanguageModelProvider(
       if (execution?.signal?.aborted || options.credentialCurrent?.() === false)
         return fail('cancelled');
       if (response.status < 200 || response.status >= 300)
-        return fail(
-          descriptor.wire.classifyFailure(response.status, response.json),
+        return providerFailure(
+          inferenceErrorFor(
+            descriptor.wire,
+            response.status,
+            response.json,
+            descriptor.displayName,
+          ),
         );
       execution?.onResponseStarted?.();
       return checkResponseSchemas(

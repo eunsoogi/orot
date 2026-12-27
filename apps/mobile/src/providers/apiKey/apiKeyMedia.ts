@@ -2,6 +2,7 @@ import {
   bindImageInputPort,
   captureDirectPhotoGroup,
   providerFailure,
+  readTerminalGenerationLimit,
   type ImageInputFailure,
   type ImageInputPort,
   type LanguageModelProvider,
@@ -13,6 +14,8 @@ import {
   connectionErrorKind,
   fetchApiHttpTransport,
   providerErrorFor,
+  inferenceErrorFor,
+  contextRefusalError,
 } from './apiKeyHttp';
 import type { ApiKeyProviderOptions } from './apiKeyLanguageModelProvider';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
@@ -95,8 +98,10 @@ export function bindApiPhoto(
       };
       if (response.status < 200 || response.status >= 300)
         return reject(
-          providerErrorFor(
-            descriptor.wire.classifyFailure(response.status, response.json),
+          inferenceErrorFor(
+            descriptor.wire,
+            response.status,
+            response.json,
             descriptor.displayName,
           ),
         );
@@ -104,6 +109,8 @@ export function bindApiPhoto(
         messages: [],
       });
       if (!result.ok) return reject(result.error);
+      if (readTerminalGenerationLimit(result.value) === 'context_window')
+        return reject(contextRefusalError());
       const reply =
         result.value.finishReason === 'complete' &&
         !result.value.toolCalls.length
@@ -174,7 +181,14 @@ export function apiPublicSearch(
             retryable: false,
             message: 'Web search is unavailable for this key.',
           });
-        return fail(kind);
+        return providerFailure(
+          inferenceErrorFor(
+            descriptor.wire,
+            response.status,
+            response.json,
+            descriptor.displayName,
+          ),
+        );
       }
       return wire.parse(response.json);
     } catch (error) {

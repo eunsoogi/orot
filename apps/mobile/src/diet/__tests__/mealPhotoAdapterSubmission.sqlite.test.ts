@@ -3,6 +3,7 @@ import {
   setupPhotoSend,
   syntheticDirectJPEG,
 } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
+import { photoSelection } from '../../providers/apiKey/testSupport/apiKeyPhotoSelection';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import { MEAL_MENU_RECOGNITION_PROMPT } from '../mealMenuRecognitionResponse';
 import {
@@ -135,3 +136,58 @@ test('a photo model whose app transport is missing is unavailable, not unsupport
     ),
   ).resolves.toEqual({ status: 'unsupported' });
 });
+
+test.each(['request_too_large', 'invalid_request_error'] as const)(
+  'generic photo and stored meal analysis keep unavailable recovery for Claude 413 %s',
+  async type => {
+    const response = { status: 413, json: { type: 'error', error: { type } } };
+    const api = photoSelection('anthropic-api', response, true, {
+      later: [response],
+    });
+    await f.addMeal('meal-1');
+    const { ports, input } = await consentedGate({
+      selected: api.selected,
+      submitted: () => [],
+    });
+    // Independent generic feature send: preserve the old reason, retain only
+    // the closed provider cause, never turn it into a persisted Diet enum.
+    await expect(
+      input.send({
+        jpegBase64s: [syntheticDirectJPEG],
+        prompt: MEAL_MENU_RECOGNITION_PROMPT,
+        signal: new AbortController().signal,
+        isCurrent: () => true,
+      }),
+    ).resolves.toEqual({
+      status: 'failed',
+      reason: 'unavailable',
+      answered: true,
+      ...(type === 'request_too_large'
+        ? { providerErrorCode: 'context_limit' }
+        : {}),
+    });
+    expect(api.http.requests).toHaveLength(1);
+    const run = await ports.run({
+      mealIds: ['meal-1'],
+      photoInput: input,
+      signal: new AbortController().signal,
+    });
+    expect(run).toEqual({
+      status: 'finished',
+      outcomes: [
+        {
+          mealId: 'meal-1',
+          status: 'failed',
+          reason: 'unavailable',
+          photoCount: 1,
+          sentCount: 1,
+          usedCount: 0,
+        },
+      ],
+    });
+    expect(api.http.requests).toHaveLength(2);
+    const stored = await readMeal(f.database, 'meal-1');
+    expect(stored?.meal.menuItems).toEqual([]);
+    expect(stored?.menuRecognition).toBeNull();
+  },
+);

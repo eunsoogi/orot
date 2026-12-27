@@ -31,12 +31,30 @@ export async function createDailyTerminalAdapterFixture(
             expect(
               JSON.parse(request.body ?? '{}').max_output_tokens,
             ).toBeUndefined();
+            if (mode === 'size-http') {
+              yield {
+                type: 'httpError',
+                status: 400,
+                body: JSON.stringify({
+                  error: { code: 'context_length_exceeded' },
+                }),
+              };
+              return;
+            }
             const id = 'daily-typed-terminal-synthetic';
             yield { type: 'open' };
             yield streamFrame({
               type: 'response.created',
               response: { id },
             });
+            if (mode === 'size-stream') {
+              yield streamFrame({
+                type: 'error',
+                code: 'context_length_exceeded',
+              });
+              yield { type: 'end' };
+              return;
+            }
             yield streamFrame({
               type: limit ? 'response.incomplete' : 'response.completed',
               response: {
@@ -77,6 +95,11 @@ export async function createDailyTerminalAdapterFixture(
             const wire = JSON.parse(request.body ?? '{}');
             if (vendor === 'anthropic-api') {
               expect(wire.max_tokens).toBe(claudeMaximum);
+              if (mode === 'size-http')
+                return {
+                  status: 413,
+                  json: { type: 'error', error: { type: 'request_too_large' } },
+                };
               return {
                 status: 200,
                 json: {
@@ -110,6 +133,17 @@ export async function createDailyTerminalAdapterFixture(
             if (vendor === 'anthropic-api')
               expect(wire.max_tokens).toBe(claudeMaximum);
             else expect(wire.generationConfig?.maxOutputTokens).toBeUndefined();
+            if (vendor === 'anthropic-api' && mode === 'size-http') {
+              yield {
+                type: 'httpError',
+                status: 413,
+                body: JSON.stringify({
+                  type: 'error',
+                  error: { type: 'request_too_large' },
+                }),
+              };
+              return;
+            }
             yield { type: 'open' };
             for (const item of textFrames(
               vendor,

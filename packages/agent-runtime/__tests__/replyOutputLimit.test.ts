@@ -87,10 +87,13 @@ test('ends with an output limit failure after a second cut reply', async () => {
   expect(JSON.stringify(turn.result)).not.toMatch(/first|second/u);
 });
 
-test('asks again when the window filled during the reply, not before it', async () => {
+test('never asks again when the window filled, even during a reply', async () => {
   const during = await run([[delta('{"type":'), windowFull], finished('valid')]);
-  expect(during.result).toMatchObject({ status: 'result', value: 'valid' });
-  expect(during.requests).toHaveLength(2);
+  expect(during.result).toMatchObject({
+    status: 'unavailable',
+    providerErrorCode: 'context_limit',
+  });
+  expect(during.requests).toHaveLength(1);
   const before = await run([[windowFull], finished('valid')]);
   expect(before.result).toMatchObject({ providerErrorCode: 'context_limit' });
   expect(before.requests).toHaveLength(1);

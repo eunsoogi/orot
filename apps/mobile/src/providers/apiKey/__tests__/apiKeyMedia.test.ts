@@ -7,72 +7,10 @@ import {
   citedReply,
 } from '../testSupport/syntheticAnthropicSearchFixture';
 import { canDiscloseDirectPhoto } from '../../../agent/execution/directPhotoConsentScope';
-import {
-  setupPhotoSend,
-  syntheticDirectJPEG,
-} from '../../../aiFeatures/integration/testSupport/directPhotoSendFixture';
+import { syntheticDirectJPEG } from '../../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { createConversationPhotoImageSend } from '../../../aiFeatures/integration/sendConversationPhotoImage';
-import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
-import { createApiKeyLanguageModelProvider } from '../apiKeyLanguageModelProvider';
-import type { ApiKeyProviderId, ApiHttpResponse } from '../apiKeyProviderTypes';
+import { apiKeyMediaFixture as fixture } from '../testSupport/apiKeyMediaFixture';
 import * as httpFixtures from '../testSupport/syntheticApiHttp';
-
-function fixture(
-  id: ApiKeyProviderId,
-  reply: ApiHttpResponse,
-  supported = true,
-) {
-  const descriptor = apiKeyProviderDescriptor(id)!;
-  const catalog = descriptor.wire.parseModels(
-    id === 'anthropic-api'
-      ? {
-          data: [
-            httpFixtures.syntheticAnthropicModel('synthetic', {
-              capabilities: {
-                image_input: { supported },
-                server_tools: { web_search: { supported } },
-              },
-            }),
-          ],
-        }
-      : { models: [httpFixtures.syntheticGeminiCatalogModel()] },
-  );
-  const listed = catalog!.models[0]!;
-  const model =
-    id === 'gemini-api' && !supported
-      ? httpFixtures.syntheticGeminiWithoutPhoto(listed)
-      : listed;
-  const http = httpFixtures.syntheticApiHttp(reply);
-  const requestKey = jest.fn(async () => 'synthetic-key');
-  const provider = createApiKeyLanguageModelProvider({
-    descriptor,
-    catalogModel: model,
-    modelId: model.id,
-    modelDisplayName: model.displayName,
-    requestKey,
-    transport: http.transport,
-  });
-  const { input } = setupPhotoSend();
-  const selected = {
-    ...input.selected,
-    provider,
-    modelId: model.id,
-    selection: { providerId: id, modelId: model.id },
-    recipient: descriptor.recipient,
-    option: {
-      ...input.selected.option,
-      recipient: descriptor.recipient,
-      provider,
-      modelId: model.id,
-    },
-  };
-  return {
-    provider,
-    requestKey,
-    http,
-    input: { ...input, selected, prompt: 'caption' },
-  };
-}
 
 describe.each(['anthropic-api', 'gemini-api'] as const)(
   'approved photos for %s',
@@ -230,3 +168,40 @@ it('requires fresh consent for the exact public search recipient before dispatch
   });
   expect(http.requests).toHaveLength(1);
 });
+
+it('retains the documented size refusal in the approved direct photo route', async () => {
+  const { input, http } = fixture('anthropic-api', {
+    status: 413,
+    json: {
+      error: { type: 'request_too_large', message: 'Synthetic private detail' },
+    },
+  });
+  const outcome = await createConversationPhotoImageSend(input)();
+  expect(outcome).toMatchObject({ status: 'context_limit' });
+  expect(JSON.stringify(outcome)).not.toContain('Synthetic private detail');
+  expect(http.requests).toHaveLength(1);
+});
+
+test.each([
+  [413, {}],
+  [
+    400,
+    {
+      error: {
+        type: 'invalid_request_error',
+        message: 'context window exceeded',
+      },
+    },
+  ],
+  [401, { error: { type: 'authentication_error' } }],
+  [429, { error: { type: 'rate_limit_error' } }],
+] as const)(
+  'direct photo retains the post-dispatch non-size outcome for HTTP %i',
+  async (status, json) => {
+    const { input, http } = fixture('anthropic-api', { status, json });
+    await expect(createConversationPhotoImageSend(input)()).resolves.toEqual({
+      status: 'unavailable',
+    });
+    expect(http.requests).toHaveLength(1);
+  },
+);
