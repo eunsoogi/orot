@@ -7,6 +7,7 @@ import {
 import { createInlineVisitReview } from '../../../nextVisitQuestions/inlineVisitReview';
 import { theme } from '../../../nextVisitQuestions/testSupport/fixtures';
 import type { ConversationScreenProps } from '../../../ragConversation/ConversationScreenProps';
+import type { ConversationVisitQuestions } from '../../../ragConversation/conversationVisitQuestions';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { setup } from '../../../ragConversation/testSupport/continuousSessionFixture';
@@ -30,8 +31,11 @@ afterEach(() => {
   AppState.currentState = originalPhase;
 });
 export async function fixture() {
-  const scene = installOverviewNativeSceneFixture();
   let unlocked = true;
+  const confirmPresentationProtection = jest.fn(async () => unlocked);
+  const scene = installOverviewNativeSceneFixture({
+    protectedDataAvailable: confirmPresentationProtection,
+  });
   let nativePhase: 'active' | 'inactive' | 'background' = 'active';
   const confirmProtection = jest.fn(async () => unlocked);
   const observers = new Set<
@@ -54,7 +58,10 @@ export async function fixture() {
   const retention = await setup();
   const sessionOptions = { retention: retention.options.retention };
   const store = createConversationSessions(sessionOptions);
-  const sourceValid = jest.fn(async () => true);
+  type Validate = ConversationVisitQuestions['validateSource'];
+  const sourceValid = jest.fn<ReturnType<Validate>, Parameters<Validate>>(
+    async () => true,
+  );
   type Prepare = NonNullable<ConversationScreenProps['prepareVisitQuestions']>;
   const prepare = jest.fn<ReturnType<Prepare>, Parameters<Prepare>>(
     async (question, _history, signal, observer, context) => {
@@ -134,6 +141,7 @@ export async function fixture() {
     props,
     sessionOptions,
     confirmProtection,
+    confirmPresentationProtection,
     store,
     prepare,
     sourceValid,
