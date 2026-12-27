@@ -1,5 +1,6 @@
 import { questions } from '../testSupport/fixtures';
 import { inlineReviewChanges } from '../inlineReviewChanges';
+import type { QuestionListNotes } from '../questionListNotes';
 import {
   createInlineVisitReview,
   inlineReviewCommitted,
@@ -71,6 +72,11 @@ test('zero selection is a no-op and regenerated candidates cannot overwrite an e
   expect(inlineReviewSelection(next)).toBeNull();
 });
 
+const committedNotes: QuestionListNotes = {
+  caveats: ['incomplete_coverage'],
+  localNotices: ['합성 식단 안내'],
+};
+
 test('a late save acknowledgement cannot change a different conversation owner', () => {
   const other = createInlineVisitReview(
     'session-b:turn-b',
@@ -85,7 +91,9 @@ test('a late save acknowledgement cannot change a different conversation owner',
       identity: { id: 'saved', expectedRevision: 'new-revision' },
     },
   ];
-  expect(inlineReviewCommitted(other, 'session-a:turn-a', saved)).toBe(other);
+  expect(
+    inlineReviewCommitted(other, 'session-a:turn-a', saved, committedNotes),
+  ).toBe(other);
 });
 
 test('only a stored retry can settle pending review memory, even with a refusal', () => {
@@ -102,6 +110,7 @@ test('only a stored retry can settle pending review memory, even with a refusal'
     initial,
     owner,
     saved,
+    committedNotes,
     [],
     'memory_pending',
   );
@@ -116,12 +125,14 @@ test('only a stored retry can settle pending review memory, even with a refusal'
     onlyCandidate,
     owner,
     [],
+    { caveats: [], localNotices: [] },
     refused,
     'saved',
   );
   expect(noWrite.lastSave).toBe('memory_pending');
   expect(noWrite.lastRefusedCount).toBe(1);
   expect(noWrite.savedQuestions).toEqual(pending.savedQuestions);
+  expect(noWrite.savedNotes).toEqual(committedNotes);
   expect(noWrite.expectedSavedQuestions).toEqual(
     pending.expectedSavedQuestions,
   );
@@ -141,6 +152,7 @@ test('only a stored retry can settle pending review memory, even with a refusal'
     inlineReviewToggle(pending, 'rejected'),
     owner,
     saved,
+    committedNotes,
     refused,
     'saved',
   );
