@@ -197,13 +197,12 @@ test('a source revision change after regeneration hides the prior saved report',
   await screen.findByText('이전에 저장된 합성 기록');
   expect(screen.getByText('불러온 원본 기록 1건')).toBeTruthy();
   await fireEvent.press(screen.getByText('다시 요약하기'));
-  // The refused regeneration leaves no "records changed" notice on display.
+  // A fresh unavailable lookup uses the existing unavailable-report copy.
   await waitFor(() => expect(feature.lookup).toHaveBeenCalledTimes(2));
-  expect(
-    screen.queryByText(
-      '기록이 바뀌어 저장된 보고서를 표시할 수 없어요. 오늘을 선택해 다시 요약할 수 있어요.',
-    ),
-  ).toBeNull();
+  expect(feature.lookup.mock.calls[1]?.[2]).toBe('overview-presentation');
+  expect(await screen.findByText(t('dailyReport.stale'))).toBeVisible();
+  expect(screen.getByText(t('dailyReport.sourceError'))).toBeVisible();
+  expect(screen.getByText(t('dailyReport.regenerate'))).toBeEnabled();
   expect(screen.queryByText('이전에 저장된 합성 기록')).toBeNull();
   expect(screen.queryByText('불러온 원본 기록 1건')).toBeNull();
   expect(feature.start).toHaveBeenCalledTimes(1);

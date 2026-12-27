@@ -10,6 +10,7 @@ import { parseDailyReportLineage } from './dailyReportLineage';
 import { validateDailyReportCompletion } from './dailyReportValidation';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import { decodeSavedDailyReport } from './dailyReportSavedDecode';
+import { activeDailyBodyAdmission } from './savedReportBodyAdmission';
 
 /** Decode the active saved run without checking its sources. */
 async function readActiveDailyReportRun(
@@ -19,7 +20,7 @@ async function readActiveDailyReportRun(
 ) {
   const row = (
     await tx.execute(
-      `SELECT r.result_json, h.revision, h.identity_key FROM symptom_summary_runs r JOIN daily_report_heads h ON h.active_run_id = r.id AND h.deleted = 0 JOIN daily_report_revisions d ON d.run_id = r.id AND d.identity_key = h.identity_key AND d.revision = h.revision WHERE r.id = ?${display ? '' : ` AND ${visibleSummary} AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id)`}`,
+      `SELECT r.result_json, h.revision, h.identity_key FROM symptom_summary_runs r JOIN daily_report_heads h ON h.active_run_id = r.id AND h.deleted = 0 JOIN daily_report_revisions d ON d.run_id = r.id AND d.identity_key = h.identity_key AND d.revision = h.revision WHERE r.id = ? AND (${activeDailyBodyAdmission({ display, identity: 'd.identity_key' })})${display ? '' : ` AND ${visibleSummary} AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id)`}`,
       [id],
     )
   ).rows[0];
@@ -46,7 +47,7 @@ async function readActiveDailyReportRun(
   return lineage ? { checked, lineage, revision: row.revision } : null;
 }
 
-const exact = (
+export const exactSavedDailyReport = (
   id: string,
   {
     checked,
@@ -73,7 +74,7 @@ export async function readSavedDailyReportArtifact(
   id: string,
 ) {
   const run = await readActiveDailyReportRun(tx, id, true);
-  return run ? exact(id, run) : null;
+  return run ? exactSavedDailyReport(id, run) : null;
 }
 
 /** Strict saved metadata only, for offering a lazy source gesture. This does
@@ -83,7 +84,7 @@ export async function readDailyReportSourceCandidate(
   id: string,
 ) {
   const run = await readActiveDailyReportRun(tx, id);
-  return run ? exact(id, run) : null;
+  return run ? exactSavedDailyReport(id, run) : null;
 }
 
 type CalendarGuard = Extract<
@@ -149,7 +150,7 @@ export async function validateDailyReportArtifact(
         return null;
       }
     }
-    return exact(id, run);
+    return exactSavedDailyReport(id, run);
   } catch (error) {
     if (
       propagateOperationalErrors &&

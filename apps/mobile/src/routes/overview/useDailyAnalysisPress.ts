@@ -170,7 +170,9 @@ type EligibilityCheck = AiFeatureServices['overviewDailyEligibility'];
 /** Both the dashboard and the pushed detail use the saved report's civil day
  * and its existing presentation owner, not a new report or model owner. */
 export function dailyRefusalRead(
-  saved: SavedReport | undefined,
+  saved:
+    | Extract<OverviewDailyReportState, { status: 'saved' | 'unavailable' }>
+    | undefined,
   check: EligibilityCheck,
   current: () => boolean,
 ): DailyRefusalRead | undefined {

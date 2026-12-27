@@ -17,10 +17,7 @@ import { ConversationReportText } from '../../ragConversation/ConversationReport
 import { ReportActionButton } from '../../layout/ReportActionButton';
 import { useDailyHealthConnection } from './DailySummaryEligibilityContext';
 import type { DailyRecordPresence } from '../../aiFeatures/integration/dailyReportOverviewEligibility';
-import {
-  dailyMissingRecordsMessage,
-  dailyOverviewStatusMessage,
-} from './overviewDailyStatusMessage';
+import { dailyOverviewDisplay } from './overviewDailyStatusMessage';
 import { DailyNoRecordsNotice } from './DailyNoRecordsNotice';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
@@ -93,7 +90,8 @@ export function OverviewRetainedDailyWidget({
   const report = saved ? dailyReportPresentation(saved) : undefined;
   const takeaway =
     saved && report && dailyReportOverviewTakeaway(saved, report);
-  const missing = dailyMissingRecordsMessage(read, localRecords);
+  const display = dailyOverviewDisplay(read, localRecords);
+  const missing = display.missing;
   const openHealthSettings = useDailyHealthConnection(
     missing === 'dailyReport.overview.noRecords',
   );
@@ -156,7 +154,7 @@ export function OverviewRetainedDailyWidget({
             busy={busy}
             disabled={disabled || !!missing || read.status === 'loading'}
             blocked={missing ? undefined : blocked}
-            onPress={() => onCreate()}
+            onPress={() => onCreate(display.regeneration)}
           />
         )}
       </View>
@@ -195,12 +193,12 @@ export function OverviewRetainedDailyWidget({
         ) : (
           <OverviewArtifactStatus
             intent={intent}
-            status={read.status === 'saved' ? 'error' : read.status}
+            status={display.status}
             testID={testID}
             onRetry={onRetry}
             generationBusy={busy}
             inlineRetry
-            message={dailyOverviewStatusMessage(read)}
+            message={display.message}
           />
         )}
         <DailyNoRecordsNotice refused={refused} />
