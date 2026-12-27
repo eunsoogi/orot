@@ -124,7 +124,9 @@ describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', provider => {
         expect(f.settlements).toEqual([]);
         await act(os.comeBack);
         await settle();
-        expect(screen.getByText(warmAnswer, exactBody)).toBeVisible();
+        await waitFor(() =>
+          expect(screen.getByText(warmAnswer, exactBody)).toBeVisible(),
+        );
         expect(f.model.generate.mock.calls).toHaveLength(providerCalls);
         expect(await f.storage.listCompletionIdentities()).toEqual(identities);
         expect((await requests()).rows).toEqual(raw);
