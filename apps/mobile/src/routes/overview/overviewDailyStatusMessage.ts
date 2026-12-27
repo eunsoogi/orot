@@ -1,3 +1,4 @@
+import { dailyReportStaleCopy } from '../../aiFeatures/integration/dailyReportDisplayCopy';
 import type { TranslationKey } from '../../i18n';
 import type { DailyRecordPresence } from '../../aiFeatures/integration/dailyReportOverviewEligibility';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
@@ -6,7 +7,7 @@ import type { OverviewDailyReportState } from './readOverviewDailyReport';
 export function dailyOverviewStatusMessage(
   read: OverviewDailyReportState,
 ): TranslationKey | undefined {
-  if (read.status === 'unavailable') return 'dailyReport.stale';
+  if (read.status === 'unavailable') return dailyReportStaleCopy(false);
   if (read.status === 'error' && read.failure === 'generation')
     return 'dailyReport.overview.generationFailed';
 }

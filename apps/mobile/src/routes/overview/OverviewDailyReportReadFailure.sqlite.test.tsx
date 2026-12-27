@@ -26,8 +26,7 @@ const body = 'overview-artifact-daily-report-body';
 const retry = 'overview-artifact-daily-report-retry';
 const failed = '저장한 일일 보고서를 불러오지 못했어요.';
 const empty = '아직 오늘의 일일 요약이 없어요.';
-const stale =
-  '기록이 바뀌어 저장된 보고서를 표시할 수 없어요. 오늘을 선택해 다시 요약할 수 있어요.';
+const stale = '기록이 바뀌어 저장된 보고서를 표시할 수 없어요.';
 const create = 'overview-artifact-daily-report-create';
 
 /** Actual failed I/O remains recoverable; a persisted unreceipted rewrite

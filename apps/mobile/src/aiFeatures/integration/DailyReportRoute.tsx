@@ -87,6 +87,7 @@ export function DailyReportRoute({
     // Identity keys encode the date and zone; equivalent objects must not release an active operation.
   }, [initialDate, initialZone]);
   const isToday = identity?.key === today?.key;
+  const hasTodaySelector = showTodaySelection && (!chosenToday || !isToday);
   const canGenerate = Boolean(
     isToday &&
     chosenToday &&
@@ -118,11 +119,8 @@ export function DailyReportRoute({
   );
   const saved = lookup?.status === 'saved' && !revisionChanged ? lookup : null;
   // An invalidated or unreadable report has a known state distinct from a missing day.
-  const lookupNotice = dailyReportLookupNotice(
-    lookup,
-    revisionChanged,
-    isToday,
-  );
+  const notice = dailyReportLookupNotice(lookup, isToday, hasTodaySelector);
+  const failure = state.failure;
   const regenerate = saved || revisionChanged || lookup?.status === 'stale';
   const generateTitle = regenerate
     ? 'dailyReport.regenerate'
@@ -174,7 +172,7 @@ export function DailyReportRoute({
           onStale={state.refresh}
         />
       ) : null}
-      {lookupNotice ? <AppText>{t(lookupNotice)}</AppText> : null}
+      {notice ? <AppText>{t(notice)}</AppText> : null}
       <DailyReportResultRecovery
         state={state}
         identity={identity}
@@ -195,7 +193,7 @@ export function DailyReportRoute({
           />
         </>
       ) : null}
-      {showTodaySelection && (!chosenToday || !isToday) ? (
+      {hasTodaySelector ? (
         <DailyReportSelectToday
           persist={onSelectToday}
           onSelected={selected => {
@@ -214,16 +212,16 @@ export function DailyReportRoute({
           />
         </>
       ) : null}
-      {state.failure && state.failure !== 'report_read_failed' ? (
+      {failure && failure !== 'report_read_failed' ? (
         <AppText accessibilityRole="alert">
-          {dailyReportFailureMessage(state.failure, Boolean(saved))}
+          {dailyReportFailureMessage(failure, !!saved, hasTodaySelector)}
         </AppText>
       ) : null}
       <DailyReportLocalRecovery
         feature={feature}
         identity={identity}
         busy={state.busy}
-        revision={state.failure}
+        revision={failure}
         onBusy={setRecoveryBusy}
         onSaved={runId => {
           state.refresh();
