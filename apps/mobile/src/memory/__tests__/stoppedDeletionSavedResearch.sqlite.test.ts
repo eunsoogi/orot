@@ -4,6 +4,7 @@ import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createResearchArtifactTool } from '../../aiFeatures/integration/researchArtifactTool';
 import { createSummaryArtifactTool } from '../../conversationTools/summaryArtifactTool';
 import { withSavedReports } from '../../storage/testSupport/savedReportsOverOneRecord';
+import { launch } from '../../storage/testSupport/deletedMemoryText';
 import {
   expectClosed,
   saveResearch,
@@ -54,6 +55,10 @@ test.each(kinds)(
         await expect(broken.delete(id, 'list')).rejects.toThrow();
         expect(await rowsOf(f.db, id)).toEqual(['source', 'text']);
 
+        // This fixture saved reports using individual stores. The real app
+        // publishes its repository only after the canonical startup schema.
+        await launch(f.db);
+        expect(await rowsOf(f.db, id)).toEqual(['source', 'text']);
         await openApp({ database: f.db, files, kind }).start();
         expect(await rowsOf(f.db, id)).toEqual([]);
         expect(await deletionRecords(f.db)).toEqual([id]);
