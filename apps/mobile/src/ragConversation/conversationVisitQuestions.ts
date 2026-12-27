@@ -2,10 +2,18 @@ import type { Appointment } from '@orot/domain';
 import type { VisitQuestionEvidenceItem } from '../agent/visitQuestions/taskContract';
 import type { InlineVisitReview } from '../nextVisitQuestions/inlineVisitReview';
 
+/** A Home-generated turn may remain in Conversation after its screen leaves.
+ * This process-local receipt governs Home display only, never stored data,
+ * Conversation rendering, source access or provider permissions. */
+export type OverviewVisitQuestionAdmission = Readonly<{
+  status(): 'pending' | 'verified' | 'rejected' | 'retired';
+}>;
+
 /** In-memory review is owned by one answer; source validation remains tied to its generation. */
 export interface ConversationVisitQuestions {
   readonly appointment: Appointment;
   readonly review: InlineVisitReview<VisitQuestionEvidenceItem>;
+  readonly overviewAdmission?: OverviewVisitQuestionAdmission;
   readonly validateSource: (
     reference: VisitQuestionEvidenceItem,
     signal: AbortSignal,

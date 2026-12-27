@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
-import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
 import {
   exactOverviewAppointment,
   isExpectedVisit,
   isIneligibleOverviewVisit,
-  latestOverviewVisitMessage,
   sameVisitAppointment,
   type ExpectedVisit,
 } from './overviewVisitAdmission';
@@ -24,6 +22,7 @@ import {
 import { OverviewVisitQuestionsSection } from './OverviewVisitQuestionsSection';
 import { OverviewWithheldVisitQuestions } from './OverviewWithheldVisitQuestions';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
+import { useOverviewVisitSettlement } from './overviewVisitSettlement';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 export type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 
@@ -66,36 +65,6 @@ export function useOverviewVisitQuestionsArtifact(
     retire();
     setFailed(false);
   }, [retire]);
-  // Turns whose cited sources a committed deletion actually removed.
-  const [withdrawn, setWithdrawn] = useState<string>();
-  // Check the sources that the new questions of one generated turn cite, only at
-  // the end of an explicit generation. Saved questions are shown as saved, so
-  // changed records of theirs never withdraw the new ones.
-  const checkCitations = useCallback(async (shown?: DisplayMessage) => {
-    const visit = shown?.visitQuestions;
-    const turn = shown?.retainedTurnId;
-    if (!visit || !turn) return true;
-    const signal = actions.current.signal;
-    const references = new Set(
-      visit.review.items.flatMap(({ origin, question }) =>
-        origin === 'candidate' ? question.citations : [],
-      ),
-    );
-    let valid = true;
-    try {
-      for (const reference of references) {
-        if (signal.aborted) return true;
-        if (!(await visit.validateSource(reference, signal))) {
-          valid = false;
-          break;
-        }
-      }
-    } catch {
-      valid = false;
-    }
-    if (!valid && !signal.aborted) setWithdrawn(turn);
-    return valid;
-  }, []);
   // The conversation store applies every committed deletion to the turn: it
   // withdraws the turn only when its citations can depend on the deleted
   // rows, and an unnamed deletion withdraws it. The card performs no check of
@@ -126,6 +95,7 @@ export function useOverviewVisitQuestionsArtifact(
   );
   const { session, message, receipt, latest } =
     useOverviewGeneratedVisitSelection(store, appointment, routeExists);
+  const settlement = useOverviewVisitSettlement(appointment, store);
   const eligible = !!appointment && !isIneligibleOverviewVisit(appointment);
   const loadAppointment = (...expected: ExpectedVisit) =>
     exactOverviewAppointment(operations.loadAppointment, ...expected);
@@ -156,30 +126,20 @@ export function useOverviewVisitQuestionsArtifact(
       invalidate,
       failed: () => setFailed(true),
       clearFailure: () => setFailed(false),
-      // A generation is complete only after its new turn's citations hold.
-      // Read the store directly: the completed turn may not have rendered yet.
-      async settle(previous) {
-        const snapshot = store.getSnapshot();
-        if (!session || snapshot.activeId !== session.id) return false;
-        const selected = snapshot.sessions.find(item => item.id === session.id);
-        const latestVisit = latestOverviewVisitMessage(
-          selected?.messages,
-          owner.current,
-        );
-        return latestVisit?.retainedTurnId === undefined ||
-          latestVisit.retainedTurnId === previous
-          ? false
-          : checkCitations(latestVisit);
-      },
+      captureSettlement: (expectedAppointment, sessionId) =>
+        settlement.capture({
+          sessionId,
+          appointment: expectedAppointment,
+          action: controller.signal,
+          presentation: access.capturePresentation(),
+        }),
     });
-  const removed = !!receipt && withdrawn === receipt;
   // While an explicit generation settles, keep showing what was there before.
   const startReceipt = useRef<string | undefined>(undefined);
   if (!pending) startReceipt.current = receipt;
   const settling = pending && receipt !== startReceipt.current;
   const editor =
     eligible &&
-    !removed &&
     !settling &&
     routeExists() &&
     session &&
@@ -208,7 +168,7 @@ export function useOverviewVisitQuestionsArtifact(
     ? 'empty'
     : !eligible
       ? 'ineligible'
-      : failed || removed
+      : failed
         ? 'error'
         : savedPending
           ? 'loading'

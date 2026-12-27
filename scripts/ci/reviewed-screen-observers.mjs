@@ -75,6 +75,8 @@ export const reviewedScreenObservers = {
   // change; keep the saved report and refusal text through phase/lock changes.
   'src/routes/overview/useDailyAnalysisPress.ts': 'pending',
   'src/routes/overview/useHealthPatternReadLifetime.ts': 'pending',
+  // Resume only the accepted Visit's unfinished final evidence read; keep checked Home cards displayed.
+  'src/routes/overview/overviewVisitSettlement.ts': 'pending',
   // Check the actual database, appointment or source owner. Never revoke for a lock.
   'src/aiFeatures/integration/useDailyReportConversationSourcePanel.ts': 'phase',
   'src/aiFeatures/integration/useSavedVisitQuestionsRead.ts': 'phase',

@@ -28,6 +28,8 @@ export async function expectVisitAfterRestart(
   expected: {
     readonly home: readonly string[];
     readonly conversation: readonly string[];
+    /** Retained answers that must not appear as unchecked Home questions after a cold launch. */
+    readonly homeAbsent?: readonly string[];
     /** While the reopened answer is mounted, with its read-only card below. */
     readonly whileShown?: () => Promise<unknown>;
   },
@@ -74,6 +76,10 @@ export async function expectVisitAfterRestart(
     await store.attachExisting(session!.id, session!.version, now);
   });
   for (const text of expected.home) await visitCard.saved(text);
+  for (const text of expected.homeAbsent ?? [])
+    expect(
+      screen.queryByText(text, { includeHiddenElements: true }),
+    ).toBeNull();
   expect(screen.queryByText('결과를 준비하지 못했어요.')).toBeNull();
   await card.unmount();
 

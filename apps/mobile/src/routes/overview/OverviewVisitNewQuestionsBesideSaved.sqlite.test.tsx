@@ -1,14 +1,14 @@
 import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
-import type { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
+import {
+  addNight,
+  generated,
+  type Fixture,
+} from './testSupport/overviewVisitChangedEvidenceFixture';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
-import { addNight } from '../../aiFeatures/integration/testSupport/savedQuestionSaveFixture';
 import { saveVisitQuestionRoute } from '../../aiFeatures/integration/visitQuestionsRouteSave';
-import { installFingerprint } from '../../storage/testSupport/vectorStore';
 import { watchAppSwitches } from './testSupport/overviewAppSwitches';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 import { pressCreateVisitQuestions } from './testSupport/overviewVisitReplyScene';
@@ -16,35 +16,7 @@ import { expectVisitAfterRestart } from './testSupport/overviewVisitRestart';
 import { visitModelKinds } from './testSupport/syntheticVisitReplies';
 import { health, questions, read } from './testSupport/visitReplyScripts';
 
-jest.mock('../../memory/openSavedGeneratedReportReferences');
-jest.mock('../../storage/secureDatabase', () =>
-  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
-    'openLocalStorage',
-  ),
-);
-jest.mock('../../aiFeatures/integration/visitQuestionsContextLoader', () => ({
-  loadVisitQuestionsContext: async () =>
-    require('../../agent/visitQuestions/localContext'),
-}));
-jest.mock('../../agent/visitQuestions/localContext', () => ({
-  prepareUpcomingVisitQuestionContext: jest.fn(),
-}));
-
-type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
-const generated = '수면 중 깨어나는 변화는 다음 진료에서 어떻게 설명할까요?';
 const other = '심박수 기록은 다음 진료에서 어떻게 확인하면 좋을까요?';
-
-const priorState = AppState.currentState;
-beforeAll(installFingerprint);
-beforeEach(() => {
-  AppState.currentState = 'active';
-  jest.useFakeTimers({ now: new Date(now) });
-});
-afterEach(() => {
-  AppState.currentState = priorState;
-  jest.useRealTimers();
-  jest.restoreAllMocks();
-});
 
 /** A heart rate in the period that the reads cover: a second topic, which is
  * evidence of its own question only. */
