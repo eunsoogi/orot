@@ -188,7 +188,10 @@ async function expectHeldSleepDelivery(
         else if (loss === 'route') owns = false;
         else setProtection(false);
         release.resolve();
-        await expect(reading).resolves.toMatchObject({ status: 'changed' });
+        // Only a real membership change may be described as one.
+        await expect(reading).resolves.toEqual({
+          status: loss === 'membership' ? 'changed' : 'unavailable',
+        });
       });
     } finally {
       release.resolve();
@@ -197,6 +200,6 @@ async function expectHeldSleepDelivery(
     }
   }
   await expect(open(() => true)).resolves.toMatchObject({
-    status: losses.includes('protection') ? 'changed' : 'available',
+    status: losses.includes('protection') ? 'unavailable' : 'available',
   });
 }

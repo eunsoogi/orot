@@ -43,7 +43,7 @@ async function harness() {
     renderHook(() =>
       useDietHomeAdd({
         actions: f.actions,
-        actionCurrent: () => current && AppState.currentState === 'active',
+        visitCurrent: () => current,
         repository: f.repository,
         session: f.session,
         setNotice: jest.fn(),

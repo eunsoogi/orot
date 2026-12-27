@@ -1,5 +1,9 @@
-import { createDailyReportIdentity } from '@orot/domain';
+import {
+  calendarDateKeyFromFormattedParts,
+  createDailyReportIdentity,
+} from '@orot/domain';
 import type { DailyReportContextRequest } from '@orot/domain';
+import { civilTimeFormatter, deviceTimeZone } from '../i18n/civilTime';
 
 /** The delivery instant does not establish the timezone at delivery. */
 export interface DailyReminderEntry {
@@ -57,18 +61,21 @@ export function parseDailyReminderEntry(
   if (!Number.isFinite(instant.getTime()) || instant.getTime() > Date.now())
     return null;
   try {
-    const zone =
-      observedTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const parts = new Intl.DateTimeFormat('en-CA', {
+    const zone = observedTimeZone ?? deviceTimeZone();
+    const parts = civilTimeFormatter('en-CA', {
       timeZone: zone,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
     }).formatToParts(instant);
     const part = (type: string) =>
-      parts.find(item => item.type === type)?.value;
+      parts.find(item => item.type === type)!.value;
     const identity = createDailyReportIdentity(
-      `${part('year')}-${part('month')}-${part('day')}`,
+      calendarDateKeyFromFormattedParts(
+        part('year'),
+        part('month'),
+        part('day'),
+      ),
       zone,
     );
     return {

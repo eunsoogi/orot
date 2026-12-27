@@ -142,31 +142,39 @@ test.each([
   },
 );
 
-test.each(['grounded', 'conversation', 'wrong-citation'] as const)(
-  'the fresh service validates and presents only supported synthetic output: %s',
+test.each([
+  'quick-action',
+  'typed',
+  'conversation',
+  'wrong-citation',
+  'duplicate',
+] as const)(
+  'the live routed writer binds checked aliases once: %s',
   async mode => {
     const f = fixture();
     const provider = f.options.workflow.provider;
     const ground = mode !== 'conversation';
+    const alias = mode === 'wrong-citation' ? 'unknown' : 'synthetic-evidence';
     f.generate.mockReset().mockImplementation(async () => {
       return response({
         type: 'result',
         value: {
           answerKind: ground ? 'grounded' : 'conversation',
           answer: ground ? answer : '어떤 증상부터 확인할까요?',
+          ...(ground && {
+            supportingEvidenceIds:
+              mode === 'duplicate' ? [alias, alias] : [alias],
+          }),
         },
-        citations: ground
-          ? [mode === 'wrong-citation' ? 'unknown' : 'synthetic-evidence']
-          : [],
       });
     });
     const result = await runRagConversationTurn({
       ...f.options,
       question: input.request,
       entryIntent: 'possibilities',
-      explicitPossibilityChoice: ground,
-      authoredCurrentRequest: !ground,
-      typedPossibilityReport: !ground,
+      explicitPossibilityChoice: mode !== 'typed' && mode !== 'conversation',
+      authoredCurrentRequest: mode === 'typed' || mode === 'conversation',
+      typedPossibilityReport: mode === 'typed' || mode === 'conversation',
       workflow: {
         ...f.options.workflow,
         execution: { ...f.options.workflow.execution, budget },
@@ -176,21 +184,26 @@ test.each(['grounded', 'conversation', 'wrong-citation'] as const)(
         },
       },
     });
-    expect(f.generate).toHaveBeenCalledTimes(1);
-    const value = field(
-      serializeAppleRequest(f.generate.mock.calls[0]![0], 8_192).schema,
-      'value',
-    );
+    expect(f.generate).toHaveBeenCalledTimes(mode === 'duplicate' ? 2 : 1);
+    const wire = serializeAppleRequest(f.generate.mock.calls[0]![0], 8_192);
+    const schema = wire.nativeResponseSchema;
+    expect(field(schema, 'citations')).toBeUndefined();
+    expect(JSON.stringify(schema)).toContain('supportingEvidenceIds');
+    const value = field(schema, 'value');
     expect(knownPair(value, 'grounded', 'string')).toBe(false);
     expect(knownPair(value, 'grounded', 'object')).toBe(true);
-    if (mode === 'wrong-citation') {
+    if (mode === 'wrong-citation' || mode === 'duplicate') {
       expect(result.status).not.toBe('answer');
       return;
     }
     expect(result.status).toBe('answer');
     if (result.status !== 'answer') throw Error('Expected an admitted result.');
-    if (ground)
+    if (ground) {
       expect(parseConversationReport(result.answer)?.sections).toHaveLength(5);
-    else expect(result.answer).toEqual('어떤 증상부터 확인할까요?');
+      expect(result.citations.map(ref => ref.evidenceId)).toEqual([alias]);
+    } else {
+      expect(result.answer).toEqual('어떤 증상부터 확인할까요?');
+      expect(result.citations).toEqual([]);
+    }
   },
 );

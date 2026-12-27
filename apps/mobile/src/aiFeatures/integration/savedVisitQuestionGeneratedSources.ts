@@ -5,6 +5,7 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { restoreConversationParentSource } from './restoreConversationParentSource';
 import { restoreConversationSummarySource } from './restoreConversationSummarySource';
+import { openSavedSource } from './openSavedSource';
 import { restoreResearchSource } from './restoreResearchSource';
 
 type Source = NonNullable<VisitQuestion['generatedArtifactSources']>[number];
@@ -59,9 +60,9 @@ function savedGeneratedReference(source: Source) {
 }
 
 /** Register stored previous AI results from their saved identity alone.
- * Showing the saved question reads none of them; opening or reusing one
- * reads and checks it through its catalog then, and a changed or missing one
- * only makes that link unusable. Access (hide, removal) is applied by the
+ * Showing the saved question reads none of them. Opening one shows it as it
+ * was saved; reusing one checks it through its catalog then, and a changed or
+ * missing one only stops that reuse. Access (hide, removal) is applied by the
  * caller from stored metadata. */
 export function registerSavedGeneratedSources(
   sources: NonNullable<VisitQuestion['generatedArtifactSources']>,
@@ -90,6 +91,15 @@ export function registerSavedGeneratedSources(
         reference: savedGeneratedReference(source),
         content: '',
         readSource,
+        openSaved: async signal =>
+          (data &&
+            (await openSavedSource(
+              { ...source, reference: savedGeneratedReference(source) },
+              data,
+              registry,
+              signal,
+            ))) ??
+          readSource(signal, 'saved-source'),
         validate: async (signal, context) =>
           (
             await readSource(

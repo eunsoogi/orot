@@ -26,7 +26,7 @@ import {
 } from '../testSupport/syntheticApiHttp';
 
 const [anthropic, gemini] = apiKeyProviders;
-const apple = createAppleSelectionOption('available');
+const apple = createAppleSelectionOption('available', 4096);
 
 beforeEach(() => {
   mockKeychain.items.clear();

@@ -3,6 +3,17 @@ import { createHealthKitClient } from '../client';
 import type { HealthKitNativeModule } from '../types';
 
 describe('HealthKit client boundary', () => {
+  it('offers only read methods', () => {
+    expect(Object.keys(createHealthKitClient(nativeModule(), 'ios'))).toEqual([
+      'getAvailability',
+      'requestReadAuthorization',
+      'requestReadAuthorizations',
+      'querySamples',
+      'queryMedicationDefinitions',
+      'querySampleChanges',
+    ]);
+  });
+
   it('does not request access while constructing the client or checking availability', async () => {
     const native = nativeModule();
     const healthKit = createHealthKitClient(native, 'ios');

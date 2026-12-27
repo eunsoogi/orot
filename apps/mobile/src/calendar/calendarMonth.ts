@@ -4,6 +4,7 @@ import {
 } from '@orot/domain';
 import { calendarDisplayFormats } from './calendarDisplayFormats';
 import type { CalendarEvent, CalendarQueryCoverage } from './types';
+import { civilTimeFormatter, deviceTimeZone } from '../i18n/civilTime';
 
 export interface CalendarGridDay {
   dateKey: string;
@@ -56,7 +57,7 @@ const explicitZoneFormatters = new Map<string, Intl.DateTimeFormat>();
 const MAX_EXPLICIT_ZONE_FORMATTERS = 16;
 
 function civilDayFormatter(timeZone: string) {
-  return new Intl.DateTimeFormat('en-US', {
+  return civilTimeFormatter('en-US', {
     calendar: 'gregory',
     day: '2-digit',
     month: '2-digit',
@@ -70,7 +71,7 @@ function formatterForEventZone(candidate: string | null) {
     const cached = explicitZoneFormatters.get(candidate);
     if (cached) return cached;
     try {
-      const timeZone = new Intl.DateTimeFormat('en-US', {
+      const timeZone = civilTimeFormatter('en-US', {
         timeZone: candidate,
       }).resolvedOptions().timeZone;
       const formatter = civilDayFormatter(timeZone);
@@ -84,7 +85,7 @@ function formatterForEventZone(candidate: string | null) {
       // Invalid identifiers never cache a fallback that can change on the device.
     }
   }
-  const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const localZone = deviceTimeZone() || 'UTC';
   return civilDayFormatter(localZone);
 }
 

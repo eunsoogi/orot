@@ -5,7 +5,6 @@ import {
   isOnDeviceAppDataInstance,
   isOnDeviceAppDataProvider,
   isOnDeviceAppDataSelection,
-  isRemoteAnswerMemoryProvider,
 } from '../appDataModelAllowlist';
 import { appleFoundationModelsProvider } from '../../../providers/apple';
 
@@ -63,13 +62,5 @@ describe('app-data model allowlist', () => {
       ),
     ).toBe(false);
     expect(isOnDeviceAppDataInstance(testOnDeviceProvider())).toBe(false);
-  });
-
-  it('keeps remote answer memory to the ChatGPT plan owner', () => {
-    expect(
-      isRemoteAnswerMemoryProvider('chatgpt-plan:synthetic-client:model'),
-    ).toBe(true);
-    for (const id of ['anthropic-api', 'gemini-api', APPLE_PCC_PROVIDER_ID])
-      expect(isRemoteAnswerMemoryProvider(id)).toBe(false);
   });
 });

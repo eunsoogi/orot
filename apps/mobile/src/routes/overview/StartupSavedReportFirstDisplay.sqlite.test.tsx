@@ -41,9 +41,8 @@ async function withStartupScene<T>(work: () => Promise<T>) {
 }
 
 /** First display reads the exact committed body without recomputing the
- * cited period's health context. Changes that must hide a saved report are
- * applied when they are written (the Possibility artifact is removed with the
- * changed period or deleted record), so display never needs the full check. */
+ * cited period's health context. A record that changes or goes later closes the
+ * report to new use when it is written, so display never needs the full check. */
 test.each([
   ['possibility', 'an unchanged cited period'],
   ['possibility', 'a later sample in its cited period'],
@@ -91,16 +90,9 @@ test.each([
       recompute.mockClear();
       const preview = await mountStartupPreview(database);
       try {
-        // #3142: a later sample only changes the period aggregate; the saved
-        // Possibility stays. A deleted directly cited record still withdraws it.
-        if (mode === 'possibility' && change === 'a deleted cited record') {
-          // Withdrawn evidence never reaches the screen, and
-          // absence is verified rather than reported as a failure.
-          expect(screen.queryByText(answer.observations)).toBeNull();
-          expect(await screen.findByText(possibilityEmpty)).toBeVisible();
-        } else {
-          expect(screen.getByText(answer.observations)).toBeVisible();
-        }
+        // Saved text does not depend on its records still being there.
+        expect(screen.getByText(answer.observations)).toBeVisible();
+        expect(screen.queryByText(possibilityEmpty)).toBeNull();
         expect(screen.queryByText(possibilityError)).toBeNull();
         // No whole-period health context recomputation on first display.
         expect(recompute).not.toHaveBeenCalled();

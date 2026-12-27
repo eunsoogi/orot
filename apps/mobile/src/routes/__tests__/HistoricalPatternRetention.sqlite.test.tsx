@@ -9,7 +9,8 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
@@ -37,6 +38,7 @@ import {
 import {
   restoreHistoricalPatternRows,
   withCheckpointWriterHeld,
+  withExclusiveReadLock,
 } from '../testSupport/historicalPatternStoredFixture';
 import { presentSavedHealthPattern } from '../overview/healthPatternResultPresentation';
 import { savedHealthPattern } from '../../storage/testSupport/savedHealthPatternFixture';
@@ -58,13 +60,15 @@ const same = {
 };
 
 test.each([
-  ['recent', false],
-  ['catalog', false],
-  ['recent', true],
-  ['catalog', true],
+  ['recent', false, false],
+  ['catalog', false, false],
+  ['recent', true, false],
+  ['catalog', true, false],
+  ['recent', false, true],
+  ['catalog', true, true],
 ] as const)(
-  'reopens earlier-format patterns from Records %s during a held checkpoint write (scroll bootstrap %p)',
-  async (entry, positionSetup) => {
+  'reopens earlier-format patterns from Records %s (scroll bootstrap %p, transient read failure %p)',
+  async (entry, positionSetup, retry) => {
     const scratch = mkdtempSync(join(tmpdir(), 'orot-historical-pattern-'));
     const path = join(scratch, 'protected.sqlite');
     const phase = AppState.currentState;
@@ -81,14 +85,15 @@ test.each([
         expect(
           (await primary.execute('PRAGMA journal_mode=DELETE')).rows,
         ).toEqual([{ journal_mode: 'delete' }]);
-        await runMigrations(primary);
+        await prepareBorrowedDatabase(primary);
         await completeCanonicalLocalStorageSetup(
           primary,
           createRecordRepository(primary),
           () => true,
         );
         const database = agentMemoryDatabaseFacade(primary);
-        // Genuine first-use workflow DDL happens before the real catalog/list produces its tap receipt.
+        // Startup already installed the workflow and reading position schema,
+        // so their first use leaves the schema version as it was.
         const initialCookie = await database.execute('PRAGMA schema_version');
         await ensureConversationWorkflowResumeSchema(database);
         await setupConversationOperationJournal(database);
@@ -103,7 +108,7 @@ test.each([
             },
           );
         }
-        expect(await database.execute('PRAGMA schema_version')).not.toEqual(
+        expect(await database.execute('PRAGMA schema_version')).toEqual(
           initialCookie,
         );
         const unavailable = jest.fn(async () => {
@@ -115,10 +120,19 @@ test.each([
           db => db === database,
         );
         const read = reader.read.bind(reader);
+        const failures: unknown[] = [];
+        await database.execute('PRAGMA busy_timeout=0');
         const heldRead = jest
           .spyOn(reader, 'read')
           .mockImplementationOnce((...args) =>
-            withCheckpointWriterHeld(peer.database, () => read(...args)),
+            retry
+              ? withExclusiveReadLock(
+                  connection.database,
+                  peer.database,
+                  () => read(...args),
+                  failures,
+                )
+              : withCheckpointWriterHeld(peer.database, () => read(...args)),
           );
         jest
           .mocked(conversationExecutionNative)
@@ -154,6 +168,19 @@ test.each([
           expect(nav.getSnapshot().currentRoute.name).toBe(
             'generated-report-detail',
           );
+          if (retry && id === 'old-ready') {
+            expect(
+              failures.some(error =>
+                /database is locked|SQLITE_BUSY/i.test(String(error)),
+              ),
+            ).toBe(true);
+            expect(
+              await screen.findByText('이 자료를 불러오지 못했어요.'),
+            ).toBeVisible();
+            await fireEvent.press(
+              screen.getByTestId('generated-report-detail-retry'),
+            );
+          }
           const shown = presentSavedHealthPattern(data);
           if (!shown) throw Error('Invalid comparison fixture');
           expect(await screen.findByText(shown.statement)).toBeVisible();
@@ -171,7 +198,7 @@ test.each([
           ).toEqual([{ created_at: createdAt }]);
           await fireEvent.press(screen.getByTestId('navigation-back'));
         }
-        expect(heldRead).toHaveBeenCalledTimes(2);
+        expect(heldRead).toHaveBeenCalledTimes(retry ? 3 : 2);
         await fireEvent.press(
           await screen.findByTestId(prefix + 'conversation:old-other'),
         );

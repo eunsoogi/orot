@@ -1,4 +1,5 @@
 import { AppState } from 'react-native';
+import { trackLocalActivity } from '../localDataClear/localDataClearActivity';
 import { createDuplexVoiceSession } from './duplexVoiceSession';
 import { createVoiceController } from './voiceController';
 import {
@@ -59,9 +60,23 @@ export function createVoiceSession(
     const identity = controller.getState().identity;
     if (identity) controller.dispatch({ type: 'stop', identity });
   };
+  /** The call ends, but not because the person muted or ended it. */
+  const fail = () => {
+    continuous = false;
+    generation++;
+    const identity = controller.getState().identity;
+    if (identity)
+      controller.dispatch({ type: 'failure', identity, error: 'capture' });
+  };
   const unsubscribe = dependencies.native.onInterrupted(turnId => {
     const identity = controller.getState().identity;
-    if (identity?.turnId === turnId) stop();
+    if (identity?.turnId === turnId) fail();
+  });
+  const untrack = trackLocalActivity('voice', () => {
+    const { phase, error } = controller.getState();
+    return phase === 'error'
+      ? error === 'cleanup'
+      : !['idle', 'stopped', 'ended'].includes(phase);
   });
   return {
     isSystemCallActive: () => false,
@@ -91,6 +106,7 @@ export function createVoiceSession(
         dependencies.native.finishCapture(state.identity.turnId);
     },
     stop,
+    fail,
     /** Call on visibility, session, selection, consent or photo changes, not only at send time. */
     revalidate() {
       const identity = controller.getState().identity;
@@ -99,7 +115,7 @@ export function createVoiceSession(
         (!dependencies.isCurrent(identity) ||
           dependencies.photoPending(identity.sessionId))
       )
-        stop();
+        fail();
     },
     dismissError() {
       const state = controller.getState();
@@ -112,11 +128,13 @@ export function createVoiceSession(
     dispose() {
       stop();
       unsubscribe();
+      untrack();
     },
   };
 }
 
-/** Continuation grants never authorize a new capture or resume from the background. */
+/** Continuation grants never authorize a new capture or a resume by the app from the background.
+ * There, only the person's press on the system call screen lifts a mute, and native handles it. */
 export function resumeVoice(session: { resume(): void } | null) {
   if (AppState.currentState === 'active') session?.resume();
 }

@@ -30,8 +30,9 @@ const observedFixture = (callId: string, text: string) => ({
 
 // Run the production authority transitions with synthetic persistence. The
 // history callback observes context assembly, not an outbound provider call.
+// Provider consent is checked at dispatch; it never deletes saved text.
 test.each(['unchanged', 'reset', 'voice', 'conversation'] as const)(
-  'an owned Live close keeps observed speech outside protected follow-up history (%s)',
+  'an owned Live close saves speech for follow-up history only under its own authority (%s)',
   async authority => {
     const fixture = await quarantinedHistoryFixture();
     const readPage = conversationHistoryPageOption(fixture.input, fixture.open);
@@ -148,7 +149,17 @@ test.each(['unchanged', 'reset', 'voice', 'conversation'] as const)(
       expect(send).toHaveBeenCalledTimes(1);
       const [prompt, history, , observer] = send.mock.calls[0]!;
       expect(prompt).toBe('Synthetic follow-up question');
+      // Nothing was typed, so no message is invented from the calls.
       expect(history).toEqual([]);
+      const saved = (await fixture.storage.readEligiblePromptSession(
+        session.id,
+        session.version,
+        new AbortController().signal,
+      ))!;
+      const input = JSON.stringify(saved);
+      expect(input.includes(firstFragment)).toBe(authority !== 'reset');
+      expect(input).toContain(secondFragment);
+      expect(input).not.toContain(unprovenText);
       expect(observer?.retentionSession).toEqual(session);
 
       const hide = await fixture.storage.hideSession(

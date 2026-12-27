@@ -43,7 +43,7 @@ const neverPost = () => {
 const installCalendarTransport = mockNativeModulePerTest(
   'CalendarDecisionsTransport',
 );
-const apple = createAppleSelectionOption('available');
+const apple = createAppleSelectionOption('available', 4096);
 const store = jest.mocked(calendarModelStore);
 const account = jest.mocked(voiceSettingsStore);
 let mockRevision = 3;

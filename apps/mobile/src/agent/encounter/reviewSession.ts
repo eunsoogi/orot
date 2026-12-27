@@ -8,12 +8,12 @@ interface ReviewSession {
 }
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-const sessionKey = (sourceId: string) =>
+export const encounterReviewSessionKey = (sourceId: string) =>
   'encounter-review-session:' + encodeURIComponent(sourceId);
 
 /** Bind the full checkpoint identity to its source and exact 128-bit attempt nonce. */
 function validateSession(value: unknown, sourceId: string): ReviewSession {
-  const prefix = sessionKey(sourceId) + ':';
+  const prefix = encounterReviewSessionKey(sourceId) + ':';
   if (
     !value ||
     typeof value !== 'object' ||
@@ -50,7 +50,7 @@ export async function requireCurrentEncounterReviewSession(
 ) {
   const result = await sql.execute(
     "SELECT checkpoint, checkpoint_type FROM langgraph_checkpoints WHERE thread_id = ? AND checkpoint_ns = '' AND checkpoint_id = 'session'",
-    [sessionKey(sourceId)],
+    [encounterReviewSessionKey(sourceId)],
   );
   const value = result.rows[0]?.checkpoint;
   const bytes =
@@ -75,7 +75,7 @@ export function createEncounterReviewSessions(
   storage: LangGraphCheckpointStorage,
   sourceId: string,
 ) {
-  const key = sessionKey;
+  const key = encounterReviewSessionKey;
   return {
     executionId(session: ReviewSession): string {
       // Workflow and consent IDs use only the verified attempt nonce, never the source-bound thread.

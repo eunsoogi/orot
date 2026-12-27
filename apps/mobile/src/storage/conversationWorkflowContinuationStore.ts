@@ -1,4 +1,5 @@
 import { conversationCheckpointPauseReason } from '../ragConversation/conversationCheckpointInterruption';
+import * as sources from './continuationSourcesChanged';
 import {
   conversationPreparedActionCapture,
   exclusiveConversationTransition,
@@ -58,6 +59,8 @@ export async function createConversationWorkflowContinuationStore(
   let checkpointBytes = '';
   let attempt = 0;
   const exclusive = exclusiveConversationTransition();
+  const sourcesChanged = () =>
+    sources.conversationSourcesChanged(database, identity.requestId);
   let operationJournal:
     import('@orot/agent-runtime').WorkflowOperationJournal | undefined;
   let claimSignal: AbortSignal | undefined;
@@ -105,6 +108,7 @@ export async function createConversationWorkflowContinuationStore(
   return {
     checkpointer,
     threadId,
+    sourcesChanged,
     beforeLocalAction: conversationPreparedActionCapture(
       checkpointer,
       threadId,
@@ -227,11 +231,7 @@ export async function createConversationWorkflowContinuationStore(
         )
           throw new Error('Workflow checkpoint changed.');
         // Runtime reauthorizes the exact outgoing payload after this transition.
-        if (
-          saved.evidenceReferences.length > 0 &&
-          !(await original.revalidateEvidence(saved.evidenceReferences, signal))
-        )
-          throw new Error('Continuation sources changed.');
+        await sources.requireUnchanged(original, saved, signal, sourcesChanged);
         if (signal.aborted) throw new Error('Continuation cancelled.');
         const claim = await store.claim(manifest, checkpointId, async sql => {
           if (signal.aborted) throw new Error('Continuation cancelled.');

@@ -9,6 +9,7 @@ import {
   ConversationCitationList,
   ConversationSourceMetadataPill,
 } from '../ragConversation/ConversationSourcePill';
+import { civilTimeFormatter } from '../i18n/civilTime';
 
 type Extent = { first: number; last: number };
 
@@ -46,7 +47,7 @@ function occurrenceExtent(occurrence: unknown): Extent | undefined {
 function usableTimeZone(value: string | undefined) {
   if (!value) return;
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    return civilTimeFormatter(undefined, {
       timeZone: value,
     }).resolvedOptions().timeZone;
   } catch {

@@ -5,7 +5,7 @@ import {
   settingsPermissionsForFeature,
   type ReviewedModelInputs,
 } from '../settingsConsentCatalog';
-import { selectedFilePermission } from '../selectedFileConsentScope';
+import { selectedFilePermissions } from '../selectedFileConsentScope';
 
 test('settings catalogs keep feature and external-search recipient permissions separate', () => {
   for (const feature of ['conversation', 'calendar', 'voice'] as const) {
@@ -124,20 +124,20 @@ test('reviewed model inputs are named, so meal, file and image choices never sta
         ).includes(row),
     );
   const meal = only(fileProvider, { mealRecords: true });
-  const file = only(fileProvider, { selectedFile: true });
+  const file = only(fileProvider, { selectedFile: 'original' });
   const image = only(providerId, { analysisPhotos: true });
   expect(meal.length).toBeGreaterThan(0);
   expect(meal.every(row => row.includes('meal_records'))).toBe(true);
   expect(file).toEqual([
-    selectedFilePermission.purpose +
+    selectedFilePermissions.original.purpose +
       ':' +
-      selectedFilePermission.dataCategories.join('+'),
+      selectedFilePermissions.original.dataCategories.join('+'),
   ]);
   expect(image.length).toBeGreaterThan(0);
   expect(image.every(row => row.includes('sent_conversation_image'))).toBe(
     true,
   );
   expect(
-    only(fileProvider, { mealRecords: true, selectedFile: true }).sort(),
+    only(fileProvider, { mealRecords: true, selectedFile: 'original' }).sort(),
   ).toEqual([...meal, ...file].sort());
 });

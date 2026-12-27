@@ -30,7 +30,6 @@ export type { AiFeatureFlowProps };
 export function AiFeatureFlow({
   consent,
   navigation,
-  renderVisitQuestions,
   onOpenArticle,
   onProviderSelectionCommitted,
   serviceDependencies,
@@ -57,7 +56,6 @@ export function AiFeatureFlow({
     pushFeatureRoute,
     reportFeatureNavigationState,
     reportProviderNavigationState,
-    reportVisitQuestionsRouteState,
     screenRoute,
     screenRouteKey,
     selectedAiRevision,
@@ -126,12 +124,6 @@ export function AiFeatureFlow({
                 dailyDetail={daily.dailyDetail}
                 pushDailySource={openSource}
                 reportOwnsOperation={!covered && !originInert}
-                onOpenSavedAnalysis={() => pushFeatureRoute('saved-analysis')}
-                onOpenSavedVisitQuestions={
-                  renderVisitQuestions
-                    ? () => pushFeatureRoute('saved-visit-questions')
-                    : undefined
-                }
                 articleOpenError={articleOpenError}
                 navigationRouteKey={screenRouteKey ?? undefined}
                 analysisRouteOwner={
@@ -140,8 +132,6 @@ export function AiFeatureFlow({
                     : undefined
                 }
                 onFeatureNavigationStateChange={reportFeatureNavigationState}
-                renderVisitQuestions={renderVisitQuestions}
-                onRouteStateChange={reportVisitQuestionsRouteState}
                 onBack={requestBack}
                 {...conversationChoiceActions(
                   conversationStore,

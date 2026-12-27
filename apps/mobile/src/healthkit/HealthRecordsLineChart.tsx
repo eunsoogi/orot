@@ -27,6 +27,7 @@ import {
 } from './workoutDurationAggregation';
 import { workoutDurationPreviewSeries } from './workoutDurationPreviewSeries';
 import { workoutRecordsChartKind } from '../ui/charts/workoutRecordsChart';
+import { deviceTimeZone } from '../i18n/civilTime';
 
 const metrics: Partial<Record<HealthObservationCategory, ChartMetric>> = {
   blood_pressure: 'bloodPressure',
@@ -102,7 +103,7 @@ export function HealthRecordsLineChart({
       status,
     };
     if (workoutBars) {
-      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const zone = deviceTimeZone();
       return {
         metric: 'workouts',
         coverage,

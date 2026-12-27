@@ -5,7 +5,6 @@ import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { t } from '../i18n';
 import { useNavigationLeaveStateRegistration } from '../navigation';
-import { useNavigationRegisteredRouteHeading } from '../navigation/NavigationRegisteredRouteHeading';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { appSpacing } from '../layout/appSpacing';
@@ -63,19 +62,9 @@ function RouteLoadErrorBody({
   readonly message: string;
   readonly fallback?: () => void | Promise<unknown>;
 }) {
-  const heading = (
-    <PageHeading testID="route-load-error-title">{title}</PageHeading>
-  );
-  const hosted = useNavigationRegisteredRouteHeading(heading, {
-    gap: appSpacing.md,
-    maxWidth: readingWidth,
-  });
   return (
-    <View
-      style={[styles.container, hosted && styles.hostedBody]}
-      testID="route-load-error-content"
-    >
-      {hosted ? null : heading}
+    <View style={styles.container} testID="route-load-error-content">
+      <PageHeading testID="route-load-error-title">{title}</PageHeading>
       <Text accessibilityRole="alert">{message}</Text>
       {fallback ? (
         <AppButton
@@ -89,7 +78,6 @@ function RouteLoadErrorBody({
 }
 
 const styles = StyleSheet.create({
-  hostedBody: { paddingTop: 0 },
   // The scroll view owns changing safe-area and rail insets; this cap only limits long reading lines.
   container: {
     alignSelf: 'center',

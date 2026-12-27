@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { RagConversationOutcome } from '../../ragConversation/outcome';
 import type { Appointment } from '@orot/domain';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
@@ -6,6 +7,20 @@ import { startOverviewVisitQuestions } from './startOverviewVisitQuestions';
 import { latestOverviewVisitMessage } from './overviewVisitDisplayReceipt';
 
 type Owner = OverviewVisitQuestionsOwner;
+export type OverviewVisitFailure = 'answer_unverified' | 'records_unread';
+
+/** A refused answer reads the same whether an adapter or the shared runtime
+ * refused it. Other failures keep the card's general message. */
+function visitFailure(
+  result: RagConversationOutcome,
+): OverviewVisitFailure | undefined {
+  if (result.status !== 'failure') return undefined;
+  if (result.kind === 'retrieval_failed') return 'records_unread';
+  return result.kind === 'validation_failed' ||
+    result.kind === 'provider_response_malformed'
+    ? 'answer_unverified'
+    : undefined;
+}
 
 /** Parent refreshes can republish an equal appointment without changing the lease. */
 export function useStableVisitAppointment<
@@ -53,6 +68,7 @@ export function useOverviewVisitAction({
     appointment: Appointment;
     scope: TerminalScope;
   }>();
+  const [failure, setFailure] = useState<OverviewVisitFailure>();
   const start = async () => {
     if (
       !allowed ||
@@ -69,6 +85,7 @@ export function useOverviewVisitAction({
     setPending(true);
     clearFailure();
     setTerminalResult(undefined);
+    setFailure(undefined);
     try {
       if (!current(appointment)) return;
       if (!(await loadAppointment(appointment))) {
@@ -82,13 +99,17 @@ export function useOverviewVisitAction({
         snapshot.sessions.find(item => item.id === session.id)?.messages,
         appointment,
       )?.retainedTurnId;
-      const observed: { scope?: TerminalScope } = {};
+      const observed: {
+        scope?: TerminalScope;
+        failure?: OverviewVisitFailure;
+      } = {};
       await startOverviewVisitQuestions({
         store,
         appointment,
         sessionId: session.id,
         prepare: async (...args) => {
           const result = await prepare(...args);
+          observed.failure = visitFailure(result);
           observed.scope =
             result.status === 'no_evidence'
               ? (result.visitEmptyScope ?? 'generic')
@@ -103,9 +124,10 @@ export function useOverviewVisitAction({
       if (
         current(appointment) &&
         store.getSnapshot().sessions.find(item => item.id === session.id)?.error
-      )
+      ) {
+        setFailure(observed.failure);
         failed();
-      else if (observed.scope && current(appointment))
+      } else if (observed.scope && current(appointment))
         setTerminalResult({ appointment, scope: observed.scope });
       else if (
         current(appointment) &&
@@ -128,6 +150,7 @@ export function useOverviewVisitAction({
   return {
     pending,
     start,
+    failure,
     noEvidence: scope === 'no_supported_topic' ? undefined : scope,
     noSupportedTopic: scope === 'no_supported_topic',
   };

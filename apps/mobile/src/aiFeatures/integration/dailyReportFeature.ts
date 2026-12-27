@@ -25,13 +25,11 @@ import { operationRunId } from './featureRunIdentity';
 import { resolveSelectedAiProvider } from './provider';
 import type { AiFeatureServiceDependencies } from './featureServiceDependencies';
 import { reportDailyModelDiagnostic } from './dailyReportFailureDiagnostics';
+import { deviceTimeZone } from '../../i18n/civilTime';
 
 export function dailyReportDeviceIdentity(now = new Date().toISOString()) {
   // A changed device timezone requires a new explicit today selection.
-  const current = currentDailyReportContextRequest(
-    now,
-    Intl.DateTimeFormat().resolvedOptions().timeZone,
-  );
+  const current = currentDailyReportContextRequest(now, deviceTimeZone());
   return current.status === 'ready'
     ? createDailyReportIdentity(
         current.request.localDate,

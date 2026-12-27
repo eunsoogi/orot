@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/unlockedDevice';
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { ResolveArchivedCitationContext } from '../useArchivedCitationOpen';
@@ -217,7 +218,7 @@ test('the archived summary uses the saved canonical card from one owned presenta
     expect(await service.read(owner, reference, signal)).toEqual({
       status: 'unavailable',
     });
-    // Only a directly cited row's deletion removes the summary (#3142).
+    // The summary outlives a directly cited row, and its period still opens.
     await f.db.execute(
       "INSERT INTO symptom_summary_sources (summary_id, record_kind, record_id) VALUES (?, 'health_observation', ?)",
       [f.saved.id, f.inside.id],
@@ -225,17 +226,17 @@ test('the archived summary uses the saved canonical card from one owned presenta
     await f.db.execute('DELETE FROM health_observations WHERE id = ?', [
       f.inside.id,
     ]);
-    expect(await service.read(owner, reference, signal)).toEqual({
-      status: 'unavailable',
+    expect(await service.read(owner, reference, signal)).toMatchObject({
+      status: 'available',
     });
     await fireEvent.press(chip);
-    await waitFor(() => expect(onLinkError).toHaveBeenCalledTimes(1));
-    expect(onOpenSource).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onOpenSource).toHaveBeenCalledTimes(2));
+    expect(onLinkError).not.toHaveBeenCalled();
     await ui.unmount();
     const followup = await read('selected', 0, new AbortController().signal);
     expect(
       followup.rows.find(row => row.id === 'rich-health-summary'),
-    ).not.toHaveProperty('healthSummary');
+    ).toHaveProperty('healthSummary');
   } finally {
     f.close();
   }

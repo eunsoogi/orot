@@ -21,7 +21,7 @@ import type { ProviderSelectionStore } from '../src/providers/selection/types';
 import type { SelectedAiResolverOptions } from '../src/aiFeatures/integration/provider';
 import { homeAppointmentTimingFixture } from './homeAppointmentTimingFixture';
 import { homeConversationVisitFixture } from './homeConversationVisitFixture';
-import { overviewRecordings, seedOverviewHealth } from './overviewFixture';
+import { overviewRecordings } from './overviewFixture';
 
 const settingsManager = NativeModules?.SettingsManager;
 const launchSettings =
@@ -73,7 +73,7 @@ async function openAppointmentRepository() {
 
 type ManualAppointmentInput = Parameters<AppointmentRepository['create']>[0];
 
-const selectedOption = createAppleSelectionOption('available');
+const selectedOption = createAppleSelectionOption('available', 4096);
 const selectionStore: ProviderSelectionStore = {
   load: async () => ({
     providerId: selectedOption.provider.id,
@@ -171,24 +171,17 @@ const calendarBridge: CalendarBridge = {
 
 /** Keeps App navigation deterministic; the test does not request Calendar access or run inference. */
 function MedicalAppointmentNavigationProbeEntry() {
-  const [seedState, setSeedState] = useState<'loading' | 'ready' | 'failed'>(
+  const [seedState, setSeedState] = useState(
     homeAppointments.length ? 'loading' : 'ready',
   );
   useEffect(() => {
     if (!homeAppointments.length) return;
-    let active = true;
-    import('../src/storage/secureDatabase')
-      .then(storage => storage.openLocalStorage())
-      .then(records => seedOverviewHealth(records, new Date()))
-      .then(() => {
-        if (active) setSeedState('ready');
-      })
-      .catch(() => {
-        if (active) setSeedState('failed');
-      });
-    return () => {
-      active = false;
-    };
+    const setup = new AbortController();
+    // Load storage only for the Home fixture; other cases keep it out of this entry.
+    import('./homeFixtureSetup')
+      .then(home => home.prepareHomeFixture(setup.signal, setSeedState))
+      .catch(() => setSeedState('failed; stage=module-load'));
+    return () => setup.abort();
   }, []);
   // Test-only direct entry preserves legacy edit/guard coverage after removal of its public classification action.
   if (launchSettings.OROT_TEST_RETAINED_APPOINTMENT_ROUTE === 'YES')

@@ -9,7 +9,8 @@ export interface SavedRecordSummarySource {
   readonly documentExcerptCoverage?: DocumentExcerptCoverage;
   readonly reference: EvidenceReference;
   readonly records: readonly {
-    readonly kind: RecordKind | 'reviewed_memory' | 'manual_history';
+    readonly kind:
+      RecordKind | 'reviewed_memory' | 'manual_history' | 'meal_record';
     readonly id: string;
     readonly revision: string;
   }[];
@@ -139,7 +140,6 @@ export interface SymptomSummaryHistory {
   ): Promise<
     { analysis: DiseaseHypothesisAnalysis } | SavedSummaryUnavailable | null
   >;
-  retrySave?(): Promise<DiseaseHypothesisAnalysis | null>;
 }
 export interface SymptomSummaryStorage {
   append(value: SavedSymptomSummary, signal?: AbortSignal): Promise<void>;

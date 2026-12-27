@@ -19,7 +19,6 @@ export type ProviderErrorCode =
   | 'output_length_limit'
   | 'report_context_limit'
   | 'required_tool_missing'
-  | 'response_stalled'
   | 'invalid_provider'
   | 'invalid_request'
   | 'provider_unavailable'
@@ -32,7 +31,7 @@ export interface ProviderError {
   readonly code: ProviderErrorCode;
   readonly message: string;
   readonly retryable: boolean;
-  readonly rejectedToolSchema?: string;
+  readonly rejectedToolCall?: ToolCall;
   /** Present only when a provider preserves an explicit OS no-internet error. */
   readonly connectivity?: 'offline';
 }

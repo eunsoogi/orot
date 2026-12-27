@@ -1,3 +1,4 @@
+import { dailyTestConsent } from './dailyTestConsent';
 // Synthetic native hash substitute; production uses the existing on-device CryptoKit bridge.
 jest.mock('../../../agent/execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (text: string) =>
@@ -69,17 +70,18 @@ export function calendarReportService(
   const provider = new InMemoryFakeLanguageModelProvider({
     capabilities: { streaming: false },
     response: {
-      text: '{"indexes":[0]}',
+      text: '{"type":"result","value":{"indexes":[0]}}',
       toolCalls: [],
       finishReason: 'complete',
     },
   });
-  const consent = jest.fn(authorize);
+  const port = dailyTestConsent(authorize);
+  const consent = port.authorize;
   const generate = jest.spyOn(provider, 'generate');
   const run = createDailyReportService({
     database,
     calendarReader: calendar.read,
-    consent: { authorize: consent },
+    consent: port,
     now: () => '2035-01-01T12:00:00Z',
     createRunId: owner?.runId ?? (() => 'calendar-report'),
     resolveSelected: async () => ({

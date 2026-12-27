@@ -36,7 +36,6 @@ function fixture() {
     onCancel: jest.fn(),
   };
   const remove = jest.fn();
-  const retry = jest.fn();
   const documents = [
     {
       kind: 'file' as const,
@@ -51,7 +50,7 @@ function fixture() {
     onRemove: jest.fn(),
   };
   const restore = async () => act(() => Dimensions.set({ window: original }));
-  return { props, remove, retry, documents, photo, restore };
+  return { props, remove, documents, photo, restore };
 }
 
 test('budgets an input line and the actual shared staged-file tray and full warning together', async () => {
@@ -90,32 +89,6 @@ test('budgets an input line and the actual shared staged-file tray and full warn
       'composerPress',
     );
     expect(f.props.onSend).toHaveBeenCalledTimes(1);
-  } finally {
-    await f.restore();
-  }
-});
-
-test('reserves the same budget for a separate warning plus lookup Retry', async () => {
-  const f = fixture();
-  const layout = conversationComposerLayout(285, 0, 2);
-  try {
-    await render(
-      <ConversationComposer
-        {...f.props}
-        {...layout}
-        preflightError={message}
-        retryAnswer={f.retry}
-      />,
-    );
-    await fireEvent(accessories(), 'contentSizeChange', 375, 139 + 44);
-    expect(StyleSheet.flatten(accessories().props.style).maxHeight).toBe(99);
-    expect(StyleSheet.flatten(input().props.style).maxHeight).toBe(66);
-    await fireEvent.press(
-      within(accessories()).getByRole('button', {
-        name: t('assistantAppearance.retry'),
-      }),
-    );
-    expect(f.retry).toHaveBeenCalledTimes(1);
   } finally {
     await f.restore();
   }

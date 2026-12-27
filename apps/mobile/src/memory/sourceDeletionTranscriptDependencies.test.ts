@@ -32,7 +32,7 @@ const embedder = {
 };
 
 describe('transcript-only question source deletion', () => {
-  it('removes a question and its memory while retaining unrelated records', async () => {
+  it('withdraws the memory of a question and keeps both for the person', async () => {
     const database = createDatabase();
     const repository = await openEncryptedStorage(options(database));
     const source = await repository.sourceRecords.create(
@@ -108,16 +108,19 @@ describe('transcript-only question source deletion', () => {
       expect(deletionReferences).toContain(question.id);
       expect(result).toEqual({
         sourceDeleted: true,
-        memoriesDeleted: 1,
+        memoriesDeleted: 0,
       });
       await expect(
         repository.get('visit_question', question.id),
-      ).resolves.toBeNull();
+      ).resolves.toEqual(question);
       await expect(
         repository.get('encounter', unrelated.id),
       ).resolves.not.toBeNull();
       await expect(memoryStorage.listRecords()).resolves.toEqual([
         expect.objectContaining({ id: unrelatedMemoryId }),
+      ]);
+      expect(await memoryStorage.listUnavailableMetadata()).toMatchObject([
+        { id: linkedMemoryId, saved: { text: linkedMemory.text } },
       ]);
       expect(await memoryStorage.listRemovedSourceIds()).toEqual(
         expect.arrayContaining([question.id, linkedMemoryId]),

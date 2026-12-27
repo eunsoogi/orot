@@ -12,7 +12,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { emptyMealNutrients, type MealMenuItem } from '@orot/domain';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { MealCard } from '../MealCard';
 import { MealMenuEditor } from '../MealMenuEditor';
 import { localDateKey } from '../dietSession';
@@ -180,7 +180,7 @@ test('fit the pill for narrow or wide layouts, open the correct Diet date, and h
   function Entry() {
     const [showDiet, setShowDiet] = useState(false);
     return showDiet ? (
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     ) : (
       <TodayMealsSection
         compact

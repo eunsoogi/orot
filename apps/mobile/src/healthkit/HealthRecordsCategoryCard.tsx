@@ -20,7 +20,8 @@ import type {
 } from './healthRecordsLibraryModel';
 import {
   healthRecordCategoryTitle,
-  filterObservationsByPeriod,
+  filterObservationsFrom,
+  healthRecordPeriodStart,
 } from './healthRecordsLibraryModel';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
@@ -29,6 +30,8 @@ import { appFontSizes, appLineHeights } from '../layout/appTypography';
 interface HealthRecordsCategoryCardProps {
   readonly category: HealthObservationCategory;
   readonly hasMore?: boolean;
+  /** Start of the loaded month, so rows on screen outlive a new day or timezone. */
+  readonly monthStart?: string;
   readonly monthChart?: HealthRecordsMonthChartInput;
   readonly workoutMonthSelected?: boolean;
   readonly loadState: 'loading' | 'ready' | 'failed';
@@ -44,14 +47,17 @@ export function HealthRecordsCategoryCard({
   observations,
   onOpenDetail,
   monthChart,
+  monthStart,
   workoutMonthSelected = false,
 }: HealthRecordsCategoryCardProps) {
   const title = healthRecordCategoryTitle(category);
   const appearance = healthRecordCategoryPresentation[category];
   const now = new Date();
-  const recentObservations = filterObservationsByPeriod(
+  const recentObservations = filterObservationsFrom(
     observations,
-    'month',
+    monthStart
+      ? new Date(monthStart)
+      : healthRecordPeriodStart('month', now.toISOString()),
     now.toISOString(),
   );
 

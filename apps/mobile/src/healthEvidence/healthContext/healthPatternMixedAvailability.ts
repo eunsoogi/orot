@@ -8,8 +8,9 @@ import { sleepPressureAvailability } from './healthPatternSleepPressureCohorts';
 import { stepWorkoutAvailability } from './healthPatternStepWorkoutCohorts';
 import { workoutPressureAvailability } from './healthPatternWorkoutPressureCohorts';
 import { weekdayWeekendAvailability } from './healthPatternWeekdayWeekend';
-import { maximumSelectedStepPackets } from './healthPatternStepAggregate';
+import { selectedPatternMemberLimit } from './healthPatternMemberLimit';
 import { nextDayStepsMassAvailability } from './healthPatternStepsMassCohort';
+import { mealSleepAvailability } from './healthPatternSleepMealCohorts';
 import { sleepWeekPartAvailability } from './healthPatternSleepWeekParts';
 import { weekdayQuantityAvailability } from './healthPatternWeekdayQuantity';
 import { workoutWeekdayWeekendAvailability } from './healthPatternWorkoutWeekdayWeekend';
@@ -22,6 +23,7 @@ export function supportedMixedPatternAvailability(
   canSelect?: (plan: HealthPatternPlan) => boolean,
 ) {
   if (!canSelect) return [];
+  const memberLimit = selectedPatternMemberLimit(window);
   const pressure =
     !window.dataAvailableThrough &&
     !summary.limitations.includes('quantity_sensor_series_limit_reached')
@@ -36,32 +38,55 @@ export function supportedMixedPatternAvailability(
     0,
   );
   return [
-    ...weekdayWorkoutClockAvailability(summary.workoutDays, canSelect),
+    ...weekdayWorkoutClockAvailability(
+      summary.workoutDays,
+      canSelect,
+      memberLimit,
+    ),
     ...(window.dataAvailableThrough
       ? []
-      : workoutWeekdayWeekendAvailability(summary.workoutDays, canSelect)),
+      : workoutWeekdayWeekendAvailability(
+          summary.workoutDays,
+          canSelect,
+          memberLimit,
+        )),
     ...(!summary.limitations.includes('quantity_sensor_series_limit_reached')
       ? weekdayQuantityAvailability(summary.days, summary.quantities, canSelect)
       : []),
-    ...nextDayStepsMassAvailability(summary, canSelect),
+    ...nextDayStepsMassAvailability(summary, memberLimit, canSelect),
     ...(window.dataAvailableThrough
       ? []
-      : sleepWeekPartAvailability(summary.sleepEpisodes, canSelect)),
-    ...(stepPacketCount <= maximumSelectedStepPackets
+      : [
+          ...sleepWeekPartAvailability(
+            summary.sleepEpisodes,
+            canSelect,
+            memberLimit,
+          ),
+          ...mealSleepAvailability(
+            summary.mealNights,
+            summary.mealDays,
+            window.timeZone,
+            canSelect,
+            memberLimit,
+          ),
+        ]),
+    ...(stepPacketCount <= memberLimit
       ? weekdayWeekendAvailability('steps', stepDates, canSelect)
       : []),
     ...additionalPatternWorkoutAvailability(
       summary,
       canSelect,
       window.timeZone,
+      memberLimit,
     ),
-    ...sleepStepsAvailability(summary),
-    ...admittedStepsPressureAvailability(summary, canSelect),
-    ...stepWorkoutAvailability(summary, canSelect),
+    ...sleepStepsAvailability(summary, memberLimit),
+    ...admittedStepsPressureAvailability(summary, memberLimit, canSelect),
+    ...stepWorkoutAvailability(summary, memberLimit, canSelect),
     ...workoutPressureAvailability(
       summary.workoutDays,
       pressureDates,
       canSelect,
+      memberLimit,
       window.timeZone,
     ),
     ...(pressureDates.size && !window.dataAvailableThrough
@@ -69,6 +94,7 @@ export function supportedMixedPatternAvailability(
           summary.sleepEpisodes,
           summary.quantities,
           canSelect,
+          memberLimit,
         )
       : []),
   ];

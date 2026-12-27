@@ -73,9 +73,9 @@ test('period filtering keeps the exact lower boundary and excludes older or futu
   const boundary = {
     ...current,
     id: 'boundary',
-    effectiveAt: '2026-09-18T00:00:00.000Z',
+    effectiveAt: '2026-09-19T00:00:00.000Z',
   };
-  const old = { ...older, id: 'old', effectiveAt: '2026-09-17T23:59:59.999Z' };
+  const old = { ...older, id: 'old', effectiveAt: '2026-09-18T23:59:59.999Z' };
   const future = {
     ...current,
     id: 'future',
@@ -87,6 +87,7 @@ test('period filtering keeps the exact lower boundary and excludes older or futu
       [old, boundary, future],
       'month',
       '2026-10-18T00:00:00.000Z',
+      'UTC',
     ).map(item => item.id),
   ).toEqual(['boundary']);
 });

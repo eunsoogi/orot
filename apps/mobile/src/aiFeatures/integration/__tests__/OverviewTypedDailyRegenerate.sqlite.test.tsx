@@ -22,6 +22,7 @@ import {
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { useOverviewOwnedTemplates } from '../../../routes/overview/OverviewOwnedArtifacts';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 
 // The Daily widget and generator open the protected report store lazily.
 jest.mock('../openDailyReportDatabase');
@@ -53,7 +54,9 @@ function dailyWorkflow(request: {
     /* The optional opening is plain text. */
   }
   return {
-    text: Array.isArray(facts) ? '{"indexes":[0]}' : 'ALLOW',
+    text: Array.isArray(facts)
+      ? '{"type":"result","value":{"indexes":[0]}}'
+      : 'ALLOW',
     finishReason: 'complete',
     toolCalls: [],
   };
@@ -83,7 +86,7 @@ test.each(
     options.onValidatedEvidence?.([]);
     return { status: 'answer', answer: ordinaryAnswer, citations: [] };
   });
-  const consent = { authorize: jest.fn(async () => 'authorized' as const) };
+  const consent = dailyTestConsent();
   // Records every report run and every conversation send across reopen.
   const start = jest.fn();
   const sent = jest.fn();

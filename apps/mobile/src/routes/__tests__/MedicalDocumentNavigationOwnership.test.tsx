@@ -176,22 +176,23 @@ test('an old rail menu cannot save or discard a retired stage', async () => {
   expect(screen.getByTestId(bodyID)).toBeVisible();
 });
 
-test('an unfit top lane uses one shared commit outside the staged content', async () => {
+test('the narrowest phone keeps one direct Cancel and Save on the top line, never in the page', async () => {
   const imports = createMedicalDocumentImportTestService();
   await renderMedicalDocumentRecords(imports, 2, ordinary.windowBounds);
   await report(ordinary);
   await stage();
-  const viewportBounds = { ...ordinary.windowBounds, width: 59 };
+  const viewportBounds = { ...ordinary.windowBounds, width: 320 };
   await report({ ...ordinary, viewportBounds });
-  expect(screen.queryByTestId(topID)).toBeNull();
   expect(screen.queryByTestId(mainRailID)).toBeNull();
-  const fallback = within(screen.getByTestId('feature-model-commit'));
-  expect(fallback.getByTestId(saveID)).toBeEnabled();
-  expect(fallback.getByTestId(cancelID)).toBeEnabled();
+  expect(screen.queryByTestId('feature-model-commit')).toBeNull();
+  expect(screen.queryByTestId(overflowID)).toBeNull();
+  const top = within(screen.getByTestId(topID));
+  expect(top.getByTestId(saveID)).toBeEnabled();
+  expect(top.getByTestId(cancelID)).toBeEnabled();
   expect(screen.getAllByTestId(saveID)).toHaveLength(1);
   expect(screen.getAllByTestId(cancelID)).toHaveLength(1);
   expect(screen.getByTestId('medical-document-review-text-23')).toBeVisible();
-  await fireEvent.press(fallback.getByTestId(saveID));
+  await fireEvent.press(top.getByTestId(saveID));
   expect(imports.saveDocument).toHaveBeenCalledTimes(1);
   expect(imports.saveDocument).toHaveBeenCalledWith(stagedMedicalDocument);
   expect(imports.discardDocument).not.toHaveBeenCalled();

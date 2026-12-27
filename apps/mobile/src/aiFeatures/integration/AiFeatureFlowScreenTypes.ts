@@ -1,5 +1,4 @@
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
-import type { ReactElement } from 'react';
 import type {
   EvidenceItem,
   EvidenceReference,
@@ -14,7 +13,6 @@ import type { AiFeatureNavigationStateChange } from './useAiFeatureNavigationSta
 import type { ConversationEntryContext } from './conversationIntent';
 
 export interface VisitQuestionsRenderInput {
-  readonly readOnly?: boolean;
   readonly navigationRouteKey?: string;
   readonly onBack: () => void;
   readonly onOpenProviderSelection: () => void;
@@ -58,18 +56,12 @@ export interface AiFeatureFlowScreenProps {
   readonly historyBehindOwnSource?: boolean;
   readonly sourceHasRetainedHistory?: boolean;
   readonly articleOpenError?: boolean;
-  readonly onOpenSavedAnalysis?: () => void;
-  readonly onOpenSavedVisitQuestions?: () => void;
   readonly onOpenSummaryHistory?: () => void;
   readonly onRestoreSummary?: (value: DiseaseHypothesisAnalysis) => void;
   readonly restoredSummary?: DiseaseHypothesisAnalysis;
   readonly route: FeatureScreenRoute;
   readonly navigationRouteKey?: string;
   readonly onFeatureNavigationStateChange?: AiFeatureNavigationStateChange;
-  readonly renderVisitQuestions?: (
-    input: VisitQuestionsRenderInput,
-  ) => ReactElement;
-  readonly onRouteStateChange: (state: VisitQuestionsRouteState) => void;
   readonly onBack: () => void;
   readonly onOpenVisitQuestions?: () => void;
   readonly onOpenDiseaseHypotheses: () => void;

@@ -64,6 +64,7 @@ export function createAppointmentClassificationTask(
     taskVersion: '4',
     systemPrompt: taskInstructions,
     requireAllEvidenceCitations: true,
+    correctUntilUnchanged: true,
     // Generation must enumerate this batch, including non-medical events. A prose
     // instruction alone does not constrain the generated item count or IDs.
     resultSchema: candidateIds.length
@@ -86,7 +87,8 @@ export function createAppointmentClassificationTask(
         }
       : taskSchema,
     correctionInstructionForInvalidResult(reason) {
-      // One bounded retry repairs structure; it cannot relax the classification or consent rules.
+      // A retry repairs structure while the reason and answer change; it cannot relax
+      // the classification or consent rules.
       if (
         ![
           'A complete classification array is required.',

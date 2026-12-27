@@ -29,6 +29,7 @@ enum RecordingFixtureUITestConditions {
             app.launchArguments += ["-OROT_RECORDING_PLAYBACK_PROBE", playback]
         }
         app.launch()
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "recording-review-scroll"), in: app))
     }
 
     /// Read-only stages before editor activation can omit the global keyboard snapshot while retaining measured scrolling.

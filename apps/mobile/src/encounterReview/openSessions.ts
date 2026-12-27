@@ -22,6 +22,10 @@ export async function openEncounterReviewSessions(sourceId: string) {
   };
 }
 
+/** The checkpoint thread of one review attempt, as the encounter graph names it. */
+export const encounterGraphThreadId = (threadId: string) =>
+  'encounter:' + encodeURIComponent(threadId);
+
 /** Restoration may inspect checkpoints only for a still-current recording. */
 export async function requireCurrentEncounterRecording(
   repository: RecordRepository,

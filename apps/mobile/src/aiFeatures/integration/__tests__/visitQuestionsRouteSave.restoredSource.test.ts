@@ -4,7 +4,10 @@ import type { EvidenceSpan, SourceRecord } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
 import type { VisitQuestionEvidenceItem } from '../../../agent/visitQuestions/taskContract';
 import { mapRagHitToVisitQuestionEvidence } from '../../../agent/visitQuestions/evidence';
-import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
+import {
+  appointment,
+  preparedContext,
+} from '../testSupport/visitQuestionsRouteSaveFixtures';
 import type { NextVisitQuestion } from '../../../nextVisitQuestions/types';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { restoreSavedVisitQuestions } from '../savedVisitQuestions';
@@ -19,7 +22,7 @@ import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
 test('saves a restored citation when the current #30 RAG revision is unchanged', async () => {
   const restored = await restoreCitation();
   const current = await mapCurrentCitation(restored.source, restored.span);
-  const context = preparedContext([current]);
+  const context = preparedContext(current);
 
   const result = await saveRestoredCitation(restored, context);
 
@@ -34,7 +37,7 @@ test('saves a restored citation at its current, checked revision after its sourc
     contentHash: 'sha256:' + 'b'.repeat(64),
   } satisfies SourceRecord;
   const current = await mapCurrentCitation(changedSource, restored.span);
-  const context = preparedContext([current]);
+  const context = preparedContext(current);
 
   // Display read no revision; saving cites the source as it is now.
   const result = await saveRestoredCitation(restored, context);
@@ -48,7 +51,7 @@ test('saves a restored citation at its current, checked revision after its evide
     text: '수정된 원문 근거',
   } satisfies EvidenceSpan;
   const current = await mapCurrentCitation(restored.source, changedSpan);
-  const context = preparedContext([current]);
+  const context = preparedContext(current);
 
   // Display read no revision; saving cites the source as it is now.
   const result = await saveRestoredCitation(restored, context);
@@ -57,11 +60,12 @@ test('saves a restored citation at its current, checked revision after its evide
 
 test('rejects a restored citation when the deleted source is no longer searchable', async () => {
   const restored = await restoreCitation();
-  const context = preparedContext([]);
+  const context = preparedContext();
 
-  await expect(saveRestoredCitation(restored, context)).rejects.toThrow(
-    'A cited source changed or is no longer available.',
-  );
+  expect(await saveRestoredCitation(restored, context)).toMatchObject({
+    questions: [],
+    refused: [{ reason: 'source_deleted' }],
+  });
   expect(context.saveReviewedQuestions).not.toHaveBeenCalled();
 });
 
@@ -147,33 +151,12 @@ async function mapCurrentCitation(
   return mapped.item;
 }
 
-function preparedContext(items: readonly VisitQuestionEvidenceItem[]) {
-  return {
-    status: 'ready',
-    appointment,
-    evidence: { batch: { items } },
-    searchEvidence: jest.fn(async () => ({ batch: { items } })),
-    reloadPersonalEvidence: jest.fn(async () => items[0]),
-    saveReviewedQuestions: jest.fn(
-      async (
-        questions: readonly { readonly identity?: { readonly id: string } }[],
-      ) => ({
-        questions: questions.map((entry, index) => ({
-          ...entry,
-          id: entry.identity?.id ?? `synthetic-${index}`,
-        })),
-        memoryStatus: 'saved',
-      }),
-    ),
-    revalidateEvidence: jest.fn(async () => true),
-  };
-}
-
 async function saveRestoredCitation(
   restored: RestoredCitation,
   context: ReturnType<typeof preparedContext>,
 ) {
   const reviewedQuestion: NextVisitQuestion<VisitQuestionEvidenceItem> = {
+    identity: { id: 'reviewed-question' },
     questionText: '최근 증상 변화를 어떻게 정리할까요?',
     rationale: '검토한 원문 근거를 바탕으로 확인합니다.',
     priority: 'routine',

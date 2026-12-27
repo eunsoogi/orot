@@ -5,17 +5,18 @@ import {
   projectSelectedPatternBodyMassOperand,
   readSelectedPatternBodyMassOperand,
 } from '../../healthEvidence/healthContext/selectedPatternBodyMassOperand';
-import {
-  projectSelectedPatternSleepOperand,
-  readSelectedPatternSleepOperand,
-} from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { readSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
 import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 import {
   readProtectedPatternSnapshot,
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
-import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import {
+  buildSelectedPatternRegistry,
+  measuredRecords,
+} from './selectedPatternObservationRegistry';
+import { projectSelectedPatternSleepEvidence } from './selectedPatternSleepNightReceipt';
 
 const notComparable = { status: 'non-comparable' } as const;
 const denied = { status: 'denied' } as const;
@@ -75,26 +76,23 @@ export function createSelectedPatternSleepMassReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, mass } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
-      [
-        ...sleep.records,
-        ...mass.points.map(({ record }) => ({
-          kind: 'health_observation' as const,
-          record,
-        })),
-      ],
-      input.signal,
+      [...sleep.records, ...measuredRecords(mass.points)],
+      input,
     );
     if (!evidence) return notComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return denied;
     const { registry, references } = evidence;
-    const exposure = projectSelectedPatternSleepOperand(
-      sleep,
+    const exposure = await projectSelectedPatternSleepEvidence({
+      database,
+      owner,
       scope,
-      references,
-    );
+      operand: sleep,
+      evidence,
+      snapshot,
+    });
     const outcome = projectSelectedPatternBodyMassOperand(
       mass,
       scope,

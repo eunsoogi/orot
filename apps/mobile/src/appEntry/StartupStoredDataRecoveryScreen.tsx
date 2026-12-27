@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Linking, View } from 'react-native';
-import { t } from '../i18n';
-import type { TranslationKey } from '../i18n';
+import { AccessibilityInfo, Linking, View } from 'react-native';
+import { t, type TranslationKey } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
@@ -14,6 +13,7 @@ import {
 } from './storedDataRestore';
 import { useStoredRecordsSeenLine } from './useStoredRecordsSeenLine';
 import { storedDataRecoveryStyles as styles } from './storedDataRecoveryStyles';
+import { presentConfirmation } from '../ui/confirmDialog';
 
 /** Apple's guide to restoring an iPhone from an iCloud backup. */
 export const ICLOUD_RESTORE_GUIDE_URL =
@@ -135,7 +135,7 @@ export function StartupStoredDataRecoveryScreen({
   // The system alert takes VoiceOver focus, reads the question, and returns
   // focus to the button on cancel; the inline version did none of that.
   const confirmStartFresh = () => {
-    Alert.alert(
+    presentConfirmation(
       t('storageRecovery.confirm.title'),
       t('storageRecovery.confirm.body'),
       [

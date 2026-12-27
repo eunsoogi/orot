@@ -36,7 +36,10 @@ function makeMap(overrides = {}) {
         dynamicTranslationAccess: false,
       },
       'apps/mobile/src/dynamicI18n.test.ts': {
-        files: { 'apps/mobile/src/i18n/ko.ts': [[1, 10]] },
+        files: {
+          'apps/mobile/src/i18n/dietKo.ts': [[1, 1]],
+          'apps/mobile/src/i18n/ko.ts': [[1, 10]],
+        },
         translationKeys: [],
         dynamicTranslationAccess: true,
       },
@@ -57,7 +60,7 @@ const ALL_TESTS = [
   'apps/mobile/src/reader.test.ts',
 ];
 
-test('maps deletions, added branches, renames, new/deleted tests, and always includes direct readers', () => {
+test('maps deletions, added branches, new/deleted tests, and always includes direct readers', () => {
   const diffText = [
     'diff --git a/apps/mobile/src/alpha.ts b/apps/mobile/src/alpha.ts',
     '--- a/apps/mobile/src/alpha.ts',
@@ -65,9 +68,9 @@ test('maps deletions, added branches, renames, new/deleted tests, and always inc
     '@@ -15,2 +14,0 @@',
     '-const deletedA = 1;',
     '-const deletedB = 2;',
-    'diff --git a/apps/mobile/src/beta.ts b/apps/mobile/src/betaMoved.ts',
-    'rename from apps/mobile/src/beta.ts',
-    'rename to apps/mobile/src/betaMoved.ts',
+    'diff --git a/apps/mobile/src/beta.ts b/apps/mobile/src/beta.ts',
+    '--- a/apps/mobile/src/beta.ts',
+    '+++ b/apps/mobile/src/beta.ts',
     '@@ -35,0 +36,2 @@',
     '+if (extraBranch) {',
     '+  return true;',

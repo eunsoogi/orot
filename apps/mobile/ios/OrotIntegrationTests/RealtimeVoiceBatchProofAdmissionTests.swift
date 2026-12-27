@@ -72,9 +72,12 @@ extension RealtimeVoiceLifecycleTests {
 }
 
 func assertRejectedV3Batch(mode: String, generated: [[String: Any]], decoded: [[String: Any]],
-                           releases: Int, hasProof: Bool) throws
+                           written: [[String: Any]], releases: Int, hasProof: Bool) throws
 {
     XCTAssertEqual(releases, 0)
+    // Without a proof source both calls are answered as not run; the first answer awaits its receipt.
+    let answers = written.map { ($0["item"] as? [String: String])?["output"] }
+    XCTAssertEqual(answers, mode == "no-terminal-call-list" ? [LiveResponsesAdmission.notRun] : [], mode)
     guard mode == "no-terminal-call-list" else { return }
     XCTAssertFalse(hasProof)
     let tail = generated.compactMap { $0["event_id"] as? String }.filter { $0.hasSuffix("-function-tail") }

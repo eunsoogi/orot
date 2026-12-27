@@ -1,14 +1,15 @@
 import { isExecutionConsentCurrent } from './consentCurrentness';
 import { observeModelStage } from './modelStageDiagnostics';
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import type { LanguageModelStreamEvent } from '@orot/model-runtime';
 import { referencesFromBatch } from './evidence';
 import { ownedConsultedResearchReferences } from './ownedInitialConsultedRead';
 import { observeUntilAbort } from './modelCall';
 import { journaledModelCall } from './journaledModelCall';
-import type { ModelCallOutcome } from './modelCall';
+import type { ModelCallOutcome, ModelTextObserver } from './modelCall';
+import { reportObserver } from './streamedEvidenceDecision';
 import type { ExecutionConsentPort, OutboundProcessingRequest } from './contracts';
-import { canceled, stop } from './runtimeContext';
+import { canceled, reportProgress, stop } from './runtimeContext';
+import { isCutReply, replyEnding } from './replyOutputLimit';
 import type { RuntimeContext } from './runtimeContext';
 import type { VerifiedModelReplay } from './verifiedModelReplay';
 
@@ -27,6 +28,7 @@ export function deferEvidenceAdapter<TResult>(
 export async function revalidateCurrentEvidence<TResult>(
   context: RuntimeContext<TResult>,
   providerStop: 'not_started' | 'underlying_call_unconfirmed',
+  boundary?: 'publication',
 ): Promise<boolean> {
   const { options, signal } = context;
   const retained = ownedConsultedResearchReferences(context);
@@ -40,7 +42,9 @@ export async function revalidateCurrentEvidence<TResult>(
   }
 
   const revalidation = deferEvidenceAdapter(signal, () =>
-    options.revalidateEvidence(references, signal),
+    boundary
+      ? options.revalidateEvidence(references, signal, boundary)
+      : options.revalidateEvidence(references, signal),
   );
   const result = await observeModelStage(options.onModelStage, 'evidence_check', () =>
     observeUntilAbort(revalidation, signal),
@@ -52,16 +56,53 @@ export async function revalidateCurrentEvidence<TResult>(
   return result.kind === 'value' && result.value === true;
 }
 
-/** Keeps evidence-backed payloads current across consent waits and provider calls. */
+/** Sends the same request once more after a cut reply. The prepared history, the data
+ * and the recipient do not change, and consent is checked again. One answer gets one
+ * extra request, whatever the reason. A repair of lookup arguments is one already.
+ * A report gets the same, although nothing limits its length here. */
 export async function callModelWithEvidenceFreshness<TResult>(
   context: RuntimeContext<TResult>,
+  request: LanguageModelRequest,
+  onTextEvent?: ModelTextObserver,
+  decideVerifiedReplay?: VerifiedModelReplay,
+): Promise<ModelCallOutcome | undefined> {
+  const first = await callOnce(context, request, onTextEvent, decideVerifiedReplay);
+  if (
+    !isCutReply(first) ||
+    !replyEnding(context) ||
+    context.correctingNativeRead ||
+    context.extraReplyRequestUsed ||
+    context.signal.aborted
+  )
+    return first;
+  context.extraReplyRequestUsed = true;
+  onTextEvent?.restart?.();
+  // The text already shown stays until the second reply delivers its first text, and a
+  // report keeps showing the step that it shows while it runs.
+  if (context.options.replyOutputLimit !== undefined)
+    reportProgress(context, { type: 'model_started', phase: 'revised_response' });
+  context.repeatingReply = true;
+  try {
+    return await callOnce(context, request, onTextEvent, decideVerifiedReplay);
+  } finally {
+    context.repeatingReply = undefined;
+  }
+}
+
+/** Keeps evidence-backed payloads current across consent waits and provider calls. */
+async function callOnce<TResult>(
+  context: RuntimeContext<TResult>,
   initialRequest: LanguageModelRequest,
-  onTextEvent?: (
-    event: Extract<LanguageModelStreamEvent, { type: 'text_delta' | 'text_snapshot' }>,
-  ) => void,
+  onTextEvent?: ModelTextObserver,
   decideVerifiedReplay?: VerifiedModelReplay,
 ): Promise<ModelCallOutcome | undefined> {
   const { options } = context;
+  const prior = context.nativeLocalReadAuthority;
+  const priorCurrent = () => prior?.current() !== false;
+  if (!priorCurrent())
+    return context.signal.aborted
+      ? { status: 'cancelled', providerStop: 'not_started' }
+      : { status: 'consent_required' };
   const ensureCurrent = (providerStop: 'not_started' | 'underlying_call_unconfirmed') =>
     revalidateCurrentEvidence(context, providerStop);
 
@@ -92,15 +133,17 @@ export async function callModelWithEvidenceFreshness<TResult>(
       return photo !== undefined && isExecutionConsentCurrent(options.photoInput.consent, photo);
     },
     authorize: async (outbound) => {
+      if (!priorCurrent()) return 'renewal_required';
       const decision = await observeModelStage(options.onModelStage, 'consent_wait', () =>
         options.consent.authorize(outbound),
       );
+      if (!priorCurrent()) return 'renewal_required';
       if (decision !== 'authorized') return decision;
       if (!(await ensureCurrent('not_started'))) {
         staleAfterConsent = true;
         return 'renewal_required';
       }
-      return decision;
+      return priorCurrent() ? decision : 'renewal_required';
     },
   };
 
@@ -189,7 +232,7 @@ export async function callModelWithEvidenceFreshness<TResult>(
     context,
     initialRequest,
     consent,
-    onTextEvent,
+    reportObserver(options, onTextEvent),
     prepare,
     () => ensureCurrent('underlying_call_unconfirmed'),
     decideVerifiedReplay,

@@ -23,6 +23,8 @@ export function createTaskTextObserver<TResult>(
   context: RuntimeContext<TResult>,
   input: TaskResponderInput,
   prefix = '',
+  /** The shown text belongs to an earlier reply, so the first text replaces it. */
+  replacesDraft = false,
 ): ModelTextObserver | undefined {
   if (!context.onTaskStreamEvent || !context.options.task.projectStreamedText) return undefined;
   const projectLayout =
@@ -35,14 +37,25 @@ export function createTaskTextObserver<TResult>(
     if (context.signal.aborted) return;
     rawOutput = event.type === 'text_delta' ? rawOutput + event.text : event.text;
     const projected = projectedTaskText(context, input, rawOutput);
+    // Nothing readable yet, so the text of the earlier reply stays.
+    if (replacesDraft && !projected) return;
     const next = prefix + (projected ? (prefix ? '\n\n' : '') + projected : '');
     const update = projectDisplayTextUpdate(displayed, next);
     if (!update) return;
-    reportTaskStreamEvent(context, update);
+    reportTaskStreamEvent(context, replacesDraft ? { type: 'text_snapshot', text: next } : update);
+    replacesDraft = false;
     displayed = next;
   };
-  if (!projectLayout) return buffered;
   let layoutRaw: string | undefined = '';
+  let keepsLayout = false;
+  // Only the raw text of the cut reply is dropped. What the person sees stays.
+  buffered.restart = () => {
+    rawOutput = '';
+    layoutRaw = '';
+    replacesDraft = true;
+    keepsLayout = true;
+  };
+  if (!projectLayout) return buffered;
   let priorLayout: ReturnType<typeof projectLayout>;
   return Object.assign(buffered, {
     projectOwnedTransport(event: Parameters<ModelTextObserver>[0]) {
@@ -58,6 +71,8 @@ export function createTaskTextObserver<TResult>(
       } catch {
         layout = undefined;
       }
+      if (keepsLayout && !layout) return;
+      keepsLayout = false;
       if (layout?.kind === priorLayout?.kind && layout?.slots === priorLayout?.slots) return;
       priorLayout = layout;
       reportTaskStreamEvent(context, { type: 'layout_skeleton', layout });

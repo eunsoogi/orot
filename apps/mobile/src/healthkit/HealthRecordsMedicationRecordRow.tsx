@@ -27,7 +27,7 @@ export function HealthRecordsMedicationRecordRow({
         {row.medicationName ?? t('healthRecords.medicationUnknownName')}
       </Text>
       <Text testID={'health-record-medication-row-' + index + '-status'}>
-        {statusLabel(row.doseEvent.observationStatus)}
+        {medicationDoseStatusLabel(row.doseEvent.observationStatus)}
       </Text>
       <Text testID={'health-record-medication-row-' + index + '-dose'}>
         {dose?.amount === undefined
@@ -62,7 +62,9 @@ function sourceLabel(row: HealthRecordsMedicationDetailRow): string {
   return t('healthRecords.medicationSourceUnavailable');
 }
 
-function statusLabel(status: DoseObservationStatus): string {
+export function medicationDoseStatusLabel(
+  status: DoseObservationStatus,
+): string {
   switch (status) {
     case 'not_interacted':
       return t('healthRecords.medicationStatus.not_interacted');

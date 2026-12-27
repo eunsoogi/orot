@@ -231,11 +231,10 @@ test('session deletion and delete-all fence late writes and session reuse', asyn
       storage.append({ ...value, id: 'late', sessionId: 'session-2' }),
     ).rejects.toThrow();
     await expect(
-      storage.createSession('session-2', await storage.currentGeneration()),
-    ).rejects.toThrow();
-    await expect(
       storage.createSession('late-session', generation),
     ).rejects.toThrow();
+    // Nothing remembers which conversations there were.
+    await storage.createSession('session-2', await storage.currentGeneration());
   } finally {
     f.close();
   }

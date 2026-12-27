@@ -1,6 +1,6 @@
 import type { DietRepository } from '../dietRepository';
-import { registerAddedPhotos } from '../dietRegistration';
-import { addMealPhotos, ALBUM_PICK_LIMIT } from '../mealPhotoAdd';
+import { failureNotice, registerAddedPhotos } from '../dietRegistration';
+import { addMealPhotos } from '../mealPhotoAdd';
 import { fakeNative, storedResult } from '../testSupport/dietTestSupport';
 
 // Regressions found by functional QA of the diet tab; synthetic data only.
@@ -24,21 +24,28 @@ function repositoryStub(registeredHashes: readonly string[] = []) {
   } as unknown as DietRepository;
 }
 
-test('an existing meal picks only its free slots; a new registration picks 10', async () => {
-  const fake = fakeNative();
-  const ports = {
-    native: fake.native,
-    repository: repositoryStub(),
-    askForAnotherShot: jest.fn(),
-    now,
-  };
-  await addMealPhotos('album', ports);
-  await addMealPhotos('album', ports, 2);
-  expect(jest.mocked(fake.native.pickPhotos).mock.calls).toEqual([
-    [ALBUM_PICK_LIMIT],
-    [2],
-  ]);
-});
+test.each([6, 30, 100])(
+  'an album selection of %i photos keeps every photo in the chosen order',
+  async count => {
+    const fake = fakeNative();
+    const picked = Array.from({ length: count }, (_, index) => ({
+      ...storedResult('a'),
+      contentHash: `sha256:${String(index).padStart(64, '0')}`,
+    }));
+    fake.enqueue(picked);
+    const outcome = await addMealPhotos('album', {
+      native: fake.native,
+      repository: repositoryStub(),
+      askForAnotherShot: jest.fn(),
+      now,
+    });
+    // The picker gets no limit.
+    expect(fake.native.pickPhotos).toHaveBeenCalledWith();
+    expect(
+      outcome.kind === 'prepared' && outcome.photos.map(photo => photo.id),
+    ).toEqual(picked.map(photo => photo.id));
+  },
+);
 
 test('a save left with one photo after removing duplicates still reports them', async () => {
   const fake = fakeNative();
@@ -81,26 +88,63 @@ test('a failed first shot ends the camera without asking about zero photos', asy
   );
 });
 
-test('failed shots do not use photo slots', async () => {
-  const fake = fakeNative();
-  fake.enqueue(
-    [storedResult('a', null)],
-    [{ status: 'failed', reason: 'failed' }],
-    [storedResult('b', null)],
-  );
-  const ask = jest.fn(async () => true);
-  const outcome = await addMealPhotos(
-    'camera',
-    {
+test.each([6, 30])(
+  'the camera continues past a failed shot until the person stops at %i photos',
+  async count => {
+    const fake = fakeNative();
+    fake.enqueue(
+      [storedResult('a', null)],
+      [{ status: 'failed', reason: 'failed' }],
+      ...Array.from({ length: count - 1 }, (_, index) => [
+        {
+          ...storedResult('b', null),
+          contentHash: `sha256:${String(index).padStart(64, '0')}`,
+        },
+      ]),
+    );
+    const ask = jest.fn(async (taken: number) => taken < count);
+    const outcome = await addMealPhotos('camera', {
       native: fake.native,
       repository: repositoryStub(),
       askForAnotherShot: ask,
       now,
-    },
-    2,
+    });
+    expect(fake.native.capturePhoto).toHaveBeenCalledTimes(count + 1);
+    // The failed shot asks again with the same count.
+    expect(ask.mock.calls.slice(0, 3)).toEqual([[1], [1], [2]]);
+    expect(outcome).toMatchObject({ failures: ['failed'] });
+    expect(outcome.kind === 'prepared' && outcome.photos).toHaveLength(count);
+  },
+);
+
+test('photos left out of a large selection are named by their place and reason', async () => {
+  const fake = fakeNative();
+  const failure = (reason: 'unsupported' | 'storage_full') => ({
+    status: 'failed' as const,
+    reason,
+  });
+  fake.enqueue(
+    [
+      storedResult('a'),
+      failure('storage_full'),
+      storedResult('b'),
+      ...Array.from({ length: 4 }, () => failure('storage_full')),
+    ],
+    [storedResult('c'), failure('unsupported'), failure('storage_full')],
   );
-  // Two slots: the failed middle shot does not count, so the third shot still runs.
-  expect(fake.native.capturePhoto).toHaveBeenCalledTimes(3);
-  expect(ask.mock.calls).toEqual([[1], [1]]);
-  expect(outcome.kind === 'prepared' && outcome.photos).toHaveLength(2);
+  const notice = async () => {
+    const outcome = await addMealPhotos('album', {
+      native: fake.native,
+      repository: repositoryStub(),
+      askForAnotherShot: jest.fn(),
+      now,
+    });
+    if (outcome.kind !== 'prepared') throw new Error('not prepared');
+    return failureNotice(outcome.failures, outcome.failedPositions);
+  };
+  expect(await notice()).toBe(
+    '고른 순서로 2, 4~7번째 사진은 등록하지 못했어요.\n기기 저장 공간이 부족해요.',
+  );
+  // Different reasons cannot share one line, so only the places are named.
+  expect(await notice()).toBe('고른 순서로 2~3번째 사진은 등록하지 못했어요.');
 });

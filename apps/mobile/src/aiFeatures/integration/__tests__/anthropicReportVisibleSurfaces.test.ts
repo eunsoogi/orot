@@ -153,8 +153,11 @@ test('cold routed Disease request resolves the stock report selection and cites 
   };
   const final = JSON.stringify({
     type: 'result',
-    value: { answerKind: 'grounded', answer: limitedConsultedAnswer },
-    citations: [record.evidenceId],
+    value: {
+      answerKind: 'grounded',
+      supportingEvidenceIds: [record.evidenceId],
+      answer: limitedConsultedAnswer,
+    },
   });
   const http = prepareSyntheticReportWire(
     details,

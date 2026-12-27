@@ -20,11 +20,6 @@ test.each(['available', 'removed', 'locked', 'default choice'] as const)(
       .spyOn(AppState, 'addEventListener')
       .mockReturnValue({ remove: jest.fn() });
     let releaseChart: (() => void) | undefined;
-    const original = readIsolatedOverview.readWorkoutChoice;
-    const obsoleteChartChoice = jest.fn();
-    Object.assign(readIsolatedOverview, {
-      readWorkoutChoice: obsoleteChartChoice,
-    });
     try {
       if (outcome !== 'default choice')
         await saveOverviewMetricSelection(lane.repository, ['heartRate']);
@@ -64,14 +59,12 @@ test.each(['available', 'removed', 'locked', 'default choice'] as const)(
           ).toBeNull();
         else expect(result()).toHaveTextContent('120 BPM');
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-        expect(obsoleteChartChoice).not.toHaveBeenCalled();
         expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       } finally {
         await view.unmount();
       }
     } finally {
       releaseChart?.();
-      Object.assign(readIsolatedOverview, { readWorkoutChoice: original });
       subscription.mockRestore();
       AppState.currentState = oldPhase;
       lane.close();

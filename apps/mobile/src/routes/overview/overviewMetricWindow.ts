@@ -1,3 +1,5 @@
+import { deviceTimeZone } from '../../i18n/civilTime';
+
 /** The calendar window includes fourteen completed days and today's partial day, including DST changes. */
 export function overviewMetricWindow(now: Date) {
   const start = new Date(now);
@@ -6,6 +8,6 @@ export function overviewMetricWindow(now: Date) {
   return {
     fromInclusive: start.toISOString(),
     toExclusive: now.toISOString(),
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timeZone: deviceTimeZone(),
   };
 }

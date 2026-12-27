@@ -12,7 +12,7 @@ enum MedicalDocumentViewerChromeUITestConditions {
             XCTAssertTrue(more.isHittable, app.debugDescription)
             XCTAssertGreaterThanOrEqual(more.frame.width, 44)
             XCTAssertGreaterThanOrEqual(more.frame.height, 44)
-            XCTAssertFalse(viewport.frame.intersects(more.frame))
+            assertClear(of: [more], canvas: canvas, viewport: viewport)
             more.tap()
             let previous = app.buttons["이전 페이지"]
             XCTAssertTrue(previous.waitForAppearance())
@@ -31,14 +31,7 @@ enum MedicalDocumentViewerChromeUITestConditions {
             XCTAssertTrue(previous.exists)
             XCTAssertFalse(previous.isEnabled)
             XCTAssertTrue(close.isHittable && next.isHittable, app.debugDescription)
-            XCTAssertFalse(viewport.frame.intersects(close.frame))
-            XCTAssertFalse(viewport.frame.intersects(next.frame))
-            if !app.navigationBars["medical-document-original-toolbar"].exists {
-                for control in [close, previous, next] {
-                    XCTAssertGreaterThanOrEqual(control.frame.width, 44)
-                    XCTAssertGreaterThanOrEqual(control.frame.height, 44)
-                }
-            }
+            assertClear(of: [close, previous, next], canvas: canvas, viewport: viewport)
             next.tap()
             expectPage(2, canvas: canvas)
             XCTAssertTrue(previous.isEnabled)
@@ -67,7 +60,7 @@ enum MedicalDocumentViewerChromeUITestConditions {
 
         let more = app.buttons["medical-document-original-more"]
         if more.exists {
-            XCTAssertFalse(viewport.frame.intersects(more.frame))
+            assertClear(of: [more], canvas: canvas, viewport: viewport)
             more.tap()
             let previous = app.buttons["이전 페이지"]
             XCTAssertTrue(previous.waitForAppearance())
@@ -85,7 +78,7 @@ enum MedicalDocumentViewerChromeUITestConditions {
             let close = app.buttons["medical-document-original-close"]
             XCTAssertFalse(previous.isEnabled)
             XCTAssertTrue(next.waitForAppearance() && next.isHittable)
-            XCTAssertFalse(viewport.frame.intersects(next.frame))
+            assertClear(of: [close, previous, next], canvas: canvas, viewport: viewport)
             next.tap()
             waitForLabel(NSPredicate(format: "label != %@ AND label CONTAINS %@", first, "Synthetic viewer paragraph"), on: canvas)
             XCTAssertTrue(previous.isEnabled)
@@ -95,6 +88,19 @@ enum MedicalDocumentViewerChromeUITestConditions {
             close.tap()
         }
         expectDismissed(app, canvas: canvas)
+    }
+
+    /// Beside a rail the document has a lane of its own. Elsewhere it fills the window under
+    /// the buttons and starts below them.
+    private static func assertClear(of controls: [XCUIElement], canvas: XCUIElement, viewport: XCUIElement) {
+        for control in controls {
+            XCTAssertGreaterThanOrEqual(control.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+            XCTAssertFalse(canvas.frame.intersects(control.frame))
+        }
+        if let first = controls.first, viewport.frame.intersects(first.frame) {
+            XCTAssertTrue(viewport.frame.contains(first.frame), "No bar takes the height of the buttons.")
+        }
     }
 
     private static func openOriginal(_ app: XCUIApplication, in records: XCUIElement) -> (XCUIElement, XCUIElement) {

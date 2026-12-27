@@ -1,6 +1,6 @@
 import type { RecordRepository } from '@orot/storage';
 import { clarificationQuestions } from '../src/agent/visitQuestions/clarificationQuestions';
-import { localEvidenceFingerprint } from '../src/agent/visitQuestions/evidence';
+import { visitAppointmentRevision } from '../src/agent/visitQuestions/visitAppointmentRevision';
 import { saveReviewedVisitQuestions } from '../src/agent/visitQuestions/persistence';
 import { appointment } from '../src/agent/visitQuestions/testSupport/persistenceFixtures';
 import {
@@ -37,7 +37,7 @@ export async function seedPopulatedOverviewVisitWorkout(
   await records.put('appointment', upcoming);
   await saveReviewedVisitQuestions({
     appointmentId: upcoming.id,
-    expectedAppointmentRevision: localEvidenceFingerprint(upcoming),
+    expectedAppointmentRevision: visitAppointmentRevision(upcoming),
     questions: clarificationQuestions.slice(0, 1).map(question => ({
       ...question,
       identity: { id: 'synthetic-upgrade-visit-question' },

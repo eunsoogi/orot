@@ -8,6 +8,7 @@ import {
 import type { SqlExecutor, RecordKind } from '@orot/storage';
 import { currentEvidenceCondition } from '../evidenceCandidateScope';
 import type { HealthContextWindow } from './types';
+import { civilTimeFormatter, deviceTimeZone } from '../../i18n/civilTime';
 
 export type ResolveHealthContextWindow = (
   signal?: AbortSignal,
@@ -44,11 +45,11 @@ export async function readAvailableHealthContextWindow(
   executor: SqlExecutor,
   signal?: AbortSignal,
   endAt = new Date().toISOString(),
-  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+  timeZone = deviceTimeZone(),
 ): Promise<HealthContextWindow | null> {
   if (signal?.aborted) throw new Error('Health context was cancelled.');
   TimestampSchema.parse(endAt);
-  new Intl.DateTimeFormat('en', { timeZone }).format(new Date(endAt));
+  civilTimeFormatter('en', { timeZone }).format(new Date(endAt));
   const cutoff = localQueryTimestampKey(endAt);
   const queries = healthContextSources.map(([table, kind, occurrence]) => {
     const key = localQueryTimestampKeyExpression(occurrence);

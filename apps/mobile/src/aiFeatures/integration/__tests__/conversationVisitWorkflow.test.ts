@@ -3,6 +3,7 @@ import { withMigratedDatabase } from '../../../../test-support/withMigratedDatab
 import { createRecordRepository } from '@orot/storage';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import {
@@ -16,6 +17,8 @@ import { prepareConversationVisitTarget } from '../conversationVisitTarget';
 
 test('the real workflow admits only the current selected visit after consent', async () => {
   await withMigratedDatabase(async connection => {
+    // The app has its deletion marks before any read.
+    await connection.database.transaction(installAgentMemorySchema);
     const records = createRecordRepository(connection.database);
     jest.mocked(openLocalStorage).mockResolvedValue(records);
     const appointment = {

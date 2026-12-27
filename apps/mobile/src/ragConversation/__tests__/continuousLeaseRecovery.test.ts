@@ -162,10 +162,12 @@ test('a late lease refresh cannot overwrite a newly selected model and concurren
     await pending;
     expect(f.store.getSnapshot().activeId).toBe(active);
     expect(send).not.toHaveBeenCalled();
-    expect(f.current().draft).toBe('Synthetic prior-model draft');
     const activeSession = f.store
       .getSnapshot()
       .sessions.find(session => session.id === active)!;
+    // The unsent text follows to the current conversation, once.
+    expect(f.current().draft).toBe('');
+    expect(activeSession.draft).toBe('Synthetic prior-model draft');
     expect(activeSession.restoreFailed).toBe(false);
     expect(activeSession.modelSelectionFailed).not.toBe(true);
   } finally {

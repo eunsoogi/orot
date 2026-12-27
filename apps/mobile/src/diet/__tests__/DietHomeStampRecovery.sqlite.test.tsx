@@ -9,7 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { recoverMealMenuRecognitionOnce } from '../mealMenuRecognitionStore';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { mealPhotoStampRequest } from '../mealPhotoStamps';
@@ -47,7 +47,7 @@ test('saved stamped photos do not wait for unrelated recognition recovery', asyn
   const repository = withMealPhotoStamps(fixture.repository, fixture.native);
   const view = await render(
     <DietProviders repository={repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
   try {

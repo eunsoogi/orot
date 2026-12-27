@@ -191,7 +191,7 @@ test.each(overlapCases)(
   },
 );
 
-test('retiring exact unavailable Saved Memory suppresses historical detail without touching the archived source', async () => {
+test('retiring exact unavailable Saved Memory suppresses historical detail and erases its text without touching the archived source', async () => {
   const f = await historicalMemoryFixture(true);
   try {
     const [row] = await readSavedLocalMemoryDatabase(f.guarded, () => true);
@@ -207,14 +207,19 @@ test('retiring exact unavailable Saved Memory suppresses historical detail witho
       [],
     );
     expect(await readHistoricalSavedMemory(f.id)).toBeNull();
-    expect(
-      (
-        await f.db.execute(
-          'SELECT record_json FROM agent_memory_records WHERE id=?',
-          [f.id],
-        )
-      ).rows,
-    ).toEqual([{ record_json: f.raw }]);
+    // Only a mark without content stays, so that the memory cannot come back.
+    const [stored] = (
+      await f.db.execute(
+        'SELECT record_json FROM agent_memory_records WHERE id=?',
+        [f.id],
+      )
+    ).rows;
+    expect(JSON.parse(String(stored?.record_json))).toMatchObject({
+      id: f.id,
+      text: '',
+      vector: [],
+    });
+    expect(stored?.record_json).not.toContain(f.retained.text);
     expect(
       (
         await f.db.execute(

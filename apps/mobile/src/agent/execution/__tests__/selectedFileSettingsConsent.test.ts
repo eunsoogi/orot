@@ -1,8 +1,8 @@
 import { directPhotoPermission } from '../directPhotoConsentScope';
 import {
-  selectedFileConsentScope,
-  selectedFilePermission,
-  selectedFileScopePayload,
+  selectedFileConsentScopes,
+  selectedFilePermissions,
+  selectedFileScopePayloads,
 } from '../selectedFileConsentScope';
 import {
   SETTINGS_CONSENT_CATALOG_VERSION,
@@ -58,7 +58,6 @@ test('settingsConsentGrant parses and authorizes conversation_selected_file sepa
       'anthropic-api',
       {
         directPhoto: true,
-        selectedFile: false,
       },
     ),
   };
@@ -71,13 +70,15 @@ test('settingsConsentGrant parses and authorizes conversation_selected_file sepa
       'anthropic-api',
       {
         directPhoto: true,
-        selectedFile: true,
+        selectedFile: 'original',
       },
     ),
   };
 
   expect(parseSettingsConsentGrant(withFileGrant)).toEqual(withFileGrant);
-  expect(withFileGrant.permissions).toContainEqual(selectedFilePermission);
+  expect(withFileGrant.permissions).toContainEqual(
+    selectedFilePermissions.original,
+  );
   expect(withFileGrant.permissions).toContainEqual(directPhotoPermission);
 
   const fileRequest = {
@@ -86,9 +87,9 @@ test('settingsConsentGrant parses and authorizes conversation_selected_file sepa
     modelId: identity.modelId,
     recipient: identity.recipient,
     remoteProcessing: true,
-    consentScope: selectedFileConsentScope,
+    consentScope: selectedFileConsentScopes.original,
     allowedScope: { sourceKinds: [] },
-    payload: selectedFileScopePayload,
+    payload: selectedFileScopePayloads.original,
     signal: new AbortController().signal,
   };
 
@@ -121,7 +122,7 @@ test('alreadyApprovedModelSettings detects selected-file grant and revocation ch
       'anthropic-api',
       {
         directPhoto: true,
-        selectedFile: true,
+        selectedFile: 'original',
       },
     ),
   };
@@ -143,7 +144,7 @@ test('alreadyApprovedModelSettings detects selected-file grant and revocation ch
     ),
   };
 
-  // Matching grant with selectedFileDisclosed: true reuses approval.
+  // Matching grant with selectedFileDisclosed 'original' reuses approval.
   await expect(
     alreadyApprovedModelSettings({
       services,

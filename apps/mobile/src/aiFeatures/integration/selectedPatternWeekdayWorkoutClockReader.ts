@@ -1,13 +1,11 @@
 import type { SqlDatabase } from '@orot/storage';
+import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import { readHealthPatternWorkoutDays } from '../../healthEvidence/healthContext/healthPatternWorkoutAggregate';
 import {
   weekdayWorkoutClockAvailability,
   weekdayWorkoutClockMetric,
 } from '../../healthEvidence/healthContext/healthPatternWeekdayWorkoutClock';
-import {
-  projectSelectedPatternWorkoutOperand,
-  readSelectedPatternWorkoutOperand,
-} from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
+import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -17,6 +15,7 @@ import {
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 
 const nonComparable = { status: 'non-comparable' } as const;
@@ -53,6 +52,7 @@ export function createSelectedPatternWeekdayWorkoutClockReader(
         const eligibility = weekdayWorkoutClockAvailability(
           observed,
           item => item === plan,
+          selectedPatternMemberLimit(scope.window),
         );
         if (!eligibility.some(item => item.planId === plan.id)) return;
         const dates = new Set(
@@ -72,18 +72,20 @@ export function createSelectedPatternWeekdayWorkoutClockReader(
       },
     );
     if (snapshot.status !== 'ready') return snapshot;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       snapshot.value.records,
-      input.signal,
+      input,
     );
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
-    const exact = projectSelectedPatternWorkoutOperand(
+    const exact = projectSelectedPatternWorkoutEvidence(
+      database,
       snapshot.value,
       scope,
-      evidence.references,
+      evidence,
+      snapshot,
     );
     if (!exact) return nonComparable;
     return {

@@ -169,7 +169,7 @@ test('nothing is recorded while diagnostics are off', () => {
 });
 
 /** #3150 (QA): owner A is migrated and then physically closed; the
- * replacement B (a newer schema, 22) fails its startup. B's failed read
+ * replacement B (a newer schema, 24) fails its startup. B's failed read
  * reports `unavailable`, never A's version; a late commit of A's read
  * reports A's own version, and a read handed without an owner none. */
 test('a failed replacement never reports the replaced owner’s version', async () => {
@@ -194,7 +194,7 @@ test('a failed replacement never reports the replaced owner’s version', async 
     const late = traceOverviewCard('possibility', 'live', a).hand({});
     const ownerless = traceOverviewCard('visit_questions', 'live').hand({});
     first.close();
-    await second.database.execute('PRAGMA user_version = 23');
+    await second.database.execute('PRAGMA user_version = 24');
     const b = guardCanonicalConnection(canonical(second.database), () => {});
     await expect(runMigrations(b)).rejects.toThrow(/newer/);
     const summary = traceOverviewCard('health_summary', 'live');
@@ -207,7 +207,7 @@ test('a failed replacement never reports the replaced owner’s version', async 
     commitOverviewCard(ownerless, 'shown');
     expect(schemaLines()).toEqual([
       'path=live p=schema v=unavailable',
-      'path=live p=schema v=22',
+      'path=live p=schema v=23',
       'path=live p=schema v=unavailable',
     ]);
     expect(

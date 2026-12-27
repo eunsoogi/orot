@@ -8,10 +8,17 @@ import {
   useState,
 } from 'react';
 import type { NavigationPrimaryAction } from './NavigationActionBar';
+import {
+  compareNavigationActionPlaces,
+  useNavigationActionPlace,
+  type NavigationActionPlace,
+} from './navigationActionPlace';
 
 interface ActionRegistration {
   readonly ownerKey: string;
   readonly token: symbol;
+  /** Survives re-registration; the token does not, so stale presses stay dead. */
+  readonly place: NavigationActionPlace;
   readonly actions: readonly NavigationRouteAction[];
 }
 interface BackActionRegistration {
@@ -81,6 +88,10 @@ export function useNavigationPrimaryActionHost(routeKey: string) {
   );
   const actions = [...registrations.values()]
     .filter(registration => registration.ownerKey === routeKey)
+    // A state change registers again at the end of the map. Never show that order.
+    .sort((left, right) =>
+      compareNavigationActionPlaces(left.place, right.place),
+    )
     .flatMap(registration => registration.actions);
   const routeBackAction = [...backRegistrations.values()]
     .filter(registration => registration.ownerKey === routeKey)
@@ -96,6 +107,7 @@ export function useNavigationPrimaryAction(
   const ownerKey = useRef(host?.routeKey);
   // A retained scene can mount before it first receives the focused host.
   ownerKey.current ??= host?.routeKey;
+  const readPlace = useNavigationActionPlace();
   const onPressRef = useRef(action?.onPress);
   onPressRef.current = action?.onPress;
   const {
@@ -122,6 +134,7 @@ export function useNavigationPrimaryAction(
     const unregister = register({
       ownerKey: ownerKey.current,
       token: Symbol('route-primary-action'),
+      place: readPlace(),
       actions: [
         {
           id: 'primary',
@@ -143,6 +156,7 @@ export function useNavigationPrimaryAction(
     };
   }, [
     register,
+    readPlace,
     label,
     navigationLabel,
     navigationPriority,

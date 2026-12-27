@@ -37,7 +37,7 @@ type ReferenceValidator = (
   signal: AbortSignal,
   context: EvidenceValidationContext,
 ) => Promise<boolean>;
-type SourceReader = (
+export type SourceReader = (
   signal: AbortSignal,
   mode?: 'saved-source',
 ) => Promise<EvidenceSourceReadResult>;
@@ -46,6 +46,16 @@ export interface RegistryEntry {
   readonly original: EvidenceReference;
   readonly validate: ReferenceValidator;
   readonly readSource: SourceReader;
+  /** Opens the target as it is now for the person who tapped the link. No
+   * model, tool or capture read uses it, and a change never refuses it. */
+  readonly openSaved?: SourceReader;
+}
+interface ReferenceRegistration {
+  readonly reference: EvidenceReference;
+  readonly capture?: ConversationCaptureCapability;
+  readonly validate: ReferenceValidator;
+  readonly readSource: SourceReader;
+  readonly openSaved?: SourceReader;
 }
 /** Keeps raw local identifiers behind a turn-local citation that can be revalidated before use. */
 export class LocalEvidenceReferenceRegistry {
@@ -53,6 +63,8 @@ export class LocalEvidenceReferenceRegistry {
   private readonly searchChunks = new WeakMap<EvidenceChunk, EvidenceChunk>();
   private readonly entries = new Map<string, RegistryEntry>();
   readonly toolReferences = new ToolReferenceIndex();
+  /** Checks that could not read their source. They are refused like changed sources. */
+  failedReads = 0;
   private identifiers = new LocalEvidenceIdentifiers();
   /** Protected-storage snapshot only; no closures, provider payloads or network operations. */
   snapshot(): EvidenceRegistrySnapshot {
@@ -84,13 +96,17 @@ export class LocalEvidenceReferenceRegistry {
   registerSensitiveIdentifier(value: string): string {
     return this.identifiers.register(value);
   }
-  add(input: {
-    readonly reference: EvidenceReference;
-    readonly capture?: ConversationCaptureCapability;
-    readonly content: string;
-    readonly validate: ReferenceValidator;
-    readonly readSource: SourceReader;
-  }): EvidenceItem {
+  add(input: ReferenceRegistration & { readonly content: string }) {
+    const reference = this.addReference(input);
+    const item: EvidenceItem = {
+      ...reference,
+      content: this.redactText(input.content),
+    };
+    return item;
+  }
+  /** Issue a citation without any text, for a caller that never passes the
+   * record to a model or a search index. */
+  addReference(input: ReferenceRegistration): EvidenceReference {
     this.registerSensitiveIdentifier(input.reference.sourceId);
     this.registerSensitiveIdentifier(input.reference.evidenceId);
     const alias = ++this.nextAlias;
@@ -113,21 +129,30 @@ export class LocalEvidenceReferenceRegistry {
       original: { ...input.reference },
       validate: input.validate,
       readSource: input.readSource,
+      ...(input.openSaved && { openSaved: input.openSaved }),
     });
     this.toolReferences.add(reference);
     registerConversationCapture(this, reference, input.capture);
-    return { ...reference, content: this.redactText(input.content) };
+    return reference;
   }
   redactText(value: string): string {
     return this.identifiers.redact(value);
   }
-  /** One synchronous admission owns the item and its matching redacted index text. */
+  /** One synchronous admission owns the item and its matching redacted index
+   * text. The index keeps the stored form of an item that a model reads in words. */
   addSearchPair(
-    input: Parameters<LocalEvidenceReferenceRegistry['add']>[0],
+    {
+      indexText,
+      ...input
+    }: Parameters<LocalEvidenceReferenceRegistry['add']>[0] & {
+      readonly indexText?: string;
+    },
     ...options: EvidenceSearchChunkOptions
   ) {
     const item = this.add(input);
-    return { item, chunk: this.buildSearchChunk(item, item.content, options) };
+    const text =
+      indexText === undefined ? item.content : this.redactText(indexText);
+    return { item, chunk: this.buildSearchChunk(item, text, options) };
   }
   toSearchChunk(
     item: EvidenceItem,
@@ -206,6 +231,7 @@ export class LocalEvidenceReferenceRegistry {
         if (!(await entry.validate(signal, context)) || signal.aborted)
           return false;
       } catch {
+        this.failedReads++;
         return false;
       }
     }

@@ -2,7 +2,12 @@ import type { SqlDatabase } from '@orot/storage';
 import { readHealthContextGeneration, sameGeneration } from './generation';
 import { readHealthQuantityContext } from './quantityQuery';
 import {
-  readHealthPatternSleepEpisodes,
+  readHealthPatternMealDays,
+  type PatternMealDay,
+} from './healthPatternMealAggregate';
+import { patternMealSpans } from './healthPatternMealNight';
+import {
+  readHealthPatternSleepNights,
   type PatternSleepEpisode,
 } from './healthPatternSleepAggregate';
 import {
@@ -27,6 +32,9 @@ export type PatternMeasurementAggregate = Pick<
     stepDays: ReadonlyMap<string, number>;
     stepMembership: Awaited<ReturnType<typeof readHealthPatternStepMembership>>;
     sleepEpisodes: readonly PatternSleepEpisode[];
+    /** Meal comparison only: also holds nights that began after midnight. */
+    mealNights: readonly PatternSleepEpisode[];
+    mealDays: ReadonlyMap<string, PatternMealDay>;
     workoutDays: ReadonlyMap<string, PatternWorkoutDay>;
   }>;
 const committedMeasurementReaders = new WeakMap<
@@ -80,6 +88,7 @@ export function registerHealthPatternMeasurementAggregates(
     if (!active()) return undefined;
     const days = healthContextDays(window);
     let aggregate: PatternMeasurementAggregate | undefined;
+    let sameMealDays = async () => false;
     await database.transaction(async tx => {
       const before = await readHealthContextGeneration(tx);
       if (!active()) return;
@@ -108,11 +117,20 @@ export function registerHealthPatternMeasurementAggregates(
         window.dataAvailableThrough,
       );
       if (!active()) return;
-      const sleepEpisodes = await readHealthPatternSleepEpisodes(
+      const { sleepEpisodes, mealNights } = await readHealthPatternSleepNights(
         tx,
         days,
         window,
       );
+      if (!active()) return;
+      const mealSpans = patternMealSpans(days, mealNights, window.timeZone);
+      const mealDays = await readHealthPatternMealDays(tx, mealSpans);
+      // The shared generation does not count meal edits, so a summary proves
+      // its meal days by reading the same aggregate again.
+      sameMealDays = async () =>
+        JSON.stringify([
+          ...(await readHealthPatternMealDays(database, mealSpans)),
+        ]) === JSON.stringify([...mealDays]);
       if (!active()) return;
       const workoutDays = await readHealthPatternWorkoutDays(
         tx,
@@ -129,6 +147,8 @@ export function registerHealthPatternMeasurementAggregates(
           ),
           stepMembership,
           sleepEpisodes,
+          mealNights,
+          mealDays,
           workoutDays,
           limitations: measurements.truncated
             ? ['quantity_sensor_series_limit_reached']
@@ -152,6 +172,7 @@ export function registerHealthPatternMeasurementAggregates(
               summary,
               await readHealthContextGeneration(database),
             ) &&
+            (await sameMealDays()) &&
             active()
           );
         },

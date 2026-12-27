@@ -1,3 +1,4 @@
+import { combineCheckedEvidencePages } from '@orot/agent-runtime';
 import { wrapEvidenceSearch } from './wrapEvidenceSearch';
 import type {
   EvidenceBatch,
@@ -14,6 +15,7 @@ export function conversationWorkflowEvidenceCache<T>(
 ) {
   const items = new Map<string, EvidenceBatch['items'][number]>();
   const batches: EvidenceBatch[] = [];
+  const liveReads = new Map<string, EvidenceBatch>();
   const remember = (value: EvidenceBatch) => {
     // Protected storage sorts object keys. Normalize before the first provider request too,
     // so JSON embedded inside task message strings stays identical after reconstruction.
@@ -21,6 +23,21 @@ export function conversationWorkflowEvidenceCache<T>(
     batches.push(batch);
     batch.items.forEach(item => items.set(stableEvidenceReference(item), item));
     return batch;
+  };
+  // Adapter-only and runtime-owned results meet at the same operation receipt.
+  // A fallback never replaces content already retained for this exact operation.
+  const rememberRead = (operationKey: string, value: EvidenceBatch) => {
+    const existing = liveReads.get(operationKey);
+    if (existing) {
+      if (stableJson(existing) !== stableJson(value))
+        throw new Error(
+          'The checked evidence changed for an existing operation.',
+        );
+      return existing;
+    }
+    const retained = remember(value);
+    liveReads.set(operationKey, retained);
+    return retained;
   };
   if (restored) {
     if (
@@ -53,24 +70,33 @@ export function conversationWorkflowEvidenceCache<T>(
     },
     /** Called only when the verified recovery node commits its read-only graph result. */
     rememberRecoveredResult: remember,
+    ...(options.task?.nativeEvidenceProgress && {
+      retainCheckedEvidenceBatch: rememberRead,
+    }),
     actions: options.actions?.map(action => ({
       ...action,
       execute: async (request: Parameters<typeof action.execute>[0]) =>
         remember(await action.execute(request)),
     })),
     tools: options.tools.map(tool =>
-      wrapEvidenceSearch(tool, async (_request, _runtime, dispatch) => {
+      wrapEvidenceSearch(tool, async (request, _runtime, dispatch) => {
         const result = await dispatch();
-        return 'items' in result ? remember(result) : result;
+        if (!('items' in result)) return result;
+        return options.task?.nativeEvidenceProgress
+          ? rememberRead(request.operationKey, result)
+          : remember(result);
       }),
     ),
     async restoreEvidenceBatches(
       references: readonly EvidenceReference[],
       signal: AbortSignal,
     ): Promise<readonly EvidenceBatch[]> {
-      const original = batches.flatMap(batch => batch.items);
+      const original = options.task?.nativeEvidenceProgress
+        ? combineCheckedEvidencePages(batches)?.items
+        : batches.flatMap(batch => batch.items);
       if (
         signal.aborted ||
+        !original ||
         original.length !== references.length ||
         original.some(
           (item, index) =>

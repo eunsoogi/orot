@@ -5,7 +5,6 @@ import { createConversationSummaryIntegration } from '../conversationSummaryInte
 import { createConversationDailyReport } from '../conversationDailyReport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { SelectedAiResolution } from '../provider';
-
 jest.mock('../conversationDailyReport');
 
 const today = createDailyReportIdentity('2035-01-02', 'Asia/Seoul');
@@ -17,7 +16,6 @@ const answer = {
 const intents = [
   'daily-report',
   'summary-request',
-  'health-summary',
   'possibilities',
   'visit-questions',
   'ordinary',
@@ -30,7 +28,6 @@ const typed = {
   'daily-report': '오늘 하루 건강 기록으로 오늘의 보고서를 만들어 줘.',
   // A summary request is ordinary, even if a stale model picks the retired choice.
   'summary-request': '내 건강 기록 요약해 줘',
-  'health-summary': '내 건강 기록 요약해 줘',
   possibilities: '내 기록에서 살펴볼 질병 가능성을 따로 보고서로 만들어 줘.',
   'visit-questions': '내 다음 일정에 물어볼 질문 좀 준비해줘',
   ordinary: '근데 내 다음 일정이 뭐지? 같이 알려줘',
@@ -63,11 +60,11 @@ test.each(cases)(
       adapter,
       intent === 'changed-owner'
         ? 'visit-questions'
-        : beforeDispatchStop ||
-            intent === 'nonmedical' ||
-            intent === 'summary-request'
+        : beforeDispatchStop || intent === 'nonmedical'
           ? 'ordinary'
-          : intent,
+          : intent === 'summary-request'
+            ? 'health-summary'
+            : intent,
       () => {
         if (intent === 'changed-owner') ownerCurrent = false;
       },
@@ -208,12 +205,9 @@ test.each(cases)(
     expect(config.loadData).not.toHaveBeenCalled();
     expect(observer.onRetentionCandidate).not.toHaveBeenCalled();
     expect(observer.onTaskStreamEvent).not.toHaveBeenCalled();
-    const ordinaryTurn = [
-      'ordinary',
-      'nonmedical',
-      'summary-request',
-      'health-summary',
-    ].includes(intent);
+    const ordinaryTurn = ['ordinary', 'nonmedical', 'summary-request'].includes(
+      intent,
+    );
     expect(dispatchCounts()).toEqual([
       Number(intent === 'daily-report'),
       Number(intent === 'visit-questions'),
@@ -241,9 +235,12 @@ test.each(cases)(
         authored,
         history,
         expect.any(AbortSignal),
-        adapter === 'apple'
-          ? observer
-          : expect.objectContaining({ suppressContextualOpening: true }),
+        expect.objectContaining({
+          preparedTemplateOpening: expect.objectContaining({
+            recipient: selected.recipient,
+            remoteProcessing: selected.remoteProcessing,
+          }),
+        }),
         undefined,
       );
   },

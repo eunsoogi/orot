@@ -4,16 +4,19 @@ import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import type { ModelCallOutcome } from './modelCall';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
-import { observeModelStage } from './modelStageDiagnostics';
 import { consumeResponderResponse } from './responses';
-import { canceled, completeState, reportTaskStreamEvent, stop } from './runtimeContext';
+import { completeState, reportTaskStreamEvent, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { consumeNativeToolCall } from './nativeTools';
 import { callConversationalResponder } from './conversationalResponder';
 import { prepareRevisionFinalization, isReadyToFinalize } from './revisionFinalization';
 import { planScopedFollowupRead } from './scopedFollowupRead';
-import { finishModelFailure, runTaskCorrection } from './taskResponseCorrection';
+import {
+  correctableRejectedCall,
+  correctUntilSettled,
+  finishModelFailure,
+} from './taskResponseCorrection';
 export { finishModelFailure } from './taskResponseCorrection';
 import { runStagedNativeAnalysis } from './stagedNativeAnalysis';
 import { shouldStageOverflowingNativeInitialRead } from './stagedNativeInitialBudget';
@@ -21,7 +24,7 @@ import { shouldStageOverflowingNativeRevision } from './stagedNativeRevisionBudg
 import { createTaskTextObserver } from './taskTextObserver';
 import { callPartitionedTaskResponse, finalResultInputs } from './partitionedTaskResponse';
 
-/** Applies task validation and, when explicitly requested, one bounded correction call. */
+/** Applies task validation and, when explicitly requested, its correction calls. */
 export async function consumeTaskModelResponse<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
@@ -31,7 +34,6 @@ export async function consumeTaskModelResponse<TResult>(
 ): Promise<Partial<WorkflowState>> {
   context.responseCorrectionInstruction = undefined;
   context.responseCorrectionOmitRejectedResponse = undefined;
-  context.responseCorrectionMayRecover = undefined;
   if (
     context.options.task.stagedNativeAnalysis ||
     shouldStageOverflowingNativeInitialRead(context, state, request, input, revised) ||
@@ -134,11 +136,10 @@ export async function consumeTaskModelResponse<TResult>(
     if (!staged.final) return completeState();
     const observe = createTaskTextObserver(context, staged.finalInput);
     if (observe) reportTaskStreamEvent(context, { type: 'started' });
-    const answer = await callModelWithEvidenceFreshness(context, staged.final, observe);
     const result = await consumeInitialOutcome(
       context,
       finalized,
-      answer,
+      await callModelWithEvidenceFreshness(context, staged.final, observe),
       staged.finalInput,
       revised,
       false,
@@ -146,9 +147,7 @@ export async function consumeTaskModelResponse<TResult>(
     return { ...result, modelCalls: Math.max(finalized.modelCalls, result.modelCalls ?? 0) };
   }
   const onTaskText = createTaskTextObserver(context, input);
-  if (onTaskText) {
-    reportTaskStreamEvent(context, { type: 'started' });
-  }
+  if (onTaskText) reportTaskStreamEvent(context, { type: 'started' });
   // Reserve at most one server continuation from the original graph budget.
   const liveBudget = {
     available: state.modelCalls < executionLimit(state.budget, 'maxModelCalls'),
@@ -179,7 +178,7 @@ export async function consumeTaskModelResponse<TResult>(
   });
 }
 
-/** Common final validation and one-shot task correction, after any mandatory lookup handoff. */
+/** Common final validation and task correction, after any mandatory lookup handoff. */
 async function consumeInitialOutcome<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
@@ -190,6 +189,20 @@ async function consumeInitialOutcome<TResult>(
   originalRequest?: LanguageModelRequest,
 ): Promise<Partial<WorkflowState>> {
   if (!outcome) return completeState();
+  // An adapter that checks schemas gets the same correction as one that does not.
+  const refused = allowNativeTool ? correctableRejectedCall(context, outcome) : undefined;
+  if (refused) {
+    const corrected = await consumeNativeToolCall(
+      context,
+      state,
+      { text: '', finishReason: 'tool_calls', toolCalls: [refused] },
+      false,
+      originalRequest,
+      undefined,
+      true,
+    );
+    if (corrected) return corrected;
+  }
   if (outcome.status !== 'response') return finishModelFailure(context, outcome);
   if (allowNativeTool) {
     const toolCall = await consumeNativeToolCall(
@@ -201,33 +214,17 @@ async function consumeInitialOutcome<TResult>(
     );
     if (toolCall) return toolCall;
   }
-  const result = await consumeResponderResponse(context, state, outcome.response, input, revised);
-  const correctionInstruction = context.responseCorrectionInstruction;
-  const omitRejectedResponse = context.responseCorrectionOmitRejectedResponse;
-  const mayRecover = context.responseCorrectionMayRecover;
-  context.responseCorrectionInstruction = undefined;
-  context.responseCorrectionOmitRejectedResponse = undefined;
-  context.responseCorrectionMayRecover = undefined;
-  if (!correctionInstruction) return result;
-  if (context.signal.aborted) {
-    canceled(context);
-    return { ...completeState(), modelCalls: state.modelCalls };
-  }
-  if (state.modelCalls >= executionLimit(state.budget, 'maxModelCalls')) {
-    stop(context, 'The model call budget was exhausted.', 'budget_exceeded');
-    return { ...completeState(), modelCalls: state.modelCalls };
-  }
-
-  // Mark the attempt, not a network send: nested stages show whether consent
-  // blocked dispatch and how much time belonged to the provider or local checks.
-  return observeModelStage(context.options.onModelStage, 'response_correction', () =>
-    runTaskCorrection(
+  // Every app route corrects through this loop; other callers never admit one.
+  context.correctedRejections = new Set();
+  try {
+    return await correctUntilSettled(
       context,
       state,
+      outcome.response,
       input,
-      correctionInstruction,
-      omitRejectedResponse ? undefined : outcome.response,
-      mayRecover,
-    ),
-  );
+      await consumeResponderResponse(context, state, outcome.response, input, revised),
+    );
+  } finally {
+    context.correctedRejections = undefined;
+  }
 }

@@ -10,12 +10,8 @@ import {
   type HealthPatternPlan,
 } from './healthPatternCatalog';
 import type { HealthPatternAvailability } from './healthPatternEligibility';
-import { maximumSelectedStepPackets } from './healthPatternStepAggregate';
 import { measuredAvailability } from './healthPatternSummaryCohort';
-import {
-  maximumSelectedWorkoutMembers,
-  type PatternWorkoutDay,
-} from './healthPatternWorkoutAggregate';
+import type { PatternWorkoutDay } from './healthPatternWorkoutAggregate';
 
 const workoutMetrics = [
   ['workout-active-minutes', 'activeMinutes'],
@@ -72,6 +68,7 @@ export function workoutNextStepsAvailability(
   steps: ReadonlyMap<string, { packetCount: number }>,
   canSelect: (plan: HealthPatternPlan) => boolean,
   timeZone: string,
+  memberLimit: number,
   alignment: 'following_civil_day' | 'same_civil_day' = 'following_civil_day',
 ): HealthPatternAvailability[] {
   const sameDay = alignment === 'same_civil_day';
@@ -81,10 +78,8 @@ export function workoutNextStepsAvailability(
     sameDay ? 0 : 1,
   ).filter(pair => !sameDay || pair.workout.clockBounds);
   if (
-    pairs.reduce((sum, pair) => sum + pair.workout.sessions, 0) >
-      maximumSelectedWorkoutMembers ||
-    pairs.reduce((sum, pair) => sum + pair.steps.packetCount, 0) >
-      maximumSelectedStepPackets
+    pairs.reduce((sum, pair) => sum + pair.workout.sessions, 0) > memberLimit ||
+    pairs.reduce((sum, pair) => sum + pair.steps.packetCount, 0) > memberLimit
   )
     return [];
   const volume = sameDay
@@ -133,12 +128,14 @@ export function additionalPatternWorkoutAvailability(
   >,
   canSelect: (plan: HealthPatternPlan) => boolean,
   timeZone: string,
+  memberLimit: number,
 ) {
   return [
     ...sleepWorkoutAvailability(
       summary.sleepEpisodes,
       summary.workoutDays,
       canSelect,
+      memberLimit,
       timeZone,
     ),
     ...workoutNextStepsAvailability(
@@ -146,12 +143,14 @@ export function additionalPatternWorkoutAvailability(
       summary.stepMembership,
       canSelect,
       timeZone,
+      memberLimit,
     ),
     ...workoutNextStepsAvailability(
       summary.workoutDays,
       summary.stepMembership,
       canSelect,
       timeZone,
+      memberLimit,
       'same_civil_day',
     ),
   ];

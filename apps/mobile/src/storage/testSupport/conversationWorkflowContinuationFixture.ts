@@ -6,8 +6,10 @@ import type {
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createConversationWorkflowContinuationStore } from '../conversationWorkflowContinuationStore';
 
-export async function conversationWorkflowContinuationFixture() {
-  const connection = await openMigratedMemoryDatabase();
+export async function conversationWorkflowContinuationFixture(
+  opened?: Awaited<ReturnType<typeof openMigratedMemoryDatabase>>,
+) {
+  const connection = opened ?? (await openMigratedMemoryDatabase());
 
   const requests = createConversationArtifactStorage(connection.database);
   await requests.createSession('session', await requests.currentGeneration());

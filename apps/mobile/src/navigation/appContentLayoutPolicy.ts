@@ -24,7 +24,7 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
   // The saved library owns a measured list and summary that share that usable geometry.
   // Sync measures its status, backup and recovery panels against the actual usable regions.
   // Health data settings owns its category selection and save controls.
-  // Saved analysis and every conversation entry measure their own content inside the full usable lane.
+  // Every conversation entry measures its own content inside the full usable lane.
   // Source detail measures its selector and saved-content panels against native usable regions.
   return route.name === 'settings-provider' ||
     route.name === 'settings-accounts' ||
@@ -46,7 +46,7 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'visit-questions' ||
     // Literature search measures query and selected-source panels across the usable regions.
     route.name === 'external-evidence' ||
-    // Conversation history measures its list and selected preview as one screen-owned layout.
+    // Conversation history measures its read-only transcript as one screen-owned layout.
     route.name === 'conversation-history' ||
     route.name === 'entry' ||
     route.name === 'health-summary' ||
@@ -63,13 +63,13 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'settings-privacy-policy' ||
     route.name === 'settings-data-sources' ||
     route.name === 'settings-ai-tools' ||
+    route.name === 'settings-delete-data' ||
     route.name === 'settings-display-mode' ||
     route.name === 'settings-notifications' ||
     route.name === 'settings-memory' ||
     route.name === 'settings-sync-status' ||
     route.name === 'settings-backup' ||
     route.name === 'disease-hypotheses' ||
-    route.name === 'saved-analysis' ||
     route.name === 'source-detail' ||
     route.name === 'generated-report-source' ||
     (route.name === 'root' &&

@@ -2,10 +2,22 @@ import {
   notifyLocalDataCleared,
   notifyLocalSourceDeleted,
 } from '../../../storage/localDataClearEvents';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import { createDailyReportIdentity } from '@orot/domain';
+import { t } from '../../../i18n';
 import { withoutSavedReportChecks } from '../../../storage/testSupport/withoutSavedReportChecks';
-import { ConversationSavedReportMessage } from '../ConversationSavedReportMessage';
+import {
+  ConversationReminderDayReport,
+  ConversationSavedReportMessage,
+} from '../ConversationSavedReportMessage';
+import { ConversationSourcePresentationScopes } from '../ConversationSourcePresentationScopes';
 import type { AiFeatureServices } from '../featureServices';
 
 const target = {
@@ -13,6 +25,13 @@ const target = {
   runId: 'synthetic',
   revision: 1,
 };
+const phase = AppState.currentState;
+beforeEach(() => {
+  AppState.currentState = 'active';
+});
+afterEach(() => {
+  AppState.currentState = phase;
+});
 function services() {
   const start = jest.fn();
   const lookup = jest.fn().mockResolvedValue({
@@ -155,4 +174,46 @@ test('a restored report read from a replaced store owner reads the new owner', a
     expect(screen.getByText(/Synthetic saved analysis/)).toBeTruthy(),
   );
   expect(fixture.lookup).toHaveBeenCalledTimes(3);
+});
+
+test('a card of one exact report does not show a later summary of its day', async () => {
+  const fixture = services();
+  const saved = await fixture.lookup();
+  fixture.lookup.mockResolvedValue({ ...saved, runId: 'later', revision: 2 });
+  await render(
+    <ConversationSavedReportMessage
+      target={target}
+      services={fixture.value}
+      onOpenSource={jest.fn()}
+    />,
+  );
+  expect(await screen.findByText(t('dailyReport.sourceError'))).toBeTruthy();
+  expect(screen.queryByText(/Synthetic saved analysis/)).toBeNull();
+});
+
+test('the sources of a reminder card belong to the summary that it shows', async () => {
+  const fixture = services();
+  const saved = await fixture.lookup();
+  fixture.lookup.mockResolvedValue({ ...saved, runId: 'later', revision: 2 });
+  await render(
+    <ConversationSourcePresentationScopes
+      owner={Object.assign(() => true, {
+        route: { isCurrent: () => true, subscribe: () => () => {} },
+      })}
+      services={fixture.value}
+      onOpenSource={jest.fn()}
+    >
+      <ConversationReminderDayReport
+        identity={target.identity}
+        services={fixture.value}
+        onOpenSource={jest.fn()}
+      />
+    </ConversationSourcePresentationScopes>,
+  );
+  await screen.findByText(/Synthetic saved analysis/);
+  await fireEvent.press(
+    screen.getByTestId('rag-conversation-message-0-report-sources'),
+  );
+  await waitFor(() => expect(fixture.sources).toHaveBeenCalled());
+  expect(JSON.stringify(fixture.sources.mock.calls[0])).toContain('later');
 });

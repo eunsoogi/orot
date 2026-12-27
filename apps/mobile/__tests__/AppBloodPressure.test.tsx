@@ -4,7 +4,6 @@ import {
   getSharedBack,
 } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
-import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import {
   fireEvent,

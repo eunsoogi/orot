@@ -35,9 +35,10 @@ export function createInlineVisitSave<
         result,
         deliverToOwner: !signal?.aborted && isCurrentOwner(),
       };
-    } catch {
+    } catch (error) {
       return {
         status: 'failed' as const,
+        error,
         ownerKey,
         deliverToOwner: !signal?.aborted && isCurrentOwner(),
       };

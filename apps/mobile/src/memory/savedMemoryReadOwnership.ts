@@ -18,21 +18,26 @@ export type SavedMemoryTarget =
   | 'list'
   | { readonly detailId: string | undefined; readonly owner?: () => boolean };
 
-/** Restore the selected row's historical body only while `canRead` holds. */
-export async function withHistoricalSnapshot(
+/** Ask for a new review of the selected memory unless this device still holds the
+ * proof of the old one. A failed check hides no text: it only adds the request.
+ * The memory can go while the check runs, so an unproven one is read again. */
+export async function withReviewRequest(
   rows: SavedMemory[],
   selected: SavedMemory,
   canRead: () => boolean,
   {
     readHistoricalSavedMemory,
   }: typeof import('../storage/readHistoricalSavedMemory'),
+  readAgain: () => Promise<SavedMemory[]>,
 ): Promise<SavedMemory[]> {
   if (!canRead()) return rows;
-  const snapshot = await readHistoricalSavedMemory(selected.id, canRead);
-  if (!snapshot) return rows;
-  return rows.map(row =>
-    row === selected
-      ? { ...row, ...snapshot, historicalSnapshot: true as const }
+  const proven = await readHistoricalSavedMemory(selected.id, canRead).catch(
+    () => null,
+  );
+  if (proven || !canRead()) return rows;
+  return (await readAgain()).map(row =>
+    row.id === selected.id && 'unavailableReason' in row
+      ? { ...row, reviewAgain: true as const }
       : row,
   );
 }

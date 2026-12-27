@@ -52,7 +52,7 @@ export async function savedMealRecordSettingsFixture({
     'conversation',
     selected.providerId,
     {
-      selectedFile: true,
+      selectedFile: 'original',
     },
   );
   const old = {

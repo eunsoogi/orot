@@ -23,7 +23,10 @@ import {
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
 import { projectSelectedPatternStepEvidence } from './selectedPatternStepEvidence';
-import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import {
+  buildSelectedPatternRegistry,
+  measuredRecords,
+} from './selectedPatternObservationRegistry';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 
 const nonComparable = { status: 'non-comparable' } as const;
@@ -105,27 +108,20 @@ export function createSelectedPatternStepsPressureReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { steps, pressure, points } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
-      [
-        ...steps.records,
-        ...points.map(({ record }) => ({
-          kind: 'health_observation' as const,
-          record,
-        })),
-      ],
-      input.signal,
+      [...steps.records, ...measuredRecords(points)],
+      input,
     );
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
     const { registry, references } = evidence;
-    const exposure = projectSelectedPatternStepEvidence(
+    const exposure = await projectSelectedPatternStepEvidence(
       database,
       steps,
       scope,
-      registry,
-      references,
+      evidence,
       snapshot,
     );
     if (!exposure) return nonComparable;

@@ -184,20 +184,19 @@ struct DateSelectionSheetMenuOwnership {
     }
 }
 
-/** The compact overlay shares the existing calendar header, whose own month
- * controls remain a full-width target group within the non-overlapping lane. */
-enum DateSelectionCompactActionFit: Equatable {
-    case unmeasured, inline, stacked, tooNarrow
+/// The month is the title of the sheet: it shares the line of Cancel and Done while enough
+/// room is left for it, and otherwise the whole month row starts below them.
+struct DateSelectionHeaderPlacement: Equatable {
+    let sharesLine: Bool
+    /// Width at the trailing edge of the month row that belongs to the buttons.
+    let room: CGFloat
 
-    static func resolve(
-        laneWidth: CGFloat, actionsWidth: CGFloat, monthWidth: CGFloat,
-        titleWidth: CGFloat, gap: CGFloat, prefersStacked: Bool,
-    ) -> Self {
-        guard [laneWidth, actionsWidth, monthWidth, titleWidth, gap].allSatisfy(\.isFinite),
-              laneWidth > 0, actionsWidth > 0, monthWidth > 0, titleWidth >= 0, gap >= 0
-        else { return .unmeasured }
-        let headingWidth = laneWidth - actionsWidth - gap
-        guard headingWidth >= monthWidth else { return .tooNarrow }
-        return prefersStacked || headingWidth < monthWidth + gap + titleWidth ? .stacked : .inline
+    /// `besideTitle` is what the month row needs next to its title: its two arrows.
+    init(surfaceWidth: CGFloat, calendarWidth: CGFloat, besideTitle: CGFloat, actions: Int) {
+        let outside = max(0, (surfaceWidth - calendarWidth) / 2)
+        let buttons = FloatingTopActionGeometry.trailing + FloatingTopActionGeometry.run(actions) + FloatingTopActionGeometry.gap
+        let needed = max(0, buttons - outside)
+        sharesLine = calendarWidth - needed - besideTitle >= FloatingTopActionGeometry.titleRoom
+        room = sharesLine ? needed : 0
     }
 }

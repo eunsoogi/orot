@@ -1,4 +1,5 @@
 import { NativeEventEmitter } from 'react-native';
+import { duringLocalActivity } from '../localDataClear/localDataClearActivity';
 import type {
   CompletedRecording,
   RecordingPlaybackService,
@@ -65,7 +66,9 @@ export const nativeRecordingBridge: RecordingBridge = {
     return () => subscription.remove();
   },
   start(consentAcknowledged) {
-    return requireNativeModule().startRecording(consentAcknowledged);
+    return duringLocalActivity('recording', () =>
+      requireNativeModule().startRecording(consentAcknowledged),
+    );
   },
   pause() {
     return requireNativeModule().pauseRecording();

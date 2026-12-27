@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
@@ -47,7 +48,7 @@ test('keeps durable identifiers out of the exact consented provider payload', as
     const provider = new InMemoryFakeLanguageModelProvider({
       capabilities: { streaming: false },
       response: {
-        text: '{"indexes":[0,1]}',
+        text: '{"type":"result","value":{"indexes":[0,1]}}',
         toolCalls: [],
         finishReason: 'complete',
       },
@@ -74,12 +75,10 @@ test('keeps durable identifiers out of the exact consented provider payload', as
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'run',
       resolveSelected: async () => selection,
-      consent: {
-        authorize: async request => {
-          approved = JSON.stringify(request.payload);
-          return 'authorized';
-        },
-      },
+      consent: dailyTestConsent(async request => {
+        approved = JSON.stringify(request.payload);
+        return 'authorized';
+      }),
     });
     const result = await service({
       timeZone: 'UTC',

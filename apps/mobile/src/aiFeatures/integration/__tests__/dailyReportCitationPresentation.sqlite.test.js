@@ -154,7 +154,8 @@ test('groups only proven retained observations and preserves every backing revis
     expect(grouped.presentation.directSources).toEqual([0]);
     expect(grouped.presentation.otherSources).toEqual([122, 123]);
     expect(calls).toHaveLength(124);
-    // A late member deletion must beat the cached display proof and final return.
+    // A member deleted during the read leaves its statistic, and every link
+    // stays listed.
     let shouldDelete = true;
     registry.readSource = async (...args) => {
       if (shouldDelete) {
@@ -163,8 +164,21 @@ test('groups only proven retained observations and preserves every backing revis
       }
       return read(...args);
     };
-    expect(
-      await resolve(context.identity, 'report', 1, signal, 'presentation'),
-    ).toEqual({ status: 'deleted' });
+    const kept = await resolve(
+      context.identity,
+      'report',
+      1,
+      signal,
+      'presentation',
+    );
+    expect(kept.status).toBe('current');
+    expect(kept.sources).toHaveLength(124);
+    expect(kept.presentation.statistics.map(members => members.length)).toEqual(
+      [2],
+    );
+    expect(kept.presentation.otherSources).toHaveLength(121);
+    expect((await resolve(context.identity, 'report', 1, signal)).status).toBe(
+      'stale',
+    );
   });
 });

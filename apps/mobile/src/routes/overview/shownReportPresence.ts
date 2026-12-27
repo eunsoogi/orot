@@ -136,7 +136,7 @@ export function shownReportPresence(database?: SqlDatabase) {
       const runGone = (id: string | undefined) =>
         id === undefined || !removedRuns || removedRuns.has(id);
       // Every removed conversation artifact is named. A report whose earlier
-      // answer was removed can stay stored but is no longer readable.
+      // answer was removed stays readable, but it is read again for its links.
       const removedReports = details?.artifactIds;
       if (removedReports && removedRuns) {
         if (artifacts.some(id => removedReports.has(id))) return true;

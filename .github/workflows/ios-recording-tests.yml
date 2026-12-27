@@ -26,6 +26,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: encounter-review-persistence
@@ -48,6 +49,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: recordings-controls
@@ -70,6 +72,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: recordings-review
@@ -92,6 +95,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: recordings-playback

@@ -1,4 +1,7 @@
-import { parseObservedVoiceCaptions } from '../observedVoiceCaptions';
+import {
+  joinObservedCaptionLines,
+  parseObservedVoiceCaptions,
+} from '../observedVoiceCaptions';
 import { NativeModules, Platform } from 'react-native';
 import {
   beginConsentReset,
@@ -10,7 +13,8 @@ import { createVoiceEndReceipt } from '../voiceEndReceipt';
 test.each([
   [true, true, false, true],
   [true, false, false, false],
-  [false, true, false, false],
+  [false, true, false, true],
+  [false, true, true, false],
   [true, true, true, false],
 ])(
   'graceful=%s matching=%s revoked=%s admits exact native observed close=%s',
@@ -23,15 +27,13 @@ test.each([
       status: 'observed_incomplete',
       lines: [{ order: 1, role: 'user', text: 'Synthetic corpus fragment' }],
     };
+    const close = { kind: 'live_observed_close', duration, captions };
     const prior = NativeModules.VoiceRealtimeModule;
     NativeModules.VoiceRealtimeModule = {
       openLiveCall: jest.fn(async () => {}),
-      closeLiveCall: jest.fn(async () => ({
-        kind: 'live_observed_close',
-        duration,
-        captions,
-      })),
-      stopRealtimeCall: jest.fn(async () => duration),
+      // A failed or interrupted call returns what it received as well.
+      closeLiveCall: jest.fn(async () => close),
+      stopRealtimeCall: jest.fn(async () => close),
       interruptRealtimeOutput: jest.fn(),
       pauseRealtimeCall: jest.fn(),
       resumeRealtimeCall: jest.fn(),
@@ -100,9 +102,42 @@ test('rejects misordered, extra fields, unbounded, and final-labeled inputs', ()
     parseObservedVoiceCaptions(
       {
         ...observed,
-        lines: [{ order: 1, role: 'user', text: 'a'.repeat(2001) }],
+        lines: [{ order: 1, role: 'user', text: 'a'.repeat(1_000_001) }],
       },
       first,
+    ),
+  ).toBeUndefined();
+});
+
+test('keeps every character, joins one speaker and reports a bounded stop', () => {
+  const callId = 'live-1-1';
+  const observed = {
+    callId,
+    status: 'observed_incomplete',
+    lines: [
+      { order: 1, role: 'user', text: ' 안녕' },
+      { order: 2, role: 'user', text: '  ' },
+      { order: 3, role: 'user', text: '하세요\n' },
+      { order: 4, role: 'assistant', text: '네' },
+      { order: 6, role: 'assistant', text: '네' },
+    ],
+    truncated: true,
+  };
+  const parsed = parseObservedVoiceCaptions(observed, callId)!;
+  expect(parsed).toEqual(observed);
+  expect(joinObservedCaptionLines(parsed.lines)).toEqual([
+    { order: 1, role: 'user', text: ' 안녕  하세요\n' },
+    { order: 4, role: 'assistant', text: '네' },
+    { order: 6, role: 'assistant', text: '네' },
+  ]);
+  expect(
+    parseObservedVoiceCaptions({ ...observed, truncated: false }, callId),
+  ).toBeUndefined();
+  // A call in which nothing readable arrived has no transcript.
+  expect(
+    parseObservedVoiceCaptions(
+      { ...observed, lines: [observed.lines[1]] },
+      callId,
     ),
   ).toBeUndefined();
 });

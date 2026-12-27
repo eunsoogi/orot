@@ -9,6 +9,7 @@ import { parseConversationReport } from '../conversationReportTemplate';
 import { t } from '../../i18n';
 import { runRagConversationTurn } from '../service';
 import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
+import { analysisWorkflowBudget } from '../../agent/evidenceWorkflowBudget';
 
 // This isolates claim and citation wiring; native deletion storage is checked separately.
 jest.mock('../../aiFeatures/integration/deletionAwareEvidence', () => ({
@@ -19,6 +20,7 @@ test.each([
   ['기록과 문헌을 비교해 주세요', ['local', 'MED:1'], false],
   [t('conversationActions.possibilities'), ['local', 'MED:1'], true],
   [t('conversationActions.possibilities'), ['MED:1'], true],
+  [t('conversationActions.possibilities'), null, true],
 ])(
   'the actual workflow binds sources and preserves comparison limits for %s with %p (app choice: %s)',
   async (question, citations, appChoice) => {
@@ -32,7 +34,7 @@ test.each([
           localClaims: [localClaim],
           literature: [paperClaim],
         },
-        citations,
+        ...(citations ? { citations } : {}),
       }),
     );
     const chunk = {
@@ -81,13 +83,14 @@ test.each([
         ...f.options.workflow,
         execution: {
           ...f.options.workflow.execution,
+          ...(!citations ? { budget: analysisWorkflowBudget({}) } : {}),
           allowedScope: {
             sourceKinds: ['personal_record', 'external_medical'],
           },
         },
       },
     });
-    if (citations.length === 1) {
+    if (citations?.length === 1) {
       expect(result.status).not.toBe('answer');
       return;
     }

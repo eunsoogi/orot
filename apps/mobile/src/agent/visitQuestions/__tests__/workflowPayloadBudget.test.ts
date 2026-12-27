@@ -1,5 +1,5 @@
 import { fitsAnalysisContext } from '@orot/agent-runtime';
-import { parseHealthContextToolInput } from '../../../conversationTools/healthContextTool';
+import { parseHealthContextToolInput } from '../../../conversationTools/healthContextToolInput';
 import { healthContextToolDefinition } from '../../../conversationTools/healthContextToolDefinition';
 import { createChatGPTSelectionOptions } from '../../../providers/selection/options';
 import { runVisitQuestionWorkflow } from '../workflow';

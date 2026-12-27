@@ -23,7 +23,7 @@ import { OverviewWidgetReorderHeader } from './OverviewWidgetReorderGrip';
 import {
   choices,
   grid,
-  grip,
+  dragSurface,
   layout,
   measureRenderedMarker,
   pointer,
@@ -47,6 +47,8 @@ test.each([
   'fully clipped marker',
   'marker touching viewport',
   'partly visible marker',
+  'system cancellation',
+  'second finger',
 ] as const)('only the painted Overview drop persists: %s', async scenario => {
   const db = await openMigratedMemoryDatabase();
   mockRecords = createRecordRepository(db.database);
@@ -138,11 +140,8 @@ test.each([
         100,
       );
     const at = (y: number) => pointer(origin.x + 295, origin.y + y);
-    const handle = () =>
-      viewportTop ? screen.getByTestId('overview-widget-drag-steps') : grip();
-    await act(async () =>
-      handle().props.onResponderGrant(at(viewportTop ? 140 : 24)),
-    );
+    const handle = () => (viewportTop ? dragSurface('steps') : dragSurface());
+    await act(async () => handle().begin(at(viewportTop ? 140 : 24)));
     const marker = screen.getByTestId(markerId);
     if (scenario === 'matched marker') {
       const material = within(marker).getByTestId(
@@ -161,9 +160,7 @@ test.each([
     }
     const original = marker.props.accessibilityLabel;
     if (scenario !== 'same slot') {
-      await act(async () =>
-        handle().props.onResponderMove(at(viewportTop ? 102 : 166)),
-      );
+      await act(async () => handle().change(at(viewportTop ? 102 : 166)));
       expect(screen.getByTestId(markerId).props.accessibilityLabel).not.toBe(
         original,
       );
@@ -178,9 +175,16 @@ test.each([
         : scenario === 'outside grid'
           ? pointer(origin.x - 4, origin.y + 166)
           : at(scenario === 'same slot' ? 26 : 166);
+    // An interrupted hold stays retired even when its touch-up still arrives.
+    if (scenario === 'system cancellation')
+      await act(async () => handle().cancel());
+    if (scenario === 'second finger')
+      await fireEvent(grid(), 'touchStart', pointer(0, 0, 2));
     await act(async () => {
-      handle().props.onResponderRelease(last);
-      handle().props.onResponderRelease(last);
+      handle().end(last);
+      handle().end(last);
+      // Each touch-up books a frame; let both run before the environment closes.
+      await new Promise(requestAnimationFrame);
     });
     const moves =
       scenario === 'matched marker' || scenario === 'partly visible marker';

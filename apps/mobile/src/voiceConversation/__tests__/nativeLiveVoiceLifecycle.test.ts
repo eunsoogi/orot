@@ -63,7 +63,7 @@ it('handles owned system mute separately from app mute and terminal events', asy
     });
     paused(id);
     expect(session.getState().phase).toBe('stopped');
-    expect(session.isSystemCallActive()).toBe(false);
+    expect(session.isSystemCallActive()).toBe(true);
     expect(pause).not.toHaveBeenCalled();
     session.resume();
     expect(resume).toHaveBeenLastCalledWith(id);

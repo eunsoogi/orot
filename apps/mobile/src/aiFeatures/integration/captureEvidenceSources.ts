@@ -8,6 +8,7 @@ import type {
   SavedSummarySource,
 } from '../../diseaseHypotheses/savedSummaries';
 import { healthContextRevision } from '../../healthEvidence/healthContext/scope';
+import { mealTimeReceipt } from '../../healthEvidence/mealTimeReceipt';
 import { fingerprint } from './evidenceUtils';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { savedManualHistorySource } from './manualHistoryEvidence';
@@ -36,6 +37,21 @@ export async function captureEvidenceSources(
       continue;
     }
     const original = registry.resolve(ref);
+    // A meal time cites the row and its time. Prove both without opening the
+    // meal, whose document also shows the menu.
+    const meal = original && mealTimeReceipt(original);
+    if (original && meal) {
+      if (!(await registry.revalidateEvidence([ref], signal)))
+        throw new RetainedSourceInvalidError(
+          'The cited source changed before saving.',
+        );
+      sources.push({
+        reference: original,
+        records: [{ kind: 'meal_record', ...meal }],
+      });
+      mapping.set(key, original);
+      continue;
+    }
     // Only the surrounding capture operation supplies these already-validated
     // results; all summary/daily/research callers retain their strict default.
     const ready =

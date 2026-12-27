@@ -1,5 +1,9 @@
 import { NativeModules } from 'react-native';
-import { consumeVerifiedLocalFileText } from '../conversationFileNativeModule';
+import {
+  consumeVerifiedConversationFile,
+  consumeVerifiedLocalFileText,
+  pickConversationFile,
+} from '../conversationFileNativeModule';
 
 const receipt = {
   id: 'receipt',
@@ -15,10 +19,12 @@ const payload = {
 };
 
 const consume = jest.fn();
+const consumeOriginal = jest.fn();
 const remove = jest.fn(async () => null);
 beforeEach(() => {
   NativeModules.ConversationFilePickerModule = {
     consumeVerifiedLocalText: consume,
+    consumeVerifiedOriginal: consumeOriginal,
     removeFile: remove,
   };
   consume.mockReset();
@@ -124,4 +130,67 @@ test.each([
   await expect(consumeVerifiedLocalFileText('draft', receipt)).resolves.toEqual(
     { status },
   );
+});
+
+describe('the original with its text', () => {
+  const original = { ...payload, base64: 'JVBERi0xLjQK' };
+  const read = () => consumeVerifiedConversationFile('draft', receipt);
+
+  test('returns the verified original together with the extracted pages', async () => {
+    consumeOriginal.mockResolvedValue(original);
+    await expect(read()).resolves.toEqual({
+      status: 'available',
+      contentHash: payload.contentHash,
+      sections: payload.sections,
+      original: {
+        base64: original.base64,
+        mediaType: receipt.mediaType,
+        byteCount: receipt.byteCount,
+      },
+    });
+  });
+
+  test.each([
+    ['missing', undefined],
+    ['blank', [{ text: ' ', pageNumber: 1 }]],
+    ['over the limit', [{ text: 'x'.repeat(70000), pageNumber: 1 }]],
+  ])('%s text does not withhold the original', async (_name, sections) => {
+    consumeOriginal.mockResolvedValue({ ...original, sections });
+    await expect(read()).resolves.toMatchObject({
+      status: 'available',
+      sections: [],
+      original: { base64: original.base64 },
+    });
+  });
+
+  test.each([
+    { ...original, base64: '' },
+    { ...original, receiptId: 'different' },
+    { ...original, contentHash: 'arbitrary' },
+    { ...original, byteCount: 99 },
+  ])('rejects an unverified original: %#', async altered => {
+    consumeOriginal.mockResolvedValue(altered);
+    await expect(read()).resolves.toEqual({ status: 'unavailable' });
+  });
+});
+
+test('a picked file brings one displayable line of its name', async () => {
+  const picked = {
+    id: receipt.id,
+    mediaType: receipt.mediaType,
+    byteCount: receipt.byteCount,
+  };
+  const pickFile = jest.fn();
+  NativeModules.ConversationFilePickerModule = { pickFile };
+  pickFile.mockResolvedValueOnce({
+    ...picked,
+    name: ' Synthetic\n\u202Eresults.pdf ',
+  });
+  await expect(pickConversationFile('draft', 100)).resolves.toEqual({
+    ...picked,
+    name: 'Syntheticresults.pdf',
+  });
+  // A file without a usable name can still be sent.
+  pickFile.mockResolvedValueOnce({ ...picked, name: 7 });
+  await expect(pickConversationFile('draft', 100)).resolves.toEqual(picked);
 });

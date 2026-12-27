@@ -92,7 +92,7 @@ test('quality exception is exactly the upstream inventory, not a vendor-wide for
   const loc = JSON.parse(readFileSync(join(root, 'scripts/ci/loc-policy.json')));
   assert.ok(exclusionFor(`${vendorPath}/Package.swift`, loc));
   const workflow = readFileSync(join(root, '.github/workflows/policy-check.yml'), 'utf8');
-  assert.match(workflow, /node --test scripts\/ci\/tests\/\*\.test\.mjs/);
+  assert.match(workflow, /node scripts\/ci\/run-policy-tests\.mjs/);
 });
 
 test('Xcode links the local upstream product without a remote ONNX package reference', () => {

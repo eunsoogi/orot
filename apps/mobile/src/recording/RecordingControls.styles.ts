@@ -4,9 +4,18 @@ import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
 
+/** Where the title starts below the safe top. The page itself starts at the safe
+ * top, so whatever scrolls there passes under the top buttons without a band. */
+export const recordingTitleTop = appSpacing.md;
+
 export const recordingControlStyles = StyleSheet.create({
   review: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: appSpacing.md },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appSpacing.md,
+    paddingTop: recordingTitleTop,
+  },
   headerTitle: { flex: 1, minWidth: 0 },
   container: {
     flex: 1,
@@ -14,7 +23,8 @@ export const recordingControlStyles = StyleSheet.create({
     // Route content starts below the safe area; only individual controls center their contents.
     justifyContent: 'flex-start',
     gap: appSpacing.sm,
-    padding: appSpacing.md,
+    paddingHorizontal: appSpacing.md,
+    paddingBottom: appSpacing.md,
     backgroundColor: appColors.background,
   },
   back: { alignSelf: 'flex-start' },
@@ -58,6 +68,9 @@ export const recordingControlStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: appSpacing.md,
+    // The title starts at the shared page gutter, clear of the top buttons.
+    marginBottom: appSpacing.xs,
+    paddingHorizontal: appSpacing.sm,
   },
   history: {
     width: 44,
@@ -107,14 +120,17 @@ export const recordingControlStyles = StyleSheet.create({
   duration: { color: appColors.secondary, fontSize: appFontSizes.body },
   result: { gap: appSpacing.sm },
   stage: { flex: 1, minHeight: 0 },
-  stageContent: {
+  stageContent: { flexGrow: 1, paddingBottom: appSpacing.md },
+  stageBody: {
     // The viewport centers short content; large text grows naturally and scrolls.
     flexGrow: 1,
     justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: appSpacing.md,
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 480,
+    gap: appSpacing.md,
+    paddingTop: appSpacing.md,
   },
-  stageGroup: { width: '100%', maxWidth: 480, gap: appSpacing.md },
   stageText: { textAlign: 'center' },
   error: { color: appColors.danger, fontSize: appFontSizes.callout },
   probe: {

@@ -225,21 +225,25 @@ test('a stale merge callback does not adopt the next pair and same-frame save us
   expect(await storedPhotoCounts()).toEqual([2, 1]);
 });
 
-test.each([false, true])(
-  'lone meals and ineligible adjacent groups have no merge button: %s',
-  async pair => {
-    const list = Array.from({ length: 6 }, (_, i) =>
-      preparedPhoto(`fixture-${i}`, '2026-12-07T03:00:00.000Z'),
-    );
-    fixture.store(...list.map(photo => photo.id));
-    const groups = pair
-      ? [list.slice(0, 4), list.slice(4)]
-      : [list.slice(0, 2)];
-    seedReview(groups.map(group => ({ key: group[0]!.id, photos: group })));
-    await renderReview();
-    expect(screen.getAllByTestId(/^diet-review-draft-/u)).toHaveLength(
-      groups.length,
-    );
-    expect(screen.queryByRole('button', { name: '두 식사 합치기' })).toBeNull();
-  },
-);
+test('a lone meal has no merge button', async () => {
+  seedReview([{ key: 'lone', photos: photos().slice(0, 2) }]);
+  await renderReview();
+  expect(screen.queryByRole('button', { name: '두 식사 합치기' })).toBeNull();
+});
+
+test('photos taken together stay one meal of 100, and a split meal merges back', async () => {
+  const list = Array.from({ length: 100 }, (_, index) => ({
+    ...preparedPhoto('0', '2026-12-07T03:00:00.000Z'),
+    contentHash: `sha256:${String(index).padStart(64, '0')}`,
+  }));
+  fixture.store(...list.map(photo => photo.id));
+  expect(suggestMealDrafts(list)).toHaveLength(1);
+  seedReview([
+    { key: list[0]!.id, photos: list.slice(0, 60) },
+    { key: list[60]!.id, photos: list.slice(60) },
+  ]);
+  await renderReview();
+  await fireEvent.press(screen.getByRole('button', { name: '두 식사 합치기' }));
+  await fireEvent.press(screen.getByTestId('diet-review-save'));
+  await waitFor(async () => expect(await storedPhotoCounts()).toEqual([100]));
+});

@@ -16,7 +16,7 @@ test('keeps disclosure and summary while routing confirm and cancel through one 
     return (
       <NavigationPrimaryActionContext.Provider value={host}>
         <ProviderSelectionFooter
-          option={createAppleSelectionOption('available')}
+          option={createAppleSelectionOption('available', 4096)}
           resolution={{ ok: true, provider: {} as never }}
           saving={saving}
           message=""

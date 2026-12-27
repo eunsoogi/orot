@@ -64,8 +64,11 @@ export async function setupConversationToolGuards(tx: SqlExecutor) {
   await tx.execute(
     `CREATE TRIGGER IF NOT EXISTS tool_source_removed_reviewed_memory AFTER DELETE ON agent_memory_records BEGIN ${erase('conversation_tool_dependencies', "p.record_kind = 'reviewed_memory' AND p.record_id = OLD.id")} END`,
   );
-  await tx.execute(
-    `CREATE TRIGGER IF NOT EXISTS tool_memory_changed AFTER UPDATE ON agent_memory_records WHEN ${memoryContentChangedPredicate()} BEGIN ${erase('conversation_tool_dependencies', "p.record_kind = 'reviewed_memory' AND p.record_id = OLD.id")} END`,
+  // Replaced, because an earlier definition also removes the calls that cite a
+  // memory whose text is only being erased.
+  await replaceHealthPeriodTrigger(
+    tx,
+    `CREATE TRIGGER tool_memory_changed AFTER UPDATE ON agent_memory_records WHEN ${memoryContentChangedPredicate()} BEGIN ${erase('conversation_tool_dependencies', "p.record_kind = 'reviewed_memory' AND p.record_id = OLD.id")} END`,
   );
   await tx.execute(
     `CREATE TRIGGER IF NOT EXISTS tool_manual_changed AFTER UPDATE ON manual_history_entries WHEN OLD.id IS NOT NEW.id OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')} BEGIN ${erase('conversation_tool_dependencies', "p.record_kind = 'manual_history' AND p.record_id = OLD.id")} END`,

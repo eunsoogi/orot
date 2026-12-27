@@ -8,7 +8,10 @@ import { healthContextDays } from '../../healthEvidence/healthContext/window';
 import type { SavedHealthPattern } from '../../storage/savedHealthPattern';
 import { healthPatternQuestion, labels } from './healthPatternQuestionLabels';
 import { t } from '../../i18n';
-import { healthPatternWeekpartRule } from './healthPatternWeekpartRule';
+import {
+  healthPatternSplitRuleKey,
+  healthPatternWeekpartRule,
+} from './healthPatternWeekpartRule';
 import type {
   ComparableHealthPattern,
   HealthPatternWindowWeeks,
@@ -128,7 +131,7 @@ function presentHealthPattern(
   period: string,
   result: OwnedHealthPatternComparison,
 ): ComparableHealthPattern | undefined {
-  const { exposure, outcome, id, group, alignment } = selected.plan;
+  const { exposure, outcome, id, group } = selected.plan;
   if ('observed' in result.comparison) {
     const { observed, planId } = result.comparison;
     if (
@@ -179,7 +182,17 @@ function presentHealthPattern(
       : timing
         ? formatClockBoundary(exposure, exposureSplit)
         : formatValue(exposure, exposureSplit);
-  const clockOutcome = HEALTH_PATTERN_METRICS[outcome].unit === 'local-minute';
+  // The first sentence and the group line name the groups with the same words.
+  const groups = weekpart ? 'weekpart' : timing ? 'timing' : 'amount';
+  const upperIsGreater = outcomeDifference > 0;
+  const change =
+    HEALTH_PATTERN_METRICS[outcome].unit === 'local-minute'
+      ? upperIsGreater
+        ? 'Later'
+        : 'Earlier'
+      : upperIsGreater
+        ? 'Higher'
+        : 'Lower';
   const diff = formatValue(outcome, Math.abs(outcomeDifference), true);
   return {
     status: result.status,
@@ -188,56 +201,19 @@ function presentHealthPattern(
     statement: t(
       result.status === 'no-meaningful-difference'
         ? 'healthPatterns.comparison.noClearDifference'
-        : weekpart
-          ? clockOutcome
-            ? outcomeDifference > 0
-              ? 'healthPatterns.comparison.weekpartLater'
-              : 'healthPatterns.comparison.weekpartEarlier'
-            : outcomeDifference > 0
-              ? 'healthPatterns.comparison.weekpartHigher'
-              : 'healthPatterns.comparison.weekpartLower'
-          : clockOutcome
-            ? outcomeDifference > 0
-              ? 'healthPatterns.comparison.later'
-              : 'healthPatterns.comparison.earlier'
-            : outcomeDifference > 0
-              ? 'healthPatterns.comparison.higher'
-              : 'healthPatterns.comparison.lower',
+        : `healthPatterns.comparison.${groups}${change}`,
       { diff },
     ),
-    comparison: t(
-      weekpart
-        ? 'healthPatterns.comparison.weekpartGroups'
-        : timing
-          ? 'healthPatterns.comparison.timingGroups'
-          : 'healthPatterns.comparison.amountGroups',
-      {
-        low: formatValue(outcome, lower.mean),
-        high: formatValue(outcome, upper.mean),
-      },
-    ),
+    comparison: t(`healthPatterns.comparison.${groups}Groups`, {
+      low: formatValue(outcome, lower.mean),
+      high: formatValue(outcome, upper.mean),
+    }),
     rule: weekpart
       ? healthPatternWeekpartRule(outcome)
-      : timing
-        ? t(
-            alignment === 'same_civil_day' &&
-              outcome === 'steps' &&
-              (exposure === 'workout-start-clock' ||
-                exposure === 'workout-end-clock')
-              ? 'healthPatterns.comparison.workoutClockStepsRule'
-              : 'healthPatterns.comparison.timingRule',
-            { exposure: t(labels[exposure]), split },
-          )
-        : t(
-            exposure === 'steps' &&
-              alignment === 'same_civil_day' &&
-              (outcome === 'workout-active-minutes' ||
-                outcome === 'workout-elapsed-minutes' ||
-                outcome === 'workout-sessions')
-              ? 'healthPatterns.comparison.stepWorkoutRule'
-              : 'healthPatterns.comparison.rule',
-            { split },
-          ),
+      : t(healthPatternSplitRuleKey(selected.plan), {
+          exposure: t(labels[exposure]),
+          split,
+        }),
     references: result.references,
   };
 }

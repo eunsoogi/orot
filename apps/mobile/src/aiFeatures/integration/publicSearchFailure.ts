@@ -5,7 +5,6 @@ export class PublicSearchOfflineError extends Error {}
 
 /** App-owned retrieval limitations only, never provider exception text. */
 export const publicSearchFailureGaps = {
-  timeout: 'Public web search timed out; no external evidence was retrieved.',
   offline:
     'Public web search was unavailable offline; no external evidence was retrieved.',
   unavailable:

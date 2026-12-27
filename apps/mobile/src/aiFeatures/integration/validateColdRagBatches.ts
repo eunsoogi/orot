@@ -2,6 +2,7 @@ import {
   validateColdObservationPolicy,
   type RecoveredPeriodObserver,
 } from './coldObservationPolicy';
+import { requireCurrentHealthMaterial } from './currentHealthMaterial';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import {
   validateEvidenceBatch,
@@ -19,7 +20,7 @@ export async function validateColdRagBatches(
   external: ReturnType<typeof conversationExternalEvidence>,
   signal: AbortSignal,
   registry: LocalEvidenceReferenceRegistry,
-  recoveredPeriod?: RecoveredPeriodObserver,
+  recoveredPeriod: RecoveredPeriodObserver = requireCurrentHealthMaterial,
 ) {
   await validateColdObservationPolicy(
     [

@@ -1,6 +1,18 @@
 import Foundation
 
 extension RealtimeVoiceCall {
+    /// Clear the background allowance before tearing down the system call or releasing audio.
+    func endSystemCall() {
+        systemCallActive = false; systemCallPending = false
+        if let id {
+            emit("VoiceRealtimeSystemCall", ["callId": id, "active": false])
+        }
+        if let owner = systemCallOwner {
+            systemCall?.end(owner: owner)
+        }
+        systemCallOwner = nil
+    }
+
     func stop(_ identifier: String, graceful: Bool = false,
               retireMailbox: (() -> Void)? = nil, observedClose: (([String: Any]?) -> Void)? = nil) throws
     {
@@ -8,19 +20,15 @@ extension RealtimeVoiceCall {
         let eligible = graceful && (ready || paused) && liveIsCurrent() ? liveSessionID : nil
         let finalSession: String? = eligible.flatMap { session in
             guard managedResponsesTransport else { return session }
-            // Keeping the socket open for mute controls grants no caption delivery while paused.
             return !paused && observedClose != nil && foreground() && socket.prepareManagedCaptionClose(sessionID: session) ? session : nil
         }
-        let captionOwner = liveSocketEpoch.flatMap { epoch in
-            finalSession.map { LiveObservedCaptionBuffer.Owner(call: identifier, session: $0, epoch: epoch) }
-        }
-        let caption = observedCaptions.take(captionOwner)
-        // Presence is a bounded bit, never a caption count or a source identity.
+        // The receipt outlives this owner, so every kind of ending can still save what was received.
+        observedCaptions.close(liveSessionID.flatMap { session in
+            liveSocketEpoch.map { LiveObservedCaptionBuffer.Owner(call: identifier, session: session, epoch: $0) }
+        })
+        let captions = observedCaptions.closed
         if observedClose != nil {
             VoiceSystemCallLifecycle.report(finalSession == nil ? .captionCloseIneligible : .captionCloseEligible)
-            if finalSession != nil {
-                VoiceSystemCallLifecycle.report(caption == nil ? .captionBufferUnavailable : .captionBufferPresent)
-            }
         }
         liveSessionID = nil
         ready = false; audioStarting = false; paused = false; liveSocketEpoch = nil; liveStartID = nil; liveUnmuteID = nil; liveExpiresAt = nil
@@ -50,23 +58,18 @@ extension RealtimeVoiceCall {
         }
         if let finalSession {
             if let observedClose {
-                socket.finishObservedLive(sessionID: finalSession) { [weak self] acknowledged in
-                    let foregroundAcknowledged = acknowledged && self?.foreground() == true
-                    let outcome: VoiceSystemCallLifecycle.DiagnosticStage = if !acknowledged {
-                        .captionTerminalUnconfirmed
-                    } else if foregroundAcknowledged {
-                        .captionTerminalAcknowledged
-                    } else {
-                        .captionTerminalForegroundLost
-                    }
-                    VoiceSystemCallLifecycle.report(outcome)
-                    observedClose(foregroundAcknowledged ? caption : nil)
+                socket.finishObservedLive(sessionID: finalSession, late: { captions?.append($0) }) { acknowledged in
+                    VoiceSystemCallLifecycle.report(acknowledged ? .captionTerminalAcknowledged : .captionTerminalUnconfirmed)
+                    let caption = captions?.take()
+                    // Presence is a bounded bit, never a caption count or a source identity.
+                    VoiceSystemCallLifecycle.report(caption == nil ? .captionBufferUnavailable : .captionBufferPresent)
+                    observedClose(caption)
                 }
             } else {
                 socket.finishLive(sessionID: finalSession)
             }
         } else {
-            observedClose?(nil)
+            observedClose?(captions?.take())
         }
         id = nil; item = nil; response = nil; ignoredResponses.removeAll(); awaitingInputCommit = false
     }

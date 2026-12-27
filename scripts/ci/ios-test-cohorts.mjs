@@ -37,13 +37,19 @@ const cohorts = {
       'FormScrollGeometryUITests',
       'ChartFoundationUITests',
       'ChartConsumerAcceptanceUITests',
+      'ExternalConsentUITests',
     ],
   },
   'recording-evidence': {
     profiles: ['core'],
     suites: ['ui'],
     minutes: 20,
-    classes: ['RecordingExportUITests', 'TranscriptEvidenceUITests', 'EncounterReviewUITests'],
+    classes: [
+      'RecordingExportUITests',
+      'TranscriptEvidenceUITests',
+      'EncounterReviewUITests',
+      'PageActionDeletePlaceUITests',
+    ],
   },
   persistence: { profiles: ['core'], suites: ['shared-persistence'], minutes: 20 },
   'encounter-review-persistence': {
@@ -76,8 +82,8 @@ const cohorts = {
       'OverviewDuoUITests/testOverviewSummariesReflowAndVisitPreparationRemainsReachable',
       'OverviewDuoUITests/testLargeTextOverviewActionsStayWithinContentWidth',
       'OverviewDuoUITests/testOverviewContentClearsBottomNavigation',
+      'OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
       'PagedHealthRecordsUITests/testSecondPageValueAndShortThenCompleteBackSwipe',
-      'RootNavigationUITests/testAiFeatureSafeAreaActionsAndCancelledThenCompletedEdgeBack',
     ],
   },
   // Large-text launch and cleanup are independent of route recovery and need their own VM budget.
@@ -86,6 +92,13 @@ const cohorts = {
     suites: ['navigation'],
     minutes: 20,
     cases: ['RootNavigationUITests/testLargeTextKeepsRootTabsAndRecordingActionsReachable'],
+  },
+  // Timing samples need a VM that no other journey has already loaded.
+  'navigation-responsiveness': {
+    profiles: ['fixtures'],
+    suites: ['navigation'],
+    minutes: 20,
+    classes: ['ForegroundResponsivenessUITests'],
   },
   'navigation-imports': {
     profiles: ['fixtures'],

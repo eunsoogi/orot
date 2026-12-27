@@ -14,6 +14,7 @@ import {
 import {
   providerRecordFacts,
   addProviderJsonEvidence,
+  latestEffectiveTime,
 } from './providerObservationEvidence';
 import { healthOverviewTranscriptFacts } from './healthOverviewTranscriptFacts';
 import { scopedEvidenceItems } from './evidenceItemScope';
@@ -125,9 +126,7 @@ export function healthOverviewEvidence(
           references: original.map(ref => ({ ...ref! })),
         },
         effectiveTime: request.allowedScope.timeRange
-          ? references
-              .map(ref => ref.effectiveTime!)
-              .sort((a, b) => Date.parse(b) - Date.parse(a))[0]!
+          ? latestEffectiveTime(references)
           : null,
         reviewState: references.every(ref => ref.reviewState === 'reviewed')
           ? 'reviewed'

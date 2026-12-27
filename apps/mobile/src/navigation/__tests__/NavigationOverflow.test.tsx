@@ -171,6 +171,7 @@ test('keeps primary action direct and preserves disabled, busy and destructive m
         accessibilityLabel: 'Save record',
         testID: 'save',
         systemImageName: 'checkmark',
+        navigationPriority: 'primary' as const,
         onPress: save,
       },
       {

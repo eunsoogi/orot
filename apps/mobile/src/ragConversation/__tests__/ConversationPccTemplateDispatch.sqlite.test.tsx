@@ -29,6 +29,7 @@ import {
 } from '../../providers/apple/nativeBridge';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { APPLE_PCC_MODEL_ID } from '../../providers/selection/privateCloudCompute';
+import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 
 test.each(['owned', 'ordinary', 'denied'] as const)(
   'stock selected PCC composer retains owned template inference only with current consent: %s',
@@ -98,12 +99,7 @@ test.each(['owned', 'ordinary', 'denied'] as const)(
       citations: [],
       visitQuestions: {
         appointment,
-        review: {
-          ownerKey: 'synthetic',
-          items: [],
-          caveats: [],
-          expectedSavedQuestions: [],
-        },
+        review: createInlineVisitReview('synthetic', [], [], []),
         validateSource: async () => true,
       },
     }));
@@ -159,7 +155,7 @@ test.each(['owned', 'ordinary', 'denied'] as const)(
       expect(authorize.mock.calls[0]?.[0]).toMatchObject({
         ...selection,
         remoteProcessing: true,
-        allowedScope: { sourceKinds: [] },
+        allowedScope: { sourceKinds: ['personal_record', 'reviewed_memory'] },
         consentScope: { purpose: 'record_conversation' },
       });
       if (mode === 'owned') {

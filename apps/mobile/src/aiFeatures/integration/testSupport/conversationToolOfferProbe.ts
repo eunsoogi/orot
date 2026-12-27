@@ -70,9 +70,7 @@ export function voiceCallOffers() {
   return {
     ...registered,
     'voice call bound reads': bound(),
-    'voice call bound reads with a composer-like observer': bound(
-      composer({ recordingClarification: { stage: noIO } } as never),
-    ),
+    'voice call bound reads with a composer-like observer': bound(composer()),
   };
 }
 

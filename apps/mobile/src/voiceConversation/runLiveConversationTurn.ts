@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { bindLiveSaveConfirmation } from './liveSaveConfirmation';
 import {
   canPrepareLiveActions,
   runOwnedLiveGraphTool,
@@ -22,7 +22,6 @@ export type LiveMutation = Pick<
   | 'selected'
   | 'history'
   | 'remoteMemory'
-  | 'remoteAnswerMemory'
 >;
 
 export async function runLiveConversationTurn(
@@ -35,13 +34,6 @@ export async function runLiveConversationTurn(
   if (!mutation) return runOwnedLiveGraphTool(graph);
   const { workflow, utterance, signal } = graph;
   const { baseExecution, selected, observer } = mutation;
-  const current = () =>
-    !signal.aborted &&
-    graph.current() &&
-    utterance.current() &&
-    AppState.currentState === 'active';
-  const reprove = async () =>
-    current() && (await protectedDataAvailable()) && current();
   // A context-free Live read cannot inherit a writer from a text conversation.
   if (
     !confirm ||
@@ -55,37 +47,34 @@ export async function runLiveConversationTurn(
     selected.provider !== workflow.provider ||
     selected.modelId !== workflow.execution.modelId ||
     selected.recipient !== workflow.execution.recipient ||
-    selected.remoteProcessing !== workflow.execution.remoteProcessing ||
-    !(await reprove()) ||
-    !canPrepareLiveActions(graph)
+    selected.remoteProcessing !== workflow.execution.remoteProcessing
   )
     return;
-  let decided = false;
-  let approved = false;
-  const prepared = await prepareConversationMutation(signal, {
-    ...mutation,
-    photo: undefined,
-    photoEvidence: undefined,
-    question: utterance.request,
-    observer: {
-      ...observer,
-      expectedVoiceSelection: {
-        providerId: selected.provider.id,
-        modelId: selected.modelId,
-      },
-      async confirmHistorySave(text, approval) {
-        if (decided || approval.aborted || !current()) return false;
-        decided = true;
-        approved =
-          (await reprove()) &&
-          (await confirm(text, approval)) &&
-          !approval.aborted &&
-          (await reprove());
-        return approved;
-      },
-    },
+  const approval = bindLiveSaveConfirmation({
+    signal,
+    current: () => graph.current() && utterance.current(),
+    confirm,
+    protectedDataAvailable,
   });
+  const { current } = approval;
+  let prepared:
+    Awaited<ReturnType<typeof prepareConversationMutation>> | undefined;
   try {
+    if (!(await approval.reprove()) || !canPrepareLiveActions(graph)) return;
+    prepared = await prepareConversationMutation(signal, {
+      ...mutation,
+      photo: undefined,
+      photoEvidence: undefined,
+      question: utterance.request,
+      observer: {
+        ...observer,
+        expectedVoiceSelection: {
+          providerId: selected.provider.id,
+          modelId: selected.modelId,
+        },
+        confirmHistorySave: approval.confirmHistorySave,
+      },
+    });
     if (!current() || !('actions' in prepared.execution)) return;
     return await runOwnedLiveGraphTool({
       ...graph,
@@ -93,17 +82,11 @@ export async function runLiveConversationTurn(
       workflow: {
         ...workflow,
         ...prepared.execution,
-        // The shared sidecar only stages a nomination. Every durable action
-        // must also have consumed this call's explicit, still-current choice.
-        async beforeLocalAction(state, actionSignal) {
-          if (!approved || actionSignal.aborted || !(await reprove()))
-            throw new Error('Live confirmation expired.');
-          await workflow.beforeLocalAction?.(state, actionSignal);
-          if (!(await reprove())) throw new Error('Live owner retired.');
-        },
+        beforeLocalAction: approval.guard(workflow.beforeLocalAction),
       },
     });
   } finally {
-    prepared.disposeAnswerMemory();
+    prepared?.disposeAnswerMemory();
+    approval.dispose();
   }
 }

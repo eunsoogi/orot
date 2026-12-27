@@ -22,10 +22,10 @@ const entries = (catalog = conversationToolCatalog()) =>
   catalog.groups.flatMap(group => group.tools);
 const declared = Object.values(conversationToolDeclarations);
 
-/** The widest Live registration the app can make: v5 with both searches
+/** The widest Live registration the app can make: v6 with both searches
  * granted. The policy test already pins the policy to the text builders. */
 const widestLive = () =>
-  canonicalLiveCommonRegistration({ policy: 'common-tools-v5' } as never, [
+  canonicalLiveCommonRegistration({ policy: 'common-tools-v6' } as never, [
     ...searchGatedLiveConversationTools,
   ]).tools.map(tool => tool.name);
 
@@ -63,7 +63,7 @@ test('shows Live availability from the actual Live registration', () => {
   expect([...live, ...gated].sort()).toEqual(widestLive().sort());
 });
 
-test('states the Live write gap instead of implying route parity', () => {
+test('shows every save as supported in text and on calls', () => {
   const catalog = conversationToolCatalog();
   const actions = entries(catalog).filter(entry => entry.kind === 'action');
   expect(actions.map(entry => entry.id)).toEqual(
@@ -71,7 +71,7 @@ test('states the Live write gap instead of implying route parity', () => {
   );
   for (const action of actions) {
     expect(action.text).toBe('available');
-    expect(action.live).toBe('pending');
+    expect(action.live).toBe('available');
   }
   // Each tool a voice call is not offered yet is being prepared there.
   const excluded = declared.filter(
@@ -123,10 +123,10 @@ test('follows a wider Live offer when the registration carries it', () => {
     resolve(registered)
       .groups.flatMap(group => group.tools)
       .find(row => row.id === recordingTranscript.id)!.live;
-  expect(state(widestLive())).toBe('text-only');
-  const wider = [...widestLive(), recordingTranscript.id];
-  expect(state(wider)).toBe('available');
-  expect(resolve(wider).livePending).toBeLessThan(base.livePending);
+  const narrower = widestLive().filter(id => id !== recordingTranscript.id);
+  expect(state(narrower)).toBe('text-only');
+  expect(state(widestLive())).toBe('available');
+  expect(resolve(widestLive()).livePending).toBe(base.livePending);
 });
 
 test('being prepared for Live follows from the voice call offer alone', () => {
@@ -144,10 +144,10 @@ test('being prepared for Live follows from the voice call offer alone', () => {
     );
     if (entry.live === 'pending') expect(widestLive()).not.toContain(entry.id);
   }
-  // The visit questions save is supported in text and prepared for Live.
+  // A call registers the visit questions save like the text route.
   expect(
     entries().find(entry => entry.id === conversationToolIds.visitQuestions),
-  ).toMatchObject({ text: 'available', live: 'pending' });
+  ).toMatchObject({ text: 'available', live: 'available' });
 });
 
 test('does not depend on a provider or selected model', () => {

@@ -2,8 +2,8 @@ import type { SqlExecutor } from '@orot/storage';
 import {
   canonicalActivityTime,
   conversationSessionActivity,
+  listableConversationSession as sessionFilter,
 } from './conversationSessionList';
-import { treatmentSessionPrefix } from './treatmentSessionIdentity';
 
 type SessionCursor = { readonly updatedAt: string; readonly id: string };
 
@@ -27,9 +27,6 @@ export async function listConversationSessionPage(
   // before grouping sessions so pagination never exposes the deleted answer or question text.
   // Settled sessions come from the activity index; sessions marked pending by a
   // write in the same commit are computed from their rows, so both agree.
-  const sessionFilter = `s.hidden = 0 AND typeof(s.id) = 'text' AND length(s.id) > 0
-       AND s.id NOT LIKE ?
-       AND typeof(s.version) = 'integer' AND s.version BETWEEN 0 AND 9007199254740991`;
   const pending = '(SELECT session_id FROM conversation_session_list_pending)';
   const after = (time: string, id: string) =>
     `(? IS NULL OR ${time} < ? OR (${time} = ? AND ${id} < ?))`;
@@ -39,13 +36,12 @@ export async function listConversationSessionPage(
     cursor?.updatedAt ?? null,
     cursor?.id ?? null,
   ];
-  // The first page also counts every listed conversation, so History can show
-  // the same total as main before later pages are read.
-  const total = `(SELECT count(*) FROM conversation_session_list l
-       CROSS JOIN conversation_artifact_sessions s ON s.id = l.session_id
-       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
-       WHERE ${sessionFilter}
-         AND NOT EXISTS (SELECT 1 FROM conversation_session_list_pending p WHERE p.session_id = l.session_id))
+  // The first page also reports every listed conversation, so History can show
+  // the same total as main before later pages are read. The index keeps its
+  // own row count; only pending sessions are counted from their rows.
+  const total = `(SELECT listed FROM conversation_session_list_total WHERE singleton = 1)
+     - (SELECT count(*) FROM conversation_session_list_pending p
+       JOIN conversation_session_list l ON l.session_id = p.session_id)
      + (SELECT count(*) FROM (SELECT s.id FROM conversation_artifact_sessions s
        JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
        JOIN (${conversationSessionActivity(pending)}) a ON a.session_id = s.id
@@ -75,18 +71,7 @@ export async function listConversationSessionPage(
      HAVING ${after('MAX(a.created_at)', 's.id')}
      ORDER BY updated_at DESC, s.id DESC LIMIT ?)
      ) ORDER BY updated_at DESC, id DESC LIMIT ?`,
-    [
-      ...(cursor
-        ? []
-        : [`${treatmentSessionPrefix}%`, `${treatmentSessionPrefix}%`]),
-      `${treatmentSessionPrefix}%`,
-      ...page,
-      limit + 1,
-      `${treatmentSessionPrefix}%`,
-      ...page,
-      limit + 1,
-      limit + 1,
-    ],
+    [...page, limit + 1, ...page, limit + 1, limit + 1],
   );
   const items = result.rows.slice(0, limit).map(row => {
     if (

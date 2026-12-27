@@ -1,15 +1,8 @@
-import type {
-  JsonObject,
-  JsonValue,
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
 import type { ReportModelFact } from './dailyReportModelAnalysis';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { dailyReadAt, type DailyRead } from './dailyReportReadPolicy';
-import { parseDailyReportToolCall } from './dailyReportToolOffer';
 
 /** Advertise only canonical indexes in the exact selected snapshot. */
 export function collectDailyReadOffers(
@@ -28,44 +21,6 @@ export function collectDailyReadOffers(
     available.set(read.name, indexes);
   });
   return { admitted, available };
-}
-
-export function appendDailyReadResult(
-  messages: LanguageModelRequest['messages'],
-  call: LanguageModelResponse['toolCalls'][number],
-  result: JsonValue,
-): LanguageModelRequest['messages'] {
-  return [
-    ...messages,
-    { role: 'assistant', content: '', toolCalls: [call] },
-    { role: 'tool', toolCallId: call.id, result },
-  ];
-}
-
-/** Validate one tool callback against the currently offered shared tools and
- * their canonical input parsers without widening or reinterpreting arguments. */
-export function exactDailyReadCall(
-  calls: LanguageModelResponse['toolCalls'],
-  tools: readonly { name: string }[],
-  seen: ReadonlySet<string>,
-):
-  | {
-      call: LanguageModelResponse['toolCalls'][number];
-      parsed: JsonObject;
-    }
-  | undefined {
-  const call = calls[0];
-  if (
-    calls.length !== 1 ||
-    typeof call?.id !== 'string' ||
-    !call.id.trim() ||
-    seen.has(call.id) ||
-    !tools.some(tool => tool.name === call.name)
-  )
-    return;
-  const parsed = parseDailyReportToolCall(call.name, call.arguments);
-  if (!parsed) return;
-  return { call, parsed };
 }
 
 /** Same admitted snapshot for ordinary reads, additional document reads and the
@@ -113,54 +68,21 @@ export function dailySnapshotReadSession(
   };
 }
 
-/** Only an exact quote admits its deferred page. The linked parent remains
- * metadata as a standalone cell; publication can still attach it as lineage. */
-export function dailyDeferredSpanReceipt(
+/** Deferred excerpts retain their original ordinal; only a checked graph quote
+ * can later admit the page. A linked parent remains nonclinical metadata. */
+export function markDailyDeferredFacts(
   admitted: ReadonlyMap<number, DailyRead>,
-) {
+  facts: readonly ReportModelFact[],
+): readonly ReportModelFact[] {
   const deferred = new Set<number>();
-  const metadataParents = new Set<number>();
   for (const { span } of admitted.values()) {
     if (!span) continue;
     deferred.add(span.index);
-    if (span.parentMetadata) metadataParents.add(span.parentMetadata.index);
+    if (span.parentMetadata) deferred.add(span.parentMetadata.index);
   }
-  const quoted = new Set<number>();
-  let deniedIndex: number | undefined;
-  return {
-    deny(index: number) {
-      if (deferred.has(index) && !quoted.has(index)) deniedIndex = index;
-    },
-    quote(index: number, facts: readonly ReportModelFact[]) {
-      const fact = facts[index];
-      if (
-        !deferred.has(index) ||
-        fact?.role !== 'evidence' ||
-        fact.unavailableAsEvidence
-      )
-        return;
-      quoted.add(index);
-      if (deniedIndex === index) deniedIndex = undefined;
-    },
-    forPublication(
-      facts: readonly ReportModelFact[],
-    ): readonly ReportModelFact[] {
-      if (
-        !metadataParents.size &&
-        deniedIndex === undefined &&
-        quoted.size === deferred.size
-      )
-        return facts;
-      return facts.map((fact, index) =>
-        index === deniedIndex
-          ? { ...fact, unavailableAsEvidence: true }
-          : metadataParents.has(index) ||
-              (deferred.has(index) && !quoted.has(index))
-            ? { ...fact, undeliveredDocumentEvidence: true }
-            : fact,
-      );
-    },
-  };
+  return facts.map((fact, index) =>
+    deferred.has(index) ? { ...fact, undeliveredDocumentEvidence: true } : fact,
+  );
 }
 
 /** Verify the allowlisted Apple on-device selection before opening a native owner. */
@@ -185,26 +107,4 @@ export function isAllowlistedDailyOnDeviceSelection(
     selected.selection.modelId === selected.modelId &&
     selected.onDeviceSelectionWitness?.isCurrent() === true
   );
-}
-
-export interface DailyReportLocalToolInput {
-  readonly selected: Extract<
-    import('./provider').SelectedAiResolution,
-    { status: 'ready' }
-  >;
-  readonly links?: import('./dailyLinkSession').DailyLinkAccess;
-  readonly runId: string;
-  readonly snapshot: DailyReportSnapshotResult;
-  readonly factSourceIndexes: readonly (readonly number[])[];
-  readonly completeProjectedIndexes?: readonly number[];
-  readonly day: DailyReportCalendarWindow;
-  readonly data: Pick<
-    import('../../healthEvidence/localEvidenceData').LocalEvidenceData,
-    'findIdentifiers'
-  >;
-  readonly current: () => boolean;
-  readonly reprove: (
-    signal: AbortSignal,
-  ) => Promise<DailyReportSnapshotResult | null>;
-  readonly open: import('./dailyReportTypes').DailyReportOpenNativeDocumentOwner;
 }

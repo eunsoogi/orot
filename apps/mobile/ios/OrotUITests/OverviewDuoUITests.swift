@@ -61,12 +61,26 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             app.launchArguments = [
                 "-OROT_E2E_PROBE", "medical-appointment-app-navigation",
                 "-OROT_HOME_CONVERSATION_VISIT", "YES",
-                "-UIPreferredContentSizeCategoryName", category,
-                "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                "-UIPreferredContentSizeCategoryName", category, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             ]
             app.launch()
             try RoutesAppearanceUITestConditions.prepare(app)
+            OverviewWidgetSlotUITestConditions.assertHeartReading(app)
             try verifyReadingClearance(app)
+            app.terminate()
+        }
+        // Drag, drop, VoiceOver and editor order share one settled layout; the second launch reads the stored order.
+        app.launchArguments = [
+            "-OROT_E2E_PROBE", "medical-appointment-app-navigation", "-OROT_HOME_CONVERSATION_VISIT", "YES",
+            "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-OROT_TEST_OVERVIEW_WIDGET_OBSERVATION", "YES",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+        ]
+        var layout: OverviewWidgetDragUITestConditions.Layout?
+        for _ in 0 ..< 2 {
+            app.launch()
+            try RoutesAppearanceUITestConditions.prepare(app)
+            OverviewWidgetSlotUITestConditions.assertHeartReading(app)
+            layout = try OverviewWidgetDragUITestConditions.checkWidgetSlots(app, prior: layout, fixtureLanguage: "en", testCase: self)
             app.terminate()
         }
     }
@@ -199,7 +213,10 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             XCTAssertGreaterThanOrEqual(frame.minX, pageFrame.minX - 1)
             XCTAssertLessThanOrEqual(frame.maxX, pageFrame.maxX + 1)
             if identifier == "overview-metrics-edit" {
-                UITestConditions.scrollToAndTap(action, in: homeScroll)
+                // A whole-element swipe toward the top starts on the floating assistant in landscape, so use the measured reveal.
+                XCTAssertNotNil(FormUITestConditions.reveal(action, in: app, scroll: homeScroll,
+                                                            maximumScrollFraction: 0.7, keyboardMayBeVisible: false))
+                action.tap()
                 NavigationUITestConditions.route(app, markers: ["overview-metric-selection-screen"])
                 XCTAssertTrue(app.staticTexts["지표를 2개 이상 선택하세요. 심박수는 단독으로 표시할 수 있어요."].waitForAppearance())
                 let editorScroll = UITestConditions.element(app, "navigation-route-scroll")
@@ -214,7 +231,8 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             } else {
                 // The inline Visit action can request inference. Reveal it, but test Back via read-only History.
                 XCTAssertNotNil(FormUITestConditions.reveal(action, in: app, scroll: homeScroll,
-                                                            towardTop: true, requireHittable: false, keyboardMayBeVisible: false))
+                                                            towardTop: true, requireHittable: false, maximumScrollFraction: 0.7,
+                                                            keyboardMayBeVisible: false))
                 let history = UITestConditions.element(app, "conversation-composer-history")
                 XCTAssertTrue(history.exists && history.isHittable)
                 history.tap()

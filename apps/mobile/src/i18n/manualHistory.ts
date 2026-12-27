@@ -6,12 +6,12 @@ export const manualHistoryKo = {
   'settings.dailyReportMemory.viewOnly': '저장된 설정은 지금 변경할 수 없어요.',
   'settings.dailyReportMemory.title': '일일 보고서 링크 자동 보관',
   'settings.dailyReportMemory.description':
-    '켜면 대화에서 직접 요청해 새로 완성한 일일 보고서의 링크만 기기의 보호된 기억에 보관해요. 이전 보고서나 알림으로 만든 보고서는 추가하지 않으며 AI에 보내지 않아요.',
+    '켜면 대화에서 직접 요청해 새로 완성한 일일 보고서의 링크만 기기의 보호된 기억에 보관해요. 이전 보고서나 알림으로 만든 보고서는 추가하지 않아요. 이 설정을 바꿔도 AI가 스스로 찾아 읽을 수 있는 내용은 바뀌지 않아요.',
   'settings.dailyReportMemory.retention':
     '끄면 새 링크를 만들지 않아요. 기존 링크와 보고서는 그대로 남아요. 원본 보고서나 연결된 대화를 삭제하면 링크도 사라져요.',
   'settings.automaticMemory.title': '답변 방식 선호 자동 저장',
   'settings.automaticMemory.description':
-    '이 설정을 켜면 직접 말한 답변 길이, 언어 등 일부 선호를 이 기기의 보호된 메모에 자동으로 저장할 수 있어요. 이 설정으로 건강 정보를 저장하거나 AI 외부 전송 권한을 바꾸지는 않아요.',
+    '이 설정을 켜면 직접 말한 답변 길이, 언어 등 일부 선호를 이 기기의 보호된 메모에 자동으로 저장할 수 있어요. 이 설정으로 건강 정보를 저장하거나 AI 외부 전송 권한을 바꾸지는 않아요. 저장된 메모는 AI가 답할 때 필요하면 찾아 읽어요. 외부 AI를 쓰면 동의한 범위에서 전송돼요.',
   'settings.automaticMemory.backup':
     '이미 저장된 메모는 암호화된 iOS 기기 백업에 포함될 수 있어요. 자동 저장 허가는 다른 기기로 옮겨지지 않아요.',
   'settings.automaticMemory.recovery':
@@ -33,11 +33,11 @@ export const manualHistoryKo = {
     '자동 저장이 꺼졌는지 확인할 수 없어요. 다시 꺼 주세요.',
   'settings.routineMemory.title': '대화에서 기억 자동 저장',
   'settings.routineMemory.description':
-    '읽기나 공부처럼 직접 말한 일부 반복 습관을 이 기기의 보호된 메모에만 자동으로 저장해요. 건강 기록이나 AI 답변은 이 설정으로 저장하지 않아요. 저장된 메모는 AI에 전송되거나 답변에 활용되지 않으며, 대화 전송 설정은 바뀌지 않아요.',
+    '읽기나 공부처럼 직접 말한 일부 반복 습관을 이 기기의 보호된 메모에 자동으로 저장해요. 건강 기록이나 AI 답변은 이 설정으로 저장하지 않아요. 저장된 메모는 AI가 답할 때 필요하면 찾아 읽어요. 외부 AI를 쓰면 동의한 범위에서 전송돼요.',
   'settings.routineMemory.retention':
     '끄면 새 습관 메모를 만들지 않아요. 이미 저장된 메모는 직접 삭제할 수 있어요.',
   'settings.routineMemory.backup':
-    '이미 저장된 습관 메모는 암호화된 iOS 백업에 포함될 수 있어요. 이 설정의 허가는 다른 기기로 옮겨지지 않아요.',
+    '이미 저장된 습관 메모는 암호화된 iOS 백업에 포함될 수 있어요. 다른 기기로 복원한 뒤에는 이 설정이 켜져 있는지 다시 확인해 주세요.',
   'settings.routineMemory.recovery':
     '복원 후 상태를 확인할 수 없으면 이 설정을 끈 다음 이 기기에서 다시 켤 수 있어요.',
   'settings.routineMemory.off': '습관 자동 저장 꺼짐',
@@ -55,11 +55,11 @@ export const manualHistoryKo = {
     '습관 자동 저장이 꺼졌는지 확인할 수 없어요. 다시 꺼 주세요.',
   'settings.authoredNoteMemory.title': '내가 말한 내용 자동 저장',
   'settings.authoredNoteMemory.description':
-    'AI가 앞으로도 유용하다고 판단한 내 프로젝트, 계획, 관심사처럼 직접 말한 내용을 이 기기의 보호된 메모에 자동으로 저장해요. AI 답변, 건강 정보, 개인정보, 비밀번호는 저장 대상으로 삼지 않아요. 저장된 메모는 AI에 다시 전송되거나 답변에 쓰이지 않으며, 대화 전송 설정은 바뀌지 않아요.',
+    'AI가 앞으로도 유용하다고 판단한 내 프로젝트, 계획, 관심사처럼 직접 말한 내용을 이 기기의 보호된 메모에 자동으로 저장해요. AI 답변, 건강 정보, 개인정보, 비밀번호는 저장 대상으로 삼지 않아요. 저장된 메모는 AI가 답할 때 필요하면 찾아 읽어요. 외부 AI를 쓰면 동의한 범위에서 전송돼요.',
   'settings.authoredNoteMemory.retention':
     '끄면 새 메모를 자동으로 저장하지 않아요. 이미 저장된 메모는 기록에서 직접 삭제할 수 있어요.',
   'settings.authoredNoteMemory.backup':
-    '저장된 메모는 암호화된 iOS 백업에 포함될 수 있지만 이 허가는 다른 기기로 옮겨지지 않아요.',
+    '저장된 메모는 암호화된 iOS 백업에 포함될 수 있어요. 다른 기기로 복원한 뒤에는 이 설정이 켜져 있는지 다시 확인해 주세요.',
   'settings.authoredNoteMemory.recovery':
     '복원 후 상태를 확인할 수 없으면 이 설정을 끈 다음 이 기기에서 다시 켤 수 있어요.',
   'settings.authoredNoteMemory.off': '내가 말한 내용 자동 저장 꺼짐',
@@ -78,7 +78,7 @@ export const manualHistoryKo = {
     '자동 저장이 꺼졌는지 확인할 수 없어요. 다시 꺼 주세요.',
   'settings.visitQuestionsLinkMemory.title': '진료 질문 링크 자동 보관',
   'settings.visitQuestionsLinkMemory.description':
-    '켜면 대화에서 직접 요청해 새로 만든 진료 질문 목록의 원본 링크만 이 기기의 보호된 기억에 추가 확인 창 없이 보관해요. 생성된 질문 문장을 사용자 사실로 복사하거나 AI에 다시 보내지 않아요.',
+    '켜면 대화에서 직접 요청해 새로 만든 진료 질문 목록의 원본 링크만 이 기기의 보호된 기억에 추가 확인 창 없이 보관해요. 생성된 질문 문장을 사용자 사실로 복사하지 않아요. 이 설정을 바꿔도 AI가 스스로 찾아 읽을 수 있는 내용은 바뀌지 않아요.',
   'settings.visitQuestionsLinkMemory.retention':
     '끄면 새 링크를 자동으로 보관하지 않아요. 이미 보관한 링크와 원본 진료 질문은 남으며, 연결된 예약이나 대화를 삭제하면 접근이 함께 회수돼요.',
   'settings.visitQuestionsLinkMemory.backup':

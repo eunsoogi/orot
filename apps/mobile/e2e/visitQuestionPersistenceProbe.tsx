@@ -11,6 +11,7 @@ import type { Appointment } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
 import { clarificationQuestions } from '../src/agent/visitQuestions/clarificationQuestions';
 import { localEvidenceFingerprint } from '../src/agent/visitQuestions/evidence';
+import { visitAppointmentRevision } from '../src/agent/visitQuestions/visitAppointmentRevision';
 import { saveReviewedVisitQuestions } from '../src/agent/visitQuestions/persistence';
 import type { VisitQuestionEvidenceItem } from '../src/agent/visitQuestions/taskContract';
 import { loadSavedVisitQuestionState } from '../src/aiFeatures/integration/savedVisitQuestions';
@@ -133,7 +134,7 @@ export function VisitQuestionPersistenceProbe() {
     if (!repository) throw new Error('Storage unavailable');
     const result = await saveReviewedVisitQuestions({
       appointmentId: appointment.id,
-      expectedAppointmentRevision: localEvidenceFingerprint(appointment),
+      expectedAppointmentRevision: visitAppointmentRevision(appointment),
       questions,
       expectedSavedQuestions,
       evidence: {

@@ -102,7 +102,8 @@ test.each(['rollback', 'failure', 'commit', 'phase-one'] as const)(
         await expect(remove()).resolves.toMatchObject({ sourceDeleted: true });
         expect(spy).toHaveBeenCalledTimes(1);
         expect(spy.mock.calls[0]?.[0]?.sourceRecordIds).toContain(sourceId);
-        expect(spy.mock.calls[0]?.[0]?.artifactIds).toContain(report.id);
+        // The saved report outlives its source, so it is not named as removed.
+        expect(spy.mock.calls[0]?.[0]?.artifactIds).toEqual(new Set());
         // A committed ordinary answer keeps its archived narrative, but
         // the cited record is withdrawn and the strict read can no longer use it.
         expect(await f.display([saved.id])).toMatchObject([
@@ -110,25 +111,19 @@ test.each(['rollback', 'failure', 'commit', 'phase-one'] as const)(
         ]);
         await expect(f.storage.read(saved.id)).resolves.toBeNull();
         await expect(f.storage.read(report.id)).resolves.toBeNull();
-        expect(JSON.stringify(await f.display([report.id]))).not.toContain(
-          reportAnswer,
-        );
-        const stored = await f.db.execute(
-          'SELECT id FROM conversation_artifacts WHERE id = ?',
-          [report.id],
-        );
-        expect(stored.rows).toEqual([]);
+        expect(await f.display([report.id])).toMatchObject([
+          { id: report.id, answer: reportAnswer },
+        ]);
       } else if (mode === 'phase-one') {
-        await expect(remove()).resolves.toMatchObject({
-          sourceDeleted: false,
-          memoriesDeleted: 0,
-          sourceFailure: expect.anything(),
-        });
+        // No memory or saved result went before the failure, so nothing was
+        // partly removed: the caller gets the plain failure and no notice.
+        await expect(remove()).rejects.toThrow('Synthetic failure');
         expect(await f.repository.sourceRecords.get(sourceId)).not.toBeNull();
-        expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.mock.calls[0]?.[0]?.sourceRecordIds).toBeUndefined();
-        expect(spy.mock.calls[0]?.[0]?.artifactIds).toContain(report.id);
+        expect(spy).not.toHaveBeenCalled();
         expect(await f.storage.read(report.id)).toBeNull();
+        expect(await f.display([report.id])).toMatchObject([
+          { id: report.id, answer: reportAnswer },
+        ]);
         expect(await f.display([saved.id])).toMatchObject([
           { id: saved.id, answer: saved.answer, savedCitationSourceCount: 1 },
         ]);

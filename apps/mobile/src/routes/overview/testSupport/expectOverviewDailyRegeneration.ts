@@ -1,13 +1,24 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+import type { DailyRecordPresence } from '../../../aiFeatures/integration/dailyReportOverviewEligibility';
 import {
-  type dailyArtifactFixture,
+  dailyArtifactFixture,
   identity,
 } from './overviewDailyArtifactTestFixture';
 
+/** Answer the record check of a mounted App from the test. */
+export async function checkedDailyFixture() {
+  const fixture = await dailyArtifactFixture();
+  const records = jest.fn(async (): Promise<DailyRecordPresence> => 'today');
+  Object.assign(fixture.services, { overviewDailyEligibility: records });
+  return { ...fixture, records };
+}
+
 /** Exercise the retained native detail action against a genuine SQLite saved head. */
 export async function expectOverviewDailyRegeneration(
-  fixture: Awaited<ReturnType<typeof dailyArtifactFixture>>,
+  fixture: Awaited<ReturnType<typeof checkedDailyFixture>>,
 ) {
+  const { records } = fixture;
   const previous = await fixture.reportStorage.lookup(identity);
   if (previous.status !== 'saved') throw new Error('Expected saved Daily head');
   const regenerate = 'overview-daily-report-regenerate';
@@ -23,10 +34,24 @@ export async function expectOverviewDailyRegeneration(
       ),
     );
   expect(reportCalls()).toHaveLength(1);
+  // The summary outlived the records of its day: a press starts nothing and
+  // tells why beside the button.
+  const refusal =
+    '이 날짜에 사용할 기록을 찾지 못했어요. 건강 기록을 확인하거나 가져온 뒤 다시 시도해 주세요.';
+  const announced = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  records.mockResolvedValue('other-day');
+  await fireEvent.press(press);
+  expect(await screen.findByText(refusal)).toBeVisible();
+  expect(announced).toHaveBeenCalledWith(refusal);
+  announced.mockRestore();
+  expect(records).toHaveBeenCalled();
+  expect(fixture.services.sendRagMessage).not.toHaveBeenCalled();
+  records.mockResolvedValue('today');
   await fireEvent.press(press);
   await waitFor(() =>
     expect(fixture.services.sendRagMessage).toHaveBeenCalledTimes(1),
   );
+  expect(screen.queryByText(refusal)).toBeNull();
   expect(
     fixture.services.sendRagMessage.mock.calls[0]?.[3]
       ?.expectedConversationModel,

@@ -6,6 +6,7 @@ import type {
   DailyReportSourceRecord,
   TranscriptEvidenceSegment,
 } from '@orot/domain';
+import { formatDateTime, t } from '../../../i18n';
 import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceQueries';
 import type { LocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { dailyReportFacts } from '../dailyReportFacts';
@@ -14,7 +15,11 @@ import { dailyReportProviderFacts } from '../dailyReportProjection';
 const SENTINEL = 'DISPLAY-ONLY-SENTINEL';
 jest.mock('../../../i18n', () => ({
   ...jest.requireActual('../../../i18n'),
-  t: () => 'DISPLAY-ONLY-SENTINEL',
+  // A model reads the same word for the kind of origin as a person.
+  t: (key: string) =>
+    key.startsWith('evidenceValue.enumLabels.origin')
+      ? jest.requireActual('../../../i18n').t(key)
+      : 'DISPLAY-ONLY-SENTINEL',
 }));
 jest.mock('../dailyReportCoveragePresentation', () => ({
   ...jest.requireActual('../dailyReportCoveragePresentation'),
@@ -75,13 +80,16 @@ function facts(text: string) {
   return dailyReportFacts(values(text), sources);
 }
 
+const shown = (instant: string) => formatDateTime(new Date(instant));
+const derived = t('evidenceValue.enumLabels.origin.derived');
+
 test('transcript model input keeps its exact model-facing wording', () => {
   expect(facts('합성 전사 문장').map(fact => fact.modelText)).toEqual([
-    `녹음 전사 (녹음 1:01–1:04 구간, 화자 미확인): 합성 전사 문장 · 시각: ${SPOKEN_AT} · 기록 출처 유형: derived`,
+    `녹음 전사 (녹음 1:01–1:04 구간, 화자 미확인): 합성 전사 문장 · 시각: ${shown(SPOKEN_AT)} · 기록 출처 유형: ${derived}`,
   ]);
   const [long] = facts('가'.repeat(301));
   expect(long!.modelText).toBe(
-    `녹음 전사 (녹음 1:01–1:04 구간, 화자 미확인): ${'가'.repeat(300)}… · 시각: ${SPOKEN_AT} · 기록 출처 유형: derived`,
+    `녹음 전사 (녹음 1:01–1:04 구간, 화자 미확인): ${'가'.repeat(300)}… · 시각: ${shown(SPOKEN_AT)} · 기록 출처 유형: ${derived}`,
   );
 });
 
@@ -106,7 +114,7 @@ test('the provider projection adds no display copy to the transcript model text'
   );
   expect(projected).toEqual([
     {
-      text: `녹음 전사 (녹음 1:01–1:04 구간, 화자 미확인): 합성 전사 문장 · 시각: ${SPOKEN_AT} · 기록 출처 유형: derived`,
+      text: `녹음 전사 (녹음 1:01–1:04 구간, 화자 미확인): 합성 전사 문장 · 시각: ${shown(SPOKEN_AT)} · 기록 출처 유형: ${derived}`,
     },
   ]);
   expect(JSON.stringify(projected)).not.toContain(SENTINEL);

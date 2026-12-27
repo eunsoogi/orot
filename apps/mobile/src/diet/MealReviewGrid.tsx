@@ -1,11 +1,9 @@
 import { Fragment } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
-import { DietNotice } from './DietNotice';
 import { dietMealCardMaximumWidth } from './mealCardStyles';
 import type { MealPhotoFiles } from './mealPhotoNative';
-import { canMergeWithPrevious, type MealDraft } from './mealRegistration';
+import type { MealDraft } from './mealRegistration';
 import { MealReviewDraft } from './MealReviewDraft';
 import {
   MealReviewEditButton,
@@ -59,17 +57,15 @@ export function MealReviewGrid({
       >
         {drafts.map((draft, index) => {
           const before = drafts[index - 1];
-          const canMerge = canMergeWithPrevious(drafts, index);
           const sameRow = wide && index % 2 === 1;
-          const control =
-            before && canMerge ? (
-              <MealReviewEditButton
-                action="merge"
-                testID={`diet-review-merge-${index}`}
-                disabled={disabled}
-                onPress={() => onMerge(index, before, draft)}
-              />
-            ) : null;
+          const control = before ? (
+            <MealReviewEditButton
+              action="merge"
+              testID={`diet-review-merge-${index}`}
+              disabled={disabled}
+              onPress={() => onMerge(index, before, draft)}
+            />
+          ) : null;
           return (
             <Fragment key={draft.key}>
               {index > 0 ? (
@@ -82,22 +78,17 @@ export function MealReviewGrid({
                   </View>
                 ) : (
                   <View
-                    style={[
-                      styles.break,
-                      !control && styles.breakWithoutAction,
-                    ]}
+                    style={styles.break}
                     testID={`diet-review-merge-break-${index}`}
                   >
-                    {control ? (
-                      <View
-                        style={[
-                          styles.firstColumn,
-                          cardWidth !== undefined && { width: cardWidth },
-                        ]}
-                      >
-                        {control}
-                      </View>
-                    ) : null}
+                    <View
+                      style={[
+                        styles.firstColumn,
+                        cardWidth !== undefined && { width: cardWidth },
+                      ]}
+                    >
+                      {control}
+                    </View>
                   </View>
                 )
               ) : null}
@@ -116,11 +107,6 @@ export function MealReviewGrid({
                   current={current}
                   onSplit={photoIndex => onSplit(index, draft, photoIndex)}
                 />
-                {before && !canMerge ? (
-                  <DietNotice
-                    notice={{ message: t('diet.error.photoLimit') }}
-                  />
-                ) : null}
               </View>
             </Fragment>
           );
@@ -151,6 +137,5 @@ const styles = StyleSheet.create({
   // Occupy the row break, but put only a single 44pt action over the next
   // leading card. Flex start follows layout direction in RTL.
   break: { width: '100%', alignItems: 'flex-start' },
-  breakWithoutAction: { height: appSpacing.lg },
   firstColumn: { width: '100%', maxWidth: dietMealCardMaximumWidth },
 });

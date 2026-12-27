@@ -5,7 +5,7 @@ import { resolveNavigationContentFrame } from '../navigation/navigationContentFr
 import { observedAttachedShortNavigationEdge } from '../navigation/navigationDuoGeometry';
 import type { NavigationGlassAction } from '../navigation/NavigationGlassSurface';
 import { BOTTOM_NAVIGATION_ROOT_LAYOUT } from '../navigation/navigationRootLayout';
-import { floatingModalActionTarget } from './FloatingModalActionHeader';
+import { topActionTarget } from './floatingTopActionGeometry';
 import { GlassIconButton } from './GlassIconButton';
 import { modalShortRailCloseSlot } from './modalShortRailCloseSlot';
 import type { ModalShortCloseContentClearance } from './useMeasuredModalShortCloseContent';
@@ -58,7 +58,7 @@ export function ModalShortRailCloseEscape({
               ? [geometry.dockedKeyboardFrame]
               : []),
           ],
-          floatingModalActionTarget,
+          topActionTarget,
         )
       : undefined;
   const committed = useRef<(() => void) | undefined>(undefined);
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   // Start is explicitly physical so RTL's automatic left/right swap cannot move it into an occlusion.
   slot: { position: 'absolute', direction: 'ltr', zIndex: 2 },
   target: {
-    width: floatingModalActionTarget,
-    height: floatingModalActionTarget,
+    width: topActionTarget,
+    height: topActionTarget,
   },
 });

@@ -51,7 +51,7 @@ const serviceDependencies: AiFeatureServiceDependencies = {
   selectedAi: {
     selectionStore,
     chatGPTServices,
-    loadAppleOption: async () => createAppleSelectionOption('available'),
+    loadAppleOption: async () => createAppleSelectionOption('available', 4096),
   },
 };
 

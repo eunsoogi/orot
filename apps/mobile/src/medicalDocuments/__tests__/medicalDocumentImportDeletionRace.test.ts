@@ -1,8 +1,6 @@
 import '../../../test-support/mocks/localAndMemoryStorage';
 import { NativeModules } from 'react-native';
-import type { AgentMemoryService } from '@orot/agent-memory';
 import type { RecordRepository } from '@orot/storage';
-import { createLocalE5RagService } from '../../rag/localE5RagService';
 import { removeAllLocalDataWithMemory } from '../../memory/removeAllLocalDataWithMemory';
 import {
   openLocalAgentMemoryDatabase,
@@ -16,10 +14,6 @@ import {
   type StagedMedicalDocument,
 } from '../medicalDocumentNativeBridge';
 import { currentMedicalDocumentGeneration } from '../medicalDocumentLifecycle';
-
-jest.mock('../../rag/localE5RagService', () => ({
-  createLocalE5RagService: jest.fn(),
-}));
 
 const stagedDocument: StagedMedicalDocument = {
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -63,18 +57,13 @@ test('a save paused before persistence cannot re-protect a deleted source', asyn
   const repository = {
     list: jest.fn().mockResolvedValue([]),
     sourceRecords: { findByContentHash },
-    listAllLocalDeletionReferences: jest.fn().mockResolvedValue([]),
     deleteAllLocalData: jest.fn().mockResolvedValue({ sourceRecordIds: [] }),
     transaction: jest.fn(),
   } as unknown as RecordRepository;
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue({} as never);
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue({
+    execute: jest.fn().mockResolvedValue({ rows: [] }),
+  } as never);
   jest.mocked(openLocalStorage).mockResolvedValue(repository);
-  jest
-    .mocked(createLocalE5RagService)
-    .mockReturnValue({ prepare: jest.fn(), clear: jest.fn() } as never);
-  const memory = {
-    forgetAll: jest.fn().mockResolvedValue(0),
-  } as unknown as AgentMemoryService;
   const service = createMedicalDocumentImportService({
     retainedConversationSourceIds: async () => [],
     loadRepository: async () => repository,
@@ -88,15 +77,8 @@ test('a save paused before persistence cannot re-protect a deleted source', asyn
     await lookupStarted;
 
     await expect(
-      removeAllLocalDataWithMemory(memory, {
-        audioDeletion: {
-          reconcile: jest.fn().mockResolvedValue(undefined),
-          stage: jest.fn().mockResolvedValue(undefined),
-          restore: jest.fn().mockResolvedValue(undefined),
-          commit: jest.fn().mockResolvedValue(undefined),
-        },
-      }),
-    ).resolves.toMatchObject({ medicalDocumentCleanupPending: false });
+      removeAllLocalDataWithMemory({ removeFiles: async () => [] }),
+    ).resolves.toEqual({ files: 'removed' });
 
     resolveHashLookup(null);
     await expect(saving).rejects.toMatchObject({ code: 'STALE_DOCUMENT' });

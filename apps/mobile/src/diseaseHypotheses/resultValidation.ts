@@ -6,17 +6,7 @@ import type {
   TaskResultValidation,
 } from '@orot/agent-runtime';
 import type { DiseaseHypothesisAnalysis } from './types';
-import {
-  clinicalClaimIssue,
-  type ClinicalClaimIssue,
-} from './clinicalClaimGuard';
-export { canPreviewDiseaseHypothesisSummary } from './clinicalClaimGuard';
-
-export { diseaseHypothesisSchema } from './diseaseResultSchema';
-
-/** Closed categories identify validation boundaries without exposing model or record content. */
-export type DiseaseValidationCode =
-  'fields' | 'citations' | 'certainty' | 'section_count';
+import { containsDefinitiveClinicalClaim } from './clinicalClaimGuard';
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -94,11 +84,8 @@ function readHypothesis(
   value: unknown,
   evidence: EvidenceBatch,
   allowEmptyUncertainty = false,
-  onInvalid?: (code: DiseaseValidationCode) => void,
-  onClinicalClaim?: (issue: ClinicalClaimIssue) => void,
 ): DiseaseHypothesisAnalysis['hypotheses'][number] | undefined {
   if (!isObject(value)) {
-    onInvalid?.('fields');
     return undefined;
   }
   const keys = [
@@ -110,7 +97,6 @@ function readHypothesis(
     'missingData',
   ];
   if (Object.keys(value).some(key => !keys.includes(key))) {
-    onInvalid?.('fields');
     return undefined;
   }
   if (
@@ -128,13 +114,11 @@ function readHypothesis(
       item => typeof item !== 'string' || !item.trim() || item.length > 160,
     )
   ) {
-    onInvalid?.('fields');
     return undefined;
   }
   const supportingEvidence = referencesFor(value.supportingEvidence, evidence);
   const contraryEvidence = referencesFor(value.contraryEvidence, evidence);
   if (!supportingEvidence?.length || !contraryEvidence) {
-    onInvalid?.('citations');
     return undefined;
   }
   const hypothesis = {
@@ -145,13 +129,13 @@ function readHypothesis(
     uncertainty: value.uncertainty,
     missingData: value.missingData,
   };
-  const claimIssue = clinicalClaimIssue(hypothesis);
-  if (claimIssue) {
-    onInvalid?.('certainty');
-    onClinicalClaim?.(claimIssue);
-    return undefined;
-  }
-  return hypothesis;
+  const texts = [
+    hypothesis.title,
+    hypothesis.summary,
+    hypothesis.uncertainty,
+    ...hypothesis.missingData,
+  ];
+  return texts.some(containsDefinitiveClinicalClaim) ? undefined : hypothesis;
 }
 
 export function validateDiseaseHypothesisResult(
@@ -161,15 +145,12 @@ export function validateDiseaseHypothesisResult(
     readonly allowEmptyUncertainty?: boolean;
     // Factual topic summaries may use eight sections; disease assessment keeps the default of three.
     readonly maxSections?: 3 | 8;
-    readonly onInvalid?: (code: DiseaseValidationCode) => void;
-    readonly onClinicalClaim?: (issue: ClinicalClaimIssue) => void;
   } = {},
 ): TaskResultValidation<DiseaseHypothesisAnalysis> {
   if (
     !isObject(value) ||
     Object.keys(value).some(key => key !== 'hypotheses')
   ) {
-    options.onInvalid?.('fields');
     return { status: 'invalid', reason: 'Expected a hypotheses array.' };
   }
   const hypotheses = value.hypotheses;
@@ -178,20 +159,13 @@ export function validateDiseaseHypothesisResult(
     hypotheses.length < 1 ||
     hypotheses.length > (options.maxSections ?? 3)
   ) {
-    options.onInvalid?.('section_count');
     return {
       status: 'invalid',
       reason: 'Expected a bounded non-empty sections array.',
     };
   }
   const parsed = hypotheses.map(item =>
-    readHypothesis(
-      item,
-      input.evidence,
-      options.allowEmptyUncertainty,
-      options.onInvalid,
-      options.onClinicalClaim,
-    ),
+    readHypothesis(item, input.evidence, options.allowEmptyUncertainty),
   );
   if (parsed.some(item => !item)) {
     return {

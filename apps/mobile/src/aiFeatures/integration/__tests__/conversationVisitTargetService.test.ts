@@ -1,3 +1,4 @@
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
@@ -13,6 +14,8 @@ import { createAiFeatureServices } from '../featureServices';
 
 test('passes the intended current visit as revalidated evidence and never substitutes another', async () => {
   await withMigratedDatabase(async connection => {
+    // The app has its deletion marks before any read.
+    await connection.database.transaction(installAgentMemorySchema);
     const records = createRecordRepository(connection.database);
     const appointment = {
       id: 'target-private',

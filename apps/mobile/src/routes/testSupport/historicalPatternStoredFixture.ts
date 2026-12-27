@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import fixture from './historicalPatternStoredRows.json';
 
@@ -11,7 +8,7 @@ import fixture from './historicalPatternStoredRows.json';
 export async function restoreHistoricalPatternRows(path: string) {
   const seed = openSqliteTestDatabase(path, 'deferred');
   try {
-    await runMigrations(seed.database);
+    await prepareBorrowedDatabase(seed.database);
     await seed.database.transaction(async tx => {
       for (const { table, columns, rows, createSql } of fixture.tables) {
         await tx.execute(
@@ -73,5 +70,39 @@ export async function withCheckpointWriterHeld<T>(
   } finally {
     release();
     await writer;
+  }
+}
+
+/** Hold a real exclusive SQLite lock only during a selected read. Observe
+ * the native failure even if an application verification catches it. */
+export async function withExclusiveReadLock<T>(
+  database: SqlDatabase,
+  peer: SqlDatabase,
+  read: () => Promise<T>,
+  failures: unknown[],
+) {
+  await peer.execute('BEGIN EXCLUSIVE');
+  const execute = database.execute.bind(database);
+  const transaction = database.transaction.bind(database);
+  const observe = async <R>(work: () => Promise<R>) => {
+    try {
+      return await work();
+    } catch (error) {
+      failures.push(error);
+      throw error;
+    }
+  };
+  const readSpy = jest
+    .spyOn(database, 'execute')
+    .mockImplementation((...args) => observe(() => execute(...args)));
+  const transactionSpy = jest
+    .spyOn(database, 'transaction')
+    .mockImplementation(operation => observe(() => transaction(operation)));
+  try {
+    return await read();
+  } finally {
+    readSpy.mockRestore();
+    transactionSpy.mockRestore();
+    await peer.execute('ROLLBACK');
   }
 }

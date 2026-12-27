@@ -108,12 +108,11 @@ test.each(['taken', 'skipped'] as const)(
   },
 );
 
-test('the same selected-provider request bounds prose and leaves urgent override intact', () => {
+test('the same selected-provider request bounds the selection and has no separate urgent wording', () => {
   const routine = buildDailyReportModelRequest({
     facts: [{ text: 'Synthetic evidence' }],
   });
   const urgent = buildDailyReportModelRequest({
-    allowAnalysis: false,
     facts: [{ text: 'Synthetic guidance' }],
   });
   expect(routine.messages[0]).toMatchObject({
@@ -126,9 +125,10 @@ test('the same selected-provider request bounds prose and leaves urgent override
       'Match metric, unit, source and conditions',
     ),
   });
+  expect(urgent.messages[0]).toEqual(routine.messages[0]);
   expect(urgent.messages[0]).toMatchObject({
     role: 'system',
-    content: expect.stringContaining('Safety: use an empty analysis array'),
+    content: expect.not.stringContaining('analysis'),
   });
 });
 

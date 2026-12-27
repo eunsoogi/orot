@@ -146,6 +146,7 @@ export function semanticPossibilityBookmarkFixture(
       async () => storage,
     ),
     send,
+    sessionProof: selected.sessionProof,
     close: selected.close,
     async verify(saved: ConversationArtifact, remount: () => Promise<void>) {
       if (mode !== 'semantic') {

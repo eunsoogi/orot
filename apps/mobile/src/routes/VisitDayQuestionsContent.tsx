@@ -14,10 +14,8 @@ import { ManualVisitRecords } from '../ragConversation/ManualVisitRecords';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
-import {
-  DOCUMENT_CAVEAT_CODE,
-  documentCaveatText,
-} from '../nextVisitQuestions/documentCaveat';
+import { SavedVisitQuestionNotes } from '../generatedReports/SavedVisitQuestionNotes';
+import { storedQuestionNotes } from '../nextVisitQuestions/storedQuestionNotes';
 
 /** This read-only grouping does not reinterpret a saved date as the appointment's current date. */
 export function VisitDayQuestionsContent({
@@ -46,8 +44,6 @@ export function VisitDayQuestionsContent({
   const showsMetadata = presentation === 'standalone';
   const showsNotice =
     !!saved.restorationNotice && (showsMetadata || saved.restorationWarning);
-  // Every saved question is shown, in the current or an earlier-date group.
-  const documentCaveat = documentCaveatText(saved.questions);
   return (
     <>
       {showsMetadata ? (
@@ -112,15 +108,12 @@ export function VisitDayQuestionsContent({
             <QuestionCards questions={questions} numbered={showsMetadata} />
           </View>
         ))}
-      {documentCaveat ? (
-        <AppText
-          accessibilityRole="text"
-          style={styles.supporting}
-          testID={`visit-day-document-caveat-${DOCUMENT_CAVEAT_CODE}`}
-        >
-          {documentCaveat}
-        </AppText>
-      ) : null}
+      {/* Every saved question is shown above, in the current or an
+          earlier-date group, so the notes of the whole list apply. */}
+      <SavedVisitQuestionNotes
+        notes={storedQuestionNotes(saved)}
+        testIDPrefix="visit-day"
+      />
       {showsMetadata ? (
         <ManualVisitRecords
           key={appointment.id}

@@ -32,7 +32,7 @@ async function fixture() {
 }
 
 test.each(['addition', 'update'] as const)(
-  'shows reviewed question text after a health %s without reading the period; the changed citation cannot be reused',
+  'shows reviewed question text after a health %s without reading the period; the changed citation cannot be reused, the kept question can be saved',
   async change => {
     const f = await fixture();
     try {
@@ -71,6 +71,7 @@ test.each(['addition', 'update'] as const)(
           new LocalEvidenceReferenceRegistry(),
         ),
       ).rejects.toThrow('health-period');
+      // Saving the list again checks no record of a question that is kept.
       await expect(
         saveVisitQuestionRoute(
           {
@@ -87,7 +88,7 @@ test.each(['addition', 'update'] as const)(
             }),
           }),
         ),
-      ).rejects.toThrow('source changed');
+      ).resolves.toMatchObject({ questions: [{ identity: { id: row.id } }] });
       expect(await f.records.list('visit_question')).toEqual([row]);
     } finally {
       f.close();

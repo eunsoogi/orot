@@ -1,6 +1,7 @@
 import {
   ACCESSIBLE,
   getGenericPassword,
+  resetGenericPassword,
   setGenericPassword,
 } from 'react-native-keychain';
 import {
@@ -9,6 +10,7 @@ import {
 } from '@orot/domain';
 import type { DailyReminderEntry } from './dailyReminderDelivery';
 import type { SavedDailyReminderEntry } from './dailyReminderDestination';
+import { isDailyReminderCardId } from './dailyReminderCard';
 
 const service = 'com.orot.mobile.daily-reminder-intent.v1';
 
@@ -42,7 +44,7 @@ export const dailyReminderIntentStore = {
       typeof value.active !== 'boolean' ||
       entry?.kind !== 'daily_report' ||
       typeof entry.entryKey !== 'string' ||
-      !/^daily-reminder:\d+(\.\d+)?$/.test(entry.entryKey) ||
+      !isDailyReminderCardId(entry.entryKey) ||
       typeof entry.deliveredAt !== 'string' ||
       !Number.isFinite(Date.parse(entry.deliveredAt)) ||
       entry.deliveryTimeZone !== 'unknown'
@@ -78,3 +80,7 @@ export const dailyReminderIntentStore = {
     if (!result) throw new Error('Unable to save reminder intent');
   },
 };
+
+/** Removes the opened report's date and conversation after every record is deleted. */
+export const forgetDailyReminderIntent = () =>
+  resetGenericPassword({ service });

@@ -22,6 +22,7 @@ test('new screens, hooks and native observers cannot clear a settled presentatio
     [screen, "RN.AppState['addEventListener']('change', reset)"],
     [screen, 'subscribeToAppStateChanges(() => closeMenu())'],
     [screen, 'import {subscribeToAppStateChanges as watch} from "./appForeground"; watch(reset)'],
+    [screen, 'subscribeToMemoryWarnings(() => setItems([]))'],
     [screen, 'useAppForegroundTransitions(reload, reset)'],
     [screen, 'const phase = useSyncExternalStore(subscribeToAppStateChanges, snapshot)'],
     [screen, 'const locked = useSyncExternalStore(witness.subscribeToLoss, snapshot)'],

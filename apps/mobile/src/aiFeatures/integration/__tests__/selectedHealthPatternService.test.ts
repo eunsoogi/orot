@@ -62,7 +62,7 @@ test('retired selection and revoked evidence both prevent dispatch', async () =>
       signal: after.signal,
       isCurrent: after.isCurrent,
     }),
-  ).resolves.toEqual({ status: 'cancelled' });
+  ).resolves.toEqual({ status: 'failed', kind: 'stale_evidence' });
   expect(after.reads).toHaveBeenCalledTimes(1);
   expect(after.generate).not.toHaveBeenCalled();
 });

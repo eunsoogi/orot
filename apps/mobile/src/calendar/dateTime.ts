@@ -1,11 +1,9 @@
 import { formatDate, formatDateTime, formatTime, t } from '../i18n';
 import type { CalendarEvent } from './types';
+import { deviceTimeZone } from '../i18n/civilTime';
 
 function calendarTimeZone(event: CalendarEvent): string {
-  return (
-    event.calendarEventSnapshot.timeZoneIdentifier ??
-    Intl.DateTimeFormat().resolvedOptions().timeZone
-  );
+  return event.calendarEventSnapshot.timeZoneIdentifier ?? deviceTimeZone();
 }
 function formatDateInZone(value: Date, timeZone: string): string {
   return formatDate(value, {

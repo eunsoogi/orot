@@ -30,6 +30,22 @@ function enrollmentDefinition(table: string) {
   );
 }
 
+const enrollmentScopes: readonly DeviceMemoryEnrollmentScope[] = [
+  'reply-preferences',
+  'authored-routine',
+  'authored-note',
+  'visit-questions-link',
+];
+
+/** Startup installs every scope's table and writes no row. No row means that the
+ * person never decided; each device owner says whether its switch then starts on. */
+export async function setupMemoryEnrollments(sql: SqlExecutor) {
+  for (const scope of enrollmentScopes)
+    await sql.execute(
+      `CREATE TABLE IF NOT EXISTS ${enrollmentDefinition(enrollmentTable(scope))}`,
+    );
+}
+
 export interface OrdinaryConversationMemoryEnrollment {
   readonly enabled: boolean;
   readonly generation: number;
@@ -59,7 +75,7 @@ export function matchesOrdinaryConversationMemoryEnrollment(
 }
 
 /** Reads within the caller's protected transaction, so generation can guard
- * the eventual note write in the same transaction. No row is an opt-out. */
+ * the eventual note write in the same transaction. No row never permits a write. */
 export async function readOrdinaryConversationMemoryEnrollment(
   sql: SqlExecutor,
   scope: DeviceMemoryEnrollmentScope = 'reply-preferences',
@@ -153,7 +169,7 @@ export function createOrdinaryConversationMemoryEnrollmentStore(
       return readOrdinaryConversationMemoryEnrollment(database, scope);
     },
     readForSettings() {
-      // Existing databases may legitimately lack this lazily created table.
+      // A database opened without startup setup may legitimately lack this table.
       return readExistingMemoryEnrollment(database, scope);
     },
     async replace(
@@ -180,7 +196,9 @@ export function createOrdinaryConversationMemoryEnrollmentStore(
         ) {
           return;
         }
-        if (deviceEpoch === current.deviceEpoch) {
+        // Turning a never-set switch off writes a row too. Without it, the
+        // backed-up database would say on another iPhone that nothing was set.
+        if (current.generation > 0 && deviceEpoch === current.deviceEpoch) {
           committed = current;
           return;
         }

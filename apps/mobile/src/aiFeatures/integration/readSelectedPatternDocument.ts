@@ -1,6 +1,7 @@
 import { captureIndependentReadRevision } from '../../storage/protectedReadRevision';
 import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import { readSavedPatternAttachment } from '../../storage/savedPatternAttachment';
+import { healthPatternAnswerParagraphs } from '../../routes/overview/healthPatternAnswerParagraphs';
 import { presentSavedHealthPattern } from '../../routes/overview/healthPatternResultPresentation';
 import { currentRecordingProtection } from '../../ragConversation/conversationRecordingPickerPage';
 import type { AiFeatureLocalData } from './localData';
@@ -66,12 +67,7 @@ export async function readSelectedPatternDocument(
       // This document is reopened by the source viewer, not sent as tool JSON.
       conversation: {
         question: visible.question,
-        answer: [
-          visible.period,
-          visible.statement,
-          visible.comparison,
-          visible.rule,
-        ].join('\n\n'),
+        answer: healthPatternAnswerParagraphs(visible).join('\n\n'),
       },
       sources: [],
       sourceStatus: 'unknown',

@@ -2,33 +2,32 @@ import { execFileSync } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isExcludedTool, isMacCheckTool } from './mac-check-exclusions.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 // Include whole trees: the runner builds a temporary Package.swift, reads
-// source fragments through Node helpers and resolves transitive ObjC headers.
-const roots = [
-  'apps/mobile/ios/',
-  'scripts/tests/',
-  'scripts/ci/',
-  '.github/actions/',
-  '.github/workflows/',
-];
+// source fragments through Node helpers and resolves transitive ObjC headers. Test-target sources stay
+// inputs because the runner names their folder. CI tools and actions join in isMacCheckTool.
+const roots = ['apps/mobile/ios/', 'scripts/tests/', '.github/workflows/'];
 const anchors = [
   'scripts/tests/native-swift-regressions-host.sh',
   'scripts/tests/host-file-protection-capability.swift',
   'scripts/tests/MedicationDoseCursorTests.swift',
   'apps/mobile/ios/OrotMobile/MedicationDoseCursor.swift',
   '.github/actions/ios-host-bootstrap/action.yml',
+  '.github/actions/ios-host-dependencies/action.yml',
   '.github/workflows/unit-test.yml',
   'scripts/ci/run-command.sh',
   '.nvmrc',
 ];
 
-/** Match whole native, test, CI, action and workflow trees plus Swift, manifest and toolchain files anywhere. */
+/** Match whole native, test, CI, action and workflow trees, except the reviewed tool exclusions, plus
+ * Swift, manifest and toolchain files anywhere. */
 export function isHostInput(path) {
   return (
     roots.some((root) => path.startsWith(root)) ||
+    isMacCheckTool(path) ||
     /(?:^|\/)(?:Package\.swift|Package\.resolved|\.swift-version|\.xcode-version|\.tool-versions|\.nvmrc|\.swiftformat|\.swiftpm\/.*|.*\.xcconfig|.*\.swift)$/.test(
       path,
     )
@@ -55,13 +54,29 @@ export function checkoutComplete(root = ROOT) {
   );
 }
 
+/** Return why a complete selection needs the host, or null when only excluded tools caused it. A CI tool
+ * change selects every check without looking at the other paths, so the remaining paths are selected
+ * again and keep their own reason. */
+function completeSelectionReason(selection, reselect) {
+  if (!reselect || selection.reason !== 'ci-tool-change') return selection.reason;
+  try {
+    const remaining = selection.paths.filter((path) => !isExcludedTool(path));
+    const rest = remaining.length ? reselect(remaining) : null;
+    return rest?.all ? rest.reason : null;
+  } catch {
+    return selection.reason;
+  }
+}
+
 /** Decide whether Swift host regressions may be skipped.
- * Honors OROT_FORCE_SWIFT_HOST as an immediate rollback switch, fails closed on selection.all or empty diffs,
- * and returns 'unchanged' only when every changed path falls outside host inputs and complete() passes.
+ * Honors OROT_FORCE_SWIFT_HOST as an immediate rollback switch and fails closed on empty diffs and on
+ * selection.all, except for excluded tools. Returns 'unchanged' only when every changed path falls
+ * outside host inputs and complete() passes.
  */
-export function hostReason(selection, force, complete = checkoutComplete) {
+export function hostReason(selection, force, complete = checkoutComplete, reselect = null) {
   if (force) return 'forced';
-  if (selection.all || !selection.paths.length) return selection.reason;
+  const required = selection.all ? completeSelectionReason(selection, reselect) : null;
+  if (required || !selection.paths.length) return required ?? selection.reason;
   if (selection.paths.some(isHostInput)) return 'host-input';
   try {
     if (complete()) return 'unchanged';
@@ -76,9 +91,9 @@ export function hostReason(selection, force, complete = checkoutComplete) {
  */
 export async function resolveHostDecision(
   selection,
-  { force = false, complete = checkoutComplete, checkRecovery = null } = {},
+  { force = false, complete = checkoutComplete, checkRecovery = null, reselect = null } = {},
 ) {
-  const reason = hostReason(selection, force, complete);
+  const reason = hostReason(selection, force, complete, reselect);
   if (reason !== 'unchanged') return { run: true, reason };
   if (!checkRecovery) return { run: false, reason: 'unchanged' };
   try {

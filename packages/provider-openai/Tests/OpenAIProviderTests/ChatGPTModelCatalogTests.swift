@@ -22,6 +22,7 @@ final class ChatGPTModelCatalogTests: XCTestCase {
         let requests = await transport.recordedRequests(path: "/v1/models")
         XCTAssertEqual(requests.count, 1)
         XCTAssertEqual(requests.first?.value(forHTTPHeaderField: "Authorization"), "Bearer fixture-access-token")
+        XCTAssertEqual(requests.first?.timeoutInterval, 60)
     }
 
     func testCatalogRejectsIdentityMismatchAndMissingPlanScope() async throws {

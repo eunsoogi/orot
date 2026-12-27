@@ -14,6 +14,8 @@ import { appSpacing } from '../layout/appSpacing';
 interface RootTabActionsProps<Name extends string> {
   readonly controller: NavigationController<Name>;
   readonly disabled: boolean;
+  /** Blocked for a moment only, so the tabs must not flash as unavailable. */
+  readonly paused?: boolean;
   readonly hideSettings?: boolean;
   readonly rootTabs: NavigationRootTabs;
 }
@@ -22,6 +24,7 @@ interface RootTabActionsProps<Name extends string> {
 export function RootTabActions<Name extends string>({
   controller,
   disabled,
+  paused = false,
   rootTabs,
   hideSettings = false,
 }: RootTabActionsProps<Name>) {
@@ -37,6 +40,7 @@ export function RootTabActions<Name extends string>({
             key={item.id}
             accessibilityLabel={item.accessibilityLabel}
             disabled={disabled}
+            muted={disabled && !paused}
             item={item}
             onPress={() => {
               if (
@@ -60,12 +64,14 @@ function RootTabAction({
   item,
   accessibilityLabel,
   disabled,
+  muted,
   onPress,
   selected,
 }: {
   readonly item: (typeof rootTabItems)[number];
   readonly accessibilityLabel: string;
   readonly disabled: boolean;
+  readonly muted: boolean;
   readonly onPress: () => void;
   readonly selected: boolean;
 }) {
@@ -109,7 +115,7 @@ function RootTabAction({
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={styles.tab}
+      style={[styles.tab, muted && styles.muted]}
       testID={item.testID}
     >
       <Animated.Text
@@ -136,6 +142,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: appSpacing.tight,
     position: 'relative',
   },
+  // The softer tab colours fall below 3:1 at the 0.55 of the darker Back glyph.
+  muted: { opacity: 0.75 },
   // Keep the fallback glyph scale independent from the tab's touch target.
   symbol: {
     fontSize: COMPACT_APP_SYMBOL_POINT_SIZE,

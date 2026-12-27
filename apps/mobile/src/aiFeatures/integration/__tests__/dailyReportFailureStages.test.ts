@@ -10,6 +10,7 @@ import {
 } from '../testSupport/dailyReportFailureStageFixtures';
 
 jest.mock('../../../providers/diagnostics', () => ({
+  ...jest.requireActual('../../../providers/diagnostics'),
   providerDiagnostic: jest.fn(),
   reportProviderException: jest.fn(),
 }));
@@ -86,13 +87,13 @@ test('reports a provider failure without forwarding exception text', async () =>
     });
     expect(providerDiagnostic).toHaveBeenCalledWith(
       'daily_report',
-      'provider_error',
+      'provider_wait',
       'started',
     );
     expect(providerDiagnostic).toHaveBeenCalledWith(
       'daily_report',
-      'provider_error',
-      'failed',
+      'workflow',
+      'provider_unavailable',
     );
     expect(generate).toHaveBeenCalledTimes(1);
     expect(

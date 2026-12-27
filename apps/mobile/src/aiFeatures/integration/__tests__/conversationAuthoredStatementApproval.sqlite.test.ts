@@ -1,6 +1,7 @@
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { createManualHistoryRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
+import { confirmAuthoredMemoryTerminal } from '../../../storage/conversationAuthoredMemoryTerminal';
 import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
 import { conversationAuthoredMemoryAction } from '../conversationAuthoredMemoryAction';
 import type { AiFeatureLocalData } from '../localData';
@@ -43,33 +44,44 @@ test.each([
         const boundary = conversationAuthoredMemoryAction({
           data: {
             saveConversationHistory: save,
+            confirmAuthoredMemoryTerminal: (
+              input: Parameters<typeof confirmAuthoredMemoryTerminal>[1],
+              signal: AbortSignal,
+            ) => confirmAuthoredMemoryTerminal(f.database, input, signal),
           } as unknown as AiFeatureLocalData,
           observer: {
             inputOrigin: 'composer',
             retentionSession: { id: 'session', version: 4 },
             retentionRequestId: 'request',
-            expectedConversationModel: {
-              providerId: 'apple',
-              modelId: 'synthetic',
-              isCurrent: () => true,
-            },
             confirmHistorySave,
           },
           question,
+          terminal: {
+            runId: 'approval-run',
+            owner: {
+              providerId: 'synthetic-tools',
+              modelId: 'synthetic',
+              current: () => true,
+              recheck: async () => true,
+              watch: () => () => {},
+            },
+          },
         });
         const [tool] = boundary.actions;
         const proposal = { statement: expectedStatement };
         const signal = new AbortController().signal;
         const operation = {
           operationRunId: 'approval-run',
-          operationKey: 'approval-key',
+          operationKey: 'tool-1',
         };
         expect(tool?.parseInput(proposal)).toEqual(proposal);
         expect(await tool?.authorize(proposal, signal, operation)).toBe(true);
-        await tool?.execute({
-          input: proposal,
-          signal,
-          ...operation,
+        const run = { input: proposal, signal, ...operation };
+        await tool?.execute(run);
+        await boundary.confirmTerminal?.({
+          ...run,
+          toolId: tool!.id,
+          toolVersion: tool!.version,
         });
         expect(confirmHistorySave).toHaveBeenCalledWith(
           expectedStatement,

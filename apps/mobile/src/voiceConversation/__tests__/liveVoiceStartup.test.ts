@@ -1,6 +1,7 @@
 import { createRealtimeSettingsPermission } from '../createRealtimeSettingsPermission';
 import { createRealtimeVoiceSession } from '../realtimeVoiceSession';
 import type { NativeRealtimeVoice } from '../nativeRealtimeVoice';
+import { realtimeVoiceControls } from '../testSupport/realtimeVoiceSessionFixture';
 import {
   liveModel,
   type Preferences,
@@ -38,11 +39,7 @@ function fixture() {
   };
   const credentials = jest.fn(async () => configured);
   const native: NativeRealtimeVoice = {
-    open: jest.fn(async () => {}),
-    stop: jest.fn(async () => {}),
-    pause: jest.fn(async () => {}),
-    resume: jest.fn(async () => {}),
-    interrupt: jest.fn(async () => {}),
+    ...realtimeVoiceControls(),
     onState: jest.fn(() => () => {}),
     onTranscript: jest.fn(() => () => {}),
     onInterrupted: jest.fn(() => () => {}),

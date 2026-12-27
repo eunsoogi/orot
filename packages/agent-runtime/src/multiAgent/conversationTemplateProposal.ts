@@ -28,6 +28,33 @@ const guidance =
 const visitFollowupGuidance =
   ' The active conversation has a current Visit Questions template. If the current user asks to add or refine a question for that visit, choose visit-questions-followup even if they omit the appointment. For a request explicitly about a different appointment or asking for the next eligible appointment, use visit-questions instead. This is only a presentation hint. Asking to regenerate or rewrite these visit questions is also a refinement of that template. A plain question asking for an answer, an unrelated rewrite of ordinary chat, or a request to see a saved result remains ordinary.';
 
+/** The opening has its own fields, before the choice. The same words in the routing
+ * instructions, or fields after the choice, made a small model call a plain template request
+ * urgent. The description only says what to write; what may not be shown is decided by the
+ * independent review. Both fields are always asked for, because a small model leaves out what
+ * it may leave out. The app uses the opening only for an ordinary, not-urgent turn. */
+const openingFields = {
+  opening: {
+    type: 'string',
+    description:
+      'One short polite Korean sentence that names the topic and offers to look into it together, such as "산책 이야기를 함께 살펴볼게요." for a walk.',
+  },
+  openingLayout: {
+    type: 'string',
+    enum: ['plain', 'card'],
+    description: 'plain, or card only if a separate panel is useful.',
+  },
+} as const;
+
+/** One sentence was asked for. A model can put a remark about the topic, also a health
+ * statement, before its offer to look into it. Only the last sentence goes on, so the
+ * reviewer judges exactly the one sentence that the app can show. */
+const lastSentence = (text: string) =>
+  text
+    .trim()
+    .split(/(?<=[.!?…。！？]["'”’)]*)\s*(?=\p{L})/u)
+    .at(-1)!;
+
 function parse(
   response: LanguageModelResponse,
   eligibleIntents: readonly ConversationTemplateProposal[],
@@ -37,8 +64,12 @@ function parse(
   if (
     response.finishReason !== 'tool_calls' ||
     response.toolCalls.length !== 1 ||
-    !call?.id.trim() ||
-    call.name !== toolName
+    typeof call?.id !== 'string' ||
+    !call.id.trim() ||
+    call.name !== toolName ||
+    !call.arguments ||
+    typeof call.arguments !== 'object' ||
+    Array.isArray(call.arguments)
   )
     return;
   const matched = eligibleIntents.find((intent) => intent === call.arguments.intent);
@@ -74,7 +105,7 @@ function parse(
 /** One exact independently authorized request, with no sources or prior turn contents.
  * The resulting enum is advice to the app, never tool execution authority.
  */
-export async function generateConversationTemplateProposal(input: {
+type TemplateInput = {
   provider: LanguageModelProvider;
   execution: MultiAgentExecutionIdentity;
   consent: ExecutionConsentPort;
@@ -84,7 +115,29 @@ export async function generateConversationTemplateProposal(input: {
   /** Already admitted canonical IDs from this live route; never raw data or arbitrary proposal targets. */
   healthPatternPlanIds?: readonly string[];
   healthPatternWeeks?: 2 | 4 | 8;
-}) {
+};
+
+export async function generateConversationTemplateProposal(input: TemplateInput) {
+  return (await generatePrelude(input, false))?.intent;
+}
+
+export type ConversationTemplatePrelude = Readonly<{
+  intent: ConversationTemplateProposal;
+  /** The model called this turn urgent, so no opening of any kind may come first. */
+  urgent?: true;
+  unreviewedOpening?: Readonly<{ text: string; layout: 'plain' | 'card' }>;
+}>;
+
+/** The app binds an exact live owner; callModel authorizes the selected recipient. */
+export async function generateConversationTemplatePrelude(input: TemplateInput, combined = true) {
+  if (!input.provider.capabilities.toolCalling || input.signal.aborted) return;
+  return generatePrelude(input, combined);
+}
+
+async function generatePrelude(
+  input: TemplateInput,
+  combined: boolean,
+): Promise<ConversationTemplatePrelude | undefined> {
   const patternChoices: HealthPatternProposal[] = [];
   const ownedIds = input.healthPatternPlanIds;
   if (
@@ -126,13 +179,14 @@ export async function generateConversationTemplateProposal(input: {
           inputSchema: {
             type: 'object',
             properties: {
+              ...(combined && openingFields),
               intent: { type: 'string', enum: eligibleIntents },
               urgency: { type: 'string', enum: [...urgencies] },
               ...(patternChoices.length && {
                 weeks: { type: 'string', enum: ['current', '2', '4', '8'] },
               }),
             },
-            required: ['intent', 'urgency'],
+            required: [...(combined ? Object.keys(openingFields) : []), 'intent', 'urgency'],
             additionalProperties: false,
           },
         },
@@ -143,6 +197,33 @@ export async function generateConversationTemplateProposal(input: {
     input.consent,
     input.signal,
   );
-  if (value.status === 'response' && !input.signal.aborted)
-    return parse(value.response, eligibleIntents, input.healthPatternWeeks);
+  if (value.status !== 'response' || input.signal.aborted) return;
+  const response = value.response;
+  const [call] = response.toolCalls;
+  const choose = (reply: LanguageModelResponse): ConversationTemplatePrelude | undefined => {
+    const intent = parse(reply, eligibleIntents, input.healthPatternWeeks);
+    if (!intent) return;
+    return call?.arguments.urgency === 'urgent' ? { intent, urgent: true } : { intent };
+  };
+  if (
+    !combined ||
+    !call?.arguments ||
+    typeof call.arguments !== 'object' ||
+    Array.isArray(call.arguments) ||
+    (!Object.prototype.hasOwnProperty.call(call.arguments, 'opening') &&
+      !Object.prototype.hasOwnProperty.call(call.arguments, 'openingLayout'))
+  )
+    return choose(response);
+  const { opening, openingLayout, ...args } = call.arguments;
+  if (response.toolCalls.length !== 1) return;
+  const chosen = choose({ ...response, toolCalls: [{ ...call, arguments: args }] });
+  if (chosen?.intent !== 'ordinary' || chosen.urgent) return chosen;
+  const text = typeof opening === 'string' && opening.length <= 240 ? lastSentence(opening) : '';
+  // The layout is only a presentation hint. A missing or unknown one is plain.
+  return text
+    ? {
+        ...chosen,
+        unreviewedOpening: { text, layout: openingLayout === 'card' ? 'card' : 'plain' },
+      }
+    : chosen;
 }

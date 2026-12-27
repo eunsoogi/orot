@@ -4,7 +4,13 @@ import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 
 export type PatternRecords =
-  'weight' | 'pressure' | 'weekdays' | 'daily' | 'dense';
+  | 'weight'
+  | 'pressure'
+  | 'sleep'
+  | 'weekday-sleep'
+  | 'weekdays'
+  | 'daily'
+  | 'dense';
 export async function seedDensePatternObservations(
   repository: ReturnType<typeof createRecordRepository>,
   now: Date,
@@ -12,6 +18,8 @@ export async function seedDensePatternObservations(
   records: PatternRecords,
 ) {
   const dense = records === 'dense';
+  const sleepOnly = records === 'sleep' || records === 'weekday-sleep';
+  const weekdaySleep = records === 'weekdays' || records === 'weekday-sleep';
   const measured = dense ? 56 : 12;
   for (let day = 1; day <= measured; day++) {
     const sample = new Date(now);
@@ -23,7 +31,7 @@ export async function seedDensePatternObservations(
       ['systolic', 'blood pressure systolic', 'mmHg', dense ? 100 + day : 120],
       ['diastolic', 'blood pressure diastolic', 'mmHg', dense ? 60 + day : 75],
     ] as const) {
-      if (records === 'weight' && kind !== 'weight') continue;
+      if (sleepOnly || (records === 'weight' && kind !== 'weight')) continue;
       const point = healthObservation(kind + '-' + day, concept, at);
       await repository.put('health_observation', {
         ...point,
@@ -47,8 +55,7 @@ export async function seedDensePatternObservations(
     bedtime.setHours(22, 0, 0, 0);
     // The sparse profile contains only Tuesday–Thursday wake dates. The
     // daily control differs only by including the other nights.
-    if (records === 'weekdays' && ![2, 3, 4].includes(sample.getDay()))
-      continue;
+    if (weekdaySleep && ![2, 3, 4].includes(sample.getDay())) continue;
     const hours = !dense
       ? 7
       : sample.getDay() === 0 || sample.getDay() === 6

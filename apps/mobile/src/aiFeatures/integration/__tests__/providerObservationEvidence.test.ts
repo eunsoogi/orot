@@ -1,3 +1,4 @@
+import { materialValues } from '../materialValues';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import {
@@ -121,11 +122,13 @@ test('typed provider serialization preserves statistics equal to numeric local i
   const registry = new LocalEvidenceReferenceRegistry();
   registry.registerSensitiveIdentifier('85');
   const projected = JSON.parse(
-    providerJsonContent(registry, {
-      mean: 85,
-      sampleCount: 85,
-      description: 'identifier 85',
-    }),
+    materialValues(
+      providerJsonContent(registry, {
+        mean: 85,
+        sampleCount: 85,
+        description: 'identifier 85',
+      }),
+    ),
   );
   expect(projected.mean).toBe(85);
   expect(projected.sampleCount).toBe(85);

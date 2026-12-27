@@ -74,6 +74,7 @@ final class ProviderSelectionUITests: OrotFailFastTestCase {
         defer { app.terminate() }
         reset(app)
         tap(app, "provider-selection-sign-out-start")
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "provider-selection-screen"), in: app))
         // The real catalog keeps sign-out inside expanded account management; open it before starting the original lifecycle assertions.
         FormUITestConditions.reveal(node(app, "chatgpt-account-details"), in: app, scroll: node(app, "provider-selection-screen"))
         tap(app, "chatgpt-account-details")
@@ -144,7 +145,7 @@ final class ProviderSelectionUITests: OrotFailFastTestCase {
         // Characterize the actual reopened screen: the ID lookup must retain the same unique
         // elements and accessibility content, and must not mistake a label for a testID.
         for id in ["provider-selection-screen", "provider-selection-current", "chatgpt-account-details"] {
-            XCTAssertTrue(UITestConditions.exists(node(app, id)))
+            XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, id), in: app))
             let matches = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", id))
             XCTAssertEqual(matches.count, 1, "The reopened provider screen must expose one element for \(id)")
             XCTAssertEqual(try node(app, id).snapshot().identifier, id)
@@ -186,7 +187,7 @@ final class ProviderSelectionUITests: OrotFailFastTestCase {
 
     @MainActor
     private func summary(_ app: XCUIApplication, _ text: String) {
-        value(app, "provider-selection-probe-summary", text)
+        UITestConditions.value(node(app, "provider-selection-probe-summary"), equals: text, rejectingLabelPrefix: "authSessionCancellation=failed")
     }
 
     @MainActor

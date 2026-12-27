@@ -29,7 +29,9 @@ export async function readPreparedVisitToolSource(input: {
   const confirm = async () =>
     current() && (await confirmNative()) === true && current();
   if (!(await confirm())) return;
-  const secure = await import('../storage/secureDatabase');
+  // Loaded on first use, in the same way as the possibility reader.
+  const secure =
+    require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
   if (!(await confirm())) return;
   const database = await secure.openLocalAgentMemoryDatabase();
   const ownsDatabase = () => secure.isCurrentLocalAgentMemoryDatabase(database);
@@ -81,13 +83,14 @@ export async function readPreparedVisitToolSource(input: {
         registry: boundRegistry,
         readHealthContext: data.readHealthContext,
         data,
+        currentEvidenceOnly: true,
       }),
   });
   if (!prepared || !ownerCurrent() || !(await confirm())) return;
   const discovery = await data.conversationArtifactDiscovery(registry);
   if (!ownerCurrent() || !(await confirm())) return;
   const turnId = capability.turnId;
-  const detail = await discovery.read(turnId, signal);
+  const detail = await discovery.readForModel(turnId, signal);
   if (
     !detail ||
     detail.metadata.id !== turnId ||
@@ -98,7 +101,11 @@ export async function readPreparedVisitToolSource(input: {
   return {
     prepared,
     detail,
-    discovery: { read: discovery.read },
+    discovery: {
+      read: discovery.read,
+      readForModel: discovery.readForModel,
+      openSaved: discovery.openSaved,
+    },
     current: ownerCurrent,
   };
 }

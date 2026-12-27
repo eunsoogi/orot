@@ -1,7 +1,6 @@
 import { waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createLiveCommonHealthPort } from '../createLiveCommonHealthPort';
-import { liveConfirmedInputs } from '../liveRegisteredReadBoundary';
 import type { LiveCommonConversationPort } from '../liveCommonConversationRun';
 import { fixture } from '../testSupport/liveResponsesProtectedFixture';
 import { witness } from '../testSupport/fakeLiveCommonNative';
@@ -106,9 +105,6 @@ test.each([
       delegationId: 'owned-delegation',
       responseId: 'completed-response',
     };
-    const inputs = liveConfirmedInputs(owner, () => current);
-    const onDenial = jest.fn();
-    inputs.confirm(controller.signal)!(owner);
     const call = {
       ...owner,
       challengeId: 'challenge',
@@ -135,7 +131,6 @@ test.each([
     try {
       const port = createLiveCommonHealthPort({
         native,
-        registeredReads: { inputs, onDenial },
         registration,
         settings: {
           kind: 'active',
@@ -195,13 +190,6 @@ test.each([
         expect(turn.blockedRead?.()).toBe(
           reason === 'allowed' ? undefined : reason,
         );
-        if (['missing', 'revoked', 'insufficient'].includes(reason)) {
-          expect(onDenial).toHaveBeenCalledTimes(1);
-          expect(onDenial).toHaveBeenCalledWith(
-            inputs.resolve(owner)!.id,
-            reason,
-          );
-        } else expect(onDenial).not.toHaveBeenCalled();
         if (mode === 'other-revocation')
           expect(mockReceipt).not.toHaveBeenCalled();
         if (mode === 'allowed' || v5) {

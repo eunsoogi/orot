@@ -1,3 +1,5 @@
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+
 export const MANUAL_HISTORY_KINDS = [
   'diagnosis_history',
   'procedure',
@@ -86,6 +88,7 @@ export interface HistoryMemoryDetailProps {
   readonly admitCorrection?: ManualHistorySelectedCorrectionAdmission;
   readonly onDeleted: () => void;
   readonly isReadCurrent?: () => boolean;
+  readonly readOwnership?: NavigationRouteOwnership;
   readonly blocked?: boolean;
   readonly openRepository?: () => Promise<ManualHistoryScreenRepository>;
 }

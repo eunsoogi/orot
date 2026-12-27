@@ -40,6 +40,7 @@ export function namespacedStorage(
     listRemovedSourceIds: () => storage.listRemovedSourceIds(),
     listInvalidatedSourceIds: () => storage.listInvalidatedSourceIds(),
     listQuarantineRevision: storage.listQuarantineRevision?.bind(storage),
+    listStoredIds: storage.listStoredIds?.bind(storage),
     markSourceRemoved: (sourceId, kinds) => storage.markSourceRemoved(sourceId, kinds),
     beginBatch: () => storage.beginBatch(),
     ...(storage.commitSourceCascade && {

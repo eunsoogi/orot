@@ -18,7 +18,9 @@ export interface SelectedPlanPageBridge {
   retireSelectedEncounterPage(token: string): Promise<unknown>;
   completeSelectedEncounterPage(
     token: string,
-  ): Promise<string | import('@orot/model-runtime').ToolCall | null>;
+  ): Promise<
+    string | import('@orot/model-runtime').ToolCall | { cut: true } | null
+  >;
 }
 
 /** Discover only the dedicated transport. Native preparation remains
@@ -93,7 +95,9 @@ export function selectedPlanPageNativeOwner(
                   ? null
                   : typeof text === 'string'
                     ? { text }
-                    : { text: '', call: text },
+                    : 'cut' in text
+                      ? { text: '', cut: true as const }
+                      : { text: '', call: text },
               ),
           };
         },

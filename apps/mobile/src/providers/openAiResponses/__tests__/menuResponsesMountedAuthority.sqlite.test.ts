@@ -1,103 +1,24 @@
 import '../../../../test-support/mocks/deviceKeychain';
 import { deferred } from '../../../../test-support/deferred';
-import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
 import { readMeal } from '@orot/storage';
-import {
-  captureMealMenuModel,
-  mealMenuClassificationModelStore,
-} from '../../../diet/mealMenuClassificationModel';
 import { runMealMenuRecognition } from '../../../diet/mealMenuRecognition';
-import { checkMealMenuRecognition } from '../../../diet/mealMenuRecognitionGate';
 import {
   dayPhotoScope,
   localMealMenuRecognitionConsent,
 } from '../../../diet/mealMenuRecognitionConsent';
-import {
-  lookupFixture,
-  lookupNow,
-  sha256,
-} from '../../../diet/testSupport/mealMenuRecognitionTestSupport';
+import { lookupNow } from '../../../diet/testSupport/mealMenuRecognitionTestSupport';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
 import {
-  deliverPacket,
-  observeBridge,
-} from '../../apiKey/testSupport/httpStreamBridge';
-const selection = {
-  providerId: 'openai-api-responses',
-  modelId: 'gpt-6.2-sol',
-};
-const target = { ...selection, recipient: 'OpenAI API' };
-const voiceRecord = 'com.orot.mobile.voice-settings.v1';
-const old = {
-  mode: 'local',
-  model: 'apple-system-speech',
-  apiKey: 'synthetic-key',
-  credentialEpoch: '1'.repeat(64),
-};
-const cache = voiceRecord + '.meal-menu-model-catalog.v1';
-const fingerprint = mockNativeModulePerTest('OrotConsentFingerprint');
-const read = jest.mocked(getGenericPassword);
-const write = jest.mocked(setGenericPassword);
-let mockReceipts: Awaited<ReturnType<typeof lookupFixture>>['receipts'];
-jest.mock('../../../storage/inferenceConsentStorage', () => ({
-  inferenceConsentReceipts: {
-    has: (digest: string) => mockReceipts.has(digest),
-    save: (digest: string, current: () => boolean) =>
-      mockReceipts.save(digest, current),
-  },
-}));
-async function mount(connected: boolean) {
-  const bridge = observeBridge();
-  fingerprint({ sha256 });
-  const fixture = await lookupFixture();
-  mockReceipts = fixture.receipts;
-  const values = new Map<string, { username: string; password: string }>([
-    [
-      cache,
-      {
-        username: 'voice-model-catalog-display',
-        password: JSON.stringify({
-          version: 1,
-          epoch: old.credentialEpoch,
-          ids: [selection.modelId, 'gpt-live-1.1'],
-        }),
-      },
-    ],
-  ]);
-  if (connected)
-    values.set(voiceRecord, {
-      username: 'voice-settings',
-      password: JSON.stringify(old),
-    });
-  read.mockImplementation(
-    async ({ service } = {}) => (values.get(service ?? '') as never) || false,
-  );
-  write.mockImplementation(async (username, password, { service } = {}) => {
-    values.set(service ?? '', { username, password });
-    return {} as never;
-  });
-  await mealMenuClassificationModelStore.save(selection);
-  await fixture.addMeal('a');
-  const model = captureMealMenuModel();
-  const consent = localMealMenuRecognitionConsent();
-  return {
-    fixture,
-    bridge,
-    model,
-    consent,
-    check: () =>
-      checkMealMenuRecognition({
-        resolveSelected: model.resolveSelected,
-        trigger: 'manual',
-        setting: fixture.setting,
-        consent,
-      }),
-  };
-}
+  answerResponsesPhoto,
+  keychainRead as read,
+  keychainWrite as write,
+  menuResponsesRecord as old,
+  menuResponsesTarget as target,
+  mountMenuResponses,
+} from '../testSupport/mountedMenuResponses';
 
 test('stale display catalog plus saved model cannot offer inference when the key is withheld', async () => {
-  const { fixture, bridge, check } = await mount(false);
+  const { fixture, bridge, check } = await mountMenuResponses(false);
   try {
     expect(await check()).toEqual({ status: 'unavailable' });
     expect(bridge.start).not.toHaveBeenCalled();
@@ -108,7 +29,8 @@ test('stale display catalog plus saved model cannot offer inference when the key
 });
 
 test('Day grant is not a Menu grant; an exact selected Menu keeps a pending key rotation away from native start', async () => {
-  const { fixture, bridge, model, consent, check } = await mount(true);
+  const { fixture, bridge, model, consent, check } =
+    await mountMenuResponses(true);
   const releaseCredential = deferred();
   const releaseWriter = deferred();
   const keyEntered = deferred();
@@ -179,7 +101,8 @@ test('Day grant is not a Menu grant; an exact selected Menu keeps a pending key 
 });
 
 test('the exact Menu grant permits just one native start and then one local result', async () => {
-  const { fixture, bridge, model, consent, check } = await mount(true);
+  const { fixture, bridge, model, consent, check } =
+    await mountMenuResponses(true);
   let pending: ReturnType<typeof runMealMenuRecognition> | undefined;
   const controller = new AbortController();
   try {
@@ -208,33 +131,7 @@ test('the exact Menu grant permits just one native start and then one local resu
     expect(bridge.start.mock.calls[0]?.[1]).toBe(
       'https://api.openai.com/v1/responses',
     );
-    deliverPacket(id, { type: 'open' });
-    const line = (value: unknown) => 'data: ' + JSON.stringify(value);
-    deliverPacket(id, {
-      type: 'lines',
-      lines: [
-        line({ type: 'response.created', response: { id: 'resp_synthetic' } }),
-        '',
-        line({
-          type: 'response.completed',
-          response: {
-            id: 'resp_synthetic',
-            model: selection.modelId,
-            status: 'completed',
-            output: [
-              {
-                type: 'message',
-                status: 'completed',
-                role: 'assistant',
-                content: [{ type: 'output_text', text: '된장국' }],
-              },
-            ],
-          },
-        }),
-        '',
-      ],
-    });
-    deliverPacket(id, { type: 'end' });
+    answerResponsesPhoto(id, '된장국');
     await expect(pending).resolves.toMatchObject({
       status: 'finished',
       outcomes: [{ mealId: 'a', status: 'found', added: 1 }],

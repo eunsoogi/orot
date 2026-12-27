@@ -9,6 +9,7 @@ import { t } from '../../i18n';
 import { navigationText } from '../../i18n/navigation';
 import { openBundledNutritionReference } from '../../nutritionReference/openBundledNutritionReference';
 import { changeUnit } from '../testSupport/mealFoodUnitTestSupport';
+import { expectNutritionRows } from '../testSupport/nutritionRows';
 import {
   cases,
   item,
@@ -88,11 +89,7 @@ test.each(cases)(
       expect(form().getByText('당류 (g)')).toBeVisible();
       expect(form().getByText('열량 (kcal)')).toBeVisible();
       expect(form().getByText('나트륨 (mg)')).toBeVisible();
-      if (largeType)
-        expect(form().getByTestId('diet-food-snapshot-macro-strip')).toHaveProp(
-          'horizontal',
-          true,
-        );
+      if (largeType) expectNutritionRows('diet-food-snapshot-macro', true);
       await measurePortion(geometry);
       expect(dock()).toHaveProp('layoutMode', side);
       expect(dock().props.actions).toEqual([

@@ -70,7 +70,7 @@ export function beginDirectPhotoPresentation(
   publish(photo);
   return {
     complete() {
-      if (signal.aborted) return;
+      // The answer is stored. A Send that ended meanwhile keeps its picture too.
       saved = true;
       publish({ ...photo, pending: false });
     },

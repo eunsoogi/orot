@@ -1,3 +1,4 @@
+import { readableMaterialText } from '../../../aiFeatures/integration/materialValues';
 import { hasUnsupportedDateOrValue } from '../questionFacts';
 import { preparedContext } from '../testSupport/workflowFixtures';
 
@@ -50,3 +51,15 @@ test.each([
     );
   },
 );
+
+test.each([
+  ['stored', content],
+  ['app', readableMaterialText(content)],
+])('reads the counts of doses by their %s names', (_, text) => {
+  const cited = [{ ...source, content: text }];
+  for (const count of ['13회', '2회'])
+    expect(hasUnsupportedDateOrValue(`${count}를 확인할까요?`, cited)).toBe(
+      false,
+    );
+  expect(hasUnsupportedDateOrValue('14회를 확인할까요?', cited)).toBe(true);
+});

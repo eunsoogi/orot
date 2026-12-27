@@ -5,7 +5,7 @@ import { installNativeModule } from '../../../../test-support/installNativeModul
 
 /** Overview evidence binds a synthetic SHA-256 receipt to a live generation.
  * Keep the generation callback lazy so a test may retire it mid-read. */
-export function installOverviewMetricBridges(generation: () => string) {
+export function installOverviewMetricBridges(generation: () => string | null) {
   const restoreExecution = installNativeModule('ConversationExecutionModule', {
     addListener: jest.fn(),
     removeListeners: jest.fn(),

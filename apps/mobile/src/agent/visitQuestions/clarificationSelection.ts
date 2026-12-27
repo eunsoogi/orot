@@ -1,15 +1,10 @@
 import { visitQuestionSchemaForSelection } from './taskPrompt';
-import { validateVisitQuestionTaskResult } from './taskValidation';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import {
   clarificationKeys,
   clarificationQuestions,
 } from './clarificationQuestions';
-import { reportVisitQuestionValidation } from './validationDiagnostics';
-import {
-  clarificationQuestionsForContext,
-  validateQuestionDecisionRelevance,
-} from './questionDecisionRelevance';
+import { clarificationQuestionsForContext } from './questionDecisionRelevance';
 import { asQuestionObject } from './questionShape';
 import type { VisitQuestionResponderInput } from './taskContract';
 
@@ -118,19 +113,4 @@ export function externalVisitSelectionResultSchema(
   input: VisitQuestionResponderInput,
 ) {
   return visitQuestionSchemaForSelection(visitClarificationSchema(input, true));
-}
-
-export function validateVisitClarificationResult(
-  value: JsonValue,
-  input: VisitQuestionResponderInput,
-) {
-  const result = validateQuestionDecisionRelevance(
-    validateVisitQuestionTaskResult(
-      expandVisitClarificationSelection(value, input),
-      input,
-    ),
-    input,
-  );
-  reportVisitQuestionValidation(result, input.evidence);
-  return result;
 }

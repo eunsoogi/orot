@@ -16,8 +16,8 @@ import { navigationPageOverflowAction } from './navigationPageOverflowAction';
 import {
   fittedPageRailRun,
   splitMeasuredPageActions,
-  splitPageActions,
 } from './navigationPageActionLayout';
+import { splitPageActions, withMoreAction } from './navigationPinnedAction';
 import { useNavigationContentFrame } from './navigationContentFrame';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
 /** One page-owned group shares the navigation overlay's measured clearance. */
@@ -114,7 +114,7 @@ export function NavigationPageActionDock({
         )
       : { visible: [], overflow: actions }
     : splitPageActions(actions, isRail ? capacity : bottomCapacity);
-  const { visible, overflow } = split;
+  const { overflow } = split;
   const invoke = (id: string) => {
     const now = current.current;
     const action = now.actions.find(item => item.id === id);
@@ -164,7 +164,7 @@ export function NavigationPageActionDock({
     );
   };
   const more = navigationPageOverflowAction(showOverflow);
-  const shown = overflow.length ? [...visible, more] : visible;
+  const shown = withMoreAction(split, more);
   const describe = (action: NavigationRouteAction) =>
     pageActionDescriptor(action, disabled);
   const descriptors = shown.map(describe);

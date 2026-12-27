@@ -28,6 +28,7 @@ import {
   conversationTemplateAdapters,
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 
 jest.mock('../openDailyReportDatabase');
 
@@ -97,7 +98,7 @@ test.each(
         });
         if (daily) {
           final++;
-          return complete('{"indexes":[0]}');
+          return complete('{"type":"result","value":{"indexes":[0]}}');
         }
         if (tools?.some(tool => tool.name === 'local-health-context'))
           return {
@@ -114,7 +115,7 @@ test.each(
         return complete(opening++ % 2 ? 'ALLOW' : '기록을 확인할게요.');
       },
     );
-    const consent = { authorize: jest.fn(async () => 'authorized' as const) };
+    const consent = dailyTestConsent();
     const feature = await createMountedShortcutRoundTrip(async database => {
       const repository = createRecordRepository(database);
       const at =

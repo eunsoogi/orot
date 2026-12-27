@@ -1,8 +1,5 @@
 import type { HealthPatternPlan } from './healthPatternCatalog';
-import {
-  maximumSelectedWorkoutMembers,
-  type PatternWorkoutDay,
-} from './healthPatternWorkoutAggregate';
+import type { PatternWorkoutDay } from './healthPatternWorkoutAggregate';
 import {
   weekdayWeekendAvailability,
   weekdayWeekendMetric,
@@ -23,12 +20,10 @@ export function selectedWeekdayWeekendWorkoutMetric(plan: HealthPatternPlan) {
 export function workoutWeekdayWeekendAvailability(
   days: ReadonlyMap<string, PatternWorkoutDay>,
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
 ) {
   const eligible = [...days].filter(([, day]) => day.sessions > 0);
-  if (
-    eligible.reduce((sum, [, day]) => sum + day.sessions, 0) >
-    maximumSelectedWorkoutMembers
-  )
+  if (eligible.reduce((sum, [, day]) => sum + day.sessions, 0) > memberLimit)
     return [];
   const dates = eligible.map(([date]) => date);
   return workoutMetrics.flatMap(metric =>

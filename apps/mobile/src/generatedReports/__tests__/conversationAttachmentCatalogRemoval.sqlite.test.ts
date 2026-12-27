@@ -5,85 +5,16 @@ import {
   rmSync,
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import type { ConversationSubmittedInput } from '../../ragConversation/conversationSubmittedInput';
 import {
   date,
   setup,
 } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { listGeneratedReports, listRecentMaterial } from '../catalog';
 import { prepareConversationCatalogRemoval } from '../conversationCatalogExclusions';
+import { saveAttachmentPossibility } from '../testSupport/attachmentPossibility';
 
 const exclusivePhotoId = '11111111-1111-4111-8111-111111111111';
 const importedDocumentId = '22222222-2222-4222-8222-222222222222';
-const syntheticHash: `sha256:${string}` = `sha256:${'a'.repeat(64)}`;
-
-function ocrInput(
-  requestId: string,
-  sourceId: string,
-  question = 'Synthetic attachment question',
-): ConversationSubmittedInput {
-  return {
-    schemaVersion: 1,
-    inputRevision: 1,
-    sessionId: 'selected',
-    requestId,
-    question,
-    ocr: {
-      providerId: 'synthetic-provider',
-      modelId: 'synthetic-model',
-      recipient: 'synthetic-recipient',
-      remoteProcessing: false,
-      consentScope: {
-        purpose: 'conversation',
-        policyVersion: '1',
-        dataCategories: ['document_ocr'],
-      },
-      source: { id: sourceId, contentHash: syntheticHash },
-      deletionGeneration: 1,
-      sections: [
-        {
-          id: 'sec-1',
-          text: 'Synthetic OCR text',
-          startOffset: 0,
-          endOffset: 18,
-          pageNumber: 1,
-        },
-      ],
-    },
-  };
-}
-
-async function saveAttachmentPossibility(
-  f: Awaited<ReturnType<typeof setup>>,
-  id: string,
-  sourceId: string,
-  question = 'Synthetic attachment question',
-) {
-  const submittedInput = ocrInput(id, sourceId, question);
-  await f.storage.startRequest({
-    id,
-    sessionId: 'selected',
-    sessionVersion: 0,
-    question,
-    createdAt: date,
-    submittedInput,
-  });
-  await f.storage.append({
-    id,
-    sessionId: 'selected',
-    createdAt: date,
-    question,
-    answer: 'Synthetic attachment-backed answer',
-    providerId: 'synthetic-provider',
-    modelId: 'synthetic-model',
-    status: 'complete',
-    entryIntent: 'possibilities',
-    submittedInput,
-    sources: [],
-    citations: [],
-  });
-}
-
 test('deletes an attachment-backed possibility report, queues exclusive photo cleanup, and stays gone after reopen', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'orot-attachment-removal-'));
   const path = join(directory, 'records.sqlite');

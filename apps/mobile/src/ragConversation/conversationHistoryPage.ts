@@ -28,6 +28,8 @@ export type ConversationInitialPageAdmission = {
 export type ConversationHistoryReaderOwner = {
   durableId: string;
   cursor?: ConversationHistoryCursor;
+  /** Place in the joined reading. The cursor above stays unset meanwhile. */
+  joinedCursor?: import('../storage/conversationJoinedTimeline').JoinedTimelineCursor;
   initialized: boolean;
   exhausted: boolean;
   nextId: number;
@@ -35,6 +37,8 @@ export type ConversationHistoryReaderOwner = {
   initialAdmission?: ConversationInitialPageAdmission;
   readonly canonicalInitial?: boolean;
   controller?: AbortController;
+  /** Ends the watch over the shown earlier conversations. */
+  watch?: AbortController;
   flight?: Promise<void>;
 };
 

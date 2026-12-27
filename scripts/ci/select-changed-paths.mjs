@@ -1,7 +1,6 @@
 import { resolveHostDecision } from './swift-host-selection.mjs';
 import { checkMainHostRecovery } from './swift-host-recovery.mjs';
 import { appendFileSync, readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -10,11 +9,10 @@ import {
   loadPolicies,
   selectEverything,
 } from './changed-paths-core.mjs';
+import { recordedDiff } from './change-record.mjs';
 import { selectChecksForPaths } from './changed-paths-select.mjs';
 import { writeSelectionOutputs, writeSelectionReport } from './ios-e2e-selection-report.mjs';
 import { iosValidationTierForEvent } from './ios-validation-tier.mjs';
-
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 function validSha(value) {
   return typeof value === 'string' && /^[a-f0-9]{40,64}$/i.test(value) && !/^0+$/.test(value);
@@ -43,19 +41,7 @@ export function parseNameStatusOutput(output) {
   return paths;
 }
 
-function gitDiff(args) {
-  const result = spawnSync(
-    'git',
-    ['diff', '--name-status', '--find-renames', '--no-ext-diff', '-z', ...args],
-    { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
-  );
-  if (result.error || result.status !== 0) {
-    throw new Error('git diff could not resolve the event comparison');
-  }
-  return result.stdout;
-}
-
-export function resolveChangedPaths(eventName, payload, runDiff = gitDiff) {
+export function resolveChangedPaths(eventName, payload, runDiff = recordedDiff) {
   // Full inventory triggers and known metadata edits bypass diffs; unknown comparisons select every check.
   if (eventName === 'workflow_dispatch') {
     return { complete: true, forceAll: true, paths: [], reason: 'manual-full-inventory-selection' };
@@ -124,7 +110,7 @@ export function resolveChangedPaths(eventName, payload, runDiff = gitDiff) {
 export function selectChecksForEvent(
   eventName,
   payload,
-  runDiff = gitDiff,
+  runDiff = recordedDiff,
   policies = null,
   ref = process.env.GITHUB_REF ?? '',
   candidatePrNumber = '',
@@ -164,7 +150,7 @@ async function main() {
   const selection = selectChecksForEvent(
     eventName,
     payload,
-    gitDiff,
+    recordedDiff,
     null,
     process.env.GITHUB_REF ?? '',
     process.env.OROT_IOS_CANDIDATE_PR_NUMBER ?? '',
@@ -196,7 +182,11 @@ async function main() {
       process.env.GITHUB_ACTIONS === 'true' || process.env.SWIFT_HOST_RECOVERY_CHECK === 'true'
         ? () => checkMainHostRecovery({ env: process.env })
         : null;
-    const decision = await resolveHostDecision(selection, { force, checkRecovery });
+    const decision = await resolveHostDecision(selection, {
+      force,
+      checkRecovery,
+      reselect: selectChecksForPaths,
+    });
     const details = decision.recovery?.failedRunId
       ? ` failed_run=${decision.recovery.failedRunId} failed_sha=${decision.recovery.failedSha}`
       : '';

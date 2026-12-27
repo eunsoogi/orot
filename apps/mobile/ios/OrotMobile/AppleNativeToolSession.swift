@@ -146,28 +146,36 @@ import Foundation
             }
             try Task.checkCancellation()
             var finalText: String?
+            // The acknowledgement of a required call is no reply. Every other text must be complete.
+            let replyText = { (text: String, content: GeneratedContent) in
+                try required ? text : AppleFoundationModelsCodec.completeText(text, of: content)
+            }
+            let countBefore = AppleFoundationModelsCodec.outputTokens(session)
             do {
                 if let snapshot {
+                    var last: GeneratedContent?, latest = ""
                     if let schema {
                         for try await value in session.streamResponse(to: prompt, schema: schema, options: options) {
-                            let text = value.rawContent.jsonString
-                            finalText = text
-                            if !required, generation.permitsSnapshot(), !snapshot(text) {
+                            (last, latest) = (value.rawContent, value.rawContent.jsonString)
+                            if !required, generation.permitsSnapshot(), !snapshot(latest) {
                                 throw CancellationError()
                             }
                         }
                     } else {
                         for try await value in session.streamResponse(to: prompt, options: options) {
-                            finalText = value.content
-                            if generation.permitsSnapshot(), !snapshot(value.content) {
+                            (last, latest) = (value.rawContent, value.content)
+                            if generation.permitsSnapshot(), !snapshot(latest) {
                                 throw CancellationError()
                             }
                         }
                     }
+                    finalText = try last.map { try replyText(latest, $0) }
                 } else if let schema {
-                    finalText = try await session.respond(to: prompt, schema: schema, options: options).content.jsonString
+                    let content = try await session.respond(to: prompt, schema: schema, options: options).content
+                    finalText = try replyText(content.jsonString, content)
                 } else {
-                    finalText = try await session.respond(to: prompt, options: options).content
+                    let reply = try await session.respond(to: prompt, options: options)
+                    finalText = try replyText(reply.content, reply.rawContent)
                 }
             } catch let failure as LanguageModelSession.ToolCallError where failure.underlyingError is AppleNativeToolGeneration.ResultDelivered {
                 // Legacy SDKs wrap errors thrown by Tool.call. Unwrap only our private exit.
@@ -178,10 +186,9 @@ import Foundation
             }
             guard let finalText else { throw AppleNativeToolGeneration.failure("Native generation ended without a response.") }
             AppleNativeToolTrace.record("sdk_generation_completed", generation: generation, bytes: finalText.utf8.count)
-            if schema != nil {
-                return try AppleFoundationModelsCodec.normalize(finalText, ["mode": "structured"], requestId: generation.requestId)
-            }
-            return ["text": finalText, "toolCalls": [], "finishReason": "complete"]
+            let reply = try schema == nil ? ["text": finalText, "toolCalls": [], "finishReason": "complete"]
+                : AppleFoundationModelsCodec.normalize(finalText, ["mode": "structured"], requestId: generation.requestId)
+            return AppleFoundationModelsCodec.counted(reply, from: countBefore, to: AppleFoundationModelsCodec.outputTokens(session))
         }
     }
 #endif

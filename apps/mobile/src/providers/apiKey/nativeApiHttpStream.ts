@@ -14,7 +14,6 @@ interface NativeHttpEventStreamModule {
     url: string,
     headers: Readonly<Record<string, string>>,
     body: string,
-    watchedAnswer: boolean,
   ): void;
   cancel(id: string): void;
 }
@@ -65,13 +64,8 @@ export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
     signal?.addEventListener('abort', abort, { once: true });
     try {
       if (signal?.aborted) throw new ApiConnectionError('cancelled');
-      native.start(
-        id,
-        request.url,
-        request.headers,
-        request.body,
-        options?.watchedAnswer === true,
-      );
+      native.start(id, request.url, request.headers, request.body);
+      options?.onTransportDispatch?.();
       while (!signal?.aborted) {
         const packet = packets.shift();
         if (!packet) {
@@ -85,7 +79,6 @@ export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
         stopped =
           packet.type === 'end' ||
           packet.type === 'failure' ||
-          packet.type === 'stalled' ||
           packet.type === 'httpError';
         yield packet;
         if (stopped) return;

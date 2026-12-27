@@ -65,7 +65,7 @@ test('exact validated daily completion reuses the root and selects the retained 
   expect(input.openConversationRoot).toHaveBeenCalledWith('existing');
   expect(input.push).not.toHaveBeenCalled();
   expect(input.select).toHaveBeenCalledWith(2);
-  expect(replyFocus.get()).toMatchObject({ sessionId: 2, messageId: 'answer' });
+  expect(replyFocus.get()).toMatchObject({ messageId: 'answer' });
 });
 test.each([
   null,

@@ -13,6 +13,9 @@ export type NavigationBackgroundOperationKind = 'common-observation-import';
 export interface NavigationLeaveState {
   // Explicitly denies leaving when the screen's existing behavior disallows it.
   readonly canLeave?: boolean;
+  // The denial only lasts while the screen reads its own state after opening.
+  // Leaving stays denied, but the buttons keep their look instead of flashing.
+  readonly leavePending?: boolean;
   readonly hasUnsavedChanges: boolean;
   readonly isRecording: boolean;
   // Set only when the route's existing exit cleanup interrupts this operation.

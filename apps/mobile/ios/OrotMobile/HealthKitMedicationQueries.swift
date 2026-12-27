@@ -73,6 +73,8 @@ public extension HealthKitModule {
 struct HealthKitDoseScope {
     let predicate: NSPredicate?
     let cursor: MedicationDoseCursor?
+    /// An empty medication domain has no valid HealthKit dose query.
+    let isEmpty: Bool
 
     /// Called only after a valid medication scope fails to decode its inner anchor.
     func anchorRejectionCode(feature: String) -> String {
@@ -99,11 +101,11 @@ extension HealthKitModule {
                                  completion: @escaping (Result<HealthKitDoseScope, Error>) -> Void)
     {
         guard feature == "medications" else {
-            completion(.success(HealthKitDoseScope(predicate: predicate, cursor: nil)))
+            completion(.success(HealthKitDoseScope(predicate: predicate, cursor: nil, isEmpty: false)))
             return
         }
         guard #available(iOS 26.0, *) else {
-            completion(.success(HealthKitDoseScope(predicate: NSPredicate(value: false), cursor: nil)))
+            completion(.success(HealthKitDoseScope(predicate: nil, cursor: nil, isEmpty: true)))
             return
         }
         let previous: MedicationDoseCursor
@@ -158,10 +160,13 @@ extension HealthKitModule {
                     return identifier
                 })
                 // Empty never becomes an unrestricted query or a claim about permission.
-                let scope = identifiers.isEmpty ? NSPredicate(value: false) :
-                    HKQuery.predicateForMedicationDoseEvent(medicationConceptIdentifiers: identifiers)
+                guard !identifiers.isEmpty else {
+                    completion(.success(HealthKitDoseScope(predicate: nil, cursor: state, isEmpty: true)))
+                    return
+                }
+                let scope = HKQuery.predicateForMedicationDoseEvent(medicationConceptIdentifiers: identifiers)
                 let combined = predicate.map { NSCompoundPredicate(andPredicateWithSubpredicates: [$0, scope]) } ?? scope
-                completion(.success(HealthKitDoseScope(predicate: combined, cursor: state)))
+                completion(.success(HealthKitDoseScope(predicate: combined, cursor: state, isEmpty: false)))
             } catch {
                 finished = true
                 completion(.failure(error))

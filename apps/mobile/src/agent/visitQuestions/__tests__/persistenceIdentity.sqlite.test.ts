@@ -74,12 +74,18 @@ test('preserves identities across duplicate save, reorder, edit and reopen', asy
     ).toEqual([]);
     const reordered = await saveReviewedVisitQuestions({
       ...base,
+      now: '2026-10-08T04:00:00.000Z',
       questions: [
         reviewed(second, a.questions[1]!),
         reviewed(first, a.questions[0]!),
       ],
       expectedSavedQuestions: snapshot(a.questions),
     });
+    // A move writes the new place only, not even a new save time.
+    expect(await records.list('visit_question')).toEqual([
+      { ...a.questions[0]!, position: 2 },
+      { ...a.questions[1]!, position: 1 },
+    ]);
     const edited = await saveReviewedVisitQuestions({
       ...base,
       questions: [
@@ -207,14 +213,18 @@ test('rejects stale, duplicate and foreign identities without changing either vi
       }),
     ).rejects.toThrow();
     await records.put('appointment', appointment);
-    await expect(
-      saveReviewedVisitQuestions({
+    // With its only question refused, the save leaves the stored list alone.
+    expect(
+      await saveReviewedVisitQuestions({
         ...base,
-        questions: [valid],
+        questions: [{ ...first, identity: { id: 'new-id' } }],
         expectedSavedQuestions: baseline,
         revalidateEvidence: async () => false,
       }),
-    ).rejects.toThrow();
+    ).toMatchObject({
+      questions: [],
+      refused: [{ id: 'new-id', reason: 'evidence_changed' }],
+    });
     expect(await unchanged()).toEqual(expected);
     await opened.database.execute(
       "CREATE TRIGGER fail_question_b BEFORE UPDATE ON visit_questions WHEN NEW.id = 'question-b' BEGIN SELECT RAISE(ABORT, 'injected failure'); END",

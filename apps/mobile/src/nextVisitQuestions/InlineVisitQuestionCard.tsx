@@ -3,6 +3,9 @@ import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
 import { DOCUMENT_CAVEAT_CODE, documentCaveatText } from './documentCaveat';
+import { EvidenceCaveats } from './EvidenceCaveats';
+import { inlineReviewChanges } from './inlineReviewChanges';
+import { inlineReviewNotes } from './inlineReviewNotes';
 import {
   inlineReviewMove,
   inlineReviewRemove,
@@ -18,6 +21,9 @@ import type {
   NextVisitEvidenceReference,
   NextVisitQuestionsTheme,
 } from './types';
+import { reviewProblems } from './questionProblems';
+import { SaveHint } from './SaveHint';
+import { storedSaveNotice } from './visitSaveNotice';
 import { usePreparedQuestionRemovalConfirmation } from './usePreparedQuestionRemovalConfirmation';
 import { VisitQuestionCandidateCard } from './VisitQuestionCandidateCard';
 import { VisitQuestionTemplate } from './VisitQuestionTemplate';
@@ -34,6 +40,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   saveMessage,
   restorationNotice,
   restorationWarning,
+  answerText,
 }: {
   readonly state: InlineVisitReview<T>;
   readonly onChange: (state: InlineVisitReview<T>) => void;
@@ -46,6 +53,9 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   readonly saveMessage?: string | null;
   readonly restorationNotice?: string;
   readonly restorationWarning?: boolean;
+  /** Answer text shown directly above the card. A photo or meal notice that it
+   * already holds is not drawn a second time. */
+  readonly answerText?: string;
   readonly presentation?: 'overview-widget';
 }) {
   const pending = useRef<string | null>(null);
@@ -53,15 +63,32 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
     controlsDisabled || isSaving ? null : state,
   );
   const selection = inlineReviewSelection(state);
-  const selectedCount = state.items.filter(item => item.selected).length;
+  const problems = reviewProblems(state.items);
+  const { changed, count } = inlineReviewChanges(state);
+  const { lastSave } = state;
+  // A save that changes nothing is offered only to write the missing memory.
+  const canSave =
+    Boolean(selection) && (changed || lastSave === 'memory_pending');
   const disabled = isSaving || controlsDisabled;
   // New candidates speak for their own generation; saved rows only when alone.
   const candidates = state.items.filter(item => item.origin === 'candidate');
   const documentCaveat = documentCaveatText(
     (candidates.length ? candidates : state.items).map(item => item.question),
   );
+  const notes = inlineReviewNotes(state);
+  // The line of the running or failed save replaces the one of the save before.
+  const message =
+    saveMessage ??
+    (lastSave && !isSaving ? storedSaveNotice(lastSave) : undefined);
+  const succeeded = !saveMessage && lastSave === 'saved';
   const submit = async () => {
-    if (!selection || disabled || pending.current === state.ownerKey) return;
+    if (
+      !selection ||
+      !canSave ||
+      disabled ||
+      pending.current === state.ownerKey
+    )
+      return;
     const ownerKey = state.ownerKey;
     pending.current = ownerKey;
     try {
@@ -88,6 +115,8 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
             key={id}
             question={item.question}
             selected={item.selected}
+            saved={item.origin === 'saved'}
+            problems={problems.lines[index]}
             index={index}
             count={state.items.length}
             disabled={disabled}
@@ -113,6 +142,11 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           {documentCaveat}
         </AppText>
       ) : null}
+      <EvidenceCaveats
+        caveats={notes.caveats}
+        notices={notes.localNotices.filter(line => !answerText?.includes(line))}
+        theme={theme}
+      />
       {restorationNotice ? (
         <AppText
           testID="inline-visit-restoration-notice"
@@ -126,28 +160,32 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           {restorationNotice}
         </AppText>
       ) : null}
-      {saveMessage ? (
+      {message ? (
         <AppText
-          accessibilityRole="alert"
-          style={{ color: theme.colors.danger }}
+          testID="inline-visit-save-message"
+          accessibilityRole={succeeded ? 'text' : 'alert'}
+          style={{
+            color: succeeded ? theme.colors.textMuted : theme.colors.danger,
+          }}
         >
-          {saveMessage}
+          {message}
         </AppText>
       ) : null}
+      <SaveHint shown={problems.blocked} theme={theme} />
       <AppButton
         title={
           isSaving
             ? t('visitQuestions.inline.actions.saving')
-            : !selection
+            : !selection || !count
               ? t('visitQuestions.inline.actions.save')
               : t('visitQuestions.inline.actions.saveCount', {
-                  count: selectedCount,
+                  count,
                 })
         }
         variant="primary"
         style={{ backgroundColor: theme.colors.accent }}
         titleStyle={{ color: theme.colors.onAccent }}
-        disabled={!selection || disabled}
+        disabled={!canSave || disabled}
         busy={isSaving}
         onPress={() => {
           // Async confirmation and save publish their own state; keep press synchronous.

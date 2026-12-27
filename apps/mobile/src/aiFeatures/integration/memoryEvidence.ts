@@ -1,3 +1,4 @@
+import { oncePerSentence } from '../../memory/noteSubject';
 import { isProviderVisibleMemory } from '../../memory/providerVisibleMemory';
 import { isAgentMemoryProvenance } from '@orot/agent-memory';
 import type {
@@ -83,14 +84,13 @@ export async function buildMemoryEvidence(input: {
   let excludedCount = 0;
   const items: EvidenceItem[] = [];
   const chunks: EvidenceChunk[] = [];
-  for (const record of input.records) {
+  for (const record of oncePerSentence(input.records, ({ meta, text }) => ({
+    memoryKey: meta?.memoryKey,
+    text,
+  }))) {
     const metadata = validMetadata(record.meta);
-    // Ordinary local Memory is visible/editable but never admitted to model evidence.
-    if (
-      metadata &&
-      !isProviderVisibleMemory(metadata.provenance, record.meta?.memoryKey)
-    )
-      continue;
+    // Nothing says what a row with a malformed key is.
+    if (metadata && !isProviderVisibleMemory(record.meta?.memoryKey)) continue;
     if (!metadata || !record.id.trim() || !record.text.trim()) {
       excludedCount += 1;
       continue;

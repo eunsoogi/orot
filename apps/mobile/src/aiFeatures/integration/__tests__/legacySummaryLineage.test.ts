@@ -154,7 +154,14 @@ test('a legacy summary cannot send deleted uncited input through discovery', asy
         ['legacy'],
       ),
     ).toEqual(before);
-    expect(await reopened.read('complete')).toBeNull();
+    // The upgraded trigger keeps the saved text, closed to every model read.
+    expect(await reopened.read('complete')).not.toBeNull();
+    expect(await discovery.read('complete')).toBeNull();
+    expect(
+      (await discovery.search({ query: '', limit: 10 })).items.map(
+        item => item.id,
+      ),
+    ).not.toContain('complete');
     await createSymptomSummaryStorage(connection.database).list();
     expect(
       await connection.database.execute(

@@ -1,7 +1,8 @@
 import UIKit
 
-/// Uses the same native window-owned page capsule as route actions. The
-/// date sheet controls presentation and validation, not rail centering.
+/// Uses the same native window-owned page capsule as route actions on a side rail
+/// and the shared row of top buttons elsewhere. The date sheet controls
+/// presentation and validation, not where the buttons are.
 final class DateSelectionSheetActionHost: UIView {
     private typealias Placement = DateSelectionSheetActionPlacement
     private static let overflowID = "page:overflow"
@@ -10,6 +11,8 @@ final class DateSelectionSheetActionHost: UIView {
     private static let controlSize = NavigationRootGlassBar.exteriorWidth
     private let keyboard = NavigationDockedKeyboard()
     private let actions = NavigationGlassSurfaceView(frame: .zero)
+    /// Cancel and Done over the content, for every window without a rail of its own.
+    private let topActions: FloatingTopActionRow
     private let descriptors: [[String: Any]]
     private let menuDescriptor: [String: Any]
     private let ownsFullWindow: Bool
@@ -22,7 +25,8 @@ final class DateSelectionSheetActionHost: UIView {
 
     init(
         copy: DateSelectionSheetCopy,
-        body: [UIView],
+        scroll: UIScrollView,
+        notice: UIView?,
         calendar: DateSelectionCalendarView,
         rail: DateSelectionSheetRail?,
         ownsFullWindow: Bool,
@@ -42,11 +46,17 @@ final class DateSelectionSheetActionHost: UIView {
             Self.action(id: "cancel", label: copy.cancel, symbol: "xmark", primary: false),
             Self.action(id: "done", label: copy.done, symbol: "checkmark", primary: true),
         ]
+        topActions = FloatingTopActionRow(actions: descriptors.map { action in
+            .init(id: action["id"] as? String ?? "", label: action["label"] as? String ?? "",
+                  symbol: action["systemImageName"] as? String ?? "", testID: action["testID"] as? String ?? "",
+                  primary: action["primary"] as? Bool ?? false)
+        }) { id in Self.perform(id, cancel: cancel, done: done) }
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         accessibilityIdentifier = "date-selection-native-sheet"
         // No top or rail target is exposed before its same-window layout fits.
         actions.isHidden = true
+        topActions.isHidden = true
         if ownsFullWindow {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(navigationGeometryChanged(_:)),
@@ -57,17 +67,21 @@ final class DateSelectionSheetActionHost: UIView {
         actions.isPageDock = true
         actions.translatesAutoresizingMaskIntoConstraints = false
         actions.onAction = { event in
-            switch (event as NSDictionary?)?["id"] as? String {
-            case "page:date-selection-cancel": cancel()
-            case "page:date-selection-done": done()
-            default: break
-            }
+            Self.perform((event as NSDictionary?)?["id"] as? String, cancel: cancel, done: done)
         }
         actions.actions = descriptors as NSArray
+        scroll.addSubview(calendar)
         chrome = DateSelectionSheetChromeLayout(
-            host: self, body: body, calendar: calendar, actions: actions,
-            controlSize: Self.controlSize, grabber: Self.grabberClearance,
+            host: self, scroll: scroll, notice: notice, calendar: calendar, grabber: Self.grabberClearance,
         )
+        topActions.translatesAutoresizingMaskIntoConstraints = false
+        for view in [actions, topActions] {
+            addSubview(view)
+            NSLayoutConstraint.activate([
+                view.leftAnchor.constraint(equalTo: leftAnchor), view.rightAnchor.constraint(equalTo: rightAnchor),
+                view.topAnchor.constraint(equalTo: topAnchor), view.bottomAnchor.constraint(equalTo: bottomAnchor),
+            ])
+        }
         calendar.onHeaderMetricsChanged = { [weak self] in self?.setNeedsLayout() }
     }
 
@@ -80,6 +94,14 @@ final class DateSelectionSheetActionHost: UIView {
     @objc private func navigationGeometryChanged(_ notification: Notification) {
         guard let window, (notification.object as? UIView)?.window === window else { return }
         setNeedsLayout()
+    }
+
+    private static func perform(_ id: String?, cancel: () -> Void, done: () -> Void) {
+        switch id {
+        case "page:date-selection-cancel": cancel()
+        case "page:date-selection-done": done()
+        default: break
+        }
     }
 
     private static func action(id: String, label: String, symbol: String, primary: Bool) -> [String: Any] {
@@ -116,6 +138,7 @@ final class DateSelectionSheetActionHost: UIView {
         {
             menuOwnership.retire()
             actions.isHidden = true
+            topActions.isHidden = true
             return
         }
         if next?.capacity != placement?.capacity ||
@@ -124,7 +147,7 @@ final class DateSelectionSheetActionHost: UIView {
             updateActions(for: next?.capacity, in: window)
         }
         if let next {
-            actions.isHidden = false
+            exchange(topActions, for: actions)
             guard next != placement else { return }
             placement = next
             chrome.showRail(next)
@@ -138,7 +161,27 @@ final class DateSelectionSheetActionHost: UIView {
             if actions.layoutMode != "bottom" {
                 actions.layoutMode = "bottom"
             }
-            actions.isHidden = !chrome.showCompact(in: safeAreaLayoutGuide.layoutFrame)
+            exchange(actions, for: topActions)
+            chrome.showTop(
+                safe: safeAreaLayoutGuide.layoutFrame, line: FloatingTopActionGeometry.line(in: self),
+                actions: topActions.buttons.count,
+            )
+            // The line follows the text size, which does not change the bounds of the row.
+            topActions.setNeedsLayout()
+        }
+    }
+
+    /// Shows one of the two places of Cancel and Done. VoiceOver stays on the same action.
+    private func exchange(_ old: UIView, for new: UIView) {
+        guard new.isHidden || !old.isHidden else { return }
+        let focused = UIAccessibility.focusedElement(using: nil) as? UIButton
+        let id = focused?.isDescendant(of: self) == true && !old.isHidden ? focused?.accessibilityIdentifier : nil
+        old.isHidden = true
+        new.isHidden = false
+        guard let id else { return }
+        let buttons = new === topActions ? topActions.buttons : Array(actions.contextualButtons.values)
+        if let same = buttons.first(where: { $0.accessibilityIdentifier == id }), same !== focused {
+            UIAccessibility.post(notification: .layoutChanged, argument: same)
         }
     }
 

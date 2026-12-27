@@ -14,7 +14,7 @@ import {
 } from './metricSelection';
 import {
   choices,
-  grip,
+  dragSurface,
   grid,
   layout,
   measureRenderedMarker,
@@ -138,10 +138,10 @@ test.each([
           return read(key);
         });
     }
-    await act(async () => grip().props.onResponderGrant(start));
-    await act(async () => grip().props.onResponderMove(destination));
+    await act(async () => dragSurface().begin(start));
+    await act(async () => dragSurface().change(destination));
     expect(screen.getByTestId(markerId).props.accessibilityLabel).toBe('3 / 3');
-    const drop = () => grip().props.onResponderRelease(destination);
+    const drop = () => dragSurface().end(destination);
     if (mode === 'batched refocus while saving') {
       await act(async () => drop());
       expect(write).not.toHaveBeenCalled();
@@ -163,8 +163,8 @@ test.each([
       }).toEqual({ markerSurvived: false, order: baseline, writes: 0 });
       if (mode === 'blur without refocus')
         await act(async () => route.deliver(true));
-      await act(async () => grip().props.onResponderGrant(start));
-      await act(async () => grip().props.onResponderMove(destination));
+      await act(async () => dragSurface().begin(start));
+      await act(async () => dragSurface().change(destination));
     }
     await act(async () => {
       drop();

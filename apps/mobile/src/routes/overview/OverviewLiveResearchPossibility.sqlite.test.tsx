@@ -43,10 +43,9 @@ const researchSource = 'synthetic-research-source';
 
 /** The whole App's live At a Glance Possibility card for a report built on
  * an earlier answer that cited a saved literature result, which itself
- * depends on a 2012 record. Storage removes such a report with the result
- * (research_artifact_*_descendants), and the result with its own sources.
- * An unrelated HealthKit deletion keeps the card without loading, error or
- * body read; deleting the result's source retracts the report. */
+ * depends on a 2012 record. A HealthKit deletion keeps the card without
+ * loading, error or body read, also when it deletes the result's own source:
+ * that only closes the result and the report to new use. */
 test.each(['unrelated record', 'research result source'] as const)(
   'live Possibility citing a research result follows a HealthKit deletion: %s',
   async deleted => {
@@ -119,17 +118,13 @@ test.each(['unrelated record', 'research result source'] as const)(
           ),
         );
       });
-      if (deleted === 'research result source') {
-        // Storage removed the result, the earlier answer and the report.
-        expect(await data.storage.read(earlierAnswerId)).toBeNull();
-        expect(await data.storage.read(reportId)).toBeNull();
-        await waitFor(() =>
-          expect(within(overview).queryByText(answer.observations)).toBeNull(),
-        );
-        expect(read.mock.calls.length).toBeGreaterThan(before);
-        return;
+      // Without the result's source, no model or tool reads the report or the
+      // earlier answer any more.
+      for (const id of [earlierAnswerId, reportId]) {
+        const reusable = await data.storage.read(id);
+        if (deleted === 'unrelated record') expect(reusable).not.toBeNull();
+        else expect(reusable).toBeNull();
       }
-      expect(await data.storage.read(reportId)).not.toBeNull();
       expect(within(overview).getByText(answer.observations)).toBeVisible();
       expect(screen.queryByText(possibilityError)).toBeNull();
       expect({

@@ -9,6 +9,8 @@ extension LiveNativeToolRegistryHostRegression {
         precondition(LiveCommonToolCatalog.named("common-tools-v3")?.names == ["local-health-context"], "named v3 reads health only")
         precondition(LiveCommonToolCatalog.named("common-tools-v4") != .v3, "named v4 is not v3")
         precondition(LiveCommonToolCatalog.named("common-tools-v5")?.policy == "common-tools-v5", "named v5 keeps its policy")
+        precondition(LiveCommonToolCatalog.named("common-tools-v6")?.policy == "common-tools-v6", "named v6 keeps its policy")
+        precondition(LiveCommonToolCatalog.named("common-tools-v7") == nil, "an unknown version has no catalog")
 
         let tool = "local-personal-records"
         let item = ["evidenceId": "e1", "evidenceRevision": "v1", "content": "BP 120/80"]
@@ -108,9 +110,9 @@ extension LiveNativeToolRegistryHostRegression {
                 },
             )
         }
-        for version in ["v3", "v4", "v5"] {
+        for version in ["v3", "v4", "v5", "v6"] {
             precondition(resolve(version, marker(version))?.policy == "common-tools-" + version, "exact \(version) witness")
-            for other in ["v3", "v4", "v5"] where other != version {
+            for other in ["v3", "v4", "v5", "v6"] where other != version {
                 precondition(resolve(version, marker(other)) == nil, "\(version) refuses a \(other) scope")
             }
             var wrongGrant = marker(version)

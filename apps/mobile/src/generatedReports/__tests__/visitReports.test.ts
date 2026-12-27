@@ -77,7 +77,10 @@ test('generated question records reopen with exact source restoration, not visit
     await connection.database.execute(
       "DELETE FROM conversation_artifacts WHERE id='parent-turn'",
     );
-    expect(await reader.read(row, new AbortController().signal)).toBeNull();
+    // The deleted conversation leaves the saved questions as they were.
+    expect(await reader.read(row, new AbortController().signal)).toEqual(
+      detail,
+    );
   } finally {
     connection.close();
   }

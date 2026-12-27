@@ -159,6 +159,8 @@ test.each(buttons)(
         const observer = args[3];
         expect(observer?.expectedConversationModel).toMatchObject(choice);
         expect(observer?.retentionSession?.id).toBeDefined();
+        // A report button never opens the template routing of typed text.
+        expect(observer?.modelTemplateAdmission).toBeUndefined();
         const { rows } = await f.database.execute(
           "SELECT id FROM conversation_requests WHERE status = 'active'",
         );
@@ -219,11 +221,9 @@ test.each(buttons)(
       await expect(
         resolveSelectedAiProvider(undefined, undefined, 'conversation-text'),
       ).resolves.toEqual({ status: 'unavailable' });
+      // The saved choice alone cannot hold this selection for a warm send.
       expect(
-        captureNativeConversationSelectionWitness()?.(
-          choice.providerId,
-          'template',
-        ),
+        captureNativeConversationSelectionWitness()?.(choice.providerId),
       ).toBeNull();
       await fireEvent.press(screen.getByTestId(button));
       await waitFor(() => expect(send).toHaveBeenCalledTimes(1));

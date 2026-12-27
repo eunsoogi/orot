@@ -7,6 +7,7 @@ import {
 import { readDailyReportSnapshot } from '../../healthEvidence/healthContext/dailyReportSnapshot';
 import { dailyReportLocalEligibility } from './dailyReportLocalEligibility';
 import { dailyReportCoverageCounts } from './dailyReportCoverageCounts';
+import { deviceTimeZone } from '../../i18n/civilTime';
 
 /** Preparation reads local records only; it never resolves a provider or invokes AI. */
 export async function previewDailyReport(input: {
@@ -18,7 +19,7 @@ export async function previewDailyReport(input: {
 }) {
   const request = currentDailyReportContextRequest(
     input.now,
-    input.currentTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    input.currentTimeZone ?? deviceTimeZone(),
   );
   if (request.status !== 'ready') return { status: 'error' as const };
   const window = createDailyReportCalendarWindow(request.request);

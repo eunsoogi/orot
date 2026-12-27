@@ -2,6 +2,7 @@ import type { JsonObject } from '@orot/model-runtime';
 import type { MultiAgentWorkflowOptions } from './contracts';
 import {
   bindOwnedLiveConversationTools,
+  sameLiveDelegation,
   type LiveDelegation,
   type LiveToolBatch,
   type LiveToolCall,
@@ -12,6 +13,12 @@ import { initialState, validBudget, validIdentity } from './workflowSupport';
 import { createWorkflowRunControl } from './workflowRunControl';
 import { observeUntilAbort } from './operationObservation';
 import type { RuntimeContext } from './runtimeContext';
+import {
+  consumeStoredTarget,
+  issuedStoredTarget,
+  matchesStoredTarget,
+  type StoredTargetRequest,
+} from './ownedLiveStoredTarget';
 import type { WorkflowState } from './state';
 
 type FinalizedRequestIdentity = LiveDelegation & Readonly<{ socketEpoch: string; inputId: string }>;
@@ -22,10 +29,7 @@ type ExecutionOwner = LiveDelegation &
 
 function sameFinalizedRequest(first: FinalizedRequestIdentity, second: ExecutionOwner) {
   return (
-    first.callId === second.callId &&
-    first.sessionId === second.sessionId &&
-    first.delegationId === second.delegationId &&
-    first.responseId === second.responseId &&
+    sameLiveDelegation(first, second) &&
     first.socketEpoch === second.socketEpoch &&
     first.inputId === second.inputId
   );
@@ -80,7 +84,8 @@ export interface OwnedLiveGraphToolOptions<TResult> {
   readonly owner: ExecutionOwner;
   readonly signal: AbortSignal;
   /** Deltas and model tool arguments cannot stand in for a finalized user request. */
-  readonly utterance: { readonly kind: 'context-free'; current(): boolean } | FinalizedRequest;
+  readonly utterance:
+    { readonly kind: 'context-free'; current(): boolean } | FinalizedRequest | StoredTargetRequest;
   readonly current: () => boolean;
   /** App admission for exact registered read adapters with separate outbound consent. */
   readonly permitsExternalRead?: (
@@ -101,15 +106,15 @@ export interface OwnedLiveGraphToolOptions<TResult> {
 // receipt before that work; only graph admission consumes it.
 export function canPrepareLiveActions<TResult>(input: OwnedLiveGraphToolOptions<TResult>) {
   const { utterance, workflow } = input;
-  return (
-    utterance.kind === 'app-finalized' &&
-    finalizedRequests.has(utterance) &&
-    sameFinalizedRequest(utterance.owner, input.owner) &&
-    utterance.request === workflow.request &&
-    !input.signal.aborted &&
-    input.current() &&
-    utterance.current()
-  );
+  const issued =
+    utterance.kind === 'app-finalized'
+      ? finalizedRequests.has(utterance) &&
+        sameFinalizedRequest(utterance.owner, input.owner) &&
+        utterance.request === workflow.request
+      : utterance.kind === 'stored-target' &&
+        issuedStoredTarget(utterance, input.owner) &&
+        workflow.request === '';
+  return issued && !input.signal.aborted && input.current() && utterance.current();
 }
 
 /** One selected Live tool runs through the stock Conversation graph, then
@@ -117,17 +122,20 @@ export function canPrepareLiveActions<TResult>(input: OwnedLiveGraphToolOptions<
 export async function runOwnedLiveGraphTool<TResult>(input: OwnedLiveGraphToolOptions<TResult>) {
   const { workflow, utterance } = input;
   const finalized = utterance.kind === 'app-finalized';
+  const stored = utterance.kind === 'stored-target';
   const exactUtterance = () =>
     utterance.current() === true &&
     (finalized
       ? utterance.request === workflow.request && sameFinalizedRequest(utterance.owner, input.owner)
-      : utterance.kind === 'context-free' && !workflow.actions?.length);
+      : stored
+        ? matchesStoredTarget(utterance, input.owner, workflow)
+        : utterance.kind === 'context-free' && !workflow.actions?.length);
   if (
     input.signal.aborted ||
     !input.current() ||
     (finalized && !finalizedRequests.has(utterance)) ||
     !exactUtterance() ||
-    !validIdentity(workflow, utterance.kind === 'context-free') ||
+    !validIdentity(workflow, !finalized) ||
     !validBudget(workflow) ||
     !workflow.provider.capabilities.toolCalling ||
     workflow.task.nativeToolResultMode !== 'evidence_references' ||
@@ -146,6 +154,7 @@ export async function runOwnedLiveGraphTool<TResult>(input: OwnedLiveGraphToolOp
     return;
   // An approval denial or uncertain completion cannot replay this input receipt.
   if (finalized && !finalizedRequests.delete(utterance)) return;
+  if (stored && !consumeStoredTarget(utterance)) return;
   const control = createWorkflowRunControl(input.signal, workflow.execution.budget.timeoutMs);
   let selected: LiveToolCall | undefined;
   const current = () =>

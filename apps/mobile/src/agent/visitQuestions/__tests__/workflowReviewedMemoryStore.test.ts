@@ -7,7 +7,7 @@ import { ports, now, chunk } from '../testSupport/evidenceServiceFixtures';
 import { makeProvider, selectedOption } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
-test('keeps valid dated memory and drops malformed provenance from the graph Store', async () => {
+test('returns dated memory and notes only from the called lookup, without malformed provenance', async () => {
   const dependencies = ports();
   const memory = {
     id: 'memory-1',
@@ -21,18 +21,18 @@ test('keeps valid dated memory and drops malformed provenance from the graph Sto
     createdAt: Date.parse('2026-10-01T00:00:00Z'),
   } as const;
   const localSource = localConversationMemoryIdPrefix + 'outbound-visit';
-  const privateKey = 'manual-history-memory:' + localSource;
-  const privateMemory = {
+  const noteKey = 'manual-history-memory:' + localSource;
+  const noteMemory = {
     ...memory,
     id: 'synthetic-local-note',
-    text: 'Synthetic private visit note',
-    memoryKey: privateKey,
+    text: 'Synthetic note saved from conversation',
+    memoryKey: noteKey,
   };
   dependencies.queryService.searchMemory.mockResolvedValue({
     status: 'available',
     hits: [
       { ...memory, score: 0.9 },
-      { ...privateMemory, score: 0.8 },
+      { ...noteMemory, score: 0.8 },
     ],
     limit: 3,
   });
@@ -72,7 +72,7 @@ test('keeps valid dated memory and drops malformed provenance from the graph Sto
         ? [
             storeItem,
             malformedStoreItem,
-            { ...storeItem, key: privateKey, value: privateMemory },
+            { ...storeItem, key: noteKey, value: noteMemory },
           ].slice(0, search.limit ?? 10)
         : [];
     }),
@@ -189,9 +189,10 @@ test('keeps valid dated memory and drops malformed provenance from the graph Sto
   const outbound = JSON.stringify(requests);
   const disclosure = JSON.stringify(confirmConsent.mock.calls);
   expect(requests).toHaveLength(2);
-  expect(outbound).toContain(memory.text);
+  for (const { text } of [memory, noteMemory]) expect(outbound).toContain(text);
   expect(confirmConsent).toHaveBeenCalled();
-  for (const privateValue of [privateMemory.text, privateKey, localSource]) {
+  expect(JSON.stringify(requests[0])).not.toContain(noteMemory.text);
+  for (const privateValue of [noteKey, localSource]) {
     expect(outbound).not.toContain(privateValue);
     expect(disclosure).not.toContain(privateValue);
   }

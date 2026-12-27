@@ -52,7 +52,6 @@ export function getRagConversationFailureCopy(
     provider_unavailable: 'ragConversation.failureProviderUnavailable',
     apple_model_not_ready: 'provider.apple.modelNotReady',
     provider_internal: 'ragConversation.unavailable',
-    provider_answer_stalled: 'ragConversation.failureAnswerStalled',
     provider_context_limit: 'ragConversation.possibilityContextLimit',
     required_evidence_tool_missing:
       'ragConversation.failureRequiredEvidenceTool',
@@ -70,6 +69,7 @@ export function getRagConversationFailureCopy(
     authored_memory_not_saved: 'historyDisplay.authoredMemoryNotSaved',
     answer_memory_not_saved: 'historyDisplay.answerMemoryNotSaved',
     protected_memory_not_saved: 'historyDisplay.protectedMemoryNotSaved',
+    generated_report_unavailable: 'savedMemory.generatedReportUnavailable',
     health_summary_section_unverified:
       'savedMemory.generatedReportSectionUnverified',
     budget_exceeded: 'ragConversation.failureBudget',

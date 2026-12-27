@@ -36,11 +36,11 @@ afterEach(() => {
 });
 
 test.each([
-  { width: 390, fontScale: 1, stacked: false },
-  { width: 320, fontScale: 2.4, stacked: true },
+  { width: 390, fontScale: 1 },
+  { width: 320, fontScale: 2.4 },
 ])(
   'keeps the Diet viewport fixed and controls reachable at $width pt / $fontScale text scale',
-  async ({ width, fontScale, stacked }) => {
+  async ({ width, fontScale }) => {
     jest
       .spyOn(jest.requireActual('react-native'), 'useWindowDimensions')
       .mockReturnValue({ width, height: 760, fontScale, scale: 3 });
@@ -95,19 +95,15 @@ test.each([
     expect(region()).toEqual(before);
     expect(screen.getAllByTestId('navigation-tab-settings')).toHaveLength(1);
     expect(screen.getByTestId('diet-title')).toHaveTextContent('식단');
-    const headerActions = () => screen.getByTestId('diet-home-title-actions');
+    const headerActions = () =>
+      screen.getByTestId('navigation-floating-actions');
     const expectReachable = (id: string) => {
       expect(screen.getByTestId(id)).toHaveStyle({ width: 44, height: 44 });
       expect(screen.getByTestId(id)).toBeVisible();
     };
-    expect(headerActions()).toHaveStyle(
-      stacked
-        ? { flexWrap: 'wrap', alignSelf: 'flex-end' }
-        : { position: 'absolute', end: 72 },
-    );
-    expect(screen.getByTestId('diet-home-title-row')).toHaveStyle({
-      paddingEnd: stacked ? 72 : 228,
-    });
+    // One gap beside Settings; the title leaves the buttons their room.
+    expect(headerActions()).toHaveStyle({ position: 'absolute', right: 72 });
+    expect(screen.getByTestId('diet-title')).toHaveStyle({ paddingEnd: 156 });
     expectReachable('diet-add');
     expectReachable('diet-export-select');
     await waitFor(() =>

@@ -168,7 +168,6 @@ test('a rendered photo retry cannot outlive its Details or selected composer', a
           photo,
           status: '',
           trailingAction: undefined,
-          restart: undefined,
         }}
         {...conversationComposerLayout(165, 0, 2.6)}
         preflightError=""

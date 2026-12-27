@@ -1,4 +1,5 @@
 import { useContext, useLayoutEffect, useRef } from 'react';
+import { useNavigationActionPlace } from './navigationActionPlace';
 import {
   NavigationPrimaryActionContext,
   type NavigationRouteAction,
@@ -12,6 +13,7 @@ export function useNavigationRouteActions(
   const host = useContext(NavigationPrimaryActionContext);
   const ownerKey = useRef(host?.routeKey);
   ownerKey.current ??= host?.routeKey;
+  const readPlace = useNavigationActionPlace();
   const currentActions = useRef(actions);
   const pending = useRef(new Map<string, symbol>());
   const previousActions = useRef(new Map<string, NavigationRouteAction>());
@@ -32,6 +34,7 @@ export function useNavigationRouteActions(
         busy,
         emphasis,
         railAnchor,
+        keepDirect,
         directCommit,
       }) => ({
         id,
@@ -46,6 +49,7 @@ export function useNavigationRouteActions(
         busy,
         emphasis,
         railAnchor,
+        keepDirect,
         directCommit,
       }),
     ),
@@ -112,12 +116,13 @@ export function useNavigationRouteActions(
     const unregister = register({
       ownerKey: ownerKey.current,
       token: Symbol('route-actions'),
+      place: readPlace(),
       actions: registered,
     });
     return () => {
       active = false;
       unregister();
     };
-  }, [register, signature, enabled]);
+  }, [register, readPlace, signature, enabled]);
   return host !== null && enabled;
 }

@@ -54,7 +54,6 @@ test('new Chat and compact Daily requests preserve record-first grounding and ty
   });
   const urgent = buildDailyReportModelRequest({
     facts: [{ text: fact, role: 'evidence' }],
-    allowAnalysis: false,
   });
   const historicalPrompt = `${historicalRecordFirstResponsePrompt} ${old.systemPrompt}`;
   const beforeObservedRecords = restoreConversationTask({
@@ -146,10 +145,10 @@ test('new Chat and compact Daily requests preserve record-first grounding and ty
   expect(system.content).toContain(
     'Keep material conflicts, read failures and urgency.',
   );
-  expect(system.content).toContain('same-day evidence by index');
   expect(system.content).not.toContain(fact);
   expect(user.content).toContain(fact);
-  expect(urgentSystem.content).toContain('use an empty analysis array');
+  expect(urgentSystem.content).toBe(system.content);
+  expect(system.content).not.toContain('analysis');
 });
 
 test('sparse daily writing shows the actual recorded scope, but only flags a concrete source problem', () => {

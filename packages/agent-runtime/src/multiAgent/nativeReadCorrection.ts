@@ -1,4 +1,9 @@
-import type { JsonObject, LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
+import type {
+  JsonObject,
+  LanguageModelRequest,
+  LanguageModelResponse,
+  ToolCall,
+} from '@orot/model-runtime';
 import type { EvidenceSearchTool } from './evidenceContracts';
 import { evidenceSearchCapacity } from './evidenceCapacity';
 import { executionLimit } from './executionLimits';
@@ -16,12 +21,22 @@ import type { WorkflowState } from './state';
 import { finishModelFailure } from './taskResponseCorrection';
 import { hasToolCallIdentity } from './nativeToolMessages';
 
+/** One correction per run, or per completed read for an app-owned report. The
+ * retry payload is fixed, so asking again without a new read repeats a request. */
+function admitsArgumentCorrection<T>(context: RuntimeContext<T>, state: WorkflowState) {
+  if (!context.nativeArgumentCorrectionUsed) return true;
+  // A restored run knows only that a correction was used, not after which read.
+  const reads = (context.nativeArgumentCorrectionReads ??= state.toolCalls);
+  return context.options.task.correctUntilUnchanged === true && state.toolCalls > reads;
+}
+
 /** A rejected local read is not evidence. Retry with the original user request and
  * a fixed reason, never the rejected payload, provider prose or other actions. */
 export async function correctNativeRead<T>(
   context: RuntimeContext<T>,
   state: WorkflowState,
   rejected: LanguageModelResponse,
+  call: ToolCall,
   tool: EvidenceSearchTool,
   build: (() => LanguageModelRequest) | undefined,
   consume: (
@@ -30,11 +45,10 @@ export async function correctNativeRead<T>(
     accept: (input: JsonObject) => boolean,
   ) => Promise<Partial<WorkflowState> | undefined>,
 ): Promise<Partial<WorkflowState> | undefined> {
-  const call = rejected.toolCalls[0];
-  if (!call || tool.execution !== 'local_read_only' || context.options.photoInput) return;
+  if (tool.execution !== 'local_read_only' || context.options.photoInput) return;
   if (
     !build ||
-    context.nativeArgumentCorrectionUsed ||
+    !admitsArgumentCorrection(context, state) ||
     state.modelCalls + 2 > executionLimit(state.budget, 'maxModelCalls') ||
     state.toolCalls >= executionLimit(state.budget, 'maxToolCalls') ||
     !evidenceSearchCapacity(state.budget, state.evidenceReferences.length) ||
@@ -44,7 +58,7 @@ export async function correctNativeRead<T>(
     return;
   const definition = build().tools?.find((t) => t.name === tool.id);
   if (!definition) return;
-  let accept: ((input: JsonObject) => boolean) | undefined;
+  let accept: ReturnType<NonNullable<EvidenceSearchTool['nativeArgumentCorrection']>>;
   try {
     accept = tool.nativeArgumentCorrection?.(call.arguments);
   } catch {
@@ -53,6 +67,7 @@ export async function correctNativeRead<T>(
   }
   if (!accept) return;
   context.nativeArgumentCorrectionUsed = true;
+  context.nativeArgumentCorrectionReads = state.toolCalls;
   reportNativeToolDenial(context, 'arguments_rejected');
   if (context.signal.aborted) {
     canceled(context);
@@ -72,7 +87,8 @@ export async function correctNativeRead<T>(
       {
         role: 'system',
         content:
-          'Invalid lookup arguments. Correct the single call using its schema. Preserve the requested period, record types and source.',
+          'Invalid lookup arguments. Correct the single call using its schema. Preserve the requested period, record types and source.' +
+          (accept.guidance ? ` ${accept.guidance}` : ''),
       },
       { role: 'user', content: context.options.request },
     ],

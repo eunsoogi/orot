@@ -27,7 +27,12 @@ export type NativePlanPageEntry = Readonly<{
 
 export type NativePlanPageSubmission = Readonly<{
   stop: () => void;
-  terminal: Promise<Readonly<{ text: string; call?: ToolCall }> | null>;
+  /** `cut` names a reply that ended at its output limit. Its text is not kept. */
+  terminal: Promise<Readonly<{
+    text: string;
+    call?: ToolCall;
+    cut?: true;
+  }> | null>;
 }>;
 
 export interface PreparedNativePlanPage {
@@ -77,6 +82,9 @@ export function bindChatGPTPlanPageDispatch(input: {
   let snapshot: string | undefined;
   let outstanding: PreparedNativePlanPage | undefined;
   let attempted = false;
+  // The runtime may send the request of a cut reply once more, never a third time.
+  let cut = false;
+  let repeated = false;
   let submitted = false;
   let retired = false;
   const active = () => {
@@ -139,7 +147,7 @@ export function bindChatGPTPlanPageDispatch(input: {
     consent: {
       async authorize(r) {
         if (
-          attempted ||
+          (attempted && !cut) ||
           !active() ||
           r.signal.aborted ||
           !scope(r) ||
@@ -148,7 +156,9 @@ export function bindChatGPTPlanPageDispatch(input: {
         )
           return 'renewal_required';
         attempted = true;
-        const projected = exchange.project(r.payload);
+        repeated = cut;
+        cut = false;
+        const projected = exchange.project(r.payload, repeated || undefined);
         const payload = projected && encounterPageWire(projected);
         snapshot = JSON.stringify(r.payload);
         if (!payload || (await consent.authorize(r)) !== 'authorized')
@@ -178,6 +188,7 @@ export function bindChatGPTPlanPageDispatch(input: {
           !signal ||
           signal.aborted ||
           submitted ||
+          (options.repeated === true) !== repeated ||
           !saved ||
           !wire ||
           options?.midTurnSteering ||
@@ -204,8 +215,17 @@ export function bindChatGPTPlanPageDispatch(input: {
         );
         if (!terminal || signal.aborted || !current(saved))
           return unavailable();
+        // Until the next request, leaving the page releases what native keeps for it.
+        if (terminal.call || terminal.cut) outstanding = prepared;
+        if (terminal.cut) {
+          cut = !repeated;
+          return providerFailure({
+            code: 'output_length_limit',
+            message: 'The reply reached its output limit.',
+            retryable: false,
+          });
+        }
         if (terminal.call) {
-          outstanding = prepared;
           if (!wire.tools) return unavailable();
           const answer = {
             text: '',

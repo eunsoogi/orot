@@ -54,3 +54,11 @@ export async function readStagedScoutChoice(
     // Neither prose nor an unknown wire can authorize a read.
   }
 }
+
+/** An unreadable choice selects no read. It cannot discard checked evidence:
+ * the validated final writer still decides whether that supports a result. */
+export function unreadableScoutChoice(
+  hasEvidence: boolean,
+): { readonly decision: 'ready_to_finalize'; readonly tool?: undefined } | undefined {
+  return hasEvidence ? { decision: 'ready_to_finalize' } : undefined;
+}

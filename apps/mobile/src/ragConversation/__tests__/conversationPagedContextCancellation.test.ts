@@ -77,9 +77,13 @@ test.each([
       await sending;
       await page;
       expect(sender).not.toHaveBeenCalled();
+      // Unsent text is kept once, in the conversation that is current now.
+      const { activeId, sessions } = store.getSnapshot();
       expect(
-        store.getSnapshot().sessions.find(session => session.id === id)?.draft,
-      ).toBe('Synthetic user input');
+        sessions.flatMap(({ id: owner, draft }) =>
+          draft ? [[owner, draft]] : [],
+        ),
+      ).toEqual([[activeId, 'Synthetic user input']]);
     } finally {
       store.dispose();
       f.store.dispose();

@@ -13,6 +13,8 @@ import {
 } from './typedHeartRateWindow';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { currentEvidenceCondition } from './evidenceCandidateScope';
+import { ensureMemoryOnlyTempStore } from '../storage/memoryOnlyTempStore';
+import { provePreinstalledHealthGeneration } from './healthContext/preinstalledHealthGeneration';
 import {
   ensureHealthContextGeneration,
   readHealthContextGeneration,
@@ -65,9 +67,12 @@ export function createTypedHeartRateEvidenceReader(database: SqlDatabase) {
       !isAppleDerivedHeartRateCategory(category)
     )
       return null;
-    ready ??= database
-      .execute('PRAGMA temp_store = MEMORY')
-      .then(() => database.transaction(ensureHealthContextGeneration))
+    ready ??= ensureMemoryOnlyTempStore(database)
+      .then(async () => {
+        // A verified catalog avoids a write that would retire open evidence reads.
+        if (await provePreinstalledHealthGeneration(database)) return;
+        await database.transaction(ensureHealthContextGeneration);
+      })
       .catch(error => {
         ready = undefined;
         throw error;

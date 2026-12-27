@@ -1,14 +1,12 @@
-import {
-  STORAGE_TABLES,
-  localQueryTimestampKey,
-  localQueryTimestampKeyExpression,
-} from '@orot/storage';
+import { STORAGE_TABLES } from '@orot/storage';
 import type { SqlExecutor } from '@orot/storage';
 import {
+  candidateScopeCondition,
   currentEvidenceCondition,
   evidenceQueryTerms,
 } from './evidenceCandidateScope';
 import type { EvidenceCandidateScope } from './evidenceCandidateScope';
+import { documentInPeriod } from './evidencePeriodCondition';
 import type { LocalHealthEvidenceRecord } from './localEvidenceQueries';
 import { medicalDocumentAdmission } from './medicalDocumentMatch';
 
@@ -37,7 +35,7 @@ async function countOutsidePeriod(
   // the feature would otherwise have admitted.
   if (!range || !query.trim()) return 0;
   const admission = medicalDocumentAdmission(query, evidenceQueryTerms(query));
-  const time = localQueryTimestampKeyExpression('r.effective_at');
+  const inside = documentInPeriod(range, scope.localDays);
   const result = await executor.execute(
     `SELECT count(DISTINCT json_extract(r.payload_json, '$.sourceRecordId')) AS total
      FROM ${spans} r JOIN ${sources} parent
@@ -45,16 +43,37 @@ async function countOutsidePeriod(
      WHERE ${currentEvidenceCondition('evidence_span')}
        AND json_extract(parent.payload_json, '$.sourceKind') = 'medical_document'
        AND r.effective_at IS NOT NULL
-       AND ((${time}) < ? OR (${time}) >= ?)
+       AND NOT ${inside.sql}
        AND ${admission.sql}`,
-    [
-      localQueryTimestampKey(range.fromInclusive),
-      localQueryTimestampKey(range.toExclusive),
-      ...admission.parameters,
-    ],
+    [...inside.parameters, ...admission.parameters],
   );
   const total = result.rows[0]?.total;
   return typeof total === 'number' && Number.isSafeInteger(total) ? total : 0;
+}
+
+/** Whether this read would have admitted a document that has no confirmed exam
+ * date. The document takes no part in the read itself. */
+async function undatedDocumentMatches(
+  executor: SqlExecutor,
+  query: string,
+  { selection, documentBrowse, sourceIds }: EvidenceCandidateScope,
+): Promise<boolean> {
+  const scope = candidateScopeCondition('evidence_span', {
+    selection: 'medical_documents',
+    ...(sourceIds && { sourceIds }),
+  });
+  const browse = selection === 'medical_documents' && documentBrowse === true;
+  const admission = browse
+    ? undefined
+    : medicalDocumentAdmission(query, evidenceQueryTerms(query));
+  const { rows } = await executor.execute(
+    `SELECT 1 FROM ${spans} r
+     WHERE ${scope.sql} AND r.effective_at IS NULL${
+       admission ? ` AND ${admission.sql}` : ''
+     } LIMIT 1`,
+    [...scope.parameters, ...(admission?.parameters ?? [])],
+  );
+  return rows.length > 0;
 }
 
 /** Builds user-readable reasons for document inclusion limits in this read. */
@@ -85,7 +104,12 @@ export async function readMedicalDocumentCoverage(
       notes.push(
         `검사일이 요청한 기간 밖인 관련 의료 문서 ${outside}건은 반영하지 않았어요.`,
       );
-    if (
+    if (input.scope.localDays) {
+      if (await undatedDocumentMatches(executor, input.query, input.scope))
+        notes.push(
+          '검사일이 확인되지 않은 의료 문서는 기간 안인지 알 수 없어 반영하지 않았어요.',
+        );
+    } else if (
       input.admitted.some(
         entry => entry.kind === 'evidence_span' && !entry.record.effectiveAt,
       )

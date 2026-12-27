@@ -5,9 +5,9 @@ import {
   type LanguageModelProvider,
 } from '@orot/model-runtime';
 import type {
-  HoldRecordingTime,
-  RecordingTimeWitness,
-} from './selectedRecordingTimestampProof';
+  HoldRecordingRevision,
+  RecordingRevisionWitness,
+} from './recordingRevisionHold';
 
 const stale = () =>
   providerFailure({
@@ -22,13 +22,13 @@ export function guardSelectedRecordingProvider(
   provider: LanguageModelProvider,
   protectedCurrent: () => Promise<boolean>,
   current: () => boolean,
-  holdTimestamp?: HoldRecordingTime,
+  holdRevision?: HoldRecordingRevision,
 ): LanguageModelProvider {
   const sample = async () => {
-    let witness: RecordingTimeWitness | undefined;
+    let witness: RecordingRevisionWitness | undefined;
     try {
-      if (holdTimestamp) witness = await holdTimestamp();
-      if ((holdTimestamp && !witness) || !(await protectedCurrent())) {
+      if (holdRevision) witness = await holdRevision();
+      if ((holdRevision && !witness) || !(await protectedCurrent())) {
         witness?.dispose();
         return;
       }
@@ -38,7 +38,7 @@ export function guardSelectedRecordingProvider(
       return;
     }
   };
-  const handoff = holdTimestamp ? nativeHandoffFence(provider) : undefined;
+  const handoff = holdRevision ? nativeHandoffFence(provider) : undefined;
   if (handoff) {
     // A wrapped adapter object that cannot honor the innermost fence is not safe to use here.
     if (handoff.kind === 'refused')

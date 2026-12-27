@@ -1,7 +1,7 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import {
   acquireIndependentReadEpoch,
-  independentReadMutation,
+  settledRecordMutation,
 } from '../../storage/protectedReadEpoch';
 import { hasMemoryOnlyTempStore } from '../../storage/memoryOnlyTempStore';
 import type { Selection } from './selectedHealthPatternTypes';
@@ -30,7 +30,7 @@ export async function readProtectedPatternSnapshot<T>(
     owns() && (await owner.protectedDataAvailable()) && owns();
   try {
     if (!(await available())) return { status: 'denied' } as const;
-    const epoch = independentReadMutation(database);
+    const epoch = settledRecordMutation(database);
     if (epoch === undefined) return { status: 'denied' } as const;
     let admitted = false;
     let value: T | undefined;
@@ -55,7 +55,7 @@ export async function readProtectedPatternSnapshot<T>(
       },
       async reproveScope(signal: AbortSignal) {
         const current = () =>
-          sourceCurrent(signal) && independentReadMutation(database) === epoch;
+          sourceCurrent(signal) && settledRecordMutation(database) === epoch;
         return current() && (await owner.protectedDataAvailable()) && current();
       },
     };

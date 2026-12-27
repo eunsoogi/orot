@@ -25,13 +25,15 @@ const completedPattern = `
         AND r.created_at=a.created_at AND r.status='completed'
         AND r.question=json_extract(a.result_json,'$.question')
     )
-    AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id)
     AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
     AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=a.session_id)
     THEN 'health_pattern'`;
 
 /** A single metadata discriminator for listing, tapping, reading and deleting.
- * Keep JSON inspection inside SQLite and never project the stored content. */
+ * Keep JSON inspection inside SQLite and never project the stored content.
+ * A closed answer keeps its kind, so that Records can list it as unavailable
+ * and the person can delete it. The kind alone never allows reading the text:
+ * every reader also has to refuse a mark in `conversation_invalid_parents`. */
 export function conversationMaterialKind(tables?: ReadonlySet<SqlValue>) {
   const patterns =
     !tables ||
@@ -53,7 +55,9 @@ export function conversationMaterialKind(tables?: ReadonlySet<SqlValue>) {
     END END END`;
 }
 
-/** Recheck the selected kind, saved identity and current session in one read. */
+/** Recheck the selected kind, saved identity and current session in one read.
+ * An answer that was closed after it was saved gives no lease: its row may have
+ * been rewritten, so its text is not known to be the saved one. */
 export async function readConversationMaterialLease(
   database: SqlDatabase,
   row: GeneratedReportRow,
@@ -64,7 +68,8 @@ export async function readConversationMaterialLease(
        FROM conversation_artifacts a
        JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
        JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
-       WHERE a.id = ? AND a.created_at = ? AND (${conversationMaterialKind()})=?`,
+       WHERE a.id = ? AND a.created_at = ? AND (${conversationMaterialKind()})=?
+         AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id)`,
     [row.id, row.createdAt, row.kind],
   );
   const sessionId = lease.rows[0]?.session_id;

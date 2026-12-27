@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Exact closed projection of one canonical Apple transcript page. The stock
@@ -64,5 +65,53 @@ enum AppleTranscriptPageProjection {
             }
         }
         return encoded + "\""
+    }
+}
+
+/// One request for a transcript page. A request that is sent again after a cut reply says so
+/// and names the tool result it holds, because no native call waits for that result any more.
+struct AppleTranscriptPageTurn {
+    /// The values match PageUse in AppleTranscriptRevisionRead.h.
+    enum Use: Int { case first, continuation, again, check }
+
+    let use: Use
+    /// The page alone, which the projection compares with the stored transcript.
+    let prompt: String
+    let results: [[String: Any]]
+    /// What the model session receives.
+    let payload: [String: Any]
+    /// The digest of everything the model receives. Two requests are equal only when it is.
+    let content: String
+
+    init?(_ request: [String: Any]) {
+        guard ["modelRoute", "profile", "dailyOwner", "dailyProtection"].allSatisfy({ request[$0] == nil }),
+              let mode = request["mode"] as? String, ["structured", "mixed"].contains(mode),
+              let prompt = request["prompt"] as? String
+        else { return nil }
+        let waiting = Self.link(request)
+        let again = request["pageRepeat"] != nil
+        guard let link = again ? (request["pageRepeat"] as? [String: Any]).flatMap(Self.link) : waiting,
+              !again || waiting?.calls.isEmpty == true,
+              link.calls.isEmpty || (mode == "mixed" && link.calls[0]["name"] as? String == "local-saved-recording-transcript")
+        else { return nil }
+        var payload = request
+        payload["pageRepeat"] = nil
+        if let output = link.results.first?["result"] {
+            guard let bytes = try? JSONSerialization.data(withJSONObject: output, options: [.sortedKeys]) else { return nil }
+            payload["prompt"] = prompt + "\nTool result: " + String(decoding: bytes, as: UTF8.self)
+        }
+        let sent = payload.filter { !["nativeToolCalls", "nativeToolResults"].contains($0.key) }
+        guard JSONSerialization.isValidJSONObject(sent),
+              let bytes = try? JSONSerialization.data(withJSONObject: sent, options: [.sortedKeys])
+        else { return nil }
+        use = again ? .again : link.calls.isEmpty ? .first : .continuation
+        (self.prompt, results, self.payload) = (prompt, link.results, payload)
+        content = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func link(_ fields: [String: Any]) -> (calls: [[String: Any]], results: [[String: Any]])? {
+        let calls = fields["nativeToolCalls"] as? [[String: Any]] ?? []
+        let results = fields["nativeToolResults"] as? [[String: Any]] ?? []
+        return calls.count <= 1 && calls.count == results.count ? (calls, results) : nil
     }
 }

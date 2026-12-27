@@ -188,7 +188,12 @@ export function createConversationStopHandler(input: {
       // System interruption is not an explicit user cancellation; persist the true state.
       input.activities.get(id)?.finish(status);
       if (!current()) return;
-      if ((turn?.coldStopping || turn?.saving) && !cleanup.settled) {
+      // A saved file answer is shown; retiring its row would hide a stored turn.
+      const publishing = turn?.localFileDraft && turn.committed;
+      if (
+        (turn?.coldStopping || turn?.saving || publishing) &&
+        !cleanup.settled
+      ) {
         diagnose?.('stop-awaiting-commit');
         if (diagnose) stopSettlement.start(controller);
         return;

@@ -1,14 +1,45 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { assertConversationNotCancelled } from './conversationArtifactCancellation';
-import { parseObservedVoiceCaptions } from '../voiceConversation/observedVoiceCaptions';
+import {
+  MAX_OBSERVED_CAPTION_JSON,
+  parseObservedVoiceCaptions,
+} from '../voiceConversation/observedVoiceCaptions';
 
 const prefix = 'voice-end:';
 
-/** Separate from task JSON and all provider/message/evidence history reads. */
-export async function setupObservedVoiceCaptions(tx: SqlExecutor) {
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS conversation_voice_observed_captions (session_id TEXT NOT NULL, marker_id TEXT NOT NULL, caption_json TEXT NOT NULL CHECK (length(caption_json) BETWEEN 1 AND 24000), PRIMARY KEY (session_id, marker_id)) WITHOUT ROWID',
+const table = 'conversation_voice_observed_captions';
+const createTable = (name: string) =>
+  `CREATE TABLE IF NOT EXISTS ${name} (session_id TEXT NOT NULL, marker_id TEXT NOT NULL, caption_json TEXT NOT NULL CHECK (length(caption_json) BETWEEN 1 AND ${MAX_OBSERVED_CAPTION_JSON}), PRIMARY KEY (session_id, marker_id)) WITHOUT ROWID`;
+
+/** An earlier build capped one row at 24,000 characters. SQLite cannot change
+ * a CHECK in place, so copy every saved row into a table with the new bound.
+ * This runs inside the caller's setup transaction: it completes or leaves the
+ * old table untouched. The table's own triggers are reinstalled by setup. */
+async function widenEarlierCaptionTable(tx: SqlExecutor) {
+  const { rows } = await tx.execute(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+    [table],
   );
+  const sql = rows[0]?.sql;
+  if (typeof sql !== 'string' || !sql.includes('BETWEEN 1 AND 24000)')) return;
+  const copy = `${table}_copy`;
+  await tx.execute(createTable(copy));
+  await tx.execute(
+    `INSERT INTO ${copy} SELECT session_id, marker_id, caption_json FROM ${table}`,
+  );
+  await tx.execute(`DROP TABLE ${table}`);
+  await tx.execute(createTable(table));
+  await tx.execute(
+    `INSERT INTO ${table} SELECT session_id, marker_id, caption_json FROM ${copy}`,
+  );
+  await tx.execute(`DROP TABLE ${copy}`);
+}
+
+/** One row per call-end marker. Kept apart from task JSON so an older task
+ * decoder never sees it; later model input reads it as conversation history. */
+export async function setupObservedVoiceCaptions(tx: SqlExecutor) {
+  await widenEarlierCaptionTable(tx);
+  await tx.execute(createTable(table));
   await tx.execute(
     'CREATE TRIGGER IF NOT EXISTS voice_observed_captions_marker_removed AFTER DELETE ON conversation_voice_end_markers BEGIN DELETE FROM conversation_voice_observed_captions WHERE session_id = OLD.session_id AND marker_id = OLD.id; END',
   );
@@ -83,7 +114,7 @@ export function createObservedVoiceCaptionReader(
       const raw = await readRaw(tx, sessionId, markerId);
       assertConversationNotCancelled(signal);
       const snapshot =
-        typeof raw === 'string' && raw.length <= 24_000
+        typeof raw === 'string' && raw.length <= MAX_OBSERVED_CAPTION_JSON
           ? parseObservedVoiceCaptions(
               JSON.parse(raw),
               markerId.slice(prefix.length),
@@ -95,7 +126,7 @@ export function createObservedVoiceCaptionReader(
     return result;
   }
   return {
-    /** Explicit exact-marker local read, never automatic context or a cross-call list. */
+    /** Exact-marker read for one call. */
     readObservedVoiceCaptions(
       sessionId: string,
       version: number,
@@ -120,6 +151,7 @@ export function createObservedVoiceCaptionReader(
           coverage: 'observed_incomplete' as const,
           usage: 'quoted_fragments_only' as const,
           lines: captions.lines.map(line => ({ ...line })),
+          ...(captions.truncated ? { truncated: true as const } : {}),
         };
       });
     },

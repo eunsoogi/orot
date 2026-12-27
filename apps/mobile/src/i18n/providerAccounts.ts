@@ -81,6 +81,8 @@ export const providerAccountsKo = {
     '기기 설정에서 Apple Intelligence를 켜 주세요.',
   'provider.selection.appleModelNotReady':
     'Apple Intelligence 모델을 준비하고 있어요.',
+  'provider.selection.appleRequiresNewerSystem':
+    'Apple Intelligence는 iOS 26.4 이상에서 사용할 수 있어요.',
   'provider.selection.appleUnavailable':
     'Apple Intelligence를 현재 사용할 수 없어요.',
   'provider.selection.appleUnsupportedDevice':

@@ -57,7 +57,7 @@ async function prepare(
   if (!mock)
     throw new Error('Reminder retry requires a Simulator test product.');
   await mock.configure({ status: 'available' });
-  const option = createAppleSelectionOption('available');
+  const option = createAppleSelectionOption('available', 4096);
   const model = { providerId: option.provider.id, modelId: option.modelId };
   await providerSelectionStore.save(model);
   const visit = await prepareVisit();

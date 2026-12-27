@@ -5,11 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import * as recovery from '../swift-host-recovery.mjs';
+import {
+  TRUSTED_HOST_WORKFLOWS,
+  evaluateMainHostRecovery,
+  isTrustedMainHostRun,
+} from '../swift-host-recovery.mjs';
 import { resolveHostDecision } from '../swift-host-selection.mjs';
-
-const { checkMainHostRecovery, evaluateMainHostRecovery, isSwiftHostJob, isTrustedMainHostRun } =
-  recovery;
 
 const CLI_PATH = fileURLToPath(new URL('../select-changed-paths.mjs', import.meta.url));
 const REPO = 'eunsoogi/orot';
@@ -32,15 +33,6 @@ const makeRun = (overrides = {}) => ({
   ...overrides,
 });
 
-const makeJob = (overrides = {}) => ({
-  id: 200,
-  name: 'Swift host regressions',
-  status: 'completed',
-  conclusion: 'success',
-  started_at: '2026-12-21T01:00:10Z',
-  completed_at: '2026-12-21T01:03:00Z',
-  ...overrides,
-});
 const obs = (workflowPath, runId, headSha, conclusion, completedAt) => ({
   workflowPath,
   runId,
@@ -50,16 +42,7 @@ const obs = (workflowPath, runId, headSha, conclusion, completedAt) => ({
   completedAt,
 });
 
-test('isSwiftHostJob and isTrustedMainHostRun enforce names, statuses, events, and non-fork provenance', () => {
-  for (const name of [
-    'Swift host regressions',
-    'Test / Swift host regressions',
-    'Release / Swift host regressions',
-  ])
-    assert.equal(isSwiftHostJob(makeJob({ name })), true, name);
-  assert.equal(isSwiftHostJob(makeJob({ conclusion: 'skipped' })), false);
-  assert.equal(isSwiftHostJob(makeJob({ status: 'in_progress' })), false);
-  assert.equal(isSwiftHostJob(makeJob({ name: 'Unit and component tests' })), false);
+test('isTrustedMainHostRun enforces events, branch and non-fork provenance', () => {
   const runCases = [
     [{}, true],
     [{ path: '.github/workflows/e2e-test.yml', event: 'schedule' }, true],
@@ -70,7 +53,7 @@ test('isSwiftHostJob and isTrustedMainHostRun enforce names, statuses, events, a
     [{ head_repository: { full_name: 'other/orot', fork: false } }, false],
   ];
   for (const [overrides, expected] of runCases)
-    assert.equal(isTrustedMainHostRun(makeRun(overrides), REPO), expected);
+    assert.equal(isTrustedMainHostRun(makeRun(overrides), REPO, TRUSTED_HOST_WORKFLOWS), expected);
 });
 
 test('failure on any trusted main workflow forces recovery until a newer descendant succeeds', async () => {
@@ -118,77 +101,6 @@ test('failure on any trusted main workflow forces recovery until a newer descend
   assert.deepEqual({ run: skip.run, reason: skip.reason }, { run: false, reason: 'unchanged' });
 });
 
-test('checkMainHostRecovery skips forks and skipped jobs, and fails closed on missing auth or errors', async () => {
-  const noAuth = await checkMainHostRecovery({ env: { GITHUB_REPOSITORY: REPO } });
-  assert.deepEqual(noAuth, { healthy: false, reason: 'recovery-check-unavailable' });
-
-  const failedApi = await checkMainHostRecovery({
-    env: { GITHUB_REPOSITORY: REPO },
-    fetchJson: async () => {
-      throw new Error('api outage');
-    },
-  });
-  assert.deepEqual(failedApi, { healthy: false, reason: 'recovery-check-unavailable' });
-
-  const responses = {
-    'workflows/unit-test.yml/runs': {
-      workflow_runs: [
-        makeRun({ id: 5, head_sha: shaB, updated_at: '2026-12-21T05:00:00Z' }),
-        makeRun({ id: 4, head_sha: shaA, updated_at: '2026-12-21T04:00:00Z' }),
-        makeRun({
-          id: 9,
-          head_sha: shaC,
-          updated_at: '2026-12-21T06:00:00Z',
-          head_repository: { full_name: REPO, fork: true },
-        }),
-      ],
-    },
-    'workflows/e2e-test.yml/runs': {
-      workflow_runs: [
-        makeRun({
-          id: 6,
-          path: '.github/workflows/e2e-test.yml',
-          event: 'schedule',
-          head_sha: shaA,
-          updated_at: '2026-12-21T03:00:00Z',
-        }),
-      ],
-    },
-    'workflows/release.yml/runs': { workflow_runs: [] },
-    'runs/5/jobs': { jobs: [makeJob({ id: 50, conclusion: 'skipped' })] },
-    'runs/4/jobs': {
-      jobs: [makeJob({ id: 40, conclusion: 'success', completed_at: '2026-12-21T04:02:00Z' })],
-    },
-    'runs/6/jobs': {
-      jobs: [
-        makeJob({
-          id: 60,
-          name: 'Test / Swift host regressions',
-          conclusion: 'failure',
-          completed_at: '2026-12-21T03:30:00Z',
-        }),
-      ],
-    },
-  };
-  const fetchJson = async (path) => {
-    const key = Object.keys(responses).find((k) => path.includes(k));
-    return responses[key] ?? { jobs: [], workflow_runs: [] };
-  };
-  const result = await checkMainHostRecovery({
-    env: { GITHUB_REPOSITORY: REPO },
-    fetchJson,
-    isAncestor: (older, newer) => older === shaA && newer === shaA,
-  });
-  assert.equal(result.healthy, true);
-  assert.equal(result.latestSuccess?.runId, 4);
-
-  const empty = await checkMainHostRecovery({
-    env: { GITHUB_REPOSITORY: REPO },
-    fetchJson: async () => ({ workflow_runs: [] }),
-  });
-  assert.deepEqual(empty, { healthy: false, reason: 'recovery-check-unavailable' });
-});
-
 test('CLI fails closed with recovery-check-unavailable when recovery check lacks GITHUB_TOKEN', () => {
   const dir = mkdtempSync(join(tmpdir(), 'orot-host-recovery-cli-'));
   const eventPath = join(dir, 'event.json');
@@ -216,7 +128,7 @@ test('CLI fails closed with recovery-check-unavailable when recovery check lacks
     assert.equal(result.status, 0, result.stderr);
     assert.match(
       result.stdout,
-      /Swift host regressions: run=true reason=recovery-check-unavailable/,
+      /Swift host regressions: run=true reason=recovery-check-unavailable \(GITHUB_TOKEN is required\)/,
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

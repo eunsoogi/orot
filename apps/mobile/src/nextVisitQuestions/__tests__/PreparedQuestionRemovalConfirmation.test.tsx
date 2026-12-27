@@ -81,7 +81,7 @@ test('standalone review saves a wording edit without confirming removal', async 
   await fireEvent.press(screen.getByTestId('next-visit-saved-edit'));
   await fireEvent.changeText(
     screen.getByTestId('next-visit-question-text-0'),
-    '수정한 합성 질문',
+    '수정한 합성 질문?',
   );
   await fireEvent.press(screen.getByTestId('next-visit-review-save'));
   expect(alert).not.toHaveBeenCalled();

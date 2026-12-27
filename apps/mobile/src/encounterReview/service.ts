@@ -1,130 +1,30 @@
 import '../agent/polyfills';
-import type {
-  EncounterApproval,
-  EncounterPending,
-  EncounterTranscript,
-} from '@orot/agent-runtime';
-import {
-  SqliteCheckpointSaver,
-  validateEncounterApproval,
-} from '@orot/agent-runtime';
-import { persistEncounterApproval } from '../agent/encounter/persistence';
+import type { EncounterTranscript } from '@orot/agent-runtime';
 import { openLocalStorage } from '../storage/secureDatabase';
-import {
-  composeEncounterModel,
-  encounterReadOnlyModel,
-} from '../agent/encounter/modelComposition';
+import { composeEncounterModel } from '../agent/encounter/modelComposition';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
-import {
-  runFreshShortEncounterProcessing,
-  runLocalEncounterProcessing,
-} from '../agent/encounter/workflow';
+import { runFreshShortEncounterProcessing } from '../agent/encounter/workflow';
 import {
   EncounterTranscriptEmpty,
   EncounterTranscriptTooLong,
   readEncounterTranscript,
 } from '../agent/encounter/transcript';
-import type { EncounterReviewService, ReviewResult } from './controller';
-import type { ReviewDiagnostics, ReviewDiagnosticAttempt } from './diagnostics';
+import type { EncounterReviewService } from './controller';
+import type { ReviewDiagnostics } from './diagnostics';
 import { createEncounterStartDiagnostics } from './startDiagnostics';
-import { createEncounterStartAdmission } from './startAdmission';
+import {
+  createEncounterStartAdmission,
+  unresolvedModelResult,
+} from './startAdmission';
 import { runEncounterOperation } from './encounterOperation';
 import {
+  encounterGraphThreadId,
   openEncounterReviewSessions,
-  requireCurrentEncounterRecording,
 } from './openSessions';
+import { resumeEncounterReview as resume } from './resumeEncounterReview';
 import { createLongEncounterReview } from './longEncounterReview';
-import { restoreEncounterWithoutGraph } from './restoreEncounterWithoutGraph';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
-// Missing checkpoints must never initiate extraction on restore.
-async function readSessionResult(
-  sourceId: string,
-  signal: AbortSignal,
-  approval?: EncounterApproval,
-  diagnostics?: ReviewDiagnosticAttempt,
-): Promise<ReviewResult> {
-  diagnostics?.stage('source_lookup');
-  const repository = await openLocalStorage();
-  if (signal.aborted) return { status: 'cancelled' };
-  await requireCurrentEncounterRecording(repository, sourceId);
-  if (signal.aborted) return { status: 'cancelled' };
-  diagnostics?.stage('session_read');
-  const { database, storage, discovery } =
-    await openEncounterReviewSessions(sourceId);
-  if (signal.aborted) return { status: 'cancelled' };
-  const session = await discovery.read();
-  if (signal.aborted) return { status: 'cancelled' };
-  if (!session) {
-    if (approval) diagnostics?.unavailable('session_read');
-    return { status: approval ? 'unavailable' : 'idle' };
-  }
-  if (approval && approval.pending.threadId !== session.threadId) {
-    diagnostics?.unavailable('session_read');
-    return { status: 'unavailable' };
-  }
-  diagnostics?.stage('checkpoint_lookup');
-  const checkpoint = await new SqliteCheckpointSaver(storage).getTuple({
-    configurable: {
-      thread_id: 'encounter:' + encodeURIComponent(session.threadId),
-    },
-  });
-  if (signal.aborted) return { status: 'cancelled' };
-  if (!checkpoint)
-    return restoreEncounterWithoutGraph(
-      { repository, database, sourceId, threadId: session.threadId, signal },
-      !approval,
-      diagnostics,
-    );
-  if (approval)
-    validateEncounterApproval(
-      checkpoint.checkpoint.channel_values.pending as EncounterPending,
-      approval,
-    );
-  diagnostics?.stage('graph_setup');
-  const result = await runLocalEncounterProcessing({
-    sourceId,
-    threadId: session.threadId,
-    signal,
-    approval,
-    model: encounterReadOnlyModel(sourceId),
-    requireCurrentReviewSession: true,
-    onDiagnostic: diagnostics?.capture,
-  });
-  diagnostics?.stage('session_readback');
-  if ((await discovery.read())?.threadId !== session.threadId) {
-    diagnostics?.unavailable('session_readback');
-    return { status: 'unavailable' };
-  }
-  if (approval && result.status === 'saved') {
-    diagnostics?.stage('approval_receipt');
-    const recordIds = await persistEncounterApproval(
-      repository,
-      approval.pending,
-      approval,
-      signal,
-      true,
-    );
-    return { status: 'saved', recordIds };
-  }
-  if (approval?.decision === 'approve' && result.status === 'denied') {
-    diagnostics?.unavailable('approval_receipt');
-    return { status: 'unavailable' };
-  }
-  return result;
-}
-async function resume(
-  sourceId: string,
-  signal: AbortSignal,
-  approval?: EncounterApproval,
-  diagnostics?: ReviewDiagnosticAttempt,
-): Promise<ReviewResult> {
-  try {
-    return await readSessionResult(sourceId, signal, approval, diagnostics);
-  } catch (error) {
-    diagnostics?.caught(error);
-    return { status: signal.aborted ? 'cancelled' : 'unavailable' };
-  }
-}
+
 export function createEncounterReviewService(
   resolveSelected = resolveSelectedAiProvider,
   observations?: ReviewDiagnostics,
@@ -183,17 +83,23 @@ export function createEncounterReviewService(
       if (selected.status !== 'ready') {
         if (selected.status !== 'selection-required')
           diagnostics?.unavailable('provider_selection');
-        return { status: selected.status };
+        return unresolvedModelResult(selected, startSelection);
       }
       if (signal.aborted) return { status: 'cancelled' };
-      const admission = createEncounterStartAdmission(selected, consent, stock);
+      const admission = createEncounterStartAdmission(
+        selected,
+        consent,
+        stock,
+        startSelection,
+      );
       if (!admission.selectionCurrent()) return { status: 'unavailable' };
       return runEncounterOperation(
         signal,
         admission.selectionCurrent,
         async (executionSignal, confirm) => {
           diagnostics?.stage('session_begin');
-          const { discovery } = await openEncounterReviewSessions(sourceId);
+          const { discovery, storage } =
+            await openEncounterReviewSessions(sourceId);
           if (signal.aborted) return { status: 'cancelled' };
           if (!(await confirm()) || !admission.selectionCurrent())
             return { status: 'unavailable' };
@@ -236,7 +142,14 @@ export function createEncounterReviewService(
           }
           if (!(await confirm()) || !admission.selectionCurrent())
             return { status: 'unavailable' };
-          return admission.denied() ? { status: 'consent-denied' } : result;
+          const stopped = admission.stopped();
+          if (!stopped) return result;
+          // The stored answer of a withdrawn permission must not be restored.
+          if (result.status === 'pending')
+            await storage.deleteThread(
+              encounterGraphThreadId(session.threadId),
+            );
+          return { status: stopped };
         },
       );
     },

@@ -105,7 +105,7 @@ export interface MealPhotoNative {
   cancelDayPhotoPreviews?(): Promise<void>;
   cameraStatus(): Promise<CameraStatus>;
   requestCameraAccess(): Promise<boolean>;
-  pickPhotos(limit: number): Promise<MealPhotoImportResult[]>;
+  pickPhotos(): Promise<MealPhotoImportResult[]>;
   capturePhoto(): Promise<MealPhotoImportResult[]>;
   photoFiles(ids: readonly string[]): Promise<Record<string, MealPhotoFiles>>;
   /** On-device comparison of protected clean display copies; never opens Photos or uploads. */

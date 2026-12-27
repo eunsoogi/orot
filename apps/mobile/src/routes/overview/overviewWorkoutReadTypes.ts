@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import type { acquireIndependentReadEpoch } from '../../storage/protectedReadEpoch';
 import type {
   PeriodWorkout,
   WorkoutPeriod,
@@ -19,3 +20,7 @@ export type PreviousWorkoutOwner = Readonly<{
   choice: string | null;
   nativeDeadlineRecovery?: true;
 }>;
+export type OverviewWorkoutReadOwner = {
+  epoch?: ReturnType<typeof acquireIndependentReadEpoch>;
+  waitForOwner?: () => Promise<boolean> | undefined;
+};

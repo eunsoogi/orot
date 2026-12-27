@@ -99,7 +99,7 @@ test('history reports only observed workout days and retains actual urgent guida
   });
 });
 
-test('real SQLite history enters exact consent and is hidden on source deletion', async () => {
+test('real SQLite history enters exact consent and is out of date after source deletion', async () => {
   const native = calendarFixture();
   native.revoke();
   await withMigratedDatabase(async connection => {
@@ -123,8 +123,6 @@ test('real SQLite history enters exact consent and is hidden on source deletion'
     const store = createDailyReportStorage(connection.database, native.read);
     expect((await store.lookup(result.context.identity)).status).toBe('saved');
     await repository.delete('dose_event', 'old-missed');
-    expect((await store.lookup(result.context.identity)).status).toBe(
-      'deleted',
-    );
+    expect((await store.lookup(result.context.identity)).status).toBe('stale');
   });
 });

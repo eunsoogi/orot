@@ -36,11 +36,8 @@ public actor ChatGPTSteerableResponse {
         started = true
         return AsyncThrowingStream { continuation in
             let task = Task {
-                let deadline = Task {
-                    try await Task.sleep(nanoseconds: 180_000_000_000)
-                    self.close()
-                }
-                defer { deadline.cancel(); self.close() }
+                // No deadline: the answer, a Stop or a connection error ends this stream.
+                defer { self.close() }
                 do {
                     try await connection.send(initialRequest)
                     while !closed {

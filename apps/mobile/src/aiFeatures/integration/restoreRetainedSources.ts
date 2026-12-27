@@ -26,7 +26,7 @@ import type {
 import { stableJson } from './evidenceUtils';
 import { healthOverviewFacts } from './healthOverviewFacts';
 import {
-  healthContextContent,
+  healthContextValues,
   registerHealthContextEvidence,
 } from './healthContextEvidence';
 import { manualHistorySummaryReviewEvidence } from './manualHistoryEvidence';
@@ -123,7 +123,7 @@ export async function restoreRetainedSources(
       )
         reviewEvidence.push({
           ...source.reference,
-          content: healthContextContent(source.scope, report),
+          content: healthContextValues(source.scope, report),
         });
       mapping.set(stableJson(source.reference), referenceOnly(current));
       continue;

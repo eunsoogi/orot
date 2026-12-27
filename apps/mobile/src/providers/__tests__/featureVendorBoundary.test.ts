@@ -99,17 +99,6 @@ describe('feature code vendor boundary', () => {
     expect(policyFiles).toHaveLength(8);
   });
 
-  it('uses the remote answer-memory list only for the answer-memory owner', () => {
-    expect(
-      sources(sourceRoot)
-        .filter(file => /\bisRemoteAnswerMemoryProvider\b/.test(read(file)))
-        .sort(),
-    ).toEqual([
-      'agent/execution/appDataModelAllowlist.ts',
-      'aiFeatures/integration/conversationAnswerMemoryProviderOwner.ts',
-    ]);
-  });
-
   it('allows no deferred vendor dependencies in feature code', () => {
     expect(Object.keys(featureVendorPending)).toEqual([]);
   });

@@ -183,8 +183,11 @@ test('the actual native writer instructions state the same rationale and priorit
     expect(transport.requests).toHaveLength(1);
     const request = serializeAppleRequest(transport.requests[0]!, 8192);
     expect(request.mode).toBe('structured');
-    expect(JSON.stringify(request.nativeResponseSchema)).toContain(
+    expect(JSON.stringify(request.nativeResponseSchema)).not.toContain(
       '"name":"citations"',
+    );
+    expect(JSON.stringify(request.nativeResponseSchema)).toContain(
+      '"name":"evidenceIds"',
     );
     const text = request.instructions + '\n' + request.prompt;
     expect(text).toContain('Hangul rationale (2–400 trimmed characters)');

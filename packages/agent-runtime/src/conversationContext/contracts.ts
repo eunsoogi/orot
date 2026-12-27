@@ -16,6 +16,10 @@ export interface ConversationContextTurn {
   readonly answer: string;
   /** Local change detector supplied by the store. Never sent or logged. */
   readonly digest: string;
+  /** One bounded part of a longer transcript, not a typed exchange. It counts
+   * toward the budget like any turn, but the promise to keep the latest turns
+   * verbatim does not apply when parts like this alone exceed the budget. */
+  readonly transcriptPart?: true;
 }
 
 /** The exact ordered prefix that a summary covers. It holds no user text. */

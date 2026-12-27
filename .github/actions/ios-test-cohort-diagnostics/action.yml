@@ -5,6 +5,11 @@ inputs:
 runs:
   using: composite
   steps:
+    # The job waits for its background recorder, so end it even when setup failed.
+    - name: End the progress recorder
+      if: always()
+      shell: bash
+      run: node scripts/ci/ios-progress.mjs finish artifacts/ios-cohort
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       if: always()
       with:

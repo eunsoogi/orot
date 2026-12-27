@@ -15,11 +15,26 @@ case "${UNIT_SELECTED:-}" in
     ;;
 esac
 
-for lane in MOBILE_SHARD_1 MOBILE_SHARD_2 MOBILE_SHARD_3 UNIT_PACKAGES; do
-  if [[ "${!lane:-}" != "$expected" ]]; then
-    printf 'Unit test lane %s did not report the required %s result.\n' "$lane" "$expected" >&2
+# A selected mobile run uses one job, so its other four shards must be skipped, not lost.
+other_shards="$expected"
+if [[ "$expected" == success ]]; then
+  case "${MOBILE_MODE:-}" in
+    full) ;;
+    selected) other_shards=skipped ;;
+    *)
+      printf 'Mobile test mode must be full or selected.\n' >&2
+      exit 1
+      ;;
+  esac
+fi
+
+for lane in MOBILE_SHARD_{1..5} UNIT_PACKAGES; do
+  required="$expected"
+  case "$lane" in MOBILE_SHARD_[2-5]) required="$other_shards" ;; esac
+  if [[ "${!lane:-}" != "$required" ]]; then
+    printf 'Unit test lane %s did not report the required %s result.\n' "$lane" "$required" >&2
     exit 1
   fi
 done
 
-printf 'All Unit Test lanes reported the required %s result.\n' "$expected"
+printf 'All Unit Test lanes reported their required result (mobile mode: %s).\n' "${MOBILE_MODE:-none}"

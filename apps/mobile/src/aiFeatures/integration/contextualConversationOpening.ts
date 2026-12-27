@@ -1,3 +1,6 @@
+import { deliverReviewedOpening } from './deliverReviewedOpening';
+import { guardPreparedOpeningOwner } from './guardPreparedOpeningOwner';
+import { readPreparedTemplateOpening } from './readPreparedTemplateOpening';
 import {
   approvedAuthoredContextualOpening,
   type AuthoredContextualOpeningProof,
@@ -6,7 +9,7 @@ import {
   reportOpening,
   type OpeningDiagnosticAttribution,
 } from './openingObservation';
-import { evidenceConsentScope } from './evidenceConsentScope';
+import { conversationEntryScope } from './evidenceConsentScope';
 import {
   DEFAULT_MULTI_AGENT_BUDGET,
   generateContextualInitialReply,
@@ -43,6 +46,7 @@ export function startContextualConversationOpening(input: {
   input.signal.addEventListener('abort', stop, { once: true });
   if (input.signal.aborted) stop();
   const id = operationRunId();
+  let releasePrepared: (() => void) | undefined;
   const done = (async () => {
     // Keep photo-specific consent and urgent-response latency unchanged.
     if (
@@ -56,7 +60,25 @@ export function startContextualConversationOpening(input: {
     }
     let presentation: 'card' | undefined;
     let deliverBy = 0;
+    // Typed report previews keep their own independently authorized generation.
+    const prepared = input.reportOutput
+      ? undefined
+      : readPreparedTemplateOpening(
+          input.selected,
+          input.observer,
+          input.allowA2UIPresentation === true,
+        );
+    if (prepared === false) return;
+    const guarded = prepared
+      ? guardPreparedOpeningOwner(
+          input.selected.provider,
+          prepared.owner,
+          controller,
+        )
+      : undefined;
+    releasePrepared = guarded?.dispose;
     const text = await generateContextualInitialReply({
+      ...(prepared && { preparedOpening: prepared.source }),
       onApprovedProcessingBudget(value) {
         deliverBy = Date.now() + (value ?? 10_000);
       },
@@ -69,7 +91,7 @@ export function startContextualConversationOpening(input: {
         : {}),
       onObservation: (stage, outcome) =>
         reportOpening(stage, outcome, input.diagnosticFeature),
-      provider: input.selected.provider,
+      provider: guarded?.provider ?? input.selected.provider,
       ...(input.reportOutput === true
         ? {
             reportOutput: true,
@@ -94,7 +116,14 @@ export function startContextualConversationOpening(input: {
       validate: validateInitialConversationResponse,
       isCurrent: input.isEvidenceCurrent,
     });
-    if (text && !controller.signal.aborted && (input.isCurrent?.() ?? true)) {
+    const openingCurrent =
+      !prepared || (await prepared.source.isCurrent(controller.signal));
+    if (
+      text &&
+      openingCurrent &&
+      !controller.signal.aborted &&
+      (input.isCurrent?.() ?? true)
+    ) {
       const opening = { callId: id, text };
       const deliver = input.observer.onReviewedOpening;
       if (deliver) {
@@ -128,9 +157,11 @@ export function startContextualConversationOpening(input: {
         input.diagnosticFeature,
       );
     }
-  })().catch(() =>
-    reportOpening('opening_delivery', 'failed', input.diagnosticFeature),
-  );
+  })()
+    .catch(() =>
+      reportOpening('opening_delivery', 'failed', input.diagnosticFeature),
+    )
+    .finally(() => releasePrepared?.());
   return {
     done,
     dispose() {
@@ -138,44 +169,6 @@ export function startContextualConversationOpening(input: {
       input.signal.removeEventListener('abort', stop);
     },
   };
-}
-
-/** The optional opening journal must commit before display, but it cannot
- * indefinitely delay the grounded answer. Expiry retires only this preview. */
-async function deliverReviewedOpening(
-  controller: AbortController,
-  remainingMs: number,
-  deliver: () => Promise<boolean>,
-) {
-  const { signal } = controller;
-  if (signal.aborted) return 'cancelled';
-  if (remainingMs <= 0) {
-    controller.abort();
-    return 'timeout';
-  }
-  let timedOut = false;
-  const deadline = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, remainingMs);
-  let stop = () => {};
-  const cancelled = new Promise<false>(resolve => {
-    stop = () => resolve(false);
-    signal.addEventListener('abort', stop, { once: true });
-  });
-  try {
-    const published = await Promise.race([deliver(), cancelled]);
-    return signal.aborted
-      ? timedOut
-        ? 'timeout'
-        : 'cancelled'
-      : published
-        ? 'completed'
-        : 'unavailable';
-  } finally {
-    clearTimeout(deadline);
-    signal.removeEventListener('abort', stop);
-  }
 }
 
 /** Ordinary text sends retain the existing record-conversation disclosure. */
@@ -201,7 +194,6 @@ export function startRagConversationOpening(
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
     !observer.expectedVoiceSelection &&
-    !observer.protectedLocalInput &&
     !isEvidenceCurrent
       ? {
           input: request,
@@ -226,11 +218,6 @@ export function startRagConversationOpening(
     allowA2UIPresentation,
     authoredContext,
     ...(reportOutput ? { reportOutput } : {}),
-    consentScope: evidenceConsentScope({
-      purpose: 'record_conversation',
-      generatedArtifacts: false,
-      external: false,
-      publicWeb: false,
-    }),
+    ...conversationEntryScope(),
   });
 }

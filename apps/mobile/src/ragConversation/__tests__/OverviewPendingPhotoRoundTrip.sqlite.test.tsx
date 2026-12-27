@@ -153,8 +153,16 @@ test.each([
       ).toEqual([pending]);
       expect(f.cancel).not.toHaveBeenCalled();
       expect(f.start).toHaveBeenCalledTimes(1);
-      if (terminal === 'reply') {
+      if (terminal === 'reply' || terminal === 'protection loss') {
+        const locked = terminal === 'protection loss';
+        if (locked) await act(() => appState.loseProtection());
         await act(() => f.completePhoto());
+        if (locked) {
+          // The answer waits in memory; nothing is written until the unlock.
+          expectHistoryPhoto(true);
+          expect(f.cancel).not.toHaveBeenCalled();
+          await act(() => appState.regainProtection());
+        }
         await waitFor(() => expectHistoryPhoto(false));
         expect(
           f
@@ -173,9 +181,7 @@ test.each([
         await view.rerender(<Tab surface="history" />);
         await waitFor(() => expectHistoryPhoto(false));
       } else {
-        if (terminal === 'protection loss') {
-          await act(() => appState.loseProtection());
-        } else if (terminal === 'grant replacement') {
+        if (terminal === 'grant replacement') {
           await act(() => f.retire());
         } else if (terminal === 'session replacement') {
           await view.rerender(<Tab surface="overview" />);

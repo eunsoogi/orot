@@ -183,9 +183,7 @@ test.each([
             'SELECT COUNT(*) AS count FROM conversation_invalid_summaries',
           );
           expect(rows[0]?.count).toBe(0);
-        } else if (mode === 'direct-delete-in-final')
-          expect(result).toEqual({ status: 'deleted' });
-        else expect(result).toMatchObject({ status: 'stale' });
+        } else expect(result).toMatchObject({ status: 'stale' });
         await secondOther;
         expect(secondAdmitted).toHaveBeenCalledTimes(1);
         expect(counts).toBe(2);
@@ -207,7 +205,8 @@ test.each([
           expect(result.status).not.toBe('saved');
           expect(result).not.toHaveProperty('report');
         }
-        if (mode === 'deleted') expect(result).toEqual({ status: 'deleted' });
+        if (mode === 'deleted')
+          expect(result).toMatchObject({ status: 'stale' });
         if (mode === 'revised' || mode === 'cancelled')
           expect(result).toEqual({ status: 'error' });
         expect(counts).toBe(1);

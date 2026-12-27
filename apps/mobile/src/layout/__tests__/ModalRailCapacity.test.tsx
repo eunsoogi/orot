@@ -26,18 +26,11 @@ test('the public source reader uses top Close only when its own viewport has no 
     />,
   );
   const button = 'public-tool-source-close';
-  const header = () => screen.getByTestId('floating-modal-action-header');
+  const header = () => screen.getByTestId('floating-modal-action-overlay');
   expect(within(header()).getByTestId(button)).toBeEnabled();
-  // The title and the true overlay share the existing first content row.
-  expect(
-    within(header()).getByRole('header', { name: /Sources/ }),
-  ).toBeVisible();
-  expect(header()).toHaveStyle({ paddingStart: 24, paddingEnd: 76 });
-  expect(
-    within(header()).getByTestId('floating-modal-action-overlay'),
-  ).toHaveStyle({
-    position: 'absolute',
-  });
+  // Close lies over the content; the title stays in the scrolled content.
+  expect(header()).toHaveStyle({ position: 'absolute', right: 20 });
+  expect(within(header()).queryByRole('header')).toBeNull();
   expect(screen.getAllByRole('header')).toHaveLength(1);
   await fireEvent(modalSensor(), 'geometryChange', {
     nativeEvent: modalGeometry('right'),
@@ -46,7 +39,7 @@ test('the public source reader uses top Close only when its own viewport has no 
     'layoutMode',
     'right',
   );
-  expect(screen.queryByTestId('floating-modal-action-header')).toBeNull();
+  expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
   expect(screen.getAllByRole('header')).toHaveLength(1);
   expect(screen.getByRole('header', { name: /Sources/ })).toBeVisible();
   await fireEvent(modalSensor(), 'geometryChange', {
@@ -180,7 +173,7 @@ test.each([
         ...settled,
         navigationFrame: { ...full.navigationFrame, height: 48 },
       });
-      expect(screen.queryByTestId('floating-modal-action-header')).toBeNull();
+      expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
       expect(screen.queryByTestId(button)).toBeNull();
       expect(screen.queryByTestId(button + '-surface')).toBeNull();
       expect(screen.getAllByRole('header', { name: /Sources/ })).toHaveLength(
@@ -202,12 +195,12 @@ test.each([
         'layoutMode',
         side,
       );
-      expect(screen.queryByTestId('floating-modal-action-header')).toBeNull();
+      expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
       await emit({
         ...modalGeometry('compact'),
         windowObservationID: '3cd43aa2-8df7-4a2b-b997-58a0f5c95878',
       });
-      expect(screen.getByTestId('floating-modal-action-header')).toBeVisible();
+      expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
       expect(screen.getAllByTestId(button)).toHaveLength(1);
       expect(screen.getAllByRole('header', { name: /Sources/ })).toHaveLength(
         1,

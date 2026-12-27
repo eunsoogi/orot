@@ -94,17 +94,6 @@ test.each(cases)(
       const row = await find();
       if (!row) throw Error('Expected exact archived listing');
       const signal = new AbortController().signal;
-      const neverAdmitted =
-        scenario === 'missing predecessor receipt' ||
-        scenario === 'missing successor receipt' ||
-        scenario === 'prior invalidation';
-      if (neverAdmitted) {
-        expect(row.unavailable).toBe(true);
-        expect(
-          await reader.read(row, signal, undefined, undefined, true),
-        ).toBeNull();
-        return;
-      }
       expect(row.unavailable).toBe(false);
       const opened = jest.fn<void, [GeneratedReportRow]>();
       await tapCatalogRow(
@@ -149,6 +138,14 @@ test.each(cases)(
         expect(unopened).not.toHaveBeenCalled();
         return;
       }
+      if (
+        scenario === 'missing predecessor receipt' ||
+        scenario === 'missing successor receipt'
+      ) {
+        // Being replaced is enough: the older, narrower receipt is optional.
+        expect(unopened).not.toHaveBeenCalled();
+        return;
+      }
       if (scenario === 'generic active freshness') {
         await database.transaction(tx =>
           invalidateDailyReportRun(tx, successor.runId),
@@ -187,7 +184,10 @@ test.each(cases)(
           'health_observation',
           candidate.lineage[0]!.localId,
         );
-        expect(await find()).toBeUndefined();
+        expect(await find()).toBeDefined();
+        expect(await read()).toEqual(original);
+        expect(unopened).not.toHaveBeenCalled();
+        return;
       } else if (scenario === 'retired owner') {
         owner = false;
       } else if (scenario === 'different database') {
@@ -209,24 +209,25 @@ test.each(cases)(
         expect(foreign.transaction).not.toHaveBeenCalled();
         expect(await read()).not.toBeNull();
         return;
-      } else if (
-        scenario === 'predecessor body replacement' ||
-        scenario === 'successor body replacement'
-      ) {
-        await database.execute(
-          "UPDATE symptom_summary_runs SET result_json=json_set(result_json,'$.fixtureChanged',1) WHERE id=?",
-          [
-            scenario === 'predecessor body replacement'
-              ? candidate.runId
-              : successor.runId,
-          ],
-        );
       } else {
-        await store.invalidate(
-          scenario === 'successor explicit invalidation'
-            ? successor.runId
-            : candidate.runId,
-        );
+        const changed = scenario.startsWith('successor')
+          ? successor.runId
+          : candidate.runId;
+        if (scenario.endsWith('replacement'))
+          await database.execute(
+            "UPDATE symptom_summary_runs SET result_json=json_set(result_json,'$.fixtureChanged',1) WHERE id=?",
+            [changed],
+          );
+        else await store.invalidate(changed);
+      }
+      // What happens to the newer report never changes the older saved text, and
+      // neither does a photo or meal that could not be proven after saving.
+      if (
+        scenario.startsWith('successor') ||
+        scenario.endsWith('invalidation')
+      ) {
+        expect(await read()).toEqual(original);
+        return;
       }
       expect(await read()).toBeNull();
       expect(unopened).not.toHaveBeenCalled();

@@ -10,6 +10,7 @@ import { NavigationViewport } from './NavigationViewport';
 import {
   useCompactRouteChrome,
   readNavigationLeaveDisabled,
+  readNavigationLeavePaused,
 } from './useCompactRouteChrome';
 import { NavigationActionBar } from './NavigationActionBar';
 import type {
@@ -98,6 +99,9 @@ export function NavigationRouteAdapter<Name extends string>({
     snapshot.isTransitioning,
     getLeaveStateSource(snapshot.currentRoute.key),
   );
+  const activeLeavePaused = readNavigationLeavePaused(
+    getLeaveStateSource(snapshot.currentRoute.key),
+  );
   const readLeaveDisabled = useCallback(() => {
     const current = controller.getSnapshot();
     return readNavigationLeaveDisabled(
@@ -112,6 +116,7 @@ export function NavigationRouteAdapter<Name extends string>({
     primary,
     primaryAction,
     leaveDisabled: activeLeaveDisabled,
+    leavePaused: activeLeavePaused,
     readLeaveDisabled,
   });
   const canNativeGoBack = (routeKey: string) =>
@@ -146,6 +151,7 @@ export function NavigationRouteAdapter<Name extends string>({
               <NavigationActionBar
                 controller={controller}
                 leaveDisabled={activeLeaveDisabled}
+                leavePaused={activeLeavePaused}
                 pageActions={primary.actions}
                 routeBackAction={primary.routeBackAction}
                 primaryAction={
@@ -196,6 +202,7 @@ export function NavigationRouteAdapter<Name extends string>({
       scrollable,
       snapshot,
       activeLeaveDisabled,
+      activeLeavePaused,
       primaryAction,
       surface,
     ],

@@ -116,13 +116,8 @@ test.each(['caption', 'group-caption', 'resume', 'lock'] as const)(
           for (const listener of [...events])
             listener({ kind: 'protectedData', available: false });
         });
-        await act(() => transition('active'));
-        expect(
-          screen.queryByTestId('conversation-sent-photo-image'),
-        ).toBeNull();
-        expect(screen.queryByText(/전송 중/u)).toBeNull();
-        expect(f.cancel).toHaveBeenCalledTimes(1);
-        return;
+        // The transfer needs only the network, so a lock does not end it.
+        expect(screen.getByTestId('conversation-sent-photo-image')).toBe(sent);
       }
       const before = f.store.getSnapshot();
       await act(() => transition('active'));

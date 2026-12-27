@@ -1,19 +1,70 @@
-import type { RecordMap, SqlDatabase } from '@orot/storage';
+import { TimestampSchema } from '@orot/domain';
+import {
+  localQueryTimestampKey,
+  type HealthObservationMonthWindow,
+  type RecordMap,
+  type SqlDatabase,
+} from '@orot/storage';
 import {
   subscribeLocalDataClear,
   type HealthKitRemovalOwner,
 } from '../storage/localDataClearEvents';
-import type { CommonObservationFeature } from './commonObservations/types';
+import type { HealthKitFeature } from './types';
 import { createHealthKitImportCommitSignal } from './healthKitImportCommitSignal';
 
-export const heartCategories = {
+export const observationImportCategories = {
   heartRate: 'heart_rate',
   restingHeartRate: 'resting_heart_rate',
   walkingHeartRateAverage: 'walking_heart_rate_average',
   workouts: 'workouts',
-} as const;
-type Feature = keyof typeof heartCategories;
-type Time = readonly [start: number, end: number];
+  bodyMass: 'body_mass',
+  steps: 'steps',
+  bloodPressure: 'blood_pressure',
+  sleep: 'sleep',
+} as const satisfies Record<Exclude<HealthKitFeature, 'medications'>, string>;
+type Feature = keyof typeof observationImportCategories;
+type Time = readonly [start: string, end: string];
+
+const concepts = new Map<string, string>([
+  ['heart_rate', 'heart_rate'],
+  ['resting_heart_rate', 'resting_heart_rate'],
+  ['walking_heart_rate_average', 'walking_heart_rate_average'],
+  ['step_count', 'steps'],
+  ['body_mass', 'body_mass'],
+  ['workout_duration', 'workouts'],
+  ['blood pressure systolic', 'blood_pressure'],
+  ['blood pressure diastolic', 'blood_pressure'],
+  ['HKCategoryTypeIdentifierSleepAnalysis', 'sleep'],
+]);
+export const recordsObservationCategory = (concept: string | undefined) =>
+  concept && concepts.get(concept);
+
+export function recordsObservationTime(value: unknown) {
+  const parsed = TimestampSchema.safeParse(value);
+  if (!parsed.success || !Number.isFinite(Date.parse(parsed.data))) return;
+  return localQueryTimestampKey(parsed.data);
+}
+
+/** Match the stored projection's existing window. Detail/summary pages use
+ * the recorded instant; sleep overlaps the month and earlier step packets
+ * can affect completeness. Workout-linked pulse also uses workout intervals. */
+export function recordsObservationWindowMatch(
+  category: string,
+  window: HealthObservationMonthWindow,
+  projection: 'chart' | 'page' = 'chart',
+) {
+  const from = recordsObservationTime(window.fromInclusive);
+  const to = recordsObservationTime(window.toInclusive);
+  return ([start, end]: Time) => {
+    if (!from || !to || from > to) return false;
+    if (projection === 'page') return from <= start && start <= to;
+    if (category === 'sleep') return start < to && from < end && start < end;
+    if (category === 'steps')
+      return start <= to && (from <= start || from < end);
+    if (category === 'workout_heart_rate') return start <= to && from <= end;
+    return from <= start && start <= to;
+  };
+}
 export type RecordsObservationOwner = Readonly<{
   database: SqlDatabase;
   current(): boolean;
@@ -38,6 +89,20 @@ export const recordsObservationCompanion = (receipt: object) =>
   companionChanges.get(receipt);
 export const recordsObservationOwner = (repository: object | undefined) =>
   repository && owners.get(repository);
+
+/** A timing wrapper is only another reference to the original writer. */
+export function inheritRecordsObservationImportOwner<T extends object>(
+  source: object,
+  wrapper: T,
+): T {
+  const owner = owners.get(source);
+  if (owner)
+    owners.set(wrapper, {
+      database: owner.database,
+      current: () => owners.get(source) === owner && owner.current(),
+    });
+  return wrapper;
+}
 
 /** Authority is the canonical local database, not a screen or a HealthKit identifier. */
 export function bindRecordsObservationImportOwner(
@@ -78,10 +143,9 @@ export function captureRecordsHealthKitRemoval(
 
 export function captureRecordsObservationCommit(
   repository: object,
-  feature: CommonObservationFeature,
+  feature: Feature,
   committedCurrent?: () => boolean,
 ) {
-  if (!Object.prototype.hasOwnProperty.call(heartCategories, feature)) return;
   const owner = owners.get(repository);
   if (!owner?.current()) return;
   const epoch = clearEpoch;
@@ -94,23 +158,26 @@ export function captureRecordsObservationCommit(
       ? captureRecordsHealthKitRemoval(repository, committedCurrent)
       : undefined;
   const current = () =>
-    epoch === clearEpoch && owners.get(repository) === owner && owner.current();
+    epoch === clearEpoch &&
+    owners.get(repository) === owner &&
+    owner.current() &&
+    recordsObservationAuthority(committedCurrent);
   return {
     identity,
-    record(row: RecordMap['health_observation']) {
-      const start = Date.parse(row.effectiveAt);
+    record(row: RecordMap['health_observation'] | null) {
+      if (!row) return;
+      const start = recordsObservationTime(row.effectiveAt);
       const end =
-        feature === 'workouts' ? Date.parse(row.endedAt ?? '') : start;
-      if (Number.isFinite(start) && Number.isFinite(end) && start <= end)
-        times.push([start, end]);
+        row.endedAt === undefined ? start : recordsObservationTime(row.endedAt);
+      if (start && end && start <= end) times.push([start, end]);
     },
-    publish(unmirroredDeletion: boolean) {
+    publish(unmirroredDeletion = false) {
       // A native workout-linked sample may never have had a mirror row.
       // No timestamp is known in that case; retire only the same owner's workout result.
       if (current() && (times.length || unmirroredDeletion))
         signal.notify(
           owner.database,
-          feature as Feature,
+          feature,
           times,
           unmirroredDeletion ? nativeRemoval : undefined,
           identity,

@@ -4,6 +4,7 @@ import {
   settleConversationSessionList,
   setupConversationSessionList,
 } from '../conversationSessionList';
+import { listConversationSessionPage } from '../conversationSessionPages';
 import {
   aggregateSessions,
   pagedSessions,
@@ -72,6 +73,34 @@ test('an upgrade keeps existing conversations listed and marks them for settling
     expect(await database.execute('PRAGMA schema_version')).toEqual(version);
     expect(await pendingCount(database)).toBe(0);
     expect(await pagedSessions(database, 2)).toEqual(expected);
+  });
+});
+
+test('an index written before the stored total gains it once and drops unlisted sessions', async () => {
+  await withMigratedDatabase(async ({ database }) => {
+    await seed(database);
+    const expected = await aggregateSessions(database);
+    while (await settleConversationSessionList(database));
+    // The earlier index also held hidden and treatment sessions, uncounted.
+    await database.execute('DROP TABLE conversation_session_list_total');
+    for (const event of ['insert', 'delete'])
+      await database.execute(
+        `DROP TRIGGER conversation_session_list_total_${event}`,
+      );
+    await database.execute(
+      `INSERT INTO conversation_session_list (session_id, updated_at)
+         SELECT id, '2026-10-01T00:30:00.000Z' FROM conversation_artifact_sessions
+         WHERE id NOT IN (SELECT session_id FROM conversation_session_list)`,
+    );
+    await database.transaction(tx => setupConversationSessionList(tx));
+    const total = async () =>
+      (await listConversationSessionPage(database, undefined, 2)).total;
+    expect(await total()).toBe(expected.length);
+    expect(await pagedSessions(database, 2)).toEqual(expected);
+    const version = await database.execute('PRAGMA schema_version');
+    await database.transaction(tx => setupConversationSessionList(tx));
+    expect(await database.execute('PRAGMA schema_version')).toEqual(version);
+    expect(await total()).toBe(expected.length);
   });
 });
 

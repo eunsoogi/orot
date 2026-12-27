@@ -3,6 +3,10 @@ import { validateDailyReportArtifact } from './dailyReportArtifactValidation';
 import type { SqlExecutor } from '@orot/storage';
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
 import { decodeResearchArtifact } from './researchArtifactCodec';
+import {
+  reportSourceEdited,
+  SAVED_REPORT_SOURCE_EDITS,
+} from './savedReportSourceEdits';
 import { legacyResearchPeriodAvailable } from './legacyResearchPeriodQuarantine';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
 import { legacySummaryPeriodAvailable } from './legacySummaryPeriodQuarantine';
@@ -11,7 +15,7 @@ import { legacySummaryPeriodAvailable } from './legacySummaryPeriodQuarantine';
  * instead of relying on that catalog having already installed policy rows. */
 export async function directMemoryParentsAvailable(
   tx: SqlExecutor,
-  record: PersistedMemoryRecord,
+  record: Pick<PersistedMemoryRecord, 'meta'>,
 ) {
   const ids = (record.meta.provenance as { sourceIds?: unknown } | undefined)
     ?.sourceIds;
@@ -23,9 +27,22 @@ export async function directMemoryParentsAvailable(
       const match = /^research-([1-9][0-9]*)$/u.exec(key);
       if (!match) return false;
       const tables = await tx.execute(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('research_artifacts')",
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('research_artifacts', ?)",
+        [SAVED_REPORT_SOURCE_EDITS],
       );
-      if (!tables.rows.length) return false;
+      const present = tables.rows.map(row => row.name);
+      if (!present.includes('research_artifacts')) return false;
+      // A result kept only for display supports no memory.
+      if (
+        present.includes(SAVED_REPORT_SOURCE_EDITS) &&
+        (
+          await tx.execute(
+            `SELECT 1 WHERE ${reportSourceEdited('generated_research', '?')}`,
+            [key],
+          )
+        ).rows.length
+      )
+        return false;
       const row = (
         await tx.execute(
           'SELECT snapshot_json FROM research_artifacts WHERE id=?',

@@ -30,7 +30,9 @@ export function GeneratedReportBookmark({
 }: {
   message: DisplayMessage;
 }) {
-  const owner = useContext(GeneratedReportBookmarkContext);
+  const context = useContext(GeneratedReportBookmarkContext);
+  // Saving acts for the current conversation; an earlier turn is only read.
+  const owner = message.earlierConversation ? null : context;
   const artifactId =
     message.retainedTurnId ??
     (message.savedHistoryDisplayOnly

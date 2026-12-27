@@ -84,36 +84,47 @@ test('report uses the shared observer and retains its exact revision as an assis
   expect(release).toHaveBeenCalledTimes(1);
 });
 
-test('regenerate only starts for the live displayed revision', async () => {
-  const signal = new AbortController().signal;
-  const displayed = { identity, runId: 'synthetic-report', revision: 1 };
-  for (const retired of [
-    { ...displayed, revision: 2 },
-    { ...displayed, runId: 'different-run' },
-  ]) {
-    const { run, feature } = setup();
-    expect(
-      await run(
-        'Synthetic request',
+test.each([
+  ['current', undefined],
+  ['changed', { status: 'stale', sourceStatus: 'stale' }],
+  ['deleted', { status: 'stale', sourceStatus: 'deleted' }],
+])(
+  'regenerate only starts for the displayed revision while its cited record is %s',
+  async (_name, stale) => {
+    const signal = new AbortController().signal;
+    const displayed = { identity, runId: 'synthetic-report', revision: 1 };
+    const press = async (shown: typeof displayed) => {
+      const { run, feature } = setup();
+      if (stale)
+        feature.lookup.mockResolvedValueOnce({ ...displayed, ...stale });
+      const result = await run(
+        'Synthetic',
         identity,
         signal,
         undefined,
         true,
-        retired,
-      ),
-    ).toEqual({ status: 'failure', kind: 'stale_evidence' });
-    expect(feature.start).not.toHaveBeenCalled();
-  }
-
-  const { run, feature } = setup();
-  await run('Synthetic request', identity, signal, undefined, true, displayed);
-  expect(feature.start).toHaveBeenCalledWith(
-    identity,
-    { kind: 'revise', expectedRunId: displayed.runId },
-    undefined,
-    signal,
-  );
-});
+        shown,
+      );
+      return { result, feature };
+    };
+    for (const retired of [
+      { ...displayed, revision: 2 },
+      { ...displayed, runId: 'different-run' },
+    ]) {
+      const { result, feature } = await press(retired);
+      expect(result).toEqual({ status: 'failure', kind: 'stale_evidence' });
+      expect(feature.start).not.toHaveBeenCalled();
+    }
+    const { result, feature } = await press(displayed);
+    expect(result).toMatchObject({ status: 'answer' });
+    expect(feature.start).toHaveBeenCalledWith(
+      identity,
+      { kind: 'revise', expectedRunId: displayed.runId },
+      undefined,
+      signal,
+    );
+  },
+);
 
 test('changed report lineage never produces a normal answer or retained turn', async () => {
   const { run, sources, release } = setup();

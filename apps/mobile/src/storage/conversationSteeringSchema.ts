@@ -1,3 +1,4 @@
+import type { SqlExecutor } from '@orot/storage';
 import {
   steeringRequestCompletedSql,
   steeringTableSql,
@@ -21,24 +22,26 @@ const normalizeSql = (sql: string) =>
     .trim();
 
 /** Steering text and bound model payloads share the protected journal's deletion fences. */
+export async function installConversationSteering(sql: SqlExecutor) {
+  await sql.execute(steeringTableSql);
+  await sql.execute(steeringBindingsSql);
+  await sql.execute(liveSteeringTableSql);
+  // Additive receipt metadata leaves old rows and positional legacy inserts intact.
+  // Old receipts have no known observation time and must never be backfilled with now.
+  await sql.execute(steeringReceiptTimesSql);
+  await sql.execute(steeringReceiptRemovedSql);
+  await sql.execute(liveSteeringRemovedSql);
+  for (const [table, key] of [
+    ['conversation_requests', 'id'],
+    ['conversation_workflow_resumes', 'request_id'],
+  ])
+    await sql.execute(steeringRequestRemovedSql(table, key));
+  await sql.execute(steeringEpochChangedSql);
+  await replaceTriggerDefinition(sql, steeringCompletedTrigger);
+}
+
 export const setupConversationSteering = cachedSchemaInstaller(
-  async sql => {
-    await sql.execute(steeringTableSql);
-    await sql.execute(steeringBindingsSql);
-    await sql.execute(liveSteeringTableSql);
-    // Additive receipt metadata leaves old rows and positional legacy inserts intact.
-    // Old receipts have no known observation time and must never be backfilled with now.
-    await sql.execute(steeringReceiptTimesSql);
-    await sql.execute(steeringReceiptRemovedSql);
-    await sql.execute(liveSteeringRemovedSql);
-    for (const [table, key] of [
-      ['conversation_requests', 'id'],
-      ['conversation_workflow_resumes', 'request_id'],
-    ])
-      await sql.execute(steeringRequestRemovedSql(table, key));
-    await sql.execute(steeringEpochChangedSql);
-    await replaceTriggerDefinition(sql, steeringCompletedTrigger);
-  },
+  installConversationSteering,
   {
     names: [
       'conversation_steering',

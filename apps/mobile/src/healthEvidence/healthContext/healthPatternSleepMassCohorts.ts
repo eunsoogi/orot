@@ -2,10 +2,7 @@ import {
   healthPatternPlanById,
   type HealthPatternPlan,
 } from './healthPatternCatalog';
-import {
-  maximumSelectedSleepMembers,
-  type PatternSleepEpisode,
-} from './healthPatternSleepAggregate';
+import type { PatternSleepEpisode } from './healthPatternSleepAggregate';
 import { measuredAvailability } from './healthPatternSummaryCohort';
 
 const sleepMetrics = [
@@ -29,11 +26,12 @@ export function sleepMassAvailability(
   episodes: readonly PatternSleepEpisode[],
   weightDates: ReadonlySet<string>,
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
 ) {
   const pairs = episodes.filter(episode => weightDates.has(episode.wakeDate));
   if (
     pairs.reduce((count, episode) => count + episode.memberCount, 0) >
-    maximumSelectedSleepMembers
+    memberLimit
   )
     return [];
   return sleepMetrics.flatMap(([metric, value, group]) =>

@@ -3,26 +3,20 @@ import {
   syntheticHealthPatternTools,
 } from '../testSupport/healthPatternToolsFixture';
 import {
-  listRecentMaterial,
-  listGeneratedReports,
-} from '../../../generatedReports/catalog';
-import { createGeneratedReportReader } from '../../../generatedReports/readers';
+  expectPatternInReportCatalogs,
+  seedSelectedPatternObservations,
+} from '../testSupport/selectedHealthPatternTurnFixture';
 import { AppState } from 'react-native';
 import {
   InMemoryFakeLanguageModelProvider,
   providerSuccess,
 } from '@orot/model-runtime';
-import { createRecordRepository } from '@orot/storage';
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
-import {
-  prepareReportDatabase,
-  reportObservation,
-} from '../testSupport/dailyReportFailureStageFixtures';
 import { createSelectedHealthPatternService } from '../selectedHealthPatternService';
 import {
   createSelectedPatternQuantityReader,
@@ -30,34 +24,21 @@ import {
 } from '../selectedPatternQuantityReader';
 import { sendSelectedHealthPatternChoice } from '../selectedHealthPatternTurn';
 
-test.each([2, 4, 8])(
-  'selected %i-week actual report uses one model receipt, retains and reopens all verified original references',
-  async weeks => {
+test.each([
+  { weeks: 2, revoke: false },
+  { weeks: 4, revoke: false },
+  { weeks: 8, revoke: false },
+  { weeks: 2, revoke: true },
+])(
+  'selected $weeks-week report publishes original links only if the terminal authority remains live (revoke=$revoke)',
+  async ({ weeks, revoke }) => {
     const f = openFinalSaveSqlite(true);
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     let sessions: ReturnType<typeof createConversationSessions> | undefined;
     try {
-      await prepareReportDatabase(f.database);
-      const repository = createRecordRepository(f.database);
       const measured = weeks === 2 ? 14 : 28;
-      for (let idx = 1; idx <= measured; idx++) {
-        const at = '2035-01-' + String(idx).padStart(2, '0') + 'T12:00:00Z';
-        for (const [kind, concept, unit, amount] of [
-          ['weight', 'body_mass', 'kg', 65 + idx],
-          ['systolic', 'blood pressure systolic', 'mmHg', 100 + idx * 8],
-          ['diastolic', 'blood pressure diastolic', 'mmHg', 60 + idx],
-        ] as const)
-          await repository.put('health_observation', {
-            ...reportObservation,
-            id: kind + '-' + idx,
-            concept,
-            value: { kind: 'quantity', unit, amount },
-            effectiveAt: at,
-            recordedAt: at,
-            ingestedAt: at,
-          });
-      }
+      await seedSelectedPatternObservations(f.database, measured);
       // Keep normal first-boot schema writes before opening the selected evidence epoch.
       const storage = createConversationArtifactStorage(f.database);
       const sessionId = 'pattern-owned';
@@ -66,17 +47,25 @@ test.each([2, 4, 8])(
       const provider = new InMemoryFakeLanguageModelProvider({
         capabilities: { streaming: false },
       });
-      const generate = jest.spyOn(provider, 'generate').mockResolvedValue(
-        providerSuccess({
-          text: JSON.stringify({
-            type: 'result',
-            value: { presentation: 'difference-first' },
-            citations: ['e1'],
-          }),
-          finishReason: 'complete',
-          toolCalls: [],
-        }),
-      );
+      let selectedGrant = true;
+      let writerReturned = false;
+      let revoked = false;
+      const invalidators = new Set<() => void>();
+      const generate = jest
+        .spyOn(provider, 'generate')
+        .mockImplementation(async () => {
+          writerReturned = true;
+          return providerSuccess({
+            text: JSON.stringify({
+              type: 'result',
+              value: { presentation: 'difference-first' },
+              // The race control must also pass the previous strict wire schema.
+              ...(revoke ? { citations: ['e1'] } : {}),
+            }),
+            finishReason: 'complete',
+            toolCalls: [],
+          });
+        });
       const model = { providerId: provider.id, modelId: 'synthetic' };
       const createdAt = new Date(
         Date.UTC(2035, 0, 1 + 7 * weeks),
@@ -109,17 +98,24 @@ test.each([2, 4, 8])(
           ...model,
           provider,
           recipient: 'device',
-          remoteProcessing: false,
+          remoteProcessing: revoke,
           selection: model,
           option: {
             provider,
             modelId: model.modelId,
             displayName: 'Synthetic',
-            privacyBoundary: 'on-device',
+            privacyBoundary: revoke ? 'selected-context-remote' : 'on-device',
             availability: { status: 'available' },
           },
         }),
-        consent: { authorize: async () => 'authorized' },
+        consent: {
+          authorize: async () => 'authorized',
+          isAuthorizationCurrent: () => selectedGrant,
+          subscribeAuthorizationInvalidation(_request, listener) {
+            invalidators.add(listener);
+            return () => invalidators.delete(listener);
+          },
+        },
         tools: syntheticHealthPatternTools(),
       });
       const plan = healthPatternPlanFor(
@@ -135,12 +131,29 @@ test.each([2, 4, 8])(
         question: 'Synthetic selected measurement comparison',
       };
       const isCurrent = () => true;
-      const read = jest.fn(
-        createSelectedPatternQuantityReader(f.database, {
-          isCurrent,
-          protectedDataAvailable: async () => true,
-        }),
-      );
+      const readSelected = createSelectedPatternQuantityReader(f.database, {
+        isCurrent,
+        protectedDataAvailable: async () => true,
+      });
+      const read = jest.fn<
+        ReturnType<typeof readSelected>,
+        Parameters<typeof readSelected>
+      >(async (...args) => {
+        const actual = await readSelected(...args);
+        return actual.status === 'ready'
+          ? {
+              ...actual,
+              async reproveScope(signal) {
+                if (revoke && writerReturned && selectedGrant) {
+                  selectedGrant = false;
+                  revoked = true;
+                  for (const invalidated of invalidators) invalidated();
+                }
+                return actual.reproveScope(signal);
+              },
+            }
+          : actual;
+      });
       expect(
         service.prepare({
           question,
@@ -172,6 +185,12 @@ test.each([2, 4, 8])(
       await operation;
       expect(read).toHaveBeenCalledTimes(1);
       expect(generate).toHaveBeenCalledTimes(1);
+      if (revoke) {
+        expect(revoked).toBe(true);
+        expect(await storage.listCompletionIdentities()).toEqual([]);
+        expect(settled).toHaveBeenCalledWith({ status: 'denied' });
+        return;
+      }
       const modelWire = modelWireWithoutSelectedPeriod(
         generate.mock.calls[0]?.[0],
         {
@@ -182,6 +201,7 @@ test.each([2, 4, 8])(
       );
       expect(modelWire).not.toContain('2035-01');
       expect(modelWire).not.toContain('weight-1');
+      expect(modelWire).not.toContain('Return every supplied evidenceId');
       expect(modelWire).not.toMatch(/"evidenceId":"e2"/);
       expect(settled).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'ready' }),
@@ -204,21 +224,7 @@ test.each([2, 4, 8])(
       if (view?.status !== 'complete')
         throw Error('The actual saved view failed to reopen.');
       expect(view.savedCitations).toHaveLength(2 * measured);
-      const reader = createGeneratedReportReader(f.database);
-      for (const list of [listRecentMaterial, listGeneratedReports]) {
-        const rows = await list(f.database);
-        const [row] = rows.filter(item => item.id === stored!.messageId);
-        expect(row).toMatchObject({
-          kind: 'health_pattern',
-          origin: 'conversation',
-        });
-        if (!row || row.origin === 'memory') throw Error('No saved comparison');
-        const detail = await reader.read(row, new AbortController().signal);
-        expect(detail?.healthPattern).toEqual(view.healthPattern);
-        expect(detail?.conversationSources?.citations).toEqual(
-          view.savedCitations,
-        );
-      }
+      await expectPatternInReportCatalogs(f.database, stored!.messageId, view);
       expect(read).toHaveBeenCalledTimes(1);
       expect(generate).toHaveBeenCalledTimes(1);
       expect(

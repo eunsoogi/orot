@@ -12,6 +12,7 @@ import type {
   HealthPatternRouteCapability,
   HealthPatternScreenOutcome,
 } from '../../routes/overview/healthPatternScreenTypes';
+import { healthPatternAnswerParagraphs } from '../../routes/overview/healthPatternAnswerParagraphs';
 import { presentOwnedHealthPattern } from '../../routes/overview/healthPatternResultPresentation';
 import {
   sendSelectedHealthPatternChoice,
@@ -22,6 +23,7 @@ import type { PatternResult } from './selectedHealthPatternTypes';
 
 const cancelled = { status: 'cancelled' } as const;
 const changed = { status: 'changed' } as const;
+const unavailable = { status: 'unavailable' } as const;
 
 /** Borrow only the already-admitted stock owner. A step, plan or UI flag never opens a database. */
 export function createOwnedHealthPatternRoute(
@@ -181,10 +183,7 @@ export function createOwnedHealthPatternRoute(
                 throw new Error('Pattern presentation was unavailable.');
               retainedAnswer = [
                 presented.question,
-                presented.period,
-                presented.statement,
-                presented.comparison,
-                presented.rule,
+                ...healthPatternAnswerParagraphs(presented),
               ].join('\n\n');
               return retainedAnswer;
             },
@@ -233,12 +232,16 @@ export function createOwnedHealthPatternRoute(
             !signal.aborted &&
             current() &&
             isCurrent();
-          return original && active() && (await confirm()) && active()
-            ? service.openSource(original, reference, {
-                signal,
-                isCurrent: active,
-              })
-            : changed;
+          if (!original) return changed;
+          if (!active() || !(await confirm()) || !active()) return unavailable;
+          const source = await service.openSource(original, reference, {
+            signal,
+            isCurrent: active,
+          });
+          // Losing access says nothing about the records. Report a change
+          // only while access still holds, so the sheet can offer a retry.
+          const settled = source.status !== 'changed' || (await confirm());
+          return settled && active() ? source : unavailable;
         },
       };
     },

@@ -7,7 +7,10 @@ import {
 import { providerVisiblePersistedMemory } from '../../memory/providerVisibleMemory';
 import { createConversationLocalAccess } from './conversationLocalAccess';
 import { registerConversationReadOperation } from './conversationReadOperation';
-import { scheduleStatementMemory } from '../../memory/scheduleStatementMemory';
+import {
+  createConversationHistoryWrites,
+  type ConversationHistoryWrites,
+} from './conversationHistoryWrites';
 import { createLocalE5RagService } from '../../rag/localE5RagService';
 import type { LocalE5RagService } from '../../rag/localE5RagService';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
@@ -30,7 +33,10 @@ import type { createResearchArtifactStorage } from '../../storage/researchArtifa
 import type { createResearchArtifactDiscovery } from './researchArtifactDiscovery';
 export type { StaleEvidenceArtifact } from './transcriptInvalidations';
 export interface AiFeatureLocalData
-  extends LocalEvidenceData, OverviewMetricLocalData {
+  extends
+    LocalEvidenceData,
+    OverviewMetricLocalData,
+    Partial<ConversationHistoryWrites> {
   readonly restoreOverviewStepSource?: import('./overviewStepEvidence').RestoreOverviewStepSource;
   readonly readOverviewStepSource?: ReturnType<
     typeof createProtectedOverviewStepSource
@@ -41,27 +47,6 @@ export interface AiFeatureLocalData
   /** Lend currentness only for the existing staged Live health source read. */
   readonly borrowLiveHealthProof?: ReturnType<
     typeof createLiveHealthProofLease
-  >;
-  /** Local mutation capability, deliberately absent from read-only evidence tools. */
-  confirmAuthoredMemoryTerminal?(
-    input: import('../../storage/conversationHealthHistory').ConversationHistorySave,
-    signal: AbortSignal,
-  ): Promise<boolean>;
-  saveConversationHistory?(
-    input: import('../../storage/conversationHealthHistory').ConversationHistorySave,
-    signal: AbortSignal,
-  ): Promise<string>;
-  /** Read a committed action receipt only; never authorize or replay a write. */
-  recoverConversationHistory?(
-    input: import('../../storage/conversationHealthHistory').ConversationHistorySave,
-    signal: AbortSignal,
-  ): Promise<string | undefined>;
-  recoverConversationHistoryResult?(
-    input: import('../../storage/conversationHealthHistory').ConversationHistorySave,
-    signal: AbortSignal,
-  ): Promise<
-    | { id: string; evidence: import('@orot/domain').ManualHistoryEvidence }
-    | undefined
   >;
   /** Checks the protected original and source generation; this does not authorize a new transmission. */
   validateConversationPhotoInput?(
@@ -107,6 +92,13 @@ async function openDefault(): Promise<AiFeatureLocalData> {
   const rag = createLocalE5RagService(database);
   const memoryStorage = new SqlCipherAgentMemoryStorage(database);
   let summaryStorage: SymptomSummaryStorage | undefined;
+  // One storage per open database: its first use sets its schema up, and a write
+  // while a voice call proves its result unchanged would drop that result.
+  let research: ReturnType<typeof createResearchArtifactStorage> | undefined;
+  const researchStorage = async () => {
+    const module = await import('../../storage/researchArtifactStorage');
+    return (research ??= module.createResearchArtifactStorage(database));
+  };
   const summaryDiscovery = async (
     scoped: AiFeatureLocalData,
     registry: LocalEvidenceReferenceRegistry,
@@ -141,65 +133,7 @@ async function openDefault(): Promise<AiFeatureLocalData> {
     ),
     repository,
     isCurrentDatabase: current,
-    async confirmAuthoredMemoryTerminal(input, signal) {
-      const { confirmAuthoredMemoryTerminal } =
-        await import('../../storage/conversationAuthoredMemoryTerminal');
-      return (
-        isCurrentLocalAgentMemoryDatabase(database) &&
-        confirmAuthoredMemoryTerminal(database, input, signal)
-      );
-    },
-    async saveConversationHistory(input, signal) {
-      const { saveConversationHealthHistory } =
-        await import('../../storage/conversationHealthHistory');
-      const source = input.approvedSource;
-      const prior = source?.protectedPrior;
-      const scopedInput =
-        prior && source
-          ? {
-              ...input,
-              approvedSource: {
-                ...source,
-                protectedPrior: {
-                  ...prior,
-                  current: () =>
-                    isCurrentLocalAgentMemoryDatabase(database) &&
-                    prior.current(),
-                },
-              },
-            }
-          : input;
-      const id = await saveConversationHealthHistory(
-        database,
-        scopedInput,
-        signal,
-      );
-      scheduleStatementMemory(database);
-      return id;
-    },
-    async recoverConversationHistory(input, signal) {
-      const { recoverConversationHealthHistory } =
-        await import('../../storage/recoverConversationHealthHistory');
-      return recoverConversationHealthHistory(database, input, signal);
-    },
-    async recoverConversationHistoryResult(input, signal) {
-      const { recoverConversationHealthHistoryResult } =
-        await import('../../storage/recoverConversationHealthHistory');
-      if (
-        input.approvedSource?.protectedPrior &&
-        !isCurrentLocalAgentMemoryDatabase(database)
-      )
-        return undefined;
-      const result = await recoverConversationHealthHistoryResult(
-        database,
-        input,
-        signal,
-      );
-      return !input.approvedSource?.protectedPrior ||
-        isCurrentLocalAgentMemoryDatabase(database)
-        ? result
-        : undefined;
-    },
+    ...createConversationHistoryWrites(database),
     rag,
     memoryStorage,
     ...createLocalEvidenceData(database),
@@ -226,22 +160,13 @@ async function openDefault(): Promise<AiFeatureLocalData> {
         createConversationArtifactStorage(database),
       )(input, signal);
     },
-    async openResearchArtifactStorage() {
-      const { createResearchArtifactStorage } =
-        await import('../../storage/researchArtifactStorage');
-      return createResearchArtifactStorage(database);
-    },
+    openResearchArtifactStorage: researchStorage,
     async researchArtifactDiscovery() {
-      const [
-        { createResearchArtifactStorage },
-        { createResearchArtifactDiscovery },
-      ] = await Promise.all([
-        import('../../storage/researchArtifactStorage'),
+      const [storage, { createResearchArtifactDiscovery }] = await Promise.all([
+        researchStorage(),
         import('./researchArtifactDiscovery'),
       ]);
-      return createResearchArtifactDiscovery(
-        createResearchArtifactStorage(database),
-      );
+      return createResearchArtifactDiscovery(storage);
     },
   };
   registerConversationReadOperation(data, summaryDiscovery);

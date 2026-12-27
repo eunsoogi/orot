@@ -193,7 +193,6 @@ export function OverviewConversationSurface({
         }
       >
         <OverviewConversationScroll
-          canHostHeading={!reply && !pendingPhoto}
           ownsBottom={Boolean(composer) && (docked || (dockHeight ?? 0) > 0)}
         >
           {fallbackAlert && reply ? (

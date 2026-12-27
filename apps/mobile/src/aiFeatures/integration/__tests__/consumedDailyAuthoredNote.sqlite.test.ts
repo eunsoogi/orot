@@ -15,6 +15,7 @@ import { confirmAuthoredMemoryTerminal } from '../../../storage/conversationAuth
 import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { executionOptions } from '../featureServiceExecution';
+import { currentModelOwner } from '../testSupport/currentModelOwner';
 import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { prepareConversationMutation } from '../prepareConversationMutation';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
@@ -72,8 +73,9 @@ test.each(modes)(
     const question = questionFor(mode);
     const source = { ...baseSource, question };
     const revoked = mode === 'revoked' || mode === 'mixed-revoked';
+    // Where the selected model runs does not change what is saved.
     const saves =
-      mode === 'saved' || mode === 'mixed' || mode === 'mixed-preference';
+      /^(?:saved|mixed(?:-preference|-remote)?|remote-selection)$/u.test(mode);
     const f = await healthContextFixture();
     const sessions = createConversationSessions();
     try {
@@ -144,12 +146,7 @@ test.each(modes)(
           return saveConversationHealthHistory(f.database, input, signal);
         },
       );
-      const nativeOwner = {
-        ...selection,
-        current: () => true,
-        recheck: async () => true,
-        watch: () => () => {},
-      };
+      const nativeOwner = currentModelOwner(selection);
       const registry = new LocalEvidenceReferenceRegistry();
       const signal = new AbortController().signal;
       const baseExecution = executionOptions({

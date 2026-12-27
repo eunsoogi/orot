@@ -4,7 +4,7 @@ import { createHealthObservationLibraryIndex } from './healthObservationPageFilt
 import { createHealthMedicationLibraryIndex } from './healthMedicationPages';
 import { STORAGE_TABLES } from './contracts';
 import { hasLegacyTable, migrateLegacyRows } from './legacyRecordMigration';
-import { createMealTables } from './mealMigrations';
+import { createMealTables, removeMealPhotoLimit } from './mealMigrations';
 import type { SqlDatabase, SqlExecutor } from './sql';
 import { createTranscriptEvidenceIntegrity } from './transcriptEvidenceMigrations';
 import {
@@ -23,7 +23,7 @@ import { createRecapBindingTables } from './recapBinding';
 import { createRecentSourcePageIndex } from './recentSourcePage';
 import { readUserVersion } from './schemaVersion';
 import { observeMigrationUpgradeTransaction } from './migrationUpgradeTransaction';
-export const CURRENT_SCHEMA_VERSION = 22;
+export const CURRENT_SCHEMA_VERSION = 23;
 async function createInitialTables(transaction: SqlExecutor): Promise<void> {
   for (const definition of Object.values(STORAGE_TABLES)) {
     const nullableSourceTimes =
@@ -203,6 +203,8 @@ export async function runMigrations(
     if (currentVersion < 21) await createVisitPreparationTable(transaction);
     // Version 22 adds meal records beside, not inside, the existing record tables.
     if (currentVersion < 22) await createMealTables(transaction);
+    // Version 23 lets a meal hold any number of photos.
+    if (currentVersion < 23) await removeMealPhotoLimit(transaction);
     await transaction.execute(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`);
   };
   await observeMigrationUpgradeTransaction(database, observeUpgrade, migrate);

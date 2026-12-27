@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import type { HostInstance, View } from 'react-native';
+import type { View } from 'react-native';
+import type { MeasureTitle } from '../layout/floatingSettingsInset';
 import type { NavigationGeometryRect } from './navigationGeometry';
 
-/** A heading and its gear agree in viewport coordinates, independent of safe
- * area, split-screen origin and the text's own parent padding. */
+/** A title and the buttons beside it agree in viewport coordinates, independent
+ * of safe area, split-screen origin, scrolling and the text's own padding. */
 export function useFloatingSettingsTitle(
   pageKey: string | undefined,
   lane: NavigationGeometryRect | undefined,
@@ -30,14 +31,25 @@ export function useFloatingSettingsTitle(
     [pageKey, x, laneY, laneWidth, laneHeight, frameTop],
   );
   latest.current = generation;
-  const measureTitle = useMemo(() => {
+  const measureTitle = useMemo<MeasureTitle | undefined>(() => {
     if (!pageKey) return;
-    return (title: HostInstance) => {
+    return (title, origin) => {
       const host = viewport.current;
       if (!host) return;
       const id = ++request.current;
       let alive = true;
-      title.measureLayout(host, (_x, y, width, height) => {
+      // A scrolled title is read where it rests, not where it is now.
+      let scrolled = 0;
+      const scroll = origin?.scroll();
+      const content = origin?.content();
+      if (scroll?.measureLayout && content?.measureLayout)
+        scroll.measureLayout(host, (_x, top) =>
+          content.measureLayout(host, (_left, y) => {
+            if (Number.isFinite(top - y)) scrolled = top - y;
+          }),
+        );
+      title.measureLayout(host, (_x, measured, width, height) => {
+        const y = measured + scrolled;
         if (
           !alive ||
           id !== request.current ||
@@ -48,8 +60,7 @@ export function useFloatingSettingsTitle(
           !(height > 1)
         )
           return;
-        const center = y + height / 2;
-        setAnchor({ id, generation, center });
+        setAnchor({ id, generation, center: y + height / 2 });
       });
       return () => {
         alive = false;
@@ -58,9 +69,10 @@ export function useFloatingSettingsTitle(
       };
     };
   }, [generation, pageKey]);
+  const current = anchor?.generation === generation ? anchor : undefined;
   return {
     viewport,
     measureTitle,
-    center: anchor?.generation === generation ? anchor.center : undefined,
+    center: current?.center,
   };
 }

@@ -15,6 +15,7 @@ import { medicalDocumentExamDate } from './medicalDocumentExamDate';
 import type { SetMedicalDocumentExamDate } from './medicalDocumentExamDateService';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { deviceTimeZone } from '../i18n/civilTime';
 
 interface MedicalDocumentExamDateControlProps {
   readonly sourceId: string;
@@ -36,7 +37,7 @@ export function MedicalDocumentExamDateControl({
   sourceId,
   effectiveAt,
   setExamDate,
-  timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+  timeZone = deviceTimeZone,
 }: MedicalDocumentExamDateControlProps) {
   const [examDate, setDisplayedDate] = useState(
     medicalDocumentExamDate({ effectiveAt }),

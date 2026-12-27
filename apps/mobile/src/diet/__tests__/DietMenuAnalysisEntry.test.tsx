@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { announceMealsSaved } from '../dietPrompts';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { MealReviewRoute } from '../MealReviewRoute';
@@ -55,7 +55,7 @@ async function renderWith(
       analysis={analysis}
     >
       {screenNode === 'home' ? (
-        <DietHomeRoute actions={fixture.actions} />
+        <DietHomeScreen actions={fixture.actions} />
       ) : (
         <MealReviewRoute actions={fixture.actions} />
       )}
@@ -134,6 +134,7 @@ function reviewPhotos() {
 }
 
 test('saving several meals replaces the review with the analysis', async () => {
+  fixture.actions.replace.mockImplementation(name => ({ name, key: name }));
   reviewPhotos();
   await renderWith(passedGate('ready'), 'review');
   await fireEvent.press(await screen.findByTestId('diet-review-save'));

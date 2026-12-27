@@ -5,7 +5,7 @@ import {
   bindSavedMemoryDatabase,
   savedMemoryDatabaseOwner,
 } from '../savedMemoryReturn';
-import { withHistoricalSnapshot } from '../savedMemoryReadOwnership';
+import { withReviewRequest } from '../savedMemoryReadOwnership';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { readHistoricalSavedMemory } from '../../storage/readHistoricalSavedMemory';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
@@ -74,24 +74,26 @@ test.each([false, true])(
       bindSavedMemoryDatabase(rows, () => active === original);
       const owner = savedMemoryDatabaseOwner(rows);
       if (!owner) throw new Error('Missing list connection witness.');
-      const read = withHistoricalSnapshot(rows, row, owner, {
-        readHistoricalSavedMemory,
-      });
+      const readAgain = jest.fn(async () => rows);
+      const read = withReviewRequest(
+        rows,
+        row,
+        owner,
+        { readHistoricalSavedMemory },
+        readAgain,
+      );
       await waiting;
       if (replaced) active = replacement;
       finish();
       const result = await read;
       expect(freshRead).not.toHaveBeenCalled();
+      // Neither the proven review nor the replaced list is read a second time.
+      expect(result).toBe(rows);
+      expect(readAgain).not.toHaveBeenCalled();
       if (replaced) {
-        expect(result).toBe(rows);
         expect(firstRead).not.toHaveBeenCalled();
         expect(open).toHaveBeenCalledTimes(1);
       } else {
-        expect(result[0]).toMatchObject({
-          id: f.id,
-          text: f.retained.text,
-          historicalSnapshot: true,
-        });
         expect(firstRead).toHaveBeenCalled();
         expect(open).toHaveBeenCalledTimes(2);
       }

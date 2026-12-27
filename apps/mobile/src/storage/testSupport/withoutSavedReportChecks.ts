@@ -8,12 +8,11 @@ import * as completion from '../dailyReportValidation';
 import * as lineage from '../dailyReportLineage';
 import * as summarySources from '../../aiFeatures/integration/symptomSummarySources';
 import * as retained from '../../aiFeatures/integration/restoreRetainedSources';
-import * as review from '../../aiFeatures/integration/summaryContentReview';
 
 const never = () => new Promise<never>(() => {});
 
 /** Run a saved report display read while every content, evidence, record,
- * calendar, period, lineage, restore and review check would never finish or
+ * calendar, period, lineage and restore check would never finish or
  * throws. A display that awaited any
  * of them could not resolve; one that resolves called none. */
 export async function withoutSavedReportChecks<T>(work: () => Promise<T>) {
@@ -44,14 +43,11 @@ export async function withoutSavedReportChecks<T>(work: () => Promise<T>) {
     jest.spyOn(lineage, 'parseDailyReportLineage').mockImplementation(() => {
       throw new Error('Saved report display compared its lineage.');
     }),
-    // Saved evidence is shown as stored, never restored or reviewed.
+    // Saved evidence is shown as stored, never restored.
     jest
       .spyOn(summarySources, 'restoreSymptomSummary')
       .mockImplementation(never),
     jest.spyOn(retained, 'restoreRetainedSources').mockImplementation(never),
-    jest.spyOn(review, 'summaryContentReviewIssues').mockImplementation(() => {
-      throw new Error('Saved report display reviewed its content.');
-    }),
   ];
   try {
     const result = await work();

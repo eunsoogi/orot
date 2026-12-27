@@ -1,3 +1,8 @@
+import {
+  ensureSavedReportSourceEdits,
+  reportSourceEdited,
+} from './savedReportSourceEdits';
+import { savedResultInUse } from './savedResultInUse';
 import type { SqlExecutor } from '@orot/storage';
 import type { VisitQuestion } from '@orot/domain';
 import {
@@ -35,8 +40,37 @@ export async function visitGeneratedSourcesAvailable(
       );
     } catch (error) {
       if (!(error instanceof GeneratedVisitSourceInvalidError)) throw error;
+      // Out of use, not quarantined: the saved question keeps its text, and
+      // reusing this source still runs the full check that failed here.
+      if (await outOfUse(tx, source)) continue;
       return false;
     }
   }
   return true;
+}
+
+/** Such a question is kept for display only. It used to be deleted, so model
+ * evidence and tools must leave it out. */
+export async function restsOnEditedSource(
+  tx: SqlExecutor,
+  sources: VisitQuestion['generatedArtifactSources'],
+) {
+  for (const source of sources ?? [])
+    if (await outOfUse(tx, source)) return true;
+  return false;
+}
+
+/** The earlier result was closed by an edited or deleted source, or it was
+ * deleted, hidden or changed itself. */
+async function outOfUse(
+  tx: SqlExecutor,
+  { kind, id }: NonNullable<VisitQuestion['generatedArtifactSources']>[number],
+) {
+  await ensureSavedReportSourceEdits(tx);
+  const inUse = await savedResultInUse(tx);
+  const { rows } = await tx.execute(
+    `SELECT 1 WHERE ${reportSourceEdited(kind, '?1')} OR NOT ${inUse(kind, '?1')}`,
+    [id],
+  );
+  return rows.length > 0;
 }

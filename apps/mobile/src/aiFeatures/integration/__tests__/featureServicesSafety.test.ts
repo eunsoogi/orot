@@ -1,9 +1,7 @@
 import type { ChatGPTSelectionServices } from '../../../providers/selection/chatGPTServices';
 import type { AiFeatureLocalData } from '../localData';
 import { createAiFeatureServices } from '../featureServices';
-import { AiProviderSelectionError } from '../provider';
 import { runRagConversationTurn } from '../../../ragConversation/service';
-import { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 import {
   apple,
   completeInventory,
@@ -31,13 +29,14 @@ describe('createAiFeatureServices selection and coverage boundaries', () => {
       loadLocalData,
     });
 
-    await expect(services.generateDiseaseHypotheses()).rejects.toBeInstanceOf(
-      AiProviderSelectionError,
-    );
+    await expect(services.sendRagMessage('기록 질문', [])).resolves.toEqual({
+      status: 'failure',
+      kind: 'provider_configuration',
+    });
     expect(loadLocalData).not.toHaveBeenCalled();
   });
 
-  it('reports partial local coverage in tool results without preloading it into either workflow', async () => {
+  it('reports partial local coverage in tool results without preloading it into the workflow', async () => {
     const source = localData([]);
     const partialData: AiFeatureLocalData = {
       ...source.data,
@@ -51,7 +50,7 @@ describe('createAiFeatureServices selection and coverage boundaries', () => {
     };
     const batches: import('@orot/agent-runtime').EvidenceSearchOutcome[] = [];
     const readTool = async (
-      tools: Parameters<typeof runDiseaseHypothesisAnalysis>[0]['tools'],
+      tools: Parameters<typeof runRagConversationTurn>[0]['workflow']['tools'],
     ) => {
       batches.push(
         await tools[0]!.search({
@@ -71,16 +70,6 @@ describe('createAiFeatureServices selection and coverage boundaries', () => {
         return { status: 'insufficient' as const };
       },
     );
-    const diseaseRunner = jest.fn(
-      async (options: Parameters<typeof runDiseaseHypothesisAnalysis>[0]) => {
-        expect(options.initialEvidence.items).toEqual([]);
-        await readTool(options.tools);
-        return {
-          status: 'incomplete_inventory' as const,
-          reason: 'unavailable' as const,
-        };
-      },
-    );
     const services = createAiFeatureServices(consent, {
       selectedAi: {
         selectionStore: selectionStore({
@@ -90,18 +79,14 @@ describe('createAiFeatureServices selection and coverage boundaries', () => {
         loadAppleOption: async () => apple,
       },
       loadLocalData: async () => partialData,
-      diseaseRunner,
       ragRunner: ragRunner as unknown as typeof runRagConversationTurn,
     });
 
-    await expect(services.generateDiseaseHypotheses()).resolves.toMatchObject({
-      status: 'incomplete_inventory',
-    });
     await expect(services.sendRagMessage('기록 질문', [])).resolves.toEqual({
       status: 'insufficient',
     });
     expect(ragRunner).toHaveBeenCalledTimes(1);
-    expect(batches).toHaveLength(2);
+    expect(batches).toHaveLength(1);
     for (const batch of batches) {
       if (!('items' in batch))
         throw new Error('Expected local evidence coverage.');

@@ -62,12 +62,20 @@ test('stores a fixed computed source and restores a readable original without ra
   }
 });
 
-test('rechecks inside the transaction and retains the existing list when health facts change after preflight', async () => {
+test('rechecks a new question inside the transaction and retains the existing list when health facts change after preflight', async () => {
   const f = await visitHealthFixture();
   try {
     await f.save();
-    await expect(
-      f.save({
+    expect(
+      await f.save({
+        questions: [
+          {
+            ...f.question,
+            identity: { id: 'new-question' },
+            // The value the period had until the preflight below changed it.
+            questionText: '최근 심박수 72회/분의 변화를 어떻게 확인할까요?',
+          },
+        ],
         revalidateEvidence: async () => {
           await f.records.put('health_observation', {
             ...f.observation,
@@ -76,7 +84,10 @@ test('rechecks inside the transaction and retains the existing list when health 
           return true;
         },
       }),
-    ).rejects.toThrow('health period changed');
+    ).toMatchObject({
+      questions: [],
+      refused: [{ id: 'new-question', reason: 'unsupported_value' }],
+    });
     expect(await f.records.list('visit_question')).toHaveLength(1);
     expect(await f.prepared.revalidateEvidence([f.item])).toBe(false);
     const source = (await f.records.list('visit_question'))[0]!
@@ -109,18 +120,21 @@ test('rolls a failed period dependency insert back together with replacement of 
     await expect(
       f.save({
         questions: [
-          { ...f.question, rationale: '다른 이유로 기록을 확인해요.' },
+          // A new question: a period that is already saved is not inserted again.
+          { ...f.question, identity: { id: 'synthetic-replacement-question' } },
         ],
       }),
     ).rejects.toThrow('synthetic dependency failure');
-    expect(await f.records.list('visit_question')).toHaveLength(1);
+    expect(await f.records.list('visit_question')).toMatchObject([
+      { id: f.question.identity.id },
+    ]);
     expect(
       (
         await f.database.execute(
           'SELECT question_id FROM visit_question_periods',
         )
       ).rows,
-    ).toHaveLength(1);
+    ).toEqual([{ question_id: f.question.identity.id }]);
   } finally {
     f.close();
   }

@@ -1,5 +1,4 @@
 import { createAiFeatureServices } from '../featureServices';
-import { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import {
   apple,
@@ -24,16 +23,13 @@ describe('createAiFeatureServices local evidence integration', () => {
     const first = memoryRecord(1);
     const second = memoryRecord(2);
     const source = localData([first, second]);
-    const diseaseRunner = jest.fn(
-      async (options: Parameters<typeof runDiseaseHypothesisAnalysis>[0]) => {
-        await options.tools[1]!.search({
+    const ragRunner = jest.fn(
+      async (options: Parameters<typeof runRagConversationTurn>[0]) => {
+        await options.workflow.tools[1]!.search({
           ...toolRequest,
-          operationRunId: options.execution.operationRunId,
+          operationRunId: options.workflow.execution.operationRunId,
         });
-        return {
-          status: 'incomplete_inventory' as const,
-          reason: 'unavailable' as const,
-        };
+        return { status: 'insufficient' as const };
       },
     );
     const services = createAiFeatureServices(consent, {
@@ -45,23 +41,22 @@ describe('createAiFeatureServices local evidence integration', () => {
         loadAppleOption: async () => apple,
       },
       loadLocalData: async () => source.data,
-      diseaseRunner:
-        diseaseRunner as unknown as typeof runDiseaseHypothesisAnalysis,
+      ragRunner: ragRunner as unknown as typeof runRagConversationTurn,
     });
 
-    await services.generateDiseaseHypotheses();
+    await services.sendRagMessage('기억 내용', []);
     expect(source.eventOrder.slice(0, 2)).toEqual(['index', 'search']);
     expect(source.data.readCandidates).not.toHaveBeenCalled();
     expect(source.data.loadCurrentChunks).not.toHaveBeenCalled();
     expect(source.data.loadStaleArtifacts).not.toHaveBeenCalled();
     expect(source.indexedChunks[0]).toHaveLength(2);
 
-    await services.generateDiseaseHypotheses();
+    await services.sendRagMessage('기억 내용', []);
     expect(source.indexedChunks).toHaveLength(1);
 
     const changed = { ...first, text: '수정된 기억 내용' };
     source.replaceMemoryRecords([changed, second, memoryRecord(3)]);
-    await services.generateDiseaseHypotheses();
+    await services.sendRagMessage('기억 내용', []);
     expect(source.indexedChunks[1]).toHaveLength(2);
     expect(source.indexedChunks[1]?.map(chunk => chunk.text)).toEqual(
       expect.arrayContaining([
@@ -74,36 +69,9 @@ describe('createAiFeatureServices local evidence integration', () => {
   it('returns reviewed memories and exact citations only when the workflows invoke a tool', async () => {
     const records = [memoryRecord(1), memoryRecord(2), memoryRecord(3)];
     const source = localData(records);
-    let diseaseOptions:
-      Parameters<typeof runDiseaseHypothesisAnalysis>[0] | undefined;
-    let diseaseIdentityResolver:
-      Parameters<typeof runDiseaseHypothesisAnalysis>[3] | undefined;
     let ragOptions: Parameters<typeof runRagConversationTurn>[0] | undefined;
     let ragInvocation: Parameters<typeof runRagConversationTurn>[1] | undefined;
-    let diseaseBatch: import('@orot/agent-runtime').EvidenceBatch | undefined;
     let ragBatch: import('@orot/agent-runtime').EvidenceBatch | undefined;
-    const diseaseRunner = jest.fn(
-      async (
-        options: Parameters<typeof runDiseaseHypothesisAnalysis>[0],
-        inventory: Parameters<typeof runDiseaseHypothesisAnalysis>[1],
-        _invocation: Parameters<typeof runDiseaseHypothesisAnalysis>[2],
-        resolveIdentity: Parameters<typeof runDiseaseHypothesisAnalysis>[3],
-      ) => {
-        diseaseOptions = options;
-        diseaseIdentityResolver = resolveIdentity;
-        expect(inventory).toBeUndefined();
-        expect(options.initialEvidence.items).toEqual([]);
-        const result = await options.tools[1]!.search({
-          ...toolRequest,
-          operationRunId: options.execution.operationRunId,
-        });
-        if ('items' in result) diseaseBatch = result;
-        return {
-          status: 'incomplete_inventory',
-          reason: 'unavailable',
-        } as const;
-      },
-    ) as unknown as typeof runDiseaseHypothesisAnalysis;
     const ragRunner = jest.fn(
       async (
         options: Parameters<typeof runRagConversationTurn>[0],
@@ -129,52 +97,8 @@ describe('createAiFeatureServices local evidence integration', () => {
         loadAppleOption: async () => apple,
       },
       loadLocalData: async () => source.data,
-      diseaseRunner,
       ragRunner,
       createOperationRunId: () => `test-run-${++operation}`,
-    });
-
-    await services.generateDiseaseHypotheses();
-    expect(source.searchedChunks[0]).toHaveLength(records.length);
-    expect(diseaseOptions?.provider).toBe(apple.provider);
-    expect(diseaseOptions?.execution).toMatchObject({
-      providerId: apple.provider.id,
-      modelId: apple.modelId,
-      remoteProcessing: false,
-      operationRunId: 'test-run-1',
-    });
-    expect(diseaseOptions?.consent).toBe(consent);
-    expect(diseaseOptions?.initialEvidence.items).toHaveLength(0);
-    expect(diseaseBatch?.items).toHaveLength(records.length);
-    const firstItem = diseaseBatch?.items[0];
-    if (!firstItem) throw new Error('Expected an aliased local evidence item.');
-    const reference = {
-      sourceKind: firstItem.sourceKind,
-      sourceId: firstItem.sourceId,
-      sourceRevision: firstItem.sourceRevision,
-      evidenceId: firstItem.evidenceId,
-      evidenceRevision: firstItem.evidenceRevision,
-      locator: firstItem.locator,
-      effectiveTime: firstItem.effectiveTime,
-      ...(firstItem.unit === undefined ? {} : { unit: firstItem.unit }),
-      reviewState: firstItem.reviewState,
-    };
-    expect(services.resolveSource(reference)).toMatchObject({
-      sourceKind: 'reviewed_memory',
-      sourceId: records[0]?.id,
-      evidenceId: records[0]?.id,
-    });
-    expect(diseaseIdentityResolver?.(firstItem)).toEqual(
-      services.resolveSource(reference),
-    );
-    await expect(
-      services.readSource(firstItem, new AbortController().signal),
-    ).resolves.toMatchObject({
-      status: 'available',
-      document: {
-        sourceKind: 'reviewed_memory',
-        record: { id: records[0]?.id, text: records[0]?.text },
-      },
     });
 
     const onProgress = jest.fn();
@@ -183,8 +107,14 @@ describe('createAiFeatureServices local evidence integration', () => {
       onProgress,
       onTaskStreamEvent,
     });
-    expect(source.searchedChunks[1]).toHaveLength(records.length);
+    expect(source.searchedChunks[0]).toHaveLength(records.length);
     expect(ragOptions?.workflow.provider).toBe(apple.provider);
+    expect(ragOptions?.workflow.execution).toMatchObject({
+      providerId: apple.provider.id,
+      modelId: apple.modelId,
+      remoteProcessing: false,
+      operationRunId: 'test-run-1',
+    });
     expect(ragOptions?.workflow.consent).toBe(consent);
     expect(ragInvocation?.onProgress).toBe(onProgress);
     expect(ragInvocation?.onTaskStreamEvent).toBe(onTaskStreamEvent);
@@ -202,18 +132,44 @@ describe('createAiFeatureServices local evidence integration', () => {
     );
     expect(current?.batch.coverage).toEqual([]);
 
-    const memoryTool = diseaseOptions?.tools.find(
+    const reference = {
+      sourceKind: ragItem.sourceKind,
+      sourceId: ragItem.sourceId,
+      sourceRevision: ragItem.sourceRevision,
+      evidenceId: ragItem.evidenceId,
+      evidenceRevision: ragItem.evidenceRevision,
+      locator: ragItem.locator,
+      effectiveTime: ragItem.effectiveTime,
+      ...(ragItem.unit === undefined ? {} : { unit: ragItem.unit }),
+      reviewState: ragItem.reviewState,
+    };
+    expect(services.resolveSource(reference)).toMatchObject({
+      sourceKind: 'reviewed_memory',
+      sourceId: records[0]?.id,
+      evidenceId: records[0]?.id,
+    });
+    await expect(
+      services.readSource(ragItem, new AbortController().signal),
+    ).resolves.toMatchObject({
+      status: 'available',
+      document: {
+        sourceKind: 'reviewed_memory',
+        record: { id: records[0]?.id, text: records[0]?.text },
+      },
+    });
+
+    const memoryTool = ragOptions?.workflow.tools.find(
       tool => tool.sourceKind === 'reviewed_memory',
     );
     if (!memoryTool)
       throw new Error('Expected the local reviewed-memory search tool.');
     const scopedResult = await memoryTool.search({
-      operationRunId: diseaseOptions!.execution.operationRunId,
+      operationRunId: ragOptions!.workflow.execution.operationRunId,
       operationKey: 'reviewed-memory-query',
       input: { query: '기억 내용' },
       allowedScope: {
         sourceKinds: ['reviewed_memory'],
-        sourceIds: [firstItem.sourceId],
+        sourceIds: [ragItem.sourceId],
       },
       resultLimit: 2,
       maxPayloadBytes: 64 * 1024,
@@ -224,7 +180,7 @@ describe('createAiFeatureServices local evidence integration', () => {
       expect(scopedResult.items[0]?.content).not.toContain('source-private-1');
     }
     const boundedResult = await memoryTool.search({
-      operationRunId: diseaseOptions!.execution.operationRunId,
+      operationRunId: ragOptions!.workflow.execution.operationRunId,
       operationKey: 'bounded-memory-query',
       input: { query: '기억 내용' },
       allowedScope: { sourceKinds: ['reviewed_memory'] },

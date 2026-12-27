@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import {
   decoded,
   firstJPEG,
@@ -23,7 +24,9 @@ import {
 test.each(['mixed', 'photo', 'meal', 'empty', 'denied'] as const)(
   'daily report with a progress observer and %s evidence',
   async kind => {
-    const f = await openPhotoAnalysis({ textReply: '{"indexes":[0]}' });
+    const f = await openPhotoAnalysis({
+      textReply: '{"type":"result","value":{"indexes":[0]}}',
+    });
     try {
       const image = kind === 'mixed' || kind === 'photo';
       const meal = kind === 'mixed' || kind === 'meal';
@@ -41,7 +44,7 @@ test.each(['mixed', 'photo', 'meal', 'empty', 'denied'] as const)(
         now: () => '2035-01-01T12:00:00.000Z',
         createRunId: () => 'daily-observed',
         resolveSelected: async () => f.selected,
-        consent: { authorize: async () => 'authorized' },
+        consent: dailyTestConsent(),
       });
       const request = () => ({
         ...calendarTestRequest(),

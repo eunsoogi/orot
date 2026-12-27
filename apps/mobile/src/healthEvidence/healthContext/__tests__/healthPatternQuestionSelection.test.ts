@@ -1,4 +1,7 @@
-import { healthPatternPlanFor } from '../healthPatternCatalog';
+import {
+  healthPatternPlanFor,
+  recordedSleepPlan,
+} from '../healthPatternCatalog';
 import {
   healthPatternQuestionCategory,
   selectHealthPatternQuestions,
@@ -69,10 +72,62 @@ test('keeps the best five local choices, fills three distinct categories when av
   expect(
     selectHealthPatternQuestions([systolic, diastolic, steps, exercise]),
   ).toEqual([systolic, steps, exercise]);
+  // Sleep duration and bedtime are different measurements, so both can be asked.
   expect(selectHealthPatternQuestions([systolic, diastolic])).toEqual([
     systolic,
+    diastolic,
   ]);
   expect(selectHealthPatternQuestions([])).toEqual([]);
+});
+
+const weekpart = (metric: Parameters<typeof plan>[0]) =>
+  plan(metric, metric, 'same_civil_day', 'weekday_vs_weekend_observed')!;
+const duration = weekpart('asleep-duration');
+const bedtime = weekpart('bedtime-clock');
+const wake = weekpart('wake-clock');
+
+test('one category is filled to three with other measurements in rank order', () => {
+  const three = [duration, bedtime, wake];
+  expect(
+    selectHealthPatternQuestions([duration, recordedSleepPlan, bedtime, wake]),
+  ).toEqual(three);
+  // The menu selects again from its own choices, which must not change them.
+  expect(selectHealthPatternQuestions(three)).toEqual(three);
+  expect(
+    selectHealthPatternQuestions([
+      weekpart('workout-start-clock'),
+      weekpart('workout-end-clock'),
+      weekpart('workout-sessions'),
+      weekpart('workout-active-minutes'),
+    ]),
+  ).toHaveLength(3);
+});
+
+test('two categories stay first and one more measurement fills the third place', () => {
+  const filled = [duration, weekpart('steps'), bedtime];
+  expect(
+    selectHealthPatternQuestions([duration, bedtime, wake, weekpart('steps')]),
+  ).toEqual(filled);
+  expect(selectHealthPatternQuestions(filled)).toEqual(filled);
+});
+
+test('two readings of one measurement leave the list short instead of filling it', () => {
+  const pressure = weekpart('systolic-pressure');
+  const active = weekpart('workout-active-minutes');
+  expect(
+    selectHealthPatternQuestions([
+      pressure,
+      weekpart('diastolic-pressure'),
+      active,
+      weekpart('workout-elapsed-minutes'),
+    ]),
+  ).toEqual([pressure, active]);
+  expect(selectHealthPatternQuestions([duration, recordedSleepPlan])).toEqual([
+    duration,
+  ]);
+  expect(selectHealthPatternQuestions([recordedSleepPlan])).toEqual([
+    recordedSleepPlan,
+  ]);
 });
 
 test('reversed grouping cannot turn the same health relationship into a second question', () => {

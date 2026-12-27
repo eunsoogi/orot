@@ -123,6 +123,7 @@ test('no usable photo or an unknown model failure is "unavailable" and leaves no
         reason: 'unavailable',
         photoCount: 1,
         sentCount: 0,
+        usedCount: 0,
       },
       {
         mealId: 'b',
@@ -130,6 +131,7 @@ test('no usable photo or an unknown model failure is "unavailable" and leaves no
         reason: 'unavailable',
         photoCount: 1,
         sentCount: 1,
+        usedCount: 0,
       },
     ],
   });

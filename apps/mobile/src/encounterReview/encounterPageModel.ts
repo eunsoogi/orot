@@ -36,10 +36,11 @@ export function encounterPageModel(input: {
         // The asynchronous source check can resolve before a queued Settings
         // change. Recheck the original selection in the dispatch turn.
         // After the page request, only its own tool continuation may follow;
-        // a replay of the page is refused.
+        // a replay of the page is refused. The runtime alone may repeat the
+        // request of a cut reply once.
         if (!(await isCurrent()) || signal.aborted || !input.selectionCurrent())
           throw new Error('The selected transcript page is unavailable.');
-        const wire = exchange.project(args[0]);
+        const wire = exchange.project(args[0], args[1]?.repeated);
         if (!wire || (input.bindPage && !input.bindPage(wire, index)))
           throw new Error('The selected transcript page is unavailable.');
         const response = await model.provider.generate(wire, args[1]);

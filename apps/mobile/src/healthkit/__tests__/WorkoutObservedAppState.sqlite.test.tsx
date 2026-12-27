@@ -64,7 +64,11 @@ test.each(['Overview', 'Records'] as const)(
         for (const callback of [...callbacks]) callback(state);
       });
     try {
-      await saveOverviewMetricSelection(lane.repository, ['heartRate']);
+      // With one card, the row remounts when the heart rate chart settles.
+      await saveOverviewMetricSelection(lane.repository, [
+        'heartRate',
+        'sleep',
+      ]);
       lane.queryWorkoutPeriodHeartRate.mockImplementation(async request => ({
         ...resultFor(request),
         workoutCohortPolicy: 'exact-visible-native-cohort',

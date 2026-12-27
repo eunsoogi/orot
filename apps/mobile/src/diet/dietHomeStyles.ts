@@ -12,7 +12,6 @@ export const dietHomeStyles = StyleSheet.create({
     paddingBottom: appSpacing.xxl,
     ...pageHeadingStyles.inset,
   },
-  floatingBody: { paddingTop: appSpacing.xl },
   skeleton: {
     aspectRatio: 4 / 3,
     backgroundColor: appColors.surface,

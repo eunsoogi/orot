@@ -10,7 +10,7 @@ jest.mock('react-native', () => ({
 
 beforeEach(() => jest.resetAllMocks());
 
-test.each(['timeout', 'offline', 'unavailable'] as const)(
+test.each(['offline', 'unavailable'] as const)(
   'reports only the fixed optional public-search failure: %s',
   reason => {
     reportPublicSearchFailure(reason);
@@ -26,7 +26,7 @@ test('rejects unknown values and isolates native diagnostic failure', () => {
   NativeModules.OrotProviderDiagnostics.report.mockImplementation(() => {
     throw new Error('Synthetic native bridge failure');
   });
-  expect(() => reportPublicSearchFailure('timeout')).not.toThrow();
+  expect(() => reportPublicSearchFailure('offline')).not.toThrow();
 });
 
 test.each([

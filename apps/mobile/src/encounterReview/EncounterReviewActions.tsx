@@ -81,7 +81,12 @@ export function EncounterReviewActions({
               disabled,
               onPress: onStart,
             },
-            ...(['cancelled', 'unavailable'].includes(status)
+            ...([
+              'cancelled',
+              'unavailable',
+              'model-unavailable',
+              'request-failed',
+            ].includes(status)
               ? [
                   {
                     id: 'restore-encounter',
@@ -97,7 +102,12 @@ export function EncounterReviewActions({
         : [];
   const menu = !busy && !hasPending ? titleAction : undefined;
   const hasDock = useNavigationRouteActions(
-    actions.map(action => ({ ...action, accessibilityLabel: action.label })),
+    actions.map(action => ({
+      ...action,
+      accessibilityLabel: action.label,
+      // The number of review actions changes; none may push Delete at the rail end.
+      railAnchor: 'top' as const,
+    })),
     !menu,
   );
   if (menu)

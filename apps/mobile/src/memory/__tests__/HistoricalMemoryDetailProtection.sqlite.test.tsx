@@ -40,7 +40,7 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
     const statementApplied = gate();
     const commit = gate();
     const unavailable =
-      /이 기억의 저장된 내용을 표시할 수 없어요|이 기억은 더 이상 볼 수 없어요/;
+      /이 기억의 저장된 내용을 표시할 수 없어요|이 기억은 더 이상 볼 수 없어요|기억을 다시 불러와야 해요/;
     let writer: Promise<void> | undefined;
     let view: Awaited<ReturnType<typeof render>> | undefined;
     try {
@@ -91,9 +91,11 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
       expect(screen.queryByText(unavailable)).toBeNull();
       if (outcome === 'replaced owner') {
         // The old handle cannot borrow a newly opened owner's protected proof.
+        const successor = guardedNativeDatabase(replacement.database);
+        jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(successor);
         jest
-          .mocked(openLocalAgentMemoryDatabase)
-          .mockResolvedValue(guardedNativeDatabase(replacement.database));
+          .mocked(isCurrentLocalAgentMemoryDatabase)
+          .mockImplementation(database => database === successor);
       }
       await act(async () => {
         commit.release();
@@ -156,7 +158,7 @@ test('native synthetic seed reaches stock Memory detail and keeps the same body 
       memory => memory.id === original.id,
     );
     expect(row?.unavailableReason).toBeTruthy();
-    expect(row?.text).not.toContain(original.text);
+    expect(row?.text).toBe(original.text);
     const view = await render(<SavedMemoryDetail memoryId={original.id} />);
     try {
       expect(

@@ -9,6 +9,7 @@ import {
 } from '../testSupport/dailyReportFailureStageFixtures';
 
 jest.mock('../../../providers/diagnostics', () => ({
+  ...jest.requireActual('../../../providers/diagnostics'),
   providerDiagnostic: jest.fn(),
   reportProviderException: jest.fn(),
 }));

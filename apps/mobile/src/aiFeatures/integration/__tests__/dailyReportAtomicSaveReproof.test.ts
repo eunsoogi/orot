@@ -7,8 +7,10 @@ import {
 // Keep every row the same width so Jest does not inject a done callback.
 test.each([
   ['equivalent', 2, 2, candidate, null],
-  ['unavailable first proof', 2, 2, candidate, null],
-  ['unavailable proof with deletion', 1, 1, null, null],
+  // The terminal proof retries an unavailable sample before entering storage.
+  // An equivalent current generation saves once; a changed deletion epoch never enters save.
+  ['unavailable first proof', 2, 1, candidate, null],
+  ['unavailable proof with deletion', 2, 0, null, null],
   ['included edit', 1, 1, null, null],
   ['unrelated deletion', 1, 1, null, null],
   ['repeated drift', 2, 2, candidate, null],
@@ -17,7 +19,7 @@ test.each([
   ['competing head', 1, 1, competing, null],
   ['stop', 2, 1, null, 'cancelled'],
   ['read error', 2, 1, null, null],
-  ['remote', 1, 1, null, null],
+  ['remote', 0, 0, null, 'consent_required'],
   ['remote equivalent', 2, 2, candidate, null],
   ['remote revoke during local proof', 2, 1, null, null],
   ['remote revoke during atomic save', 2, 2, null, 'cancelled'],

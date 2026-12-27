@@ -15,11 +15,13 @@ import { conversationHistoryIntent } from '../manualHistory/conversationHistoryI
 /** Read an already committed result, never execute or backfill a missing receipt.
  * The workflow still owns fresh authorization and checkpoint identity. This port
  * proves only current local provenance and cannot make pending actions resumable.
+ * `stoppedAfterWrite` lets the save that wrote the entry confirm it after a stop.
  */
 export async function recoverConversationHealthHistoryResult(
   database: SqlDatabase,
   supplied: ConversationHistorySave,
   signal: AbortSignal,
+  stoppedAfterWrite = false,
 ): Promise<{ id: string; evidence: ManualHistoryEvidence } | undefined> {
   const input = {
     ...supplied,
@@ -33,7 +35,12 @@ export async function recoverConversationHealthHistoryResult(
   let result: { id: string; evidence: ManualHistoryEvidence } | undefined;
   await database.transaction(async tx => {
     if (signal.aborted) return;
-    await validateConversationHistorySource(tx, input, details);
+    await validateConversationHistorySource(
+      tx,
+      input,
+      details,
+      stoppedAfterWrite,
+    );
     const tables = await tx.execute(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('conversation_history_receipts', 'conversation_action_receipts')",
     );

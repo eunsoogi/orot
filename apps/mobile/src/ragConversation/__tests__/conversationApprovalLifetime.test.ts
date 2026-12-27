@@ -49,6 +49,13 @@ async function setup() {
       phase = 'background';
       listeners.forEach(fn => fn({ kind: 'phase' }));
     },
+    foreground() {
+      phase = 'active';
+      listeners.forEach(fn => fn({ kind: 'phase' }));
+    },
+    lock() {
+      listeners.forEach(fn => fn({ kind: 'protectedData', available: false }));
+    },
     expire() {
       listeners.forEach(fn =>
         fn({
@@ -103,6 +110,50 @@ test('Stop prevents late approval state or stale continuation from reviving work
   f.observer.onApprovalWait(true);
   resume();
   expect(f.pause).toHaveBeenCalledTimes(count);
+  expect(f.execution.begin).toHaveBeenCalledTimes(1);
+  await f.lifetime.settle(1, f.controller);
+});
+
+test('a decision that stays open gives up its lease and gets a new one on return', async () => {
+  const f = await setup();
+  f.observer.onApprovalWait(true);
+  f.background();
+  const open = f.observer.onDecisionKeptOpen();
+  const settled = jest.fn();
+  open.then(settled);
+  expect(f.execution.end).toHaveBeenCalledTimes(1);
+  // Neither a lock nor the end of the old lease reaches the request now.
+  f.lock();
+  f.expire();
+  expect(f.interrupt).not.toHaveBeenCalled();
+  // The person leaves again while iOS still answers; that lease is given back too.
+  f.execution.begin.mockImplementationOnce(async () => {
+    f.background();
+    return true;
+  });
+  f.foreground();
+  await waitFor(() => expect(f.execution.end).toHaveBeenCalledTimes(2));
+  expect(settled).not.toHaveBeenCalled();
+  f.foreground();
+  await expect(open).resolves.toBe(true);
+  const ids = f.execution.begin.mock.calls.map(([id]) => id);
+  expect(new Set(ids).size).toBe(3);
+  expect(f.interrupt).not.toHaveBeenCalled();
+  // Nothing was paused for later, so no Continue action is offered.
+  expect(f.state).not.toHaveBeenCalled();
+  await f.lifetime.settle(1, f.controller);
+  expect(f.execution.end).toHaveBeenCalledTimes(3);
+});
+
+test('stopping the answer while the app is away ends the open decision', async () => {
+  const f = await setup();
+  f.observer.onApprovalWait(true);
+  f.background();
+  const open = f.observer.onDecisionKeptOpen();
+  f.lifetime.interrupt(1, 'cancelled');
+  f.controller.abort();
+  await expect(open).resolves.toBe(false);
+  f.foreground();
   expect(f.execution.begin).toHaveBeenCalledTimes(1);
   await f.lifetime.settle(1, f.controller);
 });

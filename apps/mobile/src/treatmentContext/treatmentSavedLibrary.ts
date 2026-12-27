@@ -61,7 +61,8 @@ export function prepareTreatmentRetention(
   };
 }
 
-/** The existing delete trigger revokes this artifact and any retained descendants. */
+/** The existing delete trigger closes what was built on this artifact to new
+ * use and leaves its saved text. */
 export async function deleteSavedTreatment(
   database: SqlDatabase,
   item: SavedTreatmentChoice,

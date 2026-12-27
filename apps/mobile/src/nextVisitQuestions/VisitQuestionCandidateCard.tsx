@@ -7,6 +7,7 @@ import { AutoGrowingQuestionInput } from './AutoGrowingQuestionInput';
 import { QuestionCardSourcePills } from './CitationSourceButton';
 import { nextVisitQuestionsCopy as copy } from './copy';
 import { QuestionCardEditDetails } from './QuestionCardEditDetails';
+import { QuestionProblemLines } from './QuestionProblemLines';
 import type {
   NextVisitEvidenceReference,
   NextVisitQuestion,
@@ -20,6 +21,10 @@ export interface VisitQuestionCandidateCardProps<
 > {
   readonly question: NextVisitQuestion<TReference>;
   readonly selected: boolean;
+  /** The question is stored, also while an edit of it is not saved yet. */
+  readonly saved?: boolean;
+  /** What the person has to know or change about this question. */
+  readonly problems?: readonly string[];
   readonly index: number;
   readonly count: number;
   readonly disabled: boolean;
@@ -41,6 +46,8 @@ export function VisitQuestionCandidateCard<
 >({
   question,
   selected,
+  saved = false,
+  problems = [],
   index,
   count,
   disabled,
@@ -54,10 +61,24 @@ export function VisitQuestionCandidateCard<
   const styles = createVisitQuestionCandidateCardStyles(theme);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const number = index + 1;
-  const selectLabel = t('visitQuestions.inline.question.select', { number });
+  const savedLabel = t('visitQuestions.inline.question.origin.saved');
+  const selectLabel = [
+    t('visitQuestions.inline.question.select', { number }),
+    ...(saved ? [savedLabel] : []),
+  ].join(', ');
   const hasSources =
     question.citations.length > 0 ||
     (question.generatedArtifactContext?.length ?? 0) > 0;
+  const savedMark = saved ? (
+    <View style={styles.savedMark} testID={`inline-visit-saved-mark-${index}`}>
+      <AppSymbol
+        name="checkmark.circle.fill"
+        size={14}
+        color={theme.colors.textMuted}
+      />
+      <AppText style={styles.savedMarkText}>{savedLabel}</AppText>
+    </View>
+  ) : null;
   const checkCircle = (
     <View
       style={[styles.checkCircle, selected && styles.checkCircleSelected]}
@@ -91,6 +112,7 @@ export function VisitQuestionCandidateCard<
             testID={`next-visit-question-text-${index}`}
             value={question.questionText}
           />
+          {savedMark}
           <QuestionCardEditDetails
             question={question}
             index={index}
@@ -131,6 +153,7 @@ export function VisitQuestionCandidateCard<
           >
             {question.questionText}
           </AppText>
+          {savedMark}
           {question.rationale ? (
             <AppText
               style={styles.rationale}
@@ -141,6 +164,8 @@ export function VisitQuestionCandidateCard<
           ) : null}
         </Pressable>
       )}
+
+      <QuestionProblemLines lines={problems} index={index} theme={theme} />
 
       <View style={styles.footerRow} testID={`visit-question-footer-${index}`}>
         {hasSources ? (

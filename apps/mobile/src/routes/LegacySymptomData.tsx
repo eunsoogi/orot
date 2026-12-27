@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { RecordRepository, SymptomEntry } from '@orot/storage';
 import {
   pendingSymptomDeletions,
@@ -13,6 +13,7 @@ import { LegacySymptomFacts } from './LegacySymptomFacts';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes } from '../layout/appTypography';
+import { presentConfirmation } from '../ui/confirmDialog';
 
 export interface LegacySymptomStore {
   list(): Promise<SymptomEntry[]>;
@@ -104,7 +105,7 @@ export function LegacySymptomData({
     }
   };
   const confirm = (id: string) =>
-    Alert.alert(
+    presentConfirmation(
       t('legacySymptom.deleteTitle'),
       t('legacySymptom.deleteNotice'),
       [

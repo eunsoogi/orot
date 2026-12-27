@@ -89,14 +89,13 @@ export async function insertMealPhotoRows(
   }
 }
 
-/** Saves a new meal with one to five photos, or nothing at all. */
+/** Saves a new meal with its photos, at least one, or nothing at all. */
 export async function insertMeal(
   database: SqlDatabase,
   meal: MealEntry,
   photos: readonly MealPhoto[],
 ): Promise<void> {
-  if (photos.length < 1 || photos.length > 5)
-    throw new RangeError('A meal has one to five photos.');
+  if (photos.length < 1) throw new RangeError('A meal has at least one photo.');
   if (photos.some((photo, index) => photo.mealId !== meal.id || photo.order !== index))
     throw new Error('Photos must belong to the meal in display order.');
   const [occurredAt, localDate, payload, id] = mealParameters(meal);

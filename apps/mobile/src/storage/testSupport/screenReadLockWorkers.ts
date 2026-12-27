@@ -30,7 +30,9 @@ const path = require('node:path');
 const { tmpdir } = require('node:os');
 
 /** Steps one row every 5 ms, holding SQLite's shared lock until the
- * statement ends or is interrupted (interrupt generation, as in the driver). */
+ * statement ends or is interrupted (interrupt generation, as in the driver).
+ * The first read of all rows ends only by an interrupt or `release`. */
+const heldRows = 100;
 const slowReaderFile = path.join(
   __dirname,
   '../../../test-support/slowSqliteReaderWorker.js',
@@ -50,12 +52,23 @@ export function screenReadLockFixture(
   const file = path.join(directory, 'synthetic.sqlite');
   const seed = new DatabaseSync(file);
   seed.exec(
-    'CREATE TABLE t(v INTEGER); CREATE TABLE big(b BLOB); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100) INSERT INTO t SELECT i FROM n;',
+    `CREATE TABLE t(v INTEGER); CREATE TABLE big(b BLOB); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${heldRows}) INSERT INTO t SELECT i FROM n;`,
   );
   seed.close();
   const flag = new SharedArrayBuffer(4);
+  const released = new SharedArrayBuffer(4);
+  const release = () => {
+    Atomics.store(new Int32Array(released), 0, 1);
+    Atomics.notify(new Int32Array(released), 0);
+  };
   const reader = new Worker(slowReaderFile, {
-    workerData: { file, flag, startDelayMs: options.readerStartDelayMs ?? 0 },
+    workerData: {
+      file,
+      flag,
+      released,
+      heldRows,
+      startDelayMs: options.readerStartDelayMs ?? 0,
+    },
   });
   const dispatched: string[] = [];
   type Waiting = {
@@ -146,6 +159,7 @@ export function screenReadLockFixture(
     interrupt: () => {
       Atomics.add(new Int32Array(flag), 0, 1);
       Atomics.notify(new Int32Array(flag), 0);
+      release();
     },
     close: () => {},
   });
@@ -155,6 +169,8 @@ export function screenReadLockFixture(
     writeSync,
     writerLog,
     handle,
+    /** Lets the held read end by itself, without an interrupt. */
+    release,
     /** SQL of the reader statements handed to the reader thread so far. */
     dispatched: () => [...dispatched],
     /** Values committed to the file, read by a fresh connection. */

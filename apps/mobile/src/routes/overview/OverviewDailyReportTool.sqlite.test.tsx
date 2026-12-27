@@ -139,7 +139,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         let finishedProviderCalls = 0;
         f.generate.mockImplementation(async (...args) => {
           const answer = await original.apply(f.model, args);
-          // This real mounted request spends one call on intent, then one on report output.
+          // This real mounted request makes one opening reply, then one report call.
           armed ||= ++finishedProviderCalls === 2;
           return answer;
         });

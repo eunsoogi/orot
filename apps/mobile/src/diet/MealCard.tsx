@@ -26,7 +26,7 @@ import { acceptedGestureFeedback } from '../layout/acceptedGestureFeedback';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 import {
   DietNutritionSummary,
-  dietMacroKeys,
+  dietNutrientKeys,
   dietNutrientPresentation,
 } from './DietNutritionSummary';
 
@@ -86,7 +86,7 @@ export function MealCard({
   const label = [mealCardAccessibilityLabel(stored), selection?.reason];
   if (totals)
     label.push(
-      ([...dietMacroKeys, 'energyKcal', 'sodiumMg'] as const)
+      dietNutrientKeys
         .map(key => {
           const nutrient = dietNutrientPresentation(key, totals[key]);
           const { amount, unit } = nutrient;
@@ -188,7 +188,6 @@ export function MealCard({
         styles.card,
         pressed && styles.pressed,
         selection && !selection.selectable && styles.unselectable,
-        selection?.limited && styles.limited,
       ]}
       testID={`diet-meal-card-${meal.id}`}
     >
@@ -215,7 +214,7 @@ export function MealCard({
               <CheckboxIndicator
                 checked={selection.selected}
                 compact
-                disabled={!selection.selectable || selection.limited}
+                disabled={!selection.selectable}
                 testID="diet-meal-card-check"
               />
             </View>

@@ -27,17 +27,20 @@ export async function appendConversationPeriod(
   tx: SqlExecutor,
   artifactId: string,
   scope: HealthContextScope,
+  table:
+    | 'conversation_artifact_periods'
+    | 'conversation_voice_delivery_periods' = 'conversation_artifact_periods',
 ): Promise<void> {
   const p = period(scope);
   await tx.execute(
-    `INSERT INTO conversation_artifact_periods
+    `INSERT INTO ${table}
       (artifact_id, topic, from_key, to_key, data_available_through_key)
       VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (artifact_id, topic, from_key, to_key) DO UPDATE SET
       data_available_through_key = CASE
-        WHEN conversation_artifact_periods.data_available_through_key IS NULL
+        WHEN ${table}.data_available_through_key IS NULL
           OR excluded.data_available_through_key IS NULL THEN NULL
-        ELSE max(conversation_artifact_periods.data_available_through_key,
+        ELSE max(${table}.data_available_through_key,
           excluded.data_available_through_key) END`,
     [artifactId, p.topic, p.from, p.to, p.cutoff],
   );

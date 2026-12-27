@@ -1,16 +1,8 @@
-import {
-  adoptContinuedConversationLease,
-  continuedOpportunityObserver,
-} from './conversationContinuedWork';
-import {
-  clearDrainedConversationPause,
-  requestOwnedConversationPause,
-} from './conversationDeferredPause';
+import { clearDrainedConversationPause } from './conversationDeferredPause';
+import { renewConversationLifetimeLease } from './conversationLifetimeLeaseAdoption';
 import type { ConversationCheckpointPauseReason } from './conversationCheckpointInterruption';
 import type { ConversationExecutionAdapter } from './conversationExecutionLease';
-import { beginConversationExecutionLease } from './conversationExecutionLease';
 import type { ConversationLifetimeEntry } from './conversationRequestLifetime';
-import { requiresConversationDecisionAbort } from './conversationApprovalBoundary';
 /** Abort/deletion settles the pending action; only an explicit tap reacquires execution time. */
 export async function waitForWorkflowContinue(
   entry: ConversationLifetimeEntry,
@@ -55,37 +47,7 @@ export async function waitForWorkflowContinue(
         return;
       }
       (async () => {
-        entry.executionId = `${entry.leasePrefix ?? `${entry.turn.toolMessageId}:lease:${entry.id}`}:${++entry.leaseAttempt}`;
-        if (input.execution) {
-          const release = await beginConversationExecutionLease(
-            input.execution,
-            entry.executionId,
-            reason => {
-              if (
-                entries.get(entry.id) !== entry ||
-                entry.controller.signal.aborted ||
-                entry.status
-              )
-                return;
-              entry.interruptionReason = reason;
-              input.interrupt(entry.id);
-            },
-            () => requiresConversationDecisionAbort(entry, input.execution),
-            () => requestOwnedConversationPause(entry, entries),
-            entry.diagnose,
-            () => !current() || input.acceptNativeExpiry?.(entry.id) !== false,
-            continuedOpportunityObserver(entry, entries, input.execution),
-          );
-          if (!current()) release();
-          else
-            adoptContinuedConversationLease(
-              entry,
-              release,
-              input.execution,
-              false,
-              current,
-            );
-        }
+        await renewConversationLifetimeLease(entry, entries, input);
         if (!current()) {
           entry.release?.();
           entry.release = undefined;

@@ -30,7 +30,12 @@ const session = {
   messages: [user, bubble],
   pendingMessage: null,
 } as unknown as ConversationSession;
-function replace(value = session, committed = true) {
+type Outcome = Parameters<typeof replaceColdConversationAnswer>[0]['outcome'];
+function replace(
+  value = session,
+  committed = true,
+  saved: Partial<Outcome> = {},
+) {
   return replaceColdConversationAnswer({
     session: value,
     requestId: 'request',
@@ -38,7 +43,13 @@ function replace(value = session, committed = true) {
     userMessageId: -1,
     owner,
     committed,
-    outcome: { status: 'answer', answer: 'validated answer', citations: [] },
+    requestCreatedAt: '2026-10-05T00:00:00.000Z',
+    outcome: {
+      status: 'answer',
+      answer: 'validated answer',
+      citations: [],
+      ...saved,
+    },
   });
 }
 test('replaces the original bubble without duplicating the question or touching the composer', () => {
@@ -58,6 +69,28 @@ test('replaces the original bubble without duplicating the question or touching 
   expect('draft' in changed).toBe(false);
   expect(session.messages[1]).toBe(bubble);
   expect(replace({ ...session, ...changed })).toBeUndefined();
+});
+test('a resumed possibility report or reply is announced like an uninterrupted one', () => {
+  const at = '2026-10-05T00:00:00.000Z';
+  expect(
+    replace(session, true, { committedPossibilityOriginal: true })?.messages[1],
+  ).toMatchObject({
+    committedPossibilityOriginal: true,
+    committedPossibilityCreatedAt: at,
+  });
+  const complete = { committedOverviewPossibilityOriginal: true } as const;
+  expect(replace(session, true, complete)?.messages[1]).toMatchObject({
+    committedOverviewPossibilityCreatedAt: at,
+  });
+  expect(
+    replace(session, false, complete)?.messages[1]
+      ?.committedOverviewPossibilityCreatedAt,
+  ).toBeUndefined();
+  const reply = replace(session, true, { possibilityConversationOnly: true });
+  expect(reply?.messages[1]?.possibilityConversationOnly).toBe(true);
+  expect(reply?.error).toBe(
+    '질병 가능성 보고서는 만들어지지 않았어요. 답변은 대화에 남겼어요.',
+  );
 });
 test('an uncommitted answer never becomes retained history', () => {
   expect(replace(session, false)?.messages[1]?.retainedTurnId).toBeUndefined();

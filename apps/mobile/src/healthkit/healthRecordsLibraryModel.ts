@@ -4,7 +4,14 @@ import {
   appleDerivedHeartRateCategories,
   classifyAppleDerivedHeartRate,
 } from '@orot/storage';
+import {
+  calendarMonthsFirstDay,
+  dateKey,
+  dayFormatter,
+  dayStart,
+} from '../healthEvidence/healthContext/calendarDate';
 import { t } from '../i18n';
+import { deviceTimeZone } from '../i18n/civilTime';
 import {
   bloodPressureComponent,
   pairBloodPressureComponents,
@@ -147,15 +154,28 @@ export function groupBloodPressureObservations(
   );
 }
 
-/** Uses calendar-month boundaries and excludes future-dated imported observations. */
+/** Uses whole-day period starts and excludes future-dated imported observations. */
 export function filterObservationsByPeriod(
   observations: readonly HealthObservation[],
   period: HealthRecordPeriod,
   now: string,
+  timeZone?: string,
+): HealthObservation[] {
+  return filterObservationsFrom(
+    observations,
+    healthRecordPeriodStart(period, now, timeZone),
+    now,
+  );
+}
+
+/** Applies a start that was already resolved, so a later day or timezone cannot move it. */
+export function filterObservationsFrom(
+  observations: readonly HealthObservation[],
+  from: Date | null,
+  now: string,
 ): HealthObservation[] {
   const end = new Date(now).getTime();
-  const start =
-    healthRecordPeriodStart(period, now)?.getTime() ?? Number.NEGATIVE_INFINITY;
+  const start = from?.getTime() ?? Number.NEGATIVE_INFINITY;
   return sortObservations(
     observations.filter(item => {
       const effectiveAt = new Date(item.effectiveAt).getTime();
@@ -164,10 +184,16 @@ export function filterObservationsByPeriod(
   );
 }
 
-/** Exposes the paging cutoff so detail views can stop after all in-range rows are read. */
+/**
+ * Local midnight that opens the period, shared by reads, paging cutoffs and
+ * filters. Only the start is a whole day: callers still end at `now`, which
+ * keeps future-dated imports out. `all` has no start. A screen that pages
+ * passes the timezone it opened with so that every page has the same start.
+ */
 export function healthRecordPeriodStart(
   period: HealthRecordPeriod,
   now: string,
+  timeZone: string = deviceTimeZone(),
 ): Date | null {
   if (period === 'all') return null;
   const months =
@@ -178,7 +204,9 @@ export function healthRecordPeriodStart(
         : period === 'six_months'
           ? 6
           : 12;
-  return subtractCalendarMonths(new Date(now), months);
+  const calendar = dayFormatter(timeZone);
+  const today = dateKey(calendar, new Date(now).getTime());
+  return new Date(dayStart(calendarMonthsFirstDay(today, months), calendar));
 }
 
 function sortObservations(
@@ -188,16 +216,4 @@ function sortObservations(
     const byTime = right.effectiveAt.localeCompare(left.effectiveAt);
     return byTime || left.id.localeCompare(right.id);
   });
-}
-
-function subtractCalendarMonths(date: Date, months: number): Date {
-  const target = new Date(date);
-  const day = target.getUTCDate();
-  target.setUTCDate(1);
-  target.setUTCMonth(target.getUTCMonth() - months);
-  const lastDay = new Date(
-    Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  target.setUTCDate(Math.min(day, lastDay));
-  return target;
 }

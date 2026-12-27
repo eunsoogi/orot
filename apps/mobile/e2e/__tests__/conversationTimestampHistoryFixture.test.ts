@@ -3,21 +3,18 @@ import { createConversationSessions } from '../../src/ragConversation/conversati
 import { savedHistoryTranscript } from '../../src/ragConversation/conversationSavedHistoryDisplay';
 import { createConversationTimestampHistoryFixture } from '../conversationTimestampHistoryFixture';
 
-test('selects the two synthetic turns from the read-only History projection', async () => {
+test('shows the two synthetic turns of the active conversation from the read-only History projection', async () => {
   const store = createConversationSessions(
     createConversationTimestampHistoryFixture(),
   );
   try {
-    await store.loadHistory();
-    const initial = store.getSnapshot();
-    const archived = initial.sessions.find(row => row.id !== initial.activeId);
-    expect(archived?.id).toBe(2);
-    store.select(archived!.id);
+    const initial = store.getSnapshot().activeId;
+    await store.synchronizeModel();
     const selected = store.getSnapshot();
-    expect(selected.activeId).toBe(archived!.id);
     const row = selected.sessions.find(
       session => session.id === selected.activeId,
     )!;
+    expect(selected.activeId).not.toBe(initial);
     expect(row.restoreFailed).toBe(false);
     expect(row.messages).toEqual([]);
     const transcript = savedHistoryTranscript(

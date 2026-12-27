@@ -54,6 +54,15 @@ export async function possibilityTransportFixture(
         arguments: JSON.stringify({ query: '합성 기억' }),
       };
       target.emit({ requestId: id, type: 'tool_call', toolCall });
+      if (mode === 'revised-tool-unfinished-call') {
+        // The native decoder streams the call before its terminal status rejects it.
+        target.emit({
+          requestId: id,
+          type: 'failed',
+          error: { kind: 'malformed_response' },
+        });
+        return;
+      }
       target.emit({
         requestId: id,
         type: 'completed',

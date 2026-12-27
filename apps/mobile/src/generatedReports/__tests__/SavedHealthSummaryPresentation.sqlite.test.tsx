@@ -65,10 +65,9 @@ test('a validated saved Health Summary opens through Records with shared section
         await f.quarantine();
         notifyLocalSourceDeleted();
       });
-      expect(
-        await screen.findByText('현재 열 수 없는 자료예요.'),
-      ).toBeVisible();
-      expect(screen.queryByText('심박 기록')).toBeNull();
+      // An unverified period stops new use and leaves the saved text open.
+      expect(await screen.findByText('심박 기록')).toBeVisible();
+      expect(screen.queryByText('현재 열 수 없는 자료예요.')).toBeNull();
       expect(openCitation).not.toHaveBeenCalled();
     } finally {
       await view.unmount();

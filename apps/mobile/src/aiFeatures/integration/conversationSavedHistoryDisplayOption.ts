@@ -14,7 +14,11 @@ import { observeOptInConversationHistory as observe } from '../../providers/conv
 export function conversationSavedHistoryDisplayOption(
   openStorage: ReturnType<typeof createConversationSessionStorage>,
 ): ReadSavedHistoryDisplay {
-  return async (sessionId, version, signal, cursor) => {
+  type Args = Parameters<ReadSavedHistoryDisplay>;
+  const read = async (
+    [sessionId, version, signal, cursor]: Args,
+    afterWrites: boolean,
+  ): ReturnType<ReadSavedHistoryDisplay> => {
     const assertCurrent = () => {
       if (signal.aborted)
         throw new Error('Conversation restoration was cancelled.');
@@ -22,7 +26,14 @@ export function conversationSavedHistoryDisplayOption(
     assertCurrent();
     const storage = await observe('history_display_open', openStorage, signal);
     const readDisplayTimeline = () =>
-      storage.listTimeline(sessionId, version, cursor, undefined, true);
+      storage.listTimeline(
+        sessionId,
+        version,
+        cursor,
+        undefined,
+        true,
+        afterWrites,
+      );
     const page = await observe(
       'history_display_timeline',
       readDisplayTimeline,
@@ -34,7 +45,7 @@ export function conversationSavedHistoryDisplayOption(
       .filter(item => item.kind === 'task')
       .map(item => item.id);
     const taskCards = taskIds.length
-      ? await storage.readTaskCards(sessionId, version, taskIds)
+      ? await storage.readTaskCards(sessionId, version, taskIds, true)
       : [];
     assertCurrent();
     const turns = page.items.filter(item => item.kind === 'turn');
@@ -58,6 +69,20 @@ export function conversationSavedHistoryDisplayOption(
     )
       throw new Error('Conversation content changed during restoration.');
     assertCurrent();
+    // A saved rich layout needs a revision that no running write can change.
+    // Only such a page waits for the writes queued ahead of it.
+    if (
+      !afterWrites &&
+      revision?.current() !== true &&
+      saved.some(
+        row =>
+          row &&
+          'archivedA2UIPresentation' in row &&
+          row.archivedA2UIPresentation &&
+          isProtectedArchivedA2UILayout(row.archivedA2UIPresentation),
+      )
+    )
+      return read([sessionId, version, signal, cursor], true);
     let turnIndex = 0;
     return {
       // Preserve the position of task cards without hydrating their evidence.
@@ -91,6 +116,9 @@ export function conversationSavedHistoryDisplayOption(
                 createdAt: row.createdAt,
                 question: row.question,
                 initialResponse: row.initialResponse,
+                ...(row.interruptionReason
+                  ? { interruptionReason: row.interruptionReason }
+                  : {}),
               },
             ];
           if (row.status === 'interrupted')
@@ -135,6 +163,7 @@ export function conversationSavedHistoryDisplayOption(
               ...(row.directPhoto ? { directPhoto: true } : {}),
               ...possibilityReportPresentation(row, row.directPhoto),
               ...(row.delivery ? { delivery: row.delivery } : {}),
+              ...(row.attachedFile ? { attachedFile: row.attachedFile } : {}),
               ...(row.answerCreatedAt
                 ? { answerCreatedAt: row.answerCreatedAt }
                 : {}),
@@ -190,4 +219,5 @@ export function conversationSavedHistoryDisplayOption(
       taskCards,
     };
   };
+  return (...args) => read(args, false);
 }

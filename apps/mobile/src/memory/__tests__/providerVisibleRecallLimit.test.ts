@@ -18,29 +18,23 @@ const open = (id: string): AgentMemoryHit => ({
   createdAt: 1,
 });
 
-const privateByKey = {
-  ...open('local-key'),
-  memoryKey: 'manual-history-memory:conversation-local-memory:synthetic',
+/** One sentence as the person's note, and as the memory of the turn it was
+ * said in. The note is the row a lookup returns. */
+const sentence = 'Synthetic sentence that is stored twice.';
+const note = {
+  ...open('note'),
+  memoryKey: 'manual-history-memory:conversation-local-memory:auto:synthetic',
+  text: `Date line\nTitle\n${sentence}`,
 };
-const privateBySource = {
-  ...open('local-id'),
-  provenance: {
-    ...open('x').provenance,
-    sourceIds: ['conversation-local-memory:synthetic'],
-  },
+const statement = {
+  ...open('statement'),
+  memoryKey: 'conversation-statement:synthetic',
+  text: `Date line\n${sentence}`,
 };
-const privateByTypedSource = {
-  ...open('local-reference'),
-  provenance: {
-    ...open('x').provenance,
-    sourceReferences: [
-      {
-        kind: 'manual_history',
-        id: 'conversation-local-memory:auto:synthetic',
-      },
-    ],
-  },
-};
+const malformed = {
+  ...open('malformed'),
+  memoryKey: 7,
+} as unknown as AgentMemoryHit;
 
 /** Only recall is under test; all other wrapper methods stay uncalled. */
 function fixtures(order: readonly AgentMemoryHit[]) {
@@ -57,32 +51,32 @@ function fixtures(order: readonly AgentMemoryHit[]) {
   return { recall, query, graph };
 }
 
-test('each adapter ranks once, preserves query options and eligible ordering, and keeps the original limit', async () => {
+test('each adapter ranks once, returns one sentence once as the note, and keeps ordering and limit', async () => {
   const x = open('x');
   const y = open('y');
   const z = open('z');
   const { recall, graph, query } = fixtures([
-    privateByKey,
+    malformed,
     x,
-    privateBySource,
+    statement,
+    note,
     y,
-    privateByTypedSource,
     z,
   ]);
   const selected = {
-    limit: 2,
+    limit: 3,
     tags: ['reviewed_interaction'],
     minSimilarity: 0.7,
   };
-  expect(await graph.recall('query', selected)).toEqual([x, y]);
+  expect(await graph.recall('query', selected)).toEqual([x, note, y]);
   expect(recall).toHaveBeenCalledTimes(1);
   expect(recall).toHaveBeenCalledWith('query', {
     ...selected,
-    limit: 2 + LOCAL_MEMORY_MAX_RESULTS,
+    limit: 3 + LOCAL_MEMORY_MAX_RESULTS,
   });
-  expect(selected.limit).toBe(2);
+  expect(selected.limit).toBe(3);
   recall.mockClear();
-  expect(await query.recall('query', { limit: 2 })).toEqual([x, y]);
+  expect(await query.recall('query', { limit: 2 })).toEqual([x, note]);
   expect(recall).toHaveBeenCalledTimes(1);
   expect(recall).toHaveBeenCalledWith('query', {
     limit: 2 + LOCAL_MEMORY_MAX_RESULTS,
@@ -102,9 +96,9 @@ test.each([4, 5])(
       },
     };
     const { recall, graph, query } = fixtures([
-      privateByKey,
+      malformed,
       ...visible.slice(0, 2),
-      privateByTypedSource,
+      malformed,
       ...visible.slice(2, 6),
       late,
       ...visible.slice(6),
@@ -119,7 +113,7 @@ test.each([4, 5])(
   },
 );
 
-test('many private hits are not exposed, expanded across pages or filtered beyond the fixed local window', async () => {
+test('many malformed hits are not exposed, expanded across pages or filtered beyond the fixed local window', async () => {
   const late = {
     ...open('too-late'),
     get provenance(): AgentMemoryHit['provenance'] {
@@ -127,11 +121,9 @@ test('many private hits are not exposed, expanded across pages or filtered beyon
     },
   };
   const { recall, graph } = fixtures([
-    ...Array<AgentMemoryHit>(1 + LOCAL_MEMORY_MAX_RESULTS).fill(
-      privateBySource,
-    ),
+    ...Array<AgentMemoryHit>(1 + LOCAL_MEMORY_MAX_RESULTS).fill(malformed),
     late,
-    ...Array<AgentMemoryHit>(200).fill(privateByTypedSource),
+    ...Array<AgentMemoryHit>(200).fill(malformed),
   ]);
   expect(await graph.recall('query', { limit: 1 })).toEqual([]);
   expect(recall).toHaveBeenCalledTimes(1);
@@ -144,11 +136,7 @@ test.each([undefined, 0, -3, Number.NaN, Number.MAX_SAFE_INTEGER])(
   'does not expand a missing, invalid or large legacy limit: %s',
   async limit => {
     const eligible = open('eligible');
-    const { recall, graph, query } = fixtures([
-      privateByKey,
-      privateByTypedSource,
-      eligible,
-    ]);
+    const { recall, graph, query } = fixtures([malformed, malformed, eligible]);
     const original = limit === undefined ? undefined : { limit };
     for (const port of [query, graph]) {
       recall.mockClear();

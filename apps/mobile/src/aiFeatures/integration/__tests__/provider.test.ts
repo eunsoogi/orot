@@ -3,7 +3,7 @@ import type { ChatGPTSelectionServices } from '../../../providers/selection/chat
 import type { ProviderSelectionStore } from '../../../providers/selection/types';
 import { resolveSelectedAiProvider } from '../provider';
 
-const apple = createAppleSelectionOption('available');
+const apple = createAppleSelectionOption('available', 4096);
 const chatGPTServices: ChatGPTSelectionServices = {
   listAccounts: jest.fn(async () => [
     {

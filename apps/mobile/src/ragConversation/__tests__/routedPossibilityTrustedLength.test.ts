@@ -8,6 +8,7 @@ import {
   streamKey,
   toolReply,
 } from '../../providers/apiKey/testSupport/syntheticApiKeyStream';
+import { streamFromReplies } from '../../providers/apiKey/testSupport/streamFromReplies';
 import { createOpenAiResponsesConversationProvider } from '../../providers/openAiResponses/openAiResponsesConversationAdapter';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { apiCredentialMutation } from '../../voiceSettings/voiceConsentIdentity';
@@ -89,13 +90,12 @@ test.each([
             modelDisplayName: 'Synthetic context terminal',
             ...syntheticClaudeContextCatalog(modelId),
             requestKey: async () => streamKey,
-            transport: async () => {
+            streamTransport: streamFromReplies(async () => {
               expect(authorize).toHaveBeenCalledTimes(sends + 1);
-              const call = ++sends;
               return {
                 status: 200,
                 json:
-                  call === 1
+                  ++sends === 1
                     ? toolReply('anthropic-api', {
                         id: 'synthetic-read',
                         name: tool.id,
@@ -112,14 +112,14 @@ test.each([
                               value: {
                                 answerKind: 'grounded',
                                 answer: limitedConsultedAnswer,
+                                supportingEvidenceIds: [record.evidenceId],
                               },
-                              citations: [record.evidenceId],
                             }),
                           },
                         ],
                       },
               };
-            },
+            }),
           })
         : createOpenAiResponsesConversationProvider(
             modelId,
@@ -129,7 +129,7 @@ test.each([
               const call = ++sends;
               const id = 'synthetic-possibility-' + call;
               const limited =
-                call === 2 &&
+                call >= 2 &&
                 (mode === 'length' || mode === 'unrelated-terminal');
               const content =
                 mode === 'refusal'
@@ -156,8 +156,8 @@ test.each([
                             ...(mode === 'extra-field-with-echo'
                               ? { unsupported: true }
                               : {}),
+                            supportingEvidenceIds: [record.evidenceId],
                           },
-                          citations: [record.evidenceId],
                         }),
                       },
                     ];
@@ -187,7 +187,7 @@ test.each([
                 type: limited ? 'response.incomplete' : 'response.completed',
                 response: {
                   id:
-                    mode === 'unrelated-terminal' && call === 2
+                    mode === 'unrelated-terminal' && call >= 2
                       ? 'different-request'
                       : id,
                   status: limited ? 'incomplete' : 'completed',
@@ -226,8 +226,8 @@ test.each([
         revalidateEvidence: async () => true,
       },
     });
-    expect(sends).toBe(2);
-    expect(authorize).toHaveBeenCalledTimes(2);
+    expect(sends).toBe(['length', 'explicit-context'].includes(mode) ? 3 : 2);
+    expect(authorize).toHaveBeenCalledTimes(sends);
     expect(read).toHaveBeenCalledTimes(1);
     if (mode === 'complete' || mode === 'complete-with-echo')
       expect(result).toMatchObject({

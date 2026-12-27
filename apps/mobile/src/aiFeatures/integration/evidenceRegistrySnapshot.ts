@@ -103,6 +103,7 @@ export function restoreRegistry(
         original,
         validate: entry.validate,
         readSource: entry.readSource,
+        ...(entry.openSaved && { openSaved: entry.openSaved }),
       },
     ]);
   }

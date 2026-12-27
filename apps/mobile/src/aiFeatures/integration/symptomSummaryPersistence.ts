@@ -4,20 +4,11 @@ import type {
   SymptomSummaryHistory,
 } from '../../diseaseHypotheses/savedSummaries';
 import { hasCompleteSummaryLineage } from '../../diseaseHypotheses/savedSummaries';
-import type {
-  DiseaseHypothesisAnalysis,
-  DiseaseHypothesisRunOutcome,
-} from '../../diseaseHypotheses/types';
-import type { SelectedAiResolution } from './provider';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import {
-  captureSymptomSummarySources,
-  restoreSymptomSummary,
-} from './symptomSummarySources';
+import { restoreSymptomSummary } from './symptomSummarySources';
 import { withSavedSummaryDocumentNotices } from './restoreHealthSummary';
 import { fingerprint } from './evidenceUtils';
-import { assertConversationNotCancelled } from '../../storage/conversationArtifactCancellation';
 
 const displayedStorageOwners = new WeakMap<
   SymptomSummaryStorage,
@@ -37,14 +28,13 @@ export async function openSummaryStorage() {
   return storage;
 }
 
-/** Saving never invokes a provider; a failed write leaves the generated result visible with an explicit warning. */
+/** Lists and reopens results that earlier versions saved. Nothing here writes a result or calls a provider. */
 export function createSymptomSummaryPersistence(input: {
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly data: () => Promise<AiFeatureLocalData>;
   readonly storage?: () => Promise<SymptomSummaryStorage>;
 }) {
   let opening: Promise<SymptomSummaryStorage> | undefined;
-  let retry: (() => Promise<DiseaseHypothesisAnalysis | null>) | undefined;
   const store = () =>
     (opening ??= (input.storage ?? openSummaryStorage)().catch(error => {
       opening = undefined;
@@ -106,7 +96,6 @@ export function createSymptomSummaryPersistence(input: {
     return latest && 'status' in latest ? latest : null;
   }
   const history: SymptomSummaryHistory = {
-    retrySave: async () => retry?.() ?? null,
     list: async before => (await store()).list(before),
     async readStatus(id) {
       const result = await readCommittedStatus(id);
@@ -121,108 +110,5 @@ export function createSymptomSummaryPersistence(input: {
   return {
     history,
     readCommittedStatus,
-    async save(
-      outcome: DiseaseHypothesisRunOutcome,
-      selected: Extract<SelectedAiResolution, { status: 'ready' }>,
-      runId: string,
-      signal: AbortSignal,
-      createdAt = new Date().toISOString(),
-      documentContextSignal?: AbortSignal,
-    ): Promise<DiseaseHypothesisRunOutcome> {
-      if (outcome.status !== 'workflow' || outcome.result.status !== 'result')
-        return outcome;
-      let phase: 'source' | 'storage' = 'source';
-      try {
-        const admitted = outcome.result.checkpoint.evidenceReferences;
-        if (!Array.isArray(admitted))
-          throw new Error(
-            'The generated result has no complete input lineage.',
-          );
-        const captured = await captureSymptomSummarySources(
-          outcome.result.value,
-          input.registry,
-          signal,
-          admitted,
-        );
-        // A source read failure and an attempted storage write need different recovery guidance.
-        phase = 'storage';
-        const id = `${createdAt}-${runId}`;
-        const storage = await store();
-        // A retired expanded run may have been waiting to acquire storage.
-        assertConversationNotCancelled(documentContextSignal);
-        const value = {
-          id,
-          createdAt,
-          providerId: selected.provider.id,
-          modelId: selected.modelId,
-          modelName: selected.option.displayName,
-          inputLineage: 'complete' as const,
-          ...captured,
-        };
-        const contextualized = documentContextSignal
-          ? await storage.withDocumentContext?.(value, documentContextSignal)
-          : await storage.withDocumentContext?.(value);
-        assertConversationNotCancelled(documentContextSignal);
-        await storage.append(contextualized ?? value, signal);
-        const analysis: DiseaseHypothesisAnalysis = {
-          ...outcome.result.value,
-          savedSummary: {
-            status: 'saved',
-            id,
-            createdAt,
-            modelName: selected.option.displayName,
-          },
-        };
-        retry = undefined;
-        const displayed =
-          signal.aborted || documentContextSignal?.aborted
-            ? analysis
-            : withSavedSummaryDocumentNotices(
-                analysis,
-                contextualized?.medicalDocuments,
-              );
-        const owner = displayedStorageOwners.get(storage);
-        if (owner && !signal.aborted && !documentContextSignal?.aborted)
-          bindPossibilityPhotoDisplay(
-            displayed,
-            contextualized ?? value,
-            storage,
-            owner,
-          );
-        return {
-          ...outcome,
-          result: {
-            ...outcome.result,
-            value: displayed,
-          },
-        };
-      } catch {
-        retry = async () => {
-          const result = await this.save(
-            outcome,
-            selected,
-            runId,
-            new AbortController().signal,
-            createdAt,
-          );
-          return result.status === 'workflow' &&
-            result.result.status === 'result'
-            ? result.result.value
-            : null;
-        };
-        return {
-          ...outcome,
-          result: {
-            ...outcome.result,
-            value: {
-              ...outcome.result.value,
-              savedSummary: {
-                status: phase === 'source' ? 'source_unavailable' : 'failed',
-              },
-            },
-          },
-        };
-      }
-    },
   };
 }

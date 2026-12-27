@@ -46,6 +46,45 @@ useful partial and failed or cancelled work, retain explicit user review for
 editable clinical drafts, and make failed writes recoverable. Consent and public
 search boundaries remain separate from local discovery.
 
+Display and model use are separate checks (#4624). A conversation answer can stay
+on the screen after a source it cites was edited or deleted, but no model reads
+it any more. `closedToModelUse` is the one rule for every model: an answer and its
+question are left out when the answer, one of its sources, or anything it was
+built on was edited, deleted, closed or is missing, or an answer it was built on
+is in a hidden conversation. The rule follows saved summaries and research as
+well as answers. Conversation history, the check before a request is sent, a
+request that continues after a restart, the stored summary of older turns and the
+lookup of saved answers, summaries and research use it. Opening a saved citation
+on the screen does not. A request says with `priorDialogueOmitted` that turns were
+left out, and a stored summary that covers such a turn is dropped or written again
+from the remaining turns. This check alone never adds the notice about left-out
+turns to the screen.
+
+A saved voice call follows the same rule (#4639). Each result that a Live call
+receives is recorded with its sources and with the caption line at which it was
+given. Once one of those sources is closed, no model reads the call from that
+line on: neither the assistant's line that was open then, nor any later line of
+the assistant or the person. What was said before stays, and an answer that was
+built on a part that is left out is closed too. A call without such a record (a
+call of an earlier build, or one where a result could not be recorded) gives a
+model only the person's own words. The saved transcript is divided into parts
+first and lines are left out afterwards, so the stored links of later answers
+keep naming the same text. The transcript itself is never changed, and the
+screen shows all of it.
+
+The carried summary reads calls under this rule as well. It keeps how far it read
+each call. When a result that was given in that part is closed, the stored summary
+is erased in the same step, and the next one is written from the lines that are
+left. A Daily Summary that was only made again does not erase it.
+
+A saved result that cites a health period stores the period, not the records in
+it. `periodRecordMarks` therefore closes the result when a record that it can have
+used is deleted or gets another value. A record that was imported after the save,
+the same value synced again, and a field that a sync only adds do not close it.
+When the save time is unknown (results of earlier builds), every record of the
+period counts as used. A change made before this version was installed cannot be
+known and closes nothing.
+
 The retained AI consumers to cover are record conversation, symptom summary,
 disease-possibility analysis and visit-question generation. Health Review and
 Symptom Journal are being removed separately; this contract must preserve their
@@ -61,7 +100,8 @@ propagates through retained descendants. Saved visit-question history restores
 generated parents as earlier AI context with revision checks. Saved questions
 do not distinguish directly cited generated parents from uncited generated
 context, so generated-only saved questions cannot be edited as cited drafts
-without regeneration. Saved summaries and conversation turns can be found using
+without regeneration. Saving a kept or edited question again leaves its stored
+sources as they are. Saved summaries and conversation turns can be found using
 retained public research titles and
 expose validated public source links as historical metadata. Standalone research
 snapshots are stored in the same encrypted database and exposed through a local

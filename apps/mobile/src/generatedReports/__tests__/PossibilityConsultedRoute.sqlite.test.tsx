@@ -136,7 +136,8 @@ test.each([
           saved?.sources.some(item => item.reference.sourceId === document.id),
         ).toBe(mode === 'disclosed-document');
         // Only the synthetic optional source is deleted. Its removal must not
-        // retire the stored body or hide the exact retained observation source.
+        // retire the stored body, even when the report cites it, or hide the
+        // exact retained observation source.
         await f.repository.delete('source_record', document.id);
       }
       const detail = await readConversationReportEvidence(
@@ -152,10 +153,6 @@ test.each([
         signal,
         { isCurrentDatabase: owner, retireSelection: jest.fn() },
       );
-      if (mode === 'disclosed-document') {
-        expect(detail).toBeNull();
-        return;
-      }
       if (!detail) throw Error('Missing the exact saved structured report.');
       const onOpenCitation = jest.fn();
       const mounted = await render(

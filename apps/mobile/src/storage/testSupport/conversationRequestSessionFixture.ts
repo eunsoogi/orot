@@ -80,7 +80,7 @@ export async function sessionReaderStatements(database: SqlDatabase) {
   );
   return trace.calls.filter(
     each =>
-      each.sql.includes('FROM conversation_requests') &&
+      /(?:FROM|JOIN) conversation_requests/u.test(each.sql) &&
       /WITH candidates|MAX\(a\.created_at\)|LEFT JOIN conversation_requests r ON r\.id = a\.id/u.test(
         each.sql,
       ),

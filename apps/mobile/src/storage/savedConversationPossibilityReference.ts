@@ -9,7 +9,7 @@ import { withWritePeriodCalculations } from './writePeriodCalculationScope';
 
 const table = 'saved_conversation_possibility_refs';
 
-async function setup(tx: SqlExecutor) {
+export async function setupSavedConversationPossibilities(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS ${table} (
     artifact_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL,
     session_version INTEGER NOT NULL, created_at TEXT NOT NULL, saved_at TEXT NOT NULL
@@ -103,7 +103,7 @@ export function createSavedConversationPossibilityReference(
               );
               if (!first) return false;
               // Lazily initialize only after the exact source and native owner are proved.
-              await setup(tx);
+              await setupSavedConversationPossibilities(tx);
               await tx.execute(
                 `INSERT INTO ${table} VALUES (?,?,?,?,?) ON CONFLICT(artifact_id) DO NOTHING`,
                 [artifactId, id, version, observedAt, new Date().toISOString()],

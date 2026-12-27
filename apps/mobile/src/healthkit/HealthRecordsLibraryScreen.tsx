@@ -29,7 +29,6 @@ import {
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { pageHeadingHorizontalInset as libraryGutter } from '../layout/pageHeadingPresentation';
 import {
-  HealthRecordsLibraryScroll,
   healthRecordsLibraryScrollStyles as styles,
   HealthRecordsCategoryDivider,
 } from './HealthRecordsLibraryScroll';
@@ -148,79 +147,73 @@ export function HealthRecordsLibraryScreen({
             onLayout={event => setPanelWidth(event.nativeEvent.layout.width)}
             testID="health-records-primary-scroll-host"
           >
-            <HealthRecordsLibraryScroll>
-              {onScroll => (
-                <FlatList
-                  data={displayedCategories}
-                  onScroll={onScroll}
-                  scrollEventThrottle={16}
-                  keyExtractor={category => category}
-                  {...edge.indicatorProps}
-                  contentContainerStyle={[
-                    styles.container,
-                    navigationInset,
-                    edge.contentStyle,
-                  ]}
-                  ListHeaderComponent={
-                    <HealthRecordsLibraryHeader
-                      allowHostedTitle={hasDock}
-                      beforeFilters={
-                        !hasDock ? (
-                          <AppButton
-                            onPress={onOpenHealthImport}
-                            testID="health-records-open-health-import"
-                            title={t('healthRecords.openHealthDataSettings')}
-                          />
-                        ) : null
-                      }
-                      hasSharedNavigation={hasSharedNavigation}
-                      loadState={loadState}
-                      observationCount={observationCount}
-                      hasMore={hasMore}
-                      onBack={onBack}
-                      onRetry={retry}
-                      retryInDock={retryInDock}
-                      onSelectCategory={setSelectedCategory}
-                      selectedCategory={selectedCategory}
-                      filterRailWidth={menuEdge.touchClearance}
-                      filterRightBleed={menuEdge.rightBleed}
-                    />
-                  }
-                  ListHeaderComponentStyle={styles.listHeader}
-                  ItemSeparatorComponent={
-                    selectedCategory === 'all'
-                      ? HealthRecordsCategoryDivider
-                      : undefined
-                  }
-                  renderItem={({ item: category }) =>
-                    category === 'medications' ? (
-                      <HealthRecordsMedicationCategoryCard
-                        summary={medication}
-                        onOpenDetail={onOpenDetail}
+            <FlatList
+              data={displayedCategories}
+              keyExtractor={category => category}
+              {...edge.indicatorProps}
+              contentContainerStyle={[
+                styles.container,
+                navigationInset,
+                edge.contentStyle,
+              ]}
+              ListHeaderComponent={
+                <HealthRecordsLibraryHeader
+                  beforeFilters={
+                    !hasDock ? (
+                      <AppButton
+                        onPress={onOpenHealthImport}
+                        testID="health-records-open-health-import"
+                        title={t('healthRecords.openHealthDataSettings')}
                       />
-                    ) : (
-                      <HealthRecordsCategoryCard
-                        category={category}
-                        hasMore={read(category).cursor !== null}
-                        loadState={read(category).loadState}
-                        monthChart={
-                          loadObservations.readMonthChart && {
-                            load: loadObservations.readMonthChart,
-                            window: monthWindow,
-                            refreshRevision,
-                          }
-                        }
-                        workoutMonthSelected={selectedCategory === 'workouts'}
-                        observations={read(category).records}
-                        onOpenDetail={onOpenDetail}
-                      />
-                    )
+                    ) : null
                   }
-                  style={[styles.scroll, edge.scrollViewStyle]}
-                  testID="health-records-scroll"
+                  hasSharedNavigation={hasSharedNavigation}
+                  loadState={loadState}
+                  observationCount={observationCount}
+                  hasMore={hasMore}
+                  onBack={onBack}
+                  onRetry={retry}
+                  retryInDock={retryInDock}
+                  onSelectCategory={setSelectedCategory}
+                  selectedCategory={selectedCategory}
+                  filterRailWidth={menuEdge.touchClearance}
+                  filterRightBleed={menuEdge.rightBleed}
                 />
-              )}
-            </HealthRecordsLibraryScroll>
+              }
+              ListHeaderComponentStyle={styles.listHeader}
+              ItemSeparatorComponent={
+                selectedCategory === 'all'
+                  ? HealthRecordsCategoryDivider
+                  : undefined
+              }
+              renderItem={({ item: category }) =>
+                category === 'medications' ? (
+                  <HealthRecordsMedicationCategoryCard
+                    summary={medication}
+                    onOpenDetail={onOpenDetail}
+                  />
+                ) : (
+                  <HealthRecordsCategoryCard
+                    category={category}
+                    hasMore={read(category).cursor !== null}
+                    loadState={read(category).loadState}
+                    monthStart={monthWindow.fromInclusive}
+                    monthChart={
+                      loadObservations.readMonthChart && {
+                        load: loadObservations.readMonthChart,
+                        window: monthWindow,
+                        refreshRevision,
+                      }
+                    }
+                    workoutMonthSelected={selectedCategory === 'workouts'}
+                    observations={read(category).records}
+                    onOpenDetail={onOpenDetail}
+                  />
+                )
+              }
+              style={[styles.scroll, edge.scrollViewStyle]}
+              testID="health-records-scroll"
+            />
           </View>
         }
       />

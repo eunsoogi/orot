@@ -10,6 +10,7 @@ import {
 } from './healthContextHeartRate';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
+import { openAnswerRecords } from '../aiFeatures/integration/openAnswerSource';
 import { admitOverviewHeartRateComparison } from '../aiFeatures/integration/overviewHeartRateComparisonRead';
 import { prepareOverviewHeartRateRegistration } from '../aiFeatures/integration/overviewHeartRateEvidence';
 import { overviewHeartRateComparisonView } from '../aiFeatures/integration/overviewStepChangeFact';
@@ -52,19 +53,22 @@ async function prepareView(
       proof.fact.toExclusive !== requested.toExclusive
     )
       return;
-    const register = await prepareWorkoutHeartRateEvidence(proof);
+    const register = await prepareWorkoutHeartRateEvidence(
+      proof,
+      openAnswerRecords(data),
+    );
     return register && (await proof.confirmProtection()) ? register : undefined;
   }
   if (view === dailyMean)
     return prepareOverviewHeartRateRegistration(
-      data.readOverviewHeartRateSource,
+      data,
       period,
       owner.signal,
       owner.current,
     );
   const comparison = await admitOverviewHeartRateComparison(
     period,
-    data.readOverviewStepChangeSource,
+    data,
     owner.current,
   );
   return comparison?.read(owner.signal);

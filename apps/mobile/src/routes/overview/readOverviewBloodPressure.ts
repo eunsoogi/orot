@@ -1,3 +1,9 @@
+import { bindOverviewComparisonSource } from './overviewComparisonSource';
+import {
+  overviewObservationMember,
+  overviewObservationMemberSql,
+  setObservationMembers,
+} from '../../healthEvidence/overviewObservationMembers';
 import {
   localQueryTimestampKey,
   localQueryTimestampKeyExpression,
@@ -43,7 +49,8 @@ export async function readOverviewBloodPressure(
        ${field('provenance.sourceRecordIds')} AS source_record_ids,
        ${quantitySensorSourceSql} AS sensor,
        ${field('provenance.source.sourceIdentifier')} AS identifier,
-       ${field('provenance.source.sourceName')} AS name
+       ${field('provenance.source.sourceName')} AS name,
+       ${overviewObservationMemberSql} AS source_member
      FROM health_observations r
      WHERE ${overviewBloodPressureRow}
        AND ${at} >= ? AND ${at} < ?
@@ -74,33 +81,35 @@ export async function readOverviewBloodPressure(
       typeof row.unit !== 'string'
     )
       return [];
-    return [
-      {
-        id: row.id,
-        effectiveAt: row.effective_at,
-        concept: row.concept,
-        amount: row.amount,
-        unit: row.unit,
-        provenance: {
-          sourceRecordIds: Array.isArray(sourceRecordIds)
-            ? sourceRecordIds.filter(item => typeof item === 'string')
-            : [],
-        },
-        sensor: typeof row.sensor === 'string' ? row.sensor : '',
-        identifier:
-          typeof row.identifier === 'string' && row.identifier
-            ? row.identifier
-            : null,
-        name: typeof row.name === 'string' ? row.name : null,
+    const component: OverviewBloodPressureComponent = {
+      id: row.id,
+      effectiveAt: row.effective_at,
+      concept: row.concept,
+      amount: row.amount,
+      unit: row.unit,
+      provenance: {
+        sourceRecordIds: Array.isArray(sourceRecordIds)
+          ? sourceRecordIds.filter(item => typeof item === 'string')
+          : [],
       },
-    ];
+      sensor: typeof row.sensor === 'string' ? row.sensor : '',
+      identifier:
+        typeof row.identifier === 'string' && row.identifier
+          ? row.identifier
+          : null,
+      name: typeof row.name === 'string' ? row.name : null,
+    };
+    const member = overviewObservationMember(row.source_member);
+    return [member ? setObservationMembers(component, [member]) : component];
   });
   const { projection, unpaired } = projectOverviewBloodPressure(
     report,
     components,
   );
   if (unpaired) return { bloodPressureEmpty: 'unpaired' };
-  return projection ? { bloodPressure: projection } : {};
+  return projection
+    ? { bloodPressure: bindOverviewComparisonSource(tx, projection) }
+    : {};
 }
 
 /** A future component, including one-sided or mixed-unit input, can change the

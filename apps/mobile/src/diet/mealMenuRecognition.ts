@@ -1,4 +1,9 @@
-import type { ConversationPhotoReply } from '../aiFeatures/integration/conversationModelPhotoInput';
+import {
+  alwaysOpen,
+  RESEND_CUT_OFF_REQUEST,
+  throughPauses,
+  type MealMenuAnalysisAccess,
+} from './mealMenuAnalysisAccess';
 import {
   captureMealMenuConsentValidity,
   type MealMenuRecognitionConsent,
@@ -7,31 +12,35 @@ import {
   recognitionTarget,
   type SupportedPhotoInput,
 } from './mealMenuRecognitionGate';
-import {
-  boundRecognitionPhotos,
-  planMealMenuRecognitionPhotos,
-  type MealMenuRecognitionPhotoSource,
-} from './mealMenuRecognitionPhotos';
+import type { MealMenuRecognitionPhotoSource } from './mealMenuRecognitionPhotos';
 import type { ResolveMealMenuCatalog } from './mealMenuCatalog';
-import { analyzeMealPhotos } from './mealMenuRecognitionSend';
-import { completeMealMenuReply } from './mealMenuRecognitionResult';
+import {
+  isStopping,
+  recognizeMeal,
+  type MealStep,
+} from './mealMenuRecognitionMeal';
 import type {
   MealMenuRecognitionFailure,
   MealMenuRecognitionStore,
 } from './mealMenuRecognitionStore';
 
-/** SPEC 4.3 timeout for each meal. */
-export const MEAL_MENU_RECOGNITION_TIMEOUT_MS = 30_000;
-
-type Sent = { readonly photoCount: number; readonly sentCount: number };
+type Sent = {
+  readonly photoCount: number;
+  readonly sentCount: number;
+  /** Photos whose request brought a readable answer. */
+  readonly usedCount: number;
+};
+export type MealMenuFoundOutcome = Sent & {
+  readonly mealId: string;
+  readonly status: 'found';
+  readonly added: number;
+  /** New names left out by the 12-item limit. */
+  readonly overflow: number;
+  /** A shared failure ended the run after these names were saved. */
+  readonly stopReason?: 'auth' | 'quota' | 'offline';
+};
 export type MealMenuRecognitionOutcome =
-  | (Sent & {
-      readonly mealId: string;
-      readonly status: 'found';
-      readonly added: number;
-      /** New names left out by the 12-item limit. */
-      readonly overflow: number;
-    })
+  | MealMenuFoundOutcome
   | (Sent & { readonly mealId: string; readonly status: 'not_found' })
   | (Sent & {
       readonly mealId: string;
@@ -41,6 +50,17 @@ export type MealMenuRecognitionOutcome =
         Exclude<MealMenuRecognitionFailure, 'not_found'> | 'unavailable';
     });
 
+export type MealMenuPhotoProgress = {
+  readonly mealId: string;
+  readonly photoCount: number;
+  /** Photos up to and including the request on its way. */
+  readonly reached: number;
+  /** Whether this meal needs more than one request. */
+  readonly split: boolean;
+  /** What is already saved, for a screen that closes before the run ends. */
+  readonly soFar: MealMenuFoundOutcome | null;
+};
+
 export type MealMenuRecognitionRun = {
   /**
    * `finished` tried all meals. `skipped` means cancellation or a selection change.
@@ -48,7 +68,8 @@ export type MealMenuRecognitionRun = {
    */
   readonly status: 'finished' | 'skipped' | 'stopped' | 'not_consented';
   readonly stopReason?: 'auth' | 'quota' | 'offline';
-  /** Meals that ended, in order. Skipped meals are not listed. */
+  /** Meals that ended, in order. A skipped meal is listed only when some of its
+   * photos were already used. */
   readonly outcomes: readonly MealMenuRecognitionOutcome[];
 };
 
@@ -60,157 +81,60 @@ export interface MealMenuRecognitionInput {
   readonly store: MealMenuRecognitionStore;
   readonly resolveCatalog?: ResolveMealMenuCatalog;
   readonly photos: MealMenuRecognitionPhotoSource;
-  /** Aborted by "건너뛰기", back, app lock or background. */
+  /** Aborted by "건너뛰기" or closing the screen, never by an app switch or a lock. */
   readonly signal: AbortSignal;
+  /** Pauses the run while the app is away or locked. Without it nothing pauses. */
+  readonly access?: MealMenuAnalysisAccess;
+  /** Rechecked with the consent before each request; false once the setting is off. */
+  readonly allowed?: () => Promise<boolean>;
+  /** Overrides `RESEND_CUT_OFF_REQUEST`. */
+  readonly resendCutOff?: boolean;
   /** False once the selected model or account changed. */
   readonly isCurrent: () => boolean;
   readonly now?: () => string;
-  readonly timeoutMs?: number;
   /** Called after each meal ends: finished meals and the total, for the progress ring. */
   readonly onProgress?: (finished: number, total: number) => void;
+  /** Called for each request of a meal, before it is sent and after its answer. */
+  readonly onPhotos?: (progress: MealMenuPhotoProgress) => void;
 }
-
-const STOPPING = new Set(['auth', 'quota', 'offline']);
 
 /** Claim meal IDs across runs so concurrent lookups cannot send twice. */
 const inFlight = new Set<string>();
 
-type MealStep =
-  | MealMenuRecognitionOutcome
-  /** Deleted meanwhile: counts as ended, nothing is sent for it. */
-  | 'gone'
-  | 'skipped'
-  | 'not_consented';
-
-/** One meal: prepare its photos, check consent again, send, then record the result. */
-async function recognizeMeal(
-  input: MealMenuRecognitionInput,
-  mealId: string,
-  run: {
-    now: () => string;
-    timeoutMs: number;
-    live: () => boolean;
-    consentValid: () => boolean;
-  },
-): Promise<MealStep> {
-  const { now } = run;
-  const stored = await input.store.readMeal(mealId);
-  if (!run.live()) return 'skipped';
-  const startedAt = now();
-  if (!stored || !(await input.store.begin(mealId, startedAt))) return 'gone';
-  // Cancellation can happen while SQLite saves the running state.
-  if (!run.live()) {
-    await input.store.clear(mealId);
-    return 'skipped';
-  }
-  const plan = planMealMenuRecognitionPhotos(stored.photos);
-  const attempt = new AbortController();
-  const follow = () => attempt.abort();
-  input.signal.addEventListener('abort', follow, { once: true });
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    attempt.abort();
-  }, run.timeoutMs);
-  // Assigned by the prepare step; widened so TypeScript keeps the closure write.
-  let jpegs = null as readonly string[] | null;
-  let reply: ConversationPhotoReply | 'not_consented';
-  try {
-    reply = await analyzeMealPhotos(
-      input,
-      run,
-      attempt.signal,
-      async () =>
-        (jpegs = boundRecognitionPhotos(
-          await input.photos.cleanPhotos(plan.photoIds).catch(() => []),
-        )),
-    );
-  } finally {
-    clearTimeout(timer);
-    input.signal.removeEventListener('abort', follow);
-  }
-  if (reply === 'not_consented' || !run.consentValid()) {
-    await input.store.clear(mealId);
-    return 'not_consented';
-  }
-  if (!run.live() || (reply.status === 'cancelled' && !timedOut)) {
-    await input.store.clear(mealId);
-    return 'skipped';
-  }
-  const sent: Sent = {
-    photoCount: plan.photoCount,
-    sentCount: jpegs?.length ?? 0,
-  };
-  let outcome: MealMenuRecognitionOutcome;
-  if (timedOut) {
-    outcome = { mealId, status: 'failed', reason: 'timeout', ...sent };
-  } else if (reply.status === 'text') {
-    const current = () => run.live() && run.consentValid();
-    // Match only the clean photo prefix used by this request through local catalog search.
-    const sentIds = plan.photoIds.slice(0, sent.sentCount);
-    const parsed = await completeMealMenuReply(
-      input,
-      stored,
-      reply.text,
-      current,
-      now,
-      { ids: sentIds, startedAt },
-    );
-    if (parsed.fill === 'source_retired') return 'skipped';
-    if (!parsed.fill && !current()) {
-      await input.store.clear(mealId);
-      return run.consentValid() ? 'skipped' : 'not_consented';
-    }
-    outcome = parsed.fill
-      ? {
-          mealId,
-          status: 'found',
-          added: parsed.fill.added.length,
-          overflow: parsed.fill.overflow,
-          ...sent,
-        }
-      : parsed.status === 'invalid_response'
-        ? { mealId, status: 'failed', reason: 'invalid_response', ...sent }
-        : { mealId, status: 'not_found', ...sent };
-  } else {
-    const reason = reply.status === 'failed' ? reply.reason : 'unavailable';
-    outcome =
-      reason === 'refused'
-        ? { mealId, status: 'not_found', ...sent }
-        : { mealId, status: 'failed', reason, ...sent };
-  }
-  if (outcome.status === 'found') return outcome;
-  if (outcome.status === 'not_found')
-    await input.store.fail(mealId, 'not_found', now());
-  else if (outcome.reason === 'unavailable') await input.store.clear(mealId);
-  else await input.store.fail(mealId, outcome.reason, now());
-  return outcome;
-}
-
 /**
  * Processes saved meals sequentially (SPEC D2), preserving existing menu names.
- * Only the fixed prompt and three or fewer clean photos leave the device.
- * Raw replies are discarded after parsing.
+ * Every request carries only the fixed prompt and three or fewer clean photos.
+ * Raw replies are discarded after parsing. No request has a time limit, for any model:
+ * an answer, a real failure or `signal` ends it.
  */
 export async function runMealMenuRecognition(
   input: MealMenuRecognitionInput,
 ): Promise<MealMenuRecognitionRun> {
   const now = input.now ?? (() => new Date().toISOString());
-  const timeoutMs = input.timeoutMs ?? MEAL_MENU_RECOGNITION_TIMEOUT_MS;
   const outcomes: MealMenuRecognitionOutcome[] = [];
   let finished = 0;
   const live = () => !input.signal.aborted && input.isCurrent();
-  const consentValid = captureMealMenuConsentValidity();
+  const target = recognitionTarget(input.photoInput);
+  const consentValid = captureMealMenuConsentValidity(target);
   // Defense in depth: the gate already checked, but nothing leaves without a receipt.
-  if (
-    !(await input.consent.has(recognitionTarget(input.photoInput))) ||
-    !consentValid()
-  )
-    return { status: 'not_consented', outcomes };
+  const access = input.access ?? alwaysOpen;
+  const agreed = await throughPauses(
+    access,
+    input.signal,
+    () => input.consent.has(target),
+    Boolean,
+  );
+  if (!agreed || !consentValid()) return { status: 'not_consented', outcomes };
 
   const mealIds = [...new Set(input.mealIds)];
   const total = mealIds.length;
-  const run = { now, timeoutMs, live, consentValid };
+  const run = {
+    now,
+    live,
+    consentValid,
+    access,
+    resendCutOff: input.resendCutOff ?? RESEND_CUT_OFF_REQUEST,
+  };
   for (const mealId of mealIds) {
     if (!live()) return { status: 'skipped', outcomes };
     if (inFlight.has(mealId)) {
@@ -225,20 +149,19 @@ export async function runMealMenuRecognition(
     } finally {
       inFlight.delete(mealId);
     }
-    if (step === 'skipped' || step === 'not_consented')
-      return { status: step, outcomes };
-    if (step !== 'gone') outcomes.push(step);
+    const { outcome, end } = step;
+    if (outcome) outcomes.push(outcome);
+    if (end === 'skipped' || end === 'not_consented')
+      return { status: end, outcomes };
     input.onProgress?.(++finished, total);
-    if (
-      step !== 'gone' &&
-      step.status === 'failed' &&
-      STOPPING.has(step.reason)
-    )
-      return {
-        status: 'stopped',
-        stopReason: step.reason as 'auth' | 'quota' | 'offline',
-        outcomes,
-      };
+    const reason =
+      outcome?.status === 'failed'
+        ? outcome.reason
+        : outcome?.status === 'found'
+          ? outcome.stopReason
+          : undefined;
+    if (reason && isStopping(reason))
+      return { status: 'stopped', stopReason: reason, outcomes };
   }
   return { status: 'finished', outcomes };
 }

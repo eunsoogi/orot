@@ -155,7 +155,7 @@ test('native Send event without a provider retains the unsent draft and visible 
   expect(onSend).not.toHaveBeenCalled();
 });
 
-test('preflight rejected after editing does not attach the old notice to the newer draft', async () => {
+test('a check that fails after the text was edited says so and keeps the newer draft', async () => {
   let reject!: (error: Error) => void;
   const pending = new Promise<null>((_, fail) => {
     reject = fail;
@@ -198,7 +198,9 @@ test('preflight rejected after editing does not attach the old notice to the new
   expect(screen.getByTestId('rag-conversation-input').props.value).toBe(
     'newer draft',
   );
-  expect(screen.queryByTestId('rag-conversation-error')).toBeNull();
+  expect(screen.getByTestId('rag-conversation-error')).toHaveTextContent(
+    t('ragConversation.preflight.failed'),
+  );
   expect(onSend).not.toHaveBeenCalled();
   expect(ragRunner).not.toHaveBeenCalled();
   expect(authorize).not.toHaveBeenCalled();

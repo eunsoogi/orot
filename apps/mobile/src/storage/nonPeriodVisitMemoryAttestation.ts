@@ -13,6 +13,10 @@ import { visitQuestionMemorySnapshot } from '../agent/visitQuestions/visitQuesti
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { reviewedMemoryRevision } from './agentMemoryPeriodAttestation';
 import { memoryContentChangedPredicate } from './memoryContentChange';
+import {
+  questionsLeftOutOfMemory,
+  visitReviewMemoryKey,
+} from './visitReviewMemory';
 
 type VisitReviewWitness = {
   readonly appointmentId: string;
@@ -92,7 +96,7 @@ export async function attestNonPeriodVisitMemory(
     !memory ||
     memory.kind !== 'reviewed_interaction' ||
     memory.provenance.reviewState !== 'human_reviewed' ||
-    memory.memoryKey !== `visit-question-review:${witness.appointmentId}` ||
+    memory.memoryKey !== visitReviewMemoryKey(witness.appointmentId) ||
     !refs?.length ||
     refs.some(ref => ref.kind !== 'visit_question') ||
     memoryPayload(
@@ -123,7 +127,7 @@ export async function attestNonPeriodVisitMemory(
        WHERE json_extract(payload_json, '$.appointmentId')=? LIMIT 6`,
     [witness.appointmentId],
   );
-  const reviewed = rows
+  const stored = rows
     .map(row => {
       const value = VisitQuestionCreateSchema.safeParse(
         JSON.parse(String(row.payload_json)),
@@ -139,6 +143,17 @@ export async function attestNonPeriodVisitMemory(
       return value.data;
     })
     .sort((a, b) => a.position - b.position);
+  // The memory holds the whole review. Only a question that no memory may hold
+  // can be missing from it, and that is decided here again, not by the caller.
+  const leftOut = await questionsLeftOutOfMemory(
+    tx,
+    stored,
+    new Set(stored.map(question => question.id)),
+  );
+  const held = new Set(witness.parents.map(parent => parent.id));
+  const reviewed = stored.filter(
+    question => held.has(question.id) || !leftOut.has(question.id),
+  );
   if (
     !supported(reviewed) ||
     JSON.stringify(parentVersions(reviewed)) !== JSON.stringify(witness.parents)
@@ -152,6 +167,19 @@ export async function attestNonPeriodVisitMemory(
     if (stamp.rows.length !== 1)
       throw new Error('The current explicit review is unavailable.');
   }
+  await setupNonPeriodVisitMemoryAttestation(tx);
+  await tx.execute(
+    'INSERT OR IGNORE INTO memory_non_period_visit_attestation VALUES (?,?,?)',
+    [
+      record.id,
+      reviewedMemoryRevision(record),
+      JSON.stringify(witness.parents),
+    ],
+  );
+}
+
+/** An empty table attests no memory. */
+export async function setupNonPeriodVisitMemoryAttestation(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS memory_non_period_visit_attestation(memory_id TEXT NOT NULL,revision TEXT NOT NULL,parents_json TEXT NOT NULL,PRIMARY KEY(memory_id,revision))',
   );
@@ -167,14 +195,6 @@ export async function attestNonPeriodVisitMemory(
         OR json_extract(OLD.record_json, '$.createdAt') IS NOT json_extract(NEW.record_json, '$.createdAt')
         OR ${memoryContentChangedPredicate()}
       BEGIN DELETE FROM memory_non_period_visit_attestation WHERE memory_id=OLD.id; END`,
-  );
-  await tx.execute(
-    'INSERT OR IGNORE INTO memory_non_period_visit_attestation VALUES (?,?,?)',
-    [
-      record.id,
-      reviewedMemoryRevision(record),
-      JSON.stringify(witness.parents),
-    ],
   );
 }
 

@@ -58,3 +58,21 @@ test('carries call identity and validated results separately for callback matchi
     { toolCallId: call.id, result: { sourceIds: ['source-1'] } },
   ]);
 });
+
+test('a repeated request holds the results in its prompt and resumes no native call', () => {
+  const call = { id: 'bridge-owned-1', name: 'read_records', arguments: {} };
+  const messages = [
+    { role: 'user', content: 'Read synthetic evidence.' },
+    { role: 'assistant', content: '', toolCalls: [call] },
+    { role: 'tool', toolCallId: call.id, result: { id: 'synthetic-result' } },
+  ] as const;
+  const first = serializeAppleRequest({ messages });
+  const repeated = serializeAppleRequest({ messages }, undefined, 'repeat');
+  // Native took the waiting call with the first request and would refuse it now.
+  expect(repeated).toEqual({
+    ...first,
+    nativeToolCalls: [],
+    nativeToolResults: [],
+  });
+  expect(repeated.prompt).toContain('synthetic-result');
+});

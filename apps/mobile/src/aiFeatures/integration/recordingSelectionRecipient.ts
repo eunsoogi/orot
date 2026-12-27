@@ -1,7 +1,13 @@
 import type { requireSelectedAi } from './provider';
-import type { RecordingRecipient } from '../../ragConversation/conversationRecordingClarification';
 
-/** Bind the recipient identified during the clarification; a reply cannot follow an AI setting change. */
+/** Who receives a picked source, as shown when the user confirms sending it. */
+export type RecordingRecipient = {
+  readonly providerId: string;
+  readonly modelId: string;
+  readonly recipient: string;
+  readonly remoteProcessing: boolean;
+};
+
 export function recordingSelectionRecipient(
   selected: ReturnType<typeof requireSelectedAi>,
 ): RecordingRecipient {

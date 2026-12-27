@@ -2,6 +2,8 @@ import { StyleSheet, View } from 'react-native';
 import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
+import { useFloatingSettingsLayout } from '../layout/floatingSettingsInset';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 
 const grabberHeight = 5;
 const standardMargins = {
@@ -36,9 +38,15 @@ export function NavigationAnchoredSheetGrabber({
 }: {
   readonly testID: string;
 }) {
+  const { contentTop } = useFloatingSettingsLayout();
   return (
     <>
-      <View pointerEvents="none" style={styles.reservedSpace} />
+      <View
+        pointerEvents="none"
+        style={
+          contentTop === undefined ? styles.reservedSpace : styles.titleTop
+        }
+      />
       <View
         pointerEvents="none"
         style={styles.anchoredSlot}
@@ -64,6 +72,8 @@ const styles = StyleSheet.create({
     height:
       standardMargins.marginTop + grabberHeight + standardMargins.marginBottom,
   },
+  // Beside top buttons the title below starts where every page title does.
+  titleTop: { height: pageHeadingStyles.inset.paddingTop },
   anchoredSlot: { position: 'absolute', top: 0, left: 0, right: 0 },
   compactGrabber: { marginTop: appSpacing.tight, marginBottom: appSpacing.sm },
 });

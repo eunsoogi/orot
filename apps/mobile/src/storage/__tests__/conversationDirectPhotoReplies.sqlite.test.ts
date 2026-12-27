@@ -224,3 +224,24 @@ test.each(['before', 'after'])(
     });
   },
 );
+
+test('the same reply again after an unclear commit stays one row, and another reply cannot take its identity', async () => {
+  await withMigratedDatabase(async connection => {
+    const store = createConversationArtifactStorage(connection.database);
+    await store.createSession('owned', await store.currentGeneration());
+    const write = (next = reply) =>
+      store.writeDirectPhotoReply('owned', 0, next, () => true);
+    await write();
+    await write();
+    await expect(write({ ...reply, text: 'Another reply.' })).rejects.toThrow(
+      'Conversation is unavailable.',
+    );
+    expect(
+      (
+        await connection.database.execute(
+          'SELECT id, reply_text FROM conversation_direct_photo_replies',
+        )
+      ).rows,
+    ).toEqual([{ id, reply_text: text }]);
+  });
+});

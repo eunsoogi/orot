@@ -15,15 +15,8 @@ test('a historical result keeps each clinical source group outside its card and 
   const copy = getDiseaseHypothesisCopy();
   await render(
     <DiseaseHypothesesScreenOutput
-      state={{
-        status: 'result',
-        value: { hypotheses: [hypothesis({ contraryEvidence: [contrary] })] },
-      }}
+      analysis={{ hypotheses: [hypothesis({ contraryEvidence: [contrary] })] }}
       onOpenSource={open}
-      preview=""
-      lastOperation="assessment"
-      hasSharedCancel
-      onCancel={jest.fn()}
     />,
   );
   const card = screen.getByTestId('disease-hypotheses-result-card');

@@ -1,3 +1,5 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
+import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
@@ -73,7 +75,7 @@ test.each([
       const provider = new InMemoryFakeLanguageModelProvider({
         capabilities: { streaming: false },
         response: {
-          text: JSON.stringify({ indexes: [index] }),
+          text: encodeDailyGraphResult({ indexes: [index] }),
           toolCalls: [],
           finishReason: 'complete',
         },
@@ -101,7 +103,7 @@ test.each([
             availability: { status: 'available' },
           },
         }),
-        consent: { authorize },
+        consent: dailyTestConsent(authorize),
       });
       const result = await service({
         timeZone: 'UTC',

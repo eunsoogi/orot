@@ -3,8 +3,8 @@ import {
   dailyReadAppleProvider,
   expectDailySdkDefault,
   selectDailyAppleProvider,
-  settledQuoteThenWrongRead,
 } from '../testSupport/dailyReadAppleProvider';
+import { settledQuoteThenWrongRead } from '../testSupport/dailySettledQuoteFixture';
 import { createDailyReportIdentity } from '@orot/domain';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -81,13 +81,21 @@ test.each([
       if (count === 2) {
         expectDailySdkDefault(args[0], args[2]);
         const wire = serializeAppleRequest(args[0]);
+        const issued = first?.toolCalls[0];
+        expect(issued).toBeDefined();
+        expect(wire.nativeToolCalls).toEqual([
+          { ...issued, arguments: { query: '2034-12-31 checkup' } },
+        ]);
         expect(wire.nativeToolResults).toEqual([
           {
-            toolCallId: 'synthetic-call',
+            toolCallId: issued!.id,
             result: expect.objectContaining({
-              items: [],
-              status: 'out_of_window',
-              reason: 'requested_window_outside_daily_report_window',
+              evidenceIds: [],
+              readMetadata: expect.objectContaining({
+                items: [],
+                status: 'out_of_window',
+                reason: 'requested_window_outside_daily_report_window',
+              }),
             }),
           },
         ]);
@@ -99,7 +107,10 @@ test.each([
         if (mode === 'final')
           return {
             finishReason: 'complete',
-            text: JSON.stringify({ indexes: [model.indexes.heart] }),
+            text: JSON.stringify({
+              type: 'result',
+              value: { indexes: [model.indexes.heart] },
+            }),
             toolCalls: [],
           };
         if (!first) throw new Error('No owned first callback');
@@ -114,7 +125,20 @@ test.each([
           ],
         };
       }
-      return originalGenerate(...args);
+      if (count === 3) return originalGenerate(...args);
+      const wire = serializeAppleRequest(args[0]);
+      expect(count).toBe(4);
+      expect(wire.nativeToolCalls).toEqual([]);
+      expect(wire.nativeToolResults).toEqual([]);
+      expect(wire.prompt).toContain(supplement);
+      return {
+        finishReason: 'complete',
+        text: JSON.stringify({
+          type: 'result',
+          value: { indexes: [model.indexes.heart, model.indexes.index] },
+        }),
+        toolCalls: [],
+      };
     });
     const runId = 'synthetic-daily-apple';
     jest.useFakeTimers({
@@ -154,6 +178,8 @@ test.each([
       expect(saved).toEqual({ heads: [], row: [] });
       if (mode === 'sdk-context-limit')
         expect(result).toMatchObject({ code: 'budget_exceeded' });
+      if (mode === 'sdk-context-limit' || mode === 'replay')
+        expect(generate).toHaveBeenCalledTimes(2);
       return;
     }
     expect(result.status).toBe('completed');

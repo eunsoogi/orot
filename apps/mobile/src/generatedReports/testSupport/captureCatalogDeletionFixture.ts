@@ -39,7 +39,8 @@ export function captureCatalogDeletionFixture() {
       receipt = undefined;
       count = 0;
     },
-    expectDescendant(database: SqlDatabase, root: string, shown: string) {
+    /** Only the chosen report is reported as removed, not what was built on it. */
+    expectKept(database: SqlDatabase, root: string, shown: string) {
       expect(count).toBe(1);
       const owner = protectedDatabaseOwnerIdentity(database);
       expect(owner).toBeDefined();
@@ -52,7 +53,7 @@ export function captureCatalogDeletionFixture() {
       expect(
         receipt?.artifactIds?.has(shown) ||
           receipt?.scopedDerivedDeletion?.invalidatedArtifactIds?.has(shown),
-      ).toBe(true);
+      ).toBeFalsy();
     },
   };
 }

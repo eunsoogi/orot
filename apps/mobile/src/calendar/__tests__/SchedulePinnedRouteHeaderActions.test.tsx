@@ -1,3 +1,4 @@
+import '../../layout/testSupport/ordinaryTextSize';
 import '../../../test-support/mocks/safeArea';
 import {
   act,
@@ -14,6 +15,10 @@ import {
   syntheticOwner,
 } from '../testSupport/scheduleTimelineWindowTestFixture';
 import { phases } from '../testSupport/schedulePhases';
+import {
+  expectNoBand,
+  shellTopFrames,
+} from '../../layout/testSupport/topActionFrames';
 import { ScheduleRoute } from '../../routes/ScheduleRoute';
 import { NavigationGlassFallbackSurface } from '../../navigation/NavigationGlassFallbackSurface';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
@@ -21,18 +26,12 @@ import { createNavigationController } from '../../navigation/navigationControlle
 
 const windowBounds = { x: 0, y: 0, width: 390, height: 768 };
 const insets = { top: 59, left: 0, right: 0, bottom: 34 };
-const title = { x: 0, y: 0, width: 122, height: 42 };
 const trueTitleBand = { x: 20, y: 24, width: 350, height: 42 };
 const pinnedHeight = 120;
 type Measure = (
   host: HostInstance,
   receive: (x: number, y: number, width: number, height: number) => void,
 ) => void;
-const region = () =>
-  StyleSheet.flatten(
-    screen.getByTestId('navigation-content-region').props.style,
-  );
-
 async function registerGeometry() {
   await fireEvent(
     screen.getByTestId('navigation-window-geometry-sensor', {
@@ -60,30 +59,13 @@ async function registerGeometry() {
   });
 }
 
-async function registerTitle() {
-  await fireEvent(
-    screen.getByTestId('navigation-registered-heading-band'),
-    'layout',
-    {
-      nativeEvent: { layout: { ...trueTitleBand, x: 0, y: 0 } },
-    },
-  );
-  await fireEvent(
-    screen.getByTestId('navigation-registered-heading-title'),
-    'layout',
-    {
-      nativeEvent: { layout: title },
-    },
-  );
-}
-
 test.each([
-  ['React calendar', 'appointments', 'schedule-open-appointments', true],
-  ['UIKit timeline host', 'medical', 'open-medical-appointments', true],
-  ['React calendar', 'medical', 'open-medical-appointments', false],
+  ['React calendar', 'appointments', 'schedule-open-appointments'],
+  ['UIKit timeline host', 'medical', 'open-medical-appointments'],
+  ['React calendar', 'medical', 'open-medical-appointments'],
 ] as const)(
-  '%s preserves pinned date geometry and %s routing (%s, top gutter=%s)',
-  async (kind, destination, action, room) => {
+  '%s preserves pinned date geometry and %s routing (%s)',
+  async (kind, destination, action) => {
     const phase = phases();
     const f = fixture();
     await act(f.owner.start);
@@ -93,7 +75,7 @@ test.each([
       .mockImplementation((_host, receive) =>
         receive(
           trueTitleBand.x,
-          room ? trueTitleBand.y : 0,
+          insets.top + trueTitleBand.y,
           trueTitleBand.width,
           trueTitleBand.height,
         ),
@@ -157,7 +139,7 @@ test.each([
       expect(
         within(pinned).getByTestId('schedule-pinned-weekdays'),
       ).toBeVisible();
-      expect(region()).toMatchObject({ top: 119, overflow: 'hidden' });
+      expectNoBand(59);
       const timeline = () =>
         screen.getByTestId(
           candidate ? 'schedule-controlled-uikit-host' : 'calendar-screen',
@@ -190,21 +172,12 @@ test.each([
         await act(() => phase('active'));
         expect(hostProps?.sessionRevision).toBe(sessionRevision);
       }
-      await registerTitle();
       expect(geometry()).toEqual(previous);
       expect(screen.getAllByTestId('calendar-title')).toHaveLength(1);
-      const expectedHost = room
-        ? 'navigation-hosted-route-actions'
-        : 'navigation-top-chrome';
-      if (room) {
-        expect(region().top).toBe(59);
-        expect(region().overflow).toBeUndefined();
-      } else {
-        expect(region()).toMatchObject({ top: 119, overflow: 'hidden' });
-        expect(
-          screen.queryByTestId('navigation-hosted-route-actions'),
-        ).toBeNull();
-      }
+      expect(shellTopFrames(390)).toEqual({
+        'schedule-open-appointments': [274, 82, 44, 44],
+        'open-medical-appointments': [326, 82, 44, 44],
+      });
       expect(
         within(pinned).getByTestId('schedule-pinned-weekdays'),
       ).toBeVisible();
@@ -215,9 +188,9 @@ test.each([
       expect(screen.getAllByTestId('open-medical-appointments')).toHaveLength(
         1,
       );
-      const control = within(screen.getByTestId(expectedHost)).getByTestId(
-        action,
-      );
+      const control = within(
+        screen.getByTestId('navigation-floating-actions'),
+      ).getByTestId(action);
       expect(control).toHaveStyle({ width: 44, height: 44 });
       await fireEvent.press(control);
       expect(controller.getSnapshot().currentRoute.name).toBe(destination);

@@ -11,6 +11,7 @@ import {
   toolReply,
 } from '../apiKey/testSupport/syntheticApiKeyStream';
 import { createOpenAiResponsesConversationProvider } from '../openAiResponses/openAiResponsesConversationAdapter';
+import { responsesOmittedStatusTurn } from '../openAiResponses/testSupport/responsesToolTurn';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { apiCredentialMutation } from '../../voiceSettings/voiceConsentIdentity';
 
@@ -22,7 +23,11 @@ export const externalReportVendors = [
 type Vendor = (typeof externalReportVendors)[number];
 type Reply =
   | { readonly text: string; readonly units: number }
-  | { readonly tool: ToolCall };
+  | {
+      readonly tool: ToolCall;
+      /** Only the Responses wire has this optional per-item field. */
+      readonly omitsTerminalStatus?: boolean;
+    };
 
 export function externalReportTransport(
   vendor: Vendor,
@@ -61,6 +66,10 @@ export function externalReportTransport(
       async function* (request) {
         const { reply, limited } = receive(request);
         const id = 'synthetic-reply-' + observations.length;
+        if ('tool' in reply && reply.omitsTerminalStatus) {
+          yield* responsesOmittedStatusTurn(id, reply.tool);
+          return;
+        }
         yield { type: 'open' };
         yield streamFrame({ type: 'response.created', response: { id } });
         yield streamFrame({

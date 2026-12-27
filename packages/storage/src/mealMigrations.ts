@@ -1,4 +1,14 @@
 import type { SqlExecutor } from './sql';
+import { rebuildTables } from './tableRebuild';
+
+/** A meal holds any number of photos. `typeof` matters: SQLite sorts text above every number. */
+const MEAL_PHOTOS_DEFINITION =
+  'id TEXT PRIMARY KEY NOT NULL, meal_id TEXT NOT NULL, ' +
+  "ordinal INTEGER NOT NULL CHECK (typeof(ordinal) = 'integer' AND ordinal >= 0), " +
+  'content_hash TEXT NOT NULL UNIQUE, asset_local_id TEXT UNIQUE, ' +
+  'payload_json TEXT NOT NULL CHECK (json_valid(payload_json))';
+/** Version 22 allowed five photos per meal through this trigger and an ordinal of 0 to 4. */
+const RETIRED_LIMIT_TRIGGER = 'meal_photos_per_meal_limit';
 
 /**
  * Meal tables, added by schema version 22 without touching existing rows.
@@ -31,22 +41,13 @@ export async function createMealTables(transaction: SqlExecutor): Promise<void> 
   await transaction.execute(
     'CREATE INDEX IF NOT EXISTS meal_entries_local_date_idx ON meal_entries (local_date, effective_at, id) WHERE deleted_at IS NULL',
   );
-  await transaction.execute(
-    'CREATE TABLE IF NOT EXISTS meal_photos (' +
-      'id TEXT PRIMARY KEY NOT NULL, meal_id TEXT NOT NULL, ' +
-      'ordinal INTEGER NOT NULL CHECK (ordinal BETWEEN 0 AND 4), ' +
-      'content_hash TEXT NOT NULL UNIQUE, asset_local_id TEXT UNIQUE, ' +
-      'payload_json TEXT NOT NULL CHECK (json_valid(payload_json)))',
-  );
+  await transaction.execute(`CREATE TABLE IF NOT EXISTS meal_photos (${MEAL_PHOTOS_DEFINITION})`);
   await transaction.execute(
     'CREATE INDEX IF NOT EXISTS meal_photos_meal_idx ON meal_photos (meal_id, ordinal)',
   );
   // A photo row can never outlive or precede its meal row.
   await transaction.execute(
     "CREATE TRIGGER IF NOT EXISTS meal_photos_require_meal BEFORE INSERT ON meal_photos WHEN NOT EXISTS (SELECT 1 FROM meal_entries WHERE id = NEW.meal_id) BEGIN SELECT RAISE(ABORT, 'Meal photo has no meal.'); END",
-  );
-  await transaction.execute(
-    "CREATE TRIGGER IF NOT EXISTS meal_photos_per_meal_limit BEFORE INSERT ON meal_photos WHEN (SELECT count(*) FROM meal_photos WHERE meal_id = NEW.meal_id) >= 5 BEGIN SELECT RAISE(ABORT, 'A meal holds at most five photos.'); END",
   );
   await transaction.execute(
     'CREATE TRIGGER IF NOT EXISTS meal_entries_delete_photos AFTER DELETE ON meal_entries BEGIN DELETE FROM meal_photos WHERE meal_id = OLD.id; END',
@@ -71,15 +72,27 @@ export async function createMealTables(transaction: SqlExecutor): Promise<void> 
   );
 }
 
-/** Removes every meal, photo row, exclusion and custom food for the all-local-data wipe.
- * Photo files are removed by the native file store when it reconciles against these rows. */
-export async function clearMealTables(transaction: SqlExecutor): Promise<void> {
-  const present = await transaction.execute(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'meal_entries'",
+/**
+ * Version 23 lifts the five-photo limit of a version 22 database. Photo ids, order, hashes and
+ * payloads are copied unchanged: the launch cleanup deletes files whose row is gone, so losing a
+ * row here would lose the photo. A database created without the limit is left alone.
+ */
+export async function removeMealPhotoLimit(transaction: SqlExecutor): Promise<void> {
+  const limited = await transaction.execute(
+    "SELECT 1 FROM sqlite_master WHERE (type = 'trigger' AND name = ?) OR (type = 'table' AND name = 'meal_photos' AND sql LIKE '%ordinal BETWEEN 0 AND 4%')",
+    [RETIRED_LIMIT_TRIGGER],
   );
-  if (!present.rows.length) return;
-  await transaction.execute('DELETE FROM meal_photos');
-  await transaction.execute('DELETE FROM meal_entries');
-  await transaction.execute('DELETE FROM meal_photo_exclusions');
-  await transaction.execute('DELETE FROM custom_foods');
+  if (!limited.rows.length) return;
+  await rebuildTables(
+    transaction,
+    [
+      {
+        table: 'meal_photos',
+        definition: MEAL_PHOTOS_DEFINITION,
+        columns: ['id', 'meal_id', 'ordinal', 'content_hash', 'asset_local_id', 'payload_json'],
+      },
+    ],
+    '_v23',
+    [RETIRED_LIMIT_TRIGGER],
+  );
 }

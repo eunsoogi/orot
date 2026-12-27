@@ -6,7 +6,13 @@ import { apiKeySelectionNotices } from '../../providers/apiKey/ApiKeyVendorNotic
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import type { JointCalendarReview } from './prepareJointCalendarReview';
-import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
+import type { MealPhotoReview } from '../../diet/mealPhotoSettingsConsent';
+import {
+  disclosedInformation,
+  disclosedModelName,
+  type DisclosureParagraph,
+  type SettingsDisclosureSummary,
+} from './settingsDisclosureSummary';
 import type { SettingsSearchChoices } from './settingsSearchGrants';
 type Slot = 'conversation' | 'calendar';
 /** Project only the external purposes offered by this exact settings choice. */
@@ -17,6 +23,7 @@ export function disclosureFor(
   calendar: JointCalendarReview | undefined,
   photoDisclosed: boolean,
   { mealRecords, analysisPhotos, selectedFile }: ReviewedModelInputs = {},
+  mealPhotos?: Pick<MealPhotoReview, 'paragraphs' | 'menu'> | null,
 ): SettingsDisclosureSummary | null {
   const remote = option.privacyBoundary === 'selected-context-remote';
   const recipient = remote
@@ -29,37 +36,70 @@ export function disclosureFor(
     recipient: recipientLabel,
     model: option.displayName,
   };
-  const copy = remote
+  const copy: DisclosureParagraph[] = remote
     ? [
         slot === 'calendar'
-          ? t('modelSettings.consentCalendarData')
-          : conversationTransmissionCopy('conversation').information,
+          ? { kind: 'calendar', text: t('modelSettings.consentCalendarData') }
+          : conversationTransmissionCopy('conversation').paragraph,
       ]
     : [];
   if (remote && slot === 'conversation' && mealRecords)
-    copy.push(t('modelSettings.consentMealRecords'));
+    copy.push({
+      kind: 'meal-records',
+      text: t(
+        mealPhotos?.menu
+          ? 'modelSettings.consentMealRecordsBesidePhotos'
+          : 'modelSettings.consentMealRecords',
+      ),
+    });
   if (analysisPhotos && slot === 'conversation' && remote)
-    copy.push(t('modelSettings.consentAnalysisPhotos', displayTarget));
+    copy.push({
+      kind: 'report-photos',
+      text: t('modelSettings.consentAnalysisPhotos', displayTarget),
+    });
   if (photoDisclosed)
-    copy.push(t('ragConversation.photo.imageSettingsConsent', displayTarget));
+    copy.push({
+      kind: 'sent-photos',
+      text: t('ragConversation.photo.imageSettingsConsent', displayTarget),
+    });
+  if (mealPhotos) copy.push(...mealPhotos.paragraphs);
   if (selectedFile)
-    copy.push(
-      t('ragConversation.file.settingsConsentDisclosure', displayTarget),
-    );
+    copy.push({
+      kind: selectedFile === 'original' ? 'file' : 'file-text',
+      text: t(
+        selectedFile === 'original'
+          ? 'ragConversation.file.settingsConsentDisclosure'
+          : 'ragConversation.file.settingsConsentTextDisclosure',
+        displayTarget,
+      ),
+    });
   const jointWeb = slot === 'conversation' && remote && search?.web;
   if (jointWeb) {
-    copy.push(
-      t('modelSettings.consentJointWeb', { recipient: recipientLabel }),
-    );
+    copy.push({
+      kind: 'web',
+      text: t('modelSettings.consentJointWeb', { recipient: recipientLabel }),
+    });
   }
   if (calendar)
-    copy.push(
-      t('modelSettings.consentJointCalendar', {
+    copy.push({
+      kind: 'calendar',
+      ...((calendar.calendarRecipient !== recipient ||
+        calendar.calendarModel !== option.modelId) && {
+        target: {
+          recipient: apiKeyRecipientDisplayName(calendar.calendarRecipient),
+          model: disclosedModelName(calendar.calendarModel),
+        },
+      }),
+      text: t('modelSettings.consentJointCalendar', {
         recipient: apiKeyRecipientDisplayName(calendar.calendarRecipient),
         model: calendar.calendarModel,
       }),
-    );
-  if (search?.medical) copy.push(t('modelSettings.consentJointMedical'));
+    });
+  if (search?.medical)
+    copy.push({
+      kind: 'medical',
+      text: t('modelSettings.consentJointMedical'),
+    });
   return {
     providerId: remote ? option.provider.id : 'europe-pmc',
     modelId: remote ? option.modelId : 'public-medical-search',
@@ -79,7 +119,7 @@ export function disclosureFor(
         : jointWeb
           ? t('modelSettings.consentJointConversationWebTitle')
           : t('medicalAppointments.inferenceDisclosure.title'),
-    information: copy.join('\n'),
+    ...disclosedInformation(copy),
     notice: conversationTransmissionCopy('conversation').notice,
     vendorNotices: Array.from(
       new Set([

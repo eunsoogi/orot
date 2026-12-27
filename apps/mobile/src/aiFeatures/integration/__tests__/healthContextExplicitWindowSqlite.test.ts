@@ -1,3 +1,4 @@
+import { materialValues } from '../materialValues';
 import {
   openMigratedConnection,
   withMigratedConnection,
@@ -85,7 +86,9 @@ test('reads an exact historical window through the production tool and revalidat
       const batch = await tool.search(request);
       if ('status' in batch) throw new Error('Expected evidence');
       const contents = batch.items.map(item =>
-        JSON.parse(item.content.slice('health_context: '.length)),
+        JSON.parse(
+          materialValues(item.content).slice('health_context: '.length),
+        ),
       );
       expect(contents.map(content => content.period)).toEqual([
         window,

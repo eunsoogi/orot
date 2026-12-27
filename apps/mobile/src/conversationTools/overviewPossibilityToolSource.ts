@@ -71,6 +71,10 @@ export async function prepareOverviewPossibilityToolSource(
         {
           isCurrentDatabase: candidate =>
             current(demand) && databaseOwner.current(candidate),
+          // Every use reads the exact original again, so a write of other
+          // rows, such as the note that this tool started, does not end it.
+          comparesOnEveryUse: true,
+          overviewContinuity: { owns: databaseOwner.current },
           retireSelection: () => {
             retired = true;
           },

@@ -8,6 +8,16 @@ const table = 'calendar_access_record';
 // display waits for this record, and a saved report's re-check reads it only
 // to skip reading the Calendar again.
 
+/** No row still means that access was not withdrawn. */
+export async function setupCalendarAccessRecord(tx: SqlExecutor) {
+  await tx.execute(
+    `CREATE TABLE IF NOT EXISTS ${table} (
+      singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+      full_access INTEGER NOT NULL CHECK (full_access IN (0, 1))
+    )`,
+  );
+}
+
 /** Store observed access. Nothing waits for this write; a failed write is
  * retried by the next observation. */
 export async function storeCalendarAccess(
@@ -19,12 +29,7 @@ export async function storeCalendarAccess(
   const stored = access === 'fullAccess' ? 1 : 0;
   if (((await readFullAccess(database)) ?? 1) === stored) return;
   await database.transaction(async tx => {
-    await tx.execute(
-      `CREATE TABLE IF NOT EXISTS ${table} (
-        singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
-        full_access INTEGER NOT NULL CHECK (full_access IN (0, 1))
-      )`,
-    );
+    await setupCalendarAccessRecord(tx);
     await tx.execute(
       `INSERT INTO ${table} (singleton, full_access) VALUES (1, ?)
        ON CONFLICT(singleton) DO UPDATE SET full_access = excluded.full_access

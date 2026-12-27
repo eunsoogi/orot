@@ -1,17 +1,38 @@
 import { resolve } from 'node:path';
 import { createQualityTools, filesFor } from './process.mjs';
 
-const actionlintQueueWorkflows = new Set(['.github/workflows/e2e-test.yml']);
-const actionlintQueueDiagnostic = 'unexpected key "queue" for "concurrency" section';
+// Each entry names the workflows that use documented syntax the pinned parser lacks, and its exact diagnostic.
+// https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+// Remove an entry as soon as the pinned actionlint supports its key.
+const actionlintCompatibility = [
+  {
+    diagnostic: 'unexpected key "queue" for "concurrency" section',
+    paths: ['.github/workflows/e2e-test.yml'],
+  },
+  {
+    diagnostic: 'unexpected key "background" for step to execute action',
+    paths: [
+      '.github/workflows/ios-calendar-tests.yml',
+      '.github/workflows/ios-debug-tests.yml',
+      '.github/workflows/ios-focused.yml',
+      '.github/workflows/ios-navigation-tests.yml',
+      '.github/workflows/ios-question-tests.yml',
+      '.github/workflows/ios-recording-tests.yml',
+      '.github/workflows/ios-release-tests.yml',
+    ],
+  },
+];
 
-/** Keep all workflows linted while isolating the pinned parser's unsupported queue-key warning. */
+/** Keep all workflows linted while isolating keys that the pinned parser does not support yet. */
 export function actionlintInvocationArgs(workflows) {
-  const standard = workflows.filter((path) => !actionlintQueueWorkflows.has(path));
-  const queued = workflows.filter((path) => actionlintQueueWorkflows.has(path));
-  return [
-    ...(standard.length ? [standard] : []),
-    ...(queued.length ? [['-ignore', actionlintQueueDiagnostic, ...queued]] : []),
-  ];
+  const listed = new Set(actionlintCompatibility.flatMap(({ paths }) => paths));
+  const standard = workflows.filter((path) => !listed.has(path));
+  const invocations = standard.length ? [standard] : [];
+  for (const { diagnostic, paths } of actionlintCompatibility) {
+    const present = workflows.filter((path) => paths.includes(path));
+    if (present.length) invocations.push(['-ignore', diagnostic, ...present]);
+  }
+  return invocations;
 }
 
 export function runLint({ entries, env, clang, binaryPaths, root }) {

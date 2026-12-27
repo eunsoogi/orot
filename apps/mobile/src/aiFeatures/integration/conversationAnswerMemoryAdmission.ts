@@ -1,94 +1,43 @@
 import type { RagConversationObserver } from '../../ragConversation/service';
-import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { watchEncounterOperation } from '../../encounterReview/encounterOperation';
 import type { ArchivedConversationAnswerTarget } from '../../ragConversation/archivedConversationAnswerTarget';
 import { observeAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
 
-/** Archived action selection requires the positively owned local Apple model;
- * the independent existing remote history policy does not grant a write. */
-function archivedAnswerMemoryLocalOwner(observer?: RagConversationObserver) {
-  const model = observer?.expectedConversationModel;
-  const proof = observer?.templateProposalOwner;
-  return isOnDeviceAppDataProvider(model?.providerId) &&
-    model &&
-    proof?.providerId === model.providerId &&
-    proof.modelId === model.modelId &&
-    proof.current()
-    ? proof
-    : undefined;
-}
-
-/** The older live action requires existing admitted ID evidence;
- * an archive claim instead needs the exact local provider and terminal receipt. */
-function canSelectAnswerMemoryArchive(
-  archived: ArchivedConversationAnswerTarget | null | undefined,
-  localOwner: ReturnType<typeof archivedAnswerMemoryLocalOwner>,
-  remoteOwner:
-    Parameters<typeof observeAnswerMemoryProviderOwner>[0] | undefined,
-  terminalRunId: string | undefined,
-) {
-  return Boolean(
-    archived &&
-    !remoteOwner &&
-    terminalRunId &&
-    localOwner &&
-    archived.current(),
-  );
-}
-
-type RemoteOwner = Parameters<typeof observeAnswerMemoryProviderOwner>[0];
-const remoteArchiveOwners = new WeakMap<
-  ArchivedConversationAnswerTarget,
-  RemoteOwner
->();
+type Owner = Parameters<typeof observeAnswerMemoryProviderOwner>[0];
+const archiveOwners = new WeakMap<ArchivedConversationAnswerTarget, Owner>();
 
 /** Only the native-protected preparation path may bind the existing visible
- * target to an exact authorized remote owner. No target data leaves this map. */
-export function bindPreparedRemoteAnswerArchive(
+ * target to an exact authorized owner. No target data leaves this map. */
+export function bindPreparedAnswerArchive(
   target: ArchivedConversationAnswerTarget,
-  owner: RemoteOwner,
-  current: () => boolean,
+  owner: Owner,
+  { isCurrent, ownerOnly }: Pick<AnswerMemoryGuard, 'isCurrent' | 'ownerOnly'>,
 ): ArchivedConversationAnswerTarget {
-  const bound = { ...target, current };
-  remoteArchiveOwners.set(bound, owner);
+  const bound = { ...target, current: isCurrent, sameTarget: ownerOnly };
+  archiveOwners.set(bound, owner);
   return bound;
 }
 
+/** A live answer needs existing admitted ID evidence; an archived one needs
+ * the owner that the preparation bound to it and a terminal receipt. */
 export function answerMemorySelection(input: {
   observer?: RagConversationObserver;
-  remoteOwner?: Parameters<typeof observeAnswerMemoryProviderOwner>[0];
+  providerOwner?: Owner;
   terminalRunId?: string;
-  onDeviceArchiveEligible?: boolean;
   admittedAnswerIds: ReadonlySet<string>;
 }) {
-  const { observer, remoteOwner, terminalRunId, admittedAnswerIds } = input;
+  const { observer, providerOwner, terminalRunId, admittedAnswerIds } = input;
   const archived = observer?.archivedAnswerMemoryTarget;
   const target =
     archived === undefined ? observer?.retainedHistory?.at(-1) : archived;
-  const localOwner = archived
-    ? archivedAnswerMemoryLocalOwner(observer)
-    : undefined;
-  const remoteArchiveEligible = Boolean(
-    archived &&
-    terminalRunId &&
-    remoteOwner &&
-    remoteArchiveOwners.get(archived) === remoteOwner &&
-    remoteOwner.current() &&
-    archived.current(),
-  );
-  const providerOwner =
-    archived && !remoteArchiveEligible ? localOwner : remoteOwner;
   const eligible =
     target &&
     (archived
-      ? remoteArchiveEligible ||
-        (input.onDeviceArchiveEligible === true &&
-          canSelectAnswerMemoryArchive(
-            archived,
-            localOwner,
-            remoteOwner,
-            terminalRunId,
-          ))
+      ? terminalRunId &&
+        providerOwner &&
+        archiveOwners.get(archived) === providerOwner &&
+        providerOwner.current() &&
+        archived.current()
       : admittedAnswerIds.has(target.id));
   return { archived, target, providerOwner, eligible };
 }
@@ -96,7 +45,7 @@ export function answerMemorySelection(input: {
 /** An archived selection is owned by its request and current target only.
  * Lock notifications and app phase take no part in the explicit save. */
 export function conversationAnswerMemoryAdmission(
-  owner: Parameters<typeof observeAnswerMemoryProviderOwner>[0] | undefined,
+  owner: Owner | undefined,
   target: ArchivedConversationAnswerTarget | undefined,
   request: AbortSignal,
 ) {
@@ -106,22 +55,92 @@ export function conversationAnswerMemoryAdmission(
   const native = target
     ? watchEncounterOperation(request, target.current)
     : undefined;
+  const sameTarget = () => !target || (target.sameTarget ?? target.current)();
   return {
     signal: native?.signal ?? request,
+    execution: provider?.execution,
     isCurrent: () =>
       !request.aborted &&
       (!provider || provider.isCurrent()) &&
       (!target ||
         Boolean(native && !native.signal.aborted && target.current())),
+    ownerOnly: () => (!provider || provider.ownerOnly()) && sameTarget(),
+    ask: (question: () => Promise<boolean>) =>
+      provider ? provider.ask(question) : question(),
+    setHolding: (active: boolean) => provider?.setHolding(active),
+    watchOwnerLost: (listener: () => void) =>
+      provider ? provider.watchOwnerLost(listener) : () => {},
     async recheck() {
       return (
         (!provider || (await provider.recheck())) &&
         (!target || (await native?.confirm()) === true)
       );
     },
+    async recheckOwner(checkSignal: AbortSignal, afterWrite?: boolean) {
+      return (
+        (!provider || (await provider.recheckOwner(checkSignal, afterWrite))) &&
+        sameTarget()
+      );
+    },
     dispose() {
       provider?.dispose();
       native?.dispose();
     },
+  };
+}
+
+export type AnswerMemoryGuard = ReturnType<
+  typeof conversationAnswerMemoryAdmission
+>;
+
+export type PreparedAnswerSave = {
+  signal: AbortSignal;
+  setFence: (fence: () => boolean) => void;
+  save: (
+    op?: import('../../storage/conversationAnswerMemoryTerminalReceipt').AnswerMemoryTerminalOperation,
+  ) => Promise<boolean>;
+  saveTerminal: (
+    op: import('../../storage/conversationAnswerMemoryTerminalReceipt').AnswerMemoryTerminalOperation,
+  ) => Promise<
+    | import('../../storage/conversationAnswerMemoryTerminalReceipt').AnswerMemoryBookmarkDisposition
+    | undefined
+  >;
+  confirm: (
+    op: import('../../storage/conversationAnswerMemoryTerminalReceipt').AnswerMemoryTerminalOperation,
+  ) => Promise<
+    | import('../../storage/conversationAnswerMemoryTerminalReceipt').AnswerMemoryBookmarkDisposition
+    | undefined
+  >;
+  operation?: import('../../storage/conversationAnswerMemoryTerminalReceipt').AnswerMemoryTerminalOperation;
+  guard: AnswerMemoryGuard;
+};
+
+export function finishAnswerSaveGuard(
+  guard: AnswerMemoryGuard,
+  session?: { finish(): void },
+) {
+  session?.finish();
+  guard.setHolding(false);
+  guard.dispose();
+}
+
+/** Shared owner/execution hooks for an approved answer save session. */
+export function answerSaveSessionHooks(
+  guard: AnswerMemoryGuard,
+  observer?: RagConversationObserver,
+) {
+  return {
+    execution: guard.execution,
+    lease: observer?.onApprovedSave?.(),
+    sameOwner: () =>
+      // Without a held save, as in a Live call, a lock also ends the save.
+      (guard.execution ? guard.ownerOnly() : guard.isCurrent()) &&
+      observer?.liveSaveCurrent?.() !== false &&
+      observer?.expectedConversationModel?.isCurrent?.() !== false,
+    watchOwner: guard.watchOwnerLost,
+    recheck: (checkSignal: AbortSignal, afterWrite?: boolean) =>
+      guard.execution
+        ? guard.recheckOwner(checkSignal, afterWrite)
+        : guard.recheck(),
   };
 }

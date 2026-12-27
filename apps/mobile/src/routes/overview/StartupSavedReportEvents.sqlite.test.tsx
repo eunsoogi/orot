@@ -143,8 +143,10 @@ test.each([
       } else if (event === 'cited HealthKit deletion') {
         // The synthetic record the saved Possibility cites.
         await healthKitDelete('synthetic-cited');
-        await waitFor(() => expect(shown()).toBeNull());
-        expect(screen.getByText(possibilityEmpty)).toBeVisible();
+        // The saved text stays, with no loading state or empty notice.
+        expect(shown()).toBeVisible();
+        expect(screen.queryByText(possibilityEmpty)).toBeNull();
+        expect(preview.states.slice(from)).not.toContain('loading');
       } else if (event === 'hide and undo') {
         let version = 0;
         await act(async () => {

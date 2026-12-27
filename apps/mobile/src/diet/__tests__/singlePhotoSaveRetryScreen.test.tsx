@@ -10,7 +10,7 @@ import {
 } from '@testing-library/react-native';
 import type { NavigationLeaveState } from '../../navigation/navigationLeaveGuard';
 import { useNavigationActionPlacement } from '../../navigation/useNavigationActionPlacement';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { askToRetrySave, chooseAddPhotoSource } from '../dietPrompts';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { duo, DuoHost, railActions } from '../testSupport/dietDuoSupport';
@@ -45,7 +45,7 @@ afterEach(() => fixture.close());
 function renderHome() {
   return render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
 }
@@ -122,7 +122,7 @@ test('on Duo the rail "사진 추가" stays locked while the retry question is o
     );
   await render(
     <DuoHost fixture={fixture} layout={duo}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DuoHost>,
   );
   await screen.findByTestId('diet-empty');

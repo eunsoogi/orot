@@ -1,3 +1,7 @@
+import {
+  isVoiceCallPromptId,
+  type VoiceCallPromptTurn,
+} from '../../storage/voiceCallPromptTurns';
 import type { HistoricalDialogueParent } from '../../storage/protectedPromptHistory';
 import { ConversationHistoryFailure } from './conversationHistoryFailure';
 import {
@@ -6,11 +10,23 @@ import {
 } from './conversationHistorySources';
 import { providerHistoryMessage } from '../../ragConversation/conversationHistoryPayload';
 
-type Input = Parameters<typeof loadConversationHistory>[0];
+type Input = Parameters<typeof loadConversationHistory>[0] & {
+  /** Call-end markers of this conversation shown with saved captions. */
+  readonly retainedVoiceCallIds?: readonly string[];
+};
+type DialogueTurn = HistoricalDialogueParent &
+  Pick<VoiceCallPromptTurn, 'question' | 'answer'> & {
+    readonly transcriptPart?: true;
+  };
 type LegacyHistory = Awaited<ReturnType<typeof loadConversationHistory>>;
 export type FreshConversationHistory = LegacyHistory & {
   priorDialogueSummary?: string;
   excludedTurnIds?: ReadonlySet<string>;
+  /** Turns were left out because no model may read them any more. */
+  closedTurnsOmitted?: true;
+  /** Whether the screen says that dialogue was left out. Unset: as `omitted`. */
+  noticeOmitted?: boolean;
+  noticedExclusions?: boolean;
   remoteDialogue?: import('./remoteDialogueGuard').RemoteDialogueProof;
   historicalDialogueParents?: readonly HistoricalDialogueParent[];
   /** Host-only originals; redaction changes disqualify a source from this tool. */
@@ -35,6 +51,8 @@ export function admittedDialogueSummary(history: FreshConversationHistory) {
 export async function loadFreshConversationDialogue(
   input: Input,
   recoverImplicitHistory: boolean,
+  /** The route's history budget. Used only where no context workflow runs. */
+  fits: (turns: readonly DialogueTurn[]) => boolean = () => true,
 ): Promise<FreshConversationHistory | undefined> {
   const session = input.session;
   const open = input.data.openConversationArtifactStorage;
@@ -53,7 +71,13 @@ export async function loadFreshConversationDialogue(
   const args = [
     session.id,
     session.version,
-    expected.map(turn => turn.id),
+    // Without named turns the implicit window already covers saved calls.
+    expected.length || !recoverImplicitHistory
+      ? [
+          ...expected.map(turn => turn.id),
+          ...(input.retainedVoiceCallIds ?? []),
+        ]
+      : [],
     input.signal,
     recoverImplicitHistory,
   ] as const;
@@ -79,13 +103,31 @@ export async function loadFreshConversationDialogue(
   const omit = expected.filter(
     ({ id, question }) => !selectedQuestions.get(id)?.has(question),
   );
+  const closed = recoverImplicitHistory && window?.hasClosedTurns === true;
+  // The request says that closed turns are left out. The person is told only
+  // what was told before models stopped reading them (#4624, decision 17).
+  const quiet = new Map(
+    window?.quietlyClosed?.map(({ id, question }) => [id, question]),
+  );
+  const noticed = omit.filter(({ id, question }) => quiet.get(id) !== question);
   const omittedIds = new Set(omit.map(({ id }) => id));
-  const turns = selected.filter(({ id }) => !omittedIds.has(id));
+  const admitted = selected.filter(({ id }) => !omittedIds.has(id));
+  const turns = withinTranscriptBudget(admitted, fits);
   const projected = projectPromptTurns(input, turns);
   return {
     ...projected,
-    omitted: omit.length > 0 || window?.hasOlderEligibleTurns === true,
+    omitted:
+      omit.length > 0 ||
+      closed ||
+      turns.length < admitted.length ||
+      window?.hasOlderEligibleTurns === true,
+    noticeOmitted:
+      noticed.length > 0 ||
+      turns.length < admitted.length ||
+      (window?.hasOlderShownTurns ?? window?.hasOlderEligibleTurns) === true,
+    noticedExclusions: noticed.length > 0,
     excludedQuestions: omit.map(turn => turn.question),
+    ...(closed ? { closedTurnsOmitted: true as const } : {}),
     ...(omittedIds.size ? { excludedTurnIds: omittedIds } : {}),
     dialogueOwnerIsCurrent: () =>
       storage.protectedPromptHistoryIsCurrent(
@@ -97,9 +139,24 @@ export async function loadFreshConversationDialogue(
   };
 }
 
+/** Leave out the oldest call parts until the dialogue fits its budget. Typed
+ * turns keep the existing rule for this path and are never removed here. */
+function withinTranscriptBudget(
+  turns: readonly DialogueTurn[],
+  fits: (turns: readonly DialogueTurn[]) => boolean,
+) {
+  let kept = turns;
+  while (!fits(kept)) {
+    const oldest = kept.findIndex(turn => turn.transcriptPart);
+    if (oldest < 0) break;
+    kept = kept.filter((_, index) => index !== oldest);
+  }
+  return kept;
+}
+
 /** Project only committed verbatim turns. Keep source identities local. */
 export function projectPromptTurns(
-  input: Input,
+  input: Pick<Input, 'registry'>,
   turns: readonly (HistoricalDialogueParent & {
     question: string;
     answer: string;
@@ -110,7 +167,10 @@ export function projectPromptTurns(
     question: input.registry.redactText(question),
     answer: input.registry.redactText(answer),
   }));
-  const messages = turns.flatMap(turn => [
+  // A saved call is dialogue only. It is never a user message, a user report
+  // or an authored statement that could be remembered or saved.
+  const typed = turns.filter(({ id }) => !isVoiceCallPromptId(id));
+  const messages = typed.flatMap(turn => [
     providerHistoryMessage({ role: 'user', content: turn.question }),
     providerHistoryMessage({ role: 'assistant', content: '' }),
   ]);
@@ -121,7 +181,7 @@ export function projectPromptTurns(
     historicalDialogueParents: parents,
     protectedAuthoredSources: turns.flatMap(
       ({ id, createdAt, question }, index) =>
-        question === priorTurns[index]?.question
+        !isVoiceCallPromptId(id) && question === priorTurns[index]?.question
           ? [{ id, createdAt, question }]
           : [],
     ),

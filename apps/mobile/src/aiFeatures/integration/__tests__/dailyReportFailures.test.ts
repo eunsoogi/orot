@@ -51,7 +51,7 @@ const complete = () =>
   new InMemoryFakeLanguageModelProvider({
     capabilities: { streaming: false },
     response: {
-      text: '{"indexes":[0]}',
+      text: '{"type":"result","value":{"indexes":[0]}}',
       toolCalls: [],
       finishReason: 'complete',
     },
@@ -77,7 +77,7 @@ test.each([
       provider = new InMemoryFakeLanguageModelProvider({
         capabilities: { streaming: false },
         response: {
-          text: '{"indexes":[99]}',
+          text: '{"type":"result","value":{"indexes":[99]}}',
           toolCalls: [],
           finishReason: 'complete',
         },

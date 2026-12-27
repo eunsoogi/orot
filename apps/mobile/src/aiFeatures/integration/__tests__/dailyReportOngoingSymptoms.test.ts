@@ -120,7 +120,9 @@ test('old explicit active status is context, resolved history is not current, an
     );
     expect(text).toContain('해소된 것으로 기록');
     expect(text).not.toContain('오늘 기록에는');
-    expect(JSON.stringify(generate.mock.calls[0]![0])).toContain('2034-10-01');
+    expect(JSON.stringify(generate.mock.calls[0]![0])).toContain(
+      '2034년 10월 1일',
+    );
     const focus = dailyReportMainClaims(result.report.supportedContext, true);
     expect(focus.find(item => item.focus === 'takeaway')).toEqual({
       text: expect.stringContaining('Synthetic ongoing symptom'),
@@ -145,7 +147,7 @@ test('old explicit active status is context, resolved history is not current, an
     ).toEqual(focus);
     await repo.delete('symptom_entry', 'ongoing');
     expect((await storage.lookup(result.context.identity)).status).toBe(
-      'deleted',
+      'stale',
     );
   });
 });

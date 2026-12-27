@@ -91,14 +91,11 @@ extension RealtimeVoiceLifecycleTests {
         await fulfillment(of: [requested], timeout: 1)
         let resumeID = try XCTUnwrap(socket.sent.last?["event_id"] as? String)
         socket.received?(["type": "session.input_audio.unmuted", "client_event_id": resumeID])
-        try system.prepare?()
-        system.activate?()
-        XCTAssertEqual(audio.starts, 2)
+        // The audio ran through the mute, so nothing starts and no cue plays again.
+        XCTAssertEqual(audio.starts, 1)
         XCTAssertEqual(audio.cueCompletions.count, 1)
         XCTAssertTrue(call.ready)
         socket.received?(delta)
-        oldMeter(.output, 0.5)
-        XCTAssertEqual(renderDurations.count, 1)
         audio.displayLevel?(.output, 0.5)
         XCTAssertEqual(renderDurations.count, 2)
         try call.stop("call")
@@ -197,6 +194,7 @@ private final class HeldReadyCueAudio: RealtimeVoiceReadyCueAudioPort, RealtimeV
     }
 
     func append(_: Data) throws {}
+    func setInputMuted(_: Bool) {}
 
     func cancel() -> Int {
         0

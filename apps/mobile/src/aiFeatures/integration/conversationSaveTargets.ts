@@ -1,10 +1,10 @@
-import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import { currentStatementReminder } from '../../manualHistory/conversationHistoryIntent';
+import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import type { RagConversationObserver } from '../../ragConversation/service';
 import type { ConversationSaveTargetFact } from '../../conversationTools/conversationToolRequest';
 import { admittedMutationAnswerIds } from './conversationMemoryReceipts';
-import { conversationAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
+import { conversationSaveOwner } from './conversationAnswerMemoryProviderOwner';
 import { conversationEntryLanes } from './conversationEntryLanes';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { FreshConversationHistory } from './freshConversationDialogue';
@@ -30,7 +30,6 @@ export interface ConversationSaveRequest {
   observer?: RagConversationObserver;
   question: string;
   history: FreshConversationHistory;
-  remoteAnswerMemory?: boolean;
   standingAuthoredNote?: boolean;
   visitQuestionsLinkAdmission?: CapturedVisitQuestionsLinkAdmission;
   remoteMemory?: boolean | ConversationEntryContext;
@@ -46,125 +45,94 @@ export interface ConversationSaveRequest {
  */
 export function conversationSaveTargets(input: ConversationSaveRequest) {
   const { observer, selected, data, question, history } = input;
-  const localModel = isOnDeviceAppDataSelection(selected);
   const runId = input.baseExecution.execution.operationRunId;
   // A cued statement binds only its exact current sentence, even if the
   // conversation still holds other targets.
   const isolated =
-    observer?.inputOrigin === 'composer' &&
-    Boolean(currentStatementReminder(question));
+    isUsersOwnRequest(observer) && Boolean(currentStatementReminder(question));
   const {
     entry,
     untargetedComposerEntry,
     authoredPossibilityFollowup,
     plainAuthoredEntry,
-  } = conversationEntryLanes(input.remoteMemory, observer?.inputOrigin);
-  const ordinaryModelOwner = observer?.templateProposalOwner;
-  const localOwnerReady =
-    ordinaryModelOwner?.providerId === selected.provider.id &&
-    ordinaryModelOwner.modelId === selected.modelId &&
-    ordinaryModelOwner.current();
-  const allowRemoteAnswer =
-    !isolated &&
-    (input.remoteAnswerMemory ||
-      input.remoteMemory === true ||
-      plainAuthoredEntry);
-  const remoteOwner = allowRemoteAnswer
-    ? conversationAnswerMemoryProviderOwner(selected, observer)
-    : undefined;
-  const authoredOwner =
-    remoteOwner ??
-    (!isolated && authoredPossibilityFollowup
-      ? conversationAnswerMemoryProviderOwner(selected, observer)
-      : undefined);
+  } = conversationEntryLanes(input.remoteMemory, observer);
+  // One proof for every save and every selected model.
+  const owner = conversationSaveOwner(selected, observer);
+  // The user asked to remember something, so a statement the automatic-save
+  // setting does not cover is confirmed instead of being dropped.
+  const command = isolated || observer?.memoryCommand === true;
   const standingLane =
-    !isolated &&
+    !command &&
     observer?.authorizeStandingAuthoredMemory &&
-    observer.inputOrigin === 'composer' &&
-    !observer.protectedLocalInput &&
-    !observer.expectedVoiceSelection &&
+    isUsersOwnRequest(observer) &&
     input.remoteMemory !== false &&
     (!entry ||
       plainAuthoredEntry ||
       authoredPossibilityFollowup ||
-      (localModel && untargetedComposerEntry && input.standingAuthoredNote));
-  const authoredTerminal =
-    authoredOwner && runId
-      ? { owner: authoredOwner, runId }
-      : standingLane && localModel && runId && localOwnerReady
-        ? { owner: ordinaryModelOwner, runId }
-        : undefined;
+      (untargetedComposerEntry && input.standingAuthoredNote));
+  const authoredTerminal = owner && runId ? { owner, runId } : undefined;
   const standing = standingLane
     ? {
         standing: observer.authorizeStandingAuthoredMemory,
         generalStanding: input.standingAuthoredNote,
       }
-    : undefined;
+    : { automatic: observer?.authorizeStandingAuthoredMemory };
   const answer = {
     data,
     observer,
     terminalRunId: runId,
-    remoteOwner,
-    onDeviceArchiveEligible: localModel,
+    providerOwner: owner,
     admittedAnswerIds: admittedMutationAnswerIds(history, input.registry),
   };
   const prior = Boolean(
     observer &&
     runId &&
+    owner &&
     (!entry || untargetedComposerEntry || authoredPossibilityFollowup) &&
     priorAuthoredMemoryAvailable({ data, observer, history }),
   );
   const report = observer?.reportBookmark;
-  const reportReady = reportBookmarkAvailable(observer, runId);
+  const reportReady = owner && reportBookmarkAvailable(observer, runId);
   const facts: Record<ConversationSaveTargetFact, unknown> = {
     'open-ended-request': !isolated,
-    // OCR is not an authored statement. A bound earlier statement also
-    // replaces the history save on a local turn.
+    // OCR is not an authored statement. An explicit remember request saves
+    // its own statement, never a message picked from the history.
     'health-history-to-save':
-      !input.photo &&
-      !observer?.protectedLocalInput &&
-      !(prior && localModel) &&
-      conversationHistoryAvailable(data, observer),
+      !input.photo && !command && conversationHistoryAvailable(data, observer),
     'ordinary-memory-to-propose':
       !input.photo &&
-      !observer?.protectedLocalInput &&
-      !observer?.expectedVoiceSelection &&
+      !command &&
       runId &&
       (!entry || plainAuthoredEntry || authoredPossibilityFollowup) &&
-      localOwnerReady &&
+      owner &&
       observer?.bindOrdinaryMemorySidecar &&
       observer.ordinaryMemorySidecarReady?.() !== false,
-    'statement-to-remember':
-      (localModel || authoredTerminal) &&
-      (!standingLane || authoredTerminal) &&
-      authoredMemoryAvailable({
-        data,
-        observer,
-        standing: standing?.standing,
-        terminal: authoredTerminal,
-      }),
+    'statement-to-remember': authoredMemoryAvailable({
+      data,
+      observer,
+      standing: standing.standing,
+      terminal: authoredTerminal,
+    }),
     'prior-user-statement': prior,
-    'answer-to-save':
-      (localModel || (allowRemoteAnswer && remoteOwner)) &&
-      answerMemoryAvailable(answer),
+    'answer-to-save': owner && answerMemoryAvailable(answer),
     'daily-report-to-bookmark': reportReady && report?.kind === 'daily-report',
     'health-summary-to-bookmark':
       reportReady && report && report.kind !== 'daily-report',
     // A report on screen takes precedence over a possibility candidate.
     'possibility-report-to-bookmark':
       reportReady && !report && observer?.possibilityBookmark,
-    'visit-questions-to-bookmark': visitQuestionsBookmarkAvailable(
-      observer,
-      runId,
-      input.visitQuestionsLinkAdmission,
-    ),
+    'visit-questions-to-bookmark':
+      owner &&
+      visitQuestionsBookmarkAvailable(
+        observer,
+        runId,
+        input.visitQuestionsLinkAdmission,
+      ),
   };
   return {
     facts,
     runId,
-    localModel,
-    ordinaryModelOwner,
-    remoteOwner,
+    owner,
     authoredTerminal,
     standing,
     answer,

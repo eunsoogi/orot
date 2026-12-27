@@ -27,6 +27,7 @@ export function useRecordingNavigationLeaveState({
   const hasSharedNavigation = useNavigationLeaveStateRegistration(
     {
       canLeave,
+      leavePending: !stateReady,
       hasUnsavedChanges: sourceRetryPending,
       isRecording:
         status === 'recording' ||

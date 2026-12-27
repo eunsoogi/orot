@@ -12,7 +12,7 @@ import { JsonOutputParser } from '@langchain/core/output_parsers';
 import type { JsonObject } from '@orot/model-runtime';
 import { referencesFromBatch } from './evidence';
 import { guidedSchema } from './guidedSchema';
-import { mayDeriveResultCitations, taskCitationSchema } from './citationSchema';
+import { mayDeriveResultCitations, taskCitationWire } from './citationSchema';
 import { formatResearcherPrompt } from './prompts';
 
 export type TaskRoleOutput<TResult> =
@@ -93,18 +93,12 @@ export function taskResponseSchema<TResult>(
               ? contract.createResultSchema(input, jsonPrompt)
               : contract.resultSchema,
           ),
-          citations: taskCitationSchema(
-            ids,
-            contract.requireAllEvidenceCitations,
-            contract.constrainCitationIds,
-            embedded,
-          ),
+          ...taskCitationWire(contract, ids, embedded),
         },
       },
     ],
   } as JsonObject;
-  // Native tools own research turns. Tasks with no available research also generate
-  // only a final result, avoiding an irrelevant union branch in guided generation.
+  // Native tools or unavailable research need only the final result schema.
   return nativeResearch || input?.research?.canRequestEvidence === false
     ? (schema.anyOf as JsonObject[])[1]!
     : schema;

@@ -1,3 +1,4 @@
+import '../../layout/testSupport/ordinaryTextSize';
 import '../../../test-support/mocks/safeArea';
 import {
   fireEvent,
@@ -17,15 +18,18 @@ import { leftSplitGeometry } from '../../navigation/testSupport/navigationSplitG
 import { attached } from '../../navigation/testSupport/physicalRailHarness';
 import { HealthRecordsRoute } from '../../routes/HealthRecordsRoute';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
+import {
+  expectNoBand,
+  shellTopFrames,
+} from '../../layout/testSupport/topActionFrames';
 import { loadEmptyHealthRecordsMedicationData } from '../healthRecordsMedicationLibrary';
 
 const ordinary = { x: 0, y: 0, width: 390, height: 768 };
 const safe = { top: 59, right: 0, bottom: 34, left: 0 };
-const band = { x: 0, y: 0, width: 390, height: 82 };
 const importID = 'health-records-open-health-import';
 const listID = 'health-records-scroll';
 const titleID = 'health-records-title';
-const overlayID = 'navigation-hosted-route-actions';
+const overlayID = 'navigation-floating-actions';
 const fixturePage = { records: [], nextCursor: null };
 type Measure = (
   ancestor: HostInstance,
@@ -45,7 +49,7 @@ async function mount(
   jest
     .spyOn(native.prototype, 'measureLayout')
     .mockImplementation((_host, receive) =>
-      receive(0, 0, band.width, band.height),
+      receive(20, safe.top + 24, 132, 42),
     );
   const controller =
     createNavigationController<AppNavigationRoute>('health-records');
@@ -111,40 +115,24 @@ async function report(
   );
 }
 
-async function measuredTitle(width = 132) {
+async function measuredWindow() {
   await fireEvent(screen.getByTestId('navigation-visible-viewport'), 'layout', {
     nativeEvent: { layout: ordinary },
   });
-  await fireEvent(
-    screen.getByTestId('navigation-registered-heading-band'),
-    'layout',
-    {
-      nativeEvent: { layout: band },
-    },
-  );
-  await fireEvent(
-    screen.getByTestId('navigation-registered-heading-title'),
-    'layout',
-    {
-      nativeEvent: { layout: { x: 20, y: 24, width, height: 42 } },
-    },
-  );
 }
 
-test('health library reuses one real title band; scroll and filtering do not reflow or reload its list', async () => {
+test('the health library scrolls its title and list under its own top button', async () => {
   const { loadObservations, controller } = await mount();
   await report();
-  expect(regionStyle().top).toBe(119);
-  await measuredTitle();
+  await measuredWindow();
   const overlay = within(screen.getByTestId(overlayID));
   const list = screen.getByTestId(listID);
-  expect(regionStyle().top).toBe(59);
-  expect(regionStyle().overflow).toBeUndefined();
+  expectNoBand(59);
+  expect(shellTopFrames(390)).toEqual({ [importID]: [326, 82, 44, 44] });
   expect(screen.getAllByTestId(titleID)).toHaveLength(1);
   expect(screen.getAllByTestId(importID)).toHaveLength(1);
-  expect(within(list).queryByTestId(titleID)).toBeNull();
+  expect(within(list).getByTestId(titleID)).toBeVisible();
   expect(within(list).queryByTestId(importID)).toBeNull();
-  expect(overlay.getByTestId(importID)).toHaveStyle({ width: 44, height: 44 });
   expect(
     StyleSheet.flatten(list.props.contentContainerStyle).paddingTop ?? 0,
   ).toBe(0);
@@ -154,12 +142,6 @@ test('health library reuses one real title band; scroll and filtering do not ref
   const firstStyle = StyleSheet.flatten(first.props.style);
   const reads = loadObservations.mock.calls.length;
   const scrollHeight = regionStyle();
-  const title = screen.getByTestId(titleID);
-  const titleClip = title.parent?.parent;
-  expect(titleClip).toBeDefined();
-  await fireEvent(titleClip!, 'layout', {
-    nativeEvent: { layout: { x: 0, y: 0, width: 132, height: 42 } },
-  });
   await fireEvent.scroll(list, {
     nativeEvent: {
       contentOffset: { x: 0, y: 220 },
@@ -167,10 +149,7 @@ test('health library reuses one real title band; scroll and filtering do not ref
       layoutMeasurement: { width: 390, height: 600 },
     },
   });
-  expect(screen.queryByTestId(titleID)).toBeNull();
-  expect(
-    screen.getAllByTestId(titleID, { includeHiddenElements: true }),
-  ).toHaveLength(1);
+  expect(shellTopFrames(390)).toEqual({ [importID]: [326, 82, 44, 44] });
   expect(screen.getByTestId(listID)).toBe(list);
   expect(regionStyle()).toEqual(scrollHeight);
   expect(StyleSheet.flatten(first.props.style)).toEqual(firstStyle);
@@ -187,16 +166,19 @@ test('health library reuses one real title band; scroll and filtering do not ref
   expect(screen.queryByTestId(importID)).toBeNull();
 });
 
-test('a verified title with no safe room keeps the existing fallback and whole-list retry', async () => {
+test('a failed page adds Retry on the same line and retries the whole list', async () => {
   const { loadObservations, controller, onSelectionChange } = await mount({
     failFirst: true,
   });
   await report();
   expect(await screen.findByTestId('health-records-error')).toBeVisible();
-  await measuredTitle(348);
-  expect(screen.queryByTestId(overlayID)).toBeNull();
-  expect(regionStyle().top).toBe(119);
-  const top = within(screen.getByTestId('navigation-top-chrome'));
+  await measuredWindow();
+  expectNoBand(59);
+  expect(Object.values(shellTopFrames(390))).toEqual([
+    [274, 82, 44, 44],
+    [326, 82, 44, 44],
+  ]);
+  const top = within(screen.getByTestId(overlayID));
   expect(top.getByTestId(importID)).toBeVisible();
   await fireEvent.press(top.getByTestId('health-records-retry'));
   expect(screen.queryByTestId('health-records-error')).toBeNull();
@@ -229,7 +211,6 @@ test.each([
       'layoutMode',
       side,
     );
-    expect(screen.queryByTestId('navigation-route-floating-header')).toBeNull();
     expect(screen.queryByTestId(overlayID)).toBeNull();
     expect(
       within(screen.getByTestId(listID)).getByTestId(titleID),

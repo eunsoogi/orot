@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { civilTimeFormatter, deviceTimeZone } from '../i18n/civilTime';
 
 export interface LocalAppointmentDateTime {
   date: string;
@@ -9,7 +10,7 @@ const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_PATTERN = /^(\d{2}):(\d{2})$/;
 
 function timeZoneParts(value: Date, timeZone: string): Record<string, number> {
-  const formatted = new Intl.DateTimeFormat('en-US', {
+  const formatted = civilTimeFormatter('en-US', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
@@ -66,7 +67,7 @@ function pad(value: number): string {
 export function toAppointmentTimestamp(
   dateText: string,
   timeText: string,
-  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+  timeZone = deviceTimeZone(),
 ): string | null {
   const dateParts = DATE_PATTERN.exec(dateText.trim());
   const timeParts = TIME_PATTERN.exec(timeText.trim());
@@ -101,7 +102,7 @@ export function toAppointmentTimestamp(
 
 export function toLocalAppointmentDateTime(
   timestamp: string,
-  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+  timeZone = deviceTimeZone(),
 ): LocalAppointmentDateTime {
   const value = new Date(timestamp);
   if (!Number.isFinite(value.getTime()))
@@ -117,7 +118,7 @@ export function toAppointmentTimestampForEdit(
   originalTimestamp: string,
   dateText: string,
   timeText: string,
-  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+  timeZone = deviceTimeZone(),
 ): string | null {
   const originalLocalTime = toLocalAppointmentDateTime(
     originalTimestamp,

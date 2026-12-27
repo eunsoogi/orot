@@ -8,12 +8,13 @@ enum OverviewMetricGeometryConditions {
             "overview-health-overview-section", "overview-health-overview-heading", "overview-metric-grid",
             "overview-recent-changes-section", "overview-recent-changes-heading", "overview-recent-changes-content",
             "overview-metric-sleep", "overview-heart-panel",
-            "overview-metric-status-sleep", "overview-analysis-section", "overview-next-visit-panel",
+            "overview-analysis-section", "overview-next-visit-panel",
         ]
         var frames: [String: CGRect] = [:]
         for identifier in identifiers {
             let element = UITestConditions.element(app, identifier)
-            XCTAssertTrue(element.waitForAppearance(), identifier)
+            // A missing part must end here with its name, not in the outer test timeout.
+            XCTAssertTrue(element.waitForExistence(timeout: 20), "Home did not show \(identifier) within 20 seconds")
             let frame = element.frame
             XCTAssertFalse(frame.isEmpty, identifier)
             frames[identifier] = frame
@@ -22,16 +23,9 @@ enum OverviewMetricGeometryConditions {
               let grid = frames[identifiers[2]], let recent = frames[identifiers[3]],
               let recentHeading = frames[identifiers[4]], let recentContent = frames[identifiers[5]],
               let first = frames[identifiers[6]], let second = frames[identifiers[7]],
-              let firstStatus = frames[identifiers[8]], let analysis = frames[identifiers[9]],
-              let visit = frames[identifiers[10]] else { return }
+              let analysis = frames[identifiers[8]], let visit = frames[identifiers[9]] else { return }
 
-        // The synthetic Sleep card has no value: one status line stays inside it and no empty plot is drawn.
-        XCTAssertGreaterThan(firstStatus.height, 0, "sleep status height")
-        XCTAssertGreaterThanOrEqual(firstStatus.minX, first.minX - 1, "sleep status left edge")
-        XCTAssertLessThanOrEqual(firstStatus.maxX, first.maxX + 1, "sleep status right edge")
-        XCTAssertGreaterThanOrEqual(firstStatus.minY, first.minY - 1, "sleep status top edge")
-        XCTAssertLessThanOrEqual(firstStatus.maxY, first.maxY + 1, "sleep status bottom edge")
-        XCTAssertFalse(UITestConditions.element(app, "overview-metric-chart-sleep").exists)
+        OverviewSleepCardUITestConditions.verifyStages(in: UITestConditions.element(app, "overview-metric-sleep"), app: app)
         for metric in ["heartRate", "restingHeartRate", "walkingHeartRate", "workoutHeartRate"] {
             XCTAssertFalse(UITestConditions.element(app, "overview-metric-chart-\(metric)").exists)
         }
@@ -148,7 +142,7 @@ enum OverviewMetricGeometryConditions {
     private static func revealReadingEndpoint(
         _ content: XCUIElement, in app: XCUIApplication, viewport: CGRect,
     ) throws {
-        let appFrame = app.frame
+        let appFrame = app.windows.firstMatch.frame
         let endpoint = content.frame
         guard !endpoint.isEmpty, !viewport.isNull, viewport.width > 28, viewport.height > 56,
               endpoint.maxY.isFinite, viewport.maxY.isFinite, viewport.height.isFinite
@@ -156,7 +150,7 @@ enum OverviewMetricGeometryConditions {
             throw NSError(domain: "OverviewReadingScroll", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "Invalid reading viewport or content: \(viewport), \(endpoint)"])
         }
-        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
         // Stay clear of the draggable system scroll indicator on the right edge.
         // The first interior lane can still avoid chart gestures consuming a vertical drag.
         let origins = [viewport.minX + 12, viewport.minX + viewport.width * 0.10, viewport.midX]
@@ -190,48 +184,6 @@ enum OverviewMetricGeometryConditions {
         }
         throw NSError(domain: "OverviewReadingScroll", code: 2,
                       userInfo: [NSLocalizedDescriptionKey: "Reading endpoint did not settle visibly: y=\(previous), viewport=\(viewport), stableDrags=\(stable), attemptLimit=\(attemptLimit)"])
-    }
-
-    @MainActor
-    static func captureCard(_ card: XCUIElement, in app: XCUIApplication, testCase: XCTestCase) {
-        if card.identifier == "overview-heart-panel" {
-            let attachment = XCTAttachment(screenshot: app.screenshot())
-            attachment.name = "overview-heart-panel-readability"
-            attachment.lifetime = .keepAlways
-            testCase.add(attachment)
-            return
-        }
-        // The summary stays grouped; the chart exposes one exact selected observation at a time.
-        let metric = String(card.identifier.dropFirst("overview-metric-".count))
-        let summary = UITestConditions.element(app, "overview-metric-summary-\(metric)")
-        XCTAssertFalse(summary.label.isEmpty)
-        let status = UITestConditions.element(app, "overview-metric-status-\(metric)-message")
-        if status.exists {
-            // A card without a value shows one status sentence and no chart.
-            XCTAssertFalse(status.label.isEmpty)
-            XCTAssertFalse(UITestConditions.element(app, "overview-metric-chart-\(metric)").exists)
-            let attachment = XCTAttachment(screenshot: app.screenshot())
-            attachment.name = "\(card.identifier)-readability"
-            attachment.lifetime = .keepAlways
-            testCase.add(attachment)
-            return
-        }
-        let chart = UITestConditions.element(app, "overview-metric-chart-\(metric)")
-        let selected = UITestConditions.element(app, "overview-metric-chart-\(metric)-selected-point")
-        XCTAssertTrue(selected.waitForAppearance(), selected.debugDescription)
-        XCTAssertTrue(selected.label.contains("출처: 건강 기록"), selected.label)
-        let dateCount = (try? NSRegularExpression(pattern: #"\d{4}-\d{2}-\d{2}"#))?
-            .numberOfMatches(in: selected.label, range: NSRange(selected.label.startIndex..., in: selected.label)) ?? 0
-        XCTAssertEqual(dateCount, 1, selected.label)
-        XCTAssertEqual(selected.label.components(separatedBy: "출처:").count - 1, 1, selected.label)
-        XCTAssertTrue(
-            UITestConditions.element(app, "overview-metric-chart-\(metric)-selected-point-previous").exists,
-            chart.debugDescription,
-        )
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "\(card.identifier)-readability"
-        attachment.lifetime = .keepAlways
-        testCase.add(attachment)
     }
 
     /// Retains the existing scene/window rotation diagnostic independently of metric layout assertions.

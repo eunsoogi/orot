@@ -36,8 +36,14 @@ export const visitCard = {
     expect(card().queryByTestId('overview-saved-visit-questions')).toBeNull();
     expect(card().getByTestId(`${testID}-create`)).toBeVisible();
   },
-  async failedGeneration(hasSaved: boolean) {
-    expect(await card().findByText('결과를 준비하지 못했어요.')).toBeVisible();
+  async failedGeneration(
+    hasSaved: boolean,
+    cause?: 'answerUnverified' | 'recordsUnread',
+  ) {
+    const message = cause
+      ? t(`overview.widget.visit.${cause}`)
+      : '결과를 준비하지 못했어요.';
+    expect(await card().findByText(message)).toBeVisible();
     const saved = card().queryByTestId('overview-saved-visit-questions');
     if (hasSaved) expect(saved).toBeVisible();
     else expect(saved).toBeNull();

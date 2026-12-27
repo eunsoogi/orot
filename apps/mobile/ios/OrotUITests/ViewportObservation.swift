@@ -42,6 +42,40 @@ enum ViewportObservation {
         ["x": frame.origin.x, "y": frame.origin.y, "width": frame.width, "height": frame.height]
     }
 
+    /// Preserve only the fixture's measured numeric reader geometry, never source text.
+    static func classificationReaderLayout(_ app: XCUIApplication, marker: XCUIElement, expanded: Bool, opening: Int, testCase: XCTestCase) throws -> (available: Double, lineHeight: Double) {
+        XCTAssertEqual(marker.identifier, "classification-reader-layout-observation")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: marker.identifier).count, 1)
+        let data = Data(UITestConditions.text(marker).utf8)
+        let packet = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let numeric = ["opening", "width", "height", "fontScale", "footerHeight", "lineHeight", "lineCount", "available", "contentHeight", "circleSize", "circleTop"]
+        XCTAssertEqual(Set(packet.keys), Set(numeric + ["expanded"]))
+        XCTAssertEqual(packet["expanded"] as? Bool, expanded)
+        XCTAssertEqual(packet["opening"] as? Int, opening)
+        for key in numeric {
+            let value = try XCTUnwrap(packet[key] as? Double)
+            XCTAssertTrue(value.isFinite && value >= 0)
+        }
+        for key in ["width", "height", "fontScale", "lineHeight", "lineCount"] {
+            XCTAssertGreaterThan(try XCTUnwrap(packet[key] as? Double), 0)
+        }
+        let stage = UITestConditions.element(app, "classification-geometry-stage")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: stage.identifier).count, 1)
+        XCTAssertEqual(try XCTUnwrap(packet["width"] as? Double), Double(stage.frame.width), accuracy: 1)
+        XCTAssertEqual(try XCTUnwrap(packet["height"] as? Double), Double(stage.frame.height), accuracy: 1)
+        let ids = ["classification-geometry-stage", "classification-reader-scroll", "classification-reader-scroll-content", "classification-page-text", "classification-stage-footer", "medical-appointment-import", "classification-close-reader"]
+        let frames = ids.compactMap { id -> [String: Any]? in
+            let node = UITestConditions.element(app, id)
+            return node.exists ? ["identifier": id, "frame": rect(node.frame), "hittable": node.isHittable] : nil
+        }
+        let evidence = try JSONSerialization.data(withJSONObject: ["receipt": packet, "axFrames": frames])
+        let attachment = XCTAttachment(data: evidence, uniformTypeIdentifier: "public.json")
+        attachment.name = "reader-stage-layout"
+        attachment.lifetime = .keepAlways
+        testCase.add(attachment)
+        return try (XCTUnwrap(packet["available"] as? Double), XCTUnwrap(packet["lineHeight"] as? Double))
+    }
+
     /// Preserve only the public native geometry fields; marker contents can contain unrelated route data.
     static func nativeGeometry(_ report: [String: Any]) -> [String: Any] {
         guard let geometry = report["windowGeometry"] as? [String: Any] else { return ["status": "unavailable"] }

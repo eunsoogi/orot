@@ -7,6 +7,7 @@ import {
 } from './agentMemorySymptomQuarantine';
 
 import { EMBEDDING_MODELS_TABLE } from './ragEmbeddingModel';
+import { withoutExistingPastHistory } from './ragPastHistoryIdentity';
 import {
   createEmbeddingSchemaIfAbsent,
   embeddingSchema,
@@ -44,6 +45,19 @@ export async function ensureRagEmbeddingDeletionSchema(
     await executor.execute(`DELETE FROM ${EMBEDDINGS_TABLE}`);
     await executor.execute(`DELETE FROM ${EMBEDDING_MODELS_TABLE}`);
   }
+}
+
+export async function installRagEmbeddingTables(executor: SqlExecutor) {
+  for (const ddl of [embeddingSchema.models, embeddingSchema.vectors])
+    await executor.execute(createEmbeddingSchemaIfAbsent(ddl));
+}
+
+/** Runs after the tables, in the caller's transaction. */
+export async function installRagEmbeddingIndexes(executor: SqlExecutor) {
+  await executor.execute(
+    createEmbeddingSchemaIfAbsent(embeddingSchema.modelIndex),
+  );
+  await ensureRagEmbeddingDeletionSchema(executor);
 }
 
 export async function upsertRagEmbeddingSources(
@@ -148,9 +162,11 @@ export async function findRemovedRagEvidence(
     if (typeof row.source_record_id === 'string')
       removedSourceIds.add(row.source_record_id);
   }
-  for (const row of missingRecords.rows) {
-    if (typeof row.record_id === 'string') removedSourceIds.add(row.record_id);
-  }
+  const missingIds = missingRecords.rows.flatMap(row =>
+    typeof row.record_id === 'string' ? [row.record_id] : [],
+  );
+  for (const id of await withoutExistingPastHistory(executor, missingIds))
+    removedSourceIds.add(id);
   return {
     sourceRecordIds: [...removedSourceIds],
     chunkIds: removedChunks.rows.flatMap(row =>

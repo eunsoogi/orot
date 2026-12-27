@@ -30,7 +30,7 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
-        XCTAssertTrue(node(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "rag-conversation-screen"), in: app))
         NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
 
         // Capture the existing Back control in the same window before entering the document detail.
@@ -114,7 +114,7 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
         try assertPhotoSource(app)
         app.terminate()
         app.launch()
-        XCTAssertTrue(node(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "rag-conversation-screen"), in: app))
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         tap(app, "medical-document-source-0", usesDuoViewport: isDuoPhotoValidation)
         try assertPhotoSource(app)

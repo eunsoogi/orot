@@ -27,7 +27,7 @@ test('an older provider lookup cannot replace the latest selection', async () =>
   await rerender({ revision: 1 });
   await waitFor(() => expect(pending).toHaveLength(2));
   await act(async () => pending[1]!({ status: 'selection-required' }));
-  const option = createAppleSelectionOption('available');
+  const option = createAppleSelectionOption('available', 4096);
   await act(async () =>
     pending[0]!({
       status: 'ready',

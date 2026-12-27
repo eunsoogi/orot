@@ -23,8 +23,17 @@ export interface SettingsConsentOwner {
   readonly domain: SettingsConsentDomain;
   readonly identity: SettingsConsentIdentity;
   readonly isCurrent: () => boolean;
+  /** Only the permission and the credential, whatever happens to the selection or
+   * the request. Once false it stays false. */
+  readonly permissionCurrent?: () => boolean;
   readonly subscribeInvalidation?: (listener: () => void) => () => void;
 }
+const permissions = new WeakMap<OutboundProcessingRequest, () => boolean>();
+/** Whether the permission that let one request out still holds. It outlives the
+ * request, so a feature can ask before it uses the answer. It approves nothing. */
+export const settingsPermissionWitness = (request: OutboundProcessingRequest) =>
+  permissions.get(request);
+
 const sameOwner = (a: SettingsConsentOwner, b: SettingsConsentOwner | null) =>
   b !== null &&
   a.slot === b.slot &&
@@ -95,6 +104,7 @@ export function createSettingsConsentAuthorization(input: {
           domain: owner.domain,
           identity: { ...owner.identity },
           isCurrent: owner.isCurrent,
+          permissionCurrent: owner.permissionCurrent,
           subscribeInvalidation: owner.subscribeInvalidation,
         };
         const slot = captured.slot;
@@ -134,6 +144,12 @@ export function createSettingsConsentAuthorization(input: {
         witnesses.set(
           request,
           () => current() && captured.isCurrent() && after.isCurrent(),
+        );
+        permissions.set(
+          request,
+          () =>
+            captured.permissionCurrent?.() !== false &&
+            after.permissionCurrent?.() !== false,
         );
         subscriptions.set(request, listener => {
           const check = () => {

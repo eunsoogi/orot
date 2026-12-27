@@ -16,6 +16,7 @@ import {
   rowFacts,
 } from './healthKitRowCapture';
 import { removedDerivedResults } from './removedDerivedResults';
+import { areHealthImportsOff } from './healthImportRetirement';
 import { captureRecordsHealthKitRemoval } from './recordsObservationCommits';
 
 type Versions = {
@@ -61,6 +62,7 @@ export async function commitHealthKitChanges(
   let recentCatalogUnchanged = false;
   const deleted = await repository.transaction((writer, sql) =>
     observeDatabaseOwner('healthkit', async () => {
+      if (areHealthImportsOff()) throw new Error('Health import is off.');
       sqlAvailable = !!sql;
       const capture = sql ? createDeletedRowCapture(sql) : undefined;
       const derived = removedDerivedResults(sql);

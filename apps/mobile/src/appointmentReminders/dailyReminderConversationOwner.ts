@@ -10,6 +10,9 @@ import {
   reminderHistoryPending,
 } from './dailyReminderHistoryRecovery';
 
+/** The reminder's card is read at its place in the joined history. */
+export const STORED_REMINDER_CARD = 'stored-card';
+
 /** Bind before card persistence so a retry cannot move one notification into another session. */
 export function createDailyReminderConversationOwner(input: {
   sessions: ConversationSessions;
@@ -48,7 +51,9 @@ export function createDailyReminderConversationOwner(input: {
       throw new DailyReminderHistoryPending(owner);
     return session;
   }
-  return async (entry: DailyReminderEntry): Promise<number> => {
+  return async function resolve(
+    entry: DailyReminderEntry,
+  ): Promise<number | typeof STORED_REMINDER_CARD> {
     assertCurrent();
     let owner = entry.conversationOwner;
     if (owner !== undefined && !validDailyReminderConversationOwner(owner))
@@ -96,6 +101,14 @@ export function createDailyReminderConversationOwner(input: {
       available(id, owner);
       return id;
     }
+    // A reminder card that is stored in an earlier conversation stays there.
+    // Without one, the card belongs to the conversation that is current now.
+    if (await retention.isEarlierConversation?.(owner.id)) {
+      const stored = await retention.hasStoredTaskCard?.(owner, entry.entryKey);
+      assertCurrent();
+      if (stored) return STORED_REMINDER_CARD;
+      return resolve({ ...entry, conversationOwner: undefined });
+    }
     const existing = input.sessions.getSnapshot().sessions.find(session => {
       const lease = retention.activeLease(session.id);
       return lease?.id === owner.id && lease.version === owner.version;
@@ -110,10 +123,18 @@ export function createDailyReminderConversationOwner(input: {
         input.isCurrent,
         input.signal,
       ));
-    available(id, owner);
+    const session = available(id, owner);
     const lease = retention.activeLease(id);
     if (lease?.id !== owner.id || lease.version !== owner.version)
       throw new Error('Reminder conversation lease changed.');
+    // A card above the loaded pages is stored too. It is not written again.
+    if (
+      !session.taskCards?.some(card => card.id === entry.entryKey) &&
+      (await retention.hasStoredTaskCard?.(owner, entry.entryKey))
+    ) {
+      assertCurrent();
+      return STORED_REMINDER_CARD;
+    }
     return id;
   };
 }

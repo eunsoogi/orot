@@ -28,8 +28,9 @@ export function buildHealthRecordsDetailRows(
   records: readonly HealthObservation[],
   period: HealthRecordPeriod,
   now: string,
+  timeZone?: string,
 ): HealthRecordsDetailRow[] {
-  const inPeriod = filterObservationsByPeriod(records, period, now);
+  const inPeriod = filterObservationsByPeriod(records, period, now, timeZone);
   if (category === 'blood_pressure') {
     return groupBloodPressureObservations(inPeriod).map(reading => ({
       kind: 'blood_pressure',

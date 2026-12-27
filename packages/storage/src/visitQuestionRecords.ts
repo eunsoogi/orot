@@ -10,6 +10,7 @@ import { officialVisitRecordId } from './visitQuestionRecordContracts';
 import type { VisitQuestionRecordRepository } from './visitQuestionRecordContracts';
 import { requireCurrentRecap, requireVisitQuestion } from './visitQuestionRecordValidation';
 import type { SqlDatabase, SqlExecutor } from './sql';
+import { withoutDeletedReferences } from './visitAnswerSourceDeletion';
 
 function analysisKey(
   source: NonNullable<VisitQuestionRecord['automaticSource']>,
@@ -79,11 +80,13 @@ export function createVisitQuestionRecordRepository(
           recordedAt: timestamp,
           ingestedAt: timestamp,
           // Preserve the question's original dependencies even if preparation is later edited.
+          // A question kept after its source was deleted can still get its first answer.
           provenance: {
             origin: 'user_reported',
-            sourceRecordIds: [
-              ...new Set([...question.provenance.sourceRecordIds, ...question.evidenceSpanIds]),
-            ],
+            sourceRecordIds: await withoutDeletedReferences(sql, [
+              ...question.provenance.sourceRecordIds,
+              ...question.evidenceSpanIds,
+            ]),
           },
           reviewState: { status: 'unreviewed' },
         });
@@ -190,7 +193,7 @@ export function createVisitQuestionRecordRepository(
           return;
         }
         const timestamp = now();
-        saved = await write(sql, {
+        saved = VisitQuestionRecordSchema.parse({
           ...previous,
           answer: input.answer,
           revision: previous.revision + 1,
@@ -198,6 +201,25 @@ export function createVisitQuestionRecordRepository(
           recordedAt: timestamp,
           ingestedAt: timestamp,
         });
+        // Change these fields alone in the stored text. An answer whose source was deleted accepts
+        // no other write, and an upsert counts as inserting the deleted reference again.
+        const updated = await sql.execute(
+          `UPDATE visit_question_records SET recorded_at = ?, ingested_at = ?,
+            payload_json = json_set(payload_json, '$.answer', json(?), '$.revision', json(?),
+              '$.editOrigin', ?, '$.recordedAt', ?, '$.ingestedAt', ?) WHERE id = ?`,
+          [
+            saved.recordedAt,
+            saved.ingestedAt,
+            JSON.stringify(saved.answer),
+            JSON.stringify(saved.revision),
+            saved.editOrigin,
+            saved.recordedAt,
+            saved.ingestedAt,
+            saved.id,
+          ],
+        );
+        if (updated.rowsAffected !== 1)
+          throw new Error('The official answer changed before editing.');
       });
       return saved;
     },

@@ -42,14 +42,18 @@ test('gates exact relative-day cohort plans and rejects a workout coincident wit
     'same_night',
     'lower_vs_upper_observed',
   )!;
-  expect(sleepWorkoutAvailability(nights, workouts, () => false)).toEqual([]);
+  expect(sleepWorkoutAvailability(nights, workouts, () => false, 2048)).toEqual(
+    [],
+  );
   const allow = (plan: { id: string }) =>
     [following.id, sameNight.id].includes(plan.id);
   expect(
-    sleepWorkoutAvailability(nights, workouts, allow).map(item => item.planId),
+    sleepWorkoutAvailability(nights, workouts, allow, 2048).map(
+      item => item.planId,
+    ),
   ).toEqual([sameNight.id, following.id]);
   expect(
-    sleepWorkoutAvailability(nights, workouts, allow).map(
+    sleepWorkoutAvailability(nights, workouts, allow, 2048).map(
       item =>
         Object.getOwnPropertyDescriptor(item, 'selectedReferenceCount')?.value,
     ),
@@ -59,6 +63,7 @@ test('gates exact relative-day cohort plans and rejects a workout coincident wit
       nights.map(night => ({ ...night, memberCount: 400 })),
       workouts,
       allow,
+      2048,
     ),
   ).toEqual([]);
   const firstDay = nights[0]!.bedtimeDate;
@@ -67,6 +72,8 @@ test('gates exact relative-day cohort plans and rejects a workout coincident wit
     latestEndKey: nights[0]!.onsetKey,
   });
   expect(
-    sleepWorkoutAvailability(nights, workouts, allow).map(item => item.planId),
+    sleepWorkoutAvailability(nights, workouts, allow, 2048).map(
+      item => item.planId,
+    ),
   ).toEqual([following.id]);
 });

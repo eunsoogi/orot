@@ -48,3 +48,40 @@ test('a HealthKit row and unrelated typed deletion do not invalidate recent cata
     f.close();
   }
 });
+
+test('a receipt needs every trigger on its own table and lists the schema without repeating it', async () => {
+  const f = openSqliteTestDatabase(':memory:');
+  const { database } = f;
+  try {
+    await database.execute(
+      'CREATE TABLE visit_questions (id TEXT PRIMARY KEY)',
+    );
+    await database.execute('CREATE TABLE unrelated (id TEXT PRIMARY KEY)');
+    await database.transaction(setupRecentCatalogMutationReceipt);
+    const plans: string[][] = [];
+    const receipt = () =>
+      readRecentCatalogMutationReceipt({
+        async execute(sql, params) {
+          const { rows } = await database.execute(
+            `EXPLAIN QUERY PLAN ${sql}`,
+            params,
+          );
+          plans.push(rows.map(row => String(row.detail)));
+          return database.execute(sql, params);
+        },
+      });
+    expect(await receipt()).toMatchObject({ revision: 0 });
+    // A HealthKit save reads this twice inside its transaction, so its cost
+    // must not multiply the schema by the expected triggers.
+    expect(plans[0]!.filter(line => line.includes('CORRELATED'))).toEqual([]);
+    const trigger = 'recent_catalog_revision_v1_visit_questions_update';
+    await database.execute(`DROP TRIGGER ${trigger}`);
+    expect(await receipt()).toBeUndefined();
+    await database.execute(
+      `CREATE TRIGGER ${trigger} AFTER UPDATE ON unrelated BEGIN SELECT 1; END`,
+    );
+    expect(await receipt()).toBeUndefined();
+  } finally {
+    f.close();
+  }
+});

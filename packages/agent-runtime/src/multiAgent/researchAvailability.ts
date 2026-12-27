@@ -7,6 +7,7 @@ import type {
 } from './contracts';
 import type { WorkflowState } from './state';
 import { isSourceAllowed } from './evidence';
+import { modelFacingScope } from './evidencePeriod';
 import { EUROPE_PMC_SOURCE_ID, EUROPE_PMC_TOOL_ID } from './literatureQueryGuidance';
 
 /** Scope is independent of remaining model and tool slots. Apply it before
@@ -66,7 +67,7 @@ export function responderResearchAvailability(
       remainingToolCalls > 0 &&
       (nativeTools || remainingResearchCycles > 0) &&
       evidenceSearchCapacity(state.budget, state.evidenceReferences.length) > 0,
-    allowedScope,
+    allowedScope: modelFacingScope(allowedScope),
     candidateTools,
     remainingModelCalls: state.budget.executionLimits === 'unbounded' ? null : remainingModelCalls,
     remainingToolCalls: state.budget.executionLimits === 'unbounded' ? null : remainingToolCalls,

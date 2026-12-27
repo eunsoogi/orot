@@ -69,13 +69,14 @@ export function checkResponseSchemas(
     const tool = request.tools?.find(item => item.name === call.name);
     if (tool && jsonSchemaViolation(call.arguments, tool.inputSchema)) {
       const message = 'The model tool input does not match its schema.';
-      return result.value.finishReason === 'tool_calls' &&
-        toolCalls.length === 1
+      // Keep the refused call for the runtime's one local correction. It is
+      // never run, logged or sent on.
+      return result.value.finishReason === 'tool_calls'
         ? providerFailure({
             code: 'malformed_response',
             message,
             retryable: false,
-            rejectedToolSchema: tool.name,
+            rejectedToolCall: call,
           })
         : malformed(message);
     }

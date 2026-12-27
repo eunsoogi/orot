@@ -1,5 +1,8 @@
 import type { VisitQuestion } from '@orot/domain';
-import type { RecordRepository } from '@orot/storage';
+import {
+  visitRecordOutlivedSource,
+  type RecordRepository,
+} from '@orot/storage';
 import {
   hasStaleVisitQuestionEvidence,
   readCurrentTranscriptInvalidations,
@@ -12,6 +15,7 @@ import {
   subscribeVisitQuestionRemovals,
   visitQuestionRemovalsSettled,
 } from '../../storage/visitQuestionRemovalLog';
+import { restsOnEditedSource } from '../../storage/visitGeneratedSourcePolicy';
 import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
 
 /** Fence one saved-list read with commit events instead of re-reading. Every
@@ -21,10 +25,10 @@ import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
  * any source's storage rule) outdates it. A source deletion that removed no
  * question row cannot change what is shown, since display reads no source;
  * hiding or restoring a conversation outdates a read that restored a
- * previous AI result from it (any conversation when the event names none);
- * a transcript correction is checked against the read's transcript
- * evidence. With no such event the single snapshot is published without a
- * second read. */
+ * previous AI result from it (any conversation when the event names none).
+ * A transcript correction changes no saved text; only a read that needs
+ * current evidence checks it against the read's transcript evidence. With no
+ * such event the single snapshot is published without a second read. */
 export function fenceSavedVisitQuestionRead(appointmentId: string) {
   let outdated = false;
   let corrections = 0;
@@ -50,7 +54,10 @@ export function fenceSavedVisitQuestionRead(appointmentId: string) {
      * again only after a committed correction, and again if another one
      * commits meanwhile. */
     async assertCurrent(
-      input: { readonly records: RecordRepository },
+      input: {
+        readonly records: RecordRepository;
+        readonly currentEvidenceOnly?: true;
+      },
       rows: readonly VisitQuestion[],
       sessions: ReadonlySet<string>,
     ) {
@@ -66,17 +73,54 @@ export function fenceSavedVisitQuestionRead(appointmentId: string) {
           conversations.some(session => touchesSessions(sessions, session))
         )
           throw new SavedVisitQuestionsReadError('changed_saved_questions');
-        if (corrections === checked) return;
+        if (!input.currentEvidenceOnly || corrections === checked) return;
         checked = corrections;
-        const stale = await readCurrentTranscriptInvalidations(input.records);
-        if (rows.some(row => hasStaleVisitQuestionEvidence(stale, row)))
-          throw new SavedVisitQuestionsReadError('stale_artifact');
+        await assertCurrentTranscript(input.records, rows);
       }
     },
     stop() {
       for (const stop of stops) stop();
     },
   };
+}
+
+/** Reject questions that rest on a transcript or an earlier AI result whose
+ * source was corrected after they were saved, or on a deleted source. */
+export async function assertCurrentEvidence(
+  records: RecordRepository,
+  rows: readonly VisitQuestion[],
+) {
+  await assertCurrentTranscript(records, rows);
+  if (await restsOnDeletedSource(records, rows))
+    throw new SavedVisitQuestionsReadError('missing_citation_source');
+  const sources = rows.flatMap(row => row.generatedArtifactSources ?? []);
+  if (
+    sources.length &&
+    (await records.transaction(async (_writer, tx) =>
+      Boolean(tx && (await restsOnEditedSource(tx, sources))),
+    ))
+  )
+    throw new SavedVisitQuestionsReadError('changed_generated_source');
+}
+
+const restsOnDeletedSource = (
+  records: RecordRepository,
+  rows: readonly VisitQuestion[],
+) =>
+  records.transaction(async (_writer, tx) => {
+    for (const row of rows)
+      if (tx && (await visitRecordOutlivedSource(tx, 'visit_question', row.id)))
+        return true;
+    return false;
+  });
+
+async function assertCurrentTranscript(
+  records: RecordRepository,
+  rows: readonly Pick<VisitQuestion, 'id' | 'evidenceSpanIds'>[],
+) {
+  const stale = await readCurrentTranscriptInvalidations(records);
+  if (rows.some(row => hasStaleVisitQuestionEvidence(stale, row)))
+    throw new SavedVisitQuestionsReadError('stale_artifact');
 }
 
 /** Whether a conversation hide or restore (of `session`, or of any

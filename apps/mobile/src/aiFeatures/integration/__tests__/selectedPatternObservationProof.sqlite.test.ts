@@ -20,13 +20,13 @@ test.each(['changed metadata', 'removed', 'cancelled'] as const)(
       for (const sample of [first, second])
         await records.put('health_observation', sample);
       const controller = new AbortController();
-      const evidence = buildSelectedPatternRegistry(
+      const evidence = await buildSelectedPatternRegistry(
         f.database,
         [first, second].map(record => ({
           kind: 'health_observation',
           record,
         })),
-        controller.signal,
+        { signal: controller.signal, isCurrent: () => true },
       );
       if (!evidence) throw new Error('Expected selected original records');
       const references = [...evidence.references.values()];
@@ -106,10 +106,10 @@ test.each([
       for (const row of [first, second])
         await owner.put('health_observation', row);
       const signal = new AbortController().signal;
-      const evidence = buildSelectedPatternRegistry(
+      const evidence = await buildSelectedPatternRegistry(
         f.database,
         [first, second].map(record => ({ kind: 'health_observation', record })),
-        signal,
+        { signal, isCurrent: () => true },
       );
       if (!evidence) throw Error('Missing selected receipt');
       const a = evidence.references.get(first.id)!;

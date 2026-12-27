@@ -1,20 +1,20 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   IOS_COMPILE_CHECK,
   IOS_COMPILE_WORKFLOW,
+  compileInputsFrom,
   isIosCompileInput,
-  loadCompileInputsFromTree,
 } from './ios-compile-inputs.mjs';
 import { findTrackedLocalModelPath } from './local-model-artifact-policy.mjs';
+import { commitFiles, git } from './repository-files.mjs';
 
-const REPOSITORY = 'eunsoogi/orot';
-const WORKFLOW_ID = 454396073;
-const REAL_COMPILE_JOB = 'Compile OrotMobile for iOS';
-const MAX_PROOF_AGE_MS = 86400000;
-const SHA = /^[a-f0-9]{40}$/;
+export const REPOSITORY = 'eunsoogi/orot';
+export const WORKFLOW_ID = 454396073;
+export const REAL_COMPILE_JOB = 'Compile OrotMobile for iOS';
+export const MAX_PROOF_AGE_MS = 86400000;
+export const SHA = /^[a-f0-9]{40}$/;
 
-export const FINGERPRINT_VERSION = 'ios-device-compile-v2';
+export const FINGERPRINT_VERSION = 'ios-device-compile-v3';
 export const TOOLCHAIN_ID = '27B52-24B8118-arm64';
 // Mirrors the pinned device build flags in ios-compile.yml and compile-ios-app.sh.
 const DEVICE_FLAGS =
@@ -37,15 +37,13 @@ const anchorList =
 const CORE_ANCHORS = [...anchorList.split('|'), IOS_COMPILE_WORKFLOW];
 const REQUIRED_STEPS = ['Compile the app target without signing', 'Verified ' + TOOLCHAIN_ID];
 const DISABLED = new Set(['false', '0', 'off', 'disabled']);
-const git = (cwd, ...args) =>
-  execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: 32e6, timeout: 5000 });
-const safe = (p) => p && !/[\0\r\n]/.test(p) && !p.startsWith('/') && !p.split('/').includes('..');
 const ts = (v) => Date.parse(v ?? '') || 0;
 const dur = (r) => ts(r.updated_at) - ts(r.run_started_at ?? r.created_at);
-const ok = (x) => x?.status === 'completed' && x.conclusion === 'success';
-const same = (x, r, c) => x?.run_id === r.id && x.run_attempt === r.run_attempt && x.head_sha === c;
-const posInt = (n) => Number.isSafeInteger(n) && n > 0;
-const miss = (reason) => ({ reuse: false, reason });
+export const ok = (x) => x?.status === 'completed' && x.conclusion === 'success';
+export const same = (x, r, c) =>
+  x?.run_id === r.id && x.run_attempt === r.run_attempt && x.head_sha === c;
+export const posInt = (n) => Number.isSafeInteger(n) && n > 0;
+export const miss = (reason) => ({ reuse: false, reason });
 
 // Default reuse on for main pushes; off flags and unknown pins fail closed to a real build.
 export function reusePolicy(value = '') {
@@ -55,33 +53,14 @@ export function reusePolicy(value = '') {
   return { enabled: false, reason };
 }
 
-function parseTree(output) {
-  const seen = new Set();
-  return output
-    .split('\0')
-    .filter(Boolean)
-    .map((raw) => {
-      const m = /^([0-7]{6}) (blob|commit) ([a-f0-9]{40})\t([\s\S]+)$/.exec(raw);
-      if (!m || seen.has(m[4])) throw new Error('Invalid or duplicate Git tree entry');
-      seen.add(m[4]);
-      return { raw, path: m[4] };
-    });
-}
-
 // Hash the commit's complete effective compile inputs and pinned toolchain.
 export function fingerprint(commit, { cwd = process.cwd() } = {}) {
   if (!SHA.test(commit)) throw new Error('Invalid commit SHA');
-  const entries = parseTree(git(cwd, 'ls-tree', '-rz', '--full-tree', commit));
-  const paths = new Set(entries.map((e) => e.path));
-  for (const p of CORE_ANCHORS) if (!paths.has(p)) throw new Error('Missing compile input: ' + p);
-  const cache = new Map();
-  const readBlob = (p) => {
-    if (!safe(p)) throw new Error('Unsafe blob path');
-    if (!cache.has(p)) cache.set(p, git(cwd, 'show', `${commit}:${p}`));
-    return cache.get(p);
-  };
-  const inputs = loadCompileInputsFromTree([...paths], readBlob);
-  const selected = entries
+  const files = commitFiles(cwd, commit);
+  for (const p of CORE_ANCHORS)
+    if (!files.paths.has(p)) throw new Error('Missing compile input: ' + p);
+  const inputs = compileInputsFrom(files);
+  const selected = files.entries
     .filter((e) => isIosCompileInput(e.path, inputs) || findTrackedLocalModelPath([e.path]))
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   if (!selected.length) throw new Error('Empty compile input set');
@@ -119,6 +98,15 @@ function trustedRun(r, c, now) {
   );
 }
 
+// A compile job proves a build only when a real Mac ran it and every pinned step succeeded.
+export const isRealCompile = (b, run, commit) =>
+  same(b, run, commit) &&
+  ok(b) &&
+  posInt(b.runner_id) &&
+  b.labels?.includes('xcode-27') === true &&
+  Array.isArray(b.steps) &&
+  REQUIRED_STEPS.every((s) => b.steps.some((x) => x.name === s && ok(x)));
+
 // Re-verify the original attempt's jobs, real runner steps, required check, and final run state.
 export async function verifyCompile(run, commit, read, now) {
   if (!trustedRun(run, commit, now)) return false;
@@ -131,17 +119,8 @@ export async function verifyCompile(run, commit, read, now) {
   const [b] = builds;
   if (same(b, run, commit) && b.status === 'completed' && b.conclusion === 'skipped')
     return 'skipped';
-  const stepsOk =
-    Array.isArray(b.steps) &&
-    REQUIRED_STEPS.every((s) => b.steps.some((x) => x.name === s && ok(x)));
-  const buildOk =
-    same(b, run, commit) &&
-    ok(b) &&
-    posInt(b.runner_id) &&
-    b.labels?.includes('xcode-27') &&
-    stepsOk;
-  if (!buildOk || checks.length !== 1 || !same(checks[0], run, commit) || !ok(checks[0]))
-    return false;
+  const checkOk = checks.length === 1 && same(checks[0], run, commit) && ok(checks[0]);
+  if (!isRealCompile(b, run, commit) || !checkOk) return false;
   const cur = await read(p);
   return cur.id === run.id && cur.run_attempt === run.run_attempt && trustedRun(cur, commit, now);
 }

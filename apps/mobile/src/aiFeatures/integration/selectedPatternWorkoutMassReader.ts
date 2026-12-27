@@ -5,10 +5,7 @@ import {
   projectSelectedPatternBodyMassOperand,
   readSelectedPatternBodyMassOperand,
 } from '../../healthEvidence/healthContext/selectedPatternBodyMassOperand';
-import {
-  projectSelectedPatternWorkoutOperand,
-  readSelectedPatternWorkoutOperand,
-} from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
+import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -18,7 +15,11 @@ import {
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
-import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import {
+  buildSelectedPatternRegistry,
+  measuredRecords,
+} from './selectedPatternObservationRegistry';
+import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 
 const nonComparable = { status: 'non-comparable' } as const;
 
@@ -93,25 +94,21 @@ export function createSelectedPatternWorkoutMassReader(
     if (snapshot.status !== 'ready') return snapshot;
 
     const { workout, mass } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
-      [
-        ...workout.records,
-        ...mass.points.map(({ record }) => ({
-          kind: 'health_observation' as const,
-          record,
-        })),
-      ],
-      input.signal,
+      [...workout.records, ...measuredRecords(mass.points)],
+      input,
     );
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
     const { registry, references } = evidence;
-    const exposure = projectSelectedPatternWorkoutOperand(
+    const exposure = projectSelectedPatternWorkoutEvidence(
+      database,
       workout,
       scope,
-      references,
+      evidence,
+      snapshot,
     );
     const outcome = projectSelectedPatternBodyMassOperand(
       mass,

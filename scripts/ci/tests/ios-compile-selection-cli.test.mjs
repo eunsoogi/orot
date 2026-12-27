@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -194,4 +194,20 @@ test('push CLI exits with status 1 when GITHUB_OUTPUT is missing', (t) => {
   assert.equal(result.status, 1);
   assert.doesNotMatch(result.stderr, /unsettled top-level await/);
   assert.match(result.stderr, /iOS compile selection failed; the required check must fail safe\./);
+});
+
+test('a pull request compiles when the checkout cannot show its inputs', async (t) => {
+  // The tools run from a copy that has no Xcode project, so deriving the inputs fails.
+  const root = makeTempDir(t, 'ios-compile-inputs-missing-');
+  cpSync('scripts/ci', join(root, 'scripts/ci'), { recursive: true });
+  const { selectIosCompile } = await import(
+    pathToFileURL(join(root, 'scripts/ci/ios-compile-selection.mjs')).href
+  );
+  const payload = { pull_request: { base: { sha: BEFORE_SHA }, head: { sha: AFTER_SHA } } };
+  const runDiff = () => 'M\0docs/guide.md\0';
+  assert.deepEqual(selectIosCompile('pull_request', payload, { runDiff }), {
+    compile: true,
+    reason: 'compile-inputs-unavailable',
+    paths: ['docs/guide.md'],
+  });
 });

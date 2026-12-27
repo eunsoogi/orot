@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { providerSelectionText } from './text';
 import type { ChatGPTAccountSetup } from './types';
 import { t } from '../../i18n';
+import { ProviderUsageSection } from '../ProviderUsageSection';
 import { ProviderAccountHelp } from '../ProviderAccountHelp';
 import { appSpacing } from '../../layout/appSpacing';
 
@@ -17,6 +18,12 @@ export default function SettingsAccountsPanels({
 }: {
   readonly setup: ChatGPTAccountSetup;
 }) {
+  const connected = setup.accounts.some(
+    account =>
+      account.issuedClientID === setup.selectedAccountID &&
+      !account.requiresSignIn &&
+      account.hasDirectPlanAccess,
+  );
   return (
     <View style={styles.container} testID="chatgpt-account-setup">
       <AdaptiveColumns
@@ -98,6 +105,7 @@ export default function SettingsAccountsPanels({
                 </View>
               ) : null}
             </View>
+            {connected ? <ProviderUsageSection provider="chatgpt" /> : null}
             <ProviderAccountHelp
               provider="OpenAI"
               lines={[

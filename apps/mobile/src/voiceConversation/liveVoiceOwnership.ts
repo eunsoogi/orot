@@ -11,6 +11,7 @@ export function ownsLiveAudio(
   const systemCallActive = sessionOwner?.isSystemCallActive() === true;
   // Only an already activated CallKit owner may use the selected route's
   // independent ownership witness instead of its foreground-only action gate.
+  // A muted call keeps that owner; liveCommonConversationStartup blocks its tools.
   const entry =
     systemCallActive && AppState.currentState !== 'active'
       ? (live.isEntryCurrent?.routeOwnsDraft ?? live.isEntryCurrent)

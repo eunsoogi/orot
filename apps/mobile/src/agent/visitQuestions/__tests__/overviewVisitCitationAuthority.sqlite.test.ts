@@ -1,14 +1,10 @@
+import { mockResponsesConversationAccount } from '../../../providers/openAiResponses/testSupport/mockResponsesConversationAccount';
 import { createOpenAiResponsesConversationProvider } from '../../../providers/openAiResponses/openAiResponsesConversationAdapter';
 import type {
   ApiHttpRequest,
   ApiHttpStreamTransport,
 } from '../../../providers/apiKey/apiKeyProviderTypes';
-import {
-  streamFrame,
-  streamKey,
-} from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
-import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
-import { apiCredentialMutation } from '../../../voiceSettings/voiceConsentIdentity';
+import { streamFrame } from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import {
   canonicalVisitRequest,
   complete,
@@ -21,16 +17,6 @@ import {
   selectedOption,
 } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
-
-jest.mock('../../../voiceSettings/voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    accountRevisionMatches: jest.fn(),
-    responsesCredentials: jest.fn(),
-  },
-}));
-jest.mock('../../../voiceSettings/voiceConsentIdentity', () => ({
-  apiCredentialMutation: { capture: jest.fn(), subscribe: jest.fn() },
-}));
 
 const response = (citation: string, citations: string[]) => ({
   type: 'result',
@@ -51,12 +37,7 @@ const response = (citation: string, citations: string[]) => ({
 });
 
 function responsesProvider(value: ReturnType<typeof response>) {
-  jest.mocked(voiceSettingsStore.accountRevisionMatches).mockReturnValue(true);
-  jest
-    .mocked(voiceSettingsStore.responsesCredentials)
-    .mockResolvedValue(streamKey);
-  jest.mocked(apiCredentialMutation.capture).mockReturnValue(() => true);
-  jest.mocked(apiCredentialMutation.subscribe).mockReturnValue(jest.fn());
+  mockResponsesConversationAccount();
   const requests: ApiHttpRequest[] = [];
   const wire: ApiHttpStreamTransport = async function* (req) {
     requests.push(req);
@@ -216,8 +197,6 @@ test.each([
     if (
       mode === 'invented question source' ||
       mode === 'invented envelope source' ||
-      mode === 'typed request' ||
-      mode === 'modified shortcut' ||
       mode === 'swapped date'
     ) {
       expect(result).toMatchObject({ status: 'rejected_output' });

@@ -9,7 +9,10 @@ import {
   renderDayClassification,
 } from '../testSupport/dayClassificationSupport';
 import { storedResult } from '../testSupport/dietTestSupport';
-import { cleanJpeg } from '../testSupport/mealMenuRecognitionTestSupport';
+import {
+  cleanJpeg,
+  consentTo,
+} from '../testSupport/mealMenuRecognitionTestSupport';
 import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
 
 jest.mock('../mealMenuRecognitionConsent', () => ({
@@ -31,9 +34,9 @@ async function present(
   return f;
 }
 
-test('first-time consent gates sending and starts inline immediately upon acceptance without a second start tap', async () => {
+test('without a consent it sends nothing and leads to the model settings, and sends once it was given there', async () => {
   const f = await present({ granted: false });
-  f.actions.push.mockReturnValue({ name: 'diet-review', key: 'review' });
+  f.actions.push.mockImplementation(name => ({ name, key: name }));
   jest
     .mocked(f.native.dayPhotos)
     .mockResolvedValue({ access: 'full', ids: ['a'] });
@@ -41,18 +44,29 @@ test('first-time consent gates sending and starts inline immediately upon accept
     async (id: string, _: string, revision: string | null) =>
       availableDayPhoto(f.store, id, revision),
   ) as unknown as typeof f.native.dayPhoto;
+  const button = () => screen.getByTestId('diet-day-classification-button');
 
-  await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
-  const consent = await screen.findByText('이 모델에 사진 전송 동의');
+  await fireEvent.press(button());
+  const reason = await screen.findByText(
+    '분류 모델과 전송 동의를 다시 확인해 주세요.',
+  );
   await transitions(() => {
-    expect(screen.getByText('이 모델에 사진 전송 동의')).toBe(consent);
+    expect(
+      screen.getByText('분류 모델과 전송 동의를 다시 확인해 주세요.'),
+    ).toBe(reason);
     expect(f.model.send).not.toHaveBeenCalled();
   });
+  expect(button()).toHaveProp('accessibilityHint', '분류 모델 설정 열기');
+  await fireEvent.press(button());
+  expect(f.actions.push.mock.calls).toEqual([['settings-provider']]);
 
-  await fireEvent.press(screen.getByText('이 모델에 사진 전송 동의'));
-  expect(screen.queryByText('시작')).toBeNull();
-  await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));
-  expect(f.actions.push).toHaveBeenCalledWith('diet-review');
+  await consentTo(f.consent, f.model.input);
+  expect(f.model.send).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.getByText(/사진 분류$/)).toBeVisible());
+  await fireEvent.press(button());
+  await waitFor(() =>
+    expect(f.actions.push).toHaveBeenLastCalledWith('diet-review'),
+  );
   expect(f.model.send).toHaveBeenCalledTimes(1);
 });
 
@@ -153,7 +167,7 @@ test('distinct previews of the same downloaded original create just one draft ph
   expect(f.native.discardPhotos).toHaveBeenCalledTimes(1);
 });
 
-test('uses the admitted local Apple classification model and sends nothing before local consent', async () => {
+test('uses the admitted local Apple classification model and needs no consent for it', async () => {
   const apple = appleImageInputFixture({
     reply: async () => ({ text: '```json\n["food","other","unsure"]\n```' }),
   });
@@ -168,10 +182,6 @@ test('uses the admitted local Apple classification model and sends nothing befor
   ) as unknown as typeof f.native.dayPhoto;
   const photos = ['a', 'b', 'c'].map(id => cloudPreview(id).jpeg);
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
-  expect(await screen.findByText(/사진은 외부로 보내지 않아요/)).toBeVisible();
-  expect(screen.queryByText('이 모델에 사진 전송 동의')).toBeNull();
-  expect(apple.native.analyzeImages).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByText('이 iPhone에서 사진 분류 동의'));
   await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));
   expect(f.actions.push).toHaveBeenCalledWith('diet-review');
   expect(apple.native.getImageInputSupport).toHaveBeenCalledWith('on-device');

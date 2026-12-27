@@ -150,7 +150,7 @@ test.each([
   });
   const input = conversationModelPhotoInput(selected);
   if (input.status !== 'supported') throw new Error('unsupported');
-  await expect(input.send(call())).resolves.toEqual({
+  await expect(input.send(call())).resolves.toMatchObject({
     status: 'failed',
     reason,
   });

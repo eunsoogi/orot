@@ -8,10 +8,7 @@ import type { AiFeatureLocalData } from '../src/aiFeatures/integration/localData
 import type { VisitQuestionEvidenceItem } from '../src/agent/visitQuestions/taskContract';
 import { localEvidenceFingerprint } from '../src/agent/visitQuestions/evidence';
 import { fingerprint } from '../src/aiFeatures/integration/evidenceUtils';
-import {
-  referenceOnly,
-  runEvidenceSourceDuoConversation,
-} from './evidenceSourceDuoConversationRunner';
+import { runEvidenceSourceDuoConversation } from './evidenceSourceDuoConversationRunner';
 
 const SOURCE_RECORD_ID = 'synthetic-evidence-source-duo-record';
 const EVIDENCE_SPAN_ID = 'synthetic-evidence-source-duo-excerpt';
@@ -108,25 +105,17 @@ export function createEvidenceSourceDuoServiceDependencies(
       read: async () => null,
       readWithStatus: async () => null,
     }),
-    diseaseRunner: runEvidenceSourceDuoDisease,
     ragRunner: runEvidenceSourceDuoConversation,
   };
 }
 
-/** Keeps disease and source probes separately opted in while sharing the synthetic provider. */
+/** The source fixture stays opt-in; other scenarios keep the app's own dependencies. */
 export function selectAiFeatureProbeDependencies(
   settings: Readonly<Record<string, unknown>>,
-  diseaseDependencies: AiFeatureServiceDependencies | undefined,
-  sourceProviderDependencies:
-    AiFeatureServiceDependencies | undefined = diseaseDependencies,
+  selectedAi: AiFeatureServiceDependencies['selectedAi'],
 ): AiFeatureServiceDependencies | undefined {
-  if (settings.OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE === 'synthetic') {
-    return createEvidenceSourceDuoServiceDependencies(
-      sourceProviderDependencies?.selectedAi,
-    );
-  }
-  return settings.OROT_DISEASE_HYPOTHESES_VISUAL_STATE === 'synthetic'
-    ? diseaseDependencies
+  return settings.OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE === 'synthetic'
+    ? createEvidenceSourceDuoServiceDependencies(selectedAi)
     : undefined;
 }
 
@@ -188,52 +177,3 @@ async function loadEvidenceSourceDuoLocalData(): Promise<AiFeatureLocalData> {
     },
   };
 }
-
-const runEvidenceSourceDuoDisease: NonNullable<
-  AiFeatureServiceDependencies['diseaseRunner']
-> = async (workflow, _inventory, invocation, _resolve, task) => {
-  const tool = workflow.tools.find(
-    value => value.id === 'local-personal-records',
-  );
-  if (!tool) throw new Error('The local evidence search tool is unavailable.');
-  const result = await tool.search({
-    operationRunId: workflow.execution.operationRunId,
-    operationKey: 'evidence-source-duo-probe',
-    input: { query: '저장된 원문 근거 확인' },
-    allowedScope: { sourceKinds: ['personal_record'] },
-    resultLimit: 1,
-    maxPayloadBytes: 16 * 1024,
-    signal: invocation?.signal ?? new AbortController().signal,
-  });
-  if ('status' in result) {
-    throw new Error('The local synthetic evidence search was not available.');
-  }
-  // Fixture-controlled retrieval returns one saved citation; preserve its opaque registry alias.
-  const [item] = result.items;
-  if (result.items.length !== 1 || !item) {
-    throw new Error('The synthetic evidence citation was not found.');
-  }
-  const citation = referenceOnly(item);
-  return {
-    status: 'workflow',
-    result: {
-      status: 'result',
-      value: {
-        ...(task ? { presentation: 'symptom_summary' as const } : {}),
-        hypotheses: [
-          {
-            title: '합성 저장 기록',
-            summary: '화면 동작 확인을 위한 합성 원문입니다.',
-            supportingEvidence: [citation],
-            contraryEvidence: [],
-            uncertainty: '합성 자료는 실제 건강 상태를 설명하지 않습니다.',
-            missingData: [],
-          },
-        ],
-      },
-      citations: [citation],
-      coverage: [],
-      checkpoint: {} as never,
-    },
-  } as never;
-};

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { useAppRuntimeActive } from './AppRuntimeActivation';
+import { useCarriedSummaryRuns } from '../carriedSummary/useCarriedSummaryRuns';
 import { useRecapRecovery } from '../transcription/useRecapRecovery';
 import { prepareBackupSupport } from '../backup/backupSupport';
 import { useICloudBackup } from '../backup/useICloudBackup';
@@ -19,6 +20,7 @@ export function useAppAuxiliaryRuntime(
 ) {
   const active = useAppRuntimeActive();
   useRecapRecovery(consent, active);
+  useCarriedSummaryRuns(consent, active);
   const calendarSync = useCalendarAutoSync(calendarBridge, active);
   useCalendarAccessRecord(calendarSync.access, active, calendarBridge);
   useICloudBackup(active);

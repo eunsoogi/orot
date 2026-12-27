@@ -224,7 +224,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
     @MainActor
     private func control(_ app: XCUIApplication, _ action: String, receipt: String) throws {
         try tap(app, "selected-encounter-native-\(action)")
-        UITestConditions.value(UITestConditions.element(app, "selected-encounter-native-control"), equals: receipt)
+        UITestConditions.value(UITestConditions.element(app, "selected-encounter-native-control"), equals: receipt, rejectingLabelPrefix: "fixture-control-failed")
     }
 
     @MainActor

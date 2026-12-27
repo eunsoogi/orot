@@ -1,3 +1,10 @@
+import { bindOverviewComparisonSource } from './overviewComparisonSource';
+import {
+  combineObservationMembers,
+  overviewObservationMember,
+  overviewObservationMemberSql,
+  setObservationMembers,
+} from '../../healthEvidence/overviewObservationMembers';
 import {
   localQueryTimestampKeyExpression,
   type SqlExecutor,
@@ -69,7 +76,7 @@ export async function projectOverviewDisplaySteps(
         ${quantitySensorSourceSql} AS sensor,
         json_extract(r.payload_json, '$.provenance.source.sourceName') AS name,
         json_extract(r.payload_json, '$.value.amount') AS amount,
-        r.effective_at AS at
+        r.effective_at AS at, ${overviewObservationMemberSql} AS source_member
       FROM health_observations r
       WHERE ${start} >= (SELECT lower FROM bounds)
         AND ${start} < (SELECT upper FROM bounds)
@@ -90,7 +97,7 @@ export async function projectOverviewDisplaySteps(
       FROM candidates c JOIN days
         ON c.from_at < days.to_key AND (c.from_at >= days.from_key OR c.to_at > days.from_key)
       UNION ALL
-      SELECT days.date, days.from_key, days.to_key, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+      SELECT days.date, days.from_key, days.to_key, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
       FROM days JOIN prior_overlap p ON p.latest_end > days.from_key
     )`,
     [healthContextCalendarParameter(report.days), acceptedStepConcepts],
@@ -126,7 +133,7 @@ export async function projectOverviewDisplaySteps(
       group.uncertain = true;
       continue;
     }
-    group.packets.push({
+    const packet = {
       id: row.id,
       from: row.from_at,
       to: row.to_at,
@@ -137,7 +144,11 @@ export async function projectOverviewDisplaySteps(
         typeof row.name === 'string' && row.name.trim()
           ? row.name
           : t('overview.sourceUnknown'),
-    });
+    };
+    const member = overviewObservationMember(row.source_member);
+    group.packets.push(
+      member ? setObservationMembers(packet, [member]) : packet,
+    );
   }
   const names = new Set<string>();
   const sensors = new Set<string>();
@@ -169,17 +180,20 @@ export async function projectOverviewDisplaySteps(
       const sum = amounts.reduce((total, value) => total + value, 0);
       if (!Number.isSafeInteger(sum)) throw new Error('Invalid step total.');
       return [
-        {
-          date,
-          minimum: Math.min(...amounts),
-          maximum: Math.max(...amounts),
-          samples: amounts.length,
-          mean: sum / amounts.length,
-          sum,
-          latest: packets.at(-1)!.count,
-          firstAt: packets[0]!.at,
-          lastAt: packets.at(-1)!.at,
-        },
+        setObservationMembers(
+          {
+            date,
+            minimum: Math.min(...amounts),
+            maximum: Math.max(...amounts),
+            samples: amounts.length,
+            mean: sum / amounts.length,
+            sum,
+            latest: packets.at(-1)!.count,
+            firstAt: packets[0]!.at,
+            lastAt: packets.at(-1)!.at,
+          },
+          combineObservationMembers(packets),
+        ),
       ];
     });
   const source = [...names].sort().join(', ') || t('overview.sourceUnknown');
@@ -208,7 +222,7 @@ export async function projectOverviewDisplaySteps(
         null)
       : resultProjection.comparison;
   const sameTimeSteps = overviewSameTimeSteps(report, byDate, preferred);
-  return {
+  return bindOverviewComparisonSource(tx, {
     ...resultProjection,
     ...(sameTimeSteps ? { sameTimeSteps } : {}),
     days: resultProjection.days.map(day =>
@@ -217,5 +231,5 @@ export async function projectOverviewDisplaySteps(
         : day,
     ),
     comparison,
-  };
+  });
 }

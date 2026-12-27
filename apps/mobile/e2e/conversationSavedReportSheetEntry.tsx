@@ -220,6 +220,7 @@ function Probe() {
             <ConversationSourcePresentationScopes
               owner={owner}
               services={ready}
+              onOpenSource={() => {}}
             >
               <ConversationSessionsProvider options={ready.options}>
                 <RestoredConversation observe={setStatus} />

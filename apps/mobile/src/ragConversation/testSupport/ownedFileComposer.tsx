@@ -50,7 +50,6 @@ export async function renderOwnedFileComposer(
             photo,
             status: '',
             trailingAction: undefined,
-            restart: undefined,
           }}
           referenceRevision={1}
           referenceRouteKey="overview"

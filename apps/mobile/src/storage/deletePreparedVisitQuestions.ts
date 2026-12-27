@@ -14,15 +14,9 @@ export async function deletePreparedVisitQuestions(
   );
 }
 
-async function deleteSelection(
-  tx: SqlExecutor,
-  appointmentId: string,
-  questionIds: readonly string[],
-) {
-  const ids = JSON.stringify(questionIds);
-  const selected = 'SELECT value FROM json_each(?)';
-  // Keep only opaque IDs. An older open review cannot save these candidates
-  // again after the deletion commits, even when it still holds the draft.
+/** Keep only opaque IDs. An older open review cannot save these candidates
+ * again after the deletion commits, even when it still holds the draft. */
+export async function setupDeletedGeneratedVisitQuestions(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS deleted_generated_visit_questions (
     id TEXT PRIMARY KEY NOT NULL
   )`);
@@ -31,6 +25,16 @@ async function deleteSelection(
       BEFORE ${event} ON visit_questions
       WHEN EXISTS (SELECT 1 FROM deleted_generated_visit_questions WHERE id=NEW.id)
       BEGIN SELECT RAISE(ABORT, 'Deleted generated question cannot be restored.'); END`);
+}
+
+async function deleteSelection(
+  tx: SqlExecutor,
+  appointmentId: string,
+  questionIds: readonly string[],
+) {
+  const ids = JSON.stringify(questionIds);
+  const selected = 'SELECT value FROM json_each(?)';
+  await setupDeletedGeneratedVisitQuestions(tx);
   await tx.execute(
     `INSERT INTO deleted_generated_visit_questions(id) ${selected}`,
     [ids],

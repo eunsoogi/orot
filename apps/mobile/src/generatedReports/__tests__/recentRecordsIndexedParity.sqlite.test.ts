@@ -175,6 +175,8 @@ test('indexed recent catalog matches stock ordering, paging, time zones, damaged
       expect.arrayContaining([
         'summary:sum-health',
         'summary:sum-poss',
+        // An unverified period stops new use, not display.
+        'summary:sum-quarantined',
         'conversation:conv-poss',
         'conversation:conv-pat',
         'visit:appt-1',
@@ -184,7 +186,6 @@ test('indexed recent catalog matches stock ordering, paging, time zones, damaged
     expect(indexed.map(row => row.key)).not.toEqual(
       expect.arrayContaining([
         'summary:sum-damaged',
-        'summary:sum-quarantined',
         'conversation:conv-hidden',
         'visit:appt-2',
         `memory:${localConversationMemoryIdPrefix}old`,
@@ -213,7 +214,8 @@ test('indexed recent catalog matches stock ordering, paging, time zones, damaged
       ).toBeDefined();
     });
 
-    // Same-commit deletion, quarantine, and full data clear never return via fill.
+    // Same-commit deletion and full data clear never return via fill. A result
+    // whose period can no longer be verified stays listed.
     await database.transaction(async tx => {
       await tx.execute(
         "INSERT INTO conversation_deleted_artifacts (id) VALUES ('conv-poss')",
@@ -225,16 +227,14 @@ test('indexed recent catalog matches stock ordering, paging, time zones, damaged
       expect(insideCommit.map(row => row.key)).not.toContain(
         'conversation:conv-poss',
       );
-      expect(insideCommit.map(row => row.key)).not.toContain(
-        'summary:sum-poss',
-      );
+      expect(insideCommit.map(row => row.key)).toContain('summary:sum-poss');
     });
     await settleAllRecentCatalogIndexes(database);
     const afterCommit = await collectAllRecentCatalogPages(database, true, 10);
     expect(afterCommit.map(row => row.key)).not.toContain(
       'conversation:conv-poss',
     );
-    expect(afterCommit.map(row => row.key)).not.toContain('summary:sum-poss');
+    expect(afterCommit.map(row => row.key)).toContain('summary:sum-poss');
 
     await repo.deleteAllLocalData();
     await database.execute('DELETE FROM manual_history_entries');

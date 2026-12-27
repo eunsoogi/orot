@@ -12,8 +12,7 @@ test('a deletion between reads retires an identical restored recording until a n
       store,
       id: 1,
       modelRevision: 4,
-      routeKey: 'root',
-      ordinary: true,
+      enabled: true,
     }),
   );
   try {
@@ -78,8 +77,7 @@ test.each([false, true])(
         store,
         id: 1,
         modelRevision: 4,
-        ordinary: true,
-        routeKey: 'root',
+        enabled: true,
       }),
     );
     try {

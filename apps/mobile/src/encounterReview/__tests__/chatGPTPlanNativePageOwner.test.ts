@@ -24,7 +24,11 @@ function ownedBridge() {
     retireSelectedEncounterPage: jest.fn(async () => {
       owned = false;
     }),
-    completeSelectedEncounterPage: jest.fn(async () => 'generated terminal'),
+    completeSelectedEncounterPage: jest.fn(
+      async (): ReturnType<
+        SelectedPlanPageBridge['completeSelectedEncounterPage']
+      > => 'generated terminal',
+    ),
   } satisfies SelectedPlanPageBridge;
   return { bridge, lose: () => (owned = false) };
 }
@@ -54,6 +58,21 @@ test('keeps prepare inert and only attaches to an exact positive native arm', as
   expect(bridge.completeSelectedEncounterPage).toHaveBeenCalledWith(
     'opaque-generated',
   );
+});
+
+test('a reply that ended at its output limit is named and not retired', async () => {
+  const { bridge } = ownedBridge();
+  bridge.completeSelectedEncounterPage.mockResolvedValueOnce({ cut: true });
+  const signal = new AbortController().signal;
+  const prepared = (await selectedPlanPageNativeOwner(bridge)!.prepare(
+    entry,
+    signal,
+  ))!;
+  await expect(
+    armPreparedPlanPage(prepared, signal, () => true),
+  ).resolves.toEqual({ text: '', cut: true });
+  // Native keeps the request until the page is left or sent again.
+  expect(bridge.retireSelectedEncounterPage).not.toHaveBeenCalled();
 });
 
 test('a registered bridge without its own issuer reports unavailable', async () => {

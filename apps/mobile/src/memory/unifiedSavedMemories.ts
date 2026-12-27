@@ -6,8 +6,11 @@ import type { AgentMemoryHit } from '@orot/agent-memory';
 import type { ManualHistoryScreenRecord } from '../manualHistory/types';
 
 export type AgentSavedMemory = Omit<AgentMemoryHit, 'score'> & {
-  readonly unavailableReason?: 'unverifiable_parent';
+  readonly unavailableReason?: 'unverifiable_parent' | 'source_removed';
+  /** The saved text of a memory that AI may not use, for display only. */
   readonly historicalSnapshot?: true;
+  /** Ask for a new review, because nothing proves who approved this text. */
+  readonly reviewAgain?: true;
 };
 export interface HistorySavedMemory {
   readonly sourceKind: 'manual_history';

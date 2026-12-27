@@ -1,130 +1,96 @@
 import { formatByteSize } from './conversationFileByteSize';
-import { ownsAttachment } from './conversationAttachmentRoute';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { CONVERSATION_API_DOCUMENT_MAX_BYTES } from '../providers/apiKey/apiKeyDocumentMedia';
-import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import {
   conversationFileErrorCode,
   hasConversationFilePicker,
   invalidateConversationFileDraft,
   pickConversationFile,
   removeConversationFile,
-  type ConversationFilePickerErrorCode,
-  type ConversationFileReceipt,
 } from './conversationFileNativeModule';
+import { tellLostFile } from './lostConversationFile';
 import { shouldBlockTextOnlySendForFileDraft } from './conversationFileTransferPolicy';
 import { dispatchConversationFileSend } from './dispatchConversationFileSend';
-import { useRootConversationVisibilitySubscription } from './ConversationSessionsContext';
+import {
+  filePickErrorCopy,
+  fileSendErrorCopy,
+} from './conversationFileErrorCopy';
 import type { ConversationScreenProps } from './ConversationScreenProps';
-import type { ConversationSessions } from './conversationSessionTypes';
+import {
+  useComposerDocument,
+  type ComposerDocumentScope,
+} from './useComposerDocument';
+import { useReferencePickerLifecycle } from './useReferencePickerLifecycle';
 
-function errorMessageFor(code: ConversationFilePickerErrorCode): string {
-  switch (code) {
-    case 'UNSUPPORTED_TYPE':
-      return t('ragConversation.file.unsupportedFormat');
-    case 'INVALID_SIZE':
-      return t('ragConversation.file.invalidSize');
-    case 'INVALID_CONTENT':
-      return t('ragConversation.file.invalidContent');
-    default:
-      return t('ragConversation.file.unavailable');
-  }
-}
+/** The open picker lists files outside this app, so no deletion touches it. */
+const keepPicker = () => {};
 
 /**
- * Owns one native file staging draft bound to a single Conversation session and mount.
- * Preserves composer draft text across selection, cancellation, rejection, and removal.
+ * Picks and sends one file. The chosen file belongs to the app and stays in the
+ * composer until its single-use read; the open picker and the running Send belong
+ * to this mounted composer. The text of the draft stays through all of it.
  */
-export function useConversationFileAttachment(input: {
-  readonly store: ConversationSessions;
-  readonly id: number;
-  readonly enabled: boolean;
+export function useConversationFileAttachment({
+  routeKey,
+  send,
+  ...scope
+}: ComposerDocumentScope & {
   readonly send?: ConversationScreenProps['onSend'];
   readonly routeKey?: string;
-  readonly modelRevision?: number;
-  readonly isEntryCurrent?: () => boolean;
 }) {
-  const { store, id, enabled, routeKey, modelRevision, isEntryCurrent, send } =
-    input;
-  const subscribeRoot = useRootConversationVisibilitySubscription();
+  const { store, id, enabled, modelRevision } = scope;
   const draftKey = `conversation-file:${id}:${routeKey ?? 'root'}:${modelRevision ?? 0}`;
-  const [selected, setSelected] = useState<ConversationFileReceipt | null>(
-    null,
-  );
+  const held = useComposerDocument('file', scope);
+  const { current: owns, documents, stop, track } = held;
+  const { document } = held;
   const [picking, setPicking] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const mounted = useRef(false);
-  const tokenRef = useRef(0);
-  const sendControllerRef = useRef<AbortController | null>(null);
-  const entryRef = useRef(isEntryCurrent);
-  entryRef.current = isEntryCurrent;
+  const picker = useRef<object | null>(null);
+  const running = useRef<AbortController | null>(null);
+  /** The person ended this Send, so its end needs no words. */
+  const cancelled = useRef(new WeakSet<AbortController>());
 
-  const isCurrent = useCallback(
-    (purpose?: 'display') => {
-      const snapshot = store.getSnapshot();
-      const session = snapshot.sessions.find(item => item.id === id);
-      return Boolean(
-        mounted.current &&
-        enabled &&
-        snapshot.activeId === id &&
-        session &&
-        (Boolean(sendControllerRef.current) ||
-          (!session.busy && !session.preparingSend)) &&
-        !session.restoreFailed &&
-        !session.quarantined &&
-        !store.directPhotoDrafts.read(id) &&
-        store.photoDrafts.get(id).status === 'empty' &&
-        ownsAttachment(store.directPhotoDrafts, entryRef.current, purpose),
-      );
-    },
-    [store, id, enabled],
+  const current = useCallback(
+    (options?: Parameters<typeof owns>[0]) =>
+      owns({ ...options, ordinary: false }),
+    [owns],
   );
-
-  const resetSelection = useCallback(() => {
-    tokenRef.current += 1;
-    sendControllerRef.current?.abort();
-    sendControllerRef.current = null;
+  const pause = useCallback(() => {
+    picker.current = null;
     setPicking(false);
-    setSending(false);
-    setSelected(null);
-    setError(undefined);
-  }, []);
-  const clear = useCallback(() => {
-    resetSelection();
+    stop();
+  }, [stop]);
+  /** A receipt that still arrives after this is given back to its owner. */
+  const closePicker = useCallback(() => {
+    if (!picker.current) return;
+    picker.current = null;
+    setPicking(false);
     invalidateConversationFileDraft(draftKey).catch(() => {});
-  }, [draftKey, resetSelection]);
-
+  }, [draftKey]);
   useLayoutEffect(() => {
     mounted.current = true;
-    const observe = () => {
-      if (!isCurrent('display')) clear();
-    };
-    const stops = [
-      store.subscribe(observe),
-      store.photoDrafts.subscribe(observe),
-      store.directPhotoDrafts.interrupt(clear, () => {
-        ++tokenRef.current;
-        setPicking(false);
-        sendControllerRef.current?.abort();
-      }),
-      subscribeLocalDataClear(clear),
-      subscribeRoot?.(visible => {
-        if (!visible) clear();
-      }),
-    ];
     return () => {
       mounted.current = false;
-      stops.forEach(stop => stop?.());
-      clear();
     };
-  }, [store, isCurrent, clear, subscribeRoot]);
+  }, []);
+  useReferencePickerLifecycle({
+    store,
+    enabled,
+    picker,
+    current,
+    close: closePicker,
+    stop,
+    suspend: pause,
+    deleted: keepPicker,
+  });
 
-  const pick = useCallback(async () => {
-    if (!isCurrent() || picking || sending || selected) return;
-    const token = tokenRef.current + 1;
-    tokenRef.current = token;
+  const pick = async () => {
+    if (!current() || picker.current || sending || document) return;
+    const token = {};
+    picker.current = token;
     setPicking(true);
     setError(undefined);
     try {
@@ -132,110 +98,110 @@ export function useConversationFileAttachment(input: {
         draftKey,
         CONVERSATION_API_DOCUMENT_MAX_BYTES,
       );
-      if (tokenRef.current !== token || !isCurrent()) {
+      if (picker.current !== token || !current()) {
         if (receipt) {
           // A remounted draft may already own another receipt under this key.
           removeConversationFile(draftKey, receipt.id).catch(() => {});
         }
         return;
       }
-      setSelected(receipt);
+      if (receipt)
+        documents.add({
+          kind: 'file',
+          receipt,
+          draftKey,
+          release: () => {
+            invalidateConversationFileDraft(draftKey).catch(() => {});
+          },
+        });
     } catch (failure) {
-      if (tokenRef.current !== token || !isCurrent()) return;
-      setError(errorMessageFor(conversationFileErrorCode(failure)));
+      if (picker.current !== token || !current()) return;
+      setError(filePickErrorCopy(conversationFileErrorCode(failure)));
     } finally {
-      if (tokenRef.current === token && mounted.current) setPicking(false);
+      if (picker.current === token) {
+        picker.current = null;
+        if (mounted.current) setPicking(false);
+      }
     }
-  }, [draftKey, isCurrent, picking, sending, selected]);
+  };
 
-  const remove = useCallback(() => {
-    const current = selected;
-    resetSelection();
-    if (current) {
-      removeConversationFile(draftKey, current.id).catch(() => {});
+  /** The person's own removal, which also ends its running Send. */
+  const remove = () => {
+    if (running.current) {
+      cancelled.current.add(running.current);
+      running.current = null;
+      setSending(false);
     }
-  }, [draftKey, selected, resetSelection]);
+    setError(undefined);
+    if (!document) return;
+    document.sending?.abort();
+    documents.take(document);
+    const { draftKey: key, receipt } = document;
+    removeConversationFile(key, receipt.id).catch(() => {});
+  };
 
-  const selectedLabel = selected
+  const selectedLabel = document
     ? `${
-        selected.mediaType === 'application/pdf'
+        document.receipt.mediaType === 'application/pdf'
           ? t('ragConversation.file.pdfLabel')
           : t('ragConversation.file.textLabel')
-      } ${formatByteSize(selected.byteCount)}`
+      } ${formatByteSize(document.receipt.byteCount)}`
     : '';
 
-  const dispatch = useCallback(async () => {
-    if (!selected || picking || sending || sendControllerRef.current) return;
-    if (!isCurrent()) return;
-    const controller = new AbortController();
-    sendControllerRef.current = controller;
+  const dispatch = async () => {
+    if (!document || picking || documents.running(document)) return;
+    if (!current()) return held.refuse();
+    const controller = documents.begin(document);
+    if (!controller) return;
+    const release = track(controller);
+    running.current = controller;
     setSending(true);
     setError(undefined);
-    const owns = () =>
-      sendControllerRef.current === controller &&
-      !controller.signal.aborted &&
-      isCurrent();
+    const ownsSend = () =>
+      !controller.signal.aborted && current({ sending: true });
+    let consumed = false;
+    const tellLost = tellLostFile(store, id);
     try {
       const result = await dispatchConversationFileSend({
         store,
         id,
-        draftKey,
-        receipt: selected,
+        draftKey: document.draftKey,
+        receipt: document.receipt,
         selectedLabel,
         signal: controller.signal,
-        isCurrent: owns,
+        isCurrent: ownsSend,
         send,
         onConsumed: () => {
-          if (mounted.current) setSelected(null);
+          consumed = true;
+          documents.take(document);
         },
       });
-      if (!owns()) return;
-      if (result.status === 'unsupported_model') {
-        setError(t('ragConversation.file.unsupportedModel'));
-      } else if (result.status === 'missing_settings_consent') {
-        setError(t('ragConversation.file.settingsConsentRequired'));
-      } else if (result.status === 'unsupported_format') {
-        setError(t('ragConversation.file.unsupportedFormat'));
-      } else if (result.status === 'size_exceeded') {
-        setError(t('ragConversation.file.invalidSize'));
-      } else if (result.status === 'route_changed') {
-        setError(t('ragConversation.file.routeChanged'));
-      } else if (result.status === 'busy') {
-        setError(t('ragConversation.file.localReaderBusy'));
-      } else if (result.status === 'unreadable') {
-        setError(t('ragConversation.file.invalidContent'));
-      } else if (result.status === 'unavailable') {
-        setError(t('ragConversation.file.unavailable'));
-      }
+      // The person's own stop needs no words. Any other end after the single-use
+      // read has to say that the file is gone.
+      const lost = consumed && !cancelled.current.has(controller);
+      if (ownsSend() && !(lost && result.status === 'cancelled'))
+        setError(fileSendErrorCopy(result));
+      else if (lost && result.status !== 'answer') tellLost();
     } finally {
-      if (sendControllerRef.current === controller) {
-        sendControllerRef.current = null;
+      documents.settle(document, controller, false);
+      release();
+      if (running.current === controller) {
+        running.current = null;
         if (mounted.current) setSending(false);
       }
     }
-  }, [
-    draftKey,
-    id,
-    isCurrent,
-    picking,
-    selected,
-    selectedLabel,
-    sending,
-    send,
-    store,
-  ]);
+  };
 
   return {
     available: hasConversationFilePicker(),
-    draftKey,
-    selected,
+    selected: document?.receipt ?? null,
     selectedLabel,
     picking,
     sending,
     error,
     blocksSend: shouldBlockTextOnlySendForFileDraft({
       pending: picking || sending,
-      staged: Boolean(selected),
+      staged: Boolean(document),
     }),
     pick: () => {
       pick().catch(() => {});
@@ -244,6 +210,11 @@ export function useConversationFileAttachment(input: {
       dispatch().catch(() => {});
     },
     remove,
-    clear,
+    /** The person's own Stop: it ends the picker and the Send without words. */
+    clear() {
+      closePicker();
+      remove();
+      stop();
+    },
   };
 }

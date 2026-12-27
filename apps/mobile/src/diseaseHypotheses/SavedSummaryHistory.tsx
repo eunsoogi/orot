@@ -95,34 +95,8 @@ export function SavedSummaryHistory({
       if (mounted.current) setBusy(false);
     }
   }
-  async function retrySave() {
-    setBusy(true);
-    try {
-      const result = await history.retrySave?.();
-      if (result) onRestore(result);
-      else setError(true);
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
   const quarantined = unavailable || rows.some(row => row.unavailableReason);
   const hasDock = useNavigationRouteActions([
-    ...(current?.status === 'failed' || current?.status === 'source_unavailable'
-      ? [
-          {
-            id: 'retry-summary-save',
-            label: t('summaryHistory.retrySave'),
-            accessibilityLabel: t('summaryHistory.retrySave'),
-            testID: 'symptom-summary-save-retry',
-            systemImageName: 'arrow.clockwise',
-            disabled: disabled || busy,
-            busy,
-            onPress: retrySave,
-          },
-        ]
-      : []),
     ...(error
       ? [
           {
@@ -151,24 +125,6 @@ export function SavedSummaryHistory({
         </AppText>
       ) : null}
       <SavedSummaryReviewWarnings current={current} />
-      {current?.status === 'failed' ||
-      current?.status === 'source_unavailable' ? (
-        <>
-          <AppText accessibilityRole="alert">
-            {current.status === 'source_unavailable'
-              ? t('summaryHistory.sourceUnavailable')
-              : t('summaryHistory.saveFailed')}
-          </AppText>
-          {!hasDock ? (
-            <AppButton
-              title={t('summaryHistory.retrySave')}
-              variant="secondary"
-              disabled={disabled || busy}
-              onPress={retrySave}
-            />
-          ) : null}
-        </>
-      ) : null}
       {error ? (
         <>
           <AppText accessibilityRole="alert">

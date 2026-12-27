@@ -24,6 +24,7 @@ export interface RagConversationServiceDependencies {
   readonly selectedAiForImages?: RagConversationServiceDependencies['selectedAi'];
   readonly selectedAiForReport?: (
     signal: AbortSignal,
+    allowPendingContext?: boolean,
   ) => ReturnType<RagConversationServiceDependencies['selectedAi']>;
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly ragRunner: typeof runRagConversationTurn;

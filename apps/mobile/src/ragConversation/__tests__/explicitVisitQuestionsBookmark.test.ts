@@ -1,7 +1,7 @@
 import { Alert, AppState } from 'react-native';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import { createConversationSessions } from '../conversationSessions';
-import { composerSendWithReportBookmark } from '../explicitDailyReportBookmark';
+import { composerSendWithReportBookmark } from '../composerReportBookmarkSend';
 import { displayedVisitQuestionsBookmarkTarget } from '../visitQuestionsBookmarkTarget';
 
 jest.mock('../../memory/openSavedGeneratedReportReferences');

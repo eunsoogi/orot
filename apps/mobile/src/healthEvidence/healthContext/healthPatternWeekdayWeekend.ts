@@ -5,10 +5,7 @@ import {
   type HealthPatternMetric,
   type HealthPatternPlan,
 } from './healthPatternCatalog';
-import {
-  MAX_SELECTED_HEALTH_PATTERN_REFERENCES,
-  type HealthPatternAvailability,
-} from './healthPatternEligibility';
+import type { HealthPatternAvailability } from './healthPatternEligibility';
 
 export const weekdayWeekendGroup = 'weekday_vs_weekend_observed';
 /** The date is already in the comparison's civil timezone. UTC here only
@@ -60,8 +57,7 @@ export function weekdayWeekendAvailability(
   const selectedReferenceCount = counts.reduce((total, n) => total + n, 0);
   if (
     Math.min(lower.length, upper.length) < plan.minimumPerGroup ||
-    counts.some(count => !Number.isSafeInteger(count) || count <= 0) ||
-    selectedReferenceCount > MAX_SELECTED_HEALTH_PATTERN_REFERENCES
+    counts.some(count => !Number.isSafeInteger(count) || count <= 0)
   )
     return [];
   return [

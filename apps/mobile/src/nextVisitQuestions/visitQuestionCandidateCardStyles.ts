@@ -38,6 +38,17 @@ export function createVisitQuestionCandidateCardStyles(
       fontWeight: tokens.typography.weights.bold,
       lineHeight: tokens.typography.sizes.body * 1.45,
     },
+    savedMark: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: tokens.spacing.xs,
+    },
+    savedMarkText: {
+      flexShrink: 1,
+      color: colors.textMuted,
+      fontSize: tokens.typography.sizes.caption,
+      lineHeight: tokens.typography.sizes.caption * 1.5,
+    },
     rationale: {
       width: '100%',
       color: colors.textMuted,

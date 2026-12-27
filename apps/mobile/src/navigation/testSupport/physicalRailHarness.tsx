@@ -103,7 +103,7 @@ export async function mountRailActions(withTabs = true) {
               pages: actions,
               hasBack: false,
               width: 390,
-              renderTop: (pages, columns, settingsPlacement) => (
+              renderTop: (pages, placement) => (
                 <NavigationTopChrome
                   actions={pages}
                   settings={
@@ -117,8 +117,8 @@ export async function mountRailActions(withTabs = true) {
                       : undefined
                   }
                   onSettings={onSettings}
-                  settingsPlacement={settingsPlacement}
-                  columns={columns}
+                  placement={placement}
+                  routeKey="diet"
                   disabled={false}
                   isCurrent={() => true}
                 />

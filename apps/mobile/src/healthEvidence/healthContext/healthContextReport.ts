@@ -20,7 +20,6 @@ import type {
 import { HEALTH_CONTEXT_TOPICS } from './types';
 import { traceHealthContext, type HealthContextTrace } from './trace';
 import type { measureHistoryValidationCost } from '../../providers/conversationHistoryDiagnostic';
-
 import {
   withHealthContextCalendar,
   type HealthContextCalendarScope,
@@ -196,6 +195,7 @@ async function readHealthContextParts(
             days,
             signal,
             window.dataAvailableThrough,
+            purpose === 'overview-display',
           ),
         )
       : { days: [], unsupportedCategories: false };

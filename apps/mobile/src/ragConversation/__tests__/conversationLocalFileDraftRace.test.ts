@@ -1,16 +1,13 @@
 import { deferred, gate } from '../../../test-support/deferred';
-import '../testSupport/mockSelectedFileAuthorization';
 import '../testSupport/mockLocalConversationFileAttachment';
-import { appleFoundationModelsProvider } from '../../providers/apple';
-import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
+import { onDeviceFileSelection } from '../../aiFeatures/integration/testSupport/selectedFileRouteFixture';
 import { dispatchConversationFileSend } from '../dispatchConversationFileSend';
-import { dispatchLocalConversationFileSend } from '../dispatchLocalConversationFileSend';
+import { runConversationFileTurn } from '../runConversationFileTurn';
 import { createConversationSessions } from '../conversationSessions';
 import { createConversationSessionRequests } from '../conversationSessionRequests';
 import { conversationDispatch } from '../conversationDispatch';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { consumeVerifiedLocalFileText } from '../conversationFileNativeModule';
-import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 const receipt = {
   id: 'receipt',
   mediaType: 'application/pdf',
@@ -20,25 +17,11 @@ const original = 'Read this exact attachment.';
 const signal = new AbortController().signal;
 const isCurrent = () => true;
 const subscribe = () => () => {};
-const selected = {
-  status: 'ready',
-  provider: appleFoundationModelsProvider,
-  modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
-  recipient: 'on-device',
-  remoteProcessing: false,
-  selection: {
-    providerId: appleFoundationModelsProvider.id,
-    modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
-  },
-  option: {
-    provider: appleFoundationModelsProvider,
-    modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
-    displayName: 'Apple',
-    privacyBoundary: 'on-device',
-    availability: { status: 'available' },
-  },
-  onDeviceSelectionWitness: { isCurrent, subscribe },
-} satisfies Extract<SelectedAiResolution, { status: 'ready' }>;
+const route = {
+  selected: onDeviceFileSelection,
+  current: isCurrent,
+  subscribe,
+};
 
 beforeEach(() => {
   jest
@@ -83,10 +66,9 @@ test.each([
           authorization: async () => {
             authorization.enter();
             await authorization.wait;
-            return { selected, current: isCurrent, subscribe };
+            return route;
           },
           grant: jest.fn(),
-          confirm: jest.fn(),
         },
       });
       await authorization.entered;
@@ -158,7 +140,7 @@ test.each([
       sendPrompt: dispatch.sendPrompt,
     };
     try {
-      const work = dispatchLocalConversationFileSend({
+      const work = runConversationFileTurn({
         store,
         id,
         receipt,
@@ -169,8 +151,7 @@ test.each([
         draftKey: 'draft',
         selectedLabel: 'PDF',
         draft: { text: initial, editRevision: session.draftEditRevision ?? 0 },
-        currentRoute: isCurrent,
-        subscribeRoute: subscribe,
+        route,
       });
       await beforeSend.entered;
       edits.forEach(text => {
@@ -214,7 +195,7 @@ test('an older cancelled native worker cannot consume the replacement staged rec
   });
   store.setDraft(id, original);
   const run = () =>
-    dispatchLocalConversationFileSend({
+    runConversationFileTurn({
       store,
       id,
       receipt,
@@ -228,8 +209,7 @@ test('an older cancelled native worker cannot consume the replacement staged rec
         text: original,
         editRevision: store.getSnapshot().sessions[0]?.draftEditRevision ?? 0,
       },
-      currentRoute: isCurrent,
-      subscribeRoute: subscribe,
+      route,
     });
   try {
     await expect(run()).resolves.toEqual({ status: 'busy' });

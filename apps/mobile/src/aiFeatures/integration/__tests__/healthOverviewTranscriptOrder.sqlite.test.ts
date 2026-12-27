@@ -52,7 +52,7 @@ const cases = [
 /** The overview caps its transcript topic at two. Equal-time IDs are the
  * stable order before that cap, not an extra source or a clinical ranking. */
 test.each(cases)(
-  'Health Record Summary preserves $name through the authorized transcript tool',
+  'Conversation preserves $name through the authorized transcript tool',
   async ({ rows, included, excluded }) => {
     await withCanonicalTranscriptEvidence(
       rows,
@@ -70,7 +70,6 @@ test.each(cases)(
           const { requests, outcome, transcriptReadAt } =
             await runTranscriptToolFlow({
               createServices: createAiFeatureServices,
-              summary: true,
               overrides: { loadLocalData: openAiFeatureLocalData },
               query: {
                 query: 'current health records',
@@ -99,10 +98,7 @@ test.each(cases)(
           expect(wire.indexOf(included[0]!)).toBeLessThan(
             wire.indexOf(included[1]!),
           );
-          expect(outcome).toMatchObject({ status: 'workflow' });
-          expect(outcome).not.toMatchObject({
-            result: { status: 'stale_evidence' },
-          });
+          expect(outcome).not.toMatchObject({ kind: 'stale_evidence' });
         } finally {
           project.mockRestore();
         }

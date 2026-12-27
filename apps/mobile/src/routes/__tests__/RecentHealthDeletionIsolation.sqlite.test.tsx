@@ -1,6 +1,7 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
 import { setupConversationArtifactSchema } from '../../storage/conversationArtifactSchema';
 import { openInterleavableRecentSourceDatabase } from '../../storage/testSupport/interleavableRecentSourceDatabase';
@@ -28,7 +29,7 @@ test('unrelated HealthKit row deletion neither reloads nor removes rows, while d
   const database = guardedNativeDatabase(owner.database);
   const repo = createRecordRepository(database);
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await completeCanonicalLocalStorageSetup(database, repo, () => true);
     await database.transaction(setupConversationArtifactSchema);
 

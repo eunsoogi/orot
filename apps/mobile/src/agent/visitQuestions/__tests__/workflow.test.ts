@@ -143,18 +143,6 @@ describe('visit-question shared workflow', () => {
           priority: 'routine',
           evidenceIds: [alias.evidenceId],
         },
-        {
-          questionText: '현재 투약 기록에서 무엇을 확인할까요?',
-          rationale: '기록된 투약 내용을 질문할 수 있어요.',
-          priority: 'routine',
-          evidenceIds: [alias.evidenceId],
-        },
-        {
-          questionText: '복용 후 기록할 내용이 있을까요?',
-          rationale: '진료 전 기록 방법을 확인할 수 있어요.',
-          priority: 'important',
-          evidenceIds: [alias.evidenceId],
-        },
       ];
       const response = JSON.stringify({
         type: 'result',

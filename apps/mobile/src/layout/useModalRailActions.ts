@@ -1,7 +1,10 @@
 import type { NavigationGlassAction } from '../navigation/NavigationGlassSurface';
 import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
 import { navigationMoreDescriptor } from '../navigation/navigationActionDescriptor';
-import { splitPageActions } from '../navigation/navigationPageActionLayout';
+import {
+  splitPageActions,
+  withMoreAction,
+} from '../navigation/navigationPinnedAction';
 import {
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
@@ -35,9 +38,10 @@ export function useModalRailActions(
         ),
       )
     : actions.length;
-  const { visible, overflow } = splitPageActions(actions, capacity);
-  const shown =
-    capacity === 0 ? [] : overflow.length ? [...visible, more] : visible;
+  // Every modal starts with its Close or Cancel, which must stay direct.
+  const split = splitPageActions(actions, capacity, true);
+  const { overflow } = split;
+  const shown = capacity === 0 ? [] : withMoreAction(split, more);
   const overflowIds = overflow.map(action => action.id);
   const showMore = useBottomActionMenu({
     routeKey: JSON.stringify([

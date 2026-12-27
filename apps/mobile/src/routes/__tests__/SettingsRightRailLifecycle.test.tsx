@@ -135,7 +135,7 @@ test.each([
               selectedAi: {
                 selectionStore: persisted,
                 loadAppleOption: async () =>
-                  createAppleSelectionOption('available'),
+                  createAppleSelectionOption('available', 4096),
               },
             }}
             onProviderSelectionCommitted={committed}

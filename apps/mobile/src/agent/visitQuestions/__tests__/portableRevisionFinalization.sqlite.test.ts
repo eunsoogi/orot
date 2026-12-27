@@ -114,7 +114,7 @@ test.each([
                 message =>
                   message.role === 'user' &&
                   typeof message.content === 'string' &&
-                  message.content.includes('citations as an array'),
+                  message.content.includes('not an outer citations field'),
               ),
             ).toBe(true);
           if (requests.length === 4) expectFittingCorrection(mode, request);

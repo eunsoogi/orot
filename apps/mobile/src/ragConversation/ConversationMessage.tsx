@@ -13,6 +13,7 @@ import {
   ConversationMessageText,
   conversationAssistantTextFormat,
 } from './ConversationMessageText';
+import { ConversationAttachedFileName } from './ConversationAttachedFileName';
 import { ConversationSentPhoto } from './ConversationSentPhoto';
 import { useStoredConversationPhoto } from './useStoredConversationPhoto';
 import { sentPhotoPreview } from './conversationBubblePaint';
@@ -190,6 +191,9 @@ export function ConversationMessage({
               key={message.initialResponse.callId}
               response={message.initialResponse}
             />
+          ) : null}
+          {user && message.attachedFile ? (
+            <ConversationAttachedFileName file={message.attachedFile} />
           ) : null}
           {message.content ? (
             <ConversationMessageText

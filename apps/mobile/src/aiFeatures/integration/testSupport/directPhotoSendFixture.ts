@@ -18,6 +18,8 @@ export function setupPhotoSend(
     approve?: boolean;
     holdNative?: boolean;
     safetyRefusal?: boolean;
+    /** The native failure event of the photo request. */
+    failure?: Extract<ChatGPTPlanNativeEvent, { type: 'failed' }>['error'];
     onSubscribe?: () => void;
     reply?: (images: readonly string[]) => string;
     textReply?: string;
@@ -32,12 +34,11 @@ export function setupPhotoSend(
   const startPhotoResponse = jest.fn<ReturnType<Start>, Parameters<Start>>(
     async (id, _account, { directPhoto }) => {
       if (options.holdNative) return;
-      if (options.safetyRefusal) {
-        listener?.({
-          requestId: id,
-          type: 'failed',
-          error: { code: 'safety_refusal' },
-        });
+      const error = options.safetyRefusal
+        ? { code: 'safety_refusal' }
+        : options.failure;
+      if (error) {
+        listener?.({ requestId: id, type: 'failed', error });
         return;
       }
       const images =

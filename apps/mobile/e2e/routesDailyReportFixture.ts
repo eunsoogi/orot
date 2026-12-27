@@ -32,7 +32,7 @@ export async function seedRoutesDailyReport(
       ...(await readHealthContextGeneration(database)),
       records: [
         {
-          source: 'manual',
+          source: 'health_observation',
           recordId: record.id,
           revision,
           occurrence: { startInclusive: record.effectiveAt! },
@@ -58,7 +58,9 @@ export async function seedRoutesDailyReport(
         observations: [
           {
             text,
-            sourceReferences: [{ source: 'manual', recordId: record.id }],
+            sourceReferences: [
+              { source: 'health_observation', recordId: record.id },
+            ],
           },
         ],
         supportedContext: [],
@@ -68,7 +70,7 @@ export async function seedRoutesDailyReport(
     },
     lineage: [
       {
-        source: 'manual',
+        source: 'health_observation',
         recordId: record.id,
         kind: 'health_observation',
         localId: record.id,

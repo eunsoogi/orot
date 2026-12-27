@@ -13,7 +13,7 @@ test('the opt-in Live speech fixture supplies the real listening labels and can 
   expect(screen.getByTestId('voice-call-status')).toHaveTextContent(
     '듣고 있어요. 잠시 멈추면 답변을 준비해요.',
   );
-  expect(screen.getByRole('button', { name: '마이크 끄기' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: '음소거' })).toBeEnabled();
   await fireEvent.press(screen.getByRole('button', { name: '음성 대화 종료' }));
   expect(screen.queryByTestId('voice-call-status')).toBeNull();
   await view.unmount();

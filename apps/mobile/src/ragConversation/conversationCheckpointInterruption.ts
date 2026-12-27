@@ -8,12 +8,14 @@ export function conversationCheckpointPauseReason(
   return awaitingAuthorization ? 'decision-required' : 'background-paused';
 }
 
-/** Historic real/ambiguous expirations keep the old eligibility and still need
- * a protected, independently revalidated checkpoint to offer Continue. */
+/** Historic real/ambiguous expirations and an app that ended keep eligibility
+ * and still need a protected, independently revalidated checkpoint to offer
+ * Continue. An app can end right after its checkpoint was stored. */
 export function mayHaveConversationCheckpoint(reason: string | undefined) {
   return (
     reason === 'background-paused' ||
     reason === 'decision-required' ||
-    reason === 'expired'
+    reason === 'expired' ||
+    reason === 'process-interrupted'
   );
 }

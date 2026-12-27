@@ -90,7 +90,7 @@ const provider = new AppleFoundationModelsProvider({
   },
   cancel: async () => {},
 });
-const option = { ...createAppleSelectionOption('available'), provider };
+const option = { ...createAppleSelectionOption('available', 4096), provider };
 const selected = {
   status: 'ready' as const,
   selection: { providerId: provider.id, modelId: option.modelId },

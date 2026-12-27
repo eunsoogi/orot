@@ -1,3 +1,4 @@
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { appTypography } from '../layout/appTypography';
@@ -13,22 +14,29 @@ export function SavedConversationAnswerDetail({
   isReadCurrent,
   canDisplay = isReadCurrent,
   blocked = false,
+  readOwnership,
 }: {
   readonly artifactId: string;
   readonly isReadCurrent: () => boolean;
   readonly canDisplay?: () => boolean;
   readonly blocked?: boolean;
+  readonly readOwnership?: NavigationRouteOwnership;
 }) {
   const [value, setValue] = useState<{
     artifactId: string;
     answer: string | null;
   }>();
   const settled = useRef(false);
-  const attempt = useRetryUnsettledMemoryRead(blocked, settled);
+  const { attempt, begin } = useRetryUnsettledMemoryRead(
+    blocked,
+    settled,
+    isReadCurrent,
+    readOwnership,
+  );
   useEffect(() => {
-    settled.current = false;
     let mounted = true;
-    const current = () => mounted && isReadCurrent();
+    const admitted = begin();
+    const current = () => mounted && admitted();
     const publish = (answer: string | null) => {
       if (!current()) return;
       settled.current = true;
@@ -47,7 +55,7 @@ export function SavedConversationAnswerDetail({
     return () => {
       mounted = false;
     };
-  }, [artifactId, attempt, isReadCurrent]);
+  }, [artifactId, attempt, begin]);
   if (!canDisplay()) return null;
   if (value?.artifactId !== artifactId)
     return <Text>{t('savedMemory.loading')}</Text>;

@@ -176,7 +176,7 @@ test('a long saved recording distinguishes missing selection from unsupported tr
     expect(calls()).toBe(0);
     expect(await fixture.rows()).toEqual([]);
     await start();
-    await screen.findByText(reviewCopy.unavailable); // not a length limit
+    await screen.findByText(reviewCopy['model-unavailable']); // not a length limit
     expect(calls()).toBe(0);
     expect(await fixture.rows()).toEqual([]);
     await start();

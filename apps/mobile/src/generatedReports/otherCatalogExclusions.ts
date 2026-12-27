@@ -7,11 +7,17 @@ import { stampRecentVisitRows } from './recentVisitStamp';
 import { readCatalog } from './catalog';
 import type { GeneratedReportRow } from './types';
 import { preserveAuthoredVisitAnswers } from '../storage/preserveAuthoredVisitAnswers';
+import {
+  dailyVersionsDeletedWith,
+  deleteDailyVersions,
+} from '../storage/dailyReportDayDeletion';
 import { deletePreparedVisitQuestions } from '../storage/deletePreparedVisitQuestions';
 
-/** A swipe never grants authority: only exact, available catalog rows enter confirmation. */
+/** A swipe never grants authority: only exact catalog rows enter confirmation.
+ * An unavailable row is one too, so that saved text which cannot be read can
+ * always be deleted. The offer never changes what opens. */
 export function canRemoveCatalogRow(row: GeneratedReportRow): boolean {
-  if (row.unavailable || row.key !== `${row.origin}:${row.id}`) return false;
+  if (row.key !== `${row.origin}:${row.id}`) return false;
   if (row.origin === 'conversation')
     return isConversationMaterialKind(row.kind);
   if (!row.removalVersion) return false;
@@ -69,7 +75,8 @@ export async function exactRow(
     (!active || active()) &&
     current &&
     current.origin !== 'memory' &&
-    !current.unavailable &&
+    // A row that closed or opened since it was listed is not the chosen one.
+    current.unavailable === row.unavailable &&
     current.origin === row.origin &&
     current.kind === row.kind &&
     current.id === row.id &&
@@ -141,8 +148,14 @@ export async function prepareOtherCatalogRemoval(
   };
 }
 
-/** Token-only legacy health summary turns can omit indexed source lineage. */
+/** Deleting the current Daily Summary of a day, readable or not, deletes its
+ * older versions too.
+ * Token-only legacy health summary turns can omit indexed source lineage. */
 async function deleteSummary(tx: SqlExecutor, row: GeneratedReportRow) {
+  const versions =
+    row.kind === 'daily_report'
+      ? await dailyVersionsDeletedWith(tx, row.id)
+      : [];
   const result = await tx.execute(
     'DELETE FROM symptom_summary_runs WHERE id=? AND created_at=?',
     [row.id, row.createdAt],
@@ -151,6 +164,7 @@ async function deleteSummary(tx: SqlExecutor, row: GeneratedReportRow) {
   await tx.execute('DELETE FROM summary_period_policy WHERE summary_id=?', [
     row.id,
   ]);
+  await deleteDailyVersions(tx, versions);
   if (row.kind === 'health_summary' && (await hasConversationArchive(tx)))
     await tx.execute(
       `DELETE FROM conversation_artifacts WHERE CASE WHEN json_valid(result_json)

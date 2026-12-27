@@ -34,14 +34,15 @@ export function createConversationDailyReport(input: {
       if (signal.aborted) return { status: 'failure', kind: 'cancelled' };
       if (prior.status === 'error')
         return { status: 'failure', kind: 'retrieval_failed' };
-      // An explicit regenerate tap can revise only the saved head it displayed.
-      // The writer's expectedRunId guard rechecks this after model work.
+      // An explicit regenerate tap can revise only the saved head it displayed,
+      // also after a record that the head cites was changed or deleted. The writer's expectedRunId guard rechecks this after model work.
       if (
         regenerate &&
         (!directUserRequest ||
           regenerate.identity.key !== identity.key ||
-          prior.status !== 'saved' ||
-          prior.context.identity.key !== regenerate.identity.key ||
+          (prior.status !== 'saved' && prior.status !== 'stale') ||
+          (prior.status === 'saved' &&
+            prior.context.identity.key !== regenerate.identity.key) ||
           prior.runId !== regenerate.runId ||
           prior.revision !== regenerate.revision)
       )

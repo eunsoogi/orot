@@ -44,7 +44,7 @@ test('clearing an AI answer is an explicit edit that survives reopen and reanaly
   }
 });
 
-test('deleting evidence for a prepared question fences and removes its official record and history', async () => {
+test('deleting evidence for a prepared question fences its official records and keeps them', async () => {
   const x = await setupAutomatic();
   try {
     const doc = sourceRecord('question-document', 'sha256:' + 'b'.repeat(64));
@@ -76,9 +76,11 @@ test('deleting evidence for a prepared question fences and removes its official 
       ]),
     );
     await x.records.sourceRecords.delete(doc.id);
-    expect(await x.official.listForAppointment(x.result.appointmentId)).toEqual([]);
-    expect(await x.official.history(record.id)).toEqual([]);
-    expect(await x.official.history(automatic.id)).toEqual([]);
+    expect(await x.official.listForAppointment(x.result.appointmentId)).toEqual(
+      expect.arrayContaining([record, automatic]),
+    );
+    expect(await x.official.history(record.id)).toEqual([record]);
+    expect(await x.official.history(automatic.id)).toEqual([automatic]);
     expect(await x.records.listDeletedSourceReferenceIds([record.id, automatic.id])).toEqual(
       [automatic.id, record.id].sort(),
     );
@@ -156,9 +158,8 @@ test('keeps original question evidence dependencies after the prepared question 
     );
     await x.records.sourceRecords.delete(doc.id);
     expect(await x.records.get('visit_question', question.id)).not.toBeNull();
-    expect(await x.official.listForAppointment(x.result.appointmentId)).toEqual([]);
-    expect(await x.official.history(manual.id)).toEqual([]);
-    expect(await x.official.history(automatic.id)).toEqual([]);
+    expect(await x.official.history(manual.id)).toEqual([manual]);
+    expect(await x.official.history(automatic.id)).toEqual([automatic, reanalyzed]);
     expect(await x.records.listDeletedSourceReferenceIds([manual.id, automatic.id])).toEqual(
       [manual.id, automatic.id].sort(),
     );

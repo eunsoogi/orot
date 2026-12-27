@@ -58,9 +58,8 @@ test.each(['visible', 'covered'] as const)(
   },
 );
 
-// Only a deletion that removed the report hides it. Deleting a row that only
-// falls inside the report's period (#3142) or an unrelated row outside it
-// keeps the stored report row.
+// A record deletion never hides the report, whether it cites the row, only
+// covers it with its period (#3142) or has nothing to do with it.
 test.each(['cited', 'in-period', 'unrelated'] as const)(
   'a HealthKit deletion of the %s source matches the stored report',
   async mode => {
@@ -85,20 +84,9 @@ test.each(['cited', 'in-period', 'unrelated'] as const)(
           ),
         ).toBe(1);
       });
-      if (mode === 'cited') {
-        expect(await m.f.body()).toBeUndefined();
-        await waitFor(() =>
-          expect(m.ui.getByText(copy.unavailable)).toBeVisible(),
-        );
-        expect(m.ui.queryByText(original)).toBeNull();
-      } else if (mode === 'in-period') {
-        // Display revalidation is out of scope here; the row stays saved.
-        expect(await m.f.body()).toBe(stored);
-      } else {
-        expect(await m.f.body()).toBe(stored);
-        await waitFor(() => expect(m.ui.getByText(original)).toBeVisible());
-        expect(m.ui.queryByText(copy.unavailable)).toBeNull();
-      }
+      expect(await m.f.body()).toBe(stored);
+      await waitFor(() => expect(m.ui.getByText(original)).toBeVisible());
+      expect(m.ui.queryByText(copy.unavailable)).toBeNull();
     } finally {
       await m.close();
     }
@@ -170,7 +158,7 @@ test('a committed change cannot start a new read under lock even if the app phas
 });
 
 test.each([true, false])(
-  'committed deletion while away immediately matches the displayed summary (cited %s)',
+  'committed deletion while away keeps the displayed summary (cited %s)',
   async cited => {
     const app = captureDisplayTransitions();
     const m = await mountedSavedReport();
@@ -190,17 +178,10 @@ test.each([true, false])(
         );
       });
       expect(read).not.toHaveBeenCalled();
-      if (cited) {
-        expect(await m.f.body()).toBeUndefined();
-        expect(m.ui.queryByText(original)).toBeNull();
-        expect(m.ui.getByText(copy.unavailable)).toBeVisible();
-      } else {
-        expect(await m.f.body()).toBeDefined();
-        expect(m.ui.getByText(original)).toBe(shown);
-      }
+      expect(await m.f.body()).toBeDefined();
+      expect(m.ui.getByText(original)).toBe(shown);
       await act(async () => app.move('active'));
-      if (cited) expect(read).not.toHaveBeenCalled();
-      else expect(m.ui.getByText(original)).toBeVisible();
+      expect(m.ui.getByText(original)).toBeVisible();
     } finally {
       await m.close();
       app.restore();

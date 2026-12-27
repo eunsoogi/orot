@@ -52,9 +52,9 @@ final class NextVisitReviewUITests: OrotFailFastTestCase {
         UITestConditions.value(node(app, "next-visit-source-content"), equals: "합성 기록에서 가져온 예시 문장입니다.")
         tap(app, "next-visit-source-close")
         top(app)
-        replace(app, "검토해 수정한 합성 질문")
+        replace(app, "검토해 수정한 합성 질문?")
         try NavigationPageActionUITestConditions.requireKeyboardAction(node(app, "next-visit-review-save"), in: app, testCase: self)
-        XCTAssertEqual(node(app, "next-visit-question-text-0").value as? String, "검토해 수정한 합성 질문")
+        XCTAssertEqual(node(app, "next-visit-question-text-0").value as? String, "검토해 수정한 합성 질문?")
         tap(app, "next-visit-review-save")
         UITestConditions.value(node(app, "next-visit-save-message"), equals: "검토한 질문을 이 예약에 저장했어요.")
         try savedQuestion(app)
@@ -193,7 +193,7 @@ final class NextVisitReviewUITests: OrotFailFastTestCase {
         let saved = app.staticTexts["next-visit-saved-question-text-0"]
         FormUITestConditions.reveal(saved, in: app, scrollID: "next-visit-questions-scroll", requireHittable: false)
         XCTAssertTrue(node(app, "next-visit-saved-list").exists)
-        try RenderedTextUITestConditions.verify(saved, equals: "검토해 수정한 합성 질문", in: app, testCase: self)
+        try RenderedTextUITestConditions.verify(saved, equals: "검토해 수정한 합성 질문?", in: app, testCase: self)
     }
 
     @MainActor

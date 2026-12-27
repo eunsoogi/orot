@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
 import {
   watchEncounterOperation,
   type EncounterOperation,
@@ -18,6 +17,7 @@ import {
 } from './savedMemoryRemovalCommand';
 import type { SavedMemory } from './unifiedSavedMemories';
 import type { useSavedMemories } from './useSavedMemories';
+import { presentConfirmation } from '../ui/confirmDialog';
 
 type Read = NonNullable<ReturnType<typeof useSavedMemories>['readyRead']>;
 type Protection = EncounterOperation;
@@ -170,7 +170,7 @@ export function useSavedMemorySwipeActions({
     const cancel = () => {
       if (!target.started) release(target);
     };
-    Alert.alert(
+    presentConfirmation(
       t('savedMemory.delete'),
       t('savedMemory.confirmDelete'),
       [

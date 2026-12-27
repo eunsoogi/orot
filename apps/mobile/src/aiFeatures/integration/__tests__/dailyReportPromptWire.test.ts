@@ -27,20 +27,19 @@ test('the smallest Daily wire names index zero and cannot guess a shifted source
   );
   expect(system.content).toEqual(expect.stringContaining('including 0'));
   expect(system.content).not.toEqual(expect.stringContaining('indexes=1'));
+  expect(JSON.stringify(request)).not.toContain('analysis');
   expect(JSON.parse(user.content)).toEqual({
     facts: [{ ...facts[0], index: 0 }],
   });
-  expect(parseReportModelResponse({ indexes: [1] }, facts, true)).toBeNull();
-  expect(parseReportModelResponse({ indexes: [0] }, facts, true)).toEqual({
+  expect(parseReportModelResponse({ indexes: [1] }, facts)).toBeNull();
+  expect(parseReportModelResponse({ indexes: [0] }, facts)).toEqual({
     indexes: [0],
-    analysis: [],
   });
 });
 
 test('Daily can dispatch a boundary offer with the shared health tool without relaxing the cap', () => {
   const [healthTool] = offerDailyReportTools({
     toolCalling: true,
-    onDevice: true,
     remoteProcessing: false,
   }).definitions.filter(tool => tool.name === appDataReads.health);
   if (!healthTool) throw new Error('Expected shared health tool.');

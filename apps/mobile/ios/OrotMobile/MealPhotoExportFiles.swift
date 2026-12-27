@@ -5,6 +5,7 @@ enum MealPhotoExportFailure: Error, Equatable {
     case backupExclusionNotApplied
     case cleanupFailed
     case invalidName
+    case stampFailed(MealPhotoImporter.Reason)
     case cancelled
 }
 
@@ -34,7 +35,33 @@ enum MealPhotoExportFiles {
     }
 
     static func isExportName(_ name: String) -> Bool {
-        name.range(of: #"^orot-meal-[0-9]{8}-[0-9]{4}-[0-9]{1,3}\.jpg$"#, options: .regularExpression) != nil
+        name.range(of: #"^orot-meal-[0-9]{8}-[0-9]{4}-[0-9]+\.jpg$"#, options: .regularExpression) != nil
+    }
+
+    /// Stamped copies of the exported photos, drawn one at a time where missing or stale, so
+    /// memory does not grow with the count. Any photo that cannot be stamped stops the export;
+    /// photos whose display copy is gone are only counted.
+    static func stampedSources(
+        _ items: [[String: Any]],
+        store: MealPhotoFileStore,
+        request: Request,
+    ) throws -> (sources: [(source: URL, name: String)], missing: Int) {
+        var sources: [(source: URL, name: String)] = []
+        var missing = 0
+        for item in items {
+            try throwIfCancelled(request)
+            guard let id = item["id"] as? String, let text = item["text"] as? String,
+                  let key = item["key"] as? String, let name = item["name"] as? String
+            else { throw MealPhotoExportFailure.invalidName }
+            // Drawing leaves autoreleased image buffers.
+            switch autoreleasepool(invoking: { store.ensureStamped(id, text: text, key: key) }) {
+            case let .ready(url): sources.append((url, name))
+            case .missing: missing += 1
+            case let .failed(reason): throw MealPhotoExportFailure.stampFailed(reason)
+            }
+        }
+        try throwIfCancelled(request)
+        return (sources, missing)
     }
 
     /// Copies each source under its name into a new export directory, or leaves nothing behind.
@@ -54,7 +81,9 @@ enum MealPhotoExportFiles {
                     try throwIfCancelled(request)
                 }
                 let target = directory.appendingPathComponent(name, isDirectory: false)
-                try Data(contentsOf: source).write(to: target, options: [.atomic, .completeFileProtection])
+                try autoreleasepool {
+                    try Data(contentsOf: source).write(to: target, options: [.atomic, .completeFileProtection])
+                }
                 try folder.protect(target)
                 files.append(target)
             }

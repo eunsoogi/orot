@@ -6,6 +6,8 @@ export type SelectedPossibilityAdmission = Readonly<{
   isCurrentDatabase: (owner: SqlDatabase) => boolean;
   retireSelection: (reason: 'protection' | 'writer') => void;
   readonly parkSettledBody?: () => boolean;
+  /** The caller compares the exact original again before every use. */
+  readonly comparesOnEveryUse?: true;
   readonly overviewContinuity?: {
     readonly owns: (database: SqlDatabase) => boolean;
   };

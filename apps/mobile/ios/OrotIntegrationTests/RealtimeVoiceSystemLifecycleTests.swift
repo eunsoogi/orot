@@ -126,10 +126,11 @@ extension RealtimeVoiceLifecycleTests {
         let oldMute = system.muted
         oldMute?()
         XCTAssertEqual(receipts, ["call"])
-        XCTAssertEqual(audio.stops, 1)
+        // Mute closes the microphone alone; the system call and its audio stay.
+        XCTAssertEqual(audio.inputMutes, [true])
+        XCTAssertEqual([audio.stops, system.ends, socket.closes], [0, 0, 0])
         XCTAssertEqual(socket.opens, 1)
-        XCTAssertEqual(socket.closes, 0)
-        XCTAssertNil(call.token)
+        XCTAssertNotNil(call.token)
         oldMute?()
         try call.stop("call")
         await opening(call, socket: socket, id: "next")

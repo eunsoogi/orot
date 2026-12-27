@@ -109,11 +109,15 @@ test('fullscreen agenda shares the existing heading with floating Close if the p
     includeHiddenElements: true,
   });
   await measure(previewSensor, modalGeometry('compact'));
-  const header = within(sheet).getByTestId('floating-modal-action-header');
-  expect(within(header).getByRole('header')).toBeVisible();
   expect(within(sheet).getAllByRole('header')).toHaveLength(1);
-  const overlay = within(header).getByTestId('floating-modal-action-overlay');
-  expect(overlay).toHaveStyle({ position: 'absolute' });
+  const overlay = within(sheet).getByTestId('floating-modal-action-overlay');
+  expect(overlay).toHaveStyle({
+    position: 'absolute',
+    right: 20,
+    top: 23,
+  });
+  // The title stays in the content under the buttons, never in their row.
+  expect(within(overlay).queryByRole('header')).toBeNull();
   await fireEvent.press(
     within(overlay).getByTestId('schedule-event-sheet-close'),
   );
@@ -121,7 +125,7 @@ test('fullscreen agenda shares the existing heading with floating Close if the p
 
   await measure(previewSensor, modalGeometry('right'));
   expect(
-    within(sheet).queryByTestId('floating-modal-action-header'),
+    within(sheet).queryByTestId('floating-modal-action-overlay'),
   ).toBeNull();
   expect(within(sheet).getAllByRole('header')).toHaveLength(1);
   expect(

@@ -74,6 +74,10 @@ class TranscriptMemoryDatabase implements SqlDatabase {
       this.records.set(String(parameters[0]), String(parameters[1]));
       return { rows: [], rowsAffected: 1 };
     }
+    // No stored memory of these fixtures cites a removed source.
+    if (query.startsWith('SELECT m.id, m.record_json')) return { rows: [] };
+    // No conversation was ever stored here.
+    if (query.startsWith('SELECT count(*) AS present')) return { rows: [] };
     throw new Error(`Unexpected synthetic SQL: ${query}`);
   }
 }
@@ -154,30 +158,6 @@ describe('SQLCipher agent-memory transcript invalidation', () => {
     await expect(reopenedScoped.forgetByKey('legacy-key')).resolves.toBe(true);
     await reopenedScoped.close();
     expect(database.records.size).toBe(0);
-  });
-
-  it('removes persisted memories tied to a superseded transcript revision', async () => {
-    const database = new TranscriptMemoryDatabase();
-    const oldRevision = 'recording-1:segment:0:r1';
-    const currentRevision = 'recording-1:segment:0:r2';
-    const stale = record('stale-memory', oldRevision);
-    const current = record('current-memory', currentRevision);
-    database.invalidatedSourceIds.add(oldRevision);
-    database.records.set(
-      stale.id,
-      JSON.stringify({ ...stale, vector: Array.from(stale.vector) }),
-    );
-    database.records.set(
-      current.id,
-      JSON.stringify({ ...current, vector: Array.from(current.vector) }),
-    );
-
-    const storage = new SqlCipherAgentMemoryStorage(database);
-    const loaded = await storage.load();
-
-    expect(loaded.map(item => item.id)).toEqual([current.id]);
-    expect(database.records.has(stale.id)).toBe(false);
-    expect(database.records.has(current.id)).toBe(true);
   });
 
   it('rejects a new memory write that cites a superseded transcript revision', async () => {

@@ -111,7 +111,7 @@ test('does not compare sparse, conflicting, incompatible-unit or unknown importe
   ).toEqual([]);
 });
 
-test('real SQLite history stays historical, consent-bound and invalidates retained prose when deleted', async () => {
+test('real SQLite history stays historical, consent-bound and closes retained prose when deleted', async () => {
   const native = calendarFixture();
   native.revoke();
   await withMigratedDatabase(async connection => {
@@ -171,8 +171,6 @@ test('real SQLite history stays historical, consent-bound and invalidates retain
       'DELETE FROM health_observations WHERE id = ?',
       ['old-a'],
     );
-    expect((await store.lookup(result.context.identity)).status).toBe(
-      'deleted',
-    );
+    expect((await store.lookup(result.context.identity)).status).toBe('stale');
   });
 });

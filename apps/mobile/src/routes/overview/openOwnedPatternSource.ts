@@ -19,14 +19,10 @@ export function openOwnedPatternSource(
   const current = () =>
     !controller.signal.aborted &&
     (owned.ownsPresentation?.() ?? !owned.signal.aborted);
-  // The in-place sheet owns the tapped source when it covers the origin. A
-  // protection or foreground loss parks this specific gesture permanently,
-  // without clearing the last displayed presentation.
-  let parked = false;
-  const stopAuthorization = owned.subscribeAuthorization?.(() => {
-    parked = true;
-  });
-  const canRead = () => current() && !parked && owned.isCurrent();
+  // The in-place sheet owns the tapped source when it covers the origin. Each
+  // read proves access again and dies with a lock or background edge, so a
+  // sheet still loading then can finish on return without a new tap.
+  const canRead = () => current() && owned.isCurrent();
   const exactSource = {
     reference,
     read: (signal: AbortSignal) =>
@@ -34,7 +30,6 @@ export function openOwnedPatternSource(
   };
   const retire = () => {
     controller.abort();
-    stopAuthorization?.();
     owned.signal.removeEventListener('abort', retire);
   };
   owned.signal.addEventListener('abort', retire, { once: true });

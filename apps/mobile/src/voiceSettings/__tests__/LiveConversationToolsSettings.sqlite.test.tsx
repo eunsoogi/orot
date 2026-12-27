@@ -22,6 +22,7 @@ import { initialPreferences } from '../liveVoicePreferences';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 import type { OpenAiVoicePair } from '../reviewOpenAiVoicePair';
 import { createLiveConversationToolsSettingsFixture } from '../testSupport/liveConversationToolsSettingsFixture';
+import { openDisclosureRows } from '../../agent/execution/testSupport/openDisclosureRows';
 
 const pair: OpenAiVoicePair = {
   speechModel: liveVoiceModelId,
@@ -86,12 +87,13 @@ test('unified Settings review is one decision with one actual protected pair pub
     expect(
       await screen.findByTestId('inference-disclosure-recipient'),
     ).toHaveTextContent(/OpenAI Responses/);
-    expect(
-      screen.getByTestId('inference-disclosure-scope-card'),
-    ).toHaveTextContent(/OpenAI Live/);
-    expect(
-      screen.getByTestId('inference-disclosure-scope-card'),
-    ).toHaveTextContent(/검토한 기억/);
+    await openDisclosureRows();
+    expect(screen.getByTestId('inference-disclosure-scope')).toHaveTextContent(
+      /OpenAI Live/,
+    );
+    expect(screen.getByTestId('inference-disclosure-scope')).toHaveTextContent(
+      /검토한 기억/,
+    );
     await fireEvent.press(screen.getByTestId('inference-disclosure-cancel'));
     await waitFor(() =>
       expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull(),
@@ -111,7 +113,7 @@ test('unified Settings review is one decision with one actual protected pair pub
     );
     expect(active).toMatchObject({
       kind: 'active',
-      commonToolsPolicy: 'common-tools-v5',
+      commonToolsPolicy: 'common-tools-v6',
       savedPreferences: initialPreferences,
     });
     expect(await f.store.read('conversation')).toBeNull();
@@ -142,11 +144,11 @@ test('unified Settings review is one decision with one actual protected pair pub
       }),
     ).resolves.toBe('renewal_required');
     const service =
-      'com.orot.mobile.live-conversation-tools-policy.v5.' +
+      'com.orot.mobile.live-conversation-tools-policy.v6.' +
       active.nativeGrant.generation;
     const marker = f.keychain.get(service)!;
     expect(JSON.parse(marker.password)).toMatchObject({
-      scope: 'selected-live-conversation-local-tools-v5',
+      scope: 'selected-live-conversation-local-tools-v6',
       grantID: active.nativeGrant.grantID,
     });
     f.keychain.delete(service);

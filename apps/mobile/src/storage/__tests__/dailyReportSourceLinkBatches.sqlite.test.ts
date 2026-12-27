@@ -133,9 +133,12 @@ test('batches Daily source links without losing duplicate handling, rollback or 
     );
 
     await repository.delete('health_observation', last.localId);
-    expect(await store.lookup(context.identity)).toEqual({ status: 'deleted' });
+    expect(await store.lookup(context.identity)).toMatchObject({
+      status: 'stale',
+    });
+    // The kept run keeps its links, so the deleted one can say it is gone.
     expect(
       (await database.execute('SELECT * FROM symptom_summary_sources')).rows,
-    ).toHaveLength(0);
+    ).toHaveLength(relations.rows.length);
   });
 });

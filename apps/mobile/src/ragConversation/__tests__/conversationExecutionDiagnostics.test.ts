@@ -54,3 +54,15 @@ test('rejects unrecognized content at the runtime diagnostic boundary', () => {
   expect(last.reason).toBeUndefined();
   expect(JSON.stringify(last)).not.toContain('private');
 });
+
+test('keeps the outcome of a turn that was too large for the model', () => {
+  createExecutionDiagnostics(true, () => 'active')(
+    'outcome',
+    undefined,
+    'provider_context_limit',
+  );
+  expect(conversationExecutionDiagnostics().at(-1)).toMatchObject({
+    event: 'outcome',
+    outcome: 'provider_context_limit',
+  });
+});

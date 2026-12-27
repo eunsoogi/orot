@@ -7,6 +7,7 @@ import {
   shiftDate,
 } from './calendarDate';
 import type { HealthContextDay, HealthContextWindow } from './types';
+import { deviceTimeZone } from '../../i18n/civilTime';
 
 /** Validate every calendar read, including cache hits, without enumerating days. */
 export function validateHealthContextWindow(window: HealthContextWindow) {
@@ -85,7 +86,7 @@ export function healthContextDays(
 export function recentHealthContextWindow(
   days: number,
   endAt = new Date().toISOString(),
-  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+  timeZone = deviceTimeZone(),
 ): HealthContextWindow {
   if (!Number.isSafeInteger(days) || days < 1)
     throw new RangeError(

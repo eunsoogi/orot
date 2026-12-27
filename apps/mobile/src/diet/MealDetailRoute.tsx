@@ -5,8 +5,6 @@ import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
-import { appSpacing } from '../layout/appSpacing';
-import { useNavigationRegisteredRouteHeading } from '../navigation/NavigationRegisteredRouteHeading';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice } from './DietNotice';
 import { mealDetailTitleLabel } from './dietFormat';
@@ -15,7 +13,12 @@ import { startMealUndo } from './dietUndo';
 import { confirmMealDeletion, confirmMealPhotoRemoval } from './dietPrompts';
 import type { DietRouteActions } from './dietRouteActions';
 import { openLinkedMeal, useOpenMealDetail } from './dietMealNavigation';
-import { localDateKey, useDietRepository, useDietSession } from './dietSession';
+import {
+  localDateKey,
+  menuResultFor,
+  useDietRepository,
+  useDietSession,
+} from './dietSession';
 import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { useMealPhotoFiles } from './MealPhotoView';
 import {
@@ -44,7 +47,7 @@ function MealDetailEditor({ actions }: DetailProps) {
   const [mealId] = useState(state.openMealId);
   useOpenMealDetail(session, mealId);
   const detail = useMealDetail(repository, session, mealId, state.revision);
-  const add = useMealDetailPhotoAdd(repository, mealId, detail);
+  const add = useMealDetailPhotoAdd(repository, mealId, detail, actions);
   const stored = detail.state.status === 'ready' ? detail.state.stored : null;
   const files = useMealPhotoFiles(
     repository,
@@ -116,12 +119,11 @@ function MealDetailEditor({ actions }: DetailProps) {
   });
 
   const status = mealId ? detail.state.status : 'missing';
+  const menuResult = menuResultFor(state, mealId);
   const heading = (
     <PageHeading
       accessibilityFocusKey={
-        stored &&
-        (state.menuResult?.mealId === mealId ||
-          stored.menuRecognition?.status === 'failed')
+        stored && (menuResult || stored.menuRecognition?.status === 'failed')
           ? null
           : stored
             ? mealId
@@ -137,18 +139,10 @@ function MealDetailEditor({ actions }: DetailProps) {
       {t('diet.detail.title')}
     </PageHeading>
   );
-  const hostedHeading = useNavigationRegisteredRouteHeading(heading, {
-    gap: appSpacing.xxl,
-  });
-  const containerStyle = [
-    styles.container,
-    hostedHeading && styles.hostedHeadingBody,
-  ];
-  const inlineHeading = hostedHeading ? null : heading;
   if (!stored || !mealId) {
     return (
-      <View style={containerStyle} testID="diet-meal-screen">
-        {inlineHeading}
+      <View style={styles.container} testID="diet-meal-screen">
+        {heading}
         {status === 'loading' ? (
           <View
             accessibilityLabel={t('diet.loading')}
@@ -193,8 +187,8 @@ function MealDetailEditor({ actions }: DetailProps) {
   };
 
   return (
-    <View style={containerStyle} testID="diet-meal-screen">
-      {inlineHeading}
+    <View style={styles.container} testID="diet-meal-screen">
+      {heading}
       <MealDetailContent
         stored={stored}
         files={files}
@@ -202,7 +196,7 @@ function MealDetailEditor({ actions }: DetailProps) {
         add={add}
         exporter={exporter}
         menuFind={menuFind}
-        menuResult={state.menuResult}
+        menuResult={menuResult}
         session={session}
         actions={actions}
         busy={busy}

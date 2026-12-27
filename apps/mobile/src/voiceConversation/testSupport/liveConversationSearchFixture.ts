@@ -1,3 +1,7 @@
+import { SETTINGS_CONSENT_CATALOG_VERSION } from '../../agent/execution/settingsConsentCatalog';
+import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
+import { liveResponsesCommonToolsV6Permissions } from '../../voiceSettings/liveResponsesSettingsIdentity';
+import type { witness } from './fakeLiveCommonNative';
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import type { SettingsConsentReadServices } from '../../agent/execution/SettingsConsentReadServices';
 import { settingsConsentRecipient } from '../../agent/execution/settingsConsentRecipient';
@@ -103,4 +107,28 @@ export function searchFixture(choices: { web: boolean; medical: boolean }) {
       changedRecipient = true;
     },
   };
+}
+
+/** Stores the consent of a Live connection with every common tool allowed.
+ * The test mocks `settingsConsentRepository`. */
+export function allowLiveCommonTools(
+  owner: Pick<
+    typeof witness,
+    'backendModel' | 'generation' | 'credentialEpoch'
+  >,
+) {
+  jest.mocked(settingsConsentRepository).mockResolvedValue({
+    read: async () => ({
+      version: 1,
+      catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
+      identity: {
+        providerId: 'openai-live-responses',
+        recipient: 'OpenAI Responses (Live)',
+        modelId: owner.backendModel,
+        authorityGeneration: owner.generation,
+        credentialEpoch: owner.credentialEpoch,
+      },
+      permissions: liveResponsesCommonToolsV6Permissions,
+    }),
+  } as unknown as Awaited<ReturnType<typeof settingsConsentRepository>>);
 }

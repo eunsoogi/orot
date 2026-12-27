@@ -104,6 +104,7 @@ export function standingAuthoredCommitAttempted(mode: string) {
 
 export const authoredTerminalGraphModes = [
   'success',
+  'another-model-success',
   'denied',
   'owner-retired',
   'locked-in-transaction',

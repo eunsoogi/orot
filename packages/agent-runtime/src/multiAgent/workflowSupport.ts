@@ -1,3 +1,4 @@
+import { validOwnedNativeReadContinuation } from './ownedNativeReadContinuation';
 import { executionLimit } from './executionLimits';
 import { exceedsEvidenceCapacity } from './evidenceCapacity';
 import { isVerifiedPendingActionRecovery } from './pendingActionRecoveryOptions';
@@ -7,12 +8,9 @@ import { validInitialEvidenceSearch, validInitialSearchResume } from './initialE
 import { validResumeShape } from './resumeShape';
 import { actionContract, isNonresumableActionPhase, validLocalActions } from './actionContracts';
 import type {
-  MultiAgentCheckpointState,
   AllowedEvidenceScope,
-  EvidenceCoverage,
   EvidenceSearchTool,
   MultiAgentInvocation,
-  MultiAgentRunResult,
   MultiAgentWorkflowOptions,
 } from './contracts';
 export { validBudget } from './budgetValidation';
@@ -25,11 +23,10 @@ import {
   sameReference,
   validateEvidenceBatch,
 } from './evidence';
+import { isValidPeriod } from './evidencePeriod';
 import { observeUntilAbort } from './modelCall';
 import { requireTaskContract } from './responses';
-import type { PrivateOutcome } from './runtimeContext';
 import { checkpointMatchesRun, type WorkflowState } from './state';
-import { isOrderedTimestampRange } from './timestamps';
 import { validToolModelCost } from './evidenceToolModelBudget';
 import { validPhotoInput } from './photoInputValidation';
 function validEvidenceTool(tool: EvidenceSearchTool, scope: AllowedEvidenceScope): boolean {
@@ -60,6 +57,7 @@ export function validIdentity<TResult>(
     provider.id === execution.providerId &&
     requireTaskContract(task) &&
     validInitialEvidenceSearch(options) &&
+    validOwnedNativeReadContinuation(options) &&
     (!options.photoInput || evidenceOnly) &&
     (options.request.trim().length > 0 || evidenceOnly || contextFreeLiveRead) &&
     execution.allowedScope.sourceKinds.length > 0 &&
@@ -77,11 +75,7 @@ export function validIdentity<TResult>(
       ...(options.actions ?? []).map((action) => action.id),
     ]).size ===
       options.tools.length + (options.actions?.length ?? 0) &&
-    (!execution.allowedScope.timeRange ||
-      isOrderedTimestampRange(
-        execution.allowedScope.timeRange.fromInclusive,
-        execution.allowedScope.timeRange.toExclusive,
-      ))
+    isValidPeriod(execution.allowedScope)
   );
 }
 function isNonNegativeSafeInteger(value: number): boolean {
@@ -120,6 +114,7 @@ export function resumeState<TResult>(
   // A checkpoint taken during a side effect cannot prove whether that operation already completed.
   // Reject out-of-scope references before any revalidation or restoration callback can resolve them.
   if (
+    options.prepareOwnedNativeReadContinuation ||
     saved.actionContract !== actionContract(options.actions) ||
     (!canRecoverCommittedActions(saved, options) &&
       !isVerifiedPendingActionRecovery(options, saved)) ||
@@ -228,23 +223,4 @@ export async function restoreRunEvidence<TResult>(
 
 export { makeGraph } from './workflowGraph';
 
-export function publicResult<TResult>(
-  outcome: PrivateOutcome<TResult>,
-  coverage: readonly EvidenceCoverage[],
-  checkpoint: MultiAgentCheckpointState,
-): MultiAgentRunResult<TResult> {
-  if (outcome.status === 'result') return { ...outcome, coverage, checkpoint };
-  if (outcome.status === 'cancelled')
-    return { ...outcome, downstreamDispatchStopped: true, checkpoint };
-  return { ...outcome, checkpoint };
-}
-
-export function failureResult<TResult>(
-  outcome: PrivateOutcome<TResult>,
-  checkpoint: MultiAgentCheckpointState,
-): MultiAgentRunResult<TResult> {
-  if (outcome.status === 'result') return { ...outcome, coverage: [], checkpoint };
-  if (outcome.status === 'cancelled')
-    return { ...outcome, downstreamDispatchStopped: true, checkpoint };
-  return { ...outcome, checkpoint };
-}
+export { publicResult, failureResult } from './workflowResult';

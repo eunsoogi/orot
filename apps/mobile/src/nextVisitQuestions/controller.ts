@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { copyQuestions, isValidReview } from './questionReview';
+import { copyQuestions } from './questionReview';
+import { useQuestionMarks } from './useQuestionMarks';
+import { visitAppointmentRevision } from '../agent/visitQuestions/visitAppointmentRevision';
 import { useQuestionDraftControls } from './questionDraftControls';
 import { useQuestionPersistence } from './useQuestionPersistence';
 import { useCommittedContextKeys } from './useCommittedContextKeys';
@@ -49,8 +51,9 @@ export function useNextVisitQuestionsController<
   );
   const appointmentKey =
     appointment.status === 'ready'
-      ? // A rescheduled or edited appointment invalidates work even when its stable ID is unchanged.
-        JSON.stringify(appointment.appointment)
+      ? // Another time, place or title is another visit to prepare for, even
+        // when its stable ID is unchanged. The same visit written again is not.
+        visitAppointmentRevision(appointment.appointment)
       : appointment.status;
   const providerKey =
     provider.status === 'available' || provider.status === 'unavailable'
@@ -65,6 +68,15 @@ export function useNextVisitQuestionsController<
     providerKey,
   );
   const {
+    markEdited,
+    markRefused,
+    isEdited,
+    clearMarks,
+    isReviewValid,
+    questionProblems,
+    fixBeforeSave,
+  } = useQuestionMarks(draftQuestions);
+  const {
     save,
     saveMessage,
     clearMessage: clearSaveMessage,
@@ -74,6 +86,9 @@ export function useNextVisitQuestionsController<
     appointmentKey,
     contextKeys: currentContextKeys,
     draftQuestions,
+    isReviewValid,
+    markRefused,
+    isEdited,
     caveats,
     localNotices,
     savedBaseline,
@@ -113,8 +128,9 @@ export function useNextVisitQuestionsController<
     setHasUnpersistedReview(false);
     resetGeneration();
     clearSaveMessage();
+    clearMarks();
     setSourceReference(null);
-  }, [appointmentKey, clearSaveMessage, resetGeneration]);
+  }, [appointmentKey, clearMarks, clearSaveMessage, resetGeneration]);
 
   const generate = useCallback(() => {
     const snapshot =
@@ -160,8 +176,9 @@ export function useNextVisitQuestionsController<
       setLocalNotices([...reviewNotices]);
       setPhase('reviewing');
       clearSaveMessage();
+      clearMarks();
     },
-    [clearSaveMessage, invalidateSave, resetGeneration],
+    [clearMarks, clearSaveMessage, invalidateSave, resetGeneration],
   );
 
   const cancelReview = useCallback(() => {
@@ -180,9 +197,8 @@ export function useNextVisitQuestionsController<
       draftQuestions,
       setDraftQuestions,
       markDraftEdited,
+      markEdited,
     );
-
-  const isReviewValid = isValidReview(draftQuestions);
 
   return {
     phase,
@@ -196,6 +212,8 @@ export function useNextVisitQuestionsController<
     saveMessage,
     sourceReference,
     isReviewValid,
+    questionProblems,
+    fixBeforeSave,
     hasUnsavedChanges:
       (phase === 'reviewing' || phase === 'saving') && hasUnpersistedReview,
     generate,

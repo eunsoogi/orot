@@ -27,3 +27,20 @@ export function serialized(count: number) {
     citations: sources.map(source => source.reference),
   });
 }
+
+/** The same answer from saved health records instead of outside sources. */
+export function serializedPersonal(count: number) {
+  const value = JSON.parse(serialized(count));
+  for (const [index, source] of value.sources.entries()) {
+    source.reference.sourceKind = 'personal_record';
+    source.records = [
+      {
+        kind: 'health_observation',
+        id: `synthetic-${index}`,
+        revision: 'revision',
+      },
+    ];
+    value.citations[index].sourceKind = 'personal_record';
+  }
+  return JSON.stringify(value);
+}

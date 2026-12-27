@@ -1,17 +1,11 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
-import { compareTimestamps, type HealthObservation } from '@orot/domain';
-import {
-  localQueryTimestampKey,
-  parseRecord,
-  type SqlExecutor,
-} from '@orot/storage';
-import { currentEvidenceCondition } from '../evidenceCandidateScope';
-import { readSelectedEvidenceRows } from '../readSelectedEvidenceRows';
+import type { HealthObservation } from '@orot/domain';
+import { localQueryTimestampKey, type SqlExecutor } from '@orot/storage';
+import { workInTurns } from '../workInTurns';
 import { quantitySensorSourceSql } from './quantitySensorSourceSql';
-import {
-  maximumSelectedStepPackets,
-  readSelectedHealthPatternStepDays,
-} from './healthPatternStepAggregate';
+import { selectedPatternMemberLimit } from './healthPatternMemberLimit';
+import { readSelectedPatternRecords } from './selectedPatternRecords';
+import { readSelectedHealthPatternStepDays } from './healthPatternStepAggregate';
 import { healthContextDays } from './window';
 import {
   HEALTH_PATTERN_PROJECTION,
@@ -56,49 +50,26 @@ export async function readSelectedPatternStepOperand(
     signal.aborted ||
     !sourceKey ||
     !ids.length ||
-    ids.length > maximumSelectedStepPackets ||
+    ids.length > selectedPatternMemberLimit(scope.window) ||
     ids.length !== admitted.size ||
     selected.some(day => day.sensor !== sourceKey)
   )
     return;
-  const { rows } = await readSelectedEvidenceRows(
+  const records = await readSelectedPatternRecords(
     tx,
-    `SELECT r.id,r.effective_at,r.payload_json,${quantitySensorSourceSql} AS source_key FROM health_observations r
-     JOIN json_each(?) member ON member.value=r.id
-     WHERE ${currentEvidenceCondition('health_observation')}
-       AND length(CAST(r.payload_json AS BLOB))<=16384
-     ORDER BY r.id`,
-    [JSON.stringify(ids)],
+    ids,
     signal,
+    (record, row) =>
+      row.source_key === sourceKey &&
+      record.concept.toLowerCase() === 'step_count' &&
+      record.observationKind === 'measurement' &&
+      record.value.kind === 'quantity' &&
+      record.value.unit === 'count' &&
+      Number.isSafeInteger(record.value.amount) &&
+      record.value.amount >= 0,
+    `${quantitySensorSourceSql} AS source_key`,
   );
-  if (signal.aborted || rows.length !== ids.length) return;
-  const records = new Map<string, HealthObservation>();
-  for (const row of rows) {
-    if (
-      typeof row.id !== 'string' ||
-      !admitted.delete(row.id) ||
-      row.source_key !== sourceKey ||
-      typeof row.effective_at !== 'string' ||
-      typeof row.payload_json !== 'string'
-    )
-      return;
-    const record = parseRecord(
-      'health_observation',
-      JSON.parse(row.payload_json),
-    );
-    if (
-      record.id !== row.id ||
-      compareTimestamps(record.effectiveAt, row.effective_at) !== 0 ||
-      record.concept.toLowerCase() !== 'step_count' ||
-      record.observationKind !== 'measurement' ||
-      record.value.kind !== 'quantity' ||
-      record.value.unit !== 'count' ||
-      !Number.isSafeInteger(record.value.amount) ||
-      record.value.amount < 0
-    )
-      return;
-    records.set(record.id, record);
-  }
+  if (!records) return;
   const days: Day[] = [];
   for (const day of selected) {
     const members = day.contributors?.map(id => records.get(id));
@@ -138,26 +109,33 @@ export async function readSelectedPatternStepOperand(
 
 /** Registry callers supply the exact authorized daily contribution alias.
  * No partial/foreign-scope series nor individual raw packet leaves this operand. */
-export function projectSelectedPatternStepOperand(
+export async function projectSelectedPatternStepOperand(
   operand: SelectedStepOperand,
   scope: Scope,
   referenceForDay: (day: Day) => EvidenceReference | undefined,
+  current: () => boolean,
   usePacketEnd = false,
-): HealthPatternSeries | undefined {
+): Promise<HealthPatternSeries | undefined> {
   if (scope !== operand.scope) return;
   const observations: HealthPatternSeries['observations'][number][] = [];
-  for (const day of operand.days) {
-    const reference = referenceForDay(day);
-    if (!reference) return;
-    observations.push({
-      from: day.from,
-      through: usePacketEnd ? day.latestPacketEnd : day.through,
-      value: day.count,
-      count: day.ids.length,
-      sourceKey: operand.sourceKey,
-      references: [reference],
-    });
-  }
+  const complete = await workInTurns(
+    operand.days,
+    current,
+    day => {
+      const reference = referenceForDay(day);
+      if (!reference) return false;
+      observations.push({
+        from: day.from,
+        through: usePacketEnd ? day.latestPacketEnd : day.through,
+        value: day.count,
+        count: day.ids.length,
+        sourceKey: operand.sourceKey,
+        references: [reference],
+      });
+    },
+    day => day.ids.length,
+  );
+  if (!complete) return;
   return {
     scope,
     metric: 'steps',

@@ -21,27 +21,35 @@ const setStorage = (
   mockOpenStorage = storage;
 };
 
-test('enabled on-device Visit link terminal saves without modal and reopens', async () => {
-  const r = await runVisitLinkWorkflow(setStorage, { enabled: true });
-  try {
-    expect(r.confirmHistorySave).not.toHaveBeenCalled();
-    expect(r.generate).toHaveBeenCalledTimes(1);
-    expect(r.outcome).toMatchObject({ status: 'result' });
-    expect(r.mutation.memorySaved()).toBe('generated-report');
-    expect(await r.storage.listSavedGeneratedReportReferences()).toEqual([
-      expect.objectContaining({ artifactId, reportKind: 'visit_questions' }),
-    ]);
-    expect(
-      await r.storage.readSavedVisitQuestionReference(artifactId, () => true),
-    ).toEqual([expect.objectContaining({ id: 'generated', questionText })]);
-    expect(await createManualHistoryRepository(r.database).list()).toEqual([]);
-  } finally {
-    r.base.close();
-  }
-});
+test.each([true, false])(
+  'enabled Visit link terminal saves and reopens (remote %s)',
+  async remote => {
+    const r = await runVisitLinkWorkflow(setStorage, { enabled: true, remote });
+    try {
+      expect(r.confirmHistorySave).not.toHaveBeenCalled();
+      expect(r.generate).toHaveBeenCalledTimes(1);
+      expect(r.outcome).toMatchObject({ status: 'result' });
+      expect(r.mutation.memorySaved()).toBe('generated-report');
+      expect(await r.storage.listSavedGeneratedReportReferences()).toEqual([
+        expect.objectContaining({ artifactId, reportKind: 'visit_questions' }),
+      ]);
+      expect(
+        await r.storage.readSavedVisitQuestionReference(artifactId, () => true),
+      ).toEqual([expect.objectContaining({ id: 'generated', questionText })]);
+      expect(await createManualHistoryRepository(r.database).list()).toEqual(
+        [],
+      );
+    } finally {
+      r.base.close();
+    }
+  },
+);
 
-test('disabled permission and remote model do not advertise or commit Visit link', async () => {
-  for (const options of [{ enabled: false }, { enabled: true, remote: true }]) {
+test('disabled permissions do not advertise or commit Visit link', async () => {
+  for (const options of [
+    { enabled: false },
+    { enabled: false, remote: true },
+  ]) {
     const r = await runVisitLinkWorkflow(setStorage, options);
     try {
       expect(r.actions.some(a => a.id === visitLinkToolId)).toBe(false);

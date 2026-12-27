@@ -14,7 +14,7 @@ pnpm format:check
 
 ## 제품 코드와 테스트 중복 검사
 
-`Code Quality`의 `duplication / Duplication report`는 제품 코드와 테스트의 새 복사를 차단합니다. PR에서는 대상 브랜치의 기준 커밋, `main` push에서는 push 직전 커밋과 비교합니다. 수동 실행과 첫 push에서는 전체를 검사합니다.
+`Code Quality`의 `duplication / Duplication report`는 제품 코드와 테스트의 새 복사를 차단합니다. PR에서는 대상 브랜치의 기준 커밋, `main` push에서는 push 직전 커밋과 비교합니다. 수동 실행, 일일 실행과 첫 push에서는 전체를 검사합니다.
 
 | 두 파일의 조합                                | 양쪽 각각의 최소 줄 수 | 최소 토큰 수 |
 | --------------------------------------------- | ---------------------: | -----------: |
@@ -49,7 +49,7 @@ node scripts/ci/check-duplication.mjs --all
 
 SwiftFormat, ShellCheck, shfmt, actionlint와 clang-format은 공식 릴리스 아카이브의 SHA-256을 `scripts/quality/tool-versions.json`에 고정합니다. Prettier, ESLint와 플러그인은 `pnpm-lock.yaml`, RuboCop은 `scripts/quality/Gemfile.lock`으로 고정합니다. 품질 도구 설치는 Linux x64와 macOS ARM64 자산을 지원하며, 각 아카이브는 설치 전에 고정 SHA-256과 버전을 검사합니다. LLVM clang-format 아카이브는 전체 SDK 대신 실행 파일과 Linux 실행에 필요한 공유 라이브러리만 추출합니다. Linux CI는 핀 버전과 아카이브 해시로 도구 캐시를 재사용합니다.
 
-현재 고정된 actionlint는 GitHub Actions의 `concurrency.queue` 키를 아직 인식하지 못합니다. `scripts/quality/lint.mjs`는 해당 키를 사용하는 두 E2E workflow에서만 그 진단을 억제하고, 모든 workflow에 나머지 actionlint 검사를 계속 적용합니다.
+현재 고정된 actionlint는 GitHub Actions의 `concurrency.queue`와 `steps[*].background` 키를 아직 인식하지 못합니다. `scripts/quality/lint.mjs`는 각 키를 사용하는 workflow에서만 그 키의 진단 하나를 억제하고, 모든 workflow에 나머지 actionlint 검사를 계속 적용합니다.
 
 ## 플랫폼별 검사
 
@@ -75,25 +75,45 @@ pnpm format:check
 
 CI 명령 래퍼가 생성하는 `artifacts/quality/*.log`만 로그 산출물로 분류합니다. 같은 경로 아래의 다른 확장자는 파일 형식에 따라 검사되거나 미지원 파일로 실패합니다.
 
-Code Quality (code-quality.yml), Unit Test (unit-test.yml), Policy Check (policy-check.yml) workflow는 pull request의 opened, synchronize, reopened 이벤트와 main push, 수동 dispatch에서 실행됩니다. E2E Test (e2e-test.yml)는 schedule과 workflow_dispatch에서만 실행됩니다. main에서 complete Full selection이 확인될 때만 전체 Mac 검증 graph를 시작하며 pull request와 main push는 E2E를 시작하지 않습니다. Code Quality는 중복 검사에 재사용 워크플로를 호출하고, E2E는 재사용 iOS 워크플로를 호출합니다. 필수 check 이름은 release readiness 목록과 인증된 branch protection에서 확인합니다. Code Quality는 Maintained file inventory, 열 개의 Lint surface check, Source LOC policy, Format check, `duplication / Duplication report`를 각각 실행합니다. 각 lint leaf는 전체 inventory를 확인한 뒤 선택된 표면만 검사하며, 현재 파일이 없는 표면도 안정된 no-op check 이름을 유지합니다. Source LOC는 pull request에서 target base, main push에서 event before SHA와 비교하며 수동 dispatch에서는 전체 추적 파일을 검사합니다.
+Code Quality (code-quality.yml), Unit Test (unit-test.yml), Policy Check (policy-check.yml) workflow는 pull request의 opened, synchronize, reopened 이벤트와 main push, 수동 dispatch에서 실행됩니다. Code Quality와 Policy Check는 매일 17:30 UTC에도 전체 범위로 실행됩니다. E2E Test (e2e-test.yml)는 schedule과 workflow_dispatch에서만 실행됩니다. main에서 complete Full selection이 확인될 때만 전체 Mac 검증 graph를 시작하며 pull request와 main push는 E2E를 시작하지 않습니다. Code Quality는 중복 검사에 재사용 워크플로를 호출하고, E2E는 재사용 iOS 워크플로를 호출합니다. 필수 check 이름은 release readiness 목록과 인증된 branch protection에서 확인합니다. Code Quality는 Maintained file inventory, 열 개의 Lint surface check, Source LOC policy, Format check, `duplication / Duplication report`를 각각 실행합니다. 각 lint leaf는 전체 inventory를 확인한 뒤 선택된 표면만 검사하고, 일부는 [변경된 파일만](#변경-범위-선택) 검사합니다. 현재 파일이 없는 표면도 안정된 no-op check 이름을 유지합니다. Source LOC는 pull request에서 target base, main push에서 event before SHA와 비교하며 수동 dispatch와 일일 실행에서는 전체 추적 파일을 검사합니다.
 
-`Unit Test`는 `TypeScript typecheck`와 `Unit and component tests`를 실행하고, `Policy Check`는 CI·release·quality 정책 테스트를 실행합니다. `iOS Compile` (ios-compile.yml)도 같은 이벤트에서 실행되며 `OrotMobile` app target의 모든 Swift·Objective-C 소스를 고정된 Xcode와 iOS SDK로 컴파일합니다(Release, `generic/platform=iOS`, 서명·Simulator·테스트·JavaScript bundle·모델 payload 없음). Mac runner는 재사용 근거가 없는 main push, 수동 dispatch, 비교를 완료할 수 없는 경우, 그리고 pull request가 아래 iOS 빌드 입력을 수정·삭제·이름 변경할 때만 할당합니다. 이름 변경은 이전 경로와 새 경로를 모두 확인합니다. 선택 규칙은 [ios-compile-selection.mjs](../scripts/ci/ios-compile-selection.mjs)와 [ios-compile-inputs.mjs](../scripts/ci/ios-compile-inputs.mjs)에 있습니다. 그 밖의 pull request는 Ubuntu에서 같은 `iOS app compile` 이름을 통과로 보고합니다. 선택이 완료되지 않았거나 선택된 compile이 cancel·timeout·미할당으로 끝나면 `iOS app compile`은 실패하고, 다시 실행해 compile이 성공할 때까지 통과하지 않습니다. 설치할 의존성과 포매터·린터는 기존 lockfile 및 도구 버전 해시로 검증합니다. 각 leaf는 실패 로그와 실행 결과를 별도 artifact로 보관합니다.
+`Unit Test`는 `TypeScript typecheck`와 `Unit and component tests`를 실행하고, `Policy Check`는 CI·release·quality 정책 테스트를 실행합니다. `iOS Compile` (ios-compile.yml)도 같은 이벤트에서 실행되며 `OrotMobile` app target의 모든 Swift·Objective-C 소스를 고정된 Xcode와 iOS SDK로 컴파일합니다(Release, `generic/platform=iOS`, 서명·Simulator·테스트·JavaScript bundle·모델 payload 없음). Mac runner는 재사용 근거가 없는 main push, 수동 dispatch, 비교를 완료할 수 없는 경우, 그리고 pull request가 아래 iOS 빌드 입력을 수정·삭제·이름 변경했고 아래 재사용 근거가 없을 때만 할당합니다. 이름 변경은 이전 경로와 새 경로를 모두 확인합니다. 선택 규칙은 [ios-compile-selection.mjs](../scripts/ci/ios-compile-selection.mjs)와 [ios-compile-inputs.mjs](../scripts/ci/ios-compile-inputs.mjs)에 있습니다. 그 밖의 pull request는 Ubuntu에서 같은 `iOS app compile` 이름을 통과로 보고합니다. 선택이 완료되지 않았거나 선택된 compile이 cancel·timeout·미할당으로 끝나면 `iOS app compile`은 실패하고, 다시 실행해 compile이 성공할 때까지 통과하지 않습니다. 설치할 의존성과 포매터·린터는 기존 lockfile 및 도구 버전 해시로 검증합니다. 각 leaf는 실패 로그와 실행 결과를 별도 artifact로 보관합니다.
 
 main push의 첫 시도에서는 저장소 변수 `IOS_COMPILE_REUSE`가 꺼져 있지 않은 한 Ubuntu에서 실제 iOS 컴파일 입력과 고정 도구·빌드 설정(`27B52-24B8118-arm64`, Release, `generic/platform=iOS`, 서명 없음)의 버전 지문을 계산해 이전 성공을 재사용합니다. 재사용을 즉시 끄려면 저장소 변수 `IOS_COMPILE_REUSE`를 `false`(또는 `0`, `off`, `disabled`)로 설정하고, 일회성 강제 빌드는 `workflow_dispatch`로 실행하세요. 알 수 없거나 일치하지 않는 변수 값은 안전하게 실빌드로 전환됩니다. 최근 24시간 안에 같은 `main` 선행 계보에서 최대 50개 커밋까지 확인하며, `push` 또는 `workflow_dispatch`의 실제 Mac 컴파일(`Compile OrotMobile for iOS`) 성공과 필수 단계·`iOS app compile` 통과를 재조회해 건너뛴 실행의 연쇄 재사용·포크·실패를 배제합니다. 비교나 조회가 실패하거나 실패한 선행 실행이 있으면 Mac을 할당합니다. 릴리스 후보는 재사용으로 건너뛴 결과를 인정하지 않고 해당 커밋의 실제 `Compile OrotMobile for iOS` 성공을 요구합니다.
+
+같은 pull request 안에서도 컴파일 입력이 정확히 같으면 Mac을 다시 요청하지 않습니다([ios-compile-pull-request.mjs](../scripts/ci/ios-compile-pull-request.mjs)).
+
+- **비교 대상**은 head가 아니라 GitHub가 체크아웃한 병합 커밋의 지문입니다. Mac을 요청하기 전에 선택 작업이 pull request 번호와 지문을 단계 이름으로 남기고, Mac 작업은 컴파일한 체크아웃의 지문을 다시 계산해 두 값이 같을 때만 증거 단계를 남깁니다. 이 단계가 없는 컴파일은 증거가 아닙니다.
+- **이미 끝난 컴파일**은 최근 24시간 안에 같은 pull request가 같은 입력으로 요청한 가장 최근 컴파일이 실제 Mac에서 성공했을 때만 인정합니다. 더 최근의 실패나 취소를 건너뛰어 오래된 성공을 찾지 않습니다.
+- **대기·실행 중인 컴파일**은 취소하지 않습니다. 새 커밋의 선택 작업이 그 Mac 작업이 끝날 때까지 최대 120분 기다렸다가 성공을 확인한 뒤 통과합니다. 실패·취소·시간 초과·Mac 미배정이면 새 커밋이 직접 컴파일합니다. 기다리는 동안 Ubuntu runner 하나를 사용합니다.
+- **입력이 다른 push**는 선택이 끝난 뒤 이전 컴파일을 취소합니다. Mac이 필요 없는 push도 끝나지 않은 이전 실행이 있으면 같은 방법으로 취소합니다.
+- **항상 컴파일하는 경우**는 포크, 다른 pull request나 workflow의 증거, 없거나 만료되거나 형식이 틀린 증거, 조회 실패, 불완전한 변경 비교, 실행의 재시도입니다. 재사용한 결과는 다음 재사용의 증거가 되지 않습니다.
+- **기록**: 인정한 커밋·실행·시도 번호는 선택 작업 로그, 실행 요약, `iOS app compile` 로그의 `accepted_compile`에 남습니다.
+- **끄기**: main과 같은 저장소 변수 `IOS_COMPILE_REUSE`를 `false`로 설정하면 pull request도 항상 직접 컴파일합니다. 한 커밋만 다시 컴파일하려면 그 실행의 모든 작업을 재실행합니다.
+
+GitHub가 Mac을 배정하지 못해 한 단계도 시작하지 않은 `Compile OrotMobile for iOS`와 `Swift host regressions` 작업은 [rerun-unassigned-mac-jobs.yml](../.github/workflows/rerun-unassigned-mac-jobs.yml)이 다시 요청합니다.
+
+- **횟수**는 첫 시도와 직접 한 재실행을 합쳐 최대 네 번입니다. 네 번째에도 배정되지 않으면 검사는 실패로 남고, 그 뒤에는 직접 재실행합니다. 근거는 [측정 기록](ci-performance.md#jobs-that-got-no-hosted-mac-4709)에 있습니다.
+- **대상**은 GitHub의 미배정 표시가 있는 작업 하나와 그 결과를 기다리는 작업입니다. 실패·시간 초과·취소된 작업과 이미 통과한 작업은 다시 실행하지 않습니다.
+- **제외**하는 실행은 포크, 수동 실행, 새 커밋이나 더 새로운 실행이 있는 pull request, 닫힌 pull request입니다. 오래된 실행을 다시 시작하면 새 커밋의 검사가 취소되기 때문입니다.
+- **E2E Test**는 산출물 이름에 시도 번호가 들어가 일부 작업만 다시 실행할 수 없으므로 대상이 아닙니다.
+- **권한**은 이 workflow의 작업 하나에만 `actions: write`를 주며, 기본 브랜치의 코드만 실행합니다.
 
 `iOS app compile`의 빌드 입력과 근거는 다음과 같습니다.
 
 | 입력                                                                                                                                                                                                                                  | 근거                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/mobile/ios/**`                                                                                                                                                                                                                  | app target 소스, Xcode project, `Podfile`, `Podfile.lock`, `.xcode.env`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------- | --------------------------------------------------------------- |
+| `apps/mobile/ios/**`                                                                                                                                                                                                                  | app target 소스, Xcode project, 헤더, 리소스, `Podfile`, `Podfile.lock`, `.xcode.env`. `project.pbxproj`가 테스트 타깃 하나(`OrotUITests` 또는 `OrotIntegrationTests`)만 컴파일한다고 증명하는 Swift·Objective-C 소스만 제외합니다. 두 타깃이 함께 쓰는 `OrotTestSupport`, 프로젝트에 없는 파일, 폴더 참조, 앱 코드가 `#include`하는 소스는 입력입니다. project나 `OrotMobile` scheme을 읽지 못하면 아무것도 제외하지 않습니다                                                                                 |
 | 위치와 관계없는 `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `Podfile`, `Podfile.lock`, `Package.swift`, `Package.resolved`, `Gemfile`, `Gemfile.lock`, `*.podspec`, `.npmrc`, `.nvmrc`, `.node-version`, `.ruby-version` | pnpm 설치, workspace 패키지(`packages/*/package.json` 포함), CocoaPods·SwiftPM 해석과 도구 버전을 바꿉니다                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 위치와 관계없는 `react-native.config.{js,cjs,mjs,ts}`, `.pnpmfile.*`, `app.config.*`, `expo-module.config.json`, `Podfile.properties.json`                                                                                            | React Native CLI와 Podfile의 `use_native_modules!` autolinking, pnpm install hook, Expo식 module autolinking이 읽는 설정입니다. 앱, 저장소 루트, workspace 패키지 어디에 있어도 포함합니다                                                                                                                                                                                                                                                                                                                     |
 | `apps/mobile/` 최상위의 그 밖의 파일                                                                                                                                                                                                  | `App.tsx`, `index.js`, `jest.config.js`, `tsconfig.json`, `.eslintrc.js`, `.prettierrc.js`, `.gitignore`, `.watchmanconfig`는 Jest·ESLint·Prettier·TypeScript·생략된 Metro bundle만 읽으므로 제외합니다. `babel.config.js`, `metro.config.js`와 새 최상위 파일처럼 판단이 확실하지 않은 파일은 Mac을 할당합니다                                                                                                                                                                                                |
 | `vendor/**`                                                                                                                                                                                                                           | patch와 vendored ONNX Runtime Swift package                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Xcode project의 `XCLocalSwiftPackageReference`가 연결한 `Sources/**`(예: `packages/provider-openai/Sources/**`)                                                                                                                       | 앱 target이 링크하는 로컬 Swift package의 실제 소스와 리소스. 패키지 JS 소스와 Swift 테스트 폴더는 제외합니다                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `scripts/ci/**`, `scripts/nutrition-reference/**`, `.github/actions/**`, `.github/workflows/ios-compile.yml`, `apps/mobile/app.json`                                                                                                  | Pods 준비, compile 명령, app script phase 실행 코드                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `scripts/ci/**`, `.github/actions/**`, `scripts/nutrition-reference/**`, `.github/workflows/ios-compile.yml`, `apps/mobile/app.json` | Pods 준비, compile 명령, app script phase 실행 코드. `scripts/ci/`에서는 [mac-check-exclusions.mjs](../scripts/ci/mac-check-exclusions.mjs)에 적은 `tests/`, `reviewed-model-location-checks.mjs`, `reviewed-screen-observers.mjs`, `mobile-direct-reader-inventory.mjs`만 제외합니다. 새 파일과 판단하지 않은 파일은 항상 입력입니다. `mac-check-exclusions.test.mjs`는 Mac 검사 도구나 `scripts/ci/`의 다른 도구에 제외한 파일의 이름이나 폴더가 새로 나타나면 실패합니다. 제외를 추가할 때는 같은 변경에서 쓰지 않는다는 근거와 이 시험을 함께 추가합니다. 이름도 폴더도 글에 드러나지 않는 참조는 이 시험이 찾지 못합니다 |
 | app target script phase의 `inputPaths`와 그 script가 실행하는 module의 import closure                                                                                                                                                 | Xcode project에서 읽어 계산합니다. shell script가 지정한 Node script, 실행되는 module이 import하는 module을 깊이 제한 없이 따라갑니다. Node가 직접 import하는 TypeScript(예: `apps/mobile/src/nutritionReference/foodSearchName.ts`와 그 하위 import)도 실행 module로 봅니다. script가 경로로 지정해 읽는 파일은 입력으로 넣고, 설명자 검사처럼 sandbox에서 명시한 require만 허용하는 데이터용 TypeScript는 그 파일만 넣습니다. 삭제나 이름 변경으로 없어진 import 대상도 importer가 쓴 경로로 입력에 남습니다 |
 | `codegenConfig.jsSrcsDir`의 `Native*`·`*NativeComponent` spec                                                                                                                                                                         | `pod install` 중 React Native Codegen이 Objective-C++로 변환합니다                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+main push와 pull request의 지문도 같은 입력 정의를 사용하므로 판정이 어긋나지 않습니다. 입력 정의를 바꾸면 `FINGERPRINT_VERSION`을 올립니다.
 
 app의 다른 TypeScript, 테스트, 문서는 native 컴파일 결과를 바꾸지 않으므로 Mac을 할당하지 않습니다. JavaScript bundle은 이 검사에서 만들지 않습니다.
 
@@ -103,8 +123,56 @@ app의 다른 TypeScript, 테스트, 문서는 native 컴파일 결과를 바꾸
 
 Release readiness의 정확한 check 이름은 `scripts/release/ci-required-jobs.mjs`의 `REQUIRED_CI_JOBS` 목록에 고정합니다. 품질 14개, `TypeScript typecheck`, `Unit and component tests`, `CI, release, and quality gate tests`, `iOS app compile`을 합쳐 총 18개입니다. 야간 E2E의 `Validate /` 상태는 이 목록과 PR 보호 check에 포함되지 않습니다. 이 목록은 저장소 보호 설정이 이미 변경됐다는 증거가 아닙니다. 머지 직전에 hosted CI의 실제 검사 이름과 인증된 보호 설정을 대조합니다. 기존 17개 검사와 GitHub Actions 앱 연결, 최신 브랜치 요구 설정을 유지한 채 같은 변경 창에서 `duplication / Duplication report`를 추가하고 18개를 다시 확인합니다.
 
+## 변경 범위 선택
+
+pull request의 `Format check`, `Lint / JavaScript`, `Lint / TypeScript`, `Lint / Swift`, `Lint / Objective-C`와 정책 테스트는 결과가 전체 실행과 같다고 확인할 수 있을 때만 변경의 영향을 받는 범위로 줄입니다. 판정은 [check-scope.mjs](../scripts/ci/check-scope.mjs)가 하며 작업 요약에 검사별 범위와 이유를 남깁니다.
+
+### 비교 결과 공유
+
+`Code Quality`, `Unit Test`, `Policy Check`, `iOS Compile`은 이벤트, 기준 커밋, head 커밋이 같으면 하나의 변경 경로 기록을 공유합니다. 먼저 계산한 작업이 [change-record](../.github/actions/change-record/action.yml)로 기록을 올리고 나머지는 이를 읽습니다. 동시에 시작해 기록이 아직 없으면 직접 계산합니다. 새 커밋, rebase와 기준 변경은 다른 기록을 사용합니다. 기록이 없거나 손상되거나 다른 비교의 것이면 다시 계산하고, 계산할 수 없는 작업은 전체를 검사합니다. 줄 수와 중복 검사는 파일 내용과 복사본까지 비교하므로 각자의 diff를 유지합니다.
+
+### 전체를 실행하는 조건
+
+- main push, 일일 실행, 수동 dispatch
+- 기준 브랜치가 기본 브랜치가 아닌 stacked pull request
+- 비교 실패, 잘린 diff, 변경 경로가 없는 비교
+- `apps/`, `packages/`, `docs/`, 최상위 Markdown 밖의 변경. CI·품질 스크립트, workflow, 도구 버전과 최상위 설정이 여기에 속합니다.
+- 위 디렉터리 안에서도 `package.json`, 잠금 파일, `tsconfig*`, `jest.config*`, 점으로 시작하는 설정, 로컬 ESLint 규칙, 정책 테스트 입력 목록의 변경
+- main에서 해당 검사의 최신 결과가 실패·취소이거나, 최신 통과 뒤의 실행을 모두 확인하지 못한 경우
+
+main에서 실패가 나오면 그 검사만 이후 모든 pull request에서 전체 실행으로 돌아갑니다. 실패한 커밋을 포함한 main 커밋이 통과해야 다시 줄입니다. 검사를 건너뛴 실행은 통과로 세지 않습니다.
+
+[main-run-history.mjs](../scripts/ci/main-run-history.mjs)는 main의 최근 실행 100건을 한 번에 조회하고, 최신 실행부터 검사마다 결과가 나올 때까지 작업 기록을 읽습니다. 통과보다 늦게 끝난 이전 실행, 끝나지 않은 실행과 통과한 커밋에 들어 있지 않은 커밋의 실행도 읽습니다. 한 번의 판정에서 최대 40건을 읽으며, 그 안에 확인하지 못한 검사는 전체 실행합니다. 목록이 잘리거나 순서가 어긋나거나 조회가 실패해도 같습니다. 이때 작업 요약의 이유는 `recovery-check-unavailable`과 원인을 함께 표시합니다. `Swift host regressions`의 복귀 판정도 같은 규칙을 쓰며, 세 workflow의 실행을 한 목록으로 합쳐 읽습니다. 이 판정에는 API 요청이 최대 43회 필요합니다.
+
+알려진 한계가 하나 있습니다. workflow마다 최신 100건보다 오래된 main 실행을 다시 실행하면 그 결과는 목록에 나타나지 않으므로, 그 재실행이 실패해도 판정에 반영되지 않습니다.
+
+모든 검사를 즉시 되돌리려면 저장소 변수 `OROT_FULL_QUALITY_CHECKS`를 `true`로 설정합니다. 비어 있거나 `false`인 값만 범위 선택을 허용합니다.
+
+### 줄이지 않는 검사
+
+| 검사                                                             | 이유                                                            |
+| ---------------------------------------------------------------- | --------------------------------------------------------------- |
+| Maintained file inventory, Source LOC policy, Duplication report | 저장소 전체의 분류, 줄 수와 중복을 보장합니다.                  |
+| Lint / Shell                                                     | ShellCheck가 함께 지정된 `source` 대상까지 읽습니다.            |
+| Lint / YAML                                                      | actionlint가 호출된 workflow와 로컬 action의 입력을 대조합니다. |
+| Lint / Ruby, JSON, XML, Properties                               | 파일이 적어 작업 시간이 대부분 도구 준비에 쓰입니다.            |
+
+ESLint는 파일마다 독립적인 규칙만 사용합니다. import, 타입이나 다른 파일을 읽는 규칙을 추가하려면 영향받는 의존 파일까지 범위를 넓히거나 해당 표면을 전체 실행으로 되돌려야 합니다. [affected.test.mjs](../scripts/quality/tests/affected.test.mjs)는 검토하지 않은 플러그인과 타입 기반 규칙을 거부합니다.
+
+### 정책 테스트 입력
+
+[정책 테스트 입력 목록](policy-test-inputs.md)은 각 테스트가 읽는 파일과 디렉터리를 정합니다. 목록에 없는 테스트와 `always`로 표시한 테스트는 항상 실행합니다. 경로를 적은 테스트는 그 파일이 바뀌거나, 적힌 디렉터리에서 파일이 추가·삭제·이름 변경될 때 실행합니다.
+
+`Policy test input audit`는 Linux의 시스템 호출을 추적해 테스트와 하위 프로그램이 실제로 읽은 경로를 목록과 비교합니다. 찾지 못한 경로도 입력으로 봅니다. `scripts/`나 목록이 바뀐 실행과 일일 실행에서 동작하며 필수 검사는 아닙니다. main에서 실패하면 정책 테스트가 전체 실행으로 돌아갑니다. 실패하면 `ci-policy-inputs-<run_id>-<run_attempt>` 산출물의 `observed-rows.md`에서 해당 행을 확인해 목록을 고칩니다.
+
+로컬에서는 전체 정책 테스트를 다음과 같이 실행합니다.
+
+```sh
+node scripts/ci/run-policy-tests.mjs
+```
+
 ## CI workflow 경계
 
-Code Quality, Unit Test, Policy Check, iOS Compile workflow는 workflow-level path filter 없이 필수 check를 만듭니다. 중복 검사는 매번 실행하고, 나머지는 각 workflow의 changed-path selector가 적용할 작업을 선택합니다. 정확한 경로 판정과 실패 시 선택 범위는 selector와 각 workflow 구현을 따릅니다. Markdown은 코드 formatting과 lint inventory에 포함되지 않지만, 문서 변경에도 CI·quality 정책을 확인하는 policy check는 실행됩니다.
+Code Quality, Unit Test, Policy Check, iOS Compile workflow는 workflow-level path filter 없이 필수 check를 만듭니다. 중복 검사는 매번 실행하고, 나머지는 각 workflow의 changed-path selector가 적용할 작업을 선택합니다. 정확한 경로 판정과 실패 시 선택 범위는 selector와 각 workflow 구현을 따릅니다. Markdown은 코드 formatting과 lint inventory에 포함되지 않지만, 문서 변경에도 policy check는 항상 실행하는 테스트와 해당 문서를 읽는 테스트를 실행합니다.
 
 E2E Test workflow는 schedule 또는 workflow_dispatch로 실행되며 pull request와 main push에서는 시작하지 않습니다. main에서 complete Full 선택이 확인될 때만 Mac 검증 graph를 시작합니다. E2E의 Validate 상태와 artifact는 해당 workflow에서 선택해 실행한 내용을 나타내며 필수 PR check나 별도 release gate를 대신하지 않습니다. 정확한 inventory, cohort 선택, 결과 판정은 위의 구현 링크와 [TEST.md](../TEST.md)를 따릅니다.

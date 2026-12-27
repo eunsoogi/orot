@@ -44,13 +44,15 @@ export function withNextAppointmentView(
       if (request.input.view !== view) return base.search(request);
       if (!parseInput(request.input))
         throw new Error('The local evidence query is invalid.');
-      const current = () =>
+      // The source binds to the turn, not to the model run: saving the answer
+      // reads it again after the graph has finished and aborted the run's signal.
+      const ownerCurrent = () =>
         !owner.signal.aborted &&
-        !request.signal.aborted &&
         owner.operationRunId === request.operationRunId &&
         modelCurrent() &&
         (displayed === undefined || displayed?.current() === true) &&
         source.current();
+      const current = () => ownerCurrent() && !request.signal.aborted;
       const batch = (
         items: EvidenceBatch['items'],
         gaps: string[],
@@ -81,9 +83,9 @@ export function withNextAppointmentView(
         registry,
         repository: source,
         displayed,
-        signal: request.signal,
+        signal: owner.signal,
         owner: {
-          current,
+          current: ownerCurrent,
           protectedDataAvailable: protection,
         },
       });

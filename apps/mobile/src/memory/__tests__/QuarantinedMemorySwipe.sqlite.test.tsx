@@ -25,7 +25,7 @@ jest.mock('@orot/agent-memory', () => ({
 }));
 beforeEach(resetHistoricalProtectionMock);
 
-test('confirmed common deletion retires the visible quarantined projection but keeps archived data untouched', async () => {
+test('confirmed common deletion retires the visible quarantined projection and erases its text', async () => {
   jest.replaceProperty(Platform, 'OS', 'android');
   const f = await historicalMemoryFixture(true);
   let view: Awaited<ReturnType<typeof render>> | undefined;
@@ -74,14 +74,19 @@ test('confirmed common deletion retires the visible quarantined projection but k
     );
     expect(await load()).toEqual([]);
     expect(await readHistoricalSavedMemory(f.id)).toBeNull();
-    expect(
-      (
-        await f.db.execute(
-          'SELECT record_json FROM agent_memory_records WHERE id=?',
-          [f.id],
-        )
-      ).rows,
-    ).toEqual([{ record_json: f.raw }]);
+    // Only a mark without content stays, so that the memory cannot come back.
+    const [stored] = (
+      await f.db.execute(
+        'SELECT record_json FROM agent_memory_records WHERE id=?',
+        [f.id],
+      )
+    ).rows;
+    expect(JSON.parse(String(stored?.record_json))).toMatchObject({
+      id: f.id,
+      text: '',
+      vector: [],
+    });
+    expect(stored?.record_json).not.toContain(f.retained.text);
     expect(
       (
         await f.db.execute(

@@ -1,3 +1,4 @@
+import { scheduleStatementMemory } from '../../memory/scheduleStatementMemory';
 import type { OrdinaryConversationMemoryPort } from '../../ragConversation/ordinaryConversationMemoryTask';
 import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
 
@@ -14,6 +15,15 @@ export const appOrdinaryConversationMemory: OrdinaryConversationMemoryPort = {
       ? owner.authoredRoutineMemoryDeviceOwner.captureAdmission()
       : owner.captureOrdinaryConversationMemoryAdmission();
   },
-  save: (capture, source, current) =>
-    saveOrdinaryConversationMemoryNote(capture, source, true, current),
+  async save(capture, source, current) {
+    const saved = await saveOrdinaryConversationMemoryNote(
+      capture,
+      source,
+      true,
+      current,
+    );
+    // The note is written after the answer, whose own indexing run is over.
+    if (saved) scheduleStatementMemory(capture.database);
+    return saved;
+  },
 };

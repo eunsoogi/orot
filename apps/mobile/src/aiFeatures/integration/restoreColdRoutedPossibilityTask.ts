@@ -2,10 +2,10 @@ import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import type { JsonValue } from '@orot/model-runtime';
 import { withCanonicalHealthPromptWitness } from '../../providers/canonicalHealthPromptWitness';
 import {
-  withRoutedPossibilityAnalysisTask,
   routedPossibilityTaskVersion,
   usesStagedRoutedPossibility,
 } from '../../ragConversation/compactRoutedPossibilityPrompt';
+import { withRoutedPossibilityReportTask } from '../../ragConversation/routedPossibilityReportTask';
 import type { GroundedRagAnswer } from '../../ragConversation/task';
 import {
   routedPossibilityBudget,
@@ -29,7 +29,7 @@ export function restoreColdRoutedPossibilityTask(
     ? coldStagedHealthPromptWitness(registry)
     : undefined;
   const budgeted = routedPossibilityBudget(options, context, selected);
-  const task = withRoutedPossibilityAnalysisTask(
+  const task = withRoutedPossibilityReportTask(
     budgeted.task,
     { context },
     budgeted.execution.budget,

@@ -88,6 +88,10 @@ async function verify(
   const revision = fingerprint(original);
   if (
     shown?.archivedSummaryRevision !== revision ||
+    // An unverified period, unknown inputs or a pending symptom deletion; the
+    // marker is excluded above.
+    (shown.analysis.savedSummary?.status === 'saved' &&
+      shown.analysis.savedSummary.sourceChanged) ||
     (expected?.revision && expected.revision !== revision)
   )
     return;

@@ -203,7 +203,10 @@ test.each(['cold', 'warm', 'retired', 'lease refresh'])(
 
       expect(selectTab).toHaveBeenCalledWith('conversation');
       expect(selectTab).toHaveBeenCalledTimes(opens);
-      expect(controller.getSnapshot().routes).toEqual([root]);
+      expect(controller.getSnapshot().routes).toEqual([
+        root,
+        expect.objectContaining({ name: 'conversation-follow-up' }),
+      ]);
       expect(store.getSnapshot().activeId).toBe(owner);
       expect(store.getSnapshot().sessions.map(session => session.id)).toEqual(
         sessionIds,

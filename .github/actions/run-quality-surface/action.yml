@@ -8,6 +8,10 @@ inputs:
   surface:
     description: Configured quality surface and artifact slug.
     required: false
+  scope:
+    description: Comma-delimited checks that may use affected files instead of the complete scope.
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -17,19 +21,22 @@ runs:
       with:
         pnpm_version: ${{ env.EXPECTED_PNPM_VERSION }}
         ruby_version: ${{ env.EXPECTED_RUBY_VERSION }}
-    # Format and lint share pinned setup, but only lint needs the language inventory.
-    - name: Record maintained code inventory
+    - name: Restore the shared comparison
+      if: ${{ contains(inputs.scope, format(',{0},', inputs.mode == 'format' && 'format' || inputs.surface)) }}
+      uses: ./.github/actions/change-record
+    # The required inventory job records every path. Each command below validates it again.
+    - name: Lint configured surface
       if: ${{ inputs.mode == 'lint' }}
       shell: bash
-      run: scripts/ci/run-command.sh quality-inventory artifacts/quality/quality-inventory.log -- pnpm quality:inventory
-    - name: Lint complete configured surface
-      if: ${{ inputs.mode == 'lint' }}
-      shell: bash
-      run: scripts/ci/run-command.sh lint-${{ inputs.surface }} artifacts/quality/lint-${{ inputs.surface }}.log -- pnpm lint -- --platform linux --surface "${{ inputs.surface }}"
-    - name: Check complete maintained-file formatting
+      env:
+        AFFECTED: ${{ contains(inputs.scope, format(',{0},', inputs.surface)) && '--affected' || '' }}
+      run: scripts/ci/run-command.sh lint-${{ inputs.surface }} artifacts/quality/lint-${{ inputs.surface }}.log -- pnpm lint -- --platform linux --surface "${{ inputs.surface }}" ${AFFECTED:+"$AFFECTED"}
+    - name: Check maintained-file formatting
       if: ${{ inputs.mode == 'format' }}
       shell: bash
-      run: scripts/ci/run-command.sh format artifacts/quality/format.log -- pnpm format:check -- --platform linux
+      env:
+        AFFECTED: ${{ contains(inputs.scope, ',format,') && '--affected' || '' }}
+      run: scripts/ci/run-command.sh format artifacts/quality/format.log -- pnpm format:check -- --platform linux ${AFFECTED:+"$AFFECTED"}
     - name: Upload quality and setup logs
       if: ${{ always() }}
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

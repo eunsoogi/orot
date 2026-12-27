@@ -1,6 +1,6 @@
 import { embeddedResultCitationDecoder } from '../src/multiAgent/citationSchema';
 import { taskResponseSchema } from '../src/multiAgent/protocol';
-import type { TaskResponderContract } from '../src';
+import type { TaskResponderContract, TaskResponderInput } from '../src';
 
 const task: TaskResponderContract = {
   taskType: 'sample',
@@ -85,14 +85,28 @@ test('a partial mirror is opt-in and never contributes an additional citation', 
   ).toBeUndefined();
 });
 
-test('native decoding retains its writer schema and only supplies an absent mirror', () => {
+test('derived citations disappear from the writer schema without weakening the legacy decoder', () => {
   const exactNested = ['current', 'second'];
   const native = {
     ...task,
-    keepResultCitationWire: true as const,
     embeddedResultCitationIds: () => exactNested,
   };
-  expect(taskResponseSchema(native, input, true)).toEqual(taskResponseSchema(task, input, true));
+  const schema = JSON.parse(JSON.stringify(taskResponseSchema(native, input, true)));
+  expect(schema.required).toEqual(['type', 'value']);
+  expect(Object.keys(schema.properties)).toEqual(['type', 'value']);
+  const compatible = JSON.parse(
+    JSON.stringify(
+      taskResponseSchema({ ...native, acceptPartialEmbeddedCitationMirror: true }, input, true),
+    ),
+  );
+  expect(compatible.required).toEqual(['type', 'value']);
+  expect(compatible.properties.citations).toBeDefined();
+  const exhaustive = JSON.parse(
+    JSON.stringify(
+      taskResponseSchema({ ...native, requireAllEvidenceCitations: true }, input, true),
+    ),
+  );
+  expect(exhaustive.required).toEqual(['type', 'value', 'citations']);
   const decode = embeddedResultCitationDecoder(native)!;
   const withoutMirror = { type: 'result', value: 'Synthetic' };
   expect(decode(withoutMirror)).toEqual({
@@ -101,4 +115,33 @@ test('native decoding retains its writer schema and only supplies an absent mirr
   });
   const suppliedPartial = { ...withoutMirror, citations: ['current'] };
   expect(decode(suppliedPartial)).toBe(suppliedPartial);
+});
+
+test('a live app-owned consulted source supplies only an absent or empty redundant mirror', () => {
+  const appOwnedConsultedCitationIds = jest.fn((_value: unknown, supplied: TaskResponderInput) =>
+    supplied === input ? ['current'] : undefined,
+  );
+  const owned = { ...task, appOwnedConsultedCitationIds };
+  const schema = taskResponseSchema(owned, input, true);
+  expect(schema.required).toEqual(['type', 'value']);
+  expect(schema.properties).toHaveProperty(
+    'citations.description',
+    expect.stringContaining('exact sole consulted source'),
+  );
+  const decode = embeddedResultCitationDecoder(owned, input)!;
+  const body = { type: 'result', value: 'Synthetic' };
+  expect(decode(body)).toEqual({ ...body, citations: ['current'] });
+  expect(decode({ ...body, citations: [] })).toEqual({
+    ...body,
+    citations: ['current'],
+  });
+  for (const citations of [['foreign'], ['current', 'current'], [null], 'current']) {
+    const supplied = { ...body, citations };
+    expect(decode(supplied)).toBe(supplied);
+  }
+  const noProof = { ...body, citations: [] };
+  expect(embeddedResultCitationDecoder(owned)!(noProof)).toBe(noProof);
+  expect(
+    embeddedResultCitationDecoder({ ...owned, requireAllEvidenceCitations: true }, input),
+  ).toBeUndefined();
 });

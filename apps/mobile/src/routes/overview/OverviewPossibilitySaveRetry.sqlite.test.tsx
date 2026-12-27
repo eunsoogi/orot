@@ -106,40 +106,35 @@ test.each([
       expect(before.committedOverviewPossibilityCreatedAt).toBeUndefined();
 
       // This is the stock save-again action, not a second inference or a DB seed.
-      if (kind === 'legacy') {
-        expect(screen.queryByRole('button', { name: retryLabel })).toBeNull();
-        await act(() => store.retrySave(id));
-      } else {
-        expect(screen.queryByTestId('overview-create-possibility')).toBeNull();
-        const retry = () =>
-          fireEvent.press(screen.getByRole('button', { name: retryLabel }));
-        if (staleSource) {
-          await fixture.repository.put('health_observation', {
-            ...healthObservation(
-              'synthetic-after-retry-read',
-              'heart_rate',
-              '2026-10-03T12:00:00Z',
-            ),
-            ingestedAt: '2026-10-04T00:00:00Z',
-          });
-        }
-        if (kind === 'strict' && protectedHistory && !staleSource) {
-          ownerCurrent = false;
-          await retry();
-          expect(append).toHaveBeenCalledTimes(1);
-          expect(generate).toHaveBeenCalledTimes(1);
-          await view.rerender(
-            <Screen
-              store={store}
-              send={send}
-              ownership={{ ...ownership, isCurrent: () => true }}
-            />,
-          );
-        }
-        await act(async () => {
-          await retry();
+      expect(screen.queryByTestId('overview-create-possibility')).toBeNull();
+      const retry = () =>
+        fireEvent.press(screen.getByRole('button', { name: retryLabel }));
+      if (staleSource) {
+        await fixture.repository.put('health_observation', {
+          ...healthObservation(
+            'synthetic-after-retry-read',
+            'heart_rate',
+            '2026-10-03T12:00:00Z',
+          ),
+          ingestedAt: '2026-10-04T00:00:00Z',
         });
       }
+      if (kind === 'strict' && protectedHistory && !staleSource) {
+        ownerCurrent = false;
+        await retry();
+        expect(append).toHaveBeenCalledTimes(1);
+        expect(generate).toHaveBeenCalledTimes(1);
+        await view.rerender(
+          <Screen
+            store={store}
+            send={send}
+            ownership={{ ...ownership, isCurrent: () => true }}
+          />,
+        );
+      }
+      await act(async () => {
+        await retry();
+      });
       await waitFor(() => {
         const row = store
           .getSnapshot()
@@ -173,18 +168,13 @@ test.each([
         kind === 'strict' ? now : undefined,
       );
       expect(after?.committedOverviewPossibilityCreatedAt).toBe(
-        kind === 'display-only' ? now : undefined,
+        kind === 'strict' ? undefined : now,
       );
       expect(generate).toHaveBeenCalledTimes(1);
       expect(append).toHaveBeenCalledTimes(2);
       expect(append.mock.calls[0]?.[0].id).toBe(saved?.id);
       expect(append.mock.calls[1]?.[0].id).toBe(saved?.id);
       expect(failed).toBe(true);
-      if (kind === 'legacy') {
-        expect(await screen.findByText(empty)).toBeVisible();
-        expect(screen.queryByText(answer.observations)).toBeNull();
-        return;
-      }
       expect(await screen.findByText(answer.observations)).toBeVisible();
       expect(
         screen.getByTestId('generated-report-source-citation-0'),

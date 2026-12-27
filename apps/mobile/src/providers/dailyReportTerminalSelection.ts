@@ -6,11 +6,11 @@ import type {
 
 const dailySelections = new WeakSet<LanguageModelRequest>();
 
-/** Mark only the live Daily final request without changing its approved JSON. */
-export function bindDailyReportTerminalSelection(
+/** Only the owned shared graph's exact selected remote adapter marks this terminal. */
+export function bindDailyReportTaskTerminalSelection(
   request: LanguageModelRequest,
 ) {
-  if (request.responseFormat?.name !== 'DailyReportResult') return request;
+  if (request.responseFormat?.name !== 'task_response') return request;
   const bound = { ...request };
   dailySelections.add(bound);
   return bound;
@@ -21,20 +21,24 @@ function isJsonRecord(value: JsonValue): value is JsonObject {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** Null means no optional analysis. Leave selected indexes and every other field
- * untouched for the original protocol and the stock source/membership validator. */
-export function withoutNullDailyReportAnalysis(
+/** The request no longer asks for `analysis`. A model that adds it anyway still gave a
+ * valid selection, so the field is dropped before the strict format check. Every other
+ * field stays untouched for the original protocol and the source validator. */
+export function withoutDailyReportAnalysis(
   request: LanguageModelRequest,
   selection: JsonValue,
 ): JsonValue {
+  if (!dailySelections.has(request) || !isJsonRecord(selection))
+    return selection;
+  const { value } = selection;
   if (
-    !dailySelections.has(request) ||
-    !isJsonRecord(selection) ||
-    !Object.hasOwn(selection, 'analysis') ||
-    selection.analysis !== null
+    selection.type !== 'result' ||
+    value === undefined ||
+    !isJsonRecord(value) ||
+    !Object.hasOwn(value, 'analysis')
   )
     return selection;
-  const value = { ...selection };
-  delete value.analysis;
-  return value;
+  const chosen = { ...value };
+  delete chosen.analysis;
+  return { ...selection, value: chosen };
 }

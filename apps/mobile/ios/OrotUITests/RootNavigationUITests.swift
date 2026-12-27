@@ -132,94 +132,10 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-OROT_TEST_PROFILE", "core", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         app.launch()
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "rag-conversation-screen"), in: app))
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         XCTAssertNoThrow(try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"]))
         return app
-    }
-
-    @MainActor
-    func testAiFeatureSafeAreaActionsAndCancelledThenCompletedEdgeBack() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-OROT_TEST_PROFILE", "core", "-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
-        defer {
-            captureNavigationObservation(app, "final-edge-back-observation")
-            app.terminate()
-        }
-        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
-        try NavigationUITestConditions.openOverviewConversation(app)
-        NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
-        NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
-        let action = UITestConditions.element(app, "conversation-saved-visit-questions")
-        FormUITestConditions.reveal(action, in: app, scrollID: "conversation-history-page", towardTop: true)
-        XCTAssertTrue(action.isHittable, action.debugDescription)
-        action.tap()
-        let scroll = UITestConditions.element(app, "saved-visit-questions-screen")
-        XCTAssertTrue(UITestConditions.exists(scroll))
-        let observed = try NavigationUITestConditions.safeArea(app, testCase: self)
-        let roots = app.descendants(matching: .any).matching(identifier: "navigation-keyboard-avoiding-root").allElementsBoundByIndex
-        let root = try XCTUnwrap(roots.first { $0.frame.contains(scroll.frame) && $0.frame.intersects(observed.frame) })
-        // The native listener must measure this full route root, not a different viewport or a guessed device constant.
-        XCTAssertEqual(root.frame.minX, observed.frame.minX, accuracy: 0.5)
-        XCTAssertEqual(root.frame.minY, observed.frame.minY, accuracy: 0.5)
-        XCTAssertEqual(root.frame.width, observed.frame.width, accuracy: 0.5)
-        XCTAssertEqual(root.frame.height, observed.frame.height, accuracy: 0.5)
-        XCTAssertGreaterThan(observed.top, 0)
-        XCTAssertGreaterThanOrEqual(scroll.frame.minY - root.frame.minY, observed.top)
-        let title = app.staticTexts["saved-visit-questions-title"]
-        XCTAssertTrue(title.exists && !title.frame.isEmpty)
-        XCTAssertEqual(title.label, "저장된 진료 질문")
-        XCTAssertGreaterThanOrEqual(title.frame.minY, scroll.frame.minY)
-        let back = try NavigationUITestConditions.navigationAction(app, "navigation-back").control
-        XCTAssertEqual(back.label, "이전 화면으로 돌아가기")
-        // Context actions must not present themselves as the active root tab to accessibility clients.
-        XCTAssertFalse(back.isSelected)
-        XCTAssertFalse(app.buttons["navigation-home"].exists)
-        capture(app, "visit-questions-safe-area")
-        captureNavigationObservation(app, "before-edge-back")
-        edgeBack(scroll, in: app, fraction: 0.08, velocity: XCUIGestureVelocity(rawValue: 80))
-        XCTAssertTrue(scroll.exists && scroll.isHittable)
-        capture(app, "edge-back-cancelled")
-        captureNavigationObservation(app, "after-cancelled-edge-back")
-        // Local UIKit diagnostics sometimes cancelled at an 86% endpoint and returned at a 99% endpoint.
-        // Send the intended completion path near the far edge; existing route assertions still decide success.
-        edgeBack(scroll, in: app, fraction: 0.98, velocity: .fast)
-        captureNavigationObservation(app, "after-full-edge-back")
-        let ai = UITestConditions.element(app, "conversation-history-screen")
-        let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in ai.exists && ai.isHittable && !scroll.exists }, object: nil)
-        let returnResult = UITestConditions.wait(for: [returned])
-        // Preserve the failed ordering too: XCTest's assertion exception can bypass Swift defer.
-        captureNavigationObservation(app, "after-return-wait")
-        XCTAssertEqual(returnResult, .completed, app.debugDescription)
-        captureNavigationObservation(app, "after-returned-route")
-        capture(app, "edge-back-completed")
-        FormUITestConditions.reveal(action, in: app, scrollID: "conversation-history-page", towardTop: true)
-        action.tap()
-        XCTAssertTrue(UITestConditions.exists(scroll))
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
-    }
-
-    @MainActor
-    private func captureNavigationObservation(_ app: XCUIApplication, _ name: String) {
-        let marker = UITestConditions.element(app, "navigation-test-observation")
-        let data = Data(UITestConditions.text(marker).utf8)
-        let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
-    @MainActor
-    private func edgeBack(_ scroll: XCUIElement, in app: XCUIApplication, fraction: CGFloat, velocity: XCUIGestureVelocity) {
-        let frame = scroll.frame
-        XCTAssertFalse(frame.isEmpty)
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        let start = origin.withOffset(CGVector(dx: frame.minX + frame.width * 0.01, dy: frame.midY))
-        let end = origin.withOffset(CGVector(dx: frame.minX + frame.width * (0.01 + fraction), dy: frame.midY))
-        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: velocity, thenHoldForDuration: 0)
     }
 
     @MainActor

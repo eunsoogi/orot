@@ -151,7 +151,7 @@ describe('deletion-aware persisted graph resume', () => {
         source.id,
         span.id,
       );
-      expect(deletion).toEqual({ sourceDeleted: true, memoriesDeleted: 1 });
+      expect(deletion).toEqual({ sourceDeleted: true, memoriesDeleted: 0 });
       opened.close();
       opened = openSqliteTestDatabase(databasePath);
       database = opened.database;

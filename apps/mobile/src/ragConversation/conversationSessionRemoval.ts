@@ -47,6 +47,7 @@ export function createConversationSessionRemoval(input: {
       input.restoration.invalidatePage(session.id);
       input.update(session.id, {
         savedHistoryDisplay: undefined,
+        joinedHistory: undefined,
         historyHasMore: false,
         historyLoading: false,
       });

@@ -21,15 +21,15 @@ import { useFeatureModelCommit } from './FeatureModelCommitSurface';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 import { FeatureLanguageModelPicker } from './FeatureLanguageModelPicker';
 import type { FeatureSectionState } from './FeatureSectionState';
+import { useMealPhotoConsent } from './useMealPhotoConsent';
 import type {
   ChatGPTAccountSetup,
   ProviderSelection,
   ProviderSelectionOption,
 } from './types';
 
-type Busy = (pending: boolean, saving: boolean) => void;
-
-/** Day classification uses its own selection, not Calendar's grant or the menu-photo model. */
+/** Day classification uses its own selection, not Calendar's grant or the menu-photo model.
+ * A choice that sends photos out is saved only after the unified consent of its model. */
 export function FeatureDietModelPanel({
   section,
   options: baseOptions,
@@ -49,7 +49,7 @@ export function FeatureDietModelPanel({
   readonly options: readonly ProviderSelectionOption[];
   readonly cached: readonly ProviderSelectionOption[];
   readonly chatGPTSetup?: ChatGPTAccountSetup;
-  readonly onBusy: Busy;
+  readonly onBusy: (pending: boolean, saving: boolean) => void;
   readonly apiKeyCatalog?: ComponentProps<
     typeof FeatureLanguageModelPicker
   >['apiKeyCatalog'];
@@ -73,6 +73,12 @@ export function FeatureDietModelPanel({
     !menu && focused,
     baseOptions,
   );
+  const { confirm, consent } = useMealPhotoConsent({
+    use: menu ? 'menu' : 'day',
+    focused,
+    blocked: Boolean(pending) || saving || section.disabled,
+    onFailed: () => setSaveError(true),
+  });
   const epoch = useRef(0);
   const activeRequest = useRef(false);
   const mounted = useRef(false);
@@ -120,22 +126,9 @@ export function FeatureDietModelPanel({
         isMenuResponsesOptionCurrent(item) &&
         apiKeyCatalogOptionCurrent(item),
     );
-  const save = async () => {
-    if (
-      !focused ||
-      !section.active ||
-      loading ||
-      loadError ||
-      activeRequest.current ||
-      !pending ||
-      !exact(pending)
-    )
-      return;
-    const captured = store.liveWitness();
-    if (!captured) {
-      setSaveError(true);
-      return;
-    }
+  const confirmChoice = async () => {
+    if (!focused || !section.active || loading || loadError) return;
+    if (activeRequest.current || !pending || !exact(pending)) return;
     const stamp = ++epoch.current;
     const current = () =>
       stamp === epoch.current &&
@@ -146,6 +139,10 @@ export function FeatureDietModelPanel({
     setSaving(true);
     setSaveError(false);
     try {
+      const captured = store.liveWitness();
+      if (!captured) throw new Error('Feature photo model selection changing');
+      const grant = await confirm(pending, current);
+      if (!grant) return;
       const expected = await store.loadStrict();
       const target = {
         providerId: pending.provider.id,
@@ -165,6 +162,7 @@ export function FeatureDietModelPanel({
       if (!canWrite() || !committed?.())
         throw new Error('Feature photo model selection changed');
       setSaved(target);
+      await grant(canWrite);
       setPending(null);
     } catch {
       if (mounted.current && stamp === epoch.current) setSaveError(true);
@@ -173,17 +171,24 @@ export function FeatureDietModelPanel({
       if (mounted.current) setSaving(false);
     }
   };
+  // Not awaited by the button: its consent can stay open for as long as it is read.
+  const save = () => {
+    confirmChoice().catch(() => undefined);
+  };
   const disabled =
     loading || loadError || saving || !pending || !exact(pending);
   const label = t('modelSettings.confirmLanguage');
+  const action = {
+    id: 'confirm-' + kind + '-model',
+    label,
+    testID: 'provider-selection-confirm',
+    busy: saving,
+  };
   const featureCommit = useFeatureModelCommit(
     section.active && pending
       ? {
-          label,
-          id: 'confirm-' + kind + '-model',
-          testID: 'provider-selection-confirm',
+          ...action,
           blocked: disabled,
-          busy: saving,
           onSave: save,
         }
       : undefined,
@@ -191,13 +196,10 @@ export function FeatureDietModelPanel({
   const hasDock = useNavigationRouteActions(
     [
       {
-        id: 'confirm-' + kind + '-model',
-        label,
+        ...action,
         accessibilityLabel: label,
-        testID: 'provider-selection-confirm',
         systemImageName: 'checkmark',
         disabled,
-        busy: saving,
         onPress: save,
       },
     ],
@@ -224,6 +226,7 @@ export function FeatureDietModelPanel({
         onEngage={section.onEngage}
         apiKeyCatalog={apiKeyCatalog}
       />
+      {consent}
       {saveError ? (
         <AppText accessibilityRole="alert">
           {t('provider.selection.storageSaveError')}

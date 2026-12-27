@@ -195,7 +195,7 @@ test.each([first, { ...first, kind: 'health_pattern' as const }])(
     expect(
       screen.getByTestId(`generated-report-${second.key}`).props
         .accessibilityActions,
-    ).toBeUndefined();
+    ).toEqual(closedRow.props.accessibilityActions);
     expect(visibleAction()).toHaveLength(0);
     await fireEvent(closedRow, 'accessibilityAction', {
       nativeEvent: { actionName: 'ignored' },

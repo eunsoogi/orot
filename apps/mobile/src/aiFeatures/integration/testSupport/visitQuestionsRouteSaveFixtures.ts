@@ -1,4 +1,6 @@
 import type { Appointment } from '@orot/domain';
+import { visitQuestionCitationKey } from '../../../agent/visitQuestions/evidence';
+import type { VisitQuestionRefusalReason } from '../../../agent/visitQuestions/saveRefusal';
 import type { VisitQuestionEvidenceItem } from '../../../agent/visitQuestions/taskContract';
 
 export const appointment = {
@@ -37,6 +39,7 @@ export function citation(overrides: Partial<VisitQuestionEvidenceItem> = {}) {
 
 export function savedQuestion(reference: VisitQuestionEvidenceItem) {
   return {
+    identity: { id: 'reviewed-question' },
     questionText: '최근 증상 변화를 어떻게 정리할까요?',
     rationale: '검토한 원문 근거를 바탕으로 확인합니다.',
     priority: 'routine' as const,
@@ -58,13 +61,26 @@ export function sourceAlias(
   } as VisitQuestionEvidenceItem;
 }
 
-export function preparedContext(items: readonly VisitQuestionEvidenceItem[]) {
+type CitedSource =
+  VisitQuestionEvidenceItem | { readonly refused: VisitQuestionRefusalReason };
+
+/** Records are ports here: `cited` is what reading the cited source answers. */
+export function preparedContext(
+  cited: CitedSource = { refused: 'source_deleted' },
+) {
+  const metadataByCitation = new Map<string, unknown>();
   return {
     status: 'ready',
     appointment,
-    evidence: { batch: { items }, metadataByCitation: new Map() },
-    searchEvidence: jest.fn(async () => ({ batch: { items } })),
-    reloadPersonalEvidence: jest.fn(async () => items[0]),
+    evidence: { batch: { items: [] }, metadataByCitation },
+    searchEvidence: jest.fn(async () => ({ batch: { items: [] } })),
+    loadCitedSource: jest.fn(async (_: VisitQuestionEvidenceItem) => {
+      if (!('refused' in cited))
+        metadataByCitation.set(visitQuestionCitationKey(cited), {
+          sourceRecordIds: [],
+        });
+      return cited;
+    }),
     saveReviewedQuestions: jest.fn(
       async (
         questions: readonly { readonly identity?: { readonly id: string } }[],
@@ -73,6 +89,7 @@ export function preparedContext(items: readonly VisitQuestionEvidenceItem[]) {
           ...question,
           id: question.identity?.id ?? `synthetic-${index}`,
         })),
+        refused: [],
         memoryStatus: 'saved',
       }),
     ),

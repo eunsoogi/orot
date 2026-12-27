@@ -1,5 +1,8 @@
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import { createStatefulTwoNodeGraph } from '@orot/agent-runtime';
+import {
+  createProductionChatModel,
+  createStatefulTwoNodeGraph,
+} from '@orot/agent-runtime';
 
 type Runnable = {
   invoke(input: unknown, config?: unknown): Promise<unknown>;
@@ -25,11 +28,26 @@ export function observeConversationGraph() {
     return invoke.apply(this, args);
   });
   const model = jest.spyOn(BaseChatModel.prototype, 'invoke');
+  // Answers after a lookup enter through the streaming adapter, which owns `stream`.
+  const streaming = createProductionChatModel({
+    capabilities: { streaming: false },
+  } as Parameters<typeof createProductionChatModel>[0]);
+  const stream = jest.spyOn(
+    Object.getPrototypeOf(streaming) as BaseChatModel,
+    'stream',
+  );
   return {
     graph,
     model,
+    stream,
     steps,
-    expectRoute(nodes: string[], adapter: string, calls = 1) {
+    expectRoute(
+      nodes: string[],
+      adapter: string,
+      calls = 1,
+      /** A report enters through the streaming adapter. */
+      entry: jest.SpyInstance = model,
+    ) {
       expect(graph).toHaveBeenCalledTimes(1);
       let previous = graph.mock.invocationCallOrder[0]!;
       for (const name of nodes) {
@@ -39,10 +57,10 @@ export function observeConversationGraph() {
         expect(order).toBeGreaterThan(previous);
         previous = order;
       }
-      expect(model).toHaveBeenCalledTimes(calls);
-      for (const instance of model.mock.contexts)
+      expect(entry).toHaveBeenCalledTimes(calls);
+      for (const instance of entry.mock.contexts)
         expect((instance as BaseChatModel)._llmType()).toBe(adapter);
-      expect(model.mock.invocationCallOrder[0]).toBeGreaterThan(previous);
+      expect(entry.mock.invocationCallOrder[0]).toBeGreaterThan(previous);
     },
   };
 }

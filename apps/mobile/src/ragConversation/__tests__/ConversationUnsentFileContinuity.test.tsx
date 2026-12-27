@@ -66,7 +66,6 @@ async function stage() {
       expect(pickConversationFile).toHaveBeenCalledTimes(1);
       expect(ports.authorization).not.toHaveBeenCalled();
       expect(ports.grant).not.toHaveBeenCalled();
-      expect(ports.confirm).not.toHaveBeenCalled();
       expect(consumeVerifiedConversationFile).not.toHaveBeenCalled();
       expect(send).not.toHaveBeenCalled();
     },
@@ -151,9 +150,10 @@ test('only an unlocked send tap rechecks access, and a refusal keeps the TXT', a
 
     await fireEvent.press(sendButton());
     expect(ports.authorization).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('alert')).toHaveTextContent(/파일 첨부를 지원하지/);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /전송 대상이나 모델 상태가 바뀌어/,
+    );
     expect(ports.grant).not.toHaveBeenCalled();
-    expect(ports.confirm).not.toHaveBeenCalled();
     expect(consumeVerifiedConversationFile).not.toHaveBeenCalled();
     expect(f.send).not.toHaveBeenCalled();
     expect(screen.getByTestId(chip)).toBe(selection);

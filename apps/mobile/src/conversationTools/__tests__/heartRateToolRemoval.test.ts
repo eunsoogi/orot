@@ -22,6 +22,7 @@ test('declares and registers no separate heart-rate tool', () => {
     'common-tools-v3',
     'common-tools-v4',
     'common-tools-v5',
+    'common-tools-v6',
   ] as const)
     expect(
       canonicalLiveCommonRegistration({ policy } as never, [

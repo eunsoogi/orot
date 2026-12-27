@@ -33,6 +33,7 @@ export function HistoryMemoryDetail({
   admitCorrection,
   onDeleted,
   isReadCurrent,
+  readOwnership,
   blocked = false,
   openRepository = openHistoryRepository,
 }: HistoryMemoryDetailProps) {
@@ -46,7 +47,12 @@ export function HistoryMemoryDetail({
   const alive = useRef(true);
   const busy = useRef(false);
   const settled = useRef(false);
-  const attempt = useRetryUnsettledMemoryRead(blocked, settled);
+  const { attempt, begin } = useRetryUnsettledMemoryRead(
+    blocked,
+    settled,
+    isReadCurrent,
+    readOwnership,
+  );
   const committedCorrection = useRef<
     { id: string; receipt?: object } | undefined
   >(undefined);
@@ -66,14 +72,10 @@ export function HistoryMemoryDetail({
     [key, record, recordDraft],
   );
   useLayoutEffect(() => {
-    settled.current = false;
+    const admitted = begin();
     setError('');
-    if (proveSelected) {
-      setRepository(null);
-      setHistory([]);
-    }
     let mounted = true;
-    const current = () => mounted && (isReadCurrent?.() ?? true);
+    const current = () => mounted && admitted();
     async function load() {
       if (!current()) return;
       try {
@@ -94,6 +96,8 @@ export function HistoryMemoryDetail({
       } catch {
         if (current()) {
           settled.current = true;
+          setRepository(null);
+          setHistory([]);
           setError(t('manualHistory.error.history'));
         }
       }
@@ -102,14 +106,7 @@ export function HistoryMemoryDetail({
     return () => {
       mounted = false;
     };
-  }, [
-    attempt,
-    record.id,
-    openRepository,
-    revision,
-    isReadCurrent,
-    proveSelected,
-  ]);
+  }, [attempt, record.id, openRepository, revision, begin, proveSelected]);
   const publishCorrection = useCallback(() => {
     const committed = committedCorrection.current;
     if (!committed || !alive.current || isReadCurrent?.() === false) return;
@@ -126,6 +123,7 @@ export function HistoryMemoryDetail({
     const current = () => alive.current && (isReadCurrent?.() ?? true);
     if (
       !repository ||
+      !settled.current ||
       busy.current ||
       committedCorrection.current ||
       !current()

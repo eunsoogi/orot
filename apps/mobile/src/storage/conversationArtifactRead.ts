@@ -1,3 +1,4 @@
+import { modelReader } from '../aiFeatures/integration/modelReader';
 import { readGuardedBoundRows } from './readGuardedBoundRows';
 import { registerHistoryRead } from '../healthEvidence/historyObservationHydrationOwner';
 import { conversationToolSnapshotReader } from './conversationToolSnapshot';
@@ -108,6 +109,8 @@ export function createConversationArtifactReader(
   const base = methods();
   return {
     ...base,
+    /** The text goes to a model, or decides that a request may go on. */
+    readForModel: modelReader(database, base.read),
     /** Explicit read-only operation; escaped methods revert to strict after disposal. */
     beginReadOperation(
       this: typeof base & {

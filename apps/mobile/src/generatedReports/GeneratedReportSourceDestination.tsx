@@ -17,10 +17,14 @@ import type {
   GeneratedReportReader,
 } from './types';
 import { openGeneratedReportReader } from './readers';
+import {
+  isStandaloneReportSourceTarget,
+  loadStandaloneReportSource,
+  requiresCurrentCatalogOwner,
+} from './loadStandaloneReportSource';
 import { loadSavedVisitRecordsSource } from './loadSavedVisitRecordsSource';
 import { catalogRowOwner } from './catalogRowOwner';
 import type { UnrelatedVisitConversationNotice } from './savedVisitRecordsSource';
-
 const unavailable = { status: 'unavailable' } as const;
 const denyGenericRead = async () => unavailable;
 type Archive = NonNullable<GeneratedReportReader['archivedSources']>;
@@ -28,7 +32,6 @@ type LocalCitation = Extract<
   Awaited<ReturnType<Archive['resolve']>>,
   { readonly kind: 'detail' }
 >;
-
 type StandaloneSource = NonNullable<
   Awaited<
     ReturnType<NonNullable<GeneratedReportReader['standaloneSummarySources']>>
@@ -62,9 +65,8 @@ export function GeneratedReportSourceDestination({
   // A source opened from a report stays bound to that report's database.
   const reportOwned = useCallback(() => {
     const owned = catalogRowOwner(selection)?.();
-    return 'visitQuestion' in selection.target
-      ? owned === true
-      : owned !== false;
+    const strict = requiresCurrentCatalogOwner(selection.target);
+    return strict ? owned === true : owned !== false;
   }, [selection]);
   const abort = useCallback(() => {
     pending.current?.abort();
@@ -85,10 +87,9 @@ export function GeneratedReportSourceDestination({
     undefined,
     true,
   );
-  // Native can mount a child before it becomes focused. Do not read an
-  // unopened Visit source until that destination becomes the admitted top.
+  // Native can mount early; owned standalone sources need the admitted top.
   const visitActive =
-    !('visitQuestion' in selection.target) ||
+    !requiresCurrentCatalogOwner(selection.target) ||
     (active && ownership?.isCurrent() !== false);
   const isConversation = !('standaloneSummaryRevision' in selection.target);
   useEffect(() => {
@@ -129,11 +130,12 @@ export function GeneratedReportSourceDestination({
       );
       // A replaced report owner refuses before any lookup in the new reader.
       if (signal.aborted || !ownsData() || !reportOwned()) return settle(null);
-      if ('standaloneSummaryRevision' in target) {
-        const standalone = await reader.standaloneSummarySources?.(
-          target,
-          ordinal,
+      if (isStandaloneReportSourceTarget(target)) {
+        const standalone = await loadStandaloneReportSource(
+          reader,
+          selection,
           signal,
+          () => canAccess() && reportOwned() && pending.current === controller,
         );
         return settle(standalone ? { standalone, controller } : null);
       }

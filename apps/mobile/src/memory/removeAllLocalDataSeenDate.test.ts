@@ -1,5 +1,4 @@
 import '../../test-support/mocks/localAndMemoryStorage';
-import type { AgentMemoryService } from '@orot/agent-memory';
 import { resetGenericPassword } from 'react-native-keychain';
 import {
   openLocalAgentMemoryDatabase,
@@ -27,9 +26,9 @@ test.each([
       .mockReset()
       .mockRejectedValue(new Error('synthetic open failure'));
     // The deletion's own outcome is unchanged by the Keychain result.
-    await expect(
-      removeAllLocalDataWithMemory({} as AgentMemoryService),
-    ).rejects.toThrow('synthetic open failure');
+    await expect(removeAllLocalDataWithMemory()).rejects.toThrow(
+      'synthetic open failure',
+    );
     expect(reset.mock.calls).toEqual([
       [{ service: 'com.orot.mobile.stored-records-seen-date.v1' }],
     ]);

@@ -1,4 +1,3 @@
-import { MEAL_LIMITS } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -31,13 +30,12 @@ export function MealDetailPhotos({
   readonly disabled: boolean;
   readonly adding: boolean;
   readonly currentOwner: () => boolean;
-  readonly onAdd: (remaining: number) => void;
+  readonly onAdd: () => void;
   readonly onRemove: (photoId: string, current: () => boolean) => void;
 }) {
   const { photos } = stored;
   const pager = useMealPhotoPager(stored.meal.id, photos, currentOwner);
   const current = photos[pager.page];
-  const remaining = MEAL_LIMITS.photosPerMeal - photos.length;
   const stampKey = current
     ? (mealPhotoStampKey(current, stored.meal) ?? null)
     : null;
@@ -83,8 +81,8 @@ export function MealDetailPhotos({
   const addAction = (
     <AppButton
       busy={adding}
-      disabled={disabled || remaining <= 0}
-      onPress={() => onAdd(remaining)}
+      disabled={disabled}
+      onPress={onAdd}
       size="compact"
       testID="diet-meal-add-photo"
       title={t('diet.detail.addPhoto')}
@@ -103,11 +101,9 @@ export function MealDetailPhotos({
               <MealDetailPhotoActions
                 adding={adding}
                 disabled={disabled}
-                canAdd={remaining > 0}
                 canRemove={Boolean(current)}
                 onAdd={() => {
-                  if (!selection.current.disabled && pager.isCurrent())
-                    onAdd(remaining);
+                  if (!selection.current.disabled && pager.isCurrent()) onAdd();
                 }}
                 onRemove={() => {
                   const admitted = () =>

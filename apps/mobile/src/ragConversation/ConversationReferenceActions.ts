@@ -7,4 +7,5 @@ export const ConversationReferenceActions = createContext<{
   files?: () => void;
   recordings(): void;
   materials(): void;
+  health?(): void;
 } | null>(null);

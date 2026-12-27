@@ -77,19 +77,43 @@ test('releases a previous callback after its matching result finishes', async ()
   expect(bridge.cancelled).toEqual([]);
 });
 
-test('bounds an orphaned callback and releases it exactly once', () => {
+test('no elapsed time releases a pending callback, and the end of its run does so once', () => {
   jest.useFakeTimers();
   try {
     const cancel = jest.fn();
     const lifetime = new AppleToolLifetime(cancel);
-    lifetime.begin(request)(toolResponse, 'request-1');
-    jest.advanceTimersByTime(90_000);
-    jest.advanceTimersByTime(90_000);
-    expect(cancel).toHaveBeenCalledTimes(1);
-    expect(cancel).toHaveBeenCalledWith('request-1');
+    const run = new AbortController();
+    lifetime.begin(request, run.signal)(toolResponse, 'request-1');
+    expect(jest.getTimerCount()).toBe(0);
+    jest.advanceTimersByTime(86_400_000);
+    expect(cancel).not.toHaveBeenCalled();
+    run.abort();
+    run.abort();
+    expect(cancel.mock.calls).toEqual([['request-1']]);
   } finally {
     jest.useRealTimers();
   }
+});
+
+test('the next request without a signal releases only an unanswered call without a signal', () => {
+  const cancel = jest.fn();
+  const lifetime = new AppleToolLifetime(cancel);
+  const reply = (id: string) => ({
+    ...toolResponse,
+    toolCalls: [{ ...toolResponse.toolCalls[0]!, id }],
+  });
+  const run = new AbortController();
+  lifetime.begin(request, run.signal)(reply('owned'), 'owned');
+  lifetime.begin(request)(reply('first'), 'first');
+  const answer = lifetime.begin({
+    messages: [{ role: 'tool', toolCallId: 'first', result: {} }],
+  });
+  // Another request must not end a call whose result is being answered.
+  lifetime.begin(request)(reply('second'), 'second');
+  answer(reply('third'), 'third');
+  expect(cancel).not.toHaveBeenCalled();
+  lifetime.begin(request)();
+  expect(cancel.mock.calls).toEqual([['second'], ['third']]);
 });
 
 test('rejects another run consuming a callback and cleans up a failed continuation', () => {

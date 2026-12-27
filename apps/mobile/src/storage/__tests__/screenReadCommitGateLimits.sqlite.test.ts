@@ -15,8 +15,8 @@ jest.mock('@op-engineering/op-sqlite', () => ({}));
 
 /** The commit gate's edge cases (#4065): a long reader statement that was
  * already waiting when the gate closed, and a write transaction larger than
- * the writer's page cache. Reader and writer on their own threads; each
- * reader statement steps 100 rows at 5 ms (about 500 ms of shared lock). */
+ * the writer's page cache. Reader and writer on their own threads; the first
+ * long reader statement keeps its shared lock until it is interrupted. */
 const slowRead = 'SELECT v FROM t';
 const changed = 'SELECT v FROM t WHERE v > 1000';
 const bigInsert =

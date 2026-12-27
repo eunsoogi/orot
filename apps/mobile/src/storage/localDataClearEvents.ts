@@ -53,9 +53,8 @@ export type SourceDeletionDetails = {
   /** The first, committed legacy quarantine fence can precede physical deletion. */
   readonly legacySymptomFence?: Readonly<{ id: string; effectiveAt: string }>;
   readonly records?: ReadonlyMap<string, RemovedRecord>;
-  /** Summary runs the same commit removed (storage triggers drop a run when
-   * a cited or in-period record goes). Undefined: unknown, so any displayed
-   * Summary may be gone. */
+  /** Summary runs the same commit removed. A run outlives the records it
+   * cites. Undefined: unknown, so any displayed Summary may be gone. */
   readonly summaryIds?: ReadonlySet<string>;
   /** Saved conversation reports the same commit removed (with their
    * research results and descendants). Undefined: unknown. */

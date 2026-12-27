@@ -16,9 +16,12 @@ describe('meal grouping of photos added together', () => {
     expect(groups.map((group) => group.length)).toEqual([3, 1]);
   });
 
-  it('continues a sixth close photo in the next meal', () => {
-    const photos = ['03:00', '03:01', '03:02', '03:03', '03:04', '03:05'].map((time) => at(time));
-    expect(groupMealPhotosByTime(photos).map((group) => group.length)).toEqual([5, 1]);
+  it('keeps 100 close photos in one meal, in time order', () => {
+    const photos = Array.from({ length: 100 }, (_, index) => ({
+      id: `${index}`,
+      capturedAt: new Date(Date.parse('2026-12-07T03:00:00.000Z') + index * 1000).toISOString(),
+    }));
+    expect(groupMealPhotosByTime([...photos].reverse())).toEqual([photos]);
   });
 
   it('returns no meals for no photos', () => {

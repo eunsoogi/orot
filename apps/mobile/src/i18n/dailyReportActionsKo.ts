@@ -6,6 +6,8 @@ export const dailyReportActionsKo = {
   'dailyReport.overview.regenerate': '다시 분석하기',
   'dailyReport.overview.noRecords':
     '분석하려면 앱에 저장된 건강 기록이 필요해요.',
+  'dailyReport.overview.noRecordsToday':
+    '오늘 기록이 아직 없어요. 기록이 생기면 분석할 수 있어요.',
   'dailyReport.overview.connect': '건강 데이터 연결',
   'dailyReport.overview.closeDetails': '‹ 한눈에',
   'dailyReport.overview.detailSubtitle': '{date} {name}의 분석',

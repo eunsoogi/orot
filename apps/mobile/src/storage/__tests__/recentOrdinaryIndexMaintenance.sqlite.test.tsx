@@ -3,9 +3,9 @@ import {
   createManualHistoryRepository,
   createRecordRepository,
   localConversationMemoryIdPrefix,
-  runMigrations,
 } from '@orot/storage';
 import { deferred } from '../../../test-support/deferred';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import type { RecentMaterialReadyLease } from '../../generatedReports/certifiedRecentMaterialPage';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetup';
@@ -44,7 +44,7 @@ async function openHistoricalNotes(count = 1) {
   );
   const { database } = owner;
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     let id = 0;
     const notes = createManualHistoryRepository(database, {
       clock: () => '2026-11-22T11:00:00.000Z',

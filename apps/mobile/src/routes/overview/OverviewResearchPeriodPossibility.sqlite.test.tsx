@@ -46,9 +46,9 @@ const counted = healthObservation(
  * an earlier answer that cited a saved literature result. The result counts
  * the 2012 measurement period and belongs to the report's conversation.
  * A heart rate import that adds or edits a row in that period makes storage
- * remove the result and every report derived from it, without deleting any
- * record; the card retracts. Hiding the result's conversation makes the
- * report unreadable; undoing it makes the card read it again. */
+ * keep the result and every report derived from it. So does hiding the
+ * result's conversation: the card keeps the report, which only a new use
+ * cannot read until the hide is undone. */
 test.each([
   'new heart rate in period',
   'edited heart rate in period',
@@ -106,8 +106,9 @@ test.each([
             generation,
           );
         });
-        await waitFor(() => expect(shown()).toBe(false));
-        const hiddenReads = read.mock.calls.length;
+        await act(async () => {});
+        expect(shown()).toBe(true);
+        expect(await data.storage.read(reportId)).toBeNull();
         await act(async () => {
           await tools.undoHiddenSession(
             syntheticTurn.sessionId,
@@ -117,7 +118,6 @@ test.each([
         });
         expect(await data.storage.read(reportId)).not.toBeNull();
         await waitFor(() => expect(shown()).toBe(true));
-        expect(read.mock.calls.length).toBeGreaterThan(hiddenReads);
         expect(screen.queryByText(possibilityError)).toBeNull();
         return;
       }

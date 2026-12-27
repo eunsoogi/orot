@@ -127,7 +127,7 @@ final class UnifiedImportUITests: OrotFailFastTestCase {
     private func launch(_ app: XCUIApplication, mode: String) {
         app.launchArguments = ["-OROT_TEST_SCENARIO", "unified-import", "-OROT_UNIFIED_IMPORT_PROBE", mode]
         app.launch()
-        UITestConditions.value(node(app, "unified-import-probe-status"), equals: "probe=ready;source=\(mode);systemSheets=not-observed")
+        UITestConditions.value(node(app, "unified-import-probe-status"), equals: "probe=ready;source=\(mode);systemSheets=not-observed", rejectingLabelPrefix: "probe=failed")
         DebugUITestConditions.dismissWarningToast(app)
         let scroll = node(app, "unified-import-scroll")
         XCTAssertTrue(scroll.exists && scroll.frame.height > 0, app.debugDescription)

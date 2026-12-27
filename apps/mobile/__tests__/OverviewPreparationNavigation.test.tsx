@@ -172,7 +172,7 @@ test.each(['manual', 'ongoing-calendar'] as const)(
 test('a future Calendar visit opens its saved questions without generation', async () => {
   const shown = appointment('생성할 Calendar 예약', 3_600_000, true);
   const store = createAppointmentStore([shown]);
-  const option = createAppleSelectionOption('available');
+  const option = createAppleSelectionOption('available', 4096);
   const query = jest
     .spyOn(defaultVisitQuestionRouteOperations, 'loadAppointment')
     .mockResolvedValue(shown);

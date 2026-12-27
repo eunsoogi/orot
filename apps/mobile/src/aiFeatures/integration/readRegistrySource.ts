@@ -7,7 +7,9 @@ import { validationContext } from './evidenceValidationContext';
 import { periodCaptureReaders } from './periodCaptureReaders';
 import type { CapturePeriodReads } from './conversationPeriodReadLease';
 
-/** A clicked generated citation is the only read that can use a saved proof.
+/** A tapped link opens its current target when the entry can, whether or not
+ * it changed since the result was saved. Otherwise a clicked generated
+ * citation is the only read that can use a saved proof.
  * A normal read (even without period capture) retains the live validator. */
 export async function readRegistrySource(
   registry: LocalEvidenceReferenceRegistry,
@@ -17,6 +19,8 @@ export async function readRegistrySource(
 ): Promise<EvidenceSourceReadResult> {
   if (!entry || signal.aborted) return { status: 'unavailable' };
   try {
+    if (scope === 'saved-source' && entry.openSaved)
+      return await entry.openSaved(signal);
     const saved =
       scope === 'saved-source' &&
       entry.original.sourceKind === 'generated_artifact';

@@ -11,6 +11,11 @@ export function subscribeToAppStateChanges(listener: Listener): Subscription {
   return AppState.addEventListener('change', listener);
 }
 
+/** The OS asks for memory back. This is not a phase change and never clears displayed content. */
+export function subscribeToMemoryWarnings(listener: () => void): Subscription {
+  return AppState.addEventListener('memoryWarning', listener);
+}
+
 function subscribeForeground(notify: () => void) {
   const sub = subscribeToAppStateChanges(notify);
   return () => sub.remove();

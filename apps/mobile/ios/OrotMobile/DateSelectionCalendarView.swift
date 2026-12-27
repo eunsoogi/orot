@@ -20,7 +20,14 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
     private let text: DateSelectionText
 
     let header = UIStackView()
-    var compactHeaderStacks = false
+    /// Trailing part of the month row that lies under the buttons of the sheet.
+    var headerRoom: CGFloat = 0 {
+        didSet {
+            guard headerRoom != oldValue else { return }
+            header.layoutMargins.right = headerRoom
+        }
+    }
+
     var onHeaderMetricsChanged: (() -> Void)?
     let titleButton = UIButton(type: .system)
     let previousButton = UIButton(type: .system)
@@ -58,11 +65,6 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         nil
     }
 
-    /// Months outside the bounds have no selectable day, so they are never shown.
-    static func clamp(_ month: CalendarMonth, to bounds: ClosedRange<CivilDay>) -> CalendarMonth {
-        min(max(month, CalendarMonth(bounds.lowerBound)), CalendarMonth(bounds.upperBound))
-    }
-
     private func build() {
         titleButton.titleLabel?.font = .preferredFont(forTextStyle: .headline)
         titleButton.titleLabel?.adjustsFontForContentSizeCategory = true
@@ -91,6 +93,9 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         header.addArrangedSubview(titleButton)
         header.addArrangedSubview(navigation)
         header.spacing = 8
+        header.isLayoutMarginsRelativeArrangement = true
+        header.insetsLayoutMarginsFromSafeArea = false
+        header.layoutMargins = .zero
 
         weekdayRow.distribution = .fillEqually
         for weekday in page.weekdays {
@@ -127,17 +132,9 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         applyContentSize(traitCollection.preferredContentSizeCategory)
     }
 
-    /// Text-style font for the current content size; bold keeps the text style so
-    /// `adjustsFontForContentSizeCategory` scales it once, never twice.
-    static func font(_ style: UIFont.TextStyle, bold: Bool) -> UIFont {
-        let base = UIFontDescriptor.preferredFontDescriptor(withTextStyle: style)
-        guard bold, let descriptor = base.withSymbolicTraits(.traitBold) else { return UIFont(descriptor: base, size: 0) }
-        return UIFont(descriptor: descriptor, size: 0)
-    }
-
     /// Accessibility text sizes put the month buttons below the title instead of overlapping it.
     func applyContentSize(_ category: UIContentSizeCategory) {
-        let large = compactHeaderStacks || category.isAccessibilityCategory
+        let large = category.isAccessibilityCategory
         let axis: NSLayoutConstraint.Axis = large ? .vertical : .horizontal
         let alignment: UIStackView.Alignment = large ? .leading : .center
         if header.axis != axis {

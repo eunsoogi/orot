@@ -1,6 +1,10 @@
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
 import { dailyReminderPromptRendezvous } from './dailyReminderPromptRendezvous';
-import { createDailyReminderConversationOwner } from './dailyReminderConversationOwner';
+import {
+  createDailyReminderConversationOwner,
+  STORED_REMINDER_CARD,
+} from './dailyReminderConversationOwner';
+import { replyFocus } from '../replyNotifications/replyFocus';
 import {
   DailyReminderHistoryPending,
   heldReminder,
@@ -14,7 +18,10 @@ import type { AppNavigationRoute } from '../routes/appNavigationRoute';
 import type { ConversationSessionOptions } from '../ragConversation/conversationSessionTypes';
 import type { DailyReminderEntry } from './dailyReminderDelivery';
 
-/** Reuse the canonical root; only new current-day entries can offer the normal report action. */
+/** A reminder of today reuses the canonical root, which shows the summary of
+ * today. A reminder of another day opens the Conversation screen at its card,
+ * which shows the summary of that day. Only new entries of today can offer the
+ * normal report action. */
 export function createDailyReminderConversation(input: {
   controller: NavigationController<AppNavigationRoute>;
   sessions: ConversationSessions;
@@ -62,12 +69,25 @@ export function createDailyReminderConversation(input: {
       );
     };
     currentEntry = current;
+    // The route that was approved is still the current one when this runs.
+    const openTranscript = () =>
+      before.currentRoute.name === 'conversation-follow-up' ||
+      Boolean(input.controller.push('conversation-follow-up'));
+    const focusCard = () => replyFocus.set({ messageId: entry.entryKey });
     const decision = await input.confirm(before.currentRoute.key);
     if (decision !== 'approved') return decision;
     if (!current()) return 'busy' as const;
     let owner: number;
     try {
-      owner = await resolveOwner(entry);
+      const resolved = await resolveOwner(entry);
+      if (resolved === STORED_REMINDER_CARD) {
+        retryHistory.release(entry.entryKey);
+        // Reading only: the card, its result and the active conversation stay.
+        if (!current() || !openTranscript()) return 'busy' as const;
+        focusCard();
+        return 'opened' as const;
+      }
+      owner = resolved;
     } catch (error) {
       // A redelivery replaces or ends the watch an earlier delivery started.
       retryHistory.release(entry.entryKey);
@@ -95,6 +115,8 @@ export function createDailyReminderConversation(input: {
       entry.selectedRequest?.localDate ?? entry.dateInObservedTimeZone,
       entry.selectedRequest?.timeZone ?? entry.observedTimeZone,
     );
+    // Judged once, so that the place and the offer agree across midnight.
+    const isToday = identity.key === todayIdentity()?.key;
     const retained = input.sessions
       .getSnapshot()
       .sessions.find(session => session.id === owner)
@@ -109,7 +131,7 @@ export function createDailyReminderConversation(input: {
       input.capturePromptRoot &&
       input.promptAllowed?.() &&
       !entry.selectedRequest &&
-      identity.key === todayIdentity()?.key;
+      isToday;
     const savePreparation = () =>
       input.sessions.saveTaskCard(owner, entry.entryKey, {
         kind: 'daily_report',
@@ -117,13 +139,17 @@ export function createDailyReminderConversation(input: {
         reminder: true,
       });
     if (!retained && !canRequestFresh) await savePreparation();
-    if (!current() || !input.openRoot(before.currentRoute.key))
+    if (
+      !current() ||
+      !(isToday ? input.openRoot(before.currentRoute.key) : openTranscript())
+    )
       return 'busy' as const;
     if (input.canEnter?.() === false || input.isCurrent?.() === false)
       return 'busy' as const;
     input.sessions.select(owner);
     if (input.canEnter?.() === false || input.isCurrent?.() === false)
       return 'busy' as const;
+    if (!isToday) focusCard();
     if (canRequestFresh && prepareFresh) {
       const root = input.controller.getSnapshot();
       const rootCurrent = input.capturePromptRoot?.();

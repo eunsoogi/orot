@@ -62,7 +62,7 @@ export function createResearchArtifactTool(
       let lastEmitted: string | undefined;
       let resumeCursor: string | undefined;
       for (const meta of page.items) {
-        const detail = await discovery.read(meta.id, request.signal);
+        const detail = await discovery.readForModel(meta.id, request.signal);
         if (!detail || detail.metadata.revision !== meta.revision) {
           omitted++;
           continue;
@@ -100,7 +100,8 @@ export function createResearchArtifactTool(
           content,
           readSource,
           validate: async (signal: AbortSignal) =>
-            (await readSource(signal)).status === 'available',
+            (await readSource(signal)).status === 'available' &&
+            (await discovery.readForModel(meta.id, signal)) !== null,
         };
         let item = registry.add(itemInput);
         if (exceedsPagedArtifactPayload(() => [...items, item], request)) {

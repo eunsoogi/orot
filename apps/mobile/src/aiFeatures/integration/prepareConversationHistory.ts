@@ -4,6 +4,7 @@ import {
 } from './freshConversationDialogue';
 import { discoveryPromptStorage } from './conversationParentReadOwner';
 import { remoteDialogueOwner } from './remoteDialogueGuard';
+import { conversationHistoryFits } from './conversationHistoryFits';
 import { remoteConversationDialogue } from './remoteConversationDialogue';
 import { loadConversationHistory } from './conversationHistorySources';
 import { conversationInputsAreCurrent } from './conversationEntryTargets';
@@ -17,7 +18,7 @@ import { optionalPossibilityLiteratureRequest } from '../../ragConversation/lite
  * opening response is pending. On recovery, close its speculative gate and let only
  * the guarded task proceed. History is never sent to that preview. */
 export async function prepareConversationHistory(
-  input: Parameters<typeof loadConversationHistory>[0],
+  input: Parameters<typeof loadFreshConversationDialogue>[0],
   report: Parameters<typeof conversationInputsAreCurrent>[3],
   route?: {
     entry?: ConversationEntryContext;
@@ -69,7 +70,12 @@ export async function prepareConversationHistory(
       }
     : input;
   const readProtectedDialogue = () =>
-    loadFreshConversationDialogue(boundInput, recoverImplicitHistory);
+    loadFreshConversationDialogue(
+      boundInput,
+      recoverImplicitHistory,
+      // A route with an owner applies its budget in the context workflow.
+      !owner && selected ? conversationHistoryFits(selected) : undefined,
+    );
   let history: FreshConversationHistory =
     (await readProtectedDialogue()) ??
     (await loadConversationHistory({ ...boundInput, recoverImplicitHistory }));
@@ -137,7 +143,7 @@ export async function prepareConversationHistory(
   };
   return {
     ...prepare(),
-    // Bind the summary only after the preview has settled and only to the
+    // Bind the summary only after the history admission and only to the
     // actual responder's provider, execution identity and consent port.
     async forExecution(
       execution: Parameters<typeof remoteConversationDialogue>[3],
@@ -157,11 +163,15 @@ export async function prepareConversationHistory(
     // receive it. This shares the one readmission allowed during preparation.
     async prepareAfterOpening(opening: {
       readonly done: Promise<unknown>;
+      /** Resolves with the review, or earlier when the review is late. */
+      readonly settledOrLate?: () => Promise<void>;
       ready(): void;
       dispose(): void;
     }) {
       opening[history.recoveredOwnerIsCurrent ? 'dispose' : 'ready']();
-      await opening.done;
+      // A combined preview is reviewed before the answer request, so the two do
+      // not compete for one model. A late review never holds the answer.
+      await (opening.settledOrLate?.() ?? opening.done);
       return (await recoverImplicitOnce()) ? prepare() : undefined;
     },
   };

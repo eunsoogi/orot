@@ -10,7 +10,7 @@ import {
 } from '@testing-library/react-native';
 import type { ComponentRef, Ref } from 'react';
 import type { ScrollView, ScrollViewProps } from 'react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
 import {
@@ -60,7 +60,7 @@ afterEach(() => {
 async function renderHome() {
   await render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
   await screen.findByTestId('diet-meals');

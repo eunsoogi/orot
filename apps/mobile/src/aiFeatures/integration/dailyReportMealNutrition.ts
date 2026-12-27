@@ -114,3 +114,25 @@ export const dailyMealNutritionDisplayOnly = (claim: Claim) =>
   (claim.focus === 'takeaway' || claim.focus === 'observation') &&
   claim.sourceReferences.length > 0 &&
   claim.sourceReferences.every(ref => ref.source === 'meal');
+
+/** The statements of a saved report that a later model request may read, in
+ * report order. They are passed on under the existing saved-artifact scope,
+ * which never acquired a grant for nutrition. */
+export const dailyReportModelStatements = (
+  report: Pick<
+    DailyReportOutput,
+    'observations' | 'supportedContext' | 'followUpQuestions'
+  >,
+): readonly string[] => [
+  ...report.observations
+    .filter(
+      claim =>
+        claim.section !== 'history' ||
+        claim.sourceReferences.some(ref => ref.source !== 'meal'),
+    )
+    .map(claim => claim.text),
+  ...report.supportedContext
+    .filter(claim => !dailyMealNutritionDisplayOnly(claim))
+    .map(claim => claim.text),
+  ...report.followUpQuestions,
+];

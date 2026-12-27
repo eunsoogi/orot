@@ -154,11 +154,14 @@ test('a copy relinked to a lost photo survives the failure, the cancel and a ret
 test('a failure a retry cannot fix gives up without asking', async () => {
   const { mealId } = await savedMeal('a');
   const shots = ['b', 'c', 'd', 'e', 'f'].map(newPhoto);
+  // The meal is gone, so saving the same photos again cannot work.
+  await context.repository.deleteMeal(mealId, now);
   const ask = jest.fn(async () => true);
   await expect(
     addPhotosWithRetry(context.repository, mealId, shots, 'camera', ask),
-  ).rejects.toMatchObject({ name: 'MealPhotoLimitError' });
+  ).rejects.toThrow();
   expect(ask).not.toHaveBeenCalled();
   for (const shot of shots) expect(context.files.has(shot.id)).toBe(false);
+  await context.repository.undoDelete(mealId);
   expect(await photoIds(mealId)).toHaveLength(1);
 });

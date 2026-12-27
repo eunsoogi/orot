@@ -67,6 +67,7 @@ describe('mobile local record query adapter', () => {
   it('ranks an already-open memory reader once without growing the LangChain result', async () => {
     const hit: LocalMemoryHit = {
       id: 'mobile-memory-1',
+      memoryKey: 'manual-history-memory:conversation-local-memory:synthetic',
       text: 'Prefers an evening reminder.',
       score: 0.9,
       kind: 'preference',
@@ -78,18 +79,15 @@ describe('mobile local record query adapter', () => {
       createdAt: 1790730000000,
     };
     // The ranking window is internal. The tool may expose neither its
-    // local-only first hit nor an eligible hit beyond the caller's page.
+    // malformed first hit nor an eligible hit beyond the caller's page.
     const ranked: LocalMemoryHit[] = [
       {
         ...hit,
-        id: 'synthetic-local-only',
-        text: 'Synthetic private note.',
-        provenance: {
-          sourceIds: ['conversation-local-memory:synthetic'],
-          reviewState: 'user_confirmed',
-        },
+        id: 'synthetic-malformed',
+        memoryKey: 7 as never,
+        text: 'Synthetic malformed row.',
       },
-      { ...hit, memoryKey: 'synthetic-durable-key' },
+      hit,
       { ...hit, id: 'synthetic-eligible-overflow', score: 0.8 },
     ];
     const memory: LocalMemoryReader = {
@@ -113,9 +111,10 @@ describe('mobile local record query adapter', () => {
     ]);
     const output = await memoryTool?.invoke({ query: 'reminder', limit: 1 });
     if (typeof output !== 'string') throw new Error('Missing memory tool JSON');
+    // The stored key is internal, so the tool returns the hit without it.
     expect(JSON.parse(output)).toEqual({
       status: 'available',
-      hits: [hit],
+      hits: [{ ...hit, memoryKey: undefined }],
       limit: 1,
     });
     expect(memory.recall).toHaveBeenCalledTimes(1);

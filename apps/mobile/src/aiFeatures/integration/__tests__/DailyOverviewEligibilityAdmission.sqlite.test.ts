@@ -63,7 +63,9 @@ test.each(['reply-ledger recovery', 'saved health record'] as const)(
       expect(startup).toBeDefined();
       if (mutation === 'reply-ledger recovery')
         expect(await policy.retries()).toEqual(['synthetic-startup-reply']);
-      expect(result).toBe(mutation === 'saved health record');
+      expect(result).toBe(
+        mutation === 'saved health record' ? 'today' : 'none',
+      );
       expect(observations).toBe(1);
     } finally {
       fixture.close();
@@ -88,7 +90,7 @@ test('Daily refuses to read private sources after the connection loses its TEMP 
         timeZone: 'UTC',
         openOwner: async () => ({ database, current: () => true }),
       });
-    expect(await check()).toBe(false);
+    expect(await check()).toBe('none');
     await database.execute('PRAGMA temp_store = FILE');
     const statements: string[] = [];
     hooks.afterStatement = query => statements.push(query);

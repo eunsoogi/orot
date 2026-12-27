@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import { createManualHistoryRepository } from '@orot/storage';
 import { createSelectedRecordingTranscriptTool } from '../../../conversationTools/selectedRecordingTranscriptTool';
 import { assertRetainedRecordsCurrent } from '../../../storage/retainedRecordFreshness';

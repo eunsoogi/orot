@@ -34,9 +34,9 @@ export const aiToolCatalogKo = {
   'settings.aiTools.tool.documents.name': '의료 문서 검색',
   'settings.aiTools.tool.documents.description':
     '가져온 의료 문서에서 관련 내용을 찾아요.',
-  'settings.aiTools.tool.recordingTranscript.name': '녹음 전사 확인',
+  'settings.aiTools.tool.recordingTranscript.name': '저장된 녹음 전사 확인',
   'settings.aiTools.tool.recordingTranscript.description':
-    '고른 녹음의 전사 내용을 읽어요.',
+    '말한 제목·날짜·진료로 저장된 녹음을 찾아 전사 내용을 읽어요.',
   'settings.aiTools.tool.recordSource.name': '기록 원문 확인',
   'settings.aiTools.tool.recordSource.description':
     '답변에 쓴 기록의 원문을 다시 확인해요.',

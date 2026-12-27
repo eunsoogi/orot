@@ -21,13 +21,26 @@ const source: NonNullable<VisitQuestion['generatedArtifactSources']> = [
     revision: 'revision',
   },
 ];
-const tx = {} as SqlExecutor;
+const receipts: Record<string, number>[] = [];
+const tx = {
+  execute: async () => ({ rows: receipts, rowsAffected: 0 }),
+} as unknown as SqlExecutor;
+afterEach(() => {
+  receipts.length = 0;
+});
 const validate = jest.mocked(assertGeneratedVisitQuestionSource);
 test('invalid generated parents are unavailable without exposing their contents', async () => {
   validate.mockRejectedValueOnce(
     new GeneratedVisitSourceInvalidError('changed'),
   );
   await expect(visitGeneratedSourcesAvailable(tx, source)).resolves.toBe(false);
+});
+test('a parent that is only out of date keeps the saved question', async () => {
+  receipts.push({ 1: 1 });
+  validate.mockRejectedValueOnce(
+    new GeneratedVisitSourceInvalidError('changed'),
+  );
+  await expect(visitGeneratedSourcesAvailable(tx, source)).resolves.toBe(true);
 });
 test('operational storage failures remain retryable errors, not legacy quarantine decisions', async () => {
   const error = new Error('SQLITE_BUSY');

@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { generate } from './generated-swift-constants.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const nativeFile = 'apps/mobile/ios/OrotMobile/LiveStockHealthAttestation.swift';
@@ -19,6 +19,11 @@ const readFile = 'apps/mobile/ios/OrotMobile/LiveCommonToolCatalog.swift';
 const readStart = '    // BEGIN GENERATED LIVE READ CATALOG';
 const readEnd = '    // END GENERATED LIVE READ CATALOG';
 const reads = 'apps/mobile/src/voiceConversation/liveConversationReadDeclarations.ts';
+const saveFile = 'apps/mobile/ios/OrotMobile/LiveCommonSaveCatalog.swift';
+const saveStart = '    // BEGIN GENERATED LIVE SAVE CATALOG';
+const saveEnd = '    // END GENERATED LIVE SAVE CATALOG';
+const saves = 'apps/mobile/src/conversationTools/generatedSaveDeclarations.ts';
+const statements = 'apps/mobile/src/conversationTools/statementSaveDeclarations.ts';
 const readOrder = [
   ['local-personal-records', 'personal_record'],
   ['local-reviewed-memory', 'reviewed_memory'],
@@ -28,6 +33,7 @@ const readOrder = [
   ['local-research-artifacts', 'generated_artifact'],
   ['artifact-personal-source', 'personal_record'],
   ['artifact-reviewed-memory-source', 'reviewed_memory'],
+  ['local-saved-recording-transcript', 'personal_record'],
 ];
 
 function load(rootPath, file, dependencies = {}) {
@@ -135,12 +141,29 @@ export function chatHealthDescriptorBytes(rootPath) {
   return liveDescriptorBytes(rootPath, liveNativeCatalog[0]);
 }
 
-/** The eight v4 read descriptors, in registration order, as one JSON array. */
+/** The v4 read descriptors, in registration order, as one JSON array. */
 export function liveReadCatalogBytes(rootPath) {
   const descriptors = liveNativeCatalog
     .slice(1)
     .map((entry) => JSON.parse(liveDescriptorBytes(rootPath, entry)));
   return Buffer.from(sortedJson(descriptors), 'utf8');
+}
+
+/** The saves of the user's words, then of a stored original, from the entries
+ * the text actions use. */
+export function liveSaveCatalogBytes(rootPath) {
+  const { guidedSchema } = load(rootPath, guide);
+  const spoken = load(rootPath, statements).statementSaveDeclarations.map(
+    ({ name, description, inputSchema }) => ({
+      name,
+      description,
+      parameters: guidedSchema(inputSchema),
+    }),
+  );
+  return Buffer.from(
+    sortedJson([...spoken, ...load(rootPath, saves).generatedSaveDeclarations]),
+    'utf8',
+  );
 }
 
 /** Keep the v5 addition sourced from the same definitions as Conversation. */
@@ -167,34 +190,6 @@ export function liveSearchCatalogBytes(rootPath) {
   );
 }
 
-function generate(native, [open, close], bytes, [digestName, bytesName], note) {
-  const from = native.indexOf(open);
-  const to = native.indexOf(close);
-  if (
-    from < 0 ||
-    to < from ||
-    native.indexOf(open, from + 1) >= 0 ||
-    native.indexOf(close, to + 1) >= 0
-  )
-    throw new Error('The generated destination marker must be unique.');
-  const digest = createHash('sha256').update(bytes).digest('hex');
-  const generated = [
-    open,
-    '    // ' + note,
-    '    private static let ' + digestName + ' = "' + digest + '"',
-    '    private static let ' + bytesName + ' =',
-    ...bytes
-      .toString('base64')
-      .match(/.{1,96}/g)
-      .map((row, index, rows) => '        "' + row + '"' + (index + 1 < rows.length ? ' +' : '')),
-    close,
-  ].join('\n');
-  return {
-    current: native,
-    expected: native.slice(0, from) + generated + native.slice(to + close.length),
-  };
-}
-
 /** The v4 read catalog constants, generated like the stock health descriptor. */
 export function expectedReadFile(rootPath) {
   return generate(
@@ -203,6 +198,16 @@ export function expectedReadFile(rootPath) {
     liveReadCatalogBytes(rootPath),
     ['readDigest', 'readBytes'],
     'Generated from the stock Conversation read declarations; do not edit.',
+  );
+}
+
+export function expectedSaveFile(rootPath) {
+  return generate(
+    readFileSync(join(rootPath, saveFile), 'utf8'),
+    [saveStart, saveEnd],
+    liveSaveCatalogBytes(rootPath),
+    ['saveDigest', 'saveBytes'],
+    'Generated from the stock Conversation save declarations; do not edit.',
   );
 }
 
@@ -230,6 +235,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const files = [
     [nativeFile, expectedNativeFile(root)],
     [readFile, expectedReadFile(root)],
+    [saveFile, expectedSaveFile(root)],
   ];
   if (process.argv[2] === '--write')
     for (const [file, { expected }] of files) writeFileSync(join(root, file), expected);

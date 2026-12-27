@@ -72,6 +72,8 @@ test.each([1, 2])(
         ).toHaveLength(1);
         expect(answer.comparison).not.toMatch(/\d+일분/u);
         expect(answer.retainedAnswer).not.toMatch(/\d+일분/u);
+        // The open Conversation shows this text; the mean appears once there too.
+        expect(answer.retainedAnswer?.match(/420분/gu)).toHaveLength(1);
         expect(answer.references.length).toBeGreaterThan(0);
         expect(answer.rule).not.toMatch(/주말|차이|진단|최소/u);
         expect(
@@ -150,7 +152,9 @@ test('a provider cannot replace an observed average with a comparison, a differe
         }),
       );
       await other();
-      expect(await screen.findByText(t('healthPatterns.failed'))).toBeVisible();
+      expect(
+        await screen.findByText(t('ragConversation.failureValidation')),
+      ).toBeVisible();
       expect(screen.queryByTestId('health-pattern-result')).toBeNull();
     }
     expect(f.generate).toHaveBeenCalledTimes(3);

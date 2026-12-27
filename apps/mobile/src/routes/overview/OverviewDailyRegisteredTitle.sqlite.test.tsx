@@ -7,19 +7,17 @@ import {
   within,
 } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
-import {
-  AppState,
-  Dimensions,
-  StyleSheet,
-  View,
-  type HostInstance,
-} from 'react-native';
+import { AppState, Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { FloatingIdentityInset } from '../../assistantAppearance/FloatingIdentityInset';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { NavigationGlassFallbackSurface } from '../../navigation/NavigationGlassFallbackSurface';
 import { createNavigationController } from '../../navigation/navigationController';
+import {
+  expectNoBand,
+  shellTopFrames,
+} from '../../layout/testSupport/topActionFrames';
 import * as secureDatabase from '../../storage/secureDatabase';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { OverviewConversationScroll } from './OverviewConversationScroll';
@@ -43,11 +41,6 @@ const safe = { top: 59, right: 0, bottom: 34, left: 0 };
 const profileHeight = 88;
 const realDeleteID = 'generated-material-detail-delete';
 const headingID = 'overview-analysis-daily-summary-title';
-type NativeMeasure = (
-  host: HostInstance,
-  read: (x: number, y: number, width: number, height: number) => void,
-) => void;
-
 async function nativeViewport() {
   await fireEvent(
     screen.getByTestId('navigation-window-geometry-sensor', {
@@ -71,40 +64,15 @@ async function nativeViewport() {
   });
 }
 
-async function measureTitle(width: number, origin = profileHeight) {
-  await fireEvent(
-    screen.getByTestId('navigation-registered-heading-band'),
-    'layout',
-    {
-      nativeEvent: {
-        layout: { x: 0, y: origin, width: frame.width, height: 72 },
-      },
-    },
-  );
-  await fireEvent(
-    screen.getByTestId('navigation-registered-heading-title'),
-    'layout',
-    {
-      nativeEvent: { layout: { x: 20, y: 20, width, height: 46 } },
-    },
-  );
-}
+const headingStyle = () =>
+  StyleSheet.flatten(screen.getByTestId(headingID).props.style);
 
-test('the saved Daily body lends its only title below the retained profile and keeps a reachable fallback when it cannot fit', async () => {
+test('the saved Daily body keeps its title in the scrolled report and its Delete on the shared line', async () => {
   const oldPhase = AppState.currentState;
   AppState.currentState = 'active';
   const oldWindow = Dimensions.get('window');
   Dimensions.set({ window: { ...oldWindow, ...frame, fontScale: 1 } });
   const time = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
-  const native = View as unknown as {
-    prototype: { measureLayout: NativeMeasure };
-  };
-  let measuredOrigin = profileHeight;
-  const measure = jest
-    .spyOn(native.prototype, 'measureLayout')
-    .mockImplementation((_host, read) =>
-      read(0, measuredOrigin, frame.width, 72),
-    );
   const f = await dailyArtifactFixture();
   const generation = f.services.dailyReport.start(identity, {
     kind: 'reuse_or_generate',
@@ -149,7 +117,7 @@ test('the saved Daily body lends its only title below the retained profile and k
   const controller = createNavigationController<AppNavigationRoute>(
     'overview-daily-summary',
   );
-  const view = (hasRoomAboveReport = true, profile = profileHeight) => (
+  const view = (profile = profileHeight) => (
     <SafeAreaInsetsContext.Provider value={safe}>
       <NavigationRouteAdapter
         controller={controller}
@@ -159,10 +127,7 @@ test('the saved Daily body lends its only title below the retained profile and k
       >
         {actions => (
           <FloatingIdentityInset.Provider value={profile}>
-            <OverviewConversationScroll
-              ownsBottom
-              canHostHeading={hasRoomAboveReport}
-            >
+            <OverviewConversationScroll ownsBottom>
               <OverviewRemovalRoute
                 value={{ ownership: actions.ownership, back: jest.fn() }}
               >
@@ -179,58 +144,26 @@ test('the saved Daily body lends its only title below the retained profile and k
     await screen.findByTestId('saved-template-text-surface');
     await screen.findByTestId(realDeleteID);
     await nativeViewport();
-    const region = screen.getByTestId('navigation-content-region');
-    expect(StyleSheet.flatten(region.props.style).overflow).toBe('hidden');
-    expect(
-      within(
-        screen.getByTestId('navigation-route-floating-header'),
-      ).getByTestId(headingID),
-    ).toBeVisible();
-    expect(
-      screen.getAllByTestId('overview-profile-top-clearance'),
-    ).toHaveLength(1);
-    expect(screen.getByTestId('overview-profile-top-clearance')).toHaveStyle({
-      height: profileHeight,
-    });
-    await measureTitle(140);
-    expect(StyleSheet.flatten(region.props.style)).toMatchObject({
-      top: safe.top,
-    });
-    expect(StyleSheet.flatten(region.props.style).overflow).toBeUndefined();
-    expect(
-      within(screen.getByTestId('navigation-hosted-route-actions')).getByTestId(
-        realDeleteID,
-      ),
-    ).toHaveStyle({ width: 44, height: 44 });
-    expect(screen.getAllByTestId(realDeleteID)).toHaveLength(1);
-    expect(screen.getAllByTestId(headingID)).toHaveLength(1);
-    expect(screen.getAllByTestId('saved-template-text-surface')).toHaveLength(
-      1,
-    );
-
-    const expandedProfile = profileHeight + 38;
-    measuredOrigin = expandedProfile;
-    await mounted.rerender(view(true, expandedProfile));
-    expect(screen.queryByTestId('navigation-hosted-route-actions')).toBeNull();
-    await measureTitle(140, profileHeight);
-    expect(screen.queryByTestId('navigation-hosted-route-actions')).toBeNull();
-    await measureTitle(140, expandedProfile);
-    expect(screen.getByTestId('navigation-hosted-route-actions')).toBeVisible();
-    expect(screen.getByTestId('overview-profile-top-clearance')).toHaveStyle({
-      height: expandedProfile,
-    });
-
-    await measureTitle(350, expandedProfile);
-    expect(screen.queryByTestId('navigation-hosted-route-actions')).toBeNull();
-    expect(screen.getByTestId(realDeleteID)).toBeVisible();
-    expect(StyleSheet.flatten(region.props.style).overflow).toBe('hidden');
-    await act(async () => mounted.rerender(view(false)));
-    expect(screen.queryByTestId('navigation-route-floating-header')).toBeNull();
-    expect(screen.getAllByTestId(headingID)).toHaveLength(1);
-    expect(
-      screen.getAllByTestId('overview-profile-top-clearance'),
-    ).toHaveLength(1);
-    expect(screen.getByTestId(realDeleteID)).toBeVisible();
+    const scroll = screen.getByTestId('overview-profile-top-clearance').parent!;
+    const expectShared = (profile: number) => {
+      expect(screen.getAllByTestId(headingID)).toHaveLength(1);
+      expect(within(scroll).getByTestId(headingID)).toBeVisible();
+      expect(within(scroll).queryByTestId(realDeleteID)).toBeNull();
+      expect(shellTopFrames(frame.width)).toEqual({
+        [realDeleteID]: [326, 82, 44, 44],
+      });
+      expectNoBand(safe.top);
+      expect(headingStyle()).toMatchObject({ paddingEnd: 52 });
+      expect(screen.getByTestId('overview-profile-top-clearance')).toHaveStyle({
+        height: profile,
+      });
+      expect(screen.getAllByTestId('saved-template-text-surface')).toHaveLength(
+        1,
+      );
+    };
+    expectShared(profileHeight);
+    await mounted.rerender(view(profileHeight + 38));
+    expectShared(profileHeight + 38);
     expect((await f.reportStorage.lookup(identity)).status).toBe('saved');
     expect(f.services.sendRagMessage).not.toHaveBeenCalled();
   } finally {
@@ -241,7 +174,6 @@ test('the saved Daily body lends its only title below the retained profile and k
     f.close();
     AppState.currentState = oldPhase;
     await act(() => Dimensions.set({ window: oldWindow }));
-    measure.mockRestore();
     time.mockRestore();
   }
 });

@@ -1,3 +1,4 @@
+import { materialConceptWord } from '../materialWords';
 import type {
   LanguageModelRequest,
   LanguageModelResponse,
@@ -71,7 +72,9 @@ export function openingDailyMixedIndexes(
     facts: { index: number; text: string }[];
   };
   const observationIndex =
-    facts.find(fact => fact.text.includes(observationConcept))?.index ?? -1;
+    facts.find(fact =>
+      fact.text.includes(materialConceptWord(observationConcept)),
+    )?.index ?? -1;
   const documentIndex =
     facts.find(fact => fact.text.includes('"textRequiresRead":true'))?.index ??
     -1;

@@ -20,7 +20,9 @@ Medication consent uses `requestPerObjectReadAuthorization` with the user-annota
 
 Other features request the systolic and diastolic component types for blood pressure, the sleep-analysis category for sleep, and one quantity type for heart rate, steps, or body mass. The blood-pressure query still selects the correlation type, but its visibility is not established by the Simulator authorization test.
 
-The common-observation importer requests the selected heart-rate, step-count, and body-mass features together before starting any anchored query or local transaction. Unsupported selected features remain separate outcomes, while a native request failure stops the import before query or storage work. Concurrent identical imports for one repository share the in-flight operation; a completed or failed operation is removed so an explicit retry can run. Standalone feature flows retain the single-feature request method.
+Settings saves the chosen features, then requests read access for all of them together before it starts any anchored query. A native request failure stops the sync before any query and is reported as a failed request, not as a denial. When a manual sync in Settings is waiting for that request, a repeated press shares it, a manual sync of a newer screen or store waits until it ends, and a completed or failed request is removed so an explicit retry can run. Standalone feature flows retain the single-feature request method.
+
+Deleting all data from Settings removes the category choices, the cursors and the marks of deleted samples. Import stays off until the user chooses categories again, and the next import reads from a null cursor. An import that was reading during the deletion stores nothing.
 
 ## Query model
 
@@ -46,7 +48,7 @@ Before querying, the importer requests feature-scoped HealthKit read authorizati
 
 The Debug `provider-data` profile runs `HealthIntegrationTests`. Its Simulator-only adapter reports the real `HKHealthStore.isHealthDataAvailable()` result separately, checks each feature's selected sample type and read plan, and supplies synthetic authorization-completion, sample, empty-query and medication-definition responses. It requests no real HealthKit access, writes no HealthKit samples and does not prove that personal samples are readable. The adapter is absent from Release and device builds.
 
-The `health-import` profile uses `HealthImportUITests` and `UnifiedImportUITests` for visible import, encrypted local writes, cursor replay, explicit Calendar confirmation and cancellation. The common-observation case verifies that the batch plan equals the union of supported selected plans for all six HealthKit features. Its summary contains only aggregate counts and durations. A synthetic `authorization_ms` value measures a bridge round trip, not an OS sheet or the user's iPhone delay.
+The `health-import` profile uses `HealthImportUITests` and `UnifiedImportUITests` for visible import, encrypted local writes, cursor replay, explicit Calendar confirmation and cancellation. The common-observation case saves the selection in Settings, waits for the completed sync and reads the stored values in the Records library.
 
 Build and execution commands, including the fresh app and Keychain boundary before each fixture, are in [development.md](development.md). The remaining probe entries and Metro configurations support diagnostic inspection; they are also inputs to the shared test entry, so they are retained after the old runner's removal.
 

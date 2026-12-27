@@ -26,6 +26,7 @@ export async function expectPreviousArchive(
   if (hasOpening)
     expect(mounted.indexOf(first)).toBeLessThan(mounted.indexOf(final));
   expect(mounted.indexOf(final)).toBeLessThan(mounted.indexOf(divider));
-  for (const oldText of [oldQuestion, first, final])
-    expect(mounted).not.toContain(`"copyText":"${oldText}"`);
+  // An earlier turn is drawn like every saved turn, with its copy menu.
+  for (const oldText of [oldQuestion, final])
+    expect(mounted).toContain(`"copyText":"${oldText}"`);
 }

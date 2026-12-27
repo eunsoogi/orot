@@ -6,6 +6,7 @@ import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
 import type { GeneratedReportReader, GeneratedReportRow } from './types';
 import { generatedReportCopy as copy } from './text';
 import { canRemoveCatalogRow } from './otherCatalogExclusions';
+import { presentConfirmation } from '../ui/confirmDialog';
 
 /** The native chooser must stay with this mounted row, even if the same
  * persistent ID appears again after navigation. VoiceOver uses the same actions. */
@@ -159,7 +160,7 @@ export async function requestGeneratedReportCatalogRemoval(
       return;
     }
     let confirming = false;
-    Alert.alert(
+    presentConfirmation(
       copy.catalogRemove,
       copy.catalogRemoveConfirmation,
       [

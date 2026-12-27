@@ -3,10 +3,12 @@ import { AppButton } from '../../layout/AppButton';
 import { t } from '../../i18n';
 import { NavigationModal } from '../../navigation/NavigationModal';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
-import { KeyboardAvoidingView, Platform } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  fullWindowOrientations,
+  MeasuredModalGeometry,
+} from '../../layout/MeasuredModalRail';
+import { useRailPreservingFullscreenPresentation } from '../../layout/useRailPreservingModal';
 import InferenceDisclosureModalPanel from './InferenceDisclosureModalPanel';
-import { disclosureStyles as styles } from './InferenceDisclosureStyles';
 
 type InferenceDisclosureSheetProps = {
   readonly onDecision: (approved: boolean) => void;
@@ -68,6 +70,9 @@ export default function InferenceDisclosureSheet({
   summary,
   onSaveLocal,
 }: InferenceDisclosureSheetProps) {
+  const presentation = useRailPreservingFullscreenPresentation(
+    Boolean(request || summary),
+  );
   if (!request && !summary) return null;
   const calendar =
     !!request &&
@@ -77,41 +82,33 @@ export default function InferenceDisclosureSheet({
   return (
     <NavigationModal
       testID="inference-disclosure-modal"
-      // UIKit owns the pull-down gesture; dismissal is the same denied decision
-      // as Cancel, never implicit approval or a reusable permission receipt.
-      presentationStyle="pageSheet"
-      allowSwipeDismissal
+      // The full window keeps the Duo rail, whose close button and the VoiceOver escape
+      // gesture are the same denied decision as Cancel, never an implicit approval.
+      presentationStyle={presentation.style}
+      supportedOrientations={fullWindowOrientations}
       onRequestClose={() => onDecision(false)}
       visible
     >
-      <SafeAreaProvider
-        style={styles.backdrop}
-        testID="inference-disclosure-modal-safe-area"
-      >
-        {/* Modal has its own native window; do not size this sheet from the calling route. */}
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.backdrop}
-        >
-          <InferenceDisclosureModalPanel
-            request={request ?? undefined}
-            onDecision={onDecision}
-            canRemember={canRemember}
-            calendar={calendar}
-            summary={summary}
-            localSaveAction={
-              summary && onSaveLocal ? (
-                <AppButton
-                  variant="neutral"
-                  title={t('modelSettings.saveWithoutNewSearchConsent')}
-                  onPress={onSaveLocal}
-                  testID="inference-disclosure-save-local"
-                />
-              ) : undefined
-            }
-          />
-        </KeyboardAvoidingView>
-      </SafeAreaProvider>
+      <MeasuredModalGeometry>
+        <InferenceDisclosureModalPanel
+          request={request ?? undefined}
+          onDecision={onDecision}
+          canRemember={canRemember}
+          calendar={calendar}
+          summary={summary}
+          presentation={presentation}
+          localSaveAction={
+            summary && onSaveLocal ? (
+              <AppButton
+                variant="neutral"
+                title={t('modelSettings.saveWithoutNewSearchConsent')}
+                onPress={onSaveLocal}
+                testID="inference-disclosure-save-local"
+              />
+            ) : undefined
+          }
+        />
+      </MeasuredModalGeometry>
     </NavigationModal>
   );
 }

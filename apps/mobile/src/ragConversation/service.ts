@@ -1,16 +1,16 @@
 import { reportOutputLengthProvider } from '../providers/reportOutputLengthProvider';
-import { freshGuidedLookup, guidedReadOptions } from './guidedLookupTask';
+import { guidedReadOptions } from './guidedLookupTask';
 import {
   freshRoutedPossibilityVersion,
   routedStagedNativeVersion,
   routedStagedNarrowVersion,
-  withRoutedPossibilityAnalysisTask,
 } from './compactRoutedPossibilityPrompt';
+import { withRoutedPossibilityReportTask } from './routedPossibilityReportTask';
 import { usesClosedPossibilityScout } from './routedPossibilityVersions';
-import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
+import { bindCurrentConversationTask } from './currentConversationTask';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
-import { reportConversationException } from '../providers/conversationFailureDiagnostic';
+import { conversationRunFailure } from './conversationRunFailure';
 import { conversationInitialEvidence } from './conversationInitialEvidence';
 import { runContinuableConversationWorkflow } from './conversationWorkflowContinuation';
 import type {
@@ -19,6 +19,7 @@ import type {
 } from './conversationWorkflowContinuation';
 import { providerDiagnostic } from '../providers/diagnostics';
 import { conversationWorkflowOutcome } from './conversationWorkflowOutcome';
+import { conversationReplyRules } from './conversationReplyLimit';
 import type {
   EvidenceBatch,
   EvidenceItem,
@@ -59,7 +60,9 @@ export interface RagConversationRunOptions {
   readonly typedPossibilityReport?: boolean;
   readonly explicitPossibilityChoice?: boolean;
   readonly fixedOverviewPossibility?: boolean;
-  readonly selectedFileEvidence?: EvidenceItem;
+  /** Only the isolated app-owned source route sets this; not a model instruction. */
+  readonly selectedSource?: true;
+  readonly selectedFileEvidence?: readonly EvidenceItem[];
   readonly targetVisitEvidence?: EvidenceItem;
   readonly dailyReportEvidence?: readonly EvidenceItem[];
   /** Photo evidence and its explicit payload consent must arrive together. */
@@ -78,6 +81,8 @@ export interface RagConversationRunOptions {
    * conversation context workflow). Serializers must not trim it again, so
    * the model receives what the omission notice describes. */
   readonly priorDialogueBudgeted?: boolean;
+  /** The window the selected model declares. It alone sets how long an answer may be. */
+  readonly contextWindowTokens?: number;
   readonly loadCurrentEvidence: (
     question: string,
     signal: AbortSignal,
@@ -132,7 +137,7 @@ export async function runRagConversationTurn(
     providerDiagnostic('rag', 'data', 'completed');
     stage = 'workflow';
     providerDiagnostic('rag', 'workflow', 'started');
-    const { context, watchLookupAnswer, scope } = liveTurnContext(options);
+    const { context, lookupAnswer, scope } = liveTurnContext(options);
     const possibilityAttempt =
       options.entryIntent === 'possibilities' && !validPhoto
         ? armPossibilityAttempt(context, question)
@@ -159,20 +164,17 @@ export async function runRagConversationTurn(
             ? routedStagedNativeVersion
             : undefined
         : undefined;
-    const conversationTask = bindPossibilityClinicalRelevance(
-      freshGuidedLookup(options),
-      options.resolveLocalEvidenceIdentity,
-    );
+    const conversationTask = bindCurrentConversationTask(options);
     const recovery =
       stagedVersion === routedStagedNarrowVersion
         ? options.documentRangeRecovery
         : undefined;
     const reportTask = analysisBudget
-      ? withRoutedPossibilityAnalysisTask(
+      ? withRoutedPossibilityReportTask(
           conversationTask,
           { context },
           analysisBudget,
-          freshRoutedPossibilityVersion(stagedVersion, options),
+          freshRoutedPossibilityVersion(stagedVersion, options, true),
           stagedVersion
             ? options.proveCanonicalHealthPromptEvidence
             : undefined,
@@ -185,7 +187,8 @@ export async function runRagConversationTurn(
       {
         ...options.workflow,
         provider: reportOutputLengthProvider(provider, reportRemote, scope),
-        watchLookupAnswer,
+        lookupAnswer,
+        ...conversationReplyRules(context, options.contextWindowTokens),
         ...(recovery
           ? { tools: recovery.tools(options.workflow.tools) }
           : guidedReadOptions(
@@ -235,16 +238,6 @@ export async function runRagConversationTurn(
       recovery?.finish(result.checkpoint.evidenceReferences, invocation.signal);
     return outcome;
   } catch (error) {
-    reportConversationException('conversation_run', error);
-    if (
-      invocation.signal?.aborted ||
-      (error instanceof Error && error.name === 'AbortError')
-    )
-      return { status: 'failure', kind: 'cancelled' };
-    providerDiagnostic('rag', stage, 'failed');
-    return {
-      status: 'failure',
-      kind: stage === 'data' ? 'retrieval_failed' : 'unavailable',
-    };
+    return conversationRunFailure(error, invocation.signal, stage);
   }
 }

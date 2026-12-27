@@ -8,6 +8,7 @@ import { voiceSettingsStore } from '../voiceSettings/voiceSettingsStore';
 import { useInferenceConsent } from '../agent/execution/useInferenceConsent';
 import type { ConversationVoiceProps } from './conversationVoiceDependencies';
 import { createRealtimeSettingsPermission } from './createRealtimeSettingsPermission';
+import { withTranscript } from './displayedTranscripts';
 import type { RealtimeTranscript } from './nativeRealtimeVoiceTypes';
 import { createRealtimeVoiceSession } from './realtimeVoiceSession';
 import { RealtimeVoiceSurface } from './RealtimeVoiceSurface';
@@ -24,8 +25,9 @@ export function LiveConversationVoiceEntry(
     readonly onStatusChange?: (value: string) => void;
   },
 ) {
-  const { transport } = props;
-  const { confirm, decision } = useLiveActionConfirmation();
+  const { transport, onStatusChange } = props;
+  const { confirm, decision, notice, reportUnsaved, closeNotice } =
+    useLiveActionConfirmation();
   const commonRun = useRef<ReturnType<
     typeof bindLiveCommonConversationStartup
   > | null>(null);
@@ -54,7 +56,9 @@ export function LiveConversationVoiceEntry(
       current() && permission.current() && catalogCurrent?.() !== false;
     const common = bindLiveCommonConversationStartup({
       confirm,
+      reportUnsaved,
       injected: props.liveCommonTools,
+      conversation: { store: props.store, sessionId: props.sessionId },
       readState: () => owner.current?.getState(),
       ownsSystemCall: id => {
         const session = owner.current;
@@ -88,11 +92,12 @@ export function LiveConversationVoiceEntry(
         return result;
       },
       isCurrent: ownsCall,
+      consentMissing: permission.denied,
       changed: (value, paused) => {
         if (value.phase === 'authorizing') catalogCurrent = undefined;
         // A pause cancels the current challenge while keeping the native
         // registration that was acknowledged when this call opened.
-        if (paused) common.cancelCurrent();
+        if (paused) common.mute();
         else if (
           ['stopped', 'ended', 'cleaning', 'error'].includes(value.phase)
         ) {
@@ -107,18 +112,9 @@ export function LiveConversationVoiceEntry(
           );
       },
       transcript: event => {
-        if (mounted)
-          setTranscripts(prior =>
-            [
-              ...prior.filter(
-                item =>
-                  item.callId !== event.callId ||
-                  item.itemId !== event.itemId ||
-                  item.role !== event.role,
-              ),
-              { ...event, text: event.text.slice(0, 12000) },
-            ].slice(-20),
-          );
+        // Late words are no new speech: they must not end a request that is under way.
+        if (!event.whileAway) common.observeTranscript(event);
+        if (mounted) setTranscripts(prior => withTranscript(prior, event));
       },
     });
     owner.current = session;
@@ -142,7 +138,7 @@ export function LiveConversationVoiceEntry(
         // revocation listener until dismissal or an actual owner change.
         permission.park();
         common.retire();
-        session.stop();
+        session.fail();
       }
     });
     return () => {
@@ -165,6 +161,7 @@ export function LiveConversationVoiceEntry(
     transport,
     permission,
     confirm,
+    reportUnsaved,
   ]);
   useEffect(() => {
     owner.current?.revalidate();
@@ -190,7 +187,8 @@ export function LiveConversationVoiceEntry(
           }
         }))
       ) {
-        if (owner.current === session)
+        // Leaving the app during the check cancels the start without an answer.
+        if (owner.current === session && permission.denied())
           setState({ ...initialVoiceState, phase: 'error', error: 'consent' });
         return;
       }
@@ -203,6 +201,7 @@ export function LiveConversationVoiceEntry(
         return;
       }
       setTranscripts([]);
+      closeNotice();
       setVisible(true);
       session.start();
     } finally {
@@ -217,9 +216,10 @@ export function LiveConversationVoiceEntry(
     setVisible(false);
     setTranscripts([]);
   };
-  const { onStatusChange } = props;
+  // A staged photo explains the composer, not a call that is on screen.
   // Live turn detection advances after a pause; the modal has no finish control.
-  const status = voiceStatus(props.photoPending, false, false, state, {
+  const photo = !visible && props.photoPending;
+  const status = voiceStatus(photo, false, false, state, {
     manualFinish: false,
   });
   useEffect(() => {
@@ -228,7 +228,7 @@ export function LiveConversationVoiceEntry(
   }, [status, onStatusChange]);
   return (
     <RealtimeVoiceSurface
-      decision={decision}
+      decision={decision ?? notice}
       visible={visible}
       state={state}
       status={status}

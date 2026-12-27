@@ -1,3 +1,4 @@
+import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -32,7 +33,7 @@ test('conflict guidance remains cited, consented and deletion-aware independentl
     generate.mockResolvedValue({
       ok: true,
       value: {
-        text: JSON.stringify({ indexes: [0], analysis: [] }),
+        text: encodeDailyGraphResult({ indexes: [0], analysis: [] }),
         toolCalls: [],
         finishReason: 'complete',
       },
@@ -65,7 +66,7 @@ test('conflict guidance remains cited, consented and deletion-aware independentl
       expect(saved.report.supportedContext).toContainEqual(claim);
     await repository.delete('health_observation', 'pressure-two');
     expect((await storage.lookup(result.context.identity)).status).toBe(
-      'deleted',
+      'stale',
     );
   });
 });

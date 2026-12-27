@@ -28,14 +28,12 @@ export async function conversationInitialEvidence(
   return options.targetVisitEvidence ||
     options.dailyReportEvidence?.length ||
     options.photoEvidence?.length ||
-    options.selectedFileEvidence
+    options.selectedFileEvidence?.length
     ? includeConversationTargets(
         combined,
         options.targetVisitEvidence,
         [
-          ...(options.selectedFileEvidence
-            ? [options.selectedFileEvidence]
-            : []),
+          ...(options.selectedFileEvidence ?? []),
           ...(options.photoEvidence ?? []),
           ...(options.dailyReportEvidence ?? []),
         ],

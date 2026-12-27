@@ -61,7 +61,7 @@ inputs.push(
   [
     'ios/fixtures',
     'apps/mobile/ios/OrotUITests/RootNavigationUITests.swift',
-    'OrotUITests/RootNavigationUITests/testAiFeatureSafeAreaActionsAndCancelledThenCompletedEdgeBack',
+    'OrotUITests/RootNavigationUITests/testLargeTextKeepsRootTabsAndRecordingActionsReachable',
   ],
 );
 

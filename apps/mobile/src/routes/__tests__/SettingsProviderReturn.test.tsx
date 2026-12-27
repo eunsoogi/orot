@@ -52,7 +52,7 @@ test('retains settled model options with zero rereads on unchanged focus and app
       };
     });
 
-  const apple = createAppleSelectionOption('available');
+  const apple = createAppleSelectionOption('available', 4096);
   const loadAppleOption = jest.fn(async () => apple);
   jest.mocked(loadPrivateCloudComputeOption).mockResolvedValue({
     ...apple,

@@ -210,7 +210,7 @@ test.each([
       expect(cases).toHaveLength(2);
       const db = feature.database();
       const candidates = () =>
-        selectPossibilityCandidates(db, undefined, 'overview', 16);
+        selectPossibilityCandidates(db, undefined, 'overview');
       expect((await candidates()).some(row => row.id === newest?.id)).toBe(
         !replyOnly,
       );

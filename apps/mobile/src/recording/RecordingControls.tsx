@@ -84,9 +84,7 @@ export default function RecordingControls({
     stopRecording: onStop,
   });
   const showLocalBack =
-    canLeave &&
-    (status === 'idle' || status === 'completed') &&
-    !hasSharedNavigation;
+    canLeave && showRecordingLibrary && !hasSharedNavigation;
   const centeredResult = reviewingTake && Boolean(onOpenSavedRecordings);
   const errorNotice = error ? (
     <Text accessibilityRole="alert" style={recordingControlStyles.error}>
@@ -146,8 +144,9 @@ export default function RecordingControls({
       onLayout={event => setLaneWidth(event.nativeEvent.layout.width)}
       testID="recording-controls-fullscreen"
     >
-      {/* Keep navigation, but give the active transcript editor the capture body’s space. */}
-      {reviewingTake || editingTranscript ? (
+      {/* Keep navigation, but give the active transcript editor the capture body’s space.
+          A centred result scrolls its own title under the top buttons. */}
+      {centeredResult ? null : reviewingTake || editingTranscript ? (
         header
       ) : (
         <RecordingCaptureLayout
@@ -200,7 +199,8 @@ export default function RecordingControls({
             keyboardShouldPersistTaps="handled"
             testID="recording-result-stage"
           >
-            <View style={recordingControlStyles.stageGroup}>
+            {header}
+            <View style={recordingControlStyles.stageBody}>
               {review}
               {errorNotice}
             </View>

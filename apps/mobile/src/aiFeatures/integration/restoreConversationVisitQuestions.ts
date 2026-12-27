@@ -2,6 +2,7 @@ import type { AiFeatureServices } from './featureServices';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { loadVisitQuestionAppointment } from './visitQuestionAppointment';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
+import { questionListNotes } from '../../nextVisitQuestions/questionListNotes';
 import type { NextVisitQuestion } from '../../nextVisitQuestions/types';
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
 
@@ -38,13 +39,16 @@ export async function restoreConversationVisitQuestions(input: {
     restoredFromSnapshot: true,
     restorationNotice: saved.restorationNotice,
     restorationWarning: saved.restorationWarning,
-    review: createInlineVisitReview(
-      input.ownerKey,
-      saved.questions,
-      candidates,
-      saved.caveats,
-      () => ids.shift()!,
-    ),
+    review: {
+      ...createInlineVisitReview(
+        input.ownerKey,
+        saved.questions,
+        candidates,
+        saved.caveats,
+        () => ids.shift()!,
+      ),
+      savedNotes: questionListNotes(saved),
+    },
     validateSource: (
       reference: import('../../agent/visitQuestions/taskContract').VisitQuestionEvidenceItem,
       signal: AbortSignal,

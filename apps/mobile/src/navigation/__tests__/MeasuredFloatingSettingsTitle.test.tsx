@@ -2,7 +2,7 @@ import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, View, type HostInstance } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { DietHomeHeader } from '../../diet/DietHomeHeader';
+import { PageHeading } from '../../layout/PageHeading';
 import { RecordsHeading } from '../../routes/RecordsRouteEntries';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { NavigationGlassFallbackSurface } from '../NavigationGlassFallbackSurface';
@@ -12,6 +12,7 @@ import { openGeometry } from '../testSupport/navigationOpenGeometry';
 import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 import {
   floatingSettingsGap,
+  floatingSettingsTarget,
   floatingSettingsTrailingGutter,
 } from '../NavigationTopChrome';
 
@@ -62,14 +63,7 @@ test.each([
               ) : tab === 'records' ? (
                 <RecordsHeading />
               ) : (
-                <DietHomeHeader
-                  busy={false}
-                  showsAdd
-                  onAdd={() => {}}
-                  showsExport
-                  canExport
-                  onExport={() => {}}
-                />
+                <PageHeading testID="diet-title">식단</PageHeading>
               )
             }
           </NavigationRouteAdapter>
@@ -107,7 +101,7 @@ test.each([
         });
         expect(report).toHaveBeenCalled();
         const style = StyleSheet.flatten(button.props.style);
-        expect(rootPosition.top + style.top + style.height / 2).toBe(
+        expect(rootPosition.top + style.top + floatingSettingsTarget / 2).toBe(
           titleY + height / 2,
         );
         expect(style.right).toBeGreaterThanOrEqual(
@@ -115,7 +109,7 @@ test.each([
         );
         expect(
           StyleSheet.flatten(button.parent?.props.style).minHeight,
-        ).toBeGreaterThanOrEqual(style.top + style.height);
+        ).toBeGreaterThanOrEqual(style.top + floatingSettingsTarget);
         expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
       };
       await assertAlignment('diet-title', 38);

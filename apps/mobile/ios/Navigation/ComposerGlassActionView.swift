@@ -115,7 +115,7 @@ final class ComposerGlassActionView: UIView {
     private func updateIconTint(for button: UIButton) {
         if sendBackgroundColor != nil, let sendForegroundColor {
             icon.tintColor = sendForegroundColor
-            icon.alpha = button.isEnabled ? 1 : 0.7
+            icon.alpha = button.isEnabled ? 1 : NavigationActionTone.disabledTintedOpacity
             return
         }
         icon.alpha = 1

@@ -11,8 +11,9 @@ import {
   sessionReaderStatements,
 } from '../testSupport/conversationRequestSessionFixture';
 
-const sessionSearch =
-  'USING INDEX conversation_requests_session (session_id=?)';
+// The timeline walks unanswered requests in time order and stops at its page.
+const timelineSearch =
+  'SEARCH r USING INDEX conversation_requests_unanswered (session_id=? AND created_at<?)';
 const tableScan =
   /^SCAN (conversation_requests|conversation_completions|r|c)$/u;
 
@@ -23,13 +24,9 @@ test('session lookups search conversation requests and completions by index', as
     expect(readers).toHaveLength(4);
     const [timeline, display, , presentation] = readers;
     const timelinePlan = await queryPlan(database, timeline!);
-    expect(timelinePlan).toContain(
-      `SEARCH conversation_requests ${sessionSearch}`,
-    );
+    expect(timelinePlan).toContain(timelineSearch);
     const displayPlan = await queryPlan(database, display!);
-    expect(displayPlan).toContain(
-      `SEARCH conversation_requests ${sessionSearch}`,
-    );
+    expect(displayPlan).toContain(timelineSearch);
     // A removed-material question checks completions by request or message.
     expect(displayPlan).toContain(
       'SEARCH c USING INDEX conversation_completions_message (message_id=?)',
@@ -38,7 +35,13 @@ test('session lookups search conversation requests and completions by index', as
     expect(presentationPlan).toContain(
       'SEARCH r USING INDEX sqlite_autoindex_conversation_requests_1 (id=?) LEFT-JOIN',
     );
-    expect(presentationPlan).toContain(`SEARCH r ${sessionSearch}`);
+    // Selected ids lead, so the rest of the session is never visited.
+    expect(presentationPlan).toContain(
+      'SEARCH r USING INDEX sqlite_autoindex_conversation_requests_1 (id=?)',
+    );
+    expect(presentationPlan).toContain(
+      'SEARCH a USING INDEX sqlite_autoindex_conversation_artifacts_1 (id=?)',
+    );
     // The cross-session list page aggregates every session, so it visits every
     // eligible request by design; it is compared for identical results below.
     for (const lines of [timelinePlan, displayPlan, presentationPlan])

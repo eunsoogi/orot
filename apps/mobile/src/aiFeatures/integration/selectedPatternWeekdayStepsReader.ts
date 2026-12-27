@@ -1,8 +1,6 @@
 import type { SqlDatabase } from '@orot/storage';
-import {
-  maximumSelectedStepPackets,
-  readHealthPatternStepMembership,
-} from '../../healthEvidence/healthContext/healthPatternStepAggregate';
+import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
+import { readHealthPatternStepMembership } from '../../healthEvidence/healthContext/healthPatternStepAggregate';
 import {
   weekdayWeekendAvailability,
   weekdayWeekendMetric,
@@ -54,7 +52,7 @@ export function createSelectedPatternWeekdayStepsReader(
           [...membership.values()].reduce(
             (sum, day) => sum + day.packetCount,
             0,
-          ) > maximumSelectedStepPackets ||
+          ) > selectedPatternMemberLimit(scope.window) ||
           !weekdayWeekendAvailability(
             'steps',
             [...membership.keys()],
@@ -82,20 +80,19 @@ export function createSelectedPatternWeekdayStepsReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const operand = snapshot.value;
-    const source = buildSelectedPatternRegistry(
+    const source = await buildSelectedPatternRegistry(
       database,
       operand.records,
-      input.signal,
+      input,
     );
     if (!source) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
-    const series = projectSelectedPatternStepEvidence(
+    const series = await projectSelectedPatternStepEvidence(
       database,
       operand,
       scope,
-      source.registry,
-      source.references,
+      source,
       snapshot,
     );
     if (!series) return nonComparable;

@@ -57,10 +57,11 @@ test('the real inline meal calendar keeps top actions outside the measured wide 
   const sensor = modal.getByTestId('navigation-window-geometry-sensor', {
     includeHiddenElements: true,
   });
-  const bodyStyle = () =>
+  // The scrolled content starts below the buttons; the window keeps its height.
+  const contentTop = () =>
     StyleSheet.flatten(
-      modal.getByTestId('diet-meal-time-window-body').props.style,
-    );
+      modal.getByTestId('diet-meal-time-sheet').props.contentContainerStyle,
+    ).paddingTop;
   const windowID = 'beac3add-e5aa-4a48-bfae-d98a3c8c7a77';
   const observe = (width: number) =>
     fireEvent(sensor, 'geometryChange', {
@@ -80,12 +81,11 @@ test('the real inline meal calendar keeps top actions outside the measured wide 
       nativeEvent: { layout: { x: 0, y: 0, width, height: 518 } },
     });
 
-  expect(bodyStyle().paddingTop).toBe(44);
+  expect(contentTop()).toBe(55);
   await observe(740);
-  expect(bodyStyle().paddingTop).toBe(44);
+  expect(contentTop()).toBe(55);
   await layOutContent(456);
-  expect(bodyStyle().paddingTop).toBeUndefined();
-  expect(bodyStyle().overflow).toBeUndefined();
+  expect(contentTop()).toBeUndefined();
   expect(modal.getByTestId('diet-meal-time-actions-top-lane')).toBeVisible();
   expect(modal.getByTestId('diet-meal-time-imported')).toBeVisible();
   expect(modal.getByTestId('diet-meal-time-sheet')).toBeVisible();
@@ -94,23 +94,23 @@ test('the real inline meal calendar keeps top actions outside the measured wide 
 
   await observe(375);
   await layOutContent(375);
-  expect(bodyStyle().paddingTop).toBe(44);
+  expect(contentTop()).toBe(55);
   await observe(680);
   await layOutContent(456);
-  expect(bodyStyle().paddingTop).toBe(44);
+  expect(contentTop()).toBe(55);
   await observe(740);
   await layOutContent(456);
-  expect(bodyStyle().paddingTop).toBeUndefined();
+  expect(contentTop()).toBeUndefined();
   await changeFontScale(1.4);
   await layOutContent(456);
-  expect(bodyStyle().paddingTop).toBe(44);
+  expect(contentTop()).toBe(58);
   await changeFontScale(1);
   await layOutContent(456);
-  expect(bodyStyle().paddingTop).toBeUndefined();
+  expect(contentTop()).toBeUndefined();
   await fireEvent(sensor, 'geometryChange', {
     nativeEvent: { windowDetached: windowID },
   });
-  expect(bodyStyle().paddingTop).toBe(44);
+  expect(contentTop()).toBe(55);
   expect(save).not.toHaveBeenCalled();
   await observe(740);
   await layOutContent(456);

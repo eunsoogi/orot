@@ -1,5 +1,6 @@
 import '../../generatedReports/testSupport/mockReportReader';
 import '../../../test-support/mocks/safeArea';
+import '../../../test-support/mocks/unlockedDevice';
 import {
   act,
   fireEvent,
@@ -185,7 +186,7 @@ function holdOriginal(
   return { captured: () => captured, finish };
 }
 
-test('a deleted original cannot settle a held source read or resurrect the report on Back', async () => {
+test('a deleted original cannot settle a held source read, and Back returns to the saved report', async () => {
   const { f, nav, report, pill, readRecord, readSource } = await fixture();
   const held = holdOriginal(readRecord);
   try {
@@ -205,10 +206,10 @@ test('a deleted original cannot settle a held source read or resurrect the repor
     expect(screen.queryByTestId('ai-feature-source-content')).toBeNull();
     await fireEvent.press(screen.getByTestId('navigation-back'));
     expect(nav.getSnapshot().currentRoute.key).toBe(report);
-    expect(await screen.findByText('현재 열 수 없는 자료예요.')).toBeVisible();
     expect(
-      screen.queryByTestId('generated-report-source-citation-0'),
-    ).toBeNull();
+      await screen.findByTestId('generated-report-source-citation-0'),
+    ).toBeVisible();
+    expect(screen.queryByText('현재 열 수 없는 자료예요.')).toBeNull();
   } finally {
     held.finish();
     f.close();

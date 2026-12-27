@@ -116,7 +116,7 @@ function packageTargets(specifier, packages, candidates, root) {
   ];
 }
 
-function referencedCandidates(specifier, importer, root, workspace, candidates) {
+export function referencedCandidates(specifier, importer, root, workspace, candidates) {
   if (specifier.startsWith('.') || isAbsolute(specifier)) {
     const base = isAbsolute(specifier) ? specifier : resolve(root, dirname(importer), specifier);
     return resolveFileTargets(base, candidates, root);

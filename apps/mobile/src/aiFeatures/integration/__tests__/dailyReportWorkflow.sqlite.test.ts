@@ -6,6 +6,7 @@ import { observeConversationGraph } from '../../../ragConversation/testSupport/o
 import * as diagnostics from '../../../providers/diagnostics';
 import * as persistence from '../dailyReportCandidatePersistence';
 import { createDailyReportService } from '../dailyReportService';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import {
   prepareReportDatabase,
   reportObservation,
@@ -18,14 +19,14 @@ afterEach(() => jest.restoreAllMocks());
 // Measured at the service boundary before graph routing. A snapshot includes
 // both the selected evidence and the revision proof used for a later save.
 test.each([
-  ['approved', 3, 1, 1, 'completed'],
-  ['freshness-unavailable', 3, 1, 1, 'completed'],
-  ['denied', 1, 0, 0, 'consent_required'],
-  ['cancelled', 1, 0, 0, 'cancelled'],
-  ['malformed', 2, 1, 0, 'malformed_output'],
-  ['changed', 3, 1, 0, 'source_unconfirmed_after_dispatch'],
-  ['refused', 2, 1, 0, 'provider_refused'],
-  ['oversized', 1, 0, 0, 'budget_exceeded'],
+  ['approved', 5, 1, 1, 'completed'],
+  ['freshness-unavailable', 8, 1, 1, 'completed'],
+  ['denied', 2, 0, 0, 'consent_required'],
+  ['cancelled', 2, 0, 0, 'cancelled'],
+  ['malformed', 4, 1, 0, 'malformed_output'],
+  ['changed', 4, 1, 0, 'source_unconfirmed_after_dispatch'],
+  ['refused', 3, 1, 0, 'provider_refused'],
+  ['oversized', 2, 0, 0, 'budget_exceeded'],
   ['unavailable', 0, 0, 0, 'provider_unavailable'],
   ['unsupported', 0, 0, 0, 'provider_unavailable'],
   ['wrong-model', 0, 0, 0, 'provider_unavailable'],
@@ -56,7 +57,10 @@ test.each([
             }
           : {}),
         response: {
-          text: JSON.stringify({ indexes: [mode === 'malformed' ? 999 : 0] }),
+          text: JSON.stringify({
+            type: 'result',
+            value: { indexes: [mode === 'malformed' ? 999 : 0] },
+          }),
           toolCalls: [],
           finishReason: 'complete',
         },
@@ -82,12 +86,13 @@ test.each([
               }
             : selected,
       );
-      const authorize = jest.fn(async () => {
+      const consent = dailyTestConsent(async () => {
         if (mode === 'cancelled') controller.abort();
         return mode === 'denied'
           ? ('renewal_required' as const)
           : ('authorized' as const);
       });
+      const { authorize } = consent;
       const snapshot = evidence.readDailyReportSnapshot;
       const read = jest.spyOn(evidence, 'readDailyReportSnapshot');
       if (mode === 'freshness-unavailable') {
@@ -117,13 +122,12 @@ test.each([
         now: () => '2035-01-01T12:00:00Z',
         createRunId: () => 'synthetic-daily-run',
         resolveSelected,
-        consent: { authorize },
+        consent,
       });
       const result = await service(reportRequest(controller.signal));
       if (
         mode === 'unsupported' ||
         mode === 'unavailable' ||
-        mode === 'refused' ||
         mode === 'wrong-model'
       )
         expect(diagnostic).toHaveBeenCalledWith(
@@ -131,9 +135,13 @@ test.each([
           'provider_error',
           mode === 'unsupported'
             ? 'unsupported_capability'
-            : mode === 'refused'
-              ? 'safety_refusal'
-              : 'provider_unavailable',
+            : 'provider_unavailable',
+        );
+      if (mode === 'refused')
+        expect(diagnostic).toHaveBeenCalledWith(
+          'daily_report',
+          'workflow',
+          'safety_refusal',
         );
       expect(read).toHaveBeenCalledTimes(reads);
       expect(generate).toHaveBeenCalledTimes(calls);
@@ -157,7 +165,11 @@ test.each([
           : { status: 'failed', code: expected },
       );
       expect(authorize).toHaveBeenCalledTimes(
-        reads && mode !== 'oversized' ? 1 : 0,
+        mode === 'freshness-unavailable'
+          ? 2
+          : reads && mode !== 'oversized'
+            ? 1
+            : 0,
       );
       if (calls) {
         expect(authorize).toHaveBeenCalledWith(
@@ -167,15 +179,17 @@ test.each([
             payload: generate.mock.calls[0]![0],
           }),
         );
-        expect(authorize.mock.invocationCallOrder[0]).toBeLessThan(
-          read.mock.invocationCallOrder[1]!,
-        );
-        expect(read.mock.invocationCallOrder[1]).toBeLessThan(
-          generate.mock.invocationCallOrder[0]!,
-        );
+        const sendOrder = generate.mock.invocationCallOrder[0]!;
+        const consentOrder = authorize.mock.invocationCallOrder.at(-1)!;
+        expect(consentOrder).toBeLessThan(sendOrder);
+        expect(
+          read.mock.invocationCallOrder.some(
+            order => order > consentOrder && order < sendOrder,
+          ),
+        ).toBe(true);
       }
       if (writes) {
-        expect(read.mock.invocationCallOrder[2]).toBeLessThan(
+        expect(read.mock.invocationCallOrder.at(-1)).toBeLessThan(
           save.mock.invocationCallOrder[0]!,
         );
         expect(await service(reportRequest())).toMatchObject({
@@ -185,26 +199,48 @@ test.each([
         expect(read).toHaveBeenCalledTimes(reads);
         expect(generate).toHaveBeenCalledTimes(calls);
       }
-      expect(route.graph).toHaveBeenCalledTimes(1);
+      // Preflight selection failures never run a report graph. A failed
+      // pre-dispatch proof may open another graph but cannot resend the model.
+      expect(route.graph).toHaveBeenCalledTimes(
+        !reads ? 0 : mode === 'freshness-unavailable' ? 2 : 1,
+      );
       expect(route.model).toHaveBeenCalledTimes(calls);
-      expect(route.graph.mock.calls[0]?.[0]).toEqual({ phase: 'start' });
-      expect(route.steps.get('prepare_daily')).toHaveBeenCalledTimes(1);
-      expect(route.steps.get('analyze_daily')).toHaveBeenCalledTimes(
-        reads ? 1 : 0,
-      );
-      expect(route.steps.get('publish_daily')).toHaveBeenCalledTimes(
-        writes || mode === 'changed' ? 1 : 0,
-      );
+      if (reads) {
+        const graphOrder = route.graph.mock.invocationCallOrder.at(-1)!;
+        const nodes = [
+          'checkpointStart',
+          'prepareResponder',
+          'invokeResponder',
+        ];
+        let previous = graphOrder;
+        for (const name of nodes) {
+          const step = route.steps.get(name)!;
+          expect(step).toHaveBeenCalledTimes(1);
+          const order = step.mock.invocationCallOrder[0]!;
+          expect(order).toBeGreaterThan(previous);
+          previous = order;
+        }
+        if (calls) {
+          expect(route.model.mock.invocationCallOrder[0]).toBeGreaterThan(
+            previous,
+          );
+          expect(
+            route.model.mock.contexts.map(model =>
+              (model as { _llmType(): string })._llmType(),
+            ),
+          ).toEqual(['orot-native']);
+        }
+      }
       if (writes) {
-        route.expectRoute(['prepare_daily', 'analyze_daily'], 'orot-native');
-        const publish = route.steps.get('publish_daily')!;
-        expect(publish).toHaveBeenCalledTimes(1);
-        expect(publish.mock.invocationCallOrder[0]).toBeGreaterThan(
+        const published = diagnostic.mock.calls.findIndex(
+          args => args.join(',') === 'daily_report,validation,completed',
+        );
+        expect(published).toBeGreaterThanOrEqual(0);
+        const publishOrder = diagnostic.mock.invocationCallOrder[published]!;
+        expect(publishOrder).toBeGreaterThan(
           generate.mock.invocationCallOrder[0]!,
         );
-        expect(publish.mock.invocationCallOrder[0]).toBeLessThan(
-          save.mock.invocationCallOrder[0]!,
-        );
+        expect(publishOrder).toBeLessThan(save.mock.invocationCallOrder[0]!);
       }
     } finally {
       connection.close();

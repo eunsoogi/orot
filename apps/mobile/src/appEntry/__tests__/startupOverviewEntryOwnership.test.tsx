@@ -26,8 +26,6 @@ import {
 } from '../../storage/startupOverviewProjection';
 import { rootURLBridge } from '../rootURLBridge';
 
-jest.unmock('../useStartupMinimumDisplay');
-
 jest.mock('../../assistantAppearance/appearanceStore');
 jest.mock('../../storage/secureDatabase', () => ({
   readIsolatedOverview: jest.fn(async () => 'published'),

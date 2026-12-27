@@ -27,6 +27,23 @@ import type {
 // Shared by validation reporting and the bounded correction prompt.
 export const VISIT_QUESTION_FORM_REASON =
   'A visit question must end with a question mark.';
+export const UNKNOWN_QUESTION_EVIDENCE_REASON =
+  'A question cited evidence outside the current result set.';
+/** One shared correction. Every returned ID is checked again against the same evidence. */
+export const unknownEvidenceCorrection =
+  'A cited evidence ID is not in the supplied evidence. Rewrite the entire structured response. Copy each evidenceId exactly from the supplied evidence and keep only questions which that evidence supports. Never invent an ID, date or value. Preserve the Korean question form, uncertainty and clinical safety. Return only the requested JSON.';
+/** Repairs only citation bindings; the runtime still checks every returned ID. */
+export function visitEnvelopeCorrection(reason: string): string | undefined {
+  if (
+    reason ===
+    'The result cited evidence outside the current validated evidence set.'
+  )
+    return unknownEvidenceCorrection;
+  return reason ===
+    'The task responder returned an invalid envelope: citations.'
+    ? 'Return the complete result envelope with citations as an array of exact current evidenceId strings used by the questions. Include their unique union without unused or invented IDs. Use only supplied evidence and preserve all safety and Korean question constraints.'
+    : undefined;
+}
 export const UNSUPPORTED_QUESTION_FACTS_REASON =
   'A visit question contains an unsupported date or numeric value.';
 
@@ -163,7 +180,7 @@ export function validateVisitQuestionTaskResult(
     if (citations.some(citation => citation === undefined)) {
       return {
         status: 'invalid',
-        reason: 'A question cited evidence outside the current result set.',
+        reason: UNKNOWN_QUESTION_EVIDENCE_REASON,
       };
     }
     const exactCitations = citations as VisitQuestionEvidenceItem[];

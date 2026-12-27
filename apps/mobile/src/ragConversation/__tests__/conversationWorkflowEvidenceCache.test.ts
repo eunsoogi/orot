@@ -192,3 +192,48 @@ test('fresh cache restores protected exact batches and empty coverage without a 
     ),
   ).toThrow('snapshot');
 });
+
+test('restores raw checked overlapping pages against ordered canonical references', async () => {
+  const first = item('first');
+  const second = item('second');
+  const initialEvidence = batch(first);
+  const overlap = {
+    ...batch(second),
+    items: [first, second],
+    coverage: batch(second).coverage.map(entry => ({
+      ...entry,
+      searchedSourceIds: [first.sourceId, second.sourceId],
+      resultLimit: 2,
+      returnedCount: 2,
+    })),
+  };
+  const options = {
+    task: { nativeEvidenceProgress: 'until_unchanged' },
+    initialEvidence,
+    tools: [],
+  } as unknown as MultiAgentWorkflowOptions<unknown>;
+  const signal = new AbortController().signal;
+  const restored = conversationWorkflowEvidenceCache(options, [
+    initialEvidence,
+    overlap,
+  ]);
+  await expect(
+    restored.restoreEvidenceBatches([first, second], signal),
+  ).resolves.toEqual([initialEvidence, overlap]);
+  await expect(
+    restored.restoreEvidenceBatches([second, first], signal),
+  ).rejects.toThrow();
+  const conflicting = conversationWorkflowEvidenceCache(options, [
+    initialEvidence,
+    {
+      ...overlap,
+      items: [
+        { ...first, content: 'Different content at the same revision' },
+        second,
+      ],
+    },
+  ]);
+  await expect(
+    conflicting.restoreEvidenceBatches([first, second], signal),
+  ).rejects.toThrow();
+});

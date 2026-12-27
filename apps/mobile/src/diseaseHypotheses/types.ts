@@ -1,5 +1,4 @@
 import type { PossibilityPhotoSources } from './possibilityPhotoSources';
-import type { MultiAgentRunResult } from '@orot/agent-runtime';
 import type { EvidenceReference } from '@orot/agent-runtime';
 
 // Six bounded personal-record topics and up to two separate publication-context sections.
@@ -39,13 +38,3 @@ export interface DiseaseHypothesisAnalysis {
   readonly possibilityPhotoSources?: PossibilityPhotoSources;
   readonly hypotheses: readonly DiseaseHypothesis[];
 }
-
-export type DiseaseHypothesisRunOutcome =
-  | {
-      readonly status: 'incomplete_inventory';
-      readonly reason: 'unavailable' | 'incomplete';
-    }
-  | {
-      readonly status: 'workflow';
-      readonly result: MultiAgentRunResult<DiseaseHypothesisAnalysis>;
-    };

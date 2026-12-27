@@ -29,9 +29,9 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         let voiceApproval = node(app, "inference-disclosure-recipient")
         XCTAssertTrue(UITestConditions.exists(voiceApproval))
         XCTAssertTrue(UITestConditions.text(voiceApproval).contains("OpenAI Live API"))
-        tap(app, "inference-disclosure-allow", scroll: "inference-disclosure-content")
+        ExternalConsentUITestConditions.approve(app)
         XCTAssertTrue(wait { UITestConditions.text(voiceApproval).contains("OpenAI Responses (Live)") })
-        tap(app, "inference-disclosure-allow", scroll: "inference-disclosure-content")
+        ExternalConsentUITestConditions.approve(app)
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["음성 설정을 저장했습니다. 통화는 대화 화면에서 별도로 시작해 주세요."]))
         XCTAssertTrue(node(app, "voice-model-gpt-live-1.1").isSelected, "The committed speech model remains selected")
         inspect(app, expected: "authorized")
@@ -69,11 +69,11 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         }
         app.launch()
         if canonicalQueue {
-            XCTAssertTrue(UITestConditions.exists(node(app, "settings-canonical-queue-status")))
+            XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "settings-canonical-queue-status"), in: app))
         } else if boundaries {
-            XCTAssertTrue(UITestConditions.exists(node(app, "settings-boundary-status")))
+            XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "settings-boundary-status"), in: app))
         } else if phase != "cleanup" {
-            XCTAssertTrue(UITestConditions.exists(node(app, "settings-consent-native-inspect")))
+            XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "settings-consent-native-inspect"), in: app))
         }
     }
 
@@ -207,7 +207,7 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         let disclosure = node(app, "inference-disclosure-recipient")
         XCTAssertTrue(UITestConditions.exists(disclosure))
         XCTAssertTrue(UITestConditions.text(disclosure).contains(recipient))
-        tap(app, "inference-disclosure-allow", scroll: "inference-disclosure-content")
+        ExternalConsentUITestConditions.approve(app)
         XCTAssertTrue(wait { !disclosure.exists })
         XCTAssertTrue(wait { !self.node(app, "provider-selection-confirm").exists })
     }
@@ -242,9 +242,7 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
 
     @MainActor
     private func wait(_ condition: @escaping @MainActor () -> Bool) -> Bool {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            MainActor.assumeIsolated { condition() }
-        }, object: nil)
-        return UITestConditions.wait(for: [expectation]) == .completed
+        // A failed probe status is final; the default target is the app this case launched.
+        FixtureSetupUITestConditions.wait(in: XCUIApplication(), until: condition)
     }
 }

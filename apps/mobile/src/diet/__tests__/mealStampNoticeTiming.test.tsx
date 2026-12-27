@@ -10,7 +10,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, View } from 'react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealIdsFor } from '../dietRegistration';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -85,7 +85,7 @@ test('while the save confirmation is open nothing is shown or announced', async 
   await render(
     <DietProviders repository={repository} session={fixture.session}>
       <View>
-        <DietHomeRoute actions={fixture.actions} />
+        <DietHomeScreen actions={fixture.actions} />
         <MealReviewRoute actions={fixture.actions} />
       </View>
     </DietProviders>,

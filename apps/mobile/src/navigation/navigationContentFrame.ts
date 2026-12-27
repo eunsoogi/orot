@@ -19,9 +19,6 @@ export interface NavigationContentFrame {
   readonly systemIndicatorAtTop?: true;
   /** The actual UIKit control frame is unavailable until the mounted surface reports layout. */
   readonly navigationFrame: NavigationGeometryRect | null;
-  /** Physical content top before app-owned controls consume extra space. This
-   * is not a hit-test/layout origin when the top chrome is present. */
-  readonly preChromeContentTop?: number;
   readonly availableContentFrame: NavigationGeometryRect;
 }
 

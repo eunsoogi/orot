@@ -90,9 +90,14 @@ test.each([0, 1])(
         'DELETE FROM research_artifacts WHERE id = ?',
         [1],
       );
+      // The research built on it stays for display, closed to new use.
       expect(
         (await db.database.execute('SELECT id FROM research_artifacts')).rows,
-      ).toHaveLength(0);
+      ).toEqual([{ id: 2 }]);
+      expect(
+        await createResearchArtifactStorage(db.database).read(2),
+      ).toBeNull();
+      // This answer was never committed, so nothing can show it.
       expect(
         (await db.database.execute('SELECT id FROM conversation_artifacts'))
           .rows,

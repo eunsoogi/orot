@@ -65,19 +65,27 @@ export async function readSavedLocalMemoryDatabase(
       const visible = memories.filter(row => !hiddenIds.has(row.id));
       const rows: AgentSavedMemory[] = [
         ...visible,
-        ...hidden.map(row => ({
-          id: row.id,
-          memoryKey: row.id,
-          createdAt: row.createdAt,
-          text: t('savedMemory.quarantinedParent'),
-          kind: 'reviewed_interaction' as const,
-          provenance: {
-            sourceIds: [],
-            sourceDates: [],
-            reviewState: 'human_reviewed' as const,
-          },
-          unavailableReason: row.reason,
-        })),
+        ...hidden.map(({ id, createdAt, reason, saved }) =>
+          saved
+            ? {
+                ...saved,
+                unavailableReason: reason,
+                historicalSnapshot: true as const,
+              }
+            : {
+                id,
+                memoryKey: id,
+                createdAt,
+                text: t('savedMemory.quarantinedParent'),
+                kind: 'reviewed_interaction' as const,
+                provenance: {
+                  sourceIds: [],
+                  sourceDates: [],
+                  reviewState: 'human_reviewed' as const,
+                },
+                unavailableReason: reason,
+              },
+        ),
       ];
       // The closure gets the exact admitted bytes, not a display ID or caption.
       for (const row of rows) {

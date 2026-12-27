@@ -29,7 +29,7 @@ const ownerKeys = ['callId', 'sessionId', 'delegationId', 'responseId'] as const
 const validIdentity = (value: unknown) =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{1,256}$/u.test(value);
 const validWireName = (value: string) => /^[A-Za-z0-9_-]{1,64}$/u.test(value);
-const sameOwner = (a: LiveDelegation, b: LiveDelegation) =>
+export const sameLiveDelegation = (a: LiveDelegation, b: LiveDelegation) =>
   ownerKeys.every((key) => a[key] === b[key]);
 
 /** Keep native-safe names canonical. Reserve all existing names before
@@ -149,7 +149,7 @@ export function bindOwnedLiveConversationTools<TResult>(input: {
         !batch?.owner ||
         !Array.isArray(batch.calls) ||
         batch.calls.length !== 1 ||
-        !sameOwner(owner, batch.owner) ||
+        !sameLiveDelegation(owner, batch.owner) ||
         !activeManifest()
       )
         return { status: 'refused' as const };
@@ -157,7 +157,7 @@ export function bindOwnedLiveConversationTools<TResult>(input: {
       const name = manifest.canonicalName(call.name);
       const args = inputObject(call.args, executionLimit(state.budget, 'maxPayloadBytes'));
       if (
-        !sameOwner(owner, call) ||
+        !sameLiveDelegation(owner, call) ||
         !validIdentity(call.challengeId) ||
         !validIdentity(call.toolCallId) ||
         !name ||

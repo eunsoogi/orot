@@ -92,6 +92,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
             onOpenPrivacyPolicy={() => actions.push('settings-privacy-policy')}
             onOpenAiTools={() => actions.push('settings-ai-tools')}
             onOpenDataSources={() => actions.push('settings-data-sources')}
+            onOpenDeleteData={() => actions.push('settings-delete-data')}
           />
         );
     }
@@ -197,6 +198,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     case 'settings-privacy-policy':
     case 'settings-data-sources':
     case 'settings-ai-tools':
+    case 'settings-delete-data':
     case 'settings-display-mode':
     case 'settings-notifications':
     case 'settings-memory':

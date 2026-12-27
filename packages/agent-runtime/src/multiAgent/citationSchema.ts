@@ -1,5 +1,5 @@
 import type { JsonObject } from '@orot/model-runtime';
-import type { TaskResponderContract } from './contracts';
+import type { TaskResponderContract, TaskResponderInput } from './contracts';
 
 /** Exhaustive classification cites every item; ordinary answers cite only evidence they actually use. */
 export function taskCitationSchema(
@@ -7,14 +7,17 @@ export function taskCitationSchema(
   requireAll = false,
   constrainIds = false,
   embedded = false,
+  appOwnedConsulted = false,
 ): JsonObject {
   return {
     type: 'array',
     description: requireAll
       ? 'Return every supplied evidenceId exactly once. This task classifies every supplied item.'
-      : embedded
-        ? 'The app collects IDs from the result. Omit this repeat, or supply their exact unique union.'
-        : 'Only evidenceId values actually used in this result. If the result contains nested evidence ID arrays, return their exact unique union. Never add unused IDs.',
+      : appOwnedConsulted
+        ? 'The app retains an exact sole consulted source when available. For multiple sources, return only the evidenceId values actually used.'
+        : embedded
+          ? 'The app collects IDs from the result. Omit this repeat, or supply their exact unique union.'
+          : 'Only evidenceId values actually used in this result. If the result contains nested evidence ID arrays, return their exact unique union. Never add unused IDs.',
     // Enums can encourage enumeration. Ordinary tasks must explicitly opt in;
     // citationReferences still binds every generated ID and rejects duplicates.
     items:
@@ -29,20 +32,43 @@ export function taskCitationSchema(
   };
 }
 
-function hasEmbeddedResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
-  return Boolean(task.embeddedResultCitationIds && !task.requireAllEvidenceCitations);
+/** Keep an optional mirror for exact, explicit codec compatibility, and where an
+ * app-owned source leaves the model to choose among several consulted ones. */
+export function taskCitationWire<TResult>(
+  task: TaskResponderContract<TResult>,
+  ids: readonly string[],
+  derived: boolean,
+): JsonObject {
+  const appOwned = Boolean(task.appOwnedConsultedCitationIds);
+  return derived && !appOwned && !task.acceptPartialEmbeddedCitationMirror
+    ? {}
+    : {
+        citations: taskCitationSchema(
+          ids,
+          task.requireAllEvidenceCitations,
+          task.constrainCitationIds,
+          derived,
+          appOwned,
+        ),
+      };
 }
 
-/** A completed ordinary task may omit a mirror from its advertised result wire. */
+/** Ordinary results can derive their citations; exhaustive tasks cannot opt in. */
 export function mayDeriveResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
-  return !task.keepResultCitationWire && hasEmbeddedResultCitations(task);
+  return Boolean(
+    (task.embeddedResultCitationIds || task.appOwnedConsultedCitationIds) &&
+    !task.requireAllEvidenceCitations,
+  );
 }
 
-/** Interpret only an absent mirror on the exact result envelope. The normal
- * parser, current-batch reference binder, and task validator still run.
- * Explicit opt-in also permits a supplied subset of those exact nested IDs. */
-export function embeddedResultCitationDecoder<TResult>(task: TaskResponderContract<TResult>) {
-  if (!hasEmbeddedResultCitations(task)) return undefined;
+/** Derive only a task-owned result mirror. Existing nested citations permit
+ * an absent mirror (or the exact opted-in subset); a live app source may
+ * supply an absent/empty mirror. The normal parser, binder and validator run. */
+export function embeddedResultCitationDecoder<TResult>(
+  task: TaskResponderContract<TResult>,
+  input?: TaskResponderInput,
+) {
+  if (!mayDeriveResultCitations(task)) return undefined;
   return (value: unknown) => {
     if (
       !value ||
@@ -55,13 +81,22 @@ export function embeddedResultCitationDecoder<TResult>(task: TaskResponderContra
     const hasMirror = Object.hasOwn(value, 'citations');
     if (
       Object.keys(value).length !== (hasMirror ? 3 : 2) ||
-      (hasMirror && !task.acceptPartialEmbeddedCitationMirror)
+      (hasMirror && !task.acceptPartialEmbeddedCitationMirror && !task.appOwnedConsultedCitationIds)
     )
       return value;
     const result = value as { type: unknown; value: unknown; citations?: unknown };
     if (result.type !== 'result') return value;
     try {
-      const citations = task.embeddedResultCitationIds?.(result.value);
+      // A sole app-owned consulted source can supply a missing mirror. A
+      // nonempty, malformed or unknown model mirror still binds verbatim.
+      if (input && task.appOwnedConsultedCitationIds) {
+        if (hasMirror && (!Array.isArray(result.citations) || result.citations.length))
+          return value;
+        const consulted = task.appOwnedConsultedCitationIds(result.value, input);
+        if (consulted?.length) return { ...result, citations: consulted };
+        if (hasMirror) return value;
+      }
+      const citations = task.embeddedResultCitationIds?.(result.value, input);
       if (citations === undefined) return value;
       if (hasMirror) {
         const mirror = result.citations;

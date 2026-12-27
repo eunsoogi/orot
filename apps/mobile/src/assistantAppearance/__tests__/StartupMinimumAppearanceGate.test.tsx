@@ -6,7 +6,6 @@ import { AssistantAppearanceProvider } from '../AssistantAppearanceProvider';
 import type { AssistantAppearance } from '../appearance';
 import { appearanceStore } from '../appearanceStore';
 
-jest.unmock('../../appEntry/useStartupMinimumDisplay');
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
   return {

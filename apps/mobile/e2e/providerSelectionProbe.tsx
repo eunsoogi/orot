@@ -32,7 +32,7 @@ const syntheticModelCatalog = [
   })),
 ];
 const options = [
-  createAppleSelectionOption('available'),
+  createAppleSelectionOption('available', 4096),
   ...createChatGPTSelectionOptions('synthetic-account', syntheticModelCatalog),
 ];
 const initialSummary =

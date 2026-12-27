@@ -3,10 +3,7 @@ import {
   type HealthPatternPlan,
 } from './healthPatternCatalog';
 import { measuredAvailability } from './healthPatternSummaryCohort';
-import {
-  maximumSelectedSleepMembers,
-  type PatternSleepEpisode,
-} from './healthPatternSleepAggregate';
+import type { PatternSleepEpisode } from './healthPatternSleepAggregate';
 import {
   pairedPatternPressure,
   type PatternPressureMetric,
@@ -40,6 +37,7 @@ export function sleepPressureAvailability(
   >[],
   quantities: readonly HealthQuantitySeries[],
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
 ) {
   const pressureMetrics: readonly PatternPressureMetric[] = [
     'systolic-pressure',
@@ -52,7 +50,7 @@ export function sleepPressureAvailability(
     const matched = episodes.filter(episode => dates.has(episode.wakeDate));
     if (
       matched.reduce((sum, episode) => sum + episode.memberCount, 0) >
-      maximumSelectedSleepMembers
+      memberLimit
     )
       return [];
     return sleepMetrics.flatMap(([exposure, value, group]) =>

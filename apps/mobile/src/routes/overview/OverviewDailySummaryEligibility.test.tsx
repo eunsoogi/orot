@@ -22,10 +22,7 @@ test('verified absence holds the Daily Summary slot and offers health settings, 
   const create = jest.fn();
   const dashboard = (status: 'empty' | 'error', headingAction?: () => void) => (
     <DailySummaryEligibilityContext.Provider
-      value={{
-        hasEligibleHealthRecords: false,
-        onOpenHealthData: connect,
-      }}
+      value={{ onOpenHealthData: connect }}
     >
       <OverviewHealthConnectionAction.Provider value={headingAction}>
         <OverviewRetainedDailyWidget
@@ -34,6 +31,7 @@ test('verified absence holds the Daily Summary slot and offers health settings, 
           disabled={false}
           onCreate={create}
           dailyReportSources={undefined}
+          localRecords="none"
           canAct={() => true}
           invalidate={jest.fn()}
         />

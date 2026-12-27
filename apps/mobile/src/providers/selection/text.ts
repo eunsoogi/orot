@@ -36,6 +36,7 @@ export const providerSelectionText = {
   appleStatusError: t('provider.selection.appleStatusError'),
   appleDisabled: t('provider.selection.appleDisabled'),
   appleModelNotReady: t('provider.selection.appleModelNotReady'),
+  appleRequiresNewerSystem: t('provider.selection.appleRequiresNewerSystem'),
   appleUnavailable: t('provider.selection.appleUnavailable'),
   appleUnsupportedDevice: t('provider.selection.appleUnsupportedDevice'),
   appleUnsupportedLanguage: t('provider.selection.appleUnsupportedLanguage'),

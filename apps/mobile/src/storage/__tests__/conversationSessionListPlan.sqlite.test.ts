@@ -62,7 +62,7 @@ test('one History page reads activity records by index and scans no conversation
             /^SCAN (json_each VIRTUAL TABLE INDEX \d+:|cand|ranked|p|\(subquery-\d+\))$/u,
           );
     }
-    // History adds no index of its own to requests or completions.
+    // History adds one index, which holds only unanswered requests.
     expect(
       (
         await database.execute(
@@ -73,6 +73,7 @@ test('one History page reads activity records by index and scans no conversation
       'conversation_completions_message',
       'conversation_completions_session',
       'conversation_requests_session',
+      'conversation_requests_unanswered',
     ]);
   });
 });

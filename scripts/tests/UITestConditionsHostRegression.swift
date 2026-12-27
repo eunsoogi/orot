@@ -4,6 +4,9 @@ import Foundation
 /// Negative conditions end only through explicit cancellation and must never report successful completion.
 @main
 enum UITestConditionsHostRegression {
+    /// A match that is never accepted ends as a failed case instead of running until the job is stopped.
+    private static let readLimit = 200
+
     @MainActor
     static func main() throws {
         var failed = 0
@@ -22,7 +25,7 @@ enum UITestConditionsHostRegression {
         for (name, frames, cost, expected) in cases {
             UIObservationHost.reset()
             let element = XCUIElement(frames, readCost: cost)
-            UITestConditions.value(element, equals: "completed", cancelled: { !expected && element.reads["snapshot", default: 0] >= 3 })
+            UITestConditions.value(element, equals: "completed", cancelled: { element.reads["snapshot", default: 0] >= (expected ? readLimit : 3) })
             let actual = UIObservationHost.failures.isEmpty
             let separateReads = ["exists", "label", "value", "description"].reduce(0) { $0 + element.reads[$1, default: 0] }
             let passed = actual == expected && separateReads == 0 &&
@@ -45,7 +48,7 @@ enum UITestConditionsHostRegression {
         for cost in [0.25, 31.0] {
             UIObservationHost.reset()
             let element = XCUIElement([.init(at: 0, label: "present")], readCost: cost)
-            let actual = UITestConditions.exists(element)
+            let actual = UITestConditions.exists(element, cancelled: { element.reads.values.reduce(0, +) >= readLimit })
             let expected = true
             let passed = actual == expected && element.reads["exists", default: 0] == 1 &&
                 element.reads["waitForExistence", default: 0] == 0

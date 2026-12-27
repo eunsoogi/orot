@@ -20,6 +20,7 @@ import type { StaleEvidenceArtifact } from './localData';
 import type { ManualHistoryEvidence } from '@orot/domain';
 import type { ManualHistoryRepository } from '@orot/storage';
 import { buildManualHistoryEvidence } from './manualHistoryEvidence';
+import type { UnloadedSources } from '../../healthEvidence/unloadedSources';
 
 export interface LocalEvidenceSnapshot {
   /** Internal typed rows for bounded overview projection; never serialized to a provider. */
@@ -31,6 +32,9 @@ export interface LocalEvidenceSnapshot {
   readonly gaps: readonly string[];
   batchFor(items: readonly EvidenceItem[], resultLimit: number): EvidenceBatch;
 }
+
+/** Says that entries without a date exist and are not in the period, and no more. */
+export const undatedEntriesLeftOut = 'undated_entries_not_in_requested_period';
 
 export function localEvidenceKey(value: {
   readonly sourceId: string;
@@ -49,10 +53,15 @@ export async function createLocalEvidenceSnapshot(input: {
   readonly inventory: HealthEvidenceInventory;
   readonly records: readonly LocalHealthEvidenceRecord[];
   readonly candidateRecords?: readonly LocalHealthEvidenceRecord[];
+  readonly unloadedSources?: UnloadedSources;
   readonly manualHistoryCandidates?: readonly ManualHistoryEvidence[];
   readonly hasMoreCandidates?: boolean;
   /** App-authored reasons that imported documents were limited; never document text. */
   readonly documentNotes?: readonly string[];
+  /** A matching history entry without a date was left out of the period. */
+  readonly undatedHistoryLeftOut?: boolean;
+  /** The read is bound to a period that names its calendar days. */
+  readonly calendarDates?: boolean;
   readonly persistedChunks: readonly EvidenceChunk[];
   readonly loadCurrentPersistedChunks: () => Promise<readonly EvidenceChunk[]>;
   readonly loadCurrentPersistedChunksFor?: ReadValidationChunks;
@@ -79,6 +88,7 @@ export async function createLocalEvidenceSnapshot(input: {
         candidates: manualHistoryCandidates,
         repository: input.manualHistory,
         registry: input.registry,
+        calendarDates: input.calendarDates,
       })
     : { items: [], chunks: [] };
   const memory = input.personalRecordsOnly
@@ -101,6 +111,7 @@ export async function createLocalEvidenceSnapshot(input: {
   const personalGaps = [
     ...inventoryGaps(input.inventory),
     ...(input.documentNotes ?? []),
+    ...(input.undatedHistoryLeftOut ? [undatedEntriesLeftOut] : []),
   ];
   const gaps = [...personalGaps, ...memoryGaps];
   const forSource = (sourceKind: EvidenceItem['sourceKind']) =>

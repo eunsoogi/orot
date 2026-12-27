@@ -1,5 +1,8 @@
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
+import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
+import { createSummaryArtifactDiscovery } from '../../aiFeatures/integration/summaryArtifactDiscovery';
+import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
@@ -81,7 +84,15 @@ test('compaction preserves unchanged memory dependencies and invalidates changed
     expect(await summaries.read('summary')).not.toBeNull();
     await memory.compact([{ ...record, text: 'Changed memory' }]);
     expect((await storage.list('session')).items).toEqual([]);
-    expect(await summaries.read('summary')).toBeNull();
+    // The edit keeps the saved summary for display, out of every tool catalog.
+    expect(await summaries.read('summary')).not.toBeNull();
+    const catalog = createSummaryArtifactDiscovery({
+      database: f.database,
+      storage: summaries,
+      registry: new LocalEvidenceReferenceRegistry(),
+      data: {} as AiFeatureLocalData,
+    });
+    expect((await catalog.search({ query: '', limit: 20 })).items).toEqual([]);
     const changed = { ...record, text: 'Changed memory' };
     await storage.append({
       ...value,
@@ -100,6 +111,9 @@ test('compaction preserves unchanged memory dependencies and invalidates changed
     });
     await memory.compact([]);
     expect((await storage.list('session')).items).toEqual([]);
+    // The saved summary keeps its text, but no tool can use it.
+    expect(await summaries.read('summary')).not.toBeNull();
+    expect((await catalog.search({ query: '', limit: 20 })).items).toEqual([]);
     await memory.append(record);
     await storage.append({ ...value, id: 'turn-3' });
     await memory.append({ ...record, text: 'Edited memory' });

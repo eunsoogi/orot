@@ -1,11 +1,14 @@
 // Synthetic data only: a deterministic Disease Possibility model for host
 // tests. Real model wording is not verified.
 import type {
-  JsonObject,
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
-import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
+import {
+  answer,
+  asksForReportSources,
+  sourcedReportResponse,
+} from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 
 /** The evidence ID of an imported-document excerpt in the model's input. */
 function documentEvidence(messages: LanguageModelRequest['messages']) {
@@ -34,18 +37,6 @@ function documentEvidence(messages: LanguageModelRequest['messages']) {
   }
 }
 
-const finalRequested = (messages: LanguageModelRequest['messages']) =>
-  messages.some(
-    message =>
-      message.role === 'user' &&
-      typeof message.content === 'string' &&
-      (message.content.startsWith('Allowed citation references (') ||
-        (message.content.startsWith('JSON only:') &&
-          message.content.includes(
-            'Include all five nonempty Korean body sections',
-          ))),
-  );
-
 const complete = (text: string): LanguageModelResponse => ({
   text,
   finishReason: 'complete',
@@ -69,7 +60,8 @@ export function syntheticDocumentPossibilityModel(
     respond: ({
       messages,
       tools,
-    }: Pick<LanguageModelRequest, 'messages'> & {
+      responseFormat,
+    }: Pick<LanguageModelRequest, 'messages' | 'responseFormat'> & {
       tools?: readonly { name: string }[];
     }): LanguageModelResponse => {
       const source = documentEvidence(messages);
@@ -88,16 +80,16 @@ export function syntheticDocumentPossibilityModel(
             source ? { decision: 'ready_to_finalize' } : { tool: search.tool },
           ),
         );
-      if (source && finalRequested(messages)) {
+      if (source && asksForReportSources({ messages, responseFormat })) {
         final++;
-        const response: JsonObject = {
-          type: 'result',
-          value: {
+        const response = sourcedReportResponse(
+          { messages, responseFormat },
+          {
             answerKind: 'grounded',
             answer: { ...answer, observations: finding },
           },
-          citations: [source],
-        };
+          source,
+        );
         return {
           ...complete(JSON.stringify(response)),
           structuredOutput: response,

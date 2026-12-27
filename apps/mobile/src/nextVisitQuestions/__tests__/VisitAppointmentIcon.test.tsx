@@ -7,7 +7,10 @@ import {
 import { View } from 'react-native';
 import { InlineVisitQuestionCard } from '../InlineVisitQuestionCard';
 import { VisitAppointmentCard } from '../VisitContextCards';
-import { createInlineVisitReview } from '../inlineVisitReview';
+import {
+  createInlineVisitReview,
+  inlineReviewToggle,
+} from '../inlineVisitReview';
 import { appointment, questions, theme } from '../testSupport/fixtures';
 
 jest.mock('../../layout/AppSymbol', () => {
@@ -29,12 +32,15 @@ test.each([
     await render(
       <View style={{ width }}>
         <InlineVisitQuestionCard
-          state={createInlineVisitReview(
-            'fixture-turn',
-            [questions[0]!],
-            [],
-            [],
-            () => 'fixture-question',
+          state={inlineReviewToggle(
+            createInlineVisitReview(
+              'fixture-turn',
+              [],
+              [questions[0]!],
+              [],
+              () => 'fixture-question',
+            ),
+            'fixture-question',
           )}
           onChange={jest.fn()}
           onSave={onSave}
@@ -52,7 +58,9 @@ test.each([
     expect(screen.queryByText(appointment.clinicLabel!)).toBeNull();
     await fireEvent.press(screen.getByTestId('inline-visit-save'));
     expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ questions: [questions[0]!] }),
+      expect.objectContaining({
+        questions: [{ ...questions[0]!, identity: { id: 'fixture-question' } }],
+      }),
     );
   },
 );

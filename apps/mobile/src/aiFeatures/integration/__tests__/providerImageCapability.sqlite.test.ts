@@ -10,6 +10,7 @@ import { MEAL_MENU_RECOGNITION_PROMPT } from '../../../diet/mealMenuRecognitionR
 import {
   cleanJpeg,
   lookupFixture,
+  consentTo,
 } from '../../../diet/testSupport/mealMenuRecognitionTestSupport';
 import { observeConversationGraph } from '../../../ragConversation/testSupport/observeConversationGraph';
 import { readySelection } from '../selectedAiProviderResolution';
@@ -91,7 +92,7 @@ test.each([
         expect(
           (await readMeal(f.database, 'synthetic'))?.meal.menuItems,
         ).toEqual([]);
-        expect(await ports.agree(gate.input)).toBe(true);
+        expect(await consentTo(f.consent, gate.input)).not.toBeNull();
         const trace = observeConversationGraph();
         await expect(run()).resolves.toMatchObject({
           status: 'finished',

@@ -29,6 +29,7 @@ import {
 } from '../../providers/apple/nativeBridge';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { APPLE_PCC_MODEL_ID } from '../../providers/selection/privateCloudCompute';
+import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 
 const mockDaily = jest.fn(async () => ({
   status: 'answer' as const,
@@ -116,12 +117,7 @@ test.each([
       citations: [],
       visitQuestions: {
         appointment,
-        review: {
-          ownerKey: 'synthetic',
-          items: [],
-          caveats: [],
-          expectedSavedQuestions: [],
-        },
+        review: createInlineVisitReview('synthetic', [], [], []),
         validateSource: async () => true,
       },
     }));
@@ -173,7 +169,7 @@ test.each([
       expect(authorize.mock.calls[0]?.[0]).toMatchObject({
         ...selection,
         remoteProcessing: true,
-        allowedScope: { sourceKinds: [] },
+        allowedScope: { sourceKinds: ['personal_record', 'reviewed_memory'] },
         consentScope: { purpose: 'record_conversation' },
       });
       if (mode === 'visit-questions') {

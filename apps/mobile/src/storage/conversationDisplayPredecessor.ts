@@ -1,9 +1,5 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import {
-  acquireIndependentReadEpoch,
-  awaitIndependentReadSettlement,
-} from './protectedReadEpoch';
-import { captureIndependentReadRevision } from './protectedReadRevision';
+import { acquireIndependentReadEpoch } from './protectedReadEpoch';
 
 export type ConversationDisplayLease = Readonly<{
   id: string;
@@ -11,12 +7,8 @@ export type ConversationDisplayLease = Readonly<{
   generation: number;
 }>;
 
-/** Only a model rollover may call this inside the active-pointer transaction.
- * The replaced pointer identifies the old owner; activity order is not lineage. */
-export async function recordConversationDisplayPredecessor(
-  tx: SqlExecutor,
-  active: ConversationDisplayLease,
-) {
+/** One display link and the triggers that retire it. */
+export async function setupConversationDisplayPredecessor(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS conversation_display_predecessor (
     singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
     active_id TEXT NOT NULL, active_version INTEGER NOT NULL,
@@ -52,6 +44,15 @@ export async function recordConversationDisplayPredecessor(
     AFTER INSERT ON conversation_artifacts BEGIN
       DELETE FROM conversation_display_predecessor WHERE predecessor_id = NEW.session_id;
     END`);
+}
+
+/** Only a model rollover may call this inside the active-pointer transaction.
+ * The replaced pointer identifies the old owner; activity order is not lineage. */
+export async function recordConversationDisplayPredecessor(
+  tx: SqlExecutor,
+  active: ConversationDisplayLease,
+) {
+  await setupConversationDisplayPredecessor(tx);
   await tx.execute('DELETE FROM conversation_display_predecessor');
   await tx.execute(
     `INSERT INTO conversation_display_predecessor
@@ -146,70 +147,5 @@ export function createConversationDisplayPredecessorReader(
     } finally {
       epoch?.dispose();
     }
-  };
-}
-
-/** Observe only the exact immutable predecessor, not arbitrary current model
- * writes. The guard is a wakeup; the committed edge decides revocation. */
-export function createConversationDisplayPredecessorWatch(
-  database: SqlDatabase,
-  read: ReturnType<typeof createConversationDisplayPredecessorReader>,
-  isCurrentDatabase: (owner: SqlDatabase) => boolean = () => false,
-) {
-  return (
-    active: ConversationDisplayLease,
-    older: ConversationDisplayLease,
-    signal: AbortSignal,
-    retire: () => void,
-  ) => {
-    let stopped = false;
-    let stopGuard: (() => void) | undefined;
-    const stop = () => {
-      stopped = true;
-      stopGuard?.();
-    };
-    const current = () =>
-      !stopped && !signal.aborted && isCurrentDatabase(database);
-    const check = async () => {
-      // The first callback runs before the native mutation was submitted.
-      // Never keep a cancelled mount alive to continue the SQL witness.
-      while (current()) {
-        if (
-          !(await awaitIndependentReadSettlement(database, undefined, signal))
-        )
-          break;
-        if (!current()) break;
-        const revision = captureIndependentReadRevision(database);
-        if (!revision) continue;
-        // The original positive lookup already observed the schema. Recheck
-        // only identity metadata; do not rehydrate any text on ordinary writes.
-        const candidate = await read(active, signal, true);
-        if (!current()) break;
-        if (!revision.current()) continue;
-        if (
-          candidate?.id !== older.id ||
-          candidate.version !== older.version ||
-          candidate.generation !== older.generation
-        )
-          break;
-        if (arm(revision)) return;
-      }
-      if (!stopped && !signal.aborted) retire();
-    };
-    const arm = (
-      revision: NonNullable<ReturnType<typeof captureIndependentReadRevision>>,
-    ) => {
-      if (!current()) return false;
-      stopGuard = revision.watch(() => {
-        stopGuard?.();
-        stopGuard = undefined;
-        check().catch(() => {
-          if (!stopped && !signal.aborted) retire();
-        });
-      });
-      return !!stopGuard;
-    };
-    const initial = captureIndependentReadRevision(database);
-    return initial && arm(initial) ? { current, stop } : undefined;
   };
 }

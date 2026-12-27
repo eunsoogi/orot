@@ -1,3 +1,9 @@
+import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
+import {
+  notesOnSameSubject,
+  replaceOlderNotes,
+} from './conversationNoteSubject';
+import { enqueueManualHistoryMemory } from './userStatementMemoryJobs';
 import { hasCurrentOrdinaryMemoryRepeat } from './ordinaryConversationMemoryRepeat';
 import { createManualHistoryEntry } from '@orot/domain';
 import {
@@ -74,6 +80,7 @@ export async function saveOrdinaryConversationMemoryNote(
   if (!proposed || !isCurrent() || authored === undefined) return false;
 
   let saved = false;
+  let replaced = false;
   await captured.database.transaction(async tx => {
     const allowed = async () => {
       if (!isCurrent()) return false;
@@ -109,7 +116,17 @@ export async function saveOrdinaryConversationMemoryNote(
       effectiveDate: { status: 'unknown' },
       recordedAt: source.createdAt,
     });
+    // A late save of an earlier statement cannot replace what was said since.
+    const current = await notesOnSameSubject(tx, entry);
+    if (
+      current.some(
+        note => Date.parse(note.recordedAt) > Date.parse(entry.recordedAt),
+      )
+    )
+      return;
+    replaced = await replaceOlderNotes(tx, entry);
     await insertManualHistoryEntry(tx, entry);
+    await enqueueManualHistoryMemory(tx, id);
     await tx.execute(
       'INSERT INTO ordinary_conversation_memory_notes VALUES (?, ?, ?)',
       [source.requestId, source.sessionId, id],
@@ -120,5 +137,7 @@ export async function saveOrdinaryConversationMemoryNote(
     tx.commit();
     saved = true;
   });
+  if (saved && replaced)
+    notifyCommittedAgentMemoryVisibility(captured.database);
   return saved;
 }

@@ -119,6 +119,37 @@ export function createOrdinaryConversationMemoryOwner<
     async settingsEnrollmentIsOff() {
       return !(await enrollment.readForSettings()).enabled;
     },
+    /** The database holds no decision. The device owner decides with its own
+     * item whether the person never set this switch. */
+    async settingsEnrollmentIsUnset() {
+      return (await enrollment.readForSettings()).generation === 0;
+    },
+    /** Write the permission of a switch that starts on, at its first use. It
+     * writes only while neither owner holds a decision, and any newer action of
+     * the person ends it: this is not one, so it retires nothing itself. */
+    startUnset(requestIsCurrent: () => boolean) {
+      const owner = revision;
+      const isCurrent = () => owner === revision && requestIsCurrent();
+      let epoch: string | undefined;
+      return authority.initializeMissing(
+        async () => {
+          if (!isCurrent()) return false;
+          const current = await enrollment.read();
+          return (
+            isCurrent() &&
+            (epoch === undefined
+              ? current.generation === 0
+              : matchesOrdinaryConversationMemoryEnrollment(current, epoch))
+          );
+        },
+        async generation => {
+          const unset = await enrollment.read();
+          if (unset.generation !== 0) return false;
+          epoch = generation;
+          return !!(await enrollment.replace(unset, generation, isCurrent));
+        },
+      );
+    },
     capture: () => capture(),
     captureForSettings: () => capture(enrollment.readForSettings),
     async enable(requestIsCurrent: () => boolean) {

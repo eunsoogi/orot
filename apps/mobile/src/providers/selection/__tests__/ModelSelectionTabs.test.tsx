@@ -13,7 +13,7 @@ jest.mock('../../../voiceSettings/VoiceSettingsPanel', () => ({
     return <Text testID="synthetic-voice-panel">Voice choices</Text>;
   },
 }));
-const apple = createAppleSelectionOption('available');
+const apple = createAppleSelectionOption('available', 4096);
 const saved = {
   providerId: 'chatgpt-plan:synthetic',
   modelId: 'gpt-synthetic',

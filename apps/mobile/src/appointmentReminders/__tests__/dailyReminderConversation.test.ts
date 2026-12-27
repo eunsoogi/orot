@@ -3,6 +3,7 @@ import { parseDailyReminderEntry } from '../dailyReminderDelivery';
 import { createNavigationController } from '../../navigation/navigationController';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
+import { replyFocus } from '../../replyNotifications/replyFocus';
 
 const entry = parseDailyReminderEntry(
   { kind: 'daily_report', deliveryTimestamp: '1700000000' },
@@ -26,11 +27,18 @@ function fixture() {
     confirm: () => controller.requestTabSwitchDecision(),
   };
 }
-test('retains historical observed local day and stable card identity while reusing the existing root', async () => {
+test('retains historical observed local day and stable card identity and opens at that card', async () => {
   const input = fixture();
   const owner = input.sessions.getSnapshot().activeId;
   expect(await createDailyReminderConversation(input)(entry)).toBe('opened');
-  expect(input.controller.getSnapshot().routes).toEqual([input.root]);
+  const { routes } = input.controller.getSnapshot();
+  expect(routes).toEqual([
+    input.root,
+    input.child,
+    expect.objectContaining({ name: 'conversation-follow-up' }),
+  ]);
+  expect(replyFocus.get()).toMatchObject({ messageId: entry.entryKey });
+  expect(input.openRoot).not.toHaveBeenCalled();
   expect(input.guard).toHaveBeenCalledTimes(1);
   const card = input.sessions.getSnapshot().sessions.find(s => s.id === owner)!
     .taskCards![0];
@@ -41,8 +49,10 @@ test('retains historical observed local day and stable card identity while reusi
     identity: { localDate: '2023-11-15', timeZone: 'Asia/Seoul' },
   });
   expect(input.sessions.getSnapshot().activeId).toBe(owner);
-  input.controller.registerLeaveGuard(input.root.key, async () => true);
+  // Pressed again on the Conversation screen: no second screen, no second card.
+  input.controller.registerLeaveGuard(routes[2]!.key, async () => true);
   expect(await createDailyReminderConversation(input)(entry)).toBe('opened');
+  expect(input.controller.getSnapshot().routes).toEqual(routes);
   expect(
     input.sessions.getSnapshot().sessions.find(s => s.id === owner)!.taskCards,
   ).toHaveLength(1);

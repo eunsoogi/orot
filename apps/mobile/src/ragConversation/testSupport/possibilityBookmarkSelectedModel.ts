@@ -5,6 +5,8 @@ import {
   resolveSelectedAiProvider,
 } from '../../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
+import { captureNativeConversationSelectionWitness } from '../../providers/selection/conversationNativeSelectionWitness';
+import { activeSessionExecution } from './continuousSessionFixture';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 
 /** Use the real stock selection owner; replace only the local Keychain read and
@@ -14,8 +16,29 @@ export function possibilityBookmarkSelectedModel(
   mode: string,
 ) {
   const selection = { providerId: option.provider.id, modelId: option.modelId };
+  const store =
+    mode === 'semantic-no-selection-proof'
+      ? { selectionStore: providerSelectionStore }
+      : undefined;
   let read: jest.SpyInstance | undefined;
   return {
+    /** The shipping session proves the same live choice for this send. */
+    sessionProof: {
+      captureTemplateSelection() {
+        const proof = captureNativeConversationSelectionWitness(store)?.(
+          selection.providerId,
+          'template',
+        );
+        return proof
+          ? {
+              current: proof,
+              sameChoice: proof,
+              recheckOwner: async () => proof(),
+            }
+          : undefined;
+      },
+      execution: activeSessionExecution(),
+    },
     async resolve() {
       read ??= jest
         .spyOn(providerSelectionStore, 'load')
@@ -23,9 +46,7 @@ export function possibilityBookmarkSelectedModel(
       return requireSelectedAi(
         await resolveSelectedAiProvider({
           loadAppleOption: async () => option,
-          ...(mode === 'semantic-no-selection-proof'
-            ? { selectionStore: providerSelectionStore }
-            : {}),
+          ...store,
         }),
       );
     },

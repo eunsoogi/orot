@@ -1,7 +1,6 @@
 import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
-import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import {
   createAppointmentRepository,
@@ -11,7 +10,6 @@ import {
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import App from '../App';
 import { configureLocalHealthKitAutoSync } from '../src/healthkit/autoSyncLocal';
-import { importLocalCommonObservations } from '../src/healthkit/commonObservations/importLocal';
 import { createAppleSelectionOption } from '../src/providers/selection/options';
 import * as classificationWorkflow from '../src/medicalAppointments/classificationWorkflow';
 import { record } from '../src/medicalAppointments/testSupport/incrementalCalendarFixtures';
@@ -35,7 +33,7 @@ jest.mock('../src/recording/recordingLibraryService', () => ({
   recordingLibraryService: { list: jest.fn(async () => []) },
 }));
 
-const appleOption = createAppleSelectionOption('available');
+const appleOption = createAppleSelectionOption('available', 4096);
 
 test('keeps imported records in Records and only reclassifies and reconfirms an edited Calendar occurrence', async () => {
   const opened = openSqliteTestDatabase(':memory:');
@@ -177,7 +175,6 @@ test('keeps imported records in Records and only reclassifies and reconfirms an 
     await requestSharedBack();
     expect(await view.findByTestId('settings-title')).toBeTruthy();
     expect(configureLocalHealthKitAutoSync).not.toHaveBeenCalled();
-    expect(importLocalCommonObservations).not.toHaveBeenCalled();
     expect(requestEventAccess).not.toHaveBeenCalled();
 
     await fireEvent.press(view.getByTestId('navigation-tab-records'));

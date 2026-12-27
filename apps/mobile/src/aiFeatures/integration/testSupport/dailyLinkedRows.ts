@@ -161,11 +161,14 @@ export function expectDailyLinkedReceipt(
   index: number,
 ) {
   const id = dailyFixtureLinkId(index);
-  expect(
-    payload?.nativeToolResults.slice(0, index).map(result => result.toolCallId),
-  ).toEqual(Array.from({ length: index }, (_, prior) => 'h' + prior));
+  const settled = payload?.nativeToolResults.slice(0, index) ?? [];
+  // Earlier receipts stay exact while the whole request fits the model.
+  const ids = Array.from({ length: index }, (_, prior) =>
+    dailyFixtureLinkId(prior),
+  );
+  expect(settled.map(result => result.toolCallId)).toEqual(ids);
   expect(payload?.nativeToolCalls.slice(0, index).map(call => call.id)).toEqual(
-    Array.from({ length: index }, (_, prior) => 'h' + prior),
+    ids,
   );
   const name = linkCalls[index];
   expect(payload?.nativeToolCalls[index]).toMatchObject({
@@ -203,5 +206,10 @@ export function expectDailyLinkedReceipt(
                 { index: 0, linkedAt: '2035-01-01T04:00:00.000Z', via: 'o' },
               ],
             };
-  expect(payload?.nativeToolResults[index]).toEqual({ toolCallId: id, result });
+  expect(payload?.nativeToolResults[index]).toEqual({
+    toolCallId: id,
+    result: expect.objectContaining({ evidenceIds: [], readMetadata: result }),
+  });
+  for (const prior of settled)
+    expect(prior.result).toHaveProperty(['readMetadata', 'items']);
 }

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
+import { useChartPointerPressAllowed } from './chartPointerPressAllowed';
 import { useChartTooltip } from './ChartTooltipHost';
 import { t } from '../../i18n';
 import { ChartRenderer } from './ChartRenderer';
@@ -28,6 +29,7 @@ export function ChartBarTooltip({
   kind = 'bar',
   includeSelectedSource = false,
 }: Props) {
+  const allowPointerPress = useChartPointerPressAllowed();
   const tooltip = useChartTooltip();
   const source = useRef<ComponentRef<typeof View>>(null);
   const owner = useRef(Symbol()).current;
@@ -137,6 +139,7 @@ export function ChartBarTooltip({
           kind={kind}
           lineAxis="day"
           onBarSelect={selection => {
+            if (!allowPointerPress()) return;
             const index = selection
               ? entries.findIndex(
                   item =>

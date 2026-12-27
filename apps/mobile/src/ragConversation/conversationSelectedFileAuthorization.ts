@@ -3,21 +3,21 @@ import { createSettingsConsentAuthorization } from '../agent/execution/settingsC
 import { productionSettingsConsentReadServices } from '../agent/execution/SettingsConsentReadServices';
 import { SETTINGS_CONSENT_CATALOG_VERSION } from '../agent/execution/settingsConsentCatalog';
 import {
-  selectedFileConsentScope,
-  selectedFileScopePayload,
+  selectedFileConsentScopes,
+  selectedFileScopePayloads,
+  selectedFileTransfer,
 } from '../agent/execution/selectedFileConsentScope';
 import { operationRunId } from '../aiFeatures/integration/featureRunIdentity';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
-import type { ConversationSelectedFileDecision } from '../aiFeatures/integration/sendConversationSelectedFile';
-import { t } from '../i18n';
-import { confirmDialog } from '../ui/confirmDialog';
+import type { ConversationFileGrant } from './conversationFileTurnTypes';
 import { conversationDirectPhotoPorts } from './conversationDirectPhotoPorts';
 
 const emptySourceKinds = Object.freeze({ sourceKinds: Object.freeze([]) });
 
 /**
  * Verifies the durable Settings `conversation_selected_file` grant for the currently
- * selected recipient. Never reuses `conversation_direct_photo` or text-only grants.
+ * selected recipient and for what that model receives. This is the only
+ * question a file needs; no send asks again. Never reuses `conversation_direct_photo` or text-only grants.
  */
 export function createSelectedFileSettingsAuthorization(
   services = productionSettingsConsentReadServices,
@@ -29,17 +29,18 @@ export function createSelectedFileSettingsAuthorization(
   return async (
     selected: Extract<SelectedAiResolution, { status: 'ready' }>,
     signal: AbortSignal,
-  ) => {
+  ): Promise<ConversationFileGrant | null> => {
     if (signal.aborted || !selected.remoteProcessing) return null;
+    const transfer = selectedFileTransfer(selected);
     const request: OutboundProcessingRequest = Object.freeze({
       operationRunId: operationRunId(),
       providerId: selected.provider.id,
       modelId: selected.modelId,
       recipient: selected.recipient,
       remoteProcessing: true,
-      consentScope: selectedFileConsentScope,
+      consentScope: selectedFileConsentScopes[transfer],
       allowedScope: emptySourceKinds,
-      payload: selectedFileScopePayload,
+      payload: selectedFileScopePayloads[transfer],
       signal,
     });
     const authorized =
@@ -47,6 +48,7 @@ export function createSelectedFileSettingsAuthorization(
       consent.isAuthorizationCurrent?.(request) === true;
     if (!authorized) return null;
     return {
+      transfer,
       current: () => consent.isAuthorizationCurrent?.(request) === true,
       subscribe: (listener: () => void) =>
         consent.subscribeAuthorizationInvalidation!(request, listener),
@@ -54,26 +56,7 @@ export function createSelectedFileSettingsAuthorization(
   };
 }
 
-export function confirmSelectedFileTransfer(
-  decision: ConversationSelectedFileDecision,
-  signal: AbortSignal,
-): Promise<boolean> {
-  return confirmDialog({
-    title: t('ragConversation.file.consentTitle', {
-      provider: decision.providerName,
-    }),
-    message: t('ragConversation.file.consentBody', {
-      recipient: decision.recipient,
-      model: decision.modelName,
-    }),
-    cancelLabel: t('ragConversation.photo.consentCancel'),
-    confirmLabel: t('ragConversation.photo.consentApprove'),
-    signal,
-  });
-}
-
 export const conversationSelectedFilePorts = {
   authorization: () => conversationDirectPhotoPorts.authorization(),
   grant: createSelectedFileSettingsAuthorization(),
-  confirm: confirmSelectedFileTransfer,
 };

@@ -6,7 +6,9 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert, AppState } from 'react-native';
-import { dailyBookmarkDeviceSelectionFixture } from './dailyBookmarkDeviceSelectionFixture';
+import { pressAlertButton } from '../../../test-support/pressAlertButton';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
+import { dailyBookmarkSelectionFixture } from './dailyBookmarkSelectionFixture';
 import { runDailyReportBookmarkGraphFixture } from './runDailyReportBookmarkGraphFixture';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';
 import {
@@ -25,11 +27,18 @@ import {
 import type { ConversationArtifact } from '../conversationArtifactTypes';
 import type { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
+type Mode = 'tap' | 'explicit-on-device' | 'explicit-cloud' | 'semantic';
+/** The selected model that owns the conversation where the command is typed. */
+export const explicitDailySaveModels: Partial<Record<Mode, string>> = {
+  'explicit-on-device': apple.provider.id,
+  'explicit-cloud': 'chatgpt-plan:synthetic',
+};
+
 /** The mounted command uses the real protected bookmark adapter; no provider runs. */
 export async function expectReportBookmarkMounted(
   conversations: ReturnType<typeof createConversationArtifactStorage>,
   historical: ConversationArtifact,
-  mode: 'tap' | 'explicit-local' | 'semantic' | 'semantic-exact-device',
+  mode: Mode,
 ) {
   const opened = withUnownedBookmarkCatalogFixture(conversations);
   jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue(opened);
@@ -65,17 +74,16 @@ export async function expectReportBookmarkMounted(
     value: 'active',
   });
   const confirm = jest.fn(async () => true);
-  const device = mode === 'semantic-exact-device';
-  const semantic = mode === 'semantic' || device;
-  const selection = device
-    ? dailyBookmarkDeviceSelectionFixture(conversations)
+  const semantic = mode === 'semantic';
+  const providerId = explicitDailySaveModels[mode];
+  const selection = providerId
+    ? dailyBookmarkSelectionFixture(conversations, providerId)
     : undefined;
   const onSend = jest.fn<
     ReturnType<React.ComponentProps<typeof ConversationScreen>['onSend']>,
     Parameters<React.ComponentProps<typeof ConversationScreen>['onSend']>
   >(async (_question, _history, signal, observer) => {
     if (!observer || !signal) throw new Error('Owned Composer turn is missing');
-    expect(observer.protectedLocalInput).toBe(device ? true : undefined);
     expect(observer.reportBookmark?.artifactId).toBe(historical.id);
     await runDailyReportBookmarkGraphFixture(observer, confirm, signal);
     return {
@@ -169,7 +177,7 @@ export async function expectReportBookmarkMounted(
       } else {
         await fireEvent.changeText(
           screen.getByTestId('rag-conversation-input'),
-          mode === 'semantic'
+          semantic
             ? '방금 본 일일 보고서를 나중에 다시 열 수 있게 보관해 줄래?'
             : '이 보고서를 기억해줘.',
         );
@@ -178,6 +186,16 @@ export async function expectReportBookmarkMounted(
           screen.getByTestId('rag-conversation-send'),
           'composerPress',
         );
+      }
+      if (selection) {
+        // The app asks once and saves the link itself on every model.
+        await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+        expect(alert.mock.calls[0]?.slice(0, 2)).toEqual([
+          '기억에 저장',
+          'AI가 만든 일일 요약',
+        ]);
+        expect(bookmark).not.toHaveBeenCalled();
+        await pressAlertButton(alert, 1);
       }
       await waitFor(() => expect(bookmark).toHaveBeenCalledTimes(1));
       await expect(bookmark.mock.results[0]?.value).resolves.toBe(true);
@@ -198,6 +216,7 @@ export async function expectReportBookmarkMounted(
     }
     expect(onSend).toHaveBeenCalledTimes(semantic ? 1 : 0);
     expect(confirm).toHaveBeenCalledTimes(semantic ? 1 : 0);
+    if (selection) expect(selection.generate).not.toHaveBeenCalled();
     await view.rerender(
       <SavedMemoryDetail
         memoryId={'generated-report:' + historical.id}

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Alert, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
@@ -8,6 +8,7 @@ import type {
   ConversationSession,
   ConversationSessions,
 } from './conversationSessionTypes';
+import { presentConfirmation } from '../ui/confirmDialog';
 
 /** A confirmed new request is distinct from checkpoint continuation and never reuses photo consent. */
 export function ConversationRestartAction({
@@ -44,7 +45,7 @@ export function ConversationRestartAction({
         const token = lifetime.current;
         if (!token) return;
         let settled = false;
-        Alert.alert(
+        presentConfirmation(
           t('conversationInterruption.restartTitle'),
           t('conversationInterruption.restartWarning'),
           [

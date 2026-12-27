@@ -22,6 +22,10 @@ test.each([
   'before-lease-switch',
   'before-lease-covered',
   'before-lease-disconnected',
+  'before-lease-unsupported',
+  'before-lease-unreadable',
+  'before-lease-busy',
+  'before-lease-preparing',
   'before-lease-stay',
 ] as const)(
   'a late report selection respects actual navigation: %s',
@@ -78,8 +82,30 @@ test.each([
         const choice = Promise.withResolvers<typeof model | null>();
         const load = jest
           .spyOn(providerSelectionStore, 'load')
-          .mockReturnValue(choice.promise);
+          .mockReturnValueOnce(choice.promise)
+          .mockResolvedValue(model);
         const recover = jest.spyOn(store, 'recoverReportSelection');
+        const transient =
+          mode === 'before-lease-busy'
+            ? 'busy'
+            : mode === 'before-lease-preparing'
+              ? 'preparingSend'
+              : undefined;
+        let occupied = false;
+        const actual = store.getSnapshot.bind(store);
+        const snapshot = transient
+          ? jest.spyOn(store, 'getSnapshot').mockImplementation(() => {
+              const state = actual();
+              return occupied
+                ? {
+                    ...state,
+                    sessions: state.sessions.map(row =>
+                      row.id === first ? { ...row, [transient]: true } : row,
+                    ),
+                  }
+                : state;
+            })
+          : undefined;
         const scene = await renderHook<void, { visible: boolean }>(
           ({ visible }) => useOverviewReportLease(store!, visible, () => true),
           { initialProps: { visible: true } },
@@ -93,11 +119,40 @@ test.each([
               store!.select(second);
             if (mode === 'before-lease-aba') store!.select(first);
             held.resolve(selected);
-            choice.resolve(mode === 'before-lease-disconnected' ? null : model);
+            if (transient) occupied = true;
+            if (mode === 'before-lease-unreadable')
+              choice.reject(Error('Synthetic Keychain read unavailable'));
+            else
+              choice.resolve(
+                mode === 'before-lease-disconnected'
+                  ? null
+                  : mode === 'before-lease-unsupported'
+                    ? { ...model, providerId: 'apple-foundation-models' }
+                    : model,
+              );
           });
           expect(recover).toHaveBeenCalledTimes(
             mode === 'before-lease-stay' ? 1 : 0,
           );
+          expect(load).toHaveBeenCalledTimes(1);
+          // Only an actual store notification after a same-scene action settles
+          // can restart a transient read; unsupported, unreadable and ABA stay retired.
+          await act(async () => {
+            occupied = false;
+            store!.setError(first, '');
+          });
+          await waitFor(() =>
+            expect(recover).toHaveBeenCalledTimes(
+              transient || mode === 'before-lease-stay' ? 1 : 0,
+            ),
+          );
+          if (transient || mode === 'before-lease-stay')
+            await expect(recover.mock.results[0]?.value).resolves.toBe(true);
+          await act(async () => {
+            store!.setError(first, '');
+            store!.setError(first, '');
+          });
+          expect(load).toHaveBeenCalledTimes(transient ? 2 : 1);
           expect(store.getSnapshot().activeId).toBe(
             mode === 'before-lease-switch' ? second : first,
           );
@@ -105,6 +160,7 @@ test.each([
             expect(store.selectionEpoch(first)).toBeGreaterThan(before!);
         } finally {
           await scene.unmount();
+          snapshot?.mockRestore();
           load.mockRestore();
           recover.mockRestore();
         }

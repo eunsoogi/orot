@@ -17,7 +17,7 @@ import {
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
 import { PhotoZoomViewport } from './PhotoZoomViewport';
-import { FloatingModalPageActions } from './FloatingModalActionHeader';
+import { FloatingTopActionHost } from './FloatingTopActionHost';
 import { modalGlassRailProps } from './usePhotoViewerRail';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 import { useModalRailActions } from './useModalRailActions';
@@ -194,24 +194,23 @@ function PhotoViewerStage({
       accessibilityViewIsModal
       onAccessibilityEscape={onClose}
     >
-      <View style={styles.stage} testID={testID + '-stage'}>
-        <PhotoZoomViewport
-          key={photoURI}
-          photoURI={photoURI}
-          imageCache={imageCache}
-          imageLabel={imageLabel}
-          onError={onError}
-          testID={testID}
-        />
-      </View>
-      {top ? (
-        <FloatingModalPageActions
-          actions={actions}
-          onAction={id => (owner.canActivate() ? activate(id) : undefined)}
-          insets={insets}
-          testID={testID + '-controls'}
-        />
-      ) : rail || owner.show ? (
+      <FloatingTopActionHost
+        actions={top ? actions : []}
+        onAction={id => (owner.canActivate() ? activate(id) : undefined)}
+        testID={testID + '-controls'}
+      >
+        <View style={styles.stage} testID={testID + '-stage'}>
+          <PhotoZoomViewport
+            key={photoURI}
+            photoURI={photoURI}
+            imageCache={imageCache}
+            imageLabel={imageLabel}
+            onError={onError}
+            testID={testID}
+          />
+        </View>
+      </FloatingTopActionHost>
+      {top ? null : rail || owner.show ? (
         controls
       ) : compact.occupiedShort ? (
         <ModalShortRailCloseEscape

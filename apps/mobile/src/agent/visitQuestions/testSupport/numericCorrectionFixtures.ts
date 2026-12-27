@@ -8,7 +8,7 @@ export const unsupported =
 
 export function output(
   first: string,
-  secondId = 'evidence-1',
+  secondId?: string,
   lastReason = '측정한 시각과 함께 기록할 내용을 정할 수 있어요.',
 ) {
   return JSON.stringify({
@@ -23,21 +23,25 @@ export function output(
           priority: 'routine',
           evidenceIds: ['evidence-1'],
         },
-        {
-          questionText:
-            '심박수 측정 조건 중 진료에서 함께 확인할 점은 무엇인가요?',
-          rationale:
-            '측정 조건에 따른 해석의 차이를 의료진과 확인할 수 있어요.',
-          priority: 'routine',
-          evidenceIds: [secondId],
-        },
-        {
-          questionText:
-            '심박수 기록과 함께 어떤 증상 변화를 기록하면 좋을까요?',
-          rationale: lastReason,
-          priority: 'routine',
-          evidenceIds: ['evidence-1'],
-        },
+        ...(secondId !== undefined
+          ? [
+              {
+                questionText:
+                  '심박수 측정 조건 중 진료에서 함께 확인할 점은 무엇인가요?',
+                rationale:
+                  '측정 조건에 따른 해석의 차이를 의료진과 확인할 수 있어요.',
+                priority: 'routine',
+                evidenceIds: [secondId],
+              },
+              {
+                questionText:
+                  '심박수 기록과 함께 어떤 증상 변화를 기록하면 좋을까요?',
+                rationale: lastReason,
+                priority: 'routine',
+                evidenceIds: ['evidence-1'],
+              },
+            ]
+          : []),
       ],
     },
   });

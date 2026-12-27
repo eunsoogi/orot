@@ -1,12 +1,20 @@
 import { settingsConsentSlots } from './settingsConsentStorage';
 import { settingsConsentAuthority } from './settingsConsentAuthority';
 import { settingsConsentRepository } from './settingsConsentRepository';
-import type { SqlDatabase } from '@orot/storage';
+import { mealMenuAutoAnalysisStore } from '../diet/mealMenuAutoAnalysisSetting';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
 import {
   beginConsentReset,
   finishConsentReset,
 } from '../agent/execution/consentRevision';
+
+/** An empty table grants nothing. */
+export async function setupInferenceConsentReceipts(tx: SqlExecutor) {
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS inference_consent_receipts (digest TEXT PRIMARY KEY NOT NULL)',
+  );
+}
 
 /** Receipt rows contain SHA-256 values only, in the existing encrypted database. */
 export function createInferenceConsentStorage(
@@ -15,11 +23,7 @@ export function createInferenceConsentStorage(
   let ready: Promise<unknown> | undefined;
   const ensure = () =>
     (ready ??= database
-      .transaction(async tx => {
-        await tx.execute(
-          'CREATE TABLE IF NOT EXISTS inference_consent_receipts (digest TEXT PRIMARY KEY NOT NULL)',
-        );
-      })
+      .transaction(setupInferenceConsentReceipts)
       .catch(error => {
         ready = undefined;
         throw error;
@@ -95,6 +99,8 @@ export async function resetInferenceConsentReceipts() {
     ),
   );
   await (await settingsConsentRepository()).clear();
+  // Off before its receipts go: a consent given later never restarts sending by itself.
+  await mealMenuAutoAnalysisStore.write(false);
   await inferenceConsentReceipts.clear();
   finishConsentReset();
 }

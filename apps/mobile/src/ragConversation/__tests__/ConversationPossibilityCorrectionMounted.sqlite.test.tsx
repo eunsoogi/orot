@@ -92,7 +92,6 @@ test.each(modes)(
             answerKind: 'conversation',
             answer: 'Synthetic clarification.',
           },
-          citations: [],
         };
         return providerSuccess<LanguageModelResponse>({
           text: JSON.stringify(value),
@@ -228,7 +227,9 @@ test.each(modes)(
       expect(wire.schema).toBeDefined();
       expect(wire.toolNames).toEqual([]);
       for (const id of citations) expect(wire.prompt).toContain(id);
-      expect(wire.prompt).toMatch(/exact evidence IDs only in citations/i);
+      expect(wire.prompt).toMatch(
+        /exact evidence IDs only in the structured source selections/i,
+      );
       expect(withRejectedExample(correction)).toBe(false);
       expect(wire.prompt).not.toContain(marker);
     } finally {

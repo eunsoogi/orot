@@ -14,7 +14,6 @@ import {
   NavigationRootLayoutContext,
 } from '../navigationRootLayout';
 import { useNavigationActionPlacement } from '../useNavigationActionPlacement';
-import { useNavigationPageRailCapacity } from '../useNavigationPageRailCapacity';
 import type { NavigationRouteAction } from '../useNavigationPrimaryAction';
 
 jest.mock('../useNavigationActionPlacement', () => ({
@@ -57,10 +56,7 @@ const actions: NavigationRouteAction[] = [
 ];
 
 function Example({ side }: { readonly side: 'left' | 'right' }) {
-  const admission = useNavigationPageRailCapacity({
-    rootTabs: false,
-    actionCount: actions.length,
-  });
+  const admitted = useNavigationActionPlacement() === 'contextual';
   const current = layout(side);
   const rail = navigationRailPresentation(
     current,
@@ -75,7 +71,7 @@ function Example({ side }: { readonly side: 'left' | 'right' }) {
     <View>
       <View
         testID="route-rail-admission"
-        accessibilityLabel={String(admission.admitted)}
+        accessibilityLabel={String(admitted)}
       />
       <NavigationRailBackPosition
         insets={navigationRailSurfaceProps(
@@ -91,7 +87,7 @@ function Example({ side }: { readonly side: 'left' | 'right' }) {
       </NavigationRailBackPosition>
       <NavigationPageActionDock
         actions={actions}
-        capacity={admission.capacity}
+        capacity={rail.pageDock.capacity}
         disabled={false}
         isDarkAppearance={false}
         isRail
@@ -136,12 +132,11 @@ test.each(['left', 'right'] as const)(
 
 test('pending compact and keyboard states keep the same registered route scope', async () => {
   function Admission() {
-    const result = useNavigationPageRailCapacity({
-      rootTabs: false,
-      actionCount: actions.length,
-    });
     return (
-      <View testID="admission" accessibilityLabel={JSON.stringify(result)} />
+      <View
+        testID="admission"
+        accessibilityLabel={useNavigationActionPlacement()}
+      />
     );
   }
   const tree = () => (
@@ -151,12 +146,12 @@ test('pending compact and keyboard states keep the same registered route scope',
   );
   const view = await render(tree());
   expect(screen.getByTestId('admission').props.accessibilityLabel).toBe(
-    '{"admitted":true,"capacity":0}',
+    'contextual',
   );
   jest.mocked(useNavigationActionPlacement).mockReturnValueOnce('header');
   await view.rerender(tree());
   expect(screen.getByTestId('admission').props.accessibilityLabel).toBe(
-    '{"admitted":false,"capacity":0}',
+    'header',
   );
   for (const side of ['left', 'right'] as const) {
     const result = navigationRailPresentation(

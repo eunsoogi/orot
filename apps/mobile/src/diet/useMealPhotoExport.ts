@@ -10,6 +10,7 @@ import { acknowledgeMealExport } from './dietExportAcknowledgement';
 import type { DietNoticeContent } from './DietNotice';
 import { planMealExport, type MealExportChoice } from './mealPhotoExport';
 import { mealPhotoNative, type MealPhotoExportItem } from './mealPhotoNative';
+import { ensureStampedInBatches } from './mealPhotoStamps';
 
 /** How long preparing may take before the progress banner appears (DESIGN_SPEC 6.1). */
 export const MEAL_EXPORT_PROGRESS_DELAY_MS = 1000;
@@ -97,7 +98,10 @@ export function useMealPhotoExport(
         () => mounted.current && setPreparing(true),
         MEAL_EXPORT_PROGRESS_DELAY_MS,
       );
-      await prepareStampedCopies(plan.items);
+      await prepareStampedCopies(
+        plan.items,
+        () => !interrupted.current && isAdmitted(),
+      );
       if (interrupted.current || !isAdmitted()) return 'cancelled';
       // The sheet resolves only when it closes, so the banner ends here while busy stays.
       clearTimeout(timer);
@@ -160,9 +164,12 @@ export function useMealPhotoExport(
  */
 async function prepareStampedCopies(
   items: readonly MealPhotoExportItem[],
+  current: () => boolean,
 ): Promise<void> {
-  const stamps = await mealPhotoNative().ensureStampedPhotos(
+  const stamps = await ensureStampedInBatches(
+    mealPhotoNative(),
     items.map(({ id, text, key }) => ({ id, text, key })),
+    current,
   );
   for (const stamp of Object.values(stamps))
     if (stamp.status === 'failed')

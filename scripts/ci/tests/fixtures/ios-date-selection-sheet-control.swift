@@ -110,18 +110,19 @@ struct DateSelectionSheetControl {
         )?.capacity == .unavailable, "Side ownership does not make a reserved-width obstruction tappable")
     }
 
+    /// The month keeps the line of the buttons while 120 pt are left for its title.
     static func checkCompactHeaderFit() {
-        func fit(_ width: CGFloat, _ title: CGFloat, large: Bool = false) -> DateSelectionCompactActionFit {
-            DateSelectionCompactActionFit.resolve(
-                laneWidth: width, actionsWidth: 112, monthWidth: 96,
-                titleWidth: title, gap: 8, prefersStacked: large,
+        func fit(_ surface: CGFloat, besideTitle: CGFloat = 104) -> DateSelectionHeaderPlacement {
+            DateSelectionHeaderPlacement(
+                surfaceWidth: surface, calendarWidth: min(440, surface - 12), besideTitle: besideTitle, actions: 2,
             )
         }
-        precondition(fit(363, 105) == .inline)
-        precondition(fit(308, 160) == .stacked)
-        precondition(fit(363, 55, large: true) == .stacked)
-        precondition(fit(216, 0) == .stacked && fit(215, 0) == .tooNarrow)
-        precondition(fit(0, 150) == .unmeasured && fit(.infinity, 120) == .unmeasured)
+        // 20 pt, two 44 pt buttons and two 8 pt gaps, less the 6 pt outside the calendar.
+        precondition(fit(390).sharesLine && fit(390).room == 118)
+        precondition(fit(354).sharesLine && !fit(353).sharesLine && fit(353).room == 0)
+        precondition(fit(320, besideTitle: 0).sharesLine, "Stacked arrows leave the whole row to the title")
+        precondition(fit(669).room == 9.5, "A calendar in the middle of a wide sheet needs less")
+        precondition(fit(900).sharesLine && fit(900).room == 0)
     }
 
     static func checkMenuOwnership() {

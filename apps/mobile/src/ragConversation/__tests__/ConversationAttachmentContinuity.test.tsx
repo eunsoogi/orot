@@ -70,7 +70,11 @@ jest.mock('../generatedMaterialSelection', () => ({
     return {
       rows: [row],
       remove: jest.fn(),
-      pick: async () => ({ preview: row, recheck: async () => true }),
+      pick: async () => ({
+        preview: row,
+        retired: () => false,
+        recheck: async () => true,
+      }),
     };
   },
 }));
@@ -94,7 +98,9 @@ async function stage(kind: string) {
     jest
       .mocked(conversationSelectedFilePorts.authorization)
       .mockResolvedValue({ selected, ...access });
-    jest.mocked(conversationSelectedFilePorts.grant).mockResolvedValue(access);
+    jest
+      .mocked(conversationSelectedFilePorts.grant)
+      .mockResolvedValue({ transfer: 'original', ...access });
     jest.mocked(pickConversationFile).mockResolvedValueOnce({
       id: 'synthetic',
       mediaType: 'text/plain',
@@ -186,7 +192,6 @@ test.each(examples)(
               photo,
               status: '',
               trailingAction: undefined,
-              restart: undefined,
             }}
             isEntryCurrent={entry}
             referenceRevision={1}

@@ -53,3 +53,32 @@ test('warm proof is read-only, leases must match the exact live pointer and gene
     expect(counts.rows).toEqual([{ count: 1 }]); // no replacement or resurrection
   });
 });
+
+test('only the check after a write accepts the request that a stop interrupted', async () => {
+  await withMigratedDatabase(async ({ database }) => {
+    const storage = createConversationArtifactStorage(database);
+    const signal = new AbortController().signal;
+    const at = '2035-01-01T00:00:00.000Z';
+    const model = { providerId: 'synthetic', modelId: 'first' };
+    const lease = await storage.continuousSession(model, 'one', at, signal);
+    await storage.startRequest({
+      id: 'request',
+      question: 'Synthetic question',
+      createdAt: at,
+      sessionId: lease.id,
+      sessionVersion: lease.version,
+    });
+    const check = (afterWrite?: boolean, of = model, request = 'request') =>
+      storage.validateWarmLease(of, lease, signal, request, afterWrite);
+    const become = (status: string) =>
+      database.execute('UPDATE conversation_requests SET status=?', [status]);
+    expect([await check(), await check(true)]).toEqual([true, true]);
+    await become('interrupted');
+    expect([await check(), await check(true)]).toEqual([false, true]);
+    const other = { ...model, modelId: 'second' };
+    expect(await check(true, other)).toBe(false);
+    expect(await check(true, model, 'another')).toBe(false);
+    await become('cancelled');
+    expect(await check(true)).toBe(false);
+  });
+});

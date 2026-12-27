@@ -1,5 +1,6 @@
 import { SavedReportDetail } from '../../layout/SavedReportDetail';
 import { useMemo, type ReactNode } from 'react';
+import { DailyNoRecordsNotice } from './DailyNoRecordsNotice';
 import { ModalShortRailCloseEscape } from '../../layout/ModalShortRailCloseEscape';
 import {
   useMeasuredModalShortCloseContent,
@@ -17,8 +18,10 @@ import { t } from '../../i18n';
 import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
-import { FloatingModalActionHeader } from '../../layout/FloatingModalActionHeader';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  FloatingTopActionHost,
+  topCloseAction,
+} from '../../layout/FloatingTopActionHost';
 import { ReportActionButton } from '../../layout/ReportActionButton';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
 import { NavigationModal } from '../../navigation/NavigationModal';
@@ -138,6 +141,11 @@ function OverviewDailyReportModalFrame({
   const { rail, showCompactClose, occupiedShort, activateCompactClose } =
     useMeasuredModalClosePlacement(0, onClose, presentation);
   const label = t('dailyReport.overview.closeDetails');
+  const closeAction = topCloseAction(
+    'page:daily-report-detail-close',
+    'daily-report-detail-close',
+    label,
+  );
   const recoverClose = !rail && occupiedShort;
   const measure = useMeasuredModalShortCloseContent(recoverClose, reading);
   return (
@@ -148,25 +156,17 @@ function OverviewDailyReportModalFrame({
       onLayout={recoverClose ? measure.invalidate : undefined}
       onAccessibilityEscape={onClose}
     >
-      {showCompactClose ? (
-        <SafeAreaView edges={['top', 'left', 'right']}>
-          <FloatingModalActionHeader
-            label={label}
-            onPress={activateCompactClose}
-          />
-        </SafeAreaView>
-      ) : null}
-      <View style={[styles.window, rail?.content]}>
-        {children(recoverClose ? measure : undefined)}
-      </View>
+      <FloatingTopActionHost
+        actions={showCompactClose ? [closeAction] : []}
+        onAction={activateCompactClose}
+      >
+        <View style={[styles.window, rail?.content]}>
+          {children(recoverClose ? measure : undefined)}
+        </View>
+      </FloatingTopActionHost>
       {recoverClose && measure.clearance && (
         <ModalShortRailCloseEscape
-          action={{
-            id: 'page:daily-report-detail-close',
-            label,
-            accessibilityLabel: label,
-            testID: 'daily-report-detail-close',
-          }}
+          action={closeAction}
           onClose={onClose}
           testID="daily-report-detail-close-escape"
           contentClearance={measure.clearance}
@@ -198,12 +198,14 @@ export function OverviewDailyReportContent({
   savedSources,
   sourceTimeZone,
   sources,
+  refused = 0,
   onRegenerate,
 }: {
   readonly report: ConversationReport;
   readonly savedSources?: SavedDailySources['savedSources'];
   readonly sourceTimeZone?: string;
   readonly sources?: ReactNode;
+  readonly refused?: number;
   readonly onRegenerate?: () => void;
 }) {
   return (
@@ -215,6 +217,7 @@ export function OverviewDailyReportContent({
         showSourceMetadata={!sources}
       />
       {sources}
+      <DailyNoRecordsNotice refused={refused} />
       {onRegenerate ? (
         <ReportActionButton
           label={t('dailyReport.overview.regenerate')}

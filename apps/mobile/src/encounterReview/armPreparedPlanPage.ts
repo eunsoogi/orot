@@ -46,13 +46,14 @@ export async function armPreparedPlanPage(
       return null;
     }
     const terminal = await call.terminal;
+    // A reply without text is a tool call or one that ended at its output limit.
+    const textless = terminal?.call ?? terminal?.cut;
     if (
       !terminal ||
-      Object.keys(terminal).length !== (terminal.call ? 2 : 1) ||
+      Object.keys(terminal).length !== (textless ? 2 : 1) ||
       typeof terminal.text !== 'string' ||
-      (terminal.call
-        ? terminal.text !== '' || !terminal.call.id || !terminal.call.name
-        : !terminal.text.trim()) ||
+      (textless ? terminal.text !== '' : !terminal.text.trim()) ||
+      (terminal.call && (!terminal.call.id || !terminal.call.name)) ||
       signal.aborted ||
       !current()
     ) {

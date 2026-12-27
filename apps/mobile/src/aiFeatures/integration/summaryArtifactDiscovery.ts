@@ -1,49 +1,27 @@
 import type { SqlDatabase } from '@orot/storage';
 import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
-import type {
-  SavedSymptomSummary,
-  SymptomSummaryStorage,
-} from '../../diseaseHypotheses/savedSummaries';
+import type { SymptomSummaryStorage } from '../../diseaseHypotheses/savedSummaries';
 import { hasCompleteSummaryLineage } from '../../diseaseHypotheses/savedSummaries';
-import type {
-  ArtifactDiscovery,
-  ArtifactMetadata,
-} from '../../healthEvidence/artifactDiscovery';
+import type { ArtifactDiscovery } from '../../healthEvidence/artifactDiscovery';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { summariesKeptForDisplayOnly } from '../../storage/savedReportSourceEdits';
 import { fingerprint } from './evidenceUtils';
+import { openSavedSummaryParent } from './openSavedGeneratedParent';
+import {
+  savedSummaryMetadata,
+  type SavedSummaryMetadata,
+} from './savedSummaryMetadata';
 import { restoreSymptomSummary } from './symptomSummarySources';
+import { readReportClosedToModels } from '../../storage/reportClosedToModels';
 import { revalidateSummaryArtifacts } from '../../storage/summaryArtifactRevalidation';
 import { retainedResearchSearchText } from './retainedResearchSearch';
 import { readDailyReportArtifact } from './dailyReportArtifactDiscovery';
 
-type SummaryMetadata = ArtifactMetadata & {
-  readonly type: 'symptom_summary' | 'disease_possibilities' | 'daily_report';
-  readonly inputLineage: 'complete' | 'unknown';
-};
-
 type SummaryDiscovery = ArtifactDiscovery<
-  SummaryMetadata,
+  SavedSummaryMetadata,
   DiseaseHypothesisAnalysis
 >;
-
-function metadata(saved: SavedSymptomSummary): SummaryMetadata {
-  const summary = saved.analysis.presentation === 'symptom_summary';
-  return {
-    type: summary ? 'symptom_summary' : 'disease_possibilities',
-    id: saved.id,
-    originFeature: summary ? 'symptom_summary' : 'disease_hypotheses',
-    originSession: null,
-    createdAt: saved.createdAt,
-    eventTime: null,
-    revision: fingerprint(saved),
-    providerId: saved.providerId,
-    modelId: saved.modelId,
-    completion: 'complete',
-    review: 'unreviewed',
-    inputLineage: saved.inputLineage ?? 'unknown',
-  };
-}
 
 function checkCancelled(signal?: AbortSignal) {
   if (signal?.aborted) throw new Error('Artifact discovery was cancelled.');
@@ -61,12 +39,26 @@ export function createSummaryArtifactDiscovery(input: {
     signal?: AbortSignal,
     mode?: 'saved-source',
   ): ReturnType<SummaryDiscovery['read']>;
+  readForModel(
+    id: string,
+    signal?: AbortSignal,
+  ): ReturnType<SummaryDiscovery['read']>;
   revalidatePage(
     items: readonly { id: string; revision: string }[],
     signal: AbortSignal,
   ): Promise<boolean>;
+  /** Display of a tapped parent; readers for new use may omit it. */
+  openSaved?(id: string): ReturnType<typeof openSavedSummaryParent>;
 } {
-  return {
+  const shownOnly = async (id: string) =>
+    (
+      await input.database.execute(
+        `SELECT 1 WHERE ${(await summariesKeptForDisplayOnly(input.database))('?1')}`,
+        [id],
+      )
+    ).rows.length > 0;
+  const discovery: ReturnType<typeof createSummaryArtifactDiscovery> = {
+    openSaved: id => openSavedSummaryParent(input.database, id),
     async revalidatePage(items, signal) {
       if (signal.aborted) return false;
       const valid = await revalidateSummaryArtifacts(input.database, items);
@@ -84,9 +76,10 @@ export function createSummaryArtifactDiscovery(input: {
       checkCancelled(signal);
       // The existing store owns table creation and lifecycle triggers, including old databases.
       await input.storage.list();
+      const shownOnlyRun = await summariesKeptForDisplayOnly(input.database);
       const result = await input.database.execute(
         `SELECT id, EXISTS (SELECT 1 FROM daily_report_revisions d WHERE d.run_id = run.id) AS daily FROM symptom_summary_runs AS run
-         WHERE (? IS NULL OR id < ?)
+         WHERE (? IS NULL OR id < ?) AND NOT ${shownOnlyRun('run.id')}
            AND (NOT EXISTS (SELECT 1 FROM daily_report_revisions d WHERE d.run_id = run.id)
              OR EXISTS (SELECT 1 FROM daily_report_heads h WHERE h.active_run_id = run.id AND h.deleted = 0))
          ORDER BY id DESC LIMIT ?`,
@@ -94,7 +87,7 @@ export function createSummaryArtifactDiscovery(input: {
       );
       checkCancelled(signal);
       const rows = result.rows.slice(0, limit);
-      const items: SummaryMetadata[] = [];
+      const items: SavedSummaryMetadata[] = [];
       let unavailableCount = 0;
       let unknownLineageCount = 0;
       const needle = query.trim().normalize('NFKC').toLowerCase();
@@ -135,7 +128,7 @@ export function createSummaryArtifactDiscovery(input: {
           if (needle) {
             unavailableCount += 1;
             unknownLineageCount += 1;
-          } else items.push(metadata(saved));
+          } else items.push(savedSummaryMetadata(saved));
           continue;
         }
         const content = saved.analysis.hypotheses
@@ -159,7 +152,7 @@ export function createSummaryArtifactDiscovery(input: {
             ]))
           )
             unavailableCount += 1;
-          else items.push(metadata(saved));
+          else items.push(savedSummaryMetadata(saved));
         }
       }
       checkCancelled(signal);
@@ -173,12 +166,17 @@ export function createSummaryArtifactDiscovery(input: {
     },
     async read(id, signal, mode) {
       checkCancelled(signal);
+      await input.storage.list();
       const daily = await input.database.execute(
         'SELECT run_id FROM daily_report_revisions WHERE run_id = ?',
         [id],
       );
-      if (daily.rows.length)
+      // A tapped link still lists the sources of a kept Daily Summary.
+      if (daily.rows.length && mode)
         return readDailyReportArtifact({ ...input, id, signal, mode });
+      if (await shownOnly(id)) return null;
+      if (daily.rows.length)
+        return readDailyReportArtifact({ ...input, id, signal });
       const saved = await input.storage.read(id);
       if (!saved) return null;
       // Older rows retained citations only; their uncited deleted inputs cannot be revalidated.
@@ -191,10 +189,10 @@ export function createSummaryArtifactDiscovery(input: {
         mode,
       );
       checkCancelled(signal);
-      // Source deletion can remove the artifact while its dependencies are being read.
+      // The artifact can be removed, or closed by a source deletion, while its dependencies are being read.
       const latest = await input.storage.readWithStatus(id);
       checkCancelled(signal);
-      if (!latest || 'status' in latest) return null;
+      if (!latest || 'status' in latest || (await shownOnly(id))) return null;
       if (fingerprint(latest.summary) !== fingerprint(saved))
         throw new Error('A saved artifact changed during detail read.');
       const changed =
@@ -202,7 +200,7 @@ export function createSummaryArtifactDiscovery(input: {
         (content.savedSummary?.status === 'saved' &&
           content.savedSummary.sourceChanged);
       return {
-        metadata: metadata(saved),
+        metadata: savedSummaryMetadata(saved),
         content,
         sources: saved.sources.map(source => source.reference),
         // External references are retained, but restoration does not establish current availability.
@@ -218,5 +216,19 @@ export function createSummaryArtifactDiscovery(input: {
             : 'current',
       };
     },
+    /** Null also when a result it was built on is closed to models. The check
+     * comes last, so a removal during the read counts. */
+    async readForModel(id, signal) {
+      const saved = await discovery.read(id, signal);
+      if (!saved) return null;
+      return (await readReportClosedToModels(
+        input.database,
+        'generated_summary',
+        id,
+      ))
+        ? null
+        : saved;
+    },
   };
+  return discovery;
 }

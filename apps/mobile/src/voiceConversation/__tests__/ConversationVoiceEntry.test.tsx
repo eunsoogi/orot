@@ -66,7 +66,10 @@ test('explicit local voice start preserves the draft without repeating model set
     cancel: jest.fn(() => true),
   };
   const sendOwnedPrompt = jest.fn(() => handle);
-  const snapshot = { activeId: 1, sessions: [{ id: 1, draft: '보존할 초안' }] };
+  const snapshot = {
+    activeId: 1,
+    sessions: [{ id: 1, draft: '보존할 초안', messages: [] }],
+  };
   const store = {
     getSnapshot: () => snapshot,
     photoDrafts: { get: () => ({ status: 'empty' }) },

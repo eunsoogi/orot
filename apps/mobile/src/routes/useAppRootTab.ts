@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
+import { reportsLocalDataClear } from '../localDataClear/localDataClearSession';
 import type { NavigationController } from '../navigation/navigationController';
 import type { AppNavigationRoute } from './appNavigationRoute';
 import type { AppRootTab } from '../navigation/rootTabs';
@@ -12,7 +13,7 @@ export interface RecordsTabAuthority {
 export function useAppRootTab() {
   // A batched away-and-back still needs a fresh set of home callbacks.
   const [{ activeTab }, setSelection] = useState<{ activeTab: AppRootTab }>({
-    activeTab: 'overview',
+    activeTab: reportsLocalDataClear() ? 'settings' : 'overview',
   });
   const activeTabRef = useRef(activeTab);
   const revision = useRef(0);

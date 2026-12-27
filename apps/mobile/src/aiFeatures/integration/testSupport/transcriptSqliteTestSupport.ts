@@ -1,3 +1,4 @@
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import type { RecordRepository } from '@orot/storage';
 import { createRecordRepository } from '@orot/storage';
@@ -68,6 +69,8 @@ export async function transcriptDatabase(
   const { database, close } = createHealthEvidenceTestDatabase();
   try {
     await prepareBorrowedDatabase(database);
+    // The app has its deletion marks before any read.
+    await database.transaction(installAgentMemorySchema);
     const records = createRecordRepository(database);
     await seedTranscriptEvidence(records, segments);
     const data: AiFeatureLocalData = {

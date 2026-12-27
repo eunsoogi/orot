@@ -1,4 +1,8 @@
-import type { EvidenceItem, EvidenceSearchRequest } from '@orot/agent-runtime';
+import {
+  isWithinLocalDays,
+  type EvidenceItem,
+  type EvidenceSearchRequest,
+} from '@orot/agent-runtime';
 
 /** Shared pre-selection filter; overview grouping never widens an authorized source or instant range. */
 export function scopedEvidenceItems(
@@ -19,6 +23,9 @@ export function scopedEvidenceItems(
     const from = Date.parse(range.fromInclusive);
     const to = Date.parse(range.toExclusive);
     if (!item.effectiveTime) {
+      const { localDays } = request.allowedScope;
+      // A record with a date and no time stands in the period by that date.
+      if (localDays) return isWithinLocalDays(item.effectiveDate, localDays);
       // A document without a user-confirmed exam date cannot be placed inside or
       // outside the period. Keep it, labelled "unknown" in its app-authored header.
       if (isDateUnknownMedicalDocument(item)) return true;

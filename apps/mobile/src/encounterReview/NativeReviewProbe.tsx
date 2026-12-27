@@ -15,12 +15,9 @@ import {
 } from '../navigation';
 import { appContentLayoutOwner } from '../navigation/appContentLayoutPolicy';
 import { openLocalStorage } from '../storage/secureDatabase';
-import {
-  seedSyntheticEncounter,
-  syntheticEncounterModel,
-} from '../agent/encounter/syntheticFixture';
+import { syntheticEncounterModel } from '../agent/encounter/syntheticFixture';
 import { createEncounterReviewService } from './service';
-import { prepareStoredReflowCandidates } from './nativeFixture';
+import { prepareNativeReview } from './nativeReviewSetup';
 import {
   createNativeReviewDiagnostics,
   readNativeReviewReport,
@@ -49,7 +46,7 @@ function ProbeRoute() {
   const [toolsVisible, setToolsVisible] = useState(true);
   const [ready, setReady] = useState(false);
   const [report, setReport] = useState('loading');
-  const [failure, setFailure] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const [sharedText, setSharedText] = useState('');
   const readbackSequence = useRef(0);
   const configured = useMemo(settings, []);
@@ -104,38 +101,18 @@ function ProbeRoute() {
   );
   useEffect(() => {
     const setup = new AbortController();
-    (async () => {
-      if (!/^test-persistence-[a-f0-9-]{36}:ui-review$/i.test(sourceId))
-        throw new Error('Owned UI fixture required.');
-      const repository = await openLocalStorage();
-      let source = await repository.get('source_record', sourceId);
-      if (!source && mode === 'restore')
-        throw new Error('Restore cannot seed a missing source.');
-      if (!source) {
-        await seedSyntheticEncounter(
-          repository,
-          sourceId,
-          new Date().toISOString(),
-        );
-        source = await repository.get('source_record', sourceId);
-      }
-      if (source?.sourceKind !== 'audio_recording')
-        throw new Error('Recording fixture missing.');
-      if (mode === 'seed' && (observeExport || reflow))
-        await repository.put('source_record', {
-          ...source,
-          title: '합성 저장 녹음 제목',
-        });
-      if (mode === 'seed' && reflow)
-        await prepareStoredReflowCandidates(
-          service,
-          sourceId,
-          synthetic.model.consent,
-          setup.signal,
-        );
-      if (!setup.signal.aborted) setReady(true);
-    })().catch(() => {
-      if (!setup.signal.aborted) setFailure(true);
+    prepareNativeReview({
+      sourceId,
+      mode,
+      titled: observeExport,
+      reflow,
+      service,
+      consent: synthetic.model.consent,
+      signal: setup.signal,
+    }).then(result => {
+      if (setup.signal.aborted) return;
+      if (result === 'ready') setReady(true);
+      else setFailure(result);
     });
     return () => setup.abort();
   }, [sourceId, mode, observeExport, reflow, service, synthetic]);
@@ -151,6 +128,14 @@ function ProbeRoute() {
         )),
       }),
     );
+  }
+  /** A rejected fixture action is final, so UI tests stop on its label instead of waiting. */
+  async function settle(action: () => Promise<void>, failed: string) {
+    try {
+      await action();
+    } catch {
+      setReport(failed);
+    }
   }
   async function cleanup() {
     const repository = await openLocalStorage();
@@ -183,7 +168,7 @@ function ProbeRoute() {
         <SafeAreaView style={styles.fill}>
           <ScrollView>
             <AppText testID="encounter-probe-ready">
-              {failure ? 'failed' : ready ? 'ready' : 'loading'}
+              {failure ?? (ready ? 'ready' : 'loading')}
             </AppText>
             <AppText numberOfLines={1} testID="encounter-probe-report">
               {report}
@@ -201,12 +186,12 @@ function ProbeRoute() {
             <AppButton
               title="테스트 자료 정리"
               testID="encounter-probe-cleanup"
-              onPress={cleanup}
+              onPress={() => settle(cleanup, 'cleanup-failed')}
             />
             <AppButton
               title="다른 화면의 녹음 삭제 재현"
               testID="encounter-probe-remove-source"
-              onPress={removeSource}
+              onPress={() => settle(removeSource, 'remove-failed')}
             />
             <AppButton
               title="검증 도구 닫기"

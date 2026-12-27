@@ -1,5 +1,6 @@
 import { SavedHealthPatternMessage } from '../ragConversation/SavedHealthPatternMessage';
 import { t } from '../i18n';
+import { DailyReportSourceLinks } from '../aiFeatures/integration/DailyReportSourceLinks';
 import { SavedDailyReportBody } from './SavedDailyReportBody';
 import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { View } from 'react-native';
@@ -23,6 +24,7 @@ import { SavedPossibilityNarrative } from '../ragConversation/SavedPossibilityNa
 import { savedPossibilityNarrativeParts } from '../ragConversation/savedPossibilityNarrativeParts';
 import type { SavedArchivedCitation } from '../ragConversation/savedArchivedCitations';
 import { GeneratedVisitQuestions } from './GeneratedVisitQuestions';
+import { SavedVisitQuestionNotes } from './SavedVisitQuestionNotes';
 
 const doNotOpenLiveSource = () => {};
 
@@ -76,13 +78,22 @@ export function GeneratedReportContent({
       ? summary.hypotheses.length > 0
       : !detail.visitQuestions && detail.paragraphs.length > 0);
   const savedDaily = detail.dailyReport && detail.savedDailySources;
+  const dailySource = detail.savedDailySource;
+  const dailyLinks =
+    dailySource?.resolve &&
+    dailySource.claim &&
+    dailySource.actionCurrent &&
+    dailySource.open &&
+    dailySource;
   const body =
     savedDaily && detail.dailyReport ? (
       <SavedDailyReportBody
         report={detail.dailyReport}
         readingSurface={savedReader}
         {...savedDaily}
-        showSourceMetadata={!sources?.citations.length || !onOpenCitation}
+        showSourceMetadata={
+          !dailyLinks && (!sources?.citations.length || !onOpenCitation)
+        }
         paragraphTestIDPrefix="generated-report-paragraph"
         testID="generated-report-conversation-template"
       />
@@ -157,6 +168,12 @@ export function GeneratedReportContent({
       ) : (
         body
       )}
+      {detail.visitQuestionNotes ? (
+        <SavedVisitQuestionNotes
+          notes={detail.visitQuestionNotes}
+          testIDPrefix="generated-report"
+        />
+      ) : null}
       {showPossibilityDocumentNotice && detail.conversationPossibility
         ? detail.documentPartialPageNotices?.map((line, index) => (
             <AppText
@@ -173,8 +190,26 @@ export function GeneratedReportContent({
         disabled={controlsDisabled}
         lines={detail.analysis?.conversationPhotos}
       />
-      {(detail.analysis || detail.dailyReport) && !sources ? (
+      {(detail.analysis || detail.dailyReport) && !sources && !dailyLinks ? (
         <AppText>{copy.sourceNavigationUnavailable}</AppText>
+      ) : null}
+      {dailyLinks ? (
+        <DailyReportSourceLinks
+          {...dailyLinks.target.savedDailyReport}
+          resolve={dailyLinks.resolve}
+          sourceAvailable={dailyLinks.availability}
+          allowAction={dailyLinks.actionCurrent}
+          allowPresentation={dailyLinks.presentationCurrent}
+          controlsDisabled={controlsDisabled}
+          onStale={() => dailyLinks.retire?.()}
+          onOpen={reference => {
+            if (!dailyLinks.actionCurrent?.()) return;
+            const selection = dailyLinks.claim?.(reference, dailyLinks.target);
+            if (selection) dailyLinks.open?.(selection);
+          }}
+          testIDPrefix="generated-report-source"
+          overview
+        />
       ) : null}
       {sources?.consulted && onOpenCitation ? (
         <AppText accessibilityRole="header">

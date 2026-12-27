@@ -1,7 +1,11 @@
 import { prepareJointCalendarReview } from './prepareJointCalendarReview';
 import { createCalendarDecisionsOption } from '../../providers/calendarDecisions/calendarDecisionsAdapter';
 import type { saveReviewedOpenAiVoicePair } from '../../voiceSettings/saveReviewedOpenAiVoicePair';
-import type { ProviderSelectionStore } from '../../providers/selection/types';
+import type {
+  ProviderSelectionOption,
+  ProviderSelectionStore,
+} from '../../providers/selection/types';
+import type { MealPhotoReview } from '../../diet/mealPhotoSettingsConsent';
 import { createContext, useContext } from 'react';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
@@ -35,6 +39,11 @@ export interface ModelSettingsServices {
       ProviderSelectionStore,
     ]
   ) => ReturnType<typeof prepareJointCalendarReview>;
+  /** The meal photo part of the Conversation consent, when this model would get them. */
+  readonly reviewMealPhotos?: (
+    option: ProviderSelectionOption,
+    store: ProviderSelectionStore,
+  ) => Promise<MealPhotoReview | null>;
   readonly reuseApproval?: (
     input: Omit<Parameters<typeof alreadyApprovedModelSettings>[0], 'services'>,
     store: ProviderSelectionStore,
@@ -66,6 +75,12 @@ const productionServices: ModelSettingsServices = {
     store === providerSelectionStore
       ? prepareJointCalendarReview(option, search, signal, current)
       : Promise.resolve(null),
+  reviewMealPhotos: async (option, store) => {
+    if (store !== providerSelectionStore) return null;
+    const { reviewMealPhotosForOption } =
+      require('../../diet/mealPhotoSettingsConsent') as typeof import('../../diet/mealPhotoSettingsConsent');
+    return reviewMealPhotosForOption('conversation', option);
+  },
   reuseApproval: (input, store) =>
     store ===
     (input.slot === 'calendar' ? calendarModelStore : providerSelectionStore)

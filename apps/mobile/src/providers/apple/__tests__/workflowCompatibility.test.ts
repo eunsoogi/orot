@@ -12,8 +12,7 @@ import { FakeBridge } from '../../../../../../packages/provider-openai/__tests__
 import { createAppointmentClassificationTask } from '../../../medicalAppointments/classificationTask';
 import { createVisitQuestionTaskResponder } from '../../../agent/visitQuestions/taskContract';
 import { serializeAppleRequest } from '../serializeRequest';
-import { symptomSummaryTask } from '../../../diseaseHypotheses/symptomSummaryTask';
-import { evidence as summaryEvidence } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
+import { evidence as recordEvidence } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 const input = {
   request: 'Synthetic task',
@@ -115,28 +114,51 @@ test('sends the real workflow to the selected ChatGPT slug without unsupported c
   expect(bridge.started[0]?.request.model).toBe('chosen-model');
 });
 
-test('serializes mixed-source summary choices and constrained top-level citation IDs for Apple', async () => {
+test('serializes named source choices and their constrained citation IDs for Apple', async () => {
   const evidence = {
-    ...summaryEvidence,
+    ...recordEvidence,
     items: [
-      ...summaryEvidence.items,
+      ...recordEvidence.items,
       {
-        ...summaryEvidence.items[0]!,
+        ...recordEvidence.items[0]!,
         sourceKind: 'external_medical' as const,
         evidenceId: 'public-paper',
       },
     ],
   };
+  const choice = (title: string, id: string) => ({
+    title,
+    type: 'object',
+    required: ['source'],
+    properties: { source: { type: 'string', enum: [id] } },
+    additionalProperties: false,
+  });
   const built = await buildTaskRequest(
     new AppleFoundationModelsProvider(new FakeNativeBridge()),
-    symptomSummaryTask,
+    {
+      ...(createVisitQuestionTaskResponder() as TaskResponderContract<unknown>),
+      createResultSchema: () => ({
+        type: 'object',
+        required: ['sections'],
+        properties: {
+          sections: {
+            type: 'array',
+            items: {
+              anyOf: [
+                choice('PersonalRecordFacts', 'evidence-1'),
+                choice('PublicMedicalContext', 'public-paper'),
+              ],
+            },
+          },
+        },
+        additionalProperties: false,
+      }),
+    },
     { ...input, evidence },
     budget,
   );
-  if (built.status !== 'ready')
-    throw new Error('Expected ready summary request');
-  const serialized = serializeAppleRequest(built.request);
-  const text = JSON.stringify(serialized.schema);
+  if (built.status !== 'ready') throw new Error('Expected ready request');
+  const text = JSON.stringify(serializeAppleRequest(built.request).schema);
   expect(text).toContain('PersonalRecordFacts');
   expect(text).toContain('PublicMedicalContext');
   expect(text).toContain('public-paper');

@@ -44,9 +44,9 @@ test('a saved digest loses its authority even if the reset finishes before the r
     finishConsentReset();
     return found;
   });
-  expect(await consent.hasDigest(digest)).toBe(false);
+  expect(await consent.digestState(digest)).toBe('missing');
   expect(await consent.grant(accountA)).toBe(digest);
-  expect(await consent.hasDigest(digest)).toBe(true);
+  expect(await consent.digestState(digest)).toBe('granted');
 });
 
 test('a SQLite receipt read finishing after revocation cannot start the photo bridge', async () => {

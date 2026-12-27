@@ -8,12 +8,8 @@ import {
   selectionStore,
 } from '../testSupport/featureServiceFixtures';
 
-test('starts disease and conversation workflows without selecting or indexing records', async () => {
+test('starts the conversation workflow without selecting or indexing records', async () => {
   const source = localData([memoryRecord(1)]);
-  const diseaseRunner = jest.fn(async () => ({
-    status: 'incomplete_inventory' as const,
-    reason: 'unavailable' as const,
-  }));
   const ragRunner = jest.fn(
     async (_options: Parameters<typeof runRagConversationTurn>[0]) => ({
       status: 'insufficient' as const,
@@ -28,12 +24,9 @@ test('starts disease and conversation workflows without selecting or indexing re
       loadAppleOption: async () => apple,
     },
     loadLocalData: async () => source.data,
-    diseaseRunner,
     ragRunner,
   });
-  await services.generateDiseaseHypotheses();
   await services.sendRagMessage('기록을 확인해 주세요', []);
-  expect(diseaseRunner).toHaveBeenCalledTimes(1);
   expect(ragRunner).toHaveBeenCalledTimes(1);
   const localTool = ragRunner.mock.calls[0]![0].workflow.tools[0]!;
   expect(

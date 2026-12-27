@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import InferenceDisclosureModalPanel from '../InferenceDisclosureModalPanel';
+import { openDisclosureRows } from '../testSupport/openDisclosureRows';
 import { disclosureFor } from '../useModelSettingsReview';
 import type { ProviderSelectionOption } from '../../../providers/selection/types';
 
@@ -62,18 +63,21 @@ const sheet = (id: string) =>
     </SafeAreaProvider>,
   );
 
-it('the settings consent sheet shows one "주의" box after the scope card for Gemini', async () => {
+it('the settings consent sheet shows one folded "주의" line after the groups for Gemini', async () => {
   await sheet('gemini-api');
   const box = screen.getByTestId('inference-disclosure-vendor-notice');
-  expect(box).toHaveTextContent(selectionFreeTier);
-  expect(box.props.accessible).toBe(true);
-  expect(box.props.accessibilityLabel).toBe(`주의, ${selectionFreeTier}`);
-  expect(box.props.accessibilityRole).toBeUndefined();
+  const line = '무료 등급 키로 보낸 내용은 Google이 읽고 쓸 수 있어요.';
+  expect(box).toHaveTextContent(line);
+  const button = screen.getByTestId('inference-disclosure-vendor-line');
+  expect(button.props.accessibilityLabel).toBe(`주의, ${line}`);
+  expect(button.props.accessibilityState.expanded).toBe(false);
   expect(box.props.accessibilityLiveRegion).toBeUndefined();
+  await openDisclosureRows();
+  expect(screen.getByText(selectionFreeTier)).toBeTruthy();
   const tree = JSON.stringify(screen.toJSON());
   const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
   expect(at('inference-disclosure-vendor-notice')).toBeGreaterThan(
-    at('inference-disclosure-scope-card'),
+    at('inference-disclosure-scope'),
   );
   const summaryNotice = summaryFor('gemini-api').notice;
   expect(screen.getAllByText(summaryNotice)).toHaveLength(1);
@@ -82,10 +86,7 @@ it('the settings consent sheet shows one "주의" box after the scope card for G
     at('inference-disclosure-vendor-notice'),
   );
   expect(at('inference-disclosure-allow')).toBeGreaterThan(summaryIndex);
-  expect(
-    screen.getByTestId('inference-disclosure-allow').props.accessibilityState
-      ?.disabled,
-  ).toBeFalsy();
+  expect(screen.getByTestId('inference-disclosure-allow')).toBeEnabled();
 });
 
 it.each(['anthropic-api', 'openai-api-decisions'])(

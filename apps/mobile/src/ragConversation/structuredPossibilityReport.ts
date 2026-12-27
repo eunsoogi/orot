@@ -78,6 +78,14 @@ export function stripOwnedPossibilitySectionLabel(field: string, body: string) {
   return body;
 }
 
+/** Keep the model's own label past validation: a partial answer is saved as a
+ * reply, not as a report, whichever way it was requested. */
+function partialPossibility(value: JsonObject) {
+  return value.completion === 'partial'
+    ? { possibilityPartial: true as const }
+    : {};
+}
+
 function serializeReport(value: JsonValue) {
   if (
     !isObject(value) ||
@@ -195,6 +203,7 @@ export function withStructuredPossibilityReport(
               report.sections,
               result.value.answer,
             ),
+            ...partialPossibility(value),
           },
         };
       }
@@ -208,12 +217,13 @@ export function withStructuredPossibilityReport(
         { ...value, answer: report.answer },
         input,
       );
-      if (
-        value.completion === 'partial' ||
-        result.status !== 'valid' ||
-        result.value.answer !== report.answer
-      )
-        return result;
+      if (result.status !== 'valid') return result;
+      if (value.completion === 'partial')
+        return {
+          ...result,
+          value: { ...result.value, ...partialPossibility(value) },
+        };
+      if (result.value.answer !== report.answer) return result;
       return {
         ...result,
         value: acceptPossibilityCreation(

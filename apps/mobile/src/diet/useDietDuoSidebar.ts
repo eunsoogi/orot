@@ -1,5 +1,4 @@
 import { t } from '../i18n';
-import { useNavigationPageRailCapacity } from '../navigation/useNavigationPageRailCapacity';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import {
@@ -22,21 +21,19 @@ export function dietUndoNavigationAction(
   };
 }
 
-/** Both observed Duo edges use the common dock, including its More and bottom fallbacks. */
+/** The shell places these actions: on a side rail, or on the top line beside Settings. */
 export function useDietHomeSidebar({
   addBusy,
   onAdd,
   pendingUndo,
   onUndo,
   exportRail,
-  floatingHomeActions = false,
 }: {
   addBusy: boolean;
   onAdd: () => void;
   pendingUndo: boolean;
   onUndo: () => void;
   exportRail: DietHomeExportRail;
-  floatingHomeActions?: boolean;
 }) {
   const add: NavigationRouteAction = {
     id: 'diet-add',
@@ -46,46 +43,22 @@ export function useDietHomeSidebar({
     testID: 'diet-add',
     systemImageName: 'plus',
     navigationPriority: 'primary',
-    emphasis: 'primary',
+    emphasis: 'secondary',
     disabled: addBusy,
     busy: addBusy,
     onPress: onAdd,
   };
   const exports = homeExportActions(exportRail);
-  const undoActions = pendingUndo ? [dietUndoNavigationAction(onUndo)] : [];
-  const actions = [
-    ...undoActions,
-    ...(exportRail.selecting ? [] : [add]),
-    ...exports,
-  ];
-  const { admitted, capacity } = useNavigationPageRailCapacity({
-    rootTabs: true,
-    // Diet's root actions must remain at the top on wide no-rail layouts too.
-    floatWithoutRail: 'all',
-    actionCount: actions.length,
-  });
-  const priority =
-    exportRail.selecting && capacity < actions.length
-      ? (exports.find(action => action.destructive && !action.disabled) ??
-        undoActions[0] ??
-        exports.find(action => action.id === 'diet-export-cancel'))
-      : undefined;
-  // The shared dock chooses the visible prefix, never spill actions into the list body.
-  const hasDock = useNavigationRouteActions(
-    priority
-      ? [priority, ...actions.filter(action => action !== priority)]
-      : actions,
-    // A verified bottom viewport can own this group's shared floating title lane.
-    admitted && !floatingHomeActions,
-  );
-  const headerSelection = exportRail.selecting && !hasDock ? exports : [];
-  return {
-    hasDock,
-    showsHeaderAdd: !exportRail.selecting && !hasDock,
-    showsHeaderExport: !exportRail.selecting && !hasDock,
-    showsSelectionActions: headerSelection.length > 0,
-    exportActions: headerSelection,
-  };
+  const undo = dietUndoNavigationAction(onUndo);
+  // The shared dock keeps Close and Delete in place and moves the rest to More.
+  // During selection a late undo joins without bottom-row priority: after Delete
+  // on the rail, which starts with Close, and before it in a row, which ends with
+  // Delete. The undo bar in the page stays available for it.
+  const lateUndo = { ...undo, navigationPriority: 'secondary' } as const;
+  const actions = exportRail.selecting
+    ? [...exports, ...(pendingUndo ? [lateUndo] : [])]
+    : [...(pendingUndo ? [undo] : []), add, ...exports];
+  useNavigationRouteActions(actions);
 }
 
 /** "내보내기" for one meal, wherever it shows. */

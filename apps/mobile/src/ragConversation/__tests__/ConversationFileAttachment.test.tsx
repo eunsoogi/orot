@@ -97,7 +97,7 @@ test('stages a selected file from the attachment chooser, preserves draft text, 
     expect(send).not.toHaveBeenCalled();
     expect(
       screen.getByText(
-        '현재 선택한 모델은 파일 첨부를 지원하지 않아요. 파일을 지원하는 모델을 선택하거나 첨부 파일을 제거해 주세요.',
+        '전송 대상이나 모델 상태가 바뀌어 파일을 보내지 않았어요. 다시 보내 주세요.',
       ),
     ).toBeTruthy();
 

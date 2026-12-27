@@ -83,10 +83,10 @@ export function scripted(
   return { provider, requests };
 }
 
-export const call = (name: string, query = 'selected') =>
+export const call = (name: string, query = 'selected', id = 'call-1') =>
   ({
     text: '',
-    toolCalls: [{ id: 'call-1', name, arguments: { query } }],
+    toolCalls: [{ id, name, arguments: { query } }],
     finishReason: 'tool_calls',
   }) as const;
 

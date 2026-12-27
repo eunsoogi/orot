@@ -43,7 +43,7 @@ export const runEvidenceSourceDuoConversation: NonNullable<
 };
 
 /** Both synthetic runners preserve the registry alias without exposing its backing record. */
-export function referenceOnly(item: EvidenceItem): EvidenceReference {
+function referenceOnly(item: EvidenceItem): EvidenceReference {
   return {
     sourceKind: item.sourceKind,
     sourceId: item.sourceId,

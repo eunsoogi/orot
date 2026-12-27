@@ -169,7 +169,7 @@ test.each(scenarios)(
             mode === 'revoked during first page'
           ) {
             expect(
-              await screen.findByText(reviewCopy.unavailable),
+              await screen.findByText(reviewCopy['consent-denied']),
             ).toBeTruthy();
             expect(pages.length).toBe(mode === 'retired before start' ? 0 : 1);
             expect(screen.queryByTestId('encounter-save')).toBeNull();

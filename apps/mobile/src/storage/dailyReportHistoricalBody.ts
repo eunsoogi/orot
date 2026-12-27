@@ -7,8 +7,9 @@ import {
 } from './dailyReportHistoricalBodyQuery';
 import { decodeSavedDailyReport } from './dailyReportSavedDecode';
 import type { DailyReportLineage } from './dailyReportStorageTypes';
+import { SAVED_REPORT_SOURCE_EDITS } from './savedReportSourceEdits';
 import { summaryCatalogRevisions } from './summaryCatalogRevisions';
-import { visibleSummary } from './symptomSummaryQuarantine';
+import { retireTriggerDefinitions } from './triggerDefinition';
 
 export async function setupDailyReportHistoricalBodies(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS ${dailyReportHistoricalBodies} (
@@ -25,13 +26,8 @@ export async function setupDailyReportHistoricalBodies(tx: SqlExecutor) {
     AFTER DELETE ON symptom_summary_runs BEGIN
     DELETE FROM ${dailyReportHistoricalBodies} WHERE run_id=OLD.id OR successor_run_id=OLD.id;
   END`);
-  // The explicit invalidation command UPSERTs the ancestry marker. Ordinary
-  // supersession still inserts it once and does not use this UPDATE path.
-  await tx.execute(`CREATE TRIGGER IF NOT EXISTS daily_historical_body_invalidated
-    AFTER UPDATE ON conversation_invalid_summaries BEGIN
-    DELETE FROM ${dailyReportHistoricalBodies}
-      WHERE run_id IN (OLD.id,NEW.id) OR successor_run_id IN (OLD.id,NEW.id);
-  END`);
+  // An earlier build closed the text of a run here by rewriting its marker.
+  await retireTriggerDefinitions(tx, ['daily_historical_body_invalidated']);
 }
 
 /** Only the exact closed dispatch plus canonical save authorizes receipt
@@ -107,19 +103,20 @@ export async function readHistoricalDailyBody(
 ) {
   if (!current()) return null;
   const installed = await tx.execute(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name IN (?,?,?)",
+    "SELECT name FROM sqlite_master WHERE type='table' AND name IN (?,?,?,?)",
     [
       dailyReportHistoricalBodies,
       'health_context_generation',
       'conversation_invalid_summaries',
+      SAVED_REPORT_SOURCE_EDITS,
     ],
   );
-  if (!current() || installed.rows.length !== 3) return null;
+  if (!current() || installed.rows.length !== 4) return null;
   const row = (
     await tx.execute(
       `SELECT r.result_json, d.identity_key, d.revision
       FROM symptom_summary_runs r JOIN daily_report_revisions d ON d.run_id=r.id
-      WHERE r.id=? AND r.created_at=? AND (${historicalDailyBodyVisible}) AND (${visibleSummary})`,
+      WHERE r.id=? AND r.created_at=? AND (${historicalDailyBodyVisible})`,
       [identity.id, identity.createdAt],
     )
   ).rows[0];

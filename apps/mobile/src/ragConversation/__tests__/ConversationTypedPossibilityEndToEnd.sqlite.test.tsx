@@ -25,6 +25,8 @@ import {
   submitPossibilityFixture,
 } from '../testSupport/semanticPossibilityBookmarkFixture';
 import { answer } from '../testSupport/structuredPossibilityReportFixture';
+import { analysisWorkflowBudget } from '../../agent/evidenceWorkflowBudget';
+import { response } from '../testSupport/conversationEnvelopeFixtures';
 
 test('typed model-selected Possibilities renders and commits its validated report once', async () => {
   const f = await setup();
@@ -53,6 +55,16 @@ test('typed model-selected Possibilities renders and commits its validated repor
   const selected = async () =>
     requireSelectedAi(await resolveSelectedAiProvider());
   const canonical = canonicalPossibilityFixture(f.item.evidenceId);
+  canonical.generate.mockResolvedValue(
+    response({
+      type: 'result',
+      value: {
+        answerKind: 'grounded',
+        answer,
+        supportingEvidenceIds: [f.item.evidenceId],
+      },
+    }),
+  );
   const chunk = f.registry.toSearchChunk(f.item, 'synthetic local evidence', {
     status: 'unreviewed',
   });
@@ -106,6 +118,10 @@ test('typed model-selected Possibilities renders and commits its validated repor
           ...canonical.options.workflow,
           provider: {
             ...canonical.options.workflow.provider,
+            capabilities: {
+              ...canonical.options.workflow.provider.capabilities,
+              structuredOutput: true,
+            },
             id: selection.providerId,
           },
           revalidateEvidence: (refs, abortSignal) =>
@@ -113,6 +129,7 @@ test('typed model-selected Possibilities renders and commits its validated repor
           execution: {
             ...canonical.options.workflow.execution,
             ...selection,
+            budget: analysisWorkflowBudget({}),
             allowedScope: { sourceKinds: ['personal_record'] },
           },
         },
@@ -172,6 +189,21 @@ test('typed model-selected Possibilities renders and commits its validated repor
     const saved = await f.storage.read(String(artifacts.rows[0]!.id));
     expect(saved?.answer).toContain(answer.observations);
     expect(saved?.possibilityOriginal?.version).toBe(1);
+    expect(saved?.citations).toHaveLength(1);
+    expect(saved?.sources).toEqual([
+      expect.objectContaining({
+        reference: expect.objectContaining({
+          evidenceId: f.registry.resolve(f.item)?.evidenceId,
+          sourceRevision: f.registry.resolve(f.item)?.sourceRevision,
+        }),
+      }),
+    ]);
+    expect(
+      JSON.stringify(
+        canonical.generate.mock.calls[0]![0].responseFormat?.schema,
+      ),
+    ).not.toContain('"citations":');
+
     expect(proposal).toHaveBeenCalledTimes(1);
     expect(canonical.generate).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledTimes(1);

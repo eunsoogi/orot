@@ -1,7 +1,6 @@
 import { bindPossibilityPhotoDisplay } from '../aiFeatures/integration/ownedPossibilityPhotoDisplay';
 import type { SqlDatabase } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
-import { hasCompleteSummaryLineage } from '../diseaseHypotheses/savedSummaries';
 import type { DiseaseHypothesisAnalysis } from '../diseaseHypotheses/types';
 import { readSavedSummaryStatus } from '../storage/savedSummaryReadStatus';
 import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
@@ -17,20 +16,16 @@ export async function readSavedPossibilityDisplay(
 ) {
   if (current?.() === false) return null;
   const storage = createSymptomSummaryStorage(database);
-  // Same preparation and query as readWithStatus, but never start the row
+  // Same preparation as readWithStatus, but for display only, which also opens
+  // a result whose period or inputs could not be verified. Never start the row
   // query if this exact catalog owner retired during that preparation.
   await storage.prepareRetentionGuards();
   if (current?.() === false) return null;
-  const status = await readSavedSummaryStatus(database, id);
+  const status = await readSavedSummaryStatus(database, id, true);
   if (current?.() === false) return null;
   if (!status || 'status' in status) return status;
   const saved = status.summary;
-  if (
-    saved.id !== id ||
-    !hasCompleteSummaryLineage(saved) ||
-    saved.analysis.presentation !== undefined
-  )
-    return null;
+  if (saved.id !== id || saved.analysis.presentation !== undefined) return null;
   const analysis: DiseaseHypothesisAnalysis = {
     ...saved.analysis,
     savedSummary: {

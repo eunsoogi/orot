@@ -17,7 +17,7 @@ final class ConversationSavedReportSourceUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(status))
         let pills = app.buttons.matching(NSPredicate(format: "identifier ENDSWITH %@", "-report-sources"))
         let pill = pills.element
-        XCTAssertTrue(UITestConditions.exists(pill), status.label)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(pill, in: app), status.label)
         XCTAssertEqual(pills.count, 1)
         let prefix = pill.identifier.dropLast("-sources".count)
         let source = app.buttons["\(prefix)-individual-member-0"]

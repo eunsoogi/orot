@@ -2,7 +2,6 @@ import { createDailyReportIdentity } from '@orot/domain';
 import {
   InMemoryFakeLanguageModelProvider,
   type LanguageModelRequest,
-  type LanguageModelResponse,
 } from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
@@ -15,7 +14,13 @@ import {
   reportRequest,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { dailyReportAtomicSaveConsent } from '../testSupport/dailyReportAtomicSaveConsent';
 import { dailySymptomReadFixture } from '../testSupport/dailySymptomReadFixture';
+
+import {
+  priorDayObservation,
+  toolReply,
+} from '../testSupport/dailyReportSharedReadFixture';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -24,27 +29,6 @@ const sameDaySymptom = {
   id: 'synthetic-same-day-symptom',
   description: 'Synthetic morning headache.',
 };
-
-const priorDayObservation = {
-  ...reportObservation,
-  id: 'synthetic-prior-day-observation',
-  effectiveAt: '2034-12-31T08:00:00Z',
-  recordedAt: '2034-12-31T08:00:00Z',
-  ingestedAt: '2034-12-31T08:00:00Z',
-};
-
-const toolReply = (
-  id: string,
-  name: string,
-  args: Record<string, unknown>,
-): { ok: true; value: LanguageModelResponse } => ({
-  ok: true,
-  value: {
-    text: '',
-    finishReason: 'tool_calls',
-    toolCalls: [{ id, name, arguments: args as never }],
-  },
-});
 
 test('AC1, AC3 & AC6: remote tool-calling model calls two shared reads, rejects out-of-window reads, cites both, and reopens unchanged', async () => {
   await withReopenableDatabase(async connection => {
@@ -84,31 +68,49 @@ test('AC1, AC3 & AC6: remote tool-calling model calls two shared reads, rejects 
         return toolReply('call-personal-today', appDataReads.personal, {
           query: 'symptom',
         });
-      const healthMsg = requests[2]!.messages.at(-1);
-      const personalMsg = request.messages.at(-1);
-      if (healthMsg?.role !== 'tool' || personalMsg?.role !== 'tool')
-        throw new Error('Expected tool results.');
-      const healthIndex = (healthMsg.result as { items: { index: number }[] })
-        .items[0]!.index;
-      const symptomIndex = (
-        personalMsg.result as { items: { index: number }[] }
-      ).items[0]!.index;
+      const indexFor = (wire: LanguageModelRequest, callId: string) => {
+        const message = wire.messages.find(
+          m => m.role === 'tool' && m.toolCallId === callId,
+        );
+        if (message?.role !== 'tool')
+          throw new Error('Expected checked tool result.');
+        const ids = (message.result as { evidenceIds: string[] }).evidenceIds;
+        expect(ids).toHaveLength(1);
+        const user = wire.messages.find(
+          m =>
+            m.role === 'user' &&
+            typeof m.content === 'string' &&
+            m.content.includes('"facts"'),
+        );
+        if (user?.role !== 'user' || typeof user.content !== 'string')
+          throw new Error('Missing Daily facts');
+        const { facts } = JSON.parse(user.content) as {
+          facts: { index: number; evidenceIds?: string[] }[];
+        };
+        return facts.find(fact => fact.evidenceIds?.includes(ids[0]!))!.index;
+      };
+      const healthIndex = indexFor(requests[2]!, 'call-health-today');
+      const symptomIndex = indexFor(request, 'call-personal-today');
       return {
         ok: true,
         value: {
-          text: JSON.stringify({ indexes: [healthIndex, symptomIndex] }),
+          text: JSON.stringify({
+            type: 'result',
+            value: { indexes: [healthIndex, symptomIndex] },
+          }),
           finishReason: 'complete',
           toolCalls: [],
         },
       };
     });
 
+    const { auth, live } = dailyReportAtomicSaveConsent(false, true);
     const service = createDailyReportService({
       database,
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'synthetic-remote-shared-tools',
       resolveSelected: async () => selectedReportProvider(provider, true),
-      consent: { authorize: async () => 'authorized' },
+      consent: { authorize: auth, ...live },
     });
     const outcome = await service(reportRequest());
     if (outcome.status !== 'completed')
@@ -122,18 +124,26 @@ test('AC1, AC3 & AC6: remote tool-calling model calls two shared reads, rejects 
       role: 'tool',
       toolCallId: 'call-out-of-window',
       result: {
-        items: [],
-        status: 'out_of_window',
-        reason: 'requested_window_outside_daily_report_window',
+        evidenceIds: [],
+        coverage: [
+          expect.objectContaining({
+            gaps: ['requested_window_outside_daily_report_window'],
+            returnedCount: 0,
+          }),
+        ],
       },
     });
     expect(requests[3]!.messages.at(-1)).toMatchObject({
       role: 'tool',
       toolCallId: 'call-personal-out-of-window',
       result: {
-        items: [],
-        status: 'out_of_window',
-        reason: 'requested_window_outside_daily_report_window',
+        evidenceIds: [],
+        coverage: [
+          expect.objectContaining({
+            gaps: ['requested_window_outside_daily_report_window'],
+            returnedCount: 0,
+          }),
+        ],
       },
     });
     const citedRefs = outcome.report.observations.flatMap(

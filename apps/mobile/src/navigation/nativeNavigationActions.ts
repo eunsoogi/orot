@@ -2,10 +2,8 @@ import { navigationText } from '../i18n/navigation';
 import type { NavigationPrimaryAction } from './NavigationActionBar';
 import { rootTabItems } from './rootTabs';
 import type { NavigationRootTabs } from './rootTabs';
-import type {
-  NavigationGlassAction,
-  NavigationGlassActionEventHandler,
-} from './NavigationGlassSurface';
+import type { NavigationGlassActionEventHandler } from './NavigationGlassSurface';
+import type { PausableNavigationAction } from './navigationActionDescriptor';
 import type { NavigationRouteBackAction } from './useNavigationPrimaryAction';
 import type {
   NavigationController,
@@ -17,6 +15,7 @@ export function createNativeNavigationBindings<Name extends string>({
   controller,
   snapshot,
   backDisabled,
+  backPaused = false,
   primaryAction,
   routeBackAction,
   rootTabs,
@@ -24,14 +23,17 @@ export function createNativeNavigationBindings<Name extends string>({
   readonly controller: NavigationController<Name>;
   readonly snapshot: NavigationSnapshot<Name>;
   readonly backDisabled: boolean;
+  /** Leaving is only blocked for a moment, so Back and the tabs keep their look. */
+  readonly backPaused?: boolean;
   readonly primaryAction?: NavigationPrimaryAction;
   readonly routeBackAction?: NavigationRouteBackAction;
   readonly rootTabs?: NavigationRootTabs;
 }): {
-  readonly actions: readonly NavigationGlassAction[];
+  readonly actions: readonly PausableNavigationAction[];
   readonly onAction: NavigationGlassActionEventHandler;
 } {
-  const actions: NavigationGlassAction[] = [];
+  const actions: PausableNavigationAction[] = [];
+  const paused = backDisabled && backPaused ? { paused: true } : {};
   // An in-route detail uses the same native Back item and takes precedence over stack navigation.
   if (snapshot.canGoBack || routeBackAction) {
     actions.push({
@@ -41,6 +43,7 @@ export function createNativeNavigationBindings<Name extends string>({
       testID: 'navigation-back',
       systemImageName: 'chevron.backward',
       disabled: backDisabled,
+      ...paused,
     });
   }
   if (primaryAction) {
@@ -65,6 +68,7 @@ export function createNativeNavigationBindings<Name extends string>({
             ? item.selectedSystemImageName
             : item.systemImageName,
         disabled: backDisabled,
+        ...paused,
         selected: rootTabs.activeTab === item.id,
         rootTab: true,
       }),

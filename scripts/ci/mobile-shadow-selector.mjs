@@ -1,22 +1,9 @@
-import { isMobileTestPath } from './mobile-direct-reader-inventory.mjs';
+import { classifyMobileChange } from './mobile-change-inputs.mjs';
+import { resolveSelectorVersion } from './mobile-selector-version.mjs';
 import { MOBILE_TEST_MAP_SCHEMA_VERSION } from './mobile-test-map-collector.mjs';
 import { hunkToBaseLineRange, matchI18nCatalogTests } from './mobile-test-diff-parser.mjs';
 
 const DEFAULT_MAX_MAP_AGE_HOURS = 168;
-const CODE_EXTENSION_RE = /\.[jt]sx?$|\.[cm]js$/;
-
-const FULL_FALLBACK_PATTERNS = [
-  /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig.*\.json|\.nvmrc|\.npmrc)$/,
-  /^apps\/mobile\/(jest\.config\.|babel\.config\.|metro\.config\.|app\.json)/,
-  /^apps\/mobile\/test-support\//,
-  /^scripts\/jest\//,
-  /^scripts\/ci\/(mobile-(test-map|shadow-|direct-reader)|run-mobile-shadow-pilot)/,
-  /^vendor\/patches\//,
-];
-
-function isFullFallbackPath(relPath) {
-  return FULL_FALLBACK_PATTERNS.some((re) => re.test(relPath));
-}
 
 const NON_CATALOG_I18N_FILES = new Set([
   'index.ts',
@@ -39,10 +26,6 @@ function isI18nCatalogCandidate(relPath) {
 }
 
 const isSharedTestSupportPath = (relPath) => /^apps\/mobile\/src\/.+\/testSupport\//.test(relPath);
-const isRelevantMobileSourcePath = (relPath) =>
-  relPath.startsWith('apps/mobile/') ||
-  /^packages\/[^/]+\/src\//.test(relPath) ||
-  isFullFallbackPath(relPath);
 
 function rangesOverlap(ranges, targetStart, targetEnd) {
   for (const [start, end] of ranges) {
@@ -99,9 +82,10 @@ function matchLineChanges(testsMap, entry, headTestSet) {
 }
 
 /**
- * Compute a shadow test selection plan against actual PR base/head diff entries.
- * Never skips authoritative tests; any missing/stale map, config/lockfile/shared-setup
- * edit, fixture change, or ambiguous input forces `mode: 'full-fallback'`.
+ * Compute a shadow test selection plan for the change from `diffBaseSha` to `diffHeadSha`.
+ * Recorded lines are only valid in the map's own revision, so callers compare from there; `baseSha`
+ * and `headSha` identify the pull request in the report. Never skips authoritative tests; a
+ * missing/stale map or any change that the map cannot explain forces `mode: 'full-fallback'`.
  */
 export function computeShadowSelection({
   map,
@@ -110,6 +94,8 @@ export function computeShadowSelection({
   directReaders,
   baseSha,
   headSha,
+  diffBaseSha = baseSha,
+  diffHeadSha = headSha,
   currentVersions,
   readFileAtRev = null,
   previousPrRun = null,
@@ -131,16 +117,28 @@ export function computeShadowSelection({
   }
 
   if (fallbackReasons.size === 0) {
-    for (const entry of diffEntries) {
-      const pathsToCheck = [...new Set([entry.oldPath, entry.newPath].filter(Boolean))];
-      if (!pathsToCheck.some(isRelevantMobileSourcePath)) continue;
+    const mappedFiles = new Set(
+      Object.values(map.tests).flatMap((t) => Object.keys(t.files ?? {})),
+    );
+    const requireFull = (path, label, reason) => {
+      unresolvedInputs.push({ path, reason });
+      fallbackReasons.add(`${label}:${path}`);
+    };
+    for (const test of sortedAllTests) {
+      // Without recorded lines there is no evidence that any change leaves this test alone.
+      if (Object.keys(map.tests[test]?.files ?? {}).length === 0) {
+        addReason(selectedReasons, test, 'no-recorded-lines');
+      }
+    }
 
-      if (pathsToCheck.some(isFullFallbackPath)) {
-        fallbackReasons.add(`config-or-shared-setup:${entry.newPath || entry.oldPath}`);
+    for (const entry of diffEntries) {
+      const change = classifyMobileChange(entry, mappedFiles);
+      if (change.kind === 'ignored') continue;
+      if (change.kind === 'unresolved') {
+        requireFull(change.path, change.label, change.reason);
         continue;
       }
-
-      if (isMobileTestPath(entry.newPath) || isMobileTestPath(entry.oldPath)) {
+      if (change.kind === 'test') {
         if (entry.status === 'deleted') deletedTests.push(entry.oldPath);
         else if (headTestSet.has(entry.newPath)) {
           addReason(selectedReasons, entry.newPath, 'changed-or-new-test');
@@ -148,55 +146,31 @@ export function computeShadowSelection({
         continue;
       }
 
-      if (entry.isBinary || !CODE_EXTENSION_RE.test(entry.newPath || entry.oldPath)) {
-        const p = entry.newPath || entry.oldPath;
-        unresolvedInputs.push({ path: p, reason: 'non-code-or-fixture' });
-        fallbackReasons.add(`unresolved-fixture:${p}`);
-        continue;
-      }
-
-      if (isSharedTestSupportPath(entry.newPath) || isSharedTestSupportPath(entry.oldPath)) {
+      if (isSharedTestSupportPath(entry.newPath)) {
         const mappedHits = matchLineChanges(map.tests, entry, headTestSet);
         if (mappedHits.length === 0) {
-          const p = entry.newPath || entry.oldPath;
-          unresolvedInputs.push({ path: p, reason: 'unmapped-test-support' });
-          fallbackReasons.add(`unmapped-test-support:${p}`);
-        } else {
-          for (const t of mappedHits) addReason(selectedReasons, t, 'shared-test-support-line');
+          requireFull(entry.newPath, 'unmapped-test-support', 'unmapped-test-support');
         }
+        for (const t of mappedHits) addReason(selectedReasons, t, 'shared-test-support-line');
         continue;
       }
 
-      if (isI18nCatalogCandidate(entry.newPath) && entry.status === 'modified' && readFileAtRev) {
+      if (isI18nCatalogCandidate(entry.newPath) && readFileAtRev) {
         const i18nRes = matchI18nCatalogTests(
           map.tests,
           entry,
           headTestSet,
-          baseSha,
-          headSha,
+          diffBaseSha,
+          diffHeadSha,
           readFileAtRev,
         );
-        if (!i18nRes.mappable) {
-          unresolvedInputs.push({ path: entry.newPath, reason: i18nRes.reason });
-          fallbackReasons.add(`unmappable-i18n:${entry.newPath}`);
-        } else {
-          for (const m of i18nRes.matches) addReason(selectedReasons, m.testFile, m.reason);
-        }
-        continue;
-      }
-
-      if (entry.status === 'added') {
-        unresolvedInputs.push({ path: entry.newPath, reason: 'new-source-file-unmapped' });
-        fallbackReasons.add(`new-source-file:${entry.newPath}`);
+        if (!i18nRes.mappable) requireFull(entry.newPath, 'unmappable-i18n', i18nRes.reason);
+        for (const m of i18nRes.matches) addReason(selectedReasons, m.testFile, m.reason);
         continue;
       }
 
       for (const testFile of matchLineChanges(map.tests, entry, headTestSet)) {
-        addReason(
-          selectedReasons,
-          testFile,
-          entry.status === 'renamed' ? 'renamed-source-line' : 'executed-line',
-        );
+        addReason(selectedReasons, testFile, 'executed-line');
       }
     }
   }
@@ -219,12 +193,15 @@ export function computeShadowSelection({
 
   return {
     schemaVersion: MOBILE_TEST_MAP_SCHEMA_VERSION,
+    selectorVersion: resolveSelectorVersion(),
     complete: true,
     mode: isFallback ? 'full-fallback' : 'shadow-selected',
     fullTestingRequired: true,
     baseSha,
     headSha,
     mapCommitSha: map?.commitSha ?? null,
+    diffBaseSha,
+    diffHeadSha,
     fallbackReasons: [...fallbackReasons].sort(),
     unresolvedInputs,
     deletedTests: deletedTests.sort(),

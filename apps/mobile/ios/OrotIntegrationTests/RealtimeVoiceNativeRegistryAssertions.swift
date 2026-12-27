@@ -20,6 +20,7 @@ enum RealtimeVoiceNativeRegistryAssertions {
             let configuration = try XCTUnwrap(registry.configuration(for: owned))
             let responses = try XCTUnwrap(configuration["responses"] as? [String: Any])
             XCTAssertEqual(responses["model"] as? String, model)
+            XCTAssertEqual(responses["parallel_tool_calls"] as? Bool, false)
             let tools = try XCTUnwrap(responses["tools"] as? [[String: Any]])
             XCTAssertEqual(tools.compactMap { $0["name"] as? String }, ["local-health-context"])
             let parameters = try XCTUnwrap(tools.first?["parameters"] as? [String: Any])
@@ -96,7 +97,7 @@ enum RealtimeVoiceNativeRegistryAssertions {
     static func stockConfiguration(_ model: String) -> [String: Any] {
         var tool = LiveCanonicalContextV3Transport.stock
         tool["type"] = "function"; tool["strict"] = false
-        return ["type": "responses", "responses": ["model": model, "tools": [tool]]]
+        return ["type": "responses", "responses": ["model": model, "tools": [tool], "parallel_tool_calls": false]]
     }
 }
 

@@ -1,5 +1,8 @@
-import type { RealtimeToolNative } from './realtimeToolRequests';
-import type { VoicePhase } from './voiceTurn';
+import type {
+  createRealtimeToolRequests,
+  RealtimeToolNative,
+} from './realtimeToolRequests';
+import type { VoicePhase, VoiceState } from './voiceTurn';
 import type { Preferences } from '../voiceSettings/liveVoicePreferences';
 
 export interface RealtimeTranscript {
@@ -7,6 +10,8 @@ export interface RealtimeTranscript {
   itemId: string;
   role: 'user' | 'assistant';
   text: string;
+  /** Spoken while the app was away and delivered late, only to complete the screen. */
+  whileAway?: boolean;
 }
 export interface NativeRealtimeVoice {
   open(
@@ -29,5 +34,28 @@ export interface NativeRealtimeVoice {
     listener: (callId: string, active: boolean) => void,
   ): () => void;
   onPaused?(listener: (id: string) => void): () => void;
-  onInterrupted(listener: (id: string) => void): () => void;
+  onResumed?(listener: (id: string) => void): () => void;
+  onInterrupted(
+    listener: (id: string, routeChanged?: boolean) => void,
+  ): () => void;
+}
+
+/** What one visible call needs from its owner; `isCurrent` is read on every event. */
+export interface RealtimeVoiceSessionInput {
+  native: NativeRealtimeVoice;
+  toolsCurrent?: () => boolean;
+  executeTool?: Parameters<typeof createRealtimeToolRequests>[0]['execute'];
+  model: string;
+  liveAudioOnly?: boolean;
+  sessionId: number;
+  credentials: (id: string) => Promise<{
+    model: string;
+    apiKey: string;
+    preferences?: Preferences;
+  }>;
+  isCurrent: () => boolean;
+  /** Why `isCurrent` is false: the consent itself is missing or was withdrawn. */
+  consentMissing?: () => boolean;
+  changed: (state: VoiceState, paused?: boolean) => void;
+  transcript: (event: RealtimeTranscript) => void;
 }

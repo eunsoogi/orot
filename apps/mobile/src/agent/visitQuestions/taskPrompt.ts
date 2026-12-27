@@ -1,3 +1,4 @@
+import { readableVisitContext } from '../../aiFeatures/integration/readablePromptRows';
 import type {
   JsonObject,
   JsonValue,
@@ -144,7 +145,7 @@ export function visitEvidenceLookupMessages(input: {
       role: 'user',
       content: JSON.stringify({
         request: input.request,
-        appointmentContext: input.context ?? null,
+        appointmentContext: readableVisitContext(input.context),
       }),
     },
   ];

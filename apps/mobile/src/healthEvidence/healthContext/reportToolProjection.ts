@@ -20,7 +20,7 @@ function quantityPriority(left: Quantity, right: Quantity) {
 }
 
 function compactQuantities(quantities: Projection['quantities']) {
-  // For one series there are no repeated dates. Keep the existing sparse wire.
+  // For one series there are no repeated periods. Keep the existing sparse wire.
   if (quantities.length < 2) return { quantities };
   const groups = new Map<string, Quantity[]>();
   for (const item of quantities) {
@@ -42,12 +42,12 @@ function compactQuantities(quantities: Projection['quantities']) {
   );
   const first = quantities[0]?.comparison;
   return {
-    // All series use these exact two already-calculated calendar windows.
+    // All series use these exact two already-calculated periods.
     ...(first
       ? {
           comparisonDates: {
-            previousDates: first.previousDates,
-            recentDates: first.recentDates,
+            previousPeriod: first.previousPeriod,
+            recentPeriod: first.recentPeriod,
           },
         }
       : {}),
@@ -55,8 +55,8 @@ function compactQuantities(quantities: Projection['quantities']) {
       .filter(item => retained.has(item.sensorSeries))
       .map(item => {
         const comparison = { ...item.comparison };
-        Reflect.deleteProperty(comparison, 'previousDates');
-        Reflect.deleteProperty(comparison, 'recentDates');
+        Reflect.deleteProperty(comparison, 'previousPeriod');
+        Reflect.deleteProperty(comparison, 'recentPeriod');
         return { ...item, comparison };
       }),
     ...(omittedSensorSeriesByConcept.length

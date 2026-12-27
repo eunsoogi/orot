@@ -2,34 +2,20 @@ import { Text, View } from 'react-native';
 import { nextVisitQuestionsCopy as copy } from './copy';
 import { EvidenceCaveats } from './EvidenceCaveats';
 import { QuestionCard } from './QuestionCard';
+import { SaveHint } from './SaveHint';
 import { createNextVisitStyles } from './styles';
+import type { NextVisitQuestionsController } from './controllerTypes';
 import type {
-  EvidenceCaveat,
   NextVisitEvidenceReference,
-  NextVisitQuestion,
   NextVisitQuestionsTheme,
 } from './types';
 
 interface QuestionReviewSectionProps<
   TReference extends NextVisitEvidenceReference,
 > {
-  readonly questions: readonly NextVisitQuestion<TReference>[];
-  readonly caveats: readonly EvidenceCaveat[];
-  readonly localNotices?: readonly string[];
-  readonly saveMessage: string | null;
+  readonly controller: NextVisitQuestionsController<TReference>;
   readonly isSaving: boolean;
   readonly theme: NextVisitQuestionsTheme;
-  readonly onUpdate: (
-    index: number,
-    update: Partial<
-      Pick<
-        NextVisitQuestion<TReference>,
-        'questionText' | 'rationale' | 'priority'
-      >
-    >,
-  ) => void;
-  readonly onMove: (index: number, offset: -1 | 1) => void;
-  readonly onRemove: (index: number) => void;
   readonly onOpenSource: (reference: TReference) => void;
 }
 
@@ -37,17 +23,22 @@ interface QuestionReviewSectionProps<
 export function QuestionReviewSection<
   TReference extends NextVisitEvidenceReference,
 >({
-  questions,
-  caveats,
-  localNotices,
-  saveMessage,
+  controller,
   isSaving,
   theme,
-  onUpdate,
-  onMove,
-  onRemove,
   onOpenSource,
 }: QuestionReviewSectionProps<TReference>) {
+  const {
+    draftQuestions: questions,
+    questionProblems: problems,
+    caveats,
+    localNotices,
+    fixBeforeSave,
+    saveMessage,
+    moveQuestion,
+    removeQuestion,
+    updateQuestion,
+  } = controller;
   const styles = createNextVisitStyles(theme);
   return (
     <View style={styles.section} testID="next-visit-review-list">
@@ -60,11 +51,12 @@ export function QuestionReviewSection<
             editable
             index={index}
             key={question.identity?.id ?? `draft-${index}`}
-            onMove={offset => onMove(index, offset)}
+            onMove={offset => moveQuestion(index, offset)}
             onOpenSource={onOpenSource}
-            onRemove={() => onRemove(index)}
-            onUpdate={update => onUpdate(index, update)}
+            onRemove={() => removeQuestion(index)}
+            onUpdate={update => updateQuestion(index, update)}
             question={question}
+            problems={problems[index]}
             theme={theme}
             disabled={isSaving}
           />
@@ -78,6 +70,7 @@ export function QuestionReviewSection<
       />
       <Text style={styles.muted}>{copy.review.saveHint}</Text>
       <Text style={styles.muted}>{copy.clinicalNotice}</Text>
+      <SaveHint shown={fixBeforeSave} theme={theme} />
       {saveMessage ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {saveMessage}

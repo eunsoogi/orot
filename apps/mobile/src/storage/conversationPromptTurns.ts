@@ -5,18 +5,28 @@ import {
   fingerprintText,
   stableJson,
 } from '../aiFeatures/integration/evidenceUtils';
+import { VOICE_CALL_READING_SQL } from './voiceCallLineage';
 import {
+  inConversationOrder,
+  voiceCallPromptRow,
+} from './voiceCallPromptTurns';
+import {
+  PROTECTED_PROMPT_CALLS_SQL as calls,
   PROTECTED_PROMPT_DOCUMENT_SQL as document,
+  CLOSED_PROMPT_TURNS_SQL,
+  closedPromptTurns,
   PROTECTED_PROMPT_ELIGIBLE_SQL as eligible,
   PROTECTED_PROMPT_OWNER_SQL as owner,
 } from './protectedPromptHistory';
 
-/** One committed, prompt-eligible turn of the active session, oldest first. */
+/** One committed, prompt-eligible turn of the active session, oldest first, or
+ * one part of a saved call transcript at the call's place among them. */
 export type EligiblePromptTurn = Readonly<{
   id: string;
   createdAt: string;
   question: string;
   answer: string;
+  transcriptPart?: true;
   /** Local change detector over id, time, and text. Never sent or logged. */
   digest: string;
 }>;
@@ -76,7 +86,7 @@ export const MAX_PROMPT_CHECKPOINT_PAYLOAD_BYTES = 256 * 1024;
 export const MAX_PROMPT_CHECKPOINT_ROUTE_KEY_LENGTH = 1024;
 
 export function eligiblePromptTurnDigest(
-  turn: Omit<EligiblePromptTurn, 'digest'>,
+  turn: Omit<EligiblePromptTurn, 'digest' | 'transcriptPart'>,
 ) {
   return fingerprintText(
     stableJson({
@@ -170,20 +180,28 @@ export async function readEligiblePromptTurns(
   sessionId: string,
   version: number,
 ): Promise<EligiblePromptTurn[] | null> {
+  const closed = await closedPromptTurns(executor, sessionId);
   const { rows } = await executor.execute(
-    `SELECT * FROM (WITH owner AS (${owner})
+    `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}
       SELECT o.id AS owner_id, a.id, a.created_at,
         json_extract(${document}, '$.question') AS question,
-        json_extract(${document}, '$.answer') AS answer
+        json_extract(${document}, '$.answer') AS answer,
+        NULL AS caption_json, NULL AS recorded, NULL AS cut
       FROM owner o LEFT JOIN conversation_artifacts a
         ON a.session_id=o.id AND ${eligible}
-      ORDER BY a.created_at ASC, a.id ASC)`,
-    [sessionId, version],
+      UNION ALL SELECT o.id, m.id, m.created_at, NULL, NULL, c.caption_json, ${VOICE_CALL_READING_SQL} FROM ${calls})`,
+    [sessionId, version, closed],
   );
   if (!rows.length) return null;
   const turns: EligiblePromptTurn[] = [];
   for (const row of rows) {
     if (row.id === null || row.id === undefined) continue;
+    const call = voiceCallPromptRow(row);
+    if (call) {
+      for (const part of call.turns)
+        turns.push({ ...part, digest: eligiblePromptTurnDigest(part) });
+      continue;
+    }
     if (
       typeof row.id !== 'string' ||
       typeof row.created_at !== 'string' ||
@@ -200,5 +218,5 @@ export async function readEligiblePromptTurns(
     };
     turns.push({ ...turn, digest: eligiblePromptTurnDigest(turn) });
   }
-  return turns;
+  return inConversationOrder(turns);
 }

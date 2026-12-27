@@ -1,0 +1,41 @@
+import { AppState } from 'react-native';
+import { openAcceptedPhotoExecution } from './openAcceptedPhotoExecution';
+
+type Lease = Awaited<ReturnType<typeof openAcceptedPhotoExecution>>;
+
+/** Opens the optional background time of one photo transfer in front. An app that
+ * became inactive meanwhile, such as in the app switcher, tries again on return.
+ * Resolves to false when the transfer must not start. */
+export async function preparePhotoTransfer({
+  single,
+  untilFront,
+  opened,
+  ...execution
+}: Parameters<typeof openAcceptedPhotoExecution>[0] & {
+  /** A photo group confirms the protection itself. */
+  readonly single: boolean;
+  readonly untilFront: () => Promise<void>;
+  readonly opened: (lease: Lease) => void;
+}): Promise<boolean> {
+  const { adapter, signal } = execution;
+  let lease: Lease;
+  for (;;) {
+    lease = await openAcceptedPhotoExecution(execution);
+    if (AppState.currentState !== 'inactive' || !adapter?.bridgeAvailable)
+      break;
+    lease?.close();
+    await untilFront();
+    if (signal.aborted) return false;
+  }
+  opened(lease);
+  if (!single || !adapter?.bridgeAvailable) return true;
+  // If a single photo acquired a lease, require fresh native protection proof.
+  const safe = lease
+    ? await lease.recheck()
+    : await adapter.protectedDataAvailable().catch(() => false);
+  return (
+    safe === true &&
+    AppState.currentState === 'active' &&
+    (adapter.currentPhase?.() ?? 'active') === 'active'
+  );
+}

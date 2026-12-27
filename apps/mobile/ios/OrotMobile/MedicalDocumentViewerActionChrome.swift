@@ -3,68 +3,39 @@ import UIKit
 /// Native chrome only. It never receives the original, the paint callbacks or a file grant.
 @MainActor
 final class MedicalDocumentViewerActionChrome: UIView {
-    enum Action: String, CaseIterable {
-        case close, previous, next
-        var identifier: String {
-            "medical-document-original-\(rawValue)"
-        }
-
-        var label: String {
-            switch self {
-            case .close: "닫기"
-            case .previous: "이전 페이지"
-            case .next: "다음 페이지"
-            }
-        }
-
-        var symbol: String {
-            switch self {
-            case .close: "xmark"
-            case .previous: "chevron.left"
-            case .next: "chevron.right"
-            }
-        }
-    }
-
-    struct PageControls: Equatable {
-        var previous: Bool
-        var next: Bool
-        var counter: String?
-        func allows(_ action: Action) -> Bool {
-            switch action {
-            case .close: true
-            case .previous: previous
-            case .next: next
-            }
-        }
-    }
-
     private let keyboard = NavigationDockedKeyboard()
-    private let counter = UILabel()
+    /// Under the buttons of a rail, and otherwise the title of the document it scrolls with.
+    let counter = UILabel()
+    private enum Mode: Equatable {
+        case rail(MedicalDocumentViewerActionLayout), top([CGRect])
+    }
+
     private var pageControls: PageControls?
-    private var layout: MedicalDocumentViewerActionLayout?
+    private var mode: Mode?
     private var overflow = false
     private var buttons: [Action: GlassIconButton] = [:]
     private var overflowButton: GlassIconButton?
     private var menuToken = UUID()
     private weak var ownerWindow: UIWindow?
-    private var rejectedReceipt: String?
     var activate: ((Action) -> Void)?
     override init(frame: CGRect) {
         super.init(frame: frame)
         isHidden = true
         accessibilityElementsHidden = true
-        counter.textAlignment = .center
-        counter.numberOfLines = 0
-        counter.font = .preferredFont(forTextStyle: .caption2)
         counter.adjustsFontForContentSizeCategory = true
         counter.isAccessibilityElement = true
         counter.accessibilityIdentifier = "medical-document-original-page-count"
-        addSubview(counter)
+        counter.minimumScaleFactor = 0.5
         NotificationCenter.default.addObserver(
             self, selector: #selector(geometryChanged(_:)),
             name: Notification.Name("OrotNavigationSurfaceGeometryDidChange"), object: nil,
         )
+        if #available(iOS 17.0, *) {
+            // The line of the buttons and the title follow the text size without a new window size.
+            registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+                view.superview?.setNeedsLayout()
+            }
+        }
     }
 
     @available(*, unavailable)
@@ -76,7 +47,6 @@ final class MedicalDocumentViewerActionChrome: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         retirePresentation()
-        rejectedReceipt = nil
         keyboard.changed = { [weak self] in self?.superview?.setNeedsLayout() }
         keyboard.attach(to: window)
         superview?.setNeedsLayout()
@@ -100,72 +70,81 @@ final class MedicalDocumentViewerActionChrome: UIView {
         superview?.setNeedsLayout()
     }
 
-    /// The body frame changes only for the exact measured side; never guess a compact ink-free margin.
-    func reconcile(safe: CGRect) -> CGRect {
-        guard let window, let layout = resolve(safe: safe) else {
-            retirePresentation()
-            return safe
-        }
-        let height = captionHeight(width: layout.lane.width)
+    /// On a proven side rail the buttons are in its lane; everywhere else they float over the
+    /// document on the shared line. Close is always one of them or in their menu.
+    func reconcile(safe: CGRect, admitsRail: Bool) -> MedicalDocumentViewerPlacement {
+        let rail = admitsRail ? resolve(safe: safe) : nil
+        let height = captionHeight(rail: rail)
         let actions: [Action] = pageControls == nil ? [.close] : [.close, .previous, .next]
-        let needsMenu = !layout.directFits(actions.count, captionHeight: height)
-        if self.layout != layout || window !== ownerWindow || needsMenu != overflow ||
-            (!needsMenu && buttons.count != actions.count)
-        {
+        let needsMenu = rail.map { !$0.directFits(actions.count, captionHeight: height) }
+            ?? (actions.count > FloatingTopActionGeometry.capacity(width: safe.width))
+        let count = needsMenu ? 1 : actions.count
+        let line = FloatingTopActionGeometry.line(in: self)
+        let next = rail.map(Mode.rail) ?? .top(FloatingTopActionGeometry.frames(
+            count: count, safe: safe, line: line, obstacles: FloatingTopActionGeometry.obstacles(in: self),
+        ))
+        if mode != next || window !== ownerWindow || needsMenu != overflow || (!needsMenu && buttons.count != actions.count) {
             retirePresentation()
-            self.layout = layout
+            mode = next
             ownerWindow = window
             overflow = needsMenu
-            if needsMenu {
-                let more = button("ellipsis", label: "추가 동작", id: "medical-document-original-more")
-                overflowButton = more
-                addSubview(more)
-            } else {
-                for action in actions {
-                    let control = button(action.symbol, label: action.label, id: action.identifier)
-                    control.onGlassIconPress = { [weak self, weak control] _ in
-                        guard let self, let control, buttons[action] === control else { return }
-                        dispatch(action, from: control)
-                    }
-                    buttons[action] = control
-                    addSubview(control)
-                }
-            }
-            isHidden = false
-            accessibilityElementsHidden = false
-            refreshControls()
+            mount(actions)
         }
-        if let overflowButton {
-            overflowButton.frame = layout.slot(0)
+        switch next {
+        case let .top(frames):
+            place(actions, at: frames)
+            return .init(bounds: bounds, safe: safe, line: line, buttons: frames, titleHeight: height)
+        case let .rail(rail):
+            place(actions, at: (0 ..< count).map { rail.slot($0) })
+            counter.isHidden = height == 0 || !rail.directFits(count, captionHeight: height)
+            if !counter.isHidden {
+                counter.frame = rail.slot(count, height: height)
+                accessibilityElements?.append(counter)
+            }
+            return .init(lane: rail.body(in: safe))
+        }
+    }
+
+    private func mount(_ actions: [Action]) {
+        if overflow {
+            let more = button("ellipsis", label: "추가 동작", id: "medical-document-original-more")
+            overflowButton = more
+            addSubview(more)
         } else {
-            for (index, action) in actions.enumerated() {
-                buttons[action]?.frame = layout.slot(index)
+            for action in actions {
+                let control = button(action.symbol, label: action.label, id: action.identifier)
+                control.onGlassIconPress = { [weak self, weak control] _ in
+                    guard let self, let control, buttons[action] === control else { return }
+                    dispatch(action, from: control)
+                }
+                buttons[action] = control
+                addSubview(control)
             }
         }
-        let visibleCount = needsMenu ? 1 : actions.count
-        counter.isHidden = height == 0 || !layout.directFits(visibleCount, captionHeight: height)
-        if !counter.isHidden {
-            counter.frame = layout.slot(visibleCount, height: height)
-        }
-        var ordered: [Any] = overflowButton.map { [$0 as Any] } ?? actions.compactMap { buttons[$0].map { $0 as Any } }
-        if !counter.isHidden {
-            ordered.append(counter)
-        }
-        accessibilityElements = ordered
-        return layout.body(in: safe)
+        isHidden = false
+        accessibilityElementsHidden = false
+        refreshControls()
     }
 
-    var receipt: String? {
-        layout?.receipt
+    private func place(_ actions: [Action], at frames: [CGRect]) {
+        let shown = overflowButton.map { [$0] } ?? actions.compactMap { buttons[$0] }
+        for (control, frame) in zip(shown, frames) {
+            control.frame = frame
+        }
+        accessibilityElements = shown
     }
 
-    func reject(_ receipt: String) {
-        rejectedReceipt = receipt
+    var isOnRail: Bool {
+        if case .rail = mode {
+            true
+        } else {
+            false
+        }
     }
 
     func retirePresentation() {
-        guard layout != nil else { return }
-        layout = nil
+        guard mode != nil else { return }
+        mode = nil
         ownerWindow = nil
         menuToken = UUID()
         overflowButton?.menu = nil
@@ -187,7 +166,7 @@ final class MedicalDocumentViewerActionChrome: UIView {
 
     private func resolve(safe: CGRect) -> MedicalDocumentViewerActionLayout? {
         guard let window, window.isKeyWindow,
-              let receipt = NavigationSurfaceGeometry.attachedRailReceipt(in: window), receipt != rejectedReceipt,
+              let receipt = NavigationSurfaceGeometry.attachedRailReceipt(in: window),
               let mounted = NavigationSurfaceGeometry.mountedFrame(in: window),
               let side = MedicalDocumentViewerActionLayout.Side(rawValue: mounted.side),
               let superview, superview.window === window, frame == superview.bounds,
@@ -201,17 +180,32 @@ final class MedicalDocumentViewerActionChrome: UIView {
         )
     }
 
-    private func captionHeight(width: CGFloat) -> CGFloat {
-        pageControls?.counter == nil ? 0 : ceil(counter.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+    /// Also gives the label its place: a caption of the rail or a title in the document.
+    private func captionHeight(rail: MedicalDocumentViewerActionLayout?) -> CGFloat {
+        guard pageControls?.counter != nil else {
+            counter.isHidden = true
+            return 0
+        }
+        counter.isHidden = false
+        counter.textAlignment = rail == nil ? .natural : .center
+        counter.numberOfLines = rail == nil ? 1 : 0
+        counter.adjustsFontSizeToFitWidth = rail == nil
+        counter.font = .preferredFont(forTextStyle: rail == nil ? .headline : .caption2)
+        if rail != nil, counter.superview !== self {
+            addSubview(counter)
+        }
+        let width = rail?.lane.width ?? .greatestFiniteMagnitude
+        return ceil(counter.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
     }
 
     private func dispatch(_ action: Action, from control: GlassIconButton) {
-        guard let window, window === ownerWindow,
-              window.windowScene?.activationState == .foregroundActive,
-              let superview, let layout, resolve(safe: superview.safeAreaLayoutGuide.layoutFrame) == layout,
+        guard let window, window === ownerWindow, window.windowScene?.activationState == .foregroundActive,
               control.window === window, control.isEnabled, NavigationSurfaceGeometry.isVisible(control),
-              layout.lane.contains(control.frame),
               action == .close || pageControls?.allows(action) == true else { return }
+        if case let .rail(layout) = mode {
+            guard let superview, resolve(safe: superview.safeAreaLayoutGuide.layoutFrame) == layout,
+                  layout.lane.contains(control.frame) else { return }
+        }
         activate?(action)
     }
 

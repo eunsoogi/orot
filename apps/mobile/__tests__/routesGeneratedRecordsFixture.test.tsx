@@ -15,7 +15,7 @@ import { createSymptomSummaryStorage } from '../src/storage/symptomSummaryStorag
 import { createSummaryArtifactDiscovery } from '../src/aiFeatures/integration/summaryArtifactDiscovery';
 import type { AiFeatureLocalData } from '../src/aiFeatures/integration/localData';
 
-test('real writers retain four readable generated outputs and a source-backed appointment question; deletion stays strict', async () => {
+test('real writers retain four readable generated outputs and a source-backed appointment question, also after their record is deleted', async () => {
   const f = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(f.database);
@@ -137,10 +137,11 @@ test('real writers retain four readable generated outputs and a source-backed ap
     ).rejects.toThrow('empty record stores');
     expect(await reader.list()).toEqual(rows);
     await records.delete('health_observation', ids.sourceId);
-    for (const row of rows) {
-      await expect(
-        reader.read(row, new AbortController().signal),
-      ).resolves.toBeNull();
+    for (const [kind, text] of expected) {
+      const row = rows.find(item => item.kind === kind)!;
+      expect(
+        JSON.stringify(await reader.read(row, new AbortController().signal)),
+      ).toContain(text);
     }
   } finally {
     f.close();

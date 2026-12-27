@@ -16,6 +16,7 @@ import { ragConversationFailure } from './ragConversationFailure';
 import { createConversationRetentionBridge } from './conversationRetentionBridge';
 import * as run from './conversationRunOptions';
 import type { ConversationEntryContext } from './conversationIntent';
+import { spokenPossibilityFollowup } from './conversationEntryLanes';
 import { conversationEarlyResponse } from './conversationEarlyResponse';
 import { prepareOverviewPossibilityHistory as prepareConversationHistory } from './overviewConsultedPossibilityOwner';
 import * as voiceSelection from './conversationVoiceSelection';
@@ -64,9 +65,7 @@ export function createRagConversationService(
           targetData: target.data,
           registry,
           signal,
-          onData: () => {
-            stage = 'data';
-          },
+          onData: () => (stage = 'data'),
         });
         if (early) return early;
       }
@@ -94,6 +93,7 @@ export function createRagConversationService(
           messages: previousMessages,
           session: observer?.retentionSession,
           retainedHistory: observer?.retainedHistory,
+          retainedVoiceCallIds: observer?.retainedVoiceCallIds,
           data,
           registry,
           signal,
@@ -104,14 +104,13 @@ export function createRagConversationService(
       );
       const prepared =
         (await preparedHistory.prepareAfterOpening(opening)) ?? preparedHistory;
-      const { researchInputs } = prepared;
       const external = conversationExternalEvidence({
         ...deps,
         selected,
         consent,
         queryConsent,
         observer,
-        researchInputs,
+        researchInputs: prepared.researchInputs,
         ...prepared.externalResearchScope,
       });
       const searchPlan = await planSearch({
@@ -125,7 +124,7 @@ export function createRagConversationService(
           observer,
           selected,
           selectedAi,
-          { registry, tracker: researchInputs, external, signal },
+          { registry, tracker: prepared.researchInputs, external, signal },
           () => ({
             history,
             entryContext: entry,
@@ -141,7 +140,7 @@ export function createRagConversationService(
         data,
         registry,
         observer,
-        researchInputs,
+        researchInputs: prepared.researchInputs,
         externalTools: external.tools,
         selected,
         captureOverviewDailyReportProtection,
@@ -183,6 +182,7 @@ export function createRagConversationService(
         history,
         remoteMemory: !searchPlan.literatureOnly && (entry ?? true),
       });
+      if (mutation.missingTarget) return mutation.missingTarget;
       const main = overviewRunner(deps, selected, signal, {
         observer,
         entryContext: entry,
@@ -198,6 +198,7 @@ export function createRagConversationService(
           photoEvidence,
           entryContext: entry,
           inputOrigin: observer?.inputOrigin,
+          authoredCurrentRequest: spokenPossibilityFollowup(entry, observer),
           analysisSelection: selected,
           targetVisitEvidence: target.evidence,
           dailyReportEvidence: report?.items,
@@ -208,7 +209,7 @@ export function createRagConversationService(
           registry,
           workflow: {
             ...run.conversationRunWorkflow(
-              mutation.execution,
+              opening.bindFinal?.(mutation.execution) ?? mutation.execution,
               historyIsCurrent,
               guardHistory,
               searchPlan,
@@ -217,26 +218,26 @@ export function createRagConversationService(
           },
         }),
         run.conversationRunInvocation(
-          observer,
+          opening.observeFinal?.(observer) ?? observer,
           Boolean(report || photo) || historyHasDurableContext(history),
           registry,
           { providerId: selected.provider.id, modelId: selected.modelId },
           run.modelCheckpointScope(signal, deps.consent, entry, photo),
         ),
-      ).finally(mutation.disposeAnswerMemory);
+      ).finally(opening.finalize(mutation.disposeAnswerMemory));
       return await finish.finishConversationWorkflow({
         outcome: finish.answerMemoryOutcome(outcome, mutation.memorySaved()),
-        priorDialogueOmitted: history.omitted,
+        priorDialogueOmitted: history.noticeOmitted ?? history.omitted,
         observer,
         generated: bundle.generated,
         localRetrievalFailed: bundle.localRetrievalFailed,
         historyIsCurrent,
+        evidenceRefusal: searchPlan.continuation?.evidenceRefusal,
         publicSearch: searchPlan.currentSearch,
         skipPublicSearchNotice: !request || searchPlan.literatureOnly,
         retention,
         signal,
         reportIsCurrent: report?.isCurrent,
-        recordingSelection: selected,
       });
     } catch (error) {
       return ragConversationFailure(error, signal, stage);

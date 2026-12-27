@@ -66,6 +66,11 @@ export interface NativeRecordingModule {
   stageRecordingDeletion?(recordingId: string): Promise<void>;
   restoreRecordingDeletion?(recordingId: string): Promise<void>;
   commitRecordingDeletion?(recordingId: string): Promise<void>;
+  /** Null removes every file that holds the person's data; a list removes only
+   * those earlier leftovers. Resolves with the paths that are still there. */
+  removeLocalDataFiles?(
+    paths: readonly string[] | null,
+  ): Promise<readonly string[]>;
   prepareSyntheticCapture?: () => Promise<boolean>;
   prepareSyntheticStartFailure?: (
     point: 'beforeFileURL' | 'afterFileCreated',

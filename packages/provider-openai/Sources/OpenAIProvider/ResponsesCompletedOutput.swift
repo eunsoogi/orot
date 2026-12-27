@@ -2,6 +2,8 @@ import Foundation
 
 /// Some account-backed streams omit output from the terminal snapshot. Only complete,
 /// indexed item snapshots can replace it; deltas alone never establish completed output.
+/// A done event ends an item without proving that a call finished, so the normalizer checks
+/// the call status on replacement items exactly as it does on terminal output.
 struct ResponsesCompletedOutput {
     private var observedItem = false
     private var consistent = true

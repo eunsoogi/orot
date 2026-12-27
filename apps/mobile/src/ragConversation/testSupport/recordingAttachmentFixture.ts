@@ -68,6 +68,7 @@ export function fixture() {
       subscribe: () => () => {},
     },
     send,
+    refuseSend: jest.fn(),
   } as unknown as ConversationSessions;
   return { store, selected, send };
 }

@@ -1,6 +1,7 @@
 import { SavedConversationAnswerDetail } from './SavedConversationAnswerDetail';
 import { SavedGeneratedReportDetail } from './SavedGeneratedReportDetail';
 import { SavedMemoryContent } from './SavedMemoryContent';
+import { useSavedMemoryPresentationKey } from './useSavedMemoryPresentationKey';
 import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
@@ -86,6 +87,11 @@ export function SavedMemoryDetail({
   const readyRead = ownerLost ? null : selection.readyRead;
   const rows = ownerLost ? [] : selection.rows;
   const row = rows.find(value => value.id === selectedId);
+  const presentationKey = useSavedMemoryPresentationKey(
+    deletionCommitted ? null : readyRead,
+    row,
+    selectedOwner,
+  );
   // Editable history and generated reports retain their own detail lifecycles.
   const isPlainMemory =
     row &&
@@ -149,9 +155,10 @@ export function SavedMemoryDetail({
       )}
       {!deletionCommitted && readyRead && row && isHistoryMemory(row) && (
         <HistoryMemoryDetail
-          key={JSON.stringify([readyRead.request, row.id])}
+          key={presentationKey}
           record={row.record}
           blocked={blocked}
+          readOwnership={ownership}
           isReadCurrent={readyRead.isCurrent}
           onDeleted={() => {
             // Route ownership can disappear before the child unmounts.
@@ -186,13 +193,14 @@ export function SavedMemoryDetail({
         row &&
         isGeneratedReportMemory(row) && (
           <SavedGeneratedReportDetail
-            key={JSON.stringify([readyRead.request, row.id])}
+            key={presentationKey}
             artifactId={row.artifactId}
             reportKind={row.reportKind}
             onCurrentHealthSummary={readyRead.resumeCurrentHealthSummary}
             isReadCurrent={readyRead.isCurrent}
             canDisplay={readyRead.canDisplay}
             blocked={blocked}
+            readOwnership={ownership}
           />
         )}
       {!deletionCommitted &&
@@ -200,11 +208,12 @@ export function SavedMemoryDetail({
         row &&
         isConversationAnswerMemory(row) && (
           <SavedConversationAnswerDetail
-            key={JSON.stringify([readyRead.request, row.id])}
+            key={presentationKey}
             artifactId={row.artifactId}
             isReadCurrent={readyRead.isCurrent}
             canDisplay={readyRead.canDisplay}
             blocked={blocked}
+            readOwnership={ownership}
           />
         )}
       {!deletionCommitted &&

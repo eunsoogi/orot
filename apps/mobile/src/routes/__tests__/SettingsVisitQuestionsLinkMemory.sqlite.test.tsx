@@ -116,9 +116,10 @@ test('default-off, disclosure alert, device-only write, scope isolation, reopen,
       await visitQuestionsLinkMemoryDeviceOwner.captureAdmission();
     expect(captured?.scope).toBe('visit-questions-link');
     expect(await captureOrdinaryConversationMemoryAdmission()).toBeUndefined();
+    // The routine switch starts on by itself, not through this permission.
     expect(
-      await authoredRoutineMemoryDeviceOwner.captureAdmission(),
-    ).toBeUndefined();
+      (await authoredRoutineMemoryDeviceOwner.captureAdmission())?.scope,
+    ).toBe('authored-routine');
     expect(
       await authoredNoteMemoryDeviceOwner.captureAdmission(),
     ).toBeUndefined();

@@ -45,7 +45,6 @@ export function overviewProfileReply(
       latest.interruptionReason !== 'user-stopped' &&
       !latest.restoredHistory &&
       !latest.savedHistoryDisplayOnly &&
-      !latest.previousDisplayOnly &&
       !latest.historyUnavailable
     )
       return {
@@ -63,7 +62,6 @@ export function overviewProfileReply(
       !latest.streaming &&
       !latest.restoredHistory &&
       !latest.savedHistoryDisplayOnly &&
-      !latest.previousDisplayOnly &&
       !latest.historyUnavailable &&
       latest.id !== session.dismissedOverviewPlainFinalId &&
       latest.content.trim()

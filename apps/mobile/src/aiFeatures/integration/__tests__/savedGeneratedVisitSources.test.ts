@@ -122,16 +122,20 @@ test.each(['conversation', 'summary'] as const)(
       if (kind === 'summary')
         await changedLink([{ ...saved!, type: 'symptom_summary' as const }]);
       if (kind === 'conversation') {
-        // Hiding the origin conversation withdraws the list; Undo returns it.
+        // Hiding the origin conversation leaves the list and closes its link.
         const hide = (hidden: number) =>
           connection.database.execute(
             'UPDATE conversation_artifact_sessions SET hidden = ? WHERE id = ?',
             [hidden, 'parent-session'],
           );
         await hide(1);
-        expect(await load()).toMatchObject({ status: 'error', questions: [] });
+        expect(await load()).toMatchObject({
+          status: 'ready',
+          questions: [{ questionText: '이전 결과를 확인할까요?' }],
+        });
+        expect(await registry.revalidateEvidence([link], signal())).toBe(false);
         await hide(0);
-        expect((await load()).status).toBe('ready');
+        expect(await registry.revalidateEvidence([link], signal())).toBe(true);
       }
       // The parent is deleted, and the deletion announced, during the read.
       const untrack = await trackVisitQuestionRemovals(connection.database);
@@ -146,12 +150,15 @@ test.each(['conversation', 'summary'] as const)(
           }
           return rows;
         });
-      expect(await load()).toMatchObject({ status: 'error', questions: [] });
+      await load();
       race.mockRestore();
       untrack();
       expect(await registry.revalidateEvidence([link], signal())).toBe(false);
       const after = await load();
-      expect(after).toMatchObject({ status: 'ready', questions: [] });
+      expect(after).toMatchObject({
+        status: 'ready',
+        questions: [{ questionText: '이전 결과를 확인할까요?' }],
+      });
     });
   },
 );

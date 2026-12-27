@@ -12,8 +12,6 @@ import { saveConversationHealthHistory } from '../../../storage/conversationHeal
 import type { AiFeatureLocalData } from '../localData';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { buildMemoryEvidence } from '../memoryEvidence';
-import { trySaveExplicitConversationMemory } from '../saveExplicitConversationMemory';
-import { conversationHistoryPayload } from '../../../ragConversation/conversationHistoryPayload';
 
 // Exact existing native owner remains independently owned by other tests. The
 // explicit local route must not reach it or either generation entry point.
@@ -29,6 +27,13 @@ const observer = {
   retentionRequestId: 'synthetic-request',
 };
 const signal = new AbortController().signal;
+const localSave = {
+  requestId: observer.retentionRequestId,
+  sessionId: observer.retentionSession.id,
+  sessionVersion: observer.retentionSession.version,
+  question,
+  localOnly: true as const,
+};
 
 async function setup() {
   const f = await openMigratedConnection(createHealthEvidenceTestDatabase());
@@ -57,20 +62,16 @@ async function setup() {
   return { ...f, load, save };
 }
 
-it('saves an ordinary typed memory once, reopens and recalls locally, and excludes its text and corrections from evidence', async () => {
+it('saves an ordinary typed memory once, reopens and is read by a lookup, and never becomes health evidence', async () => {
   const f = await setup();
-  const run = () =>
-    trySaveExplicitConversationMemory(question, observer, f.load, signal);
+  const run = () => f.save(localSave, signal);
   try {
-    expect(await run()).toEqual({
-      status: 'answer',
-      answer: '이 기기의 기억에 저장했어요.',
-      citations: [],
-    });
-    expect((await run())?.status).toBe('answer');
+    const id = await run();
+    expect(await run()).toBe(id);
     const notes = createManualHistoryRepository(f.database);
     const reopened = createManualHistoryRepository(f.database);
     const [saved] = await reopened.list({ search: '라일락' });
+    expect(saved.id).toBe(id);
     expect(saved.details).toBe(note);
     expect(isLocalConversationMemoryId(saved.id)).toBe(true);
     expect(await notes.listEvidence()).toEqual([]);
@@ -94,8 +95,8 @@ it('saves an ordinary typed memory once, reopens and recalls locally, and exclud
           storage,
           registry: new LocalEvidenceReferenceRegistry(),
         })
-      ).items,
-    ).toEqual([]);
+      ).items.map(item => item.content),
+    ).toEqual([expect.stringContaining(note)]);
     expect(
       await listSavedMemories(new SqlCipherAgentMemoryStorage(f.database)),
     ).toHaveLength(1);
@@ -109,10 +110,7 @@ it('saves an ordinary typed memory once, reopens and recalls locally, and exclud
     expect(await notes.listEvidence()).toEqual([]);
     expect(await notes.delete(corrected.id)).toBe(true);
     expect(await notes.list()).toEqual([]);
-    await expect(run()).resolves.toEqual({
-      status: 'failure',
-      kind: 'unavailable',
-    });
+    await expect(run()).rejects.toThrow('removed');
     expect(await listSavedMemories(storage)).toEqual([]);
     await memory.close();
   } finally {
@@ -120,60 +118,12 @@ it('saves an ordinary typed memory once, reopens and recalls locally, and exclud
   }
 });
 
-it('refuses explicit secret, deferred pointer or hypothetical payload locally without opening storage', async () => {
-  const load = jest.fn();
-  for (const text of [
-    'Remember that my password is synthetic-only.',
-    '이 보고서 기억해 줘.',
-    '기억해: 만약 이 프로젝트가 생긴다면 금요일이에요.',
-  ]) {
-    expect(
-      await trySaveExplicitConversationMemory(text, observer, load, signal),
-    ).toMatchObject({
-      status: 'answer',
-      answer: expect.stringContaining('저장하지 않았어요'),
-    });
-  }
-  expect(load).not.toHaveBeenCalled();
-  expect(
-    await trySaveExplicitConversationMemory(
-      question,
-      { ...observer, inputOrigin: 'shortcut' },
-      load,
-      signal,
-    ),
-  ).toBeUndefined();
-  expect(
-    conversationHistoryPayload(
-      [{ id: 1, role: 'user', content: question }],
-      '',
-    ),
-  ).toEqual([]);
-});
-
-it('a stale durable request cannot write or send a success receipt', async () => {
+it('a typed command goes to the selected model and is never saved on the way', async () => {
   const f = await setup();
-  try {
-    expect(
-      await trySaveExplicitConversationMemory(
-        question,
-        {
-          ...observer,
-          retentionSession: { ...observer.retentionSession, version: 3 },
-        },
-        f.load,
-        signal,
-      ),
-    ).toEqual({ status: 'failure', kind: 'unavailable' });
-    expect(await createManualHistoryRepository(f.database).list()).toEqual([]);
-  } finally {
-    f.close();
-  }
-});
-
-it('a previously local-only typed summary never sends or falsely claims a save', async () => {
-  const f = await setup();
-  const downstream = jest.fn();
+  const downstream = jest.fn(async () => ({
+    status: 'failure' as const,
+    kind: 'consent_required' as const,
+  }));
   const select = jest.fn();
   const authorize = jest.fn();
   try {
@@ -186,16 +136,17 @@ it('a previously local-only typed summary never sends or falsely claims a save',
       sendRagMessage: downstream,
       loadSavedVisitQuestions: jest.fn(),
     });
-    const local = await sendRagMessage(question, [], signal, observer, {
+    const outcome = await sendRagMessage(question, [], signal, observer, {
       intent: 'possibilities',
       entryKey: 'synthetic-possibilities',
     });
-    expect(local).toEqual({
-      status: 'failure',
-      kind: 'protected_memory_not_saved',
-      discardUnverifiedDraft: true,
+    expect(outcome).toEqual({ status: 'failure', kind: 'consent_required' });
+    // The possibility entry on screen does not bind a memory command.
+    expect(downstream).toHaveBeenCalledWith(question, [], signal, {
+      ...observer,
+      memoryCommand: true,
+      suppressContextualOpening: true,
     });
-    expect(downstream).not.toHaveBeenCalled();
     expect(select).not.toHaveBeenCalled();
     expect(authorize).not.toHaveBeenCalled();
     expect(await createManualHistoryRepository(f.database).list()).toEqual([]);
@@ -227,14 +178,7 @@ it('cancellation after the final source read but before commit leaves no local e
     ),
   );
   try {
-    expect(
-      await trySaveExplicitConversationMemory(
-        question,
-        observer,
-        f.load,
-        cancel.signal,
-      ),
-    ).toEqual({ status: 'failure', kind: 'cancelled' });
+    await expect(f.save(localSave, cancel.signal)).rejects.toThrow('cancelled');
     expect(sourceReads).toBe(2);
     expect(await createManualHistoryRepository(f.database).list()).toEqual([]);
   } finally {

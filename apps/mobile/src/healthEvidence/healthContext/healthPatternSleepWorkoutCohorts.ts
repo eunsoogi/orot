@@ -7,15 +7,9 @@ import {
   healthPatternClockMinute,
 } from './healthPatternClock';
 import type { HealthPatternAvailability } from './healthPatternEligibility';
-import {
-  maximumSelectedSleepMembers,
-  type PatternSleepEpisode,
-} from './healthPatternSleepAggregate';
+import type { PatternSleepEpisode } from './healthPatternSleepAggregate';
 import { measuredAvailability } from './healthPatternSummaryCohort';
-import {
-  maximumSelectedWorkoutMembers,
-  type PatternWorkoutDay,
-} from './healthPatternWorkoutAggregate';
+import type { PatternWorkoutDay } from './healthPatternWorkoutAggregate';
 
 const sleepMetrics = [
   ['asleep-duration', 'asleepSeconds', 'lower_vs_upper_observed'],
@@ -33,12 +27,14 @@ type Membership = { sleep: PatternSleepEpisode; workout: PatternWorkoutDay };
 /** Selection first hydrates all comparable dates; only then does the result
  * omit median ties. Check both complete selected-scope transport limits before
  * calculating the smaller emitted-reference count. Neither set is shortened. */
-function withinSelectedMembership(pairs: readonly Membership[]) {
+function withinSelectedMembership(
+  pairs: readonly Membership[],
+  memberLimit: number,
+) {
   return (
     pairs.reduce((sum, pair) => sum + pair.sleep.memberCount, 0) <=
-      maximumSelectedSleepMembers &&
-    pairs.reduce((sum, pair) => sum + pair.workout.sessions, 0) <=
-      maximumSelectedWorkoutMembers
+      memberLimit &&
+    pairs.reduce((sum, pair) => sum + pair.workout.sessions, 0) <= memberLimit
   );
 }
 
@@ -49,6 +45,7 @@ export function sleepWorkoutAvailability(
   sleep: readonly PatternSleepEpisode[],
   workouts: ReadonlyMap<string, PatternWorkoutDay>,
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
   timeZone?: string,
 ): HealthPatternAvailability[] {
   const followingPairs = sleep.flatMap(episode => {
@@ -63,8 +60,8 @@ export function sleepWorkoutAvailability(
       ? [{ sleep: episode, workout }]
       : [];
   });
-  const followingFits = withinSelectedMembership(followingPairs);
-  const sameNightFits = withinSelectedMembership(beforeBedPairs);
+  const followingFits = withinSelectedMembership(followingPairs, memberLimit);
+  const sameNightFits = withinSelectedMembership(beforeBedPairs, memberLimit);
   const existing = sleepMetrics.flatMap(([sleepMetric, member, group]) =>
     workoutMetrics.flatMap(([workoutMetric, amount]) => {
       const followingDay = followingFits
@@ -101,9 +98,14 @@ export function sleepWorkoutAvailability(
   );
   return [
     ...existing,
-    ...followingClockAvailability(followingPairs, canSelect),
+    ...followingClockAvailability(followingPairs, canSelect, memberLimit),
     ...(timeZone
-      ? beforeBedClockAvailability(beforeBedPairs, timeZone, canSelect)
+      ? beforeBedClockAvailability(
+          beforeBedPairs,
+          timeZone,
+          canSelect,
+          memberLimit,
+        )
       : []),
   ];
 }
@@ -123,9 +125,10 @@ export function supportsFollowingWorkoutClockSleepMetric(
 function followingClockAvailability(
   pairs: readonly Membership[],
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
 ) {
   const eligible = pairs.filter(({ workout }) => workout.clockBounds);
-  if (!withinSelectedMembership(eligible)) return [];
+  if (!withinSelectedMembership(eligible, memberLimit)) return [];
   return sleepMetrics
     .filter(([metric]) => supportsFollowingWorkoutClockSleepMetric(metric))
     .flatMap(([sleepMetric, member, group]) =>
@@ -153,9 +156,10 @@ function beforeBedClockAvailability(
   pairs: readonly Membership[],
   timeZone: string,
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
 ) {
   const eligible = pairs.filter(pair => pair.workout.clockBounds);
-  if (!withinSelectedMembership(eligible)) return [];
+  if (!withinSelectedMembership(eligible, memberLimit)) return [];
   const format = healthPatternClockFormatter(timeZone);
   return sleepMetrics.flatMap(([sleepMetric]) =>
     (

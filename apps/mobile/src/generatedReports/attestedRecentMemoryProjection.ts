@@ -2,7 +2,8 @@ import { stampRecentLegacySummaryRows } from './recentLegacySummaryRevision';
 import { stampRecentVisitRows } from './recentVisitStamp';
 import { stampRecentConversationRows } from './recentConversationTapRevision';
 import { reportRecentSourceFailure } from '../providers/recentSourceFailureDiagnostic';
-import { localQueryTimestampKey, type SqlDatabase } from '@orot/storage';
+import { localQueryTimestampKey } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor, SqlValue } from '@orot/storage';
 import {
   readProtectedOrdinaryCatalog,
   type CatalogCursor,
@@ -18,8 +19,8 @@ import {
   rememberRecentManualMemoryRows,
 } from './recentMemoryTap';
 import { recentMaterialTimestamp } from './recentMaterialTimestamp';
-import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { BoundReadWitnessUnavailable } from '../storage/boundReadResultWitness';
+import { readCommittedScreen } from '../storage/committedScreenRead';
 import { protectedSqlRead } from '../storage/guardedMutationBoundary';
 import {
   readSliceExclusions,
@@ -152,18 +153,19 @@ export function openAttestedMemoryProbe(
   const requireOwner = () => {
     if (!currentOwner()) throw new BoundReadWitnessUnavailable();
   };
-  /** Each step is one exclusive transaction: a committed snapshot that no
-   * other statement can interleave with. Only SELECT-class statements run. */
+  /** One committed snapshot; `work` can run again when a commit interrupts it. */
   const readTransaction = (work: (tx: SqlExecutor) => Promise<void>) =>
-    database.transaction(async native => {
-      await work({
-        async execute(sql, binds) {
-          requireOwner();
-          if (!protectedSqlRead(sql)) throw new BoundReadWitnessUnavailable();
-          return native.execute(sql, binds);
-        },
-      });
-    });
+    readCommittedScreen(database, reader =>
+      reader.transaction(native =>
+        work({
+          async execute(sql, binds) {
+            requireOwner();
+            if (!protectedSqlRead(sql)) throw new BoundReadWitnessUnavailable();
+            return native.execute(sql, binds);
+          },
+        }),
+      ),
+    );
   const close = () => {
     signal.removeEventListener('abort', close);
   };
@@ -175,9 +177,7 @@ export function openAttestedMemoryProbe(
       // revision or writer epoch decides whether a page may stay visible.
       isCurrent: currentOwner,
       requireCurrent: requireOwner,
-      async verify() {
-        return currentOwner();
-      },
+      verify: async () => currentOwner(),
     },
     async ordinary(before?: CatalogCursor, limit?: number) {
       let rows: readonly RecentMaterialRow[] = [];

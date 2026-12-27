@@ -1,3 +1,4 @@
+import { materialValues } from '../../../aiFeatures/integration/materialValues';
 import { notifyLocalDataCleared } from '../../../storage/localDataClearEvents';
 import type { SqlDatabase } from '@orot/storage';
 import {
@@ -17,6 +18,12 @@ const sample = {
   value: { kind: 'quantity' as const, amount: 93, unit: 'kg' },
 };
 
+/** The values behind one item. An instant or an amount never hides in words. */
+const typed = (
+  { batch }: { batch: { items: readonly { content: string }[] } },
+  index: number,
+) => materialValues(batch.items[index]!.content);
+
 test('an insert, update and deletion each invalidate a previously reused batch', async () => {
   await withMovingHealthFixture(async ({ records, call }) => {
     const first = await call(firstEnd);
@@ -25,7 +32,7 @@ test('an insert, update and deletion each invalidate a previously reused batch',
     const insertedAt = '2026-11-20T17:02:00Z';
     const inserted = await call(insertedAt);
     expectRecalculation(inserted, insertedAt);
-    expect(inserted.batch.items[1]!.content).toContain('"amount":93');
+    expect(typed(inserted, 1)).toContain('"amount":93');
     await records.put('health_observation', {
       ...sample,
       value: { ...sample.value, amount: 94 },
@@ -33,13 +40,13 @@ test('an insert, update and deletion each invalidate a previously reused batch',
     const updatedAt = '2026-11-20T17:03:00Z';
     const updated = await call(updatedAt);
     expectRecalculation(updated, updatedAt);
-    expect(updated.batch.items[1]!.content).toContain('"amount":94');
+    expect(typed(updated, 1)).toContain('"amount":94');
     await records.delete('health_observation', sample.id);
     const deletedAt = '2026-11-20T17:04:00Z';
     const deleted = await call(deletedAt);
     expectRecalculation(deleted, deletedAt);
-    expect(deleted.batch.items[1]!.content).not.toContain(sample.effectiveAt);
-    expect(deleted.batch.items[1]!.content).toContain('"sampleCount":1');
+    expect(typed(deleted, 1)).not.toContain(sample.effectiveAt);
+    expect(typed(deleted, 1)).toContain('"sampleCount":1');
     expectReuse(deleted, await call('2026-11-20T17:05:00Z'));
   });
 });
@@ -48,7 +55,7 @@ test('invalidating, revising and clearing staleness each force a new calculation
   await withMovingHealthFixture(async ({ database, records, call }) => {
     await records.put('health_observation', sample);
     const first = await call(firstEnd);
-    expect(first.batch.items[1]!.content).toContain(sample.effectiveAt);
+    expect(typed(first, 1)).toContain(sample.effectiveAt);
     await database.execute(
       `INSERT INTO transcript_artifact_staleness
         (transcript_id, artifact_kind, artifact_id, superseded_segment_id, current_segment_id, invalidated_at)
@@ -57,7 +64,7 @@ test('invalidating, revising and clearing staleness each force a new calculation
     );
     const stale = await call(later);
     expectRecalculation(stale, later);
-    expect(stale.batch.items[1]!.content).not.toContain(sample.effectiveAt);
+    expect(typed(stale, 1)).not.toContain(sample.effectiveAt);
     await database.execute(
       'UPDATE transcript_artifact_staleness SET invalidated_at = ? WHERE artifact_id = ?',
       [later, sample.id],
@@ -71,7 +78,7 @@ test('invalidating, revising and clearing staleness each force a new calculation
     const restoredAt = '2026-11-20T17:03:00Z';
     const restored = await call(restoredAt);
     expectRecalculation(restored, restoredAt);
-    expect(restored.batch.items[1]!.content).toContain(sample.effectiveAt);
+    expect(typed(restored, 1)).toContain(sample.effectiveAt);
   });
 });
 
@@ -88,14 +95,14 @@ test('a deletion intent hides a still-stored symptom on the next request', async
       description: 'Synthetic symptom',
     });
     const first = await call(firstEnd);
-    expect(first.batch.items[4]!.content).toContain('Synthetic symptom');
+    expect(typed(first, 4)).toContain('Synthetic symptom');
     await database.execute(
       "INSERT INTO legacy_symptom_deleted (id) VALUES ('legacy')",
     );
     const next = await call(later);
     expectRecalculation(next, later);
-    expect(next.batch.items[4]!.content).not.toContain('Synthetic symptom');
-    expect(next.batch.items[4]!.content).toContain('"entryCount":0');
+    expect(typed(next, 4)).not.toContain('Synthetic symptom');
+    expect(typed(next, 4)).toContain('"entryCount":0');
   });
 });
 
@@ -117,12 +124,12 @@ test('a deletion after the proof cannot publish the previous period or deleted v
   await withMovingHealthFixture(async ({ database, records, call }) => {
     await records.put('health_observation', sample);
     const first = await call(firstEnd);
-    expect(first.batch.items[1]!.content).toContain(sample.effectiveAt);
+    expect(typed(first, 1)).toContain(sample.effectiveAt);
     afterProof(database, async () => {
       await records.delete('health_observation', sample.id);
     });
     const second = await call(later);
-    expect(second.batch.items[1]!.content).not.toContain(sample.effectiveAt);
+    expect(typed(second, 1)).not.toContain(sample.effectiveAt);
     expect(
       second.registry.resolve(second.batch.items[1]!)?.locator,
     ).toMatchObject({ window: { toExclusive: later } });

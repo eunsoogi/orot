@@ -18,7 +18,10 @@ import {
   readProtectedPatternSnapshot,
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
-import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import {
+  buildSelectedPatternRegistry,
+  measuredRecords,
+} from './selectedPatternObservationRegistry';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 
 const nonComparable = { status: 'non-comparable' } as const;
@@ -77,13 +80,10 @@ export function createSelectedPatternWeekdayQuantityReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { points, source } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
-      points.map(({ record }) => ({
-        kind: 'health_observation' as const,
-        record,
-      })),
-      input.signal,
+      measuredRecords(points),
+      input,
     );
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())

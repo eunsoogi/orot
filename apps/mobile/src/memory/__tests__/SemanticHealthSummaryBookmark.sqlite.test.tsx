@@ -1,3 +1,4 @@
+import { installConversationExecution } from '../../../test-support/installConversationExecution';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import {
@@ -13,6 +14,7 @@ import {
   providerSuccess,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
+import { currentModelOwner } from '../../aiFeatures/integration/testSupport/currentModelOwner';
 import { runRagConversationTurn } from '../../ragConversation/service';
 import { createRagConversationService } from '../../aiFeatures/integration/ragConversationService';
 import {
@@ -25,24 +27,24 @@ import { ConversationScreen } from '../../ragConversation/ConversationScreen';
 import { ConversationSessionsProvider } from '../../ragConversation/ConversationSessionsContext';
 import { createConversationSessionRetention } from '../../ragConversation/conversationSessionRetention';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
+import { serializeTransactions } from '../../storage/testSupport/serializeTransactions';
 import { healthSummarySectionSelectedModel } from '../testSupport/healthSummarySectionSelectedModel';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
 jest.mock('../openSavedGeneratedReportReferences');
-test.each(['contextual', 'exact-local'] as const)(
-  'saves the completed Health Summary, never user-authored memory: %s',
-  async mode => {
+test.each([
+  ['contextual', 'on-device'],
+  ['contextual', 'cloud'],
+  ['exact-local', 'on-device'],
+  ['exact-local', 'cloud'],
+] as const)(
+  'saves the completed Health Summary, never user-authored memory: %s on %s',
+  async (mode, where) => {
     const f = await setup();
-    // Mirror OP-SQLite's transaction admission on the synchronous test host.
-    const transaction = f.database.transaction.bind(f.database);
-    let idle = Promise.resolve();
-    f.database.transaction = work => {
-      const pending = idle.then(() => transaction(work));
-      idle = pending.catch(() => {});
-      return pending;
-    };
+    serializeTransactions(f.database);
     const before = AppState.currentState;
     AppState.currentState = 'active';
     const restore = installReceiptFixturePlatform(() => {});
+    const restoreExecution = installConversationExecution();
     const confirmHistorySave = jest.fn(async () => true);
     const search = jest.fn();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -95,8 +97,7 @@ test.each(['contextual', 'exact-local'] as const)(
           ],
         });
       });
-      const authorize = jest.fn(async () => 'authorized' as const);
-      const { model, selectedAi } = healthSummarySectionSelectedModel(
+      const { model, selectedAi, consent } = healthSummarySectionSelectedModel(
         {
           ...apple,
           provider: {
@@ -109,20 +110,19 @@ test.each(['contextual', 'exact-local'] as const)(
             },
           },
         },
-        mode,
+        where,
       );
       const registry = new LocalEvidenceReferenceRegistry();
       const loadLocalData = async () => ({
         ...localData([]).data,
         openConversationArtifactStorage: async () => f.storage,
       });
-      const consent = { authorize };
       const observedTarget = jest.fn();
       const observedOutcome = jest.fn();
       const run = createRagConversationService({
         selectedAi,
         consent,
-        queryConsent: consent,
+        queryConsent: { authorize: async () => 'authorized' },
         externalEvidence: { search },
         registry,
         loadLocalData,
@@ -174,6 +174,7 @@ test.each(['contextual', 'exact-local'] as const)(
                   confirmHistorySave,
                   suppressContextualOpening: true,
                   expectedConversationModel: model,
+                  templateProposalOwner: currentModelOwner(model),
                 },
                 context,
               );
@@ -238,6 +239,7 @@ test.each(['contextual', 'exact-local'] as const)(
         await view.unmount();
       }
     } finally {
+      restoreExecution();
       restore();
       AppState.currentState = before;
       alert.mockRestore();

@@ -70,7 +70,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('protected Home reads an existing report, creates only through the shared owned turn, then retires a deleted source', async () => {
+test('protected Home reads an existing report, creates only through the shared owned turn, then keeps it after its source is deleted', async () => {
   native();
   const f = await dailyArtifactFixture();
   const view = await render(
@@ -109,10 +109,12 @@ test('protected Home reads an existing report, creates only through the shared o
       await f.repository.delete('health_observation', reportObservation.id);
       notifyLocalSourceDeleted('local', new Set([reportObservation.id]));
     });
-    await screen.findByRole('alert');
+    // The saved body stays, with no error and no prompt to create it again.
     expect(
-      screen.queryByTestId('overview-artifact-daily-report-body'),
-    ).toBeNull();
+      screen.getByTestId('overview-artifact-daily-report-body'),
+    ).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('아직 오늘의 일일 요약이 없어요.')).toBeNull();
   } finally {
     await view.unmount();
     f.close();

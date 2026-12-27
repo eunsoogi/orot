@@ -22,6 +22,36 @@ export function isNoSupportedOverviewVisitTopic(value: JsonValue) {
   );
 }
 
+/** Accepts the fixed no-topic answer from every model, only after a complete
+ * read that returned personal records. A gap or conflict never supports it. */
+export function noTopicAfterCompleteRead(
+  value: JsonValue,
+  { evidence }: { readonly evidence: EvidenceBatch },
+  citations?: readonly unknown[],
+): VisitQuestionTaskValidation<VisitQuestionTaskResult> | undefined {
+  if (
+    !isNoSupportedOverviewVisitTopic(value) ||
+    citations?.length ||
+    evidence.conflicts.length ||
+    !evidence.items.some(item => item.sourceKind === 'personal_record') ||
+    !evidence.coverage.length ||
+    evidence.coverage.some(
+      row =>
+        row.gaps.length > 0 ||
+        row.unavailable ||
+        (row.truncated && row.selectionMethod !== 'ranked_retrieval'),
+    )
+  )
+    return undefined;
+  return {
+    status: 'valid',
+    value: {
+      status: 'needs_clarification',
+      message: NO_SUPPORTED_OVERVIEW_VISIT_TOPIC,
+    },
+  };
+}
+
 const completeAgendaRelevanceReason =
   'The completed Overview read did not support a useful cited agenda.';
 export function classifyOverviewVisitRelevance(

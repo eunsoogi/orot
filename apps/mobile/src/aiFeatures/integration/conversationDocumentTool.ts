@@ -72,6 +72,9 @@ export function createConversationDocumentTool(
           ...(request.allowedScope.timeRange
             ? { timeRange: request.allowedScope.timeRange }
             : {}),
+          ...(request.allowedScope.localDays
+            ? { localDays: request.allowedScope.localDays }
+            : {}),
         },
         true,
       ),

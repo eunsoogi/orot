@@ -30,11 +30,20 @@ const decision = Object.assign(jest.fn(), {
 
 beforeEach(() => jest.clearAllMocks());
 
-test('a hidden guided stream stays on the complete path outside the early-stop decision', () => {
+test('a hidden guided stream stays on the complete path for every other request', () => {
   const hidden = provider(false, true);
   expect(guidedStreamObserver(hidden)).toBeUndefined();
   expect(guidedStreamObserver(hidden, display)).toBeUndefined();
   expect(guidedStreamObserver(provider(false), decision)).toBeUndefined();
+});
+
+test.each(['report', 'lookupAnswer'] as const)('a %s reply streams privately', (mark) => {
+  const marked = Object.assign(jest.fn(), { [mark]: true }) as unknown as ModelTextObserver;
+  const stream = guidedStreamObserver(provider(false, true), marked);
+  expect(stream?.observer?.[mark]).toBe(true);
+  stream!.observer!({ type: 'text_delta', text: 'private' });
+  expect(marked).not.toHaveBeenCalled();
+  expect(guidedStreamObserver(provider(false), marked)).toBeUndefined();
 });
 
 test('the early-stop decision streams privately and never reaches the display', () => {
@@ -54,21 +63,4 @@ test('displayed guided streams keep their existing rules', () => {
   expect(guidedStreamObserver(provider(undefined))).toEqual({
     observer: undefined,
   });
-});
-
-test('a watched lookup answer streams privately only when the route declares limits', () => {
-  const watched = Object.assign(jest.fn(), {
-    watchLookupAnswer: true as const,
-  }) as unknown as ModelTextObserver;
-  const limits = { firstProgressMs: 120_000, progressGapMs: 30_000 };
-  const hidden = provider(false, true);
-  expect(guidedStreamObserver(hidden, watched)).toBeUndefined();
-  const declared = {
-    ...hidden,
-    capabilities: { ...hidden.capabilities, lookupAnswerWatchdog: limits },
-  };
-  const stream = guidedStreamObserver(declared, watched);
-  expect(stream?.observer?.watchLookupAnswer).toBe(true);
-  stream!.observer!({ type: 'text_delta', text: 'private' });
-  expect(watched).not.toHaveBeenCalled();
 });

@@ -28,6 +28,7 @@ test('returns a stale evidence code after transcript invalidation', async () => 
     records,
     sourceReader,
     registry: new LocalEvidenceReferenceRegistry(),
+    currentEvidenceOnly: true,
   });
 
   expect(result).toMatchObject({

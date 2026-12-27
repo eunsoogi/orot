@@ -1,3 +1,4 @@
+import { visitPromptLines } from './visitPromptRow';
 import type { LanguageModelMessage } from '@orot/model-runtime';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
@@ -8,10 +9,14 @@ import type {
 } from './taskContract';
 import {
   createVisitSelectionResultSchema,
-  validateVisitClarificationResult,
+  expandVisitClarificationSelection,
   visitClarificationIds as clarificationIds,
 } from './clarificationSelection';
-import { UNSUPPORTED_QUESTION_FACTS_REASON } from './taskValidation';
+import {
+  UNKNOWN_QUESTION_EVIDENCE_REASON,
+  UNSUPPORTED_QUESTION_FACTS_REASON,
+  unknownEvidenceCorrection,
+} from './taskValidation';
 import { visitEvidenceLookupMessages } from './taskPrompt';
 
 const boundedVisitSystemPrompt = [
@@ -41,23 +46,11 @@ export function boundedVisitQuestionTask(
     createMessages(
       input: VisitQuestionResponderInput,
     ): readonly LanguageModelMessage[] {
-      // Ephemeral aliases preserve exact citation matching without exposing local record IDs.
-      const evidence = input.evidence.items.map(item => ({
-        evidenceId: item.evidenceId,
-        sourceKind: item.sourceKind,
-        effectiveTime: item.effectiveTime,
-        reviewState: item.reviewState,
-        content: item.content,
-      }));
       return [
         {
           role: 'user',
           content: [
-            `Request: ${input.request}`,
-            `Appointment and user context: ${JSON.stringify(input.context ?? null)}`,
-            `Available evidence: ${JSON.stringify(evidence)}`,
-            `Record conflicts: ${JSON.stringify(input.evidence.conflicts)}`,
-            `Search coverage and limits: ${JSON.stringify(input.evidence.coverage)}`,
+            ...visitPromptLines(input),
             `Offered app clarification IDs: ${JSON.stringify(clarificationIds(input))}`,
           ].join('\n'),
         },
@@ -68,7 +61,9 @@ export function boundedVisitQuestionTask(
         return 'Rewrite only supported, useful clinician decisions about management, symptom impact, evaluation choices or follow-up. Do not turn ordinary variation or missing comparability into a demand to verify the record. Preserve explicitly documented measurement errors or actual conflicts and the user’s explicit reliability question. Omit unrelated generic testing questions. Never invent a concern or pad a count; if no useful topic remains, return needs_clarification with one focused visit-goal question. Preserve all clinical, citation, consent and uncertainty constraints.';
       // All corrections share one retry and the original budget, consent and freshness checks.
       // Keep each measurement and unit from the same cited item; validation never converts units.
-      // Unsafe copy and invalid citation bindings remain terminal.
+      // Unsafe copy remains terminal.
+      if (reason === UNKNOWN_QUESTION_EVIDENCE_REASON)
+        return unknownEvidenceCorrection;
       if (reason === 'An uncited clarification must use app-owned wording.')
         return 'Rewrite the response. For each clarification, select a distinct offered clarificationId without prose or evidenceIds. Keep confirmed facts supported by their cited records and obey all other constraints.';
       if (
@@ -82,6 +77,14 @@ export function boundedVisitQuestionTask(
         return undefined;
       return 'Rewrite each questionText as one concise Korean question ending with exactly one question mark. Preserve exact evidenceIds, uncertainty and clinical safety. Return only the requested JSON.';
     },
-    validateResult: validateVisitClarificationResult,
+    validateResult(value, input, citations) {
+      // Expand only a currently offered app-owned choice; keep the original
+      // validator and its exact alias owner for all dated clinical evidence.
+      return task.validateResult(
+        expandVisitClarificationSelection(value, input),
+        input,
+        citations,
+      );
+    },
   };
 }

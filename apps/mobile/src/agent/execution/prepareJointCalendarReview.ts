@@ -1,6 +1,6 @@
 import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
-import { canDiscloseSelectedFile } from './selectedFileConsentScope';
+import { disclosedFileTransfer } from './selectedFileConsentScope';
 import { resolveCalendarModel } from '../../calendarModelSettings/resolveCalendarModel';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
@@ -165,7 +165,7 @@ export async function prepareJointCalendarReview(
                           canDiscloseAnalysisPhoto(option),
                         selectedFile:
                           reviewed.selectedFile &&
-                          canDiscloseSelectedFile(option),
+                          disclosedFileTransfer(option),
                       },
                     ),
                   },

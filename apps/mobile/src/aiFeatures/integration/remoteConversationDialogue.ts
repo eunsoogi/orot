@@ -12,6 +12,7 @@ import { conversationContextHistory } from './conversationContextHistory';
 import { guardConversationHistoryProvider } from './conversationHistoryProviderGuard';
 import { ConversationHistoryFailure } from './conversationHistoryFailure';
 import {
+  loadFreshConversationDialogue,
   projectPromptTurns,
   type FreshConversationHistory,
 } from './freshConversationDialogue';
@@ -27,7 +28,7 @@ import {
 } from './remoteDialogueGuard';
 import { onDeviceNativeHistoryPorts } from './onDeviceNativeHistory';
 
-type Input = Parameters<typeof projectPromptTurns>[0];
+type Input = Parameters<typeof loadFreshConversationDialogue>[0];
 type Snapshot = {
   generation: string;
   turns: readonly EligiblePromptTurn[];
@@ -146,7 +147,13 @@ export async function remoteConversationDialogue(
     historicalDialogueParents: parents,
     priorDialogueSummary,
     remoteDialogue: proof,
-    omitted: admitted.omitted || previous.excludedQuestions.length > 0,
+    omitted:
+      admitted.omitted ||
+      previous.excludedQuestions.length > 0 ||
+      previous.closedTurnsOmitted === true,
+    noticeOmitted:
+      admitted.omitted ||
+      (previous.noticedExclusions ?? previous.excludedQuestions.length > 0),
     excludedQuestions: previous.excludedQuestions,
     dialogueOwnerIsCurrent: () => current(signal),
   };

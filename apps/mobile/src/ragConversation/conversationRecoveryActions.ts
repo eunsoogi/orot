@@ -22,6 +22,7 @@ export function conversationRecoveryActions(input: {
   return {
     readExplicitPriorVoiceContext:
       options.retention?.readExplicitPriorVoiceContext,
+    readEarlierVoiceQuote: options.retention?.readEarlierVoiceQuote,
     refreshRecovery: recoveryFor(options, find, update, disposed),
     hasTaskRestore: taskRefresh.has,
     retryRestore: (id: number, signal?: AbortSignal) =>
@@ -91,6 +92,7 @@ export function conversationRecoveryActions(input: {
         restoreFailed: true,
         messages: [],
         savedHistoryDisplay: undefined,
+        joinedHistory: undefined,
         currentDisplayMessages: undefined,
         taskCards: [],
         steeringInstructions: [],

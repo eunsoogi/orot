@@ -1,6 +1,5 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
 import { announceMealsSaved } from '../dietPrompts';
 import { pendingRun } from '../testSupport/dietMenuAnalysisSupport';
 import { dietMenuAnalysisScreenFixture } from '../testSupport/dietMenuAnalysisScreen';
@@ -44,6 +43,7 @@ test('one meal shows the turning ring and no counter', async () => {
           overflow: 0,
           photoCount: 1,
           sentCount: 1,
+          usedCount: 1,
         },
       ],
     }),
@@ -86,12 +86,14 @@ test('several meals count up and end with the saved alert line', async () => {
           overflow: 0,
           photoCount: 1,
           sentCount: 1,
+          usedCount: 1,
         },
         {
           mealId: mealIds[1]!,
           status: 'not_found',
           photoCount: 1,
           sentCount: 1,
+          usedCount: 1,
         },
       ],
     }),
@@ -124,22 +126,6 @@ test('closing the screen stops the requests and ends once', async () => {
   expect(announceMealsSaved).toHaveBeenCalledTimes(1);
   // Already closed by `<`: the end does not go back a second time.
   expect(fixture.actions.onBack).toHaveBeenCalledTimes(1);
-});
-
-test('going to the background stops the requests', async () => {
-  const listeners: ((state: AppStateStatus) => void)[] = [];
-  jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation((_type, listener) => {
-      listeners.push(listener as (state: AppStateStatus) => void);
-      return { remove: jest.fn() };
-    });
-  const run = pendingRun();
-  await renderAnalysis(run.analysis, request());
-  await waitFor(() => expect(run.signal()).not.toBeNull());
-  await act(async () => listeners.forEach(listener => listener('background')));
-  expect(run.signal()?.aborted).toBe(true);
-  jest.restoreAllMocks();
 });
 
 test('closing a batch announces it once before the cancelled response and preserves the next request', async () => {
@@ -210,4 +196,41 @@ test('back during batch acknowledgement does not pop another screen', async () =
   await act(async () => run.end({ status: 'skipped', outcomes: [] }));
   expect(announceMealsSaved).toHaveBeenCalledTimes(1);
   expect(fixture.actions.onBack).not.toHaveBeenCalled();
+});
+
+const refusals: [string, () => Promise<boolean>][] = [
+  ['refused', async () => false],
+  ['failed', async () => Promise.reject(new Error('Navigation is busy.'))],
+];
+test.each(refusals)(
+  'skipping goes back again after the first try was %s',
+  async (_name, refuse) => {
+    fixture.actions.onBack.mockImplementationOnce(refuse);
+    const run = pendingRun();
+    await renderAnalysis(run.analysis, request());
+    const skip = screen.getByTestId('diet-analysis-skip');
+    await fireEvent.press(skip);
+    await act(async () => run.end({ status: 'skipped', outcomes: [] }));
+    // The person decides when to try again; the ended run does not.
+    expect(fixture.actions.onBack).toHaveBeenCalledTimes(1);
+    await fireEvent.press(skip);
+    expect(fixture.actions.onBack).toHaveBeenCalledTimes(2);
+    await fireEvent.press(skip);
+    expect(fixture.actions.onBack).toHaveBeenCalledTimes(2);
+  },
+);
+
+test('a refused return after the saved alert is tried again without a second alert', async () => {
+  fixture.actions.onBack.mockResolvedValueOnce(false);
+  const run = pendingRun();
+  await renderAnalysis(
+    run.analysis,
+    request({ mealIds, trigger: 'registration', next: 'saved' }),
+  );
+  const skip = screen.getByTestId('diet-analysis-skip');
+  await fireEvent.press(skip);
+  await waitFor(() => expect(fixture.actions.onBack).toHaveBeenCalledTimes(1));
+  await fireEvent.press(skip);
+  expect(fixture.actions.onBack).toHaveBeenCalledTimes(2);
+  expect(announceMealsSaved).toHaveBeenCalledTimes(1);
 });

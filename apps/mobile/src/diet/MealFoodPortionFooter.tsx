@@ -79,8 +79,6 @@ export function MealFoodPortionNutritionPreview({
         totals={mealNutritionTotals([previewItem])}
         testIDPrefix="diet-food-portion-macro"
         describeMissing
-        showEnergy
-        showSodium
         noteDetail="compact"
       />
     </View>

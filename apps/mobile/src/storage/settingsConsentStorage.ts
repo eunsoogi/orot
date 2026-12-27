@@ -8,7 +8,7 @@ import {
   assertSettingsActivationToken,
   clearSettingsConsentReceipts,
   commitSettingsConsentRows,
-  settingsConsentReceiptSchema,
+  setupSettingsConsentGrants,
 } from './settingsConsentCommitReceipt';
 import type { SqlDatabase } from '@orot/storage';
 import {
@@ -40,19 +40,10 @@ const validSlot = (slot: SettingsConsentSlot) => {
 export function createSettingsConsentStorage(database: SqlDatabase) {
   let ready: Promise<unknown> | undefined;
   const ensure = () =>
-    (ready ??= database
-      .transaction(async tx => {
-        await tx.execute(`CREATE TABLE IF NOT EXISTS settings_inference_grants (
-      activation_id TEXT PRIMARY KEY NOT NULL, slot TEXT NOT NULL, domain TEXT NOT NULL,
-      state TEXT NOT NULL CHECK(state IN ('pending', 'active')), grant_json TEXT NOT NULL)`);
-        await tx.execute(`CREATE UNIQUE INDEX IF NOT EXISTS settings_inference_active_slot
-      ON settings_inference_grants(slot, domain) WHERE state = 'active'`);
-        await tx.execute(settingsConsentReceiptSchema);
-      })
-      .catch(error => {
-        ready = undefined;
-        throw error;
-      }));
+    (ready ??= database.transaction(setupSettingsConsentGrants).catch(error => {
+      ready = undefined;
+      throw error;
+    }));
   /** Settings cannot present a damaged protected row as an explicit opt-out. */
   async function readReviewGrant(
     slot: SettingsConsentSlot,

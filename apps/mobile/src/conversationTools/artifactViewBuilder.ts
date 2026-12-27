@@ -4,7 +4,11 @@ import type {
   EvidenceReference,
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
-import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
+import type {
+  LocalEvidenceReferenceRegistry,
+  SourceReader,
+} from '../aiFeatures/integration/evidenceRegistry';
+import { openAnswerResult } from '../aiFeatures/integration/openAnswerSource';
 import type { JsonValue } from '@orot/model-runtime';
 import type {
   EvidenceSourceDocument,
@@ -144,6 +148,7 @@ function conversationArtifactViewEntry(input: {
     id: string,
     signal: AbortSignal,
   ) => Promise<FreshConversationView | null | undefined>;
+  readonly openSaved?: SourceReader;
 }): Parameters<LocalEvidenceReferenceRegistry['add']>[0] {
   const { metadata, confirm, read } = input;
   return {
@@ -153,6 +158,7 @@ function conversationArtifactViewEntry(input: {
       input.view,
     ),
     content: input.content,
+    ...(input.openSaved && { openSaved: input.openSaved }),
     validate: input.validate,
     async readSource(signal) {
       if (!(await confirm(signal))) return { status: 'changed' };
@@ -171,7 +177,7 @@ function conversationArtifactViewEntry(input: {
 
 export function registerConversationArtifactView(
   registry: LocalEvidenceReferenceRegistry,
-  metadata: FreshConversationView['metadata'],
+  { metadata, content }: Pick<FreshConversationView, 'metadata' | 'content'>,
   view: string,
   prepared: {
     readonly content: string;
@@ -182,16 +188,26 @@ export function registerConversationArtifactView(
       id: string,
       signal: AbortSignal,
     ) => Promise<FreshConversationView | null | undefined>;
+    /** The same read, but null for an answer that no model may read. */
+    readonly readForModel: (
+      id: string,
+      signal: AbortSignal,
+    ) => Promise<object | null>;
+    readonly openSaved?: (id: string) => Promise<EvidenceSourceReadResult>;
   },
+  open = discovery.openSaved,
 ) {
   return registry.add(
     conversationArtifactViewEntry({
       metadata,
       view,
       content: prepared.content,
-      validate: prepared.revalidate,
+      validate: async signal =>
+        (await prepared.revalidate(signal)) &&
+        (await discovery.readForModel(metadata.id, signal)) !== null,
       confirm: signal => prepared.revalidate(signal),
       read: (id, signal) => discovery.read(id, signal),
+      openSaved: open && openAnswerResult(() => open(metadata.id), content),
     }),
   );
 }
@@ -205,7 +221,7 @@ export async function completeConversationArtifactView(input: {
   readonly registry: () => Parameters<
     typeof registerConversationArtifactView
   >[0];
-  readonly metadata: Parameters<typeof registerConversationArtifactView>[1];
+  readonly detail: Parameters<typeof registerConversationArtifactView>[1];
   readonly view: string;
   readonly prepared: Parameters<typeof registerConversationArtifactView>[3];
   readonly discovery: Parameters<typeof registerConversationArtifactView>[4];
@@ -215,7 +231,7 @@ export async function completeConversationArtifactView(input: {
     confirm,
     batch,
     registry,
-    metadata,
+    detail,
     view,
     prepared,
     discovery,
@@ -224,7 +240,7 @@ export async function completeConversationArtifactView(input: {
   return batch([
     registerConversationArtifactView(
       registry(),
-      metadata,
+      detail,
       view,
       prepared,
       discovery,

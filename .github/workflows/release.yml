@@ -63,9 +63,32 @@ jobs:
       contents: read
     uses: ./.github/workflows/ios-swift-host-regressions.yml
 
+  # Run the complete unit suite and a real app compile here. Results that a pull request or main
+  # selected, skipped or reused are never release evidence for these two checks.
+  unit_suite:
+    name: Release
+    needs: verify
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [mobile-1, mobile-2, mobile-3, mobile-4, mobile-5, packages]
+    uses: ./.github/workflows/unit-test-lane.yml
+    with:
+      lane: ${{ matrix.lane }}
+
+  ios_compile:
+    name: Release
+    needs: verify
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/ios-compile.yml
+
   publish:
     name: Release / Publish
-    needs: [verify, host_regressions]
+    needs: [verify, host_regressions, unit_suite, ios_compile]
     if: ${{ inputs.mode == 'publish' && needs.verify.outputs.publication_allowed == 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20

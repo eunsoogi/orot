@@ -1,4 +1,4 @@
-import { runDailyReportWorkflow } from '@orot/agent-runtime';
+import type { LiveResultAuthority } from '@orot/agent-runtime';
 import { dailyReportLiveCommit } from './dailyReportLiveCommit';
 import { persistDailyReportCandidate } from './dailyReportCandidatePersistence';
 import { selectDailyReportProvider } from './dailyReportProviderSelection';
@@ -110,66 +110,18 @@ export async function generateDailyReportWithCalendar(
     Awaited<ReturnType<typeof prepare>>,
     { status: 'prepared' }
   >;
-  const analyze = async ({ selected, snapshot, prepared, runId }: Prepared) => {
-    if (request.signal.aborted) return fail('cancelled');
-    const current = await openingFor(
-      input,
-      request,
-      selected,
-      !!external?.facts.length,
-      consent =>
-        selectCurrentDailyReportFacts(
-          { ...input, consent },
-          request,
-          selected,
-          calendar,
-          runId,
-          snapshot,
-          prepared,
-          external,
-        ),
-    );
-    input.deadlineContext.stage = 'workflow';
-    return current.status === 'failed' ? fail(current.code) : current;
-  };
   const publish = async (
     { selected, runId, original }: Prepared,
     currentSelection: DailyReportSelectedFacts,
+    authority: LiveResultAuthority,
   ) => {
     if (request.signal.aborted) return fail('cancelled');
     // A pre-dispatch reproof can have replaced the initial snapshot.
     // Only validate and save the evidence the model actually received.
     const { refresh, snapshot, prepared } = currentSelection;
-    let proven = currentSelection.proven;
-    if (refresh) {
-      // An unavailable optional freshness read is not a new authorization.
-      // Keep the dispatched proof; the atomic save still checks retained
-      // records, epochs, Calendar, cancellation and the current owner.
-      const latest = await reportData
-        .postProviderProof(request.signal, refresh.inspectAfterDispatch)
-        .catch(() => ({
-          status: request.signal.aborted
-            ? ('retired' as const)
-            : ('unavailable' as const),
-        }));
-      if (
-        latest.status === 'mismatch' ||
-        latest.status === 'retired' ||
-        (external && !(await external.snapshot.revalidate()))
-      )
-        return fail(
-          request.signal.aborted
-            ? 'cancelled'
-            : 'source_unconfirmed_after_dispatch',
-        );
-      if (latest.status === 'equivalent') proven = latest.snapshot;
-    }
-    // Protected attachments are outside the local snapshot's mutation proof.
-    if (
-      input.conversationSupplement &&
-      !(await input.conversationSupplement.reprove())
-    )
-      return fail('source_unconfirmed_after_dispatch');
+    // The shared runtime just re-proved all admitted sources after the existing
+    // opening settled, under the live terminal grant. Do not read them again.
+    const proven = currentSelection.proven;
     if (!currentSelection.currentOwner()) return fail('cancelled');
     const context = dailyReportPublicationContext(
       prepared,
@@ -220,7 +172,7 @@ export async function generateDailyReportWithCalendar(
         selected,
         // Only the atomic save can admit a new local proof after mutation drift.
         refresh,
-        dispatchAuthority: input.dispatchAuthority,
+        dispatchWitness: authority,
         current: currentSelection.currentOwner,
         calendarCurrent: external?.snapshot.revalidate,
       },
@@ -236,15 +188,40 @@ export async function generateDailyReportWithCalendar(
       signal,
     );
     if (settled) return fail(settled);
+    if (saved.status === 'saved') await input.onReportSaved?.(runId);
     if (!saved.publicationCurrent()) return fail('cancelled');
     reportDailyModelDiagnostic('persistence', 'completed');
     reportDailyModelDiagnostic('workflow', 'result');
     return dailyReportLiveCommit(candidate.result, runId, saved);
   };
-  return runDailyReportWorkflow<
-    Prepared,
-    DailyReportSelectedFacts,
-    ReturnType<typeof fail>,
-    Awaited<ReturnType<typeof publish>>
-  >({ prepare, analyze, publish });
+  const ready = await prepare();
+  if (ready.status !== 'prepared') return ready;
+  const { selected, snapshot, prepared, runId } = ready;
+  if (request.signal.aborted) return fail('cancelled');
+  const result = await openingFor(
+    input,
+    request,
+    selected,
+    !!external?.facts.length,
+    (consent, awaitOpening) =>
+      selectCurrentDailyReportFacts(
+        { ...input, consent },
+        request,
+        selected,
+        calendar,
+        runId,
+        snapshot,
+        prepared,
+        external,
+        awaitOpening,
+        async (selection, authority) => {
+          if (request.signal.aborted || !selection.currentOwner())
+            return fail('cancelled');
+          if (!authority.isCurrent()) return fail('consent_required');
+          return publish(ready, selection, authority);
+        },
+      ),
+  );
+  input.deadlineContext.stage = 'workflow';
+  return result.status === 'failed' ? fail(result.code) : result;
 }

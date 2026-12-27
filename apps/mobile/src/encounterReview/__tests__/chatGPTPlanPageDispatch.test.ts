@@ -191,3 +191,58 @@ test('a throwing native arm retires the prepared ticket and spends the page', as
   expect(f.submit).toHaveBeenCalledTimes(1);
   expect(f.stop).toHaveBeenCalledTimes(1);
 });
+
+test('sends a cut page once more with its own approval and never a third time', async () => {
+  const f = fixture();
+  const cut = {
+    cancel: f.stop,
+    admitAndSubmit: () => ({
+      stop: f.stop,
+      terminal: Promise.resolve({ text: '', cut: true }),
+    }),
+  };
+  f.prepare.mockResolvedValue(cut as never);
+  const send = (repeated?: true) =>
+    f.page.generate(f.r.payload, {
+      signal: f.r.signal,
+      ...(repeated && { repeated }),
+    });
+  const limit = { ok: false, error: { code: 'output_length_limit' } };
+  expect(await f.page.consent.authorize(f.r)).toBe('authorized');
+  expect(await send()).toMatchObject(limit);
+  // Without a new approval, and without the mark of the runtime, nothing is sent.
+  expect(await send(true)).not.toMatchObject(limit);
+  expect(await f.page.consent.authorize(f.r)).toBe('authorized');
+  expect(await send()).not.toMatchObject(limit);
+  expect(f.prepare).toHaveBeenCalledTimes(1);
+  expect(await send(true)).toMatchObject(limit);
+  expect(f.prepare).toHaveBeenCalledTimes(2);
+  expect(f.prepare.mock.calls[1]).toEqual(f.prepare.mock.calls[0]);
+  expect(await f.page.consent.authorize(f.r)).toBe('renewal_required');
+  expect(await send(true)).not.toMatchObject(limit);
+  expect(f.prepare).toHaveBeenCalledTimes(2);
+  // Leaving the page releases what native keeps for it.
+  f.page.dispose();
+  expect(f.stop).toHaveBeenCalledTimes(1);
+});
+
+test('refuses a second request with other content after a cut page', async () => {
+  const f = fixture();
+  f.prepare.mockResolvedValue({
+    cancel: f.stop,
+    admitAndSubmit: () => ({
+      stop: f.stop,
+      terminal: Promise.resolve({ text: '', cut: true }),
+    }),
+  } as never);
+  expect(await f.page.consent.authorize(f.r)).toBe('authorized');
+  await f.page.generate(f.r.payload, { signal: f.r.signal });
+  const [instruction, , ...rest] = f.r.payload.messages;
+  const other = { role: 'user' as const, content: 'other' };
+  const payload = { messages: [instruction!, other, ...rest] };
+  expect(await f.page.consent.authorize({ ...f.r, payload })).toBe(
+    'renewal_required',
+  );
+  expect(f.authorize).toHaveBeenCalledTimes(1);
+  expect(f.prepare).toHaveBeenCalledTimes(1);
+});

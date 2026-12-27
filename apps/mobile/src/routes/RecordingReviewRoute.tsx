@@ -15,6 +15,7 @@ import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { useNavigationLeaveStateRegistration } from '../navigation';
+import { NavigationActionGroup } from '../navigation/navigationActionPlace';
 import { useRecordingSelection } from '../recording/RecordingSelectionContext';
 import RecordingPlaybackControls from '../recording/RecordingPlaybackControls';
 import RecordingExportPanel from '../recording/RecordingExportPanel';
@@ -178,25 +179,29 @@ export function RecordingReviewRoute({
                   importantForAccessibility="no"
                   style={materialLibraryStyles.divider}
                 />
-                <EncounterReviewPanel
-                  key={source.id}
-                  sourceId={source.id}
-                  disabled={
-                    interaction.busy ||
-                    interaction.dirty ||
-                    exportBusy ||
-                    deleteBusy
-                  }
+                {/* Review appears after export and Delete, then swaps its
+                    controls. Its place stays ahead of both. */}
+                <NavigationActionGroup>
+                  <EncounterReviewPanel
+                    key={source.id}
+                    sourceId={source.id}
+                    disabled={
+                      interaction.busy ||
+                      interaction.dirty ||
+                      exportBusy ||
+                      deleteBusy
+                    }
 
-                  onInteractionChange={setReview}
-                  routeOwner={routeOwner}
-                  onTitleSaved={
-                    focused && routeOwner
-                      ? value => setGeneratedTitle({ id: source.id, value })
-                      : undefined
-                  }
-                  service={reviewService}
-                />
+                    onInteractionChange={setReview}
+                    routeOwner={routeOwner}
+                    onTitleSaved={
+                      focused && routeOwner
+                        ? value => setGeneratedTitle({ id: source.id, value })
+                        : undefined
+                    }
+                    service={reviewService}
+                  />
+                </NavigationActionGroup>
                 <RecordingExportPanel
                   savedDetail
                   active={focused}

@@ -119,8 +119,8 @@ test.each(
       expect(await markers()).toBe(kept ? 0 : 1);
       const [, , daily, questions] = await seeded.open();
       expect(daily).toBe(shown[2]);
-      if (kept) expect(questions).toEqual(shown[3]);
-      else expect(questions).not.toEqual(shown[3]);
+      // An edited event only stops new use; the saved questions stay.
+      expect(questions).toEqual(shown[3]);
     } finally {
       calendarReads.mockRestore();
       connection.close();

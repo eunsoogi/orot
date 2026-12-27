@@ -221,7 +221,7 @@ test.each([
           ).toBeVisible();
           expect(visitCard.card().queryByText(scopedNotice)).toBeNull();
         } else {
-          await visitCard.failedGeneration(false);
+          await visitCard.failedGeneration(false, 'recordsUnread');
           expect(visitCard.card().queryByText(scopedNotice)).toBeNull();
           expect(visitCard.card().queryByText(genericNotice)).toBeNull();
         }

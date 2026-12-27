@@ -20,43 +20,59 @@ extension AppointmentConsentUITests {
         try settleReaderScene(app, session: session)
         try captureReaderGeometry(app)
         XCTAssertEqual(node(app, "classification-geometry-actions").label, "actions=0;lane=natural")
-        XCTAssertFalse(node(app, "classification-close-reader").exists)
-        let pages = try readerPages(app)
-        // Expected contents are generated independently, not read from a fixture receipt.
+        let close = node(app, "classification-close-reader")
+        let primary = node(app, "medical-appointment-import")
+        XCTAssertFalse(close.exists)
+        let naturalReceipt = try readerLayoutReceipt(app, expanded: false, opening: 0)
+        let naturalExpansion = naturalReceipt.available < naturalReceipt.lineHeight
+        if naturalExpansion {
+            XCTAssertFalse(node(app, "classification-page-text").exists)
+            XCTAssertTrue(primary.label == "전체 화면으로 내용 보기" && primary.isEnabled && primary.isHittable)
+            XCTAssertFalse(node(app, "medical-appointment-previous-result").isEnabled || node(app, "medical-appointment-next-result").isEnabled)
+            primary.tap()
+            try geometryWait { close.exists && close.isHittable }
+            XCTAssertGreaterThanOrEqual(min(close.frame.width, close.frame.height), 44)
+        }
+        let pages = try readerPages(app, expanded: naturalExpansion, opening: naturalExpansion ? 1 : 0)
         let expected = (1 ... 2).flatMap { document in
             ["title", "reason"].flatMap { field in (1 ... 24).map { "DOC\(document)_\(field)_\($0)" } }
         }.joined()
         XCTAssertEqual(pages.joined().filter { !$0.isWhitespace }, expected)
+        let page = node(app, "classification-page-text")
+        let previous = node(app, "medical-appointment-previous-result")
         for text in pages.dropLast().reversed() {
-            node(app, "medical-appointment-previous-result").tap()
-            try geometryWait { UITestConditions.text(self.node(app, "classification-page-text")) == text }
+            if !previous.isHittable {
+                XCTAssertNotNil(FormUITestConditions.reveal(previous, in: app, scrollID: "classification-reader-scroll"))
+            }
+            previous.tap()
+            try geometryWait { page.exists && UITestConditions.text(page) == text && self.node(app, "classification-reader-layout-observation").exists }
         }
         XCTAssertFalse(node(app, "medical-appointment-previous-result").isEnabled)
+        if naturalExpansion {
+            close.tap()
+            try geometryWait { !close.exists && primary.label == "전체 화면으로 내용 보기" && primary.isHittable }
+            XCTAssertEqual(node(app, "classification-geometry-actions").label, "actions=0;lane=natural")
+        }
         let natural = node(app, "classification-geometry-lane").frame
         node(app, "classification-geometry-constrain").tap()
         try geometryWait { self.node(app, "classification-geometry-lane").frame.height == 64 }
-        let primary = node(app, "medical-appointment-import")
         try geometryWait { primary.label == "전체 화면으로 내용 보기" && primary.isHittable }
         XCTAssertLessThan(node(app, "classification-geometry-lane").frame.height, natural.height)
         XCTAssertFalse(node(app, "classification-page-text").exists)
         primary.tap()
-        let close = node(app, "classification-close-reader")
         try geometryWait { close.exists && close.isHittable }
-        XCTAssertGreaterThanOrEqual(close.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(close.frame.height, 44)
-        let expandedPages = try readerPages(app)
+        XCTAssertGreaterThanOrEqual(min(close.frame.width, close.frame.height), 44)
+        let expandedPages = try readerPages(app, expanded: true, opening: naturalExpansion ? 2 : 1)
         XCTAssertEqual(expandedPages.joined().filter { !$0.isWhitespace }, expected)
         close.tap()
         try geometryWait { !close.exists && primary.label == "전체 화면으로 내용 보기" && primary.isHittable }
         XCTAssertEqual(node(app, "classification-geometry-actions").label, "actions=0;lane=constrained")
         XCTAssertEqual(node(app, "classification-geometry-lane").frame.height, 64)
         primary.tap()
-        try geometryWait { close.exists && primary.label == "Local action" && primary.isHittable }
-        // Only the real UIKit dismissal can deliver the product's pending action.
+        try geometryWait { close.exists && primary.label == "Local action" && primary.isEnabled && primary.isHittable }
         primary.tap()
         try geometryWait { !close.exists && self.node(app, "classification-geometry-actions").label == "actions=1;lane=constrained" }
-        XCTAssertTrue(node(app, "classification-geometry-stage").exists)
-        XCTAssertEqual(node(app, "classification-geometry-actions").label, "actions=1;lane=constrained")
+        XCTAssertTrue(node(app, "classification-geometry-stage").exists && node(app, "classification-geometry-actions").label == "actions=1;lane=constrained")
     }
 
     /// Arm the mounted owner before one supported request; a missing/denied scene event remains a failure.
@@ -126,7 +142,16 @@ extension AppointmentConsentUITests {
     }
 
     @MainActor
-    private func readerPages(_ app: XCUIApplication) throws -> [String] {
+    private func readerLayoutReceipt(_ app: XCUIApplication, expanded: Bool, opening: Int) throws -> (available: Double, lineHeight: Double) {
+        let marker = node(app, "classification-reader-layout-observation")
+        try geometryWait { marker.exists }
+        return try ViewportObservation.classificationReaderLayout(app, marker: marker, expanded: expanded, opening: opening, testCase: self)
+    }
+
+    @MainActor
+    private func readerPages(_ app: XCUIApplication, expanded: Bool, opening: Int) throws -> [String] {
+        let receipt = try readerLayoutReceipt(app, expanded: expanded, opening: opening)
+        XCTAssertGreaterThanOrEqual(receipt.available, receipt.lineHeight)
         try geometryWait { self.node(app, "classification-page-text").exists }
         XCTAssertFalse(node(app, "medical-appointment-previous-result").isEnabled)
         var pages: [String] = []
@@ -139,26 +164,45 @@ extension AppointmentConsentUITests {
             XCTAssertFalse(text.isEmpty)
             XCTAssertFalse(pages.contains(text), "No duplicated page")
             let viewport = node(app, "classification-text-viewport")
-            XCTAssertTrue(app.windows.firstMatch.frame.contains(viewport.frame))
-            XCTAssertTrue(app.windows.firstMatch.frame.contains(page.frame))
-            XCTAssertTrue(viewport.frame.insetBy(dx: -1, dy: -1).contains(page.frame))
             let footer = node(app, "classification-stage-footer")
-            XCTAssertTrue(app.frame.contains(footer.frame))
             let circle = node(app, "medical-appointment-import")
+            let scroll = node(app, "classification-reader-scroll")
+            let content = node(app, "classification-reader-scroll-content")
+            let overflow = scroll.exists && content.frame.height > scroll.frame.height + 1
+                && ![viewport.frame, page.frame, footer.frame, circle.frame].allSatisfy { scroll.frame.contains($0) }
+            let topY: CGFloat?
+            if overflow {
+                XCTAssertNotNil(FormUITestConditions.reveal(circle, in: app, scrollID: scroll.identifier, towardTop: true, requireHittable: circle.isEnabled))
+                topY = content.frame.minY
+                XCTAssertTrue(FormUITestConditions.readingEdgesReachable(page, app: app, page: scroll, scroll: scroll))
+            } else {
+                topY = nil
+                XCTAssertTrue(app.windows.firstMatch.frame.contains(viewport.frame))
+                XCTAssertTrue(app.windows.firstMatch.frame.contains(page.frame))
+                XCTAssertTrue(app.frame.contains(footer.frame))
+            }
+            XCTAssertTrue(viewport.frame.insetBy(dx: -1, dy: -1).contains(page.frame))
             XCTAssertTrue(node(app, "classification-circle-slot").frame.insetBy(dx: -1, dy: -1).contains(circle.frame))
             XCTAssertGreaterThanOrEqual(circle.frame.height, 44)
             XCTAssertEqual(circle.frame.width, circle.frame.height, accuracy: 1)
-            if circle.isEnabled {
+            if circle.isEnabled, !overflow {
                 XCTAssertTrue(circle.isHittable)
             }
             for identifier in ["medical-appointment-previous-result", "medical-appointment-next-result"] {
                 let element = node(app, identifier)
-                XCTAssertGreaterThanOrEqual(element.frame.width, 44)
-                XCTAssertGreaterThanOrEqual(element.frame.height, 44)
+                XCTAssertGreaterThanOrEqual(min(element.frame.width, element.frame.height), 44)
                 XCTAssertTrue(footer.frame.insetBy(dx: -1, dy: -1).contains(element.frame))
                 if element.isEnabled {
+                    if overflow {
+                        XCTAssertNotNil(FormUITestConditions.reveal(element, in: app, scrollID: scroll.identifier))
+                    }
                     XCTAssertTrue(element.isHittable)
                 }
+            }
+            if let topY {
+                let moved = abs(content.frame.minY - topY)
+                XCTAssertGreaterThan(moved, 1)
+                XCTContext.runActivity(named: "Measured reader scroll movement: \(moved)pt") { _ in }
             }
             pages.append(text)
             let next = node(app, "medical-appointment-next-result")
@@ -166,7 +210,7 @@ extension AppointmentConsentUITests {
                 return pages
             }
             next.tap()
-            try geometryWait { UITestConditions.text(page) != text }
+            try geometryWait { page.exists && UITestConditions.text(page) != text && self.node(app, "classification-reader-layout-observation").exists }
         }
         XCTFail("All synthetic text must terminate within 256 pages")
         return pages
@@ -184,10 +228,7 @@ extension AppointmentConsentUITests {
         let requestedAt = try XCTUnwrap(report["requestedAtMs"] as? Double)
         let started = try XCTUnwrap(report["sampleStartedAtMs"] as? Double)
         let ended = try XCTUnwrap(report["sampleEndedAtMs"] as? Double)
-        XCTAssertGreaterThanOrEqual(requestedAt, requested)
-        XCTAssertGreaterThanOrEqual(started, requestedAt)
-        XCTAssertGreaterThanOrEqual(ended, started)
-        XCTAssertLessThanOrEqual(ended, Date().timeIntervalSince1970 * 1000)
+        XCTAssertTrue(requested <= requestedAt && requestedAt <= started && started <= ended && ended <= Date().timeIntervalSince1970 * 1000)
         XCTAssertEqual(report["contentSizeCategory"] as? String, "UICTContentSizeCategoryAccessibilityXXXL")
         XCTAssertEqual(report["visibleKeyWindowCount"] as? Int, 1)
         let frame = try XCTUnwrap(report["windowFrameInScreen"] as? [String: Double])

@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { mealNutritionTotals } from '@orot/domain';
 import { food } from '../../../../../../packages/storage/__tests__/mealStorageSupport';
 import { dailyReportPresentation } from '../conversationDailyReportText';
@@ -54,12 +55,10 @@ test.each([
         {
           data: createLocalEvidenceData(database),
           storage,
-          consent: {
-            authorize: async () => {
-              authorized = true;
-              return 'authorized';
-            },
-          },
+          consent: dailyTestConsent(async () => {
+            authorized = true;
+            return 'authorized';
+          }),
           now,
           createRunId: () => 'photo-proof-run',
           resolveSelected: async () => selectedReportProvider(provider, remote),

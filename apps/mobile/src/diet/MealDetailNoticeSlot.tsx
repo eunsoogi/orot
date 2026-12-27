@@ -1,28 +1,33 @@
-import {
-  DietExportProgress,
-  DietNotice,
-  type DietNoticeContent,
-} from './DietNotice';
+import { DietNotice, DietProgress, type DietNoticeContent } from './DietNotice';
 
 /**
- * The one notice slot under the 식사 상세 title (#3307/#3311 design): the preparing banner
- * first, then the export notice, then the detail notice with its "등록한 식사 보기" link.
+ * The one notice slot under the 식사 상세 title (#3307/#3311 design): the progress banner of
+ * an export or of photos being added first, then the export notice, then the detail notice
+ * with its "등록한 식사 보기" link.
  * An export that ends quietly leaves the detail notice to show again (#3315).
  */
 export function MealDetailNoticeSlot({
+  adding = false,
   preparing,
   exportNotice,
   detailNotice,
   onOpenMeal,
 }: {
+  readonly adding?: boolean;
   readonly preparing: boolean;
   readonly exportNotice: DietNoticeContent | null;
   readonly detailNotice: DietNoticeContent | null;
   readonly onOpenMeal: (mealId: string) => void;
 }) {
-  if (preparing) return <DietExportProgress />;
-  if (exportNotice) return <DietNotice notice={exportNotice} />;
-  if (detailNotice)
-    return <DietNotice notice={detailNotice} onOpenMeal={onOpenMeal} />;
-  return null;
+  // Adding clears both notices before it starts, so its banner never joins one.
+  return (
+    <>
+      <DietProgress adding={adding} exporting={preparing} />
+      {preparing ? null : exportNotice ? (
+        <DietNotice notice={exportNotice} />
+      ) : detailNotice ? (
+        <DietNotice notice={detailNotice} onOpenMeal={onOpenMeal} />
+      ) : null}
+    </>
+  );
 }

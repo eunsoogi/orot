@@ -34,13 +34,14 @@ export async function refreshOwnedOverviewNativeContext(
   observer: RagConversationObserver | undefined,
   resolve: () => Promise<Selection>,
 ) {
+  if (!selected.option.nativeContextProbePending) return selected;
+  // Without the owned wait below, a request must not continue without a size.
   if (
-    !selected.option.nativeContextProbePending ||
     !isOnDeviceAnalysisSelection(selected) ||
     !route?.signal ||
     !ownsOverviewPossibilityPreflight(route.entry, route.signal, observer)
   )
-    return selected;
+    throw new AiProviderSelectionError('apple-model-not-ready');
   const witness = selected.onDeviceSelectionWitness;
   const live = () =>
     ownsOverviewPossibilityPreflight(route.entry, route.signal, observer) &&
@@ -95,7 +96,7 @@ export async function refreshOwnedOverviewNativeContext(
       }
     }
     // Let another explicit tap retry readiness; do not pack the general report
-    // into an assumed 4K native window or report a budget overflow.
+    // into an assumed window or report a budget overflow.
     throw new AiProviderSelectionError('apple-model-not-ready');
   } finally {
     clearTimeout(deadline);

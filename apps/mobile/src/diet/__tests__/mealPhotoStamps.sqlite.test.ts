@@ -7,6 +7,7 @@ import {
   mealPhotoStampKey,
   mealPhotoStampRequest,
   MEAL_PHOTO_STAMP_FORMAT_VERSION,
+  stampMealPhotos,
 } from '../mealPhotoStamps';
 import { withMealPhotoStamps } from '../stampedDietRepository';
 import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
@@ -69,6 +70,19 @@ test('the versioned key binds the photo id and exact persisted meal time and loc
     korean.key,
   );
   expect(mealPhotoStampKey(photo, { ...meal, occurredAt: '' })).toBeUndefined();
+});
+
+test('a meal of 100 photos is stamped in small native calls that cover every photo', async () => {
+  const fake = fakeNative();
+  const photos = Array.from({ length: 100 }, () => preparedPhoto('1'));
+  fake.store(...photos.map(photo => photo.id));
+  const results = await stampMealPhotos(fake.native, photos, {
+    occurredAt: lunchAt,
+    utcOffsetMinutes: 540,
+  });
+  const calls = jest.mocked(fake.native.ensureStampedPhotos).mock.calls;
+  expect(Math.max(...calls.map(([requests]) => requests.length))).toBe(5);
+  expect(Object.keys(results).sort()).toEqual(photos.map(p => p.id).sort());
 });
 
 test('saving stamps every photo with its own exact source key', async () => {

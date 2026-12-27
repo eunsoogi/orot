@@ -1,4 +1,5 @@
 import { RecordIdSchema } from '@orot/domain';
+import { installCheckpointTables } from './checkpointStorageCodec';
 import type { SqlDatabase, SqlExecutor } from './sql';
 
 const REMOVAL_MARKERS = ['source_deletion_tombstones', 'agent_memory_removed_sources'] as const;
@@ -64,20 +65,29 @@ function cleanup(sourceExpression: 'OLD.id' | 'NEW.source_id'): string {
 
 /** Source-linked graphs may retain review text. Delete their existing checkpoint rows with the source, atomically. */
 export async function createSourceLinkedCheckpointIntegrity(database: SqlDatabase): Promise<void> {
-  await database.transaction(async (transaction) => {
-    await transaction.execute(`CREATE TABLE IF NOT EXISTS langgraph_checkpoint_sources (
+  await database.transaction(installSourceLinkedCheckpointIntegrity);
+}
+
+async function installSourceLinkedCheckpointIntegrity(transaction: SqlExecutor): Promise<void> {
+  await transaction.execute(`CREATE TABLE IF NOT EXISTS langgraph_checkpoint_sources (
       thread_id TEXT PRIMARY KEY NOT NULL,
       source_record_id TEXT NOT NULL
     )`);
-    // Each transcript identity fence fires the cleanup trigger; unrelated history must not multiply its work.
-    await installCleanupIndexes(transaction);
-    await transaction.execute(`CREATE TRIGGER IF NOT EXISTS source_records_delete_linked_checkpoints
+  // Each transcript identity fence fires the cleanup trigger; unrelated history must not multiply its work.
+  await installCleanupIndexes(transaction);
+  await transaction.execute(`CREATE TRIGGER IF NOT EXISTS source_records_delete_linked_checkpoints
       AFTER DELETE ON source_records BEGIN ${cleanup('OLD.id')} END`);
-    for (const table of await existingMarkers(transaction)) {
-      await transaction.execute(`CREATE TRIGGER IF NOT EXISTS ${table}_delete_linked_checkpoints
+  for (const table of await existingMarkers(transaction)) {
+    await transaction.execute(`CREATE TRIGGER IF NOT EXISTS ${table}_delete_linked_checkpoints
         AFTER INSERT ON ${table} BEGIN ${cleanup('NEW.source_id')} END`);
-    }
-  });
+  }
+}
+
+/** Install the whole checkpoint schema in the caller's startup transaction,
+ * after the deletion marker tables exist. It writes no checkpoint. */
+export async function installCheckpointSchema(transaction: SqlExecutor): Promise<void> {
+  await installCheckpointTables(transaction);
+  await installSourceLinkedCheckpointIntegrity(transaction);
 }
 
 /** The existence check and thread binding share each checkpoint write transaction, fencing late work after deletion. */

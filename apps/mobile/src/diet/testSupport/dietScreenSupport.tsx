@@ -2,6 +2,7 @@ import { runMigrations } from '@orot/storage';
 import { useState, type ReactNode } from 'react';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDietRepository, type DietRepository } from '../dietRepository';
+import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
 import type { DietRouteActions } from '../dietRouteActions';
 import {
   createDietSession,
@@ -32,7 +33,8 @@ export async function dietScreenFixture(today = '2026-12-07') {
     onBack: jest.Mock;
     onHome: jest.Mock;
   } = {
-    push: jest.fn(() => null),
+    // Navigation accepts by default; a test that needs a refusal returns null.
+    push: jest.fn((name: AppNavigationRoute) => ({ name, key: name })),
     replace: jest.fn(() => null),
     onBack: jest.fn(async () => true),
     onHome: jest.fn(async () => true),

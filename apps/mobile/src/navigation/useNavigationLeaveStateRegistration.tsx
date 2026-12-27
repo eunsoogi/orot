@@ -70,6 +70,7 @@ export function useNavigationLeaveStateRegistration(
   );
   const stateKey = [
     state.canLeave,
+    state.leavePending,
     state.hasUnsavedChanges,
     state.isRecording,
     state.hasOngoingOperation,

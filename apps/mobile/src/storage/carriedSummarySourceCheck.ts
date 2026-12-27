@@ -1,0 +1,55 @@
+import type { SqlExecutor } from '@orot/storage';
+import { carriedRevision } from './carriedSummaryRevision';
+import type { CarriedSummarySource } from './carriedSummaryStore';
+import { readCarriedCall, readCarriedTurn } from './carriedSummaryTurns';
+
+/** Whether a source is still what the request read. A day made again meanwhile
+ * is not: its replaced version is only watched once a summary uses it, so an
+ * edit in between would be missed. The new version has its own request. */
+export async function carriedSourceUnchanged(
+  tx: SqlExecutor,
+  source: CarriedSummarySource,
+) {
+  if (source.kind === 'daily') {
+    const { rows } = await tx.execute(
+      `SELECT 1 FROM daily_report_heads h WHERE h.active_run_id = ? AND h.deleted = 0
+        AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = h.active_run_id)`,
+      [source.id],
+    );
+    return rows.length > 0;
+  }
+  if (source.kind === 'turn') return !!(await readCarriedTurn(tx, source.id));
+  if (source.kind === 'call')
+    return (await readCarriedCall(tx, source.id))?.call === source.revision;
+  if (source.kind === 'recap') {
+    const { rows } = await tx.execute(
+      'SELECT payload_json FROM recap_results WHERE recording_id = ?',
+      [source.id],
+    );
+    return (
+      carriedRevision.recap(String(rows[0]?.payload_json)) === source.revision
+    );
+  }
+  if (source.kind === 'visit')
+    return (
+      (await readCarriedVisit(tx, source.id))?.revision === source.revision
+    );
+  return true;
+}
+
+/** Title and time of one visit. Nothing else of the visit is read. */
+export async function readCarriedVisit(sql: SqlExecutor, id: string) {
+  const row = (
+    await sql.execute(
+      `SELECT effective_at, json_extract(payload_json, '$.calendarEventSnapshot.title') AS title FROM appointments WHERE id = ?`,
+      [id],
+    )
+  ).rows[0];
+  if (typeof row?.effective_at !== 'string') return;
+  const title = typeof row.title === 'string' ? row.title : undefined;
+  return {
+    title,
+    at: row.effective_at,
+    revision: carriedRevision.visit(title, row.effective_at),
+  };
+}

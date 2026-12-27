@@ -13,14 +13,14 @@ import UniformTypeIdentifiers
 final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImagePickerControllerDelegate,
     UINavigationControllerDelegate, UIAdaptivePresentationControllerDelegate
 {
-    typealias Completion = ([Data]?) -> Void
+    /// One loader per photo in selection order; the photos are read later, one at a time.
+    typealias Completion = ([MealPhotoOriginalLoader]?) -> Void
 
-    static let pickerLimit = 10
     private var completion: Completion?
     private weak var presented: UIViewController?
 
     deinit {
-        // The picker delegates and pending byte loaders don't retain the capture.
+        // The picker delegates and the camera encoder don't retain the capture.
         // A still-owned completion must settle as cancellation when they lose it.
         if let completion {
             DispatchQueue.main.async { completion(nil) }
@@ -45,12 +45,13 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
         }
     }
 
-    /// Returns the selected originals in selection order; nil when the person cancels.
-    func pickPhotos(from presenter: UIViewController, limit: Int, completion: @escaping Completion) {
+    /// Returns loaders for any number of selected originals; nil when the person cancels.
+    func pickPhotos(from presenter: UIViewController, completion: @escaping Completion) {
         guard begin(completion) else { return }
         var configuration = PHPickerConfiguration()
         configuration.filter = .images
-        configuration.selectionLimit = max(1, min(limit, Self.pickerLimit))
+        // 0 lets the person select any number.
+        configuration.selectionLimit = 0
         configuration.selection = .ordered
         configuration.preferredAssetRepresentationMode = .current
         let picker = PHPickerViewController(configuration: configuration)
@@ -78,9 +79,7 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
         guard picker === presented else { return }
         let providers = results.map(\.itemProvider)
         guard !providers.isEmpty else { return finish(nil) }
-        Self.loadOriginals(providers) { [weak self] originals in
-            self?.finish(originals)
-        }
+        finish(providers.map(Self.loader))
     }
 
     func imagePickerController(
@@ -92,7 +91,7 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
         let image = info[.originalImage] as? UIImage
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let data = image?.jpegData(compressionQuality: 0.92)
-            DispatchQueue.main.async { self?.finish(data.map { [$0] } ?? []) }
+            DispatchQueue.main.async { self?.finish(data.map { data in [{ $0(data) }] } ?? []) }
         }
     }
 
@@ -126,32 +125,21 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
         controller.presentationController?.delegate = self
     }
 
-    private func finish(_ originals: [Data]?) {
+    private func finish(_ originals: [MealPhotoOriginalLoader]?) {
         guard let completion else { return }
         self.completion = nil
         presented = nil
         completion(originals)
     }
 
-    /// Loads each provider's original bytes in order. An item that cannot be read becomes empty
-    /// data, which the importer reports as unsupported instead of dropping it silently.
-    private static func loadOriginals(_ providers: [NSItemProvider], completion: @escaping ([Data]) -> Void) {
-        var originals = [Data](repeating: Data(), count: providers.count)
-        let group = DispatchGroup()
-        for (index, provider) in providers.enumerated() {
+    /// Reads a provider's original bytes when asked. An item that cannot be read loads nothing,
+    /// which the importer reports as unsupported instead of dropping it silently.
+    private static func loader(_ provider: NSItemProvider) -> MealPhotoOriginalLoader {
+        { loaded in
             guard let type = provider.registeredTypeIdentifiers.first(where: {
                 UTType($0)?.conforms(to: .image) == true
-            }) else { continue }
-            group.enter()
-            provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
-                DispatchQueue.main.async {
-                    if let data {
-                        originals[index] = data
-                    }
-                    group.leave()
-                }
-            }
+            }) else { return loaded(nil) }
+            provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in loaded(data) }
         }
-        group.notify(queue: .main) { completion(originals) }
     }
 }

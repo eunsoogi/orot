@@ -1,3 +1,4 @@
+import { openSavedConversationParent } from './openSavedGeneratedParent';
 import { selectedVisitContent } from './rebindConversationVisitCandidates';
 import { registerBoundCaptureAuthority } from './boundCaptureAuthority';
 import { registerConversationParentReadOwner } from './conversationParentReadOwner';
@@ -15,11 +16,8 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { restoreConversationArtifact } from './restoreConversationArtifact';
 import { restoreConversationSessionPage } from './conversationSessionRestoration';
 import { fingerprint } from './evidenceUtils';
-import {
-  isConversationPhotoSource,
-  requireNonPhotoSources,
-} from '../../conversationTools/conversationArtifactSources';
-import { retainedResearchSearchText } from './retainedResearchSearch';
+import { modelReader } from './modelReader';
+import { conversationSearchText } from './conversationSearchText';
 import {
   treatmentArtifactPredicate,
   treatmentSessionPrefix,
@@ -29,10 +27,8 @@ type Metadata = ArtifactMetadata & { readonly type: 'conversation_turn' };
 type Content = { readonly question: string; readonly answer: string };
 function cursor(value: string | undefined): number | null {
   if (value === undefined) return null;
-  if (!/^[1-9]\d{0,15}$/u.test(value))
-    throw new RangeError('Invalid conversation cursor.');
   const key = Number(value);
-  if (!Number.isSafeInteger(key))
+  if (!/^[1-9]\d{0,15}$/u.test(value) || !Number.isSafeInteger(key))
     throw new RangeError('Invalid conversation cursor.');
   return key;
 }
@@ -114,6 +110,8 @@ export function createConversationArtifactDiscovery(input: {
   const discovery = {
     ...capture,
     read,
+    readForModel: modelReader(input.database, read),
+    openSaved: openSavedConversationParent.bind(null, input),
     async revalidatePage(
       items: readonly { readonly id: string; readonly revision: string }[],
       signal: AbortSignal,
@@ -189,13 +187,7 @@ export function createConversationArtifactDiscovery(input: {
           unavailableCount += 1;
           continue;
         }
-        if (
-          !needle ||
-          `${saved.question} ${saved.answer} ${saved.sources.some(isConversationPhotoSource) ? '' : retainedResearchSearchText(requireNonPhotoSources(saved.sources))}`
-            .normalize('NFKC')
-            .toLowerCase()
-            .includes(needle)
-        ) {
+        if (!needle || conversationSearchText(saved).includes(needle)) {
           const detail = await read(row.id, signal);
           if (detail && detail.metadata.revision === fingerprint(saved)) {
             items.push(detail.metadata);

@@ -14,6 +14,7 @@ import {
 } from '../storage/localDataClearEvents';
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
+import { deviceTimeZone } from '../i18n/civilTime';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { NavigationLeaveState } from '../navigation';
 import { HealthRecordsDetailScrollLane } from './HealthRecordsDetailScrollLane';
@@ -54,9 +55,11 @@ export function HealthRecordsDetailScreen({
   const generation = useRef(0);
   const pending = useRef(false);
   const now = useRef(new Date().toISOString()).current;
+  // Later pages keep the period start of the first one, even after travel.
+  const [timeZone] = useState(deviceTimeZone);
   const start = useMemo(
-    () => healthRecordPeriodStart(selection.period, now),
-    [selection.period, now],
+    () => healthRecordPeriodStart(selection.period, now, timeZone),
+    [selection.period, now, timeZone],
   );
   const rows = useMemo(
     () =>
@@ -65,8 +68,9 @@ export function HealthRecordsDetailScreen({
         observations,
         selection.period,
         now,
+        timeZone,
       ),
-    [observations, selection.category, selection.period, now],
+    [observations, selection.category, selection.period, now, timeZone],
   );
   const hasSharedNavigation = useNavigationLeaveStateRegistration({
     canLeave: true,
@@ -139,10 +143,9 @@ export function HealthRecordsDetailScreen({
   });
   const recordsPanel = (
     <HealthRecordsDetailScrollLane>
-      {({ menu, edge, navigationInset, scroll }) => (
+      {({ menu, edge, navigationInset }) => (
         <FlatList
           {...edge.indicatorProps}
-          {...scroll}
           data={rows}
           keyExtractor={row =>
             row.kind === 'blood_pressure' ? row.reading.id : row.observation.id

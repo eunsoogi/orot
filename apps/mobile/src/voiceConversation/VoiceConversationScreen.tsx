@@ -66,7 +66,8 @@ export function VoiceConversationScreen({
   >['supportedOrientations'];
 }) {
   const statusFocus = useCallStatusFocus(visible, !!confirmation);
-  const muted = phase === 'stopped' || phase === 'ended';
+  // An ended call is not a muted one: nothing is left to unmute.
+  const muted = phase === 'stopped';
   const showSecondaryActions =
     !fixedLiveLayout || manualFinish || manualInterrupt;
   const layout = useFixedVoiceCallFrame(
@@ -188,25 +189,22 @@ export function VoiceConversationScreen({
       <View
         style={[styles.actions, compact && fixedVoiceCallStyles.compactActions]}
       >
-        {fixedLiveLayout && phase === 'ended'
-          ? null
-          : muted
-            ? action(
-                t('ragConversation.voice.resume'),
-                onResume,
-                'voice-call-resume',
-                false,
-                'mic',
-              )
-            : phase !== 'cleaning' &&
-              phase !== 'error' &&
-              action(
-                t('ragConversation.voice.mute'),
-                onMute,
-                'voice-call-mute',
-                false,
-                'mic.slash',
-              )}
+        {muted
+          ? action(
+              t('ragConversation.voice.resume'),
+              onResume,
+              'voice-call-resume',
+              false,
+              'mic',
+            )
+          : !['ended', 'cleaning', 'error'].includes(phase) &&
+            action(
+              t('ragConversation.voice.mute'),
+              onMute,
+              'voice-call-mute',
+              false,
+              'mic.slash',
+            )}
         {action(
           t('ragConversation.voice.endCall'),
           onEnd,

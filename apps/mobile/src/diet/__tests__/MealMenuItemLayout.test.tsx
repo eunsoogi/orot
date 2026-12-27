@@ -9,7 +9,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { View } from 'react-native';
-import { appTypography } from '../../layout/appTypography';
+import { readingValueStyles } from '../../layout/readingValueStyles';
 import { MealMenuEditor } from '../MealMenuEditor';
 import { manualMenuItem } from '../mealEdits';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
@@ -81,9 +81,9 @@ test.each([320, 760])(
       row.getByTestId(`diet-detail-menu-nutrition-0-${key}`);
     expect(metric('energyKcal')).toHaveTextContent(/열량\s*15 kcal/);
     expect(metric('energyKcal')).toHaveStyle({ flexGrow: 1 });
-    expect(within(metric('energyKcal')).getByText('15 kcal')).toHaveStyle({
-      fontSize: appTypography.title3.fontSize,
-    });
+    expect(within(metric('energyKcal')).getByText('15 kcal')).toHaveStyle(
+      readingValueStyles.number,
+    );
     expect(metric('carbohydrateG')).toHaveTextContent(/탄수화물\s*18 g/);
     expect(metric('proteinG')).toHaveTextContent(/단백질\s*0 g/);
     expect(

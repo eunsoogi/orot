@@ -7,6 +7,7 @@ import type { ConversationSessionOptions } from '../ragConversation/conversation
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import { subscribeAppointmentReminderOpened } from '../appointmentReminders/nativeReminderBridge';
 import { t } from '../i18n';
+import { mayOpenClearedNotice } from '../localDataClear/clearedNoticeTaps';
 import { nativeReplyNotifications } from './nativeReplyNotifications';
 import { readCommittedReply } from './readCommittedReply';
 import { createReplyDestination } from './replyDestination';
@@ -66,11 +67,13 @@ export function observeReplyDelivery(input: {
     discardInvalid: () => nativeReplyNotifications().discardInvalidTarget(),
     isCurrent: () => active,
     open,
-    unavailable: () =>
+    unavailable() {
+      if (mayOpenClearedNotice()) return;
       Alert.alert(
         t('replyNotification.missingTitle'),
         t('replyNotification.missingBody'),
-      ),
+      );
+    },
   });
   let pending = false;
   let running = false;

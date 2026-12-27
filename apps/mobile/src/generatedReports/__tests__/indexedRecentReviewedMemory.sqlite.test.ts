@@ -5,6 +5,7 @@ import {
   installRecentSummaryIndex,
 } from '../../storage/recentSummaryCatalogIndex';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
+import { visibleSummary } from '../../storage/symptomSummaryQuarantine';
 import { readCatalog, readProtectedOrdinaryCatalog } from '../catalog';
 
 const deleted = 'synthetic-pending-symptom';
@@ -27,7 +28,7 @@ test.each([
   ['nonmatching source', [{ ...other, id: 'unrelated' }], false],
 ] as const)(
   'commits a symptom tombstone with reviewed provenance: %s',
-  async (_name, references, allowed) => {
+  async (_name, references, usable) => {
     const { database, close } = openSqliteTestDatabase(':memory:');
     try {
       await runMigrations(database);
@@ -71,14 +72,23 @@ test.each([
         );
         const live = await readCatalog(tx, undefined, true, undefined, 21);
         expect(indexed).toEqual(live);
-        expect(indexed.some(row => row.id === id)).toBe(allowed);
+        // The saved text stays listed; only new use follows the deletion.
+        expect(indexed.map(row => row.id)).toEqual([id]);
+        const usableIds = async () =>
+          (
+            await tx.execute(
+              `SELECT r.id FROM symptom_summary_runs r WHERE ${visibleSummary}`,
+            )
+          ).rows.map(row => row.id);
+        expect(await usableIds()).toEqual(usable ? [id] : []);
         await tx.execute(
           "UPDATE agent_memory_records SET record_json=? WHERE id='reviewed'",
           [memory(['not JSON'])],
         );
         expect(
-          (await readProtectedOrdinaryCatalog(tx)).some(row => row.id === id),
-        ).toBe(false);
+          (await readProtectedOrdinaryCatalog(tx)).map(row => row.id),
+        ).toEqual([id]);
+        expect(await usableIds()).toEqual([]);
       });
       expect(
         (

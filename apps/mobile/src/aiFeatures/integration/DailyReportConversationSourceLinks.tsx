@@ -14,12 +14,11 @@ import {
 } from './DailyReportCitationControl';
 import type { DailyReportSourceLinks } from './DailyReportSourceLinks';
 import { DailyReportSourceGroups } from './DailyReportSourceGroups';
-import {
-  PersonalSourceSheet,
-  PersonalSourceSheetStatus,
-} from './PersonalSourceSheet';
+import { PersonalSourceSheet } from './PersonalSourceSheet';
+import { PersonalSourceSheetStatus } from './PersonalSourceSheetStatus';
 import { useDailyReportConversationSourcePanel } from './useDailyReportConversationSourcePanel';
 import { appSpacing } from '../../layout/appSpacing';
+import { usePersonalSourceHeading } from './PersonalSourceHeading';
 import { usePersonalSourceMeasuredScroll } from './PersonalSourceModalMeasurement';
 
 type Props = Omit<ComponentProps<typeof DailyReportSourceLinks>, 'transcript'>;
@@ -39,6 +38,7 @@ function VerifiedSourceGroups({
   testIDPrefix?: string;
 }) {
   const [expanded, setExpanded] = useState<number>();
+  const heading = usePersonalSourceHeading(true);
   const measure = usePersonalSourceMeasuredScroll(true);
   const [otherExpanded, setOtherExpanded] = useState(false);
   return (
@@ -50,6 +50,7 @@ function VerifiedSourceGroups({
       bounces={measure ? false : undefined}
       contentContainerStyle={styles.sourceList}
     >
+      {heading}
       <DailyReportSourceGroups
         sources={panel.groups}
         expanded={expanded}

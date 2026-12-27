@@ -11,8 +11,8 @@ import { t } from '../../i18n';
 type Runner = typeof runRagConversationTurn;
 
 /**
- * A disease possibility report requested in Conversation uses the same photo
- * step as the screen route. It applies only when the turn would run the routed
+ * A disease possibility report requested in Conversation runs the
+ * earlier-photo step first. It applies only when the turn would run the routed
  * report: a turn with a newly attached photo is a photo-reading turn, never a
  * report, so it starts no earlier-photo step and cannot be used to send the
  * same or older photos twice. Observations reach the model only as

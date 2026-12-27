@@ -46,7 +46,7 @@ async function fixture() {
   return { sql, storage, open };
 }
 
-test('retains ordered incomplete captions on the exact completed owner without entering later model history', async () => {
+test('retains ordered incomplete captions on the exact completed owner without becoming typed messages', async () => {
   const f = await fixture();
   const initial = f.open();
   const reopened = f.open();

@@ -67,14 +67,18 @@ enum RecordingTranscriptEditingUITestConditions {
         defer { app.terminate() } // The standard scoped fixture owner resets its synthetic stores even on failure.
         let ready = UITestConditions.element(app, "encounter-probe-ready")
         if reopenAfterSaving {
+            var observed = "missing"
             // Bound preparation only. The editor/keyboard/Save oracle is unchanged.
             let preparation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                ready.exists && UITestConditions.text(ready) == "ready"
+                guard ready.exists else { return false }
+                observed = UITestConditions.text(ready)
+                return observed == "ready" || observed.hasPrefix("failed")
             }, object: nil)
-            _ = try XCTUnwrap(XCTWaiter.wait(for: [preparation], timeout: 60) == .completed ? true : nil,
-                              "Saved recording fixture did not become ready")
+            let settled = XCTWaiter.wait(for: [preparation], timeout: 60) == .completed
+            _ = try XCTUnwrap(settled && observed == "ready" ? true : nil,
+                              "Saved recording fixture did not become ready; last observation \(observed)")
         } else {
-            UITestConditions.value(ready, equals: "ready")
+            FixtureSetupUITestConditions.waitForReview(app)
         }
         RecordingFixtureUITestConditions.setReviewTools(app, open: false)
         let id = "navigation-route-scroll"

@@ -23,6 +23,13 @@ states:
 | `unsupportedDevice` | The operating system or device cannot use the model. |
 | `unsupportedLanguage` | The model is available but does not support Korean. |
 
+The app also needs the context window size that the model reports from iOS 26.4.
+An available model that reports no size, as on iOS 26.0 to 26.3, is shown as not
+available and cannot be selected or used. The app assumes no size and selects no
+other model. On iOS 26.4 or later a size of zero means that the system has not
+read it yet. The model stays available, and a request that needs the size waits
+up to one second before it reports that the model is not ready.
+
 These states come from Apple's availability and locale APIs. Apple currently
 documents `appleIntelligenceNotEnabled`, `deviceNotEligible`, and
 `modelNotReady` as unavailable reasons. Apple's [`modelNotReady` documentation](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel/availability-swift.enum/unavailablereason/modelnotready)

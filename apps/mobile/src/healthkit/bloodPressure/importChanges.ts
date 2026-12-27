@@ -7,6 +7,7 @@ import {
 } from '../syncTimingDiagnostic';
 import { tryAdvanceSpecialEmptyObservationAnchor } from '../../storage/workoutStepAnchorContract';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
+import { captureRecordsObservationCommit } from '../recordsObservationCommits';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import { mapBloodPressureCorrelation } from './mapper';
 import {
@@ -82,6 +83,13 @@ export async function applyBloodPressureChanges(
   }
 
   const receipt = captureOverviewPointCommit(repository);
+  const records = captureRecordsObservationCommit(repository, 'bloodPressure');
+  const capture = (
+    row: Parameters<NonNullable<typeof records>['record']>[0],
+  ) => {
+    receipt?.record(row);
+    records?.record(row);
+  };
   let upserted = 0;
   let deleted = 0;
   await measureHealthSyncOperation(measureCommit, () =>
@@ -106,7 +114,7 @@ export async function applyBloodPressureChanges(
         if (inserted) {
           upserted = correlations.length * components.length;
           for (const item of correlations)
-            for (const row of item.observations) receipt?.record(row);
+            for (const row of item.observations) capture(row);
         } else {
           for (const correlation of correlations) {
             const expectedIds = new Set(
@@ -120,8 +128,8 @@ export async function applyBloodPressureChanges(
               const next = preserveIngestedAt(existing, observation);
               if (next !== existing) {
                 await writer.put('health_observation', next);
-                receipt?.record(existing);
-                receipt?.record(next);
+                capture(existing);
+                capture(next);
                 upserted += 1;
               }
             }
@@ -166,11 +174,14 @@ export async function applyBloodPressureChanges(
         return deleted;
       },
       undefined,
-      recovery?.active ? () => recovery.assertOwner() : undefined,
+      recovery?.requireCommitOwner,
+      undefined,
+      records?.identity,
     ),
   );
 
   receipt?.publish();
+  records?.publish();
   return { upserted, deleted, cursorAdvanced };
 }
 

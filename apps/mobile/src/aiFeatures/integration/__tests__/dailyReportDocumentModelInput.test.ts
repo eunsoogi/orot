@@ -3,6 +3,7 @@
 // If any of those were wired into the model path, the sentinel below would
 // reach `modelText`. Synthetic data only.
 import type { DailyReportSourceRecord } from '@orot/domain';
+import { formatDateTime } from '../../../i18n';
 import type { LocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceQueries';
 import {
@@ -63,15 +64,18 @@ function facts(effectiveAt?: string) {
   return dailyReportFacts(values, sources);
 }
 
+/** The moment as the app shows it; a model never reads the stored instant. */
+const shown = (instant: string) => formatDateTime(new Date(instant));
+
 test('document model input keeps its exact model-facing wording', () => {
   expect(facts().map(fact => fact.modelText)).toEqual([
-    `가져온 의료 문서: synthetic-daily-checkup.pdf · 검사일: 미확인(추정하지 않음) · 가져온 시각: ${IMPORTED} · 시각: ${IMPORTED} · 기록 출처 유형: imported`,
-    `synthetic-daily-checkup.pdf 1쪽 발췌 (검사일: 미확인): 공복혈당 103 mg/dL · 시각: ${IMPORTED} · 기록 출처 유형: imported`,
+    `가져온 의료 문서: synthetic-daily-checkup.pdf · 검사일: 미확인(추정하지 않음) · 가져온 시각: ${shown(IMPORTED)} · 시각: ${shown(IMPORTED)} · 기록 출처 유형: 가져온 기록`,
+    `synthetic-daily-checkup.pdf 1쪽 발췌 (검사일: 미확인): 공복혈당 103 mg/dL · 시각: ${shown(IMPORTED)} · 기록 출처 유형: 가져온 기록`,
   ]);
   const exam = '2034-12-20T00:00:00+09:00';
   expect(facts(exam).map(fact => fact.modelText)).toEqual([
-    `가져온 의료 문서: synthetic-daily-checkup.pdf · 검사일: 2034-12-20 · 가져온 시각: ${IMPORTED} · 시각: ${exam} · 기록 출처 유형: imported`,
-    `synthetic-daily-checkup.pdf 1쪽 발췌 (검사일: 2034-12-20): 공복혈당 103 mg/dL · 시각: ${exam} · 기록 출처 유형: imported`,
+    `가져온 의료 문서: synthetic-daily-checkup.pdf · 검사일: 2034-12-20 · 가져온 시각: ${shown(IMPORTED)} · 시각: ${shown(exam)} · 기록 출처 유형: 가져온 기록`,
+    `synthetic-daily-checkup.pdf 1쪽 발췌 (검사일: 2034-12-20): 공복혈당 103 mg/dL · 시각: ${shown(exam)} · 기록 출처 유형: 가져온 기록`,
   ]);
 });
 

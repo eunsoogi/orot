@@ -185,8 +185,6 @@ export function MealMenuEditor({
                   totals={totals}
                   testIDPrefix={`diet-detail-menu-nutrition-${index}`}
                   describeMissing
-                  showEnergy
-                  showSodium
                 />
               )}
             </View>

@@ -13,6 +13,7 @@ import {
   useModalScrollViewport,
   type ModalCenteredScrollMeasurement,
 } from '../layout/ModalCenteredScrollClearance';
+import { useTopActionContentTop } from '../layout/useTopActionContentTop';
 import { appSpacing } from '../layout/appSpacing';
 
 const maximumContentWidth = 456;
@@ -64,6 +65,7 @@ function MealTimeScroll({
 }) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const viewport = useModalScrollViewport();
+  const contentTop = useTopActionContentTop();
   const report = useCallback(
     (width: number) => {
       if (
@@ -93,7 +95,10 @@ function MealTimeScroll({
   }, [report, viewport]);
   return (
     <ScrollView
-      contentContainerStyle={styles.scroll}
+      contentContainerStyle={[
+        styles.scroll,
+        contentTop !== undefined && { paddingTop: contentTop - appSpacing.xl },
+      ]}
       testID="diet-meal-time-sheet"
     >
       <View

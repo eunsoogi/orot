@@ -167,7 +167,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
             "-OROT_TEST_DUO_RAIL_MOUNT_OBSERVATION", "YES",
         ]
         app.launch()
-        UITestConditions.value(UITestConditions.element(app, "encounter-probe-ready"), equals: "ready")
+        FixtureSetupUITestConditions.waitForReview(app)
         RecordingFixtureUITestConditions.setReviewTools(app, open: false)
         let row = app.buttons.matching(identifier: "recording-details-\(fixture):ui-review").firstMatch
         FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll")
@@ -190,7 +190,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         let cleanup = UITestConditions.element(app, "encounter-probe-cleanup")
         let setup = UITestConditions.element(app, "encounter-probe-ready")
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            setup.exists && ["ready", "failed"].contains(UITestConditions.text(setup))
+            setup.exists && (UITestConditions.text(setup) == "ready" || UITestConditions.text(setup).hasPrefix("failed"))
                 && cleanup.exists && cleanup.isEnabled && cleanup.isHittable
         }, object: nil)
         guard XCTWaiter.wait(for: [ready], timeout: 8) == .completed else {

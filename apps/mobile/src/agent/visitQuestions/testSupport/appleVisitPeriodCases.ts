@@ -164,3 +164,16 @@ export const appleVisitPeriodCases = [
   ],
   ['null optional period', true, { period: null }, undefined],
 ] as const;
+
+/** Refused reads whose period or topics are clear enough to ask for once more. */
+export const correctedVisitPeriodCases: ReadonlySet<string> = new Set([
+  'Apple minute without an offset still rejected',
+  'Apple date-only explicit field still rejected',
+  'Apple native numeric placeholder never dispatches',
+  'non-Apple minute transport variant remains invalid',
+  'non-Apple basic offset',
+  'flat field beside tag',
+  'invalid time zone',
+  'unoffered dose paging',
+  'unknown top-level field',
+]);

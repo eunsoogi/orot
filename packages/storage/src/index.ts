@@ -7,6 +7,8 @@ export type { AutomaticVisitSnapshot } from './automaticRecapBinding';
 export { STORAGE_TABLES, isRecordKind, parseRecord } from './contracts';
 export { bindRecordingToVisit, readRecapBinding, unbindRecordingFromVisit } from './recapBinding';
 export { loadCurrentRecapInput } from './recapInput';
+export { listAbsentSourceIds, listUnusableSourceIds } from './recordSourcePresence';
+export { visitRecordOutlivedSource } from './visitAnswerSourceDeletion';
 export { cacheRecapResult, markRecapSaved, readCurrentRecapResult } from './recapResults';
 export type { RecordKind, RecordMap, SyncCheckpoint } from './contracts';
 export { CURRENT_SCHEMA_VERSION, runMigrations } from './migrations';
@@ -21,12 +23,18 @@ export { initializeOpenedEncryptedStorage, openEncryptedStorage } from './open';
 export { prepareOpenedEncryptedDatabase } from './prepareOpenedEncryptedDatabase';
 export type { OpenEncryptedStorageOptions } from './open';
 export {
-  findExactRecordingTime,
   listRecentSourcePage,
   readMedicalDocumentCatalogPage,
   readMedicalDocumentCatalogSource,
 } from './recentSourcePage';
 export type { RecentSourceCursor, RecentSourceRow } from './recentSourcePage';
+export {
+  CALENDAR_IMPORT_OFF_CHECKPOINT,
+  keptLocalCheckpoints,
+  keptLocalTables,
+  LOCAL_DATA_CLEAR_CHECKPOINT,
+  restartedLocalTables,
+} from './localDataSweep';
 export { createRecordRepository } from './repository';
 export {
   decodeStoredRecord,
@@ -73,7 +81,7 @@ export type { StaleTranscriptArtifact, TranscriptEvidenceRepository } from './tr
 export { createAppointmentRepository } from './appointments';
 export type { Appointment } from '@orot/domain';
 export { createLangGraphCheckpointStorage } from './checkpointStorage';
-export { requireLiveCheckpointSource } from './sourceLinkedCheckpoints';
+export { installCheckpointSchema, requireLiveCheckpointSource } from './sourceLinkedCheckpoints';
 export type {
   CheckpointBundle,
   LangGraphCheckpointStorage,

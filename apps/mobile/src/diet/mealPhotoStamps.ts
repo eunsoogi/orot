@@ -54,16 +54,41 @@ export function mealPhotoStampKey(
   return mealPhotoStampRequest(photo, meal)?.key;
 }
 
-export function stampMealPhotos(
+/** Photos drawn per native call. The photo queue is shared, so a large meal must let the
+ * screens read their files between calls. */
+const STAMP_BATCH = 5;
+
+export async function stampMealPhotos(
   native: MealPhotoNative,
   photos: readonly Photo[],
   meal: MealTime,
 ): Promise<Record<string, MealPhotoStampResult>> {
-  const requests = photos.flatMap(photo => {
-    const request = mealPhotoStampRequest(photo, meal);
-    return request ? [request] : [];
-  });
-  return requests.length
-    ? native.ensureStampedPhotos(requests)
-    : Promise.resolve({});
+  return ensureStampedInBatches(
+    native,
+    photos.flatMap(photo => {
+      const request = mealPhotoStampRequest(photo, meal);
+      return request ? [request] : [];
+    }),
+  );
+}
+
+/** Stops between two calls when `current` turns false and returns what is drawn so far. */
+export async function ensureStampedInBatches(
+  native: MealPhotoNative,
+  requests: readonly MealPhotoStampRequest[],
+  current: () => boolean = () => true,
+): Promise<Record<string, MealPhotoStampResult>> {
+  const results: Record<string, MealPhotoStampResult> = {};
+  for (
+    let start = 0;
+    start < requests.length && current();
+    start += STAMP_BATCH
+  )
+    Object.assign(
+      results,
+      await native.ensureStampedPhotos(
+        requests.slice(start, start + STAMP_BATCH),
+      ),
+    );
+  return results;
 }

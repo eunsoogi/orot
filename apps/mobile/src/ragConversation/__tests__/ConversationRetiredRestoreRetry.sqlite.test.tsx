@@ -32,7 +32,10 @@ test.each([true, false])(
       },
       cancel: jest.fn(),
     });
-    const option = { ...createAppleSelectionOption('available'), provider };
+    const option = {
+      ...createAppleSelectionOption('available', 4096),
+      provider,
+    };
     const model = { providerId: provider.id, modelId: option.modelId };
     const signal = new AbortController().signal;
     const initial = await fixture.storage.continuousSession(

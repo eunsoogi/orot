@@ -35,6 +35,8 @@ import { selectedNextWorkoutMassMetric } from '../../healthEvidence/healthContex
 import { createSelectedPatternNextWorkoutMassReader } from './selectedPatternNextWorkoutMassReader';
 import { selectedSleepWeekPartMetric } from '../../healthEvidence/healthContext/healthPatternSleepWeekParts';
 import { createSelectedPatternSleepWeekPartsReader } from './selectedPatternSleepWeekPartsReader';
+import { selectedMealSleepMetric } from '../../healthEvidence/healthContext/healthPatternMealNight';
+import { createSelectedPatternSleepMealReader } from './selectedPatternSleepMealReader';
 import { selectedStepsMassAlignment } from '../../healthEvidence/healthContext/healthPatternStepsMassCohort';
 import { createSelectedPatternStepMassReader } from './selectedPatternStepMassReader';
 import { weekdayQuantityMetric } from '../../healthEvidence/healthContext/healthPatternWeekdayQuantity';
@@ -51,6 +53,7 @@ const families = [
   ],
   [weekdayQuantityMetric, createSelectedPatternWeekdayQuantityReader],
   [selectedSleepWeekPartMetric, createSelectedPatternSleepWeekPartsReader],
+  [selectedMealSleepMetric, createSelectedPatternSleepMealReader],
   [selectedStepsMassAlignment, createSelectedPatternStepMassReader],
   [selectedNextWorkoutMassMetric, createSelectedPatternNextWorkoutMassReader],
   [

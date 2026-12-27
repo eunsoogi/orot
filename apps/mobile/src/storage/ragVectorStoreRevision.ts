@@ -2,7 +2,7 @@ import { optionalConsentFingerprintModule } from '../agent/execution/consentFing
 import type { EvidenceChunk, LocalEmbeddingModelIdentity } from '@orot/rag';
 import type { SqlExecutor } from '@orot/storage';
 
-const TABLE = 'rag_vector_document_revisions';
+export const VECTOR_REVISIONS_TABLE = 'rag_vector_document_revisions';
 
 /** Only a SHA-256 digest is persisted; removed health text cannot linger in this side table. */
 export async function vectorDocumentFingerprint(
@@ -37,7 +37,7 @@ export async function prepareVectorRevisions(
   executor: SqlExecutor,
 ): Promise<void> {
   await executor.execute(
-    `CREATE TABLE IF NOT EXISTS ${TABLE} (chunk_id TEXT NOT NULL, model_id TEXT NOT NULL, model_revision TEXT NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY (chunk_id, model_id, model_revision))`,
+    `CREATE TABLE IF NOT EXISTS ${VECTOR_REVISIONS_TABLE} (chunk_id TEXT NOT NULL, model_id TEXT NOT NULL, model_revision TEXT NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY (chunk_id, model_id, model_revision))`,
   );
 }
 
@@ -49,7 +49,7 @@ export async function saveVectorRevision(
 ): Promise<void> {
   // The caller writes this in the vector transaction so failures cannot bless an older vector.
   await executor.execute(
-    `INSERT INTO ${TABLE} (chunk_id, model_id, model_revision, fingerprint) VALUES (?, ?, ?, ?) ON CONFLICT(chunk_id, model_id, model_revision) DO UPDATE SET fingerprint = excluded.fingerprint`,
+    `INSERT INTO ${VECTOR_REVISIONS_TABLE} (chunk_id, model_id, model_revision, fingerprint) VALUES (?, ?, ?, ?) ON CONFLICT(chunk_id, model_id, model_revision) DO UPDATE SET fingerprint = excluded.fingerprint`,
     [chunkId, model.id, model.revision, fingerprint],
   );
 }
@@ -63,7 +63,7 @@ export async function readVectorRevisions(
   for (let offset = 0; offset < chunkIds.length; offset += 100) {
     const ids = chunkIds.slice(offset, offset + 100);
     const result = await executor.execute(
-      `SELECT chunk_id, fingerprint FROM ${TABLE} WHERE model_id = ? AND model_revision = ? AND chunk_id IN (${ids.map(() => '?').join(', ')})`,
+      `SELECT chunk_id, fingerprint FROM ${VECTOR_REVISIONS_TABLE} WHERE model_id = ? AND model_revision = ? AND chunk_id IN (${ids.map(() => '?').join(', ')})`,
       [model.id, model.revision, ...ids],
     );
     for (const row of result.rows) {

@@ -3,7 +3,7 @@ import {
   createLiveToolManifest,
 } from '@orot/agent-runtime';
 import { healthContextToolDefinition } from '../conversationTools/healthContextToolDefinition';
-import { parseHealthContextToolInput } from '../conversationTools/healthContextTool';
+import { parseHealthContextToolInput } from '../conversationTools/healthContextToolInput';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
 import {
   createStockLiveToolCatalog,

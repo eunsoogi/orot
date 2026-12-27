@@ -7,6 +7,7 @@ import {
 import type { AssistantAppearance } from './appearance';
 import { AppearanceLoadError } from './appearanceLoadDiagnostics';
 import type { AppearanceLoadStage } from './appearanceLoadDiagnostics';
+import { setupAssistantAppearance } from './appearanceSchema';
 
 /** Tag a rejection with the load step it came from without changing which
  * calls fail; the provider decides recovery and diagnostics from the step. */
@@ -22,19 +23,15 @@ async function step<T>(stage: AppearanceLoadStage, work: () => Promise<T>) {
 export function createAppearanceStore(open: () => Promise<SqlDatabase>) {
   const prepare = async () => {
     const database = await step('storage-open', open);
-    await step('settings-table', () =>
-      database.execute(
-        'CREATE TABLE IF NOT EXISTS assistant_appearance (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), value TEXT NOT NULL)',
-      ),
-    );
+    await step('settings-table', () => setupAssistantAppearance(database));
     return database;
   };
   return {
     async load(
       onConfigured?: (owner: SqlDatabase) => void,
     ): Promise<AssistantAppearance | null> {
-      // A read never writes: a launch that has not saved a choice yet has no
-      // table, which is the same as no saved choice. Only save creates it.
+      // A read never writes. Startup installs the table; a database opened
+      // without it reads the same as one with no saved choice.
       const database = await step('storage-open', open);
       const table = await step('settings-table', () =>
         database.execute(

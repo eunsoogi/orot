@@ -16,7 +16,7 @@ import {
   openGeneratedReportReader,
 } from '../readers';
 
-test('saved Visit Questions use the shared read-only question card until their source is deleted', async () => {
+test('saved Visit Questions use the shared read-only question card after their source is deleted', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   const phase = AppState.currentState;
   AppState.currentState = 'active';
@@ -105,10 +105,9 @@ test('saved Visit Questions use the shared read-only question card until their s
         );
         notifyLocalSourceDeleted();
       });
-      expect(
-        await screen.findByText('현재 열 수 없는 자료예요.'),
-      ).toBeVisible();
-      expect(screen.queryByTestId('next-visit-question-0')).toBeNull();
+      expect(await screen.findByText('이전 대화를 확인할까요?')).toBeVisible();
+      expect(screen.getByTestId('next-visit-question-0')).toBeVisible();
+      expect(screen.queryByText('현재 열 수 없는 자료예요.')).toBeNull();
       expect(openCitation).not.toHaveBeenCalled();
     } finally {
       await view.unmount();

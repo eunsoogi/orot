@@ -30,7 +30,7 @@ export function rejectNativeToolSelection<T>(
   response: LanguageModelResponse,
   tool: { readonly id: string; readonly sourceKind?: EvidenceSourceKind } | undefined,
   requiredKind: EvidenceSourceKind | undefined,
-  hasParsedInput: boolean,
+  { ambiguous, parsed }: { readonly ambiguous: boolean; readonly parsed: boolean },
 ) {
   try {
     if (context.options.onNativeToolDenial)
@@ -38,7 +38,7 @@ export function rejectNativeToolSelection<T>(
         context,
         !context.options.provider.capabilities.toolCalling || response.finishReason !== 'tool_calls'
           ? 'reply_shape'
-          : response.toolCalls.length !== 1
+          : ambiguous
             ? 'ambiguous_calls'
             : !response.toolCalls[0]?.id
               ? 'missing_identity'
@@ -46,7 +46,7 @@ export function rejectNativeToolSelection<T>(
                 ? 'not_available'
                 : requiredKind !== undefined && tool.sourceKind !== requiredKind
                   ? 'source_denied'
-                  : !hasParsedInput
+                  : !parsed
                     ? 'arguments_rejected'
                     : 'source_denied',
       );

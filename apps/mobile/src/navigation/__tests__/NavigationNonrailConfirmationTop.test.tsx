@@ -5,6 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { ConfirmActionSheetSurface } from '../../layout/ConfirmActionSheetSurface';
 
 jest.mock('../NavigationGlassSurface', () => ({
@@ -52,7 +53,11 @@ test('nonrail confirmation actions float outside the unchanged full-height body 
   const body = screen.getByTestId('portrait-sheet-body');
   expect(overlay).toHaveStyle({ position: 'absolute' });
   expect(overlay).toHaveProp('pointerEvents', 'box-none');
-  expect(body).toHaveStyle({ flex: 1, paddingTop: 44, overflow: 'hidden' });
+  expect(overlay).toHaveStyle({ right: 20 });
+  // Nothing above the body: it keeps the whole height under the buttons.
+  expect(body).toHaveStyle({ flex: 1 });
+  expect(StyleSheet.flatten(body.props.style)).not.toHaveProperty('paddingTop');
+  expect(StyleSheet.flatten(body.props.style)).not.toHaveProperty('overflow');
   expect(within(body).queryByTestId('portrait-close')).toBeNull();
   const lane = within(overlay);
   const closeAction = lane.getByTestId('portrait-close');

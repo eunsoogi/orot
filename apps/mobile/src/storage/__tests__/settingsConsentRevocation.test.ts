@@ -1,3 +1,4 @@
+import { mealMenuAutoAnalysisStore } from '../../diet/mealMenuAutoAnalysisSetting';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   createSettingsConsentStorage,
@@ -81,7 +82,11 @@ async function fixture() {
   const legacyClear = jest
     .spyOn(inferenceConsentReceipts, 'clear')
     .mockResolvedValue();
+  const analysisSwitch = jest
+    .spyOn(mealMenuAutoAnalysisStore, 'write')
+    .mockResolvedValue();
   return {
+    analysisSwitch,
     connection,
     grants,
     create,
@@ -117,6 +122,11 @@ test('SQL cleanup failure cannot resurrect grants after a recreated authority ow
     for (const slot of settingsConsentSlots)
       expect(await f.grants.read(slot)).toBeNull();
     expect(f.legacyClear).toHaveBeenCalledTimes(1);
+    // The registration analysis is off before its receipts are gone.
+    expect(f.analysisSwitch.mock.calls).toEqual([[false]]);
+    expect(f.analysisSwitch.mock.invocationCallOrder[0]).toBeLessThan(
+      f.legacyClear.mock.invocationCallOrder[0]!,
+    );
   } finally {
     f.connection.close();
   }

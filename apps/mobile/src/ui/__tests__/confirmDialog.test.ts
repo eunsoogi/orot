@@ -1,5 +1,5 @@
 import { Alert } from 'react-native';
-import { confirmDialog } from '../confirmDialog';
+import { confirmDialog, presentConfirmation } from '../confirmDialog';
 
 const dialog = {
   title: 'Title',
@@ -78,4 +78,27 @@ test('a native presentation error is not treated as explicit cancellation', asyn
     nativeError,
   );
   expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+});
+
+describe('presentConfirmation', () => {
+  const cancel = { text: 'Cancel', style: 'cancel' } as const;
+
+  test('hands the exact buttons to the native alert and acts inside the press', () => {
+    const order: string[] = [];
+    const confirm = { text: 'Delete', onPress: () => order.push('confirmed') };
+    presentConfirmation('Title', undefined, [cancel, confirm]);
+    // A direct call without options has three arguments, so the helper must too.
+    expect(alert.mock.calls).toEqual([['Title', undefined, [cancel, confirm]]]);
+    expect(alert.mock.calls[0]).toHaveLength(3);
+    alert.mock.calls[0]![2]![1]!.onPress!();
+    order.push('after press');
+    expect(order).toEqual(['confirmed', 'after press']);
+  });
+
+  test('leaves dismissal to the caller', () => {
+    const options = { cancelable: true, onDismiss: jest.fn() };
+    presentConfirmation('Title', 'Message', [cancel, { text: 'OK' }], options);
+    expect(alert.mock.calls[0]![3]).toBe(options);
+    expect(options.onDismiss).not.toHaveBeenCalled();
+  });
 });

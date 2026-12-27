@@ -39,7 +39,7 @@ function object(value: unknown): value is JsonObject {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-function rule(raw: unknown, flat: unknown): Rule {
+export function healthArgumentRejectionRule(raw: unknown, flat: unknown): Rule {
   if (!object(raw)) return 'object_shape';
   if (
     ['days', 'window', 'period'].filter(key => Object.hasOwn(raw, key)).length >
@@ -89,7 +89,7 @@ export function healthArgumentCorrection(
   flat: unknown,
   tool: Pick<EvidenceSearchTool, 'parseInput'>,
 ) {
-  const reason = rule(raw, flat);
+  const reason = healthArgumentRejectionRule(raw, flat);
   reportReadRejection(reason);
   // Only presentation detail may change. Let the offered reader resolve its
   // own defaults, including measurement-only heart rate and medication history.

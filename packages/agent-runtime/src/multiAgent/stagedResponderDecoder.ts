@@ -15,7 +15,7 @@ export function stagedResponderDecoderArgs<TResult>(
   return [
     consulted ??
       stagedFinalEvidenceDecoder(context, input, correctionCap) ??
-      embeddedResultCitationDecoder(context.options.task),
+      embeddedResultCitationDecoder(context.options.task, input),
     consulted ? 'consulted_shape' : undefined,
   ] as const;
 }

@@ -5,7 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ConfirmActionSheetSurface } from '../ConfirmActionSheetSurface';
 import {
   geometryID,
@@ -32,23 +32,26 @@ async function showCenteredWheel() {
   const body = screen.getByTestId('centered-sheet-body');
   const content = screen.getByTestId('centered-sheet-centered-content');
   const top = () => screen.queryByTestId('centered-actions-top-lane');
+  const clearance = () =>
+    StyleSheet.flatten(content.parent!.props.style).paddingTop;
   const layout = (node: typeof body, width: number, height: number) =>
     fireEvent(node, 'layout', {
       nativeEvent: { layout: { x: 0, y: 0, width, height } },
     });
-  return { body, content, top, layout, close, save };
+  return { body, clearance, content, top, layout, close, save };
 }
 
-test('a centered modal lets its existing empty band host the targets without adding top space', async () => {
-  const { body, content, top, layout, close, save } = await showCenteredWheel();
+test('a centered modal keeps its content centred beside the buttons and moves it only when they would cover it', async () => {
+  const { body, clearance, content, top, layout, close, save } =
+    await showCenteredWheel();
   const overlay = top()!;
   const wheel = within(content).getByTestId('centered-wheel');
-  expect(body).toHaveStyle({ paddingTop: 44, overflow: 'hidden' });
-  await layout(body, 400, 312);
+  expect(clearance()).toBe(75);
+  await layout(body, 400, 366);
   // No guessed clearance while the intrinsic content has not yet laid out.
-  expect(body).toHaveStyle({ paddingTop: 44, overflow: 'hidden' });
+  expect(clearance()).toBe(75);
   await layout(content, 400, 216);
-  expect(body).not.toHaveStyle({ paddingTop: 44 });
+  expect(clearance()).toBeUndefined();
   expect(top()).toBe(overlay);
   expect(overlay).toHaveStyle({ position: 'absolute' });
   expect(overlay).toHaveProp('pointerEvents', 'box-none');
@@ -61,21 +64,21 @@ test('a centered modal lets its existing empty band host the targets without add
 
   // A keyboard/reflow can make the same window too short; old measurements
   // from a different content width do not prove the new placement either.
-  await layout(body, 400, 311);
-  expect(body).toHaveStyle({ paddingTop: 44 });
+  await layout(body, 400, 365);
+  expect(clearance()).toBe(75);
   await layout(body, 420, 400);
-  expect(body).toHaveStyle({ paddingTop: 44 });
+  expect(clearance()).toBe(75);
   await layout(content, 420, 216);
-  expect(body).not.toHaveStyle({ paddingTop: 44 });
+  expect(clearance()).toBeUndefined();
   await layout(content, 420, 0);
-  expect(body).toHaveStyle({ paddingTop: 44 });
+  expect(clearance()).toBe(75);
   expect(top()).toBe(overlay);
 });
 
 test.each(['left', 'right'] as const)(
   'a spacious centered body still keeps the actions on the measured %s rail',
   async side => {
-    const { body, content, top, layout } = await showCenteredWheel();
+    const { body, clearance, content, top, layout } = await showCenteredWheel();
     await layout(body, 400, 550);
     await layout(content, 400, 216);
     expect(top()).toBeVisible();
@@ -90,6 +93,6 @@ test.each(['left', 'right'] as const)(
       side,
     );
     expect(screen.getAllByTestId('centered-close')).toHaveLength(1);
-    expect(body).not.toHaveStyle({ paddingTop: 44 });
+    expect(clearance()).toBeUndefined();
   },
 );

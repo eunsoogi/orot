@@ -27,10 +27,13 @@ import {
   type RefreshSelection,
 } from './refreshOwnedGeneratedReport';
 import {
-  openSavedReportCitation,
   useSavedReportPublicCitation,
   type SavedReportSourceTrip,
 } from './useSavedReportPublicCitation';
+import {
+  createSavedReportCitationPresentation,
+  isPublishedDailySource,
+} from './savedReportCitationPresentation';
 export function GeneratedReportDetailDestination({
   row,
   active,
@@ -209,9 +212,6 @@ export function GeneratedReportDetailDestination({
   return (
     <GeneratedReportDetailPresentation
       row={row}
-      state={
-        selectedOwner.current?.() === false ? { status: 'unavailable' } : state
-      }
       visible={visible}
       onRetry={() => {
         if (
@@ -226,25 +226,22 @@ export function GeneratedReportDetailDestination({
       sourceOpenFailed={Boolean(
         owner && externalCitation.failedOwner === owner.signal,
       )}
-      onOpenCitation={
-        openReportSource &&
-        ((selection, citation) => {
-          if (!owner || state.status !== 'ready') return;
-          openSavedReportCitation({
-            row,
-            detail: state.detail,
-            selection,
-            citation,
-            owner,
-            reportOwner: selectedOwner.current,
-            isCurrent: () => isCurrent() && canActForCurrentRender(),
-            sourceTrip,
-            scroll,
-            openReportSource,
-            externalCitation,
-          });
-        })
-      }
+      {...createSavedReportCitationPresentation({
+        row,
+        state,
+        owner,
+        reportOwner: selectedOwner.current,
+        isCurrent: () => isCurrent() && canActForCurrentRender(),
+        sourceTrip,
+        scroll,
+        openReportSource,
+        externalCitation,
+        dailyCurrent: () =>
+          isCurrent() &&
+          canActForCurrentRender() &&
+          isPublishedDailySource(state, dataOwner.current, generation.current),
+        retire: invalidate,
+      })}
     />
   );
 }

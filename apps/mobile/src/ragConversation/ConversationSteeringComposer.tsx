@@ -13,8 +13,6 @@ export function ConversationSteeringComposer({
   store,
   isEntryCurrent,
   renderTrailingAction,
-  attachmentBusy,
-  restart,
   ...props
 }: Omit<
   ComponentProps<typeof ConversationComposer>,
@@ -23,39 +21,10 @@ export function ConversationSteeringComposer({
   session: ConversationSession;
   store: ConversationSessions;
   isEntryCurrent?: () => boolean;
-  attachmentBusy?: boolean;
-  restart?: (
-    question: import('./conversationRequestStart').ExplicitQuestion,
-  ) => void;
   renderTrailingAction?: (
     photoOwned: boolean,
   ) => ComponentProps<typeof ConversationComposer>['trailingAction'];
 }) {
-  const question = session.messages.at(-1);
-  const retryAnswer =
-    restart &&
-    !attachmentBusy &&
-    session.errorSurface === 'lookupRetry' &&
-    session.error &&
-    props.preflightError === session.error &&
-    question?.role === 'user' &&
-    question.failed &&
-    question.lookupRetry &&
-    question.content
-      ? () => {
-          const current = store
-            .getSnapshot()
-            .sessions.find(row => row.id === session.id);
-          if (
-            current?.errorSurface === 'lookupRetry' &&
-            current.messages.at(-1) === question &&
-            !props.disabled &&
-            !store.directPhotoDrafts.read(session.id) &&
-            store.photoDrafts.get(session.id).status === 'empty'
-          )
-            return restart({ failedQuestion: question });
-        }
-      : undefined;
   return (
     <ConversationDirectPhotoComposer
       key={session.id}
@@ -65,7 +34,6 @@ export function ConversationSteeringComposer({
       renderTrailingAction={renderTrailingAction}
       composer={{
         ...props,
-        retryAnswer,
         isNoticeCurrent: isEntryCurrent,
         value: session.draft,
         busy: session.busy || Boolean(session.preparingSend),

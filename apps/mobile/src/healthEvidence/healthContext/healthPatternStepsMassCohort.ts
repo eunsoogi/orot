@@ -4,7 +4,6 @@ import {
   healthPatternPlanById,
   type HealthPatternPlan,
 } from './healthPatternCatalog';
-import { maximumSelectedStepPackets } from './healthPatternStepAggregate';
 import { measuredAvailability } from './healthPatternSummaryCohort';
 import type { HealthContextDay, HealthQuantitySeries } from './types';
 
@@ -73,6 +72,7 @@ export function nextDayPatternMassPoints(
 
 export function nextDayStepsMassAvailability(
   report: Aggregates,
+  memberLimit: number,
   canSelect?: (plan: HealthPatternPlan) => boolean,
 ) {
   const plan = healthPatternPlanById(
@@ -92,10 +92,7 @@ export function nextDayStepsMassAvailability(
     );
     return step ? [step] : [];
   });
-  if (
-    matched.reduce((sum, row) => sum + row.packetCount, 0) >
-    maximumSelectedStepPackets
-  )
+  if (matched.reduce((sum, row) => sum + row.packetCount, 0) > memberLimit)
     return [];
   return measuredAvailability(
     'steps',

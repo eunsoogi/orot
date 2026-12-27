@@ -2,17 +2,12 @@ import {
   healthPatternPlanFor,
   type HealthPatternPlan,
 } from './healthPatternCatalog';
-import {
-  maximumSelectedSleepMembers,
-  type PatternSleepEpisode,
-} from './healthPatternSleepAggregate';
-import {
-  maximumSelectedStepPackets,
-  type readHealthPatternStepMembership,
-} from './healthPatternStepAggregate';
+import type { PatternSleepEpisode } from './healthPatternSleepAggregate';
+import type { readHealthPatternStepMembership } from './healthPatternStepAggregate';
 import { measuredAvailability } from './healthPatternSummaryCohort';
 
-const sleep = [
+/** Every sleep measure a comparison can use, with its episode field. */
+export const patternSleepFields = [
   ['asleep-duration', 'asleepSeconds', 'lower_vs_upper_observed'],
   ['bedtime-clock', 'bedtime', 'earlier_vs_later_observed'],
   ['wake-clock', 'wake', 'earlier_vs_later_observed'],
@@ -39,7 +34,7 @@ export function selectedSleepStepsMetric(plan: HealthPatternPlan) {
     ) !== plan
   )
     return;
-  return sleep.find(row => row[0] === plan.exposure)?.[0];
+  return patternSleepFields.find(row => row[0] === plan.exposure)?.[0];
 }
 
 export function selectedStepsSleepMetric(plan: HealthPatternPlan) {
@@ -57,11 +52,10 @@ export function selectedStepsSleepMetric(plan: HealthPatternPlan) {
   return beforeBedMetrics.find(metric => metric === plan.outcome);
 }
 
-function bounded(pairs: readonly Pair[]) {
+function bounded(pairs: readonly Pair[], memberLimit: number) {
   return pairs.reduce((total, pair) => total + pair.episode.memberCount, 0) <=
-    maximumSelectedSleepMembers &&
-    pairs.reduce((total, pair) => total + pair.packets, 0) <=
-      maximumSelectedStepPackets
+    memberLimit &&
+    pairs.reduce((total, pair) => total + pair.packets, 0) <= memberLimit
     ? pairs
     : [];
 }
@@ -71,6 +65,7 @@ function bounded(pairs: readonly Pair[]) {
 export function pairedBeforeBedStepDays(
   episodes: readonly PatternSleepEpisode[],
   steps: Steps,
+  memberLimit: number,
 ) {
   return bounded(
     episodes.flatMap(episode => {
@@ -79,12 +74,13 @@ export function pairedBeforeBedStepDays(
         ? [{ episode, packets: day.packetCount }]
         : [];
     }),
+    memberLimit,
   );
 }
 
-function measuredSleepValue(
+export function measuredSleepValue(
   episode: PatternSleepEpisode,
-  field: (typeof sleep)[number][1],
+  field: (typeof patternSleepFields)[number][1],
 ) {
   return field === 'deepSeconds' || field === 'remSeconds'
     ? episode.stageSeconds?.[field] || undefined
@@ -96,9 +92,10 @@ function measuredSleepValue(
 export function pairedSleepStepDays(
   episodes: readonly PatternSleepEpisode[],
   steps: Steps,
-  metric: (typeof sleep)[number][0],
+  metric: (typeof patternSleepFields)[number][0],
+  memberLimit: number,
 ) {
-  const field = sleep.find(([name]) => metric === name)?.[1];
+  const field = patternSleepFields.find(([name]) => metric === name)?.[1];
   if (!field) return [];
   const pairs = episodes.flatMap(episode => {
     const day = steps.get(episode.wakeDate);
@@ -108,19 +105,21 @@ export function pairedSleepStepDays(
       : [];
   });
   return pairs.reduce((total, pair) => total + pair.episode.memberCount, 0) <=
-    maximumSelectedSleepMembers &&
-    pairs.reduce((total, pair) => total + pair.packets, 0) <=
-      maximumSelectedStepPackets
+    memberLimit &&
+    pairs.reduce((total, pair) => total + pair.packets, 0) <= memberLimit
     ? pairs
     : [];
 }
 
 /** One Steps citation represents the complete ordered packet set for that day. */
-export function sleepStepsAvailability(summary: {
-  readonly sleepEpisodes: readonly PatternSleepEpisode[];
-  readonly stepMembership: Steps;
-}) {
-  const following = sleep.flatMap(([metric, , group]) =>
+export function sleepStepsAvailability(
+  summary: {
+    readonly sleepEpisodes: readonly PatternSleepEpisode[];
+    readonly stepMembership: Steps;
+  },
+  memberLimit: number,
+) {
+  const following = patternSleepFields.flatMap(([metric, , group]) =>
     measuredAvailability(
       metric,
       'steps',
@@ -128,6 +127,7 @@ export function sleepStepsAvailability(summary: {
         summary.sleepEpisodes,
         summary.stepMembership,
         metric,
+        memberLimit,
       ).map(({ episode, exposure }) => ({
         exposure,
         selectedReferenceCount: episode.memberCount + 1,
@@ -139,6 +139,7 @@ export function sleepStepsAvailability(summary: {
   const beforeBed = pairedBeforeBedStepDays(
     summary.sleepEpisodes,
     summary.stepMembership,
+    memberLimit,
   );
   return [
     ...following,

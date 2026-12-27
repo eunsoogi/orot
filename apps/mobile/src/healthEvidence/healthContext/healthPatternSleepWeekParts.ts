@@ -3,13 +3,11 @@ import {
   type HealthPatternPlan,
 } from './healthPatternCatalog';
 import {
+  MAX_INDIVIDUAL_HEALTH_PATTERN_REFERENCES,
   MAX_SELECTED_HEALTH_PATTERN_REFERENCES,
   type HealthPatternAvailability,
 } from './healthPatternEligibility';
-import {
-  maximumSelectedSleepMembers,
-  type PatternSleepEpisode,
-} from './healthPatternSleepAggregate';
+import type { PatternSleepEpisode } from './healthPatternSleepAggregate';
 import {
   splitObservedWeekParts,
   weekdayWeekendAvailability,
@@ -24,23 +22,23 @@ export function selectedSleepWeekPartMetric(plan: HealthPatternPlan) {
   return metrics.find(candidate => candidate === metric);
 }
 
-// Match the existing bounded multi-record source-view size. This is not an
-// increase in the total budget or in raw-member reading limits.
-const maximumMembersPerGroupedSource = 32;
-
+/** `companions` counts the other references a comparison cites next to these
+ * episodes, so both fit the same budget. A night's own size is bounded when
+ * its episode is read, so it never decides whether the question is offered. */
 export function sleepWeekPartReferenceMode(
   episodes: readonly PatternSleepEpisode[],
+  memberLimit: number,
+  companions = 0,
 ) {
   const counts = episodes.map(episode => episode.memberCount);
   if (counts.some(count => !Number.isSafeInteger(count) || count <= 0)) return;
   const total = counts.reduce((sum, count) => sum + count, 0);
-  if (total <= MAX_SELECTED_HEALTH_PATTERN_REFERENCES) return 'individual';
+  if (total + companions <= MAX_INDIVIDUAL_HEALTH_PATTERN_REFERENCES)
+    return 'individual';
   if (
-    total > maximumSelectedSleepMembers ||
-    counts.length > MAX_SELECTED_HEALTH_PATTERN_REFERENCES
+    total <= memberLimit &&
+    counts.length + companions <= MAX_SELECTED_HEALTH_PATTERN_REFERENCES
   )
-    return;
-  if (counts.every(count => count <= maximumMembersPerGroupedSource))
     return 'episode';
 }
 
@@ -50,11 +48,12 @@ export function sleepWeekPartReferenceMode(
 export function sleepWeekPartAvailability(
   episodes: readonly PatternSleepEpisode[],
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
 ): HealthPatternAvailability[] {
   const membership = new Map(
     episodes.map(episode => [episode.bedtimeDate, episode.memberCount]),
   );
-  const mode = sleepWeekPartReferenceMode(episodes);
+  const mode = sleepWeekPartReferenceMode(episodes, memberLimit);
   if (!episodes.length || membership.size !== episodes.length || !mode)
     return [];
   // Use the same complete nights, reference budget and receipt reader for a

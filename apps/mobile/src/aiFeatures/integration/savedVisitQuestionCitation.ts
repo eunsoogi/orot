@@ -6,6 +6,7 @@ import { fingerprint } from './evidenceUtils';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { isCurrentTranscriptArtifactStale } from './transcriptInvalidations';
+import { openSavedSpanSource } from './openSavedRecordSource';
 import { savedSpanReference } from '../../agent/visitQuestions/savedSpanReference';
 import type { SavedQuestionReadFailureReason } from '../../nextVisitQuestions/savedQuestionRecovery';
 
@@ -197,9 +198,9 @@ async function readSavedCitation(input: SavedCitationInput) {
 }
 
 /** Registers a saved span link from its stored ID alone: showing the saved
- * question reads no span, source or transcript. Opening the link reads and
- * checks it then; reuse validates it in full, and an unusable link is only
- * reported for that link. */
+ * question reads no span, source or transcript. A tapped link opens the
+ * source as it is then; reuse validates it in full, and an unusable link is
+ * only reported for that link. */
 export function registerSavedSpanCitation(
   input: Omit<SavedCitationInput, 'sourceReader'> & {
     readonly sourceReader?: LocalHealthEvidenceRepository;
@@ -224,6 +225,11 @@ export function registerSavedSpanCitation(
           ? { status: 'changed' }
           : { status: 'missing' };
       }
+    },
+    async openSaved(signal) {
+      return saved && !signal.aborted
+        ? openSavedSpanSource(saved, signal)
+        : { status: 'unavailable' };
     },
     async validate(signal) {
       if (!saved) return false;

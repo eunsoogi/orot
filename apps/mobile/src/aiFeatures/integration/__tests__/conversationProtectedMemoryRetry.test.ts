@@ -6,8 +6,8 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 const providerId = 'chatgpt-plan:synthetic';
 const modelId = 'synthetic-chatgpt';
 
-test('protected memory retry does not invent a prior target, send it, or produce another assistant warning', async () => {
-  const failedRetry = '그 답변을 기억해 줘';
+test('a retried secret does not invent a prior target, reach the model, or produce another assistant warning', async () => {
+  const failedRetry = '저는 비밀번호를 적어 두었어요. 이 내용을 기억해 줘';
   const generate = jest.fn();
   const open = jest.fn();
   const confirm = jest.fn();

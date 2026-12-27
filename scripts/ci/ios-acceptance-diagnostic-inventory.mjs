@@ -8,8 +8,12 @@ export const compactLiveVoiceSpeechDiagnostic =
 
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
+  // Direct HealthKit selectors require an explicitly allocated empty medication catalog.
+  'OrotIntegrationTests/NativeMedicationQueryTests/testEmptyNativeMedicationDoseChangesPreserveCursor',
+  'OrotIntegrationTests/NativeMedicationQueryTests/testEmptyNativeMedicationSnapshotCompletes',
+  'OrotIntegrationTests/NativeMedicationQueryTests/testEmptyNativeMedicationScopeStillRejectsInvalidInnerAnchor',
   // Select the Debug HealthKit fixture explicitly on a clean owned Simulator.
-  'OrotUITests/HealthImportUITests/testOverviewWorkoutHeartRateRecoversOnForegroundAfterBusyBridge',
+  'OrotUITests/HealthImportUITests/testOverviewWorkoutBusyFailureSurvivesForegroundUntilExplicitRetry',
   // This fresh-install probe reads protected Apple pages without configuring a model.
   'OrotUITests/AppleProtectedTranscriptUITests/testFreshInstallReadsRevisedTranscriptThroughProtectedOwner',
   // Use a fresh native Apple protected owner and a finite synthetic model script.
@@ -18,7 +22,7 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/ConversationSentPhotoRestoreUITests/testSentPhotoRestoresInItsConversationRowAfterRelaunch',
   // Explicit Core run. Seed the generated red and blue photos on an owned, disposable Simulator.
   'OrotUITests/ConversationSentPhotoRestoreUITests/testPendingPhotoStaysInHistoryAcrossTabsAndForeground',
-  // The held Visit request must lose its actual short lease on an owned Core Simulator.
+  // The held Visit request releases its actual short lease in background on an owned Core Simulator.
   'OrotUITests/ConversationVisitRetryUITests/testInterruptedVisitShortcutRetriesSameAppointmentAfterForegroundReturn',
   // The native saved-transcript bridge needs an empty owned Simulator and a synthetic account.
   'OrotUITests/SelectedEncounterNativeUITests/testStockPanelDispatchesOnceAndRejectsStoppedOrRevokedPages',
@@ -76,6 +80,10 @@ export const duoAcceptanceDiagnosticTests = [
   'OrotUITests/EvidenceSourceDuoUITests/testOlderCitationFollowsTheReaderAcrossSourceReturns',
   // The expanded Live geometry diagnostic requires an unfolded Duo and an explicit test selection.
   'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInExpandedWindow',
+  // Delete keeps its place on the inner display; the host opens and rotates the Duo.
+  'OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnDuoAcrossRotation',
+  // Widget drags follow two columns on the inner display; the host opens and turns the Duo.
+  'OrotUITests/OverviewWidgetDragUITests/testWidgetDragsFollowColumnsOnOpenDuo',
   // The expanded Live transcript diagnostic uses large text and a synthetic call.
   'OrotUITests/LiveVoiceExpandedTranscriptUITests/testExpandedLiveStackWithLargeTextAndLongTranscript',
   'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitKeepsLongClinicAndScheduleReadable',

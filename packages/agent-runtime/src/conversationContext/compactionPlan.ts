@@ -144,12 +144,19 @@ export function knownTurnCount(read: Loaded) {
 /**
  * Honest fallback: the longest verbatim suffix that fits, and never fewer than
  * the latest four turns (the existing behavior). Older turns are reported as
- * omitted instead of silently dropped.
+ * omitted instead of silently dropped. Only when that minimum holds part of a
+ * long transcript may it shrink to fit, so a transcript cannot crowd the
+ * current message out of a small window.
  */
 export async function verbatimTailFallback(read: Loaded, fits: ConversationContextPorts['fits']) {
   const turns = read.status === 'current' ? read.tail : read.turns;
   let start = Math.max(0, turns.length - MIN_VERBATIM_TAIL_TURNS);
   while (start > 0 && (await fits({ turns: turns.slice(start - 1) }))) start--;
+  while (
+    turns.slice(start).some((turn) => turn.transcriptPart) &&
+    !(await fits({ turns: turns.slice(start) }))
+  )
+    start++;
   const kept = turns.slice(start);
   return {
     context: { turns: kept },

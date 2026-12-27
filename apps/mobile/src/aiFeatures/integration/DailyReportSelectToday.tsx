@@ -8,6 +8,7 @@ import { currentDailyReportContextRequest } from '../../healthEvidence/healthCon
 import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
+import { deviceTimeZone } from '../../i18n/civilTime';
 
 /** Commit the route-owned date before exposing generation, including after a restart. */
 export function DailyReportSelectToday({
@@ -29,7 +30,7 @@ export function DailyReportSelectToday({
   }, []);
   const select = async () => {
     if (pending.current) return;
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const zone = deviceTimeZone();
     const current = currentDailyReportContextRequest(
       new Date().toISOString(),
       zone,

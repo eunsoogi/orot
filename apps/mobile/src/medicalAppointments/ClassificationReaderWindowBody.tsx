@@ -5,9 +5,9 @@ import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import {
-  floatingModalActionTarget,
-  FloatingModalPageActions,
-} from '../layout/FloatingModalActionHeader';
+  FloatingTopActionHost,
+  useTopActionClearance,
+} from '../layout/FloatingTopActionHost';
 import {
   MeasuredModalCloseButton,
   useMeasuredModalClosePlacement,
@@ -48,6 +48,7 @@ export function ClassificationReaderWindowBody({
           lane.passive.laneWidth + appSpacing.lg,
       }
     : undefined;
+  const clearance = useTopActionClearance();
   const label = t('medicalAppointments.closeReader');
   const testID = 'classification-close-reader';
   return (
@@ -58,43 +59,49 @@ export function ClassificationReaderWindowBody({
       accessibilityViewIsModal
       onAccessibilityEscape={closing ? undefined : close}
     >
-      <SafeAreaView
-        style={[styles.fill, rail?.content ?? passiveContent]}
-        testID="classification-reader-safe-body"
-      >
-        <View
-          style={styles.stageOwner}
-          collapsable={false}
-          ref={owner.host}
-          onLayout={owner.onLayout}
-          testID="classification-reader-action-owner"
-        >
-          {lane.showCompact && !owner.fits ? (
-            <View
-              style={styles.protectedBand}
-              pointerEvents="none"
-              testID="classification-reader-protected-band"
-            />
-          ) : null}
-          {children}
-          {lane.showCompact ? (
-            <FloatingModalPageActions
-              actions={[
+      <FloatingTopActionHost
+        actions={
+          lane.showCompact
+            ? [
                 {
                   id: 'page:classification-close',
                   label,
                   accessibilityLabel: label,
+                  systemImageName: 'xmark',
                   testID,
                   disabled: closing,
                 },
+              ]
+            : []
+        }
+        onAction={lane.activateCompact}
+        testID="classification-reader-floating-close"
+      >
+        <SafeAreaView
+          style={[styles.fill, rail?.content ?? passiveContent]}
+          testID="classification-reader-safe-body"
+        >
+          <View
+            style={styles.stageOwner}
+            collapsable={false}
+            ref={owner.host}
+            onLayout={owner.onLayout}
+            testID="classification-reader-action-owner"
+          >
+            <View
+              // This stage has pages and does not scroll, so only when its circle
+              // or text would be under the button does it start below it.
+              style={[
+                styles.stageOwner,
+                lane.showCompact && !owner.fits && { paddingTop: clearance },
               ]}
-              onAction={lane.activateCompact}
-              insets={{ top: 0, left: 0, right: 0 }}
-              testID="classification-reader-floating-close"
-            />
-          ) : null}
-        </View>
-      </SafeAreaView>
+              testID="classification-reader-stage"
+            >
+              {children}
+            </View>
+          </View>
+        </SafeAreaView>
+      </FloatingTopActionHost>
       {rail && (
         <MeasuredModalCloseButton
           measurement={rail}
@@ -116,5 +123,4 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.background,
   },
   stageOwner: { flex: 1, minHeight: 0 },
-  protectedBand: { height: floatingModalActionTarget },
 });

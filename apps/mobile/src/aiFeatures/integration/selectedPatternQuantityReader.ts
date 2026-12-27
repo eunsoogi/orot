@@ -149,10 +149,10 @@ export function createSelectedPatternQuantityReader(
         record: day.selectedSingleRecord!,
       })),
     );
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       records,
-      input.signal,
+      input,
     );
     if (!evidence || !(await snapshot.reproveScope(input.signal)))
       return declined;

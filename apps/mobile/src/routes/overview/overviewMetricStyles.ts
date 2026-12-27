@@ -3,6 +3,7 @@ import { appColors } from '../../layout/appColors';
 import { appSpacing } from '../../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../../layout/appTypography';
 import { appRadii } from '../../layout/appRadii';
+import { readingValueStyles } from '../../layout/readingValueStyles';
 
 const overviewMetricCardGap = 6;
 const widgetSurface = {
@@ -226,12 +227,7 @@ export const overviewMetricStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  number: {
-    color: appColors.text,
-    fontSize: appFontSizes.display,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
+  number: readingValueStyles.number,
   detail: { color: appColors.secondary, fontSize: appFontSizes.caption },
   chart: { width: '100%' },
 });

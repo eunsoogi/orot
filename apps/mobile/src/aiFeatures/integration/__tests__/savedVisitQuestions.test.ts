@@ -88,7 +88,7 @@ test('shows a saved question whose cited span is missing; only the link reports 
   ).resolves.toMatchObject({ status: 'missing' });
 });
 
-test('rejects a transcript-derived question already invalidated before restore', async () => {
+test('only a read for new use rejects a question whose transcript was corrected', async () => {
   const stale = staleTranscriptArtifacts().filter(
     artifact => artifact.kind === 'visit_question',
   );
@@ -102,17 +102,22 @@ test('rejects a transcript-derived question already invalidated before restore',
     staleArtifacts: stale,
   });
 
+  const input = {
+    appointmentId: 'appointment-1',
+    records,
+    sourceReader,
+    registry: new LocalEvidenceReferenceRegistry(),
+  };
   await expect(
-    restoreSavedVisitQuestions({
-      appointmentId: 'appointment-1',
-      records,
-      sourceReader,
-      registry: new LocalEvidenceReferenceRegistry(),
-    }),
+    restoreSavedVisitQuestions({ ...input, currentEvidenceOnly: true }),
   ).rejects.toMatchObject({ reason: 'stale_artifact' });
+  // The saved text itself never changed, so the person still sees it.
+  await expect(restoreSavedVisitQuestions(input)).resolves.toMatchObject({
+    questions: [{ questionText: '질문 question-1' }],
+  });
 });
 
-test('rejects a saved question when its cited transcript span is stale', async () => {
+test('only a read for new use rejects a question whose cited span is stale', async () => {
   const stale = staleTranscriptArtifacts().filter(
     artifact => artifact.kind === 'evidence_span',
   );
@@ -126,14 +131,19 @@ test('rejects a saved question when its cited transcript span is stale', async (
     staleArtifacts: stale,
   });
 
+  const input = {
+    appointmentId: 'appointment-1',
+    records,
+    sourceReader,
+    registry: new LocalEvidenceReferenceRegistry(),
+  };
   await expect(
-    restoreSavedVisitQuestions({
-      appointmentId: 'appointment-1',
-      records,
-      sourceReader,
-      registry: new LocalEvidenceReferenceRegistry(),
-    }),
+    restoreSavedVisitQuestions({ ...input, currentEvidenceOnly: true }),
   ).rejects.toMatchObject({ reason: 'stale_artifact' });
+  // The saved text itself never changed, so the person still sees it.
+  await expect(restoreSavedVisitQuestions(input)).resolves.toMatchObject({
+    questions: [{ questionText: '질문 question-1' }],
+  });
 });
 
 test('restores a transcript-derived question while its citation is current', async () => {
@@ -197,6 +207,10 @@ test('invalidates restored citations after a transcript correction', async () =>
     registry.readSource(citation, new AbortController().signal),
   ).resolves.toMatchObject({ status: 'changed' });
   expect(sourceReader.querySource).not.toHaveBeenCalled();
+  // The person's own tap opens the source as it is now.
+  await expect(
+    registry.readSource(citation, new AbortController().signal, 'saved-source'),
+  ).resolves.toMatchObject({ status: 'available' });
 });
 
 test('shows an appointment-scoped error when a corrected transcript invalidates its question', async () => {
@@ -218,6 +232,7 @@ test('shows an appointment-scoped error when a corrected transcript invalidates 
       records,
       sourceReader,
       registry: new LocalEvidenceReferenceRegistry(),
+      currentEvidenceOnly: true,
     }),
   ).resolves.toMatchObject({
     status: 'error',

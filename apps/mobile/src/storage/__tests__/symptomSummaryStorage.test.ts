@@ -9,10 +9,6 @@ import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { SavedSymptomSummary } from '../../diseaseHypotheses/savedSummaries';
 import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { decodeSavedSymptomSummary } from '../symptomSummaryStorageCodec';
-import {
-  applySummaryCoverageNotes,
-  SUMMARY_SYMPTOM_COVERAGE_NOTE,
-} from '../../diseaseHypotheses/summaryCoverageNotes';
 
 const observation = HealthObservationSchema.parse({
   id: 'synthetic-summary-measurement',
@@ -79,31 +75,28 @@ test('restores up to eight summary sections and rejects an unbounded saved resul
   expect(decodeSavedSymptomSummary(JSON.stringify(withCount(9)))).toBeNull();
 });
 
-test('persists the verified supplied-record coverage note in existing uncertainty', async () => {
+test('keeps a saved record-coverage note in the existing uncertainty text', async () => {
   await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
       'health_observation',
       observation,
     );
     const base = saved('typed-coverage');
-    const enriched = applySummaryCoverageNotes(
-      base.analysis,
-      [SUMMARY_SYMPTOM_COVERAGE_NOTE],
-      [
-        {
-          ...reference,
-          content: `health_observation: ${JSON.stringify(observation)}`,
-        },
-      ],
-    );
-    if (enriched.status !== 'valid')
-      throw new Error('Expected supported coverage.');
+    const note =
+      '이번 요약에 제공된 기록에는 주관적인 증상 기록이 포함되지 않았어요.';
     const store = createSymptomSummaryStorage(connection.database);
-    await store.append({ ...base, analysis: enriched.value });
+    await store.append({
+      ...base,
+      analysis: {
+        ...base.analysis,
+        hypotheses: base.analysis.hypotheses.map(section => ({
+          ...section,
+          uncertainty: note,
+        })),
+      },
+    });
     const restored = await store.read(base.id);
-    expect(restored?.analysis.hypotheses[0]?.uncertainty).toContain(
-      '이번 요약에 제공된 기록',
-    );
+    expect(restored?.analysis.hypotheses[0]?.uncertainty).toBe(note);
     expect(restored?.analysis.hypotheses[0]?.supportingEvidence).toEqual([
       reference,
     ]);
@@ -143,7 +136,7 @@ test('persists distinct results across database reopen and pages metadata withou
   });
 });
 
-test('deletes generated health text with its cited row and rejects a deletion racing the save', async () => {
+test('keeps a saved result without its cited row and rejects a deletion racing the save', async () => {
   await withMigratedDatabase(async connection => {
     await connection.database.execute('PRAGMA foreign_keys = ON');
     const records = createRecordRepository(connection.database);
@@ -151,9 +144,13 @@ test('deletes generated health text with its cited row and rejects a deletion ra
     const store = createSymptomSummaryStorage(connection.database);
     await store.append(saved());
     await records.delete('health_observation', observation.id);
-    expect(await store.list()).toEqual([]);
+    const kept = saved();
     await expect(store.append(saved('new-after-delete'))).rejects.toThrow();
-    expect(await store.list()).toEqual([]);
+    expect((await store.list()).map(item => item.id)).toEqual([kept.id]);
+    expect(await store.readWithStatus(kept.id)).toEqual({
+      summary: kept,
+      sourceChanged: true,
+    });
   });
 });
 

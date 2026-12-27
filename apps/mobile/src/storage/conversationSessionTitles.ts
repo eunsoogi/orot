@@ -1,6 +1,7 @@
 import type { SqlExecutor } from '@orot/storage';
 import { suppressExplicitlyRemovedHistory } from './conversationHistoryDisplayAncestorFence';
 import { isDirectPhotoReplyText } from './conversationDirectPhotoReplies';
+import { unansweredConversationRequest } from './conversationRequestSchema';
 import { removedMaterialQuestionCurrent } from './removedMaterialQuestion';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { treatmentArtifactPredicate } from './treatmentSessionIdentity';
@@ -60,51 +61,68 @@ const sourcesKept = (
 ) => `NOT EXISTS (SELECT 1 FROM conversation_request_sources x
   JOIN conversation_request_removed_sources m ON m.id = x.source_id WHERE x.request_id = ${id})`;
 
+const named = (question: string) =>
+  `length(trim(coalesce(substr(${question}, 1, ${savedSessionTitleLength}), ''))) > 0`;
+/** An answer saved with its request, or before requests existed. */
+const requested = `EXISTS (SELECT 1 FROM conversation_requests r
+        LEFT JOIN conversation_completions c ON c.request_id = r.id
+        WHERE r.id = a.id AND r.session_id = a.session_id
+          AND r.session_version = l.version AND r.created_at = a.created_at
+          AND ((r.status = 'completed' AND c.session_id = a.session_id AND c.message_id = a.id)
+            OR (r.status = 'interrupted' AND c.request_id IS NULL))
+          AND ${named('r.question')})
+        AND NOT EXISTS (SELECT 1 FROM conversation_artifact_titles t WHERE t.id = a.id AND t.treatment = 1)`;
+const unrequested = `EXISTS (SELECT 1 FROM conversation_artifact_titles t
+          WHERE t.id = a.id AND t.treatment = 0 AND ${named('t.question')})
+        AND NOT EXISTS (SELECT 1 FROM conversation_requests r WHERE r.id = a.id)
+        AND NOT EXISTS (SELECT 1 FROM conversation_completions c WHERE c.request_id = a.id)
+        AND NOT EXISTS (SELECT 1 FROM conversation_request_identities x WHERE x.id = a.id)`;
+
 // The rows History shows as a question, with the same deletion, withdrawal and
 // version checks as the saved display reader. Only question text is selected:
-// never an answer body or a stored result.
+// never an answer body or a stored result. Each source walks its session's
+// rows oldest first and stops at the last rank this read needs (?3), so a
+// long conversation costs the same as a short one.
 // Reads return rows only for a statement that starts with SELECT.
 const candidates = `SELECT * FROM (WITH listed(id, version) AS (
-    SELECT json_extract(value, '$.id'), json_extract(value, '$.version') FROM json_each(?)
+    SELECT json_extract(value, '$.id'), json_extract(value, '$.version') FROM json_each(?1)
   ), cand(session_id, id, created_at, question, generated, photo) AS (
-    SELECT a.session_id, a.id, a.created_at, substr(r.question, 1, ${savedSessionTitleLength}), 1, 0
-    FROM listed l JOIN conversation_artifacts a ON a.session_id = l.id
-    JOIN conversation_requests r ON r.id = a.id AND r.session_id = a.session_id
-      AND r.session_version = l.version AND r.created_at = a.created_at
-    LEFT JOIN conversation_completions c ON c.request_id = a.id
-    WHERE ((r.status = 'completed' AND c.session_id = a.session_id AND c.message_id = a.id)
-        OR (r.status = 'interrupted' AND c.request_id IS NULL))
-      AND NOT EXISTS (SELECT 1 FROM conversation_artifact_titles t WHERE t.id = a.id AND t.treatment = 1)
-      AND ${shown('a.id')} AND ${sourcesKept('a.id')}
+    SELECT p.session_id, p.id, p.created_at,
+      CASE WHEN r.id IS NULL THEN t.question ELSE substr(r.question, 1, ${savedSessionTitleLength}) END, 1, 0
+    FROM listed l JOIN conversation_artifacts p ON p.id IN (
+      SELECT a.id FROM conversation_artifacts a
+      WHERE a.session_id = l.id AND ((${requested}) OR (${unrequested}))
+        AND ${shown('a.id')} AND ${sourcesKept('a.id')}
+      ORDER BY a.created_at, a.id LIMIT ?3)
+    LEFT JOIN conversation_requests r ON r.id = p.id
+    LEFT JOIN conversation_artifact_titles t ON t.id = p.id
     UNION ALL
-    SELECT a.session_id, a.id, a.created_at, t.question, 1, 0
-    FROM listed l JOIN conversation_artifacts a ON a.session_id = l.id
-    JOIN conversation_artifact_titles t ON t.id = a.id AND t.treatment = 0
-    WHERE NOT EXISTS (SELECT 1 FROM conversation_requests r WHERE r.id = a.id)
-      AND NOT EXISTS (SELECT 1 FROM conversation_completions c WHERE c.request_id = a.id)
-      AND NOT EXISTS (SELECT 1 FROM conversation_request_identities x WHERE x.id = a.id)
-      AND ${shown('a.id')} AND ${sourcesKept('a.id')}
-    UNION ALL
-    SELECT r.session_id, r.id, r.created_at, substr(r.question, 1, ${savedSessionTitleLength}), 0, 0
-    FROM listed l JOIN conversation_requests r ON r.session_id = l.id AND r.session_version = l.version
-    WHERE (r.status = 'interrupted' OR (r.status = 'completed' AND r.input_json IS NULL
-        AND json_valid(r.local_outcome_json) AND json_extract(r.local_outcome_json, '$.kind') = 'visit-goal'))
-      AND NOT EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.id = r.id)
-      AND NOT EXISTS (SELECT 1 FROM conversation_completions c WHERE c.request_id = r.id)
-      AND ${shown('r.id')} AND ${sourcesKept('r.id')}
+    SELECT p.session_id, p.id, p.created_at, substr(p.question, 1, ${savedSessionTitleLength}), 0, 0
+    FROM listed l JOIN conversation_requests p ON p.id IN (
+      SELECT r.id FROM conversation_requests r INDEXED BY conversation_requests_unanswered
+      WHERE r.session_id = l.id AND r.session_version = l.version AND ${unansweredConversationRequest('r.')}
+        AND (r.status = 'interrupted' OR (r.input_json IS NULL
+          AND json_valid(r.local_outcome_json) AND json_extract(r.local_outcome_json, '$.kind') = 'visit-goal'))
+        AND ${named('r.question')}
+        AND NOT EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.id = r.id)
+        AND NOT EXISTS (SELECT 1 FROM conversation_completions c WHERE c.request_id = r.id)
+        AND ${shown('r.id')} AND ${sourcesKept('r.id')}
+      ORDER BY r.created_at, r.id LIMIT ?3)
     UNION ALL
     SELECT q.session_id, q.id, q.created_at, substr(q.question, 1, ${savedSessionTitleLength}), 0, 0
     FROM listed l JOIN conversation_removed_material_questions q ON q.session_id = l.id
     WHERE ${removedMaterialQuestionCurrent}
     UNION ALL
-    SELECT p.session_id, p.id, p.created_at, p.authored_caption, 0, 1
-    FROM listed l JOIN conversation_direct_photo_replies p ON p.session_id = l.id
-    WHERE ${shown('p.id')}
+    SELECT q.session_id, q.id, q.created_at, q.authored_caption, 0, 1
+    FROM listed l JOIN conversation_direct_photo_replies q ON q.id IN (
+      SELECT p.id FROM conversation_direct_photo_replies p
+      WHERE p.session_id = l.id AND ${shown('p.id')}
+      ORDER BY p.created_at, p.id LIMIT ?3)
   ), ranked AS (
     SELECT *, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY created_at, id) AS n
     FROM cand WHERE length(trim(coalesce(question, ''))) > 0 OR photo = 1
   ) SELECT session_id, id, question, generated, photo FROM ranked
-  WHERE n > ? AND n <= ? ORDER BY session_id, n)`;
+  WHERE n > ?2 AND n <= ?3 ORDER BY session_id, n)`;
 
 /** Read each listed conversation's title source in a bounded number of
  * statements, independent of how many conversations are saved. A deleted or

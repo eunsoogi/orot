@@ -45,7 +45,7 @@ enum ClassificationConsentUITestSupport {
         let fixture = "test-settings-consent-\(UUID().uuidString.lowercased())"
         app.launchArguments = arguments(fixture, phase: "create") + extra
         app.launch()
-        XCTAssertTrue(UITestConditions.element(app, "calendar-classification-synthetic-provider-calls").waitForAppearance())
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "calendar-classification-synthetic-provider-calls"), in: app))
         return fixture
     }
 
@@ -53,7 +53,7 @@ enum ClassificationConsentUITestSupport {
         app.terminate()
         app.launchArguments = arguments(fixture, phase: "cleanup")
         app.launch()
-        UITestConditions.value(testCase.node(app, "classification-consent-setup"), equals: "synthetic-cleanup-complete")
+        UITestConditions.value(testCase.node(app, "classification-consent-setup"), equals: "synthetic-cleanup-complete", rejectingLabelPrefix: "synthetic-preparation-failed")
         app.terminate()
     }
 

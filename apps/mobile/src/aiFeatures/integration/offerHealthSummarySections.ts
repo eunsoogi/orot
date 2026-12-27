@@ -10,7 +10,7 @@ type Section = {
   missingData: readonly string[];
 };
 
-/** The current local-only processor receives only the exact projected section set.
+/** The selected model receives only the typed request and the exact projected section set.
  * Slots do not carry storage IDs, original sources, citations or archive ownership. */
 export function offerHealthSummarySections(
   question: string,
@@ -50,7 +50,6 @@ export function offerHealthSummarySections(
         },
       },
     ],
-    maxOutputTokens: 128,
   };
   return {
     payload,

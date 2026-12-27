@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { ProviderUsageSection } from '../ProviderUsageSection';
 import type { ApiHttpTransport } from './apiKeyProviderTypes';
 import type { ApiKeyCredentialStore } from './apiKeyCredentialStore';
 import { ApiKeyAccountCard } from './ApiKeyAccountCard';
@@ -26,6 +27,11 @@ export function RegistryApiKeyAccountCard({
       provider={provider}
       account={account}
       hideHeading={hideHeading}
+      connectedDetails={
+        hideHeading ? (
+          <ProviderUsageSection provider={store.descriptor.id} />
+        ) : undefined
+      }
     />
   );
 }

@@ -18,7 +18,7 @@ import {
   processStatementMemoryJobs,
 } from '../userStatementMemoryProcessing';
 
-test('a high-ranked private note cannot displace an already eligible result or become visible', async () => {
+test('a high-ranked note keeps its rank in each adapter until it is deleted', async () => {
   const f = createHealthEvidenceTestDatabase();
   try {
     await runMigrations(f.database);
@@ -39,21 +39,21 @@ test('a high-ranked private note cannot displace an already eligible result or b
       "INSERT INTO conversation_requests VALUES (?, ?, 0, ?, 'active')",
       [requestId, sessionId, question],
     );
-    const privateId = await saveConversationHealthHistory(
+    const noteSource = await saveConversationHealthHistory(
       f.database,
       { requestId, sessionId, sessionVersion: 0, question, localOnly: true },
       new AbortController().signal,
     );
-    const publicEligible = await createManualHistoryRepository(
-      f.database,
-    ).create({
-      kind: 'note',
-      title: 'Synthetic existing visible history',
-      details: '합성 대조군 산책 기록',
-      effectiveDate: { status: 'unknown' },
-    });
+    const controlEntry = await createManualHistoryRepository(f.database).create(
+      {
+        kind: 'note',
+        title: 'Synthetic existing visible history',
+        details: '합성 대조군 산책 기록',
+        effectiveDate: { status: 'unknown' },
+      },
+    );
     const storage = new SqlCipherAgentMemoryStorage(f.database);
-    // The private note is the genuine top hit; the still-relevant control ranks second.
+    // The note is the genuine top hit; the still-relevant control ranks second.
     const embedder = {
       embed: jest.fn(async (texts: string[]) =>
         texts.map(
@@ -67,59 +67,43 @@ test('a high-ranked private note cannot displace an already eligible result or b
       await enqueueExistingHistoryMemories(f.database);
       await processStatementMemoryJobs(f.database, memory);
       const saved = await listSavedMemories(storage);
-      const denied = saved.find(row =>
-        row.provenance.sourceIds.includes(privateId),
+      const note = saved.find(row =>
+        row.provenance.sourceIds.includes(noteSource),
       )!;
-      const allowed = saved.find(row =>
-        row.provenance.sourceIds.includes(publicEligible.id),
+      const control = saved.find(row =>
+        row.provenance.sourceIds.includes(controlEntry.id),
       )!;
       expect(saved).toHaveLength(2);
       const raw = await memory.recall('라일락', { limit: 2 });
-      expect(raw.map(hit => hit.id)).toEqual([denied.id, allowed.id]);
+      expect(raw.map(hit => hit.id)).toEqual([note.id, control.id]);
       const filtered = providerVisibleMemoryReader(memory);
       const graph = createAgentMemoryStoreView(
         providerVisibleAgentMemory(memory),
         new RememoriLangGraphStore({ storage, embedder }),
       );
       const ns = [...AGENT_MEMORY_NAMESPACE];
-      expect(
-        (await filtered.recall('라일락', { limit: 1 })).map(hit => hit.id),
-      ).toEqual([allowed.id]);
-      expect(
-        (await filtered.recall('라일락', { limit: 2 })).map(hit => hit.id),
-      ).toEqual([allowed.id]);
-      expect(
-        (await graph.search(ns, { query: '라일락', limit: 1 })).map(
-          hit => hit.key,
-        ),
-      ).toEqual([allowed.memoryKey]);
-      expect(
-        (await graph.search(ns, { query: '라일락', limit: 2 })).map(
-          hit => hit.key,
-        ),
-      ).toEqual([allowed.memoryKey]);
-      for (const limit of [4, 5]) {
-        const beforeReader = embedder.embed.mock.calls.length;
+      for (const limit of [1, 2, 4, 5]) {
+        const ranked = [note, control].slice(0, limit);
+        let embedded = embedder.embed.mock.calls.length;
         expect(
           (await filtered.recall('라일락', { limit })).map(hit => hit.id),
-        ).toEqual([allowed.id]);
-        expect(embedder.embed).toHaveBeenCalledTimes(beforeReader + 1);
-        const beforeGraph = embedder.embed.mock.calls.length;
+        ).toEqual(ranked.map(row => row.id));
+        expect(embedder.embed).toHaveBeenCalledTimes(++embedded);
         expect(
           (await graph.search(ns, { query: '라일락', limit })).map(
             hit => hit.key,
           ),
-        ).toEqual([allowed.memoryKey]);
-        expect(embedder.embed).toHaveBeenCalledTimes(beforeGraph + 1);
+        ).toEqual(ranked.map(row => row.memoryKey));
+        expect(embedder.embed).toHaveBeenCalledTimes(++embedded);
       }
-      expect(await graph.get(ns, denied.memoryKey!)).toBeNull();
-      expect(await graph.get(ns, allowed.memoryKey!)).not.toBeNull();
+      expect(await graph.get(ns, note.memoryKey!)).not.toBeNull();
       expect(
-        await createManualHistoryRepository(f.database).delete(privateId),
+        await createManualHistoryRepository(f.database).delete(noteSource),
       ).toBe(true);
       expect(
         (await filtered.recall('라일락', { limit: 1 })).map(hit => hit.id),
-      ).toEqual([allowed.id]);
+      ).toEqual([control.id]);
+      expect(await graph.get(ns, note.memoryKey!)).toBeNull();
     } finally {
       await memory.close();
     }

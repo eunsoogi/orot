@@ -16,6 +16,12 @@ export interface DietHomeExportRail {
   readonly onDelete: () => void | Promise<void>;
 }
 
+/**
+ * Selection order is fixed: Close, Share, Delete. Busy or disabled state and the
+ * room on the rail never reorder it, so nothing else takes the place of Delete.
+ * Close stays direct: without room for Close, More and Delete, Delete is in More.
+ * No action asks for bottom-row priority, which would skip Close for Share.
+ */
 export function homeExportActions(
   rail: DietHomeExportRail,
 ): NavigationRouteAction[] {
@@ -37,14 +43,26 @@ export function homeExportActions(
   const { meals, photos, exporting, deleting } = rail;
   return [
     {
+      id: 'diet-export-cancel',
+      label: t('diet.cancel'),
+      accessibilityLabel: t('diet.cancel'),
+      accessibilityHint: t('diet.export.cancelHint'),
+      testID: 'diet-export-cancel',
+      systemImageName: 'xmark',
+      navigationPriority: 'secondary',
+      emphasis: 'secondary',
+      keepDirect: true,
+      disabled: exporting || deleting,
+      onPress: rail.onCancel,
+    },
+    {
       id: 'diet-export-execute',
       label: t('diet.export.title'),
       accessibilityLabel: t('diet.export.executeLabel', { meals, photos }),
       accessibilityHint: t('diet.export.executeHint'),
       testID: 'diet-export-execute',
       systemImageName: 'square.and.arrow.up',
-      navigationPriority: 'primary',
-      emphasis: 'primary',
+      emphasis: 'secondary',
       disabled: photos === 0 || exporting || deleting,
       busy: exporting,
       onPress: rail.onExport,
@@ -59,18 +77,6 @@ export function homeExportActions(
       disabled: !rail.canDelete || exporting || deleting,
       busy: deleting,
       onPress: rail.onDelete,
-    },
-    {
-      id: 'diet-export-cancel',
-      label: t('diet.cancel'),
-      accessibilityLabel: t('diet.cancel'),
-      accessibilityHint: t('diet.export.cancelHint'),
-      testID: 'diet-export-cancel',
-      systemImageName: 'xmark',
-      navigationPriority: 'secondary',
-      emphasis: 'secondary',
-      disabled: exporting || deleting,
-      onPress: rail.onCancel,
     },
   ];
 }

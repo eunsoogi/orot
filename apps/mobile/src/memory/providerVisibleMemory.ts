@@ -1,6 +1,5 @@
 import { isAgentMemoryProvenance } from '@orot/agent-memory';
 import type {
-  AgentMemoryProvenance,
   AgentMemoryService,
   PersistedMemoryRecord,
 } from '@orot/agent-memory';
@@ -8,27 +7,13 @@ import {
   LOCAL_MEMORY_MAX_RESULTS,
   type LocalMemoryReader,
 } from '@orot/agent-runtime';
-import {
-  isLocalConversationMemoryId,
-  localConversationMemoryIdPrefix,
-} from '@orot/storage';
+import { oncePerSentence } from './noteSubject';
 
-/** Local notes are never provider-facing evidence, even if a migrated row has only
- * its durable local-only key or only its local-only provenance. */
-export function isProviderVisibleMemory(
-  provenance: Pick<AgentMemoryProvenance, 'sourceIds' | 'sourceReferences'>,
-  memoryKey?: unknown,
-): boolean {
-  return (
-    (memoryKey === undefined || typeof memoryKey === 'string') &&
-    !memoryKey?.startsWith(
-      'manual-history-memory:' + localConversationMemoryIdPrefix,
-    ) &&
-    !provenance.sourceIds.some(isLocalConversationMemoryId) &&
-    !provenance.sourceReferences?.some(source =>
-      isLocalConversationMemoryId(source.id),
-    )
-  );
+/** Every saved memory, also a note saved from conversation, can be read by a
+ * model through a lookup. Only a row whose key is malformed is refused, because
+ * nothing says what it is. Sending keeps each caller's own consent check. */
+export function isProviderVisibleMemory(memoryKey?: unknown): boolean {
+  return memoryKey === undefined || typeof memoryKey === 'string';
 }
 
 export function providerVisiblePersistedMemory(
@@ -37,7 +22,7 @@ export function providerVisiblePersistedMemory(
   const meta = record.meta;
   return (
     isAgentMemoryProvenance(meta?.provenance) &&
-    isProviderVisibleMemory(meta.provenance, meta.memoryKey)
+    isProviderVisibleMemory(meta.memoryKey)
   );
 }
 
@@ -45,15 +30,11 @@ export function providerVisiblePersistedMemory(
 // Headroom must not move a small existing request above that search window.
 const recallCandidateCeiling = 8;
 
-/** Recover an eligible small-page hit hidden behind local-only notes. Rank once,
- * reserve only a fixed extra local candidate window, then enforce the original
- * privacy predicate and result count. Do not expand large/unbounded requests. */
-async function recallVisible<
-  Hit extends {
-    provenance: Parameters<typeof isProviderVisibleMemory>[0];
-    memoryKey?: string;
-  },
->(
+/** Return one sentence once without losing a place on a small page: rank once,
+ * reserve only a fixed extra local candidate window, drop malformed rows and
+ * repeats, then apply the original result count. Do not expand large/unbounded
+ * requests. */
+async function recallVisible<Hit extends { memoryKey?: string; text: string }>(
   limit: number | undefined,
   recall: (candidateLimit?: number) => Promise<readonly Hit[]>,
 ): Promise<Hit[]> {
@@ -66,9 +47,12 @@ async function recallVisible<
     ? Math.min(limit + LOCAL_MEMORY_MAX_RESULTS, recallCandidateCeiling)
     : 0;
   const candidates = await recall(bounded ? candidateLimit : undefined);
-  const visible = (
-    bounded ? candidates.slice(0, candidateLimit) : candidates
-  ).filter(hit => isProviderVisibleMemory(hit.provenance, hit.memoryKey));
+  const visible = oncePerSentence(
+    (bounded ? candidates.slice(0, candidateLimit) : candidates).filter(hit =>
+      isProviderVisibleMemory(hit.memoryKey),
+    ),
+    hit => hit,
+  );
   return bounded ? visible.slice(0, limit) : visible;
 }
 
@@ -92,12 +76,8 @@ export function providerVisibleMemoryReader(
 export function providerVisibleAgentMemory(
   memory: AgentMemoryService,
 ): AgentMemoryService {
-  function visible<
-    Hit extends { provenance: AgentMemoryProvenance; memoryKey?: string },
-  >(hit: Hit | null) {
-    return hit && isProviderVisibleMemory(hit.provenance, hit.memoryKey)
-      ? hit
-      : null;
+  function visible<Hit extends { memoryKey?: string }>(hit: Hit | null) {
+    return hit && isProviderVisibleMemory(hit.memoryKey) ? hit : null;
   }
   return {
     getById: async id => visible(await memory.getById(id)),

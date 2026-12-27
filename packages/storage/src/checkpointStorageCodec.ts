@@ -1,4 +1,4 @@
-import type { SqlDatabase, SqlValue } from './sql';
+import type { SqlDatabase, SqlExecutor, SqlValue } from './sql';
 import type { StoredCheckpoint, StoredCheckpointWrite } from './checkpointStorage';
 
 const certifiedSchemaVersion = new WeakMap<SqlDatabase, number>();
@@ -13,6 +13,33 @@ async function readSchemaVersion(database: SqlDatabase): Promise<number | undefi
   } catch {
     return undefined;
   }
+}
+
+/** The two checkpoint tables. App startup installs them so that the first saved
+ * checkpoint does not change the schema while screens hold a listing. */
+export async function installCheckpointTables(sql: SqlExecutor): Promise<void> {
+  await sql.execute(`CREATE TABLE IF NOT EXISTS langgraph_checkpoints (
+    thread_id TEXT NOT NULL,
+    checkpoint_ns TEXT NOT NULL,
+    checkpoint_id TEXT NOT NULL,
+    parent_checkpoint_id TEXT,
+    checkpoint_type TEXT NOT NULL,
+    checkpoint BLOB NOT NULL,
+    metadata_type TEXT NOT NULL,
+    metadata BLOB NOT NULL,
+    PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id)
+  )`);
+  await sql.execute(`CREATE TABLE IF NOT EXISTS langgraph_checkpoint_writes (
+    thread_id TEXT NOT NULL,
+    checkpoint_ns TEXT NOT NULL,
+    checkpoint_id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    idx INTEGER NOT NULL,
+    channel TEXT NOT NULL,
+    type TEXT NOT NULL,
+    value BLOB NOT NULL,
+    PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id, task_id, idx)
+  )`);
 }
 
 /** Reuse the checkpoint table setup while SQLite's schema cookie is unchanged on the same connection. */
@@ -34,28 +61,7 @@ export async function createSchema(database: SqlDatabase): Promise<void> {
       // Fall back to idempotent DDL on backends without main.sqlite_master.
     }
   }
-  await database.execute(`CREATE TABLE IF NOT EXISTS langgraph_checkpoints (
-    thread_id TEXT NOT NULL,
-    checkpoint_ns TEXT NOT NULL,
-    checkpoint_id TEXT NOT NULL,
-    parent_checkpoint_id TEXT,
-    checkpoint_type TEXT NOT NULL,
-    checkpoint BLOB NOT NULL,
-    metadata_type TEXT NOT NULL,
-    metadata BLOB NOT NULL,
-    PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id)
-  )`);
-  await database.execute(`CREATE TABLE IF NOT EXISTS langgraph_checkpoint_writes (
-    thread_id TEXT NOT NULL,
-    checkpoint_ns TEXT NOT NULL,
-    checkpoint_id TEXT NOT NULL,
-    task_id TEXT NOT NULL,
-    idx INTEGER NOT NULL,
-    channel TEXT NOT NULL,
-    type TEXT NOT NULL,
-    value BLOB NOT NULL,
-    PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id, task_id, idx)
-  )`);
+  await installCheckpointTables(database);
   const version = await readSchemaVersion(database);
   if (version !== undefined) certifiedSchemaVersion.set(database, version);
 }
