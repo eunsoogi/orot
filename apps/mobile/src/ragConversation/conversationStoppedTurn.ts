@@ -36,6 +36,27 @@ export function showStoppedConversationTurn(input: {
   current?: () => boolean;
 }) {
   if (input.current?.() === false) return;
+  const publishedSession = input.find(input.id);
+  const responseId =
+    input.turn?.liveFinalResponseId ?? input.turn?.coldResponseId;
+  // A later cleanup can be interrupted without undoing the answer already committed
+  // and published for this exact request. The caller still aborts and settles its work.
+  if (
+    input.turn?.committed &&
+    responseId !== undefined &&
+    publishedSession.pendingMessage === null &&
+    publishedSession.messages.some(
+      message =>
+        message.id === responseId &&
+        message.role === 'assistant' &&
+        !message.incomplete &&
+        Boolean(message.retainedTurnId) &&
+        message.retainedTurnId === message.toolMessageId,
+    )
+  ) {
+    input.update(input.id, { busy: false });
+    return;
+  }
   const copy = getRagConversationCopy();
   if (input.turn?.localFileDraft) {
     input.update(input.id, {
