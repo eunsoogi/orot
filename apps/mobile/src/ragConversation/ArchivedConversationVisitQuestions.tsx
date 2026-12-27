@@ -12,7 +12,10 @@ import { VisitQuestionTemplate } from '../nextVisitQuestions/VisitQuestionTempla
 import type { NextVisitQuestionsTheme } from '../nextVisitQuestions/types';
 import { openSavedGeneratedReportReferences } from '../memory/openSavedGeneratedReportReferences';
 import type { ArchivedVisitPreview } from '../storage/archivedVisitBookmarkAccess';
-import { archivedVisitBookmarkOriginal } from '../storage/archivedVisitBookmarkIdentity';
+import {
+  archivedVisitBookmarkOriginal,
+  bindDisplayedArchivedVisitBookmark,
+} from '../storage/archivedVisitBookmarkIdentity';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -25,8 +28,7 @@ import {
 } from './reportBookmarkOwnership';
 import { newestStoredVisitTurn } from './storedVisitCard';
 
-/** Cold display uses an exact protected original, never an editor or save path.
- * A new generation starts only from the caller's action, on a press. */
+/** Exact protected read-only display; only an explicit press regenerates. */
 export function ArchivedConversationVisitQuestions({
   message,
   sessionId,
@@ -130,8 +132,7 @@ export function ArchivedConversationVisitQuestions({
         if (!current()) return;
         const storage = await openSavedGeneratedReportReferences();
         if (!current()) return;
-        // The final asynchronous read is the source/row proof; lock and app
-        // phase do not retire it.
+        // The final read proves the row; lock and app phase do not retire it.
         const currentRead = () =>
           current() && storage.isCurrentDatabase?.() !== false;
         const preview = await storage.readArchivedVisitBookmarkPreview({
@@ -170,8 +171,13 @@ export function ArchivedConversationVisitQuestions({
     turnId,
     visible,
   ]);
-  if (!routeVisible) return null;
   const display = settled.current && !settled.current() ? undefined : content;
+  const shown = routeVisible ? display : undefined;
+  useLayoutEffect(
+    () => bindDisplayedArchivedVisitBookmark(marker, shown, settled),
+    [marker, shown],
+  );
+  if (!routeVisible) return null;
   const unsaved = display?.questions.some(question => !question.saved);
   const offered = display?.upcoming && action !== 'none';
   return (

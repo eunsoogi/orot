@@ -161,6 +161,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/conversationWarmExecutionHandoff.ts': 'execution',
   'src/ragConversation/reportBookmarkOwnership.ts': 'phase',
   'src/ragConversation/semanticVisitQuestionsBookmark.ts': 'execution',
+  // Retire only the in-flight typed archived Visit bookmark; retain rendered history and draft.
+  'src/ragConversation/explicitVisitQuestionsBookmark.ts': 'lock',
   // Hold an unsavable decision until the app returns. Its question stays shown and is asked once.
   // Wait for the return and the unlock, and hold back a local write until then. Changes no view.
   'src/ragConversation/conversationAppReturn.ts': 'execution execution',
