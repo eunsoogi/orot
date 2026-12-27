@@ -1,5 +1,6 @@
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
+import { HealthObservationSchema } from '@orot/domain';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { createDailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
@@ -8,21 +9,32 @@ import { readHealthContextGeneration } from '../../healthEvidence/healthContext/
 import { createDailyReportStorage } from '../dailyReportStorage';
 
 /** Synthetic validated candidate, never a provider response or user record. */
-export async function dailyReportRecoveryFixture(database: SqlDatabase) {
+export async function dailyReportRecoveryFixture(
+  database: SqlDatabase,
+  localDate = '2035-01-01',
+) {
   await prepareBorrowedDatabase(database);
   const calendar = createDailyReportCalendarWindow({
-    localDate: '2035-01-01',
+    localDate,
     timeZone: 'UTC',
-    requestedAt: '2035-01-01T12:00:00Z',
+    requestedAt: `${localDate}T12:00:00Z`,
   });
   if (calendar.status !== 'ready')
     throw new Error('Invalid synthetic calendar');
   await createDailyReportStorage(database).lookup(calendar.context.identity);
-  await createRecordRepository(database).put(
-    'health_observation',
-    reportObservation,
-  );
-  const revision = fingerprint(reportObservation);
+  const observedAt = `${localDate}T01:00:00Z`;
+  const observation =
+    localDate === '2035-01-01'
+      ? reportObservation
+      : HealthObservationSchema.parse({
+          ...reportObservation,
+          id: `synthetic-report-source-${localDate}`,
+          effectiveAt: observedAt,
+          recordedAt: observedAt,
+          ingestedAt: observedAt,
+        });
+  await createRecordRepository(database).put('health_observation', observation);
+  const revision = fingerprint(observation);
   const context = createDailyReportContext(
     calendar.context,
     {
@@ -31,10 +43,10 @@ export async function dailyReportRecoveryFixture(database: SqlDatabase) {
       records: [
         {
           source: 'manual',
-          recordId: reportObservation.id,
+          recordId: observation.id,
           revision,
-          occurrence: { startInclusive: reportObservation.effectiveAt! },
-          ingestedAt: reportObservation.ingestedAt,
+          occurrence: { startInclusive: observation.effectiveAt! },
+          ingestedAt: observation.ingestedAt,
         },
       ],
       coverage: [],
@@ -49,13 +61,11 @@ export async function dailyReportRecoveryFixture(database: SqlDatabase) {
       report: {
         schemaVersion: 1,
         identity: context.identity,
-        generatedAt: '2035-01-01T12:01:00Z',
+        generatedAt: `${localDate}T12:01:00Z`,
         observations: [
           {
             text: 'Synthetic report',
-            sourceReferences: [
-              { source: 'manual', recordId: reportObservation.id },
-            ],
+            sourceReferences: [{ source: 'manual', recordId: observation.id }],
           },
         ],
         supportedContext: [],
@@ -66,9 +76,9 @@ export async function dailyReportRecoveryFixture(database: SqlDatabase) {
     lineage: [
       {
         source: 'manual',
-        recordId: reportObservation.id,
+        recordId: observation.id,
         kind: 'health_observation' as const,
-        localId: reportObservation.id,
+        localId: observation.id,
         revision,
       },
     ],
