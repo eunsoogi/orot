@@ -13,6 +13,7 @@ import ManualHistoryForm from '../../manualHistory/ManualHistoryForm';
 import type { NavigationLeaveStateRegistration } from '../../navigation/useNavigationLeaveStateRegistration';
 import { NavigationLeaveStateRegistrationProvider } from '../../navigation/useNavigationLeaveStateRegistration';
 import { HistoryMemoryDetail } from '../HistoryMemoryDetail';
+import { expectCorrectionActionsSaving } from '../testSupport/manualHistoryCorrectionAssertions';
 
 // Observe the form callback while rendering the real fields, so rapid saves reach the owner's guard.
 jest.mock('../../manualHistory/ManualHistoryForm', () => {
@@ -87,8 +88,7 @@ test('locks a second save and closing until a failure, then keeps the whole inpu
     pending.push(save(input), save(input));
   });
   expect(correct).toHaveBeenCalledTimes(1);
-  expect(screen.getByTestId('manual-history-form-close')).toBeDisabled();
-  expect(screen.getByTestId('manual-history-save')).toBeDisabled();
+  expectCorrectionActionsSaving();
   await press('manual-history-form-close');
   expect(screen.getByTestId('manual-history-form')).toBeTruthy();
   await act(async () => {
@@ -156,6 +156,7 @@ test('a closed draft stays behind the leave guard until it is saved', async () =
       hasOngoingOperation: true,
     }),
   );
+  expectCorrectionActionsSaving();
   await act(async () => finishSave());
   await saveRequest;
   await waitFor(() =>
