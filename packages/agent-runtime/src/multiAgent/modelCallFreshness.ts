@@ -9,7 +9,7 @@ import type { ModelCallOutcome, ModelTextObserver } from './modelCall';
 import { reportObserver } from './streamedEvidenceDecision';
 import type { ExecutionConsentPort, OutboundProcessingRequest } from './contracts';
 import { canceled, reportProgress, stop } from './runtimeContext';
-import { isCutReply, replyEnding } from './replyOutputLimit';
+import { isRepeatableCutReply, replyEnding } from './replyOutputLimit';
 import type { RuntimeContext } from './runtimeContext';
 import type { VerifiedModelReplay } from './verifiedModelReplay';
 
@@ -68,8 +68,7 @@ export async function callModelWithEvidenceFreshness<TResult>(
 ): Promise<ModelCallOutcome | undefined> {
   const first = await callOnce(context, request, onTextEvent, decideVerifiedReplay);
   if (
-    !isCutReply(first) ||
-    first.errorCode !== 'output_length_limit' ||
+    !isRepeatableCutReply(first) ||
     !replyEnding(context) ||
     context.correctingNativeRead ||
     context.extraReplyRequestUsed ||

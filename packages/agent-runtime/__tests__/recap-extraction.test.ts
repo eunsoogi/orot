@@ -1,5 +1,9 @@
 import { extractTranscriptRecap } from '../src/recap/extract';
-import { providerFailure, providerSuccess } from '@orot/model-runtime';
+import {
+  carryTerminalGenerationLimit,
+  providerFailure,
+  providerSuccess,
+} from '@orot/model-runtime';
 import { extractionFixture, foundOutput, recapInput, wireOutput } from './recap-fixtures';
 
 describe('selected-provider transcript Recap extraction', () => {
@@ -75,6 +79,40 @@ describe('selected-provider transcript Recap extraction', () => {
       expect(generate).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('does not repeat a context refusal with authenticated terminal provenance', async () => {
+    const { options, generate, consent } = extractionFixture();
+    generate.mockResolvedValueOnce(
+      providerFailure(
+        carryTerminalGenerationLimit(
+          { code: 'context_limit' as const, message: 'private', retryable: false },
+          'context_window',
+        ),
+      ) as never,
+    );
+    expect(await extractTranscriptRecap(options)).toEqual({
+      status: 'unavailable',
+      errorCode: 'context_limit',
+      partialStream: true,
+    });
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(consent.authorize).toHaveBeenCalledTimes(1);
+  });
+
+  it('still repeats one genuine output cutoff on the same selected provider', async () => {
+    const { options, generate, consent } = extractionFixture();
+    generate.mockResolvedValueOnce(
+      providerFailure({
+        code: 'output_length_limit',
+        message: 'private',
+        retryable: false,
+      }) as never,
+    );
+    expect(await extractTranscriptRecap(options)).toMatchObject({ status: 'result' });
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(generate.mock.calls[1][0].messages).toEqual(generate.mock.calls[0][0].messages);
+    expect(consent.authorize).toHaveBeenCalledTimes(2);
+  });
 
   it('uses the same selected provider for explicit JSON prompting when guided output is unavailable', async () => {
     const { options, generate } = extractionFixture();

@@ -45,7 +45,7 @@ export interface ReplyEnding {
   readonly repeated?: true;
 }
 
-/** Set for every reply that is asked for once more after it ended at a size limit: an
+/** Set for every reply that is asked for once more after its output was cut: an
  * answer with a limit and every report. An auxiliary check of a preview is not a reply
  * to the person. The rule reads neither the provider nor where the model runs. */
 export function replyEnding<T>({
@@ -160,6 +160,13 @@ export function isCutReply(outcome: ModelCallOutcome | undefined): outcome is Cu
       outcome.errorCode === 'report_context_limit' ||
       (outcome.errorCode === 'context_limit' && outcome.partialStream === true))
   );
+}
+
+/** Only an output cutoff can justify sending the same reply request again.
+ * A documented context refusal remains terminal, even after partial text.
+ * Journal classification stays independent of this execution decision. */
+export function isRepeatableCutReply(outcome: ModelCallOutcome | undefined): outcome is CutReply {
+  return isCutReply(outcome) && outcome.errorCode === 'output_length_limit';
 }
 
 /** What the operation journal keeps of a cut reply: its cause and none of its text. */
