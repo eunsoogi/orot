@@ -1,3 +1,4 @@
+import { dailyReportDisplayTakeaway } from '../aiFeatures/integration/dailyReportDisplayCopy';
 import { ConversationBubbleActivity } from './ConversationBubbleActivity';
 import { useConversationMarkdownLinkError } from './useConversationMarkdownLinkError';
 import type { ConversationBubbleCopyScope } from './ConversationBubbleCopyHost';
@@ -200,6 +201,9 @@ export function ConversationMessage({
               content={message.content}
               passageEvidence={evidence.passageEvidence}
               evidenceOf={message}
+              dailyTakeawayHeading={dailyReportDisplayTakeaway(
+                message.dailyReport?.identity,
+              )}
               verifiedA2UI={a2ui.select(suppliedMessage, verifiedA2UI)}
               savedPossibilityNarrative={message.savedPossibilityNarrative}
               user={user}

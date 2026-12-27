@@ -8,7 +8,7 @@ import {
   DailyReportSourceLinks,
   dailyReportSourceAvailability,
 } from '../../aiFeatures/integration/DailyReportSourceLinks';
-import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
+import { dailyReportOverviewDisplay } from '../../aiFeatures/integration/dailyReportDisplayCopy';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -180,7 +180,7 @@ export function OverviewDailyReportNativeBody({
       })
       .then(finish, finish);
   };
-  const report = saved && dailyReportPresentation(saved);
+  const { report } = dailyReportOverviewDisplay(saved ?? undefined);
   const subtitle = useDailyReportDetailSubtitle(saved?.report.generatedAt);
   return (
     <OverviewReportDetail
@@ -196,7 +196,7 @@ export function OverviewDailyReportNativeBody({
             presented={currentAction}
           />
           <OverviewDailyReportContent
-            report={{ ...report, introduction: undefined }}
+            report={report}
             savedSources={saved.context.sourceSnapshot?.records}
             sourceTimeZone={saved.context.identity.timeZone}
             sources={

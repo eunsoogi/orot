@@ -1,3 +1,4 @@
+import { dailyReportDisplayTakeaway } from './dailyReportDisplayCopy';
 import { dailyReportMainClaims } from './dailyReportFocus';
 import {
   DailyReportAnalysis,
@@ -91,7 +92,10 @@ export function DailyReportSavedSection({
           ),
         })}
       </AppText>
-      <DailyReportAnalysis claims={primary} />
+      <DailyReportAnalysis
+        claims={primary}
+        takeawayHeading={dailyReportDisplayTakeaway(saved.context.identity)}
+      />
       {evidenceOnly ? (
         sourceErrors.map(text => <AppText key={text}>{text}</AppText>)
       ) : (

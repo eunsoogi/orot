@@ -1,9 +1,6 @@
+import { dailyReportOverviewDisplay } from '../../aiFeatures/integration/dailyReportDisplayCopy';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { View } from 'react-native';
-import {
-  dailyReportOverviewTakeaway,
-  dailyReportPresentation,
-} from '../../aiFeatures/integration/conversationDailyReportText';
 import {
   DailyReportSourceLinks,
   dailyReportSourceAvailability,
@@ -87,9 +84,8 @@ export function OverviewRetainedDailyWidget({
     openDetail,
   );
   const date = generatedMaterialDate(saved?.report.generatedAt);
-  const report = saved ? dailyReportPresentation(saved) : undefined;
-  const takeaway =
-    saved && report && dailyReportOverviewTakeaway(saved, report);
+  const { report, takeaway, takeawayHeading } =
+    dailyReportOverviewDisplay(saved);
   const display = dailyOverviewDisplay(read, localRecords);
   const missing = display.missing;
   const openHealthSettings = useDailyHealthConnection(
@@ -174,7 +170,7 @@ export function OverviewRetainedDailyWidget({
                 title: report.title,
                 sections: [
                   {
-                    title: t('dailyReport.focus.takeaway'),
+                    title: takeawayHeading,
                     content: takeaway,
                   },
                 ],
@@ -218,11 +214,7 @@ export function OverviewRetainedDailyWidget({
         />
       ) : null}
       <OverviewDailyReportDetail
-        report={
-          showDetails && report
-            ? { ...report, introduction: undefined }
-            : undefined
-        }
+        report={showDetails ? report : undefined}
         date={saved?.report.generatedAt}
         sourceTimeZone={saved?.context.identity.timeZone}
         savedSources={saved?.context.sourceSnapshot?.records}

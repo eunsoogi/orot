@@ -77,12 +77,12 @@ test('a current report without its display receipt offers explicit creation, nev
     await waitFor(() =>
       expect(
         screen.queryByTestId(`${card}-body`) ??
-          screen.queryByText(t('dailyReport.stale')),
+          screen.queryByText(t('dailyReport.staleShort')),
       ).toBeTruthy(),
     );
     const actual = {
       oldBody: !!screen.queryByTestId(`${card}-body`),
-      unavailable: !!screen.queryByText(t('dailyReport.stale')),
+      unavailable: !!screen.queryByText(t('dailyReport.staleShort')),
       create: !!screen.queryByTestId(`${card}-create`),
       noAutomaticModel: f.generate.mock.calls.length === initialModelCalls,
       noAutomaticSend:
@@ -123,6 +123,7 @@ test('a current report without its display receipt offers explicit creation, nev
     expect(f.services.sendRagMessage).toHaveBeenCalledTimes(initialCalls + 1);
     expect(f.generate.mock.calls.length).toBeGreaterThan(initialModelCalls);
     expect(screen.queryByText(t('dailyReport.stale'))).toBeNull();
+    expect(screen.queryByText(t('dailyReport.staleShort'))).toBeNull();
     expect(
       (await savedBodies(f.database)).find(row => row.id === saved.runId),
     ).toEqual(closedRows.find(row => row.id === saved.runId));

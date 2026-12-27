@@ -61,7 +61,7 @@ test.each(['missing', 'malformed'] as const)(
       view = await render(dashboard());
       expect(
         await screen.findByText(
-          '기록이 바뀌어 저장된 보고서를 표시할 수 없어요. 오늘을 선택해 다시 요약할 수 있어요.',
+          '기록이 바뀌어 저장된 보고서를 표시할 수 없어요.',
         ),
       ).toBeVisible();
       expect(

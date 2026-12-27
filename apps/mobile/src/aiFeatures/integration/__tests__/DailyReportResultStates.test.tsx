@@ -43,6 +43,7 @@ test('a restored report reference never displays a replacement revision as its s
   await waitFor(() => expect(feature.lookup).toHaveBeenCalled());
   expect(feature.lookup.mock.calls[0]?.[2]).toBe('overview-presentation');
   expect(screen.queryByText(t('dailyReport.stale'))).toBeNull();
+  expect(screen.queryByText(t('dailyReport.staleShort'))).toBeNull();
   expect(screen.queryByText('replacement content')).toBeNull();
   expect(feature.start).not.toHaveBeenCalled();
 });
@@ -200,7 +201,7 @@ test('a source revision change after regeneration hides the prior saved report',
   // A fresh unavailable lookup uses the existing unavailable-report copy.
   await waitFor(() => expect(feature.lookup).toHaveBeenCalledTimes(2));
   expect(feature.lookup.mock.calls[1]?.[2]).toBe('overview-presentation');
-  expect(await screen.findByText(t('dailyReport.stale'))).toBeVisible();
+  expect(await screen.findByText(t('dailyReport.staleShort'))).toBeVisible();
   expect(screen.getByText(t('dailyReport.sourceError'))).toBeVisible();
   expect(screen.getByText(t('dailyReport.regenerate'))).toBeEnabled();
   expect(screen.queryByText('이전에 저장된 합성 기록')).toBeNull();
