@@ -21,8 +21,7 @@ import {
 } from './OverviewDailyReportDetail';
 import { OverviewReportDetail } from './OverviewReportNavigation';
 import { readCompletedDailyUpdate } from './readCompletedDailyUpdate';
-import { useDailyAnalysisPress } from './useDailyAnalysisPress';
-import { savedSummaryKey } from './readOverviewDailyReport';
+import { useSavedDailyAnalysisPress } from './useDailyAnalysisPress';
 import type { OverviewDailyPublication } from './overviewDailyPublication';
 
 export function OverviewDailyReportNativeBody({
@@ -117,13 +116,11 @@ export function OverviewDailyReportNativeBody({
     canAct() &&
     (await confirmProtection(actionStamp.signal, canAct).catch(() => false)) &&
     canAct();
-  const { overviewDailyEligibility: check } = services;
-  const { press, refused } = useDailyAnalysisPress(
-    () =>
-      saved && actionStamp
-        ? check?.(saved.context.identity, actionStamp.signal)
-        : undefined,
-    savedSummaryKey(saved && publication),
+  const { press, refused } = useSavedDailyAnalysisPress(
+    saved && publication,
+    actionStamp,
+    services.overviewDailyEligibility,
+    () => lease.current()?.value === saved && sessionCurrent(),
   );
   const regenerate = async () => {
     if (
