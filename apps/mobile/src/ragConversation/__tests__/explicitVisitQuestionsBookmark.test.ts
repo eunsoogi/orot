@@ -119,7 +119,10 @@ test.each(['saved', 'replaced', 'cold'] as const)(
         expect(alert).not.toHaveBeenCalledWith(
           '보고서 링크를 기억에 보관했어요.',
         );
-        if (mode === 'cold') expect(open).not.toHaveBeenCalled();
+        if (mode === 'cold') {
+          expect(open).not.toHaveBeenCalled();
+          expect(alert).toHaveBeenCalledWith('원본 보고서를 확인할 수 없어요.');
+        }
       }
     } finally {
       store.dispose();
