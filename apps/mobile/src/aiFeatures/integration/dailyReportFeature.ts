@@ -69,7 +69,8 @@ export function createDailyReportFeature(
           if (!owner.current()) return { status: 'error' as const };
           return result.status === 'saved' ||
             result.status === 'missing' ||
-            result.status === 'deleted'
+            result.status === 'deleted' ||
+            result.status === 'stale'
             ? { ...result, presentationOwner: owner.current }
             : result;
         }

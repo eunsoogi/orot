@@ -17,8 +17,8 @@ import {
   summaryPresentation,
 } from '../generatedReports/summaryCatalogProjection';
 
-export const recentSummaryTable = 'recent_summary_catalog_v7';
-export const recentSummaryFill = 'recent_summary_catalog_fill_v7';
+export const recentSummaryTable = 'recent_summary_catalog_v8';
+export const recentSummaryFill = 'recent_summary_catalog_fill_v8';
 const columns = 'id,created_at,rank,presentation,body_ok,history_ok';
 const validClock =
   "julianday(r.created_at) IS NOT NULL AND r.created_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*'";
@@ -66,8 +66,8 @@ export async function installRecentSummaryIndex(tx: SqlExecutor) {
  * (v6). They are only caches of row metadata, so their writers and rows go
  * once. Every trigger name starts with its table's name. */
 async function retirePriorIndex(tx: SqlExecutor) {
-  for (const version of ['_v4', '_v5', '_v6']) {
-    const prior = (name: string) => name.replace('_v7', version);
+  for (const version of ['_v4', '_v5', '_v6', '_v7']) {
+    const prior = (name: string) => name.replace('_v8', version);
     const { rows } = await tx.execute(
       "SELECT type, name FROM sqlite_master WHERE (type='table' AND name=?1) OR (type='trigger' AND substr(name, 1, length(?1) + 1)=?1 || '_')",
       [prior(recentSummaryTable)],

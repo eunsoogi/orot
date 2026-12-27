@@ -8,7 +8,6 @@ import {
   render,
   screen,
   within,
-  waitFor,
 } from '@testing-library/react-native';
 import * as protection from '../../encounterReview/localEncounterProtection';
 import { Alert, AppState, Dimensions } from 'react-native';
@@ -32,6 +31,10 @@ import {
 } from '../overview/useOverviewDailyReportArtifact';
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
+import {
+  seedLegacyDailyOriginal,
+  exactDailyFixtureState,
+} from '../testSupport/legacyDailyOriginalFixture';
 
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
@@ -115,27 +118,31 @@ test.each([
       await fireEvent.press(
         await screen.findByTestId('overview-artifact-daily-report-create'),
       );
+      let runId = 'synthetic-run';
       if (occurrence !== 'healthy') {
         await overview.unmount();
-        const path = '$.context.sourceSnapshot.records[0].occurrence';
-        await fixture.database.execute(
-          `UPDATE symptom_summary_runs SET result_json =
-          ${occurrence === 'missing' ? 'json_remove(result_json, ?)' : 'json_set(result_json, ?, NULL)'}
-          WHERE id = 'synthetic-run'`,
-          [path],
+        runId = await seedLegacyDailyOriginal(
+          fixture.database,
+          runId,
+          occurrence,
         );
         overview = await render(
           <Mounted active store={fixture.store} services={fixture.services} />,
         );
       }
+      const untouched = await exactDailyFixtureState(fixture.database, runId);
       await fireEvent.press(
         await screen.findByTestId('overview-artifact-daily-report-details'),
       );
       await expectBody('overview-daily-report-reading-column');
       const saved = (await reader.list()).find(
-        row => row.kind === 'daily_report',
+        row => row.kind === 'daily_report' && row.id === runId,
       );
-      expect(saved).toMatchObject({ id: 'synthetic-run', origin: 'summary' });
+      expect(saved).toMatchObject({
+        id: runId,
+        origin: 'summary',
+        unavailable: false,
+      });
       if (!saved) throw new Error('No committed standalone Daily row.');
       await overview.unmount();
       for (const origin of ['recent', 'catalog'] as const) {
@@ -143,21 +150,6 @@ test.each([
         jest.mocked(openGeneratedReportReader).mockResolvedValue(reader);
         jest.mocked(loadRecentMaterial).mockClear();
         const nav = await renderRecordsRouteTest();
-        if (origin === 'recent' && occurrence !== 'healthy') {
-          // Historical display does not confer a new certified Recent row.
-          await waitFor(() => {
-            expect(loadRecentMaterial).toHaveBeenCalled();
-            expect(
-              screen.queryByTestId('records-recent-sources-loading'),
-            ).toBeNull();
-          });
-          expect(
-            screen.queryByTestId('records-recent-source-' + saved.key),
-          ).toBeNull();
-          expect(nav.getSnapshot().currentRoute.name).toBe('root');
-          await cleanup();
-          continue;
-        }
         if (origin === 'catalog')
           await fireEvent.press(
             screen.getByTestId('records-open-generated-reports'),
@@ -220,6 +212,9 @@ test.each([
           (await reader.list()).filter(row => row.kind === 'daily_report'),
         ).toEqual([saved]);
       }
+      expect(await exactDailyFixtureState(fixture.database, runId)).toEqual(
+        untouched,
+      );
       expect(openOverviewSource).not.toHaveBeenCalled();
       expect(unexpectedSourceRead).not.toHaveBeenCalled();
       expect(fixture.services.sendRagMessage).toHaveBeenCalledTimes(1);

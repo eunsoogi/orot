@@ -6,7 +6,13 @@ import {
 import type { OverviewArtifactIntent } from './OverviewArtifactWidget';
 
 type ReadStatus =
-  'empty' | 'loading' | 'error' | 'ineligible' | 'settled' | 'unsaved';
+  | 'empty'
+  | 'unavailable'
+  | 'loading'
+  | 'error'
+  | 'ineligible'
+  | 'settled'
+  | 'unsaved';
 
 const groups = {
   'daily-report': 'dailySummary',

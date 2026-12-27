@@ -14,6 +14,8 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
+import { dailyReportRecoveryFixture } from '../../storage/testSupport/dailyReportRecoveryFixture';
+import { createDailyReportStorage } from '../../storage/dailyReportStorage';
 import { createGeneratedReportReader } from '../readers';
 import { listGeneratedReports, listRecentMaterial } from '../catalog';
 import { unlockRecords } from '../testSupport/recordsScreen';
@@ -35,32 +37,26 @@ test('the generated list confirms and deletes the exact persistent item for ever
     });
     await f.save('conversation-answer', { entryIntent: 'possibilities' });
     await createSymptomSummaryStorage(f.db).prepareRetentionGuards();
-    for (const [id, presentation] of [
-      ['standalone-possibility', undefined],
-      ['health-summary', 'symptom_summary'],
-      ['daily-report', undefined],
-    ] as const) {
-      await f.db.execute('INSERT INTO symptom_summary_runs VALUES (?,?,?,?)', [
-        id,
-        time,
-        'synthetic',
-        JSON.stringify({
-          id,
-          analysis: { hypotheses: [], ...(presentation && { presentation }) },
-          sources: [],
-          providerId: 'local',
-          modelId: 'synthetic',
-        }),
-      ]);
-      await f.db.execute(
-        'INSERT INTO summary_period_policy (summary_id, status) VALUES (?, ?)',
-        [id, 'current'],
-      );
-    }
-    await f.db.execute(
-      'INSERT INTO daily_report_revisions (identity_key, revision, run_id) VALUES (?,?,?)',
-      ['synthetic-day', 1, 'daily-report'],
-    );
+    await f.summaryStorage.append({
+      ...f.saved,
+      id: 'standalone-possibility',
+      analysis: {
+        hypotheses: f.saved.analysis.hypotheses.map(section => ({
+          ...section,
+          title: 'Saved title',
+          summary: 'Saved possibility text',
+          uncertainty: 'Saved limits',
+        })),
+      },
+    });
+    await f.summaryStorage.append({ ...f.saved, id: 'health-summary' });
+    const { candidate } = await dailyReportRecoveryFixture(f.db);
+    expect(
+      await createDailyReportStorage(f.db).save({
+        ...candidate,
+        runId: 'daily-report',
+      }),
+    ).toEqual({ status: 'saved' });
     for (const [id, appointmentId] of [
       ['question-1', 'visit'],
       ['question-2', 'visit'],
