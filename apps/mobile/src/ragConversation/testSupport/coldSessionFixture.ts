@@ -36,12 +36,13 @@ export async function coldSessionFixture() {
   };
   let listener: ((event: ConversationExecutionEvent) => void) | undefined;
   const begin = jest.fn(async (_id: string) => true);
+  let protectedAvailable = true;
   const execution: ConversationExecutionAdapter = {
     currentPhase: () => 'active',
     begin,
     end: jest.fn(),
     isActive: async () => true,
-    protectedDataAvailable: async () => true,
+    protectedDataAvailable: async () => protectedAvailable,
     subscribe: next => {
       listener = next;
       return () => {
@@ -74,6 +75,16 @@ export async function coldSessionFixture() {
     session: () => session,
     updateSession: (change: Partial<ConversationSession>) => {
       session = { ...session, ...change };
+    },
+    lock() {
+      protectedAvailable = false;
+      const current = listener;
+      current?.({ kind: 'protectedData', available: false });
+      return Boolean(current);
+    },
+    unlock() {
+      protectedAvailable = true;
+      listener?.({ kind: 'protectedData', available: true });
     },
     expire: () =>
       listener?.({ kind: 'expired', requestId: begin.mock.calls.at(-1)![0] }),
