@@ -226,8 +226,9 @@ export function AiFeatureFlow({
               safeAreaHandledByParent
               onBack={requestBack}
               onNavigationStateChange={reportProviderNavigationState}
-              onSelectionCommitted={(selection, provider) => {
-                setSelectedAiRevision(revision => revision + 1);
+              onSelectionCommitted={(selection, provider, disposition) => {
+                if (disposition !== 'unchanged')
+                  setSelectedAiRevision(revision => revision + 1);
                 onProviderSelectionCommitted?.(selection, provider);
                 requestBack();
               }}
