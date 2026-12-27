@@ -52,9 +52,11 @@ export function useModelSettingsReview(
     // Only the canonical Conversation save includes selected-file transfer in the unified sheet.
     offered: Pick<ReviewedModelInputs, 'mealGeneration'> & {
       readonly reviewSelectedFile?: boolean;
-      readonly saveLocal?: (current: () => boolean) => Promise<void>;
+      readonly saveLocal?: (
+        current: () => boolean,
+      ) => Promise<true | 'unchanged'>;
     } = {},
-  ) => {
+  ): Promise<boolean | 'unchanged'> => {
     if (
       pending.current ||
       latest.current.owner !== owner ||
@@ -150,7 +152,9 @@ export function useModelSettingsReview(
         (!calendar || (await calendar.alreadyApproved())) &&
         !(await mealPhotos?.needed())
       )
-        return current() && (!calendar || calendar.isCurrent());
+        return current() && (!calendar || calendar.isCurrent())
+          ? 'unchanged'
+          : false;
       const saveLocal =
         slot === 'conversation' &&
         !calendar &&
@@ -174,8 +178,8 @@ export function useModelSettingsReview(
         return false;
       if (decision === 'keep-local') {
         if (!saveLocal) return false;
-        await saveLocal(current);
-        return current();
+        const saved = await saveLocal(current);
+        return current() ? saved : false;
       }
       const written = disclosure
         ? {
