@@ -71,6 +71,9 @@ export const reviewedScreenObservers = {
   'src/routes/useOverviewPreparationData.ts': 'pending',
   'src/routes/useSettingsSyncDisplayOwner.ts': 'lock phase',
   'src/storage/pendingPresentationRead.ts': 'lock phase',
+  // Resume only the eligibility read nominated by an actual committed record
+  // change; keep the saved report and refusal text through phase/lock changes.
+  'src/routes/overview/useDailyAnalysisPress.ts': 'pending',
   'src/routes/overview/useHealthPatternReadLifetime.ts': 'pending',
   // Check the actual database, appointment or source owner. Never revoke for a lock.
   'src/aiFeatures/integration/useDailyReportConversationSourcePanel.ts': 'phase',

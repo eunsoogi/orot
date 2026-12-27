@@ -11,6 +11,7 @@ export type { OverviewDailyReportOwner } from './overviewDailyPublication';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import { useOverviewDailyAnalysis } from './useOverviewDailyAnalysis';
+import { dailyRefusalRead } from './useDailyAnalysisPress';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
   savedSummaryKey,
@@ -173,6 +174,11 @@ export function useOverviewDailyReportArtifact(
     canAct,
     ask,
     saved: savedSummaryKey(read),
+    refusalRead: dailyRefusalRead(
+      read.status === 'saved' ? read : undefined,
+      services.overviewDailyEligibility,
+      ownerValid,
+    ),
     // Every card but a failed one shows why nothing starts.
     explained: read.status === 'empty' || read.status === 'saved',
     failedDate,
