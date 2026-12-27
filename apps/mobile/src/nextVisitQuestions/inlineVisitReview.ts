@@ -1,9 +1,8 @@
 import { createQuestionIdentity } from './questionIdentity';
 import { copyQuestions, isValidReview } from './questionReview';
 import { editedReviewEntry, type ReviewedQuestion } from './questionProblems';
-import { committedReviewNotes } from './inlineReviewNotes';
 import type { RefusedVisitQuestion } from '../agent/visitQuestions/saveRefusal';
-import type { QuestionListNotes } from './questionListNotes';
+import { questionListNotes, type QuestionListNotes } from './questionListNotes';
 import type {
   EvidenceCaveat,
   NextVisitEvidenceReference,
@@ -203,6 +202,7 @@ export function inlineReviewCommitted<T extends NextVisitEvidenceReference>(
   state: InlineVisitReview<T>,
   ownerKey: string,
   saved: readonly NextVisitQuestion<T>[],
+  savedNotes: QuestionListNotes,
   refused: readonly RefusedVisitQuestion[] = [],
   outcome: StoredSaveOutcome = 'saved',
 ): InlineVisitReview<T> {
@@ -241,7 +241,7 @@ export function inlineReviewCommitted<T extends NextVisitEvidenceReference>(
       ? { lastSave: outcome }
       : {}),
     savedQuestions: copyQuestions(saved),
-    savedNotes: committedReviewNotes({ ...state, items: stored }),
+    savedNotes: questionListNotes(savedNotes),
     expectedSavedQuestions: saved.map(question => ({
       id: question.identity!.id,
       revision: question.identity!.expectedRevision!,

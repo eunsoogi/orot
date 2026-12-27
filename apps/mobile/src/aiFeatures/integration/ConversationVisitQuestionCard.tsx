@@ -6,6 +6,7 @@ import { InlineVisitQuestionCard } from '../../nextVisitQuestions/InlineVisitQue
 import { AppButton } from '../../layout/AppButton';
 import { View } from 'react-native';
 import { inlineReviewCommitted } from '../../nextVisitQuestions/inlineVisitReview';
+import { questionListNotes } from '../../nextVisitQuestions/questionListNotes';
 import { createInlineVisitSave } from '../../nextVisitQuestions/inlineVisitSave';
 import {
   announceSaveNotice,
@@ -162,6 +163,7 @@ export function ConversationVisitQuestionCard({
                   latest.review,
                   outcome.ownerKey,
                   outcome.result.questions,
+                  questionListNotes(outcome.result),
                   refused,
                   stored,
                 ),
