@@ -40,10 +40,12 @@ export function scriptedProvider(
   config?: {
     readonly remote?: boolean;
     readonly nativeContextAdmission?: boolean;
+    readonly nativeVisitToolGuidance?: boolean;
   },
 ) {
   const remote = config?.remote === true;
   const admission = config?.nativeContextAdmission !== false;
+  const guided = config?.nativeVisitToolGuidance !== false;
   const { provider: base, requests } = makeProvider([]);
   const provider: NativeContextTokenSource = {
     ...base,
@@ -51,8 +53,12 @@ export function scriptedProvider(
     capabilities: {
       ...base.capabilities,
       processing: remote ? 'remote' : 'on-device',
-      nativeVisitToolGuidance: true,
-      nativeToolIntegerMinimum: true,
+      ...(guided
+        ? {
+            nativeVisitToolGuidance: true as const,
+            nativeToolIntegerMinimum: true as const,
+          }
+        : {}),
       structuredOutput: true,
       contextWindowTokens: 8192,
     },

@@ -196,7 +196,9 @@ export async function runVisitWithDirectEvidence(
         ...bound,
         initialEvidence: seed.batch,
         task: ownedDirectOverviewVisitTask(
-          options,
+          // Keep the wrapped provider reference matching bound.provider while
+          // retaining options.tools for the directVisitToolSeed WeakMap.
+          { ...options, provider: bound.provider },
           seed.batch,
           signal,
           invocation.resumeFrom !== undefined,

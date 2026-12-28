@@ -159,9 +159,13 @@ describe('Overview Visit Questions model parity', () => {
     });
   });
 
-  test.each([true, false])(
-    'matches prompt, steps, and result between on-device and 8K cloud with identical capabilities (nativeContextAdmission=%s)',
-    async nativeContextAdmission => {
+  test.each([
+    [true, true],
+    [false, true],
+    [true, false],
+  ] as const)(
+    'matches prompt, steps, and result between on-device and 8K cloud with identical capabilities (admission=%s, guided=%s)',
+    async (nativeContextAdmission, nativeVisitToolGuidance) => {
       const reply = complete(JSON.parse(uncitedCareOptions.text));
       const runFor = async (remote: boolean) => {
         let output: Awaited<ReturnType<typeof runVisitQuestionWorkflow>>;
@@ -175,6 +179,7 @@ describe('Overview Visit Questions model parity', () => {
           const transport = scriptedProvider(() => reply, {
             remote,
             nativeContextAdmission,
+            nativeVisitToolGuidance,
           });
           output = await runVisitQuestionWorkflow({
             prepared: fixture.prepared,
