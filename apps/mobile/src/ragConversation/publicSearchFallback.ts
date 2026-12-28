@@ -1,6 +1,7 @@
 import type { JsonValue } from '@orot/model-runtime';
 import {
   isUnavailableLiteratureCoverage,
+  isUnavailableReadCoverage,
   type TaskResponderInput,
 } from '@orot/agent-runtime';
 import { publicSearchFailureGaps } from '../aiFeatures/integration/publicSearchFailure';
@@ -51,10 +52,12 @@ export function acceptsLocalPublicSearchFallback(
           entry.searchedSourceIds.includes(item.sourceId),
       ),
     ) &&
+    local.some(entry => !isUnavailableReadCoverage(entry)) &&
     local.every(
       entry =>
-        !entry.gaps.length &&
-        (!entry.truncated || entry.selectionMethod === 'ranked_retrieval'),
+        isUnavailableReadCoverage(entry) ||
+        (!entry.gaps.length &&
+          (!entry.truncated || entry.selectionMethod === 'ranked_retrieval')),
     ) &&
     external.every(
       entry =>

@@ -16,6 +16,8 @@ export const publicSearchFailureGaps = {
 export function permitsPublicSearchFallback(error: ProviderError): boolean {
   return [
     'provider_unavailable',
+    'internal_error',
+    'malformed_response',
     'rate_limited',
     'authentication_required',
     'credential_unavailable',

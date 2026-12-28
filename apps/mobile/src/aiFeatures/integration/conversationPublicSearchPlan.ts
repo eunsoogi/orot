@@ -88,6 +88,17 @@ export async function conversationPublicSearchPlan(input: {
           : {}),
       };
     },
+    /** Omit the unavailable web notice when Possibility never attempted web search. */
+    get skipNotice() {
+      return (
+        literatureOnly ||
+        (input.entryIntent === 'possibilities' &&
+          !deferred &&
+          !tool &&
+          status === 'unavailable' &&
+          !input.external.keySearchUnavailable)
+      );
+    },
     // This display-only status never authorizes a query or substitutes for its retained evidence.
     onInitialSearchStatus(
       value: MultiAgentCheckpointState['initialSearchStatus'],

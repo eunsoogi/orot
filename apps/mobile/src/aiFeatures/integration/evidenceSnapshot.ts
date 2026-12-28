@@ -132,23 +132,30 @@ export async function createLocalEvidenceSnapshot(input: {
       returnedCount: 0,
     },
     ...(!input.personalRecordsOnly
-      ? [
-          {
-            sourceKind: 'reviewed_memory' as const,
-            searchedSourceIds: [
-              ...new Set(
-                forSource('reviewed_memory').map(item => item.sourceId),
-              ),
-            ],
-            gaps: memoryGaps,
-            truncated: memory.excludedCount > 0,
-            ...(memory.excludedCount === 0
-              ? { selectionMethod: 'ranked_retrieval' as const }
-              : {}),
-            resultLimit: 8,
-            returnedCount: 0,
-          },
-        ]
+      ? (() => {
+          const memoryIds = [
+            ...new Set(forSource('reviewed_memory').map(item => item.sourceId)),
+          ];
+          // When every reviewed memory record was excluded, mark the optional
+          // memory coverage as a non-blocking unavailable read instead of
+          // blocking valid personal health records as insufficient.
+          const allExcluded =
+            memory.excludedCount > 0 && memoryIds.length === 0;
+          return [
+            {
+              sourceKind: 'reviewed_memory' as const,
+              searchedSourceIds: memoryIds,
+              gaps: memoryGaps,
+              truncated: !allExcluded && memory.excludedCount > 0,
+              ...(allExcluded ? { unavailable: true as const } : {}),
+              ...(memory.excludedCount === 0
+                ? { selectionMethod: 'ranked_retrieval' as const }
+                : {}),
+              resultLimit: 8,
+              returnedCount: 0,
+            },
+          ];
+        })()
       : []),
   ];
 
