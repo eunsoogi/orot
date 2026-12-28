@@ -17,12 +17,13 @@ export async function deleteChosenCopies(
   tx: SqlExecutor,
   ids: readonly string[],
   choice: CopyChoice,
-) {
+): Promise<number> {
   const { notice, selected } = choice;
   const current = (await questionCopies(tx, { ids }, true)).answers;
   const seen = new Set(notice.answers.map(answer => answer.id));
   const byId = new Map(current.map(answer => [answer.id, answer]));
-  choice.skipped = current.filter(answer => !seen.has(answer.id)).length;
+  // Compute skipped count locally so a rolled-back transaction never leaks a stale count.
+  let skipped = current.filter(answer => !seen.has(answer.id)).length;
 
   const hasRemovedQuestions =
     (
@@ -49,7 +50,7 @@ export async function deleteChosenCopies(
           )
         ).rows.length
       ) {
-        choice.skipped++;
+        skipped++;
       }
       continue;
     }
@@ -64,4 +65,5 @@ export async function deleteChosenCopies(
       throw new Error('Visit answer changed during removal.');
     }
   }
+  return skipped;
 }

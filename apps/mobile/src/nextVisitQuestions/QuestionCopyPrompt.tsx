@@ -152,7 +152,7 @@ export function QuestionCopyPrompt({
             new Date(date),
             appLocaleTag(),
           );
-          const label = `${formattedDate} · ${preview}`;
+          const label = `${formattedDate}, ${preview}`;
           return (
             <Pressable
               key={id}
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: appSpacing.md,
-    minHeight: 44,
+    minHeight: 48,
     padding: appSpacing.md,
     borderRadius: appRadii.md,
     backgroundColor: appColors.background,

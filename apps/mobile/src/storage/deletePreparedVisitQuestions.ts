@@ -19,8 +19,13 @@ export async function deletePreparedVisitQuestions(
   if (!questionIds.length) return false;
   if (!tx) throw new Error('Atomic prepared question deletion is unavailable.');
   return preserveAuthoredVisitAnswers(tx, async () => {
-    if (choice) await deleteChosenCopies(tx, questionIds, choice);
-    return deleteSelection(tx, appointmentId, questionIds);
+    const skipped = choice
+      ? await deleteChosenCopies(tx, questionIds, choice)
+      : 0;
+    const deleted = await deleteSelection(tx, appointmentId, questionIds);
+    // Record skipped count only after question deletion succeeds.
+    if (choice && deleted) choice.skipped = skipped;
+    return deleted;
   });
 }
 

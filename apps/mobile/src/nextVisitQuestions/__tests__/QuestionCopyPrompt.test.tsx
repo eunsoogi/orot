@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { requestGeneratedReportCatalogRemoval } from '../../generatedReports/GeneratedReportCatalogRemoval';
 import { generatedReportCopy } from '../../generatedReports/text';
 import type { GeneratedReportRow } from '../../generatedReports/types';
@@ -103,8 +103,10 @@ describe('QuestionCopyPrompt interaction, accessibility, and theme', () => {
     expect(opt1.props.accessibilityRole).toBe('checkbox');
     expect(opt1.props.accessibilityState).toEqual({ checked: false });
     expect(opt1.props.accessibilityLabel).toContain(
-      '첫 번째 답변에 질문 문장이 그대로 들어 있어요.',
+      ', 첫 번째 답변에 질문 문장이 그대로 들어 있어요.',
     );
+    expect(opt1.props.accessibilityLabel).not.toContain('·');
+    expect(StyleSheet.flatten(opt1.props.style).minHeight).toBe(48);
     expect(opt2.props.accessibilityState).toEqual({ checked: false });
 
     // Under-list user message note and default confirm button label.

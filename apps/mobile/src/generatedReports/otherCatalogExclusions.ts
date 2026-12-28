@@ -142,6 +142,7 @@ export async function prepareOtherCatalogRemoval(
         if (!authority.current()) throw revoked;
       });
     } catch (error) {
+      if (choice) choice.skipped = 0;
       if (error !== revoked) throw error;
       return false;
     }

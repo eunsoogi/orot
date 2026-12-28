@@ -47,7 +47,9 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
 }: {
   readonly state: InlineVisitReview<T>;
   readonly onChange: (state: InlineVisitReview<T>) => void;
-  readonly onSave: (selection: InlineVisitSelection<T>) => Promise<void>;
+  readonly onSave: (
+    selection: InlineVisitSelection<T>,
+  ) => Promise<boolean | void>;
   readonly onOpenSource: (reference: T) => void;
   readonly theme: NextVisitQuestionsTheme;
   readonly isSaving: boolean;
@@ -107,14 +109,14 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
         selection.questions,
       );
       if (!choice) return;
-      await onSave({
+      const saved = await onSave({
         ...selection,
         expectedSavedQuestions: reviewedBaseline(
           selection.expectedSavedQuestions,
           choice,
         ),
       });
-      showSkipped(choice);
+      if (saved !== false) showSkipped(choice);
     } catch {
       /* The owning session presents the failure. */
     } finally {

@@ -162,3 +162,43 @@ test('compares each question against its own creation time and excludes earlier 
     },
     async () => {},
   ));
+
+test('keeps choice.skipped at zero when question deletion rolls back', () =>
+  withSavedReports(
+    async f => {
+      await launch(f.db);
+      await saveVisitAnswer(f, { createdAt: '2026-10-05T09:00:00.000Z' });
+      const sentence = questionText('q4');
+      await f.save('later-copy', {
+        createdAt: '2026-10-05T10:00:00.000Z',
+        question: 'Later question',
+        answer: `Answer quoting ${sentence}`,
+      });
+      const notice = await questionCopies(f.db, { ids: ['q4'] });
+      // Add a new matching answer after the notice so deleteChosenCopies sees skipped = 1.
+      await f.save('added-after-notice', {
+        createdAt: '2026-10-05T10:05:00.000Z',
+        question: 'Added later',
+        answer: `New answer quoting ${sentence}`,
+      });
+      const choice: CopyChoice = {
+        notice,
+        selected: new Set(['later-copy']),
+        skipped: 0,
+      };
+      // Include a non-existent question ID so deleteSelection throws and rolls back.
+      await expect(
+        f.db.transaction(async tx => {
+          await deletePreparedVisitQuestions(
+            tx,
+            visitId,
+            ['q4', 'missing-question'],
+            choice,
+          );
+        }),
+      ).rejects.toThrow('The prepared question group changed during deletion.');
+      expect(choice.skipped).toBe(0);
+      expect(await f.storage.read('later-copy')).toBeDefined();
+    },
+    async () => {},
+  ));
