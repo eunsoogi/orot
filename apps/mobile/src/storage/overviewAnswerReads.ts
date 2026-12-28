@@ -1,5 +1,6 @@
 import type { SqlDatabase } from '@orot/storage';
 import {
+  awaitScreenReadsResumed,
   closeWithScreenReader,
   screenReadsSuspended,
 } from './committedScreenRead';
@@ -24,10 +25,17 @@ type Answer = {
 type Protection = NonNullable<
   ReturnType<typeof createNativeProtectedDataWitness>
 >;
+type Source = {
+  owner: object;
+  ownerIsCurrent(): boolean;
+  open: OpenReader;
+  signal?: AbortSignal | undefined;
+};
 
-/** Answers that run now, by the signal that every source of a turn gets. */
+/** Answers running now, keyed by the turn signal, plus open handles to close. */
 const answers = new Map<AbortSignal, Answer>();
 const closing = new Set<Promise<void>>();
+const inFlightTransient = new Set<Promise<void>>();
 
 function retire(answer: Answer) {
   const { held } = answer;
@@ -42,24 +50,67 @@ function retire(answer: Answer) {
   closed.then(settled, settled);
 }
 
-/** Data clear, restore, backup and a retired writer close these connections
- * together with the shared screen reader, after their running reads. */
+/** Close kept and in-flight transient connections before exclusive work;
+ * waiting reads hold off until suspension ends instead of opening. */
 closeWithScreenReader(async () => {
-  const reads = [...answers.values()].map(answer => {
-    retire(answer);
-    // The reads that already wait would open the file in the meantime.
-    return answer.last;
-  });
-  await Promise.all([...closing, ...reads]);
+  for (const answer of answers.values()) retire(answer);
+  await Promise.all([...closing, ...inFlightTransient]);
 });
 
-/**
- * Lets the At a Glance reads of one answer share one read-only connection until
- * the returned function runs or the answer is stopped. Only the connection is
- * shared: every read still begins its own transaction, so it sees each deletion
- * and edit that was committed before it. A read after the end opens and closes
- * its own connection.
- */
+async function waitWhileSuspended(
+  signals: readonly (AbortSignal | undefined)[],
+  shouldStop: () => boolean,
+  wake?: Promise<void>,
+): Promise<void> {
+  const active = signals.filter((s): s is AbortSignal => Boolean(s));
+  while (screenReadsSuspended()) {
+    if (active.some(s => s.aborted) || shouldStop()) return;
+    let onAbort: (() => void) | undefined;
+    const aborted = active.length
+      ? new Promise<void>(resolve => {
+          onAbort = () => resolve();
+          active.forEach(s =>
+            s.addEventListener('abort', onAbort!, { once: true }),
+          );
+        })
+      : undefined;
+    try {
+      await Promise.race(
+        [awaitScreenReadsResumed(), wake, aborted].filter(Boolean),
+      );
+    } finally {
+      if (onAbort)
+        active.forEach(s => s.removeEventListener('abort', onAbort!));
+    }
+  }
+}
+
+async function runTransient<T>(
+  signal: AbortSignal | undefined,
+  source: Source,
+  read: (open: OpenReader) => Promise<T>,
+): Promise<T> {
+  await waitWhileSuspended(
+    [signal, source.signal],
+    () => !source.ownerIsCurrent(),
+  );
+  let finish = () => {};
+  const running = new Promise<void>(resolve => (finish = resolve));
+  try {
+    return await read(() => {
+      if (screenReadsSuspended())
+        throw new Error('Overview reads are suspended.');
+      inFlightTransient.add(running);
+      return source.open();
+    });
+  } finally {
+    finish();
+    inFlightTransient.delete(running);
+  }
+}
+
+/** Shares one read-only At a Glance connection across one answer until `end` or
+ * abort; each read still runs in a fresh transaction so edits/deletes appear. */
 export function beginOverviewAnswerReads(signal: AbortSignal): () => void {
   if (signal.aborted) return () => {};
   let finish = () => {};
@@ -131,37 +182,53 @@ function lend(held: Held): Reader {
 }
 
 /**
- * Runs one read with the connection of its answer. Without a running answer,
- * and while data is cleared, restored or backed up, `read` gets `open` itself
- * and closes what it opened. The reads of one answer run one after another.
- * Its caller checked the device before this read waited for its turn, so that
- * check may be outdated: `open` throws when the device is locked now, and when
- * it was locked meanwhile, which has ended the epoch the caller checked.
+ * Runs one read with the connection of its answer, serialized per answer.
+ * Without a running answer it uses a transient connection. While exclusive
+ * database work (`screenReadsSuspended`) runs, reads wait and never open a new
+ * connection. `open` throws if the device locked before or during the wait.
  */
 export function readForOverviewAnswer<T>(
   signal: AbortSignal | undefined,
-  source: { owner: object; ownerIsCurrent(): boolean; open: OpenReader },
+  source: Source,
   read: (open: OpenReader) => Promise<T>,
 ): Promise<T> {
   const answer = signal && answers.get(signal);
   // Without a lock event, a kept connection could outlive a lock.
   const protection = answer && createNativeProtectedDataWitness();
-  if (!signal || !answer || !protection) return read(source.open);
+  if (!signal || !answer || !protection)
+    return runTransient(signal, source, read);
   let lost = false;
-  const stopLoss = protection.subscribeToLoss(() => (lost = true));
+  let notifyLoss = () => {};
+  const loss = new Promise<void>(resolve => (notifyLoss = resolve));
+  const stopLoss = protection.subscribeToLoss(() => {
+    lost = true;
+    notifyLoss();
+  });
   const run = async () => {
     const use: { held?: Held | undefined } = {};
     let finish = () => {};
     const running = new Promise<void>(resolve => (finish = resolve));
     try {
-      if (!(await protection.confirmAvailable())) lost = true;
+      for (;;) {
+        await waitWhileSuspended(
+          [signal, source.signal],
+          () => lost || !source.ownerIsCurrent(),
+          loss,
+        );
+        if (lost || screenReadsSuspended()) break;
+        if (!(await protection.confirmAvailable())) lost = true;
+        if (lost || !source.ownerIsCurrent() || !screenReadsSuspended()) break;
+      }
       if (lost || (answer.held && answer.held.owner !== source.owner))
         retire(answer);
       return await read(() => {
         if (lost) throw new Error('Protected data is unavailable.');
-        // The answer may have ended, or a clear begun, while this read waited.
-        if (answers.get(signal) !== answer || screenReadsSuspended())
+        if (screenReadsSuspended())
+          throw new Error('Overview reads are suspended.');
+        if (answers.get(signal) !== answer) {
+          inFlightTransient.add(running);
           return source.open();
+        }
         use.held =
           answer.held ?? hold(answer, source.owner, source.open, protection);
         use.held.running = running;
@@ -170,7 +237,7 @@ export function readForOverviewAnswer<T>(
     } finally {
       stopLoss();
       finish();
-      // A failed connection, or one of a replaced database, is not used again.
+      inFlightTransient.delete(running);
       if (use.held?.failed || !source.ownerIsCurrent()) retire(answer);
     }
   };

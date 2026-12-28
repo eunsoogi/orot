@@ -21,6 +21,7 @@ type Reader = {
 let source: ScreenReadSource | undefined;
 let reader: Reader | undefined;
 let suspended = 0;
+let resumed: { promise: Promise<void>; resolve: () => void } | undefined;
 let observer: ((served: 'reader' | 'writer') => void) | undefined;
 /** Test and diagnostics hook: which connection answered each screen read. */
 export function observeScreenReads(
@@ -71,18 +72,30 @@ export async function closeScreenReader() {
 /** True while no kept connection may be opened. */
 export const screenReadsSuspended = () => suspended > 0;
 
+/** Resolves once no exclusive database work holds screen reads suspended. */
+export const awaitScreenReadsResumed = (): Promise<void> =>
+  resumed?.promise ?? Promise.resolve();
+
 /**
  * Data clear, restore, backup and database close run `work` with the reader
  * closed. Until `work` settles no reader opens, so no read reaches the old
  * file; screen reads run on the writer exactly as before #4065.
  */
 export async function suspendScreenReads<T>(work: () => Promise<T>) {
-  suspended++;
+  if (suspended++ === 0) {
+    let resolve = () => {};
+    const promise = new Promise<void>(done => (resolve = done));
+    resumed = { promise, resolve };
+  }
   try {
     await closeScreenReader();
     return await work();
   } finally {
-    suspended--;
+    if (--suspended === 0) {
+      const done = resumed;
+      resumed = undefined;
+      done?.resolve();
+    }
   }
 }
 

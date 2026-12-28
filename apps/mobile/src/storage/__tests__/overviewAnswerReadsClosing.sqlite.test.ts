@@ -76,17 +76,24 @@ test('without a lock event no connection is kept', () =>
   }));
 
 // Clear, restore and backup all run their work in `suspendScreenReads`.
-test('suspended work starts with the connection closed and none is kept', () =>
+test('suspended work starts with the connection closed and blocks new opens', () =>
   withAnswerReads(async ({ count, names }) => {
     const { signal } = new AbortController();
     const end = beginOverviewAnswerReads(signal);
     await names(signal);
+    let during: Promise<unknown[]> | undefined;
     await suspendScreenReads(async () => {
       expect(count).toMatchObject({ opened: 1, closed: 1 });
-      await names(signal);
-      expect(count).toMatchObject({ opened: 2, closed: 2 });
+      // A read arriving during exclusive work waits instead of opening.
+      during = names(signal);
+      await settle();
+      expect(count).toMatchObject({ opened: 1, closed: 1 });
     });
+    expect(await during).toEqual(['a', 'b']);
+    expect(count).toMatchObject({ opened: 2, closed: 1 });
     end();
+    await settle();
+    expect(count).toMatchObject({ opened: 2, closed: 2 });
   }));
 
 test('a replaced database is never read through the earlier connection', () =>

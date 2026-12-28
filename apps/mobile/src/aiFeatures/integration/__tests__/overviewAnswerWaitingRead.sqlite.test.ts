@@ -141,10 +141,12 @@ test('waiting reads never open a database that was replaced', () =>
     expect(turn.glance).toEqual({ opened: 1, closed: 1, reads: 1 });
   }));
 
-test('work that needs the file alone starts without any connection', () =>
+test('work that needs the file alone blocks waiting reads until it ends', () =>
   whileReadsWait(async turn => {
     const work = jest.fn(async () => {
-      expect(turn.glance).toEqual({ opened: 3, closed: 3, reads: 3 });
+      expect(turn.glance).toEqual({ opened: 1, closed: 1, reads: 1 });
+      await settle();
+      expect(turn.glance).toEqual({ opened: 1, closed: 1, reads: 1 });
     });
     const done = suspendScreenReads(work);
     await settle();
@@ -152,4 +154,5 @@ test('work that needs the file alone starts without any connection', () =>
     turn.release();
     await done;
     for (const source of await turn.waiting) expect(source).toBeDefined();
+    expect(turn.glance).toEqual({ opened: 2, closed: 1, reads: 3 });
   }));

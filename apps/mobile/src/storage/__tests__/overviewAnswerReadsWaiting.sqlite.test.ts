@@ -114,7 +114,7 @@ test.each(['ends', 'is stopped'])(
     }),
 );
 
-test('work that needs the file alone keeps no connection of a waiting read', () =>
+test('work that needs the file alone blocks waiting reads until it ends', () =>
   withAnswerReads(async ({ count, names }) => {
     const { signal } = new AbortController();
     const end = beginOverviewAnswerReads(signal);
@@ -123,14 +123,44 @@ test('work that needs the file alone keeps no connection of a waiting read', () 
     let open: number | undefined;
     const work = suspendScreenReads(async () => {
       open = count.opened - count.closed;
-      expect(count).toEqual({ opened: 2, closed: 2, reads: 2 });
+      expect(count).toEqual({ opened: 1, closed: 1, reads: 1 });
+      await settle();
+      expect(count).toEqual({ opened: 1, closed: 1, reads: 1 });
     });
     await settle();
     expect(open).toBeUndefined();
     running.release();
     await running.rows;
-    expect(await waiting).toEqual(['a', 'b']);
     await work;
     expect(open).toBe(0);
+    expect(await waiting).toEqual(['a', 'b']);
+    expect(count).toEqual({ opened: 2, closed: 1, reads: 2 });
+    end();
+    await settle();
+    expect(count).toEqual({ opened: 2, closed: 2, reads: 2 });
+  }));
+
+test('a lock or abort during suspended work wakes immediately and opens nothing', () =>
+  withAnswerReads(async ({ count, names }) => {
+    const answer = new AbortController();
+    const end = beginOverviewAnswerReads(answer.signal);
+    await names(answer.signal);
+    await suspendScreenReads(async () => {
+      const blocked = names(answer.signal);
+      await settle();
+      expect(count).toEqual({ opened: 1, closed: 1, reads: 1 });
+      lock();
+      await expect(blocked).rejects.toThrow(unavailable);
+      expect(count).toEqual({ opened: 1, closed: 1, reads: 1 });
+      expect(losses.size).toBe(0);
+    });
+    unlock();
+    await suspendScreenReads(async () => {
+      const aborted = names(answer.signal);
+      await settle();
+      answer.abort();
+      await expect(aborted).rejects.toThrow('Overview reads are suspended.');
+      expect(count).toEqual({ opened: 1, closed: 1, reads: 1 });
+    });
     end();
   }));

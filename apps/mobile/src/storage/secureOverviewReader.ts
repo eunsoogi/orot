@@ -92,6 +92,7 @@ export function createSecureOverviewReader(
     const source = {
       owner,
       ownerIsCurrent,
+      signal,
       open: () =>
         openProtectedOverviewReader(name, encryptionKey, protectedChart),
     };
