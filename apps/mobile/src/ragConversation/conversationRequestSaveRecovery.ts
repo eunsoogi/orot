@@ -19,7 +19,7 @@ export function createConversationRequestSaveRecovery(
   const retrying = new Map<number, AbortController>();
   const observed = new Map<number, Set<Turn>>();
   const suspended = new Set<number>();
-  const failed = (id: number, turn: Turn) => {
+  const failed = (id: number, turn: Turn, request?: PendingTurn) => {
     const turns = pending.get(id) ?? [];
     if (turn.canRetry() && !turns.includes(turn)) turns.push(turn);
     if (turns.length) pending.set(id, turns);
@@ -35,6 +35,9 @@ export function createConversationRequestSaveRecovery(
       error: turns.length
         ? t('ragConversation.conversation.answerSaveFailed')
         : t('ragConversation.conversation.answerSaveSourceUnavailable'),
+      errorKind: 'save',
+      errorIntent: request?.requestIntent,
+      errorRequestId: request?.userMessageId,
     });
   };
   return {
@@ -59,6 +62,7 @@ export function createConversationRequestSaveRecovery(
       observed.set(id, turns);
       return {
         async onRetentionCandidate(candidate, signal) {
+          request.answered = true;
           if (isPossibilityReport(candidate)) exactPossibilities.add(turn);
           request.saving = true;
           try {
@@ -72,8 +76,9 @@ export function createConversationRequestSaveRecovery(
           }
         },
         onRetentionFailure(prepare) {
+          request.answered = true;
           if (prepare && current()) turn.defer(prepare);
-          if (current()) failed(id, turn);
+          if (current()) failed(id, turn, request);
         },
       };
     },

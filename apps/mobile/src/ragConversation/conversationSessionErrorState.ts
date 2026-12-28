@@ -20,6 +20,14 @@ export const conversationSessionErrorState = {
               ...(change.error !== undefined && session.errorSurface
                 ? { errorSurface: undefined }
                 : {}),
+              // Clearing or replacing an error resets stale ownership metadata unless explicitly supplied.
+              ...(change.error !== undefined && change.errorKind === undefined
+                ? {
+                    errorKind: undefined,
+                    errorIntent: undefined,
+                    errorRequestId: undefined,
+                  }
+                : {}),
               ...change,
             }
           : session,

@@ -29,6 +29,17 @@ export function conversationLiveDisplayActions(
       return;
     update(id, { dismissedOverviewPlainFinalId: messageId });
   };
+  const dismissError = (id: number) => {
+    if (!ownsActiveSession(id)) return;
+    const session = find(id);
+    if (session.busy || !session.error.trim()) return;
+    update(id, {
+      error: '',
+      errorKind: undefined,
+      errorIntent: undefined,
+      errorRequestId: undefined,
+    });
+  };
   const setDraft = (id: number, draft: string) => {
     if (!draft) clearReturnedInput?.(id);
     update(id, conversationSessionErrorState.editDraft(find(id), draft));
@@ -36,6 +47,7 @@ export function conversationLiveDisplayActions(
   return {
     ownsActiveSession,
     dismissOverviewPlainFinal,
+    dismissError,
     setDraft,
     setEntryPrompt: (id: number, entryPrompt?: string) =>
       update(id, { entryPrompt }),

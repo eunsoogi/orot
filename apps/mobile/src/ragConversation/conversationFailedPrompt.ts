@@ -109,6 +109,11 @@ export function conversationFailureReporter(
       failureCopy,
       false,
       request.restorePromptToComposer,
+      {
+        errorKind: 'generation',
+        errorIntent: request.requestIntent,
+        errorRequestId: request.userMessageId,
+      },
     );
   };
 }
@@ -164,6 +169,10 @@ export function restoreFailedPrompt(
   error?: string,
   idle = false,
   restorePromptToComposer = true,
+  errorMeta?: Pick<
+    ConversationSession,
+    'errorKind' | 'errorIntent' | 'errorRequestId'
+  >,
 ) {
   const session = find(id);
   const hasDifferentDraft =
@@ -182,7 +191,7 @@ export function restoreFailedPrompt(
           }
         : message,
     ),
-    ...(error === undefined ? {} : { error }),
+    ...(error === undefined ? {} : { error, ...errorMeta }),
     ...(idle ? { busy: false } : {}),
   });
 }

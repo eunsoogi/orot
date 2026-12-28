@@ -28,9 +28,13 @@ export function overviewProfileReply(
   >,
   canPaint: boolean,
   analysis?: OverviewReportKind,
+  inlineErrorOwner?: 'possibilities',
 ) {
   if (!canPaint) return undefined;
   if (session.error.trim()) {
+    // When the mounted Possibility surface owns inline error presentation,
+    // never cover the visible report with a floating error overlay.
+    if (inlineErrorOwner === 'possibilities') return undefined;
     // Draft-bound errors already have their own alert in the composer.
     return !session.errorSurface
       ? { type: 'error' as const, text: session.error }

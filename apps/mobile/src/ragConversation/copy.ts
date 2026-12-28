@@ -51,7 +51,7 @@ export function getRagConversationFailureCopy(
     provider_refused: 'ragConversation.failureProviderRefused',
     provider_unavailable: 'ragConversation.failureProviderUnavailable',
     apple_model_not_ready: 'provider.apple.modelNotReady',
-    provider_internal: 'ragConversation.unavailable',
+    provider_internal: 'ragConversation.failureProviderInternal',
     provider_context_limit: 'ragConversation.possibilityContextLimit',
     required_evidence_tool_missing:
       'ragConversation.failureRequiredEvidenceTool',
@@ -88,6 +88,9 @@ export function completionNotice(
   return retentionUnavailable &&
     !outcome.committedAnswerMemory &&
     !outcome.alreadySavedAnswerMemory
-    ? { error: t('ragConversation.conversation.answerSaveSourceUnavailable') }
+    ? {
+        error: t('ragConversation.conversation.answerSaveSourceUnavailable'),
+        errorKind: 'save' as const,
+      }
     : {};
 }

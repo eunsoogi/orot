@@ -84,44 +84,60 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
   let published = false;
   let retained: PossibilityPhotoSources | undefined;
   let admittedObservations: readonly PhotoObservation[] | undefined;
+  // Distinguish failures thrown by the optional photo preparation step from
+  // failures thrown by the caller's text analysis run itself.
+  let runFailed = false;
   const { runWithConversationPhotos } =
     require('../../healthEvidence/conversationPhotoAnalysis') as typeof import('../../healthEvidence/conversationPhotoAnalysis');
-  const kept = await runWithConversationPhotos<T>({
-    target: { kind: 'possibilities', mode: 'new' },
-    period: {
-      ...period,
-      timeZone: deviceTimeZone(),
-    },
-    budget: DISEASE_POSSIBILITY_PHOTO_BUDGET,
-    selected,
-    resolveImages: input.resolveImages,
-    signal,
-    isCurrent: () => !signal.aborted,
-    includes: () => true,
-    generate: async (observations, _signal, presentation, live) => {
-      const value = await input.run(
-        photoLines(observations, presentation),
-        [
-          ...(presentation.omission ? [presentation.omission] : []),
-          ...mealLine,
-        ],
-        usedPhotoLines(presentation),
-      );
-      made = { value, used: observations.length > 0, live };
-      admittedObservations = observations;
-      return value;
-    },
-    // Reached only after the step proves every used photo is still current.
-    publish: (_value, presentation) => {
-      published = true;
-      if (input.withOwnedPhotoSources && admittedObservations)
-        retained = capturePossibilityPhotoSources(
-          admittedObservations,
-          presentation,
-        );
-      return true;
-    },
-  });
+  let kept = false;
+  let photoStepFailed = false;
+  try {
+    kept = await runWithConversationPhotos<T>({
+      target: { kind: 'possibilities', mode: 'new' },
+      period: {
+        ...period,
+        timeZone: deviceTimeZone(),
+      },
+      budget: DISEASE_POSSIBILITY_PHOTO_BUDGET,
+      selected,
+      resolveImages: input.resolveImages,
+      signal,
+      isCurrent: () => !signal.aborted,
+      includes: () => true,
+      generate: async (observations, _signal, presentation, live) => {
+        try {
+          const value = await input.run(
+            photoLines(observations, presentation),
+            [
+              ...(presentation.omission ? [presentation.omission] : []),
+              ...mealLine,
+            ],
+            usedPhotoLines(presentation),
+          );
+          made = { value, used: observations.length > 0, live };
+          admittedObservations = observations;
+          return value;
+        } catch (error) {
+          runFailed = true;
+          throw error;
+        }
+      },
+      // Reached only after the step proves every used photo is still current.
+      publish: (_value, presentation) => {
+        published = true;
+        if (input.withOwnedPhotoSources && admittedObservations)
+          retained = capturePossibilityPhotoSources(
+            admittedObservations,
+            presentation,
+          );
+        return true;
+      },
+    });
+  } catch (error) {
+    // Re-throw cancellations and failures originating inside the main analysis.
+    if (signal.aborted || runFailed || made) throw error;
+    photoStepFailed = true;
+  }
   if (made)
     // A used photo that changed during the run makes the result stale.
     return !made.used || (kept && published && made.live())
@@ -129,8 +145,12 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
         ? input.withOwnedPhotoSources(made.value, retained)
         : made.value
       : input.stale(made.value);
-  // The image step retired before generation: continue without images.
-  return input.run([], mealLine, []);
+  // The optional image step retired or failed before generation: continue with text records
+  // and surface a concise app-written limitation notice when photo reading failed.
+  const notices = photoStepFailed
+    ? [...mealLine, t('ragConversation.possibilityPhotoUnavailable')]
+    : mealLine;
+  return input.run([], notices, []);
 }
 
 function photoLines(

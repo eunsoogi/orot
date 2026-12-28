@@ -76,6 +76,8 @@ export interface RuntimeContext<TResult> {
   lastCheckedNativeObservation?: string;
   checkedNativeObservations?: Set<string>;
   finalizeAfterUnchangedRead?: true;
+  /** Allows at most one recovery turn when an unoffered optional tool is requested with valid evidence. */
+  unofferedToolRecovered?: true;
   nativeArgumentCorrectionUsed?: boolean;
   /** Completed reads when the last argument correction was sent. */
   nativeArgumentCorrectionReads?: number;

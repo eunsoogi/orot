@@ -11,6 +11,10 @@ export function workflowUnavailableDiagnostic(reason?: string): Outcome {
       return 'workflow_exception';
     case 'The action outcome is unknown; do not repeat it.':
       return 'workflow_action_unknown';
+    case 'The previous staged read did not release its native producer.':
+      return 'workflow_staged_callback_drain_failed';
+    case 'The approved local report read is unavailable.':
+      return 'workflow_initial_read_unavailable';
     default:
       return 'workflow_unavailable_other';
   }

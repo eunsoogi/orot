@@ -14,6 +14,7 @@ import {
 import { bindRequestCancel } from './conversationRequestIdentity';
 import type { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import { confirmedQuickChoiceId } from './conversationQuickChoicePreview';
+import { t } from '../i18n';
 import { getRagConversationCopy } from './copy';
 import { conversationQuestionTitle } from './conversationQuestionTitle';
 import { captureMessageInstant } from './conversationMessageTimestamp';
@@ -60,9 +61,16 @@ export function prepareConversationRequest(
   );
   const userMessageId = confirmedChoice ?? nextId();
   const responseId = nextId();
+  const requestIntent =
+    explicitQuestion !== undefined &&
+    (question === t('conversationIntent.possibilities') ||
+      session.entryIntent === 'possibilities')
+      ? ('possibilities' as const)
+      : ('conversation' as const);
   const request: PendingTurn = {
     question,
     userMessageId,
+    requestIntent,
     ...(localFileDraft ? { localFileDraft } : {}),
     liveFinalResponseId: responseId,
     inputOrigin: prompt === undefined ? 'composer' : 'shortcut',

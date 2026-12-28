@@ -157,6 +157,10 @@ export type PendingTurn = {
   readonly restorePromptToComposer: boolean;
   saving: boolean;
   committed: boolean;
+  /** True once generation produced an answer and ownership transferred to retention. */
+  answered?: boolean;
+  /** Request surface intent used to isolate errors across overview surfaces. */
+  readonly requestIntent?: 'possibilities' | 'conversation';
   readonly liveFinalResponseId?: number;
   readonly coldResponseId?: number;
   coldStopping?: boolean;
@@ -202,6 +206,12 @@ export interface ConversationSession {
   readonly leaseRefreshRequired?: boolean;
   readonly error: string;
   readonly errorSurface?: 'composerPreflight';
+  /** Distinguishes generation failures from post-answer persistence failures. */
+  readonly errorKind?: 'generation' | 'save';
+  /** Scopes errors to the owning request intent so unrelated failures do not bleed over reports. */
+  readonly errorIntent?: 'possibilities' | 'conversation';
+  /** Owning user message id for the error so stale/delayed errors cannot overwrite newer turns. */
+  readonly errorRequestId?: number;
   readonly unsavedCount?: number;
   readonly unsavedOverviewPossibilityTurnId?: string;
   readonly retryingSave?: boolean;
