@@ -85,6 +85,13 @@ test('still rejects 4 citations, >5 questions, over-length text, and invalid nor
       backgroundEvidence: [bgItem, { ...bgItem }],
       candidates: [{ ...baseCandidate, backgroundEvidenceRefs: [0] }],
     },
+    {
+      version: 2,
+      appointmentId: appointment.id,
+      source: apptSource,
+      backgroundEvidence: [bgItem],
+      candidates: [{ ...baseCandidate, backgroundEvidenceRefs: [0, 0] }],
+    },
   ];
   for (const payload of invalidPayloads)
     expect(parseConversationVisitQuestionReference(payload)).toBeNull();

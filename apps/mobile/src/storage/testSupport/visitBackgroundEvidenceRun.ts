@@ -28,6 +28,51 @@ import {
   VISIT_TURN_ID,
 } from './visitBackgroundEvidenceFixture';
 
+/** Start and append a captured Visit Questions turn in synthetic SQLite storage. */
+export async function appendCapturedVisitTurn(input: {
+  readonly storage: ReturnType<typeof createConversationArtifactStorage>;
+  readonly captured: Awaited<
+    ReturnType<typeof captureConversationVisitCandidates>
+  >;
+  readonly createdAt?: string;
+}) {
+  const createdAt = input.createdAt ?? VISIT_CREATED_AT;
+  await input.storage.startRequest({
+    id: VISIT_TURN_ID,
+    sessionId: VISIT_SESSION_ID,
+    sessionVersion: 0,
+    question: '진료 질문을 준비해 주세요',
+    createdAt,
+  });
+  const materialized = materializeConversationAnswer(
+    {
+      question: '진료 질문을 준비해 주세요',
+      answer: '진료 질문을 준비했어요.',
+      providerId: 'synthetic-provider',
+      modelId: 'synthetic-model',
+      sources: input.captured.sources,
+      citations: [],
+      visitQuestions: {
+        appointmentId: appointment.id,
+        source: input.captured.source,
+        candidates: input.captured.candidates,
+      },
+    },
+    {
+      storage: input.storage,
+      turnId: VISIT_TURN_ID,
+      sessionId: VISIT_SESSION_ID,
+      createdAt,
+      sessionVersion: 0,
+    },
+    createdAt,
+    {},
+    {},
+  );
+  await input.storage.append(materialized);
+  return materialized;
+}
+
 /** Persist a Visit Questions turn with N prior AI results read in pages of 8, then reopen from disk. */
 export async function prepareAndPersistVisitTurn(input: {
   count: number;
@@ -74,39 +119,10 @@ export async function prepareAndPersistVisitTurn(input: {
       registry,
       signal,
     });
-    await seeded.storage.startRequest({
-      id: VISIT_TURN_ID,
-      sessionId: VISIT_SESSION_ID,
-      sessionVersion: 0,
-      question: '진료 질문을 준비해 주세요',
-      createdAt: VISIT_CREATED_AT,
+    const materialized = await appendCapturedVisitTurn({
+      storage: seeded.storage,
+      captured,
     });
-    const materialized = materializeConversationAnswer(
-      {
-        question: '진료 질문을 준비해 주세요',
-        answer: '진료 질문을 준비했어요.',
-        providerId: 'synthetic-provider',
-        modelId: 'synthetic-model',
-        sources: captured.sources,
-        citations: [],
-        visitQuestions: {
-          appointmentId: appointment.id,
-          source: captured.source,
-          candidates: captured.candidates,
-        },
-      },
-      {
-        storage: seeded.storage,
-        turnId: VISIT_TURN_ID,
-        sessionId: VISIT_SESSION_ID,
-        createdAt: VISIT_CREATED_AT,
-        sessionVersion: 0,
-      },
-      VISIT_CREATED_AT,
-      {},
-      {},
-    );
-    await seeded.storage.append(materialized);
     const raw = String(
       (
         await connection.database.execute(

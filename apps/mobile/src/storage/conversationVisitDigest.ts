@@ -33,14 +33,26 @@ export async function storeConversationVisitResultDigest(
   );
 }
 
-/** Populate the derived digest on demand for pre-existing rows without altering conversation_artifacts.result_json. */
-export async function cacheConversationVisitResultDigest(
+/** Refresh derived digests inside a writer transaction after SQL partial candidate deletion
+ * so subsequent read-only screen reads hit the warm digest without writing on the reader. */
+export async function refreshConversationVisitResultDigests(
   tx: SqlExecutor,
-  artifactId: string,
-  digest: string,
+  appointmentId: string,
 ) {
-  await tx.execute(
-    'INSERT OR IGNORE INTO conversation_visit_result_digests (artifact_id, digest) VALUES (?, ?)',
-    [artifactId, digest],
+  const table = await tx.execute(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversation_visit_result_digests'",
   );
+  if (!table.rows.length) return;
+  const rows = await tx.execute(
+    `SELECT a.id, a.result_json FROM conversation_artifacts a
+     LEFT JOIN conversation_visit_result_digests d ON d.artifact_id = a.id
+     WHERE d.artifact_id IS NULL
+       AND json_valid(a.result_json)
+       AND json_extract(a.result_json, '$.visitQuestions.appointmentId') = ?`,
+    [appointmentId],
+  );
+  for (const row of rows.rows) {
+    if (typeof row.id === 'string' && typeof row.result_json === 'string')
+      await storeConversationVisitResultDigest(tx, row.id, row.result_json);
+  }
 }

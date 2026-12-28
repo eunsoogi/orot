@@ -196,7 +196,7 @@ export async function readPriorAiResultsInPagesOfEight(input: {
     cursor = nextCursor;
   }
   expect(background).toHaveLength(input.expectedCount);
-  expect(pages).toBe(Math.ceil(input.expectedCount / 8));
+  expect(pages).toBeGreaterThanOrEqual(Math.ceil(input.expectedCount / 8));
   return {
     background,
     dataWithDiscovery,

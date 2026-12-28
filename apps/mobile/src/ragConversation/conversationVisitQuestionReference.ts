@@ -153,7 +153,8 @@ export function parseConversationVisitQuestionReferenceWithBackground(
               !Number.isSafeInteger(index) ||
               index < 0 ||
               index >= backgroundEvidence.length,
-          )
+          ) ||
+          new Set(refs).size !== refs.length
         )
           return null;
         if (refs.length > 0)

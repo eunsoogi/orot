@@ -18,7 +18,6 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { withSavedCitations } from './savedCitationProjection';
 import { withdrawArchivedEvidence } from './conversationWithdrawnEvidence';
 import { suppressExplicitlyRemovedHistory } from './conversationHistoryDisplayAncestorFence';
-import { cacheConversationVisitResultDigest } from './conversationVisitDigest';
 type Row = archiveRow.ConversationHistoryPresentation;
 /** Read verified-at-save text. Existing checkpoints must agree. */
 function createOwnedArchiveReader<T>(
@@ -117,16 +116,6 @@ function createOwnedArchiveReader<T>(
         if (!decoded) continue;
         const { value, presentation } = decoded;
         const { id } = presentation;
-        if (
-          presentation.status === 'complete' &&
-          presentation.archivedVisitBookmark &&
-          row.visit_result_digest == null
-        )
-          await cacheConversationVisitResultDigest(
-            tx,
-            id,
-            presentation.archivedVisitBookmark.revision,
-          );
         if (!value) {
           const projected = project(id, undefined, presentation);
           if (projected !== null) pending.set(id, projected);
