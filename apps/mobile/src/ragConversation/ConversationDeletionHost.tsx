@@ -6,7 +6,13 @@ import {
   type ComponentRef,
   type ReactNode,
 } from 'react';
-import { AccessibilityInfo, Alert, findNodeHandle, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Alert,
+  findNodeHandle,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { openLocalConversationArchiveDatabase } from '../storage/secureConversationArchiveDatabase';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import {
@@ -164,7 +170,7 @@ export function ConversationDeletionHost({
 
   return (
     <ConversationDeletionContext.Provider value={handlers}>
-      <View ref={hostRef} style={{ flex: 1 }} collapsable={false}>
+      <View ref={hostRef} style={styles.host} collapsable={false}>
         {children}
       </View>
       <ConversationSessionDeletionPreviewModal
@@ -190,3 +196,7 @@ export function ConversationDeletionHost({
     </ConversationDeletionContext.Provider>
   );
 }
+
+const styles = StyleSheet.create({
+  host: { flex: 1 },
+});
