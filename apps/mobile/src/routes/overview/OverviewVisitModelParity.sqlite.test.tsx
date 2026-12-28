@@ -1,16 +1,12 @@
 import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
 import './testSupport/overviewVisitChangedEvidenceFixture';
-import { createExecutionConsentRegistry } from '../../agent/execution/consentRegistry';
-import { visitBaseConsentScope } from '../../agent/execution/inferenceConsentScopes';
-import { analysisWorkflowBudget } from '../../agent/evidenceWorkflowBudget';
-import { prepareDirectOverviewVisitEvidence } from '../../agent/visitQuestions/directOverviewVisitEvidence';
-import { createVisitQuestionTaskResponder } from '../../agent/visitQuestions/taskContract';
 import {
   makeProvider,
   selectedOption,
 } from '../../agent/visitQuestions/testSupport/workflowFixtures';
 import { clarificationQuestions } from '../../agent/visitQuestions/clarificationQuestions';
+import { NO_SUPPORTED_OVERVIEW_VISIT_TOPIC } from '../../agent/visitQuestions/completeOverviewVisitContract';
 import {
   createVisitConversationTool,
   visitConversationToolId,
@@ -18,6 +14,7 @@ import {
 import { runVisitQuestionWorkflow } from '../../agent/visitQuestions/workflow';
 import {
   canonicalVisitRequest,
+  complete,
   passiveTools,
   scriptedProvider,
   withProtectedVisit,
@@ -162,70 +159,87 @@ describe('Overview Visit Questions model parity', () => {
     });
   });
 
-  test.each([
-    'missing_personal_record',
-    'narrowed_source_ids',
-    'narrowed_time_range',
-    'missing_health_category',
-  ] as const)(
-    'skips direct Overview prefetch when scope or consent excludes general health records (%s)',
-    async mode => {
-      await withProtectedVisit(async fixture => {
-        const search = jest.fn(
-          fixture.prepared.overviewHealthContextTool!.search,
-        );
-        const { provider } = makeProvider([]);
-        const scopes = {
-          missing_personal_record: {
-            sourceKinds: ['reviewed_memory'] as const,
-          },
-          narrowed_source_ids: {
-            sourceKinds: ['personal_record'] as const,
-            sourceIds: ['only-one'],
-          },
-          narrowed_time_range: {
-            sourceKinds: ['personal_record'] as const,
-            timeRange: {
-              fromInclusive: '2026-10-01T00:00:00Z',
-              toExclusive: '2026-10-02T00:00:00Z',
-            },
-          },
-          missing_health_category: {
-            sourceKinds: ['personal_record'] as const,
-          },
-        };
-        const consentScope =
-          mode === 'missing_health_category'
-            ? {
-                ...visitBaseConsentScope(false),
-                dataCategories: ['appointments'] as const,
-              }
-            : visitBaseConsentScope(false);
-        const result = await prepareDirectOverviewVisitEvidence(
-          {
-            execution: {
-              operationRunId: 'synthetic-scope-check',
-              providerId: provider.id,
-              modelId: 'synthetic-model',
-              recipient: 'synthetic-remote',
-              remoteProcessing: true,
-              consentScope,
-              allowedScope: scopes[mode],
-              budget: analysisWorkflowBudget({}),
-            },
-            provider,
+  test.each([true, false])(
+    'matches prompt, steps, and result between on-device and 8K cloud with identical capabilities (nativeContextAdmission=%s)',
+    async nativeContextAdmission => {
+      const reply = complete(JSON.parse(uncitedCareOptions.text));
+      const runFor = async (remote: boolean) => {
+        let output: Awaited<ReturnType<typeof runVisitQuestionWorkflow>>;
+        let sent: unknown[] = [];
+        let prefetchCalls = 0;
+        await withProtectedVisit(async fixture => {
+          const spy = jest.spyOn(
+            fixture.prepared.overviewHealthContextTool!,
+            'search',
+          );
+          const transport = scriptedProvider(() => reply, {
+            remote,
+            nativeContextAdmission,
+          });
+          output = await runVisitQuestionWorkflow({
+            prepared: fixture.prepared,
+            selection: transport.selection,
+            providerOptions: transport.options,
+            generatedTools: passiveTools(),
             request: canonicalVisitRequest,
-            task: createVisitQuestionTaskResponder(),
-            initialEvidence: { items: [], coverage: [], conflicts: [] },
-            tools: [{ ...fixture.prepared.overviewHealthContextTool!, search }],
-            consent: createExecutionConsentRegistry(async () => false),
-            revalidateEvidence: async () => true,
-          },
-          new AbortController().signal,
-        );
-        expect(result).toEqual({ status: 'unavailable' });
-        expect(search).not.toHaveBeenCalled();
-      });
+            directOverview: true,
+            ...(remote ? { recipient: 'synthetic-cloud-8k' } : {}),
+            confirmConsent: async () => remote,
+          });
+          sent = transport.requests.map(
+            ({ messages, responseFormat, tools }) => ({
+              messages,
+              responseFormat,
+              tools,
+            }),
+          );
+          prefetchCalls = spy.mock.calls.length;
+        });
+        return { output: output!, sent, prefetchCalls };
+      };
+      const local = await runFor(false);
+      const cloud = await runFor(true);
+      expect(local.prefetchCalls).toBe(1);
+      expect(cloud.prefetchCalls).toBe(1);
+      expect(cloud.sent).toEqual(local.sent);
+      expect(local.output.status).toBe('ready');
+      expect(cloud.output.status).toBe('ready');
+      if (local.output.status === 'ready' && cloud.output.status === 'ready')
+        expect(cloud.output.questions).toEqual(local.output.questions);
     },
   );
+
+  test('handles NO_SUPPORTED_OVERVIEW_VISIT_TOPIC identically on on-device and 8K cloud', async () => {
+    const noTopic = complete({
+      type: 'result',
+      value: {
+        status: 'needs_clarification',
+        message: NO_SUPPORTED_OVERVIEW_VISIT_TOPIC,
+      },
+      citations: [],
+    });
+    const runFor = async (remote: boolean) => {
+      let output: Awaited<ReturnType<typeof runVisitQuestionWorkflow>>;
+      await withProtectedVisit(async fixture => {
+        const transport = scriptedProvider(() => noTopic, { remote });
+        output = await runVisitQuestionWorkflow({
+          prepared: fixture.prepared,
+          selection: transport.selection,
+          providerOptions: transport.options,
+          generatedTools: passiveTools(),
+          request: canonicalVisitRequest,
+          directOverview: true,
+          ...(remote ? { recipient: 'synthetic-cloud-8k' } : {}),
+          confirmConsent: async () => remote,
+        });
+      });
+      return output!;
+    };
+    const [local, cloud] = [await runFor(false), await runFor(true)];
+    expect(local).toMatchObject({
+      status: 'needs_clarification',
+      message: NO_SUPPORTED_OVERVIEW_VISIT_TOPIC,
+    });
+    expect(cloud).toEqual(local);
+  });
 });

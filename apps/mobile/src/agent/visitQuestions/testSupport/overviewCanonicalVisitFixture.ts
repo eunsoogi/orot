@@ -37,15 +37,22 @@ export function scriptedProvider(
     request: LanguageModelRequest,
     call: number,
   ) => LanguageModelResponse | Promise<LanguageModelResponse>,
+  config?: {
+    readonly remote?: boolean;
+    readonly nativeContextAdmission?: boolean;
+  },
 ) {
+  const remote = config?.remote === true;
+  const admission = config?.nativeContextAdmission !== false;
   const { provider: base, requests } = makeProvider([]);
   const provider: NativeContextTokenSource = {
     ...base,
-    id: APPLE_PROVIDER_ID,
+    id: remote ? 'synthetic-cloud-8k' : APPLE_PROVIDER_ID,
     capabilities: {
       ...base.capabilities,
-      processing: 'on-device',
+      processing: remote ? 'remote' : 'on-device',
       nativeVisitToolGuidance: true,
+      nativeToolIntegerMinimum: true,
       structuredOutput: true,
       contextWindowTokens: 8192,
     },
@@ -60,7 +67,10 @@ export function scriptedProvider(
       return providerSuccess(await respond(wire, requests.push(wire) - 1));
     },
   };
-  const { selection, option } = selectedOption(provider, 'on-device');
+  const { selection, option } = selectedOption(
+    provider,
+    remote ? 'selected-context-remote' : 'on-device',
+  );
   return {
     requests,
     selection,
@@ -68,7 +78,7 @@ export function scriptedProvider(
       {
         ...option,
         contextWindowTokens: 8192,
-        nativeContextAdmission: true,
+        ...(admission ? { nativeContextAdmission: true as const } : {}),
       } satisfies ProviderSelectionOption,
     ],
   };

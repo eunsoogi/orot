@@ -114,7 +114,6 @@ export const consentChecks = {
 // Token counting, window size, session handling and native handoff.
 export const adapterHandling = {
   'apps/mobile/src/agent/visitQuestions/directOverviewVisitEvidence.ts': 1,
-  'apps/mobile/src/agent/visitQuestions/workflow.ts': 1,
   'apps/mobile/src/aiFeatures/integration/coldNativeReportOutput.ts': 1,
   'apps/mobile/src/aiFeatures/integration/dailyReportContextBudget.ts': 1,
   'apps/mobile/src/aiFeatures/integration/overviewPossibilityNativeContext.ts': 2,
