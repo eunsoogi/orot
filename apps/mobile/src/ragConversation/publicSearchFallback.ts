@@ -10,6 +10,7 @@ import {
   optionalPossibilityLiteratureRequest,
 } from './literatureIntent';
 import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
+import { isObject } from './taskHistory';
 
 /** Only optional public search availability may be missing from a grounded local-record
  * answer. Citation binding, clinical validation and freshness still run normally.
@@ -66,6 +67,8 @@ export function acceptsLocalPublicSearchFallback(
           optionalPossibilityLiteratureRequest(
             input.request,
             'possibilities',
+            isObject(input.context) &&
+              input.context.typedPossibilityReport === true,
           )) ||
         (entry.returnedCount === 0 &&
           entry.searchedSourceIds.length === 1 &&

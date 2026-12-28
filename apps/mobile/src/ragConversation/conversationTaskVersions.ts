@@ -10,6 +10,7 @@ import {
 } from './compactOrdinaryConversation';
 import {
   freshConversationTask,
+  freshPossibilityCompletionTask,
   freshPossibilityEvidenceProseTask,
   freshPossibilityMeasuredEvidenceTask,
 } from './freshConversationTask';
@@ -63,25 +64,20 @@ export function restoreConversationTask(
     restoreGuidedLookup(identity.taskVersion);
   if (guided) return guided;
   if (identity.taskVersion === currentTask.taskVersion) return currentTask;
-  // Restore the exact ordering instruction and lookup contract used at send.
-  if (identity.taskVersion === orderedEvidenceLookupTask.taskVersion)
-    return orderedEvidenceLookupTask;
-  if (identity.taskVersion === orderedCompactEvidenceLookupTask.taskVersion)
-    return orderedCompactEvidenceLookupTask;
-  if (identity.taskVersion === ordinaryEvidenceLookupTask.taskVersion)
-    return ordinaryEvidenceLookupTask;
-  if (identity.taskVersion === compactEvidenceLookupTask.taskVersion)
-    return compactEvidenceLookupTask;
-  if (identity.taskVersion === freshPossibilityMeasuredEvidenceTask.taskVersion)
-    return freshPossibilityMeasuredEvidenceTask;
-  if (identity.taskVersion === freshPossibilityEvidenceProseTask.taskVersion)
-    return freshPossibilityEvidenceProseTask;
-  if (identity.taskVersion === freshConversationTask.taskVersion)
-    return freshConversationTask;
-  if (identity.taskVersion === compactOrdinaryConversationTask.taskVersion)
-    return compactOrdinaryConversationTask;
-  if (identity.taskVersion === freshCompactOrdinaryConversationTask.taskVersion)
-    return freshCompactOrdinaryConversationTask;
+  const freshTasks = [
+    orderedEvidenceLookupTask,
+    orderedCompactEvidenceLookupTask,
+    ordinaryEvidenceLookupTask,
+    compactEvidenceLookupTask,
+    freshPossibilityCompletionTask,
+    freshPossibilityMeasuredEvidenceTask,
+    freshPossibilityEvidenceProseTask,
+    freshConversationTask,
+    compactOrdinaryConversationTask,
+    freshCompactOrdinaryConversationTask,
+  ];
+  const matched = freshTasks.find(t => t.taskVersion === identity.taskVersion);
+  if (matched) return matched;
   if (identity.taskVersion === conversationTaskSavedLayouts.v72.taskVersion)
     return conversationTaskSavedLayouts.v72;
   if (identity.taskVersion === conversationTaskSavedLayouts.v71.taskVersion)

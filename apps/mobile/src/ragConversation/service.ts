@@ -1,3 +1,4 @@
+import { resolveStagedAnalysisCapabilities } from '@orot/model-runtime';
 import { reportOutputLengthProvider } from '../providers/reportOutputLengthProvider';
 import { guidedReadOptions } from './guidedLookupTask';
 import {
@@ -10,6 +11,7 @@ import { usesClosedPossibilityScout } from './routedPossibilityVersions';
 import { bindCurrentConversationTask } from './currentConversationTask';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
+import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import { conversationRunFailure } from './conversationRunFailure';
 import { conversationInitialEvidence } from './conversationInitialEvidence';
 import { runContinuableConversationWorkflow } from './conversationWorkflowContinuation';
@@ -139,23 +141,25 @@ export async function runRagConversationTurn(
     providerDiagnostic('rag', 'workflow', 'started');
     const { context, lookupAnswer, scope } = liveTurnContext(options);
     const possibilityAttempt =
-      options.entryIntent === 'possibilities' && !validPhoto
+      !validPhoto && requestsRoutedPossibilityReport({ context })
         ? armPossibilityAttempt(context, question)
         : undefined;
     const { execution, provider, actions } = options.workflow;
-    const reportRemote = !!possibilityAttempt && execution.remoteProcessing;
+    const reportAttempt = Boolean(possibilityAttempt);
     const analysisBudget =
       options.entryIntent === 'possibilities' ? execution.budget : undefined;
     const selectedWindow = analysisBudget?.contextWindowTokens;
+    const capabilities = resolveStagedAnalysisCapabilities(
+      provider,
+      selectedWindow,
+    );
     const stagedVersion =
       !validPhoto &&
       !!options.proveCanonicalHealthPromptEvidence &&
       analysisBudget?.contextProfile === 'analysis_8k' &&
       selectedWindow !== undefined &&
-      !execution.remoteProcessing &&
-      provider.capabilities.toolCalling &&
-      (provider.capabilities.contextWindowTokens ?? Infinity) >=
-        selectedWindow &&
+      capabilities.toolCalling &&
+      capabilities.declaredWindowTokens === selectedWindow &&
       !actions?.length
         ? selectedWindow === 4096
           ? routedStagedNarrowVersion
@@ -186,7 +190,7 @@ export async function runRagConversationTurn(
     const result = await runContinuableConversationWorkflow(
       {
         ...options.workflow,
-        provider: reportOutputLengthProvider(provider, reportRemote, scope),
+        provider: reportOutputLengthProvider(provider, reportAttempt, scope),
         lookupAnswer,
         ...conversationReplyRules(context, options.contextWindowTokens),
         ...(recovery
