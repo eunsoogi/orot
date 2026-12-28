@@ -226,7 +226,7 @@ test.each([
         revalidateEvidence: async () => true,
       },
     });
-    expect(sends).toBe(['length', 'explicit-context'].includes(mode) ? 3 : 2);
+    expect(sends).toBe(mode === 'length' ? 3 : 2);
     expect(authorize).toHaveBeenCalledTimes(sends);
     expect(read).toHaveBeenCalledTimes(1);
     if (mode === 'complete' || mode === 'complete-with-echo')

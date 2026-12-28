@@ -7,6 +7,7 @@ import {
   jsonValueChangedPredicate,
   memoryContentChangedPredicate,
 } from './memoryContentChange';
+import { onlyClosingEarlierResults } from './reviewedMemoryDeletion';
 import { markerMatchesArtifactSource } from './typedDeletionMarkers';
 import {
   indexedMarkerPeriodTables,
@@ -156,7 +157,7 @@ export async function setupConversationToolGuards(tx: SqlExecutor) {
   ] as const)
     await replaceHealthPeriodTrigger(
       tx,
-      `CREATE TRIGGER tool_parent_${kind} AFTER INSERT ON ${table} BEGIN
+      `CREATE TRIGGER tool_parent_${kind} AFTER INSERT ON ${table} WHEN NOT ${onlyClosingEarlierResults} BEGIN
       DELETE FROM conversation_tool_events WHERE (session_id, run_id, call_id) IN (
         SELECT session_id, run_id, call_id FROM conversation_tool_dependencies
         WHERE record_kind = '${kind}' AND record_id = NEW.id

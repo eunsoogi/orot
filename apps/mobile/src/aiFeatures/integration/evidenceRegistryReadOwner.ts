@@ -1,3 +1,7 @@
+import type { EvidenceReference } from '@orot/agent-runtime';
+import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import type { CapturePeriodReads } from './conversationPeriodReadLease';
+
 type Readers = { readSource: unknown; revalidateEvidence: unknown };
 let canonical: Readers | undefined;
 
@@ -17,4 +21,17 @@ export function ownsEvidenceRegistryReaders(readers: Readers) {
     readers.readSource === canonical.readSource &&
     readers.revalidateEvidence === canonical.revalidateEvidence
   );
+}
+
+/** Capture-specific read scopes belong to the exact registered stock pair.
+ * Custom or replaced readers keep their original two-argument contract. */
+export function readCaptureRegistrySource(
+  registry: LocalEvidenceReferenceRegistry,
+  reference: EvidenceReference,
+  signal: AbortSignal,
+  periods?: CapturePeriodReads,
+) {
+  return ownsEvidenceRegistryReaders(registry)
+    ? registry.readSource(reference, signal, periods ?? 'capture-source')
+    : registry.readSource(reference, signal);
 }

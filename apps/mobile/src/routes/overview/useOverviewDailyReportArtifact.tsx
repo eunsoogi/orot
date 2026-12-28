@@ -11,6 +11,7 @@ export type { OverviewDailyReportOwner } from './overviewDailyPublication';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import { useOverviewDailyAnalysis } from './useOverviewDailyAnalysis';
+import { dailyRefusalRead } from './useDailyAnalysisPress';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
   savedSummaryKey,
@@ -173,8 +174,15 @@ export function useOverviewDailyReportArtifact(
     canAct,
     ask,
     saved: savedSummaryKey(read),
+    refusalRead: dailyRefusalRead(
+      read.status === 'saved' || read.status === 'unavailable'
+        ? read
+        : undefined,
+      services.overviewDailyEligibility,
+      ownerValid,
+    ),
     // Every card but a failed one shows why nothing starts.
-    explained: read.status === 'empty' || read.status === 'saved',
+    explained: read.status !== 'error' && read.status !== 'loading',
     failedDate,
     refresh,
     settled: () => {
@@ -185,13 +193,15 @@ export function useOverviewDailyReportArtifact(
   });
   if (!canAccess() && !(active && canPresent())) return undefined;
   const allowedBody =
-    read.status === 'saved' && read.value.context.identity.key === todayKey;
+    (read.status === 'saved' || read.status === 'unavailable') &&
+    read.value.context.identity.key === todayKey;
   return (
     <OverviewRetainedDailyWidget
       read={
         read.presentationOwner?.() === false
           ? { status: 'loading' }
-          : read.status === 'saved' && !allowedBody
+          : (read.status === 'saved' || read.status === 'unavailable') &&
+              !allowedBody
             ? { status: 'error' }
             : read
       }

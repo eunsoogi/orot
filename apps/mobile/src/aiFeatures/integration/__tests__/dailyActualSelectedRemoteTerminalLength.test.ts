@@ -37,8 +37,10 @@ describe.each(['openai-api-responses', 'anthropic-api', 'gemini-api'] as const)(
     ] as const;
     const modes =
       vendor === 'anthropic-api'
-        ? ([...baseModes, 'explicit-context'] as const)
-        : baseModes;
+        ? ([...baseModes, 'explicit-context', 'size-http'] as const)
+        : vendor === 'openai-api-responses'
+          ? ([...baseModes, 'size-http', 'size-stream'] as const)
+          : baseModes;
     test.each(modes)('retains exact terminal authority: %s', async mode => {
       const text =
         mode === 'malformed'
@@ -117,8 +119,8 @@ describe.each(['openai-api-responses', 'anthropic-api', 'gemini-api'] as const)(
         return result;
       });
       expect(blockedFetch).not.toHaveBeenCalled();
-      // A reply that ended at a size limit is asked for exactly once more.
-      expect(sends).toBe(limit ? 2 : 1);
+      // Only a generation/output length cutoff is asked for once more.
+      expect(sends).toBe(mode.startsWith('limit') ? 2 : 1);
       expect(authorize).toHaveBeenCalledTimes(sends);
       if (mode === 'complete-without-analysis') {
         const approved = authorize.mock.calls[0]![0].payload;
@@ -152,8 +154,12 @@ describe.each(['openai-api-responses', 'anthropic-api', 'gemini-api'] as const)(
             ],
           },
         });
-      if (mode === 'explicit-context')
+      if (mode === 'explicit-context' || mode.startsWith('size-')) {
         expect(outcome).toEqual({ status: 'failed', code: 'budget_exceeded' });
+        expect(dailyReportFailureMessage('budget_exceeded', false)).toBe(
+          t('dailyReport.failure.contextBudget'),
+        );
+      }
       if (mode.startsWith('limit')) {
         expect(outcome).toEqual({
           status: 'failed',

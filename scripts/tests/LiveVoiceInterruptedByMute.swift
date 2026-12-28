@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// What a mute closes and what it leaves open: only the person's microphone is silent. Every frame
 /// carries a mark, so a test can tell which one reached the wire.
@@ -12,7 +12,14 @@ extension LiveVoiceInterruptedWhileInactive {
             ("the answer goes on and a new one is played during a mute", audibleAnswer),
             ("words spoken during a mute are on the screen in their order", shownAnswer),
             ("the system call screen shows what the app does", systemScreen),
-        ]
+        ] + deferredReleaseChecks
+    }
+
+    /// Complete an app release only after the exact inactive receipt and actual active notification.
+    static func returnToActive(_ voice: HostVoiceCall) {
+        voice.app.state = .active
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        HostVoiceWire.drain()
     }
 
     static func settle(_ voice: HostVoiceCall, _ mark: UInt8, onAudioThread: Bool = false) {
@@ -75,6 +82,71 @@ extension LiveVoiceInterruptedWhileInactive {
         settle(voice, 3)
         expect(voice.sentAudio.isEmpty && voice.call.paused, "a receipt that arrives while away opens nothing", voice)
         voice.stop()
+    }
+
+    enum BackgroundOrder: Equatable {
+        case ackBeforeBackground, directBackground, inactiveBeforeBackground
+    }
+
+    static func backgroundDuringDeferredRelease(_ order: BackgroundOrder) {
+        let voice = HostVoiceCall()
+        voice.mute()
+        var completions: [Bool] = []
+        var pausedBeforeFailure = false
+        let pausedEvents = voice.emitted.filter { $0 == "VoiceRealtimePaused" }.count
+        voice.call.resume("call") {
+            pausedBeforeFailure = voice.emitted.filter { $0 == "VoiceRealtimePaused" }.count == pausedEvents + 1
+            completions.append((try? $0.get()) != nil)
+        }
+        HostVoiceWire.drain()
+        let original = voice.call.liveUnmuteID
+        if order != .directBackground {
+            voice.app.state = .inactive
+        }
+        if order == .ackBeforeBackground {
+            voice.confirmRelease()
+        }
+        voice.app.state = .background
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        HostVoiceWire.drain()
+        if order != .ackBeforeBackground {
+            expect(voice.call.timer != nil && completions.isEmpty, "an unanswered command retains its existing deadline", voice)
+            voice.confirmRelease()
+        }
+        expect(voice.call.id == "call" && !voice.wire.closed && voice.call.paused && voice.app.screenShowsMuted,
+               "the admitted background call stays connected and muted", voice)
+        expect(completions == [false] && pausedBeforeFailure && voice.call.liveUnmuteID == nil && voice.call.timer == nil,
+               "native muted state precedes the cancelled app release callback", voice)
+        expect(voice.audio.inputMutes.allSatisfy(\.self) && voice.audio.starts == 1 && voice.app.starts == 1,
+               "background does not reopen audio, capture or a call", voice)
+        expect(voice.wire.frames.filter { $0["type"] as? String == "session.input_audio.mute" }.count == 2,
+               "the provider is returned to muted exactly once after its confirmation", voice)
+        returnToActive(voice)
+        voice.wire.deliver(["type": "session.input_audio.unmuted", "event_id": "old-bg", "client_event_id": original ?? ""])
+        expect(voice.call.paused && completions == [false], "active return and the retired receipt cannot release the mute", voice)
+        voice.unmute()
+        expect(voice.isConnected && voice.audio.starts == 1 && voice.app.starts == 1,
+               "a new explicit app release uses the original owned graph", voice)
+        voice.stop()
+    }
+
+    static func unadmittedBackgroundRelease() {
+        for confirmedBeforeBackground in [false, true] {
+            let voice = HostVoiceCall()
+            voice.mute()
+            var completions: [Bool] = []
+            voice.call.resume("call") { completions.append((try? $0.get()) != nil) }
+            HostVoiceWire.drain()
+            if confirmedBeforeBackground {
+                voice.app.state = .inactive
+                voice.confirmRelease()
+            }
+            voice.call.managedBackgroundOwner = nil
+            leave(voice)
+            voice.confirmRelease()
+            expect(voice.call.id == nil && voice.wire.closed && completions == [false] && voice.audio.inputMutes == [true],
+                   "a true background without admission stops; a receipt cannot revive it", voice)
+        }
     }
 
     private static func openCall() {

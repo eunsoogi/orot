@@ -45,6 +45,7 @@ export type ConversationHistoryPresentation = {
       PossibilityReportPresentation & {
         readonly status: 'complete' | 'partial';
         readonly answer: string;
+        readonly historyUnavailable?: true;
         readonly directPhoto?: true;
         readonly archivedA2UIPresentation?: import('../ragConversation/conversationA2UI').ConversationA2UINode;
         readonly healthPattern?: ConversationArtifact['healthPattern'];

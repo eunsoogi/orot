@@ -29,8 +29,12 @@ import { registerOverviewNativeSceneFixture } from './testSupport/overviewNative
 import {
   checkedDailyFixture,
   expectOverviewDailyRegeneration,
+  seedCheckedDailyFixture,
 } from './testSupport/expectOverviewDailyRegeneration';
-const scene = registerOverviewNativeSceneFixture();
+let protectedData = true;
+const scene = registerOverviewNativeSceneFixture({
+  protectedDataAvailable: async () => protectedData,
+});
 const shared = 'overview-analysis-daily-summary';
 const legacy = 'overview-daily-report-detail';
 const goBack = async () => {
@@ -59,7 +63,7 @@ test.each([
     Dimensions.set({ window: { ...window, width } });
     const app = captureDisplayTransitions();
     const date = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
-    let protectedData = true;
+    protectedData = true;
     const probe = jest.fn(async () =>
       protectedData
         ? {
@@ -85,15 +89,7 @@ test.each([
     const restoreHistory = installDailyHistorySource(fixture.retention.options);
     let mounted: Awaited<ReturnType<typeof render>> | undefined;
     try {
-      const generation = fixture.services.dailyReport.start(identity, {
-        kind: 'reuse_or_generate',
-      });
-      if (generation.status !== 'started')
-        throw new Error('Daily seed refused');
-      await generation.result;
-      expect((await fixture.reportStorage.lookup(identity)).status).toBe(
-        'saved',
-      );
+      await seedCheckedDailyFixture(fixture, retirement === 'regenerate');
       const lookup = jest.spyOn(fixture.services.dailyReport, 'lookup');
       const resolve = jest.spyOn(fixture.services, 'dailyReportSources');
       mounted = await render(
@@ -139,7 +135,7 @@ test.each([
         await within(daily).findByTestId('overview-daily-report-regenerate'),
       ).toBeEnabled();
       if (retirement === 'regenerate')
-        return await expectOverviewDailyRegeneration(fixture);
+        return await expectOverviewDailyRegeneration(fixture, app.move);
       expect(screen.queryByTestId(legacy)).toBeNull();
       expect(screen.getByTestId('assistant-profile-label')).toBeVisible();
       expect(screen.getByTestId('rag-conversation-composer')).toBeVisible();

@@ -24,6 +24,7 @@ import { readHealthContextGeneration } from '../../healthEvidence/healthContext/
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createDailyReportStorage } from '../dailyReportStorage';
+import { expectOlderDailyBookmarkDisplay } from '../testSupport/expectOlderDailyBookmarkDisplay';
 jest.mock('../../agent/execution/consentGeneration', () => {
   let sequence = 0;
   return {
@@ -202,12 +203,11 @@ test.each(['explicit-on-device', 'explicit-cloud', 'semantic'] as const)(
         runId: 'daily-report-two',
         revision: 2,
       });
-      expect(
-        await conversations.readSavedGeneratedReportReference(
-          historical.id,
-          () => true,
-        ),
-      ).toBeNull();
+      await expectOlderDailyBookmarkDisplay(
+        connection.database,
+        conversations,
+        historical,
+      );
       expect(await save()).toBe(false);
       connection.close();
       connection = openSqliteTestDatabase(path);

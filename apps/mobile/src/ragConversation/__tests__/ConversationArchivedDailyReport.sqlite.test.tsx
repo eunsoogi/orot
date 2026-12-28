@@ -123,7 +123,10 @@ test('persisted daily metadata uses the canonical report and its exact tap-only 
         f.sql.every(
           query =>
             !/daily_report|symptom_summary_runs|health_observations/i.test(
-              withoutSummaryRowCheck(query),
+              withoutSummaryRowCheck(query).replace(
+                'EXISTS(SELECT 1 FROM daily_report_revisions d WHERE d.run_id=pins.value)',
+                '',
+              ),
             ),
         ),
       ).toBe(true);

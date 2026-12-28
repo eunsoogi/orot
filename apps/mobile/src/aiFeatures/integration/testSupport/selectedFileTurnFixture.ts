@@ -231,7 +231,7 @@ export function selectedFileTurn(
         isCurrent: () => true,
         onConsumed,
         send: (...args) => service(...args).finally(hooks.onOutcome),
-        ports: {
+        ports: hooks.filePorts ?? {
           grant,
           authorization: async () => ({
             selected,

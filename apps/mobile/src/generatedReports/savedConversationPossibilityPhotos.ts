@@ -36,6 +36,7 @@ export function savedConversationPossibilityPhotos<
           lease: { id: saved.sessionId, version: sessionVersion },
           current: () => !signal.aborted && current() && proof.current(),
           confirmProtected: proof.confirm,
+          propagateErrors: true,
         })
       )?.savedArtifact,
   );

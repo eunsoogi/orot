@@ -44,6 +44,7 @@ export interface NextVisitQuestionsController<
   ): void;
   moveQuestion(index: number, offset: -1 | 1): void;
   removeQuestion(index: number): void;
+  readonly sheet?: import('react').ReactNode;
   save(): Promise<void>;
   openSource(reference: TReference): void;
   closeSource(): void;

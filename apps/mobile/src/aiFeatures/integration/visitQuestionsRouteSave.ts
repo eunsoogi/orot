@@ -1,4 +1,6 @@
 import { DEFAULT_MULTI_AGENT_BUDGET } from '@orot/agent-runtime';
+import { questionListNotes } from '../../nextVisitQuestions/questionListNotes';
+import { readQuestionGeneration } from './savedVisitQuestionGeneration';
 import { createCurrentVisitCitations } from './visitQuestionsRouteEvidence';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { Appointment } from '@orot/domain';
@@ -121,12 +123,9 @@ export async function saveVisitQuestionRoute(
     }
   }
 
-  const { caveats, generationMetadata } = input;
+  const { generationMetadata } = input;
   const result = {
-    caveats,
-    ...(generationMetadata?.localNotices?.length
-      ? { localNotices: generationMetadata.localNotices }
-      : {}),
+    ...questionListNotes(),
     validateSource: async (
       reference: VisitQuestionEvidenceItem,
       signal: AbortSignal,
@@ -145,8 +144,16 @@ export async function saveVisitQuestionRoute(
     ...(notices?.length ? ([notices] as const) : []),
   );
   const late = new Set(saved.refused.map(({ id }) => id));
+  // Only accepted persisted rows own these notes, in committed list order.
+  const committedNotes = questionListNotes(
+    ...saved.questions.map(row => {
+      const { caveats, notices: localNotices } = readQuestionGeneration(row);
+      return { caveats, localNotices };
+    }),
+  );
   return {
     ...result,
+    ...committedNotes,
     questions: reviewed
       .filter(question => !question.identity || !late.has(question.identity.id))
       .map((question, index) => {

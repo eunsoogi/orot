@@ -89,3 +89,12 @@ export function parseHealthContextToolInput(
     ...(v.window ? { window: v.window as JsonObject } : {}),
   };
 }
+
+/** A fresh structured declaration can normalize either valid wire form without changing scope. */
+export function canonicalHealthNumericInput(
+  input: JsonObject | undefined,
+): JsonObject | undefined {
+  if (!input || input.numeric === undefined) return input;
+  const numeric = parseHealthNumericRequests(input.numeric);
+  return numeric ? { ...input, numeric } : undefined;
+}

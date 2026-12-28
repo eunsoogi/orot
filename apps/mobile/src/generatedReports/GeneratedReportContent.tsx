@@ -1,3 +1,7 @@
+import {
+  dailyReportDisplayTakeaway,
+  withDailyReportDisplayHeading,
+} from '../aiFeatures/integration/dailyReportDisplayCopy';
 import { SavedHealthPatternMessage } from '../ragConversation/SavedHealthPatternMessage';
 import { t } from '../i18n';
 import { DailyReportSourceLinks } from '../aiFeatures/integration/DailyReportSourceLinks';
@@ -62,7 +66,12 @@ export function GeneratedReportContent({
     detail.possibilityOriginalCurrent?.() === false
       ? undefined
       : detail.conversationSources;
-  const report = detail.dailyReport ?? detail.conversationPossibility;
+  const report = detail.dailyReport
+    ? withDailyReportDisplayHeading(
+        detail.dailyReport,
+        dailyReportDisplayTakeaway(detail.dailyReportIdentity),
+      )
+    : detail.conversationPossibility;
   // A stored structured analysis renders its own sections, whether it is a
   // symptom summary or a standalone Disease Possibility analysis.
   const summary =
@@ -86,9 +95,9 @@ export function GeneratedReportContent({
     dailySource.open &&
     dailySource;
   const body =
-    savedDaily && detail.dailyReport ? (
+    savedDaily && report ? (
       <SavedDailyReportBody
-        report={detail.dailyReport}
+        report={report}
         readingSurface={savedReader}
         {...savedDaily}
         showSourceMetadata={

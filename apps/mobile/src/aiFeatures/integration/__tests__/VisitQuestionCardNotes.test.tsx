@@ -113,15 +113,29 @@ async function show(place: string, visitQuestions: ConversationVisitQuestions) {
     visitQuestions,
   }));
   const save = jest.fn(
-    async (input: Parameters<VisitQuestionRouteOperations['save']>[0]) => ({
-      questions: input.questions.map(question => ({
-        ...question,
-        identity: { id: question.identity!.id, expectedRevision: 'committed' },
-      })),
-      caveats: input.caveats,
-      memoryStatus: 'saved' as const,
-      validateSource: async () => true,
-    }),
+    async (input: Parameters<VisitQuestionRouteOperations['save']>[0]) => {
+      expect(input.questions.map(question => question.identity?.id)).toEqual([
+        'saved',
+        'new',
+      ]);
+      return {
+        questions: input.questions.map(question => ({
+          ...question,
+          identity: {
+            id: question.identity!.id,
+            expectedRevision: 'committed',
+          },
+        })),
+        caveats: [
+          'conflicting_records',
+          'truncated_results',
+          'incomplete_coverage',
+        ] as const,
+        localNotices: [mealNotice, photoNotice],
+        memoryStatus: 'saved' as const,
+        validateSource: async () => true,
+      };
+    },
   );
   const shared = {
     sessionId: 1,

@@ -34,13 +34,18 @@ compile_catalyst \
   -o "$orot_test_root/navigation-page-icon-shape"
 "$orot_test_root/navigation-page-icon-shape"
 
+mkdir "$orot_test_root/chrome"
+(cd "$repository_root" && node scripts/tests/extract-navigation-chrome-host.mjs "$orot_test_root/chrome")
+
 # Shipping rail and dock action content with real UIKit through Mac Catalyst: a disabled
 # icon and title are muted in each tone and appearance, and recover on the same button.
+# Compare the actual rendered header glyph to the shared rail/dock content.
 compile_catalyst \
   "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
   "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
   "$repository_root/apps/mobile/ios/Navigation/NavigationTextMetrics.swift" \
   "$repository_root/apps/mobile/ios/Navigation/NavigationContextualActionContent.swift" \
+  "$orot_test_root/chrome/GlassIconButton.swift" \
   "$repository_root/scripts/tests/NavigationAppearanceHostSupport.swift" \
   "$repository_root/scripts/tests/NavigationDisabledActionHostRegression.swift" \
   -o "$orot_test_root/navigation-disabled-action"
@@ -48,8 +53,6 @@ compile_catalyst \
 
 # Shipping Back button and root-tab bar through Mac Catalyst: a screen that blocks leaving
 # mutes them in place, while a momentary pause keeps their look. React surface code is sliced off.
-mkdir "$orot_test_root/chrome"
-(cd "$repository_root" && node scripts/tests/extract-navigation-chrome-host.mjs "$orot_test_root/chrome")
 compile_catalyst \
   "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
   "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \

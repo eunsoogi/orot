@@ -3,14 +3,20 @@ import Foundation
 
 extension RealtimeVoiceCall {
     /// Record the terminating boundary after its owner fence, without logging an error payload.
-    func fail(_ termination: VoiceSystemCallLifecycle.DiagnosticStage? = nil, routeChanged: Bool = false) {
+    func fail(_ termination: VoiceSystemCallLifecycle.DiagnosticStage? = nil, routeChanged: Bool = false, systemEnd: VoiceSystemCallEnd = .failure) {
         guard let id else { socket.close(); return }
         if let termination {
             reportTermination(termination)
         }
         // The app takes no more lines of a call that it knows has ended.
         showCaptionsFromAway()
-        emit("VoiceRealtimeInterrupted", routeChanged ? ["callId": id, "routeChanged": true] : ["callId": id])
+        var body: [String: Any] = ["callId": id]
+        if routeChanged {
+            body["routeChanged"] = true
+        } else if systemEnd == .action {
+            body["reason"] = systemEnd.rawValue
+        }
+        emit("VoiceRealtimeInterrupted", body)
         try? stop(id)
     }
 

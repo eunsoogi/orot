@@ -60,7 +60,7 @@ function Transcript({
   );
 }
 
-test('reload displays original answers and archived source controls even when outgoing evidence is stale or absent', async () => {
+test('reload displays original answers, withdraws a source made from a corrected sentence and keeps the control of an absent one', async () => {
   const f = await setup();
   const strict = jest.fn(async () => {
     throw new Error('Previous answer initiated evidence verification.');
@@ -136,6 +136,16 @@ test('reload displays original answers and archived source controls even when ou
       "INSERT INTO transcript_artifact_staleness (transcript_id,artifact_kind,artifact_id,superseded_segment_id,current_segment_id,invalidated_at) VALUES ('synthetic-transcript','health_observation',?,'older','updated',?)",
       [f.inside.id, date],
     );
+    const withdrawn = await f.db.execute(
+      'SELECT * FROM conversation_artifact_withdrawn_sources',
+    );
+    expect(withdrawn.rows).toEqual([
+      {
+        artifact_id: stale.id,
+        record_kind: 'health_observation',
+        record_id: f.inside.id,
+      },
+    ]);
     await expect(f.storage.read(stale.id)).resolves.toBeNull();
     await expect(f.storage.read('missing-evidence')).resolves.toBeNull();
     for (let reload = 0; reload < 2; reload++) {
@@ -156,8 +166,12 @@ test('reload displays original answers and archived source controls even when ou
         expect(ui.getByText('Saved answer with missing evidence')).toBeTruthy();
         expect(load).toHaveBeenCalledTimes(reload * 2);
         expect(typedRead).toHaveBeenCalledTimes(reload);
+        // As after an edit of the record itself, only the answer that cited it
+        // loses the control. The second answer keeps its own.
         const chips = ui.queryAllByTestId(/-citation-0$/);
-        expect(chips).toHaveLength(2);
+        expect(chips.map(chip => chip.props.testID)).toEqual([
+          'rag-conversation-message--2-citation-0',
+        ]);
         await fireEvent.press(chips[0]!);
         expect(
           await ui.findByTestId('ai-feature-source-unavailable'),

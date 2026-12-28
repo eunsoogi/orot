@@ -16,7 +16,19 @@ export const rewriteRun = (
  * The display receipt is there, so only this rule keeps the run closed. It is
  * the only rule that can close the current Daily Summary of a day. */
 export async function leaveUnverified(database: SqlDatabase, id: string) {
-  await rewriteRun(database, id, '$.createdAt', '2034-12-31T00:00:00.000Z');
+  const daily =
+    (
+      await database.execute(
+        'SELECT run_id FROM daily_report_revisions WHERE run_id=?',
+        [id],
+      )
+    ).rows.length > 0;
+  await rewriteRun(
+    database,
+    id,
+    daily ? '$.report.generatedAt' : '$.createdAt',
+    '2034-12-31T00:00:00.000Z',
+  );
   await database.execute(
     "INSERT OR REPLACE INTO summary_period_policy (summary_id, status) VALUES (?, 'quarantined')",
     [id],

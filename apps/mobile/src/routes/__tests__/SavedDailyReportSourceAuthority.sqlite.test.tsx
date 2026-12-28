@@ -18,6 +18,10 @@ import {
 } from '../overview/testSupport/overviewDailyArtifactTestFixture';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
+import {
+  seedLegacyDailyOriginal,
+  exactDailyFixtureState,
+} from '../testSupport/legacyDailyOriginalFixture';
 
 async function savedFixture() {
   const fixture = await dailyArtifactFixture();
@@ -75,7 +79,7 @@ test('a canonically superseded Daily body remains metadata-only', async () => {
   }
 });
 
-test('malformed saved metadata leaves the readable Daily body without a source gesture', async () => {
+test('original legacy malformed source metadata preserves the Daily body, but a later unreceipted rewrite does not', async () => {
   const { fixture, row } = await savedFixture();
   try {
     bindCatalogRowOwner(row, () => true);
@@ -88,13 +92,21 @@ test('malformed saved metadata leaves the readable Daily body without a source g
       () => true,
     );
     expect(active?.savedDailySource).toBeDefined();
-    await fixture.database.execute(
-      "UPDATE symptom_summary_runs SET result_json=json_set(result_json,'$.lineage[0].revision','invalid') WHERE id=?",
-      [row.id],
+    const id = await seedLegacyDailyOriginal(
+      fixture.database,
+      row.id,
+      'lineage',
     );
+    const reader = createGeneratedReportReader(fixture.database);
+    const legacy = (await reader.list()).find(item => item.id === id);
+    expect(legacy).toMatchObject({ unavailable: false });
+    if (!legacy) throw new Error('Missing original legacy fixture');
+    bindCatalogRowOwner(legacy, () => true);
+    bindFullRecordsDailyTap(legacy, fixture.database);
+    const untouched = await exactDailyFixtureState(fixture.database, id);
     const body = await readSavedDailyDetail(
       fixture.database,
-      row,
+      legacy,
       () => true,
       false,
       () => true,
@@ -102,6 +114,30 @@ test('malformed saved metadata leaves the readable Daily body without a source g
     expect(body?.dailyReport).toBeDefined();
     expect(body?.savedDailySources?.savedSources?.length).toBeGreaterThan(0);
     expect(body?.savedDailySource).toBeUndefined();
+    expect(await exactDailyFixtureState(fixture.database, id)).toEqual(
+      untouched,
+    );
+    await fixture.database.execute(
+      "UPDATE symptom_summary_runs SET result_json=json_set(result_json,'$.lineage[0].revision','another-invalid') WHERE id=?",
+      [id],
+    );
+    const rewritten = await exactDailyFixtureState(fixture.database, id);
+    expect(rewritten).toMatchObject({ sameTime: 1, marked: 1, receipt: 0 });
+    expect((await reader.list()).find(item => item.id === id)).toMatchObject({
+      unavailable: true,
+    });
+    expect(
+      await readSavedDailyDetail(
+        fixture.database,
+        legacy,
+        () => true,
+        false,
+        () => true,
+      ),
+    ).toBeNull();
+    expect(await exactDailyFixtureState(fixture.database, id)).toEqual(
+      rewritten,
+    );
   } finally {
     fixture.close();
   }

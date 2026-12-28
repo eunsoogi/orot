@@ -7,7 +7,7 @@ import { dailyReportFocusHeading } from './dailyReportFocus';
 type Claims = DailyReportOutput['supportedContext'];
 
 /** Split claims where the stored focus or section changes, keeping order. */
-function claimGroups(claims: Claims) {
+function claimGroups(claims: Claims, takeawayHeading: string) {
   const groups: {
     heading?: string;
     gap: boolean;
@@ -17,7 +17,9 @@ function claimGroups(claims: Claims) {
     const previous = claims[index - 1];
     const heading = item.focus
       ? item.focus !== previous?.focus
-        ? dailyReportFocusHeading(item.focus)
+        ? item.focus === 'takeaway'
+          ? takeawayHeading
+          : dailyReportFocusHeading(item.focus)
         : undefined
       : item.section && item.section !== previous?.section
         ? t(`dailyReport.analysis.${item.section}`)
@@ -38,7 +40,13 @@ function claimGroups(claims: Claims) {
  * retrospectively classified, rewritten or given a new clinical priority.
  * Each group's claims are one A2UI surface; the first group is the key-point
  * card with its heading, and later headings stay native headers. */
-export function DailyReportAnalysis({ claims }: { claims: Claims }) {
+export function DailyReportAnalysis({
+  claims,
+  takeawayHeading = t('dailyReport.focus.takeaway'),
+}: {
+  claims: Claims;
+  takeawayHeading?: string;
+}) {
   if (!claims.length) return null;
   return (
     <>
@@ -47,7 +55,7 @@ export function DailyReportAnalysis({ claims }: { claims: Claims }) {
           {t('dailyReport.supportedContext')}
         </AppText>
       ) : null}
-      {claimGroups(claims).map((group, index) => (
+      {claimGroups(claims, takeawayHeading).map((group, index) => (
         <ReportGroup key={index} group={group} emphasis={index === 0} />
       ))}
     </>

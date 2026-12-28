@@ -1,57 +1,19 @@
 import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
 import { screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
-import type { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
+import {
+  addNight,
+  generated,
+  type Fixture,
+} from './testSupport/overviewVisitChangedEvidenceFixture';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import type { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { installFingerprint } from '../../storage/testSupport/vectorStore';
 import { pressCreateVisitQuestions } from './testSupport/overviewVisitReplyScene';
 import { expectVisitAfterRestart } from './testSupport/overviewVisitRestart';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 import { visitModelKinds } from './testSupport/syntheticVisitReplies';
 import { questions, read } from './testSupport/visitReplyScripts';
-
-jest.mock('../../memory/openSavedGeneratedReportReferences');
-jest.mock('../../storage/secureDatabase', () =>
-  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
-    'openLocalStorage',
-  ),
-);
-jest.mock('../../aiFeatures/integration/visitQuestionsContextLoader', () => ({
-  loadVisitQuestionsContext: async () =>
-    require('../../agent/visitQuestions/localContext'),
-}));
-jest.mock('../../agent/visitQuestions/localContext', () => ({
-  prepareUpcomingVisitQuestionContext: jest.fn(),
-}));
-
-type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
-const generated = '수면 중 깨어나는 변화는 다음 진료에서 어떻게 설명할까요?';
-
-const priorState = AppState.currentState;
-beforeAll(installFingerprint);
-beforeEach(() => {
-  AppState.currentState = 'active';
-  jest.useFakeTimers({ now: new Date(now) });
-});
-afterEach(() => {
-  AppState.currentState = priorState;
-  jest.useRealTimers();
-  jest.restoreAllMocks();
-});
-
-/** One more night in the period that the saved question cites. */
-const addNight = (f: Fixture, day = '2026-10-03T01') =>
-  f.records.put('health_observation', {
-    ...f.observation,
-    id: 'added-night',
-    effectiveAt: `${day}:10:00Z`,
-    endedAt: `${day}:20:00Z`,
-    value: { kind: 'text', text: '3' },
-  });
 
 /** The saved citation no longer matches the records it was saved with. */
 async function expectSavedEvidenceChanged(f: Fixture) {

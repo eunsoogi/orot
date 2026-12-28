@@ -1,9 +1,8 @@
 import { createQuestionIdentity } from './questionIdentity';
 import { copyQuestions, isValidReview } from './questionReview';
 import { editedReviewEntry, type ReviewedQuestion } from './questionProblems';
-import { committedReviewNotes } from './inlineReviewNotes';
 import type { RefusedVisitQuestion } from '../agent/visitQuestions/saveRefusal';
-import type { QuestionListNotes } from './questionListNotes';
+import { questionListNotes, type QuestionListNotes } from './questionListNotes';
 import type {
   EvidenceCaveat,
   NextVisitEvidenceReference,
@@ -11,7 +10,6 @@ import type {
   NextVisitQuestionUpdate,
 } from './types';
 
-/** A save that stored every selected question. */
 export type StoredSaveOutcome = 'saved' | 'memory_pending';
 
 export interface InlineVisitReview<T extends NextVisitEvidenceReference> {
@@ -25,11 +23,9 @@ export interface InlineVisitReview<T extends NextVisitEvidenceReference> {
   }[];
   /** The stored list in its order, which tells what another save would change. */
   readonly savedQuestions: readonly NextVisitQuestion<T>[];
-  /** How the last save ended, until the person changes the card. It belongs to
-   * the review and not to a mounted card, so drawing the card again keeps it.
-   * `memory_pending`: the questions are stored and only another save can still
-   * write their review memory. */
+  /** Stored outcome, retained across redraws; missing memory also survives edits. */
   readonly lastSave?: StoredSaveOutcome;
+  readonly lastRefusedCount?: number;
   readonly caveats: readonly EvidenceCaveat[];
   /** Only a live generation supplies this provenance; cold candidates must not borrow saved-list caveats. */
   readonly generationMetadata?: import('./types').VisitQuestionGenerationMetadata;
@@ -41,7 +37,6 @@ export interface InlineVisitSelection<T extends NextVisitEvidenceReference> {
   readonly questions: readonly NextVisitQuestion<T>[];
   readonly expectedSavedQuestions: InlineVisitReview<T>['expectedSavedQuestions'];
   readonly caveats: readonly EvidenceCaveat[];
-  /** Only a live generation supplies this provenance; cold candidates must not borrow saved-list caveats. */
   readonly generationMetadata?: import('./types').VisitQuestionGenerationMetadata;
 }
 
@@ -106,12 +101,17 @@ export function createInlineVisitReview<T extends NextVisitEvidenceReference>(
   };
 }
 
-/** The review after a change by the person, which ends the report of the last save. */
+/** Edits clear last-save feedback but cannot settle an outstanding memory write. */
 function changedReview<T extends NextVisitEvidenceReference>(
-  { lastSave: _ended, ...state }: InlineVisitReview<T>,
+  { lastSave, lastRefusedCount: _refused, ...state }: InlineVisitReview<T>,
   items: InlineVisitReview<T>['items'],
+  retainPending = true,
 ): InlineVisitReview<T> {
-  return { ...state, items };
+  return {
+    ...state,
+    items,
+    ...(retainPending && lastSave === 'memory_pending' ? { lastSave } : {}),
+  };
 }
 
 export function inlineReviewToggle<T extends NextVisitEvidenceReference>(
@@ -163,7 +163,6 @@ export function inlineReviewMove<T extends NextVisitEvidenceReference>(
   [items[index], items[target]] = [items[target]!, items[index]!];
   return changedReview(state, items);
 }
-
 /** Removing a saved row is explicit; an unselected saved row can still be restored before saving. */
 export function inlineReviewRemove<T extends NextVisitEvidenceReference>(
   state: InlineVisitReview<T>,
@@ -180,7 +179,6 @@ export function inlineReviewRemove<T extends NextVisitEvidenceReference>(
     ),
   );
 }
-
 /** The empty selection never calls persistence and cannot be presented as saved. */
 export function inlineReviewSelection<T extends NextVisitEvidenceReference>(
   state: InlineVisitReview<T>,
@@ -199,13 +197,12 @@ export function inlineReviewSelection<T extends NextVisitEvidenceReference>(
       }
     : null;
 }
-
-/** A save replaces only the selected rows; unchecked new candidates remain
- * editable. A refused question stays selected with its reason, as it was typed. */
+/** Replace selected rows; unchecked candidates and typed refused questions stay editable. */
 export function inlineReviewCommitted<T extends NextVisitEvidenceReference>(
   state: InlineVisitReview<T>,
   ownerKey: string,
   saved: readonly NextVisitQuestion<T>[],
+  savedNotes: QuestionListNotes,
   refused: readonly RefusedVisitQuestion[] = [],
   outcome: StoredSaveOutcome = 'saved',
 ): InlineVisitReview<T> {
@@ -231,17 +228,20 @@ export function inlineReviewCommitted<T extends NextVisitEvidenceReference>(
       return [
         { question: saved[index++]!, origin: 'saved' as const, selected: true },
       ];
-    // Without a stored question the save changed no list, so none was removed.
+    // With no stored rows, the save has not removed anything.
     return item.origin === 'candidate' || !saved.length ? [item] : [];
   });
-  // A refusal has its own line, which is the only one shown for that save.
-  const next = changedReview(state, items);
-  if (!saved.length) return next;
+  const next = changedReview(state, items, !saved.length);
+  const refusal = refused.length ? { lastRefusedCount: refused.length } : {};
+  if (!saved.length) return { ...next, ...refusal };
   return {
     ...next,
-    ...(refused.length ? {} : { lastSave: outcome }),
+    ...refusal,
+    ...(outcome === 'memory_pending' || !refused.length
+      ? { lastSave: outcome }
+      : {}),
     savedQuestions: copyQuestions(saved),
-    savedNotes: committedReviewNotes({ ...state, items: stored }),
+    savedNotes: questionListNotes(savedNotes),
     expectedSavedQuestions: saved.map(question => ({
       id: question.identity!.id,
       revision: question.identity!.expectedRevision!,

@@ -1,8 +1,7 @@
 import type { SqlExecutor, SqlResult, SqlValue } from '@orot/storage';
-import { readRestingOnMarked } from './carriedSummaryMarkedRecords';
+import { CLOSED_PROMPT_TURNS_SQL } from './closedPromptTurns';
 import { readClosedIn } from './closedToModelUse';
 import {
-  CLOSED_PROMPT_TURNS_SQL,
   PROTECTED_PROMPT_CALLS_SQL as calls,
   PROTECTED_PROMPT_DOCUMENT_SQL as document,
   PROTECTED_PROMPT_ELIGIBLE_SQL as eligible,
@@ -87,17 +86,12 @@ function decode(row: SqlResult['rows'][number]): CarriedTurn | undefined {
   };
 }
 
-/** The results that no summary is written from: they are closed to models, or
- * rest on a record that is marked as deleted. */
+/** The results that no summary is written from: they are closed to models. */
 const closedToSummary = async (
   sql: SqlExecutor,
   roots: string,
   bindings: SqlValue[],
-) =>
-  JSON.stringify([
-    ...(await readClosedIn(sql, roots, bindings)),
-    ...(await readRestingOnMarked(sql, roots, bindings)),
-  ]);
+) => JSON.stringify(await readClosedIn(sql, roots, bindings));
 
 /** One page of the turns that Conversation may reuse today, newest first,
  * after `after` and before `before`. `next` is the place of the page's last

@@ -17,6 +17,17 @@ type CitedSourceChange = Readonly<{
 
 const records = Object.entries(STORAGE_TABLES);
 
+const replacedTranscript = "json_extract(NEW.payload_json, '$.supersedesId')";
+/** The person corrected a transcript sentence. The correction adds a revision
+ * and keeps the row of the earlier one, which no result may rest on any more.
+ * What was made from the sentence is marked in `transcript_artifact_staleness`
+ * by the same correction. `alias` names the citation table. */
+export const transcriptCorrection = (alias = '') => ({
+  event: 'INSERT ON transcript_segments',
+  when: `${replacedTranscript} IS NOT NULL`,
+  cited: `${alias}record_kind = 'transcript_segment' AND ${alias}record_id = ${replacedTranscript}`,
+});
+
 /** Deletion of a cited record, by the person or by Apple Health sync. Deleting
  * a reviewed memory has a rule of its own (see onReviewedMemoryDeletion). */
 export const citedRecordDeletions: readonly CitedSourceChange[] = [
@@ -74,6 +85,7 @@ export const citedRecordEdits: readonly CitedSourceChange[] = [
     when: `OLD.id IS NOT NEW.id OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')}`,
     cited: "record_kind = 'manual_history' AND record_id = OLD.id",
   },
+  { name: 'summary_parent_transcript_corrected', ...transcriptCorrection() },
   ...['INSERT', 'UPDATE'].map(event => ({
     name: `summary_parent_source_stale_${event.toLowerCase()}`,
     event: `${event} ON transcript_artifact_staleness`,

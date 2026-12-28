@@ -10,6 +10,7 @@ export function conversationLiveDisplayActions(
   activeId: () => number | false,
   find: (id: number) => ConversationSession,
   update: (id: number, change: Partial<ConversationSession>) => void,
+  clearReturnedInput?: (id: number) => void,
 ) {
   const ownsActiveSession = (id: number) => activeId() === id;
   const dismissOverviewPlainFinal = (id: number, messageId: number) => {
@@ -28,7 +29,16 @@ export function conversationLiveDisplayActions(
       return;
     update(id, { dismissedOverviewPlainFinalId: messageId });
   };
-  const setDraft = (id: number, draft: string) =>
+  const setDraft = (id: number, draft: string) => {
+    if (!draft) clearReturnedInput?.(id);
     update(id, conversationSessionErrorState.editDraft(find(id), draft));
-  return { ownsActiveSession, dismissOverviewPlainFinal, setDraft };
+  };
+  return {
+    ownsActiveSession,
+    dismissOverviewPlainFinal,
+    setDraft,
+    setEntryPrompt: (id: number, entryPrompt?: string) =>
+      update(id, { entryPrompt }),
+    setError: (id: number, error: string) => update(id, { error }),
+  };
 }

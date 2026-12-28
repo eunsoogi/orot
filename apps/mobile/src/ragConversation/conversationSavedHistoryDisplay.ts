@@ -27,6 +27,7 @@ export type SavedHistoryDisplayRow = {
         readonly kind: 'answer';
         readonly question: string;
         readonly answer: string;
+        readonly historyUnavailable?: true;
         readonly archivedA2UIPresentation?: DisplayMessage['archivedA2UIPresentation'];
         readonly directPhoto?: true;
         readonly archivedCitationTarget?: import('./useArchivedCitationOpen').ArchivedCitationTarget;
@@ -154,6 +155,9 @@ export function savedHistoryTranscript(
           ? { answerCreatedAt: row.answerCreatedAt }
           : {}),
         content: row.kind === 'answer' ? storedAnswerDisplayText(row) : '',
+        ...(row.kind === 'answer' && row.historyUnavailable
+          ? { historyUnavailable: true as const }
+          : {}),
         ...(finished && row.archivedA2UIPresentation
           ? { archivedA2UIPresentation: row.archivedA2UIPresentation }
           : {}),

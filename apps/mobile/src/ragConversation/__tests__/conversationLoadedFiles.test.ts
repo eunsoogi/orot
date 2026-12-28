@@ -1,87 +1,18 @@
-import type { EvidenceReference } from '@orot/agent-runtime';
-import type { ConversationAttachedFile } from '../conversationAttachedFile';
 import { createEmptyConversation } from '../conversationEmptySession';
 import { createConversationLoadedFiles } from '../conversationLoadedFiles';
 import type {
   ConversationSession,
   ConversationSnapshot,
 } from '../conversationSessionTypes';
+import { opensLocalFileText } from '../ephemeralLocalFileCitations';
 import {
-  attachLocalFileCitation,
-  moveLocalFileCitation,
-  opensLocalFileText,
-} from '../ephemeralLocalFileCitations';
-
-const metadata = (): ConversationAttachedFile => ({
-  name: 'Synthetic note.txt',
-  mediaType: 'text/plain',
-  cited: true,
-});
-
-/** File metadata whose text is in memory, as after a live answer. */
-function liveFile() {
-  const attachedFile = metadata();
-  const outcome = {};
-  const contentHash = 'sha256:synthetic';
-  attachLocalFileCitation({
-    outcome,
-    references: [{} as EvidenceReference],
-    registry: {
-      resolve: () =>
-        ({
-          sourceKind: 'personal_record',
-          sourceId: 'file',
-          evidenceId: 'file',
-          sourceRevision: contentHash,
-          evidenceRevision: contentHash,
-          reviewState: 'unreviewed',
-          effectiveTime: null,
-          locator: { kind: 'attached-local-document' },
-        }) as never,
-    },
-    file: {
-      sourceId: 'file',
-      contentHash,
-      mediaType: 'text/plain',
-      sections: [{ text: 'Synthetic text.' }],
-      citationProtection: async () => true,
-      route: { current: () => true, subscribe: () => () => {} },
-    } as never,
-  });
-  moveLocalFileCitation(outcome, { role: 'assistant', attachedFile });
-  return attachedFile;
-}
-const answer = (
-  attachedFile: ConversationAttachedFile,
-  toolMessageId = 'saved-turn',
-) => ({
-  id: 2,
-  role: 'assistant' as const,
-  content: 'Synthetic answer.',
-  toolMessageId,
-  attachedFile,
-});
-const savedRow = (id = 'saved-turn') => ({
-  questionId: -1,
-  answerId: -2,
-  row: {
-    kind: 'answer' as const,
-    id,
-    createdAt: '2035-01-01T00:00:00.000Z',
-    question: 'Synthetic question?',
-    answer: 'Synthetic answer.',
-    attachedFile: metadata(),
-  },
-});
-const withSessions = (
-  activeId: number,
-  ...sessions: ConversationSession[]
-): ConversationSnapshot => ({ activeId, sessions, deleted: null });
-const read = {
-  restoring: false,
-  restoreFailed: false,
-  historyHasMore: false,
-} as const;
+  metadata,
+  liveFile,
+  answer,
+  savedRow,
+  withSessions,
+  read,
+} from '../testSupport/conversationLoadedFilesFixture';
 
 /** The files of one store, with the answers whose save can be retried. */
 function loadedFiles(unsaved: ReadonlySet<string> = new Set()) {

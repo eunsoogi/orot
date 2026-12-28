@@ -9,6 +9,7 @@ import {
   recordReportSourceEdits,
   setupSavedReportSourceEdits,
 } from './savedReportSourceEdits';
+import { onlyClosingEarlierResults } from './reviewedMemoryDeletion';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { ensureTypedDeletionMarkers } from './typedDeletionMarkers';
 
@@ -98,7 +99,7 @@ async function setupClosedResearch(
       `DELETE FROM conversation_tool_events WHERE (session_id, run_id, call_id) IN (
         ${closed}
         SELECT t.session_id, t.run_id, t.call_id FROM conversation_tool_dependencies t
-        JOIN descendants d ON t.record_id = d.id AND t.record_kind = d.kind);`,
+        JOIN descendants d ON t.record_id = d.id AND t.record_kind = d.kind) AND NOT ${onlyClosingEarlierResults};`,
     recordReportSourceEdits(
       'generated_research',
       lineage('generated_research'),

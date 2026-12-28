@@ -71,7 +71,14 @@ export const reviewedScreenObservers = {
   'src/routes/useOverviewPreparationData.ts': 'pending',
   'src/routes/useSettingsSyncDisplayOwner.ts': 'lock phase',
   'src/storage/pendingPresentationRead.ts': 'lock phase',
+  // Close the kept At a Glance connection of a running answer. Nothing displayed changes.
+  'src/storage/overviewAnswerReads.ts': 'lock lock',
+  // Resume only the eligibility read nominated by an actual committed record
+  // change; keep the saved report and refusal text through phase/lock changes.
+  'src/routes/overview/useDailyAnalysisPress.ts': 'pending',
   'src/routes/overview/useHealthPatternReadLifetime.ts': 'pending',
+  // Resume only the accepted Visit's unfinished final evidence read; keep checked Home cards displayed.
+  'src/routes/overview/overviewVisitSettlement.ts': 'pending',
   // Check the actual database, appointment or source owner. Never revoke for a lock.
   'src/aiFeatures/integration/useDailyReportConversationSourcePanel.ts': 'phase',
   'src/aiFeatures/integration/useSavedVisitQuestionsRead.ts': 'phase',
@@ -158,6 +165,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/conversationWarmExecutionHandoff.ts': 'execution',
   'src/ragConversation/reportBookmarkOwnership.ts': 'phase',
   'src/ragConversation/semanticVisitQuestionsBookmark.ts': 'execution',
+  // Retire only the in-flight typed archived Visit bookmark; retain rendered history and draft.
+  'src/ragConversation/explicitVisitQuestionsBookmark.ts': 'lock',
   // Hold an unsavable decision until the app returns. Its question stays shown and is asked once.
   // Wait for the return and the unlock, and hold back a local write until then. Changes no view.
   'src/ragConversation/conversationAppReturn.ts': 'execution execution',

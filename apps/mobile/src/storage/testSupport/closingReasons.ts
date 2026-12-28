@@ -5,6 +5,7 @@ import {
   reasonsThroughReports,
 } from './closingReasonsThroughReports';
 import { setup } from './conversationHistoryDisplayFixture';
+import { reasonsThroughTranscripts } from './correctedSentences';
 import { generated, result, session } from './savedResearchOverOneRecord';
 
 /** Every reason that closes a saved answer for a model (#4624). Synthetic data. */
@@ -182,6 +183,7 @@ export const closingReasons = {
     close: ownMark('conversation_deleted_artifacts'),
   },
   ...reasonsThroughReports,
+  ...reasonsThroughTranscripts,
 } satisfies Record<string, Reason>;
 export type ClosingReason = keyof typeof closingReasons;
 export const closingReasonNames = Object.keys(

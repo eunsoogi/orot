@@ -24,7 +24,7 @@ const answer = async (f: Fixture): Promise<Input> => {
   );
 };
 /** A saved summary that was built on `input` only. */
-const summaryOver =
+export const summaryOver =
   (input: (f: Fixture) => Promise<Input>) => async (f: Fixture) => {
     const source = await input(f);
     const { analysis } = f.saved;
@@ -48,7 +48,7 @@ const summaryOver =
     );
   };
 /** Saved research that was built on `input` only. */
-const researchOver =
+export const researchOver =
   (input: (f: Fixture) => Promise<Input>) => async (f: Fixture) => {
     const storage = createResearchArtifactStorage(f.db);
     await storage.append(

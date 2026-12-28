@@ -56,3 +56,37 @@ export function storedVisitId(visit: unknown): { appointmentId?: string } {
   const id = (visit as { appointmentId?: unknown } | null)?.appointmentId;
   return typeof id === 'string' && id ? { appointmentId: id } : {};
 }
+
+/** A display receipt holds no archive bytes or write permission. Its owner can
+ * retire on a new row, source, database or unmount; a later display is distinct. */
+type DisplayReceipt = Readonly<{ current: () => boolean }>;
+const displayed = new WeakMap<ArchivedVisitBookmarkMarker, DisplayReceipt>();
+
+export function bindDisplayedArchivedVisitBookmark(
+  marker: ArchivedVisitBookmarkMarker | undefined,
+  visible: Readonly<{ questions: readonly unknown[] }> | null | undefined,
+  settled: Readonly<{ current?: () => boolean }>,
+) {
+  const owner = settled.current;
+  if (
+    !marker ||
+    !issued.has(marker) ||
+    !visible?.questions.length ||
+    !owner?.()
+  )
+    return;
+  const receipt = Object.freeze({
+    current: () => settled.current === owner && owner(),
+  });
+  displayed.set(marker, receipt);
+  return () => {
+    if (displayed.get(marker) === receipt) displayed.delete(marker);
+  };
+}
+
+export function displayedArchivedVisitBookmark(
+  marker: ArchivedVisitBookmarkMarker,
+) {
+  const receipt = displayed.get(marker);
+  return receipt?.current() ? receipt : undefined;
+}

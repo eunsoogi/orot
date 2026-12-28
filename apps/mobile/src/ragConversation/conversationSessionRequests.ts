@@ -1,3 +1,4 @@
+import type { ReturnedInput } from './conversationReturnedInput';
 import { beginWarmDispatchTurn as beginTurn } from './conversationWarmDispatchReservation';
 import { hasShownUnsavedAnswer } from './conversationShownAnswerExpiry';
 import { finishConversationLiveRequest } from './finishConversationLiveRequest';
@@ -11,13 +12,14 @@ import * as turnActivity from './conversationTurnActivity';
 import {
   type ConversationActivityTracker,
   activityNotifier,
-  createConversationActivity as createActivity,
 } from './conversationActivity';
 import { createConversationRequestDisposal } from './conversationRequestDisposal';
 import { conversationHistoryPayload } from './conversationHistoryPayload';
 import { publishConversationAnswer } from './conversationDailyReportMemoryJobs';
-import { prepareConversationRequest } from './conversationRequestStart';
-import { bindRequestCancel } from './conversationRequestIdentity';
+import {
+  prepareConversationRequest,
+  beginConversationRequestOwner,
+} from './conversationRequestStart';
 import { ownsOutcome, acceptMedia } from './conversationOutcomeOwnership';
 import { createConversationRequestSaveRecovery } from './conversationRequestSaveRecovery';
 import { createConversationRequestLifetime } from './conversationRequestLifetime';
@@ -105,6 +107,7 @@ export function createConversationSessionRequests(
       onOwner?: (cancel: () => boolean) => void,
       visitRetryOf?: number,
       currentFileDraft?: PendingTurn['localFileDraft'],
+      returnedInput?: ReturnedInput,
     ) {
       const session = find(id);
       const start = prepareConversationRequest(
@@ -115,24 +118,19 @@ export function createConversationSessionRequests(
         currentFileDraft,
       );
       if (!start) return;
-      const { request, responseId, change, copy, memoryMode } = start;
+      const { request, responseId, copy } = start;
       const currentFile = Boolean(request.localFileDraft);
       const { question, userMessageId } = request;
       const fail = failureReporter(find, update, request, retainPartial, id);
       const history = conversationHistoryPayload(session.messages, question);
-      const controller = new AbortController();
-      const { signal } = controller;
-      const snapshot = createActivity(id, responseId, userMessageId);
-      snapshots.set(id, snapshot);
-      controllers.set(id, controller);
-      pendingTurns.set(id, request);
-      const memory = currentFile
-        ? undefined
-        : ordinaryMemory.begin(id, question, signal, memoryMode);
-      onOwner?.(bindRequestCancel(controllers, id, controller, cancel));
-      update(id, { ...change, requestActivity: snapshot.getSnapshot() });
-      const current = () =>
-        controllers.get(id) === controller && !signal.aborted;
+      const { controller, snapshot, memory, current } =
+        beginConversationRequestOwner(ownership, {
+          id,
+          start,
+          onOwner,
+          cancel,
+          returnedInput,
+        });
       let memoryShown = false;
       let activity: turnActivity.ConversationTurnActivity | undefined;
       let retained: Awaited<ReturnType<typeof beginTurn>>;
@@ -143,6 +141,7 @@ export function createConversationSessionRequests(
           retention && !currentFile
             ? await beginTurn(retention, id, controller.signal, onSend)
             : undefined;
+        returnedInput?.attach(retained);
         if (current() && (retained || hasPhoto))
           photoInput = await startRetainedRequest({
             id,

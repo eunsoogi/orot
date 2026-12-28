@@ -88,7 +88,9 @@ export const dietKo = {
   'diet.analysis.sending': '{provider}로 사진을 보내 메뉴를 찾고 있어요',
   'diet.analysis.counter': '식사 {total}개 중 {current}개',
   'diet.analysis.progressLabel': '메뉴 찾는 중',
+  'diet.analysis.completedLabel': '메뉴 찾기 완료',
   'diet.analysis.skip': '건너뛰기',
+  'diet.analysis.returnToDiet': '식단으로 돌아가기',
   'diet.menuResult.found':
     'AI가 사진에서 메뉴 {count}개를 찾아 넣었어요. 맞는지 확인해 주세요.',
   'diet.menuResult.manualFound': '새로 찾은 메뉴 {count}개를 넣었어요.',

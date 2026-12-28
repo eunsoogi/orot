@@ -57,13 +57,19 @@ describe.each(limitedCases)('$route $answer', ({ route, answer }) => {
     );
   });
 
-  test('asks once more when the window filled during the reply', async () => {
+  test('does not repeat a context refusal after partial reply text', async () => {
     const turn = await runLimitedTurn(route, answer, [
       'full',
       goodReply(answer),
     ]);
-    expect(turn.outcome).toMatchObject(answered);
-    expect(turn.asked).toHaveLength(2);
+    expect(turn.outcome).toEqual({
+      status: 'failure',
+      kind: 'provider_context_limit',
+    });
+    expect(turn.asked).toHaveLength(1);
+    expect(JSON.stringify([turn.outcome, turn.shown])).not.toContain(
+      '합성 답변',
+    );
   });
 
   test('never repeats a request that was itself too large', async () => {

@@ -16,7 +16,7 @@ import { recapToolTurn, type RecapToolTurn } from './toolTurn';
 import { recapChunkRequest } from './chunkRequest';
 import { v4 as createUuid } from '@langchain/core/utils/uuid';
 import { callModel, observeUntilAbort, type ModelCallOutcome } from '../multiAgent/modelCall';
-import { isCutReply, limitReplyOutput } from '../multiAgent/replyOutputLimit';
+import { isRepeatableCutReply, limitReplyOutput } from '../multiAgent/replyOutputLimit';
 import { createWorkflowRunControl } from '../multiAgent/workflowRunControl';
 import { recapChunks, RecapChunkBudgetError } from './chunks';
 import { mergeRecapQuestions, validateRecapChunk } from './validation';
@@ -181,7 +181,7 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
       );
       const { executionLimits, maxModelCalls } = execution.budget;
       const fits = executionLimits === 'unbounded' || modelCalls + remainingChunks < maxModelCalls;
-      const again = isCutReply(outcome) && !repeated && fits && !signal.aborted;
+      const again = isRepeatableCutReply(outcome) && !repeated && fits && !signal.aborted;
       return again ? dispatch(wire, true) : outcome;
     };
     let response = await dispatch(turn.offer(request));

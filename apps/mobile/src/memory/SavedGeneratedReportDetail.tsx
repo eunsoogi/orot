@@ -128,7 +128,11 @@ export function SavedGeneratedReportDetail({
       // The same validated structure as Records, so the bookmark keeps its
       // key card, gap list and evidence row instead of flattened text.
       return report
-        ? { paragraphs: [], dailyReport: dailyReportPresentation(report) }
+        ? {
+            paragraphs: [],
+            dailyReport: dailyReportPresentation(report),
+            dailyReportIdentity: report.context.identity,
+          }
         : null;
     };
     return read<NonNullable<SavedGeneratedReportProjection> | null>(

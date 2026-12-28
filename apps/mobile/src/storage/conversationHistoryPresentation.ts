@@ -7,10 +7,10 @@ import { currentReviewedOpeningSql } from './conversationReviewedOpeningStorage'
 export type { ConversationHistoryPresentation } from './conversationArchivePresentationRow';
 import {
   archivedHealthSummaryOwner,
-  readArchivedHealthSummaryPresentation,
   selectArchivedHealthSummaryCitation,
   type ArchivedHealthSummaryOwner,
 } from './archivedHealthSummaryPresentation';
+import { createSavedReportArchiveAdmission } from './savedReportArchiveAdmission';
 import { assertArchivedCitationOpens } from './archivedCitationFence';
 import { selectArchivedCitation } from './selectArchivedCitation';
 import { createProtectedPromptHistory } from './protectedPromptHistory';
@@ -107,14 +107,9 @@ function createOwnedArchiveReader<T>(
       );
       const pending = new Map<string, T>();
       const savedIds: string[] = [];
-      const summaryRows = new Map<
-        string,
-        {
-          value: Record<string, unknown>;
-          row: Row;
-          owner: ArchivedHealthSummaryOwner;
-        }
-      >();
+      const reportRows = readSavedSummaryCards
+        ? createSavedReportArchiveAdmission()
+        : undefined;
       for (const row of rows) {
         const decoded = archiveRow.decodeOwnedArchiveRow(row, sessionId);
         if (!decoded) continue;
@@ -127,34 +122,19 @@ function createOwnedArchiveReader<T>(
         }
         if (value.healthSummary)
           await applyVerifiedWindow(tx, id, sessionId, version, value);
-        const owner = readSavedSummaryCards
-          ? archivedHealthSummaryOwner(id, value)
-          : undefined;
-        if (owner) summaryRows.set(id, { value, row: presentation, owner });
+        reportRows?.add(
+          id,
+          value,
+          presentation,
+          row.request_id === id && row.completion_id === id,
+        );
         savedIds.push(id);
         const valueForRoute = project(id, value, presentation);
         if (valueForRoute !== null) pending.set(id, valueForRoute);
       }
       for (const id of await suppressExplicitlyRemovedHistory(tx, savedIds))
         pending.delete(id);
-      if (summaryRows.size) {
-        const summaries = await readArchivedHealthSummaryPresentation(
-          tx,
-          [...summaryRows.values()]
-            .filter(item => pending.has(item.row.id))
-            .map(item => item.owner),
-          database,
-        );
-        for (const [id, healthSummary] of summaries) {
-          const item = summaryRows.get(id);
-          if (!item || item.row.status !== 'complete') continue;
-          const enriched = project(id, item.value, {
-            ...item.row,
-            healthSummary,
-          });
-          if (enriched !== null) pending.set(id, enriched);
-        }
-      }
+      await reportRows?.reconcile(tx, pending, project, database);
       const schema = Number(lease.rows[0].steering ?? 0);
       await decorate?.(tx, sessionId, version, pending, schema);
       if (readSavedSummaryCards)
@@ -186,7 +166,9 @@ export function createConversationProjectionReaders(
     true,
     async (tx, sessionId, version, rows, schema) => {
       await withdrawArchivedEvidence(tx, rows);
-      const complete = [...rows].filter(([, row]) => row.status === 'complete');
+      const complete = [...rows].filter(
+        ([, row]) => row.status === 'complete' && !row.historyUnavailable,
+      );
       const receipts =
         await steeringHistory.readConversationSteeringHistoryMany(
           tx,

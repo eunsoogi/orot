@@ -6,11 +6,14 @@ import {
 } from '@orot/model-runtime';
 import {
   ApiConnectionError,
+  ApiContextRefusalError,
+  contextRefusalError,
+  inferenceErrorFor,
   connectionErrorKind,
   providerErrorFor,
 } from './apiKeyHttp';
 import type {
-  ApiConnectionErrorKind,
+  ApiKeyWireFormat,
   ApiHttpStreamTransport,
   ApiKeyStreamWire,
   SelectedApiDocument,
@@ -23,12 +26,10 @@ import { hasNonTextInput, isRecord, malformed } from './wireJson';
 type ApiKeyStreamOptions = {
   readonly descriptor: {
     readonly displayName: string;
-    readonly wire: {
-      readonly classifyFailure: (
-        status: number,
-        json: unknown,
-      ) => ApiConnectionErrorKind;
-    };
+    readonly wire: Pick<
+      ApiKeyWireFormat,
+      'classifyFailure' | 'isContextRefusal'
+    >;
   };
   readonly modelId: string;
   readonly requestKey: () => Promise<string | null>;
@@ -107,15 +108,25 @@ export function streamApiKeyResponse(
           } catch {
             /* Status alone still classifies the error. */
           }
-          throw new ApiConnectionError(
-            descriptor.wire.classifyFailure(packet.status, body),
+          yield providerFailure(
+            inferenceErrorFor(
+              descriptor.wire,
+              packet.status,
+              body,
+              descriptor.displayName,
+            ),
           );
+          return;
         }
         if (packet.type === 'lines') {
           for (const line of packet.lines) {
             const frame = readFrame(line);
             if (frame === undefined) continue;
             const json = parseStreamJson(frame);
+            if (descriptor.wire.isContextRefusal?.(undefined, json)) {
+              yield providerFailure(contextRefusalError());
+              return;
+            }
             if (isRecord(json) && isRecord(json.error))
               throw new ApiConnectionError(
                 descriptor.wire.classifyFailure(500, json),
@@ -172,7 +183,9 @@ export function streamApiKeyResponse(
       }
       throw new ApiConnectionError('network');
     } catch (error) {
-      yield fail(!current() ? 'cancelled' : connectionErrorKind(error));
+      yield current() && error instanceof ApiContextRefusalError
+        ? providerFailure(contextRefusalError())
+        : fail(!current() ? 'cancelled' : connectionErrorKind(error));
     }
   };
 }

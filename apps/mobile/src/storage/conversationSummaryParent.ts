@@ -28,6 +28,7 @@ export async function assertConversationSummaryParent(
       tx,
       source.id,
       createManualHistoryRepository(database),
+      true,
     );
     if (!daily || daily.fingerprint !== source.revision)
       throw new RetainedSourceInvalidError(

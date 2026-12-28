@@ -11,6 +11,7 @@ import { ApiConnectionError } from '../apiKey/apiKeyHttp';
 import { nativeApiHttpStreamTransport } from '../apiKey/nativeApiHttpStream';
 import { classifyHttpStatus } from '../apiKey/wireJson';
 import { OPENAI_RESPONSES_PROVIDER_ID } from './openAiResponsesIdentity';
+import { isOpenAiResponsesHttpContextRefusal } from './openAiResponsesFailure';
 import { openAiResponsesTextWire } from './openAiResponsesTextWire';
 
 /** A separate provider instance from the menu image adapter. The standard
@@ -79,7 +80,10 @@ export function createOpenAiResponsesConversationProvider(
         {
           descriptor: {
             displayName,
-            wire: { classifyFailure: classifyHttpStatus },
+            wire: {
+              classifyFailure: classifyHttpStatus,
+              isContextRefusal: isOpenAiResponsesHttpContextRefusal,
+            },
           },
           modelId,
           requestKey: async () => {

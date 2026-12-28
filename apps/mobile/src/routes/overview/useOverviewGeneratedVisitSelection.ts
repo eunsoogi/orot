@@ -11,7 +11,17 @@ export function useOverviewGeneratedVisitSelection(
 ) {
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
-  const message = latestOverviewVisitMessage(session?.messages, appointment);
+  const message = latestOverviewVisitMessage(
+    session?.messages,
+    appointment,
+    item => {
+      const admission = item.visitQuestions?.overviewAdmission;
+      return (
+        !item.restoredHistory &&
+        (!admission || admission.status() === 'verified')
+      );
+    },
+  );
   const receipt = message?.retainedTurnId;
   const latest = useRef({ message, activeId: snapshot.activeId });
   latest.current = { message, activeId: snapshot.activeId };

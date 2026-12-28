@@ -18,6 +18,7 @@ import type { DirectPhotoSendAction } from './directPhotoSendAction';
 import { appLeft, photoReplySave } from './photoReplySave';
 import type { DirectPhotoComposerState } from './useDirectPhotoDraftLifecycle';
 import { sendReviewedDirectPhotoGroup } from './sendReviewedDirectPhotoGroup';
+import { directPhotoFailureCopy } from './directPhotoFailureCopy';
 /** The settings/transport contract is unchanged. A positively admitted short
  * lease may own exactly one pending outgoing row independent of tab mounting. */
 export async function performDirectPhotoSend(input: {
@@ -219,13 +220,7 @@ export async function performDirectPhotoSend(input: {
         await retain.storeCommittedPhoto(images, save.allowed).catch(() => {});
       setState({});
     } else {
-      failed(
-        result.status === 'unsupported' ||
-          result.status === 'unavailable' ||
-          (result.status === 'refused' && result.reason === 'provider')
-          ? unavailable
-          : undefined,
-      );
+      failed(directPhotoFailureCopy(result, unavailable));
     }
   } catch {
     if (owns()) failed(unavailable);

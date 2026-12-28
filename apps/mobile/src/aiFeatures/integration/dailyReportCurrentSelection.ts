@@ -145,6 +145,7 @@ export async function selectCurrentDailyReportFacts<
               refresh,
               proven: proof.proven,
               currentOwner: () => owns() && native?.sourceCurrent?.() !== false,
+              ...(links ? { additionalCurrent: links.current } : {}),
             },
             authority,
           );

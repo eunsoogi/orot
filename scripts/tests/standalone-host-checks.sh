@@ -13,6 +13,10 @@ repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 # in this process and in a second one, once the recording store returns. Same skip guard.
 "$repository_root/scripts/tests/recording-backup-eligibility-host.sh"
 
+# The canonical database protection check as device, ordinary Simulator and test Simulator products.
+# It scripts Foundation's answers, so it always runs in full, whatever this Mac's volumes support.
+"$repository_root/scripts/tests/canonical-protection-host.sh"
+
 # Shipping navigation action tone, page-icon shape and disabled appearance, and native top button frames.
 "$repository_root/scripts/tests/navigation-action-appearance-host.sh"
 "$repository_root/scripts/tests/top-action-native-host.sh"
@@ -20,6 +24,9 @@ repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 # Ownership of a background answer across short leases, and the end of saved recording playback.
 "$repository_root/scripts/tests/conversation-native-lease-ownership-host.sh"
 "$repository_root/scripts/tests/recording-playback-completion-host.sh"
+
+# Local voice termination ownership and the accepted system End reason. No CallKit or audio capture.
+"$repository_root/scripts/tests/voice-duplex-system-end-host.sh"
 
 # The size and the completeness of an Apple model reply, which show that the SDK cut it. No model runs.
 "$repository_root/scripts/tests/apple-reply-token-count-host.sh"
