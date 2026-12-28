@@ -141,7 +141,9 @@ export function dailyLinkSession(
         const read = (
           domain: Parent | typeof r.memory,
           target: Parameters<typeof readDailyLink>[3],
-        ) => readDailyLink(access.database, domain, day, target, current);
+          refuse?: () => undefined,
+        ) =>
+          readDailyLink(access.database, domain, day, target, current, refuse);
 
         if (name === r.personalSource || name === r.memorySource) {
           const evidenceId = String(args.evidenceId ?? '');
@@ -172,7 +174,12 @@ export function dailyLinkSession(
           };
         }
 
-        const items: JsonValue[] = [];
+        const pending: {
+          index: number;
+          row: LinkedRow;
+          target: Parameters<typeof readDailyLink>[3];
+          direct: boolean;
+        }[] = [];
         for (const [index, anchor] of anchors) {
           if (!current()) return;
           const source = memories.get(index);
@@ -183,49 +190,50 @@ export function dailyLinkSession(
                 revision: source.revision,
               }
             : undefined;
+          // Refusal stops this anchor, while absence permits the established memory path.
+          let refused = false;
+          const refuse = () => {
+            refused = true;
+            return undefined;
+          };
           let target: Parameters<typeof readDailyLink>[3] = anchor;
-          let row = await read(name, target);
+          let row = await read(name, target, refuse);
           if (
             !row &&
+            !refused &&
             linked &&
             name !== r.memory &&
             name !== r.research &&
             current()
           ) {
             target = linked;
-            row = await read(name, target);
+            row = await read(name, target, refuse);
           }
           if (!current()) return;
           if (!row) continue;
+          pending.push({ index, row, target, direct: target === anchor });
+        }
+        if (!current()) return;
+        // Only a completed lookup may publish its source identifiers and proofs.
+        const items: JsonValue[] = [];
+        for (const { index, row, target, direct } of pending) {
           const expected = row.stamp;
-          const boundTarget = target;
           proofs.push(
-            async () => (await read(name, boundTarget))?.stamp === expected,
+            async () => (await read(name, target))?.stamp === expected,
           );
-          if (name === r.memory) {
-            memories.set(index, row);
-            items.push({ index, linkedAt: row.createdAt, via: 'o' });
-          } else if (name === r.research) {
-            items.push({
-              index,
-              linkedAt: row.createdAt,
-              via: boundTarget === anchor ? 'o' : 'm',
-            });
+          const via = direct ? 'o' : 'm';
+          if (name === r.memory) memories.set(index, row);
+          if (name === r.memory || name === r.research) {
+            items.push({ index, linkedAt: row.createdAt, via });
           } else {
             const evidenceId = `e${++sequence}`;
             disclosed.set(evidenceId, {
-              domain:
-                boundTarget === anchor ? r.personalSource : r.memorySource,
+              domain: direct ? r.personalSource : r.memorySource,
               index,
               parent: name,
               row,
             });
-            items.push({
-              evidenceId,
-              index,
-              linkedAt: row.createdAt,
-              via: boundTarget === anchor ? 'o' : 'm',
-            });
+            items.push({ evidenceId, index, linkedAt: row.createdAt, via });
           }
         }
         return items.length ? { items } : empty;
