@@ -76,6 +76,7 @@ export function chooseExplicitPossibilityVersion(
     !alias &&
     planner === '80' &&
     options.workflow &&
+    typeof options.workflow.provider?.id === 'string' &&
     options.workflow.provider.id === options.workflow.execution.providerId &&
     supportsProviderDefaultReportOutput(options.workflow.provider)
   )

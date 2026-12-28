@@ -211,7 +211,7 @@ export function freshRoutedPossibilityVersion(
   const { workflow } = options;
   return resolveStagedAnalysisCapabilities(
     workflow.provider,
-    workflow.execution.budget.contextWindowTokens,
+    workflow.execution.budget?.contextWindowTokens,
   ).retireToolCallback &&
     !workflow.initialSearch &&
     !options.publicEvidence

@@ -20,10 +20,11 @@ function isValidOptionalWindow(value: number | undefined): boolean {
  * and effective declared context window in one place. Never widens an explicit
  * smaller cap from either the adapter or the selected model option. */
 export function resolveStagedAnalysisCapabilities(
-  provider: LanguageModelProvider,
+  provider: LanguageModelProvider | undefined,
   selectedWindowTokens?: number,
 ): StagedAnalysisCapabilities {
-  const providerWindow = provider.capabilities.contextWindowTokens;
+  const capabilities = provider?.capabilities;
+  const providerWindow = capabilities?.contextWindowTokens;
   const declaredWindowTokens =
     !isValidOptionalWindow(providerWindow) || !isValidOptionalWindow(selectedWindowTokens)
       ? undefined
@@ -31,10 +32,10 @@ export function resolveStagedAnalysisCapabilities(
         ? Math.min(providerWindow, selectedWindowTokens)
         : (providerWindow ?? selectedWindowTokens);
   return {
-    structuredOutput: provider.capabilities.structuredOutput === true,
-    toolCalling: provider.capabilities.toolCalling === true,
-    tokenCounter: nativeContextTokenCounter(provider),
-    retireToolCallback: typeof provider.retireToolCallback === 'function',
+    structuredOutput: capabilities?.structuredOutput === true,
+    toolCalling: capabilities?.toolCalling === true,
+    tokenCounter: provider ? nativeContextTokenCounter(provider) : undefined,
+    retireToolCallback: typeof provider?.retireToolCallback === 'function',
     declaredWindowTokens,
   };
 }
