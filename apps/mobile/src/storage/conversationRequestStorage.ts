@@ -16,6 +16,7 @@ import {
 } from './conversationRequestAdmission';
 import { insertActiveConversationRequest } from './insertActiveConversationRequest';
 import { fenceConversationRequest } from './conversationRequestFence';
+import { createReturnedQuestionStorage } from './conversationReturnedQuestionStorage';
 import { createConversationRequestSources } from './conversationRequestSources';
 import { createReviewedOpeningStorage } from './conversationReviewedOpeningStorage';
 import { createConversationRequestReader } from './conversationRequestRead';
@@ -105,8 +106,10 @@ export async function commitConversationRequest(
 export function createConversationRequestStorage(
   database: SqlDatabase,
   ensure: () => Promise<void>,
+  ownsDatabase: () => boolean,
 ) {
   return {
+    ...createReturnedQuestionStorage(database, ensure, ownsDatabase),
     ...createConversationRequestSources(database, ensure),
     ...createConversationRequestReader(database, ensure),
     writeReviewedOpening: createReviewedOpeningStorage(database, ensure),

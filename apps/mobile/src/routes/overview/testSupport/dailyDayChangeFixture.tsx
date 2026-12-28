@@ -101,11 +101,12 @@ export async function dailyDayChangeFixture(input: {
     ...fixture.services,
     overviewDailyEligibility: check,
   } as unknown as OverviewDailyReportOwner['services'];
+  let active = true;
   const card = () => (
     <DailySummaryEligibilityContext.Provider
       value={{ onOpenHealthData: connect }}
     >
-      <Card active store={fixture.store} services={services} />
+      <Card active={active} store={fixture.store} services={services} />
     </DailySummaryEligibilityContext.Provider>
   );
   let view: Awaited<ReturnType<typeof render>> | undefined;
@@ -122,6 +123,13 @@ export async function dailyDayChangeFixture(input: {
     /** The dashboard paints again for its own reasons while it stays open. */
     async repaint() {
       await view!.rerender(card());
+    },
+    async switchTab(current: boolean) {
+      active = current;
+      await view!.rerender(card());
+    },
+    async protect(available: boolean) {
+      await act(async () => native.protect(available));
     },
     async move(next: 'active' | 'background') {
       await act(async () => {

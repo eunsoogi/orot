@@ -1,5 +1,6 @@
 import './remoteConversationKeychain';
 import type { answersBefore } from '../../../storage/testSupport/closedAnswers';
+import type { ConversationArtifact } from '../../../storage/conversationArtifactTypes';
 import { setup } from '../../../storage/testSupport/conversationHistoryDisplayFixture';
 import {
   answerId,
@@ -25,8 +26,9 @@ type Fixture = Awaited<ReturnType<typeof setup>>;
 export async function sentAfter(
   model: SelectableModel,
   change: (f: Fixture) => Promise<unknown>,
-  question = wanted,
+  fields: Partial<ConversationArtifact> = {},
 ) {
+  const question = fields.question ?? wanted;
   const f = await setup();
   await f.storage.createSession(
     'elsewhere',
@@ -39,7 +41,11 @@ export async function sentAfter(
     return { id: 'call_1', name: lookup, arguments: { query: wanted } };
   });
   try {
-    await saveVisitAnswer(f, { question, initialResponse: opening });
+    await saveVisitAnswer(f, {
+      question: wanted,
+      initialResponse: opening,
+      ...fields,
+    });
     await change(f);
     const { sendRagMessage } = conversationServices(
       f as unknown as Awaited<ReturnType<typeof answersBefore>>,

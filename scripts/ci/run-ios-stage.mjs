@@ -5,10 +5,12 @@ import { constants } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { failedStageOutcome } from './ios-simulator-stop-record.mjs';
 import {
   recordStage,
   remainingStageMs,
   stageLimitSeconds,
+  stageRunEnvironment,
   stageStopGraceMs,
 } from './ios-job-stages.mjs';
 import { endStall, lastOutcome } from './ios-stall-end.mjs';
@@ -115,7 +117,12 @@ export async function runStage(
   recordStage({ stage, event: 'started', startedAt, at: startedAt }, env);
 
   // Its own process group lets one signal reach the shell, its logger and the Apple tool together.
-  const child = spawn(command[0], command.slice(1), { stdio: 'inherit', detached: true, env });
+  const stageEnv = { ...env, ...stageRunEnvironment(stage, env, startedAt) };
+  const child = spawn(command[0], command.slice(1), {
+    stdio: 'inherit',
+    detached: true,
+    env: stageEnv,
+  });
   const livingFamily = processFamily(child.pid);
   const signalGroup = (signal) => {
     try {
@@ -166,7 +173,8 @@ export async function runStage(
       await ended;
       return finish(stopped.outcome, stopped.status);
     }
-    return finish(status === 0 ? 'completed' : 'failed', status);
+    if (status === 0) return finish('completed', status);
+    return finish(failedStageOutcome(stage, stageEnv), status);
   } catch (error) {
     finish('failed', 1);
     throw error;

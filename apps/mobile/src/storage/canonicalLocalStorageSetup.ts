@@ -19,6 +19,7 @@ import {
 } from './triggerDefinition';
 import { setupRecentCatalogMutationReceipt } from './recentCatalogMutationReceipt';
 import { installFirstWriteSchema } from './firstWriteSchema';
+import { setupLegacySymptomPending } from './legacySymptomPendingSchema';
 import { installRecentSummaryIndex } from './recentSummaryCatalogIndex';
 import { installRecentManualNoteTapSchema } from './recentManualNoteTapSchema';
 import { installRecentAgentMemoryTapSchema } from './recentAgentMemoryTapSchema';
@@ -78,6 +79,8 @@ export async function completeCanonicalLocalStorageSetup(
     assertCurrent();
     await preloadSchemaCatalog(transaction);
     await installAgentMemorySchema(transaction);
+    // The common stopped-deletion scan needs this table before any owner is published.
+    await setupLegacySymptomPending(transaction);
     await setupVisitQuestionPeriods(transaction);
     await setupVisitPeriodPolicy(transaction);
     await setupOfficialVisitPeriodPolicy(transaction);

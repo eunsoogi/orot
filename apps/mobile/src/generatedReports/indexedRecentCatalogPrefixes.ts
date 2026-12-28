@@ -43,7 +43,7 @@ export function readIndexedRecentSummary(
     fill: recentSummaryFill,
     triggers: recentSummaryTriggers,
     prefix: 'summary:',
-    projection: summaryCatalogProjection(tables, true, true),
+    projection: summaryCatalogProjection(tables, true, recentSummaryTable),
   });
 }
 

@@ -1,3 +1,4 @@
+import { dailyReportStaleCopy } from '../../aiFeatures/integration/dailyReportDisplayCopy';
 import type { TranslationKey } from '../../i18n';
 import type { DailyRecordPresence } from '../../aiFeatures/integration/dailyReportOverviewEligibility';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
@@ -6,6 +7,7 @@ import type { OverviewDailyReportState } from './readOverviewDailyReport';
 export function dailyOverviewStatusMessage(
   read: OverviewDailyReportState,
 ): TranslationKey | undefined {
+  if (read.status === 'unavailable') return dailyReportStaleCopy(false);
   if (read.status === 'error' && read.failure === 'generation')
     return 'dailyReport.overview.generationFailed';
 }
@@ -19,4 +21,23 @@ export function dailyMissingRecordsMessage(
   if (read.status !== 'empty') return undefined;
   if (records === 'none') return 'dailyReport.overview.noRecords';
   if (records === 'other-day') return 'dailyReport.overview.noRecordsToday';
+}
+
+/** One display projection for this card; a verified unavailable saved body is not a read failure. */
+export function dailyOverviewDisplay(
+  read: OverviewDailyReportState,
+  records: DailyRecordPresence | undefined,
+) {
+  const status =
+    read.status === 'saved'
+      ? 'error'
+      : read.status === 'unavailable'
+        ? 'empty'
+        : read.status;
+  return {
+    status,
+    missing: dailyMissingRecordsMessage(read, records),
+    message: dailyOverviewStatusMessage(read),
+    regeneration: read.status === 'unavailable' ? read.value : undefined,
+  };
 }

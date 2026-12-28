@@ -179,6 +179,7 @@ export function createSavedConversationPossibilityReference(
           )
         : [];
     },
+    /** Null says that the original is unavailable; a failed read throws. */
     async readBookmarkedConversationPossibility(
       artifactId: string,
       input: Pick<
@@ -192,45 +193,37 @@ export function createSavedConversationPossibilityReference(
       },
     ) {
       const current = () => input.current() && isCurrentDatabase(database);
-      try {
-        if (
-          !current() ||
-          (await input.confirmProtected()) !== true ||
-          !current()
-        )
-          return null;
-        const exists = await database.execute(
-          "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
-          [table],
-        );
-        if (!current() || !exists.rows.length) return null;
-        const row = (
-          await database.execute(
-            `SELECT session_id, session_version, created_at FROM ${table} WHERE artifact_id=?`,
-            [artifactId],
-          )
-        ).rows[0];
-        if (
-          !row ||
-          typeof row.session_id !== 'string' ||
-          typeof row.session_version !== 'number' ||
-          typeof row.created_at !== 'string' ||
-          (input.expected &&
-            (row.created_at !== input.expected.createdAt ||
-              row.session_id !== input.expected.lease.id ||
-              row.session_version !== input.expected.lease.version)) ||
-          !current()
-        )
-          return null;
-        return await reopen({
-          artifactId,
-          lease: { id: row.session_id, version: row.session_version },
-          createdAt: row.created_at,
-          ...input,
-        });
-      } catch {
+      if (!current() || (await input.confirmProtected()) !== true || !current())
         return null;
-      }
+      const exists = await database.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+        [table],
+      );
+      if (!current() || !exists.rows.length) return null;
+      const row = (
+        await database.execute(
+          `SELECT session_id, session_version, created_at FROM ${table} WHERE artifact_id=?`,
+          [artifactId],
+        )
+      ).rows[0];
+      if (
+        !row ||
+        typeof row.session_id !== 'string' ||
+        typeof row.session_version !== 'number' ||
+        typeof row.created_at !== 'string' ||
+        (input.expected &&
+          (row.created_at !== input.expected.createdAt ||
+            row.session_id !== input.expected.lease.id ||
+            row.session_version !== input.expected.lease.version)) ||
+        !current()
+      )
+        return null;
+      return await reopen({
+        artifactId,
+        lease: { id: row.session_id, version: row.session_version },
+        createdAt: row.created_at,
+        ...input,
+      });
     },
   };
 }

@@ -1,5 +1,6 @@
 // Shared clock and stage record for hosted iOS jobs. GitHub ends a job at its 20-minute limit and the
 // result then names no stage, so each command stops earlier and leaves its name and times on disk.
+import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,6 +53,26 @@ export function remainingStageMs(stage, env = process.env, now = Date.now()) {
   if (!/^[1-9]\d{12}$/.test(value)) throw new Error('Invalid iOS job start time');
   const remaining = Number(value) + deadline * 1000 - now;
   return stage === 'simulator-cleanup' ? Math.max(remaining, minimumCleanupMs) : remaining;
+}
+
+/**
+ * Identify one run of a stage and its end for the processes below it. A stage inside another one keeps the
+ * outer identity as its prefix and cannot end later.
+ */
+export function stageRunEnvironment(stage, env = process.env, now = Date.now()) {
+  const run = randomUUID();
+  const remaining = remainingStageMs(stage, env, now);
+  const ends = [
+    remaining === null
+      ? Infinity
+      : now + Math.min(remaining, (stageLimitSeconds[stage] ?? Infinity) * 1000),
+    Number(env.OROT_JOB_STAGE_ENDS_AT_MS || Infinity),
+  ];
+  const end = Math.min(...ends);
+  return {
+    OROT_JOB_STAGE_RUN: env.OROT_JOB_STAGE_RUN ? `${env.OROT_JOB_STAGE_RUN}/${run}` : run,
+    ...(Number.isFinite(end) ? { OROT_JOB_STAGE_ENDS_AT_MS: String(end) } : {}),
+  };
 }
 
 /** Append one line at once, so an abruptly ended job still shows which stage was running. */

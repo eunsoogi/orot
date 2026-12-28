@@ -13,6 +13,11 @@ import {
 } from './ios-test-cohort-execution.mjs';
 import { readIosTestObservations } from './ios-test-results.mjs';
 import { nameDeadlineStop, readDeadlineStop } from './ios-deadline-stop.mjs';
+import {
+  clearSimulatorStop,
+  nameSimulatorStop,
+  readSimulatorStop,
+} from './ios-simulator-stop-record.mjs';
 import { remainingStageMs } from './ios-job-stages.mjs';
 
 const [cohort, runFile, ownerFile, output] = process.argv.slice(2);
@@ -183,11 +188,15 @@ const executeTask = async (task) => {
   return observations;
 };
 const report = await executeIosTestCohortTasks(tasks, async (task) => {
+  clearSimulatorStop();
   try {
     return await executeTask(task);
   } catch (error) {
     const log = join(directory, task.profile + '-' + task.suite, 'tests.log');
-    throw nameDeadlineStop(error, readDeadlineStop(process.env.OROT_JOB_STAGES, [log]));
+    throw nameDeadlineStop(
+      nameSimulatorStop(error, readSimulatorStop()),
+      readDeadlineStop(process.env.OROT_JOB_STAGES, [log]),
+    );
   }
 });
 const elapsedMs = Date.now() - started;

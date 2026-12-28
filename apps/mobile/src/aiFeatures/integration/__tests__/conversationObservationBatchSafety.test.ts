@@ -19,7 +19,7 @@ type Fault =
   | 'replace-reader';
 const denseId = 'synthetic-two-observations';
 
-async function fixture(fault?: Fault, duplicate = false) {
+async function fixture(fault?: Fault, duplicate = false, finished = false) {
   const f = await quarantinedHistoryFixture();
   const controller = new AbortController();
   const { signal } = controller;
@@ -56,10 +56,14 @@ async function fixture(fault?: Fault, duplicate = false) {
       };
     },
   );
-  await f.storage.append({
+  const turn = {
     ...(await f.storage.read('newer'))!,
     id: denseId,
     createdAt: '2026-10-07T00:00:00.000Z',
+  };
+  if (finished) await f.storage.startRequest({ ...turn, sessionVersion: 0 });
+  await f.storage.append({
+    ...turn,
     sources,
     citations: sources.map(source => source.reference),
   });
@@ -165,26 +169,28 @@ async function fixture(fault?: Fault, duplicate = false) {
   };
 }
 
-test.each(['delete', 'mutation', 'staleness'] as const)(
-  'withholds an entire root after partial %s between initial validation and alias hydration',
-  async fault => {
-    const f = await fixture(fault);
-    try {
-      if (fault === 'staleness') {
-        const page = await f.run();
-        expect(page.items).toEqual([]);
-        expect(page.unavailableCount).toBe(1);
-      } else {
-        await expect(f.run()).rejects.toThrow(
-          'Conversation content changed during restoration.',
-        );
+describe.each([true, false])('an answer that is finished: %s', finished => {
+  test.each(['delete', 'mutation', 'staleness'] as const)(
+    'is withheld as a whole after partial %s between initial validation and alias hydration',
+    async fault => {
+      const f = await fixture(fault, false, finished);
+      try {
+        if (finished)
+          expect(await f.run()).toMatchObject({
+            items: [],
+            unavailableCount: 1,
+          });
+        else
+          await expect(f.run()).rejects.toThrow(
+            'Conversation content changed during restoration.',
+          );
+        expect(f.counts()).toEqual([1, 0]);
+      } finally {
+        f.close();
       }
-      expect(f.counts()).toEqual([1, 0]);
-    } finally {
-      f.close();
-    }
-  },
-);
+    },
+  );
+});
 
 test.each(['oversize', 'replace-reader'] as const)(
   '%s falls back to the original exact readers',

@@ -18,6 +18,8 @@ export type ConversationTurnRetentionInput = {
         | 'completeLocalClarification'
         | 'writeReviewedOpening'
         | 'interruptRequest'
+        | 'retireReturnedTypedRequest'
+        | 'proveReturnedTypedRequestAbsent'
         | 'listInterruptedRequests'
         | 'invalidatePreview'
         | 'preparePreview'

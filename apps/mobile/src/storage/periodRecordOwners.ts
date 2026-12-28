@@ -74,6 +74,12 @@ export const usedPeriodRecordChanged = (
 export const usedPeriodRecordDeleted = (kind: PeriodResultKind, id: string) =>
   usedPeriodRecordChanged(onlyDeletions(kind) ? kind : `deleted:${kind}`, id);
 
+/** SQL condition: the edit or the deletion of a record in a cited period closes
+ * this result to models. The first step of a deletion sets only the mark of the
+ * deletion, and the second one can still fail. */
+export const usedPeriodRecordClosed = (kind: PeriodResultKind, id: string) =>
+  `(${usedPeriodRecordChanged(kind, id)} OR ${usedPeriodRecordDeleted(kind, id)})`;
+
 /** Whether the marks are installed. A read may come before the app's setup. */
 export async function hasPeriodRecordMarks(sql: SqlExecutor) {
   const { rows } = await sql.execute(

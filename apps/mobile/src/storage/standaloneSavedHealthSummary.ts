@@ -1,4 +1,4 @@
-import { reportSourceEdited } from './savedReportSourceEdits';
+import { standaloneBodyAdmitted } from './savedReportBodyAdmission';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
 import type { SavedSymptomSummary } from '../diseaseHypotheses/savedSummaries';
@@ -18,7 +18,7 @@ export async function readStandaloneSavedHealthSummaryRow(
        LEFT JOIN standalone_summary_body_receipts b ON b.summary_id = r.id
        WHERE r.id = ? AND r.created_at = ?
          AND NOT EXISTS (SELECT 1 FROM daily_report_revisions d WHERE d.run_id = r.id)
-         AND (i.id IS NULL OR b.source_revision = 1 OR ${reportSourceEdited('generated_summary', 'r.id')})`,
+         AND (${standaloneBodyAdmitted})`,
     [identity.id, identity.createdAt],
   );
   const serialized = rows[0]?.result_json;
