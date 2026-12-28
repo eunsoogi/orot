@@ -20,9 +20,17 @@ const typedHeartRateConcept: Record<HealthContextHeartRateCategory, string> = {
   workout_heart_rate: 'heart_rate',
 };
 
-/** Normalize a measurement concept to match `quantityDailySql` canonical names. */
+/** Lower-case text exactly as SQLite `lower()` does: ASCII letters only. The
+ * triggers compare topics in SQL, so `toLowerCase()` would store a name such as
+ * `Γ-GTP` under a topic that no trigger finds. */
+export function sqliteLower(text: string): string {
+  return text.replace(/[A-Z]/g, letter => letter.toLowerCase());
+}
+
+/** Normalize a measurement concept to match `quantityDailySql` canonical names.
+ * Like SQLite `trim()`, this removes outer spaces and no other whitespace. */
 export function normalizeMeasurementConcept(concept: string): string {
-  const lower = concept.trim().toLowerCase();
+  const lower = sqliteLower(concept.replace(/^ +| +$/g, ''));
   if (lower === 'weight') return 'body_mass';
   if (lower === 'blood_pressure_systolic') return 'blood pressure systolic';
   if (lower === 'blood_pressure_diastolic') return 'blood pressure diastolic';
@@ -92,6 +100,7 @@ export function isValidMeasurementKinds(
   if (value === undefined) return true;
   if (topic !== 'measurements' || !Array.isArray(value)) return false;
   return value.every(
-    kind => typeof kind === 'string' && kind.trim().length > 0,
+    kind =>
+      typeof kind === 'string' && normalizeMeasurementConcept(kind).length > 0,
   );
 }

@@ -3,6 +3,7 @@ import {
   EMPTY_MEASUREMENTS_TOPIC,
   MEASUREMENT_TOPIC_PREFIX,
   normalizeMeasurementConcept,
+  sqliteLower,
 } from '../storage/measurementPeriodTopic';
 
 import type {
@@ -86,7 +87,7 @@ function observationTouches(
   )
     return false;
   const raw = row.concept;
-  const concept = raw?.toLowerCase();
+  const concept = raw === undefined ? undefined : sqliteLower(raw);
   const end = key(row.endedAt);
   const numeric = row.numeric === true;
   const measurement = kind === 'measurement';

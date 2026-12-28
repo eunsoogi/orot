@@ -1,20 +1,16 @@
 import '../testSupport/remoteConversationKeychain';
 import { AppState } from 'react-native';
-import { readHealthContextReport } from '../../../healthEvidence/healthContext/reader';
 import type { TypedHeartRateCategory } from '../../../healthEvidence/typedHeartRateEvidence';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { setup } from '../../../storage/testSupport/conversationHistoryDisplayFixture';
 import { turnAt, turnText } from '../../../storage/testSupport/closedAnswers';
 import { normalizeMeasurementConcept } from '../../../storage/measurementPeriodTopic';
 import {
+  captureMeasurementPeriodSource,
   liveMeasurementPeriodSource,
   makeMeasurementObservation as makeObs,
   measurementKindCases as kindCases,
-  measurementPeriodWindow as periodWindow,
 } from '../../../storage/testSupport/measurementPeriodFixture';
-import { captureEvidenceSources } from '../captureEvidenceSources';
-import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { registerHealthContextEvidence } from '../healthContextEvidence';
 import {
   conversationAnswer,
   conversationServices,
@@ -32,31 +28,15 @@ async function saveCapturedTurn(
   minute: number,
   typedHeartRateCategory?: TypedHeartRateCategory,
 ) {
-  const scope = {
-    kind: 'health_context_period' as const,
-    version: 1 as const,
-    topic: 'measurements' as const,
-    window: typedHeartRateCategory
-      ? { ...periodWindow, typedHeartRateCategory }
-      : periodWindow,
-  };
-  const read: Parameters<typeof registerHealthContextEvidence>[0]['read'] = (
-    window,
-    topics,
-  ) => readHealthContextReport(f.db, window, topics);
-  const report = await read(scope.window, [scope.topic]);
-  const registry = new LocalEvidenceReferenceRegistry();
-  const item = registerHealthContextEvidence({ registry, read, scope, report });
-  const { sources } = await captureEvidenceSources(
-    [item],
-    registry,
-    new AbortController().signal,
+  const source = await captureMeasurementPeriodSource(
+    f,
+    typedHeartRateCategory,
   );
   await f.save(id, {
     createdAt: turnAt(minute),
     ...turnText(id),
-    sources,
-    citations: sources.map(source => source.reference),
+    sources: [source],
+    citations: [source.reference],
   });
 }
 

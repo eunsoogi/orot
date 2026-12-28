@@ -1,3 +1,7 @@
+import { captureEvidenceSources } from '../../aiFeatures/integration/captureEvidenceSources';
+import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
+import { registerHealthContextEvidence } from '../../aiFeatures/integration/healthContextEvidence';
+import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import { readHealthContextReport } from '../../healthEvidence/healthContext/reader';
 import { healthContextRevision } from '../../healthEvidence/healthContext/scope';
 import type { TypedHeartRateCategory } from '../../healthEvidence/typedHeartRateEvidence';
@@ -69,6 +73,37 @@ export async function liveMeasurementPeriodSource(
     deletionGeneration: report.deletionGeneration,
     ...(measurementKinds !== undefined ? { measurementKinds } : {}),
   };
+}
+
+/** Read the period and retain it through the app's own source capture. */
+export async function captureMeasurementPeriodSource(
+  f: Awaited<ReturnType<typeof setup>>,
+  typedHeartRateCategory?: TypedHeartRateCategory,
+) {
+  const scope = {
+    kind: 'health_context_period' as const,
+    version: 1 as const,
+    topic: 'measurements' as const,
+    window: typedHeartRateCategory
+      ? { ...measurementPeriodWindow, typedHeartRateCategory }
+      : measurementPeriodWindow,
+  };
+  const read: Parameters<typeof registerHealthContextEvidence>[0]['read'] = (
+    window,
+    topics,
+  ) => readHealthContextReport(f.db, window, topics);
+  const report = await read(scope.window, [scope.topic]);
+  const registry = new LocalEvidenceReferenceRegistry();
+  const item = registerHealthContextEvidence({ registry, read, scope, report });
+  const { sources } = await captureEvidenceSources(
+    [item],
+    registry,
+    new AbortController().signal,
+  );
+  const source = sources[0]!;
+  if (!isPeriodSummarySource(source))
+    throw new Error('Expected a measurement period source.');
+  return source;
 }
 
 export const measurementKindCases = [

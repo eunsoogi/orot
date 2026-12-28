@@ -39,8 +39,9 @@ export const VisitQuestionHealthContextSourceSchema = z
     revision: z.string().min(1),
     deletionGeneration: z.number().int().nonnegative().safe(),
     /** Distinct normalized measurement concepts present in the cited report;
-     * absent on legacy rows and non-measurement topics. */
-    measurementKinds: z.array(z.string().trim().min(1)).readonly().optional(),
+     * absent on legacy rows and non-measurement topics. Kept exactly as captured,
+     * because the invalidation triggers compare these names in SQL. */
+    measurementKinds: z.array(z.string().min(1)).readonly().optional(),
   })
   .refine(
     (source) => source.measurementKinds === undefined || source.scope.topic === 'measurements',

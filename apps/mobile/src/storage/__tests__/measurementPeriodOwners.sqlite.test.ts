@@ -1,14 +1,10 @@
 import '../../../test-support/mocks/deviceKeychain';
 import { removalTouchesPeriod } from '../../ragConversation/healthPeriodDeletionScope';
 import { readClosedToModelUse } from '../closedToModelUse';
-import { appendConversationPeriod } from '../conversationPeriodCutoff';
 import {
   EMPTY_MEASUREMENTS_TOPIC,
   MEASUREMENT_TOPIC_PREFIX,
 } from '../measurementPeriodTopic';
-import { appendResearchInputs } from '../researchArtifactInputs';
-import { createResearchArtifactStorage } from '../researchArtifactStorage';
-import { completeSavedMemorySources } from '../savedMemorySourceSetup';
 import {
   commitStandaloneSummaryBody,
   setupStandaloneSummaryBodyReceipts,
@@ -25,10 +21,9 @@ import {
   measurementPeriodWindow as periodWindow,
 } from '../testSupport/measurementPeriodFixture';
 import {
-  appendVisitQuestionPeriod,
-  setupVisitQuestionPeriods,
-} from '../visitQuestionPeriods';
-import { createVoiceDeliveryStorage } from '../voiceCallDeliveries';
+  savePeriodInEveryOwner,
+  setupPeriodOwners,
+} from '../testSupport/measurementPeriodOwnersFixture';
 
 const periodTables = [
   'conversation_artifact_periods',
@@ -42,13 +37,7 @@ const periodTables = [
 test('all six period tables have (topic, from_key, to_key) indexes and persist per-kind topics', async () => {
   const f = await setup();
   try {
-    const research = createResearchArtifactStorage(f.db);
-    await research.currentGeneration();
-    await f.db.transaction(async tx => {
-      await setupSummaryPeriods(tx);
-      await setupVisitQuestionPeriods(tx);
-      await completeSavedMemorySources(tx);
-    });
+    await setupPeriodOwners(f);
     const { rows: indexes } = await f.db.execute(
       `SELECT tbl_name FROM sqlite_master WHERE type = 'index'
         AND tbl_name IN (${periodTables.map(t => `'${t}'`).join(',')})
@@ -56,53 +45,25 @@ test('all six period tables have (topic, from_key, to_key) indexes and persist p
     );
     expect(indexes.map(row => row.tbl_name).sort()).toEqual([...periodTables]);
 
-    const massSource = await liveMeasurementPeriodSource(f, ['body_mass']);
-    await f.db.transaction(async tx => {
-      await appendConversationPeriod(
-        tx,
-        'conv-1',
-        massSource.scope,
-        'conversation_artifact_periods',
-        massSource.measurementKinds,
-      );
-      await tx.execute(
-        "INSERT INTO symptom_summary_runs (id, created_at, model_name, result_json) VALUES ('sum-1', ?, 'm', '{}')",
-        [at],
-      );
-      await appendSummaryPeriod(tx, 'sum-1', massSource);
-      const vqSource = {
-        scope: massSource.scope,
-        revision: massSource.revision,
-        deletionGeneration: massSource.deletionGeneration,
-        measurementKinds: ['body_mass'],
-      };
-      await tx.execute(
-        "INSERT INTO visit_questions (id, effective_at, recorded_at, ingested_at, payload_json) VALUES ('vq-1', ?, ?, ?, ?)",
-        [at, at, at, JSON.stringify({ healthContextSources: [vqSource] })],
-      );
-      await appendVisitQuestionPeriod(tx, 'vq-1', vqSource);
-      await tx.execute(
-        'INSERT INTO agent_memory_records (id, record_json) VALUES (?, ?)',
-        [
-          'mem-1',
-          JSON.stringify({
-            meta: { provenance: { sourceIds: ['vq-1'], sourceReferences: [] } },
-          }),
-        ],
-      );
-    });
-    await createVoiceDeliveryStorage(f.db, async () => {}).recordVoiceDelivery({
-      markerId: 'call-1',
-      key: 'k1',
-      fromOrder: 0,
-      sources: [massSource],
-    });
-    await f.db.transaction(async tx => {
-      await appendResearchInputs(tx, f.db, 1, [massSource]);
-    });
+    const source = await liveMeasurementPeriodSource(f, ['body_mass']);
+    await savePeriodInEveryOwner(f, source);
     for (const table of periodTables) {
       const { rows } = await f.db.execute(`SELECT topic FROM ${table}`);
       expect(rows).toEqual([{ topic: `${MEASUREMENT_TOPIC_PREFIX}body_mass` }]);
+    }
+  } finally {
+    f.close();
+  }
+});
+
+test('a read without measurements stores the empty marker in every owner', async () => {
+  const f = await setup();
+  try {
+    await setupPeriodOwners(f);
+    await savePeriodInEveryOwner(f, await liveMeasurementPeriodSource(f, []));
+    for (const table of periodTables) {
+      const { rows } = await f.db.execute(`SELECT topic FROM ${table}`);
+      expect(rows).toEqual([{ topic: EMPTY_MEASUREMENTS_TOPIC }]);
     }
   } finally {
     f.close();

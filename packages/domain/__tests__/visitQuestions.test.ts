@@ -95,6 +95,36 @@ describe('visit question persistence contracts', () => {
       ).toBe(false);
   });
 
+  it('keeps measurement kinds exactly as captured and only on a measurement period', () => {
+    const save = (topic: string, measurementKinds: readonly string[]) =>
+      VisitQuestionSchema.safeParse({
+        ...legacyQuestion,
+        healthContextSources: [
+          {
+            scope: {
+              kind: 'health_context_period',
+              version: 1,
+              topic,
+              window: {
+                fromInclusive: '2026-10-01T00:00:00Z',
+                toExclusive: '2026-10-05T00:00:00Z',
+                timeZone: 'UTC',
+              },
+            },
+            revision: 'synthetic-revision',
+            deletionGeneration: 2,
+            measurementKinds,
+          },
+        ],
+      });
+    const kinds = ['Γ-gtp', 'weight\u00a0'];
+    expect(save('measurements', kinds).data?.healthContextSources?.[0]?.measurementKinds).toEqual(
+      kinds,
+    );
+    expect(save('measurements', ['']).success).toBe(false);
+    expect(save('sleep', ['heart_rate']).success).toBe(false);
+  });
+
   it.each([
     { appointmentId: '   ' },
     { rationale: '   ' },
