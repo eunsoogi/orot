@@ -4,6 +4,7 @@ import '../../../test-support/mocks/ownedMemoryDatabase';
 import { reportRoutes } from '../../aiFeatures/integration/testSupport/reportRoutes';
 import { conversationIntentRequests } from '../../aiFeatures/integration/conversationIntent';
 import { restoreConversationTask } from '../conversationTaskVersions';
+import { isPossibilityReport } from '../conversationReportPresentation';
 import {
   freshPossibilityCompletionTask,
   freshPossibilityMeasuredEvidenceTask,
@@ -74,10 +75,14 @@ test.each(routeEntries)(
       entry,
       'web',
     );
-    expect(outcome).toMatchObject({ status: 'answer' });
+    expect(outcome).toMatchObject({
+      status: 'answer',
+      committedOverviewPossibilityOriginal: true,
+    });
     expect(stored?.possibilityOriginal).toBeUndefined();
     expect(stored?.possibilityOverviewOriginal).toBeDefined();
     expect(stored?.possibilityConversationOnly).toBeUndefined();
+    expect(stored && isPossibilityReport(stored)).toBe(true);
     expect(shownOnScreen).toBe(true);
   },
 );

@@ -6,7 +6,7 @@ import {
   type PossibilityAttempt,
 } from '../conversationTools/possibilityOriginalReceipt';
 import { allowedOverviewCitationKinds } from '../conversationTools/overviewPossibilityOriginal';
-import { parsePossibilityConversationReport } from './conversationReportTemplate';
+import { isValidResumedPossibilityReport } from './clinicalClaimValidation';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
 import {
   isUnavailableReadCoverage,
@@ -39,7 +39,10 @@ export type ConversationOutcomeOptions = Pick<
   | 'readHistoricalArtifact'
   | 'resolveLocalEvidenceIdentity'
   | 'workflow'
->;
+> & {
+  /** Set only by cold-resume recovery; live turns never re-admit unsealed output. */
+  readonly resumed?: true;
+};
 
 /** Fresh and cold execution share identical final grounding, lineage and presentation gates.
  * This function never performs initial retrieval or submits another model request. */
@@ -217,12 +220,18 @@ export async function conversationWorkflowOutcome(
           result.partialEvidence !== true,
         )
       : candidate;
-    // A resumed run that restored a validated answer after checkpointing lost
-    // its in-memory seal; recheck the saved report shape without issuing a proof.
+    // Only a resumed run that lost its in-memory seal across checkpointing may
+    // re-admit an unsealed report, and only after structural + clinical checks pass.
     const presented =
+      options.resumed === true &&
       reportEligible &&
       !hasPossibilityCreationSeal(forwarded, possibilityAttempt.question) &&
-      parsePossibilityConversationReport(result.value.answer)
+      isValidResumedPossibilityReport(
+        result.value.answer,
+        possibilityAttempt.question,
+        result.citations,
+        result.coverage,
+      )
         ? acceptResumedPossibilityReport(
             forwarded,
             possibilityAttempt,
