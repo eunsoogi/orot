@@ -1,6 +1,10 @@
 import type { JsonObject, LanguageModelRequest } from '@orot/model-runtime';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { appDataReads } from '../../../conversationTools/appDataReads';
+import {
+  healthNumericObjectToolSchema,
+  healthNumericToolSchema,
+} from '../../../healthEvidence/healthContext/numericRequest';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { dailyReportTaskToolsFixture } from '../testSupport/dailyReportTaskToolsFixture';
 
@@ -31,6 +35,33 @@ describe.each([false, true] as const)(
           throw new Error('Missing exact synthetic measurement');
         const tool = tools.find(value => value.id === appDataReads.health);
         if (!tool) throw new Error('Missing real Daily health reader');
+        if (scenario.name === 'absent') {
+          const structured = healthNumericObjectToolSchema();
+          expect(tool.inputSchema).toMatchObject({
+            properties: { numeric: structured },
+          });
+          const properties = tool.nativeToolInputSchema?.properties;
+          if (
+            !properties ||
+            typeof properties !== 'object' ||
+            Array.isArray(properties) ||
+            !('numeric' in properties)
+          )
+            throw new Error('Missing actual native health declaration');
+          const numeric = properties.numeric;
+          if (
+            !numeric ||
+            typeof numeric !== 'object' ||
+            Array.isArray(numeric) ||
+            !('anyOf' in numeric) ||
+            !('description' in numeric)
+          )
+            throw new Error('Missing actual native numeric declaration');
+          const choice = { ...structured };
+          Reflect.deleteProperty(choice, 'description');
+          expect(numeric.anyOf).toEqual([choice, healthNumericToolSchema()]);
+          expect(numeric.description).toContain('Omit numeric unless');
+        }
         const read = jest.fn(tool.search.bind(tool));
         let terminal = 0;
         const generate = jest

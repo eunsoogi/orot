@@ -158,6 +158,9 @@ export function canonicalHealthNumericAdmission(
   if (!object(properties) || !object(legacy))
     return { inputSchema, parseInput: parseDeclared };
   const structured = healthNumericObjectToolSchema();
+  // The wire needs one guide, not a duplicate description for the object choice.
+  const structuredChoice = { ...structured };
+  Reflect.deleteProperty(structuredChoice, 'description');
   const parseInput = (value: unknown) => {
     const parsed = canonicalHealthNumericInput(parseDeclared(value));
     if (!parsed) onRejected(value);
@@ -173,8 +176,9 @@ export function canonicalHealthNumericAdmission(
       properties: {
         ...properties,
         numeric: {
-          description: structured.description,
-          anyOf: [structured, legacy],
+          description:
+            'Omit numeric unless the user explicitly requests a computed comparison or threshold count. Do not send empty objects, strings or placeholders.',
+          anyOf: [structuredChoice, legacy],
         },
       },
     },
