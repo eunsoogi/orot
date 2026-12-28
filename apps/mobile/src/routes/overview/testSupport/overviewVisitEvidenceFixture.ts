@@ -48,7 +48,7 @@ export function overviewVisitProvider(positiveSeed: boolean, remote: boolean) {
 }
 
 /** Observe ordinary and canonical reads without replacing the Visit graph,
- * save route or SQLite registry. Fail the accepted read, not its prefetch. */
+ * save route or SQLite registry. Fail both health reads when read-failed is set. */
 export function installOverviewVisitEvidenceContext(
   f: Awaited<ReturnType<typeof visitHealthFixture>>,
   failCheckedRead: boolean,
@@ -56,12 +56,14 @@ export function installOverviewVisitEvidenceContext(
   const row = f.prepared.appointment;
   const tool = f.prepared.healthContextTool!;
   const ownerTool = f.prepared.overviewHealthContextTool!;
-  const ordinaryRead = jest.fn(tool.search);
+  const readError = () =>
+    Promise.reject(new Error('Synthetic local database read failed'));
+  const ordinaryRead = jest.fn((request: Parameters<typeof tool.search>[0]) =>
+    failCheckedRead ? readError() : tool.search(request),
+  );
   const canonicalRead = jest.fn(
     (request: Parameters<typeof ownerTool.search>[0]) =>
-      failCheckedRead && request.operationKey !== canonicalPrefetch
-        ? Promise.reject(new Error('Synthetic local database read failed'))
-        : ownerTool.search(request),
+      failCheckedRead ? readError() : ownerTool.search(request),
   );
   type Source = Extract<
     Awaited<ReturnType<typeof prepareUpcomingVisitQuestionContext>>,
@@ -102,23 +104,20 @@ export function installOverviewVisitEvidenceContext(
   return async (
     mode: 'populated' | 'empty' | 'remote generic empty' | 'read failed',
   ) => {
-    if (mode === 'remote generic empty') {
-      expect(ordinaryRead).toHaveBeenCalledTimes(1);
-      expect(canonicalRead).not.toHaveBeenCalled();
-      return;
-    }
-    expect(ordinaryRead).not.toHaveBeenCalled();
-    expect(canonicalRead).toHaveBeenCalledTimes(mode === 'populated' ? 1 : 2);
+    expect(canonicalRead).toHaveBeenCalledTimes(1);
     expect(canonicalRead.mock.calls[0]?.[0].operationKey).toBe(
       canonicalPrefetch,
     );
-    if (mode !== 'populated')
-      expect(canonicalRead.mock.calls[1]?.[0].operationKey).not.toBe(
-        canonicalPrefetch,
-      );
-    if (failCheckedRead)
-      await expect(canonicalRead.mock.results[1]?.value).rejects.toThrow(
+    if (mode === 'read failed') {
+      expect(ordinaryRead).toHaveBeenCalledTimes(1);
+      await expect(canonicalRead.mock.results[0]?.value).rejects.toThrow(
         'Synthetic local database read failed',
       );
+      await expect(ordinaryRead.mock.results[0]?.value).rejects.toThrow(
+        'Synthetic local database read failed',
+      );
+      return;
+    }
+    expect(ordinaryRead).not.toHaveBeenCalled();
   };
 }

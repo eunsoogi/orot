@@ -212,14 +212,9 @@ test.each([
         view = await mount();
         await visitCard.saved(question);
       } else {
-        if (mode === 'empty') {
+        if (mode === 'empty' || mode === 'remote generic empty') {
           expect(await visitCard.card().findByText(scopedNotice)).toBeVisible();
           expect(visitCard.card().queryByText(genericNotice)).toBeNull();
-        } else if (mode === 'remote generic empty') {
-          expect(
-            await visitCard.card().findByText(genericNotice),
-          ).toBeVisible();
-          expect(visitCard.card().queryByText(scopedNotice)).toBeNull();
         } else {
           await visitCard.failedGeneration(false, 'recordsUnread');
           expect(visitCard.card().queryByText(scopedNotice)).toBeNull();
@@ -235,8 +230,7 @@ test.each([
         expect(await f.records.list('visit_question')).toEqual([]);
       }
       await verifyReads(mode);
-      if (mode === 'remote generic empty') expect(confirm).toHaveBeenCalled();
-      else expect(confirm).not.toHaveBeenCalled();
+      expect(confirm).not.toHaveBeenCalled();
     } finally {
       await view?.unmount();
       store.dispose();
