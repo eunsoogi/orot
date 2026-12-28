@@ -20,7 +20,7 @@ import { deletedSymptomIds } from './agentMemorySymptomQuarantine';
 import { citedMemoryPeriods } from './citedMemoryPeriods';
 import { readClosedToModelUse } from './closedToModelUse';
 import { legacyVisitPeriodAvailable } from './legacyVisitPeriodQuarantine';
-import { questionRestsOnDeletedRecord } from './restsOnDeletedRecord';
+import { listQuestionsOnDeletedRecord } from './restsOnDeletedRecord';
 import { questionSourcesOutOfUse } from './sourcesOutOfUse';
 import { restsOnEditedSource } from './visitGeneratedSourcePolicy';
 
@@ -109,7 +109,7 @@ export async function questionsLeftOutOfMemory(
       })) ||
       (saved.has(question.id) &&
         (await questionSourcesOutOfUse(tx, [question])).length > 0) ||
-      (await questionRestsOnDeletedRecord(tx, question))
+      (await listQuestionsOnDeletedRecord(tx, [question])).size > 0
     )
       leftOut.add(question.id);
   }

@@ -1,5 +1,5 @@
 import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
-import { visitPeriodEvidenceAvailable } from '../storage/visitPeriodEvidencePolicy';
+import { availableVisitEvidence } from '../storage/visitPeriodEvidencePolicy';
 import { keptSymptom } from './usableSourceEvidence';
 import { readSelectedEvidenceRows } from './readSelectedEvidenceRows';
 import type { RecordKind, RecordMap, SqlExecutor } from '@orot/storage';
@@ -82,15 +82,16 @@ export async function queryHealthEvidenceRows<K extends RecordKind>(
   checkHealthEvidenceAbort(signal);
   if (kind !== 'visit_question' && kind !== 'visit_question_record')
     return result.rows;
-  const visible = [];
-  for (const row of result.rows)
-    if (
-      await visitPeriodEvidenceAvailable(
+  // Checked together, so a longer list needs no more statements.
+  const open = new Set<unknown>(
+    (
+      await availableVisitEvidence(
         executor,
-        decodeHealthEvidenceRecord(kind, row),
+        result.rows.map(row => decodeHealthEvidenceRecord(kind, row)),
       )
-    )
-      visible.push(row);
+    ).map(({ record }) => record.id),
+  );
+  const visible = result.rows.filter(row => open.has(row.id));
   return visible.slice(0, limit ?? visible.length);
 }
 

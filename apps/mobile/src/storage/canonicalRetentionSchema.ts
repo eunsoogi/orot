@@ -2,6 +2,7 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { setupConversationArtifactSchema } from './conversationArtifactSchema';
 import { setupSummaryRetentionSchema } from './summaryRetentionSchema';
+import { resumeTriggerDefinitions } from './triggerDefinition';
 import {
   preservesRetentionCatalog,
   readRetentionCatalog,
@@ -103,6 +104,7 @@ export function enrollCanonicalRetentionSchema(
           let installedCatalog: RetentionCatalog | undefined;
           await database.transaction(async tx => {
             assertCurrent();
+            resumeTriggerDefinitions(database, tx);
             await setupSummaryRetentionSchema(tx);
             assertCurrent();
             await setupConversationArtifactSchema(tx);

@@ -48,24 +48,46 @@ export async function setupVisitQuestionPeriods(tx: SqlExecutor) {
 
 /** Save normalized dependencies atomically with the question; fixed descriptors remain in its backup payload too.
  * A period already saved is only read, so checking a question again writes nothing. */
-export async function appendVisitQuestionPeriod(
+export const appendVisitQuestionPeriod = (
   tx: SqlExecutor,
   questionId: string,
   source: VisitQuestionHealthContextSource,
+) => appendVisitQuestionPeriods(tx, [{ questionId, source }]);
+
+/** The same for the periods of many questions: one read, and one write only
+ * when some are missing. */
+export async function appendVisitQuestionPeriods(
+  tx: SqlExecutor,
+  cited: readonly Readonly<{
+    questionId: string;
+    source: VisitQuestionHealthContextSource;
+  }>[],
 ) {
-  const period = [
+  if (!cited.length) return;
+  const periods = cited.map(({ questionId, source }) => [
     questionId,
     source.scope.topic,
     localQueryTimestampKey(source.scope.window.fromInclusive),
     localQueryTimestampKey(source.scope.window.toExclusive),
-  ];
-  const saved = await tx.execute(
-    'SELECT 1 FROM visit_question_periods WHERE question_id = ? AND topic = ? AND from_key = ? AND to_key = ?',
-    period,
+  ]);
+  const field = (index: number) => `json_extract(wanted.value, '$[${index}]')`;
+  const { rows } = await tx.execute(
+    `SELECT wanted.key AS position FROM json_each(?) wanted WHERE NOT EXISTS (
+      SELECT 1 FROM visit_question_periods saved WHERE saved.question_id = ${field(0)}
+        AND saved.topic = ${field(1)} AND saved.from_key = ${field(2)} AND saved.to_key = ${field(3)})`,
+    [JSON.stringify(periods)],
   );
-  if (saved.rows.length) return;
+  if (!rows.length) return;
+  const missing = rows.map(row => {
+    const position = Number(row.position);
+    return [
+      ...periods[position]!,
+      healthPeriodDependencyId(cited[position]!.source),
+    ];
+  });
   await tx.execute(
-    'INSERT OR IGNORE INTO visit_question_periods (question_id, topic, from_key, to_key, dependency_id) VALUES (?, ?, ?, ?, ?)',
-    [...period, healthPeriodDependencyId(source)],
+    `INSERT OR IGNORE INTO visit_question_periods (question_id, topic, from_key, to_key, dependency_id)
+      SELECT ${[0, 1, 2, 3, 4].map(field).join(', ')} FROM json_each(?) wanted`,
+    [JSON.stringify(missing)],
   );
 }

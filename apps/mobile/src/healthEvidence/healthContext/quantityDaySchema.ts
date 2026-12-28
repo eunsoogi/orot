@@ -8,6 +8,7 @@ import {
   deletionMarks,
   markerMatchesKind,
 } from '../../storage/typedDeletionMarkers';
+import { readCatalogObjects } from '../../storage/triggerDefinition';
 import {
   heartActivityDayStatements,
   workoutInvalidation,
@@ -137,7 +138,8 @@ const catalog = [...startup, onInsert].map(statement => {
   const [, kind, name] = sql.split(' ', 3);
   return { kind, name: name!, sql };
 });
-const names = JSON.stringify(catalog.map(entry => entry.name));
+const catalogNames = catalog.map(entry => entry.name);
+const names = JSON.stringify(catalogNames);
 export const quantityDayCatalogProbe =
   'SELECT name, sql FROM main.sqlite_master WHERE name IN (SELECT value FROM json_each(?))';
 export const quantityDayCatalogParameter = JSON.stringify(
@@ -148,7 +150,10 @@ export const quantityDayCatalogParameter = JSON.stringify(
  * only while neither completion markers nor derived rows exist. Inspect both
  * before installing anything that might hide an interrupted restore. */
 async function inspectCatalog(tx: SqlExecutor) {
-  const { rows } = await tx.execute(quantityDayCatalogProbe, [names]);
+  const cached = await readCatalogObjects(tx, catalogNames);
+  const rows = cached
+    ? cached.entries.map(({ name, sql }) => ({ name, sql }))
+    : (await tx.execute(quantityDayCatalogProbe, [names])).rows;
   if (!rows.length) return 'absent';
   const current = new Map(rows.map(row => [row.name, row.sql]));
   const matches = catalog.every(({ name, sql }) => current.get(name) === sql);

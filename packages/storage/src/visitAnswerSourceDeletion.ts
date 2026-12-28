@@ -108,16 +108,30 @@ export async function visitRecordOutlivedSource(
   kind: 'visit_question' | 'visit_question_record',
   id: string,
 ): Promise<boolean> {
+  return (await visitRecordsOutlivedSource(sql, kind, [id])).size > 0;
+}
+
+/** Which of these stored questions or visit answers that is true for, with one
+ * statement for all of them. */
+export async function visitRecordsOutlivedSource(
+  sql: SqlExecutor,
+  kind: 'visit_question' | 'visit_question_record',
+  ids: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (!ids.length) return new Set();
   const question = `(${questionOutlivedSource('question')} OR ${restsOnMarkedSource('visit_question', 'question')})`;
   const kept =
     kind === 'visit_question'
-      ? `SELECT 1 FROM visit_questions question WHERE question.id = ? AND ${question}`
-      : `SELECT 1 FROM ${STORAGE_TABLES[kind].table} answer WHERE answer.id = ? AND (
+      ? `SELECT question.id FROM json_each(?) wanted CROSS JOIN visit_questions question
+          WHERE question.id = wanted.value AND ${question}`
+      : `SELECT answer.id FROM json_each(?) wanted CROSS JOIN ${STORAGE_TABLES[kind].table} answer
+          WHERE answer.id = wanted.value AND (
           ${removedRecordReferencePredicate(kind, 'answer.payload_json', 'answer.id')}
           OR ${restsOnMarkedSource(kind, 'answer')}
           OR EXISTS (SELECT 1 FROM visit_questions question
             WHERE question.id = json_extract(answer.payload_json, '$.questionId') AND ${question}))`;
-  return (await sql.execute(kept, [id])).rows.length > 0;
+  const { rows } = await sql.execute(kept, [JSON.stringify(ids)]);
+  return new Set(rows.map((row) => String(row.id)));
 }
 
 /** The references a new answer may still name: those of its question that

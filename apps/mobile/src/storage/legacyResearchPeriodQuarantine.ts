@@ -1,9 +1,16 @@
 import type { SqlExecutor } from '@orot/storage';
 import type { ResearchArtifact } from './researchArtifactStorage';
 import { isPeriodSummarySource } from '../diseaseHypotheses/savedSummaries';
+import { periodPolicies } from './storedPeriodPolicies';
 import { assertPeriodNotRemoved } from './conversationPeriodRemoval';
 import { assertSummaryPeriodCurrent } from './symptomSummaryPeriods';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
+
+export const researchPeriodPolicies = (
+  tx: SqlExecutor,
+  ids: readonly number[],
+) =>
+  periodPolicies(tx, 'research_period_policy', 'artifact_id', ids.map(String));
 
 /** Legacy period captures cannot identify already removed contributors from aggregate
  * equality alone. Keep their encrypted snapshots intact; only regeneration under a
@@ -12,17 +19,10 @@ import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSo
 export async function legacyResearchPeriodAvailable(
   tx: SqlExecutor,
   item: ResearchArtifact,
+  policies = researchPeriodPolicies(tx, [item.id]),
 ) {
-  const tables = await tx.execute(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name='research_period_policy'",
-  );
-  if (tables.rows.length) {
-    const policy = await tx.execute(
-      'SELECT status FROM research_period_policy WHERE artifact_id=?',
-      [item.id],
-    );
-    if (policy.rows.length) return policy.rows[0]?.status === 'current';
-  }
+  const policy = await policies(String(item.id));
+  if (policy !== undefined) return policy === 'current';
   for (const source of item.inputSources) {
     if (
       !isPeriodSummarySource(source) ||

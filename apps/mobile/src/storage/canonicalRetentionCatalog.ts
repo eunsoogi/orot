@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
+import { readCompleteCatalog } from './triggerDefinition';
 import {
   conversationReadingPositionTable,
   readingPositionCatalogDefinitions,
@@ -28,6 +29,8 @@ export type RetentionCatalog = {
 export async function readRetentionCatalog(
   executor: SqlExecutor,
 ): Promise<RetentionCatalog | undefined> {
+  const cached = await readCompleteCatalog(executor);
+  if (cached) return cached;
   const { rows } = await executor.execute(
     'SELECT type, name, tbl_name, rootpage, sql, schema_version, user_version FROM main.sqlite_master CROSS JOIN pragma_schema_version CROSS JOIN pragma_user_version',
   );
