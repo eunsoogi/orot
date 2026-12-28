@@ -2,6 +2,7 @@ import type { HealthContextScope } from '../healthEvidence/healthContext/scope';
 import type {
   HealthContextHeartRateCategory,
   HealthContextReport,
+  HealthContextTopic,
 } from '../healthEvidence/healthContext/types';
 
 /** Stored topic prefix for per-kind measurement period invalidation rows. */
@@ -84,9 +85,12 @@ export function persistedPeriodTopics(
 }
 
 /** Validate an optional persisted `measurementKinds` array on a period source. */
-export function isValidMeasurementKinds(value: unknown): boolean {
+export function isValidMeasurementKinds(
+  value: unknown,
+  topic: HealthContextTopic,
+): boolean {
   if (value === undefined) return true;
-  if (!Array.isArray(value)) return false;
+  if (topic !== 'measurements' || !Array.isArray(value)) return false;
   return value.every(
     kind => typeof kind === 'string' && kind.trim().length > 0,
   );

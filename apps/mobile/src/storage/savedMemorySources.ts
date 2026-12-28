@@ -86,7 +86,7 @@ const savePeriods = (from: string) => {
       SELECT m.id,
         CASE
           WHEN json_extract(c.value, '$.scope.topic') <> 'measurements' THEN json_extract(c.value, '$.scope.topic')
-          WHEN json_type(c.value, '$.measurementKinds') <> 'array' THEN 'measurements'
+          WHEN json_type(c.value, '$.measurementKinds') IS NOT 'array' THEN 'measurements'
           WHEN json_array_length(c.value, '$.measurementKinds') = 0 THEN '${EMPTY_MEASUREMENTS_TOPIC}'
           ELSE NULL END AS topic,
         ${key('fromInclusive')} AS from_key,

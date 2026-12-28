@@ -61,7 +61,7 @@ export function isValidHealthContextPeriodSource(
     ref.evidenceRevision === source.revision &&
     Number.isSafeInteger(source.deletionGeneration) &&
     Number(source.deletionGeneration) >= 0 &&
-    isValidMeasurementKinds(source.measurementKinds)
+    isValidMeasurementKinds(source.measurementKinds, scope!.topic)
   );
 }
 
