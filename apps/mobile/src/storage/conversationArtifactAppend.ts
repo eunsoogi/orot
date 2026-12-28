@@ -4,6 +4,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { readConversationGeneration } from './conversationGeneration';
 import {
   decodeConversationArtifact,
+  serializeConversationArtifact,
   type ConversationArtifact,
 } from './conversationArtifactCodec';
 import { appendConversationSourceRows } from './conversationArtifactSourceRows';
@@ -54,7 +55,6 @@ export function createConversationArtifactAppend(
       const serialized = serialize();
       const decoded = decodeConversationArtifact(serialized);
       if (!decoded) throw new Error('The conversation output cannot be saved.');
-      // Install the parent lifecycle guards without materializing unrelated summary rows.
       if (decoded.sources.some(isGeneratedSummarySource))
         await createSymptomSummaryStorage(database).prepareRetentionGuards();
       assertConversationNotCancelled(signal);
@@ -182,7 +182,7 @@ export function createConversationArtifactAppend(
           );
           if (decoded.treatmentContext)
             await appendTreatmentTaskCard(tx, decoded);
-          await appendConversationSourceRows(tx, decoded);
+          await appendConversationSourceRows(tx, decoded, serialized);
           // An earlier invalidation rolls back this write; a later one cascades the indexed edge.
           if (decoded.historicalDialogueParents?.length)
             await assertHistoricalDialogueParentsCurrent(
@@ -240,7 +240,7 @@ export function createConversationArtifactAppend(
     let serialized: string | undefined;
     // No new model work and never a different candidate after a transient write.
     return attempt(
-      () => (serialized ??= JSON.stringify(value)),
+      () => (serialized ??= serializeConversationArtifact(value)),
       signal,
       expectedSessionVersion,
       !mediaCurrent,

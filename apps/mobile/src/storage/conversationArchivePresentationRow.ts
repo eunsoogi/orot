@@ -207,7 +207,7 @@ export function decodeOwnedArchiveRow(
     !value.dailyReport &&
     !value.treatmentContext &&
     !value.submittedInput
-      ? archivedVisitRevision(row.result_json)
+      ? archivedVisitRevision(row.result_json, row.visit_result_digest)
       : undefined;
   return {
     value,

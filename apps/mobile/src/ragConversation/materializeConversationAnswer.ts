@@ -1,4 +1,7 @@
-import { decodeConversationArtifact } from '../storage/conversationArtifactCodec';
+import {
+  decodeConversationArtifact,
+  serializeConversationArtifact,
+} from '../storage/conversationArtifactCodec';
 import { storePossibilityConsultedSources } from '../conversationTools/possibilityConsultedSources';
 import {
   withoutLiveMemoryAdvice,
@@ -15,7 +18,7 @@ export function materializeConversationAnswer(
   delivery: object,
 ) {
   const value = decodeConversationArtifact(
-    JSON.stringify({
+    serializeConversationArtifact({
       ...withoutLiveMemoryAdvice(candidate),
       ...opening,
       ...delivery,

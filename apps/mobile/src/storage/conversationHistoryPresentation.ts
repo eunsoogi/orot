@@ -18,6 +18,7 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { withSavedCitations } from './savedCitationProjection';
 import { withdrawArchivedEvidence } from './conversationWithdrawnEvidence';
 import { suppressExplicitlyRemovedHistory } from './conversationHistoryDisplayAncestorFence';
+import { cacheConversationVisitResultDigest } from './conversationVisitDigest';
 type Row = archiveRow.ConversationHistoryPresentation;
 /** Read verified-at-save text. Existing checkpoints must agree. */
 function createOwnedArchiveReader<T>(
@@ -65,10 +66,11 @@ function createOwnedArchiveReader<T>(
       if (!ids.length) return;
       const selected = JSON.stringify([...new Set(ids)]);
       const { rows } = await tx.execute(
-        `SELECT a.id, a.created_at, a.result_json, r.id AS request_id,
+        `SELECT a.id, a.created_at, a.result_json, d.digest AS visit_result_digest, r.id AS request_id,
           r.question AS checkpoint_question, r.status AS checkpoint_status,
           r.interruption_reason, c.request_id AS completion_id, NULL AS local_outcome_json, ${currentReviewedOpeningSql}
          FROM json_each(?) ids CROSS JOIN conversation_artifacts a ON a.id = ids.value
+         LEFT JOIN conversation_visit_result_digests d ON d.artifact_id = a.id
          LEFT JOIN conversation_requests r ON r.id = a.id
          LEFT JOIN conversation_completions c ON c.request_id = a.id
          WHERE a.session_id = ?
@@ -90,7 +92,7 @@ function createOwnedArchiveReader<T>(
            )
          )
          UNION ALL
-         SELECT r.id, r.created_at, NULL, r.id, r.question, r.status,
+         SELECT r.id, r.created_at, NULL, NULL, r.id, r.question, r.status,
            r.interruption_reason, NULL, r.local_outcome_json, ${currentReviewedOpeningSql}
          FROM json_each(?) ids CROSS JOIN conversation_requests r ON r.id = ids.value
          WHERE r.session_id = ? AND r.session_version = ? AND (r.status = 'interrupted' OR (r.status = 'completed' AND r.input_json IS NULL AND r.local_outcome_json IS NOT NULL))
@@ -115,6 +117,16 @@ function createOwnedArchiveReader<T>(
         if (!decoded) continue;
         const { value, presentation } = decoded;
         const { id } = presentation;
+        if (
+          presentation.status === 'complete' &&
+          presentation.archivedVisitBookmark &&
+          row.visit_result_digest == null
+        )
+          await cacheConversationVisitResultDigest(
+            tx,
+            id,
+            presentation.archivedVisitBookmark.revision,
+          );
         if (!value) {
           const projected = project(id, undefined, presentation);
           if (projected !== null) pending.set(id, projected);
