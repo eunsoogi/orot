@@ -32,7 +32,9 @@ export function serializeConversationVisitQuestionReference(
   };
   const candidates = visit.candidates.map(candidate => {
     const refs = candidate.generatedArtifactContext?.length
-      ? candidate.generatedArtifactContext.map(registerBackground)
+      ? Array.from(
+          new Set(candidate.generatedArtifactContext.map(registerBackground)),
+        )
       : undefined;
     return {
       identity: candidate.identity,
