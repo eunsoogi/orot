@@ -6,7 +6,9 @@ enum SelectedEncounterPageWire {
     struct Read: Decodable {
         struct Output: Decodable {
             let excerpts: [String]
-            func object(for _: String) -> [String: Any]? { ["excerpts": excerpts] }
+            func object(for _: String) -> [String: Any]? {
+                ["excerpts": excerpts]
+            }
         }
 
         let id: String
