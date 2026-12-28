@@ -9,6 +9,7 @@ import type { AiFeatureLocalData } from './localData';
 import { readImportedVisitSource } from './visitImportedSourceReader';
 import { parseConversationLocator } from '../../agent/visitQuestions/conversationEvidence';
 import { readConversationEvidenceSource } from '../../agent/visitQuestions/conversationSources';
+import { visitMealCitationOpening } from './visitMealCitationOpening';
 import type {
   EvidenceSourceReadResult,
   LocalEvidenceReferenceRegistry,
@@ -102,6 +103,7 @@ export function createVisitQuestionSourceService(
         reference: durableReference ?? evidenceReference,
         content,
         validate: async signal => !signal.aborted && (await validate(signal)),
+        ...visitMealCitationOpening(reference.locator),
         async readSource(signal): Promise<EvidenceSourceReadResult> {
           if (signal.aborted || !(await validate(signal)))
             return { status: 'changed' };

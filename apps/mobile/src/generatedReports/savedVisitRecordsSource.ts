@@ -19,7 +19,7 @@ import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenc
 import { readForDisplay } from '../aiFeatures/integration/openAnswerSource';
 import { loadSavedVisitQuestionState } from '../aiFeatures/integration/savedVisitQuestions';
 import { registerSavedSpanCitation } from '../aiFeatures/integration/savedVisitQuestionCitation';
-import { mealModelFact } from '../healthEvidence/mealRecordEvidence';
+import { currentMealCitation } from '../aiFeatures/integration/visitMealCitationOpening';
 import { currentCanonicalEvidenceOwner } from '../storage/canonicalEvidenceOwner';
 import type { SavedVisitSourceTarget } from './types';
 import type { ConversationVisibilityChange } from '../storage/conversationVisibilityEvents';
@@ -190,14 +190,7 @@ export function createSavedVisitRecordsSource(
               const facts = await readMealCitationFacts(tx, meal.id);
               if (reading.aborted || !current()) return unavailable;
               return facts
-                ? {
-                    status: 'available',
-                    document: {
-                      sourceKind: 'conversation_evidence',
-                      source: { ...meal, occurredAt: facts.occurredAt },
-                      meal: mealModelFact(facts),
-                    },
-                  }
+                ? currentMealCitation(meal, facts)
                 : { status: 'missing' };
             },
           );
