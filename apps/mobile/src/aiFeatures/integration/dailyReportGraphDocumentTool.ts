@@ -163,7 +163,7 @@ export function createDailyReportGraphDocumentTool(input: {
     };
   };
   return Object.assign(prepare, {
-    isAvailable: () => input.current(),
+    isAvailable: () => input.current() && hasUnreadSpan(),
   });
 }
 

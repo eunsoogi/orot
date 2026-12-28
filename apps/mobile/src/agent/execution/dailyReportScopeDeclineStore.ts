@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import type { SettingsConsentIdentity } from './settingsConsentGrant';
 
@@ -7,12 +7,17 @@ const DECLINE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS daily_report_scope_decline
   declined_at TEXT NOT NULL
 )`;
 
+/** Installs the one-time Daily Summary scope decline table during startup. */
+export async function setupDailyReportScopeDeclines(tx: SqlExecutor) {
+  await tx.execute(DECLINE_TABLE_SQL);
+}
+
 /** Persists a one-time decline bound to the exact consent grant identity.
  * Changing account, model, or grant generation yields a new key. */
 export function createDailyReportScopeDeclineStore(database: SqlDatabase) {
   let ready: Promise<unknown> | undefined;
   const ensure = () =>
-    (ready ??= database.execute(DECLINE_TABLE_SQL).catch(error => {
+    (ready ??= setupDailyReportScopeDeclines(database).catch(error => {
       ready = undefined;
       throw error;
     }));

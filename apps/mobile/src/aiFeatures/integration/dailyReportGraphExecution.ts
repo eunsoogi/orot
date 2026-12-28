@@ -146,12 +146,9 @@ export async function prepareDailyReportGraphExecution(
         seed: graph.evidence,
       })
     : [];
-  const activeDocuments = documents;
-  const boundTools = [
-    ...tools,
-    ...(activeDocuments ? [activeDocuments.tool] : []),
-    ...(links?.tools ?? []),
-  ];
+  const activeDocuments = documents?.tool.isAvailable?.()
+    ? documents
+    : undefined;
   const dailyOffer = offerDailyReportTools({
     toolCalling: selected.provider.capabilities.toolCalling === true,
     extendedReadConsent,
@@ -159,8 +156,13 @@ export async function prepareDailyReportGraphExecution(
     nativeToolIntegerMinimum:
       selected.provider.capabilities.nativeToolIntegerMinimum === true,
   });
+  const boundTools = dailyOffer.offer.select([
+    ...tools,
+    ...(activeDocuments ? [activeDocuments.tool] : []),
+    ...(links?.tools ?? []),
+  ]);
   const declaredResultTools = unboundToolResults(dailyOffer.offer, boundTools, {
-    outsideConsent: id => !extendedReadConsent && !tools.some(t => t.id === id),
+    outsideConsent: () => true,
     definitions: dailyOffer.definitions.map(
       ({ name, description, inputSchema }) => ({
         id: name,
@@ -177,6 +179,7 @@ export async function prepareDailyReportGraphExecution(
     links,
     documents: activeDocuments,
     tools,
+    toolOrder: dailyOffer.offer.offered,
     declaredResultTools,
     owns,
   };

@@ -93,6 +93,7 @@ export async function selectCurrentDailyReportFacts<
       links,
       documents,
       tools,
+      toolOrder,
       declaredResultTools,
       owns,
     } = execution;
@@ -124,6 +125,7 @@ export async function selectCurrentDailyReportFacts<
           ...(documents ? [documents.tool] : []),
           ...(links?.tools ?? []),
         ],
+        toolOrder,
         declaredResultTools,
         prepareContinuation: documents
           ? async continuation => documents.takeContinuation(continuation)

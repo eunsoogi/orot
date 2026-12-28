@@ -1,4 +1,5 @@
 import { installCheckpointSchema, type SqlExecutor } from '@orot/storage';
+import { setupDailyReportScopeDeclines } from '../agent/execution/dailyReportScopeDeclineStore';
 import { setupAssistantAppearance } from '../assistantAppearance/appearanceSchema';
 import { setupMealMenuAutoAnalysis } from '../diet/mealMenuAutoAnalysisSetting';
 import { setupReplyNotificationClaims } from '../replyNotifications/replyNotificationLedger';
@@ -66,6 +67,7 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     setupCalendarAccessRecord,
     setupInferenceConsentReceipts,
     setupSettingsConsentGrants,
+    setupDailyReportScopeDeclines,
     setupMemoryEnrollments,
     // Saved memory and the search cache.
     setupMemoryPeriodAttestation,

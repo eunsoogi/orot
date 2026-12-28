@@ -41,6 +41,7 @@ export async function runDailyReportTask(
     evidence: NonNullable<ReturnType<typeof prepareDailyReportTaskEvidence>>;
     consent: ExecutionConsentPort;
     tools: readonly EvidenceSearchTool[];
+    toolOrder?: readonly string[];
     declaredResultTools?: readonly DeclaredResultTool[];
     prepareContinuation?: PrepareOwnedNativeReadContinuation;
     signal: AbortSignal;
@@ -111,6 +112,7 @@ export async function runDailyReportTask(
       provider,
       consent: input.consent,
       tools: input.tools,
+      toolOrder: input.toolOrder,
       declaredResultTools: input.declaredResultTools,
       prepareOwnedNativeReadContinuation: input.prepareContinuation,
       initialEvidence: input.evidence.initialEvidence,
