@@ -159,7 +159,7 @@ export function SavedResearchBrowser({
             <View style={styles.rowActions}>
               <AppButton
                 testID={`saved-research-open-${row.id}`}
-                title="열기"
+                title={copy.researchOpen}
                 variant="neutral"
                 onPress={() => openDetail(row)}
               />

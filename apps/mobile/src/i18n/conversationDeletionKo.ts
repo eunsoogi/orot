@@ -23,6 +23,7 @@ export const conversationDeletionCopy = {
   unavailableMaterial: generatedReportCopy.unavailable,
   researchSectionTitle: () => t('dailyReport.link.research'),
   researchEmpty: '저장한 조사 결과가 없어요.',
+  researchOpen: '열기',
 
   answerAction: '답변 삭제',
   answerPlainBody: withCommon(
