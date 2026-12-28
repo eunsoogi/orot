@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -54,6 +55,7 @@ export function ConversationDeletionHost({
 }) {
   const store = useOptionalConversationSessions();
   const hostRef = useRef<ComponentRef<typeof View>>(null);
+  const pendingFocusRestoreRef = useRef(false);
   const [pendingSession, setPendingSession] = useState<ReadySession | null>(
     null,
   );
@@ -63,16 +65,23 @@ export function ConversationDeletionHost({
     if (node) AccessibilityInfo.setAccessibilityFocus(node);
   }, []);
 
+  // Restore focus after the deletion preview modal unmounts.
+  useEffect(() => {
+    if (!pendingSession && pendingFocusRestoreRef.current) {
+      pendingFocusRestoreRef.current = false;
+      restoreFocus();
+    }
+  }, [pendingSession, restoreFocus]);
+
   const hasActiveWork = useCallback(
     (sessionId: string) => {
       if (!store) return false;
       const snap = store.getSnapshot();
       return snap.sessions.some(session => {
-        const matches =
-          session.listed?.id === sessionId ||
-          (!session.listed && session.id === snap.activeId);
+        const durableId =
+          session.listed?.id ?? store.toolSourceSessionId?.(session.id) ?? null;
         return (
-          matches &&
+          durableId === sessionId &&
           (session.busy ||
             session.preparingSend ||
             session.retryingSave ||
@@ -164,9 +173,9 @@ export function ConversationDeletionHost({
   );
 
   const closeModal = useCallback(() => {
+    pendingFocusRestoreRef.current = true;
     setPendingSession(null);
-    restoreFocus();
-  }, [restoreFocus]);
+  }, []);
 
   return (
     <ConversationDeletionContext.Provider value={handlers}>

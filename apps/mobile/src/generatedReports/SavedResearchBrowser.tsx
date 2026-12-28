@@ -5,21 +5,13 @@ import {
   useState,
   type ComponentRef,
 } from 'react';
-import {
-  AccessibilityInfo,
-  findNodeHandle,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, findNodeHandle, View } from 'react-native';
 import { formatDateTime } from '../i18n';
 import { conversationDeletionCopy as copy } from '../i18n/conversationDeletionKo';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
-import { appColors } from '../layout/appColors';
-import { appRadii } from '../layout/appRadii';
-import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes } from '../layout/appTypography';
+import { savedResearchBrowserStyles as styles } from './savedResearchBrowserStyles';
 import { confirmResearchArtifactDeletion } from '../ragConversation/conversationDeletionActions';
 import type {
   PreparedResearchDeletion,
@@ -54,6 +46,7 @@ export function SavedResearchBrowser({
   const [selected, setSelected] = useState<SavedResearchDetail | null>(null);
   const hasLoadedRef = useRef(false);
   const listHeadingRef = useRef<ComponentRef<typeof View>>(null);
+  const pendingFocusRestoreRef = useRef(false);
 
   const restoreListFocus = useCallback(() => {
     const node = listHeadingRef.current
@@ -61,6 +54,14 @@ export function SavedResearchBrowser({
       : null;
     if (node) AccessibilityInfo.setAccessibilityFocus(node);
   }, []);
+
+  // Restore focus after the list heading remounts when leaving the detail view.
+  useEffect(() => {
+    if (!selected && pendingFocusRestoreRef.current) {
+      pendingFocusRestoreRef.current = false;
+      restoreListFocus();
+    }
+  }, [selected, restoreListFocus]);
 
   const load = useCallback(async () => {
     if (!hasLoadedRef.current) setLoading(true);
@@ -103,26 +104,31 @@ export function SavedResearchBrowser({
         port
           .readDetail(targetId)
           .then(fresh => {
-            setSelected(current =>
-              current?.row.id === targetId ? fresh : current,
-            );
-            if (!fresh) restoreListFocus();
+            setSelected(current => {
+              if (current?.row.id !== targetId) return current;
+              if (!fresh) pendingFocusRestoreRef.current = true;
+              return fresh;
+            });
           })
           .catch(() => {});
         return prev;
       });
     },
-    [load, port, restoreListFocus],
+    [load, port],
   );
 
   const removeRow = useCallback(
-    (row: SavedResearchCatalogRow) => {
+    (row: SavedResearchCatalogRow, fromDetail: boolean) => {
       confirmResearchArtifactDeletion(
         () => port.prepareDelete(row.id, row.revision),
         () => {
           setRows(prev => prev.filter(item => item.id !== row.id));
-          setSelected(prev => (prev?.row.id === row.id ? null : prev));
-          restoreListFocus();
+          if (fromDetail) {
+            pendingFocusRestoreRef.current = true;
+            setSelected(prev => (prev?.row.id === row.id ? null : prev));
+          } else {
+            restoreListFocus();
+          }
         },
         () => refreshAfterScopeChange(row.id),
       );
@@ -139,8 +145,8 @@ export function SavedResearchBrowser({
           title={copy.close}
           variant="neutral"
           onPress={() => {
+            pendingFocusRestoreRef.current = true;
             setSelected(null);
-            restoreListFocus();
           }}
         />
         <PageHeading>{copy.researchSectionTitle()}</PageHeading>
@@ -168,7 +174,7 @@ export function SavedResearchBrowser({
           title={copy.researchAction}
           accessibilityLabel={copy.researchAction}
           variant="destructive"
-          onPress={() => removeRow(row)}
+          onPress={() => removeRow(row, true)}
         />
       </View>
     );
@@ -218,7 +224,7 @@ export function SavedResearchBrowser({
                 title={copy.researchAction}
                 accessibilityLabel={copy.researchAction}
                 variant="destructive"
-                onPress={() => removeRow(row)}
+                onPress={() => removeRow(row, false)}
               />
             </View>
           </View>
@@ -227,24 +233,3 @@ export function SavedResearchBrowser({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { padding: appSpacing.lg, gap: appSpacing.md },
-  card: {
-    backgroundColor: appColors.surface,
-    borderRadius: appRadii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: appColors.border,
-    padding: appSpacing.md,
-    gap: appSpacing.xs,
-  },
-  detailBody: { gap: appSpacing.sm },
-  title: { fontSize: appFontSizes.body, fontWeight: '600' },
-  meta: { color: appColors.secondary, fontSize: appFontSizes.footnote },
-  rowActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: appSpacing.sm,
-    marginTop: appSpacing.xs,
-  },
-});

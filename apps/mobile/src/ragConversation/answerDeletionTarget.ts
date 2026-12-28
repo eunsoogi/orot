@@ -36,13 +36,18 @@ export function answerDeletionTargetForMessage(
 
   const sessionId =
     message.earlierConversation?.id ?? currentDurableSessionId ?? undefined;
+  // Live unsaved replies may carry toolMessageId without a committed turn id;
+  // only restored history rows may fall back to toolMessageId or timeline ids.
+  const restored = Boolean(
+    message.restoredHistory || message.savedHistoryDisplayOnly,
+  );
   const id =
     message.retainedTurnId ??
-    message.toolMessageId ??
-    message.archivedDirectPhotoId ??
     message.directPhotoTurnId ??
-    (message.savedHistoryDisplayOnly
-      ? message.voiceTimelineOrder?.id
+    (restored
+      ? (message.toolMessageId ??
+        message.archivedDirectPhotoId ??
+        message.voiceTimelineOrder?.id)
       : undefined);
   const createdAt = message.voiceTimelineOrder?.createdAt;
   const answerCreatedAt = message.answerCreatedAt;

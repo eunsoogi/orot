@@ -34,13 +34,16 @@ function classifyArtifact(
 ): 'report_turn' | 'answer' | 'unavailable' {
   if (typeof raw !== 'string') return 'unavailable';
   try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+      return 'unavailable';
+    const record = parsed as Record<string, unknown>;
     if (
-      parsed.possibilityOriginal ||
-      parsed.healthPattern ||
-      parsed.dailyReport ||
-      parsed.healthSummary ||
-      parsed.visitQuestions
+      record.possibilityOriginal ||
+      record.healthPattern ||
+      record.dailyReport ||
+      record.healthSummary ||
+      record.visitQuestions
     )
       return 'report_turn';
     return 'answer';

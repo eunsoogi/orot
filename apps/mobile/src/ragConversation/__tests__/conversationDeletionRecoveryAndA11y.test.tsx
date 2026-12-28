@@ -1,4 +1,4 @@
-import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import {
   fireEvent,
   render,
@@ -150,10 +150,7 @@ describe('deletion recovery, display preservation, and accessibility', () => {
     await waitFor(() => expect(preparedRevs).toEqual(['rev-v1', 'rev-v2']));
   });
 
-  it('meets 44pt inline touch targets, empty preview state, and focus restoration hooks', async () => {
-    const focusSpy = jest
-      .spyOn(AccessibilityInfo, 'setAccessibilityFocus')
-      .mockImplementation(() => {});
+  it('meets 44pt inline touch targets and empty preview state', async () => {
     const handlers = {
       onDeleteAnswer: jest.fn(),
       onDeleteCall: jest.fn(),
@@ -202,6 +199,5 @@ describe('deletion recovery, display preservation, and accessibility', () => {
       expect(style.minHeight).toBeGreaterThanOrEqual(44);
     }
     expect(screen.getByText(copy.sessionPreviewEmpty)).toBeTruthy();
-    expect(focusSpy).toBeDefined();
   });
 });
