@@ -159,6 +159,9 @@ export interface ApiKeyWireFormat {
       json: unknown,
     ): ProviderResult<import('@orot/model-runtime').PublicWebSearchResponse>;
   };
+  /** An exact documented inference refusal, not a connection/catalog diagnosis.
+   * Undefined status means a real error event rather than an HTTP reply. */
+  isContextRefusal?(status: number | undefined, json: unknown): boolean;
   classifyFailure(status: number, json: unknown): ApiConnectionErrorKind;
 }
 

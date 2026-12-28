@@ -34,6 +34,7 @@ function heldReader() {
   );
   jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue({
     readSavedHealthSummaryReference: read,
+    readBookmarkedHistoricalHealthSummary: async () => null,
   } as unknown as Awaited<
     ReturnType<typeof openSavedGeneratedReportReferences>
   >);

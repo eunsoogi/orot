@@ -38,6 +38,7 @@ export function matchesGeneratedVisitDisplay(
 export function latestOverviewVisitMessage(
   messages: readonly DisplayMessage[] | undefined,
   appointment: Appointment | null | undefined,
+  admitted: (message: DisplayMessage) => boolean = () => true,
 ) {
   if (!appointment) return undefined;
   return messages
@@ -45,6 +46,7 @@ export function latestOverviewVisitMessage(
     .reverse()
     .find(
       item =>
+        admitted(item) &&
         item.visitQuestions &&
         // Calendar sync can write the same visit again under the shown questions.
         sameVisitAppointment(item.visitQuestions.appointment, appointment) &&

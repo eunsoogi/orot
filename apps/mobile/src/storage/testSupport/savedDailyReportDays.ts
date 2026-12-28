@@ -4,6 +4,7 @@ import { prepareOtherCatalogRemoval } from '../../generatedReports/otherCatalogE
 import type { GeneratedReportRow } from '../../generatedReports/types';
 import { createDailyReportStorage } from '../dailyReportStorage';
 import { replacedDay, savedRuns, second } from './replacedDailyReport';
+import { dailyReportRecoveryFixture } from './dailyReportRecoveryFixture';
 
 export const third = 'synthetic-third-run';
 export const otherDay = 'synthetic-other-day-run';
@@ -29,18 +30,30 @@ export const saveAgain = (
 export async function savedDays(database: SqlDatabase) {
   const day = await replacedDay(database);
   expect(await saveAgain(day, database, second)).toEqual({ status: 'saved' });
-  await database.execute(
-    "INSERT INTO symptom_summary_runs SELECT ?, created_at, model_name, json_set(result_json, '$.id', ?1) FROM symptom_summary_runs WHERE id = ?",
-    [otherDay, third],
+  const { candidate } = await dailyReportRecoveryFixture(
+    database,
+    '2035-01-02',
   );
-  await database.execute(
-    "INSERT INTO daily_report_revisions VALUES ('daily-report:2035-01-02@UTC', 1, ?)",
-    [otherDay],
-  );
-  await database.execute(
-    "INSERT INTO daily_report_heads VALUES ('daily-report:2035-01-02@UTC', ?, 1, 0)",
-    [otherDay],
-  );
+  const storage = createDailyReportStorage(database);
+  // The neighbouring day must be a genuine independently committed result,
+  // not a clone with a Jan 1 body underneath a Jan 2 head.
+  expect(await storage.save({ ...candidate, runId: otherDay })).toEqual({
+    status: 'saved',
+  });
+  const identity = candidate.context.identity;
+  expect(identity.key).not.toBe(day.identity.key);
+  expect(
+    await storage.lookup(identity, undefined, 'overview-presentation'),
+  ).toMatchObject({
+    status: 'saved',
+    runId: otherDay,
+    context: { identity },
+    report: { identity, generatedAt: candidate.result.report.generatedAt },
+  });
+  expect(await storage.lookup(identity)).toMatchObject({
+    status: 'saved',
+    runId: otherDay,
+  });
   return day;
 }
 

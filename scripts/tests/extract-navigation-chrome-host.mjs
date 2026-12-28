@@ -33,7 +33,21 @@ assert.ok(
   'Pager must remain independent of the React mount reporter',
 );
 
+// Keep the shipping UIKit button; only its React manager and callback type are
+// unavailable in the standalone Catalyst host. Do not substitute a view double.
+const [glassIcon] = split(
+  read('Navigation/GlassIconButton.swift'),
+  '\n@objc(GlassIconButtonManager)',
+);
+assert.ok(glassIcon.startsWith('import React\nimport UIKit\n'));
+assert.ok(glassIcon.includes('final class GlassIconButton: UIButton'));
+const hostGlassIcon = glassIcon.replace(
+  'import React\nimport UIKit\n',
+  'import UIKit\n\ntypealias RCTDirectEventBlock = @convention(block) ([String: Any]?) -> Void\n',
+);
+
 const output = process.argv[2];
+writeFileSync(`${output}/GlassIconButton.swift`, hostGlassIcon);
 writeFileSync(`${output}/NavigationGlassButton.swift`, button);
 writeFileSync(`${output}/NavigationRootGlassBar.swift`, bar);
 writeFileSync(`${output}/NavigationShortRailScrollView.swift`, pager.replace('import React\n', ''));

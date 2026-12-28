@@ -48,7 +48,8 @@ export function savedDailyReports(
       return mode === 'overview-presentation' &&
         (result.status === 'saved' ||
           result.status === 'missing' ||
-          result.status === 'deleted')
+          result.status === 'deleted' ||
+          result.status === 'stale')
         ? { ...result, presentationOwner: () => owned() === owner }
         : result;
     },

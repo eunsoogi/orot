@@ -78,9 +78,7 @@ test.each(cases)(
         ]);
         const before = await others(database, id);
         const row = await find(database, id);
-        // That detail does not compare the save time, so it still gets the text.
-        if (id === 'health-summary' || close !== leaveUnverified)
-          expect(await read(database, row)).toBeNull();
+        expect(await read(database, row)).toBeNull();
         expect(canRemoveCatalogRow(row)).toBe(true);
         expect(await remove(database, row)).toBe(true);
         expect(await opened.records(id)).toBe('not listed');
@@ -129,21 +127,30 @@ test.each([
     ),
 );
 
-test('At a Glance keeps showing an unavailable current Daily Summary and offers no deletion there', () =>
+test('At a Glance returns an unavailable current Daily Summary without body and offers no deletion there', () =>
   withReopenableDatabase(async f => {
     const { identity } = await replacedDay(f.database);
     await leaveUnverified(f.database, second);
     f.reopen();
     expect(await shown(f.database, second)).toBe('listed as unavailable');
-    expect(
-      await createDailyReportStorage(f.database).lookup(
-        identity,
-        undefined,
-        'overview-presentation',
-      ),
-    ).toMatchObject({ status: 'saved', runId: second });
+    const overview = await createDailyReportStorage(f.database).lookup(
+      identity,
+      undefined,
+      'overview-presentation',
+    );
+    expect(overview).toMatchObject({
+      status: 'stale',
+      runId: second,
+      revision: 2,
+      sourceStatus: 'stale',
+    });
+    expect(overview).not.toHaveProperty('report');
+    expect(overview).not.toHaveProperty('context');
+    expect(overview).not.toHaveProperty('lineage');
+    expect(JSON.stringify(overview)).not.toContain('Newer text');
     // Its detail asks for a readable row, so the check before the offer fails.
     const row = await find(f.database, second);
+    expect(canRemoveCatalogRow(row)).toBe(true);
     expect(await exactRow(f.database, row, true)).toBe(true);
     expect(
       await exactRow(f.database, { ...row, unavailable: false }, true),

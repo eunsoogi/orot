@@ -135,7 +135,7 @@ export function useQuestionPersistence<
           appointmentId: appointment.appointment.id,
           questions: copyQuestions(result.questions),
           caveats: [...result.caveats],
-          localNotices: [...(result.localNotices ?? localNotices)],
+          localNotices: [...(result.localNotices ?? [])],
         });
       if (refused.length) {
         const stored = new Map(

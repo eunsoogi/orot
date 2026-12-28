@@ -6,6 +6,8 @@ import { iosTestConfig } from './ios-test-config.mjs';
 import { iosTestCohort, verifyIosSimulatorOwnerContract } from './ios-test-cohorts.mjs';
 import { confirmIosBootStatus, observeIosBootMigrationMarker } from './ios-test-boot-readiness.mjs';
 import { iosTestResourceSampler } from './ios-test-resources.mjs';
+import { recordSimulatorCommand, runIosSimulatorCommand } from './ios-simulator-commands.mjs';
+import { readRuntimeMount } from './ios-simulator-runtime-mount.mjs';
 import { verifyIosCleanupInventory } from './ios-test-cleanup-evidence.mjs';
 import {
   iosPreparationFailure,
@@ -13,31 +15,7 @@ import {
   recordIosPreparationDiagnostic,
 } from './ios-test-preparation-diagnostics.mjs';
 
-/** Preserve command failures and stdout while reporting each public simctl operation separately on stderr. */
-export function runIosSimulatorCommand(args, options = {}) {
-  const started = performance.now();
-  const operation = { operation: 'simctl', arguments: args, timestamp: new Date().toISOString() };
-  console.error(JSON.stringify({ ...operation, phase: 'started' }));
-  let failure;
-  try {
-    return execFileSync('xcrun', ['simctl', ...args], { encoding: 'utf8', ...options });
-  } catch (error) {
-    failure = error;
-    throw error;
-  } finally {
-    console.error(
-      JSON.stringify({
-        ...operation,
-        phase: 'finished',
-        timestamp: new Date().toISOString(),
-        elapsedMs: Math.round((performance.now() - started) * 1000) / 1000,
-        status: failure ? (failure.status ?? null) : 0,
-        signal: failure?.signal ?? null,
-        errorCode: failure?.code ?? null,
-      }),
-    );
-  }
-}
+export { runIosSimulatorCommand };
 function simctl(...args) {
   return runIosSimulatorCommand(args).trim();
 }
@@ -80,6 +58,7 @@ async function bootOwnedSimulator(owner, profile, ownerPath) {
         migrationFailed: sawMigrationMarker(),
       }),
     );
+    if (outcome.status === 0) recordSimulatorCommand(args);
     if (sawMigrationMarker() && outcome.status === 0 && !outcome.signal) stage = 'boot-readiness';
     confirmIosBootStatus(outcome, {
       migrationFailed: sawMigrationMarker(),
@@ -212,6 +191,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       } finally {
         await stopSampling();
       }
+      // A runtime on a plain disk image mount can be remounted later, which shuts its devices down.
+      recordIosPreparationDiagnostic(
+        { event: 'pre-boot-runtime-mount', images: readRuntimeMount(config) },
+        ownerPath + '.preparation.jsonl',
+      );
     }
     owner.udid = simctl('create', name, config.device, config.runtime);
     writeFileSync(ownerPath, JSON.stringify(owner, null, 2) + '\n');

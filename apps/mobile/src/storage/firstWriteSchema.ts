@@ -25,7 +25,6 @@ import { setupDailyReportWarmCheckpoints } from './dailyReportPreDispatchCheckpo
 import { setupDeletedGeneratedVisitQuestions } from './deletePreparedVisitQuestions';
 import { setupHeardCallAnswers } from './heardCallAnswerStore';
 import { setupInferenceConsentReceipts } from './inferenceConsentStorage';
-import { setupLegacySymptomPending } from './legacySymptomPendingSchema';
 import { setupNonPeriodVisitMemoryAttestation } from './nonPeriodVisitMemoryAttestation';
 import { setupMemoryEnrollments } from './ordinaryConversationMemoryEnrollment';
 import { setupAuthoredVisitAnswerCapture } from './preserveAuthoredVisitAnswers';
@@ -66,7 +65,6 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     setupInferenceConsentReceipts,
     setupSettingsConsentGrants,
     setupMemoryEnrollments,
-    setupLegacySymptomPending,
     // Saved memory and the search cache.
     setupMemoryPeriodAttestation,
     setupNonPeriodVisitMemoryAttestation,

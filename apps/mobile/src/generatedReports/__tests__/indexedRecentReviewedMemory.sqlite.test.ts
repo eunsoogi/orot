@@ -6,10 +6,12 @@ import {
 } from '../../storage/recentSummaryCatalogIndex';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
 import { visibleSummary } from '../../storage/symptomSummaryQuarantine';
+import { savedBodyTime } from '../../storage/savedReportBodyAdmission';
 import { readCatalog, readProtectedOrdinaryCatalog } from '../catalog';
 
 const deleted = 'synthetic-pending-symptom';
 const id = 'synthetic-reviewed-summary';
+const savedAt = '2035-01-01T00:00:00Z';
 const other = { id: deleted, kind: 'health_observation' };
 const symptom = { id: deleted, kind: 'symptom_entry' };
 const memory = (sourceReferences: unknown) =>
@@ -42,10 +44,12 @@ test.each([
           'INSERT INTO symptom_summary_runs (id,created_at,model_name,result_json) VALUES (?,?,?,?)',
           [
             id,
-            '2035-01-01T00:00:00Z',
+            savedAt,
             'synthetic',
             JSON.stringify({
               id,
+              createdAt: savedAt,
+              modelName: 'synthetic',
               providerId: 'synthetic',
               modelId: 'synthetic',
               analysis: { hypotheses: [] },
@@ -57,6 +61,14 @@ test.each([
           'INSERT INTO symptom_summary_sources (summary_id,record_kind,record_id) VALUES (?,?,?)',
           [id, 'reviewed_memory', 'reviewed'],
         );
+        expect(
+          (
+            await tx.execute(
+              `SELECT (${savedBodyTime('0')}) AS exact_time FROM symptom_summary_runs r WHERE r.id=?`,
+              [id],
+            )
+          ).rows,
+        ).toEqual([{ exact_time: 1 }]);
         await installRecentSummaryIndex(tx);
         expect(await advanceRecentSummaryIndex(tx, () => true)).toBe(true);
       });

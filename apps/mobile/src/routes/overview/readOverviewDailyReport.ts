@@ -1,12 +1,14 @@
 import { pendingPresentationRead } from '../../storage/pendingPresentationRead';
 import type { OverviewDailyPublication } from './overviewDailyPublication';
 import type { DailyReportIdentity } from '@orot/domain';
+import type { DailyReportRegeneration } from '../../aiFeatures/integration/conversationIntent';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { DailyReportLookup } from '../../storage/dailyReportStorageTypes';
 
 export type OverviewDailyReportState = (
   | { readonly status: 'loading' | 'empty' }
   | { readonly status: 'error'; readonly failure?: 'generation' }
+  | { readonly status: 'unavailable'; readonly value: DailyReportRegeneration }
   | {
       readonly status: 'saved';
       readonly value: Extract<DailyReportLookup, { status: 'saved' }>;
@@ -16,7 +18,7 @@ export type OverviewDailyReportState = (
 /** Whether the card already shows the saved report of the day `key`. */
 export function shownToday(shown: OverviewDailyReportState, key: string) {
   return (
-    shown.status === 'saved' &&
+    (shown.status === 'saved' || shown.status === 'unavailable') &&
     shown.value.context.identity.key === key &&
     shown.presentationOwner?.() !== false
   );
@@ -24,7 +26,7 @@ export function shownToday(shown: OverviewDailyReportState, key: string) {
 
 /** One saved report as it stands: a new analysis or revision is another one. */
 export function savedSummaryKey(shown: OverviewDailyReportState | undefined) {
-  return shown?.status === 'saved'
+  return shown?.status === 'saved' || shown?.status === 'unavailable'
     ? JSON.stringify([shown.value.runId, shown.value.revision])
     : undefined;
 }
@@ -50,6 +52,16 @@ export async function readOverviewDailyReport(input: {
     return { status: 'error', presentationOwner: before.presentationOwner };
   if (before.status === 'missing' || before.status === 'deleted')
     return { status: 'empty', presentationOwner: before.presentationOwner };
+  if (before.status === 'stale' && !resolve)
+    return {
+      status: 'unavailable',
+      value: {
+        runId: before.runId,
+        revision: before.revision,
+        context: { identity },
+      },
+      presentationOwner: before.presentationOwner,
+    };
   if (before.status !== 'saved') return { status: 'error' };
   if (!resolve)
     return {

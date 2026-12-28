@@ -60,6 +60,8 @@ test('a symptom deletion in progress stops new use of a period without touching 
       for (const id of names) {
         const body = JSON.stringify({
           id,
+          createdAt: clock,
+          modelName: 'f',
           sources: [],
           analysis: { hypotheses: [] },
           modelId: 'f',

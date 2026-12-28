@@ -9,7 +9,7 @@ import type { ModelCallOutcome, ModelTextObserver } from './modelCall';
 import { reportObserver } from './streamedEvidenceDecision';
 import type { ExecutionConsentPort, OutboundProcessingRequest } from './contracts';
 import { canceled, reportProgress, stop } from './runtimeContext';
-import { isCutReply, replyEnding } from './replyOutputLimit';
+import { isRepeatableCutReply, replyEnding } from './replyOutputLimit';
 import type { RuntimeContext } from './runtimeContext';
 import type { VerifiedModelReplay } from './verifiedModelReplay';
 
@@ -57,8 +57,8 @@ export async function revalidateCurrentEvidence<TResult>(
 }
 
 /** Sends the same request once more after a cut reply. The prepared history, the data
- * and the recipient do not change, and consent is checked again. One answer gets one
- * extra request, whatever the reason. A repair of lookup arguments is one already.
+ * and the recipient do not change, and consent is checked again. Only a genuine output
+ * cutoff may repeat; a documented context refusal must stay final with its existing text.
  * A report gets the same, although nothing limits its length here. */
 export async function callModelWithEvidenceFreshness<TResult>(
   context: RuntimeContext<TResult>,
@@ -68,7 +68,7 @@ export async function callModelWithEvidenceFreshness<TResult>(
 ): Promise<ModelCallOutcome | undefined> {
   const first = await callOnce(context, request, onTextEvent, decideVerifiedReplay);
   if (
-    !isCutReply(first) ||
+    !isRepeatableCutReply(first) ||
     !replyEnding(context) ||
     context.correctingNativeRead ||
     context.extraReplyRequestUsed ||
