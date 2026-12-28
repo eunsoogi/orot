@@ -107,7 +107,7 @@ test.each([
             displayName: 'Synthetic',
             privacyBoundary: revoke ? 'selected-context-remote' : 'on-device',
             availability: { status: 'available' },
-            ...onDeviceContextWindow,
+            ...(revoke ? {} : onDeviceContextWindow),
           },
         }),
         consent: {

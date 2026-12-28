@@ -180,9 +180,9 @@ export function expectChosenHealthRead(
   expect(requests[2]?.tools?.map(tool => tool.name)).toEqual([
     'local-health-context',
   ]);
-  expect(requests.map(request => request.maxOutputTokens)).toEqual([
-    1024, 1024, 1024, 1024, 1024,
-  ]);
+  expect(requests.map(request => request.maxOutputTokens)).toEqual(
+    Array(5).fill(undefined),
+  );
   expect(JSON.stringify(requests[4]?.messages)).toContain('회/분');
   expect(JSON.stringify(requests[4]?.messages)).toContain(
     readableMoment('2026-10-01T01:00:00Z', 'UTC'),
@@ -211,7 +211,7 @@ export const generatedVisitModes = [
   ['selected-context-remote', window, false, true, undefined],
   ['selected-context-remote', window, true, true, undefined],
   ['selected-context-remote', window, false, false, undefined],
-  ['selected-context-remote', 8192, false, true, 'refused'],
+  ['selected-context-remote', 2048, false, true, 'refused'],
   ['on-device', 4096, false, true, 'ready'],
   ['on-device', 4096, false, true, 'needs_read'],
   ['on-device', 4096, false, true, 'unsolicited_tool'],

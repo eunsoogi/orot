@@ -77,7 +77,7 @@ test.each(['read', 'missing-tool'] as const)(
         observer: { onToolEvent },
         registerToolSource,
       });
-      expect(sent).toHaveLength(1);
+      expect(sent).toHaveLength(mode === 'read' ? 2 : 1);
       const opened = sent[0]!;
       expect(opened.toolChoice).toBe('required');
       expect(opened.tools?.map(tool => tool.name).sort()).toEqual(
@@ -89,9 +89,10 @@ test.each(['read', 'missing-tool'] as const)(
         'App-owned clarification questions',
       );
       if (mode === 'read') {
-        // The valid lookup is still executed; an unaffordable answer cannot be
-        // presented as an apparently finished report.
-        expect(result.status).toBe('budget_exceeded');
+        // The valid lookup is still executed; once reads close on budget, an
+        // unsolicited tool call cannot be accepted as a final answer.
+        expect(sent[1]?.tools).toBeUndefined();
+        expect(result.status).toBe('rejected_output');
         expect(registerToolSource).toHaveBeenCalledTimes(1);
       } else {
         expect(result).toMatchObject({

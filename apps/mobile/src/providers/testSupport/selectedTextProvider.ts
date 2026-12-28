@@ -30,7 +30,6 @@ export function selectedTextProvider(
         ? 'selected-context-remote'
         : 'on-device',
       availability: { status: 'available' },
-      ...(remoteProcessing ? {} : onDeviceContextWindow),
     },
   };
 }
