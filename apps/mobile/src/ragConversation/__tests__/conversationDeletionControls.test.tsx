@@ -177,7 +177,7 @@ describe('conversation and research deletion controls', () => {
     await waitFor(() =>
       expect(screen.getByText(copy.researchEmpty)).toBeTruthy(),
     );
-    unmount();
+    await unmount();
 
     const commit = jest.fn(async () => 'deleted' as const);
     const populatedPort = {

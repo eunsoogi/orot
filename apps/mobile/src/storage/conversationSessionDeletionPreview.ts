@@ -156,7 +156,7 @@ export async function readSessionDeletionPreviewInTx(
     }
   }
 
-  timestamps.sort();
+  timestamps.sort((a, b) => Date.parse(a) - Date.parse(b));
   const startedAt = timestamps[0] ?? null;
   const endedAt = timestamps[timestamps.length - 1] ?? null;
   const scopeRevision = fingerprint({

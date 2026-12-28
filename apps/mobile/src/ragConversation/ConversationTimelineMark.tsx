@@ -48,6 +48,7 @@ export function ConversationTimelineMark({
           accessibilityRole="button"
           accessibilityLabel={copy.sessionAction}
           testID={`conversation-session-start-delete-${sessionId}`}
+          hitSlop={8}
           onPress={() => handlers.onRequestDeleteSession?.(sessionId)}
           style={styles.sessionAction}
         >
@@ -116,7 +117,13 @@ const styles = StyleSheet.create({
     lineHeight: appLineHeights.subhead,
     textAlign: 'center',
   },
-  sessionAction: { alignSelf: 'center', paddingVertical: appSpacing.xs },
+  sessionAction: {
+    alignSelf: 'center',
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+    paddingVertical: appSpacing.xs,
+  },
   sessionActionText: {
     color: appColors.danger,
     fontSize: appFontSizes.caption,

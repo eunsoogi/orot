@@ -23,6 +23,7 @@ export const conversationDeletionCopy = {
   unavailableMaterial: generatedReportCopy.unavailable,
   researchSectionTitle: () => t('dailyReport.link.research'),
   researchEmpty: '저장한 조사 결과가 없어요.',
+  researchLoadFailed: generatedReportCopy.failed,
   researchOpen: '열기',
 
   answerAction: '답변 삭제',
@@ -52,6 +53,7 @@ export const conversationDeletionCopy = {
 
   sessionAction: '이 대화 전체 삭제',
   sessionPreviewTitle: '삭제할 대화',
+  sessionPreviewEmpty: '삭제할 항목이 없어요.',
   sessionBody: withCommon(
     '이 대화에서 주고받은 메시지와 대화 첨부 사본, 대화 속 답변과 보고서, 통화 기록과 자막, 따로 저장한 통화 답변, 이 대화에서 저장한 조사 결과를 영구 삭제해요. 다른 대화와 기록에 따로 저장된 요약·문서, 저장한 진료 질문은 남아요.',
   ),

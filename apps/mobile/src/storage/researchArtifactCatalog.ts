@@ -3,6 +3,7 @@ import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { decodeResearchArtifact } from './researchArtifactCodec';
 import type { ResearchArtifact } from './researchArtifactStorage';
 import { closeMemoriesOfConversation } from './savedMemorySourceState';
+import { notifyLocalSourceDeleted } from './localDataClearEvents';
 import { hasStorageTable } from './storageTableExists';
 
 export type SavedResearchCatalogRow = Readonly<{
@@ -135,7 +136,9 @@ export async function prepareResearchArtifactDeletion(
     async commit(): Promise<ResearchDeletionOutcome> {
       if (consumed) return 'changed';
       consumed = true;
-      let outcome: ResearchDeletionOutcome = 'failed';
+      const state: { outcome: ResearchDeletionOutcome } = {
+        outcome: 'failed',
+      };
       const abortTx = new Error('Research deletion aborted.');
       try {
         await database.transaction(async tx => {
@@ -148,7 +151,7 @@ export async function prepareResearchArtifactDeletion(
             typeof currentRaw !== 'string' ||
             fingerprint(currentRaw) !== expectedRevision
           ) {
-            outcome = 'changed';
+            state.outcome = 'changed';
             throw abortTx;
           }
           const deleted = await tx.execute(
@@ -157,12 +160,18 @@ export async function prepareResearchArtifactDeletion(
           );
           if (deleted.rowsAffected !== 1) throw abortTx;
           await closeMemoriesOfConversation(tx);
-          outcome = 'deleted';
+          state.outcome = 'deleted';
         });
       } catch (error) {
         if (error !== abortTx) return 'failed';
       }
-      return outcome;
+      if (state.outcome === 'deleted') {
+        const artifactId = `research-${id}`;
+        notifyLocalSourceDeleted('local', new Set([artifactId]), {
+          artifactIds: new Set([artifactId]),
+        });
+      }
+      return state.outcome;
     },
   };
 }

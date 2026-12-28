@@ -43,6 +43,7 @@ export function ConversationAnswerTimestamp({
           accessibilityRole="button"
           accessibilityLabel={copy.answerAction}
           testID={`conversation-answer-delete-${deleteTarget.id}`}
+          hitSlop={8}
           onPress={() => handlers?.onDeleteAnswer?.(deleteTarget)}
           style={styles.action}
         >
@@ -54,6 +55,7 @@ export function ConversationAnswerTimestamp({
           accessibilityRole="button"
           accessibilityLabel={copy.sessionAction}
           testID={`conversation-turn-session-delete-${deleteTarget.id}`}
+          hitSlop={8}
           onPress={() =>
             handlers?.onRequestDeleteSession?.(deleteTarget.sessionId)
           }
@@ -79,6 +81,9 @@ const styles = StyleSheet.create({
     fontSize: appFontSizes.caption,
   },
   action: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
     paddingVertical: appSpacing.xs,
   },
   actionText: {

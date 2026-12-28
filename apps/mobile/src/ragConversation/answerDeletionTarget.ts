@@ -3,8 +3,9 @@ import type { SingleAnswerDeletionTarget } from '../storage/singleAnswerDeletion
 
 /**
  * Derive a verifiable single-answer deletion target for a completed assistant
- * turn in the current or earlier conversation. Returns undefined for streaming,
- * incomplete, failed, or non-committed rows so unsafe rows never offer delete.
+ * turn in the current or earlier conversation (both live and restored rows).
+ * Returns undefined for streaming, incomplete, failed, opening-only, or
+ * non-committed rows so unsafe rows never offer delete.
  */
 export function answerDeletionTargetForMessage(
   message: DisplayMessage,
@@ -16,22 +17,41 @@ export function answerDeletionTargetForMessage(
     message.incomplete ||
     message.failed ||
     message.timelineMark ||
-    message.localClarification
+    message.localClarification ||
+    message.historyUnavailable ||
+    Boolean(message.activity)
   )
     return undefined;
+  if (
+    message.savedHistoryDisplayOnly &&
+    !message.content &&
+    !message.directPhotoReply &&
+    !message.healthSummary &&
+    !message.healthPattern &&
+    !message.dailyReport &&
+    !message.visitQuestions &&
+    !message.committedPossibilityOriginal
+  )
+    return undefined;
+
   const sessionId =
     message.earlierConversation?.id ?? currentDurableSessionId ?? undefined;
   const id =
     message.retainedTurnId ??
     message.toolMessageId ??
     message.archivedDirectPhotoId ??
-    message.directPhotoTurnId;
-  const createdAt = message.answerCreatedAt;
-  if (!sessionId || !id || !createdAt) return undefined;
+    message.directPhotoTurnId ??
+    (message.savedHistoryDisplayOnly
+      ? message.voiceTimelineOrder?.id
+      : undefined);
+  const createdAt = message.voiceTimelineOrder?.createdAt;
+  const answerCreatedAt = message.answerCreatedAt;
+  if (!sessionId || !id || (!createdAt && !answerCreatedAt)) return undefined;
   return {
     id,
     sessionId,
-    createdAt,
+    ...(createdAt ? { createdAt } : {}),
+    ...(answerCreatedAt ? { answerCreatedAt } : {}),
     ...(message.directPhotoReply ? { directPhoto: true } : {}),
   };
 }

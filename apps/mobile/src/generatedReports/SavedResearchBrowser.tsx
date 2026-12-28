@@ -1,5 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from 'react';
+import {
+  AccessibilityInfo,
+  findNodeHandle,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { formatDateTime } from '../i18n';
 import { conversationDeletionCopy as copy } from '../i18n/conversationDeletionKo';
 import { AppButton } from '../layout/AppButton';
@@ -27,8 +38,8 @@ export type SavedResearchBrowserPort = Readonly<{
 
 /**
  * Records destination for "저장한 조사 결과".
- * Lists all saved research snapshots (including unlinked and unavailable rows)
- * and provides explicit delete actions on both list rows and the detail view.
+ * Preserves already-displayed rows if a subsequent reload fails, refreshes
+ * detail revisions on scope changes, and restores accessibility focus on close.
  */
 export function SavedResearchBrowser({
   port,
@@ -41,15 +52,26 @@ export function SavedResearchBrowser({
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<SavedResearchDetail | null>(null);
+  const hasLoadedRef = useRef(false);
+  const listHeadingRef = useRef<ComponentRef<typeof View>>(null);
+
+  const restoreListFocus = useCallback(() => {
+    const node = listHeadingRef.current
+      ? findNodeHandle(listHeadingRef.current)
+      : null;
+    if (node) AccessibilityInfo.setAccessibilityFocus(node);
+  }, []);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setFailed(false);
+    if (!hasLoadedRef.current) setLoading(true);
     try {
       const next = await port.list();
+      hasLoadedRef.current = true;
       setRows(next);
+      setFailed(false);
     } catch {
-      setFailed(true);
+      // Keep previously displayed rows intact on reload failures.
+      if (!hasLoadedRef.current) setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -73,6 +95,26 @@ export function SavedResearchBrowser({
     [port],
   );
 
+  const refreshAfterScopeChange = useCallback(
+    (targetId: number) => {
+      load();
+      setSelected(prev => {
+        if (prev?.row.id !== targetId) return prev;
+        port
+          .readDetail(targetId)
+          .then(fresh => {
+            setSelected(current =>
+              current?.row.id === targetId ? fresh : current,
+            );
+            if (!fresh) restoreListFocus();
+          })
+          .catch(() => {});
+        return prev;
+      });
+    },
+    [load, port, restoreListFocus],
+  );
+
   const removeRow = useCallback(
     (row: SavedResearchCatalogRow) => {
       confirmResearchArtifactDeletion(
@@ -80,11 +122,12 @@ export function SavedResearchBrowser({
         () => {
           setRows(prev => prev.filter(item => item.id !== row.id));
           setSelected(prev => (prev?.row.id === row.id ? null : prev));
+          restoreListFocus();
         },
-        load,
+        () => refreshAfterScopeChange(row.id),
       );
     },
-    [load, port],
+    [port, refreshAfterScopeChange, restoreListFocus],
   );
 
   if (selected) {
@@ -95,7 +138,10 @@ export function SavedResearchBrowser({
           testID="saved-research-back"
           title={copy.close}
           variant="neutral"
-          onPress={() => setSelected(null)}
+          onPress={() => {
+            setSelected(null);
+            restoreListFocus();
+          }}
         />
         <PageHeading>{copy.researchSectionTitle()}</PageHeading>
         {row.createdAt ? (
@@ -130,11 +176,15 @@ export function SavedResearchBrowser({
 
   return (
     <View style={styles.container} testID="saved-research-browser">
-      <PageHeading testID="saved-research-title">
-        {copy.researchSectionTitle()}
-      </PageHeading>
+      <View ref={listHeadingRef} accessible collapsable={false}>
+        <PageHeading testID="saved-research-title">
+          {copy.researchSectionTitle()}
+        </PageHeading>
+      </View>
       {failed ? (
-        <AppText style={styles.meta}>{copy.failedMaterial}</AppText>
+        <AppText testID="saved-research-load-error" style={styles.meta}>
+          {copy.researchLoadFailed}
+        </AppText>
       ) : !loading && rows.length === 0 ? (
         <AppText testID="saved-research-empty" style={styles.meta}>
           {copy.researchEmpty}
@@ -193,6 +243,7 @@ const styles = StyleSheet.create({
   meta: { color: appColors.secondary, fontSize: appFontSizes.footnote },
   rowActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: appSpacing.sm,
     marginTop: appSpacing.xs,
   },

@@ -1,4 +1,10 @@
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Modal,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { formatDateTime } from '../i18n';
 import { conversationDeletionCopy as copy } from '../i18n/conversationDeletionKo';
 import { AppButton } from '../layout/AppButton';
@@ -25,9 +31,8 @@ const itemKindLabel: Record<SessionDeletionPreviewItemKind, string> = {
 
 /**
  * Mandatory single-session preview shown before confirming whole-conversation
- * deletion. Lists the exact session time range and owned items (including
- * unavailable entries without their content) and never includes standalone
- * summaries.
+ * deletion. Uses SafeAreaView and flexShrink scrolling so action buttons never
+ * overflow on compact or large-text screens.
  */
 export function ConversationSessionDeletionPreviewModal({
   preview,
@@ -48,7 +53,7 @@ export function ConversationSessionDeletionPreviewModal({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View
+      <SafeAreaView
         style={styles.backdrop}
         accessibilityViewIsModal
         testID="conversation-session-delete-preview"
@@ -66,27 +71,36 @@ export function ConversationSessionDeletionPreviewModal({
             </AppText>
           ) : null}
           <ScrollView style={styles.list}>
-            {preview.items.map(item => (
-              <View
-                key={`${item.kind}:${item.id}`}
-                style={styles.row}
-                testID={`session-preview-item-${item.kind}-${item.id}`}
+            {preview.items.length === 0 ? (
+              <AppText
+                style={styles.meta}
+                testID="conversation-session-delete-empty"
               >
-                <AppText style={styles.kind}>
-                  {itemKindLabel[item.kind]}
-                </AppText>
-                {item.createdAt ? (
-                  <AppText style={styles.meta}>
-                    {formatDateTime(new Date(item.createdAt))}
+                {copy.sessionPreviewEmpty}
+              </AppText>
+            ) : (
+              preview.items.map(item => (
+                <View
+                  key={`${item.kind}:${item.id}`}
+                  style={styles.row}
+                  testID={`session-preview-item-${item.kind}-${item.id}`}
+                >
+                  <AppText style={styles.kind}>
+                    {itemKindLabel[item.kind]}
                   </AppText>
-                ) : null}
-                {item.unavailable ? (
-                  <AppText style={styles.meta}>
-                    {copy.unavailableMaterial}
-                  </AppText>
-                ) : null}
-              </View>
-            ))}
+                  {item.createdAt ? (
+                    <AppText style={styles.meta}>
+                      {formatDateTime(new Date(item.createdAt))}
+                    </AppText>
+                  ) : null}
+                  {item.unavailable ? (
+                    <AppText style={styles.meta}>
+                      {copy.unavailableMaterial}
+                    </AppText>
+                  ) : null}
+                </View>
+              ))
+            )}
           </ScrollView>
           <View style={styles.actions}>
             <AppButton
@@ -103,28 +117,32 @@ export function ConversationSessionDeletionPreviewModal({
             />
           </View>
         </View>
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 }
 
+/* eslint-disable orot-design/no-raw-color-literals -- Translucent modal scrim has no appColors token. */
+const modalScrim = 'rgba(0, 0, 0, 0.45)';
+/* eslint-enable orot-design/no-raw-color-literals */
+
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: appColors.background,
+    backgroundColor: modalScrim,
     justifyContent: 'center',
     padding: appSpacing.lg,
   },
   sheet: {
     backgroundColor: appColors.surface,
     borderRadius: appRadii.lg,
-    maxHeight: '80%',
+    maxHeight: '85%',
     padding: appSpacing.lg,
     gap: appSpacing.md,
   },
   heading: { fontSize: appFontSizes.title3, fontWeight: '700' },
   range: { color: appColors.secondary, fontSize: appFontSizes.footnote },
-  list: { maxHeight: 320 },
+  list: { flexShrink: 1 },
   row: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: appColors.border,

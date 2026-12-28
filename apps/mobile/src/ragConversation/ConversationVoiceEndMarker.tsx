@@ -45,7 +45,7 @@ export function ConversationVoiceEndMarker({
   return (
     <View
       accessible={!readObserved && !hasActions}
-      accessibilityRole="text"
+      accessibilityRole={readObserved || hasActions ? undefined : 'text'}
       accessibilityLabel={`${title}, ${duration}`}
       testID="conversation-voice-end-marker"
       style={styles.card}
@@ -64,6 +64,7 @@ export function ConversationVoiceEndMarker({
                 accessibilityRole="button"
                 accessibilityLabel={copy.callAction}
                 testID={`conversation-call-delete-${deleteTarget.id}`}
+                hitSlop={8}
                 onPress={() => handlers?.onDeleteCall?.(deleteTarget)}
                 style={styles.action}
               >
@@ -75,6 +76,7 @@ export function ConversationVoiceEndMarker({
                 accessibilityRole="button"
                 accessibilityLabel={copy.sessionAction}
                 testID={`conversation-call-session-delete-${deleteTarget.id}`}
+                hitSlop={8}
                 onPress={() =>
                   handlers?.onRequestDeleteSession?.(deleteTarget.sessionId)
                 }
@@ -119,7 +121,12 @@ const styles = StyleSheet.create({
     gap: appSpacing.sm,
     marginTop: appSpacing.xs,
   },
-  action: { paddingVertical: appSpacing.xs },
+  action: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+    paddingVertical: appSpacing.xs,
+  },
   actionText: {
     color: appColors.danger,
     fontSize: appFontSizes.caption,

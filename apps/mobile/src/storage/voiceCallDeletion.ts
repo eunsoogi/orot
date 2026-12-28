@@ -3,6 +3,7 @@ import { PROMPT_CHECKPOINT_TABLE } from './conversationPromptCheckpointSchema';
 import { voiceCallMarkerSql } from './voiceCallLineage';
 import { closeMemoriesOfConversation } from './savedMemorySourceState';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
+import { notifyLocalSourceDeleted } from './localDataClearEvents';
 import { hasStorageTable } from './storageTableExists';
 
 export type VoiceCallDeletionTarget = Readonly<{
@@ -72,6 +73,15 @@ async function readOwnedMarker(
  * Typed turns, separately saved spoken answers (`heard_call_answers`), and
  * unrelated consultation recordings are preserved.
  */
+async function hasActiveSessionRequest(tx: SqlExecutor, sessionId: string) {
+  if (!(await hasStorageTable(tx, 'conversation_requests'))) return false;
+  const active = await tx.execute(
+    "SELECT 1 FROM conversation_requests WHERE session_id = ? AND status = 'active'",
+    [sessionId],
+  );
+  return active.rows.length > 0;
+}
+
 export async function prepareVoiceCallDeletion(
   database: SqlDatabase,
   ensure: () => Promise<void>,
@@ -80,6 +90,8 @@ export async function prepareVoiceCallDeletion(
 ): Promise<PreparedVoiceCallDeletion> {
   if (hasActiveWork?.(target.sessionId)) return { status: 'active_work' };
   await ensure();
+  if (await hasActiveSessionRequest(database, target.sessionId))
+    return { status: 'active_work' };
   const initial = await readOwnedMarker(database, target);
   if (!initial) return { status: 'unavailable' };
 
@@ -97,7 +109,10 @@ export async function prepareVoiceCallDeletion(
       const abortTx = new Error('Voice call deletion aborted.');
       try {
         await database.transaction(async tx => {
-          if (hasActiveWork?.(target.sessionId)) {
+          if (
+            hasActiveWork?.(target.sessionId) ||
+            (await hasActiveSessionRequest(tx, target.sessionId))
+          ) {
             state.outcome = 'active_work';
             throw abortTx;
           }
@@ -193,8 +208,12 @@ export async function prepareVoiceCallDeletion(
       } catch (error) {
         if (error !== abortTx) return 'failed';
       }
-      if (state.outcome === 'deleted')
+      if (state.outcome === 'deleted') {
         notifyConversationVisibilityChanged(target.sessionId);
+        notifyLocalSourceDeleted('local', new Set([target.id]), {
+          artifactIds: new Set([target.id]),
+        });
+      }
       return state.outcome;
     },
   };

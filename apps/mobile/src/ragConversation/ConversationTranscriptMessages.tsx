@@ -1,5 +1,6 @@
 import { verifiedConversationA2UI } from './conversationA2UISelection';
 import { ConversationTimelineMark } from './ConversationTimelineMark';
+import { startsLiveTurns } from './joinedHistoryTranscript';
 import { EarlierInterruptedRequest } from './EarlierInterruptedRequest';
 import { choiceBoundary } from './conversationChoiceBoundary';
 import { conversationFocusTurnId } from './conversationReadingAnchor';
@@ -152,9 +153,12 @@ export function ConversationTranscriptMessages({
       <ConversationTimelineMark
         mark={message.timelineMark}
         sessionId={
-          (message.earlierConversation?.id ??
-            renderMessage.toolSourceSessionId) ||
-          undefined
+          message.timelineMark.kind === 'session-start'
+            ? (message.timelineMark.sessionId ??
+              (startsLiveTurns(message)
+                ? (renderMessage.toolSourceSessionId ?? undefined)
+                : undefined))
+            : undefined
         }
       />
     ) : message.earlierRequest && renderMessage.onContinueCold ? (

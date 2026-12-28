@@ -10,6 +10,7 @@ import {
 } from './removedAttachmentArtifact';
 import { closeMemoriesOfConversation } from './savedMemorySourceState';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
+import { notifyLocalSourceDeleted } from './localDataClearEvents';
 import {
   exactAnswerArtifactWhere,
   resolveSingleAnswerBranch,
@@ -76,10 +77,14 @@ export async function prepareSingleAnswerDeletion(
       };
       const abortTx = new Error('Single answer deletion aborted.');
       try {
+        const lockedTarget: SingleAnswerDeletionTarget = {
+          ...target,
+          createdAt: initial.createdAt,
+        };
         await database.transaction(async tx => {
           const current = await resolveSingleAnswerBranch(
             tx,
-            target,
+            lockedTarget,
             hooks.hasActiveWork,
           );
           if (current.status === 'active_work') {
@@ -89,6 +94,7 @@ export async function prepareSingleAnswerDeletion(
           if (
             current.status !== 'ready' ||
             current.branch !== initial.branch ||
+            current.createdAt !== initial.createdAt ||
             current.sessionVersion !== initial.sessionVersion ||
             current.generation !== initial.generation
           ) {
@@ -98,7 +104,7 @@ export async function prepareSingleAnswerDeletion(
           const args = [
             target.id,
             target.sessionId,
-            target.createdAt,
+            initial.createdAt,
             initial.sessionVersion,
             initial.generation,
           ];
@@ -131,7 +137,7 @@ export async function prepareSingleAnswerDeletion(
               target.sessionId,
               initial.generation,
               initial.sessionVersion,
-              target.createdAt,
+              initial.createdAt,
             );
             if (deleted.rowsAffected !== 1 || !proved) throw abortTx;
           } else if (initial.branch === 'attachment_turn') {
@@ -168,6 +174,9 @@ export async function prepareSingleAnswerDeletion(
       }
       if (state.outcome === 'deleted') {
         notifyConversationVisibilityChanged(target.sessionId);
+        notifyLocalSourceDeleted('local', new Set([target.id]), {
+          artifactIds: new Set([target.id]),
+        });
         if (initial.branch === 'direct_photo_turn')
           await hooks.reconcileStoredPhotos?.().catch(() => {});
         if (initial.branch === 'attachment_turn')

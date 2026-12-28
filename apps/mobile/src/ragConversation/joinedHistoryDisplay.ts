@@ -76,7 +76,11 @@ export type JoinedHistoryItem = {
 /** What the transcript draws at a place that holds no message. */
 export type TimelineMark =
   /** Without words where only a change of conversation is known. */
-  | { readonly kind: 'session-start'; readonly words?: true }
+  | {
+      readonly kind: 'session-start';
+      readonly words?: true;
+      readonly sessionId?: string;
+    }
   | { readonly kind: 'unreadable' }
   | {
       readonly kind: 'card';

@@ -154,10 +154,14 @@ export function confirmPreparedSessionDeletion(
   prepared: Extract<PreparedSessionDeletion, { status: 'ready' }>,
   onDeleted: () => void,
   onRefresh?: () => void,
+  onSettled?: () => void,
 ) {
   presentDestructivePrompt(copy.sessionAction, copy.sessionBody, async () => {
     const outcome = await prepared.commit();
     if (outcome === 'deleted') onDeleted();
-    else reportOutcome(outcome, copy.failedConversation(), onRefresh);
+    else {
+      reportOutcome(outcome, copy.failedConversation(), onRefresh);
+      onSettled?.();
+    }
   });
 }

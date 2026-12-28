@@ -1,5 +1,12 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Alert } from 'react-native';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from 'react';
+import { AccessibilityInfo, Alert, findNodeHandle, View } from 'react-native';
 import { openLocalConversationArchiveDatabase } from '../storage/secureConversationArchiveDatabase';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import {
@@ -30,7 +37,7 @@ type ReadySession = Extract<PreparedSessionDeletion, { status: 'ready' }>;
 /**
  * Provides Conversation single-answer, ended-call, and whole-session deletion
  * handlers backed by the encrypted archive database, along with the mandatory
- * single-session preview modal.
+ * single-session preview modal and active-work checks.
  */
 export function ConversationDeletionHost({
   children,
@@ -40,8 +47,36 @@ export function ConversationDeletionHost({
   readonly openDb?: typeof openLocalConversationArchiveDatabase;
 }) {
   const store = useOptionalConversationSessions();
+  const hostRef = useRef<ComponentRef<typeof View>>(null);
   const [pendingSession, setPendingSession] = useState<ReadySession | null>(
     null,
+  );
+
+  const restoreFocus = useCallback(() => {
+    const node = hostRef.current ? findNodeHandle(hostRef.current) : null;
+    if (node) AccessibilityInfo.setAccessibilityFocus(node);
+  }, []);
+
+  const hasActiveWork = useCallback(
+    (sessionId: string) => {
+      if (!store) return false;
+      const snap = store.getSnapshot();
+      return snap.sessions.some(session => {
+        const matches =
+          session.listed?.id === sessionId ||
+          (!session.listed && session.id === snap.activeId);
+        return (
+          matches &&
+          (session.busy ||
+            session.preparingSend ||
+            session.retryingSave ||
+            Boolean(session.pendingMessage) ||
+            Boolean(session.requestActivity) ||
+            Boolean(session.directPhotoActivityId))
+        );
+      });
+    },
+    [store],
   );
 
   const openReady = useCallback(async () => {
@@ -64,6 +99,7 @@ export function ConversationDeletionHost({
             async () => {},
             target,
             {
+              hasActiveWork: sessionId => hasActiveWork(sessionId),
               reconcileStoredPhotos: reconcileStoredConversationPhotos,
             },
           ),
@@ -71,19 +107,24 @@ export function ConversationDeletionHost({
         refresh,
       ).catch(() => {});
     },
-    [openReady, refresh],
+    [hasActiveWork, openReady, refresh],
   );
 
   const onDeleteCall = useCallback(
     (target: VoiceCallDeletionTarget) => {
       confirmVoiceCallDeletion(
         async () =>
-          prepareVoiceCallDeletion(await openReady(), async () => {}, target),
+          prepareVoiceCallDeletion(
+            await openReady(),
+            async () => {},
+            target,
+            hasActiveWork,
+          ),
         refresh,
         refresh,
       ).catch(() => {});
     },
-    [openReady, refresh],
+    [hasActiveWork, openReady, refresh],
   );
 
   const onRequestDeleteSession = useCallback(
@@ -91,6 +132,7 @@ export function ConversationDeletionHost({
       openReady()
         .then(db =>
           prepareConversationSessionDeletion(db, async () => {}, sessionId, {
+            hasActiveWork,
             reconcileStoredPhotos: reconcileStoredConversationPhotos,
           }),
         )
@@ -107,7 +149,7 @@ export function ConversationDeletionHost({
         })
         .catch(() => Alert.alert(copy.failedConversation()));
     },
-    [openReady],
+    [hasActiveWork, openReady],
   );
 
   const handlers = useMemo(
@@ -115,25 +157,33 @@ export function ConversationDeletionHost({
     [onDeleteAnswer, onDeleteCall, onRequestDeleteSession],
   );
 
+  const closeModal = useCallback(() => {
+    setPendingSession(null);
+    restoreFocus();
+  }, [restoreFocus]);
+
   return (
     <ConversationDeletionContext.Provider value={handlers}>
-      {children}
+      <View ref={hostRef} style={{ flex: 1 }} collapsable={false}>
+        {children}
+      </View>
       <ConversationSessionDeletionPreviewModal
         preview={pendingSession?.preview ?? null}
-        onClose={() => setPendingSession(null)}
+        onClose={closeModal}
         onConfirmDelete={() => {
           const target = pendingSession;
           if (!target) return;
           confirmPreparedSessionDeletion(
             target,
             () => {
-              setPendingSession(null);
+              closeModal();
               refresh();
             },
             () => {
-              setPendingSession(null);
+              closeModal();
               refresh();
             },
+            closeModal,
           );
         }}
       />

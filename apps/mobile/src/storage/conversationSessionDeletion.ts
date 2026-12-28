@@ -2,6 +2,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
 import { closeMemoriesOfConversation } from './savedMemorySourceState';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
+import { notifyLocalSourceDeleted } from './localDataClearEvents';
 import { drainVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import { hasStorageTable } from './storageTableExists';
 import {
@@ -145,7 +146,11 @@ export async function prepareConversationSessionDeletion(
         if (error !== abortTx) return 'failed';
       }
       if (state.outcome === 'deleted') {
+        const removedIds = new Set(preview.items.map(item => item.id));
         notifyConversationVisibilityChanged(sessionId);
+        notifyLocalSourceDeleted('local', removedIds, {
+          artifactIds: removedIds,
+        });
         drainVisitQuestionRemovals();
         await hooks.reconcileStoredPhotos?.().catch(() => {});
         if (state.queuedPhotos)

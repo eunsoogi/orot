@@ -13,7 +13,10 @@ export type SingleAnswerDeletionBranch =
 export type SingleAnswerDeletionTarget = Readonly<{
   id: string;
   sessionId: string;
-  createdAt: string;
+  /** Exact DB `created_at` when known (e.g. restored rows). */
+  createdAt?: string;
+  /** Answer completion timestamp for live turns whose DB `created_at` is the request instant. */
+  answerCreatedAt?: string;
   directPhoto?: boolean;
 }>;
 
@@ -21,6 +24,7 @@ export type ResolvedSingleAnswerBranch =
   | Readonly<{
       status: 'ready';
       branch: SingleAnswerDeletionBranch;
+      createdAt: string;
       sessionVersion: number;
       generation: number;
     }>
@@ -33,13 +37,21 @@ export const exactAnswerArtifactWhere = `FROM conversation_artifacts a
     AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions rm WHERE rm.id = s.id)
     AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)`;
 
-const exactDirectPhotoSql = `SELECT s.version, s.generation
-  FROM conversation_direct_photo_replies p
+const directPhotoWhere = `FROM conversation_direct_photo_replies p
   JOIN conversation_artifact_sessions s ON s.id = p.session_id AND s.hidden = 0
   JOIN conversation_artifact_generation g ON g.singleton = 1 AND g.generation = s.generation
   WHERE p.id = ? AND p.session_id = ? AND p.created_at = ?
     AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions rm WHERE rm.id = s.id)
     AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = p.id)`;
+
+const liveAnswerLookupSql = `SELECT a.created_at, s.version, s.generation, a.result_json
+  FROM conversation_artifacts a
+  JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
+  JOIN conversation_artifact_generation g ON g.singleton = 1 AND g.generation = s.generation
+  WHERE a.id = ? AND a.session_id = ?
+    AND (a.created_at = ? OR (json_valid(a.result_json) AND json_extract(a.result_json, '$.answerCreatedAt') = ?))
+    AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions rm WHERE rm.id = s.id)
+    AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)`;
 
 /**
  * Determine which exact deletion branch applies to a single answer without
@@ -55,16 +67,20 @@ export async function resolveSingleAnswerBranch(
     return { status: 'active_work' };
 
   if (target.directPhoto || storedPhotoReplyID.test(target.id)) {
-    if (!(await hasStorageTable(tx, 'conversation_direct_photo_replies')))
+    const matchCreatedAt = target.createdAt ?? target.answerCreatedAt;
+    if (
+      !matchCreatedAt ||
+      !(await hasStorageTable(tx, 'conversation_direct_photo_replies'))
+    )
       return { status: 'unavailable' };
-    const found = await tx.execute(exactDirectPhotoSql, [
-      target.id,
-      target.sessionId,
-      target.createdAt,
-    ]);
+    const found = await tx.execute(
+      `SELECT p.created_at, s.version, s.generation ${directPhotoWhere}`,
+      [target.id, target.sessionId, matchCreatedAt],
+    );
     const row = found.rows[0];
     if (
       found.rows.length !== 1 ||
+      typeof row?.created_at !== 'string' ||
       typeof row?.version !== 'number' ||
       typeof row?.generation !== 'number'
     )
@@ -72,22 +88,34 @@ export async function resolveSingleAnswerBranch(
     return {
       status: 'ready',
       branch: 'direct_photo_turn',
+      createdAt: row.created_at,
       sessionVersion: row.version,
       generation: row.generation,
     };
   }
 
-  const base = await tx.execute(
-    `SELECT s.version, s.generation, a.result_json ${exactAnswerArtifactWhere}`,
-    [target.id, target.sessionId, target.createdAt],
-  );
+  const base = target.createdAt
+    ? await tx.execute(
+        `SELECT a.created_at, s.version, s.generation, a.result_json ${exactAnswerArtifactWhere}`,
+        [target.id, target.sessionId, target.createdAt],
+      )
+    : target.answerCreatedAt
+      ? await tx.execute(liveAnswerLookupSql, [
+          target.id,
+          target.sessionId,
+          target.answerCreatedAt,
+          target.answerCreatedAt,
+        ])
+      : { rows: [] };
   const row = base.rows[0];
   if (
     base.rows.length !== 1 ||
+    typeof row?.created_at !== 'string' ||
     typeof row?.version !== 'number' ||
     typeof row?.generation !== 'number'
   )
     return { status: 'unavailable' };
+  const exactCreatedAt = row.created_at;
 
   const hasRequests = await hasStorageTable(tx, 'conversation_requests');
   if (hasRequests) {
@@ -102,7 +130,7 @@ export async function resolveSingleAnswerBranch(
   const args = [
     target.id,
     target.sessionId,
-    target.createdAt,
+    exactCreatedAt,
     row.version,
     row.generation,
   ];
@@ -113,6 +141,7 @@ export async function resolveSingleAnswerBranch(
     return {
       status: 'ready',
       branch: 'plain_preserve_question',
+      createdAt: exactCreatedAt,
       sessionVersion: row.version,
       generation: row.generation,
     };
@@ -124,6 +153,7 @@ export async function resolveSingleAnswerBranch(
     return {
       status: 'ready',
       branch: 'attachment_turn',
+      createdAt: exactCreatedAt,
       sessionVersion: row.version,
       generation: row.generation,
     };
@@ -162,18 +192,22 @@ export async function resolveSingleAnswerBranch(
   }
 
   if (typeof row.result_json !== 'string') return { status: 'unavailable' };
-  let parsed: Record<string, unknown>;
+  let parsed: unknown;
   try {
-    parsed = JSON.parse(row.result_json) as Record<string, unknown>;
+    parsed = JSON.parse(row.result_json);
   } catch {
     return { status: 'unavailable' };
   }
-  if (parsed.status !== undefined && parsed.status !== 'complete')
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
+    return { status: 'unavailable' };
+  const status = (parsed as Record<string, unknown>).status;
+  if (status !== undefined && status !== 'complete')
     return { status: 'unavailable' };
 
   return {
     status: 'ready',
     branch: 'legacy_pre_checkpoint_turn',
+    createdAt: exactCreatedAt,
     sessionVersion: row.version,
     generation: row.generation,
   };
