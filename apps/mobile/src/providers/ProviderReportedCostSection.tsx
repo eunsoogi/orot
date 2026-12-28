@@ -67,7 +67,7 @@ export function ProviderReportedCostSection({
               time: formatDateTime(new Date(cost.observedAt)),
             })}
           </Text>
-          <Text>
+          <Text testID="provider-reported-usage-cost">
             {t('provider.usage.reportedCost', {
               value: cost.currency + ' ' + cost.amount,
             })}

@@ -19,6 +19,7 @@ import { SettingsRoute } from '../src/routes/SettingsRoute';
 import { RegistryApiKeyAccountCard } from '../src/providers/apiKey/RegistryApiKeyAccountCard';
 import { apiKeyProviderDescriptor } from '../src/providers/apiKey/apiKeyProviderRegistry';
 import type { ApiKeyCredentialStore } from '../src/providers/apiKey/apiKeyCredentialStore';
+import type { ApiHttpTransport } from '../src/providers/apiKey/apiKeyProviderTypes';
 import { createAppleSelectionOption } from '../src/providers/selection/options';
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import type { ProviderSelectionStore } from '../src/providers/selection/types';
@@ -66,8 +67,13 @@ const serviceDependencies: AiFeatureServiceDependencies = {
 
 const anthropicDescriptor = apiKeyProviderDescriptor('anthropic-api')!;
 
-/** In-memory connected workspace-only fixture for layout and accessibility checks.
- * Never reads or writes Keychain and refuses outbound credential requests. */
+const syntheticWorkspace = {
+  organizationId: '12345678-1234-5678-1234-567812345678',
+  workspaceId: 'wrkspc_layout_fixture',
+};
+
+/** In-memory organization-scoped fixture for layout and accessibility checks. It never
+ * reads or writes Keychain, and its placeholder key only reaches the synthetic transport. */
 const syntheticAnthropicStore: ApiKeyCredentialStore = {
   descriptor: anthropicDescriptor,
   status: async () => ({ connected: true }),
@@ -79,16 +85,55 @@ const syntheticAnthropicStore: ApiKeyCredentialStore = {
   },
   consentCredential: async () => ({
     epoch: '0'.repeat(64),
+    anthropicWorkspace: syntheticWorkspace,
     isCurrent: () => true,
     subscribe: () => () => undefined,
   }),
-  requestKey: async () => null,
+  requestKey: async () => 'synthetic-layout-key',
   subscribe: () => () => undefined,
   credentialMutation: {
     capture: () => () => true,
     subscribe: () => () => undefined,
   },
 };
+
+/** Answers cost checks without a network: the first succeeds and each later one fails,
+ * so one journey shows a verified cost and then the failure beside it. */
+function createSyntheticReportingTransport(): ApiHttpTransport {
+  let costChecks = 0;
+  return async request => {
+    const { organizationId, workspaceId } = syntheticWorkspace;
+    if (request.url.includes('/models?'))
+      return {
+        status: 200,
+        json: { data: [], has_more: false },
+        accountIdentity: { organizationId, workspaceId },
+      };
+    const cost = request.url.includes('/analytics/cost?');
+    if (cost && ++costChecks > 1) return { status: 503, json: {} };
+    const query = new URLSearchParams(request.url.split('?')[1]);
+    const startingAt = query.get('starting_at');
+    return {
+      status: 200,
+      accountIdentity: { organizationId },
+      json: {
+        data: [
+          {
+            group: { workspace_id: workspaceId, product: 'messages_api' },
+            starting_at: startingAt,
+            ending_at: query.get('ending_at'),
+            ...(cost
+              ? { cost: { amount: '1234567.000000', currency: 'USD' } }
+              : { usage: { total_tokens: 321, requests: 4 } }),
+          },
+        ],
+        has_more: false,
+        next_page: null,
+        data_refreshed_at: startingAt,
+      },
+    };
+  };
+}
 
 const readFixtureApiStatus = async (id: string) => id === 'anthropic-api';
 
@@ -122,6 +167,7 @@ function AnthropicAccountFixture({
 }: {
   readonly actions: NavigationRouteActions<AppNavigationRoute>;
 }) {
+  const transport = useMemo(createSyntheticReportingTransport, []);
   useNavigationLeaveStateRegistration({
     canLeave: true,
     hasUnsavedChanges: false,
@@ -139,6 +185,7 @@ function AnthropicAccountFixture({
             <PageHeading>{anthropicDescriptor.displayName}</PageHeading>
             <RegistryApiKeyAccountCard
               store={syntheticAnthropicStore}
+              transport={transport}
               active={actions.ownership?.isRouteActive?.() ?? true}
               ownership={actions.ownership}
               hideHeading
