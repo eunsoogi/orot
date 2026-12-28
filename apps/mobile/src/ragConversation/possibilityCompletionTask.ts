@@ -30,15 +30,13 @@ export const possibilityClinicalVersions = [
 export const possibilityCompletionField = {
   type: 'string',
   enum: ['complete', 'partial'],
-  description:
-    'Set to partial only when the report cannot be completed from the available evidence; omit or set to complete for a finished report.',
 } as const;
 
 export const possibilityCompletionTemplateSuffix =
-  ' Set completion="partial" only when the report cannot be completed from the available evidence; otherwise omit completion or set it to "complete".';
+  ' Use completion="partial" only if incomplete.';
 
 export const possibilityCompletionPortableSuffix =
-  ' Include optional completion:"partial" only when the report cannot be completed from the available evidence.';
+  ' Optional completion:"partial".';
 
 export function supportsPossibilityCompletion(version: string) {
   return version === possibilityCompletionTaskVersion;
@@ -46,7 +44,7 @@ export function supportsPossibilityCompletion(version: string) {
 
 export function compactPossibilityAnswerTemplate(version: string) {
   return supportsPossibilityCompletion(version)
-    ? 'Report: observations, explanations, evidence, unknowns, nextSteps without headings. Set completion="partial" if incomplete. Clarification/refusal/prior output: string.'
+    ? 'Report: observations, explanations, evidence, unknowns, nextSteps without headings; completion="partial" if incomplete. Clarification/refusal/prior output: string.'
     : 'Report: observations, explanations, evidence, unknowns, nextSteps without headings. Clarification/refusal/prior output: string.';
 }
 
