@@ -1,3 +1,4 @@
+import type { LanguageModelProvider } from '@orot/model-runtime';
 import { bindDailyDocumentHandoff } from '../../providers/dailyDocumentHandoff';
 import { providerFailureKind } from '../../ragConversation/outcome';
 import { selectedTextModelError } from '../../providers/selection/providerSelection';
@@ -19,10 +20,28 @@ import type {
 const localSelections = new WeakMap<
   object,
   {
-    provider: object;
+    original: LanguageModelProvider;
+    provider: LanguageModelProvider;
     open: NonNullable<ReturnType<typeof bindDailyDocumentHandoff>>;
   }
 >();
+function connectDocumentHandoff(
+  original: LanguageModelProvider,
+  selected: Extract<SelectedAiResolution, { status: 'ready' }>,
+) {
+  const { provider } = selected;
+  const open = bindDailyDocumentHandoff(original, provider);
+  if (open) localSelections.set(selected, { original, provider, open });
+}
+/** Connect the documents of a paused report to its resumed selection. */
+export function resumeDailyDocumentHandoff(
+  paused: Extract<SelectedAiResolution, { status: 'ready' }>,
+  resumed: Extract<SelectedAiResolution, { status: 'ready' }>,
+) {
+  const binding = localSelections.get(paused);
+  if (binding?.provider === paused.provider)
+    connectDocumentHandoff(binding.original, resumed);
+}
 export function openDailyDocumentHandoff(
   selected: SelectedAiResolution,
   runId: string,
@@ -60,14 +79,8 @@ export async function selectDailyReportProvider(
         !resolved.remoteProcessing &&
         isOnDeviceAppDataInstance(resolved.provider) &&
         resolved.option.provider === resolved.provider
-      ) {
-        const open = bindDailyDocumentHandoff(
-          resolved.provider,
-          selected.provider,
-        );
-        if (open)
-          localSelections.set(selected, { provider: selected.provider, open });
-      }
+      )
+        connectDocumentHandoff(resolved.provider, selected);
     } catch {
       if (!current()) return { status: 'cancelled' as const };
       reportDailyModelDiagnostic('selection', 'unavailable');
