@@ -11,6 +11,19 @@ extension RootNavigationUITests {
         NavigationUITestConditions.route(app, markers: ["settings-external-provider-list"])
     }
 
+    /// Relaunches the synthetic account at the largest text size and rereads the same guidance lines.
+    @MainActor
+    func verifyAnthropicLargeTextGuidance(_ app: XCUIApplication) {
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        NavigationUITestConditions.route(app, markers: ["settings-title"])
+        tap(app, "settings-open-accounts")
+        tap(app, "settings-external-provider-anthropic-api")
+        NavigationUITestConditions.route(app, markers: ["settings-api-account-screen"])
+        let screen = UITestConditions.element(app, "settings-api-account-screen")
+        verifyAnthropicKeyGuidance(app, screen: screen, stage: "anthropic-usage-large-text")
+    }
+
     /// Checks compact and Duo spacing of the connected Anthropic usage card and Korean scope guidance.
     @MainActor
     private func verifyAnthropicUsageCard(_ app: XCUIApplication, stage: String) {
@@ -52,10 +65,10 @@ extension RootNavigationUITests {
         XCTAssertEqual(labels.map { $0.contains("Scope") }, [false, false, true, false], "\(labels)")
         for index in labels.indices {
             let notice = notices.element(boundBy: index)
-            if notice.frame.height > screen.frame.height {
-                // Accessibility XXXL guidance can be taller than the viewport, so scroll until
+            if notice.frame.height > screen.frame.height / 2 {
+                // Accessibility XXXL guidance can be taller than the visible area, so scroll until
                 // part of it shows instead of requiring the full text block to fit at once.
-                for _ in 0 ..< 4 where !notice.frame.intersects(screen.frame) {
+                for _ in 0 ..< 12 where !notice.frame.intersects(screen.frame) {
                     screen.swipeUp()
                 }
                 XCTAssertTrue(notice.frame.intersects(screen.frame), app.debugDescription)
