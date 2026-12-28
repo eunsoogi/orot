@@ -13,6 +13,10 @@ repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 # in this process and in a second one, once the recording store returns. Same skip guard.
 "$repository_root/scripts/tests/recording-backup-eligibility-host.sh"
 
+# The canonical database protection check as device, ordinary Simulator and test Simulator products.
+# It scripts Foundation's answers, so it always runs in full, whatever this Mac's volumes support.
+"$repository_root/scripts/tests/canonical-protection-host.sh"
+
 # Shipping navigation action tone, page-icon shape and disabled appearance, and native top button frames.
 "$repository_root/scripts/tests/navigation-action-appearance-host.sh"
 "$repository_root/scripts/tests/top-action-native-host.sh"

@@ -30,6 +30,19 @@ inline std::optional<FileIdentity> regularFile(const std::string &path) {
     return FileIdentity{info.st_dev, info.st_ino};
 }
 
+#if defined(OROT_TESTS) && TARGET_OS_SIMULATOR
+// A Simulator stores app files on the Mac's own volume. Virtual CI hosts have
+// volumes without file protection: writing the attribute reports success but the
+// grade stays at the volume default, so Complete can never be read back.
+// Only that exact state is accepted, and only in the synthetic test product.
+// Devices and ordinary builds do not compile this function. An unknown
+// capability, a failed query or any other grade still refuses to open.
+inline bool isUnprotectableTestFile(VolumeProtection volume, id observed, NSError *error) {
+    return volume == VolumeProtection::unsupported && !error &&
+           [observed isEqual:NSURLFileProtectionCompleteUntilFirstUserAuthentication];
+}
+#endif
+
 inline std::optional<FileIdentity> requireComplete(const std::string &path,
                                                    [[maybe_unused]] const char *target) {
     const auto original = regularFile(path);
@@ -105,11 +118,16 @@ inline std::optional<FileIdentity> requireComplete(const std::string &path,
             throw std::runtime_error("Canonical database file protection unavailable");
         }
         traceStartup(StartupEvent::protectionSet);
-        if (!isComplete(true)) {
-            traceStartup(StartupEvent::protectionReadbackFailed);
+        bool accepted = isComplete(true);
 #if defined(OROT_TESTS) && TARGET_OS_SIMULATOR
-            traceProtectionReadback(target, branch, observedGrade, queryError);
+        if (!accepted) {
+            const VolumeProtection volume = volumeProtection(file);
+            traceProtectionReadback(target, branch, observedGrade, queryError, volume);
+            accepted = isUnprotectableTestFile(volume, observedGrade, queryError);
+        }
 #endif
+        if (!accepted) {
+            traceStartup(StartupEvent::protectionReadbackFailed);
             throw std::runtime_error("Canonical database file protection unavailable");
         }
     }

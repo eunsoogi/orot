@@ -5,6 +5,8 @@ import XCTest
 /// Two native processes prepare their own state before React and prove real database cleanup and key renewal.
 final class FixtureIsolationTests: OrotFailFastTestCase {
     func testSeedActualEncryptedDatabaseBeforeScopedReset() async throws {
+        let stopObserving = beginCanonicalStartupObservation()
+        defer { stopObserving() }
         let token = try token()
         let before = try preparedState(token)
         let result = try await operation("seed", token: token)
@@ -16,6 +18,8 @@ final class FixtureIsolationTests: OrotFailFastTestCase {
     }
 
     func testScopedResetRemovesPollutionBeforeNewDatabaseOpen() async throws {
+        let stopObserving = beginCanonicalStartupObservation()
+        defer { stopObserving() }
         let token = try token()
         let text = try XCTUnwrap(ProcessInfo.processInfo.environment["OROT_FIXTURE_BASELINE"])
         let baseline = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
