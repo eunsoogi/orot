@@ -49,7 +49,7 @@ test.each(['validate', 'readSource'] as const)(
     controller.abort();
     finish(saved);
     expect(await pending).toEqual(
-      method === 'validate' ? false : { status: 'changed' },
+      method === 'validate' ? false : { status: 'unavailable' },
     );
   },
 );
@@ -99,11 +99,15 @@ test('a Calendar source click uses the saved proof, and subsequent model evidenc
   expect(strict).not.toHaveBeenCalled();
   expect(await registry.revalidateEvidence([citation], signal)).toBe(false);
   expect(strict).toHaveBeenCalledTimes(1);
-  // Capture and model calls with no period reader must still fail closed.
+  // Capture and model calls with no period reader must still fail closed on lookup error.
   expect(await registry.readSource(citation, signal)).toEqual({
-    status: 'changed',
+    status: 'unavailable',
   });
   expect(strict).toHaveBeenCalledTimes(2);
+  display.mockResolvedValueOnce({ status: 'error' });
+  expect(await registry.readSource(citation, signal, 'saved-source')).toEqual({
+    status: 'unavailable',
+  });
   display.mockResolvedValue({ ...saved, revision: 2 });
   expect(await registry.readSource(citation, signal, 'saved-source')).toEqual({
     status: 'changed',

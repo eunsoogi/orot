@@ -20,12 +20,15 @@ export function registerReportCalendarCitation(
   ].filter(claim =>
     claim.sourceReferences.some(ref => ref.source === 'system_calendar'),
   );
-  const current = async (signal: AbortSignal, read: typeof lookup) => {
-    if (signal.aborted) return false;
+  // Separate storage/abort failures from confirmed revision changes or deletions.
+  const check = async (
+    signal: AbortSignal,
+    read: typeof lookup,
+  ): Promise<'current' | 'changed' | 'unavailable'> => {
+    if (signal.aborted) return 'unavailable';
     const value = await read(signal);
-    return (
-      !signal.aborted &&
-      value.status === 'saved' &&
+    if (signal.aborted || value.status === 'error') return 'unavailable';
+    return value.status === 'saved' &&
       value.runId === saved.runId &&
       fingerprint({
         runId: value.runId,
@@ -34,7 +37,8 @@ export function registerReportCalendarCitation(
         report: value.report,
         lineage: value.lineage,
       }) === revision
-    );
+      ? 'current'
+      : 'changed';
   };
   return referenceOnly(
     registry.add({
@@ -49,14 +53,20 @@ export function registerReportCalendarCitation(
         reviewState: 'unreviewed',
       },
       content: claims.map(claim => claim.text).join('\n'),
-      validate: (signal, context) =>
-        current(signal, context.savedSource ? readSaved : lookup),
+      validate: async (signal, context) => {
+        const status = await check(
+          signal,
+          context.savedSource ? readSaved : lookup,
+        );
+        // Propagate saved-source lookup failures so readRegistrySource reports unavailable,
+        // while model revalidation stays fail-closed (false).
+        if (status === 'unavailable' && context.savedSource)
+          throw new Error('Saved report lookup failed.');
+        return status === 'current';
+      },
       readSource: async (signal, mode) => {
-        if (
-          !(await current(signal, mode ? readSaved : lookup)) ||
-          signal.aborted
-        )
-          return { status: 'changed' };
+        const status = await check(signal, mode ? readSaved : lookup);
+        if (status !== 'current') return { status };
         return {
           status: 'available',
           document: {
