@@ -3,6 +3,7 @@ import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import { providerSuccess } from '@orot/model-runtime';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 import { resolveSettingsConsentTarget } from '../../agent/execution/settingsConsentOwner';
@@ -123,8 +124,38 @@ describe.each(lanes)('selected model %s', lane => {
         await screen.findByText(modelText);
         expect(resolve).toHaveBeenCalledTimes(1);
 
-        // The fixture has no ordinary transport for a short Plan review.
-        if (lane === 'plan' && count === 8) return;
+        // Provide a synthetic short-review transport for the ChatGPT plan lane
+        // so one press after recovery reaches a completed search and saved record.
+        const shortPlanGenerate =
+          lane === 'plan' && count === 8
+            ? jest.fn(async () =>
+                providerSuccess({
+                  text: JSON.stringify({
+                    type: 'result',
+                    value: {
+                      candidates: [
+                        {
+                          kind: 'plan',
+                          speaker: 'unknown',
+                          text: review.final.text,
+                          evidence: [
+                            {
+                              segmentId: review.final.id,
+                              startOffset: 0,
+                              endOffset: review.final.text.length,
+                              quote: review.final.text,
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                    citations: [review.final.id],
+                  }),
+                  toolCalls: [],
+                  finishReason: 'complete' as const,
+                }),
+              )
+            : undefined;
         // The account works again, so its credential and permission are back.
         jest.mocked(settingsConsentCredential).mockResolvedValueOnce({
           epoch: 'synthetic-credential',
@@ -143,10 +174,23 @@ describe.each(lanes)('selected model %s', lane => {
           isCurrent: () => true,
           subscribeInvalidation: () => () => {},
         });
-        resolve.mockResolvedValue(ready);
+        resolve.mockResolvedValue(
+          shortPlanGenerate && ready.status === 'ready'
+            ? {
+                ...ready,
+                provider: { ...ready.provider, generate: shortPlanGenerate },
+              }
+            : ready,
+        );
         await fireEvent.press(screen.getByTestId('encounter-start'));
         expect(await screen.findByTestId('encounter-save')).toBeTruthy();
         expect(screen.queryByText(modelText)).toBeNull();
+        if (shortPlanGenerate) {
+          expect(shortPlanGenerate).toHaveBeenCalledTimes(1);
+          await fireEvent.press(screen.getByTestId('encounter-save'));
+          expect(await screen.findByText(reviewCopy.saved)).toBeTruthy();
+          expect(await fixture.rows()).toHaveLength(1);
+        }
       } finally {
         await ui.unmount();
         restoreBridge?.();
