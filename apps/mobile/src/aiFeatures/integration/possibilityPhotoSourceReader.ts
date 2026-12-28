@@ -21,7 +21,13 @@ export async function readOwnedPossibilityPhoto(
     active: AbortSignal,
   ): Promise<'admitted' | 'missing' | 'unavailable'> => {
     if (active.aborted || !owner.current()) return 'unavailable';
-    const attestation = await owner.readAttestation(active);
+    let attestation: unknown;
+    try {
+      attestation = await owner.readAttestation(active);
+    } catch {
+      // A storage or epoch failure says nothing about whether the photo still exists.
+      return 'unavailable';
+    }
     if (active.aborted || !owner.current()) return 'unavailable';
     return readPossibilityPhotoSources(attestation)?.photos.some(
       candidate => stableJson(candidate) === stableJson(photo),
