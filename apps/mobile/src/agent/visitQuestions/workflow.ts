@@ -98,7 +98,7 @@ export async function runVisitQuestionWorkflow(input: {
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
   const budget = visitTaskBudget(selectedOption);
   const { provider } = resolution;
-  const overview = visitRecovery(input, remoteProcessing, provider);
+  const overview = visitRecovery(input, provider);
   const { evidence } = input.prepared;
   const aliases = createVisitQuestionEvidenceAliases(evidence.batch);
   const periodContent = new Map<string, string>();
@@ -110,30 +110,25 @@ export async function runVisitQuestionWorkflow(input: {
       })
     : undefined;
   const guidedTools = provider.capabilities.nativeVisitToolGuidance === true;
-  const hasGenerated =
+  const intMin = provider.capabilities.nativeToolIntegerMinimum === true;
+  const hasGenerated = Boolean(
     input.generatedTools?.some(
       tool => tool.sourceKind === 'generated_artifact',
-    ) === true;
+    ),
+  );
   const buildTools = (healthContext: EvidenceSearchTool | undefined) =>
     createVisitQuestionEvidenceSearchTools({
       aliases,
-      searchEvidence: (query, limit, kind, signal, runtime, ...selection) =>
-        input.prepared.searchEvidence(
-          query,
-          limit,
-          kind,
-          signal,
-          runtime,
-          ...selection,
-        ),
+      searchEvidence: (q, l, k, s, r, ...sel) =>
+        input.prepared.searchEvidence(q, l, k, s, r, ...sel),
       initialEvidenceCount: aliases.batch.items.length,
       onDevice: !remoteProcessing,
       toolCalling: provider.capabilities.toolCalling,
       maxEvidenceItems: budget.maxEvidenceItems,
       healthContextTool: withVisitPeriodCorrection(
         guidedTools
-          ? taggedVisitPeriodTool(healthContext, !remoteProcessing)
-          : healthContext && provider.capabilities.nativeToolIntegerMinimum
+          ? taggedVisitPeriodTool(healthContext, intMin)
+          : healthContext && intMin
             ? withNativeHealthDayMinimum(healthContext)
             : healthContext,
         input.directOverview === true ? overviewVisitPeriodDays : undefined,
@@ -180,7 +175,7 @@ export async function runVisitQuestionWorkflow(input: {
         resolution.provider.capabilities,
         item => periodContent.get(item.evidenceId) === item.content,
         Boolean(input.generatedTools?.length),
-        !remoteProcessing || guidedTools ? 'local' : 'api',
+        guidedTools ? 'local' : 'api',
       ),
     ),
     initialEvidence: aliases.batch,
@@ -207,7 +202,7 @@ export async function runVisitQuestionWorkflow(input: {
     providerDiagnostic('visit', 'workflow', 'started');
     const run = await directVisit.runVisitWithDirectEvidence(
       options,
-      directVisit.overviewVisitPrefetch(input, buildTools, remoteProcessing),
+      directVisit.overviewVisitPrefetch(input, buildTools),
       {
         ...(input.signal ? { signal: input.signal } : {}),
         ...(input.observer?.onProgress

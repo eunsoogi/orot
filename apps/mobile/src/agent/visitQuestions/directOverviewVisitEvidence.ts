@@ -49,7 +49,11 @@ export async function prepareDirectOverviewVisitEvidence(
   if (
     !tool ||
     !input ||
-    !execution.allowedScope.sourceKinds.includes('personal_record')
+    execution.consentScope?.purpose !== 'visit_questions' ||
+    !execution.consentScope.dataCategories.includes('health_records') ||
+    !execution.allowedScope.sourceKinds.includes('personal_record') ||
+    execution.allowedScope.sourceIds !== undefined ||
+    execution.allowedScope.timeRange !== undefined
   )
     return { status: 'unavailable' };
   const allowedScope = {
@@ -145,7 +149,6 @@ export async function runVisitWithDirectEvidence(
   const initial = options.initialEvidence;
   if (
     !prefetch ||
-    options.execution.remoteProcessing ||
     initial?.items.length ||
     initial?.coverage.length ||
     initial?.conflicts.length
@@ -164,14 +167,21 @@ export async function runVisitWithDirectEvidence(
   if (seed.status === 'cancelled' || signal.aborted)
     return { kind: 'early', early: { status: 'cancelled' } } as const;
   if (seed.status === 'stale') return { kind: 'stale' } as const;
-  if (seed.status === 'empty' && prefetch.capture)
-    return runCheckedEmptyOverviewVisit(
+  const onlyPassiveDiscovery = hasOnlyPassiveVisitDiscovery(prefetch);
+  if (
+    seed.status === 'empty' &&
+    prefetch.capture &&
+    onlyPassiveDiscovery &&
+    !options.execution.consentScope?.dataCategories.includes('meal_records')
+  ) {
+    const empty = await runCheckedEmptyOverviewVisit(
       bound,
-      canonicalTools,
       prefetch.capture,
-      invocation,
       signal,
     );
+    if (empty) return empty;
+    return fallback();
+  }
   if (seed.status !== 'ready') return fallback();
   admitDirectVisitToolSeed(options.tools, seed.batch.items);
   return {
@@ -185,7 +195,7 @@ export async function runVisitWithDirectEvidence(
           seed.batch,
           signal,
           invocation.resumeFrom !== undefined,
-          hasOnlyPassiveVisitDiscovery(prefetch),
+          onlyPassiveDiscovery,
         ),
       },
       invocation,

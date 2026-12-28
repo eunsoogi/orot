@@ -150,21 +150,11 @@ export function hasCompleteOverviewVisitCoverage(
   );
 }
 
-const emptyAgenda: JsonObject = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['status', 'message'],
-  properties: {
-    status: { const: 'needs_clarification' },
-    message: { const: NO_SUPPORTED_OVERVIEW_VISIT_TOPIC },
-  },
-};
-
-/** Keep existing clinical question fields and partial-coverage choices.
- * Only complete source-backed Overview has the exact no-topic alternative. */
+/** Keep existing clinical question fields, valid clarification suggestions, and
+ * needs_clarification choices so every adapter routes recovery identically. */
 export function groundedOverviewVisitSchema(
   schema: JsonObject,
-  mixed: boolean,
+  _mixed: boolean,
   questionText: string,
   rationale: string,
 ): JsonObject {
@@ -186,7 +176,6 @@ export function groundedOverviewVisitSchema(
     ...confirmed,
     properties: {
       ...questionFields,
-      ...(mixed ? {} : { kind: { const: 'confirmed_fact' } }),
       questionText: {
         ...(asQuestionObject(questionFields.questionText) as JsonObject),
         description: questionText,
@@ -203,12 +192,11 @@ export function groundedOverviewVisitSchema(
       ...fields,
       questions: {
         ...questions,
-        items:
-          mixed && Array.isArray(items.oneOf)
-            ? { ...items, oneOf: [described, ...items.oneOf.slice(1)] }
-            : described,
+        items: Array.isArray(items.oneOf)
+          ? { ...items, oneOf: [described, ...items.oneOf.slice(1)] }
+          : described,
       },
     },
   };
-  return mixed ? grounded : { oneOf: [grounded, emptyAgenda] };
+  return { ...schema, oneOf: [grounded, ...choices.slice(1)] };
 }

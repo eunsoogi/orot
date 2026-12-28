@@ -1,6 +1,7 @@
 import { utf8ByteLength } from '@orot/agent-runtime';
 import { medicationDefinition } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createExecutionConsentRegistry } from '../../execution/consentRegistry';
+import { visitBaseConsentScope } from '../../execution/inferenceConsentScopes';
 import { analysisWorkflowBudget } from '../../evidenceWorkflowBudget';
 import { prepareDirectOverviewVisitEvidence } from '../directOverviewVisitEvidence';
 import {
@@ -57,6 +58,7 @@ test('direct Visit prefetch keeps a dense material topic under the same unbounde
           modelId: 'synthetic-model',
           recipient: 'on-device',
           remoteProcessing: false,
+          consentScope: visitBaseConsentScope(false),
           allowedScope: scope,
           budget,
         },

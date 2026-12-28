@@ -1,4 +1,7 @@
-import type { OutboundProcessingRequest } from '@orot/agent-runtime';
+import type {
+  ConversationToolEvent,
+  OutboundProcessingRequest,
+} from '@orot/agent-runtime';
 import { createOverviewVisitRecovery } from '../overviewVisitRecovery';
 import {
   makeProvider,
@@ -25,9 +28,16 @@ test.each(['authorized', 'declined'] as const)(
     );
     const adapter = {
       id: 'local-health-context',
-      search: jest.fn(async () => {
-        throw new Error('Remote Overview must not prefetch.');
-      }),
+      sourceKind: 'personal_record' as const,
+      execution: 'local_read_only' as const,
+      description: 'synthetic',
+      inputSchema: {},
+      parseInput: (value: unknown) => value,
+      search: jest.fn(async () => ({
+        items: [],
+        coverage: [],
+        conflicts: [],
+      })),
     } as unknown as NonNullable<typeof prepared.overviewHealthContextTool>;
     const result = await runVisitQuestionWorkflow({
       prepared: { ...prepared, overviewHealthContextTool: adapter },
@@ -37,6 +47,8 @@ test.each(['authorized', 'declined'] as const)(
       confirmConsent,
       directOverview: true,
     });
+    // Initial evidence is already present, so direct prefetch is skipped;
+    // consent still runs before any outbound request.
     expect(adapter.search).not.toHaveBeenCalled();
     if (mode === 'authorized') {
       expect(result.status).toBe('ready');
@@ -65,12 +77,9 @@ test.each(['authorized', 'declined'] as const)(
 );
 
 test.each([false, true])(
-  'Direct Overview remote empty mapping preserves stock failed-read distinction: %s',
+  'Direct Overview empty mapping preserves stock failed-read distinction: %s',
   failed => {
-    const recovery = createOverviewVisitRecovery(
-      { directOverview: true },
-      true,
-    );
+    const recovery = createOverviewVisitRecovery({ directOverview: true });
     const value = {
       status: 'needs_clarification',
       message: '합성 질문',
@@ -95,11 +104,20 @@ test.each([false, true])(
     } as unknown as Parameters<typeof task.validateResult>[1];
     expect(task.requiredToolEvidenceKinds).toBeUndefined();
     expect(task.validateResult(value, input)).toBe(valid);
+    const observe = recovery.observe(jest.fn());
+    const rankedEmpty: ConversationToolEvent = {
+      version: 1,
+      operationRunId: 'synthetic-owner',
+      callId: 'synthetic-read',
+      order: 0,
+      toolName: 'local-personal-records',
+      status: 'completed',
+      inputSummary: { sourceKind: 'personal_record' },
+      sources: [],
+      resultSummary: { referenceCount: 0 },
+    };
+    observe(failed ? { ...rankedEmpty, status: 'failed' } : rankedEmpty);
     if (failed) {
-      const event = { status: 'failed' } as Parameters<
-        Parameters<typeof recovery.observe>[0]
-      >[0];
-      recovery.observe(jest.fn())(event);
       expect(recovery.empty(value)).toMatchObject({
         status: 'unavailable',
         recordsUnread: true,

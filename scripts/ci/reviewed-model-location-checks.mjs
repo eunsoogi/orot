@@ -6,12 +6,7 @@
 // Known differences in behavior that are still to be removed. This group only shrinks.
 export const remainingDifferences = {
   'apps/mobile/src/agent/encounter/extraction.ts': 1,
-  'apps/mobile/src/agent/visitQuestions/directOverviewVisitEvidence.ts': 1,
   'apps/mobile/src/agent/visitQuestions/evidenceTools.ts': 1,
-  'apps/mobile/src/agent/visitQuestions/overviewVisitPrefetch.ts': 1,
-  'apps/mobile/src/agent/visitQuestions/overviewVisitRecovery.ts': 1,
-  'apps/mobile/src/agent/visitQuestions/ownedDirectOverviewVisitTask.ts': 2,
-  'apps/mobile/src/agent/visitQuestions/workflow.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyDocumentOwner.ts': 1,
   'apps/mobile/src/aiFeatures/integration/dailyReportProviderSelection.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyReportReadContinuation.ts': 3,

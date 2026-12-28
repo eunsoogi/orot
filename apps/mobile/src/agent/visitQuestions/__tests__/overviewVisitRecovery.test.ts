@@ -103,26 +103,23 @@ test.each([
   'canonical adapter',
   'ordinary chat',
 ] as const)('generic local ranked-empty is not admitted for %s', mode => {
-  const recovery = createOverviewVisitRecovery(
-    {
-      directOverview: mode !== 'ordinary chat',
-      prepared: {
-        overviewHealthContextTool:
-          mode === 'canonical adapter'
-            ? {
-                id: 'local-health-context',
-                sourceKind: 'personal_record',
-                execution: 'local_read_only',
-                description: 'synthetic',
-                inputSchema: {},
-                parseInput: () => undefined,
-                search: jest.fn(),
-              }
-            : undefined,
-      },
+  const recovery = createOverviewVisitRecovery({
+    directOverview: mode !== 'ordinary chat',
+    prepared: {
+      overviewHealthContextTool:
+        mode === 'canonical adapter'
+          ? {
+              id: 'local-health-context',
+              sourceKind: 'personal_record',
+              execution: 'local_read_only',
+              description: 'synthetic',
+              inputSchema: {},
+              parseInput: () => undefined,
+              search: jest.fn(),
+            }
+          : undefined,
     },
-    false,
-  );
+  });
   const value = {
     status: 'needs_clarification',
     message: '합성 진료 질문',
