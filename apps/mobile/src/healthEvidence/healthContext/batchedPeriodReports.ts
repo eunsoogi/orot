@@ -5,7 +5,10 @@ import {
 } from './batchedPeriodSql';
 import { withHealthContextCalendar } from './calendarReadScope';
 import { readHealthContextGeneration } from './generation';
-import { rawHealthQuantityTruncated } from './quantityQuery';
+import {
+  decodeQuantityDayRow,
+  rawHealthQuantityTruncated,
+} from './quantityQuery';
 import type {
   HealthContextDay,
   HealthContextReport,
@@ -151,17 +154,7 @@ function collectSeriesByRequest(rows: readonly Record<string, unknown>[]) {
       source: row.sensor as string,
       days: [],
     };
-    entry.days.push({
-      date: row.date as string,
-      samples: row.samples as number,
-      minimum: row.minimum as number,
-      maximum: row.maximum as number,
-      mean: row.mean as number,
-      sum: row.total as number,
-      latest: row.latest as number,
-      firstAt: row.first_at as string,
-      lastAt: row.last_at as string,
-    });
+    entry.days.push(decodeQuantityDayRow(row));
     reqSeries.set(seriesKey, entry);
   }
   return byReq;

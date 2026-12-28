@@ -175,15 +175,7 @@ export async function readHealthQuantityContext(
     entry.days.push(
       captureObservationMembers(
         {
-          date: row.date as string,
-          samples: row.samples as number,
-          minimum: row.minimum as number,
-          maximum: row.maximum as number,
-          mean: row.mean as number,
-          sum: row.total as number,
-          latest: row.latest as number,
-          firstAt: row.first_at as string,
-          lastAt: row.last_at as string,
+          ...decodeQuantityDayRow(row),
           ...selectedPatternSingleRecord(
             selectedParameter !== undefined && row.selected_payload,
           ),
@@ -196,5 +188,22 @@ export async function readHealthQuantityContext(
   return {
     series: [...series.values()],
     truncated: rawHealthQuantityTruncated,
+  };
+}
+
+/** Map a validated SQL quantity row to its `HealthQuantityDay` record. */
+export function decodeQuantityDayRow(
+  row: Record<string, unknown>,
+): HealthQuantityDay {
+  return {
+    date: row.date as string,
+    samples: row.samples as number,
+    minimum: row.minimum as number,
+    maximum: row.maximum as number,
+    mean: row.mean as number,
+    sum: row.total as number,
+    latest: row.latest as number,
+    firstAt: row.first_at as string,
+    lastAt: row.last_at as string,
   };
 }
