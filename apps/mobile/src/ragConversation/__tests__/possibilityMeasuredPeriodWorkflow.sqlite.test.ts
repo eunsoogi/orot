@@ -225,13 +225,13 @@ test('fresh routed disease analysis uses the new version without changing prior 
     entryIntent: 'possibilities',
     explicitPossibilityChoice: true,
   });
-  expect(choice.taskVersion).toBe('78');
+  expect(choice.taskVersion).toBe('78-completion');
   expect(restoreConversationTask(choice)).toBe(choice);
   const prior = restoreConversationTask({
     taskType: choice.taskType,
-    taskVersion: '77',
+    taskVersion: '78',
   });
-  expect(prior?.taskVersion).toBe('77');
+  expect(prior?.taskVersion).toBe('78');
   expect(prior?.systemPrompt).toBe(choice.systemPrompt);
   expect(
     conversationTaskForRequest({

@@ -29,6 +29,10 @@ import {
   narrowDocumentPolicy,
 } from './routedPossibilityPromptText';
 import {
+  compactPossibilityAnswerTemplate,
+  portablePossibilityCompletionText,
+} from './possibilityCompletionTask';
+import {
   routedPossibilityResponseSchema,
   withOwnedPossibilityPortableReferences,
 } from './routedPossibilityReferenceFormat';
@@ -47,16 +51,7 @@ import {
   usesStagedRoutedPossibility,
   type RoutedPossibilityTaskVersion,
 } from './routedPossibilityVersions';
-export {
-  freshRoutedPossibilityVersion,
-  routedPossibilityAnalysisBaseVersion,
-  routedPossibilityAnalysisVersion,
-  routedPossibilityTaskVersion,
-  routedPortableResearchVersion,
-  routedStagedNativeVersion,
-  routedStagedNarrowVersion,
-  usesStagedRoutedPossibility,
-} from './routedPossibilityVersions';
+export * from './routedPossibilityVersions';
 export function withRoutedPossibilityAnalysisTask<T>(
   task: TaskResponderContract<T>,
   input: Pick<TaskResponderInput, 'context'>,
@@ -126,14 +121,17 @@ export function withRoutedPossibilityAnalysisTask<T>(
             const items = request.evidence.items;
             if (narrow ? !ownsNarrowFacts(items) : !packedNativeFinal(request))
               return;
+            const doc =
+              ownsDocument && items.some(ownsDocument)
+                ? narrowDocumentPolicy
+                : '';
             return (
               withOwnedPossibilityPortableReferences(
                 usesOwnedSupportingEvidence(version),
                 narrowFinalResult,
               ) +
-              (ownsDocument && items.some(ownsDocument)
-                ? narrowDocumentPolicy
-                : '')
+              portablePossibilityCompletionText(task.taskVersion) +
+              doc
             );
           },
         }
@@ -221,12 +219,11 @@ export function withRoutedPossibilityAnalysisTask<T>(
             ...retained,
             reportRelevance:
               'Symptoms, trends, clinical findings and actual intake only; no schedules, registrations or archives. Use actual dose time. Without observations ask onset.',
-            ...(!narrowClosed
-              ? {
-                  answerTemplate:
-                    'Report: observations, explanations, evidence, unknowns, nextSteps without headings. Clarification/refusal/prior output: string.',
-                }
-              : {}),
+            ...(!narrowClosed && {
+              answerTemplate: compactPossibilityAnswerTemplate(
+                task.taskVersion,
+              ),
+            }),
           }),
         };
       });

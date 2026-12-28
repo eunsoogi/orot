@@ -1,5 +1,5 @@
 import { acceptPossibilityCreation } from '../conversationTools/possibilityOriginalReceipt';
-import { serializeSourceConversationReport } from './sourceConversationReportTemplate';
+import { serializeSourceConversationReportWithRanges } from './sourceConversationReportTemplate';
 import { renderMixedEvidenceAnswer } from './mixedEvidenceAnswer';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import type {
@@ -194,17 +194,28 @@ export function withStructuredPossibilityReport(
         const result = base.validateResult(value, input);
         if (result.status !== 'valid') return result;
         const report = renderMixedEvidenceAnswer(value, input)!;
+        const serialized = serializeSourceConversationReportWithRanges(
+          report.sections,
+          result.value.answer,
+        );
         // Never restore discarded free-text medical claims. Only the already source-validated answer is presented.
+        const next = {
+          ...result.value,
+          answer: serialized.answer,
+          ...partialPossibility(value),
+        };
         return {
           ...result,
-          value: {
-            ...result.value,
-            answer: serializeSourceConversationReport(
-              report.sections,
-              result.value.answer,
-            ),
-            ...partialPossibility(value),
-          },
+          value:
+            value.completion === 'partial'
+              ? next
+              : acceptPossibilityCreation(
+                  next,
+                  input.context,
+                  input.request,
+                  serialized.answer,
+                  serialized.ranges,
+                ),
         };
       }
       const report = serializeReport(value.answer!);
