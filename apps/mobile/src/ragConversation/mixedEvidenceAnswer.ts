@@ -6,6 +6,7 @@ import {
   optionalPossibilityLiteratureRequest,
   requestsLiteratureExplanation,
 } from './literatureIntent';
+import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import { isObject } from './taskHistory';
 
 /** Compose only independently validated source material; a comparison needs its own evidence. */
@@ -29,9 +30,12 @@ export function renderMixedEvidenceAnswer(
     Array.isArray(value.literature) &&
     value.literature.length === 0 &&
     isObject(context) &&
-    context.explicitPossibilityChoice === true &&
-    !context.photoAttachment &&
-    optionalPossibilityLiteratureRequest(request, context.intent);
+    requestsRoutedPossibilityReport({ context }) &&
+    optionalPossibilityLiteratureRequest(
+      request,
+      context.intent,
+      context.typedPossibilityReport === true,
+    );
   const hasLiterature = 'literature' in value && !emptyOptionalLiterature;
   const literature = hasLiterature
     ? renderLiteratureAnswer(value.literature, items)

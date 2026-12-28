@@ -38,6 +38,7 @@ function props(overrides: Partial<RecordsRouteProps> = {}): RecordsRouteProps {
     onOpenHealthLibrary: jest.fn(),
     onOpenManualHistory: jest.fn(),
     onOpenGeneratedReports: jest.fn(),
+    onOpenSavedResearch: jest.fn(),
     onOpenImportedMedicalDocuments: jest.fn(),
     documentImportService: {
       listDocuments: jest.fn().mockResolvedValue([]),
@@ -67,6 +68,7 @@ test('keeps existing Records destinations without the header capture action', as
     '가져온 건강 기록',
     '기억',
     '대화에서 생성한 자료',
+    '저장한 조사 결과',
     '가져온 의료 문서',
   ];
   expect(
@@ -90,6 +92,7 @@ test('keeps existing Records destinations without the header capture action', as
     'records-open-health-library',
     'records-open-memory',
     'records-open-generated-reports',
+    'records-open-saved-research',
     'records-open-imported-medical-documents',
   ]) {
     await fireEvent.press(screen.getByTestId(id));

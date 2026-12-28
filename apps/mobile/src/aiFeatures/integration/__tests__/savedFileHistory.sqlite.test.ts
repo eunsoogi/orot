@@ -16,7 +16,7 @@ import { syntheticFiles } from '../testSupport/selectedFileTurnFixture';
 import {
   fileReply,
   fileTurnModels,
-  readAgain,
+  readOtherRecords,
   tooLong,
   type FileTurnModel,
 } from '../testSupport/selectedFileTurnModels';
@@ -200,7 +200,7 @@ test.each(
 test('withdrawing consent between two requests saves nothing', () =>
   withMigratedDatabase(async ({ database }) => {
     const app: Launch = await launch('cloud without documents', database, {
-      reply: index => (index === 0 ? readAgain : fileReply()),
+      reply: index => (index === 0 ? readOtherRecords : fileReply()),
       onRequest: () => app.setPermissions([]),
     });
     app.setPermissions([selectedFilePermissions.extracted_text]);

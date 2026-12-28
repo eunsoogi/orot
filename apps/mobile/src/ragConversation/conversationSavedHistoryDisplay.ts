@@ -154,6 +154,7 @@ export function savedHistoryTranscript(
         ...(row.kind === 'answer' && row.answerCreatedAt
           ? { answerCreatedAt: row.answerCreatedAt }
           : {}),
+        ...(incomplete ? { incomplete: true as const } : {}),
         content: row.kind === 'answer' ? storedAnswerDisplayText(row) : '',
         ...(row.kind === 'answer' && row.historyUnavailable
           ? { historyUnavailable: true as const }

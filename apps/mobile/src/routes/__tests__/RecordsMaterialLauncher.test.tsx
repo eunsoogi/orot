@@ -31,6 +31,7 @@ function actions() {
     onOpenHealthLibrary: jest.fn(),
     onOpenManualHistory: jest.fn(),
     onOpenGeneratedReports: jest.fn(),
+    onOpenSavedResearch: jest.fn(),
     onOpenImportedMedicalDocuments: jest.fn(),
     onImportMedicalDocument: jest.fn(),
     onImportMedicalPhoto: jest.fn(),
@@ -41,7 +42,8 @@ function actions() {
 
 const rows = [
   ['일정', '저장된 녹음', '가져온 건강 기록'],
-  ['기억', '대화에서 생성한 자료', '가져온 의료 문서'],
+  ['기억', '대화에서 생성한 자료', '저장한 조사 결과'],
+  ['가져온 의료 문서'],
 ];
 const iconNames = [
   'calendar',
@@ -49,10 +51,11 @@ const iconNames = [
   'folder.badge.plus',
   'bookmark',
   'doc.on.doc',
+  'magnifyingglass',
   'doc.text',
 ];
 
-test('displays the six destinations as three aligned columns in a single launcher', async () => {
+test('displays the seven destinations as three aligned columns in a single launcher', async () => {
   const handlers = actions();
   await render(<RecordsRouteEntries {...handlers} />);
 
@@ -73,7 +76,7 @@ test('displays the six destinations as three aligned columns in a single launche
     expect(style.width).toBeGreaterThanOrEqual(44);
     return style.backgroundColor;
   });
-  expect(new Set(backgroundColors).size).toBe(6);
+  expect(new Set(backgroundColors).size).toBe(7);
   for (const [index, name] of iconNames.entries()) {
     expect(within(icons[index]!).getByTestId(name)).toBeTruthy();
   }
@@ -84,6 +87,7 @@ test('displays the six destinations as three aligned columns in a single launche
     handlers.onOpenHealthLibrary,
     handlers.onOpenManualHistory,
     handlers.onOpenGeneratedReports,
+    handlers.onOpenSavedResearch,
     handlers.onOpenImportedMedicalDocuments,
   ];
   for (const [index, name] of rows.flat().entries()) {

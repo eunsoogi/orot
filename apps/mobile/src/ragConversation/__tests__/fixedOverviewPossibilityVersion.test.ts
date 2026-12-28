@@ -6,16 +6,29 @@ import {
 
 type Route = NonNullable<Parameters<typeof freshRoutedPossibilityVersion>[1]>;
 
-test('only a fresh, exact app-owned local Overview request receives the V108 route', () => {
+test('only a fresh, exact app-owned Overview request whose model declares retireToolCallback receives V108', () => {
   const fixed = {
     fixedOverviewPossibility: true,
     entryIntent: 'possibilities',
     explicitPossibilityChoice: true,
     question: conversationIntentRequests.possibilities,
     previousMessages: [],
-    workflow: { execution: { remoteProcessing: false } },
+    workflow: {
+      provider: { retireToolCallback: async () => 'drained' },
+      execution: { remoteProcessing: false },
+    },
   } as unknown as Route;
+  const remoteWithRetire = {
+    ...fixed,
+    workflow: {
+      ...fixed.workflow,
+      execution: { ...fixed.workflow.execution, remoteProcessing: true },
+    },
+  };
   expect(freshRoutedPossibilityVersion('82', fixed)).toBe(
+    routedRecoveredCitationOverviewVersion,
+  );
+  expect(freshRoutedPossibilityVersion('82', remoteWithRetire)).toBe(
     routedRecoveredCitationOverviewVersion,
   );
 
@@ -25,13 +38,13 @@ test('only a fresh, exact app-owned local Overview request receives the V108 rou
     authoredCurrentRequest: true,
     typedPossibilityReport: true,
   };
-  const remote = {
+  const withoutRetire = {
     ...fixed,
     workflow: {
       ...fixed.workflow,
-      execution: { ...fixed.workflow.execution, remoteProcessing: true },
+      provider: {},
     },
-  };
+  } as unknown as Route;
   const publicEvidence = {
     ...fixed,
     publicEvidence: { items: [], coverage: [], conflicts: [] },
@@ -45,7 +58,7 @@ test('only a fresh, exact app-owned local Overview request receives the V108 rou
     undefined,
     nonFixed,
     typed,
-    remote,
+    withoutRetire,
     publicEvidence,
     followUp,
     otherQuestion,

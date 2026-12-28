@@ -48,6 +48,9 @@ export function joinedHistoryTranscript(
         markMessage(markId, {
           kind: 'session-start',
           ...(entry.begins === 'session' ? { words: true } : {}),
+          ...(entry.kind !== 'unreadable'
+            ? { sessionId: entry.conversation.id }
+            : {}),
         }),
       );
     if (entry.kind === 'unreadable') {

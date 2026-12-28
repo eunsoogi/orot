@@ -1,18 +1,19 @@
-import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
+import {
+  conversationToolDescriptions,
+  conversationToolIds,
+} from '../../conversationTools/conversationToolDeclarations';
 import { publicWebQuerySchema } from '../../agent/execution/publicWebQuery';
 
 /** The same topic-only tools are declared to text Conversation and Live. */
 export const publicSearchToolDefinitions = [
   {
     id: conversationToolIds.web,
-    description:
-      'Search the general public web beyond Europe PMC using app-owned public topics. Output is a cited model explanation, not original source passages.',
+    description: conversationToolDescriptions[conversationToolIds.web],
     inputSchema: publicWebQuerySchema,
   },
   {
     id: conversationToolIds.literature,
-    description:
-      'Search original Europe PMC publications using app-owned public topics.',
+    description: conversationToolDescriptions[conversationToolIds.literature],
     inputSchema: publicWebQuerySchema,
   },
 ] as const;

@@ -50,6 +50,7 @@ test('artifact search keeps redacted detail tokens available to the source tool'
     searchEvidence: async () => {
       throw new Error('unused');
     },
+    toolCalling: true,
     initialEvidenceCount: 0,
     maxEvidenceItems: 8,
     generatedTools: [
@@ -121,6 +122,7 @@ test.each([false, true])(
       searchEvidence: async () => {
         throw new Error('unused');
       },
+      toolCalling: true,
       initialEvidenceCount: 0,
       maxEvidenceItems: 8,
       generatedTools: [

@@ -56,14 +56,6 @@ export function SettingsAiToolsRoute({
               {t('settings.aiTools')}
             </PageHeading>
             <Text style={styles.intro}>{t('settings.aiTools.intro')}</Text>
-            {catalog.livePending > 0 ? (
-              // The count comes from the rows being prepared for voice calls.
-              <Text style={styles.intro} testID="settings-ai-tools-live-gap">
-                {t('settings.aiTools.livePending', {
-                  count: catalog.livePending,
-                })}
-              </Text>
-            ) : null}
             {catalog.groups.map(({ group, tools }) => (
               <SettingsSubsection
                 key={group}

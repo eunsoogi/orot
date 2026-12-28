@@ -64,6 +64,21 @@ final class ProtectedEncounterTranscriptPageTests: XCTestCase {
         XCTAssertThrowsError(try page.requireExactPreparedBody(JSONSerialization.data(withJSONObject: body)))
         wire.exchange[1] = .functionCallOutput(callID: "another", output: "Synthetic")
         XCTAssertThrowsError(try makePage())
+        let declared = "local-reviewed-memory"
+        wire.exchange = [.functionCall(callID: "two", name: declared, argumentsJSON: "{}"),
+                         .functionCallOutput(callID: "two", output: #"{"status":"outside_consent"}"#)]
+        XCTAssertThrowsError(try makePage())
+        wire.tools.append(.init(name: declared, description: "Read", parametersJSON: #"{"type":"object"}"#))
+        XCTAssertNoThrow(try makePage())
+        // The final step keeps the exchange, lists no tool and cannot gain one.
+        wire.tools = []
+        let closing = try makePage()
+        let final = try ChatGPTResponsesRequestBuilder.build(closing.request, accessToken: "fixture")
+        XCTAssertNoThrow(try closing.requireExactPreparedBody(final.httpBody))
+        var added = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(final.httpBody)) as? [String: Any])
+        XCTAssertNil(added["tools"])
+        added["tools"] = body["tools"]
+        XCTAssertThrowsError(try closing.requireExactPreparedBody(JSONSerialization.data(withJSONObject: added)))
     }
 
     func testPreparedBodyRejectsChangedRoleBytesAndExtraProviderState() throws {
