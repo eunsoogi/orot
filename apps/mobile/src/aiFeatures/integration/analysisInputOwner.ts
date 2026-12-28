@@ -71,3 +71,25 @@ export function observedSelection(
   });
   return observed;
 }
+
+/** A resumed report runs through a new guarded provider, so its selection is a
+ * new object. Keep the original adapter selection that the paused report had. */
+export function resumedSelection(
+  paused: Ready,
+  provider: Ready['provider'],
+): Ready {
+  const original = analysisInputOwner(paused);
+  const resumed = observedSelection(paused, provider, undefined);
+  const guarded = analysisInputOwner(resumed);
+  const current = () => original.current() && guarded.current();
+  analysisOwners.set(resumed, {
+    selected: original.selected,
+    current,
+    confirm: async () => current() && (await original.confirm()) && current(),
+  });
+  return resumed;
+}
+
+/** Whether both selections stand for the same resolved adapter selection. */
+export const sameAnalysisInput = (a: Ready, b: Ready) =>
+  analysisInputOwner(a).selected === analysisInputOwner(b).selected;
