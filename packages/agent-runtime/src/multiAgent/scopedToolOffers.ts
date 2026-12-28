@@ -33,7 +33,25 @@ export function scopedToolOffers<TResult>(
     (ordered && !validLocalActions(actions, execution.allowedScope, confirmTerminalLocalAction))
       ? []
       : (actions ?? []);
-  return { reads, mutations };
+  // A declared result is no evidence, so it cannot answer a required lookup.
+  const declaredResults = requiredKind ? [] : (context.options.declaredResultTools ?? []);
+  return { reads, mutations, declaredResults };
+}
+
+/** The names of the listed tools that can run now, in list order. A tool that
+ * answers a declared result, or a read outside the scope, is not one of them. */
+export function usableToolNames<TResult>(
+  context: RuntimeContext<TResult>,
+  state: WorkflowState,
+): string[] {
+  const { reads, mutations } = scopedToolOffers(context, state, { messages: [] }, undefined);
+  const { allowedScope } = context.options.execution;
+  return [
+    ...reads.filter(
+      (tool) => canReserveToolModelCall(tool, state) && evidenceToolInScope(allowedScope, tool),
+    ),
+    ...mutations,
+  ].map(({ id }) => id);
 }
 
 /** Tool definitions describe capabilities only. No record is read until a model requests it. */
@@ -44,21 +62,34 @@ export function withNativeTools<TResult>(
   requireEvidence = false,
   closeReads = false,
 ): LanguageModelRequest {
+  const { provider, tools: evidence, actions, declaredResultTools } = context.options;
   if (
-    !context.options.provider.capabilities.toolCalling ||
-    (context.options.tools.length === 0 && !context.options.actions?.length)
+    !provider.capabilities.toolCalling ||
+    !(evidence.length || actions?.length || declaredResultTools?.length)
   )
     return request;
   const requiredKind = missingNativeEvidenceKind(context);
-  const { provider } = context.options;
-  const { reads, mutations } = scopedToolOffers(context, state, request, requiredKind);
-  const offeredTools = [
-    ...reads.filter((tool) => canReserveToolModelCall(tool, state)),
-    ...mutations,
-  ];
+  const { reads, mutations, declaredResults } = scopedToolOffers(
+    context,
+    state,
+    request,
+    requiredKind,
+  );
+  const usable = [...reads.filter((tool) => canReserveToolModelCall(tool, state)), ...mutations];
+  // A mandatory lookup never lists a tool that cannot return evidence.
+  const offeredTools = requireEvidence ? usable : [...usable, ...declaredResults];
+  const required =
+    usable.length > 0 &&
+    (requiredKind ||
+      requireEvidence ||
+      (!context.options.task.isEvidenceIndependentResult &&
+        context.options.task.initialNativeToolMode !== 'auto' &&
+        state.toolCalls === 0 &&
+        state.evidenceReferences.length === 0));
   const available =
     !closeReads &&
     !context.finalizeAfterUnchangedRead &&
+    !context.declaredResults?.settled() &&
     offeredTools.length > 0 &&
     state.toolCalls < executionLimit(state.budget, 'maxToolCalls') &&
     state.modelCalls < executionLimit(state.budget, 'maxModelCalls') &&
@@ -67,7 +98,7 @@ export function withNativeTools<TResult>(
   const tools = available
     ? offeredTools
     : request.conversationPrefix && provider.capabilities.toolChoiceNone
-      ? [...reads, ...mutations]
+      ? [...reads, ...mutations, ...declaredResults]
       : [];
   return {
     ...request,
@@ -76,7 +107,7 @@ export function withNativeTools<TResult>(
       context.nativeToolMessages,
       available,
       requiredKind,
-      new Set([...reads, ...mutations].map((tool) => tool.id)),
+      new Set([...reads, ...mutations, ...declaredResults].map((tool) => tool.id)),
       context.finalizeAfterUnchangedRead,
     ),
     ...(tools.length
@@ -84,24 +115,10 @@ export function withNativeTools<TResult>(
           // A factual reply without evidence retries with a mandatory tool; non-factual does not.
           ...(!available
             ? { toolChoice: 'none' as const }
-            : requiredKind ||
-                requireEvidence ||
-                (!context.options.task.isEvidenceIndependentResult &&
-                  context.options.task.initialNativeToolMode !== 'auto' &&
-                  state.toolCalls === 0 &&
-                  state.evidenceReferences.length === 0)
+            : required
               ? { toolChoice: 'required' as const }
               : {}),
-          tools: conversationToolDefinitionsForProvider(tools, provider.capabilities).map(
-            (definition) => {
-              const descriptions = context.options.task.nativeToolDescriptions;
-              const description =
-                descriptions && Object.hasOwn(descriptions, definition.name)
-                  ? descriptions[definition.name]
-                  : undefined;
-              return description ? { ...definition, description } : definition;
-            },
-          ),
+          tools: conversationToolDefinitionsForProvider(tools, provider.capabilities),
         }
       : {}),
   };

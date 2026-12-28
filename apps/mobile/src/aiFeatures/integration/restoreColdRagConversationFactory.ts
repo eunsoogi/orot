@@ -57,10 +57,8 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     data,
     signal,
   });
-  const scope = {
-    sessionId: d.manifest.sessionId,
-    operationRunId: d.manifest.operationRunId,
-  };
+  const { sessionId, operationRunId } = d.manifest;
+  const scope = { sessionId, operationRunId };
   const receipt = registry.toolReferences.restoreScope(
     saved.scope as unknown as ToolReferenceScopeSnapshot,
     scope,
@@ -100,8 +98,8 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     observer: input.observer,
     researchInputs: tracker,
     externalTools: external.tools,
-    artifactPaging: coldArtifactPaging(d, input.observer),
     selected,
+    artifactPaging: coldArtifactPaging(d, input.observer),
     ...coldToolPolicy(input, publicSearch),
     researchPaging:
       'researchPaging' in saved

@@ -31,7 +31,7 @@ enum AppleTranscriptPageProjection {
         guard let segments = try? rows.map({ try decoder.decode(Segment.self, from: $0) }),
               segments.allSatisfy({ $0.recordingSourceId.utf8.elementsEqual(source.utf8) })
         else { return false }
-        for result in results {
+        for result in results where !isDeclaredResult(result["result"]) {
             guard let batch = result["result"] as? [String: [String]], batch.count == 1,
                   let excerpts = batch["excerpts"], !excerpts.isEmpty,
                   excerpts.allSatisfy({ excerpt in
@@ -45,6 +45,28 @@ enum AppleTranscriptPageProjection {
         let ids = segments.map { quote($0.id) }.joined(separator: ",")
         let expected = head + transcript + "]}\n" + citations + "[" + ids + "]"
         return prompt.utf8.elementsEqual(expected.utf8)
+    }
+
+    private static let transcriptRead = "local-saved-recording-transcript"
+
+    /// A listed tool that ran nothing answers one closed code, never record content. The first
+    /// one of a page also names the tools that can act, which is the transcript read or none.
+    static func isDeclaredResult(_ value: Any?) -> Bool {
+        guard var fields = value as? [String: Any] else { return false }
+        if let usable = fields.removeValue(forKey: "usableTools") {
+            guard let names = usable as? [String], names.isEmpty || names == [transcriptRead] else { return false }
+        }
+        guard let result = fields as? [String: String] else { return false }
+        if result == ["status": "outside_consent"] {
+            return true
+        }
+        guard result.count == 2, result["status"] == "nothing_to_act_on", let reason = result["reason"] else { return false }
+        return (1 ... 64).contains(reason.utf8.count) && reason.utf8.allSatisfy { (97 ... 122).contains($0) || $0 == 95 }
+    }
+
+    /// Only the transcript read returns excerpts; every other listed tool answers its code.
+    static func admits(tool: String, result: Any?) -> Bool {
+        (tool == transcriptRead) != isDeclaredResult(result)
     }
 
     /// JSON.stringify supplies both field order and string escaping to the
@@ -92,7 +114,9 @@ struct AppleTranscriptPageTurn {
         let again = request["pageRepeat"] != nil
         guard let link = again ? (request["pageRepeat"] as? [String: Any]).flatMap(Self.link) : waiting,
               !again || waiting?.calls.isEmpty == true,
-              link.calls.isEmpty || (mode == "mixed" && link.calls[0]["name"] as? String == "local-saved-recording-transcript")
+              link.calls.isEmpty || (mode == "mixed" && AppleTranscriptPageProjection.admits(
+                  tool: link.calls[0]["name"] as? String ?? "", result: link.results.first?["result"],
+              ))
         else { return nil }
         var payload = request
         payload["pageRepeat"] = nil

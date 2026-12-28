@@ -1,3 +1,4 @@
+import { resolveStagedAnalysisCapabilities } from '@orot/model-runtime';
 import { conversationIntentRequests } from '../aiFeatures/integration/conversationIntent';
 import type { RagConversationRunOptions } from './service';
 import {
@@ -207,26 +208,25 @@ export function freshRoutedPossibilityVersion(
     !options.priorDialogueSummary &&
     options.question === conversationIntentRequests.possibilities;
   if (version !== '82' || !fixed) return live(freshByPlanner[version]);
-  const local =
-    options.workflow.execution.remoteProcessing === false &&
-    !options.workflow.initialSearch &&
-    !options.publicEvidence;
-  return local
+  const { workflow } = options;
+  return resolveStagedAnalysisCapabilities(
+    workflow.provider,
+    workflow.execution.budget?.contextWindowTokens,
+  ).retireToolCallback &&
+    !workflow.initialSearch &&
+    !options.publicEvidence
     ? routedRecoveredCitationOverviewVersion
     : live(freshByPlanner[version]);
 }
-export function hasDiscriminatedPossibilitySchema(
+export const hasDiscriminatedPossibilitySchema = (
   version: RoutedPossibilityTaskVersion,
-) {
-  return Object.hasOwn(plannerByFresh, version);
-}
-export function routedPossibilityPlanner(
+) => Object.hasOwn(plannerByFresh, version);
+export const routedPossibilityPlanner = (
   version: RoutedPossibilityTaskVersion,
-): PlannerVersion {
-  return hasDiscriminatedPossibilitySchema(version)
+): PlannerVersion =>
+  hasDiscriminatedPossibilitySchema(version)
     ? plannerByFresh[version as keyof typeof plannerByFresh]
     : (version as PlannerVersion);
-}
 export function usesStagedRoutedPossibility(version: string): boolean {
   const typed = routedPossibilityTaskVersion(version);
   const planner = typed && routedPossibilityPlanner(typed);

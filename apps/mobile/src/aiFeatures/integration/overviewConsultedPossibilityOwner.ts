@@ -1,5 +1,4 @@
-import { nativeContextTokenCounter } from '@orot/model-runtime';
-import { isOnDeviceAnalysisSelection } from '../../agent/execution/appDataModelAllowlist';
+import { resolveStagedAnalysisCapabilities } from '@orot/model-runtime';
 import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
 import type { RagConversationObserver } from '../../ragConversation/service';
 import { supportsLocalStagedAnalysisProvider } from '../../providers/localStagedAnalysisProvider';
@@ -125,26 +124,30 @@ export function consumeOverviewPossibilityShortcut(
   return receipt;
 }
 
-/** Only the exact measured native selection may use the owned local writer. */
+/** Any selection declaring measured 8K staged-analysis capabilities may use
+ * the owned writer, regardless of where the model runs. */
 export function isOverviewConsultedSelection(selected: Selected) {
   const { option, provider, modelId, selection } = selected;
   const owner = analysisInputOwner(selected);
+  const capabilities = resolveStagedAnalysisCapabilities(
+    provider,
+    option.contextWindowTokens,
+  );
+  const ownerCapabilities = resolveStagedAnalysisCapabilities(
+    owner.selected.provider,
+  );
   return (
-    isOnDeviceAnalysisSelection(owner.selected) &&
-    selected.remoteProcessing === false &&
     option.provider === provider &&
     option.availability.status === 'available' &&
-    option.privacyBoundary === 'on-device' &&
     selection.providerId === provider.id &&
     selection.modelId === modelId &&
     option.modelId === modelId &&
     option.nativeContextAdmission === true &&
     option.contextWindowTokens === 8192 &&
     supportsLocalStagedAnalysisProvider(provider, provider.id) &&
-    (provider.capabilities.contextWindowTokens ?? Infinity) >= 8192 &&
-    nativeContextTokenCounter(provider) ===
-      nativeContextTokenCounter(owner.selected.provider) &&
-    selected.onDeviceSelectionWitness !== undefined
+    capabilities.declaredWindowTokens === 8192 &&
+    capabilities.tokenCounter !== undefined &&
+    capabilities.tokenCounter === ownerCapabilities.tokenCounter
   );
 }
 

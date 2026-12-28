@@ -25,11 +25,10 @@ const recordingTool = conversationToolDeclarations.recordingTranscript.id;
 /** Saves that only the user's own words get. */
 const ownSaves = new Set<string>(
   declared
-    .filter(({ requires }) =>
-      requires.some(
-        fact =>
-          fact === 'user-authored-request' || fact === 'generated-save-request',
-      ),
+    .filter(
+      ({ kind, id }) =>
+        kind === 'action' &&
+        id !== conversationToolDeclarations.statedMemory.id,
     )
     .map(({ id }) => id),
 );

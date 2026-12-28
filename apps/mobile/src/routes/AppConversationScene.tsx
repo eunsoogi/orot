@@ -9,6 +9,7 @@ import type { AiFeatureRouteName } from '../aiFeatures/integration/aiFeatureNavi
 import { isFeatureScreenRoute } from '../aiFeatures/integration/aiFeatureNavigation';
 import type { AppNavigationRoute } from './appNavigationRoute';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
+import { ConversationDeletionHost } from '../ragConversation/ConversationDeletionHost';
 
 /** Keeps citations and inference consent shared across retained scenes in App's single stack. */
 export function useAppAiServices(dependencies?: AiFeatureServiceDependencies) {
@@ -64,14 +65,16 @@ export function AppConversationScene({
   }, [actions, isEntryCurrent, isRouteCurrent]);
   if (!defaultConversation && !isAppAiRoute(actions.route.name)) return null;
   return (
-    <AiFeatureFlow
-      {...props}
-      navigation={navigation}
-      canonicalConversationRoot={defaultConversation}
-      isEntryCurrent={isEntryCurrent}
-      isRouteCurrent={isRouteCurrent}
-      onOpenArticle={openEuropePmcArticle}
-      onOpenConversationModelSettings={openConversationModelSettings}
-    />
+    <ConversationDeletionHost>
+      <AiFeatureFlow
+        {...props}
+        navigation={navigation}
+        canonicalConversationRoot={defaultConversation}
+        isEntryCurrent={isEntryCurrent}
+        isRouteCurrent={isRouteCurrent}
+        onOpenArticle={openEuropePmcArticle}
+        onOpenConversationModelSettings={openConversationModelSettings}
+      />
+    </ConversationDeletionHost>
   );
 }

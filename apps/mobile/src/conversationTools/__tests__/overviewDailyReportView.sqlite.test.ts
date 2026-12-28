@@ -2,6 +2,7 @@ import {
   createDailyReportIdentity,
   type DailyReportSourceCoverage,
 } from '@orot/domain';
+import { toolCallingModel } from '../testSupport/toolCallingModel';
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
@@ -79,6 +80,7 @@ test('the current report tool returns the visible saved report within the existi
 
     const signal = new AbortController().signal;
     const tool = createConversationToolBundle({
+      selected: toolCallingModel,
       data: f.data,
       registry: f.registry,
       observer: { inputOrigin: 'composer' },

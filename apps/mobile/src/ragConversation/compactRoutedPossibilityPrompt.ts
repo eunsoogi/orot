@@ -1,5 +1,3 @@
-import { overviewConsultedHealthDescription } from './overviewConsultedHealthRead';
-import { usesOverviewConsultedResult } from './routedPossibilityExperimentOwners';
 import {
   compactRoutedHealthEvidence,
   shareCanonicalHealthRows,
@@ -29,8 +27,6 @@ import {
   compactRoutedPossibilityPrompt,
   narrowFinalResult,
   narrowDocumentPolicy,
-  compactRoutedPossibilityToolDescriptions,
-  compactNativeCatalogDescriptions,
 } from './routedPossibilityPromptText';
 import {
   compactPossibilityAnswerTemplate,
@@ -142,14 +138,6 @@ export function withRoutedPossibilityAnalysisTask<T>(
       : {}),
     analysisClinicalVersion: task.taskVersion,
     systemPrompt: compactRoutedPossibilityPrompt,
-    nativeToolDescriptions: staged
-      ? usesOverviewConsultedResult(version)
-        ? {
-            ...compactNativeCatalogDescriptions,
-            ...overviewConsultedHealthDescription,
-          }
-        : compactNativeCatalogDescriptions
-      : compactRoutedPossibilityToolDescriptions,
     createMessages(request: TaskResponderInput, phase?: 'native_scout') {
       const narrowClosed =
         (narrow &&

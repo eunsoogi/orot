@@ -148,15 +148,28 @@ test('keeps the estimate where native counts are unavailable', async () => {
   }
 });
 
-test('uses a routed estimate rather than a native meter for remote continuations', async () => {
+test('uses a routed estimate when measured admission is undeclared, and uses the meter when declared regardless of location', async () => {
   const counter = nativeCounter();
   const selected = provider(counter);
   const payload = request('가'.repeat(4_000));
-  const remote = execution(32_000, true);
+  const remoteUnmeasured = {
+    ...execution(32_000, true),
+    budget: { ...execution(32_000, true).budget, nativeContextAdmission: undefined },
+  };
   expect(analysis.fitsAnalysisContext(payload)).toBe(false);
-  await expect(fitsSelectedAnalysisContext(selected, remote, payload, 32_000)).resolves.toBe(true);
-  await expect(fitsSelectedAnalysisContext(selected, remote, payload, 5_500)).resolves.toBe(false);
+  await expect(
+    fitsSelectedAnalysisContext(selected, remoteUnmeasured, payload, 32_000),
+  ).resolves.toBe(true);
+  await expect(
+    fitsSelectedAnalysisContext(selected, remoteUnmeasured, payload, 5_500),
+  ).resolves.toBe(false);
   expect(counter.countPieces).not.toHaveBeenCalled();
+
+  const remoteMeasured = execution(8192, true);
+  await expect(
+    fitsSelectedAnalysisContext(selected, remoteMeasured, request(nativeFixtures[4].text), 8192),
+  ).resolves.toBe(true);
+  expect(counter.countPieces).toHaveBeenCalledTimes(1);
 });
 
 /** One token per piece: instructions, tools and every prompt cost 1. */
