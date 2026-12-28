@@ -1,4 +1,8 @@
-import type { TaskResponderInput } from '@orot/agent-runtime';
+import type {
+  EvidenceCoverage,
+  EvidenceReference,
+  TaskResponderInput,
+} from '@orot/agent-runtime';
 import { containsDefinitiveClinicalClaim } from '../diseaseHypotheses/clinicalClaimGuard';
 import {
   parsePossibilityConversationReport,
@@ -92,4 +96,24 @@ export function unsupportedClinicalClaimReason(
     );
   });
   if (unsupported) return 'owned_writer_certainty_language';
+}
+
+/** Re-validate a resumed report whose in-memory validator seal was lost across
+ * checkpoint serialization: require both valid report structure and clinical safety. */
+export function isValidResumedPossibilityReport(
+  answer: string,
+  question: string,
+  citations: readonly EvidenceReference[],
+  coverage: readonly EvidenceCoverage[],
+): boolean {
+  if (!parsePossibilityConversationReport(answer)) return false;
+  return !hasUnsupportedPossibilityClinicalClaim(answer, {
+    request: question,
+    context: undefined,
+    evidence: {
+      items: citations.map(ref => ({ ...ref, content: '' })),
+      coverage,
+      conflicts: [],
+    },
+  });
 }

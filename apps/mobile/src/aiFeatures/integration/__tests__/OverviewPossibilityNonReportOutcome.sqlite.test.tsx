@@ -122,16 +122,22 @@ test('a positive Analyze tap does not accept a plain answer as a report, and del
     expect(await widget().findByText(empty)).toBeVisible();
     expect(
       await screen.findByText(
-        getRagConversationFailureCopy('validation_failed'),
+        '질병 가능성 보고서는 만들어지지 않았어요. 답변은 대화에 남겼어요.',
       ),
     ).toBeVisible();
-    expect(screen.queryByText(syntheticPlain, { exact: false })).toBeNull();
-    expect(await feature.storage().listCompletionIdentities()).toHaveLength(0);
+    const [firstReply] = await feature.storage().listCompletionIdentities();
+    expect(firstReply).toBeDefined();
+    expect(await feature.storage().read(firstReply!.messageId)).toMatchObject({
+      answer: expect.stringContaining(syntheticPlain),
+      possibilityConversationOnly: true,
+    });
 
     replaceFinal = false;
     await press();
     expect(await widget().findByText(answer.observations)).toBeVisible();
-    const [completion] = await feature.storage().listCompletionIdentities();
+    const completions = await feature.storage().listCompletionIdentities();
+    expect(completions).toHaveLength(2);
+    const completion = completions[1];
     expect(completion).toBeDefined();
     expect(await feature.storage().read(completion!.messageId)).toMatchObject({
       entryIntent: 'possibilities',
@@ -162,16 +168,20 @@ test('a positive Analyze tap does not accept a plain answer as a report, and del
       );
     }
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
-    expect(attempts[2]).toContain('verified-prior-count:1');
+    expect(attempts[2]).toContain('verified-prior-count:2');
     expect(wires[2]).toEqual(
       expect.arrayContaining(['scout', 'read', 'final']),
     );
     expect(wires[2]?.some(stage => stage.endsWith(':prior-body'))).toBe(false);
     expect(await widget().findByText(answer.observations)).toBeVisible();
-    expect(await feature.storage().listCompletionIdentities()).toEqual([
-      completion,
-    ]);
-    expect(screen.queryByText(syntheticPlain, { exact: false })).toBeNull();
+    const afterThird = await feature.storage().listCompletionIdentities();
+    expect(afterThird).toHaveLength(3);
+    expect(
+      await feature.storage().read(afterThird[2]!.messageId),
+    ).toMatchObject({
+      answer: expect.stringContaining(syntheticPlain),
+      possibilityConversationOnly: true,
+    });
     expect(model.finals()).toBe(3);
   } finally {
     await feature.close();

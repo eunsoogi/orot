@@ -18,7 +18,6 @@ export function canFinishAfterConsultedRead<T>(
   if (
     !prove ||
     signal.aborted ||
-    options.execution.remoteProcessing ||
     options.initialSearch ||
     options.actions?.length ||
     state.phase !== 'revised_response' ||

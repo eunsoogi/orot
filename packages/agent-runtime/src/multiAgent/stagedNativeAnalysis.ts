@@ -10,7 +10,7 @@ import { hasSettledRepeatedLocalRead } from './stagedRepeatedLocalRead';
 import { drainStagedToolCallback, rememberStagedToolCallback } from './stagedToolCallbackDrain';
 import { closedNativeScoutFormat } from './closedNativeScout';
 import { bindModelToolOfferMessage } from './modelToolOffers';
-import type { LanguageModelRequest } from '@orot/model-runtime';
+import { resolveStagedAnalysisCapabilities, type LanguageModelRequest } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import { executionLimit } from './executionLimits';
 import { stagedAnalysisModelDispatch } from './stagedAnalysisModelDispatch';
@@ -51,10 +51,10 @@ export async function runStagedNativeAnalysis<TResult>(
         !auditedLocal.supportsAuditedLocalCompletion(context) ||
         (state.toolCalls === 0 && !auditedLocal.hasAuditedLocalEvidence(context, input)))) ||
     state.budget.contextProfile !== 'analysis_8k' ||
-    !options.provider.capabilities.toolCalling ||
+    !resolveStagedAnalysisCapabilities(options.provider, state.budget.contextWindowTokens)
+      .toolCalling ||
     !input.research ||
     options.actions?.length ||
-    (options.task.stagedConsultedResult && options.execution.remoteProcessing) ||
     options.journalVerifiedModelDecisions ||
     context.pendingNativeToolCallId
   )

@@ -20,7 +20,6 @@ export async function recoverInitialNativeRead<TResult>(
   const { options, signal } = context;
   if (
     !options.task.recoverInitialNativeReadError ||
-    options.execution.remoteProcessing ||
     options.actions?.length ||
     options.journalVerifiedModelDecisions ||
     signal.aborted ||
