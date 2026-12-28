@@ -34,8 +34,10 @@ const citations = ({ research }: Catalogs) => [
 /** Saved results have marks of their own, and a mark on a memory also follows
  * an edit, so savedResultLine and its checks decide about those. The two ranges
  * let SQLite step over the links between answers, which are by far the most. */
-const ofRecord =
-  "(e.record_kind < 'generated_' OR e.record_kind > 'generated_~') AND e.record_kind <> 'reviewed_memory'";
+const recordRanges = [
+  "e.record_kind < 'generated_'",
+  "e.record_kind > 'generated_~'",
+];
 const marked = `CASE
       WHEN cited.record_kind IN ('', 'identity', 'source_identity') THEN ${everyRecordMarkedDeleted('cited.record_id')}
       ELSE ${recordMarkedDeleted('cited.record_id', 'cited.record_kind')} END`;
@@ -46,8 +48,11 @@ const marked = `CASE
  * aggregate SQLite prepares the long check of the mark once and not per table. */
 export const citesMarkedRecord = (catalogs: Catalogs) =>
   `coalesce((SELECT max(${marked}) FROM (${citations(catalogs)
-    .map(
-      from => `SELECT e.record_kind, e.record_id FROM ${from} AND ${ofRecord}`,
+    .flatMap(from =>
+      recordRanges.map(
+        range =>
+          `SELECT e.record_kind, e.record_id FROM ${from} AND ${range} AND e.record_kind <> 'reviewed_memory'`,
+      ),
     )
     .join(' UNION ALL ')}) cited), 0)`;
 
