@@ -1,3 +1,4 @@
+import { readsLocallyAtMost } from './declaredResultTools';
 import { executionLimit } from './executionLimits';
 import { withNativeTools } from './nativeTools';
 import { canStreamOrderedResult, type LanguageModelRequest } from '@orot/model-runtime';
@@ -20,16 +21,7 @@ export function compactRequiredEvidenceLookup<TResult>(
     offered.toolChoice !== 'required' ||
     !offered.tools?.length ||
     context.options.actions?.length ||
-    offered.tools.some(
-      (definition) =>
-        !context.options.tools.some(
-          (tool) =>
-            tool.id === definition.name &&
-            tool.execution === 'local_read_only' &&
-            !tool.prepareAuthorizedSearch &&
-            !tool.additionalModelCalls,
-        ),
-    ) ||
+    offered.tools.some(({ name }) => !readsLocallyAtMost(context.options, name)) ||
     state.toolCalls !== 0 ||
     state.evidenceReferences.length ||
     context.nativeToolMessages?.length ||

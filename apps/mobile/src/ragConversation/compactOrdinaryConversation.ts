@@ -13,7 +13,7 @@ import { isObject, priorMessages } from './taskHistory';
 import { ragConversationTask, type GroundedRagAnswer } from './task';
 import {
   freshConversationTask,
-  freshPossibilityMeasuredEvidenceTask,
+  freshPossibilityCompletionTask,
 } from './freshConversationTask';
 import type { RagConversationRunOptions } from './service';
 
@@ -221,7 +221,7 @@ export function conversationTaskForRequest(options: RagConversationRunOptions) {
       (options.authoredCurrentRequest === true &&
         options.typedPossibilityReport === true))
   )
-    return freshPossibilityMeasuredEvidenceTask;
+    return freshPossibilityCompletionTask;
   if (
     (options.entryIntent !== undefined &&
       options.entryIntent !== 'conversation') ||

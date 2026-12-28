@@ -60,7 +60,6 @@ export function stagedFinalEvidenceProjection<T>(
     !hasPreparedInitialStagedLocalRead(context) ||
     state.toolCalls !== 0 ||
     context.signal.aborted ||
-    context.options.execution.remoteProcessing ||
     context.nativeToolMessages?.length ||
     input.research?.canRequestEvidence !== false ||
     input.research.candidateTools.length ||

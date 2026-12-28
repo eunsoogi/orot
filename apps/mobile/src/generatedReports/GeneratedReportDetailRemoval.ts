@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { catalogRowOwner, isCatalogDeletionSelection } from './catalogRowOwner';
+import { useQuestionCopyPrompt } from '../nextVisitQuestions/QuestionCopyPrompt';
 import { catalogRemovalAction } from './GeneratedReportCatalogRemoval';
 import { canRemoveCatalogRow } from './otherCatalogExclusions';
 import { openGeneratedReportReader } from './readers';
@@ -29,6 +30,7 @@ export function useGeneratedReportDetailRemoval(input: {
     routeCurrent,
     onDeleted,
   } = input;
+  const { ask, sheet } = useQuestionCopyPrompt();
   const pending = useRef<AbortController | null>(null);
   const latest = useRef(input);
   latest.current = input;
@@ -75,6 +77,7 @@ export function useGeneratedReportDetailRemoval(input: {
       onDeleted?.().catch(() => false);
     },
     sameRoute,
+    ask,
   );
   const label = copy.catalogRemove;
   useNavigationRouteActions(
@@ -94,4 +97,5 @@ export function useGeneratedReportDetailRemoval(input: {
       : [],
     visible,
   );
+  return sheet;
 }

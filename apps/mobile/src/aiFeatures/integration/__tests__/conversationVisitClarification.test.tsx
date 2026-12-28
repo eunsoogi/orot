@@ -21,6 +21,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createAiFeatureServices } from '../featureServices';
 import { loadVisitQuestionAppointment } from '../visitQuestionAppointment';
 import { loadVisitQuestionsContext } from '../visitQuestionsContextLoader';
+import { onDeviceReportRoute } from '../testSupport/onDeviceReportRoute';
 
 // Measure actual cards with the production Reduced Motion path. A host
 // renderer cannot settle the native-driven bubble entrance.
@@ -121,9 +122,13 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
     });
     // Feed a second synthetic structured Visit result only after the user's goal.
     const outputs = [lookup, JSON.stringify(final), JSON.stringify(final)];
-    const { provider, requests } = makeProvider(outputs, (_request, call) => {
-      if (mode === 'stale' && call === 1) sourceIsCurrent = false;
-    });
+    const { provider: synthetic, requests } = makeProvider(
+      outputs,
+      (_request, call) => {
+        if (mode === 'stale' && call === 1) sourceIsCurrent = false;
+      },
+    );
+    const provider = onDeviceReportRoute(synthetic);
     const { selection, option } = selectedOption(provider, 'on-device');
     const consent = {
       authorize: jest.fn(),

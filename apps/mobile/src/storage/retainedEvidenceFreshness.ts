@@ -58,6 +58,7 @@ async function assertGeneratedSummaryCurrent(
         tx,
         source.id,
         manualHistory,
+        true,
       );
       if (!daily || daily.fingerprint !== source.revision)
         throw new RetainedSourceInvalidError(

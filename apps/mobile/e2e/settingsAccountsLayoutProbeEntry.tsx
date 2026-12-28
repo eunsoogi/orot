@@ -7,6 +7,7 @@ import { PageHeading } from '../src/layout/PageHeading';
 import { appSpacing } from '../src/layout/appSpacing';
 import { settingsPageStyles } from '../src/layout/settingsPagePresentation';
 import { appContentLayoutOwner } from '../src/navigation/appContentLayoutPolicy';
+import { useNavigationLeaveStateRegistration } from '../src/navigation';
 import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter';
 import { NavigationRouteScrollView } from '../src/navigation/NavigationRouteScrollView';
 import { createNavigationController } from '../src/navigation/navigationController';
@@ -114,6 +115,41 @@ function SettingsAccountsLayoutProbe() {
   );
 }
 
+/** Production account page with a synthetic store. Like the production route it must
+ * register its leave state; Back stays blocked on a route without one. */
+function AnthropicAccountFixture({
+  actions,
+}: {
+  readonly actions: NavigationRouteActions<AppNavigationRoute>;
+}) {
+  useNavigationLeaveStateRegistration({
+    canLeave: true,
+    hasUnsavedChanges: false,
+    isRecording: false,
+    hasOngoingOperation: false,
+    revision: 0,
+    inputRevision: 0,
+  });
+  return (
+    <NavigationRouteScrollView testID="settings-api-account-screen">
+      <AdaptiveColumns
+        testID="settings-api-account-screen-panels"
+        primary={
+          <View style={styles.page}>
+            <PageHeading>{anthropicDescriptor.displayName}</PageHeading>
+            <RegistryApiKeyAccountCard
+              store={syntheticAnthropicStore}
+              active={actions.ownership?.isRouteActive?.() ?? true}
+              ownership={actions.ownership}
+              hideHeading
+            />
+          </View>
+        }
+      />
+    </NavigationRouteScrollView>
+  );
+}
+
 function renderRoute(actions: NavigationRouteActions<AppNavigationRoute>) {
   if (actions.route.name === 'settings-accounts') {
     return (
@@ -141,24 +177,7 @@ function renderRoute(actions: NavigationRouteActions<AppNavigationRoute>) {
     );
   }
   if (actions.route.name === 'settings-account-anthropic-api') {
-    return (
-      <NavigationRouteScrollView testID="settings-api-account-screen">
-        <AdaptiveColumns
-          testID="settings-api-account-screen-panels"
-          primary={
-            <View style={styles.page}>
-              <PageHeading>{anthropicDescriptor.displayName}</PageHeading>
-              <RegistryApiKeyAccountCard
-                store={syntheticAnthropicStore}
-                active={actions.ownership?.isRouteActive?.() ?? true}
-                ownership={actions.ownership}
-                hideHeading
-              />
-            </View>
-          }
-        />
-      </NavigationRouteScrollView>
-    );
+    return <AnthropicAccountFixture actions={actions} />;
   }
   if (actions.route.name !== 'root') return null;
 

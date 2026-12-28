@@ -133,39 +133,41 @@ async function run(mode: Mode) {
   return { result, wires, prepared, current };
 }
 
-test('reselects after a native first-read error and saves no uncited question', async () => {
-  const { result, wires, prepared, current } = await run('recovered');
-  expect(wires).toHaveLength(4);
-  expect(wires[0]).toMatchObject({ toolChoice: 'required' });
-  expect(wires[0]?.tools?.length).toBeGreaterThan(1);
-  expect(wires[1]?.tools ?? []).toEqual([]);
-  expect(JSON.stringify(wires[1]?.messages)).toContain(hint);
-  expect(JSON.stringify(wires[1]?.messages)).not.toContain('do not echo');
-  expect(wires[2]).toMatchObject({
-    toolChoice: 'required',
-    tools: [wires[0]?.tools?.find(tool => tool.name === localRead)],
-  });
-  expect(wires[3]?.responseFormat).toBeDefined();
-  expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
-  expect(prepared.searchEvidence).toHaveBeenCalledWith(
-    '합성 검사 결과',
-    expect.any(Number),
-    'personal_record',
-    expect.any(AbortSignal),
-    undefined,
-  );
-  expect(prepared.revalidateEvidence).toHaveBeenCalled();
-  expect(result).toMatchObject({
-    status: 'ready',
-    questions: [{ citations: [current.supplementalEvidence] }],
-  });
-});
+test.each(['recovered', 'remote'] as const)(
+  'reselects after a first-read error and saves no uncited question (%s)',
+  async mode => {
+    const { result, wires, prepared, current } = await run(mode);
+    expect(wires).toHaveLength(4);
+    expect(wires[0]).toMatchObject({ toolChoice: 'required' });
+    expect(wires[0]?.tools?.length).toBeGreaterThan(1);
+    expect(wires[1]?.tools ?? []).toEqual([]);
+    expect(JSON.stringify(wires[1]?.messages)).toContain(hint);
+    expect(JSON.stringify(wires[1]?.messages)).not.toContain('do not echo');
+    expect(wires[2]).toMatchObject({
+      toolChoice: 'required',
+      tools: [wires[0]?.tools?.find(tool => tool.name === localRead)],
+    });
+    expect(wires[3]?.responseFormat).toBeDefined();
+    expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
+    expect(prepared.searchEvidence).toHaveBeenCalledWith(
+      '합성 검사 결과',
+      expect.any(Number),
+      'personal_record',
+      expect.any(AbortSignal),
+      undefined,
+    );
+    expect(prepared.revalidateEvidence).toHaveBeenCalled();
+    expect(result).toMatchObject({
+      status: 'ready',
+      questions: [{ citations: [current.supplementalEvidence] }],
+    });
+  },
+);
 
 test.each([
   ['recovery-error', 3, 0, 'unavailable'],
   ['unoffered', 2, 0, 'rejected_output'],
   ['provider-unavailable', 1, 0, 'unavailable'],
-  ['remote', 1, 0, 'unavailable'],
   ['cancelled', 1, 0, 'cancelled'],
   ['after-read', 2, 1, 'unavailable'],
 ] as const)('fails closed for %s', async (mode, calls, reads, status) => {

@@ -166,9 +166,10 @@ export async function readLatestOwnedPossibility(
     if (!first.located && !last.located) return null;
     if (!last.value || !first.value || first.value.raw !== last.value.raw)
       throw new Error('The exact stored report could not be confirmed.');
-    const report = last.value.result
-      ? projectTypedPossibilityReport(last.value.result)
-      : parsePossibilityConversationReport(last.value.original.answer);
+    const report =
+      last.value.result?.sections.length === 5
+        ? projectTypedPossibilityReport(last.value.result)
+        : parsePossibilityConversationReport(last.value.original.answer);
     if (!report && !display)
       // At a Glance shows an older answer as saved text
       throw new Error('The stored answer has no supported report structure.');

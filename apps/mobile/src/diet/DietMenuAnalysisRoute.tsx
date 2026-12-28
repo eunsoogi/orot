@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
+import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
-import { completeDietMenuAnalysis } from './dietMenuAnalysisCompletion';
+import {
+  completeDietMenuAnalysis,
+  dietMenuAnalysisCompletionNotice,
+  mealsSavedSummary,
+} from './dietMenuAnalysisCompletion';
 import { useDietMenuAnalysis } from './dietMenuAnalysisPorts';
-import { DietMenuAnalysisProgress } from './DietMenuAnalysisProgress';
+import {
+  DietMenuAnalysisProgress,
+  type DietMenuAnalysisCompletionNotice,
+} from './DietMenuAnalysisProgress';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
 import type { MealMenuRecognitionRun } from './mealMenuRecognition';
@@ -32,44 +40,133 @@ export function DietMenuAnalysisRoute({
   // The screen keeps its own copy; the session entry is cleared when the screen ends.
   const [request] = useState(state.analysis);
   const [finished, setFinished] = useState(0);
+  const [completion, setCompletion] =
+    useState<DietMenuAnalysisCompletionNotice | null>(null);
   const { photoCount, reached, split, photoTotal, onPhotos, stopped } =
     useDietMenuAnalysisPhotos(repository, request, finished);
   const mounted = useRef(false);
   const controller = useRef<AbortController | null>(null);
+  const lifecycle = useRef<AbortController | null>(null);
   const access = useDietMenuAnalysisAccess();
   const started = useRef(false);
   const ended = useRef(false);
   const leaving = useRef(false);
-  // Navigation can refuse to go back; the screen then stays and `건너뛰기` tries again.
+  const left = useRef(false);
+  const homeNoticeDelivered = useRef(false);
+  // Navigation can refuse to go back; automatic leave then stops while manual exit retries.
   const refused = useRef(false);
+  // True once the person may exit directly from the settled screen (natural completion,
+  // alert presentation error, navigation refusal, or a superseded mounted screen).
+  const recoverable = useRef(false);
   const backRef = useRef(actions.onBack);
   backRef.current = actions.onBack;
 
-  const goBack = useCallback(async () => {
-    leaving.current = true;
-    const left = await backRef.current().catch(() => false);
-    refused.current = !left;
-    leaving.current = left;
-    return left;
-  }, []);
+  // Meals are already saved before this screen opens, so `<`, swipe-back and automatic
+  // return are always permitted under NavigationRouteAdapter.
+  useNavigationLeaveStateRegistration({
+    canLeave: true,
+    hasUnsavedChanges: false,
+    isRecording: false,
+    hasOngoingOperation: false,
+    revision: 0,
+    inputRevision: 0,
+  });
+
+  const deliverHomeNotice = useCallback(() => {
+    if (
+      !request ||
+      request.next !== 'saved' ||
+      !request.homeNotice ||
+      homeNoticeDelivered.current
+    )
+      return;
+    homeNoticeDelivered.current = true;
+    session.update({ homeNotice: request.homeNotice });
+  }, [request, session]);
+
+  const goBack = useCallback(
+    async ({
+      recordHomeNotice = false,
+    }: { readonly recordHomeNotice?: boolean } = {}) => {
+      if (leaving.current || left.current) return false;
+      leaving.current = true;
+      const didLeave = await backRef.current().catch(() => false);
+      leaving.current = false;
+      if (didLeave) {
+        left.current = true;
+        refused.current = false;
+        if (recordHomeNotice) deliverHomeNotice();
+        return true;
+      }
+      refused.current = true;
+      recoverable.current = true;
+      return false;
+    },
+    [deliverHomeNotice],
+  );
 
   const finish = useCallback(
-    (run: MealMenuRecognitionRun | null) => {
+    (
+      run: MealMenuRecognitionRun | null,
+      options?: { readonly bySkip?: boolean },
+    ) => {
       if (!request || ended.current) return;
       ended.current = true;
+      const summary =
+        request.next === 'saved'
+          ? mealsSavedSummary(run, request.mealIds.length, photoTotal.current)
+          : undefined;
+      const showRecovery = (focusKey: string) => {
+        recoverable.current = true;
+        if (!mounted.current || left.current) return;
+        setCompletion(
+          dietMenuAnalysisCompletionNotice({ request, summary, focusKey }),
+        );
+      };
+      if (request.next === 'saved' && mounted.current) {
+        // Natural completion exposes an immediate recovery exit; an explicit skip keeps the
+        // button disabled while awaiting alert confirmation until failure or refusal.
+        const directExit = !options?.bySkip;
+        if (directExit) recoverable.current = true;
+        setCompletion(
+          dietMenuAnalysisCompletionNotice({
+            request,
+            summary,
+            actionDisabled: !directExit,
+            focusKey: directExit ? 'settled' : undefined,
+          }),
+        );
+      }
+      const needsForegroundWait =
+        AppState.currentState !== 'active' || !access.open();
+      const waitUntilActive = () =>
+        AppState.currentState === 'active' && access.open()
+          ? Promise.resolve(true)
+          : access.ready((lifecycle.current ??= new AbortController()).signal);
+
       completeDietMenuAnalysis({
         request,
         run,
         photoTotal: photoTotal.current,
         session,
-        // Only the screen that is still on top may go back; `<` may have closed it already.
-        leave: () =>
-          mounted.current && !leaving.current && !refused.current
-            ? goBack()
-            : Promise.resolve(false),
-      }).catch(() => undefined);
+        waitUntilActive: needsForegroundWait ? waitUntilActive : undefined,
+        // Unmounted without manual exit means `<`/swipe already left, so preserve homeNotice.
+        leave: () => {
+          if (left.current || leaving.current || refused.current)
+            return Promise.resolve(false);
+          return mounted.current ? goBack() : Promise.resolve(true);
+        },
+      })
+        .then(outcome => {
+          if (outcome === 'completed' || left.current) {
+            if (request.next === 'saved') homeNoticeDelivered.current = true;
+            return;
+          }
+          showRecovery(outcome);
+        })
+        .catch(() => showRecovery('error'));
     },
-    [goBack, photoTotal, request, session],
+    [access, goBack, photoTotal, request, session],
   );
 
   const start = useCallback(() => {
@@ -98,6 +195,7 @@ export function DietMenuAnalysisRoute({
     return () => {
       mounted.current = false;
       controller.current?.abort();
+      lifecycle.current?.abort();
       // Closing settles this screen even when a cancelled provider resolves later.
       finish(stopped());
     };
@@ -105,18 +203,25 @@ export function DietMenuAnalysisRoute({
 
   useEffect(() => start(), [start]);
 
-  // Keep the batch screen until the saved alert is acknowledged.
+  // Keep the batch screen until the saved alert is acknowledged, or exit directly on recovery.
   const skip = () => {
-    // An ended run goes back by itself, so a press counts only after a refusal.
-    if (leaving.current || (ended.current && !refused.current)) return;
+    if (leaving.current || left.current) return;
+    if (ended.current) {
+      if (!recoverable.current) return;
+      goBack({ recordHomeNotice: request?.next === 'saved' }).catch(
+        () => undefined,
+      );
+      return;
+    }
     controller.current?.abort();
-    if (request?.next === 'saved' && !ended.current) return finish(stopped());
+    if (request?.next === 'saved') return finish(stopped(), { bySkip: true });
     goBack().catch(() => undefined);
   };
 
   const total = request?.mealIds.length ?? 0;
   const body = request ? (
     <DietMenuAnalysisProgress
+      completion={completion}
       finished={finished}
       onSkip={skip}
       photoCount={photoCount}

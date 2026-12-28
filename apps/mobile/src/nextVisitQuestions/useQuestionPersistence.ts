@@ -1,3 +1,5 @@
+import { reviewedBaseline } from '../storage/visitQuestionCopies';
+import { showSkipped } from './QuestionCopyPrompt';
 import { usePreparedQuestionRemovalConfirmation } from './usePreparedQuestionRemovalConfirmation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
@@ -65,7 +67,8 @@ export function useQuestionPersistence<
   } = inputs;
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const operationId = useRef(0);
-  const confirmRemoval = usePreparedQuestionRemovalConfirmation(draftQuestions);
+  const { confirmRemoval, sheet } =
+    usePreparedQuestionRemovalConfirmation(draftQuestions);
   const invalidate = useCallback(() => {
     operationId.current += 1;
   }, []);
@@ -88,8 +91,9 @@ export function useQuestionPersistence<
     const saveVisitRevision = contextKeys.current.appointmentRevision;
     const baseline = savedBaseline.current;
     const beforeConfirmation = operationId.current;
+    const choice = await confirmRemoval(baseline, draftQuestions);
     if (
-      !(await confirmRemoval(baseline, draftQuestions)) ||
+      !choice ||
       operationId.current !== beforeConfirmation ||
       contextKeys.current.appointment !== saveAppointmentKey ||
       contextKeys.current.appointmentRevision !== saveVisitRevision ||
@@ -109,7 +113,7 @@ export function useQuestionPersistence<
         appointment.appointment,
         copyQuestions(draftQuestions),
         [...caveats],
-        baseline,
+        reviewedBaseline(baseline, choice),
       ] as const;
       const questionIds = draftQuestions.flatMap(question =>
         question.identity &&
@@ -127,6 +131,7 @@ export function useQuestionPersistence<
             ...(localNotices.length ? { localNotices: [...localNotices] } : {}),
           })
         : await onSaveReviewedQuestions(...args);
+      showSkipped(choice);
       if (!isCurrentSave()) return;
       const refused = result.refused ?? [];
       if (result.questions.length || !refused.length)
@@ -190,5 +195,5 @@ export function useQuestionPersistence<
     setSavedOverride,
   ]);
 
-  return { save, saveMessage, clearMessage, invalidate };
+  return { sheet, save, saveMessage, clearMessage, invalidate };
 }

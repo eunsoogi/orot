@@ -12,6 +12,8 @@ import InferenceDisclosureModalPanel from './InferenceDisclosureModalPanel';
 
 type InferenceDisclosureSheetProps = {
   readonly onDecision: (approved: boolean) => void;
+  /** Optional dismiss handler when closing without choosing an action is distinct from declining. */
+  readonly onDismiss?: () => void;
   readonly canRemember?: boolean;
 } & (
   | {
@@ -66,6 +68,7 @@ function isCalendarRequest(request: OutboundProcessingRequest): boolean {
 export default function InferenceDisclosureSheet({
   request,
   onDecision,
+  onDismiss,
   canRemember = true,
   summary,
   onSaveLocal,
@@ -86,13 +89,14 @@ export default function InferenceDisclosureSheet({
       // gesture are the same denied decision as Cancel, never an implicit approval.
       presentationStyle={presentation.style}
       supportedOrientations={fullWindowOrientations}
-      onRequestClose={() => onDecision(false)}
+      onRequestClose={() => (onDismiss ? onDismiss() : onDecision(false))}
       visible
     >
       <MeasuredModalGeometry>
         <InferenceDisclosureModalPanel
           request={request ?? undefined}
           onDecision={onDecision}
+          onDismiss={onDismiss}
           canRemember={canRemember}
           calendar={calendar}
           summary={summary}

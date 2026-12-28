@@ -109,8 +109,8 @@ describe('Private Cloud Compute', () => {
         args: query,
       }),
       false,
-      'consent_required',
-      1,
+      'result',
+      2,
     ],
     [
       'sends arguments that cannot be read',

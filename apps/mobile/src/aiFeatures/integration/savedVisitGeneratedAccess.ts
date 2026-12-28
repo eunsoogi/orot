@@ -1,5 +1,6 @@
 import type { VisitQuestion } from '@orot/domain';
-import type { RecordRepository, SqlExecutor } from '@orot/storage';
+import type { RecordRepository } from '@orot/storage';
+import { hasTable } from '../../storage/schemaInstalled';
 
 type Sources = NonNullable<VisitQuestion['generatedArtifactSources']>;
 
@@ -38,12 +39,4 @@ export async function readSavedGeneratedSessions(
     }
     return [...new Set(sessions)];
   });
-}
-
-async function hasTable(tx: SqlExecutor, name: string) {
-  const { rows } = await tx.execute(
-    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-    [name],
-  );
-  return rows.length > 0;
 }

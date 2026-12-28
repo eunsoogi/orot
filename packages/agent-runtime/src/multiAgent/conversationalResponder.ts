@@ -146,6 +146,7 @@ function canRequireEvidence<TResult>(
     context.options.task.isEvidenceIndependentResult &&
     !input.evidence.items.length &&
     !state.toolCalls &&
+    !context.declaredResults?.settled() &&
     input.research?.canRequestEvidence &&
     context.options.provider.capabilities.toolCalling
   );

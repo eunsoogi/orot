@@ -1,4 +1,4 @@
-import { MEDICAL_DOCUMENT_SEARCH_GUIDANCE } from '../healthEvidence/medicalDocumentGuidance';
+import { conversationToolDescriptions } from './conversationToolDeclarations';
 import type { JsonObject } from '@orot/model-runtime';
 
 /** Bounds model-selected query text before any local record read. */
@@ -53,14 +53,11 @@ export function localQueryDefinition(
 ) {
   return {
     description:
-      sourceKind === 'personal_record'
-        ? 'Search local medication registrations and doses, health measurements, activity, sleep, symptoms, visits, transcripts and user-entered historical health notes. Transcripts or photos are not prerequisites. ' +
-          MEDICAL_DOCUMENT_SEARCH_GUIDANCE +
-          (allowOverview
-            ? 'For a general health summary choose view=health_overview to retrieve bounded recent facts across health topics in one read. '
-            : '') +
-          'Otherwise specify the desired record types in query for relevance ranking. A partial result never establishes that omitted records do not exist.'
-        : 'Search current, reviewed local memory relevant to the question.',
+      conversationToolDescriptions[
+        sourceKind === 'personal_record'
+          ? 'local-personal-records'
+          : 'local-reviewed-memory'
+      ],
     inputSchema: allowOverview ? querySchema : plainQuerySchema,
     parseInput: (value: unknown) => queryInput(value, allowOverview),
   };

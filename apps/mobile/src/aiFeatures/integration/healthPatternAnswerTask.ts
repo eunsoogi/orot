@@ -179,6 +179,7 @@ export async function runHealthPatternPresentation(input: {
     consent,
     registry: aliases,
     tools: shared.tools,
+    declaredResultTools: shared.declaredResultTools,
     consentPurpose: 'symptom_summary',
     timeRange,
     localDays: healthPatternLocalDays(window),

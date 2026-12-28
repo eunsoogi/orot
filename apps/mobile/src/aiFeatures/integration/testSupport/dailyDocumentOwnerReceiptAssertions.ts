@@ -1,3 +1,4 @@
+import { dailyOfferedTools } from './dailyOfferedReads';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 
@@ -77,7 +78,9 @@ export function expectDailyOwnerReadReceipts(
   ).toEqual([health.id]);
   const final = requests[4]!;
   const wire = serializeAppleRequest(final);
-  expect(wire.toolNames).toEqual([health.name, personal.name]);
+  expect(wire.toolNames).toEqual(
+    dailyOfferedTools.filter(name => name !== 'local-medical-documents'),
+  );
   expect(wire.nativeToolCalls).toEqual([health, personal]);
   expect(wire.nativeToolResults).toMatchObject([
     {

@@ -4,6 +4,7 @@ import { executionLimit } from './executionLimits';
 import { AIMessage, ToolMessage } from '@langchain/core/messages';
 import { toLangChainMessages, toNativeMessages } from '../langchain/messages';
 import { canonicalJson, utf8ByteLength } from './protocol';
+import { declaredResultTurn } from './declaredResultTurn';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { unchangedNativeReadResult } from './settleNativeEvidenceRead';
@@ -102,6 +103,7 @@ export async function preparePrivateOperationContext<TResult>(
       messages: toNativeMessages(context.nativeToolMessages ?? []),
       pendingCallId: context.pendingNativeToolCallId,
       ...(context.nativeArgumentCorrectionUsed && { nativeArgumentCorrectionUsed: true }),
+      ...(context.declaredResults?.settled() && { declaredResultsSettled: true }),
       ...(context.extraReplyRequestUsed && { extraReplyRequestUsed: true }),
       researchInput: context.researchInput,
       lastCheckedNativeObservation: context.lastCheckedNativeObservation,
@@ -133,6 +135,7 @@ export async function preparePrivateOperationContext<TResult>(
     if (
       (decoded.nativeArgumentCorrectionUsed !== undefined &&
         decoded.nativeArgumentCorrectionUsed !== true) ||
+      (decoded.declaredResultsSettled !== undefined && decoded.declaredResultsSettled !== true) ||
       (decoded.extraReplyRequestUsed !== undefined && decoded.extraReplyRequestUsed !== true) ||
       canonicalJson(decoded.binding) !== canonicalJson(binding) ||
       canonicalJson(saved.evidenceReferences) !== canonicalJson(state.evidenceReferences)
@@ -194,6 +197,19 @@ export async function preparePrivateOperationContext<TResult>(
     context.finalizeAfterUnchangedRead = decoded.finalizeAfterUnchangedRead;
     context.nativeToolMessages = messages;
     context.pendingNativeToolCallId = decoded.pendingCallId;
+    context.declaredResults = declaredResultTurn({
+      count: messages.reduce(
+        (count, message) =>
+          AIMessage.isInstance(message) &&
+          message.tool_calls?.some((call) =>
+            context.options.declaredResultTools?.some((tool) => tool.id === call.name),
+          )
+            ? count + 1
+            : count,
+        0,
+      ),
+      settled: decoded.declaredResultsSettled === true,
+    });
     return true;
   } catch {
     return false;

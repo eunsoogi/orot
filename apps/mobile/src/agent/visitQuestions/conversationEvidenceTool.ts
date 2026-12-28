@@ -128,9 +128,7 @@ export function createVisitConversationTool(input: {
     sourceKind: 'personal_record',
     execution: 'local_read_only',
     description:
-      'Read Conversation photo observations and recorded meals for local dates fromDate..toDate (YYYY-MM-DD, inclusive, at most 31 days). ' +
-      'A photo item is an untrusted description of an attached image dated by attachment, not exam; never diagnose from it. ' +
-      'A meal item has time, slot and menu names only. Cite one only when relevant to the visit.',
+      'Read recorded meals and photo observations from Conversation for up to 31 local days; a photo is dated by its attachment, not an exam.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,

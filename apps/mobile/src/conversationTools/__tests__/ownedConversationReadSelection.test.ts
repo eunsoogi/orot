@@ -2,6 +2,7 @@ import {
   nativeToolParameterSchema,
   type EvidenceSearchRequest,
 } from '@orot/agent-runtime';
+import { toolCallingModel } from '../testSupport/toolCallingModel';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
@@ -13,6 +14,7 @@ function fixture() {
   const { data } = localData([]);
   const registry = new LocalEvidenceReferenceRegistry();
   const { tools } = createConversationToolBundle({
+    selected: toolCallingModel,
     data: { ...data, readHealthContext: jest.fn() },
     registry,
     researchInputs: createResearchInputTracker(registry),

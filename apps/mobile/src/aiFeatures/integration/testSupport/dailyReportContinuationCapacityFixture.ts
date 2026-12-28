@@ -17,7 +17,9 @@ import { dailyFixtureLinkId } from './dailyLinkedRows';
 import { reportRequest } from './dailyReportFailureStageFixtures';
 
 export const atMost = 8192;
-export function minimum(offer: LanguageModelRequest) {
+/** The smallest window the app's own estimate accepts for the words of a
+ * request. The shared tool list only adds to it, so it stays out of the count. */
+export function minimum({ tools: _tools, ...offer }: LanguageModelRequest) {
   let low = 1;
   let high = atMost;
   if (!fitsAnalysisContext(offer, high, high))
@@ -42,6 +44,8 @@ export async function run(
   nativeAdmitted = false,
   error?: { index: number; code: string },
   retireAfterFirst = false,
+  /** A model of the test's own instead of the scripted reads. */
+  reply?: (request: LanguageModelRequest) => LanguageModelResponse,
 ) {
   const db = openSqliteTestDatabase(':memory:');
   const { database } = db;
@@ -83,6 +87,7 @@ export async function run(
           throw Object.assign(new Error('synthetic private'), {
             code: error.code,
           });
+        if (reply) return reply(request);
         const name = sequence[index];
         if (!name) return final;
         return {

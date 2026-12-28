@@ -42,6 +42,7 @@ export async function selectCurrentDailyReportFacts<
     selection: DailyReportSelectedFacts,
     authority: LiveResultAuthority,
   ) => Promise<T>,
+  extendedReadConsent = false,
 ): Promise<T | { status: 'failed'; code: DailyReportFailureCode }> {
   const identity = stableJson([
     calendar,
@@ -82,10 +83,20 @@ export async function selectCurrentDailyReportFacts<
       external,
       proof,
       currentOwner,
+      extendedReadConsent,
     );
     if (execution.status !== 'ready') return fail(execution.code);
-    const { graph, native, nativeCurrent, links, documents, tools, owns } =
-      execution;
+    const {
+      graph,
+      native,
+      nativeCurrent,
+      links,
+      documents,
+      tools,
+      toolOrder,
+      declaredResultTools,
+      owns,
+    } = execution;
     let committed: T | undefined;
     let result: Awaited<ReturnType<typeof runDailyReportTask>>;
     try {
@@ -99,6 +110,7 @@ export async function selectCurrentDailyReportFacts<
         },
         includesSystemCalendar: !!external?.facts.length,
         includesMeals: input.conversationSupplement?.includesMeals,
+        extendedReadConsent,
         evidence: graph.evidence,
         consent: reportConsent(input.consent, input.deadlineContext),
         onConsent: () => {
@@ -113,6 +125,11 @@ export async function selectCurrentDailyReportFacts<
           ...(documents ? [documents.tool] : []),
           ...(links?.tools ?? []),
         ],
+        toolOrder,
+        declaredResultTools,
+        prepareContinuation: documents
+          ? async continuation => documents.takeContinuation(continuation)
+          : undefined,
         nativeDocument: native
           ? {
               owner: native,
@@ -121,8 +138,6 @@ export async function selectCurrentDailyReportFacts<
                 (await revalidate(signal)) &&
                 (!links || (await links.current())) &&
                 nativeCurrent(),
-              prepareContinuation: async continuation =>
-                documents?.takeContinuation(continuation),
             }
           : undefined,
         async prepareValidatedPublication(authority) {
@@ -145,6 +160,7 @@ export async function selectCurrentDailyReportFacts<
               refresh,
               proven: proof.proven,
               currentOwner: () => owns() && native?.sourceCurrent?.() !== false,
+              ...(links ? { additionalCurrent: links.current } : {}),
             },
             authority,
           );

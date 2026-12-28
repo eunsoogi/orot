@@ -85,9 +85,13 @@ export async function readConversationEvidenceSource(
   import('../../aiFeatures/integration/evidenceSourceDocument').EvidenceSourceReadResult
 > {
   if (source.kind === 'conversation_photo') {
-    const held = await reviewPhoto(source, () => !signal.aborted).catch(
-      () => undefined,
-    );
+    let held: Awaited<ReturnType<typeof reviewPhoto>>;
+    try {
+      held = await reviewPhoto(source, () => !signal.aborted);
+    } catch {
+      // A failed archive or inventory read says nothing about whether the photo still exists.
+      return { status: 'unavailable' };
+    }
     if (signal.aborted) return { status: 'unavailable' };
     if (!held) return { status: 'missing' };
     const { photoIndex, review, target } = held;
@@ -131,7 +135,13 @@ export async function readConversationEvidenceSource(
       },
     };
   }
-  const fact = await current(source).catch(() => undefined);
+  let fact: Awaited<ReturnType<typeof current>>;
+  try {
+    fact = await current(source);
+  } catch {
+    // A failed storage read must stay unavailable rather than claiming the meal is missing.
+    return { status: 'unavailable' };
+  }
   if (signal.aborted) return { status: 'unavailable' };
   if (fact === undefined) return { status: 'missing' };
   return {
@@ -161,7 +171,8 @@ export const visitConversationSources: VisitConversationSourcePort = {
     return rows.length > 0;
   },
   async validate(source) {
-    return (await current(source).catch(() => undefined)) !== undefined;
+    // Propagate read failures so readRegistrySource reports unavailable and revalidateEvidence fails closed.
+    return (await current(source)) !== undefined;
   },
   async reload(source) {
     const fact = await current(source);

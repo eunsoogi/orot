@@ -75,8 +75,7 @@ export function conversationExternalEvidence(input: {
         : selected,
     consent,
     recoverUnavailable: true,
-    ...(input.optionalReportLiterature &&
-    (observer?.inputOrigin === 'shortcut' || input.restored)
+    ...(input.optionalReportLiterature
       ? { retainLiteratureUnavailable: true as const }
       : {}),
     restored: input.restored,

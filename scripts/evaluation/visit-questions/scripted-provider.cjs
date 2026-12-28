@@ -142,6 +142,7 @@ function createScriptedProvider(testCase) {
       streaming: false,
       structuredOutput: false,
       toolCalling: true,
+      processing: 'on-device',
     },
     async generate(request) {
       calls += 1;
@@ -228,7 +229,16 @@ function createScriptedProvider(testCase) {
   };
 }
 
+/** The app's own on-device model lets its SDK admit a request, so the app's
+ * size estimate refuses nothing. The scripted adapter stands in for it. */
+function onDeviceReport({ capabilities, id }, modelId) {
+  return {
+    nativeReportContext: { route: 'on-device', capabilities, providerId: id, modelId },
+  };
+}
+
 module.exports = {
+  onDeviceReport,
   citationAvailability,
   createScriptedProvider,
   evidenceFromRequest,

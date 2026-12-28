@@ -4,9 +4,19 @@ import Foundation
 /// The check offers no tools. The shipping definitions are proved by their digests elsewhere.
 enum SelectedEncounterPageWire {
     struct Read: Decodable {
-        struct Output: Decodable { let excerpts: [String] }
+        struct Output: Decodable {
+            let excerpts: [String]
+            func object(for _: String) -> [String: Any]? {
+                ["excerpts": excerpts]
+            }
+        }
+
         let id: String
         let output: Output
+    }
+
+    static func lists(_ name: String) -> Bool {
+        name == "local-saved-recording-transcript"
     }
 
     static func tools(_: ProtectedPlanPageOwner.Binding.Roles) -> [ChatGPTResponsesToolDefinition]? {

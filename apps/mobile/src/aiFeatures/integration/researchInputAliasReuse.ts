@@ -1,18 +1,37 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SavedSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { hasOwnedBoundConversationCapture } from './evidenceCaptureBatch';
 import type { AiFeatureLocalData } from './localData';
 import { restoreRetainedSources } from './restoreRetainedSources';
 import { captureConversationSources } from './captureConversationSources';
 import { stableJson } from './evidenceUtils';
 
+type VerifiedAlias = {
+  readonly alias: EvidenceReference;
+  readonly verified: ReadonlySet<string>;
+};
+
 // Only descriptor-owned restoration is serialized. This does not deduplicate searches or replace readers.
 const pending = new WeakMap<
   LocalEvidenceReferenceRegistry,
-  Map<string, Promise<EvidenceReference>>
+  Map<string, Promise<VerifiedAlias>>
 >();
-/** Reuse a unique exact alias only after its existing reader proves the complete durable descriptor.
- * Parent/lineage guards remain on that reader; no global add policy or reader replacement is allowed. */
+
+function matchingEntries(
+  registry: LocalEvidenceReferenceRegistry,
+  original: string,
+) {
+  return registry
+    .snapshot()
+    .entries.filter(row => stableJson(row.original) === original);
+}
+
+/** Reuse an existing alias only after every matching entry in the registry
+ * proves the complete durable descriptor. Multiple valid paths to the same
+ * record (for example a direct read and a parent-bound conversation citation)
+ * are allowed, while any existing reader veto or unverified concurrent alias
+ * is still refused. */
 export async function reuseResearchInputAliases(
   sources: readonly SavedSummarySource[],
   registry: LocalEvidenceReferenceRegistry,
@@ -25,13 +44,17 @@ export async function reuseResearchInputAliases(
     pending.set(registry, operations);
   }
   const mapping = new Map<string, EvidenceReference>();
-  const stillUnique = (original: string, alias: EvidenceReference) => {
-    const matches = registry
-      .snapshot()
-      .entries.filter(row => stableJson(row.original) === original);
+  const sameVerifiedSet = (
+    original: string,
+    alias: EvidenceReference,
+    verified: ReadonlySet<string>,
+  ) => {
+    const matches = matchingEntries(registry, original);
     return (
-      matches.length === 1 &&
-      stableJson(matches[0]!.alias) === stableJson(alias)
+      matches.length > 0 &&
+      matches.length === verified.size &&
+      verified.has(stableJson(alias)) &&
+      matches.every(row => verified.has(stableJson(row.alias)))
     );
   };
   for (const source of sources) {
@@ -42,46 +65,49 @@ export async function reuseResearchInputAliases(
     let operation = operations.get(descriptor);
     if (!operation) {
       operation = (async () => {
-        let matches = registry
-          .snapshot()
-          .entries.filter(row => stableJson(row.original) === original);
-        if (matches.length > 1)
-          throw new Error('Ambiguous research input alias.');
+        let matches = matchingEntries(registry, original);
         if (!matches.length) {
           const result = await restoreRetainedSources([source], registry, data);
           if (result.sourceChanged) throw new Error('Research input changed.');
-          matches = registry
-            .snapshot()
-            .entries.filter(row => stableJson(row.original) === original);
+          matches = matchingEntries(registry, original);
         }
-        // A concurrent search may have added another alias while storage was being read.
-        if (matches.length !== 1 || signal.aborted)
+        if (!matches.length || signal.aborted)
           throw new Error('Research input alias unavailable.');
-        const alias = matches[0]!.alias;
-        const captured = await captureConversationSources(
-          [alias],
-          registry,
-          signal,
-        );
-        if (
-          captured.sources.length !== 1 ||
-          stableJson(captured.sources[0]) !== descriptor ||
-          signal.aborted
-        )
-          throw new Error('Research input descriptor changed.');
-        if (!stillUnique(original, alias))
+        const verified = new Set<string>();
+        for (const match of matches) {
+          const captured = await captureConversationSources(
+            [match.alias],
+            registry,
+            signal,
+          );
+          if (
+            captured.sources.length !== 1 ||
+            stableJson(captured.sources[0]) !== descriptor ||
+            signal.aborted
+          )
+            throw new Error('Research input descriptor changed.');
+          verified.add(stableJson(match.alias));
+        }
+        // Prefer an unbound direct reader so research citations do not inherit
+        // an unrelated conversation parent's lifecycle checks.
+        const alias = (
+          matches.find(
+            row => !hasOwnedBoundConversationCapture(registry, row.alias),
+          ) ?? matches[0]!
+        ).alias;
+        if (!sameVerifiedSet(original, alias, verified))
           throw new Error('Ambiguous research input alias.');
-        return alias;
+        return { alias, verified };
       })();
       operations.set(descriptor, operation);
     }
     try {
-      const alias = await operation;
+      const result = await operation;
       if (signal.aborted)
         throw new Error('Research input restoration cancelled.');
-      if (!stillUnique(original, alias))
+      if (!sameVerifiedSet(original, result.alias, result.verified))
         throw new Error('Ambiguous research input alias.');
-      mapping.set(original, alias);
+      mapping.set(original, result.alias);
     } finally {
       if (operations.get(descriptor) === operation)
         operations.delete(descriptor);

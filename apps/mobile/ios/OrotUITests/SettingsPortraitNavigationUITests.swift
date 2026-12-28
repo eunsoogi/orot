@@ -6,14 +6,14 @@ extension RootNavigationUITests {
     func verifyAnthropicUsageLayout(_ app: XCUIApplication) throws {
         tap(app, "settings-external-provider-anthropic-api")
         NavigationUITestConditions.route(app, markers: ["settings-api-account-screen"])
-        verifyAnthropicUsageCard(app, stage: "anthropic-usage-default", largeText: false)
+        verifyAnthropicUsageCard(app, stage: "anthropic-usage-default")
         tap(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-external-provider-list"])
     }
 
     /// Checks compact and Duo spacing of the connected Anthropic usage card and Korean scope guidance.
     @MainActor
-    private func verifyAnthropicUsageCard(_ app: XCUIApplication, stage: String, largeText: Bool) {
+    private func verifyAnthropicUsageCard(_ app: XCUIApplication, stage: String) {
         let screen = UITestConditions.element(app, "settings-api-account-screen")
         let card = UITestConditions.element(app, "provider-usage-card")
         let usageLink = UITestConditions.element(app, "provider-usage-official")
@@ -24,6 +24,12 @@ extension RootNavigationUITests {
         XCTAssertTrue(creditsLink.waitForAppearance(), app.debugDescription)
 
         FormUITestConditions.reveal(creditsLink, in: app, scroll: screen)
+        // Keep the rendered card even when a measurement below fails.
+        capture(app, stage + "-card")
+        XCTAssertEqual(usageLink.elementType, .link)
+        XCTAssertEqual(creditsLink.elementType, .link)
+        XCTAssertFalse(usageLink.label.isEmpty)
+        XCTAssertFalse(creditsLink.label.isEmpty)
         XCTAssertTrue(usageLink.isHittable, app.debugDescription)
         XCTAssertTrue(creditsLink.isHittable, app.debugDescription)
         XCTAssertGreaterThanOrEqual(usageLink.frame.height, 44)
@@ -33,18 +39,19 @@ extension RootNavigationUITests {
         // Adjacent 44pt targets sit flush without an extra card gap or excessive bottom padding.
         XCTAssertEqual(creditsLink.frame.minY - usageLink.frame.maxY, 0, accuracy: 2)
         XCTAssertLessThanOrEqual(card.frame.maxY - creditsLink.frame.maxY, 12)
-        capture(app, stage + "-card")
 
-        if largeText {
-            // Accessibility XXXL Korean guidance is taller than the Duo viewport, so
-            // scroll it into view instead of requiring the full text block to fit at once.
-            screen.swipeUp()
-            XCTAssertTrue(notice.exists && notice.frame.intersects(screen.frame), app.debugDescription)
-            XCTAssertGreaterThan(notice.frame.height, 44, "Long Korean guidance must wrap at large text")
+        if notice.frame.height > screen.frame.height {
+            // Accessibility XXXL guidance is taller than the viewport, so scroll until
+            // part of it shows instead of requiring the full text block to fit at once.
+            for _ in 0 ..< 4 where !notice.frame.intersects(screen.frame) {
+                screen.swipeUp()
+            }
+            XCTAssertTrue(notice.frame.intersects(screen.frame), app.debugDescription)
         } else {
             FormUITestConditions.reveal(notice, in: app, scroll: screen)
             XCTAssertTrue(notice.exists, app.debugDescription)
         }
+        XCTAssertGreaterThan(notice.frame.height, 44, "Long Korean guidance must wrap")
         XCTAssertFalse(notice.label.contains("Organization으로 선택"), notice.label)
         capture(app, stage + "-guidance")
     }
@@ -117,7 +124,7 @@ extension RootNavigationUITests {
         NavigationUITestConditions.route(app, markers: ["settings-external-provider-list"])
         tap(app, "settings-external-provider-anthropic-api")
         NavigationUITestConditions.route(app, markers: ["settings-api-account-screen"])
-        verifyAnthropicUsageCard(app, stage: "anthropic-usage-large", largeText: true)
+        verifyAnthropicUsageCard(app, stage: "anthropic-usage-large")
     }
 
     /// Preserves the Settings panel and accessibility checks when rotation is unavailable.

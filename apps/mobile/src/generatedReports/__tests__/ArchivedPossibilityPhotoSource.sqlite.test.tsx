@@ -105,7 +105,9 @@ test.each(['records', 'overview'] as const)(
         expect(screen.queryByTestId(image)).toBeNull();
         expect((await display.open(0, signal.signal)).status).toBe('missing');
         owned = false;
-        expect((await display.open(0, signal.signal)).status).toBe('missing');
+        expect((await display.open(0, signal.signal)).status).toBe(
+          'unavailable',
+        );
       } finally {
         await view.unmount();
       }

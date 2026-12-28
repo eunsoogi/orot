@@ -10,29 +10,34 @@ import {
   conversationToolDeclarations,
   conversationToolIds as ids,
 } from '../../../conversationTools/conversationToolDeclarations';
-import { conversationToolPreconditions } from '../../../conversationTools/conversationToolPreconditions';
 
 const declared = Object.values(conversationToolDeclarations);
 const actionIds = new Set<string>(
   declared.filter(tool => tool.kind === 'action').map(tool => tool.id),
 );
-const allIds = declared
-  .map(tool => tool.id)
-  .sort()
-  .join();
+const listed = (search?: boolean) =>
+  declared
+    .filter(
+      ({ requires }) =>
+        search || !(requires as readonly string[]).includes('search-consent'),
+    )
+    .map(tool => tool.id)
+    .sort()
+    .join();
+const nothing = { status: 'nothing_to_act_on', reason: expect.any(String) };
 
 async function saves(...args: Parameters<typeof saveInput>) {
-  const { actions, offer } = await prepareTextOffer(saveInput(...args));
-  return {
-    built: actions.sort(),
-    offered: offer.offered.filter(id => actionIds.has(id)).sort(),
-    reasons: Object.fromEntries(offer.excluded.map(item => [item.id, item])),
-  };
+  const {
+    actions,
+    ids: list,
+    results,
+  } = await prepareTextOffer(saveInput(...args));
+  return { built: actions.sort(), list: list.sort().join(), results };
 }
 
-test('the ready request is offered and built every save it can bind', async () => {
+test('the ready request binds every save it has a target for', async () => {
   const ready = await saves({});
-  expect(ready.built).toEqual(ready.offered);
+  expect(ready.list).toBe(listed());
   expect(ready.built).toEqual(
     [
       ids.ordinaryMemory,
@@ -48,65 +53,49 @@ test.each([
     'without a retained request',
     { retentionRequestId: undefined },
     {},
-    {
-      [ids.statedMemory]: 'health-history-to-save',
-      [ids.currentStatement]: 'statement-to-remember',
-    },
+    [ids.statedMemory, ids.currentStatement],
   ],
   [
     'without a save confirmation',
     { confirmHistorySave: undefined },
     {},
-    { [ids.currentStatement]: 'statement-to-remember' },
+    [ids.currentStatement],
   ],
   [
     'with a stale model owner',
     { templateProposalOwner: { ...owner, current: () => false } },
     {},
-    {
-      [ids.ordinaryMemory]: 'ordinary-memory-to-propose',
-      [ids.currentStatement]: 'statement-to-remember',
-      [ids.visitQuestions]: 'visit-questions-to-bookmark',
-    },
+    [ids.ordinaryMemory, ids.currentStatement, ids.visitQuestions],
   ],
   [
     'with a statement cue',
     {},
     { question: cue },
-    {
-      [ids.ordinaryMemory]: 'open-ended-request',
-      [ids.statedMemory]: 'open-ended-request',
-      [ids.visitQuestions]: 'open-ended-request',
-    },
+    [ids.ordinaryMemory, ids.statedMemory, ids.visitQuestions],
   ],
   [
     'without a visit link admission',
     {},
     { admission: false },
-    { [ids.visitQuestions]: 'visit-questions-to-bookmark' },
+    [ids.visitQuestions],
   ],
   [
     'when the ordinary memory cannot bind',
     { ordinaryMemorySidecarReady: () => false },
     {},
-    { [ids.ordinaryMemory]: 'ordinary-memory-to-propose' },
+    [ids.ordinaryMemory],
   ],
 ] as const)(
-  'a save left out %s is left out by the builder with its reason',
+  'a save with no target %s stays listed and answers its declared result',
   async (_case, observer, options, expected) => {
     const ready = await saves({});
     const result = await saves(observer as never, options);
-    expect(result.built).toEqual(result.offered);
-    for (const [id, precondition] of Object.entries(expected)) {
-      expect(result.built).not.toContain(id);
-      expect(result.reasons[id]).toEqual({
-        id,
-        precondition,
-        reason: conversationToolPreconditions[precondition],
-      });
-    }
+    expect(result.list).toBe(ready.list);
+    for (const id of expected) expect(result.results[id]).toEqual(nothing);
     // Every other save the ready request had is still built.
-    expect(result.built).toEqual(ready.built.filter(id => !(id in expected)));
+    expect(result.built).toEqual(
+      ready.built.filter(id => !(expected as readonly string[]).includes(id)),
+    );
   },
 );
 
@@ -147,12 +136,12 @@ test('a spoken request is offered the saves the same typed request is', async ()
   expect(differences).toEqual([]);
 });
 
-// The builder must describe the final, bound request in both directions.
-// Also prove that a missing tool has exactly one declared reason.
+// No combination of request content changes the list. A save is either bound
+// to its target or answers its declared result, never both or neither.
 test.each([
   ['save combinations', saveCombinations, 8192],
   ['further inputs and pairs', additionalSaveInputs, 266],
-] as const)('%s match the complete prepared list', async (_, cases, count) => {
+] as const)('%s keep the complete list', async (_, cases, count) => {
   const everBuilt = new Set<string>();
   const differences: number[] = [];
   let index = 0;
@@ -171,24 +160,17 @@ test.each([
       ids: prepared,
       nativeIds,
       actions,
-      offer,
+      results,
     } = await prepareTextOffer(request);
     actions.forEach(id => everBuilt.add(id));
-    const omitted = offer.excluded.map(item => item.id);
-    const savesOffered = offer.offered.filter(id => actionIds.has(id));
+    const answering = [...actionIds].filter(id => results[id]);
     if (
-      nativeIds.join() !==
-        (request.withoutToolCalling ? '' : prepared.join()) ||
-      actions.sort().join() !== savesOffered.sort().join() ||
-      prepared.sort().join() !== [...offer.offered].sort().join() ||
-      [...prepared, ...omitted].sort().join() !== allIds ||
-      offer.excluded.some(
-        item =>
-          !declared
-            .find(tool => tool.id === item.id)
-            ?.requires.includes(item.precondition) ||
-          item.reason !== conversationToolPreconditions[item.precondition],
-      )
+      nativeIds.join() !== prepared.join() ||
+      prepared.sort().join() !==
+        (request.withoutToolCalling ? '' : listed(request.search)) ||
+      (!request.withoutToolCalling &&
+        [...actions, ...answering].sort().join() !==
+          [...actionIds].sort().join())
     ) {
       differences.push(index);
     }

@@ -12,6 +12,11 @@ import {
   type SqlDatabase,
 } from '@orot/storage';
 import { completeSavedMemorySources } from './savedMemorySourceSetup';
+import {
+  carryTriggerDefinitions,
+  preloadSchemaCatalog,
+  resumeTriggerDefinitions,
+} from './triggerDefinition';
 import { setupRecentCatalogMutationReceipt } from './recentCatalogMutationReceipt';
 import { installFirstWriteSchema } from './firstWriteSchema';
 import { setupLegacySymptomPending } from './legacySymptomPendingSchema';
@@ -69,8 +74,10 @@ export async function completeCanonicalLocalStorageSetup(
     if (!current()) throw new Error('The canonical database owner retired.');
   };
   assertCurrent();
+  let carryTriggers = () => {};
   await database.transaction(async transaction => {
     assertCurrent();
+    await preloadSchemaCatalog(transaction);
     await installAgentMemorySchema(transaction);
     // The common stopped-deletion scan needs this table before any owner is published.
     await setupLegacySymptomPending(transaction);
@@ -84,7 +91,9 @@ export async function completeCanonicalLocalStorageSetup(
     // If the scene retired while the transaction was held, do not first
     // commit the Visit bootstrap on an owner that can no longer be adopted.
     assertCurrent();
+    carryTriggers = carryTriggerDefinitions(database, transaction);
   });
+  carryTriggers();
   assertCurrent();
   await installMissingResearchSchema(database);
   assertCurrent();
@@ -100,13 +109,17 @@ export async function completeCanonicalLocalStorageSetup(
     assertCurrent();
     // Install Visit and note metadata before capturing any protected tap cookie.
     // Source rows themselves are backfilled only after owner publication.
+    let carryAfterRecent = () => {};
     await database.transaction(async tx => {
       assertCurrent();
+      resumeTriggerDefinitions(database, tx);
       await installRecentVisitStampIndex(tx);
       await installRecentVisitIndex(tx);
       await installRecentManualIndex(tx);
       assertCurrent();
+      carryAfterRecent = carryTriggerDefinitions(database, tx);
     });
+    carryAfterRecent();
     assertCurrent();
     const summary = createSymptomSummaryStorage(database);
     if (protectedDatabaseOwnerIdentity(database)) {

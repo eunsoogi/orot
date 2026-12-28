@@ -1,3 +1,4 @@
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import { prepareVisitQuestionContext } from '../evidenceService';
 import { createBoundedVisitQuestionChunkBuilder } from '../boundedEvidenceChunks';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
@@ -52,7 +53,6 @@ test.each(['qualified', 'stale', 'cancelled'] as const)(
           expect(JSON.stringify(request.messages)).toContain('evidence-1');
         },
       );
-      const { selection, option } = selectedOption(provider, 'on-device');
       const confirmConsent = jest.fn(async () => false);
       const result = await runVisitQuestionWorkflow({
         prepared: {
@@ -61,27 +61,24 @@ test.each(['qualified', 'stale', 'cancelled'] as const)(
           searchEvidence: ranked,
           revalidateEvidence: prove,
         },
-        selection,
-        providerOptions: [option],
+        ...onDeviceReport(provider),
         confirmConsent,
         directOverview: true,
         signal: controller.signal,
         request: '진료 질문을 만들어 주세요.',
       });
+      const expectedStatus = {
+        qualified: 'ready',
+        stale: 'refresh_required',
+        cancelled: 'cancelled',
+      }[mode];
       expect(read).toHaveBeenCalledTimes(1);
       expect(ranked).not.toHaveBeenCalled();
-      expect(result.status).toBe(
-        {
-          qualified: 'ready',
-          stale: 'refresh_required',
-          cancelled: 'cancelled',
-        }[mode],
-      );
+      expect(result.status).toBe(expectedStatus);
       expect(requests).toHaveLength(mode === 'qualified' ? 1 : 0);
       expect(confirmConsent).not.toHaveBeenCalled();
       expect(await f.records.list('visit_question')).toEqual([]);
       if (result.status === 'ready') {
-        expect(result.questions.length).toBeGreaterThan(0);
         expect(result.questions[0]?.citations[0]?.locator).toMatchObject({
           kind: 'health_context_period',
           topic: 'sleep',
@@ -125,6 +122,7 @@ test.each([
           ),
         );
       }
+      const localData = createLocalEvidenceData(f.database);
       const prepared = await prepareVisitQuestionContext({
         now,
         maxEvidenceItems: 9,
@@ -142,7 +140,7 @@ test.each([
         },
         rag: {
           index: async () => {},
-          search: async (_query, chunks) =>
+          search: async (_q, chunks) =>
             chunks.map(chunk => ({
               chunk,
               score: 1,
@@ -150,12 +148,11 @@ test.each([
               vectorRank: 1,
             })),
         },
-        buildChunks: createBoundedVisitQuestionChunkBuilder(async () =>
-          createLocalEvidenceData(f.database),
+        buildChunks: createBoundedVisitQuestionChunkBuilder(
+          async () => localData,
         ),
         readHealthContext: f.read,
-        resolveHealthContextWindow: createLocalEvidenceData(f.database)
-          .resolveHealthContextWindow,
+        resolveHealthContextWindow: localData.resolveHealthContextWindow,
         currentTime: () => now,
       });
       if (prepared.status !== 'ready')
@@ -204,10 +201,7 @@ test.each([
           );
         },
       );
-      const { selection, option } = selectedOption(
-        provider,
-        remote ? 'selected-context-remote' : 'on-device',
-      );
+      const { selection, option } = selectedOption(provider);
       const confirmConsent = jest.fn(async () => false);
       const result = await runVisitQuestionWorkflow({
         prepared: {
@@ -215,31 +209,34 @@ test.each([
           searchEvidence: search,
           overviewHealthContextTool: { ...tool, search: read },
         },
-        selection,
-        providerOptions: [option],
+        ...(remote
+          ? { selection, providerOptions: [option] }
+          : onDeviceReport(provider)),
         directOverview: true,
         confirmConsent,
         ...(remote ? { recipient: 'synthetic-remote-recipient' } : {}),
       });
       expect(await f.records.list('visit_question')).toEqual([]);
-      if (remote) {
-        expect(result.status).toBe('consent_required');
-        expect(read).not.toHaveBeenCalled();
+      expect(read).toHaveBeenCalledTimes(1);
+      if (remote || mode === 'document only' || mode === 'out of window') {
         expect(search).not.toHaveBeenCalled();
         expect(requests).toHaveLength(0);
-        expect(confirmConsent).toHaveBeenCalled();
+        expect(confirmConsent).toHaveBeenCalledTimes(remote ? 1 : 0);
+        expect(result).toMatchObject(
+          remote
+            ? { status: 'consent_required' }
+            : { status: 'no_evidence', emptyScope: 'recent_local_health' },
+        );
       } else {
-        expect(read).toHaveBeenCalledTimes(1);
         expect(search).toHaveBeenCalledTimes(1);
         expect(requests.length).toBeGreaterThanOrEqual(2);
         expect(JSON.stringify(requests[1]?.messages)).toContain('evidence-1');
         expect(confirmConsent).not.toHaveBeenCalled();
         expect(result.status).toBe('ready');
-        if (result.status === 'ready') {
+        if (result.status === 'ready')
           expect(result.questions[0]?.citations[0]?.locator).toMatchObject({
             kind: doc ? 'document_range' : 'structured_record',
           });
-        }
       }
     } finally {
       f.close();

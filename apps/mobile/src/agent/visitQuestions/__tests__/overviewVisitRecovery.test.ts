@@ -1,13 +1,10 @@
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import { createOverviewVisitRecovery } from '../overviewVisitRecovery';
 import type { visitQuestionPromptFor } from '../compactVisitQuestionPrompt';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
 import { runVisitQuestionWorkflow } from '../workflow';
 import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
-import {
-  makeProvider,
-  preparedContext,
-  selectedOption,
-} from '../testSupport/workflowFixtures';
+import { makeProvider, preparedContext } from '../testSupport/workflowFixtures';
 
 const clarification = JSON.stringify({
   type: 'result',
@@ -26,11 +23,9 @@ test('an Overview clarification with admitted evidence uses the existing correct
     clarification,
     suggestionOutput(question),
   ]);
-  const { selection, option } = selectedOption(provider, 'on-device');
   const result = await runVisitQuestionWorkflow({
     prepared,
-    selection,
-    providerOptions: [option],
+    ...onDeviceReport(provider),
     directOverview: true,
   });
   expect(result.status).toBe('ready');
@@ -81,11 +76,9 @@ test.each([false, true])(
       finishReason: 'tool_calls',
     });
     const { provider } = makeProvider([lookup, clarification]);
-    const { selection, option } = selectedOption(provider, 'on-device');
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...onDeviceReport(provider),
       directOverview: true,
     });
     expect(searchEvidence).toHaveBeenCalledTimes(1);
@@ -103,26 +96,23 @@ test.each([
   'canonical adapter',
   'ordinary chat',
 ] as const)('generic local ranked-empty is not admitted for %s', mode => {
-  const recovery = createOverviewVisitRecovery(
-    {
-      directOverview: mode !== 'ordinary chat',
-      prepared: {
-        overviewHealthContextTool:
-          mode === 'canonical adapter'
-            ? {
-                id: 'local-health-context',
-                sourceKind: 'personal_record',
-                execution: 'local_read_only',
-                description: 'synthetic',
-                inputSchema: {},
-                parseInput: () => undefined,
-                search: jest.fn(),
-              }
-            : undefined,
-      },
+  const recovery = createOverviewVisitRecovery({
+    directOverview: mode !== 'ordinary chat',
+    prepared: {
+      overviewHealthContextTool:
+        mode === 'canonical adapter'
+          ? {
+              id: 'local-health-context',
+              sourceKind: 'personal_record',
+              execution: 'local_read_only',
+              description: 'synthetic',
+              inputSchema: {},
+              parseInput: () => undefined,
+              search: jest.fn(),
+            }
+          : undefined,
     },
-    false,
-  );
+  });
   const value = {
     status: 'needs_clarification',
     message: '합성 진료 질문',

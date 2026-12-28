@@ -34,6 +34,34 @@ const permissions = new WeakMap<OutboundProcessingRequest, () => boolean>();
 export const settingsPermissionWitness = (request: OutboundProcessingRequest) =>
   permissions.get(request);
 
+type ScopeCheckInput = Pick<
+  OutboundProcessingRequest,
+  | 'operationRunId'
+  | 'providerId'
+  | 'modelId'
+  | 'recipient'
+  | 'remoteProcessing'
+  | 'consentScope'
+  | 'allowedScope'
+  | 'signal'
+>;
+const scopeCheckers = new WeakMap<
+  ExecutionConsentPort,
+  (request: ScopeCheckInput) => Promise<boolean>
+>();
+
+/** Read-only check of whether the saved consent grant covers a given scope
+ * without dispatching a request or opening any prompt. For local models,
+ * nothing leaves the device so no transfer consent is needed. */
+export async function supportsSettingsConsentScope(
+  port: ExecutionConsentPort,
+  request: ScopeCheckInput,
+): Promise<boolean> {
+  if (!request.remoteProcessing) return !request.signal.aborted;
+  const check = scopeCheckers.get(port);
+  return check ? check(request) : false;
+}
+
 const sameOwner = (a: SettingsConsentOwner, b: SettingsConsentOwner | null) =>
   b !== null &&
   a.slot === b.slot &&
@@ -62,7 +90,7 @@ export function createSettingsConsentAuthorization(input: {
     OutboundProcessingRequest,
     (listener: () => void) => () => void
   >();
-  return {
+  const port: ExecutionConsentPort = {
     subscribeAuthorizationInvalidation(request, listener) {
       if (!request.remoteProcessing) return () => {};
       const subscribe = subscriptions.get(request);
@@ -169,4 +197,46 @@ export function createSettingsConsentAuthorization(input: {
       }
     },
   };
+  scopeCheckers.set(port, async request => {
+    const revision = consentRevision();
+    const current = () =>
+      !request.signal.aborted &&
+      canReuseConsent() &&
+      consentRevision() === revision;
+    if (!current()) return false;
+    try {
+      const probe: OutboundProcessingRequest = {
+        ...request,
+        payload: { messages: [] },
+      };
+      const owner = await input.resolveOwner(probe);
+      if (!owner || !current() || !owner.isCurrent()) return false;
+      const slot = owner.slot;
+      if (slot === 'voice-responses-health-context') return false;
+      const grant = await input.readGrant(slot, owner.domain);
+      return Boolean(
+        grant &&
+        input.catalogVersion === SETTINGS_CONSENT_CATALOG_VERSION &&
+        grant.permissions.every(permission =>
+          isCatalogDomainPermission(
+            slot,
+            owner.domain,
+            permission,
+            owner.identity.providerId,
+          ),
+        ) &&
+        current() &&
+        owner.isCurrent() &&
+        settingsGrantCoversRequest(
+          grant,
+          owner.identity,
+          input.catalogVersion,
+          probe,
+        ),
+      );
+    } catch {
+      return false;
+    }
+  });
+  return port;
 }

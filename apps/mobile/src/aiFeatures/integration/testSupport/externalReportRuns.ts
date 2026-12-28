@@ -110,6 +110,8 @@ export async function possibility(
           name: appDataReads.memory,
           arguments: { query: '기억 내용' },
         };
+      if (body.includes('ready_to_finalize'))
+        return JSON.stringify({ decision: 'ready_to_finalize' });
       return JSON.stringify({
         type: 'result',
         value: {

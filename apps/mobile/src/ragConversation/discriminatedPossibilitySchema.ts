@@ -30,15 +30,18 @@ export function discriminatePossibilityAnswer(schema: JsonObject): JsonObject {
     ...plain,
     description: 'Clarification, refusal or identified prior output only.',
   } as JsonObject;
+  const plainProperties = { ...properties };
+  delete plainProperties.completion;
   const branch = (
     title: string,
     kinds: string[],
     answer: JsonObject,
+    fields: JsonObject,
   ): JsonObject => ({
     ...schema,
     title,
     properties: {
-      ...properties,
+      ...fields,
       answerKind: { ...kindSchema, enum: kinds },
       answer,
     },
@@ -46,8 +49,13 @@ export function discriminatePossibilityAnswer(schema: JsonObject): JsonObject {
   return {
     ...(typeof description === 'string' ? { description } : {}),
     anyOf: [
-      branch('GroundedReport', ['grounded'], report as JsonObject),
-      branch('PlainReply', ['conversation', 'prior_output'], plainReply),
+      branch('GroundedReport', ['grounded'], report as JsonObject, properties),
+      branch(
+        'PlainReply',
+        ['conversation', 'prior_output'],
+        plainReply,
+        plainProperties as JsonObject,
+      ),
     ],
   };
 }
