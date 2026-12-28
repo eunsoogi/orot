@@ -125,7 +125,9 @@ test('a health period given to a call is stored as the period', () =>
     const { rows } = await f.db.execute(
       'SELECT topic, from_key, to_key FROM conversation_voice_delivery_periods',
     );
-    expect(rows).toEqual([expect.objectContaining({ topic: 'measurements' })]);
+    expect(rows).toEqual([
+      expect.objectContaining({ topic: 'measurements:empty' }),
+    ]);
     await call.hangUp();
   }));
 

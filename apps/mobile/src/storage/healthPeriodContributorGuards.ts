@@ -10,7 +10,10 @@ import {
  * No source verdict or database generation is cached by this pure SQL builder. */
 export function healthPeriodDeletionGuards(
   topic?: HealthContextTopic,
-  measurementScope: 'per_kind' | 'any_measurement' = 'per_kind',
+  measurementScope: 'exact_topic' | 'per_kind' | 'any_measurement' = topic ===
+  undefined
+    ? 'per_kind'
+    : 'exact_topic',
 ): Readonly<Record<string, string>> {
   const time = localQueryTimestampKeyExpression('OLD.effective_at');
   const symptom = localQueryTimestampKeyExpression(
@@ -45,7 +48,10 @@ export function healthPeriodDeletionGuards(
       ? anyMeasurement
       : `p.topic IN ('measurements', '${MEASUREMENT_TOPIC_PREFIX}heart_rate')`;
   const topics: Record<string, string> = {
-    measurements: `((${measurementTopic}) AND (${measurement}) AND (${numeric}) AND NOT (${activity}) AND ${point(time)}) OR ((${workoutMeasurementTopic}) AND (${workoutOverlap}))`,
+    measurements:
+      measurementScope === 'exact_topic'
+        ? `p.topic = 'measurements' AND (((${measurement}) AND (${numeric}) AND NOT (${activity}) AND ${point(time)}) OR (${workoutOverlap}))`
+        : `((${measurementTopic}) AND (${measurement}) AND (${numeric}) AND NOT (${activity}) AND ${point(time)}) OR ((${workoutMeasurementTopic}) AND (${workoutOverlap}))`,
     activity: `p.topic = 'activity' AND (${measurement} OR ${concept} = 'workout_duration') AND (${numeric}) AND (${activity}) AND ${point(time)}`,
     sleep: `p.topic = 'sleep' AND ${rawConcept} IN ('HKCategoryTypeIdentifierSleepAnalysis', 'sleep') AND ${time} < p.to_key AND ${end} > p.from_key`,
   };

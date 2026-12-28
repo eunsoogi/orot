@@ -58,7 +58,10 @@ export async function setupStandaloneSummaryBodyReceipts(tx: SqlExecutor) {
     AFTER DELETE ON conversation_invalid_summaries BEGIN
     UPDATE standalone_summary_body_receipts SET source_revision = 0 WHERE summary_id = OLD.id; END`);
 
-  const period = healthPeriodDeletionGuards('measurements').health_observations;
+  const period = healthPeriodDeletionGuards(
+    'measurements',
+    'per_kind',
+  ).health_observations;
   // Standalone summaries can persist per-kind or empty measurement period rows;
   // any newly inserted, non-numerically changed, or stale measurement inside
   // that window must still retire source_revision.
