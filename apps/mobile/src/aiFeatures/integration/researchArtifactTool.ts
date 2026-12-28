@@ -69,6 +69,15 @@ export function createResearchArtifactTool(
         }
         const readSource = (signal: AbortSignal) =>
           readResearchSource(data, registry, meta.id, meta.revision, signal);
+        // Validate retained inputs per item so one already-changed or removed
+        // snapshot is omitted alone instead of failing unrelated page matches.
+        const initialSource = await readSource(request.signal);
+        if (request.signal.aborted)
+          throw new Error('Research search was cancelled.');
+        if (initialSource.status !== 'available') {
+          omitted++;
+          continue;
+        }
         const content = JSON.stringify({
           type: meta.type,
           createdAt: meta.createdAt,
@@ -127,13 +136,33 @@ export function createResearchArtifactTool(
         parents.push({ id: meta.id, revision: meta.revision });
         lastEmitted = meta.id;
       }
-      if (
-        request.signal.aborted ||
-        (items.length &&
-          (!(await registry.revalidateEvidence(items, request.signal)) ||
-            !(await discovery.revalidatePage(parents, request.signal))))
-      )
-        throw new Error('A research snapshot changed during search.');
+      if (request.signal.aborted)
+        throw new Error('Research search was cancelled.');
+      if (items.length) {
+        const failedBefore = registry.failedReads;
+        const evidenceValid = await registry.revalidateEvidence(
+          items,
+          request.signal,
+        );
+        if (request.signal.aborted)
+          throw new Error('Research search was cancelled.');
+        // Always compare page revisions before attributing a failure to a
+        // snapshot change, so reader exceptions are not misdiagnosed as changes.
+        const pageValid = await discovery.revalidatePage(
+          parents,
+          request.signal,
+        );
+        if (request.signal.aborted)
+          throw new Error('Research search was cancelled.');
+        if (!pageValid)
+          throw new Error('A research snapshot changed during search.');
+        if (!evidenceValid)
+          throw new Error(
+            registry.failedReads > failedBefore
+              ? 'Research discovery scope is unavailable.'
+              : 'A research snapshot changed during search.',
+          );
+      }
       const nextCursor = resumeCursor ?? page.nextCursor;
       if (nextCursor && !Number.isSafeInteger(paging.state.sequence + 1))
         throw new Error('Research cursor sequence exhausted.');
