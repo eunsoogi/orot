@@ -77,8 +77,10 @@ export function reportOutputLengthProvider(
         }
       }
     : undefined;
+  const retireToolCallback = provider.retireToolCallback?.bind(provider);
   return {
     ...provider,
+    ...(retireToolCallback && { retireToolCallback }),
     async generate(request, options) {
       const result = await provider.generate(bind(request), options);
       return classify(

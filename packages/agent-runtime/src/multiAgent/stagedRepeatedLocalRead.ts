@@ -22,13 +22,7 @@ export function rememberAcceptedStagedRead<T>(
   const prior = recent.get(context);
   recent.delete(context);
   const tool = context.options.tools.find((candidate) => candidate.id === state.selectedToolId);
-  if (
-    !input ||
-    tool?.id !== 'local-health-context' ||
-    tool.execution !== 'local_read_only' ||
-    context.options.execution.remoteProcessing
-  )
-    return;
+  if (!input || tool?.id !== 'local-health-context' || tool.execution !== 'local_read_only') return;
   try {
     const receipt = prove(batch);
     if (!receipt) return;

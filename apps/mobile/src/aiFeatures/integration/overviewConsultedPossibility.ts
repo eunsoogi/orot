@@ -1,5 +1,5 @@
 import { toolWithNothingToActOn } from '../../conversationTools/declaredToolResults';
-import { nativeContextTokenCounter } from '@orot/model-runtime';
+import { resolveStagedAnalysisCapabilities } from '@orot/model-runtime';
 import {
   classifyLocalStagedAnalysisFailure,
   supportsLocalStagedAnalysisProvider,
@@ -88,6 +88,13 @@ function bindOverviewConsultedPossibility(
     const { provider, execution } = workflow;
     const { budget } = execution;
     const witness = selected.onDeviceSelectionWitness;
+    const capabilities = resolveStagedAnalysisCapabilities(
+      provider,
+      budget.contextWindowTokens,
+    );
+    const ownerCapabilities = resolveStagedAnalysisCapabilities(
+      owner.selected.provider,
+    );
     if (
       options.entryIntent !== 'possibilities' ||
       options.question !== conversationIntentRequests.possibilities ||
@@ -108,18 +115,16 @@ function bindOverviewConsultedPossibility(
       workflow.photoInput ||
       !options.proveCanonicalHealthPromptEvidence ||
       !isOverviewConsultedSelection(selected) ||
-      execution.remoteProcessing !== false ||
       execution.providerId !== selected.provider.id ||
       execution.modelId !== selected.modelId ||
       provider.capabilities !== selected.provider.capabilities ||
       !supportsLocalStagedAnalysisProvider(provider, selected.provider.id) ||
-      (provider.capabilities.contextWindowTokens ?? Infinity) < 8192 ||
-      nativeContextTokenCounter(provider) !==
-        nativeContextTokenCounter(owner.selected.provider) ||
+      capabilities.declaredWindowTokens !== 8192 ||
+      capabilities.tokenCounter === undefined ||
+      capabilities.tokenCounter !== ownerCapabilities.tokenCounter ||
       budget.contextProfile !== 'analysis_8k' ||
       budget.contextWindowTokens !== 8192 ||
       budget.nativeContextAdmission !== true ||
-      !witness ||
       !invocation?.signal
     )
       return run(options, invocation);
@@ -137,7 +142,7 @@ function bindOverviewConsultedPossibility(
         retired ||=
           invocation.signal?.aborted === true ||
           !receipt.current() ||
-          !witness.isCurrent() ||
+          witness?.isCurrent() === false ||
           !owner.current();
       } catch {
         retired = true;
