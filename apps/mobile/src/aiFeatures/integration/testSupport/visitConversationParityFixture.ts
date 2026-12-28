@@ -1,0 +1,126 @@
+import { createRecordRepository } from '@orot/storage';
+import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
+import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence';
+import { visitConversationSources } from '../../../agent/visitQuestions/conversationSources';
+import type { VisitQuestionEvidenceItem } from '../../../agent/visitQuestions/taskContract';
+import {
+  firstJPEG,
+  openPhotoAnalysis,
+} from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
+import { addMeal, runVisit } from './visitConversationEvidenceFixture';
+import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistration';
+import { localData } from './featureServiceFixtures';
+import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+
+export const visitTurnCreatedAt = '2026-12-07T00:00:00.000Z';
+
+/** Shared synthetic SQLite fixture with an upcoming appointment, sent photo, and 1-3 meals. */
+export async function setupVisitConversationFixture(
+  mealCount: 1 | 2 | 3 = 1,
+  sessionId = 'session-visit',
+) {
+  const f = await openPhotoAnalysis();
+  await f.approve('analysis', true);
+  await f.add('1', [firstJPEG]);
+  const digits = ['a', 'b', 'c'] as const;
+  for (let i = 0; i < mealCount; i++)
+    await addMeal(f, `lunch-${i + 1}`, digits[i]);
+  const records = createRecordRepository(f.archive);
+  await records.put('appointment', appointment);
+  const storage = createConversationArtifactStorage(f.archive);
+  await storage.createSession(sessionId, await storage.currentGeneration());
+  const { items, metadata } = await runVisit(f, 8);
+  const photoItem = items.find(i =>
+    i.sourceId.startsWith('conversation_photo:'),
+  )! as VisitQuestionEvidenceItem;
+  const mealItems = items.filter(i =>
+    i.sourceId.startsWith('meal_record:'),
+  ) as VisitQuestionEvidenceItem[];
+  const validate = async (ref: VisitQuestionEvidenceItem) => {
+    const meta = [...metadata.values()].find(
+      m =>
+        m.conversationSource &&
+        `${m.conversationSource.kind}:${m.conversationSource.id}` ===
+          ref.sourceId,
+    );
+    return meta?.conversationSource
+      ? visitConversationSources.validate(meta.conversationSource)
+      : false;
+  };
+  const data = {
+    ...localData([]).data,
+    repository: {
+      readRecord: async (k: Parameters<typeof records.get>[0], id: string) =>
+        records.get(k, id),
+    } as never,
+  };
+  return {
+    f,
+    records,
+    storage,
+    items,
+    metadata,
+    photoItem,
+    mealItems,
+    validate,
+    data,
+  };
+}
+
+export function makeVisitCandidate(
+  id: string,
+  citations: readonly VisitQuestionEvidenceItem[],
+  kind: 'meal' | 'photo',
+) {
+  return {
+    identity: { id },
+    questionText:
+      kind === 'meal'
+        ? '최근 식사 기록과 관련해 진료 때 확인할 점이 있을까요?'
+        : '최근 첨부한 사진과 관련해 진료 때 확인할 점이 있을까요?',
+    rationale:
+      kind === 'meal'
+        ? '기록된 식사 내용을 진료에서 함께 확인하기 위해서예요.'
+        : '첨부한 사진의 보이는 특징을 진료에서 함께 확인하기 위해서예요.',
+    priority: 'important' as const,
+    citations: [...citations],
+  };
+}
+
+export function registerAppointmentTarget(
+  registry: LocalEvidenceReferenceRegistry,
+) {
+  return registry.add({
+    reference: {
+      sourceKind: 'personal_record',
+      sourceId: appointment.id,
+      sourceRevision: localEvidenceFingerprint(appointment),
+      evidenceId: appointment.id,
+      evidenceRevision: localEvidenceFingerprint(appointment),
+      locator: { kind: 'structured_record', recordId: appointment.id },
+      effectiveTime: appointment.effectiveAt,
+      reviewState: 'reviewed',
+    },
+    content: appointment.reason ?? 'visit',
+    readSource: async () => ({
+      status: 'available',
+      document: {
+        sourceKind: 'personal_record',
+        records: [{ kind: 'appointment', record: appointment }],
+      },
+    }),
+    validate: async () => true,
+  });
+}
+
+export function createVisitTestRegistry(
+  data: Awaited<ReturnType<typeof setupVisitConversationFixture>>['data'],
+) {
+  const registry = new LocalEvidenceReferenceRegistry();
+  const register = createVisitQuestionSourceService(
+    registry,
+    async () => data,
+  ).registerVisitQuestionSource;
+  return { registry, register };
+}

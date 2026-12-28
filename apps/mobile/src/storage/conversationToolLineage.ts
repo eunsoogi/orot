@@ -13,6 +13,7 @@ import {
   isGeneratedResearchSource,
   isGeneratedSummarySource,
   isConversationPhotoSource,
+  isVisitConversationSource,
 } from '../conversationTools/conversationArtifactSources';
 import type { FilteredToolPeriod } from './conversationToolFilteredPeriod';
 import { decodeFilteredToolPeriod } from './conversationToolFilteredPeriodCodec';
@@ -83,7 +84,7 @@ export function decodeToolLineage(
       return filtered;
     }
     const source = artifact.sources[regularIndex++]!;
-    if (isConversationPhotoSource(source))
+    if (isConversationPhotoSource(source) || isVisitConversationSource(source))
       throw new Error('Photo tool sources are unsupported.');
     if (isExternalToolResearch(item)) {
       if (
@@ -192,7 +193,12 @@ export function prepareToolLineageIndex(
   for (const source of sources) {
     if (isExternalToolResearch(source)) {
       records.push(['generated_research', source.research.id]);
-    } else if ('kind' in source && source.kind === 'conversation_photo') {
+    } else if (
+      'kind' in source &&
+      (source.kind === 'conversation_photo' ||
+        source.kind === 'visit_meal_record' ||
+        source.kind === 'visit_conversation_photo')
+    ) {
       throw new Error('Photo tool sources are unsupported.');
     } else if (
       ('kind' in source && source.kind === 'filtered_medication_period') ||
