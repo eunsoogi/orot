@@ -37,13 +37,15 @@ export async function captureConversationSources(
     );
     const generated = prepared.results;
     if (signal.aborted) throw new Error('Saving was cancelled.');
-    if (
-      [...generated.values()].some(
-        read => read.status === 'changed' || read.status === 'missing',
-      )
-    )
+    const changed = references.find(ref => {
+      const read = generated.get(stableEvidenceReference(ref));
+      return read?.status === 'changed' || read?.status === 'missing';
+    });
+    if (changed)
       throw new RetainedSourceInvalidError(
-        'A generated parent changed or was removed.',
+        changed.sourceKind === 'generated_artifact'
+          ? 'The generated parent changed or was removed.'
+          : 'The cited source changed before saving.',
       );
     const mapping = new Map<string, EvidenceReference>();
     const sources: ConversationArtifactSource[] = [];

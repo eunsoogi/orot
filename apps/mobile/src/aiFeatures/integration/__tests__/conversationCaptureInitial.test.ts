@@ -1,3 +1,5 @@
+import { toolCaptureAuthorityFixture } from '../testSupport/toolCaptureAuthorityFixture';
+import { bindConversationToolSource } from '../bindConversationToolSource';
 import { conversationCaptureFixture } from '../testSupport/conversationCaptureFixture';
 import { captureConversationSources } from '../captureConversationSources';
 import { RetainedSourceInvalidError } from '../retainedSourceError';
@@ -105,6 +107,49 @@ test('a retired stock archive stays permanently refused in capture, but display 
     expect(transaction).not.toHaveBeenCalled();
   } finally {
     jest.restoreAllMocks();
+    f.close();
+  }
+});
+
+test('the custom generated fallback retains the exact legacy registry call', async () => {
+  const f = await conversationCaptureFixture();
+  try {
+    const fallback = f.registry.add({
+      reference: f.original,
+      content: '',
+      validate: async () => true,
+      readSource: signal => f.registry.readSource(f.alias, signal),
+    });
+    const read = jest.spyOn(f.registry, 'readSource');
+    const signal = new AbortController().signal;
+    expect(
+      (await captureConversationSources([fallback], f.registry, signal))
+        .sources,
+    ).toHaveLength(1);
+    expect(read.mock.calls.filter(args => args[0] === fallback)).toEqual([
+      [fallback, signal],
+    ]);
+  } finally {
+    jest.restoreAllMocks();
+    f.close();
+  }
+});
+
+test('a prepared personal tool parent deletion keeps the cited-source rejection', async () => {
+  const f = await toolCaptureAuthorityFixture();
+  try {
+    const bound = bindConversationToolSource(f.input);
+    await f.database.execute('DELETE FROM conversation_tool_events');
+    const capture = captureConversationSources(
+      [bound],
+      f.registry,
+      new AbortController().signal,
+    );
+    await expect(capture).rejects.toBeInstanceOf(RetainedSourceInvalidError);
+    await expect(capture).rejects.toThrow(
+      'The cited source changed before saving.',
+    );
+  } finally {
     f.close();
   }
 });

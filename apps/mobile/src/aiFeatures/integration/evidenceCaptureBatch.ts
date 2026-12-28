@@ -13,6 +13,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { stableEvidenceReference } from './stableEvidenceReference';
+import { readCaptureRegistrySource } from './evidenceRegistryReadOwner';
 
 export interface ConversationCaptureIdentity {
   readonly id: string;
@@ -99,7 +100,6 @@ export function hasOwnedBoundConversationCapture(
     capability?.identity.bound && ownsBoundCaptureAuthority(capability.owner),
   );
 }
-
 /** Operation-local reads only. Normal clicked-source/live validators stay strict. */
 export async function prepareCaptureSources(
   registry: LocalEvidenceReferenceRegistry,
@@ -123,10 +123,11 @@ export async function prepareCaptureSources(
   ): Promise<EvidenceSourceReadResult> => {
     let read: EvidenceSourceReadResult;
     try {
-      read = await registry.readSource(
+      read = await readCaptureRegistrySource(
+        registry,
         reference,
         signal,
-        options?.reads?.periods ?? 'capture-source',
+        options?.reads?.periods,
       );
     } catch {
       return { status: signal.aborted ? 'unavailable' : 'changed' };
@@ -216,7 +217,6 @@ export async function prepareCaptureSources(
     },
   };
 }
-
 /** History opts in only through a session-bound registration. Unsupported aliases
  * keep their original validator contract, not an invented document read. */
 export async function validateCaptureHistory(
