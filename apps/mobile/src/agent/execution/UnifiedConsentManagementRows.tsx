@@ -76,11 +76,12 @@ export function UnifiedConsentNoticeRows({
   );
 }
 
-function NoticeChoiceRow({
+/** One selectable notice. Its full text opens from a separate button. */
+export function NoticeChoiceRow({
   title,
   subtitle,
   checked,
-  disabled,
+  disabled = false,
   checkboxTestID,
   detailTitle,
   detailLabel,
@@ -91,7 +92,7 @@ function NoticeChoiceRow({
   readonly title: string;
   readonly subtitle: string;
   readonly checked: boolean;
-  readonly disabled: boolean;
+  readonly disabled?: boolean;
   readonly checkboxTestID: string;
   readonly detailTitle: string;
   readonly detailLabel: string;

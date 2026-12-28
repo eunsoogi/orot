@@ -220,7 +220,7 @@ export async function mealPhotoSettingsFixture() {
         await apiKeyCredentialStore(apiKeyProviderDescriptor(id)!).removeKey();
       // The first read of each table also creates it.
       await mealMenuAutoAnalysisStore.read();
-      await localMealMenuRecognitionConsent().has({
+      await localMealMenuRecognitionConsent().recorded({
         providerId: 'synthetic',
         modelId: 'synthetic',
         recipient: 'synthetic',

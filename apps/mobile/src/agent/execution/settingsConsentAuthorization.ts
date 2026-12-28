@@ -8,6 +8,7 @@ import type {
 } from '@orot/agent-runtime';
 import { consentSnapshot } from './consentSnapshot';
 import { canReuseConsent, consentRevision } from './consentRevision';
+import { overseasTransferSelected } from './overseasTransferSelection';
 import {
   settingsGrantCoversRequest,
   type SettingsConsentGrant,
@@ -74,7 +75,9 @@ const sameOwner = (a: SettingsConsentOwner, b: SettingsConsentOwner | null) =>
 
 /** No prompt or cached execution verdict: each remote call rechecks its settings owner,
  * durable permission and exact payload. Source/deletion validation remains upstream.
- * The resolver must return null for pending/suspended/legacy or unavailable accounts. */
+ * The resolver must return null for pending/suspended/legacy or unavailable accounts.
+ * A grant counts only while the overseas transfer row is selected. Unselecting it
+ * resets the consent, so the revision retires every earlier answer. */
 export function createSettingsConsentAuthorization(input: {
   readonly catalogVersion: string;
   readonly resolveOwner: (
@@ -84,7 +87,10 @@ export function createSettingsConsentAuthorization(input: {
     slot: SettingsConsentSlot,
     domain: SettingsConsentDomain,
   ) => Promise<SettingsConsentGrant | null>;
+  /** Only for an isolated fixture. */
+  readonly overseasTransferSelected?: () => Promise<boolean>;
 }): ExecutionConsentPort {
+  const selected = input.overseasTransferSelected ?? overseasTransferSelected;
   const witnesses = new WeakMap<OutboundProcessingRequest, () => boolean>();
   const subscriptions = new WeakMap<
     OutboundProcessingRequest,
@@ -139,6 +145,7 @@ export function createSettingsConsentAuthorization(input: {
         // The dedicated Live companion cannot authorize a generic model request.
         if (slot === 'voice-responses-health-context')
           return 'renewal_required';
+        if (!(await selected())) return 'renewal_required';
         const grant = await input.readGrant(slot, captured.domain);
         if (
           !grant ||
@@ -213,6 +220,7 @@ export function createSettingsConsentAuthorization(input: {
       if (!owner || !current() || !owner.isCurrent()) return false;
       const slot = owner.slot;
       if (slot === 'voice-responses-health-context') return false;
+      if (!(await selected())) return false;
       const grant = await input.readGrant(slot, owner.domain);
       return Boolean(
         grant &&

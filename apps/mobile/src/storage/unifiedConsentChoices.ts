@@ -2,8 +2,9 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { privacyNoticeVersion } from '../privacy/privacyNoticeVersion';
 
 /**
- * The two rows of the unified consent settings. They record what the person selected
- * and never authorize a send: every transfer still needs its own scoped grant.
+ * The two rows of the unified consent settings. No transfer happens while the overseas
+ * row is unselected. Selecting it is not enough either: every transfer still needs its
+ * own scoped grant. The policy row is an acknowledgment and allows nothing.
  */
 export interface UnifiedConsentChoices {
   readonly privacyPolicy: boolean;
