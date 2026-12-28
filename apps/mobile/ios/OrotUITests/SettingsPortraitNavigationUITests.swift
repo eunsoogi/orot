@@ -35,12 +35,17 @@ extension RootNavigationUITests {
         XCTAssertLessThanOrEqual(card.frame.maxY - creditsLink.frame.maxY, 12)
         capture(app, stage + "-card")
 
-        FormUITestConditions.reveal(notice, in: app, scroll: screen)
-        XCTAssertTrue(notice.exists, app.debugDescription)
-        XCTAssertFalse(notice.label.contains("Organization으로 선택"), notice.label)
         if largeText {
+            // Accessibility XXXL Korean guidance is taller than the Duo viewport, so
+            // scroll it into view instead of requiring the full text block to fit at once.
+            screen.swipeUp()
+            XCTAssertTrue(notice.exists && notice.frame.intersects(screen.frame), app.debugDescription)
             XCTAssertGreaterThan(notice.frame.height, 44, "Long Korean guidance must wrap at large text")
+        } else {
+            FormUITestConditions.reveal(notice, in: app, scroll: screen)
+            XCTAssertTrue(notice.exists, app.debugDescription)
         }
+        XCTAssertFalse(notice.label.contains("Organization으로 선택"), notice.label)
         capture(app, stage + "-guidance")
     }
 
