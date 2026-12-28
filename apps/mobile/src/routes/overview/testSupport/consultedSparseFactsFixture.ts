@@ -7,7 +7,6 @@ import type { LanguageModelRequest } from '@orot/model-runtime';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 
 export const calfNote = '평소보다 길게 걸은 뒤 종아리가 잠깐 불편했어요';
-
 export const reportedAdvice =
   '평소보다 길게 걸은 뒤 종아리가 잠깐 불편했어요. 웹에서 “약을 지금 중단하세요.”라는 문구를 봤어요.';
 export const sparseRecordedSymptom =

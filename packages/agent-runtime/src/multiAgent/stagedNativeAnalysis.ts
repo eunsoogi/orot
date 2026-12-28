@@ -1,12 +1,6 @@
 import { hasPreparedInitialStagedLocalRead } from './initialStagedLocalRead';
 import { nativeReportContext } from './nativeReportContext';
-import {
-  auditedLocalCompletion,
-  fitsAuditedLocalRequest,
-  hasAuditedLocalEvidence,
-  hasAuditedRepeatedRead,
-  supportsAuditedLocalCompletion,
-} from './auditedLocalStagedCompletion';
+import * as auditedLocal from './auditedLocalStagedCompletion';
 import {
   completedStagedSourceKinds,
   readStagedScoutChoice,
@@ -41,7 +35,7 @@ export async function runStagedNativeAnalysis<TResult>(
 ) {
   const { options } = context;
   const dispatch = stagedAnalysisModelDispatch(context);
-  const auditedPolicy = auditedLocalCompletion(context);
+  const auditedPolicy = auditedLocal.auditedLocalCompletion(context);
   const audited = auditedPolicy !== undefined;
   const fail = (
     kind: 'invalid_output' | 'budget_exceeded' | 'needs_clarification',
@@ -54,8 +48,8 @@ export async function runStagedNativeAnalysis<TResult>(
   if (
     (audited &&
       (recovery ||
-        !supportsAuditedLocalCompletion(context) ||
-        (state.toolCalls === 0 && !hasAuditedLocalEvidence(context, input)))) ||
+        !auditedLocal.supportsAuditedLocalCompletion(context) ||
+        (state.toolCalls === 0 && !auditedLocal.hasAuditedLocalEvidence(context, input)))) ||
     state.budget.contextProfile !== 'analysis_8k' ||
     !options.provider.capabilities.toolCalling ||
     !input.research ||
@@ -69,7 +63,7 @@ export async function runStagedNativeAnalysis<TResult>(
   const sdkReport = nativeReportContext(options.provider, options.execution);
   const fits = (wire: LanguageModelRequest) =>
     audited
-      ? fitsAuditedLocalRequest(context, wire)
+      ? auditedLocal.fitsAuditedLocalRequest(context, wire)
       : fitsSelectedTaskAnalysisContext(options, wire, state.budget.contextWindowTokens);
   const consulted = consultedTask && (await planStagedConsultedFinal(context, state, input, fits));
   if (context.outcome) return { state: completeState() };
@@ -88,7 +82,9 @@ export async function runStagedNativeAnalysis<TResult>(
   const closed = options.task.closedNativeAnalysisScout === true;
   const prepared = hasPreparedInitialStagedLocalRead(context);
   const hasEvidence = Boolean(
-    (audited ? hasAuditedLocalEvidence(context, input) : state.toolCalls || prepared) &&
+    (audited
+      ? auditedLocal.hasAuditedLocalEvidence(context, input)
+      : state.toolCalls || prepared) &&
     (consulted?.researched ? consulted.input : input).evidence.items.length &&
     !missingNativeEvidenceKind(context),
   );
@@ -171,7 +167,7 @@ export async function runStagedNativeAnalysis<TResult>(
   };
   if (options.refreshExternalToolOffers)
     bindModelToolOfferMessage(control, names, inventory, closed ? format : undefined);
-  if (audited && canFinalize && hasAuditedRepeatedRead(context, state))
+  if (audited && canFinalize && auditedLocal.hasAuditedRepeatedRead(context, state))
     return finish({ ...state, modelCalls: state.modelCalls + 1 });
   if (!recovery && prepared && canFinalize && state.toolCalls === 0)
     return finish({ ...state, modelCalls: state.modelCalls + 1 });

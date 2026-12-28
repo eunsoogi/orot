@@ -20,7 +20,7 @@ import {
   refused,
   search,
   window,
-} from './testSupport/visitReplyParts';
+} from './testSupport/visitReplyScripts';
 
 jest.mock('../../aiFeatures/integration/visitQuestionsContextLoader', () => ({
   loadVisitQuestionsContext: async () =>

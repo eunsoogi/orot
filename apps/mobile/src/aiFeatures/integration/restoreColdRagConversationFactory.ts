@@ -29,7 +29,6 @@ import type { ToolReferenceScopeSnapshot } from './toolReferenceScopeSnapshot';
 import type { SelectedExternalEvidenceSnapshot } from './selectedExternalEvidence';
 import { createResearchInputTracker } from './researchInputTracker';
 import { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
-import { bindBesideDeclared } from '../../conversationTools/offeredToolCompletion';
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import { guardHistory } from './conversationHistoryProviderGuard';
 import { revalidateWithLocalDeletionGuard } from './deletionAwareEvidence';

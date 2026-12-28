@@ -27,7 +27,8 @@ const ownSaves = new Set<string>(
   declared
     .filter(
       ({ kind, id }) =>
-        kind === 'action' && id !== conversationToolDeclarations.statedMemory.id,
+        kind === 'action' &&
+        id !== conversationToolDeclarations.statedMemory.id,
     )
     .map(({ id }) => id),
 );

@@ -12,9 +12,7 @@ import { visitQuestionToolOffer } from '../visitToolOffer';
 import { workflowOptions } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 const listed = visitQuestionToolOffer(true).offered.length;
-
 const contextWindow = 10_850;
-
 test.each([
   'ready',
   'bad-decision',
@@ -51,125 +49,113 @@ test.each([
           nativeVisitToolGuidance: true,
           structuredOutput: true,
           requestControls: ['maxOutputTokens'],
-      },
-      generate: async (request, options) => {
-        expect(options?.analysisContextWindow).toBeUndefined();
-        expect(request.maxOutputTokens).toBe(1024);
-        requests.push(request);
-        if (requests.length === 1) {
-          expect(request.toolChoice).toBe('required');
-          expect(request.tools).toHaveLength(listed);
-          expect(request.responseFormat).toBeUndefined();
-          expect(
-            request.messages.some(
-              m =>
-                m.role === 'user' &&
-                typeof m.content === 'string' &&
-                m.content.includes('appointmentContext'),
-            ),
-          ).toBe(true);
-          return lookup('period', 'measurements');
-        }
-        if (request.responseFormat?.name === 'revision_finalization_decision') {
-          expect(request.tools).toHaveLength(listed);
-          expect(
-            request.messages.some(
-              message =>
-                message.role === 'tool' && message.toolCallId === 'period',
-            ),
-          ).toBe(true);
-          if (mode === 'cancel') controller.abort();
-          if (mode === 'stale') retired = true;
-          if (mode === 'bad-decision')
-            return complete({
-              decision: 'ready_to_finalize',
-              extra: 'unknown',
-            });
+        },
+        generate: async (request, options) => {
+          expect(options?.analysisContextWindow).toBeUndefined();
+          expect(request.maxOutputTokens).toBe(1024);
+          requests.push(request);
+          if (requests.length === 1) {
+            expect(request.toolChoice).toBe('required');
+            expect(request.tools).toHaveLength(listed);
+            expect(request.responseFormat).toBeUndefined();
+            expect(
+              request.messages.some(
+                m =>
+                  m.role === 'user' &&
+                  typeof m.content === 'string' &&
+                  m.content.includes('appointmentContext'),
+              ),
+            ).toBe(true);
+            return lookup('period', 'measurements');
+          }
           if (
-            (mode === 'next-lookup' || mode === 'next-lookup-fits') &&
-            requests.length === 2
-          )
-            // The callback ID alone must exceed the continuation budget,
-            // regardless of changes to the surrounding guided schema.
-            return lookup(
-              mode === 'next-lookup'
-                ? 'second-period-' + 'r'.repeat(16_384)
-                : 'second-period',
-              'sleep',
-            );
-          return complete({ decision: 'ready_to_finalize' });
-        }
-        expect(request.tools).toBeUndefined();
-        if (mode !== 'known-small-context')
-          expect(
-            request.messages.some(message => message.role === 'tool'),
-          ).toBe(false);
-        if (mode === 'unoffered-final-tool')
-          return lookup('unoffered', 'sleep');
-        if (
-          (requests.length === 3 && mode.startsWith('correction')) ||
-          mode === 'repeated-malformed'
-        ) {
-          return malformedCorrection(mode, contextWindow);
-        }
-        if (requests.length === 4 && mode.startsWith('correction'))
-          expect(
-            request.messages.some(
-              message =>
-                message.role === 'user' &&
-                typeof message.content === 'string' &&
-                message.content.includes('not an outer citations field'),
-            ),
-          ).toBe(true);
-        if (requests.length === 4) expectFittingCorrection(mode, request);
-        const raw = request.messages.find(
-          message =>
-            message.role === 'user' &&
-            typeof message.content === 'string' &&
-            (message.content.includes('Available evidence:') ||
-              message.content.includes('Evidence [id,kind,time,review,text] ')),
-        );
-        if (raw?.role !== 'user' || typeof raw.content !== 'string')
-          throw Error('Missing current evidence');
-        const line = raw.content
-          .split('\n')
-          .find(
-            row =>
-              row.startsWith('Available evidence: ') ||
-              row.startsWith('Evidence [id,kind,time,review,text] '),
-          )!;
-        const parsed = JSON.parse(
-          line.startsWith('Available evidence: ')
-            ? line.slice('Available evidence: '.length)
-            : line.slice('Evidence [id,kind,time,review,text] '.length),
-        );
-        const eid = Array.isArray(parsed[0])
-          ? parsed[0][0]
-          : parsed[0].evidenceId;
-        return complete({
-          type: 'result',
-          value: {
-            status: 'suggestions',
-            questions: [
-              {
-                kind: 'confirmed_fact',
-                questionText:
-                  '심박수 기록을 바탕으로 향후 경과를 어떻게 살펴볼까요?',
-                rationale:
-                  '관찰된 심박수 기록을 진료에서 함께 살펴보기 위해서예요.',
-                priority: 'routine',
-                evidenceIds: [eid],
-              },
-              {
-                kind: 'clarification',
-                clarificationId: 'careOptions',
-                priority: 'routine',
-              },
-            ],
-          },
-          citations: [eid],
-        });
-      },
+            request.responseFormat?.name === 'revision_finalization_decision'
+          ) {
+            expect(request.tools).toHaveLength(listed);
+            expect(
+              request.messages.some(
+                message =>
+                  message.role === 'tool' && message.toolCallId === 'period',
+              ),
+            ).toBe(true);
+            if (mode === 'cancel') controller.abort();
+            if (mode === 'stale') retired = true;
+            if (mode === 'bad-decision')
+              return complete({
+                decision: 'ready_to_finalize',
+                extra: 'unknown',
+              });
+            if (
+              (mode === 'next-lookup' || mode === 'next-lookup-fits') &&
+              requests.length === 2
+            )
+              // The callback ID alone must exceed the continuation budget,
+              // regardless of changes to the surrounding guided schema.
+              return lookup(
+                mode === 'next-lookup'
+                  ? 'second-period-' + 'r'.repeat(16_384)
+                  : 'second-period',
+                'sleep',
+              );
+            return complete({ decision: 'ready_to_finalize' });
+          }
+          expect(request.tools).toBeUndefined();
+          if (mode !== 'known-small-context')
+            expect(
+              request.messages.some(message => message.role === 'tool'),
+            ).toBe(false);
+          if (mode === 'unoffered-final-tool')
+            return lookup('unoffered', 'sleep');
+          if (
+            (requests.length === 3 && mode.startsWith('correction')) ||
+            mode === 'repeated-malformed'
+          ) {
+            return malformedCorrection(mode, contextWindow);
+          }
+          if (requests.length === 4 && mode.startsWith('correction'))
+            expect(
+              request.messages.some(
+                message =>
+                  message.role === 'user' &&
+                  typeof message.content === 'string' &&
+                  message.content.includes('not an outer citations field'),
+              ),
+            ).toBe(true);
+          if (requests.length === 4) expectFittingCorrection(mode, request);
+          const line = request.messages
+            .flatMap(m =>
+              m.role === 'user' && typeof m.content === 'string'
+                ? m.content.split('\n')
+                : [],
+            )
+            .find(r => /^(Available evidence|Evidence \[)/u.test(r));
+          if (!line) throw Error('Missing current evidence');
+          const [first] = JSON.parse(line.slice(line.indexOf('[')));
+          const eid = Array.isArray(first) ? first[0] : first.evidenceId;
+          return complete({
+            type: 'result',
+            value: {
+              status: 'suggestions',
+              questions: [
+                {
+                  kind: 'confirmed_fact',
+                  questionText:
+                    '심박수 기록을 바탕으로 향후 경과를 어떻게 살펴볼까요?',
+                  rationale:
+                    '관찰된 심박수 기록을 진료에서 함께 살펴보기 위해서예요.',
+                  priority: 'routine',
+                  evidenceIds: [eid],
+                },
+                {
+                  kind: 'clarification',
+                  clarificationId: 'careOptions',
+                  priority: 'routine',
+                },
+              ],
+            },
+            citations: [eid],
+          });
+        },
       },
       'on-device',
     );

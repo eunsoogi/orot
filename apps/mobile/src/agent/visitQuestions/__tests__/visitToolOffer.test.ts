@@ -5,7 +5,6 @@ import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__te
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
-import { onDeviceContextWindow } from '../../../providers/testSupport/selectedTextProvider';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createVisitHealthContext } from '../healthContext';
 import { passiveVisitGeneratedTools } from '../testSupport/passiveVisitGeneratedFixture';

@@ -113,8 +113,7 @@ test.each(cases)(
   'Disease Possibility still reports that no record supports one: %s, %s',
   async (input, where, calls) => {
     const model = endlessToolCaller(input, request => {
-      const eid =
-        mockRuns.at(-1)?.initialEvidence.items[0]?.evidenceId ?? 'e1';
+      const eid = mockRuns.at(-1)?.initialEvidence.items[0]?.evidenceId ?? 'e1';
       return JSON.stringify(
         sourcedReportResponse(
           request,
