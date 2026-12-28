@@ -1,3 +1,9 @@
+import {
+  createReturnedInput,
+  type ReturnedInput,
+  type ReturnedInputModel,
+  type createReturnedInputSettlements,
+} from './conversationReturnedInput';
 import type { ConversationDispatchPreflight } from './conversationSendPreflight';
 import { conversationSessionErrorState } from './conversationSessionErrorState';
 import type {
@@ -90,20 +96,26 @@ export function photoSendConfirmation(input: {
 /** Typed questions that are stored, but whose request has not left yet. */
 export function unsentQuestions(input: {
   options?: Pick<ConversationSessionOptions, 'selectionUnchanged'>;
+  settlements?: ReturnType<typeof createReturnedInputSettlements>;
   beforeSend?: ConversationDispatchPreflight;
   current: (id: number) => boolean;
   find: (id: number) => ConversationSession | undefined;
   update: (id: number, change: Partial<ConversationSession>) => void;
 }) {
-  const waiting = new Map<number, { question: string }>();
+  const owners = new Map<
+    number,
+    { question: string; transfer: ReturnedInput; waiting: boolean }
+  >();
   /** The question is back in the composer. Say why, and keep what was typed
    * since then on a new line after it. */
   const returnUnsent = (id: number) => {
-    const own = waiting.get(id);
+    const own = owners.get(id);
     const session = input.find(id);
-    waiting.delete(id);
+    if (!own?.waiting) return false;
+    own.waiting = false;
     // An answer that is being saved without a model still belongs to it.
-    if (!own || !session || session.busy) return false;
+    if (!session || session.busy || !own.transfer.prepared()) return false;
+    input.settlements?.add(id, own.transfer);
     const { draft } = session;
     const text =
       draft.trim() === own.question ? draft : joined(own.question, draft);
@@ -115,13 +127,26 @@ export function unsentQuestions(input: {
   };
   return {
     returnUnsent,
+    confirm: (id: number, textAlone: boolean, cancelled: Promise<false>) => {
+      const debts = textAlone && input.settlements?.confirm(id);
+      return !debts || debts === true ? true : Promise.race([debts, cancelled]);
+    },
+    prepareReturn(id: number, target?: ReturnedInputModel) {
+      const own = owners.get(id);
+      if (own?.waiting) own.transfer.mark();
+      else own?.transfer.suppressAccepted(target);
+    },
     track(id: number, sender: ConversationSender) {
-      const own = { question: input.find(id)?.draft.trim() ?? '' };
-      const owns = () => waiting.get(id) === own;
-      const left = () => {
-        if (owns()) waiting.delete(id);
+      const own = {
+        question: input.find(id)?.draft.trim() ?? '',
+        transfer: createReturnedInput(),
+        waiting: true,
       };
-      waiting.set(id, own);
+      const owns = () => owners.get(id) === own && own.waiting;
+      const left = () => {
+        if (owns()) own.waiting = false;
+      };
+      owners.set(id, own);
       let handed = false;
       let checked = false;
       let refused = false;
@@ -141,11 +166,13 @@ export function unsentQuestions(input: {
         return sender(question, history, signal, {
           ...ports,
           beforeModelRequest() {
-            if (owns() && changed()) return false;
+            if (own.transfer.prepared() || (owns() && changed())) return false;
+            own.transfer.accept(ports?.expectedConversationModel);
             left();
             return true;
           },
           onProviderExecution(execution) {
+            own.transfer.accept(ports?.expectedConversationModel);
             left();
             return ports?.onProviderExecution?.(execution);
           },
@@ -153,6 +180,7 @@ export function unsentQuestions(input: {
       };
       return {
         sender: tracked,
+        transfer: own.transfer,
         /** Checks the model again when the Send ends without a request. */
         checked:
           (bound: ConversationSender): ConversationSender =>
@@ -167,14 +195,19 @@ export function unsentQuestions(input: {
             if (!unsent && !changed()) return outcome;
             const ready = await check(signal);
             refused = !signal?.aborted && (unsent || !ready);
+            if (refused) own.transfer.mark();
             return outcome;
           },
         settle() {
-          if (!owns()) return;
-          // A stopped Send has no error, and needs no notice.
-          const failed = refused || (!handed && input.find(id)?.error);
-          if (!failed || !input.current(id)) left();
-          else if (returnUnsent(id) && !checked) check().catch(() => {});
+          own.transfer.finish();
+          if (owns()) {
+            // A stopped Send has no error, and needs no notice.
+            const failed = refused || (!handed && input.find(id)?.error);
+            if (!failed || !input.current(id)) left();
+            else if (own.transfer.mark() && returnUnsent(id) && !checked)
+              check().catch(() => {});
+          }
+          if (owners.get(id) === own) owners.delete(id);
         },
       };
     },
@@ -187,3 +220,25 @@ const endedUnsent = ({ status }: RagConversationOutcome) =>
 const refusedSelection = (outcome: RagConversationOutcome) =>
   outcome.status === 'failure' &&
   (outcome.kind === 'provider_configuration' || outcome.kind === 'cancelled');
+
+/** Both existing preflight wait and warm reservation retire with the same Send. */
+export function ownDispatchCancellation(controller: AbortController) {
+  let release!: () => void;
+  const cancelled = new Promise<false>(resolve => {
+    release = () => resolve(false);
+  });
+  controller.signal.addEventListener('abort', release, { once: true });
+  const reservationOwner = new AbortController();
+  const closeReservation = () => reservationOwner.abort();
+  controller.signal.addEventListener('abort', closeReservation, { once: true });
+  return {
+    cancelled,
+    reservationOwner,
+    closeReservation,
+    finish() {
+      closeReservation();
+      controller.signal.removeEventListener('abort', closeReservation);
+      controller.signal.removeEventListener('abort', release);
+    },
+  };
+}

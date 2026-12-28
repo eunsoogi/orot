@@ -147,7 +147,7 @@ export function createConversationArtifactStorage(
     openWorkflowContinuation: conversationWorkflowContinuationOpener(database),
     ...createConversationPreviewStorage(database, ensure, ownsDatabase),
     ...createConversationPromptCheckpoints(database, ensure, ownsDatabase),
-    ...createConversationRequestStorage(database, ensure),
+    ...createConversationRequestStorage(database, ensure, ownsDatabase),
     ...createConversationTaskCardStorage(database, ensure),
     ...createConversationDisplayReads(database, ensure),
     ...tools,
