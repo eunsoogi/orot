@@ -145,6 +145,8 @@ export function OverviewDailyReportNativeBody({
       .then(next => next && !attempt.signal.aborted && update.adopt(next))
       .then(finish, finish);
   };
+  const latestRegenerateRef = useRef(regenerate);
+  latestRegenerateRef.current = regenerate;
   const scopeUpgrade = useDailyReportScopeUpgrade(
     saved?.context.identity.key,
     true,
@@ -157,10 +159,12 @@ export function OverviewDailyReportNativeBody({
       ? undefined
       : () =>
           press(canAct, () => {
+            // Invoke the latest render's regenerate so a renewed actionStamp
+            // after AppState transitions is used when the sheet settles.
             scopeUpgrade.requestBeforeGenerate(
               saved.context.identity.key,
               () => {
-                regenerate();
+                latestRegenerateRef.current();
               },
             );
           });

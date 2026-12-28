@@ -38,6 +38,7 @@ function legacyPermissions(withMeals: boolean) {
 export async function setupDailyReportScopeUpgradeFixture(withMeals: boolean) {
   let persisted: ConsentAuthorityState | null = null;
   let generated = 0;
+  let selectionGeneration = 0;
   let epoch = 'epoch-1';
   let selected = {
     providerId: OPENAI_RESPONSES_PROVIDER_ID,
@@ -60,6 +61,7 @@ export async function setupDailyReportScopeUpgradeFixture(withMeals: boolean) {
     authority,
     setModel(modelId: string) {
       selected = { ...selected, modelId };
+      selectionGeneration += 1;
       notify();
     },
     setAccount(nextEpoch: string) {
@@ -125,7 +127,10 @@ export async function setupDailyReportScopeUpgradeFixture(withMeals: boolean) {
         },
         selection: {
           load: async () => selected,
-          liveWitness: () => () => true,
+          liveWitness: () => {
+            const captured = selectionGeneration;
+            return () => selectionGeneration === captured;
+          },
           subscribeChanges: fn => {
             listeners.add(fn);
             return () => listeners.delete(fn);

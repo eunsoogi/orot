@@ -47,6 +47,7 @@ export function ConversationReportTask({
         ownsOperation={ownsOperation}
         resolveSources={services.dailyReportSources}
         onOpenSource={onOpenSource}
+        scopeUpgradeEnabled={false}
         scopeUpgradeServices={services.dailyReportScopeUpgrade}
       />
     );

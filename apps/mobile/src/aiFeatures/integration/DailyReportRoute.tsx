@@ -66,7 +66,7 @@ export function DailyReportRoute(props: DailyReportRouteProps) {
   );
   const scopeUpgrade = useDailyReportScopeUpgrade(
     identity?.key,
-    true,
+    props.scopeUpgradeEnabled ?? !inline,
     props.scopeUpgradeServices,
   );
   const onGenerate = () => {

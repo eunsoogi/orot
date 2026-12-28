@@ -81,6 +81,19 @@ export function useOverviewDailyAnalysis(input: {
       () => done(true),
     );
   };
+  const latestProceedRef = useRef<(regenerate?: Regeneration) => void>(
+    () => {},
+  );
+  latestProceedRef.current = (regenerate?: Regeneration) => {
+    if (
+      !input.canCreate ||
+      creating.current ||
+      !canAct() ||
+      store.getSnapshot().activeId !== session?.id
+    )
+      return;
+    start(regenerate);
+  };
   const create = (regenerate?: Regeneration) => {
     if (!input.canCreate || creating.current || !canAct()) return;
     if (dayPassed()) return refresh();
@@ -89,9 +102,9 @@ export function useOverviewDailyAnalysis(input: {
     press(
       stillOwned,
       () => {
-        const proceed = () => {
-          if (stillOwned()) start(regenerate);
-        };
+        // Read the latest render's canAct/start so returning from AppState
+        // transitions while the sheet stayed open still starts the report.
+        const proceed = () => latestProceedRef.current(regenerate);
         if (todayKey) {
           scopeUpgrade.requestBeforeGenerate(todayKey, proceed);
         } else {

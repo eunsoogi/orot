@@ -165,6 +165,7 @@ test('inline DailyReportRoute prompts once before generate, persists v3, and sta
           onBack={jest.fn()}
           onChat={jest.fn()}
           inline
+          scopeUpgradeEnabled
           scopeUpgradeServices={services}
         />,
       );
