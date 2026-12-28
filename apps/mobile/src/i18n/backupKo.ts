@@ -12,7 +12,7 @@ export const backupKo = {
     '오롯을 삭제하면 이 iPhone에 저장된 기록과 녹음이 지워져요. 삭제하기 전에 마지막 오롯 백업을 확인해 주세요.',
   'backup.scope': '건강 기록, 녹음, 의료 문서, 식단 사진이 백업돼요.',
   'backup.deletedRetention':
-    '이 iPhone에서 지운 기록과 사진은 백업에 최대 4주 동안 남아요. 바로 지우려면 백업 목록에서 백업을 삭제해 주세요.',
+    '이 iPhone에서 지운 기록과 사진은 백업에 남을 수 있어요. 새 백업을 만들 때 오래된 백업을 정리하지만 최근 백업 3개는 기간과 상관없이 남아요. 바로 지우려면 백업 목록에서 백업을 삭제해 주세요.',
   'backup.newDeviceRequirement':
     '새 iPhone에서 복원하려면 iCloud 키체인이나 복구 코드가 필요해요.',
   'backup.backingUp': '백업 중…',

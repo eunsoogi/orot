@@ -89,7 +89,12 @@ describe('Privacy notices and neutral summary', () => {
     );
     // The three newest backups stay whatever their age, so no limit is promised.
     expect(serialized).toContain('4주보다 오래 남을 수 있습니다');
+    expect(serialized).toContain('새 백업을 만들 때 기기마다 최근 백업 3개');
     expect(serialized).not.toMatch(/최대 4주|영국/u);
+    expect(serialized).toContain(
+      '기기에 저장했다는 이유만으로 운영자가 해당 내용을 열람하는 것은 아닙니다.',
+    );
+    expect(serialized).not.toContain('오롯 측에서 열람하지 않습니다');
   });
 
   test('supports large Dynamic Type, accessible links, and preserves display across AppState return', async () => {
