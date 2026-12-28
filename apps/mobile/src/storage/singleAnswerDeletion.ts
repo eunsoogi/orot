@@ -9,8 +9,7 @@ import {
   readRemovableAttachmentInput,
 } from './removedAttachmentArtifact';
 import { closeMemoriesOfConversation } from './savedMemorySourceState';
-import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
-import { notifyLocalSourceDeleted } from './localDataClearEvents';
+import { notifyConversationDeletionCommitted } from './conversationDeletionNotifications';
 import {
   exactAnswerArtifactWhere,
   resolveSingleAnswerBranch,
@@ -173,10 +172,7 @@ export async function prepareSingleAnswerDeletion(
         if (error !== abortTx) return 'failed';
       }
       if (state.outcome === 'deleted') {
-        notifyConversationVisibilityChanged(target.sessionId);
-        notifyLocalSourceDeleted('local', new Set([target.id]), {
-          artifactIds: new Set([target.id]),
-        });
+        notifyConversationDeletionCommitted(target.sessionId, [target.id]);
         if (initial.branch === 'direct_photo_turn')
           await hooks.reconcileStoredPhotos?.().catch(() => {});
         if (initial.branch === 'attachment_turn')

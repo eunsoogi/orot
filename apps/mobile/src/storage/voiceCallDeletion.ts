@@ -2,8 +2,7 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { PROMPT_CHECKPOINT_TABLE } from './conversationPromptCheckpointSchema';
 import { voiceCallMarkerSql } from './voiceCallLineage';
 import { closeMemoriesOfConversation } from './savedMemorySourceState';
-import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
-import { notifyLocalSourceDeleted } from './localDataClearEvents';
+import { notifyConversationDeletionCommitted } from './conversationDeletionNotifications';
 import { hasStorageTable } from './storageTableExists';
 
 export type VoiceCallDeletionTarget = Readonly<{
@@ -209,10 +208,7 @@ export async function prepareVoiceCallDeletion(
         if (error !== abortTx) return 'failed';
       }
       if (state.outcome === 'deleted') {
-        notifyConversationVisibilityChanged(target.sessionId);
-        notifyLocalSourceDeleted('local', new Set([target.id]), {
-          artifactIds: new Set([target.id]),
-        });
+        notifyConversationDeletionCommitted(target.sessionId, [target.id]);
       }
       return state.outcome;
     },
