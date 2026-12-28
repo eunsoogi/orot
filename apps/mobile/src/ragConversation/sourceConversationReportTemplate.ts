@@ -39,9 +39,9 @@ export function parseSourceConversationReport(content: string) {
   return sections;
 }
 
-/** If literal source text collides with category markers, keep the complete validated
- * body in one neutral source section instead of reclassifying or dropping it. */
-export function serializeSourceConversationReport(
+/** Serialize a source-backed report along with exact body ranges for its
+ * display receipt. Colliding source text falls back to one neutral section. */
+export function serializeSourceConversationReportWithRanges(
   sections: readonly { title: string; content: string }[],
   body: string,
 ) {
@@ -56,5 +56,31 @@ export function serializeSourceConversationReport(
         section.title === sections[i]!.title &&
         section.content.trimEnd() === sections[i]!.content.trimEnd(),
     );
-  return `# ${t('conversationTemplate.possibilities.title')}\n\n${exact ? content : `## ${t('conversationTemplate.possibilities.verifiedSources')}\n${body}`}`;
+  const effective = exact
+    ? sections
+    : [
+        {
+          title: t('conversationTemplate.possibilities.verifiedSources'),
+          content: body,
+        },
+      ];
+  let answer = `# ${t('conversationTemplate.possibilities.title')}\n\n`;
+  const ranges = effective.map((section, i) => {
+    answer += `## ${section.title}\n`;
+    const start = answer.length;
+    answer += section.content;
+    const end = answer.length;
+    if (i < effective.length - 1) answer += '\n\n';
+    return [start, end] as const;
+  });
+  return { answer, ranges };
+}
+
+/** If literal source text collides with category markers, keep the complete validated
+ * body in one neutral source section instead of reclassifying or dropping it. */
+export function serializeSourceConversationReport(
+  sections: readonly { title: string; content: string }[],
+  body: string,
+) {
+  return serializeSourceConversationReportWithRanges(sections, body).answer;
 }

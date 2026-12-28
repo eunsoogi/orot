@@ -94,6 +94,8 @@ export function createConversationRetentionBridge(input: {
           admitted.some(ref => stableJson(ref) === stableJson(citation)),
         ),
       );
+      const isPossibility =
+        !input.submittedInput && input.entryContext?.intent === 'possibilities';
       const prepare = async (signal: AbortSignal) => {
         if (
           !admitted ||
@@ -147,19 +149,18 @@ export function createConversationRetentionBridge(input: {
                 outcome.answer,
               ))
             : undefined;
-        // A shortcut itself is not current user prose. The user's own words can
-        // carry a validated span only outside a specific report/visit request.
+        const entry = input.entryContext;
         const own = isUsersOwnRequest(input.observer);
         const allowAuthoredSpan =
           !input.submittedInput &&
           own &&
-          (!input.entryContext ||
-            input.entryContext.intent === 'conversation' ||
-            (input.entryContext.intent === 'possibilities' &&
-              !input.entryContext.typedPossibilityReport &&
-              !input.entryContext.appointmentId &&
-              !input.entryContext.dailyReport &&
-              !input.entryContext.reportRequest));
+          (!entry ||
+            entry.intent === 'conversation' ||
+            (entry.intent === 'possibilities' &&
+              !entry.typedPossibilityReport &&
+              !entry.appointmentId &&
+              !entry.dailyReport &&
+              !entry.reportRequest));
         return {
           question: input.question,
           ...conversationPossibilityRetention(
@@ -167,52 +168,45 @@ export function createConversationRetentionBridge(input: {
             input.question,
             captured.sources,
             citations,
-            !input.submittedInput &&
-              input.entryContext?.intent === 'possibilities',
+            isPossibility,
             retainedPhotos,
-            input.entryContext?.typedPossibilityReport,
           ),
-          ...(archivedA2UILayout ? { archivedA2UILayout } : {}),
-          ...(input.submittedInput
-            ? { submittedInput: input.submittedInput }
-            : {}),
-          // Only validated final outcomes reach this writer. Storage completion denotes a finished
-          // response, not exhaustive topic coverage; actual interruption uses request storage.
+          ...(archivedA2UILayout && { archivedA2UILayout }),
+          ...(input.submittedInput && { submittedInput: input.submittedInput }),
           answer: outcome.answer,
           ...(outcome.proactiveMemory === true &&
-          !input.submittedInput &&
-          (own ||
-            (input.observer?.inputOrigin !== 'shortcut' &&
-              (!input.entryContext ||
-                input.entryContext.intent === 'conversation')))
-            ? { proactiveMemory: true as const }
-            : {}),
-          ...(outcome.replyPreferenceSpan && allowAuthoredSpan
-            ? { replyPreferenceSpan: outcome.replyPreferenceSpan }
-            : {}),
-          ...(outcome.authoredRoutineSpan && allowAuthoredSpan
-            ? { authoredRoutineSpan: outcome.authoredRoutineSpan }
-            : {}),
+            !input.submittedInput &&
+            (own ||
+              (input.observer?.inputOrigin !== 'shortcut' &&
+                (!entry || entry.intent === 'conversation'))) && {
+              proactiveMemory: true as const,
+            }),
+          ...(outcome.replyPreferenceSpan &&
+            allowAuthoredSpan && {
+              replyPreferenceSpan: outcome.replyPreferenceSpan,
+            }),
+          ...(outcome.authoredRoutineSpan &&
+            allowAuthoredSpan && {
+              authoredRoutineSpan: outcome.authoredRoutineSpan,
+            }),
           providerId: input.providerId,
           modelId: input.modelId,
-          ...(input.entryContext?.intent === 'possibilities'
-            ? { entryIntent: 'possibilities' as const }
-            : {}),
-          ...(input.entryContext?.dailyReport
-            ? { dailyReport: input.entryContext.dailyReport }
-            : {}),
-          ...(input.priorDialogue?.length
-            ? { priorDialogue: input.priorDialogue }
-            : {}),
-          ...(input.historicalDialogueParents?.length
-            ? { historicalDialogueParents: input.historicalDialogueParents }
-            : {}),
-          ...(input.priorUserReports?.length
-            ? { priorUserReports: input.priorUserReports }
-            : {}),
-          ...(input.priorDialogueOmitted
-            ? { priorDialogueOmitted: true as const }
-            : {}),
+          ...(entry?.intent === 'possibilities' && {
+            entryIntent: 'possibilities' as const,
+          }),
+          ...(entry?.dailyReport && { dailyReport: entry.dailyReport }),
+          ...(input.priorDialogue?.length && {
+            priorDialogue: input.priorDialogue,
+          }),
+          ...(input.historicalDialogueParents?.length && {
+            historicalDialogueParents: input.historicalDialogueParents,
+          }),
+          ...(input.priorUserReports?.length && {
+            priorUserReports: input.priorUserReports,
+          }),
+          ...(input.priorDialogueOmitted && {
+            priorDialogueOmitted: true as const,
+          }),
           sources: captured.sources,
           citations,
         };
@@ -221,8 +215,6 @@ export function createConversationRetentionBridge(input: {
       try {
         candidate = await prepare(input.signal);
         await input.observer.onRetentionCandidate(candidate, input.signal);
-        // A resolved callback means its atomic commit won the cancellation race.
-        // The saved distinct source count is display-only for the first answer.
         const saved = withSavedSourceCount(outcome, candidate.citations);
         return {
           outcome: { ...saved, ...possibilityCommit(candidate) },
@@ -231,20 +223,25 @@ export function createConversationRetentionBridge(input: {
       } catch (error) {
         if (!input.signal.aborted) {
           try {
-            input.observer.onRetentionFailure?.(
-              candidate ||
-                !retryable ||
-                error instanceof RetainedSourceInvalidError
-                ? undefined
-                : prepare,
-            );
+            const canRetry =
+              !candidate &&
+              retryable &&
+              !(error instanceof RetainedSourceInvalidError);
+            input.observer.onRetentionFailure?.(canRetry ? prepare : undefined);
           } catch {
             /* UI observers cannot change the answer. */
           }
         }
       }
-      const unsaved = unsavedPossibilityReply(outcome, candidate);
-      return { outcome: unsaved, retained: false };
+      return {
+        outcome: unsavedPossibilityReply(
+          outcome,
+          candidate,
+          isPossibility,
+          input.question,
+        ),
+        retained: false,
+      };
     },
   };
 }

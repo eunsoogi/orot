@@ -236,7 +236,7 @@ export function usesStagedRoutedPossibility(version: string): boolean {
   );
 }
 
-const supportedClinicalVersions = new Set(['77', '78']);
+const supportedClinicalVersions = new Set(['77', '78', '78-completion']);
 export function routedPossibilityAnalysisBaseVersion(identity: {
   readonly taskVersion: string;
   readonly analysisClinicalVersion?: unknown;

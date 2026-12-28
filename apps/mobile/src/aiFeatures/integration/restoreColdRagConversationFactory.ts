@@ -1,7 +1,7 @@
 import { coldNativeReportAdmission } from './coldNativeReportOutput';
 import { guidedLookupTools } from '../../ragConversation/guidedLookupTask';
 import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibilityTask';
-import { optionalPossibilityLiteratureRequest } from '../../ragConversation/literatureIntent';
+import { optionalPossibilityLiteratureForContext } from '../../ragConversation/literatureIntent';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
 import * as dialogue from './coldPromptDialogue';
@@ -86,10 +86,10 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     researchInputs: tracker,
     optionalReportLiterature:
       !photo &&
-      original.context?.explicitPossibilityChoice === true &&
-      optionalPossibilityLiteratureRequest(
+      requestsRoutedPossibilityReport({ context: original.context }) &&
+      optionalPossibilityLiteratureForContext(
         original.request,
-        original.context.intent,
+        original.context,
       ),
     restored: saved.external as unknown as SelectedExternalEvidenceSnapshot,
   });

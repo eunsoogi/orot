@@ -1,8 +1,12 @@
 import { possibilityCheckedEmpty } from './possibilityCheckedEmpty';
 import {
+  acceptResumedPossibilityReport,
   forwardPossibilityCreation,
+  hasPossibilityCreationSeal,
   type PossibilityAttempt,
 } from '../conversationTools/possibilityOriginalReceipt';
+import { allowedOverviewCitationKinds } from '../conversationTools/overviewPossibilityOriginal';
+import { parsePossibilityConversationReport } from './conversationReportTemplate';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
 import {
   isUnavailableReadCoverage,
@@ -59,17 +63,16 @@ export async function conversationWorkflowOutcome(
       signal,
     );
     if (result.value.answerKind === 'conversation') {
-      // The final evidence ledger, not model prose, distinguishes a missing
-      // evidence clarification from the wrong response kind for Analyze.
-      if (options.explicitPossibilityChoice && possibilityAttempt) {
-        if (
-          !result.checkpoint.evidenceReferences.length &&
-          !result.citations.length &&
-          possibilityCheckedEmpty(result.coverage)
-        )
-          return { status: 'no_evidence' };
-        return { status: 'failure', kind: 'validation_failed' };
-      }
+      // Keep the separate empty-records outcome for explicit Analyze/shortcut;
+      // clarifying replies stay ordinary conversation replies for every entry.
+      if (
+        options.explicitPossibilityChoice &&
+        possibilityAttempt &&
+        !result.checkpoint.evidenceReferences.length &&
+        !result.citations.length &&
+        possibilityCheckedEmpty(result.coverage)
+      )
+        return { status: 'no_evidence' };
       const insufficient =
         result.citations.length > 0 ||
         result.coverage.some(
@@ -198,18 +201,34 @@ export async function conversationWorkflowOutcome(
         ? { proactiveMemory: true as const }
         : {}),
     };
-    const presented =
+    const reportEligible =
       possibilityAttempt &&
       !signal?.aborted &&
       result.value.answerKind === 'grounded' &&
-      result.citations.every(ref => ref.sourceKind === 'personal_record')
-        ? forwardPossibilityCreation(
-            candidate,
-            result.value,
+      !result.value.possibilityPartial &&
+      result.citations.every(ref =>
+        allowedOverviewCitationKinds.has(ref.sourceKind),
+      );
+    const forwarded = reportEligible
+      ? forwardPossibilityCreation(
+          candidate,
+          result.value,
+          possibilityAttempt,
+          result.partialEvidence !== true,
+        )
+      : candidate;
+    // A resumed run that restored a validated answer after checkpointing lost
+    // its in-memory seal; recheck the saved report shape without issuing a proof.
+    const presented =
+      reportEligible &&
+      !hasPossibilityCreationSeal(forwarded, possibilityAttempt.question) &&
+      parsePossibilityConversationReport(result.value.answer)
+        ? acceptResumedPossibilityReport(
+            forwarded,
             possibilityAttempt,
-            result.partialEvidence !== true,
+            result.value.answer,
           )
-        : candidate;
+        : forwarded;
     const consulted = readStagedConsultedSources(result.value);
     return accepted(
       withUnreadSourceNotice(
