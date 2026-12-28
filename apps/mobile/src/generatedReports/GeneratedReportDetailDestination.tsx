@@ -197,7 +197,7 @@ export function GeneratedReportDetailDestination({
     !owner.signal.aborted &&
     canAccess() &&
     selectedOwner.current?.() !== false;
-  useGeneratedReportDetailRemoval({
+  const sheet = useGeneratedReportDetailRemoval({
     row,
     ownership,
     revision: state.status === 'ready' ? state.generation : undefined,
@@ -208,40 +208,41 @@ export function GeneratedReportDetailDestination({
       canActForCurrentRender() && selectedOwner.current?.() !== false,
     onDeleted,
   });
+  const actCurrent = () => isCurrent() && canActForCurrentRender();
   if (!visible && !sourceTrip.current) return null;
   return (
-    <GeneratedReportDetailPresentation
-      row={row}
-      visible={visible}
-      onRetry={() => {
-        if (
-          state.status === 'failed' &&
-          canActForCurrentRender() &&
-          request.current === owner &&
-          !refreshing.current
-        )
-          read();
-      }}
-      isCurrent={isCurrent}
-      sourceOpenFailed={Boolean(
-        owner && externalCitation.failedOwner === owner.signal,
-      )}
-      {...createSavedReportCitationPresentation({
-        row,
-        state,
-        owner,
-        reportOwner: selectedOwner.current,
-        isCurrent: () => isCurrent() && canActForCurrentRender(),
-        sourceTrip,
-        scroll,
-        openReportSource,
-        externalCitation,
-        dailyCurrent: () =>
-          isCurrent() &&
-          canActForCurrentRender() &&
-          isPublishedDailySource(state, dataOwner.current, generation.current),
-        retire: invalidate,
-      })}
-    />
+    <>
+      {sheet}
+      <GeneratedReportDetailPresentation
+        row={row}
+        visible={visible}
+        onRetry={() => {
+          if (state.status === 'failed' && actCurrent()) read();
+        }}
+        isCurrent={isCurrent}
+        sourceOpenFailed={
+          owner !== null && externalCitation.failedOwner === owner.signal
+        }
+        {...createSavedReportCitationPresentation({
+          row,
+          state,
+          owner,
+          reportOwner: selectedOwner.current,
+          isCurrent: actCurrent,
+          sourceTrip,
+          scroll,
+          openReportSource,
+          externalCitation,
+          dailyCurrent: () =>
+            actCurrent() &&
+            isPublishedDailySource(
+              state,
+              dataOwner.current,
+              generation.current,
+            ),
+          retire: invalidate,
+        })}
+      />
+    </>
   );
 }

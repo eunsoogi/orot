@@ -5,7 +5,7 @@ import {
 import { tapCatalogRow } from './retainedReportTap';
 import { GeneratedReportBookmarkAction } from './GeneratedReportBookmarkAction';
 import { GeneratedReportContent } from './GeneratedReportContent';
-import { catalogBrowserActions } from './catalogBrowserActions';
+import { useCatalogBrowserActions } from './catalogBrowserActions';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRetainedReportCatalog as useCatalog } from './useRetainedReportCatalog';
 import { AppText } from '../layout/AppText';
@@ -159,6 +159,19 @@ export function GeneratedReportBrowser({
     };
     return loadReportPresentation(controller.signal, canAccess, load, failed);
   }
+  const metadataOwner = request.current ?? inactiveOwner.current;
+  const metadataCurrent = () =>
+    canAccess() &&
+    catalog.currentRoute() &&
+    (request.current ?? inactiveOwner.current) === metadataOwner;
+  const { actions, sheet } = useCatalogBrowserActions(
+    destination,
+    ownership,
+    open,
+    metadataCurrent,
+    action,
+    setRows,
+  );
   if (!onOpenDestination && (!active || ownership?.isCurrent() === false))
     return null;
   const ownsRenderedReport = () =>
@@ -168,20 +181,26 @@ export function GeneratedReportBrowser({
       !detail.owner.signal.aborted &&
       canAccess(),
     );
-  const metadataOwner = request.current ?? inactiveOwner.current;
-  const renderCurrent = () =>
-    catalog.currentRoute() &&
-    (request.current ?? inactiveOwner.current) === metadataOwner;
-  const metadataCurrent = () => canAccess() && renderCurrent();
+  const leaveSelected = () => {
+    if (!selected) return invalidate();
+    request.current?.abort();
+    setSelected(null);
+    setDetail(null);
+    setState('ready');
+  };
+  const backButton =
+    selected || !destination ? (
+      <AppButton
+        testID={selected ? 'generated-report-back' : 'generated-report-close'}
+        title={selected ? copy.back : copy.close}
+        variant="neutral"
+        onPress={leaveSelected}
+      />
+    ) : null;
   const canPage = pagination === 'ready' || pagination === 'failed';
-  const dropRow = (key: string) =>
-    setRows(previous => previous.filter(item => item.key !== key));
-  const actions =
-    destination && ownership
-      ? catalogBrowserActions(open, metadataCurrent, action, dropRow, ownership)
-      : {};
   return (
     <GeneratedReportFrame destination={destination} selected={!!selected}>
+      {sheet}
       {!destination && !expanded ? (
         <AppButton
           testID="generated-report-open"
@@ -190,23 +209,7 @@ export function GeneratedReportBrowser({
         />
       ) : (
         <>
-          {selected || !destination ? (
-            <AppButton
-              testID={
-                selected ? 'generated-report-back' : 'generated-report-close'
-              }
-              title={selected ? copy.back : copy.close}
-              variant="neutral"
-              onPress={() => {
-                if (selected) {
-                  request.current?.abort();
-                  setSelected(null);
-                  setDetail(null);
-                  setState('ready');
-                } else invalidate();
-              }}
-            />
-          ) : null}
+          {backButton}
           {selected ? (
             <AppText accessibilityRole="header">{copy[selected.kind]}</AppText>
           ) : (
@@ -216,19 +219,19 @@ export function GeneratedReportBrowser({
             state={state}
             retry={() => (selected ? read(selected) : list())}
           />
-          {selected && detail && state === 'ready' ? (
+          {selected && detail && state === 'ready' && (
             <>
               <GeneratedReportContent detail={detail.value} savedReader />
-              {detail.value.bookmarkOriginal ? (
+              {detail.value.bookmarkOriginal && (
                 <GeneratedReportBookmarkAction
                   key={detail.generation}
                   bookmark={detail.value.bookmarkOriginal}
                   current={ownsRenderedReport}
                 />
-              ) : null}
+              )}
             </>
-          ) : null}
-          {!selected && state === 'ready' ? (
+          )}
+          {!selected && state === 'ready' && (
             <GeneratedReportRows
               rows={rows}
               active={active}
@@ -237,7 +240,7 @@ export function GeneratedReportBrowser({
               {...actions}
               onMore={() => canPage && metadataCurrent() && list(true)}
             />
-          ) : null}
+          )}
         </>
       )}
     </GeneratedReportFrame>

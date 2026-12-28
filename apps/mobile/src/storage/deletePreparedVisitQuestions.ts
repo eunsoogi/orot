@@ -1,3 +1,6 @@
+import { deleteChosenCopies } from './deleteChosenVisitQuestionCopies';
+import type { CopyChoice } from './visitQuestionCopies';
+import { saveRemovedMaterialQuestion } from './removedMaterialQuestion';
 import type { SqlExecutor } from '@orot/storage';
 import { preserveAuthoredVisitAnswers } from './preserveAuthoredVisitAnswers';
 import { followReducedAnswers } from './savedVisitQuestionRevisions';
@@ -11,12 +14,14 @@ export async function deletePreparedVisitQuestions(
   tx: SqlExecutor | undefined,
   appointmentId: string,
   questionIds: readonly string[],
+  choice?: CopyChoice,
 ): Promise<boolean> {
   if (!questionIds.length) return false;
   if (!tx) throw new Error('Atomic prepared question deletion is unavailable.');
-  return preserveAuthoredVisitAnswers(tx, () =>
-    deleteSelection(tx, appointmentId, questionIds),
-  );
+  return preserveAuthoredVisitAnswers(tx, async () => {
+    if (choice) await deleteChosenCopies(tx, questionIds, choice);
+    return deleteSelection(tx, appointmentId, questionIds);
+  });
 }
 
 /** Keep only opaque IDs. An older open review cannot save these candidates
@@ -60,11 +65,22 @@ async function deleteSelection(
       SELECT 1 FROM json_each(?) q
       WHERE q.value=json_extract(c.value,'$.identity.id')
     )`;
-    await tx.execute(
-      `DELETE FROM conversation_artifacts WHERE ${draft}
+    const whole = `SELECT id FROM conversation_artifacts WHERE ${draft}
         AND EXISTS (SELECT 1 FROM ${candidates} c WHERE ${matches})
-        AND NOT EXISTS (SELECT 1 FROM ${candidates} c WHERE NOT ${matches})`,
-      [appointmentId, ids, ids],
+        AND NOT EXISTS (SELECT 1 FROM ${candidates} c WHERE NOT ${matches})`;
+    const args = [appointmentId, ids, ids];
+    // Preserve only committed authored requests before the completion trigger runs.
+    if (
+      (
+        await tx.execute(
+          "SELECT 1 FROM sqlite_master WHERE name='conversation_removed_material_questions'",
+        )
+      ).rows.length
+    )
+      await saveRemovedMaterialQuestion(tx, whole, args);
+    await tx.execute(
+      `DELETE FROM conversation_artifacts WHERE id IN (${whole})`,
+      args,
     );
     // A single draft can include unsaved candidates. Erase only the archived
     // copies we own, and the short opening that a model wrote before them: it

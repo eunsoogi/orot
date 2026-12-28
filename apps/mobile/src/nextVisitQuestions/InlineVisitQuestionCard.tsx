@@ -25,6 +25,8 @@ import type {
 import { reviewProblems } from './questionProblems';
 import { SaveHint } from './SaveHint';
 import { storedSaveNotice } from './visitSaveNotice';
+import { reviewedBaseline } from '../storage/visitQuestionCopies';
+import { showSkipped } from './QuestionCopyPrompt';
 import { usePreparedQuestionRemovalConfirmation } from './usePreparedQuestionRemovalConfirmation';
 import { VisitQuestionCandidateCard } from './VisitQuestionCandidateCard';
 import { VisitQuestionTemplate } from './VisitQuestionTemplate';
@@ -60,7 +62,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   readonly presentation?: 'overview-widget';
 }) {
   const pending = useRef<string | null>(null);
-  const confirmRemoval = usePreparedQuestionRemovalConfirmation(
+  const { confirmRemoval, sheet } = usePreparedQuestionRemovalConfirmation(
     controlsDisabled || isSaving ? null : state,
   );
   const selection = inlineReviewSelection(state);
@@ -93,14 +95,19 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
     const ownerKey = state.ownerKey;
     pending.current = ownerKey;
     try {
-      if (
-        !(await confirmRemoval(
+      const choice = await confirmRemoval(
+        selection.expectedSavedQuestions,
+        selection.questions,
+      );
+      if (!choice) return;
+      await onSave({
+        ...selection,
+        expectedSavedQuestions: reviewedBaseline(
           selection.expectedSavedQuestions,
-          selection.questions,
-        ))
-      )
-        return;
-      await onSave(selection);
+          choice,
+        ),
+      });
+      showSkipped(choice);
     } catch {
       /* The owning session presents the failure. */
     } finally {
@@ -109,6 +116,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   };
   return (
     <VisitQuestionTemplate theme={theme}>
+      {sheet}
       {state.items.map((item, index) => {
         const id = item.question.identity!.id;
         return (

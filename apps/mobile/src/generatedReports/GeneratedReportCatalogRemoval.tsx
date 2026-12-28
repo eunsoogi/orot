@@ -1,3 +1,8 @@
+import {
+  removalBody,
+  showSkipped,
+  type AskCopies,
+} from '../nextVisitQuestions/QuestionCopyPrompt';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Alert, View } from 'react-native';
 import { canShareConversationReport } from './protectedConversationShare';
@@ -115,6 +120,7 @@ export function catalogRemovalAction(
   pending: { current: AbortController | null },
   remove: (key: string) => void,
   committedCurrent = current,
+  ask?: AskCopies,
 ) {
   return (row: GeneratedReportRow) => {
     if (!current() || pending.current?.signal.aborted === false) return;
@@ -127,6 +133,7 @@ export function catalogRemovalAction(
       controller,
       () => remove(row.key),
       committedCurrent,
+      ask,
     );
   };
 }
@@ -139,6 +146,7 @@ export async function requestGeneratedReportCatalogRemoval(
   controller: AbortController,
   removed: () => void,
   committedCurrent = current,
+  ask?: AskCopies,
 ) {
   if (!current()) return;
   const live = () => current() && !controller.signal.aborted;
@@ -159,10 +167,31 @@ export async function requestGeneratedReportCatalogRemoval(
       failed();
       return;
     }
+    if (row.origin === 'visit' && remove.notice && ask) {
+      const choice = await ask({
+        notice: remove.notice,
+        records: true,
+        title: copy.catalogRemove,
+        cancelLabel: copy.catalogRemoveCancel,
+        confirmLabel: copy.catalogRemove,
+        signal: controller.signal,
+      });
+      if (!choice || !live()) return;
+      if (await remove(choice)) {
+        showSkipped(choice);
+        if (!controller.signal.aborted && committedCurrent()) removed();
+      } else failed();
+      return;
+    }
     let confirming = false;
     presentConfirmation(
       copy.catalogRemove,
-      copy.catalogRemoveConfirmation,
+      row.origin === 'visit'
+        ? removalBody(
+            true,
+            remove.notice ?? { answers: [], calls: 0, reports: 0, memories: 0 },
+          )
+        : copy.catalogRemoveConfirmation,
       [
         {
           text: copy.catalogRemoveCancel,

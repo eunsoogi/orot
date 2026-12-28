@@ -130,7 +130,7 @@ export function ConversationVisitQuestionCard({
                 ),
           );
         }}
-        onSave={async () => {
+        onSave={async selection => {
           if (regenerating || canInteract?.() === false) return;
           setSaving(true);
           onSavingChange?.(true);
@@ -139,7 +139,11 @@ export function ConversationVisitQuestionCard({
             const result = await withConversationVisitSave(
               store,
               visit.review.ownerKey,
-              () => save(visit.review),
+              () =>
+                save({
+                  ...visit.review,
+                  expectedSavedQuestions: selection.expectedSavedQuestions,
+                }),
             );
             if (result.status === 'busy') return;
             const outcome = result.value;
