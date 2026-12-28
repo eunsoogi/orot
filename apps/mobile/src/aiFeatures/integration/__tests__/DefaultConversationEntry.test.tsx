@@ -23,7 +23,6 @@ test('a report entry presents the task in conversation without starting inferenc
       <AiFeatureFlowScreen
         route="daily-report"
         navigationRouteKey="report-entry"
-        onRouteStateChange={jest.fn()}
         onBack={jest.fn()}
         onOpenDiseaseHypotheses={jest.fn()}
         onOpenExternalEvidence={jest.fn()}
@@ -74,7 +73,6 @@ test.each([
           <AiFeatureFlowScreen
             route={route}
             navigationRouteKey="intent-entry"
-            onRouteStateChange={jest.fn()}
             onBack={jest.fn()}
             onOpenDiseaseHypotheses={jest.fn()}
             onOpenExternalEvidence={jest.fn()}
@@ -188,7 +186,6 @@ test('retains the selected entry intent without a manual new-conversation action
       <AiFeatureFlowScreen
         route="visit-questions"
         navigationRouteKey="visit-entry"
-        onRouteStateChange={jest.fn()}
         onBack={jest.fn()}
         onOpenDiseaseHypotheses={jest.fn()}
         onOpenExternalEvidence={jest.fn()}

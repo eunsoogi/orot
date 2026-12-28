@@ -4,6 +4,11 @@ import { bindSavedBookmarkRemoval } from './savedBookmarkRemovalTarget';
 import { t } from '../i18n';
 import type { AgentMemoryHit } from '@orot/agent-memory';
 import type { ManualHistoryScreenRecord } from '../manualHistory/types';
+import {
+  isNoteClosedToModels,
+  readNotesWithoutConversation,
+} from './noteReuse';
+import { manualHistoryMemoryKey } from './userStatementMemory';
 
 export type AgentSavedMemory = Omit<AgentMemoryHit, 'score'> & {
   readonly unavailableReason?: 'unverifiable_parent' | 'source_removed';
@@ -18,6 +23,9 @@ export interface HistorySavedMemory {
   readonly text: string;
   readonly createdAt: number;
   readonly record: ManualHistoryScreenRecord;
+  /** No lookup returns this note to a model, and none will later. A note that
+   * only waits for its memory copy does not have this. */
+  readonly notReused?: true;
 }
 export interface GeneratedReportSavedMemory {
   readonly sourceKind: 'saved_generated_report';
@@ -62,7 +70,7 @@ function isOriginalHistoryProjection(row: AgentSavedMemory, sourceId: string) {
   return (
     row.kind === 'task_context' &&
     row.provenance.reviewState === 'user_stated' &&
-    row.memoryKey === 'manual-history-memory:' + sourceId
+    row.memoryKey === manualHistoryMemoryKey(sourceId)
   );
 }
 
@@ -71,7 +79,9 @@ function isOriginalHistoryProjection(row: AgentSavedMemory, sourceId: string) {
 export function unifySavedMemories(
   memories: AgentSavedMemory[],
   history: ManualHistoryScreenRecord[],
+  withoutConversation: ReadonlySet<string> = new Set(),
 ): SavedMemory[] {
+  const copies = new Map(memories.map(row => [row.memoryKey, row]));
   const ids = new Set(history.map(row => row.id));
   return [
     ...memories.filter(row => {
@@ -91,6 +101,9 @@ export function unifySavedMemories(
       text: record.title + '\n' + record.details,
       createdAt: Date.parse(record.recordedAt),
       record,
+      ...(isNoteClosedToModels(record, copies, withoutConversation) && {
+        notReused: true as const,
+      }),
     })),
   ].sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
 }
@@ -185,8 +198,15 @@ export async function loadUnifiedLocalMemories(
   requireCurrent();
   const history = await repository.list();
   requireCurrent();
+  // Read after the memories: a copy that is made meanwhile is not mistaken for
+  // a lost one, and a conversation that is deleted meanwhile counts at once.
+  const withoutConversation = await readNotesWithoutConversation(
+    database,
+    history,
+  );
+  requireCurrent();
   const rows = [
-    ...unifySavedMemories(memories, history),
+    ...unifySavedMemories(memories, history, withoutConversation),
     ...reportReferences,
     ...answers.map(row => {
       const result: ConversationAnswerSavedMemory = {

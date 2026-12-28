@@ -3,22 +3,15 @@ import { render, screen } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
 import { createAppointmentRepository } from '@orot/storage';
 import { installSavedVisitReturnFixture } from './testSupport/savedVisitReturnFixture';
-import {
-  AppointmentReminderProvider,
-  createAppointmentReminderRuntime,
-} from '../../appointmentReminders/AppointmentReminderContext';
-import {
-  OverviewOwnedArtifacts,
-  OverviewVisitArtifactBoundary,
-} from './OverviewOwnedArtifacts';
+import { savedVisitOverviewScene } from './testSupport/savedVisitOverviewScene';
+import { createAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
+import { OverviewVisitArtifactBoundary } from './OverviewOwnedArtifacts';
 import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
-import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { consent } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { t } from '../../i18n';
 
 type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
@@ -54,15 +47,10 @@ async function renderAfterHealthKitChange(
     await change(f);
     jest.useFakeTimers({ now: new Date(now) });
     view = await render(
-      <AppointmentReminderProvider runtime={runtime}>
-        <OverviewOwnedArtifacts
-          isCurrent={() => true}
-          retainedPresentation={() => true}
-          ownership={{ isCurrent: () => true, subscribe: () => () => {} }}
-          services={createAiFeatureServices(consent, {})}
-          onOpenSource={jest.fn()}
-          prepare={undefined}
-        >
+      savedVisitOverviewScene(
+        runtime,
+        undefined,
+        <>
           <Text>Overview</Text>
           <OverviewVisitArtifactBoundary
             appointment={{ ...f.prepared.appointment }}
@@ -70,8 +58,8 @@ async function renderAfterHealthKitChange(
             loadSaved={reads}
             render={visit => <>{visit}</>}
           />
-        </OverviewOwnedArtifacts>
-      </AppointmentReminderProvider>,
+        </>,
+      ),
     );
     await check(f);
     expect(reads).toHaveBeenCalledTimes(1);

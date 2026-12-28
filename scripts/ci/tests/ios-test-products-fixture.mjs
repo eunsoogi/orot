@@ -103,6 +103,8 @@ export function createProductFixture(profile = 'core', toolchainOverrides = {}) 
     ...process.env,
     DEVELOPER_DIR: developerDirectory,
     GITHUB_ACTIONS: 'true',
+    // Host bootstrap passes the job clock to every later step.
+    OROT_JOB_STARTED_AT_MS: String(Date.now()),
     GITHUB_SHA: sha,
     GITHUB_RUN_ID: '12345',
     GITHUB_RUN_ATTEMPT: '1',

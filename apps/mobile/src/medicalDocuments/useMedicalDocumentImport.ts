@@ -21,8 +21,12 @@ export function useMedicalDocumentImport(
   service: MedicalDocumentImportService = medicalDocumentImportService,
   listSavedBeforeOpening = true,
 ) {
-  const [stagedDocument, setStagedDocument] =
-    useState<StagedMedicalDocument | null>(null);
+  const [stage, setStage] = useState<{
+    document: StagedMedicalDocument;
+    owner: symbol;
+  } | null>(null);
+  const stageOwner = useRef<symbol | null>(null);
+  const stagedDocument = stage?.document ?? null;
   const [activity, setActivity] = useState<ImportActivity>(null);
   const operationInProgress = useRef(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -84,13 +88,15 @@ export function useMedicalDocumentImport(
       // Only a committed full clear retires the staged review. A rollback or
       // removal of an unrelated source must leave the unsaved input in place.
       reviewGeneration.current += 1;
-      setStagedDocument(null);
+      stageOwner.current = null;
+      setStage(null);
       setMessage(null);
       invalidate();
     });
     return () => {
       sourceGeneration.current += 1;
       reviewGeneration.current += 1;
+      stageOwner.current = null;
       stopSource();
       stopAll();
     };
@@ -108,7 +114,7 @@ export function useMedicalDocumentImport(
   async function selectMedicalDocument(source: 'files' | 'photos' = 'files') {
     if (
       activity !== null ||
-      stagedDocument !== null ||
+      stageOwner.current !== null ||
       operationInProgress.current
     )
       return;
@@ -119,7 +125,9 @@ export function useMedicalDocumentImport(
     try {
       const selected = await service.selectDocument(source);
       if (!selected || generation !== reviewGeneration.current) return false;
-      setStagedDocument(selected);
+      const owner = Symbol('medical-document-stage');
+      stageOwner.current = owner;
+      setStage({ document: selected, owner });
     } catch (error) {
       if (generation === reviewGeneration.current)
         setMessage(errorMessage(error));
@@ -130,7 +138,12 @@ export function useMedicalDocumentImport(
   }
 
   async function saveMedicalDocument() {
-    if (!stagedDocument || activity !== null || operationInProgress.current)
+    if (
+      !stage ||
+      stageOwner.current !== stage.owner ||
+      activity !== null ||
+      operationInProgress.current
+    )
       return;
     // Reserve synchronously so Save and Cancel cannot race before React renders busy state.
     operationInProgress.current = true;
@@ -138,9 +151,10 @@ export function useMedicalDocumentImport(
     setActivity('saving');
     const generation = reviewGeneration.current;
     try {
-      const result = await service.saveDocument(stagedDocument);
+      const result = await service.saveDocument(stage.document);
       if (generation !== reviewGeneration.current) return;
-      setStagedDocument(null);
+      stageOwner.current = null;
+      setStage(null);
       setMessage(
         result === 'duplicate'
           ? t('medicalDocument.review.duplicate')
@@ -158,17 +172,24 @@ export function useMedicalDocumentImport(
   }
 
   async function discardMedicalDocument() {
-    if (!stagedDocument || activity !== null || operationInProgress.current)
+    if (
+      !stage ||
+      stageOwner.current !== stage.owner ||
+      activity !== null ||
+      operationInProgress.current
+    )
       return;
     operationInProgress.current = true;
     setActivity('discarding');
     setMessage(null);
     try {
-      await service.discardDocument(stagedDocument);
-      setStagedDocument(null);
+      await service.discardDocument(stage.document);
+      if (stageOwner.current !== stage.owner) return;
+      stageOwner.current = null;
+      setStage(null);
       return true;
     } catch (error) {
-      setMessage(errorMessage(error));
+      if (stageOwner.current === stage.owner) setMessage(errorMessage(error));
     } finally {
       operationInProgress.current = false;
       setActivity(null);

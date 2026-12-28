@@ -8,12 +8,10 @@ import {
 } from '@testing-library/react-native';
 import { OverviewMetrics } from './OverviewMetrics';
 import { useOverviewMetrics } from './useOverviewMetrics';
-import { useOverviewWorkoutPeriodHeartRate } from './useOverviewWorkoutPeriodHeartRate';
 import { createMetric } from './testSupport/overviewMetricLayoutFixtures';
 import type { OverviewMetricChoice } from './metricSelection';
 
 jest.mock('./useOverviewMetrics');
-jest.mock('./useOverviewWorkoutPeriodHeartRate');
 
 const selected = ['sleep', 'heartRate', 'steps'] as const;
 const state = () => ({
@@ -48,7 +46,6 @@ const state = () => ({
   save: jest.fn(),
 });
 const mocked = jest.mocked(useOverviewMetrics);
-const workout = jest.mocked(useOverviewWorkoutPeriodHeartRate);
 const shell = () => screen.getByTestId('overview-metric-grid');
 const resize = (width: number) =>
   fireEvent(shell(), 'layout', { nativeEvent: { layout: { width } } });
@@ -90,24 +87,19 @@ test('renders one chartless card with independently labeled real values at narro
   }
 });
 
-test('does not mount a heart card or workout read when heart is unselected', async () => {
-  workout.mockClear();
+test('does not mount a heart card when heart is unselected', async () => {
   mocked.mockReturnValue({ ...state(), selection: ['sleep', 'steps'] });
   await render(<OverviewMetrics />);
   expect(screen.getByTestId('overview-metric-sleep')).toBeVisible();
   expect(screen.queryByTestId('overview-heart-panel')).toBeNull();
-  expect(workout).not.toHaveBeenCalled();
 });
 
 test('embedded rows share one parent loading state without independent admission', async () => {
-  workout.mockClear();
   mocked.mockReturnValue({ ...state(), metrics: {}, state: 'loading' });
   const { rerender } = await render(<OverviewMetrics />);
   await expectUnifiedHeartLoading();
-  expect(workout).not.toHaveBeenCalled();
   mocked.mockReturnValue({ ...state(), state: 'failed' });
   await rerender(<OverviewMetrics />);
-  expect(workout).not.toHaveBeenCalled();
   expect(
     screen.queryByTestId('overview-widget-skeleton-workoutHeartRate'),
   ).toBeNull();

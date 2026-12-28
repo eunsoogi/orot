@@ -6,7 +6,7 @@ import { cutReplyRecord, limitReplyOutput, replyEnding } from './replyOutputLimi
 import type { LanguageModelRequest, LanguageModelStreamEvent } from '@orot/model-runtime';
 import type { ExecutionConsentPort } from './contracts';
 import { referencesFromBatch } from './evidence';
-import { authorizeModelCall } from './modelAuthorization';
+import { authorizeWithSessionContext } from './sessionContext';
 import { callModel, dispatchAuthorizedModelCall, type ModelCallOutcome } from './modelCall';
 import { canonicalJson } from './protocol';
 import type { RuntimeContext } from './runtimeContext';
@@ -74,6 +74,9 @@ export async function journaledModelCall<TResult>(
     return outcome;
   };
 
+  const authorize = (asked: AbortSignal) =>
+    authorizeWithSessionContext(context, request, consent, asked, providerOwnedReport);
+
   if (!journal || !operation) {
     const prepared = prepare ? await prepare(signal, request) : 'ready';
     if (prepared !== 'ready') return prepared;
@@ -89,6 +92,7 @@ export async function journaledModelCall<TResult>(
         options.onModelStage,
         confirmOffer,
         providerOwnedReport,
+        () => authorize(signal),
       ),
     );
   }
@@ -160,14 +164,7 @@ export async function journaledModelCall<TResult>(
     const prepared = prepare ? await prepare(approvalSignal, request) : 'ready';
     if (approvalSignal.aborted && !signal.aborted && options.checkpointer) pauseAuthorization();
     if (prepared !== 'ready') return prepared;
-    const grant = await authorizeModelCall(
-      request,
-      options.execution,
-      consent,
-      approvalSignal,
-      options.provider,
-      providerOwnedReport,
-    );
+    const { request: sent, grant } = await authorize(approvalSignal);
     await approval?.returned();
     approval?.finishApproval();
     notify(false);
@@ -183,12 +180,12 @@ export async function journaledModelCall<TResult>(
     if (claimed.status !== 'claimed')
       return { status: 'unavailable', errorCode: 'invalid_request' };
     if (confirmOffer?.() === false) return { status: 'consent_required' };
-    const live = liveModelSteering(context, operationId, request, consent, prepare);
+    const live = liveModelSteering(context, operationId, sent, consent, prepare);
     let outcome: ModelCallOutcome;
     try {
       outcome = await dispatchAuthorizedModelCall(
         limitReplyOutput(live.provider, ending),
-        request,
+        sent,
         options.execution,
         grant,
         approvalSignal,

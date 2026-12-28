@@ -53,7 +53,7 @@ test.each([
   'shows the reading day in %s, and the unchanged check accepts it',
   (timeZone, occurredAt, day) => {
     const { item, line, latest } = agenda(occurredAt, timeZone);
-    expect(latest).toEqual({ value: '78 count/min', date: day });
+    expect(latest).toEqual({ value: '78 회/분', date: day });
     expect(line).not.toContain(occurredAt);
     expect(
       unsupportedDateOrValueKind(`${day}에 잰 심박수 78회/분을 확인할까요?`, [

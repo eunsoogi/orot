@@ -1,3 +1,4 @@
+import { visitPromptLines } from './visitPromptRow';
 import { questionShapeCorrection } from './questionShapeCorrection';
 import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
 import type { DatedEvidenceOwner } from './questionDatedEvidence';
@@ -174,23 +175,11 @@ export function createVisitQuestionTaskResponder(owner?: DatedEvidenceOwner) {
     createMessages(
       input: VisitQuestionResponderInput,
     ): readonly LanguageModelMessage[] {
-      // Ephemeral aliases preserve exact citation matching without exposing local record IDs.
-      const evidence = input.evidence.items.map(item => ({
-        evidenceId: item.evidenceId,
-        sourceKind: item.sourceKind,
-        effectiveTime: item.effectiveTime,
-        reviewState: item.reviewState,
-        content: item.content,
-      }));
       return [
         {
           role: 'user',
           content: [
-            `Request: ${input.request}`,
-            `Appointment and user context: ${JSON.stringify(input.context ?? null)}`,
-            `Available evidence: ${JSON.stringify(evidence)}`,
-            `Record conflicts: ${JSON.stringify(input.evidence.conflicts)}`,
-            `Search coverage and limits: ${JSON.stringify(input.evidence.coverage)}`,
+            ...visitPromptLines(input),
             `App-owned clarification questions: ${JSON.stringify(clarificationQuestionsForContext(input))}`,
           ].join('\n'),
         },

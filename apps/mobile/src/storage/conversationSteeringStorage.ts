@@ -11,7 +11,7 @@ import {
   readSteering,
   type StoredSteeringInstruction,
 } from './conversationSteeringRead';
-import { unusableAgentMemoryIds } from './agentMemoryDeletionMarkers';
+import { unusableAgentMemoryIds } from './savedMemorySourceState';
 
 export type { StoredSteeringInstruction };
 /**

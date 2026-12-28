@@ -51,7 +51,7 @@ extension RealtimeVoiceLifecycleTests {
             "name": "local-health-context", "description": "Synthetic canonical schema",
             "strict": false, "parameters": [
                 "type": "object", "additionalProperties": false,
-                "properties": ["days": [:], "topics": [:], "detail": [:], "window": [:]],
+                "properties": ["days": [:], "topics": [:], "numeric": [:], "detail": [:], "window": [:]],
             ],
         ]
         let config = try XCTUnwrap(grant.configuration(declaration, base: old, key: "synthetic-test-only", read: read))
@@ -191,14 +191,16 @@ extension RealtimeVoiceLifecycleTests {
     func assertOnlyCanonicalFieldsAndUniquelyScopedResultReferencesCross() {
         typealias Admission = RealtimeVoiceCanonicalHealthAdmission
         XCTAssertTrue(Admission.boundedArguments(#"{"days":7,"topics":["measurements"]}"#))
+        XCTAssertTrue(Admission.boundedArguments(#"{"numeric":"count:sleep_asleep,min,lt,360"}"#))
         XCTAssertFalse(Admission.boundedArguments(#"{"topic":"measurements","days":3}"#))
         XCTAssertFalse(Admission.boundedArguments(#"["unowned"]"#))
-        XCTAssertFalse(Admission.boundedArguments(String(repeating: " ", count: 1025)))
+        XCTAssertFalse(Admission.boundedArguments(String(repeating: " ", count: LiveCommonToolCatalog.argumentLimit) + "{}"))
         let content = String(repeating: "x", count: 2400)
-        let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"issued","evidenceRevision":"current","content":""# + content + #""}]}"#
+        let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"issued","evidenceRevision":"current","content":""# + content + #""}],"complete":true,"gaps":[]}"#
         XCTAssertTrue(Admission.validResult(exact))
         XCTAssertFalse(Admission.validResult(exact.replacingOccurrences(of: "local-health-context", with: "orot_health_context")))
-        XCTAssertFalse(Admission.validResult(exact.replacingOccurrences(of: content, with: String(repeating: "x", count: 8192))))
+        XCTAssertFalse(Admission.validResult(exact.replacingOccurrences(of: content, with: String(repeating: "x", count: Admission.resultLimit))))
+        XCTAssertFalse(Admission.validResult(exact.replacingOccurrences(of: #""gaps":[]"#, with: #""gaps":["Free text"]"#)))
     }
 }
 

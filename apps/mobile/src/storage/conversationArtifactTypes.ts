@@ -59,5 +59,7 @@ export interface ConversationArtifact {
   readonly healthPattern?: import('./savedHealthPattern').SavedHealthPattern;
   readonly healthSummary?: HealthSummaryReference;
   readonly visitQuestions?: ConversationVisitQuestionReference;
+  /** Kept as stored; read it only through `readVisitQuestionGeneration`. */
+  readonly visitQuestionGeneration?: unknown;
   readonly treatmentContext?: TreatmentContext;
 }

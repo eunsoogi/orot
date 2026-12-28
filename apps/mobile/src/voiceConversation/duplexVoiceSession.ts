@@ -43,7 +43,7 @@ export function createDuplexVoiceSession(
     Boolean(
       origin && deps.isCurrent(origin) && !deps.photoPending(origin.sessionId),
     );
-  const stop = (error?: VoiceError) => {
+  const stop = (error?: VoiceError, ended = false) => {
     if (cleanup || !call) return;
     const closing = call;
     const identity = state.identity;
@@ -63,7 +63,7 @@ export function createDuplexVoiceSession(
         return;
       }
       call = null;
-      publish(error ? 'error' : 'stopped', error);
+      publish(error ? 'error' : ended ? 'ended' : 'stopped', error);
     });
   };
   const interrupt = () => {
@@ -170,8 +170,9 @@ export function createDuplexVoiceSession(
     ) ?? (() => {}),
     native.onSpeechStarted(speechStarted),
     native.onTranscript(transcript),
-    native.onInterrupted(id => {
-      if (id === call) stop('capture');
+    native.onInterrupted((id, ending) => {
+      const ended = ending === 'system_end_action' && state.phase !== 'error';
+      if (id === call) stop(ended ? undefined : 'capture', ended);
     }),
   ];
   const start = (identity: VoiceIdentity) => {

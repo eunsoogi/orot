@@ -13,20 +13,10 @@ export const healthkitSettingsKo = {
     '자동으로 동기화할 건강 기록을 선택해 주세요. 앱을 열거나 다시 실행하면 새 기록을 확인해요.',
   'settings.healthData.autoSyncEnabled': '자동 동기화 켜짐',
   'settings.healthData.autoSyncDisabled': '자동 동기화 꺼짐',
-  'settings.healthData.connection': '건강 앱 연결 상태',
-  'settings.healthData.connectionAvailable':
-    '이 기기에서 건강 앱 기록을 사용할 수 있어요.',
-  'settings.healthData.connectionUnavailable':
-    '이 기기에서 건강 앱 기록을 사용할 수 없어요.',
-  'settings.healthData.connectionUnknown':
-    '건강 앱 기록 상태를 확인하지 못했어요.',
   'settings.healthData.lastSync': '최근 동기화',
-  'settings.healthData.statusLoading': '연동 상태를 확인하는 중…',
   'settings.healthData.statusLoadError': '연동 상태를 모두 확인하지 못했어요.',
   'settings.healthData.localOnly':
     '선택한 기록은 이 기기의 암호화된 저장소에 보관하며 AI 제공자에게 자동 전송하지 않아요.',
-  'settings.healthData.permissionNote':
-    '건강 앱에서 읽기를 허용했는지는 앱에서 확인할 수 없어요. 권한 화면이 다시 뜨지 않으면 건강 앱에서 프로필 > 개인정보 보호 > 앱 > 오롯을 확인한 뒤 돌아와 다시 저장해 주세요.',
   'settings.healthData.save': '자동 동기화 설정 저장',
   'settings.healthData.saving': '설정 저장 중…',
   'settings.healthData.saved': '자동 동기화 설정을 저장했어요.',
@@ -128,12 +118,14 @@ export const healthkitSettingsKo = {
     '요청을 완료하지 못했어요. 잠시 후 다시 요약해 주세요.',
   ...dailyReportFailuresKo,
   'dailyReport.cancelled': '보고서 생성을 취소했어요.',
+  'dailyReport.staleShort': '기록이 바뀌어 저장된 보고서를 표시할 수 없어요.',
   'dailyReport.stale':
     '기록이 바뀌어 저장된 보고서를 표시할 수 없어요. 오늘을 선택해 다시 요약할 수 있어요.',
   'dailyReport.deleted':
     '저장된 보고서를 찾을 수 없어요. 보고서나 출처 기록이 삭제되었을 수 있어요.',
   'dailyReport.deletedSource':
     '보고서의 출처 기록이 삭제되어 저장된 내용을 표시할 수 없어요.',
+  'dailyReport.missingOldShort': '이 날짜에 저장된 보고서가 없어요.',
   'dailyReport.missingOld':
     '이 날짜에 저장된 보고서가 없어요. 오늘을 선택해 새로운 보고서를 만들 수 있어요.',
   'dailyReport.lookupError':

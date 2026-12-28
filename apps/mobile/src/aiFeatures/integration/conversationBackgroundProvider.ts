@@ -3,6 +3,7 @@ import { observeExecutionDecision } from '../../agent/execution/executionDecisio
 import { isSettingsOnlyExecutionConsent } from '../../agent/execution/settingsOnlyExecutionConsent';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { LanguageModelProvider } from '@orot/model-runtime';
+import { beginOverviewAnswerReads } from '../../storage/overviewAnswerReads';
 
 /** Called at real dispatch, after runtime authorization. Local GPU needs are not inferred. */
 export function conversationBackgroundProvider(
@@ -37,7 +38,9 @@ export function conversationBackgroundProvider(
   };
 }
 
-/** Keeps the decision observation scoped to the same linked signal as the authorized workflow. */
+/** Keeps the decision observation, and the At a Glance connection of the answer,
+ * scoped to the same linked signal as the authorized workflow. A new and a
+ * continued turn both end here. */
 export function createConversationBackgroundScope(
   parentSignal?: AbortSignal,
   observer?: RagConversationObserver,
@@ -46,9 +49,11 @@ export function createConversationBackgroundScope(
   const stop = observeExecutionDecision(linked.controller.signal, () =>
     observer?.onExecutionState?.('decision'),
   );
+  const endReads = beginOverviewAnswerReads(linked.controller.signal);
   return {
     controller: linked.controller,
     dispose() {
+      endReads();
       stop();
       linked.dispose();
     },

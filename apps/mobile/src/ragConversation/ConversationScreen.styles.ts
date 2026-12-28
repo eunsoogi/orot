@@ -21,22 +21,6 @@ export const styles = StyleSheet.create({
     gap: appSpacing.sm,
   },
   provider: { marginTop: 0 },
-  sessionActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: appSpacing.md,
-  },
-  sessionAction: {
-    width: 44,
-    height: 44,
-    borderRadius: appRadii.full,
-    borderWidth: 1,
-    borderColor: appColors.border,
-    backgroundColor: 'transparent',
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: { flex: 1, minHeight: 0 },
   history: { flex: 1, minHeight: 0 },
   container: {

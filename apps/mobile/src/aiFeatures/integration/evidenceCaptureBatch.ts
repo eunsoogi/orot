@@ -3,11 +3,17 @@ import {
   type ConversationCaptureReadScope,
 } from './conversationCaptureReadScope';
 import { ownsBoundCaptureAuthority } from './boundCaptureAuthority';
-import { stableJson } from './evidenceUtils';
+import {
+  captureReadStatus,
+  combineCaptureFinalStatus,
+  compareFinalCaptureRead,
+  type CaptureFinalStatus,
+} from './captureFinalStatus';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { stableEvidenceReference } from './stableEvidenceReference';
+import { readCaptureRegistrySource } from './evidenceRegistryReadOwner';
 
 export interface ConversationCaptureIdentity {
   readonly id: string;
@@ -29,8 +35,10 @@ export interface ConversationCaptureOwner {
   ): Promise<{
     readonly results: readonly EvidenceSourceReadResult[];
     readonly strict?: readonly number[];
+    /** A known retired owner may use strict fallback, but cannot gain retry authority. */
+    readonly strictUnavailableIsPermanent?: boolean;
     /** Final fence runs after every source has been hydrated, including strict fallbacks. */
-    finish(): Promise<boolean>;
+    finish(): Promise<CaptureFinalStatus>;
   }>;
 }
 export interface ConversationCaptureCapability {
@@ -92,7 +100,6 @@ export function hasOwnedBoundConversationCapture(
     capability?.identity.bound && ownsBoundCaptureAuthority(capability.owner),
   );
 }
-
 /** Operation-local reads only. Normal clicked-source/live validators stay strict. */
 export async function prepareCaptureSources(
   registry: LocalEvidenceReferenceRegistry,
@@ -110,6 +117,26 @@ export async function prepareCaptureSources(
   >();
   const fallback: EvidenceReference[] = [];
   const strictFinal: EvidenceReference[] = [];
+  const retiredStrict = new Set<string>();
+  const readStrict = async (
+    reference: EvidenceReference,
+  ): Promise<EvidenceSourceReadResult> => {
+    let read: EvidenceSourceReadResult;
+    try {
+      read = await readCaptureRegistrySource(
+        registry,
+        reference,
+        signal,
+        options?.reads?.periods,
+      );
+    } catch {
+      return { status: signal.aborted ? 'unavailable' : 'changed' };
+    }
+    return read.status === 'unavailable' &&
+      retiredStrict.has(stableEvidenceReference(reference))
+      ? { status: 'changed' }
+      : read;
+  };
   for (const reference of references) {
     const key = stableEvidenceReference(reference);
     if (results.has(key)) continue;
@@ -124,7 +151,7 @@ export async function prepareCaptureSources(
     group.push({ reference, identity: capability.identity });
     groups.set(capability.owner, group);
   }
-  const pending: { keys: string[]; finish: () => Promise<boolean> }[] = [];
+  const pending: (() => Promise<CaptureFinalStatus>)[] = [];
   for (const [owner, group] of groups) {
     if (signal.aborted) break;
     const keys = group.map(item => stableEvidenceReference(item.reference));
@@ -144,17 +171,24 @@ export async function prepareCaptureSources(
         if (!reference) throw new Error('Invalid strict capture fallback.');
         fallback.push(reference);
         strictFinal.push(reference);
+        if (prepared.strictUnavailableIsPermanent)
+          retiredStrict.add(stableEvidenceReference(reference));
       }
-      pending.push({ keys, finish: prepared.finish });
+      pending.push(prepared.finish);
     } catch {
-      for (const key of keys) results.set(key, { status: 'unavailable' });
+      // Only an owner that explicitly classified an actual read can return
+      // unavailable. An unexpected prepare exception cannot lend retry authority.
+      for (const key of keys)
+        results.set(key, {
+          status: signal.aborted ? 'unavailable' : 'changed',
+        });
     }
   }
   for (const reference of fallback) {
     if (signal.aborted) break;
     results.set(
       stableEvidenceReference(reference),
-      await registry.readSource(reference, signal, options?.reads?.periods),
+      await readStrict(reference),
     );
   }
   return {
@@ -163,47 +197,26 @@ export async function prepareCaptureSources(
       // Native-owned groups opt out of snapshot hydration. Re-run their exact live
       // registration after all other input awaits, before the final database fence.
       for (const reference of strictFinal) {
-        const latest = await registry.readSource(
-          reference,
-          signal,
-          options?.reads?.periods,
-        );
+        const latest = await readStrict(reference);
         const key = stableEvidenceReference(reference);
-        const previous = results.get(key);
-        const unchanged =
-          previous?.status === 'available' &&
-          latest.status === 'available' &&
-          (previous.document.sourceKind === 'generated_artifact' &&
-          latest.document.sourceKind === 'generated_artifact'
-            ? latest.document.sourceStatus !== 'changed' &&
-              previous.document.sourceStatus === latest.document.sourceStatus &&
-              stableJson(previous.document.metadata) ===
-                stableJson(latest.document.metadata)
-            : stableJson(previous.document) === stableJson(latest.document));
-        results.set(key, unchanged ? latest : { status: 'changed' });
+        results.set(key, compareFinalCaptureRead(results.get(key), latest));
       }
-      for (const batch of pending) {
-        let valid = false;
+      let status: CaptureFinalStatus = 'current';
+      for (const value of results.values())
+        status = combineCaptureFinalStatus(status, captureReadStatus(value));
+      for (const finish of pending) {
+        if (signal.aborted) return 'cancelled' as const;
         try {
-          valid = !signal.aborted && (await batch.finish()) && !signal.aborted;
+          status = combineCaptureFinalStatus(status, await finish());
         } catch {
-          /* Match strict readSource's unavailable contract. */
+          // An unclassified owner failure cannot grant retry authority.
+          status = combineCaptureFinalStatus(status, 'changed');
         }
-        if (!valid)
-          for (const key of batch.keys)
-            results.set(key, { status: 'unavailable' });
       }
-      if (signal.aborted)
-        for (const key of results.keys())
-          results.set(key, { status: 'unavailable' });
-      return (
-        !signal.aborted &&
-        [...results.values()].every(value => value.status === 'available')
-      );
+      return signal.aborted ? ('cancelled' as const) : status;
     },
   };
 }
-
 /** History opts in only through a session-bound registration. Unsupported aliases
  * keep their original validator contract, not an invented document read. */
 export async function validateCaptureHistory(
@@ -230,7 +243,7 @@ export async function validateCaptureHistory(
       !(await registry.revalidateEvidence(fallback, signal))
     )
       return false;
-    return await prepared.finish();
+    return (await prepared.finish()) === 'current';
   } finally {
     reads.dispose();
   }

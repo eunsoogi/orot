@@ -3,13 +3,16 @@ import '../../../../test-support/mocks/safeArea';
 jest.mock('../continuousSessionOption', () => ({
   continuousSessionOption: () => ({}),
 }));
+const mockFlowScreen = jest.fn((_props: object) => null);
+jest.mock('../AiFeatureFlowScreen', () => ({
+  AiFeatureFlowScreen: (props: object) => mockFlowScreen(props),
+}));
 import { render } from '@testing-library/react-native';
-import { Text } from 'react-native';
 import * as inferenceConsent from '../../../agent/execution/useInferenceConsent';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 
 afterEach(() => jest.restoreAllMocks());
-test('the real root and retained-question screen receive the full settings consent port', async () => {
+test('the real root passes the full settings consent port to its screens', async () => {
   const consent = {
     authorize: jest.fn(async () => 'renewal_required' as const),
     isAuthorizationCurrent: jest.fn(() => false),
@@ -18,15 +21,10 @@ test('the real root and retained-question screen receive the full settings conse
   jest
     .spyOn(inferenceConsent, 'useInferenceConsent')
     .mockReturnValue({ consent, disclosureSheet: null });
-  const renderSaved = jest.fn(() => <Text>synthetic saved questions</Text>);
   await render(
-    <AiFeatureRoute
-      initialRoute="saved-visit-questions"
-      onBack={jest.fn()}
-      renderVisitQuestions={renderSaved}
-    />,
+    <AiFeatureRoute initialRoute="visit-questions" onBack={jest.fn()} />,
   );
-  expect(renderSaved).toHaveBeenCalledWith(
+  expect(mockFlowScreen).toHaveBeenCalledWith(
     expect.objectContaining({ consent }),
   );
   expect(consent.authorize).not.toHaveBeenCalled();

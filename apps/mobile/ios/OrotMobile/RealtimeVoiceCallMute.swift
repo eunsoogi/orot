@@ -9,6 +9,7 @@ extension RealtimeVoiceCall {
         // A call that is still opening has no confirmed microphone to mute, so close it.
         guard liveIsCurrent(), ready else { try stop(identifier); return }
         guard !paused || opening != nil else { return }
+        deferredAppRelease = nil
         // First of all, no later frame passes and no waiting one leaves.
         inputBudget.setMuted(true)
         audio.setInputMuted(true)
@@ -30,8 +31,8 @@ extension RealtimeVoiceCall {
         state("stopped")
     }
 
-    /// The app hears of it once, and before its own release that this mute cancels.
-    func muteFromSystemScreen(_ identifier: String) {
+    /// Publish native's return to muted state before rejecting a cancelled release.
+    func returnToMute(_ identifier: String) {
         guard id == identifier, !paused || opening != nil else { return }
         emit("VoiceRealtimePaused", ["callId": identifier])
         do { try pause(identifier) } catch { fail() }
@@ -65,9 +66,13 @@ extension RealtimeVoiceCall {
         return true
     }
 
-    private func holdsOpenAudio() -> Bool {
-        guard systemCallActive, systemCallOwner != nil, ready, let token else { return false }
+    private func ownsOpenAudio() -> Bool {
+        guard ready, let token else { return false }
         return ownership.isActive(token) && audio.isRunning
+    }
+
+    private func holdsOpenAudio() -> Bool {
+        systemCallActive && systemCallOwner != nil && ownsOpenAudio()
     }
 
     private func mayRelease() -> Bool {
@@ -78,6 +83,7 @@ extension RealtimeVoiceCall {
     private func requestRelease(_ identifier: String, completion: @escaping (Result<Void, Error>) -> Void) {
         opening = completion
         let command = UUID().uuidString
+        deferredAppRelease = nil
         liveUnmuteID = command
         permission { [weak self] allowed in
             DispatchQueue.main.async {
@@ -103,13 +109,78 @@ extension RealtimeVoiceCall {
     func receiveUnmuted(_ event: [String: Any]) {
         guard paused, let id, let command = liveUnmuteID, event["client_event_id"] as? String == command,
               liveIsCurrent() else { return }
-        guard mayRelease() else {
-            // A release from the app whose receipt arrives while away opens nothing; its time limit stays.
-            if releasedOnSystemScreen {
-                withdrawRelease(id)
+        if deferredAppRelease?.command == command {
+            // A repeated receipt cannot overtake the active return's permission proof.
+            if background() {
+                retireDeferredAppReleaseOnBackground()
+            } else {
+                resumeDeferredAppRelease()
             }
             return
         }
+        guard mayRelease() else {
+            if releasedOnSystemScreen {
+                withdrawRelease(id)
+            } else if opening != nil, ownsOpenAudio() {
+                if background() {
+                    // This admitted background call stays muted; the service has already confirmed.
+                    retireConfirmedAppReleaseInBackground(id)
+                } else {
+                    // The service has confirmed this exact release. Only local admission waits now.
+                    deferredAppRelease = AppReleaseReceipt(command: command)
+                    timer?.invalidate(); timer = nil
+                }
+            }
+            return
+        }
+        completeRelease(id)
+    }
+
+    /// An app release acknowledged while briefly inactive can open only the same live input on return.
+    func resumeDeferredAppRelease() {
+        guard foreground(), let receipt = deferredAppRelease, !receipt.checkingPermission else { return }
+        guard let id, deferredReleaseCurrent(receipt.command) else { fail(); return }
+        deferredAppRelease?.checkingPermission = true
+        permission { [weak self] allowed in
+            DispatchQueue.main.async {
+                guard let self, self.id == id, self.deferredAppRelease?.command == receipt.command else { return }
+                guard allowed, self.deferredReleaseCurrent(receipt.command) else { self.fail(); return }
+                guard self.foreground() else {
+                    self.deferredAppRelease?.checkingPermission = false
+                    self.retireDeferredAppReleaseOnBackground()
+                    return
+                }
+                self.completeRelease(id)
+            }
+        }
+    }
+
+    private func deferredReleaseCurrent(_ command: String) -> Bool {
+        paused && !releasedOnSystemScreen && opening != nil && liveUnmuteID == command
+            && liveIsCurrent() && ownsOpenAudio()
+    }
+
+    /// Use the same admission decision for both lifecycle notification and exact background receipt.
+    func backgroundContinuationStage() -> VoiceSystemCallLifecycle.DiagnosticStage {
+        VoiceSystemCallLifecycle.backgroundStage(systemCallActive: systemCallActive,
+                                                 managed: managedResponsesTransport && !canContinueAcknowledgedManagedCall(), audioStarting: audioStarting)
+    }
+
+    /// Genuine background is not a brief inactive return. Keep the admitted muted connection
+    /// under the existing background policy and cancel the app's release, not its call.
+    func retireDeferredAppReleaseOnBackground() {
+        guard background(), let receipt = deferredAppRelease, let id else { return }
+        guard deferredReleaseCurrent(receipt.command) else { fail(); return }
+        retireConfirmedAppReleaseInBackground(id)
+    }
+
+    private func retireConfirmedAppReleaseInBackground(_ id: String) {
+        guard backgroundContinuationStage() == .backgroundContinued, ownsOpenAudio() else { fail(); return }
+        returnToMute(id)
+    }
+
+    private func completeRelease(_ id: String) {
+        deferredAppRelease = nil
         liveUnmuteID = nil
         timer?.invalidate(); timer = nil
         paused = false

@@ -105,8 +105,10 @@ test('saving a selected question updates only its owning conversation message', 
   );
   expect(savedValidator).toHaveBeenCalled();
   await rendered.rerender(<View />);
+  // Another save would change nothing, so it is not offered.
+  expect(screen.getByTestId('inline-visit-save')).toBeDisabled();
   await fireEvent.press(screen.getByTestId('inline-visit-save'));
-  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(save).toHaveBeenCalledTimes(1);
   store.dispose();
 });
 
@@ -128,7 +130,11 @@ test('saved generated references and unchecked aliases retain live validation', 
     [],
     [
       { ...candidate, citations: [alias] },
-      { ...candidate, citations: [other] },
+      {
+        ...candidate,
+        questionText: '다른 근거를 확인할까요?',
+        citations: [other],
+      },
     ],
     [],
     () => `q-${++index}`,
@@ -199,6 +205,8 @@ test('saved generated references and unchecked aliases retain live validation', 
   expect(await visit.validateSource(other, new AbortController().signal)).toBe(
     true,
   );
+  await rendered.rerender(<View />);
+  await fireEvent.press(screen.getByTestId('inline-visit-select-1'));
   await rendered.rerender(<View />);
   await fireEvent.press(screen.getByTestId('inline-visit-save'));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));

@@ -15,3 +15,18 @@ export function modelReader<T>(
     return saved;
   };
 }
+
+/** What a search leaves out before it compares the words, when a model asks: a
+ * match, or a line about a missing result, would tell what a closed answer
+ * holds. A person may still find an answer that only models may not read. */
+export const closedToReader = async (
+  database: SqlExecutor,
+  rows: readonly Readonly<Record<string, unknown>>[],
+  forModel = false,
+): Promise<ReadonlySet<string>> =>
+  forModel
+    ? readClosedToModelUse(
+        database,
+        rows.map(row => String(row.id)),
+      )
+    : new Set();

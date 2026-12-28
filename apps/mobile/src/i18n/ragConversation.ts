@@ -137,31 +137,7 @@ export const ragConversationKo = {
   'ragConversation.possibility.consultedSources': '분석에 참고한 출처',
   'ragConversation.sourceKind.previousAiOutput': '이전 AI 결과',
   'ragConversation.history.previousConversation': '이전 대화',
-  'ragConversation.history.today': '오늘',
-  'ragConversation.history.yesterday': '어제',
-  'ragConversation.history.savedOutputsTitle': '저장된 AI 결과',
-  'ragConversation.history.savedAnalysis': '저장된 요약과 가능성',
-  'ragConversation.history.savedAnalysisDescription':
-    '저장된 요약과 가능성을 다시 살펴봐요.',
-  'ragConversation.history.savedVisitQuestions': '저장된 진료 질문',
-  'ragConversation.history.savedVisitQuestionsDescription':
-    '저장된 진료 질문을 다시 살펴봐요.',
-  'ragConversation.history.savedOutputOpenHint':
-    '저장된 내용만 열어요. 새 AI 요청은 시작하지 않아요.',
-  'ragConversation.history.title': '대화 기록',
-  'ragConversation.history.newConversation': '새 대화',
-  'ragConversation.history.count': '{count}개의 대화',
   'ragConversation.history.deleteAction': '삭제',
-  'ragConversation.history.deleted': '대화를 삭제했어요.',
-  'ragConversation.history.undoDelete': '실행 취소',
-  'ragConversation.history.confirmDelete': '영구 삭제',
-  'ragConversation.history.pendingDeleteTarget': '대화 {number}번 {time}',
-  'ragConversation.history.confirmDeleteMessage':
-    '{target}\n\n이 대화와 앱에서 이 대화에만 보관된 첨부 파일을 영구 삭제해요. 삭제 후에는 복구할 수 없어요.',
-  'ragConversation.history.confirmDeleteLocalMessage':
-    '{target}\n\n이 대화를 영구 삭제해요. 삭제 후에는 복구할 수 없어요.',
-  'ragConversation.history.previewTitle': '대화 미리보기',
-  'ragConversation.history.previewEmpty': '이 대화에는 아직 메시지가 없어요.',
   'ragConversation.history.retryRestore': '대화 다시 불러오기',
   'ragConversation.history.restoreFailed': '저장된 대화를 불러오지 못했어요.',
   'ragConversation.conversation.continuationAvailable':

@@ -45,8 +45,14 @@ export async function runDailySummary(
   {
     seed = async () => {},
     value = () => ({ indexes: [0] }),
+    day = {
+      localDate: '2035-01-01',
+      timeZone: 'UTC',
+      now: '2035-01-01T12:00:00Z',
+    },
     silent,
   }: {
+    readonly day?: Readonly<Record<'localDate' | 'timeZone' | 'now', string>>;
     readonly seed?: (database: SqlDatabase) => Promise<void>;
     readonly value?: (facts: readonly DailyFact[]) => object;
     readonly silent?: SilentPoint;
@@ -89,7 +95,7 @@ export async function runDailySummary(
   await withReopenableDatabase(async connection => {
     const lookup = () =>
       createDailyReportStorage(connection.database).lookup(
-        createDailyReportIdentity('2035-01-01', 'UTC'),
+        createDailyReportIdentity(day.localDate, day.timeZone),
       );
     await prepareReportDatabase(connection.database);
     await seed(connection.database);
@@ -99,9 +105,9 @@ export async function runDailySummary(
       resolveSelected: async () =>
         selectedReportProvider(provider, model.remote, model.modelId),
       consent,
-      now: () => '2035-01-01T12:00:00Z',
+      now: () => day.now,
       createRunId: () => 'external-daily',
-    })(reportRequest(stopControl().signal));
+    })({ ...reportRequest(stopControl().signal), timeZone: day.timeZone });
     if (result.status !== 'completed') {
       expect((await lookup()).status).not.toBe('saved');
       throw new Error(JSON.stringify(result));

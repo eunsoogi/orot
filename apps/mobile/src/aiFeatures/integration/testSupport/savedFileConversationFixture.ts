@@ -2,8 +2,10 @@ import type { SqlDatabase } from '@orot/storage';
 import { savedHistoryTranscript } from '../../../ragConversation/conversationSavedHistoryDisplay';
 import { currentConversationMessages } from '../../../ragConversation/currentConversationMessages';
 import type { ConversationSessionOptions } from '../../../ragConversation/conversationSessionTypes';
+import { entryIntentSender } from '../../../ragConversation/entryIntentSender';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
+import type { ConversationSessionOptionInput } from '../conversationSessionOptionInput';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { AiFeatureLocalData } from '../localData';
@@ -26,7 +28,13 @@ export const fileAnswer =
 export async function launchFileConversation(
   kind: FileTurnModel,
   database: SqlDatabase,
-  hooks: Parameters<typeof selectedFileTurn>[2] = {},
+  {
+    session: added,
+    ...hooks
+  }: Parameters<typeof selectedFileTurn>[2] & {
+    /** Session options of the app that the note itself does not need. */
+    session?: () => Partial<ConversationSessionOptionInput>;
+  } = {},
   /** Local readers of this database that the note itself does not need. */
   sources: Partial<AiFeatureLocalData> = {},
 ) {
@@ -52,6 +60,7 @@ export async function launchFileConversation(
         loadLocalData: async () => data,
         registry,
         selectedAi: async () => selected,
+        ...added?.(),
       })),
   });
   turn.allow();
@@ -67,6 +76,20 @@ export async function launchFileConversation(
     /** The app's own session options, for a second store over this launch. */
     options,
     session,
+    /** The composer's send of a question without a file, or a tap on a
+     * question that the app suggests. */
+    async askText(
+      question: string,
+      origin: 'composer' | 'shortcut' = 'composer',
+    ) {
+      const { store, service } = turn;
+      const { activeId } = store.getSnapshot();
+      store.setDraft(activeId, question);
+      await store.send(
+        activeId,
+        entryIntentSender(store, activeId, service, origin),
+      );
+    },
     /** What the transcript shows, saved rows first. */
     shown: () =>
       savedHistoryTranscript(

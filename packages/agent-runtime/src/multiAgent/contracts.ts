@@ -165,6 +165,8 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   readonly request: string;
   readonly photoInput?: import('./evidenceContracts').PhotoModelInput;
   readonly context?: JsonValue;
+  /** Fixed text of the app session for every answer request, see `sessionContext`. */
+  readonly sessionContext?: import('./sessionContext').SessionContextReader;
   readonly task: TaskResponderContract<TResult>;
   readonly initialEvidence: EvidenceBatch;
   /** Host-owned query stays in protected invocation context, never graph channels. */

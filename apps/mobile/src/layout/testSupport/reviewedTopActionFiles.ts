@@ -16,19 +16,18 @@ export const otherGlassButtons: Record<string, readonly [number, string]> = {
     1,
     'Save and Cancel above the bottom dock',
   ],
-  'navigation/NavigationUnfitRailEscape.tsx': [
+  'navigation/MeasuredEscapeActions.tsx': [
     1,
-    'More beside content when a side rail is too short',
+    'Original direct actions in the single measured safe slot beside an unfit rail',
+  ],
+  'navigation/NavigationGlassFallbackSurface.tsx': [
+    1,
+    'Original direct actions inside the positively measured physical rail clip',
   ],
   'providers/selection/FeatureModelSelectorRow.tsx': [
     0,
     'a menu in a settings row',
   ],
-  'ragConversation/ConversationHeaderActions.tsx': [
-    2,
-    'in the page, only where no navigation shell holds them',
-  ],
-  'ragConversation/ConversationHistoryHeader.tsx': [2, 'in the scrolled list'],
   'ragConversation/ConversationJumpToLatest.tsx': [2, 'above the composer'],
   'recording/RecordingLibraryHeading.tsx': [1, 'in the scrolled list'],
   'recording/RecordingLibraryRowFace.tsx': [2, 'Play in a row of the list'],
@@ -54,7 +53,6 @@ export const otherOverlays: Record<string, readonly [string[], string]> = {
     ['selectionIndicator'],
     'the line beside a selected result',
   ],
-  'layout/ConfirmActionSheetSurface.tsx': [['rail'], 'the side rail'],
   'layout/FloatingTopActionRow.tsx': [['row'], 'the shared row itself'],
   'layout/FullScreenPhotoViewer.tsx': [['controlsSide'], 'the side rail'],
   'layout/ModalShortRailCloseEscape.tsx': [
@@ -76,6 +74,10 @@ export const otherOverlays: Record<string, readonly [string[], string]> = {
   'medicalAppointments/ClassificationResultsStage.tsx': [
     ['sideList'],
     'the list beside the circles',
+  ],
+  'navigation/NavigationGlassFallbackSurface.tsx': [
+    ['measuredClip'],
+    'Only the positively measured physical rail clip, never the top row',
   ],
   'navigation/NavigationPageActionButtons.tsx': [
     ['railActions'],
@@ -195,9 +197,6 @@ export const nativeViews: Record<string, readonly string[]> = {
   'navigation/NavigationGlassSurface.tsx': ['NavigationGlassView'],
   'ragConversation/ConversationBubbleCopyHost.tsx': ['?'],
   'ragConversation/ConversationGlassAction.tsx': ['ComposerGlassActionView'],
-  'ragConversation/ConversationHistoryListPane.tsx': [
-    'ConversationHistoryView',
-  ],
   'routes/overview/OverviewFloatingProfileReply.tsx': ['?'],
   'routes/overview/OverviewWidgetLongPressSurface.tsx': [
     'OverviewWidgetLongPressView',
@@ -211,7 +210,7 @@ export const nativeButtons: Record<string, readonly string[]> = {
     'FloatingTopActionRow',
     'NavigationGlassSurfaceView',
   ],
-  'OrotMobile/MedicalDocumentViewerActionChrome.swift': ['GlassIconButton'],
+  'OrotMobile/MedicalDocumentViewerRailPresentation.swift': ['GlassIconButton'],
   // Holds the viewer; its bar is always hidden.
   'OrotMobile/MedicalDocumentRetainedViewer.swift': ['UINavigationController'],
   'Navigation/FloatingTopActionRow.swift': ['GlassIconButton'],

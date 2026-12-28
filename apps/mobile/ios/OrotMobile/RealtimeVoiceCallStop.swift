@@ -32,6 +32,7 @@ extension RealtimeVoiceCall {
         }
         liveSessionID = nil
         ready = false; audioStarting = false; paused = false; liveSocketEpoch = nil; liveStartID = nil; liveUnmuteID = nil; liveExpiresAt = nil
+        deferredAppRelease = nil
         liveExpiryTimer?.invalidate(); liveExpiryTimer = nil; captureEpoch = UUID(); lifecycleEpoch = UUID(); pending = nil; timer?.invalidate(); timer = nil
         cancelTools(); tools.enabled = false
         retireManagedResponses()

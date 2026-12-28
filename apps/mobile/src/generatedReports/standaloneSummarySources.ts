@@ -3,7 +3,10 @@ import {
   fingerprintText,
   stableJson,
 } from '../aiFeatures/integration/evidenceUtils';
-import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenceSourceDocument';
+import {
+  readForDisplay,
+  readOnPress,
+} from '../aiFeatures/integration/openAnswerSource';
 import {
   isPeriodSummarySource,
   type SavedSymptomSummary,
@@ -59,7 +62,7 @@ export function createStandaloneSummarySources(
   isCurrentDatabase?: (owner: SqlDatabase) => boolean,
 ) {
   const unavailable = { status: 'unavailable' } as const;
-  return async (
+  const find = async (
     target: StandaloneSummarySourceTarget,
     ordinal: number,
     signal: AbortSignal,
@@ -91,9 +94,7 @@ export function createStandaloneSummarySources(
         ownerCurrent: () => isCurrentDatabase(database),
         // The original period survives numeric edits. Never promote it to a
         // current model input or expose a different saved summary's locator.
-        read: async (
-          readSignal: AbortSignal,
-        ): Promise<EvidenceSourceReadResult> => {
+        read: readForDisplay(async readSignal => {
           try {
             if (readSignal.aborted || !isCurrentDatabase(database))
               return unavailable;
@@ -142,10 +143,13 @@ export function createStandaloneSummarySources(
           } catch {
             return unavailable;
           }
-        },
+        }),
       };
     } finally {
       epoch.dispose();
     }
   };
+  // Finding the source reads the database, and so does its own read later.
+  return (...request: Parameters<typeof find>) =>
+    readOnPress(request[2], () => find(...request), undefined);
 }

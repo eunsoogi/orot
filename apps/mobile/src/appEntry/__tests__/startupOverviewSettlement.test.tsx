@@ -112,6 +112,29 @@ test('explicit unavailable selection unblocks only after actionable states are c
   expect(screen.getByText('overview')).toBeVisible();
 });
 
+test('an unavailable selection waits for the ordinary area to display its error', () => {
+  const coordinator = createStartupOverviewSettlement();
+  const lease = coordinator.claim();
+  // All required and selected groups have committed; the ordinary receipt
+  // must specifically be an error before the unavailable selection can settle.
+  const frame: StartupOverviewFrame = {
+    ...populated,
+    selection: {
+      state: 'unavailable',
+      expects: new Set(['workoutHeart', 'possibility']),
+    },
+  };
+  for (const ordinary of ['ready', 'verified-empty'] as const) {
+    lease?.commit({ ...frame, groups: { ...frame.groups, ordinary } });
+    expect(coordinator.getSnapshot()).toBe('waiting');
+  }
+  lease?.commit({
+    ...frame,
+    groups: { ...frame.groups, ordinary: 'unavailable' },
+  });
+  expect(coordinator.getSnapshot()).toBe('settled');
+});
+
 test.each(['link', 'recovery', 'onboarding'] as const)(
   '%s does not require mounting or waiting on a stock Overview reporter',
   async target => {

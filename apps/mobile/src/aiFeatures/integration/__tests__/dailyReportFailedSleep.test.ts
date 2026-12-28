@@ -17,6 +17,7 @@ import {
   calendarTestObservation,
   calendarTestRequest,
 } from '../testSupport/dailyReportCalendarTestFixture';
+import { materialConceptWord } from '../materialWords';
 
 const failure = {
   source: 'local_sleep_records',
@@ -63,7 +64,8 @@ describe.each(['generated', 'stored'] as const)('%s sleep failure', surface => {
           );
           const index = facts.findIndex(
             (fact: { role: string; text: string }) =>
-              fact.role === 'evidence' && fact.text.includes('step_count'),
+              fact.role === 'evidence' &&
+              fact.text.includes(materialConceptWord('step_count')),
           );
           expect(index).toBeGreaterThanOrEqual(0);
           return {

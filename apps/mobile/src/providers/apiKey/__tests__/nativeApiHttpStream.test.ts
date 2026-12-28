@@ -1,3 +1,8 @@
+import { installNativeModule } from '../../../../test-support/installNativeModule';
+import {
+  hasMenuResponsesTransport,
+  loadMenuResponsesOptions,
+} from '../../openAiResponses/openAiResponsesMenuAdapter';
 import { deliverPacket, observeBridge } from '../testSupport/httpStreamBridge';
 import type { ApiHttpRequest } from '../apiKeyProviderTypes';
 import { nativeApiHttpStreamTransport } from '../nativeApiHttpStream';
@@ -77,4 +82,39 @@ it('reports the handoff once, after the native request starts', async () => {
   deliverPacket(id, { type: 'end' });
   await pending;
   expect(onTransportDispatch).toHaveBeenCalledTimes(1);
+});
+
+it('menu availability follows the current bridge without changing absent stream behavior', async () => {
+  const restoreMissing = installNativeModule(
+    'HttpEventStreamModule',
+    undefined,
+  );
+  try {
+    expect(hasMenuResponsesTransport()).toBe(false);
+    await expect(loadMenuResponsesOptions()).resolves.toEqual([]);
+    await expect(
+      nativeApiHttpStreamTransport(outbound)[Symbol.asyncIterator]().next(),
+    ).rejects.toMatchObject({ kind: 'unavailable' });
+    const restorePartial = installNativeModule('HttpEventStreamModule', {
+      start: jest.fn(),
+    });
+    try {
+      expect(hasMenuResponsesTransport()).toBe(false);
+      await expect(loadMenuResponsesOptions()).resolves.toEqual([]);
+    } finally {
+      restorePartial();
+    }
+    const restoreComplete = installNativeModule('HttpEventStreamModule', {
+      start: jest.fn(),
+      cancel: jest.fn(),
+    });
+    try {
+      expect(hasMenuResponsesTransport()).toBe(true);
+    } finally {
+      restoreComplete();
+    }
+    expect(hasMenuResponsesTransport()).toBe(false);
+  } finally {
+    restoreMissing();
+  }
 });

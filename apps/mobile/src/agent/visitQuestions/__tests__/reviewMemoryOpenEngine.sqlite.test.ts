@@ -2,6 +2,7 @@ import { withdraw } from '../../../storage/testSupport/deletedMemoryText';
 import {
   addedQuestion,
   everyRead,
+  pastRecord,
   withReviewMemory,
 } from '../testSupport/reviewMemoryScene';
 
@@ -15,8 +16,8 @@ describe.each(['period', 'excerpt'] as const)(
         s.failWrites(true);
         // Without a new memory, no write refreshes the open index either.
         await s.save([addedQuestion]);
-        expect(await s.stored()).toEqual([]);
         expect(await s.aiReads()).toEqual(everyRead());
+        expect(await s.listed()).toEqual([pastRecord('v0')]);
       });
     });
 

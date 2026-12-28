@@ -5,13 +5,14 @@ import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentia
 import { createConversationTurnRetention } from '../../../ragConversation/conversationTurnRetention';
 import { createConversationColdResumeStorage } from '../../../storage/conversationColdResumeStorage';
 import * as coldServices from '../coldConversationServices';
-import { withPromptSessionConnections } from '../../../storage/testSupport/promptCheckpointSessions';
 import {
   connectTextVendor,
   syntheticConversation,
   reply,
   summaryText,
   postText,
+  smallWindow,
+  withLongTurns,
 } from '../testSupport/remoteConversationHttp';
 
 afterEach(() => jest.restoreAllMocks());
@@ -35,8 +36,8 @@ test.each([
   'cold continuation restores only its original remote input (%s)',
   async mode => {
     const full = mode === 'verbatim';
-    await connectTextVendor(vendor, full ? 32768 : 640);
-    await withPromptSessionConnections(
+    await connectTextVendor(vendor, full ? 32768 : smallWindow);
+    await withLongTurns(
       async (_, target, db) => {
         await target.storage.startRequest({
           id: identity.requestId,

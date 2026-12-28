@@ -31,7 +31,7 @@ export function conversationFailureReporter(
     if (request.localFileDraft)
       return update(id, {
         ...retiredFileConversationTurn(find(id), request),
-        error: failureCopy,
+        error: request.localFileDraft.ended?.() ? '' : failureCopy,
       });
     if (interruptedVisit) {
       const { messages } = find(id);

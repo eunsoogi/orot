@@ -2,6 +2,7 @@ import '../../../test-support/mocks/conversationExecution';
 import type { SqlDatabase } from '@orot/storage';
 import { answerFromMemory } from '../testSupport/answerFromMemory';
 import { secret, type State } from '../testSupport/deletedMemoryText';
+import { timeLimit } from '../testSupport/deletionPositions';
 import { shownText, watched } from '../testSupport/endedRequestText';
 import { textLeftByDeletionAt } from '../testSupport/lateMemoryWrites';
 
@@ -26,8 +27,9 @@ async function newRequest(database: SqlDatabase) {
 }
 
 /** The text can stay in the work of an answer that read the memory, until that
- * answer ends. It is of no use to anything else. `deletionDuringAnswer`
- * and `lateInstructionWrite` cover the ends and a new start for every state. */
+ * answer ends. It is of no use to anything else. The sweep also checks the ends
+ * and a new start. `deletionDuringAnswer` and `lateInstructionWrite` check them
+ * for the other states. */
 test.each<State>(['built on a deleted record', 'built on an existing record'])(
   'no other request and no screen gets the text while an answer runs: %s',
   async state => {
@@ -46,7 +48,8 @@ test.each<State>(['built on a deleted record', 'built on an existing record'])(
       },
     );
     expect(swept).toMatchObject({ outcome: 'result', left: [], written: [] });
+    expect(swept.deletions).toBeGreaterThan(50);
     expect(times).toBeGreaterThan(40);
   },
-  240_000,
+  timeLimit(240_000),
 );

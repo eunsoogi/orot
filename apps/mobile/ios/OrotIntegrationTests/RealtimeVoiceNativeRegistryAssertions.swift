@@ -110,7 +110,7 @@ enum RealtimeVoiceNativeRegistryAssertions {
             let owner = LiveResponsesAdmission.Owner(callID: "fixture-call", sessionID: "fixture-session", epoch: UUID())
             let request = LiveResponsesAdmission.Request(owner: owner, delegationID: "fixture-delegation", responseID: "fixture-response",
                                                          functionID: "fixture-function", name: "local-health-context", canonicalArguments: "{}")
-            let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}]}"#
+            let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}],"complete":true,"gaps":[]}"#
             let expected = LiveCanonicalContextV3Transport.registration(selected)
             for mode in ["allowed", "source-revoked", "wrong-bytes", "retired", "replacement"] {
                 var ownerCurrent = true, sourceCurrent = true

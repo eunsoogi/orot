@@ -1,7 +1,6 @@
 import '../testSupport/remoteConversationKeychain';
 import { apiKeyProviders } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import { KeychainProviderSelectionStore } from '../../../providers/selection/keychainSelectionStore';
-import { withPromptSessionConnections } from '../../../storage/testSupport/promptCheckpointSessions';
 import {
   syntheticConversation,
   postText,
@@ -9,6 +8,8 @@ import {
   chooseApiModel,
   remoteConversationFixtureModel,
   reply,
+  smallWindow,
+  withLongTurns,
 } from '../testSupport/remoteConversationHttp';
 
 describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
@@ -17,14 +18,14 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
     test.each(['same selection', 'switch back', 'joint replacement', 'clear'])(
       'reopens after %s without an intervening model request',
       async mode => {
-        const store = await connectTextVendor(vendor, 640);
+        const store = await connectTextVendor(vendor, smallWindow);
         const changed = mode !== 'same selection';
         const saved = (await store.load())!;
         const other = {
           ...saved,
           modelId: remoteConversationFixtureModel(vendor, true),
         };
-        await withPromptSessionConnections(
+        await withLongTurns(
           async (_first, target) => {
             const first = syntheticConversation(target, [
               reply(vendor, 'Previous A'),
@@ -33,7 +34,7 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
             expect((await first.send()).status).toBe('answer');
             expect(first.requests).toHaveLength(2);
             if (mode === 'switch back')
-              await chooseApiModel(vendor, 640, other.modelId);
+              await chooseApiModel(vendor, smallWindow, other.modelId);
             if (mode === 'clear') await store.clear();
             if (mode === 'joint replacement') {
               const witness = await store.replaceOwned(
@@ -49,7 +50,7 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
                 )?.(),
               ).toBe(true);
             }
-            await chooseApiModel(vendor, 640);
+            await chooseApiModel(vendor, smallWindow);
             expect(
               await new KeychainProviderSelectionStore().load(),
             ).toStrictEqual(saved);

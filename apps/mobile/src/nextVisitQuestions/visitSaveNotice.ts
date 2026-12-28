@@ -5,6 +5,7 @@ import {
   type RefusedVisitQuestion,
 } from '../agent/visitQuestions/saveRefusal';
 import { t } from '../i18n';
+import type { StoredSaveOutcome } from './inlineVisitReview';
 import type { VisitQuestionGenerationMetadata } from './types';
 
 /** The one line for a save that stored nothing. */
@@ -15,6 +16,14 @@ export function failedSaveNotice(error: unknown): string {
     ? t('visitQuestions.conversation.save.failed')
     : t('visitQuestions.save.storageFailed');
 }
+
+/** The one line for a save that stored every selected question. */
+export const storedSaveNotice = (outcome: StoredSaveOutcome) =>
+  t(
+    outcome === 'saved'
+      ? 'nextVisit.review.saved'
+      : 'visitQuestions.conversation.save.searchPending',
+  );
 
 /** iOS does not read a new `alert` text by itself, so the save that shows the
  * line says it, once. Drawing the line again stays silent. */

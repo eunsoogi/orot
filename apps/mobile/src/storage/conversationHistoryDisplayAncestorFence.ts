@@ -1,5 +1,8 @@
 import type { SqlExecutor } from '@orot/storage';
-import { reportSourceEdited } from './savedReportSourceEdits';
+import {
+  overEarlierQuestions,
+  reportSourceEdited,
+} from './savedReportSourceEdits';
 
 /** Check only negative, durable removal metadata of generated parents. There is no source body,
  * snapshot freshness, parent content, revision, or existence requirement.
@@ -47,6 +50,10 @@ export async function suppressExplicitlyRemovedHistory(
     ? '0'
     : reportSourceEdited('generated_conversation', 'p.root', true);
   const hidden = forNewUse ? 's.hidden <> 0 OR ' : '';
+  // The answer below it stays in use, so its own text does not say this.
+  const earlier = forNewUse
+    ? ` OR ${overEarlierQuestions('generated_conversation', 'p.artifact_id')}`
+    : '';
   const ownOnly = everyAncestor ? '' : 'p.artifact_id = p.root AND';
   const { rows } = await tx.execute(
     `SELECT * FROM (WITH RECURSIVE ownership(root, artifact_id) AS (
@@ -59,7 +66,7 @@ export async function suppressExplicitlyRemovedHistory(
      WHERE NOT ${kept} AND (${ownOnly} EXISTS (SELECT 1 FROM conversation_artifact_sources WHERE artifact_id = p.artifact_id
        AND ((record_kind = 'generated_summary' AND NOT ${summaryStays} AND EXISTS (
          SELECT 1 FROM conversation_invalid_summaries s WHERE s.id = record_id
-       )) OR ${markers}))
+       )) OR ${markers}))${earlier}
      OR (p.artifact_id <> p.root AND (
         EXISTS (SELECT 1 FROM conversation_invalid_parents x WHERE x.id = p.artifact_id)
         OR EXISTS (SELECT 1 FROM conversation_deleted_artifacts x WHERE x.id = p.artifact_id)

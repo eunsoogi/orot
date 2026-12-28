@@ -1,7 +1,13 @@
 import { beginReportCalendarProof } from './reportCalendarTransactionTiming';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
-import { openReportCalendarGuard } from '../aiFeatures/integration/dailyReportSystemCalendar';
-import { invalidateDailyReportRun } from './dailyReportInvalidation';
+import {
+  openReportCalendarGuard,
+  revalidateReportCalendarSnapshot,
+} from '../aiFeatures/integration/dailyReportSystemCalendar';
+import {
+  dailyReportCalendarInvalidated,
+  invalidateDailyReportRun,
+} from './dailyReportInvalidation';
 import { storedCalendarAccessWithdrawn } from './calendarAccessRecord';
 import type { ManualHistoryRepository, SqlExecutor } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
@@ -10,6 +16,7 @@ import { parseDailyReportLineage } from './dailyReportLineage';
 import { validateDailyReportCompletion } from './dailyReportValidation';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import { decodeSavedDailyReport } from './dailyReportSavedDecode';
+import { activeDailyBodyAdmission } from './savedReportBodyAdmission';
 
 /** Decode the active saved run without checking its sources. */
 async function readActiveDailyReportRun(
@@ -19,7 +26,7 @@ async function readActiveDailyReportRun(
 ) {
   const row = (
     await tx.execute(
-      `SELECT r.result_json, h.revision, h.identity_key FROM symptom_summary_runs r JOIN daily_report_heads h ON h.active_run_id = r.id AND h.deleted = 0 JOIN daily_report_revisions d ON d.run_id = r.id AND d.identity_key = h.identity_key AND d.revision = h.revision WHERE r.id = ?${display ? '' : ` AND ${visibleSummary} AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id)`}`,
+      `SELECT r.result_json, h.revision, h.identity_key FROM symptom_summary_runs r JOIN daily_report_heads h ON h.active_run_id = r.id AND h.deleted = 0 JOIN daily_report_revisions d ON d.run_id = r.id AND d.identity_key = h.identity_key AND d.revision = h.revision WHERE r.id = ? AND (${activeDailyBodyAdmission({ display, identity: 'd.identity_key' })})${display ? '' : ` AND ${visibleSummary} AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id)`}`,
       [id],
     )
   ).rows[0];
@@ -46,7 +53,7 @@ async function readActiveDailyReportRun(
   return lineage ? { checked, lineage, revision: row.revision } : null;
 }
 
-const exact = (
+export const exactSavedDailyReport = (
   id: string,
   {
     checked,
@@ -73,7 +80,7 @@ export async function readSavedDailyReportArtifact(
   id: string,
 ) {
   const run = await readActiveDailyReportRun(tx, id, true);
-  return run ? exact(id, run) : null;
+  return run ? exactSavedDailyReport(id, run) : null;
 }
 
 /** Strict saved metadata only, for offering a lazy source gesture. This does
@@ -83,7 +90,7 @@ export async function readDailyReportSourceCandidate(
   id: string,
 ) {
   const run = await readActiveDailyReportRun(tx, id);
-  return run ? exact(id, run) : null;
+  return run ? exactSavedDailyReport(id, run) : null;
 }
 
 type CalendarGuard = Extract<
@@ -94,8 +101,8 @@ type CalendarGuard = Extract<
 /** Validate the active pointer and every retained source in one database
  * snapshot. Calendar access only governs reading the Calendar again: after
  * withdrawal a report saved with access stays the basis as saved, with no
- * Calendar read once the withdrawal is stored. Only a change observed with
- * access, or a range that cannot be read for another reason, invalidates. */
+ * Calendar read once the withdrawal is stored. Only a positive change
+ * observed with access invalidates; temporary unreadability fails closed. */
 export async function validateDailyReportArtifact(
   tx: SqlExecutor,
   id: string,
@@ -117,7 +124,10 @@ export async function validateDailyReportArtifact(
     }
     if (opened.status === 'ready') guard = opened.guard;
     else if (opened.status !== 'withdrawn') {
-      await invalidateDailyReportRun(tx, id);
+      if (dailyReportCalendarInvalidated(opened.status))
+        await invalidateDailyReportRun(tx, id);
+      else if (propagateOperationalErrors)
+        throw new Error('The saved Daily Calendar source could not be read.');
       return null;
     }
   }
@@ -133,23 +143,21 @@ export async function validateDailyReportArtifact(
     );
     if (guard) {
       const proof = beginReportCalendarProof(tx, bound);
-      let current: boolean;
-      let withdrawn = false;
+      let status;
       try {
-        current =
-          (await guard.revalidate(undefined, undefined, () => {
-            withdrawn = true;
-          })) && guard.isCurrent();
+        status = await revalidateReportCalendarSnapshot(guard);
       } finally {
         proof?.();
       }
-      // Access lost during this proof is withdrawal, not a change.
-      if (!current && !withdrawn) {
-        await invalidateDailyReportRun(tx, id);
+      if (status !== 'ready' && status !== 'withdrawn') {
+        if (dailyReportCalendarInvalidated(status))
+          await invalidateDailyReportRun(tx, id);
+        else if (propagateOperationalErrors)
+          throw new Error('The saved Daily Calendar source could not be read.');
         return null;
       }
     }
-    return exact(id, run);
+    return exactSavedDailyReport(id, run);
   } catch (error) {
     if (
       propagateOperationalErrors &&

@@ -11,7 +11,7 @@ import { appDataReads as r } from '../../conversationTools/appDataReads';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { providerVisiblePersistedMemory } from '../../memory/providerVisibleMemory';
 import { decodeAgentMemoryRecord } from '../../storage/agentMemoryStorageRecords';
-import { unusableAgentMemoryIds } from '../../storage/agentMemoryDeletionMarkers';
+import { unusableAgentMemoryIds } from '../../storage/savedMemorySourceState';
 import { assertRetainedRecordsCurrent } from '../../storage/retainedRecordFreshness';
 import { readCurrentRetainedSummary } from '../../storage/summaryArtifactRevalidation';
 import { decodeSavedSymptomSummary } from '../../storage/symptomSummaryStorageCodec';
@@ -20,6 +20,7 @@ import { assertConversationArtifactCurrent } from '../../storage/conversationArt
 import { createReadOnlyPeriodValidation } from '../../storage/readOnlyPeriodValidation';
 import { readCurrentResearch } from '../../storage/researchArtifactInputs';
 import { decodeResearchArtifact } from '../../storage/researchArtifactCodec';
+import { RetainedSourceInvalidError } from './retainedSourceError';
 import type { DailyReportLineage } from '../../storage/dailyReportStorageTypes';
 import { fingerprint, stableJson } from './evidenceUtils';
 
@@ -50,6 +51,7 @@ async function memory(
   db: SqlDatabase,
   day: DailyReportCalendarWindow,
   a: Anchor,
+  refuse?: () => undefined,
 ) {
   const { rows } = await tx.execute(
     `SELECT id,record_json FROM agent_memory_records
@@ -68,7 +70,14 @@ async function memory(
   );
   const row = rows[0];
   if (!row) return;
-  const value = decodeAgentMemoryRecord(row.record_json);
+  let value: ReturnType<typeof decodeAgentMemoryRecord>;
+  try {
+    value = decodeAgentMemoryRecord(row.record_json);
+  } catch (error) {
+    // Only the selected row's pure decoder may become an initial no-link.
+    if (!refuse) throw error;
+    return refuse();
+  }
   const p = value.meta.provenance;
   if (
     value.id !== row.id ||
@@ -85,9 +94,9 @@ async function memory(
     p.sourceDates?.length ||
     (await unusableAgentMemoryIds(tx)).has(value.id)
   )
-    return;
+    return refuse?.();
   const createdAt = new Date(value.createdAt).toISOString();
-  if (!today(createdAt, day)) return;
+  if (!today(createdAt, day)) return refuse?.();
   const revision = fingerprint({ text: value.text, meta: value.meta });
   await assertRetainedRecordsCurrent(
     tx,
@@ -111,6 +120,7 @@ async function parent(
   day: DailyReportCalendarWindow,
   a: Anchor,
   name: Parent,
+  refuse?: () => undefined,
 ) {
   const research = name === r.research;
   const conversation = name === r.conversation;
@@ -150,8 +160,9 @@ async function parent(
     ],
   );
   const row = rows[0];
-  if (!row || typeof row.instant !== 'string' || !today(row.instant, day))
-    return;
+  if (!row) return;
+  if (typeof row.instant !== 'string' || !today(row.instant, day))
+    return refuse?.();
   const period = createReadOnlyPeriodValidation(tx);
   if (research) {
     const value = decodeResearchArtifact(row.id, row.payload);
@@ -160,7 +171,7 @@ async function parent(
       value.createdAt !== row.instant ||
       !(await readCurrentResearch(tx, db, 'research-' + value.id))
     )
-      return;
+      return refuse?.();
   } else if (conversation) {
     const value = decodeConversationArtifact(row.payload);
     if (
@@ -173,7 +184,7 @@ async function parent(
       value.healthSummary ||
       value.visitQuestions
     )
-      return;
+      return refuse?.();
     await assertConversationArtifactCurrent(tx, db, value, false, period);
   } else {
     const value = decodeSavedSymptomSummary(row.payload);
@@ -188,7 +199,7 @@ async function parent(
         period,
       ))
     )
-      return;
+      return refuse?.();
   }
   const revision = fingerprint(row.payload);
   return {
@@ -205,10 +216,14 @@ export async function readDailyLink(
   day: DailyReportCalendarWindow,
   a: Anchor,
   current: () => boolean,
+  // Initial discovery distinguishes a refused candidate from an absent row.
+  // Returned-link rechecks omit this callback and keep their strict behavior.
+  refuse?: () => undefined,
+  transaction?: SqlExecutor,
 ) {
   let result: LinkedRow | undefined;
   if (!current()) return;
-  await db.transaction(async raw => {
+  const read = async (raw: SqlExecutor) => {
     // Reuse authoritative validators, but deny any lazy schema or quarantine
     // write before it can run on the report connection.
     const tx: SqlExecutor = {
@@ -218,9 +233,16 @@ export async function readDailyLink(
         return raw.execute(sql, args);
       },
     };
-    result = await (name === r.memory
-      ? memory(tx, db, day, a)
-      : parent(tx, db, day, a, name));
-  });
+    try {
+      result = await (name === r.memory
+        ? memory(tx, db, day, a, refuse)
+        : parent(tx, db, day, a, name, refuse));
+    } catch (error) {
+      if (!refuse || !(error instanceof RetainedSourceInvalidError))
+        throw error;
+      refuse();
+    }
+  };
+  await (transaction ? read(transaction) : db.transaction(read));
   return current() ? result : undefined;
 }

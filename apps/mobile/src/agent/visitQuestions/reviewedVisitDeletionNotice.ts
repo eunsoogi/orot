@@ -33,11 +33,8 @@ export async function beginVisitNotice(
       await capture?.collect();
       const artifactIds = capture?.artifactIds();
       const summaryIds = capture?.summaryIds();
-      const invalidated =
-        typeof mark === 'number'
-          ? await invalidatedSince(sql, mark)
-          : undefined;
-      return artifactIds && summaryIds && invalidated instanceof Set
+      const invalidated = mark && (await invalidatedSince(sql, mark));
+      return artifactIds && summaryIds && invalidated
         ? {
             details: {
               scopedDerivedDeletion: {

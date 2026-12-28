@@ -23,6 +23,7 @@ import {
   healthMaterialMeaning,
 } from '../../healthEvidence/healthContext/materialMeaning';
 import { fingerprint } from './evidenceUtils';
+import { addReadableMaterial, readableMaterialText } from './materialValues';
 import { isImmutableReportSnapshot } from '../../healthEvidence/healthContext/committedReportScope';
 
 const summaryContent = new WeakMap<
@@ -30,7 +31,8 @@ const summaryContent = new WeakMap<
   { topic: HealthContextScope['topic']; content: string }
 >();
 
-export function healthContextContent(
+/** The typed values of a period, for the checks of this app. */
+export function healthContextValues(
   scope: HealthContextScope,
   report: HealthContextReport,
   detail: HealthContextDetail = 'summary',
@@ -98,6 +100,11 @@ export function healthContextContent(
   return content;
 }
 
+/** The same period in the words of the app, as every model reads it. */
+export const healthContextContent = (
+  ...input: Parameters<typeof healthContextValues>
+) => readableMaterialText(healthContextValues(...input));
+
 /** Register a typed computed source: the original period is re-read, never reconstructed from model prose. */
 export function registerHealthContextEvidence(input: {
   readonly registry: LocalEvidenceReferenceRegistry;
@@ -163,7 +170,7 @@ export function registerHealthContextEvidence(input: {
     () => input.read === issuedRead,
     originalRead,
   );
-  const item = input.registry.add({
+  const item = addReadableMaterial(input.registry, {
     openSaved: async signal =>
       signal.aborted
         ? { status: 'unavailable' }
@@ -186,7 +193,7 @@ export function registerHealthContextEvidence(input: {
       effectiveTime: input.boundedPeriod ? scope.window.fromInclusive : null,
       reviewState: 'unknown',
     },
-    content: healthContextContent(
+    content: healthContextValues(
       scope,
       report,
       input.detail,

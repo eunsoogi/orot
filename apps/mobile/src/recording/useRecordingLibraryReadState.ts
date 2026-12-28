@@ -7,6 +7,8 @@ import {
   type RecordingLibrarySummary,
 } from './recordingLibraryPanelHelpers';
 import { subscribeSavedRecordingDetailDeleted } from './savedRecordingDetailDeletion';
+import { subscribeStoppedDeletion } from '../storage/stoppedSourceDeletions';
+import type { RecordingListOptions } from './recordingLibraryServiceTypes';
 import { useRecordingDeletionTiming } from './useRecordingDeletionTiming';
 
 /** Effect and deletion recovery reads share one publication owner; committed deletion remains separate. */
@@ -68,14 +70,20 @@ export function useRecordingLibraryReadState({
     });
   }, [observeDetailDeletion, ownership]);
 
-  const read = useCallback(async () => {
-    if (observeDetailDeletion && ownership.service.listOwnedSummaries)
-      return ownership.service.listOwnedSummaries();
-    return {
-      owner: undefined,
-      summaries: await loadRecordingLibrarySummaries(ownership.service),
-    };
-  }, [observeDetailDeletion, ownership]);
+  const read = useCallback(
+    async (options?: RecordingListOptions) => {
+      if (observeDetailDeletion && ownership.service.listOwnedSummaries)
+        return ownership.service.listOwnedSummaries(options);
+      return {
+        owner: undefined,
+        summaries: await loadRecordingLibrarySummaries(
+          ownership.service,
+          options,
+        ),
+      };
+    },
+    [observeDetailDeletion, ownership],
+  );
 
   const publish = useCallback(
     (
@@ -132,12 +140,29 @@ export function useRecordingLibraryReadState({
     publish,
   ]);
 
+  // A deletion that stopped in the opened detail changes this retained list too.
+  useEffect(() => {
+    if (!observeDetailDeletion || deletionBusy) return;
+    return subscribeStoppedDeletion(() => {
+      const { revision } = ownership;
+      read({ afterDeletion: true })
+        .then(next => {
+          if (ownership.active && ownership.revision === revision)
+            publish(next);
+        })
+        .catch(() => undefined);
+    });
+  }, [deletionBusy, observeDetailDeletion, ownership, publish, read]);
+
   async function refreshAfterDelete(targetId: string): Promise<boolean> {
     const revision = ++ownership.revision;
     const ownsRead = () => ownership.active && ownership.revision === revision;
     setLoading(true);
     try {
-      const next = await deletionTiming.readListSummaries(read);
+      const next = await deletionTiming.readListSummaries(() =>
+        // Finishing it now would contradict the failure that is on the screen.
+        read({ afterDeletion: true }),
+      );
       if (!ownsRead()) return false;
       deletionTiming.markListSummaryRefresh();
       publish(next, targetId);

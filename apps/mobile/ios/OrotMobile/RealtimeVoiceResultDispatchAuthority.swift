@@ -10,7 +10,7 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
         func allows(_ output: String) -> Bool {
             switch self {
             case .aggregate: (1 ... 2048).contains(output.utf8.count)
-            case .canonicalHealth: RealtimeVoiceCanonicalHealthAdmission.validResult(output)
+            case .canonicalHealth: LiveCommonToolCatalog.validResult(RealtimeVoiceCanonicalHealthAdmission.name, output)
             case let .canonicalRead(name): LiveCommonToolCatalog.validResult(name, output)
             }
         }

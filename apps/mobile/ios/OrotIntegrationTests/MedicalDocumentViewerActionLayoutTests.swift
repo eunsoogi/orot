@@ -23,20 +23,27 @@ final class MedicalDocumentViewerActionLayoutTests: XCTestCase {
         }
     }
 
-    func testShortDockedOverlapKeepsTheSameSideWithOneRealMenuTarget() throws {
+    func testShortDockedOverlapKeepsTheSameSideWithDirectPages() throws {
         let keyboard = CGRect(x: 750, y: 100, width: 130, height: 660)
         let layout = try XCTUnwrap(make(.right, keyboard: keyboard))
         XCTAssertEqual(layout.side, .right)
         XCTAssertFalse(layout.directFits(3, captionHeight: 28))
         XCTAssertTrue(layout.directFits(1, captionHeight: 0))
         XCTAssertFalse(layout.slot(0).intersects(keyboard))
-        XCTAssertNil(make(.right, keyboard: CGRect(x: 750, y: 89, width: 130, height: 671)))
+        let compressed = try XCTUnwrap(make(.right, keyboard: CGRect(x: 750, y: 89, width: 130, height: 671)))
+        XCTAssertEqual(compressed.side, .right)
+        XCTAssertEqual(compressed.lane.height, 47)
+        XCTAssertFalse(compressed.directFits(1, captionHeight: 0))
+        let noFit = try XCTUnwrap(make(.right, keyboard: CGRect(x: 750, y: 85, width: 130, height: 675)))
+        XCTAssertEqual(noFit.lane.height, 43)
+        XCTAssertEqual(noFit.side, .right)
         XCTAssertTrue(try XCTUnwrap(make(.left, keyboard: keyboard)).directFits(3, captionHeight: 28))
     }
 
     func testNoReceiptOrUsableLaneCannotReplaceTheAccessibleFallback() {
         XCTAssertNil(make(.left, receipt: ""))
-        XCTAssertNil(make(.right, width: 47))
+        XCTAssertNotNil(make(.right, width: 47))
+        XCTAssertNil(make(.right, width: 43))
         XCTAssertNil(make(.left, mountedX: 816))
         XCTAssertNil(make(.right, mountedX: 870))
     }

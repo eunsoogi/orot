@@ -210,7 +210,7 @@ private final class HeldReadyCueSystemCall: VoiceSystemCallPort {
     var activate: (() -> Void)?
 
     func start(owner _: UUID, prepare: @escaping () throws -> Void, activated: @escaping () -> Void,
-               ended _: @escaping () -> Void, muted _: @escaping () -> Void) throws
+               ended _: @escaping (VoiceSystemCallEnd) -> Void, muted _: @escaping () -> Void) throws
     {
         self.prepare = prepare
         activate = activated

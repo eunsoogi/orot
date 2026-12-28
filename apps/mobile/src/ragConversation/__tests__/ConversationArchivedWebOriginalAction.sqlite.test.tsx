@@ -1,3 +1,4 @@
+import { protectedData } from '../../../test-support/mocks/unlockedDevice';
 import { fireEvent, render } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
@@ -8,7 +9,8 @@ import { ConversationMessage } from '../ConversationMessage';
 import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 import { ResolveArchivedCitationContext } from '../useArchivedCitationOpen';
 
-test('an original saved public citation opens its correct original URL only when pressed', async () => {
+test('an original saved public citation opens its correct original URL only when pressed, also while the device is locked', async () => {
+  protectedData.available = false;
   const f = await setup();
   const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   const selectedReads = jest.spyOn(f.storage, 'readSelectedArchivedCitation');

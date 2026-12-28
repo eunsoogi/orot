@@ -1,5 +1,6 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/localAndMemoryStorage';
+import { createManualHistoryRepository } from '@orot/storage';
 import { removeLocalSourceWithMemory } from '../../../memory/removeSourceWithMemory';
 import { fingerprint } from '../../../aiFeatures/integration/evidenceUtils';
 import { createLocalE5RagService } from '../../../rag/localE5RagService';
@@ -173,5 +174,26 @@ test('only a question whose sources are gone leaves the memory of the visit', as
     expect(saved.memoryStatus).toBe('saved');
     expect(await s.aiReads()).toEqual(everyRead('v0'));
     expect(await s.questionRows()).toEqual(rows);
+  });
+});
+
+test('a question over a note that a correction replaced leaves the memory of the visit', async () => {
+  await withReviewMemory('sources without excerpt', async s => {
+    const history = createManualHistoryRepository(s.database);
+    const words = {
+      ...{ kind: 'note' as const, title: 'Synthetic', details: 'Synthetic' },
+      effectiveDate: { status: 'unknown' as const },
+    };
+    const note = await history.create(words);
+    await s.put({
+      ...{ id: 'second', position: 2, questionText: wording(2) },
+      ...s.over(note.id),
+    });
+    await s.save(await s.reopen());
+    expect(await s.aiReads()).toEqual(everyRead('v0,v2'));
+    await history.correct(note.id, { ...words, details: 'Corrected' });
+    const saved = await s.save(await s.reopen());
+    expect(saved.memoryStatus).toBe('saved');
+    expect(await s.aiReads()).toEqual(everyRead('v0'));
   });
 });

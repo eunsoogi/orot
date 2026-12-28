@@ -6,7 +6,7 @@ import { emptyMealNutrients, type CustomFood } from '@orot/domain';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { ActionSheetIOS } from 'react-native';
 import { t } from '../../i18n';
-import { navigationText } from '../../i18n/navigation';
+import { reportShortRailMount } from '../../navigation/testSupport/reportShortRailMount';
 import { openBundledNutritionReference } from '../../nutritionReference/openBundledNutritionReference';
 import { changeUnit } from '../testSupport/mealFoodUnitTestSupport';
 import { expectNutritionRows } from '../testSupport/nutritionRows';
@@ -118,18 +118,24 @@ test.each(cases)(
       expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
       expect(form().getByLabelText('열량 (kcal)')).toHaveDisplayValue('13');
       if (side === 'left') {
-        await fireEvent.press(
-          within(dock()).getByTestId('navigation-page-action-overflow'),
-        );
-        expect(menu).toHaveBeenCalledTimes(1);
-        const [options, select] = menu.mock.calls[0]!;
-        expect(options.options).toEqual([
-          navigationText.back.accessibilityLabel,
-          t('diet.food.save'),
-          navigationText.closeActionMenu,
+        expect(dock().props.scrollRailPlan.pages).toEqual([
+          ['page:back-food-search'],
+          ['page:save-food-nutrition'],
         ]);
-        expect(options.disabledButtonIndices).toEqual([]);
-        await act(() => select(0));
+        expect(
+          screen.queryByTestId('navigation-page-action-overflow'),
+        ).toBeNull();
+        expect(dock().props.shortRailMountRequest.granted).toBe(false);
+        await reportShortRailMount(dock(), true, 1);
+        expect(dock().props.shortRailMountRequest.granted).toBe(true);
+        expect(screen.getAllByRole('button', { name: '저장' })).toHaveLength(1);
+        await fireEvent(dock(), 'action', {
+          nativeEvent: {
+            id: 'page:back-food-search',
+            railActionOwner: dock().props.railActionOwner,
+          },
+        });
+        expect(menu).not.toHaveBeenCalled();
       } else {
         expect(dock()).toHaveProp('actions', []);
         await fireEvent(

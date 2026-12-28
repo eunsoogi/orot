@@ -1,75 +1,9 @@
-import { sharedAncestryProfileFixture } from '../testSupport/sharedAncestryProfileFixture';
+import { toolCaptureAuthorityFixture as fixture } from '../testSupport/toolCaptureAuthorityFixture';
 import { bindConversationToolSource } from '../bindConversationToolSource';
 import { captureConversationSources } from '../captureConversationSources';
 import { hasConversationToolCapture } from '../evidenceCaptureBatch';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-
-async function fixture() {
-  const f = await sharedAncestryProfileFixture(1, false);
-  const row = (await f.storage.read('turn-0'))!;
-  const event = {
-    version: 1 as const,
-    operationRunId: 'run',
-    callId: 'call',
-    toolName: 'health',
-    order: 1,
-    status: 'completed' as const,
-    inputSummary: { sourceKind: 'generated_artifact' as const },
-    resultSummary: { referenceCount: 1 },
-    sources: row.citations!,
-  };
-  await f.storage.appendToolEvent({
-    sessionId: 'session',
-    messageId: row.id,
-    createdAt: row.createdAt,
-    sessionVersion: (await f.storage.activeSessionVersion('session'))!,
-    event,
-    dependencies: row.sources,
-  });
-  const turn = (await f.storage.readToolTurns('session'))[0]!;
-  let valid = true;
-  const read = jest.fn(async () =>
-    valid
-      ? {
-          status: 'available' as const,
-          document: { sourceKind: 'personal_record' as const, records: [] },
-        }
-      : { status: 'changed' as const },
-  );
-  const validate = jest.fn(async () => valid);
-  const registry = f.input.registry;
-  const reference = {
-    ...row.citations![0]!,
-    sourceKind: 'personal_record' as const,
-  };
-  const alias = registry.add({
-    reference,
-    content: '',
-    readSource: read,
-    validate,
-  });
-  const input = {
-    alias,
-    sessionId: 'session',
-    messageId: row.id,
-    runId: event.operationRunId,
-    callId: event.callId,
-    snapshot: { event: turn.toolEvents[0], lineage: turn.lineages[0] },
-    storage: f.storage,
-    registry,
-  };
-  return {
-    ...f,
-    registry,
-    reference,
-    input,
-    read,
-    validate,
-    invalidate: () => {
-      valid = false;
-    },
-  };
-}
+import { RetainedSourceInvalidError } from '../retainedSourceError';
 
 test.each([
   'call-delete',
@@ -80,6 +14,9 @@ test.each([
   'storage-replace',
   'registry-read-replace',
   'registry-validate-replace',
+  'inner-unavailable',
+  'inner-unavailable-call-delete',
+  'outer-unavailable',
 ] as const)(
   'tool capture final fence rejects %s during another source await',
   async mutation => {
@@ -93,8 +30,20 @@ test.each([
         content: '',
         validate: async () => true,
         readSource: async () => {
-          if (mutation === 'call-delete')
+          if (
+            mutation === 'call-delete' ||
+            mutation === 'inner-unavailable-call-delete'
+          )
             await f.database.execute('DELETE FROM conversation_tool_events');
+          if (
+            mutation === 'inner-unavailable' ||
+            mutation === 'inner-unavailable-call-delete'
+          )
+            f.unavailable();
+          if (mutation === 'outer-unavailable')
+            jest
+              .spyOn(f.database, 'transaction')
+              .mockRejectedValueOnce(new Error('synthetic outer SQL failure'));
           if (mutation === 'session-hide')
             await f.database.execute(
               'UPDATE conversation_artifact_sessions SET hidden = 1',
@@ -115,15 +64,26 @@ test.each([
           };
         },
       });
-      await expect(
-        captureConversationSources(
-          [bound, later],
-          f.registry,
-          controller.signal,
-        ),
-      ).rejects.toThrow();
+      const capture = captureConversationSources(
+        [bound, later],
+        f.registry,
+        controller.signal,
+      );
+      await expect(capture).rejects.toThrow();
+      if (mutation === 'inner-unavailable' || mutation === 'outer-unavailable')
+        await expect(capture).rejects.not.toBeInstanceOf(
+          RetainedSourceInvalidError,
+        );
+      if (
+        mutation === 'inner-unavailable-call-delete' ||
+        mutation === 'storage-replace'
+      )
+        await expect(capture).rejects.toBeInstanceOf(
+          RetainedSourceInvalidError,
+        );
       expect(f.read).toHaveBeenCalled();
     } finally {
+      jest.restoreAllMocks();
       f.close();
     }
   },
@@ -148,7 +108,6 @@ test('native callbacks run again at the final fence and live reads retain strict
     f.close();
   }
 });
-
 test('custom reader and foreign registry cannot acquire tool capture authority', async () => {
   const f = await fixture();
   try {
@@ -175,30 +134,55 @@ test('custom reader and foreign registry cannot acquire tool capture authority',
   }
 });
 
-test.each(['storage', 'registry'] as const)(
-  'late %s replacement uses strict fallback, not saved authority',
-  async kind => {
-    const f = await fixture();
-    try {
-      const bound = bindConversationToolSource(f.input);
-      const fallback = jest.fn(async () => []);
-      const read = jest.fn(async () => ({ status: 'unavailable' as const }));
-      if (kind === 'storage') f.storage.readToolTurns = fallback;
-      else f.registry.readSource = read;
-      await expect(
-        captureConversationSources(
-          [bound],
-          f.registry,
-          new AbortController().signal,
-        ),
-      ).rejects.toThrow();
-      expect(kind === 'storage' ? fallback : read).toHaveBeenCalled();
-    } finally {
-      f.close();
-    }
-  },
-);
-
+test.each([
+  'storage',
+  'registry',
+  'initial-throw',
+  'final-throw',
+  'current',
+  'abort',
+] as const)('replaced owner strict fallback: %s', async kind => {
+  const f = await fixture();
+  const controller = new AbortController();
+  try {
+    const bound = bindConversationToolSource(f.input);
+    const fallback = jest.fn(async () => []);
+    const original = f.registry.readSource.bind(f.registry);
+    let reads = 0;
+    const read: typeof f.registry.readSource = jest.fn(
+      async (reference, signal, scope) => {
+        if (reference.evidenceId !== bound.evidenceId)
+          return original(reference, signal, scope);
+        reads++;
+        if (kind === 'abort') controller.abort();
+        if (
+          kind === 'initial-throw' ||
+          controller.signal.aborted ||
+          (kind === 'final-throw' && reads === 2)
+        )
+          throw new Error('unknown replacement read failure');
+        if (kind === 'registry') return { status: 'unavailable' as const };
+        return original(reference, signal, scope);
+      },
+    );
+    if (kind === 'storage') f.storage.readToolTurns = fallback;
+    else f.registry.readSource = read;
+    const capture = captureConversationSources(
+      [bound],
+      f.registry,
+      controller.signal,
+    );
+    if (kind === 'current') await capture;
+    else
+      await expect(capture).rejects.toThrow(
+        kind === 'abort' ? 'Saving was cancelled.' : RetainedSourceInvalidError,
+      );
+    expect(kind === 'storage' ? fallback : read).toHaveBeenCalled();
+    if (kind === 'final-throw' || kind === 'current') expect(reads).toBe(2);
+  } finally {
+    f.close();
+  }
+});
 test.each(['other-session', 'other-snapshot'] as const)(
   'capture does not share a different %s',
   async mismatch => {
@@ -224,6 +208,42 @@ test.each(['other-session', 'other-snapshot'] as const)(
         ),
       ).rejects.toThrow();
     } finally {
+      f.close();
+    }
+  },
+);
+test.each(['call-deleted', 'replaced', 'unavailable'] as const)(
+  'initial tool capture distinguishes %s',
+  async mode => {
+    const f = await fixture();
+    try {
+      const bound = bindConversationToolSource(f.input);
+      if (mode === 'call-deleted')
+        await f.database.execute('DELETE FROM conversation_tool_events');
+      else if (mode === 'replaced') {
+        f.storage.readToolTurns = async () => {
+          throw new Error('unknown custom failure');
+        };
+      } else
+        jest
+          .spyOn(f.database, 'transaction')
+          .mockRejectedValueOnce(new Error('synthetic initial SQL failure'));
+      const capture = captureConversationSources(
+        [bound],
+        f.registry,
+        new AbortController().signal,
+      );
+      await expect(capture).rejects.toBeInstanceOf(Error);
+      if (mode === 'unavailable')
+        await expect(capture).rejects.not.toBeInstanceOf(
+          RetainedSourceInvalidError,
+        );
+      else
+        await expect(capture).rejects.toBeInstanceOf(
+          RetainedSourceInvalidError,
+        );
+    } finally {
+      jest.restoreAllMocks();
       f.close();
     }
   },

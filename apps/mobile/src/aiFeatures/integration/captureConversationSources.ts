@@ -36,6 +36,17 @@ export async function captureConversationSources(
       { reads },
     );
     const generated = prepared.results;
+    if (signal.aborted) throw new Error('Saving was cancelled.');
+    const changed = references.find(ref => {
+      const read = generated.get(stableEvidenceReference(ref));
+      return read?.status === 'changed' || read?.status === 'missing';
+    });
+    if (changed)
+      throw new RetainedSourceInvalidError(
+        changed.sourceKind === 'generated_artifact'
+          ? 'The generated parent changed or was removed.'
+          : 'The cited source changed before saving.',
+      );
     const mapping = new Map<string, EvidenceReference>();
     const sources: ConversationArtifactSource[] = [];
     for (const ref of references) {
@@ -134,11 +145,15 @@ export async function captureConversationSources(
       });
       mapping.set(key, originalGenerated);
     }
-    if (!(await prepared.finish()))
+    const final = await prepared.finish();
+    if (signal.aborted || final === 'cancelled')
+      throw new Error('Saving was cancelled.');
+    if (final === 'changed')
       throw new RetainedSourceInvalidError(
         'A generated parent changed during capture.',
       );
-    if (signal.aborted) throw new Error('Saving was cancelled.');
+    if (final !== 'current')
+      throw new Error('A generated parent is unavailable.');
     // Multiple dialogue turns can share the same original input; retain it once.
     return {
       mapping,

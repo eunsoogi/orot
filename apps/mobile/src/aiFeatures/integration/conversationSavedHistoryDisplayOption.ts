@@ -116,6 +116,9 @@ export function conversationSavedHistoryDisplayOption(
                 createdAt: row.createdAt,
                 question: row.question,
                 initialResponse: row.initialResponse,
+                ...(row.interruptionReason
+                  ? { interruptionReason: row.interruptionReason }
+                  : {}),
               },
             ];
           if (row.status === 'interrupted')
@@ -156,6 +159,9 @@ export function conversationSavedHistoryDisplayOption(
               createdAt: row.createdAt,
               question: row.question,
               answer: row.answer,
+              ...(row.historyUnavailable
+                ? { historyUnavailable: true as const }
+                : {}),
               ...(surface ? { archivedA2UIPresentation: surface } : {}),
               ...(row.directPhoto ? { directPhoto: true } : {}),
               ...possibilityReportPresentation(row, row.directPhoto),

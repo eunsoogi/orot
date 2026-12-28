@@ -30,11 +30,11 @@ import {
 } from './testSupport/overviewWidgetGestureFixture';
 
 let mockRecords: RecordRepository;
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: async () => mockRecords,
-  isCurrentLocalRecordRepository: (candidate: RecordRepository) =>
-    candidate === mockRecords,
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').ownedLocalRecordRepositoryMock(
+    () => mockRecords,
+  ),
+);
 
 test.each([
   'matched marker',

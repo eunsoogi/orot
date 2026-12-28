@@ -39,36 +39,18 @@ export function ConversationRecordingComposer({
 }: Props) {
   const { session, store, photo } = composer;
   const { id } = session;
+  const scope = { store, id, modelRevision, isEntryCurrent };
   const attachment = useConversationRecordingAttachment({
-    store,
-    id,
-    modelRevision,
-    routeKey,
-    isEntryCurrent,
-    ordinary: ordinaryEntry,
+    ...scope,
+    enabled: ordinaryEntry,
   });
-  const materials = useGeneratedMaterialPicker(
-    store,
-    id,
-    unified,
-    isEntryCurrent,
-    modelRevision,
-  );
-  const health = useHealthRecordPicker(
-    store,
-    id,
-    unified,
-    isEntryCurrent,
-    modelRevision,
-  );
+  const materials = useGeneratedMaterialPicker({ ...scope, enabled: unified });
+  const health = useHealthRecordPicker({ ...scope, enabled: unified });
   const fileAttachment = useConversationFileAttachment({
-    store,
-    id,
+    ...scope,
     enabled: unified,
     send,
     routeKey,
-    modelRevision,
-    isEntryCurrent,
   });
   const blocked =
     !!attachment.selected ||
@@ -132,7 +114,7 @@ export function ConversationRecordingComposer({
       kind: 'recording',
       title: attachment.selectedName || t('ragConversation.recording.unnamed'),
       removeLabel: t('ragConversation.recording.remove'),
-      onRemove: attachment.clear,
+      onRemove: attachment.remove,
     });
   }
   if (materials.card) documents.push(materials.card);
@@ -148,7 +130,7 @@ export function ConversationRecordingComposer({
               recordings: () => choose(attachment.openPicker),
               materials: () =>
                 choose(() => {
-                  materials.open().catch(materials.clear);
+                  materials.open().catch(materials.close);
                 }),
               health: () => choose(health.open),
             }
@@ -208,21 +190,18 @@ export function ConversationRecordingComposer({
             return;
           }
           if (
-            health.intercept(send) ||
-            materials.intercept(send) ||
-            materials.selected ||
-            materials.busy ||
-            attachment.open
+            !health.intercept(send) &&
+            !materials.intercept(send) &&
+            !attachment.intercept(send)
           )
-            return;
-          if (!attachment.dispatch(send) && !attachment.selected)
             ordinarySend();
         }}
         onCancel={() => {
           fileAttachment.clear();
-          materials.clear();
-          health.clear();
-          attachment.clear();
+          materials.close();
+          health.close();
+          attachment.close();
+          store.directPhotoDrafts.documents.clear();
           store.cancel(id);
         }}
       />

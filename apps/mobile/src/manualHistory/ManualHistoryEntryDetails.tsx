@@ -21,6 +21,8 @@ interface ManualHistoryEntryDetailsProps {
   mutationBlocked?: boolean;
   readingLayout?: boolean;
   provenanceNote?: string;
+  /** AI cannot read this note any more. */
+  notReused?: boolean;
 }
 
 function recordedAtLabel(recordedAt: string): string {
@@ -40,6 +42,7 @@ export default function ManualHistoryEntryDetails({
   mutationBlocked = false,
   readingLayout = false,
   provenanceNote,
+  notReused = false,
 }: ManualHistoryEntryDetailsProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   return (
@@ -79,6 +82,11 @@ export default function ManualHistoryEntryDetails({
       </View>
       {readingLayout && provenanceNote ? (
         <Text style={styles.readingMetadata}>{provenanceNote}</Text>
+      ) : null}
+      {notReused ? (
+        <Text style={styles.readingMetadata} testID="manual-history-not-reused">
+          {t('savedMemory.historicalSnapshot')}
+        </Text>
       ) : null}
       {history.length > 1 ? (
         <View style={styles.history} testID="manual-history-correction-history">

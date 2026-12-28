@@ -1,4 +1,4 @@
-import { parseMedicalDocumentExcerpt } from '../healthEvidence/medicalDocumentExcerpt';
+import { citesUndatedDocument } from '../healthEvidence/medicalDocumentExcerpt';
 import { t } from '../i18n';
 
 /** The one document notice code; also the suffix of its test IDs. */
@@ -25,11 +25,7 @@ export function undatedDocumentCount(
   for (const question of questions) {
     question.undatedDocumentIds?.forEach(id => documents.add(id));
     for (const citation of question.citations)
-      if (
-        citation.sourceKind === 'personal_record' &&
-        parseMedicalDocumentExcerpt(citation.content)?.examDate === null
-      )
-        documents.add(citation.sourceId);
+      if (citesUndatedDocument(citation)) documents.add(citation.sourceId);
   }
   return documents.size;
 }

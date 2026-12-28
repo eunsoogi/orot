@@ -1,6 +1,7 @@
 import { validDocumentExcerptCoverage } from './documentExcerptCoverage';
 import { STORAGE_TABLES } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
+import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
 import { assertConversationNotCancelled } from '../storage/conversationArtifactCancellation';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import {
@@ -28,6 +29,10 @@ const examDate = (value: unknown) =>
   typeof value === 'string' && value ? value.slice(0, 10) : null;
 
 const time = (value: string) => Date.parse(value);
+
+// A document that is marked as deleted is no document of the report.
+const unmarked = (row: string, kind: 'evidence_span' | 'source_record') =>
+  `NOT (${recordMarkedDeleted(`${row}.id`, `'${kind}'`)})`;
 
 // Only stored positive integer page locators count. A text excerpt, missing
 // OCR page or original PDF page total is not a searchable page witness.
@@ -90,7 +95,8 @@ export async function readMedicalDocumentReportContext(
        JOIN ${STORAGE_TABLES.source_record.table} parent
          ON parent.id = json_extract(span.payload_json, '$.sourceRecordId')
        JOIN json_each(?) wanted ON wanted.value = span.id
-       WHERE json_extract(parent.payload_json, '$.sourceKind') = 'medical_document'`,
+       WHERE json_extract(parent.payload_json, '$.sourceKind') = 'medical_document'
+         AND ${unmarked('span', 'evidence_span')} AND ${unmarked('parent', 'source_record')}`,
     [JSON.stringify([...spans.keys()])],
   );
   // A started SQL operation may finish, but a retired owner cannot read the
@@ -127,6 +133,7 @@ export async function readMedicalDocumentReportContext(
          GROUP BY parent_id
        ) admitted ON admitted.parent_id = parent.id
        WHERE json_extract(parent.payload_json, '$.sourceKind') = 'medical_document'
+         AND ${unmarked('parent', 'source_record')}
        ORDER BY json_extract(parent.payload_json, '$.ingestedAt'), parent.id`,
     [JSON.stringify([...fullSpans]), JSON.stringify([...spans.keys()])],
   );

@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
+import { readCatalogObjects } from './triggerDefinition';
 
 export const recentAgentMemoryTapTable = 'agent_memory_recent_tap_v1';
 export const recentAgentMemoryTapSequence =
@@ -81,7 +82,19 @@ export function recentAgentMemoryTapCookie(
     : undefined;
 }
 
-export function readRecentAgentMemoryTapSchema(tx: SqlExecutor) {
+export async function readRecentAgentMemoryTapSchema(tx: SqlExecutor) {
+  const cached = await readCatalogObjects(tx, recentAgentMemoryTapNames);
+  if (cached) {
+    return {
+      rows: cached.entries.map(entry => ({
+        name: entry.name,
+        sql: entry.sql,
+        type: entry.type,
+        tbl_name: entry.table,
+        tap_schema_cookie: cached.schemaVersion,
+      })),
+    };
+  }
   return tx.execute(
     'SELECT name,sql,type,tbl_name,schema_version AS tap_schema_cookie FROM sqlite_master CROSS JOIN pragma_schema_version WHERE name IN (?,?,?,?,?,?)',
     recentAgentMemoryTapNames,

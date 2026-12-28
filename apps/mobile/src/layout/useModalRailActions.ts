@@ -1,72 +1,86 @@
+import { useCommittedWindowAction } from '../navigation/NavigationWindowActionAttachment';
 import type { NavigationGlassAction } from '../navigation/NavigationGlassSurface';
-import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
-import { navigationMoreDescriptor } from '../navigation/navigationActionDescriptor';
 import {
-  splitPageActions,
-  withMoreAction,
-} from '../navigation/navigationPinnedAction';
+  useIsNavigationModalPresenterDetached,
+  useNavigationWindowObservation,
+} from '../navigation/NavigationGeometryProvider';
 import {
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
 } from '../navigation/navigationRootLayout';
-import { useBottomActionMenu } from '../navigation/useBottomActionMenu';
+import { useMeasuredScrollRail } from '../navigation/useMeasuredScrollRail';
+import { useShortRailMount } from '../navigation/useShortRailMount';
 import type { usePhotoViewerRail } from './usePhotoViewerRail';
 
-const more = {
-  ...navigationMoreDescriptor(false),
-  railAnchor: 'top' as const,
-  primary: false,
-};
-
-/** Fit actions to the owned axis instead of deciding which screen edge owns them.
- * Overflow uses the existing native menu and its stale-route/disabled guards.
- * When not even one target can fit, the modal keeps its Escape gesture. */
+/** A modal keeps the measured rail even if its remaining interval fits only a
+ * subset. The same direct controls become scrollable rather than moving up. */
 export function useModalRailActions(
   rail: ReturnType<typeof usePhotoViewerRail>,
   actions: readonly NavigationGlassAction[],
   activate: (id: string) => void | Promise<unknown>,
   owner: string,
+  revision?: string,
 ) {
-  const { attachedWindowID } = useNavigationWindowObservation();
-  const gap = NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING;
-  const capacity = rail
-    ? Math.max(
-        0,
-        Math.floor(
-          (rail.height - rail.top - rail.bottom + gap) /
-            (NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT + gap),
-        ),
-      )
-    : actions.length;
-  // Every modal starts with its Close or Cancel, which must stay direct.
-  const split = splitPageActions(actions, capacity, true);
-  const { overflow } = split;
-  const shown = capacity === 0 ? [] : withMoreAction(split, more);
-  const overflowIds = overflow.map(action => action.id);
-  const showMore = useBottomActionMenu({
-    routeKey: JSON.stringify([
-      owner,
-      attachedWindowID,
-      rail?.side,
-      capacity > 0,
-      overflowIds,
-    ]),
-    navigation: [],
-    pages: overflow.map(action => ({
-      ...action,
-      disabled: action.disabled || action.busy,
-      onPress: () => activate(action.id),
-    })),
-    overflowNavigationIds: [],
-    overflowPageIds: overflowIds,
-    disabled: capacity === 0,
-    onNavigation: () => undefined,
-  });
+  const { geometry, isReadingCurrent } = useNavigationWindowObservation();
+  const detached = useIsNavigationModalPresenterDetached();
+  const committed = useCommittedWindowAction(!detached);
+  const canActivate = () =>
+    committed() &&
+    (Boolean(rail) || geometry === null || isReadingCurrent(geometry));
+  const spacing = NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING;
+  const required =
+    actions.length * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
+    Math.max(0, actions.length - 1) * spacing;
+  const narrow = Boolean(
+    rail && rail.height - rail.top - rail.bottom < required,
+  );
+  const viewport = geometry?.viewportBounds ?? geometry?.windowBounds;
+  const scroll = useMeasuredScrollRail(
+    rail && viewport && narrow
+      ? {
+          side: rail.side,
+          axis: rail.ownedAxis,
+          viewport,
+          top: viewport.y + rail.top,
+          end: viewport.y + rail.height - rail.bottom,
+        }
+      : undefined,
+    actions,
+    owner,
+    revision,
+  );
+  const visible = narrow ? new Set(scroll.plan?.pages.flat()) : undefined;
+  const shown = detached
+    ? []
+    : visible
+      ? actions.filter(action => visible.has(action.id))
+      : actions;
+  const mount = useShortRailMount(scroll.plan);
+  const ownsAction = (id: string) =>
+    Boolean(rail && shown.some(action => action.id === id));
   return {
     actions: shown,
+    canActivate,
+    detached,
+    scrollRailPlan: scroll.plan,
+    actionPresentationRevision: revision,
+    shortRailMount: scroll.plan ? mount : undefined,
+    // Keep a pending rail exclusive. Escape requires an independent safe
+    // body slot and either an absent control or a rejected actual host.
+    keepsRailAction: (id: string) => ownsAction(id) && !mount.rejected,
+    isRailEscapeCurrent: (id: string) =>
+      canActivate() && (!ownsAction(id) || mount.isRejected()),
     activate(id: string) {
-      if (!shown.some(action => action.id === id)) return;
-      return id === more.id ? showMore() : activate(id);
+      const action = shown.find(candidate => candidate.id === id);
+      if (
+        !canActivate() ||
+        !action ||
+        action.disabled ||
+        action.busy ||
+        (narrow && (!scroll.isCurrent() || !mount.isMounted()))
+      )
+        return;
+      return activate(id);
     },
   };
 }

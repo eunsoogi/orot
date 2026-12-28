@@ -11,9 +11,9 @@ test('focused aggregate groups retain their exact original methods across indepe
   for (const [group, count] of [
     ['navigation', 5],
     ['calendar', 2],
-    ['questions', 5],
+    ['questions', 4],
     ['recordings', 3],
-    ['all', 15],
+    ['all', 14],
   ]) {
     const selection = selectFocusedIosTests(
       'ios/fixtures',

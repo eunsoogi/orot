@@ -14,7 +14,7 @@ import { createConversationSessions } from '../../ragConversation/conversationSe
 import type { ConversationSessionOptions } from '../../ragConversation/conversationSessionTypes';
 import { observeReplyDelivery } from '../../replyNotifications/observeReplyDelivery';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
-import { noteClearedNotices } from '../clearedNoticeTaps';
+import { cancelClearedNotices } from '../cancelClearedNotices';
 
 const installReminders = mockNativeModulePerTest('AppointmentReminderModule');
 const installReplies = mockNativeModulePerTest('ReplyNotificationModule');
@@ -114,7 +114,8 @@ test('a notification of deleted data opens the app without an error', async () =
   await openReplyNotice('before');
   expect(alert).toHaveBeenCalledTimes(2);
 
-  noteClearedNotices();
+  installReplies({ removeAll: async () => undefined });
+  await expect(cancelClearedNotices(['reply'])).resolves.toEqual([]);
   const visit = await openVisitNotice();
   const reply = await openReplyNotice('after');
   expect(alert).toHaveBeenCalledTimes(2);

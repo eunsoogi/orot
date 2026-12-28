@@ -4,6 +4,8 @@ import { installNativeModule } from './installNativeModule';
  * controls. Returns the restore function. */
 export const installConversationExecution = (
   protectedDataAvailable = async () => true,
+  /** Other answers of the native module. */
+  answers: object = {},
 ) =>
   installNativeModule('ConversationExecutionModule', {
     begin: async () => true,
@@ -12,4 +14,5 @@ export const installConversationExecution = (
     protectedDataAvailable,
     addListener() {},
     removeListeners() {},
+    ...answers,
   });

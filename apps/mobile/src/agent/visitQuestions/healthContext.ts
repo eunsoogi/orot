@@ -10,6 +10,7 @@ import type { VisitQuestionHealthContextSource } from '@orot/domain';
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { registerHealthContextEvidence } from '../../aiFeatures/integration/healthContextEvidence';
+import { materialValues } from '../../aiFeatures/integration/materialValues';
 import type { CitedSource } from './citedMemory';
 import { currentCitedPeriod } from './citedPeriod';
 import { completeVisitHealthContextFacts } from './healthContextFacts';
@@ -80,7 +81,13 @@ export function createVisitHealthContext(
           throw new Error('The health period read was cancelled.');
         const original = registry.resolve(item);
         const current =
-          original && (await capture(original, item.content, request.signal));
+          original &&
+          // The alias step words it for the model; the originals stay typed.
+          (await capture(
+            original,
+            materialValues(item.content),
+            request.signal,
+          ));
         if (!current)
           throw new Error('The health period changed during retrieval.');
         if (!dropConfirmedEmpty || current.hasData) {

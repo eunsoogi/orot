@@ -1,4 +1,5 @@
 import { defaultObservationEvidence } from './defaultObservationEvidence';
+import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
 import { keptSymptom } from './usableSourceEvidence';
 import {
   MEDICAL_DOCUMENT_SPAN_CONDITION,
@@ -29,11 +30,12 @@ export interface EvidenceCandidateScope extends EvidenceCandidatePeriod {
 
 /** Uses only fixed record aliases and typed kind constants in SQL expressions. */
 export function currentEvidenceCondition(kind: RecordKind): string {
-  const notStale = `NOT EXISTS (SELECT 1 FROM transcript_artifact_staleness stale
-    WHERE stale.artifact_kind = '${kind}' AND stale.artifact_id = r.id)`;
-  if (kind === 'symptom_entry') return `${notStale} AND ${keptSymptom('r')}`;
-  if (kind !== 'transcript_segment') return notStale;
-  return `${notStale} AND NOT EXISTS (SELECT 1 FROM transcript_segments newer
+  const usable = `NOT EXISTS (SELECT 1 FROM transcript_artifact_staleness stale
+    WHERE stale.artifact_kind = '${kind}' AND stale.artifact_id = r.id)
+    AND NOT (${recordMarkedDeleted('r.id', `'${kind}'`)})`;
+  if (kind === 'symptom_entry') return `${usable} AND ${keptSymptom('r')}`;
+  if (kind !== 'transcript_segment') return usable;
+  return `${usable} AND NOT EXISTS (SELECT 1 FROM transcript_segments newer
     WHERE json_extract(newer.payload_json, '$.transcriptId') = json_extract(r.payload_json, '$.transcriptId')
       AND json_extract(newer.payload_json, '$.revision') > json_extract(r.payload_json, '$.revision'))`;
 }

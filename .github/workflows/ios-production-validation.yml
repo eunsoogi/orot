@@ -2,6 +2,9 @@ name: Production build
 
 on:
   workflow_call:
+    outputs:
+      receipt_artifact:
+        value: ${{ jobs.validation.outputs.receipt_artifact }}
 
 permissions:
   contents: read
@@ -18,6 +21,8 @@ jobs:
     name: Production defaults
     runs-on: xcode-27
     timeout-minutes: 20
+    outputs:
+      defaults_artifact: ios-production-defaults-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: read
     steps:
@@ -51,6 +56,8 @@ jobs:
     needs: defaults
     runs-on: xcode-27
     timeout-minutes: 20
+    outputs:
+      receipt_artifact: ios-production-receipt-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       actions: write
       contents: read
@@ -59,13 +66,14 @@ jobs:
         with: { persist-credentials: false }
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: ./.github/actions/ios-run-artifact
         with:
-          name: ios-production-defaults-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.defaults.outputs.defaults_artifact }}
           path: artifacts/production-defaults
       - uses: ./.github/actions/ios-production-validation
         with:
           github_token: ${{ github.token }}
+          defaults_artifact: ${{ needs.defaults.outputs.defaults_artifact }}
       - name: Preserve the production receipt independently of test results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

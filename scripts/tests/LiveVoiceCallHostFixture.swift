@@ -88,8 +88,9 @@ final class HostVoiceCall {
     private(set) var endings: [String] = []
     private var sequence = 0
     private var offset = 0
-
-    init(model: String = "gpt-6-luna", echo: (inout [String: Any]) -> Void = { _ in }) {
+    init(model: String = "gpt-6-luna", permission: @escaping (@escaping (Bool) -> Void) -> Void = { $0(true) },
+         echo: (inout [String: Any]) -> Void = { _ in })
+    {
         let selected = LiveConversationToolsSettingsWitness(
             backendModel: model, credentialEpoch: "synthetic", generation: "generation",
             grantID: "generation-model", voiceGeneration: "voice", policy: "common-tools-v4",
@@ -98,7 +99,7 @@ final class HostVoiceCall {
         call = RealtimeVoiceCall(
             audio: audio, socket: socket,
             ownership: audio.ownership, systemCall: app,
-            permission: { $0(true) }, foreground: { [app] in app.state == .active }, background: { [app] in app.state == .background },
+            permission: permission, foreground: { [app] in app.state == .active }, background: { [app] in app.state == .background },
             emit: { [weak self] name, body in MainActor.assumeIsolated { self?.bodies.append((name, body)); self?.emitted.append(name + (body["routeChanged"] == nil ? "" : " route")) } },
         )
         call.reportTermination = { [weak self] stage in MainActor.assumeIsolated { self?.endings.append(stage.rawValue) } }

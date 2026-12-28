@@ -89,11 +89,11 @@ test.each([1, 2])(
         3,
       );
       await fireEvent.press(
-        screen.getAllByRole('button', { name: '첨부 사진 제거' })[1]!,
+        screen.getByRole('button', { name: '3장 중 2번째 첨부 사진 제거' }),
       );
       if (count === 1)
         await fireEvent.press(
-          screen.getAllByRole('button', { name: '첨부 사진 제거' })[1]!,
+          screen.getByRole('button', { name: '2장 중 2번째 첨부 사진 제거' }),
         );
       await send();
       expect(screen.queryByTestId('conversation-photo-consent')).toBeNull();

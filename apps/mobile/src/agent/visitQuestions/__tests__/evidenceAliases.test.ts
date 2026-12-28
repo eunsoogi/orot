@@ -105,7 +105,7 @@ describe('visit-question evidence aliases', () => {
     });
     const providerItem = aliases.batch.items[0]!;
 
-    expect(providerItem.content).toContain('"dose":{"amount":5,"unit":"mg"}');
+    expect(providerItem.content).toContain('"dose":{"수치":5,"unit":"mg"}');
     expect(providerItem.content).not.toContain('medicationAssertionId');
     expect(providerItem.content).not.toContain(
       'private-medication-assertion-id',

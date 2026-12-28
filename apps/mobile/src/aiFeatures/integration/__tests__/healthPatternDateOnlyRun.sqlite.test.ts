@@ -6,6 +6,7 @@ import {
   runPatternWithLookup,
 } from '../testSupport/healthPatternPeriodRun';
 import { pastHistorySearchFixture } from '../testSupport/pastHistorySearchFixture';
+import { materialConceptWord } from '../materialWords';
 
 let store: Awaited<ReturnType<typeof pastHistorySearchFixture>>;
 let save: ReturnType<typeof periodRecords>;
@@ -38,7 +39,11 @@ describe.each([
 
     expect(run.outcome.status).toBe('ready');
     expect(run.requests).toHaveLength(2);
-    for (const word of ['heart_rate', '합성 두통', '합성 수술'])
+    for (const word of [
+      materialConceptWord('heart_rate'),
+      '합성 두통',
+      '합성 수술',
+    ])
       expect(run.lookup).toContain(word);
     // Only the fact that undated entries exist is sent.
     const sent = JSON.stringify(run.requests);

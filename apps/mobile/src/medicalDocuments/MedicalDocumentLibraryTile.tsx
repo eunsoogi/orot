@@ -8,7 +8,14 @@ import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
 import { materialShareDeleteActions } from '../layout/SwipeActionIconTiles';
+import { isDeletionStopped } from '../storage/stoppedSourceDeletions';
 import type { MedicalDocumentSourceRecord } from './medicalDocumentImportService';
+
+const fitTile = {
+  numberOfLines: 4,
+  adjustsFontSizeToFit: true,
+  minimumFontScale: 0.75,
+} as const;
 
 /** Keeps resting tile geometry while exposing progressive trailing Delete via the shared swipe host. */
 export function MedicalDocumentLibraryTile({
@@ -45,17 +52,28 @@ export function MedicalDocumentLibraryTile({
   // Only rows carrying an exact stored content hash may attach a destructive swipe tile.
   const canSwipeDelete = Boolean(onDelete && document.contentHash);
   const deleteLabel = t('medicalDocument.delete.action');
-  const symbol = (
-    <AppSymbol
-      name={photo ? 'photo' : 'doc.text'}
-      color={appColors.primary}
-      size={26}
-    />
-  );
+  // Its text and picture stay closed; opening it offers only a new deletion.
+  const failure = isDeletionStopped(document)
+    ? t('medicalDocument.delete.failed')
+    : null;
+  const symbol =
+    failure && !largeText ? null : (
+      <AppSymbol
+        name={photo ? 'photo' : 'doc.text'}
+        color={appColors.primary}
+        size={26}
+      />
+    );
   const tile = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${t('medicalDocument.source.importedAt', { date })}`}
+      accessibilityLabel={[
+        title,
+        t('medicalDocument.source.importedAt', { date }),
+        failure,
+      ]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityActions={
         canSwipeDelete && !disabled
           ? [{ name: 'delete', label: deleteLabel }]
@@ -86,13 +104,24 @@ export function MedicalDocumentLibraryTile({
       ) : (
         symbol
       )}
-      <AppText
-        allowFontScaling
-        style={[styles.title, largeText && styles.readingTitle]}
-        numberOfLines={largeText ? undefined : 2}
-      >
-        {title}
-      </AppText>
+      <View style={largeText && styles.readingTitle}>
+        <AppText
+          allowFontScaling
+          style={[styles.title, largeText && styles.readingTitle]}
+          numberOfLines={largeText ? undefined : failure ? 1 : 2}
+        >
+          {title}
+        </AppText>
+        {failure ? (
+          // The square tile keeps its size, so larger text must still fit in it.
+          <AppText
+            style={[styles.failure, largeText && styles.readingFailure]}
+            {...(largeText ? {} : fitTile)}
+          >
+            {failure}
+          </AppText>
+        ) : null}
+      </View>
       {!largeText && thumbnail}
     </Pressable>
   );
@@ -161,6 +190,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   readingTitle: { flex: 1, textAlign: 'auto' },
+  failure: {
+    color: appColors.danger,
+    fontSize: appFontSizes.caption,
+    textAlign: 'center',
+  },
+  readingFailure: { textAlign: 'auto' },
   title: {
     textAlign: 'center',
     fontSize: appFontSizes.footnote,

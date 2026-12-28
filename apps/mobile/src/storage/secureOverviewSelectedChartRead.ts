@@ -19,6 +19,12 @@ import {
   type SelectedOverviewSnapshot,
 } from '../routes/overview/selectedOverviewSnapshot';
 
+export type OverviewReadScope = {
+  beforeRead?: (owner: DB) => void;
+  current?: () => boolean;
+  /** The turn whose answer this read supports, if any. */
+  answer?: AbortSignal | undefined;
+};
 export type RunSecureOverviewChart = <T>(
   project: (tx: SqlExecutor) => Promise<T>,
   signal: AbortSignal,
@@ -27,7 +33,7 @@ export type RunSecureOverviewChart = <T>(
   onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
   reborrow?: OpenOverviewReborrow,
   retryInitialContention?: boolean,
-  scope?: { beforeRead?: (owner: DB) => void; current?: () => boolean },
+  scope?: OverviewReadScope,
 ) => Promise<OverviewReadOutcome>;
 
 /** Every projected metric is built from at least one stored observation; an

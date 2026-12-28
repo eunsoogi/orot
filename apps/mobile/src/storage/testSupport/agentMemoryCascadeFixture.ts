@@ -35,7 +35,7 @@ export async function fixture(legacy = false) {
   const seed = async (record: PersistedMemoryRecord) => {
     // Explicitly replace a fixture under the same ID to simulate an independently committed correction.
     await database.execute(
-      'INSERT OR REPLACE INTO agent_memory_records (id, record_json) VALUES (?,?)',
+      'INSERT INTO agent_memory_records (id, record_json) VALUES (?,?) ON CONFLICT (id) DO UPDATE SET record_json = excluded.record_json',
       [record.id, JSON.stringify({ ...record, vector: [...record.vector] })],
     );
   };

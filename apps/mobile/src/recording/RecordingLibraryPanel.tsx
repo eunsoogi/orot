@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import TranscriptEvidencePanel from '../transcription/TranscriptEvidencePanel';
+import { isDeletionStopped } from '../storage/stoppedSourceDeletions';
 import type { RecordingSourceRecord } from './recordingTypes';
 import { recordingService } from './recordingService';
 import RecordingDeletionNotice from './RecordingDeletionNotice';
@@ -64,7 +65,14 @@ export default function RecordingLibraryPanel({
     onReconciled: notice.reconciled,
   });
 
-  const selected = recordings.find(item => item.source.id === selectedSourceId);
+  // Here the detail plays and exports, so a stopped deletion has none.
+  const closed = (id?: string | null) =>
+    recordings.some(
+      ({ source }) => source.id === id && isDeletionStopped(source),
+    );
+  const selected = recordings.find(
+    item => item.source.id === selectedSourceId && !closed(selectedSourceId),
+  );
 
   function requestDelete(source: RecordingSourceRecord): void {
     notice.clear();
@@ -134,16 +142,21 @@ export default function RecordingLibraryPanel({
       onOpenRecording(summary, autoPlay);
       return;
     }
+    if (closed(sourceId)) return;
     // Both list actions share the same source and busy boundary; playback still uses the detail control.
     setPlaybackRequestSourceId(autoPlay ? sourceId : null);
     setSelectedSourceId(sourceId);
   }
-  const { exportSourceId, transcriptSourceId, transcriptionStatus } =
-    recordingLibrarySources(
-      selected?.source.id,
-      onOpenRecording ? null : automaticTranscription,
-      onOpenRecording ? null : fallbackExportSourceId,
-    );
+  const sources = recordingLibrarySources(
+    selected?.source.id,
+    onOpenRecording ? null : automaticTranscription,
+    onOpenRecording ? null : fallbackExportSourceId,
+  );
+  const { transcriptionStatus } = sources;
+  const [exportSourceId, transcriptSourceId] = [
+    sources.exportSourceId,
+    sources.transcriptSourceId,
+  ].map(id => (closed(id) ? null : id));
 
   return (
     <View style={styles.container} testID="recording-library-panel">

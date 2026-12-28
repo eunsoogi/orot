@@ -5,7 +5,6 @@ import UIKit
 /// presentation and validation, not where the buttons are.
 final class DateSelectionSheetActionHost: UIView {
     private typealias Placement = DateSelectionSheetActionPlacement
-    private static let overflowID = "page:overflow"
 
     private static let grabberClearance: CGFloat = 16
     private static let controlSize = NavigationRootGlassBar.exteriorWidth
@@ -14,10 +13,9 @@ final class DateSelectionSheetActionHost: UIView {
     /// Cancel and Done over the content, for every window without a rail of its own.
     private let topActions: FloatingTopActionRow
     private let descriptors: [[String: Any]]
-    private let menuDescriptor: [String: Any]
     private let ownsFullWindow: Bool
     private var placement: Placement?
-    private var menuOwnership = DateSelectionSheetMenuOwnership()
+    private var railOwner = UUID().uuidString
     private var chrome: DateSelectionSheetChromeLayout!
     var rail: DateSelectionSheetRail? {
         didSet { setNeedsLayout() }
@@ -35,13 +33,7 @@ final class DateSelectionSheetActionHost: UIView {
     ) {
         self.rail = rail
         self.ownsFullWindow = ownsFullWindow
-        // Use the same app-language actions in either composition; the menu does
-        // not bypass the controller’s Cancel, Done, or date-validation callbacks.
-        let menuLabel = "\(copy.cancel), \(copy.done)"
-        menuDescriptor = [
-            "id": Self.overflowID, "label": menuLabel, "accessibilityLabel": menuLabel,
-            "testID": "date-selection-overflow", "systemImageName": "ellipsis", "railAnchor": "top", "clearChrome": true,
-        ]
+        // Both physical and compact presentations dispatch the same actions.
         descriptors = [
             Self.action(id: "cancel", label: copy.cancel, symbol: "xmark", primary: false),
             Self.action(id: "done", label: copy.done, symbol: "checkmark", primary: true),
@@ -116,9 +108,14 @@ final class DateSelectionSheetActionHost: UIView {
         super.didMoveToWindow()
         keyboard.changed = { [weak self] in self?.setNeedsLayout() }
         keyboard.attach(to: window)
-        if window == nil {
-            menuOwnership.retire()
-        }
+        // Every actual window attachment obtains a new action owner, even if
+        // the next measured geometry is numerically identical.
+        placement = nil
+        railOwner = UUID().uuidString
+        actions.railActionOwner = railOwner
+        actions.scrollRailPlan = nil
+        actions.isHidden = true
+        topActions.isHidden = true
         setNeedsLayout()
     }
 
@@ -136,20 +133,17 @@ final class DateSelectionSheetActionHost: UIView {
         if next == nil, ownsFullWindow,
            NavigationSurfaceGeometry.mountedFrame(in: window)?.side != "bottom"
         {
-            menuOwnership.retire()
+            placement = nil
+            actions.scrollRailPlan = nil
             actions.isHidden = true
             topActions.isHidden = true
             return
-        }
-        if next?.capacity != placement?.capacity ||
-            (next?.capacity == .overflow && !menuOwnership.isActive)
-        {
-            updateActions(for: next?.capacity, in: window)
         }
         if let next {
             exchange(topActions, for: actions)
             guard next != placement else { return }
             placement = next
+            updateActions(for: next, in: window)
             chrome.showRail(next)
             actions.railRightInset = next.inset
             actions.railTopInset = next.top
@@ -158,6 +152,7 @@ final class DateSelectionSheetActionHost: UIView {
             actions.layoutMode = next.side.rawValue
         } else {
             placement = nil
+            actions.scrollRailPlan = nil
             if actions.layoutMode != "bottom" {
                 actions.layoutMode = "bottom"
             }
@@ -185,35 +180,23 @@ final class DateSelectionSheetActionHost: UIView {
         }
     }
 
-    /// Change composition rather than moving controls out of the admitted lane.
-    private func updateActions(for capacity: Placement.Capacity?, in window: UIWindow) {
-        menuOwnership.retire()
-        if capacity == .overflow {
-            actions.actions = [menuDescriptor] as NSArray
-            guard let overflow = actions.contextualButtons[Self.overflowID] else { return }
-            let menu = menuOwnership.begin()
-            overflow.menu = UIMenu(children: descriptors.compactMap { descriptor -> UIAction? in
-                guard let id = descriptor["id"] as? String,
-                      let label = descriptor["label"] as? String,
-                      let symbol = descriptor["systemImageName"] as? String else { return nil }
-                return UIAction(title: label, image: UIImage(systemName: symbol)) { [weak self, weak overflow, weak window] _ in
-                    // A displayed menu cannot borrow a later composition's window or control.
-                    guard let self, let overflow, let window, placement?.capacity == .overflow,
-                          menuOwnership.matches(menu), self.window === window,
-                          actions.contextualButtons[Self.overflowID] === overflow,
-                          NavigationSurfaceGeometry.isVisible(actions),
-                          overflow.window === window, overflow.isEnabled,
-                          NavigationSurfaceGeometry.isVisible(overflow), !overflow.bounds.isEmpty
-                    else { return }
-                    actions.onAction?(["id": id])
-                }
-            })
-            overflow.showsMenuAsPrimaryAction = true
-        } else if capacity == .unavailable {
-            actions.actions = []
+    /// Keep both original targets in their current measured physical lane.
+    private func updateActions(for placement: Placement, in window: UIWindow) {
+        let appearance: [String: Any] = ["clearChrome": true]
+        let controls = descriptors.map { $0.merging(appearance) { _, value in value } }
+        actions.actions = placement.capacity == .unavailable ? [] : controls as NSArray
+        if placement.capacity == .paged {
+            let x = placement.side == .left
+                ? window.bounds.minX + placement.inset
+                : window.bounds.maxX - placement.inset - Self.controlSize
+            let clip = CGRect(x: x, y: window.bounds.minY + placement.top, width: Self.controlSize,
+                              height: placement.availableHeight - placement.top - placement.bottom)
+            actions.scrollRailPlan = NavigationShortRailScrollView.plan(
+                side: placement.side.rawValue, clip: clip,
+                actions: controls.compactMap(NavigationActionDescriptor.init), owner: railOwner,
+            )
         } else {
-            let appearance: [String: Any] = ["clearChrome": capacity != nil]
-            actions.actions = descriptors.map { $0.merging(appearance) { _, value in value } } as NSArray
+            actions.scrollRailPlan = nil
         }
     }
 
@@ -227,7 +210,9 @@ final class DateSelectionSheetActionHost: UIView {
     }
 
     private func measuredPlacement(in window: UIWindow) -> Placement? {
-        guard ownsFullWindow, let rail else { return nil }
+        guard ownsFullWindow, let rail,
+              placement != nil || Self.matchesMountedRail(rail, in: window)
+        else { return nil }
         return Placement(
             rail: rail, windowFrame: window.bounds, hostFrame: convert(bounds, to: window),
             hostBounds: bounds, safe: safeAreaLayoutGuide.layoutFrame, controlSize: Self.controlSize,

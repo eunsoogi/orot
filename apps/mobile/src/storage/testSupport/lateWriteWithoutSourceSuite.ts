@@ -1,5 +1,6 @@
 import { answerFromMemory } from './answerFromMemory';
 import { secret } from './deletedMemoryText';
+import { timeLimit } from './deletionPositions';
 import { endDuringPause } from './endDuringPause';
 import { textLeftByDeletionAt } from './lateMemoryWrites';
 import { withSavedMemory } from './savedMemoryFile';
@@ -30,7 +31,7 @@ export const testErasedWithoutSource = (
       expect(swept).toMatchObject({ outcome, left: [], written: [] });
       expect(swept.deletions).toBeGreaterThan(50);
     },
-    240_000,
+    timeLimit(240_000),
   );
 
 /** A paused answer that read the memory ends once when it continues without the
@@ -81,7 +82,7 @@ export const testContinuedWithoutSource = (withSnapshot: boolean) =>
       expect(withoutSource).toEqual([]);
       expect(continuedWithout).toBeGreaterThan(10);
     },
-    240_000,
+    timeLimit(240_000),
   );
 
 /** Until a pause has named the memories it read, nothing protects its request.

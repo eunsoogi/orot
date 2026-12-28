@@ -102,7 +102,6 @@ test('affected domains require successful complete selected execution and unrela
     'questions-review',
     'questions-conversation',
     'questions-accessibility',
-    'questions-summary',
     'questions-literature',
   ])
     for (const result of ['failure', 'cancelled', 'skipped', ''])
@@ -118,7 +117,6 @@ test('affected domains require successful complete selected execution and unrela
         'questions-review',
         'questions-conversation',
         'questions-accessibility',
-        'questions-summary',
         'questions-literature',
       ],
       invalid: true,

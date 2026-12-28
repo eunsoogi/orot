@@ -1,7 +1,6 @@
 import {
   bindSavedSelection,
   encodeSelection,
-  conversationSummaryModel,
   requireSelection,
   sameSelection,
   parseSelection,
@@ -112,10 +111,7 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
     const selection = requireSelection(value);
     await this.mutate(async () => {
       const previous =
-        this.service === KEYCHAIN_SERVICE &&
-        conversationSummaryModel(selection.providerId)
-          ? await this.inspect()
-          : undefined;
+        this.service === KEYCHAIN_SERVICE ? await this.inspect() : undefined;
       await this.write(selection, previous);
     });
   }

@@ -6,6 +6,9 @@ import {
   remoteDialogueGuard,
   remoteDialogueOwner,
 } from './remoteDialogueGuard';
+import { sessionBlockReader } from '../../carriedSummary/sessionBlock';
+import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
+import type { ConversationColdResumeDescriptor } from '../../storage/conversationColdResumeDescriptor';
 import type { AiFeatureLocalData } from './localData';
 
 export function parseColdDialogueParents(
@@ -30,6 +33,39 @@ export function parseColdDialogueParents(
   return value.map(({ id, createdAt }) => ({ id, createdAt }));
 }
 
+/** The request itself names the app session that it continues in: it finishes
+ * with the turns and the block of the session it was asked in. */
+export const coldSessionLease = ({
+  manifest: { sessionId, sessionVersion, requestId },
+}: Pick<ConversationColdResumeDescriptor, 'manifest'>) => ({
+  id: sessionId,
+  version: sessionVersion,
+  requestId,
+});
+
+/** The block is not in the saved request. It is read again under the rights of
+ * the restored execution. */
+export async function withColdSessionBlock<T>(
+  options: MultiAgentWorkflowOptions<T>,
+  {
+    data,
+    lease: session,
+    option,
+  }: {
+    data: AiFeatureLocalData;
+    lease: ReturnType<typeof coldSessionLease>;
+    option: Parameters<typeof sessionBlockReader>[0]['option'];
+  },
+): Promise<MultiAgentWorkflowOptions<T>> {
+  const sessionContext = sessionBlockReader({
+    storage: await data.openConversationArtifactStorage?.(),
+    session,
+    execution: options.execution,
+    option,
+  });
+  return sessionContext ? { ...options, sessionContext } : options;
+}
+
 export type ColdDialogueCurrent = (
   signal: AbortSignal,
   parents?: readonly HistoricalDialogueParent[],
@@ -38,7 +74,7 @@ export type ColdDialogueCurrent = (
 export async function createColdPromptDialogueGuard(
   completion: unknown,
   data: AiFeatureLocalData,
-  lease: { id: string; version: number },
+  lease: { id: string; version: number; requestId?: string },
   invocation?: {
     selected: Parameters<typeof remoteDialogueOwner>[0];
     context: import('@orot/model-runtime').JsonObject;
@@ -130,8 +166,3 @@ export async function createColdPromptDialogueGuard(
         ));
   return current;
 }
-
-export {
-  coldSelectedModelIdentity,
-  coldReportSelection,
-} from './coldSelectedModelIdentity';

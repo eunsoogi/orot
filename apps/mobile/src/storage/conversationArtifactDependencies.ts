@@ -3,7 +3,7 @@ import { isPeriodSummarySource } from '../diseaseHypotheses/savedSummaries';
 import type { ConversationArtifact } from './conversationArtifactCodec';
 import { assertPlannedPeriodNotRemoved } from './boundPeriodRemovalPlan';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
-import { markerMatchesKind } from './typedDeletionMarkers';
+import { recordMarkedDeleted } from './typedDeletionMarkers';
 import {
   isGeneratedSummarySource,
   isGeneratedConversationSource,
@@ -54,12 +54,9 @@ export async function assertConversationSourcesNotRemoved(
   // event shares the SQLite queue with Records. Both lookups keep the typed fence.
   const id = "json_extract(i.value, '$[0]')";
   const kind = "json_extract(i.value, '$[1]')";
-  const matches = (table: string) =>
-    `EXISTS (SELECT 1 FROM ${table} m WHERE m.source_id = ${id}
-     AND (${kind} IS NULL OR ${markerMatchesKind(table, 'm.source_id', kind)}))`;
   const removed = await tx.execute(
     `SELECT 1 FROM json_each(?) i
-     WHERE ${matches('source_deletion_tombstones')} OR ${matches('agent_memory_removed_sources')}
+     WHERE ${recordMarkedDeleted(id, kind)}
      LIMIT 1`,
     [JSON.stringify(identities)],
   );

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +17,14 @@ const buildStep = (command) => () =>
     step.run?.includes(command),
   );
 const steps = {
+  'focused test': () =>
+    workflow('.github/workflows/ios-focused.yml').jobs.execution.steps.find((step) =>
+      step.run?.includes('run-ios-focused-tests.sh'),
+    ),
+  'cohort test': () =>
+    workflow('.github/actions/ios-test-cohort-run/action.yml').runs.steps.find((step) =>
+      step.run?.includes('run-ios-test-cohort.mjs'),
+    ),
   compile: buildStep('build-ios-tests.mjs'),
   packaging: buildStep('ios-test-products.mjs create'),
 };
@@ -44,7 +52,11 @@ exec ${JSON.stringify(process.execPath)} -e 'process.on("SIGINT", () => {}); set
     env: {
       ...process.env,
       PATH: bin + ':' + process.env.PATH,
+      MODE: 'local-model',
       PROFILE: 'local-model',
+      TEST_ID: '',
+      COHORT: 'local-model',
+      TEST_RUN: 'products.xctestrun',
       OROT_JOB_STAGES: stages,
       ...environment,
     },
@@ -89,9 +101,14 @@ const within = (promise, ms) =>
 
 // The steps are independent and mostly wait, so they run together.
 describe('workflow steps', { concurrency: true }, () => {
-  for (const stage of ['compile', 'packaging']) {
-    test(`a ${stage} step that never finishes fails before the job limit and records its stage`, async () => {
-      const started = startStep(steps[stage](), {
+  for (const [name, stage] of [
+    ['focused test', 'tests'],
+    ['cohort test', 'tests'],
+    ['compile', 'compile'],
+    ['packaging', 'packaging'],
+  ]) {
+    test(`a ${name} step that never finishes fails before the job limit and records its stage`, async () => {
+      const started = startStep(steps[name](), {
         OROT_JOB_STARTED_AT_MS: startedFor(stage, 1500),
         GITHUB_ACTIONS: 'true',
       });
@@ -113,8 +130,8 @@ describe('workflow steps', { concurrency: true }, () => {
       }
     });
 
-    test(`a cancelled ${stage} step stops its command and never succeeds`, async () => {
-      const started = startStep(steps[stage](), {
+    test(`a cancelled ${name} step stops its command and never succeeds`, async () => {
+      const started = startStep(steps[name](), {
         OROT_JOB_STARTED_AT_MS: String(Date.now()),
         GITHUB_ACTIONS: 'true',
       });
@@ -130,6 +147,53 @@ describe('workflow steps', { concurrency: true }, () => {
       }
     });
   }
+});
+
+/** Replace `ps` for one real stage runner. The stop must not wait for it. */
+function stageWithProcessList(script, command) {
+  const directory = mkdtempSync(join(tmpdir(), 'orot-stalled-list-'));
+  writeFileSync(join(directory, 'ps'), script, { mode: 0o755 });
+  const stages = join(directory, 'stages.jsonl');
+  const started = Date.now();
+  const result = spawnSync(
+    process.execPath,
+    ['scripts/ci/run-ios-stage.mjs', 'packaging', '--', process.execPath, '-e', command],
+    {
+      encoding: 'utf8',
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        PATH: directory + ':' + process.env.PATH,
+        OROT_JOB_STARTED_AT_MS: startedFor('packaging', 1000),
+        OROT_JOB_STAGES: stages,
+      },
+    },
+  );
+  const elapsedMs = Date.now() - started;
+  const records = readStages(stages);
+  rmSync(directory, { recursive: true, force: true });
+  return { result, elapsedMs, records };
+}
+
+test('a process list that never answers does not delay the interrupt or the end of a stage', () => {
+  // The list ignores its own timeout signal, as a command on a stalled host does.
+  const { result, elapsedMs, records } = stageWithProcessList(
+    `#!/bin/bash\ntrap '' TERM\nfor _ in {1..100}; do /bin/sleep 0.2; done\n`,
+    'process.on("SIGINT", () => { console.log("interrupted"); process.exit(0); }); setInterval(() => {}, 1000)',
+  );
+  assert.equal(result.status, 124, result.stderr);
+  assert.match(result.stdout, /interrupted/);
+  assert.equal(records.at(-1).outcome, 'timed-out');
+  assert.ok(elapsedMs < 12_000, String(elapsedMs));
+});
+
+test('a command that ignores the interrupt is killed even without a process list', () => {
+  const { result, elapsedMs } = stageWithProcessList(
+    '#!/bin/bash\nexit 1\n',
+    'process.on("SIGINT", () => {}); setInterval(() => {}, 1000)',
+  );
+  assert.equal(result.status, 124, result.stderr);
+  assert.ok(elapsedMs < 12_000, String(elapsedMs));
 });
 
 test('build deadlines leave upload time inside the 20-minute job', () => {

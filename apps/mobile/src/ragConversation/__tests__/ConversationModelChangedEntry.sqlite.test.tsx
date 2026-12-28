@@ -220,7 +220,7 @@ test.each(models)(
             new: drawn.indexOf('Synthetic first question'),
             starts: drawn.split('conversation-session-start').length - 1,
             choices: drawn.split('conversation-choices-divider').length - 1,
-            choicesAt: drawn.indexOf('conversation-choices-divider'),
+            choicesAt: drawn.indexOf('conversation-quick-choices'),
           };
         };
         const view = await f.mount();
@@ -230,7 +230,10 @@ test.each(models)(
         await screen.findByText('Answer 0-2');
         await send('Synthetic first question');
         const live = dividers();
-        expect(live).toMatchObject({ starts: 0, choices: 1 });
+        expect(live).toMatchObject({ starts: 1, choices: 0 });
+        expect(screen.getByText(/^여기부터 새 세션이에요/u)).toBeTruthy();
+        // The choices add no second line and no second name of what is above.
+        expect(screen.queryByText('이전 대화')).toBeNull();
         expect(live.old).toBeGreaterThan(0);
         expect(live.choicesAt).toBeGreaterThan(live.old);
         expect(live.choicesAt).toBeLessThan(live.new);

@@ -1,7 +1,7 @@
 import type { SqlDatabase, SqlValue } from '@orot/storage';
-import type { GeneratedReportKind, GeneratedReportRow } from './types';
+import type { GeneratedReportRow } from './types';
 
-export function isConversationMaterialKind(kind: GeneratedReportKind) {
+export function isConversationMaterialKind(kind: GeneratedReportRow['kind']) {
   return kind === 'possibilities' || kind === 'health_pattern';
 }
 

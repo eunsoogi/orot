@@ -24,14 +24,12 @@ test.each(routes)(
       question,
       true,
     );
-    // Only the on-device adapter declares the compact dialogue layout. Private
-    // Cloud Compute alone keeps the earlier request layout.
+    // Every wire declares the ordered request layout. Only the on-device
+    // adapter also declares the shorter presentation guidance.
     expect(run.task.taskVersion).toBe(
       route === 'Apple Intelligence'
         ? '89-ordered-p1-prefix'
-        : route === 'Private Cloud Compute'
-          ? '88-ordered-p1'
-          : '88-ordered-p1-prefix',
+        : '88-ordered-p1-prefix',
     );
     const result = await runMultiAgentWorkflow(run);
     expect(result).toMatchObject({

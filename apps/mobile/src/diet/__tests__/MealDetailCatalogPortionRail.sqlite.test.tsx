@@ -4,6 +4,7 @@ import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockMealPhotoNative';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { navigationText } from '../../i18n/navigation';
+import { reportShortRailMount } from '../../navigation/testSupport/reportShortRailMount';
 import {
   bodySave,
   cases,
@@ -115,12 +116,27 @@ test.each(cases)(
           viewportBounds: { ...base.windowBounds, height: 80 },
         });
         // The split view still contains the axis. The left rail fits one
-        // overflow target; the right fixture's 84pt status inset fits none.
+        // direct target per page; the right fixture's 84pt status inset fits none.
         expect(dock()).toHaveProp('layoutMode', side);
         expect(dock()).toHaveProp('railAvailableHeight', 80);
+        if (side === 'left') {
+          expect(dock().props.scrollRailPlan.pages).toEqual([
+            ['page:back-food-search'],
+            ['page:save-food-portion'],
+          ]);
+          expect(dock().props.shortRailMountRequest.granted).toBe(false);
+          await reportShortRailMount(dock(), true, 1);
+          expect(dock().props.shortRailMountRequest.granted).toBe(true);
+          expect(screen.getAllByRole('button', { name: '저장' })).toHaveLength(
+            1,
+          );
+        } else {
+          expect(dock().props.actions).toEqual([]);
+          expect(dock().props.scrollRailPlan).toBeUndefined();
+        }
         expect(
-          dock().props.actions.map(({ id }: { id: string }) => id),
-        ).toEqual(side === 'left' ? ['page:overflow'] : []);
+          screen.queryByTestId('navigation-page-action-overflow'),
+        ).toBeNull();
         expect(
           screen.queryByTestId('floating-modal-action-overlay'),
         ).toBeNull();

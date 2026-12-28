@@ -28,6 +28,8 @@ interface BackActionRegistration {
 }
 export interface NavigationRouteAction extends NavigationPrimaryAction {
   readonly id: string;
+  /** Opaque host registration lease for native direct actions. */
+  readonly registrationRevision?: number;
   /** VoiceOver hint for the rail or bar button; omit it to expose none. */
   readonly accessibilityHint?: string;
   readonly systemImageName?: string;
@@ -62,8 +64,17 @@ export function useNavigationPrimaryActionHost(routeKey: string) {
   const [backRegistrations, setBackRegistrations] = useState<
     ReadonlyMap<symbol, BackActionRegistration>
   >(new Map());
+  const actionRevision = useRef(0);
   const register = useCallback((next: ActionRegistration) => {
-    setRegistrations(current => new Map(current).set(next.token, next));
+    const registrationRevision = ++actionRevision.current;
+    const owned = {
+      ...next,
+      actions: next.actions.map(action => ({
+        ...action,
+        registrationRevision,
+      })),
+    };
+    setRegistrations(current => new Map(current).set(next.token, owned));
     return () =>
       setRegistrations(current => {
         if (!current.has(next.token)) return current;

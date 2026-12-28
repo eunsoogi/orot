@@ -1,8 +1,10 @@
 import { conversationSelectedIds } from './conversationSelectedIds';
 import type { SqlExecutor } from '@orot/storage';
+import { answerClosed } from './rewrittenAnswer';
 import { treatmentArtifactPredicate } from './treatmentSessionIdentity';
 
-/** Keyset paging keeps equal timestamps ordered without dropping older turns. */
+/** Keyset paging keeps equal timestamps ordered without dropping older turns.
+ * A closed answer is absent, so it does not make its session unavailable. */
 export async function listConversationArtifactPage(
   database: SqlExecutor,
   sessionId: string,
@@ -27,6 +29,7 @@ export async function listConversationArtifactPage(
       JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
       WHERE a.session_id = ?${selected.clause} AND ${kind === 'treatment' ? treatmentArtifactPredicate : `NOT (${treatmentArtifactPredicate})`}
+      AND NOT ${answerClosed('a')}
       AND a.created_at = strftime('%Y-%m-%dT%H:%M:%fZ', julianday(a.created_at))
       AND (? IS NULL OR a.created_at < ? OR (a.created_at = ? AND a.id < ?))
       ORDER BY a.created_at DESC, a.id DESC LIMIT ?`,

@@ -8,6 +8,7 @@ import { healthContextDays } from '../../healthEvidence/healthContext/window';
 import type { SavedHealthPattern } from '../../storage/savedHealthPattern';
 import { healthPatternQuestion, labels } from './healthPatternQuestionLabels';
 import { t } from '../../i18n';
+import { formatRoundedDurationMinutes } from '../../i18n/healthDuration';
 import {
   healthPatternSplitRuleKey,
   healthPatternWeekpartRule,
@@ -35,25 +36,6 @@ export type OwnedHealthPatternComparison = Readonly<{
 
 const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
 
-function unit(metric: HealthPatternMetric) {
-  switch (HEALTH_PATTERN_METRICS[metric].unit) {
-    case 'local-minute':
-    case 'seconds':
-    case 'minutes':
-      return 'healthPatterns.unit.minutes';
-    case 'count':
-      return metric === 'steps'
-        ? 'healthPatterns.unit.steps'
-        : 'healthPatterns.unit.sessions';
-    case 'BPM':
-      return 'healthPatterns.unit.bpm';
-    case 'kg':
-      return 'healthPatterns.unit.kg';
-    case 'mmHg':
-      return 'healthPatterns.unit.pressure';
-  }
-}
-
 function formatClockMinute(metric: HealthPatternMetric, minute: number) {
   // The bedtime cohort is anchored at noon. Undo that offset for display.
   const clock = (minute + (metric === 'bedtime-clock' ? 720 : 0)) % 1440;
@@ -79,10 +61,31 @@ function formatValue(
   delta = false,
 ) {
   const measurement = HEALTH_PATTERN_METRICS[metric].unit;
-  if (measurement === 'local-minute' && !delta)
-    return formatClockMinute(metric, Math.round(value));
-  const magnitude = measurement === 'seconds' ? value / 60 : value;
-  return t(unit(metric), { value: number.format(magnitude) });
+  // Clock readings keep their local time; their differences are lengths of
+  // time, like sleep (stored seconds) and activity (stored minutes).
+  switch (measurement) {
+    case 'local-minute':
+      return delta
+        ? formatRoundedDurationMinutes(value)
+        : formatClockMinute(metric, Math.round(value));
+    case 'seconds':
+      return formatRoundedDurationMinutes(value / 60);
+    case 'minutes':
+      return formatRoundedDurationMinutes(value);
+    case 'count':
+      return t(
+        metric === 'steps'
+          ? 'healthPatterns.unit.steps'
+          : 'healthPatterns.unit.sessions',
+        { value: number.format(value) },
+      );
+    case 'BPM':
+      return t('healthPatterns.unit.bpm', { value: number.format(value) });
+    case 'kg':
+      return t('healthPatterns.unit.kg', { value: number.format(value) });
+    case 'mmHg':
+      return t('healthPatterns.unit.pressure', { value: number.format(value) });
+  }
 }
 
 /** Display the already committed app-computed comparison without inferring clinical meaning.

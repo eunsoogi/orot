@@ -50,7 +50,14 @@ test('Debug, Release and OAuth consumers wait only for their corresponding separ
     }
     assert.equal(inputs.profile, entry.profile);
     assert.equal(leaf['timeout-minutes'], entry.minutes);
-    assert.equal(inputs.artifact_name, 'ios-test-' + configuration + '-products');
+    assert.equal(
+      jobs[configuration + '_products'].with.artifact_name,
+      'ios-test-' + configuration + '-products',
+    );
+    assert.equal(
+      inputs.artifact_name,
+      '${{ needs.' + configuration + '_products.outputs.artifact_name }}',
+    );
     assert.equal(
       inputs.archive_digest,
       '${{ needs.' + configuration + '_products.outputs.archive_digest }}',
@@ -112,7 +119,7 @@ test('test producers publish portable products without booting a Simulator or ru
   assert.equal(diagnostics.if, 'always()');
   assert.ok(diagnostics.with.path.split('\n').includes('artifacts/ios-focus/*.log'));
   const execution = JSON.stringify(workflow('.github/actions/ios-test-cohort-executor/action.yml'));
-  assert.match(execution, /actions\/download-artifact@/);
+  assert.match(execution, /actions\/ios-run-artifact"/);
   assert.doesNotMatch(execution, /ios-test-products-build|build-ios-tests/);
 });
 

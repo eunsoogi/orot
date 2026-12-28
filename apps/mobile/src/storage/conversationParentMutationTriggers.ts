@@ -18,6 +18,11 @@ import {
 } from './triggerDefinition';
 import { completeSummaries } from './summaryDeletionPolicy';
 import { removeSummaries } from './rewrittenResultRemoval';
+import { closeCitingVoiceDeliveries } from './periodRecordMarks';
+import {
+  keepReducedAnswer,
+  visitQuestionsTakenOut,
+} from './visitQuestionsTakenOut';
 
 // Keep edges until the recursive query has selected every descendant, even when recursive triggers are disabled.
 export const conversationArtifactDescendants = `WITH RECURSIVE descendants(id) AS (
@@ -25,35 +30,29 @@ export const conversationArtifactDescendants = `WITH RECURSIVE descendants(id) A
     UNION SELECT s.artifact_id FROM conversation_artifact_sources s JOIN descendants d ON s.record_kind = 'generated_conversation' AND s.record_id = d.id
   ) SELECT id FROM descendants`;
 
-/** SQL condition: this update only took Visit Questions out of an answer,
- * because the person deleted them (see deletePreparedVisitQuestions). */
-export const visitQuestionsTakenOut = `coalesce(OLD.id IS NEW.id AND OLD.session_id IS NEW.session_id AND OLD.created_at IS NEW.created_at
-      AND CASE WHEN json_valid(OLD.result_json) AND json_valid(NEW.result_json) THEN
-        json_remove(OLD.result_json, '$.visitQuestions.candidates') IS json_remove(NEW.result_json, '$.visitQuestions.candidates')
-        AND NOT EXISTS (SELECT value FROM json_each(NEW.result_json, '$.visitQuestions.candidates')
-          EXCEPT SELECT value FROM json_each(OLD.result_json, '$.visitQuestions.candidates')) END, 0)`;
-
 const answers = generatedConversationDescendants('generated_conversation');
 const summaries = generatedSummaryDescendants('generated_conversation');
 const onlyTakenOut = (select: string) =>
   `SELECT id FROM (${select}) WHERE ${visitQuestionsTakenOut}`;
 const markDeleted = (select: string) =>
   `INSERT INTO conversation_deleted_artifacts (id) SELECT DISTINCT d.id FROM (${select}) d WHERE NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts x WHERE x.id = d.id);`;
-const markInvalid =
-  'INSERT INTO conversation_invalid_parents (id) SELECT OLD.id WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_parents WHERE id = OLD.id);';
+const markInvalid = (condition = '') =>
+  `INSERT INTO conversation_invalid_parents (id) SELECT OLD.id WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_parents WHERE id = OLD.id)${condition};`;
 const dropEdges = `DELETE FROM conversation_artifact_sources WHERE NOT EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.id = artifact_id);
       DELETE FROM conversation_artifact_periods WHERE NOT EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.id = artifact_id);`;
 
 /** Both storage installation and read-only ownership proof share the exact SQL.
  * A deleted answer leaves the saved results built on it on display, and so do
- * deleted Visit Questions. A rewritten answer takes them along, and its marker
+ * deleted Visit Questions. After those the answer itself stays in use with the
+ * other questions, so it gets no marker, and what was built on its earlier text
+ * is closed here. A rewritten answer takes the results along, and its marker
  * comes last because its triggers remove edges of the chain. */
 export const conversationParentMutationTriggers = [
   // The deletion mark goes first: the parent marker below then knows that this
   // trigger already closed everything built on the answer.
   `CREATE TRIGGER IF NOT EXISTS conversation_parent_delete AFTER DELETE ON conversation_artifacts BEGIN
       ${markDeleted('SELECT OLD.id AS id')}
-      ${markInvalid}
+      ${markInvalid()}
       ${markDeleted(`SELECT id FROM (${answers}) built WHERE NOT ${savedAnswer('built.id')}`)}
       ${retainBuiltResults('generated_conversation')}
       ${dropEdges} END`,
@@ -64,7 +63,9 @@ export const conversationParentMutationTriggers = [
       ${markDeleted(`SELECT id FROM (${answers}) built WHERE NOT (${savedAnswer('built.id')} AND ${visitQuestionsTakenOut})`)}
       ${removeSummaries(`SELECT id FROM (${summaries}) WHERE NOT ${visitQuestionsTakenOut}`)}
       DELETE FROM conversation_artifacts WHERE id IN (SELECT id FROM conversation_deleted_artifacts);
-      ${markInvalid}
+      ${closeCitingVoiceDeliveries(`s.record_kind = 'generated_conversation' AND s.record_id = OLD.id AND ${visitQuestionsTakenOut}`, 's')}
+      ${keepReducedAnswer}
+      ${markInvalid(` AND NOT ${visitQuestionsTakenOut}`)}
       ${dropEdges} END`,
 ];
 

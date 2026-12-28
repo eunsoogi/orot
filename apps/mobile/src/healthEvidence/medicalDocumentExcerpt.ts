@@ -48,6 +48,14 @@ export function parseMedicalDocumentExcerpt(
   }
 }
 
+/** Whether this citation is an imported document without a confirmed exam date. */
+export const citesUndatedDocument = (citation: {
+  readonly sourceKind: string;
+  readonly content: string;
+}) =>
+  citation.sourceKind === 'personal_record' &&
+  parseMedicalDocumentExcerpt(citation.content)?.examDate === null;
+
 /** The page of a document excerpt locator, or null for any other locator. */
 export function medicalDocumentPage(locator: unknown): number | null {
   if (!object(locator) || locator.kind !== 'document_range') return null;

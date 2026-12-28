@@ -13,6 +13,7 @@
 		89C30CB4DEC24D3A9122F703 /* MedicalDocumentViewerActionLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89C30CB4DEC24D3A9122F704 /* MedicalDocumentViewerActionLayout.swift */; };
 		A7C3E910A5C24D7EB1A9F004 /* MedicalDocumentViewerPlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C3E910A5C24D7EB1A9F004 /* MedicalDocumentViewerPlacement.swift */; };
 		89C30CB4DEC24D3A9122F701 /* MedicalDocumentViewerActionChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89C30CB4DEC24D3A9122F702 /* MedicalDocumentViewerActionChrome.swift */; };
+		39DBB18356D61F9D18F5FD9E /* MedicalDocumentViewerRailPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1830685614728E04C99533E3 /* MedicalDocumentViewerRailPresentation.swift */; };
 		EFB3AF2C70804B95BC41DAC3 /* MedicalDocumentRetainedViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DAC4 /* MedicalDocumentRetainedViewer.swift */; };
 		EFB3AF2C70804B95BC41DAC1 /* MedicalDocumentFileRaster.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DAC2 /* MedicalDocumentFileRaster.swift */; };
 		AABB00000000000000000001 /* HealthScrollCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABB00000000000000000002 /* HealthScrollCapture.swift */; };
@@ -176,7 +177,6 @@
 		38ABFD8980E69F33FA7E2F42 /* HealthImportOrdinaryChartUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 956FC64656B6AE1647A091CB /* HealthImportOrdinaryChartUITestSupport.swift */; };
 		97D84E5C6AFD47909CF74B1E /* HealthImportWorkoutUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E217A20685B0482A94BD9381 /* HealthImportWorkoutUITestSupport.swift */; };
 		B8610F0A002770AF00000003 /* HealthImportWorkoutDeadlineUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8610F0A002770AF00000004 /* HealthImportWorkoutDeadlineUITestSupport.swift */; };
-		3C2DFD796C9A4F21AC3A1BC9 /* ConversationHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 096C35CA6C954504BBDBCD04 /* ConversationHistoryView.swift */; };
 		403636589BB5F1697E88C9F7 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4DD0E61F7D56E61215372EFE /* Foundation.framework */; };
 		4D43610E1739E517D500E672 /* StorageMigrationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75895AA92B389B7625D33D96 /* StorageMigrationUITests.swift */; };
 		4EBE38BC5B5FD5E49C372A3A /* AiFeatureNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C2079E18C7329B3C721FA69 /* AiFeatureNavigationUITests.swift */; };
@@ -196,12 +196,8 @@
 		C3878E7E0000000000000001 /* ExternalConsentUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3878E7E0000000000000002 /* ExternalConsentUITests.swift */; };
 		C4DE1E7E0000000000000001 /* PageActionDeletePlaceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4DE1E7E0000000000000002 /* PageActionDeletePlaceUITests.swift */; };
 		C4DE1E7E0000000000000003 /* PageActionPlacesUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4DE1E7E0000000000000004 /* PageActionPlacesUITestConditions.swift */; };
-		F94600000000000000000003 /* FeatureEntryDuoActionConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F94600000000000000000004 /* FeatureEntryDuoActionConditions.swift */; };
 		F94600000000000000000009 /* NavigationCurrentRouteObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9460000000000000000000A /* NavigationCurrentRouteObservation.swift */; };
-		F9460000000000000000000B /* FoldedMenuDiagnostic.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9460000000000000000000C /* FoldedMenuDiagnostic.swift */; };
 		F9460000000000000000000D /* NavigationOverflowSheetUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9460000000000000000000E /* NavigationOverflowSheetUITestConditions.swift */; };
-		F94600000000000000000005 /* FeatureEntryDuoActionVerification.swift in Sources */ = {isa = PBXBuildFile; fileRef = F94600000000000000000006 /* FeatureEntryDuoActionVerification.swift */; };
-		6E086CE21AE9090BE1F11E1E /* FeatureEntryDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9203C47FAC102CD55F8FFED /* FeatureEntryDuoUITests.swift */; };
 		64739A39D7801CDD922F60E3 /* BackupPersistenceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9840C21D343A6892D0D28121 /* BackupPersistenceUITests.swift */; };
 		6DDA81C6B5654D44AFA384EF /* ConversationHistoryUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57B3B1D586B849E5B681F225 /* ConversationHistoryUITestConditions.swift */; };
 		71F4B91A31F8D6A5CB4E978F /* AutomaticSpeechPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE5FD532A41BF53E5123ED4 /* AutomaticSpeechPersistenceTests.swift */; };
@@ -258,6 +254,7 @@
 		9E5D3EC520FA49BB3E6E2930 /* NavigationLayoutIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 125FDF1804BB1059B01C0647 /* NavigationLayoutIntegrationTests.swift */; };
 		AD3400000000000000000002 /* NavigationSelectionGlassTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD3400000000000000000002 /* NavigationSelectionGlassTests.swift */; };
 		CE7A8B9120FA49BB3E6E2930 /* NavigationRailFrameIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0CFA67204BB1059B01C0647 /* NavigationRailFrameIntegrationTests.swift */; };
+		1E0E5799C74A49938DDB0FAE /* NavigationShortRailFrameIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAE3851FC9194452A64DA3C6 /* NavigationShortRailFrameIntegrationTests.swift */; };
 		026FA02E3DF24624A885119D /* NavigationFocusObservationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 624BCD81A97449138708ACDB /* NavigationFocusObservationTests.swift */; };
 		44AEB747A2594CF8970EA120 /* NavigationViewportFrameIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CC3A1946F0241E5AD043C87 /* NavigationViewportFrameIntegrationTests.swift */; };
 		AC12A3D8CD77CE973A20DC93 /* NavigationSystemSheetIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FADBDA4A9573F51A561A4FE /* NavigationSystemSheetIntegrationTests.swift */; };
@@ -411,6 +408,8 @@
 		A1810000A1810000A1810001 /* NavigationGlassComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1810000B1810000B1810001 /* NavigationGlassComponents.swift */; };
 		A63F4029A2004AA19F104D31 /* NavigationTextMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B63F4029A2004AA19F104D31 /* NavigationTextMetrics.swift */; };
 		A63F4029A2004AA19F104D32 /* NavigationGlassSurfaceGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B63F4029A2004AA19F104D32 /* NavigationGlassSurfaceGeometry.swift */; };
+		EED03CF443BA4615884872B5 /* NavigationGlassSurfacePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFCE107C31D54D19A182921E /* NavigationGlassSurfacePresentation.swift */; };
+		A1011000A1011000A1011056 /* NavigationShortRailScrollView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1011000B1011000B1011056 /* NavigationShortRailScrollView.swift */; };
 		A19500000000000000000001 /* NavigationGlassButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19500000000000000000001 /* NavigationGlassButton.swift */; };
 		AD3400000000000000000001 /* NavigationSelectionGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD3400000000000000000001 /* NavigationSelectionGlass.swift */; };
 		A19500000000000000000002 /* NavigationRootGlassBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19500000000000000000002 /* NavigationRootGlassBar.swift */; };
@@ -597,7 +596,6 @@
 		4159A1D0C5E24F6B9A7700B1 /* OverviewWidgetDragUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4159A1D0C5E24F6B9A7700F1 /* OverviewWidgetDragUITests.swift */; };
 		195917C9C1387243AC8FDFDD /* ChartConsumerAcceptanceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */; };
 		F933D6D520F547F18E488B09 /* HealthImportDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */; };
-		7217B3F63921437EA941492F /* DiseaseHypothesesDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F733F58FE3F4411E8A9EC207 /* DiseaseHypothesesDuoUITests.swift */; };
 		62B49085F1DB7E53E1921644 /* ConversationSourceReturnUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D589ABD473CDC37522D6CD5D /* ConversationSourceReturnUITests.swift */; };
 		69CCDA09AD7D4D7B894E04FA /* EvidenceSourceDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 975D5F70DE3447D880CAFE1E /* EvidenceSourceDuoUITests.swift */; };
 		C93D82C142FBB482AD53A065 /* EvidenceSourceDuoComposerConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B3371A6FAFD353C187913A6 /* EvidenceSourceDuoComposerConditions.swift */; };
@@ -698,6 +696,7 @@
 		89C30CB4DEC24D3A9122F704 /* MedicalDocumentViewerActionLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentViewerActionLayout.swift; path = OrotMobile/MedicalDocumentViewerActionLayout.swift; sourceTree = "<group>"; };
 		B7C3E910A5C24D7EB1A9F004 /* MedicalDocumentViewerPlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentViewerPlacement.swift; path = OrotMobile/MedicalDocumentViewerPlacement.swift; sourceTree = "<group>"; };
 		89C30CB4DEC24D3A9122F702 /* MedicalDocumentViewerActionChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentViewerActionChrome.swift; path = OrotMobile/MedicalDocumentViewerActionChrome.swift; sourceTree = "<group>"; };
+		1830685614728E04C99533E3 /* MedicalDocumentViewerRailPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentViewerRailPresentation.swift; path = OrotMobile/MedicalDocumentViewerRailPresentation.swift; sourceTree = "<group>"; };
 		EFB3AF2C70804B95BC41DAC4 /* MedicalDocumentRetainedViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentRetainedViewer.swift; path = OrotMobile/MedicalDocumentRetainedViewer.swift; sourceTree = "<group>"; };
 		EFB3AF2C70804B95BC41DAC2 /* MedicalDocumentFileRaster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileRaster.swift; path = OrotMobile/MedicalDocumentFileRaster.swift; sourceTree = "<group>"; };
 		AABB00000000000000000002 /* HealthScrollCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthScrollCapture.swift; path = OrotMobile/HealthScrollCapture.swift; sourceTree = "<group>"; };
@@ -808,7 +807,6 @@
 		B68F00000000000000000004 /* ReminderJourneyObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReminderJourneyObservation.swift; path = ReminderJourneyObservation.swift; sourceTree = "<group>"; };
 		B68F00000000000000000005 /* ReminderJourneyForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReminderJourneyForm.swift; path = ReminderJourneyForm.swift; sourceTree = "<group>"; };
 		B93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderJourneyDiagnostic.swift; sourceTree = "<group>"; };
-		096C35CA6C954504BBDBCD04 /* ConversationHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationHistoryView.swift; sourceTree = "<group>"; };
 		0F162445FF500226AAD110A3 /* ProviderSelectionUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProviderSelectionUITests.swift; sourceTree = "<group>"; };
 		AEF784FA4D244CFEB17D4068 /* SettingsConsentUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsConsentUITests.swift; sourceTree = "<group>"; };
 		BC4A6703473F418AAF320002 /* DailyReportLocalRecoveryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyReportLocalRecoveryUITests.swift; sourceTree = "<group>"; };
@@ -817,6 +815,7 @@
 		125FDF1804BB1059B01C0647 /* NavigationLayoutIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationLayoutIntegrationTests.swift; sourceTree = "<group>"; };
 		BD3400000000000000000002 /* NavigationSelectionGlassTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationSelectionGlassTests.swift; sourceTree = "<group>"; };
 		D0CFA67204BB1059B01C0647 /* NavigationRailFrameIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationRailFrameIntegrationTests.swift; sourceTree = "<group>"; };
+		BAE3851FC9194452A64DA3C6 /* NavigationShortRailFrameIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationShortRailFrameIntegrationTests.swift; sourceTree = "<group>"; };
 		624BCD81A97449138708ACDB /* NavigationFocusObservationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationFocusObservationTests.swift; sourceTree = "<group>"; };
 		4CC3A1946F0241E5AD043C87 /* NavigationViewportFrameIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationViewportFrameIntegrationTests.swift; sourceTree = "<group>"; };
 		2FADBDA4A9573F51A561A4FE /* NavigationSystemSheetIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationSystemSheetIntegrationTests.swift; sourceTree = "<group>"; };
@@ -991,7 +990,6 @@
 		4159A1D0C5E24F6B9A7700F1 /* OverviewWidgetDragUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewWidgetDragUITests.swift; sourceTree = "<group>"; };
 		1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChartConsumerAcceptanceUITests.swift; sourceTree = "<group>"; };
 		0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportDuoUITests.swift; sourceTree = "<group>"; };
-		F733F58FE3F4411E8A9EC207 /* DiseaseHypothesesDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DiseaseHypothesesDuoUITests.swift; sourceTree = "<group>"; };
 		D589ABD473CDC37522D6CD5D /* ConversationSourceReturnUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationSourceReturnUITests.swift; sourceTree = "<group>"; };
 		975D5F70DE3447D880CAFE1E /* EvidenceSourceDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EvidenceSourceDuoUITests.swift; sourceTree = "<group>"; };
 		2B3371A6FAFD353C187913A6 /* EvidenceSourceDuoComposerConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EvidenceSourceDuoComposerConditions.swift; sourceTree = "<group>"; };
@@ -1000,12 +998,8 @@
 		EFC5C17CC7594C949E694656 /* HealthRecordsBoundaryUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthRecordsBoundaryUITestConditions.swift; sourceTree = "<group>"; };
 		F753B608C8562A6590AEA483 /* SettingsPrivacyDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsPrivacyDuoUITests.swift; sourceTree = "<group>"; };
 		D29500000000000000000002 /* SettingsSyncStatusDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsSyncStatusDuoUITests.swift; sourceTree = "<group>"; };
-		F94600000000000000000004 /* FeatureEntryDuoActionConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeatureEntryDuoActionConditions.swift; sourceTree = "<group>"; };
 		F9460000000000000000000A /* NavigationCurrentRouteObservation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationCurrentRouteObservation.swift; sourceTree = "<group>"; };
-		F9460000000000000000000C /* FoldedMenuDiagnostic.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FoldedMenuDiagnostic.swift; sourceTree = "<group>"; };
 		F9460000000000000000000E /* NavigationOverflowSheetUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationOverflowSheetUITestConditions.swift; sourceTree = "<group>"; };
-		F94600000000000000000006 /* FeatureEntryDuoActionVerification.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeatureEntryDuoActionVerification.swift; sourceTree = "<group>"; };
-		B9203C47FAC102CD55F8FFED /* FeatureEntryDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeatureEntryDuoUITests.swift; sourceTree = "<group>"; };
 		B3C94FA27D314E2B80A74D16 /* OrientationPresentationAnchorUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrientationPresentationAnchorUITests.swift; sourceTree = "<group>"; };
 		D72B3E5A114C4F95AA230786 /* WindowPresentationAnchor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WindowPresentationAnchor.swift; path = OrotMobile/WindowPresentationAnchor.swift; sourceTree = "<group>"; };
 		B3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionSheet.swift; path = OrotMobile/DateSelectionSheet.swift; sourceTree = "<group>"; };
@@ -1128,6 +1122,8 @@
 		B1810000B1810000B1810001 /* NavigationGlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationGlassComponents.swift; sourceTree = "<group>"; };
 		B63F4029A2004AA19F104D31 /* NavigationTextMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTextMetrics.swift; sourceTree = "<group>"; };
 		B63F4029A2004AA19F104D32 /* NavigationGlassSurfaceGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationGlassSurfaceGeometry.swift; sourceTree = "<group>"; };
+		FFCE107C31D54D19A182921E /* NavigationGlassSurfacePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationGlassSurfacePresentation.swift; sourceTree = "<group>"; };
+		B1011000B1011000B1011056 /* NavigationShortRailScrollView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationShortRailScrollView.swift; sourceTree = "<group>"; };
 		B19500000000000000000001 /* NavigationGlassButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationGlassButton.swift; sourceTree = "<group>"; };
 		BD3400000000000000000001 /* NavigationSelectionGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationSelectionGlass.swift; sourceTree = "<group>"; };
 		B19500000000000000000002 /* NavigationRootGlassBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationRootGlassBar.swift; sourceTree = "<group>"; };
@@ -1656,6 +1652,7 @@
 				89C30CB4DEC24D3A9122F704 /* MedicalDocumentViewerActionLayout.swift */,
 				B7C3E910A5C24D7EB1A9F004 /* MedicalDocumentViewerPlacement.swift */,
 				89C30CB4DEC24D3A9122F702 /* MedicalDocumentViewerActionChrome.swift */,
+				1830685614728E04C99533E3 /* MedicalDocumentViewerRailPresentation.swift */,
 				EFB3AF2C70804B95BC41DAC4 /* MedicalDocumentRetainedViewer.swift */,
 				EFB3AF2C70804B95BC41DAC2 /* MedicalDocumentFileRaster.swift */,
 				80A3E27206C24EDA9ED12CCF /* MedicalDocumentPickerTestFixtures.swift */,
@@ -1862,6 +1859,7 @@
 				CFA85052B52B46F3A951B8B9 /* ComposerGlassSurfaceTestAssertions.swift */,
 				AA6951880050E87283AFD1C1 /* NavigationPageDockGeometryAssertions.swift */,
 				D0CFA67204BB1059B01C0647 /* NavigationRailFrameIntegrationTests.swift */,
+				BAE3851FC9194452A64DA3C6 /* NavigationShortRailFrameIntegrationTests.swift */,
 				BD3400000000000000000002 /* NavigationSelectionGlassTests.swift */,
 				624BCD81A97449138708ACDB /* NavigationFocusObservationTests.swift */,
 				4CC3A1946F0241E5AD043C87 /* NavigationViewportFrameIntegrationTests.swift */,
@@ -1930,10 +1928,11 @@
 				21445B123F91EE790468E5AA /* NavigationGeometryViewManager.swift */,
 				390EE9A24D40095C2AD8107E /* NavigationSystemSheetObservation.swift */,
 				BB061C7E918D42E195DB7CF6 /* NavigationDockedKeyboardDiagnostics.swift */,
-				096C35CA6C954504BBDBCD04 /* ConversationHistoryView.swift */,
 				B1810000B1810000B1810001 /* NavigationGlassComponents.swift */,
 				B63F4029A2004AA19F104D31 /* NavigationTextMetrics.swift */,
 				B63F4029A2004AA19F104D32 /* NavigationGlassSurfaceGeometry.swift */,
+				FFCE107C31D54D19A182921E /* NavigationGlassSurfacePresentation.swift */,
+				B1011000B1011000B1011056 /* NavigationShortRailScrollView.swift */,
 				B19500000000000000000002 /* NavigationRootGlassBar.swift */,
 				BD3400000000000000000001 /* NavigationSelectionGlass.swift */,
 				B19500000000000000000001 /* NavigationGlassButton.swift */,
@@ -1999,7 +1998,6 @@
 				D4687A5C9F8E4A2B913C7602 /* OverviewMetricScrollGeometry.swift */,
 				D3FBD4A586A2465C82F30711 /* OverviewMetricScrollUITestConditions.swift */,
 				0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */,
-				F733F58FE3F4411E8A9EC207 /* DiseaseHypothesesDuoUITests.swift */,
 				D589ABD473CDC37522D6CD5D /* ConversationSourceReturnUITests.swift */,
 				975D5F70DE3447D880CAFE1E /* EvidenceSourceDuoUITests.swift */,
 				2B3371A6FAFD353C187913A6 /* EvidenceSourceDuoComposerConditions.swift */,
@@ -2008,12 +2006,8 @@
 				EFC5C17CC7594C949E694656 /* HealthRecordsBoundaryUITestConditions.swift */,
 				F753B608C8562A6590AEA483 /* SettingsPrivacyDuoUITests.swift */,
 				D29500000000000000000002 /* SettingsSyncStatusDuoUITests.swift */,
-				F94600000000000000000004 /* FeatureEntryDuoActionConditions.swift */,
 				F9460000000000000000000A /* NavigationCurrentRouteObservation.swift */,
-				F9460000000000000000000C /* FoldedMenuDiagnostic.swift */,
 				F9460000000000000000000E /* NavigationOverflowSheetUITestConditions.swift */,
-				F94600000000000000000006 /* FeatureEntryDuoActionVerification.swift */,
-				B9203C47FAC102CD55F8FFED /* FeatureEntryDuoUITests.swift */,
 				84693FBFA3DCFD8F3B9CA92B /* RootNavigationUITests.swift */,
 				C51F1E2476A74D00882BCFE2 /* ContextualConversationKeyboardUITests.swift */,
 				17B4A2C9F3E04EDAB3FEA002 /* ProductionRagConversationUITests.swift */,
@@ -2535,10 +2529,11 @@
 				A49300000000000000000003 /* ConversationHitTestObservation.swift in Sources */,
 				A49300000000000000000005 /* ConversationKeyboardTestTrace.swift in Sources */,
 				E7D4A0000000000000000001 /* NavigationRotationProbe.swift in Sources */,
-				3C2DFD796C9A4F21AC3A1BC9 /* ConversationHistoryView.swift in Sources */,
 				A1810000A1810000A1810001 /* NavigationGlassComponents.swift in Sources */,
 				A63F4029A2004AA19F104D31 /* NavigationTextMetrics.swift in Sources */,
 				A63F4029A2004AA19F104D32 /* NavigationGlassSurfaceGeometry.swift in Sources */,
+				EED03CF443BA4615884872B5 /* NavigationGlassSurfacePresentation.swift in Sources */,
+				A1011000A1011000A1011056 /* NavigationShortRailScrollView.swift in Sources */,
 				A19500000000000000000002 /* NavigationRootGlassBar.swift in Sources */,
 				AD3400000000000000000001 /* NavigationSelectionGlass.swift in Sources */,
 				A19500000000000000000001 /* NavigationGlassButton.swift in Sources */,
@@ -2773,6 +2768,7 @@
 				89C30CB4DEC24D3A9122F703 /* MedicalDocumentViewerActionLayout.swift in Sources */,
 				A7C3E910A5C24D7EB1A9F004 /* MedicalDocumentViewerPlacement.swift in Sources */,
 				89C30CB4DEC24D3A9122F701 /* MedicalDocumentViewerActionChrome.swift in Sources */,
+				39DBB18356D61F9D18F5FD9E /* MedicalDocumentViewerRailPresentation.swift in Sources */,
 				EFB3AF2C70804B95BC41DAC3 /* MedicalDocumentRetainedViewer.swift in Sources */,
 				EFB3AF2C70804B95BC41DAC1 /* MedicalDocumentFileRaster.swift in Sources */,
 				3265054CF71C4F5BA3483FD5 /* MedicalDocumentPickerTestFixtures.swift in Sources */,
@@ -2890,7 +2886,6 @@
 				AF7DF4E9BC7B79466124E2A1 /* OverviewSleepCardUITestConditions.swift in Sources */,
 				C27E51B09A3D4F6E8810D7A1 /* AccessibilityReadingOrder.swift in Sources */,
 				F933D6D520F547F18E488B09 /* HealthImportDuoUITests.swift in Sources */,
-				7217B3F63921437EA941492F /* DiseaseHypothesesDuoUITests.swift in Sources */,
 				62B49085F1DB7E53E1921644 /* ConversationSourceReturnUITests.swift in Sources */,
 				69CCDA09AD7D4D7B894E04FA /* EvidenceSourceDuoUITests.swift in Sources */,
 				C93D82C142FBB482AD53A065 /* EvidenceSourceDuoComposerConditions.swift in Sources */,
@@ -2899,12 +2894,8 @@
 				1B699BBEBD964B2D81FCADDF /* HealthRecordsBoundaryUITestConditions.swift in Sources */,
 				DD0E1503C5F659EDCF21AC66 /* SettingsPrivacyDuoUITests.swift in Sources */,
 				D29500000000000000000001 /* SettingsSyncStatusDuoUITests.swift in Sources */,
-				F94600000000000000000003 /* FeatureEntryDuoActionConditions.swift in Sources */,
 				F94600000000000000000009 /* NavigationCurrentRouteObservation.swift in Sources */,
-				F9460000000000000000000B /* FoldedMenuDiagnostic.swift in Sources */,
 				F9460000000000000000000D /* NavigationOverflowSheetUITestConditions.swift in Sources */,
-				F94600000000000000000005 /* FeatureEntryDuoActionVerification.swift in Sources */,
-				6E086CE21AE9090BE1F11E1E /* FeatureEntryDuoUITests.swift in Sources */,
 				6446256C8E7F4183D9B8A8BD /* RootNavigationUITests.swift in Sources */,
 				C51F1E2476A74D00882BCFE1 /* ContextualConversationKeyboardUITests.swift in Sources */,
 				17B4A2C9F3E04EDAB3FEA001 /* ProductionRagConversationUITests.swift in Sources */,
@@ -3095,6 +3086,7 @@
 				41902629670B426388A081DB /* ComposerGlassSurfaceTestAssertions.swift in Sources */,
 				AA6951880050E87283AFD1C0 /* NavigationPageDockGeometryAssertions.swift in Sources */,
 				CE7A8B9120FA49BB3E6E2930 /* NavigationRailFrameIntegrationTests.swift in Sources */,
+				1E0E5799C74A49938DDB0FAE /* NavigationShortRailFrameIntegrationTests.swift in Sources */,
 				AD3400000000000000000002 /* NavigationSelectionGlassTests.swift in Sources */,
 				026FA02E3DF24624A885119D /* NavigationFocusObservationTests.swift in Sources */,
 				44AEB747A2594CF8970EA120 /* NavigationViewportFrameIntegrationTests.swift in Sources */,

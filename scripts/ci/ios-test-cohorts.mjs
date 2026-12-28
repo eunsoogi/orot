@@ -84,7 +84,6 @@ const cohorts = {
       'OverviewDuoUITests/testOverviewContentClearsBottomNavigation',
       'OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
       'PagedHealthRecordsUITests/testSecondPageValueAndShortThenCompleteBackSwipe',
-      'RootNavigationUITests/testAiFeatureSafeAreaActionsAndCancelledThenCompletedEdgeBack',
     ],
   },
   // Large-text launch and cleanup are independent of route recovery and need their own VM budget.

@@ -1,3 +1,4 @@
+import type { createReturnedInputSettlements } from './conversationReturnedInput';
 import { currentFileConversationDraft } from './currentFileConversationTurn';
 import type { TurnPrompt } from './conversationRequestStart';
 import type { WarmConversationPreparation } from './conversationWarmAdmission';
@@ -16,6 +17,7 @@ import { markConversationInput } from '../providers/conversationInputDiagnostic'
 import { reserveQuickChoice } from './conversationQuickChoicePreview';
 import {
   createConversationSendPreparations,
+  ownDispatchCancellation,
   photoSendConfirmation,
   unsentQuestions,
 } from './conversationSendPreparations';
@@ -49,6 +51,7 @@ export function conversationDispatch(input: {
     warm?: WarmConversationPreparation,
   ) => ConversationSender;
   beforeSend?: ConversationDispatchPreflight;
+  settlements?: ReturnType<typeof createReturnedInputSettlements>;
 }) {
   const execution = input.options?.execution;
   const preparing = createConversationSendPreparations(input.update);
@@ -94,18 +97,10 @@ export function conversationDispatch(input: {
       preparing.cancel(id);
       return true;
     });
-    let release!: () => void;
-    const cancelled = new Promise<false>(resolve => {
-      release = () => resolve(false);
-    });
-    controller.signal.addEventListener('abort', release, { once: true });
+    const { cancelled, reservationOwner, closeReservation, finish } =
+      ownDispatchCancellation(controller);
     let dispatched = false;
     let stopWatchingSelection = () => {};
-    const reservationOwner = new AbortController();
-    const closeReservation = () => reservationOwner.abort();
-    controller.signal.addEventListener('abort', closeReservation, {
-      once: true,
-    });
     try {
       input.update(id, {
         preparingSend: true,
@@ -117,6 +112,16 @@ export function conversationDispatch(input: {
       });
       markConversationInput('conversation_send_preparing');
       if (!current()) return;
+      const hasPhoto = () =>
+        prompt === undefined && input.photoDrafts.get(id).status !== 'empty';
+      const textAlone = () =>
+        prompt === undefined &&
+        !hasPhoto() &&
+        !currentFileConversationDraft(sender);
+      const refused = () => new Error(messageNotSent().error);
+      const retry = unsent.confirm(id, textAlone(), cancelled);
+      if (retry !== true && !(await retry)) throw refused();
+      if (!current()) return;
       const report = needsReportConversationLease(sender);
       const prepare = (allowWarm: boolean) =>
         Promise.race([
@@ -124,8 +129,6 @@ export function conversationDispatch(input: {
             Promise.resolve(true),
           cancelled,
         ]);
-      const hasPhoto = () =>
-        prompt === undefined && input.photoDrafts.get(id).status !== 'empty';
       const allowWarm =
         !registerOwner &&
         (prompt === undefined || quickChoice) &&
@@ -137,7 +140,6 @@ export function conversationDispatch(input: {
       const reservation = planned?.reservation;
       let early = planned?.early;
       if (planned?.stopWatching) stopWatchingSelection = planned.stopWatching;
-      const refused = () => new Error(messageNotSent().error);
       let ready = await prepare(allowWarm);
       if (!current()) return;
       // Another check of the model replaced the one of this Send.
@@ -168,13 +170,12 @@ export function conversationDispatch(input: {
           })
         : sender;
       const file = currentFileConversationDraft(sender);
-      const textAlone = prompt === undefined && !hasPhoto() && !file;
-      const handOver = textAlone ? unsent.track(id, prepared) : null;
+      const handOver = textAlone() ? unsent.track(id, prepared) : null;
       const base = handOver?.sender ?? prepared;
       const checked = input.bindSender?.(base, warm) ?? base;
       const bound = handOver?.checked(checked) ?? checked;
       if (!warm) closeReservation();
-      const sending = input.requests.send(
+      const args = [
         id,
         warm && reservation
           ? bindWarmDispatchReservation(
@@ -189,7 +190,10 @@ export function conversationDispatch(input: {
         registerOwner,
         visitRetryOf,
         file,
-      );
+      ] as const;
+      const sending = handOver
+        ? input.requests.send(...args, handOver.transfer)
+        : input.requests.send(...args);
       preparing.clear(id, controller);
       await sending.finally(() => handOver?.settle());
     } catch (error) {
@@ -197,16 +201,18 @@ export function conversationDispatch(input: {
       if (current()) input.update(id, messageNotSent());
     } finally {
       stopWatchingSelection();
-      closeReservation();
-      controller.signal.removeEventListener('abort', closeReservation);
-      controller.signal.removeEventListener('abort', release);
+      finish();
       preparing.clear(id, controller);
     }
   };
   return {
     returnUnsent: unsent.returnUnsent,
+    prepareReturnUnsent: unsent.prepareReturn,
     cancelBeforeSend: preparing.cancel,
-    disposeBeforeSend: preparing.dispose,
+    disposeBeforeSend() {
+      preparing.dispose();
+      input.settlements?.dispose();
+    },
     ...photoSendConfirmation({ ...input, preparations: preparing }),
     send: (id: number, sender: ConversationSender) => send(id, sender),
     sendPrompt: (

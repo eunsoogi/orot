@@ -4,6 +4,8 @@ import { compareTimestamps } from '@orot/domain';
 import { stableJson } from './evidenceUtils';
 import { t } from '../../i18n';
 import { visibleValue } from './evidenceSourceValues';
+import { materialCodeWord, materialConceptWord } from './materialWords';
+import { readableAmount, readableMoment } from './readableHealthMaterial';
 import {
   dailyReportDocumentFact,
   isDailyReportDocument,
@@ -121,33 +123,24 @@ export function dailyReportFacts(
       const value = item.record.value;
       const rendered =
         value.kind === 'quantity'
-          ? `${value.amount} ${value.unit}`
+          ? readableAmount(value.amount, value.unit, item.record.concept)
           : value.kind === 'text'
             ? value.text
             : String(value.value);
-      detail = `${item.record.concept}: ${rendered}`;
-      const unit =
-        value.kind === 'quantity'
-          ? item.record.concept === 'step_count' && value.unit === 'count'
-            ? '걸음'
-            : value.unit === 'count/min'
-              ? '회/분'
-              : value.unit
-          : '';
-      displayDetail = `${visibleValue(item.record.concept, 'concept')}: ${value.kind === 'quantity' ? `${value.amount.toLocaleString('ko-KR')} ${unit}` : rendered}`;
+      const label = materialConceptWord(item.record.concept);
+      detail = `${label}: ${rendered}`;
+      displayDetail = `${label}: ${value.kind === 'quantity' ? readableAmount(value.amount, value.unit, item.record.concept, value.amount.toLocaleString('ko-KR')) : rendered}`;
     } else if (item.kind === 'symptom_entry') {
-      detail = `증상: ${item.record.description}${item.record.severity === undefined ? '' : ` (정도 ${item.record.severity}/10)`}, 상태: ${item.record.status}`;
-      displayDetail = t('dailyReport.symptom', {
+      detail = displayDetail = t('dailyReport.symptom', {
         description: item.record.description,
         severity:
           item.record.severity === undefined
             ? ''
             : t('dailyReport.severity', { severity: item.record.severity }),
-        status: item.record.status,
+        status: materialCodeWord('status', item.record.status),
       });
     } else if (item.kind === 'dose_event') {
-      detail = `복약 기록: ${item.record.eventKind}${item.record.eventKind === 'observed' ? `, 상태: ${item.record.observationStatus}` : ''}${item.record.dose ? `, 용량: ${item.record.dose.amount ?? ''} ${item.record.dose.unit}` : ''}`;
-      displayDetail = t('dailyReport.dose', {
+      detail = displayDetail = t('dailyReport.dose', {
         kind:
           visibleValue(item.record.eventKind, 'eventKind') ??
           item.record.eventKind,
@@ -179,8 +172,7 @@ export function dailyReportFacts(
       detail = `Linked medication identity: ${name}; dose completion is determined by the linked dose event, not by registration alone.`;
       displayDetail = t('dailyReport.medication.identity', { name });
     } else if (item.kind === 'appointment') {
-      detail = `Appointment status: ${item.record.status}`;
-      displayDetail = t('dailyReport.context.appointmentFact', {
+      detail = displayDetail = t('dailyReport.context.appointmentFact', {
         status: t(`dailyReport.context.appointment.${item.record.status}`),
       });
     } else if (isDailyReportDocument(item)) {
@@ -230,19 +222,21 @@ export function dailyReportFacts(
         : (provenance?.sourceName ??
           provenance?.system ??
           record.provenance.origin);
-    const time = source.occurrence.endExclusive
-      ? `${source.occurrence.startInclusive}–${source.occurrence.endExclusive}`
-      : source.occurrence.startInclusive;
+    const time = [
+      source.occurrence.startInclusive,
+      source.occurrence.endExclusive,
+    ]
+      .flatMap(at => (at ? [readableMoment(at)] : []))
+      .join('–');
+    const origin = materialCodeWord('origin', record.provenance.origin);
     return {
       text: t('dailyReport.fact', {
         detail: displayDetail,
-        time: source.occurrence.endExclusive
-          ? `${visibleValue(source.occurrence.startInclusive, 'effectiveAt')}–${visibleValue(source.occurrence.endExclusive, 'endedAt')}`
-          : visibleValue(source.occurrence.startInclusive, 'effectiveAt')!,
+        time,
         source: sourceName,
-        origin: visibleValue(record.provenance.origin, 'origin')!,
+        origin,
       }),
-      modelText: `${detail} · 시각: ${time} · 기록 출처 유형: ${record.provenance.origin}`,
+      modelText: `${detail} · 시각: ${time} · 기록 출처 유형: ${origin}`,
       sourceReferences: references,
     };
   });

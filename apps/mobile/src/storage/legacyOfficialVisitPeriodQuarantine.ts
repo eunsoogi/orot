@@ -1,13 +1,13 @@
 import { schemaInstalled } from './schemaInstalled';
-import { visitGeneratedSourcesAvailable } from './visitGeneratedSourcePolicy';
+import { healthPeriodCheck } from './legacyVisitPeriodQuarantine';
+import { rowsByKey, wantedKeys } from './rowsByKey';
+import { visitGeneratedSourceCheck } from './visitGeneratedSourcePolicy';
 import { VisitQuestionSchema, type VisitQuestionRecord } from '@orot/domain';
 import { readVisitQuestionRevision, type SqlExecutor } from '@orot/storage';
 import {
   fingerprint,
   stableJson,
 } from '../aiFeatures/integration/evidenceUtils';
-import { readHealthContextReport } from '../healthEvidence/healthContext/reader';
-import { healthContextRevision } from '../healthEvidence/healthContext/scope';
 
 /** Startup installs this so that checking the first record changes no schema.
  * Once installed this only reads, as `setupVisitPeriodPolicy` does. */
@@ -29,48 +29,70 @@ export async function setupOfficialVisitPeriodPolicy(tx: SqlExecutor) {
 
 /** Official-record snapshots have their own policy identity; an unrelated parent or
  * an opaque source object cannot promote a legacy official record into trusted evidence. */
-export async function officialVisitPeriodAvailable(
+export const officialVisitPeriodAvailable = async (
   tx: SqlExecutor,
   record: VisitQuestionRecord,
-) {
+) => (await listAvailableOfficialPeriods(tx, [record])).has(record.id);
+
+/** Which of these official records that is true for. Only a record without a
+ * stored decision needs reads of its own, once. */
+export async function listAvailableOfficialPeriods(
+  tx: SqlExecutor,
+  records: readonly VisitQuestionRecord[],
+): Promise<ReadonlySet<string>> {
+  if (!records.length) return new Set();
   await setupOfficialVisitPeriodPolicy(tx);
-  for (const snapshot of record.questionSources ?? [])
-    if (
-      !(await visitGeneratedSourcesAvailable(
-        tx,
-        snapshot.generatedArtifactSources,
-      ))
-    )
-      return false;
-  const revision = fingerprint(record);
-  const old = await tx.execute(
-    'SELECT status FROM official_visit_period_policy WHERE record_id=? AND revision=?',
-    [record.id, revision],
+  const parentsAvailable = visitGeneratedSourceCheck(
+    tx,
+    records.flatMap(record =>
+      (record.questionSources ?? []).flatMap(
+        snapshot => snapshot.generatedArtifactSources ?? [],
+      ),
+    ),
   );
-  if (old.rows.length) return old.rows[0]?.status === 'current';
-  const periods = (record.questionSources ?? [])
-    .flatMap(snapshot => snapshot.healthContextSources ?? [])
-    .filter(source =>
-      ['measurements', 'activity'].includes(source.scope.topic),
+  const stored = rowsByKey(
+    tx,
+    records.map(({ id }) => id),
+    `SELECT record_id AS key, revision, status FROM official_visit_period_policy WHERE record_id IN (${wantedKeys})`,
+  );
+  const periodUnchanged = healthPeriodCheck(tx);
+  const current = new Set<string>();
+  const decided: string[][] = [];
+  for (const record of records) {
+    const snapshots = record.questionSources ?? [];
+    let available = true;
+    for (const { generatedArtifactSources } of snapshots)
+      available &&= await parentsAvailable(generatedArtifactSources);
+    if (!available) continue;
+    const revision = fingerprint(record);
+    const policy = (await stored(record.id)).find(
+      row => row.revision === revision,
     );
-  let available = true;
-  if (periods.length && !(await hasVerifiedParent(tx, record))) {
-    for (const source of periods) {
-      const report = await readHealthContextReport(tx, source.scope.window, [
-        source.scope.topic,
+    if (policy) available = policy.status === 'current';
+    else {
+      const periods = snapshots
+        .flatMap(snapshot => snapshot.healthContextSources ?? [])
+        .filter(source =>
+          ['measurements', 'activity'].includes(source.scope.topic),
+        );
+      if (periods.length && !(await hasVerifiedParent(tx, record)))
+        for (const source of periods)
+          if (!(await periodUnchanged(source))) available = false;
+      decided.push([
+        record.id,
+        revision,
+        available ? 'current' : 'quarantined',
       ]);
-      if (
-        report.deletionGeneration !== source.deletionGeneration ||
-        healthContextRevision(source.scope, report) !== source.revision
-      )
-        available = false;
     }
+    if (available) current.add(record.id);
   }
-  await tx.execute(
-    'INSERT OR IGNORE INTO official_visit_period_policy VALUES (?,?,?)',
-    [record.id, revision, available ? 'current' : 'quarantined'],
-  );
-  return available;
+  if (decided.length)
+    await tx.execute(
+      `INSERT OR IGNORE INTO official_visit_period_policy
+        SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?)`,
+      [JSON.stringify(decided)],
+    );
+  return current;
 }
 
 async function hasVerifiedParent(tx: SqlExecutor, record: VisitQuestionRecord) {

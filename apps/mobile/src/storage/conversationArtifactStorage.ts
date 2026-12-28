@@ -16,6 +16,7 @@ import { createConversationStoredPhotoLinks } from './conversationStoredPhotoLin
 import { createDirectPhotoReplyWriter } from './conversationDirectPhotoReplies';
 import { conversationTimelinePages } from './conversationTimelinePages';
 import { createConversationDisplayReads } from './conversationDisplayReads';
+import { conversationSessionReads } from './carriedSessionSummary';
 import { continuousConversationStorage } from './continuousConversationStorage';
 import { conversationSteeringHistory } from './conversationSteeringHistory';
 import { conversationWorkflowContinuationOpener } from './conversationWorkflowContinuationOpener';
@@ -36,6 +37,8 @@ import { createConversationTaskCardStorage } from './conversationTaskCards';
 import { withPossibilityDocuments } from './possibilityDocumentContext';
 import type { ConversationArtifact } from './conversationArtifactCodec';
 import { readCommittedScreen } from './committedScreenRead';
+import { closeMemoriesOfConversation } from './savedMemorySourceState';
+import { retiredConversationArchiveOwner } from '../aiFeatures/integration/retainedSourceError';
 /** Session and source validation share each write transaction; no retry can reopen a removed session. */
 export function createConversationArtifactStorage(
   database: SqlDatabase,
@@ -44,14 +47,14 @@ export function createConversationArtifactStorage(
   let ready: Promise<void> | undefined;
   const ensure = async () => {
     if (isCurrentDatabase?.(database) === false)
-      throw new Error('Conversation archive database owner retired.');
+      throw retiredConversationArchiveOwner();
     ready ??= ensureConversationArtifactSchema(database).catch(error => {
       ready = undefined;
       throw error;
     });
     await ready;
     if (isCurrentDatabase?.(database) === false)
-      throw new Error('Conversation archive database owner retired.');
+      throw retiredConversationArchiveOwner();
   };
   const ownsDatabase = () => isCurrentDatabase?.(database) !== false;
   const readConversationDisplayPredecessor =
@@ -134,6 +137,7 @@ export function createConversationArtifactStorage(
       conversationTimelinePages(database, ensure),
     ),
     continuousSession: continuousConversationStorage(database, ensure),
+    ...conversationSessionReads(database, ensure),
     readConversationDisplayPredecessor,
     watchStoredConversations: createStoredConversationWatch(
       database,
@@ -144,7 +148,7 @@ export function createConversationArtifactStorage(
     openWorkflowContinuation: conversationWorkflowContinuationOpener(database),
     ...createConversationPreviewStorage(database, ensure, ownsDatabase),
     ...createConversationPromptCheckpoints(database, ensure, ownsDatabase),
-    ...createConversationRequestStorage(database, ensure),
+    ...createConversationRequestStorage(database, ensure, ownsDatabase),
     ...createConversationTaskCardStorage(database, ensure),
     ...createConversationDisplayReads(database, ensure),
     ...tools,
@@ -210,6 +214,7 @@ export function createConversationArtifactStorage(
           'DELETE FROM conversation_artifact_sessions WHERE id = ?',
           [id],
         );
+        await closeMemoriesOfConversation(tx);
       });
       notifyConversationVisibilityChanged(id);
     },

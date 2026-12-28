@@ -10,12 +10,13 @@ import type {
   ConversationSession,
   ConversationSessionOptions,
 } from './conversationSessionTypes';
+import { splitContinuedInPlace } from './continuedInPlace';
 import { restoredConversationInterruptionCopy } from './restoredConversationInterruptionCopy';
 import type { ConversationRecoveryReason } from './conversationExecutionLease';
 import type { RetainedConversationTask } from './conversationTaskState';
 import type { SavedArchivedCitation } from './savedArchivedCitations';
 import { savedHistoryRowOrigin } from './savedHistoryRowOrigin';
-import { savedAnswerText } from '../routes/overview/healthPatternWeekpartRule';
+import { storedAnswerDisplayText } from './storedVisitCard';
 /** Persisted history is display-only, including explicitly incomplete state. */
 export type SavedHistoryDisplayRow = {
   readonly id: string;
@@ -26,6 +27,7 @@ export type SavedHistoryDisplayRow = {
         readonly kind: 'answer';
         readonly question: string;
         readonly answer: string;
+        readonly historyUnavailable?: true;
         readonly archivedA2UIPresentation?: DisplayMessage['archivedA2UIPresentation'];
         readonly directPhoto?: true;
         readonly archivedCitationTarget?: import('./useArchivedCitationOpen').ArchivedCitationTarget;
@@ -45,6 +47,7 @@ export type SavedHistoryDisplayRow = {
       readonly kind: 'opening';
       readonly question: string;
       readonly initialResponse: import('../storage/conversationReviewedOpeningStorage').ReviewedOpening;
+      readonly interruptionReason?: ConversationRecoveryReason;
     }
   | {
       readonly kind: 'interrupted';
@@ -89,9 +92,10 @@ export function prependSavedHistoryDisplay(
 /** Adapt only inside the transcript view, never in the send-context or canonical session stores. */
 export function savedHistoryTranscript(
   saved: readonly SavedHistoryDisplayItem[],
-  live: readonly DisplayMessage[],
+  messages: readonly DisplayMessage[],
 ): readonly DisplayMessage[] {
-  if (!saved.length) return live;
+  if (!saved.length) return messages;
+  const { live, continued } = splitContinuedInPlace(messages);
   const liveIds = new Set(
     live.map(message => message.toolMessageId ?? message.directPhotoTurnId),
   );
@@ -104,7 +108,9 @@ export function savedHistoryTranscript(
       );
   const historical: DisplayMessage[] = [];
   for (const { row, questionId, answerId } of saved) {
-    if (liveIds.has(row.id)) continue;
+    const pair = continued(row.id, questionId, answerId);
+    historical.push(...pair);
+    if (pair.length || liveIds.has(row.id)) continue;
     const shown = rejectedOpenings.get(row.id);
     // Keep the live pair only when it is the exact archived opening.
     if (
@@ -120,7 +126,8 @@ export function savedHistoryTranscript(
       ? restoredConversationInterruptionCopy(row.interruptionReason)
       : undefined;
     const directPhoto = row.kind === 'answer' && row.directPhoto;
-    const messages: DisplayMessage[] = [
+    const finished = row.kind === 'answer' && !incomplete && !directPhoto;
+    const shownRow: DisplayMessage[] = [
       ...(row.question || directPhoto
         ? [
             {
@@ -140,18 +147,18 @@ export function savedHistoryTranscript(
     ];
     // A reviewed opening can stand alone; do not invent an empty interrupted assistant bubble.
     if (row.kind === 'answer' || row.kind === 'opening' || activity) {
-      messages.push({
+      shownRow.push({
         ...origin,
         id: answerId,
         role: 'assistant',
         ...(row.kind === 'answer' && row.answerCreatedAt
           ? { answerCreatedAt: row.answerCreatedAt }
           : {}),
-        content: row.kind === 'answer' ? savedAnswerText(row) : '',
-        ...(row.kind === 'answer' &&
-        !incomplete &&
-        !directPhoto &&
-        row.archivedA2UIPresentation
+        content: row.kind === 'answer' ? storedAnswerDisplayText(row) : '',
+        ...(row.kind === 'answer' && row.historyUnavailable
+          ? { historyUnavailable: true as const }
+          : {}),
+        ...(finished && row.archivedA2UIPresentation
           ? { archivedA2UIPresentation: row.archivedA2UIPresentation }
           : {}),
         ...(directPhoto ? { directPhotoReply: true } : {}),
@@ -164,20 +171,14 @@ export function savedHistoryTranscript(
           ? { initialResponse: row.initialResponse }
           : {}),
         ...(activity ? { activity } : {}),
-        ...(row.kind === 'answer' &&
-        !incomplete &&
-        !directPhoto &&
-        row.healthPattern
+        ...(finished && row.healthPattern
           ? { healthPattern: row.healthPattern }
           : {}),
         ...(row.kind === 'answer' && row.healthSummary
           ? { healthSummary: row.healthSummary }
           : {}),
         ...(row.kind === 'answer' ? dailyReportFields(row) : {}),
-        ...(row.kind === 'answer' &&
-        !incomplete &&
-        !directPhoto &&
-        row.archivedVisitBookmark
+        ...(finished && row.archivedVisitBookmark
           ? { archivedVisitBookmark: row.archivedVisitBookmark }
           : {}),
         ...(row.kind === 'answer' && row.steeringInstructions
@@ -194,7 +195,7 @@ export function savedHistoryTranscript(
           : {}),
       });
     }
-    historical.push(...messages);
+    historical.push(...shownRow);
   }
   return [...historical, ...live];
 }

@@ -1,3 +1,5 @@
+import { materialValues } from '../../aiFeatures/integration/materialValues';
+import { readableHealthMaterial } from '../../aiFeatures/integration/readableHealthMaterial';
 import { quantityMeaning } from '../../healthEvidence/healthContext/materialMeaning';
 
 function compactStatisticSemantics(value: unknown) {
@@ -48,7 +50,7 @@ export function compactVisitEvidence(
       return undefined;
     try {
       const result: unknown = JSON.parse(
-        value.replace(/^health_context: /, ''),
+        materialValues(value).replace(/^health_context: /, ''),
       );
       return result && typeof result === 'object' && !Array.isArray(result)
         ? (result as Record<string, unknown>)
@@ -111,7 +113,11 @@ export function compactVisitEvidence(
               ),
             }
           : content;
-      return [...row.slice(0, 4), { health_context: health }];
+      const { timeZone } = (content.period ?? {}) as { timeZone?: string };
+      return [
+        ...row.slice(0, 4),
+        { health_context: readableHealthMaterial(health, timeZone) },
+      ];
     }
     const distinct = Object.fromEntries(
       Object.entries(content).filter(

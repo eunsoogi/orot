@@ -5,6 +5,7 @@ import {
 import { createBoundToolSourceRoutes } from './verifiedBoundToolRead';
 import { createArchivedCitationRouting } from './archivedCitationService';
 import { inheritConversationReadOperation } from './conversationReadOperation';
+import { appOrdinaryConversationMemory } from './appOrdinaryConversationMemory';
 import { createColdConversationServices } from './coldConversationServices';
 import { publicMedicalQueryConsent } from '../../agent/execution/publicMedicalQueryConsent';
 import { createPrivateEvidenceRag } from './privateEvidenceRag';
@@ -87,7 +88,11 @@ export function createAiFeatureServices(
     overviewDailyReport: dailyReport,
   };
   const sendRagMessage = createRagConversationService(conversationDependencies);
-  const coldResume = createColdConversationServices(conversationDependencies);
+  const coldResume = createColdConversationServices(
+    conversationDependencies,
+    undefined,
+    dependencies.loadLocalData ? undefined : appOrdinaryConversationMemory,
+  );
   const visitQuestions = createVisitQuestionFeatureServices({
     loadLocalData,
     privateLocalData,

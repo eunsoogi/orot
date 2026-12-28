@@ -15,13 +15,6 @@ import * as accounts from '../../../providers/selection/useProviderSelectionAcco
 import { apple } from '../testSupport/featureServiceFixtures';
 import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
-jest.mock('../../../healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../../../healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
 jest.mock('../../../backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));

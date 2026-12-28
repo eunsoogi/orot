@@ -145,8 +145,12 @@ export async function reviewMemoryScene(kind: QuestionKind, path?: string) {
     }
   };
   /** An edit as versions before this rule saved it: they wrote the question and
-   * then its memory, and took no earlier memory back. */
+   * then its memory, and took no earlier memory back. The next launch installs
+   * the rule again. */
   const saveAsBefore = async (n: number) => {
+    await database.execute(
+      'DROP TRIGGER IF EXISTS saved_memory_source_edited_visit_question',
+    );
     clock += 60_000;
     const at = new Date(clock).toISOString();
     const [saved] = await records.list('visit_question');

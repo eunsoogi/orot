@@ -15,6 +15,22 @@ export const putMeasuredWorkout = (records: Records) =>
   );
 /** The local afternoon of these conversations. */
 export const viewClock = new Date(2035, 0, 21, 16);
+/** Only the date stands still; every wait of a turn runs as in the app. */
+export const startViewClock = () =>
+  jest.useFakeTimers({
+    now: viewClock,
+    doNotFake: [
+      'nextTick',
+      'queueMicrotask',
+      'setImmediate',
+      'clearImmediate',
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'performance',
+    ],
+  });
 const daysAgo = (days: number, hours: number) =>
   new Date(2035, 0, 21 - days, hours);
 

@@ -115,8 +115,7 @@ export async function restoreConversationSessionTurnsOwned(
         const visitQuestions =
           turn.visitQuestions && input.loadSavedVisitQuestions
             ? await restoreConversationVisitQuestions({
-                appointmentId: turn.visitQuestions.appointmentId,
-                candidates: turn.visitQuestions.candidates,
+                ...turn.visitQuestions,
                 ownerKey: `${sessionId}:${turn.id}`,
                 loadSaved: input.loadSavedVisitQuestions,
                 registry: input.registry,

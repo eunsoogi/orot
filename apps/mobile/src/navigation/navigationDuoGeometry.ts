@@ -1,3 +1,4 @@
+import { NAVIGATION_MINIMUM_ACTION_TARGET } from './navigationLayout';
 import type {
   NavigationGeometryRect,
   NavigationGeometrySnapshot,
@@ -130,8 +131,15 @@ function measuredLateralNavigationEdge(geometry: NavigationGeometrySnapshot) {
 
 export function observedNavigationSide(geometry: NavigationGeometrySnapshot) {
   const frame = geometry.navigationFrame;
-  return frame && frame.height > frame.width
-    ? measuredLateralNavigationEdge(geometry)
+  if (!frame) return;
+  if (frame.height > frame.width)
+    return measuredLateralNavigationEdge(geometry);
+  // Unlike a decorative first short contour, a native pager is already
+  // installed from an admitted physical axis and positively attached here.
+  return geometry.attachedRailIsPaged === true &&
+    frame.width >= NAVIGATION_MINIMUM_ACTION_TARGET &&
+    frame.height >= NAVIGATION_MINIMUM_ACTION_TARGET
+    ? occupiedAttachedNavigationEdge(geometry)
     : undefined;
 }
 

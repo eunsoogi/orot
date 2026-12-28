@@ -2,7 +2,7 @@ import type { EvidenceBatch } from '@orot/agent-runtime';
 import type { SqlExecutor } from '@orot/storage';
 import type { EvidenceRegistrySnapshot } from '../aiFeatures/integration/evidenceRegistrySnapshot';
 import { readMemories } from '../aiFeatures/integration/readMemories';
-import { unusableAgentMemoryIds } from './agentMemoryDeletionMarkers';
+import { unusableAgentMemoryIds } from './savedMemorySourceState';
 
 /** The memories that a request read, by the private snapshot that continues it. */
 export function memoriesInSnapshot(reconstruction: unknown) {

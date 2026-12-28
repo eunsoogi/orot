@@ -174,6 +174,7 @@ export async function generateDailyReportWithCalendar(
         refresh,
         dispatchWitness: authority,
         current: currentSelection.currentOwner,
+        additionalCurrent: currentSelection.additionalCurrent,
         calendarCurrent: external?.snapshot.revalidate,
       },
     );

@@ -1,11 +1,16 @@
 import {
   preparePersonalSourceByResolver,
+  ToolSourceLockedError,
   type ResolveConversationToolSource,
 } from '../../ragConversation/personalToolSourceRoute';
-import type { EvidenceReference } from '@orot/agent-runtime';
+import type {
+  EvidenceReference,
+  ToolSourceReference,
+} from '@orot/agent-runtime';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { ownsEvidenceRegistryReaders } from './evidenceRegistryReadOwner';
+import { readForDisplay, readOnPress } from './openAnswerSource';
 import { stableEvidenceReference } from './stableEvidenceReference';
 
 type Read = (signal: AbortSignal) => Promise<EvidenceSourceReadResult>;
@@ -52,7 +57,7 @@ export function registerBoundToolRead(
  * proof still runs; a retired bound location cannot take a different path. */
 function prepareBoundPersonalToolSource(
   registry: LocalEvidenceReferenceRegistry,
-  reference: import('@orot/agent-runtime').ToolSourceReference,
+  reference: ToolSourceReference,
 ) {
   if (reference.sourceKind !== 'personal_record') return undefined;
   const alias = registry.resolveToolReference(reference);
@@ -69,11 +74,11 @@ function prepareBoundPersonalToolSource(
   if (!current()) return undefined;
   return {
     reference: alias,
-    async read(signal: AbortSignal): Promise<EvidenceSourceReadResult> {
+    read: readForDisplay(async signal => {
       if (signal.aborted || !current()) return { status: 'unavailable' };
       const result = await registry.readSource(alias, signal);
       return signal.aborted || !current() ? { status: 'unavailable' } : result;
-    },
+    }),
   };
 }
 
@@ -103,6 +108,21 @@ export async function readVerifiedBoundToolSource(
   }
 }
 
+/** A press on the source of a tool step. A web result needs no protected data;
+ * for every other source the screen learns that the device is locked. */
+export async function resolvePressedToolSource<T>(
+  reference: ToolSourceReference,
+  signal: AbortSignal,
+  resolve: () => Promise<T>,
+): Promise<T | undefined> {
+  if (reference.sourceKind === 'external_medical') return resolve();
+  const locked = new ToolSourceLockedError();
+  const result = await readOnPress(signal, resolve, locked);
+  if (!(result instanceof ToolSourceLockedError)) return result;
+  if (signal.aborted) return undefined;
+  throw result;
+}
+
 /** Bind the optimization only to the stock services' exact resolver identity. */
 export function createBoundToolSourceRoutes(
   registry: LocalEvidenceReferenceRegistry,
@@ -111,7 +131,10 @@ export function createBoundToolSourceRoutes(
     reference,
     signal,
     scope,
-  ) => registry.resolveToolSource(reference, signal, scope);
+  ) =>
+    resolvePressedToolSource(reference, signal, () =>
+      registry.resolveToolSource(reference, signal, scope),
+    );
   preparePersonalSourceByResolver.set(resolveToolSource, reference =>
     prepareBoundPersonalToolSource(registry, reference),
   );

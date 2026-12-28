@@ -2,7 +2,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useRetainedRootRailActivation } from './NavigationWindowActionAttachment';
 import { ActionSheetIOS, Platform, useWindowDimensions } from 'react-native';
 import { navigationText } from '../i18n/navigation';
-import { pageActionDescriptor } from './navigationActionDescriptor';
+import {
+  pageActionDescriptor,
+  pageActionMeasurementRevision,
+} from './navigationActionDescriptor';
 import { NavigationPageActionButtons } from './NavigationPageActionButtons';
 import type { NavigationSurface } from './NavigationActionBar';
 import {
@@ -75,23 +78,13 @@ export function NavigationPageActionDock({
   }>();
   const nativeBottom =
     !isRail && Platform.OS === 'ios' && Surface === NavigationGlassSurface;
-  const revision = JSON.stringify([
+  const revision = pageActionMeasurementRevision(
     routeKey,
     width,
     fontScale,
     navigationActions,
-    actions.map(action => [
-      action.id,
-      action.label,
-      action.navigationLabel,
-      action.disabled,
-      action.busy,
-      action.systemImageName,
-      action.destructive,
-      action.emphasis,
-      action.railAnchor,
-    ]),
-  ]);
+    actions,
+  );
   const contentFrame = useNavigationContentFrame();
   const availableWidth = contentFrame?.availableContentFrame.width ?? width;
   // Retain the 72-point fallback Back target and a separate gap when sharing a row.
@@ -124,6 +117,8 @@ export function NavigationPageActionDock({
       now.routeKey !== routeKey ||
       now.disabled ||
       !action ||
+      action.registrationRevision !==
+        actions.find(item => item.id === id)?.registrationRevision ||
       action.disabled
     )
       return;
@@ -213,6 +208,9 @@ export function NavigationPageActionDock({
       railTopInset={fitted.top}
       railBottomInset={fitted.bottom}
       clearChrome
+      actionPresentationRevision={JSON.stringify(
+        actions.map(action => action.registrationRevision),
+      )}
       actions={descriptors}
       isPageDock
       pageMetricsRequest={

@@ -6,66 +6,6 @@ final class SummaryAndLiteratureUITests: OrotFailFastTestCase {
         continueAfterFailure = false
     }
 
-    /// Synthetic results use real encrypted storage and source validation, including a new application process.
-    @MainActor
-    func testSavedSummaryRestoresAfterRelaunchAndHistoryReadRecoversAcrossAppearances() throws {
-        let app = XCUIApplication()
-        launch(app)
-        var original: AppearanceUITestConditions.Snapshot?
-        defer { restore(original, app: app) }
-        for dark in [false, true] {
-            try select(dark, app: app, original: &original)
-            let suffix = dark ? "dark" : "light"
-            if !dark {
-                node(app, "summary-visual-open").tap()
-                XCTAssertTrue(UITestConditions.exists(node(app, "summary-history-screen")))
-                XCTAssertTrue(UITestConditions.exists(app.staticTexts["저장된 요약이 없어요."]))
-                capture(app, "summary-history-empty-\(suffix)")
-                try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-            }
-            node(app, "summary-visual-save").tap()
-            XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "summary-visual-save-saved"), in: app))
-            node(app, "summary-visual-open").tap()
-            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "합성 요약 모델")).firstMatch
-            XCTAssertTrue(UITestConditions.exists(row))
-            row.tap()
-            XCTAssertTrue(UITestConditions.exists(node(app, "symptom-summary-saved")))
-            assertSummary(app)
-            capture(app, "summary-saved-\(suffix)")
-            // The first section is above the current scroll position after reading sleep.
-            node(app, "summary-history-screen").swipeDown()
-            let citation = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "원문 근거 열기")).firstMatch
-            UITestConditions.scrollTo(citation, in: app)
-            citation.tap()
-            XCTAssertTrue(UITestConditions.exists(node(app, "ai-feature-source-detail")))
-            XCTAssertTrue(UITestConditions.exists(app.staticTexts["70.5 kg"]))
-            capture(app, "summary-restored-source-\(suffix)")
-            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-            // No fixture reseeding happens between termination and restoration.
-            app.terminate()
-            launch(app)
-            // A fresh window has no previous test override. Reapply and observe the requested appearance after relaunch.
-            try select(dark, app: app, original: &original)
-            node(app, "summary-visual-open").tap()
-            XCTAssertFalse(node(app, "disease-hypotheses-results").exists)
-            XCTAssertTrue(UITestConditions.exists(row))
-            capture(app, "summary-history-persisted-\(suffix)")
-            row.tap()
-            XCTAssertTrue(UITestConditions.exists(node(app, "symptom-summary-saved")))
-            assertSummary(app)
-            capture(app, "summary-restored-\(suffix)")
-            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-            XCTAssertTrue(UITestConditions.exists(node(app, "summary-visual-picker")))
-            node(app, "summary-visual-read-failure").tap()
-            XCTAssertTrue(UITestConditions.exists(app.staticTexts["저장된 요약을 불러오지 못했어요."]))
-            capture(app, "summary-history-read-error-\(suffix)")
-            NavigationPageActionUITestConditions.tap(app, id: "symptom-summary-reload", label: "다시 불러오기")
-            XCTAssertTrue(UITestConditions.exists(row))
-            capture(app, "summary-history-recovered-\(suffix)")
-            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        }
-    }
-
     /// A focused keyboard must deliver the first Search tap; only a synthetic search service is called.
     @MainActor
     func testLiteratureConsentSearchRecoveryAndCancelledReadAcrossAppearances() throws {
@@ -176,30 +116,6 @@ final class SummaryAndLiteratureUITests: OrotFailFastTestCase {
         capture(app, "literature-long-content-large-text")
         open.tap()
         XCTAssertTrue(UITestConditions.exists(node(app, "synthetic-article-opened")))
-    }
-
-    @MainActor
-    private func assertSummary(_ app: XCUIApplication) {
-        let scroll = node(app, "summary-history-screen")
-        let viewport = scroll.scrollViews.firstMatch
-        XCTAssertTrue(UITestConditions.exists(viewport))
-        for text in ["합성 체중 기록은 70.5 kg이에요.", "합성 활동 기록에는 2,400걸음이 있어요.", "합성 코어 수면 구간은 90분이에요. 하루 전체 수면은 아니에요."] {
-            let value = app.staticTexts[text].firstMatch
-            XCTAssertTrue(UITestConditions.exists(value))
-            // These are readable text spans, not touch controls. Inspect actual viewport bounds instead of isHittable.
-            for _ in 0 ..< 8 {
-                if viewport.frame.contains(value.frame) {
-                    break
-                }
-                if value.frame.minY < viewport.frame.minY {
-                    scroll.swipeDown()
-                } else {
-                    scroll.swipeUp()
-                }
-            }
-            XCTAssertFalse(value.frame.isEmpty)
-            XCTAssertTrue(viewport.frame.contains(value.frame), value.debugDescription)
-        }
     }
 
     @MainActor

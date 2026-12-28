@@ -155,7 +155,7 @@ export function nativeLiveCommonConversation() {
       callId: string,
       registration: LiveCommonRegistration,
       acceptsArguments: (name: string, args: string) => boolean,
-      accept: (batch: LiveCommonBatch) => void,
+      accept: (batch: LiveCommonBatch, refused?: boolean) => void,
       cancel: (challengeId: string) => void,
     ) {
       let activation: { sessionId: string; socketEpoch: string } | undefined;
@@ -208,8 +208,7 @@ export function nativeLiveCommonConversation() {
           !identifier(entry.toolCallId) ||
           typeof entry.name !== 'string' ||
           !registration.tools.some(tool => tool.name === entry.name) ||
-          typeof entry.args !== 'string' ||
-          !acceptsArguments(entry.name, entry.args)
+          typeof entry.args !== 'string'
         )
           return;
         const owner = Object.freeze({
@@ -226,7 +225,10 @@ export function nativeLiveCommonConversation() {
           name: entry.name,
           args: entry.args,
         });
-        accept({ owner, calls: [call] });
+        accept(
+          { owner, calls: [call] },
+          !acceptsArguments(call.name, call.args),
+        );
       });
       const cancelled = subscribe('VoiceRealtimeCommonToolCancelled', event => {
         if (

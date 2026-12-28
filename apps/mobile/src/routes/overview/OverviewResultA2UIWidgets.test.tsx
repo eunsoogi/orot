@@ -1,3 +1,5 @@
+import { createDailyReportIdentity } from '@orot/domain';
+import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { render, screen, within } from '@testing-library/react-native';
 import { savedDailyOverviewReport } from './testSupport/savedDailyOverviewReport';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
@@ -74,7 +76,7 @@ const cases = [
     widget: 'overview-artifact-daily-report',
     element: () =>
       dailyWidget({ status: 'saved', value: savedDailyOverviewReport }),
-    card: ['오늘의 핵심', '합성 핵심 요약'],
+    card: ['이날의 핵심', '합성 핵심 요약'],
     list: [],
   },
   {
@@ -89,16 +91,31 @@ const cases = [
 test.each(cases)(
   'At a Glance $name widget renders its result as A2UI Card and List without an inline source count, also after reopening',
   async ({ widget, element, card, list }) => {
-    for (let open = 0; open < 2; open++) {
-      const view = await render(element());
-      expectNode(widget, 'card', [...card]);
-      expect(
-        within(screen.getByTestId(widget)).queryByTestId(
-          'report-evidence-labels',
-        ),
-      ).toBeNull();
-      if (list.length) expectNode(widget, 'list', [...list]);
-      await view.unmount();
+    const clock =
+      widget === 'overview-artifact-daily-report'
+        ? jest
+            .spyOn(today, 'todayIdentity')
+            .mockReturnValue(
+              createDailyReportIdentity(
+                '2026-11-10',
+                savedDailyOverviewReport.context.identity.timeZone,
+              ),
+            )
+        : undefined;
+    try {
+      for (let open = 0; open < 2; open++) {
+        const view = await render(element());
+        expectNode(widget, 'card', [...card]);
+        expect(
+          within(screen.getByTestId(widget)).queryByTestId(
+            'report-evidence-labels',
+          ),
+        ).toBeNull();
+        if (list.length) expectNode(widget, 'list', [...list]);
+        await view.unmount();
+      }
+    } finally {
+      clock?.mockRestore();
     }
   },
 );

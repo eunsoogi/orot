@@ -8,7 +8,9 @@ import {
 import { Alert } from 'react-native';
 import { AppText } from '../layout/AppText';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
+import { isDeletionStopped } from '../storage/stoppedSourceDeletions';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import RecordingDeletionConfirmation from './RecordingDeletionConfirmation';
 import { recordingDeletionFailure } from './recordingDeletionFailure';
@@ -188,6 +190,12 @@ export function SavedRecordingDeleteAction(props: Props) {
     }
   }
 
+  const notice =
+    error?.approval.owner === owner && error?.approval.source.id === sourceId
+      ? error?.key
+      : isDeletionStopped(props.source) && !busy && !completedCurrent
+        ? 'recording.library.deleteError'
+        : undefined;
   const label = t('recording.library.delete');
   useNavigationRouteActions(
     [
@@ -224,15 +232,13 @@ export function SavedRecordingDeleteAction(props: Props) {
         }}
         onConfirm={() => target && confirm(target)}
       />
-      {error &&
-      error.approval.owner === owner &&
-      error.approval.source.id === sourceId &&
-      props.active ? (
+      {notice && props.active ? (
         <AppText
           accessibilityRole="alert"
+          style={{ color: appColors.danger }}
           testID="saved-recording-delete-error"
         >
-          {t(error.key)}
+          {t(notice)}
         </AppText>
       ) : null}
     </>

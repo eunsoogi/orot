@@ -73,29 +73,35 @@ export function archivedConversationAnswerTarget(input: {
   const lease = input.lease();
   if (!visible || !lease || !input.current()) return null;
   const tail = savedHistoryTranscript(visible, previous).at(-1);
-  if (tail && !tail.savedHistoryDisplayOnly)
+  if (tail && !tail.savedHistoryDisplayOnly && !tail.continuedInPlace)
     return ownsOrdinaryPreviousAnswer(tail, input.priorRetainedAnswerId)
       ? undefined
       : null;
   const displayed = visible.find(item => item.answerId === tail?.id);
   if (!displayed) return null;
   const { row } = displayed;
+  // Its row was read before it was answered, so the answer is on the message.
+  const continued =
+    tail?.continuedInPlace && ownsOrdinaryPreviousAnswer(tail, row.id)
+      ? tail.content
+      : undefined;
   if (
-    row.kind !== 'answer' ||
-    !row.question ||
-    !row.answer.trim() ||
-    row.partial ||
-    row.directPhoto ||
-    row.savedPossibilityNarrative ||
-    row.interruptionReason ||
-    row.healthSummary ||
-    row.healthPattern ||
-    row.dailyReport ||
-    row.archivedVisitBookmark
+    continued === undefined &&
+    (row.kind !== 'answer' ||
+      !row.question ||
+      !row.answer.trim() ||
+      row.partial ||
+      row.directPhoto ||
+      row.savedPossibilityNarrative ||
+      row.interruptionReason ||
+      row.healthSummary ||
+      row.healthPattern ||
+      row.dailyReport ||
+      row.archivedVisitBookmark)
   )
     return null;
   const { id, version } = lease;
-  const answer = row.answer;
+  const answer = continued ?? (row.kind === 'answer' ? row.answer : '');
   const shownFor = (owner: () => boolean) => () => {
     const active = input.lease();
     const latest = input.find();

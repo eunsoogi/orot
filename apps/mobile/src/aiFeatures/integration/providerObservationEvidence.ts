@@ -11,8 +11,11 @@ import {
 import { registerCanonicalSensorPromptEvidence } from './canonicalMedicationSensorPromptEvidence';
 import { healthOverviewFacts } from './healthOverviewFacts';
 import { fingerprint } from './evidenceUtils';
+import { rememberMaterialValues } from './materialValues';
+import { readableHealthMaterial } from './readableHealthMaterial';
 
-/** Redact identifiers only in textual leaves, never in counts or numeric statistics. */
+/** Redact identifiers only in textual leaves, never in counts or numeric
+ * statistics, and say the rest in the words of the app. */
 export function providerJsonContent(
   registry: LocalEvidenceReferenceRegistry,
   value: unknown,
@@ -27,7 +30,10 @@ export function providerJsonContent(
       );
     return entry;
   };
-  return prefix + JSON.stringify(visit(value));
+  const typed = visit(value) as Record<string, unknown>;
+  const content = prefix + JSON.stringify(readableHealthMaterial(typed));
+  rememberMaterialValues(content, prefix + JSON.stringify(typed));
+  return content;
 }
 
 /** Registration keeps original source identities; serialization preserves typed numbers. */

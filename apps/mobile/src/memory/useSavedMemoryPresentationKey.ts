@@ -1,7 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
 import { savedMemoryDatabaseOwner } from './savedMemoryReturn';
 import type { ReadySavedMemoryRead } from './savedMemoryReadOwnership';
-import { isHistoryMemory, type SavedMemory } from './unifiedSavedMemories';
+import {
+  isHistoryMemory,
+  type HistorySavedMemory,
+  type SavedMemory,
+} from './unifiedSavedMemories';
 
 type Presentation = {
   read: ReadySavedMemoryRead;
@@ -10,6 +14,12 @@ type Presentation = {
   databaseOwner: (() => boolean) | undefined;
   key: number;
 };
+
+/** Whether AI can read a note is a line beside its content. A change of it keeps
+ * the mounted body, and with it an open correction. */
+const sameContent = (previous: HistorySavedMemory, next: HistorySavedMemory) =>
+  JSON.stringify({ ...previous, notReused: undefined }) ===
+  JSON.stringify({ ...next, notReused: undefined });
 
 /** The mounted body follows the same admitted presentation, not the action
  * request counter. A new read still supplies all current action/read guards. */
@@ -39,7 +49,7 @@ export function useSavedMemoryPresentationKey(
     previous.selectedOwner === selectedOwner &&
     previous.databaseOwner?.() === true &&
     databaseOwner?.() === true &&
-    JSON.stringify(previous.row) === JSON.stringify(row);
+    sameContent(previous.row, row);
   const key =
     previous && (sameRead || samePresentation)
       ? previous.key

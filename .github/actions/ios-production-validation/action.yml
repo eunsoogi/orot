@@ -6,6 +6,9 @@ inputs:
     description: GitHub token for dry-run diagnostics and main-ref bounded cache retention.
     required: false
     default: ''
+  defaults_artifact:
+    description: Artifact name of the signing defaults evidence, which holds the attempt that made it.
+    required: true
 runs:
   using: composite
   steps:
@@ -66,6 +69,7 @@ runs:
     - name: Record completed production build obligations
       id: production_receipt
       shell: bash
+      env: { OROT_IOS_DEFAULTS_ARTIFACT: '${{ inputs.defaults_artifact }}' }
       run: node scripts/ci/ios-production-receipt.mjs write artifacts/ios-focus/production-receipt.json artifacts/production-defaults/defaults-receipt.json
     - name: Save verified production outputs
       id: production_cache_save

@@ -101,6 +101,16 @@ export const recordingLibraryStyles = StyleSheet.create({
   reviewNeeds: { backgroundColor: appColors.warningSurface },
   reviewComplete: { backgroundColor: appColors.primarySoft },
   reviewUnavailable: { backgroundColor: appColors.surface },
+  // The failure text is a sentence of several lines, which a capsule distorts.
+  deletionFailed: {
+    borderRadius: appRadii.sm,
+    backgroundColor: appColors.dangerSurface,
+  },
+  deletionFailedText: {
+    color: appColors.danger,
+    fontSize: appFontSizes.caption,
+    fontWeight: '600',
+  },
   reviewNeedsText: {
     color: appColors.warning,
     fontSize: appFontSizes.caption,

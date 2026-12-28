@@ -1,7 +1,7 @@
 import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
 import { traceOverviewCard } from '../../storage/overviewCardTrace';
 import { readableRecordOwner } from '../../storage/readableRecordList';
-import { readVisitPeriodPolicy } from '../../storage/legacyVisitPeriodQuarantine';
+import { visitPeriodPolicyReader } from '../../storage/legacyVisitPeriodQuarantine';
 import * as savedGeneration from './savedVisitQuestionGeneration';
 import type { EvidenceCaveat } from '../../nextVisitQuestions/types';
 import { savedVisitQuestionNotice } from './savedVisitQuestionNotice';
@@ -14,7 +14,7 @@ import type { AiFeatureLocalData } from './localData';
 import { registerSavedGeneratedSources } from './savedVisitQuestionGeneratedSources';
 import { savedConversationCitations } from './savedVisitQuestionConversationSources';
 import { registerSavedVisitPeriod } from './savedVisitQuestionHealthContext';
-import { readSavedGeneratedAccess } from './savedVisitGeneratedAccess';
+import { readSavedGeneratedSessions } from './savedVisitGeneratedAccess';
 import {
   assertCurrentEvidence,
   fenceSavedVisitQuestionRead,
@@ -88,16 +88,20 @@ async function restoreFenced(
   });
   const hasQuestionWithoutSourceSpan = ordered.some(lacksSourceSpan);
   // Saved links register stored identities; link bodies remain unopened.
-  const access = await readSavedGeneratedAccess(
-    input.records,
-    ordered.flatMap(row => row.generatedArtifactSources ?? []),
+  const sessions = new Set(
+    await readSavedGeneratedSessions(
+      input.records,
+      ordered.flatMap(row => row.generatedArtifactSources ?? []),
+    ),
   );
-  if (access.withdrawn)
-    throw new SavedVisitQuestionsReadError('changed_generated_source');
-  const sessions = new Set(access.sessions);
   const citationCache = new Map<string, EvidenceItem>();
   const caveats = new Set<EvidenceCaveat>();
   let allGenerationMetadataRestored = true;
+  const readPolicy = visitPeriodPolicyReader(
+    input.records,
+    ordered,
+    input.currentReadOnly,
+  );
   const questions = [];
   for (const row of ordered) {
     const citations = row.evidenceSpanIds.map(spanId => {
@@ -112,11 +116,7 @@ async function restoreFenced(
       citationCache.set(spanId, citation);
       return citation;
     });
-    const policy = await readVisitPeriodPolicy(
-      input.records,
-      row,
-      input.currentReadOnly,
-    ).catch((error: unknown) => {
+    const policy = await readPolicy(row).catch((error: unknown) => {
       if (error instanceof SavedVisitQuestionsReadError) throw error;
       if (input.currentReadOnly)
         throw new SavedVisitQuestionsReadError('unverifiable_legacy_period');

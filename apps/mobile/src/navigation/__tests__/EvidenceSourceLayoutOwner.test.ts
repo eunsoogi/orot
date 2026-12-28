@@ -8,8 +8,8 @@ function ownerFor(routeName: string) {
     : appContentLayoutOwner;
 }
 
-// Source, restored analysis and legacy conversation entries measure their own usable lane.
-test.each(['source-detail', 'saved-analysis', 'entry', 'health-summary'])(
+// Source and legacy conversation entries measure their own usable lane.
+test.each(['source-detail', 'entry', 'health-summary'])(
   '%s owns its measured panels across the usable route lane',
   routeName => {
     expect(ownerFor(routeName)).toBe('screen');

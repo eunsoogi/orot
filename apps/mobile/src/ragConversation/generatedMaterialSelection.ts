@@ -60,11 +60,14 @@ export async function generatedMaterialSelection(
 
   // Resolve only the explicitly tapped original. Keep the fingerprint in
   // this closure, never the body, and expose no transport authorization.
+  // Null: the original is gone. Undefined: a lock or a write that overtook the
+  // read leaves that open, and a later check may still find it unchanged.
   async function resolve(stamp: SavedBookmarkStamp, project = false) {
-    if (!(await available())) return null;
+    if (!(await available())) return;
     const read = captureIndependentReadRevision(database);
-    if (!read) return null;
+    if (!read) return;
     const live = () => current() && read.current();
+    const gone = async () => ((await available()) && live() ? null : undefined);
     const { kind, id } = stamp;
     const exact = (await readSavedBookmarkStamps(database)).find(
       item =>
@@ -73,10 +76,10 @@ export async function generatedMaterialSelection(
         item.incarnation === stamp.incarnation &&
         item.savedAt === stamp.savedAt,
     );
-    if (!exact || !live()) return null;
+    if (!exact || !live()) return gone();
     // A source can also go after the pick; the saved text is then not sent.
     if ((await readBookmarksClosedToQuestions(database, [exact])).size)
-      return null;
+      return gone();
     let original: unknown;
     let content: string | undefined;
     let parent:
@@ -158,7 +161,8 @@ export async function generatedMaterialSelection(
       default:
         return null;
     }
-    if (!parent || !original || !(await available()) || !live()) return null;
+    if (!parent || !original) return gone();
+    if (!(await available()) || !live()) return;
     return {
       ...exact,
       owner,
@@ -201,18 +205,21 @@ export async function generatedMaterialSelection(
       const stamp = choices.get(row);
       if (!stamp || !catalog.current()) return;
       const ticket = ++attempt;
-      const selected = await resolve(stamp).catch(() => null);
+      const selected = (await resolve(stamp).catch(() => null)) ?? null;
       if (!selected?.live() || ticket !== attempt || !catalog.current()) return;
       const check = selectedReferenceRecheck(selected);
       async function fresh(project = false) {
         if (ticket !== attempt || !check(selected)) return;
-        const next = await resolve(stamp!, project).catch(() => null);
-        if (check(ticket === attempt && next?.live() ? next : null) && next)
-          return next;
+        const next = await resolve(stamp!, project).catch(() => undefined);
+        if (next === undefined || ticket !== attempt) return;
+        if (next && !next.live()) return;
+        if (check(next) && next) return next;
       }
       return {
         preview: row,
         identity: () => ({ ...selected.parent }),
+        /** True once a check found the original changed or gone. */
+        retired: () => !check(selected),
         async recheck() {
           return Boolean(await fresh());
         },

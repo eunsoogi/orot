@@ -60,19 +60,6 @@ export function validateQuestionIdentities(
   return all;
 }
 
-/** Whether the person changed the saved question. Its stored row decides, so an
- * edit that was undone counts as unchanged. */
-export function editsSavedQuestion(
-  row: VisitQuestion,
-  question: VisitQuestionCandidate,
-): boolean {
-  return (
-    row.questionText.trim() !== question.questionText.trim() ||
-    row.rationale?.trim() !== question.rationale.trim() ||
-    row.priority !== question.priority
-  );
-}
-
 /** The validated review snapshot gives the exact prior membership of this appointment. */
 export function deleteOmittedPreparedQuestions(
   transaction: SqlExecutor | undefined,

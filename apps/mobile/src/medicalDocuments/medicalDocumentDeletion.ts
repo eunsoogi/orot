@@ -6,6 +6,12 @@ import {
   medicalDocumentFileDeletion,
 } from './medicalDocumentNativeBridge';
 import type { MedicalDocumentSourceRecord } from './medicalDocumentImportService';
+import { afterStoppedDeletions } from '../memory/finishStoppedDeletions';
+import {
+  openStockRepository,
+  removeStockSource,
+  stageOriginal,
+} from './medicalDocumentSourceRemoval';
 import {
   startMedicalDocumentDeletion,
   endMedicalDocumentDeletion,
@@ -132,8 +138,10 @@ export function createOwnedMedicalDocumentDeletion(dependencies: Dependencies) {
       ) {
         throw new MedicalDocumentImportError('STALE_DOCUMENT');
       }
-      const receipt = await stageIncarnation(document.id, expectedHash, () =>
-        stillOwned(repository),
+      const receipt = await stageOriginal(dependencies.files, document.id, () =>
+        stageIncarnation(document.id, expectedHash, () =>
+          stillOwned(repository),
+        ),
       );
       let receiptSettled = false;
       const restoreReceipt = async () => {
@@ -146,31 +154,34 @@ export function createOwnedMedicalDocumentDeletion(dependencies: Dependencies) {
         throw new MedicalDocumentImportError('STALE_DOCUMENT');
       }
       let verifyRejected = false;
+      let started = false;
       let removalResult: { sourceDeleted: boolean };
       try {
         removalResult = await dependencies.removeSource(
           document.id,
           expectedRepository ?? repository,
           source => {
+            // Once the marks are written, leaving the list must not stop the
+            // deletion between its steps; only another document still does.
             if (
-              !stillOwned(repository) ||
+              (!started && !stillOwned(repository)) ||
               !matchesMedicalDocumentWitness(source, document)
             ) {
               verifyRejected = true;
               throw new MedicalDocumentImportError('STALE_DOCUMENT');
             }
+            started = true;
           },
         );
       } catch (error) {
-        // Restore when verification aborted before commit, or when a fresh owned
+        // Restore when verification aborted before commit, or when a fresh
         // read proves the witnessed row is still present; unknown stays staged for reconcile.
         if (
           verifyRejected ||
-          (stillOwned(repository) &&
-            matchesMedicalDocumentWitness(
-              await repository.sourceRecords.get(document.id),
-              document,
-            ))
+          matchesMedicalDocumentWitness(
+            await repository.sourceRecords.get(document.id).catch(() => null),
+            document,
+          )
         ) {
           await restoreReceipt();
         }
@@ -202,46 +213,35 @@ export function createOwnedMedicalDocumentDeletion(dependencies: Dependencies) {
   };
 }
 
-async function openStockRepository() {
-  const { openLocalStorage } = await import('../storage/secureDatabase');
-  return openLocalStorage();
-}
-
-async function removeStockSource(
-  id: string,
-  expectedRepository?: RecordRepository,
-  verifySource?: (source: SourceRecord) => void,
-) {
-  const [
-    { openLocalAgentMemoryDatabase },
-    { createLocalE5RagService },
-    { openOrReuseLocalAgentMemory },
-    { removeLocalSourceWithMemory },
-  ] = await Promise.all([
-    import('../storage/secureDatabase'),
-    import('../rag/localE5RagService'),
-    import('../memory/localAgentMemory'),
-    import('../memory/removeSourceWithMemory'),
-  ]);
-  const rag = createLocalE5RagService(await openLocalAgentMemoryDatabase());
-  const memory = await openOrReuseLocalAgentMemory(rag.provider);
-  return removeLocalSourceWithMemory(
-    id,
-    memory,
-    undefined,
-    expectedRepository,
-    verifySource,
-  );
-}
-
-export const deleteMedicalDocument = createMedicalDocumentDeletion({
+const deleteDetail = createMedicalDocumentDeletion({
   repository: openStockRepository,
   files: medicalDocumentFileDeletion,
   removeSource: id => removeStockSource(id),
 });
 
-export const deleteOwnedMedicalDocument = createOwnedMedicalDocumentDeletion({
+const deleteOwned = createOwnedMedicalDocumentDeletion({
   repository: openStockRepository,
   files: medicalDocumentFileDeletion,
   removeSource: removeStockSource,
 });
+
+const removed: MedicalDocumentDeletionResult = { cleanupPending: false };
+export const deleteMedicalDocument = (id: string) =>
+  afterStoppedDeletions(id, removed, () => deleteDetail(id));
+
+export const deleteOwnedMedicalDocument = (
+  target: OwnedMedicalDocumentDeletionTarget,
+) =>
+  afterStoppedDeletions(target.document.id, removed, () => deleteOwned(target));
+
+/** The confirmed deletion again, for a document whose marks are committed. */
+export const finishStoppedMedicalDocument = (
+  id: string,
+  records: RecordRepository,
+  verify: () => void,
+) =>
+  createMedicalDocumentDeletion({
+    repository: async () => records,
+    files: medicalDocumentFileDeletion,
+    removeSource: source => removeStockSource(source, records, verify),
+  })(id);

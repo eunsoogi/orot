@@ -14,7 +14,11 @@ jest.mock('../generatedMaterialSelection', () => ({
   generatedMaterialSelection: async () => ({
     rows: [mockRow],
     remove: mockRemove,
-    pick: async () => ({ preview: mockRow, recheck: mockRecheck }),
+    pick: async () => ({
+      preview: mockRow,
+      retired: () => false,
+      recheck: mockRecheck,
+    }),
   }),
 }));
 jest.mock('../../routes/recentSourceStorage', () => ({

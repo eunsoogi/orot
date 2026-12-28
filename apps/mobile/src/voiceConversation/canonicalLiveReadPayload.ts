@@ -3,6 +3,7 @@ import { utf8ByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { LOCAL_SEARCH_FAILURE_GAP } from '../aiFeatures/integration/observeLocalSearchFailures';
 import { searchGatedLiveConversationTools } from './liveConversationToolPolicy';
 import { liveReadResultItemLimit } from './liveConversationReadCatalog';
+import { liveResultLimit } from './stockLiveToolCatalog';
 
 const readSourceKinds = new Set<string>([
   'personal_record',
@@ -12,8 +13,8 @@ const readSourceKinds = new Set<string>([
 
 /** The common-tools-v4 transfer body for one of the read tools. Only the
  * disclosed text of each item crosses it; no source row, native identity or
- * unrelated registry item does. Items that do not fit the 8192-byte native
- * limit are left out in order, and `complete` then says the answer is partial.
+ * unrelated registry item does. Items that do not fit the limit of one
+ * result are left out in order, and `complete` then says the answer is partial.
  * A read that could not open its source, or a ranked search that could not run,
  * says `unavailable`, so the voice model does not report that nothing exists. */
 export function canonicalLiveReadPayload(tool: string, batch: EvidenceBatch) {
@@ -45,7 +46,7 @@ export function canonicalLiveReadPayload(tool: string, batch: EvidenceBatch) {
     );
   for (
     let count = Math.min(items.length, liveReadResultItemLimit);
-    count >= (items.length ? 1 : 0);
+    count >= 0;
     count -= 1
   ) {
     const payload = {
@@ -55,7 +56,8 @@ export function canonicalLiveReadPayload(tool: string, batch: EvidenceBatch) {
       ...(unavailable ? { unavailable: true as const } : {}),
     };
     const serialized = JSON.stringify(payload);
-    if (utf8ByteLength(serialized) <= 8192) return { payload, serialized };
+    if (utf8ByteLength(serialized) <= liveResultLimit)
+      return { payload, serialized };
   }
   return undefined;
 }

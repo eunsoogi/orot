@@ -7,6 +7,7 @@ import {
 } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { selectedOption } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../../../agent/visitQuestions/workflow';
+import type { HealthContextTopic } from '../../../healthEvidence/healthContext/types';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { reportObservation } from './dailyReportFailureStageFixtures';
 import {
@@ -49,11 +50,39 @@ export function returnedEvidence(body: string) {
   return id;
 }
 
-/** Reads one health period, then saves and reopens the question it supports. */
+/** Reads one health period, then saves and reopens the question it supports.
+ * Returns the number of requests. */
 export async function runExternalVisit(
   route: ReportRoute,
   size: Size,
   silent?: SilentPoint,
+) {
+  const { bodies } = await visitQuestionRun(route, {
+    silent,
+    seed: records => seedHeartRates(records, '2026-10-02T00:00:00Z', size),
+  });
+  return bodies.length;
+}
+
+/** The same run with other records or another period. `rationale` writes the
+ * reason of the question from the material that the model received. */
+export async function visitQuestionRun(
+  route: ReportRoute,
+  {
+    silent,
+    seed,
+    window = periodWindow,
+    topics = ['measurements'],
+    rationale = () => '기간별 기록을 의료진과 함께 확인할 수 있어요.',
+  }: {
+    readonly silent?: SilentPoint;
+    readonly seed: (
+      records: ReturnType<typeof createRecordRepository>,
+    ) => Promise<void>;
+    readonly window?: typeof periodWindow;
+    readonly topics?: readonly HealthContextTopic[];
+    readonly rationale?: (body: string) => string;
+  },
 ) {
   const read: ToolCall = {
     id: 'visit-read',
@@ -61,9 +90,9 @@ export async function runExternalVisit(
     arguments: {
       // Apple models get the same period under a tagged argument.
       ...(isAppleRoute(route)
-        ? { period: { mode: 'explicit', window: periodWindow } }
-        : { window: periodWindow }),
-      topics: ['measurements'],
+        ? { period: { mode: 'explicit', window } }
+        : { window }),
+      topics,
       detail: 'weekly',
     },
   };
@@ -81,7 +110,7 @@ export async function runExternalVisit(
           {
             kind: 'confirmed_fact',
             questionText: '이 기간의 기록을 진료에서 어떻게 확인할까요?',
-            rationale: '기간별 기록을 의료진과 함께 확인할 수 있어요.',
+            rationale: rationale(body),
             priority: 'routine',
             evidenceIds: [id],
           },
@@ -93,11 +122,12 @@ export async function runExternalVisit(
   const model = await createReportModel(route, answer, silent);
   const directory = mkdtempSync(join(tmpdir(), 'orot-external-visit-'));
   const path = join(directory, 'records.sqlite');
+  const saved: string[] = [];
   try {
     const f = await visitHealthFixture('measurements', path);
     const confirmConsent = jest.fn(async () => true);
     try {
-      await seedHeartRates(f.records, '2026-10-02T00:00:00Z', size);
+      await seed(f.records);
       const { selection, option } = selectedOption(
         model.provider,
         model.remote ? 'selected-context-remote' : 'on-device',
@@ -121,14 +151,16 @@ export async function runExternalVisit(
     }
     const reopened = openSqliteTestDatabase(path);
     try {
-      expect(
-        await createRecordRepository(reopened.database).list('visit_question'),
-      ).toEqual([
+      const questions = await createRecordRepository(reopened.database).list(
+        'visit_question',
+      );
+      saved.push(...questions.map(question => JSON.stringify(question)));
+      expect(questions).toEqual([
         expect.objectContaining({
           questionText: '이 기간의 기록을 진료에서 어떻게 확인할까요?',
           healthContextSources: [
             expect.objectContaining({
-              scope: expect.objectContaining({ topic: 'measurements' }),
+              scope: expect.objectContaining({ topic: topics[0] }),
             }),
           ],
         }),
@@ -139,5 +171,5 @@ export async function runExternalVisit(
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-  return model.bodies.length;
+  return { bodies: model.bodies, saved: saved.join('\n') };
 }

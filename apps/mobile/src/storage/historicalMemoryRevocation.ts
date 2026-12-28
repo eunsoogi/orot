@@ -105,14 +105,15 @@ async function researchRevoked(
   );
 }
 
-function canReadSessionMetadata(tables: ReadonlySet<unknown>) {
+export function canReadSessionMetadata(tables: ReadonlySet<unknown>) {
   return (
     tables.has('conversation_artifact_sessions') &&
     tables.has('conversation_artifact_generation')
   );
 }
 
-function visibleConversationOwner(
+/** SQL condition: this session is not hidden, removed or of an earlier generation. */
+export function visibleConversationOwner(
   tables: ReadonlySet<unknown>,
   session: string,
 ) {

@@ -1,5 +1,6 @@
 // Shared clock and stage record for hosted iOS jobs. GitHub ends a job at its 20-minute limit and the
 // result then names no stage, so each command stops earlier and leaves its name and times on disk.
+import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,32 +10,39 @@ export const jobLimitSeconds = 20 * 60;
 /**
  * Latest end of each stage in seconds after checkout started. The order leaves time for the work that follows.
  * - test-invocation: `xcodebuild` receives SIGINT here, then needs about 30 seconds to write its result bundle.
+ *   Passing jobs have ended their tests later than this, so an earlier stop would fail more of them.
  * - app-preparation, speech-assets, tests: backstop for a whole command when an inner process ignores that stop.
+ * - attachment-export: it does not start after a stopped test, because the uploaded bundle has the attachments.
  * - compile: packaging and upload take about 25 seconds, so a later compile could not finish the job.
  * - packaging: after a stop the job needs about 16 more seconds, and GitHub counts from up to 5 seconds
  *   before checkout. A later stop could end the job as cancelled instead of failed.
  */
 export const stageDeadlineSeconds = Object.freeze({
-  'product-verification': 1020,
-  'product-rejection': 1020,
-  'speech-runtime': 1020,
-  'simulator-boot': 1020,
-  'test-invocation': 1020,
-  'app-preparation': 1110,
-  'speech-assets': 1110,
-  tests: 1110,
-  'attachment-export': 1135,
-  'simulator-cleanup': 1165,
+  'product-verification': 1100,
+  'product-rejection': 1100,
+  'speech-runtime': 1100,
+  'simulator-boot': 1100,
+  'test-invocation': 1100,
+  'app-preparation': 1155,
+  'speech-assets': 1155,
+  tests: 1155,
+  'attachment-export': 1130,
+  'simulator-cleanup': 1175,
   compile: 1145,
   packaging: 1170,
 });
 
+/**
+ * Longest run of one stage, counted from its own start. A preparation that needs longer is a stall: the slowest of
+ * 116 passing jobs needed 355 seconds, and no job with a longer one passed. docs/ci-performance.md has the sample.
+ */
+export const stageLimitSeconds = Object.freeze({ 'app-preparation': 480 });
+
 /** Packaging has nothing to save when it is stopped, so it gets less time than the default. */
 export const stageStopGraceMs = Object.freeze({ packaging: 2_000 });
 
-/** Evidence and cleanup stages still get this long when an earlier stage used the whole allowance. */
-export const minimumStageMs = 15_000;
-const evidenceStages = new Set(['attachment-export', 'simulator-cleanup']);
+/** Cleanup still gets this long when an earlier stage used the whole allowance. */
+export const minimumCleanupMs = 10_000;
 
 /** Return the time left for a stage, or null outside a hosted job, where no job limit applies. */
 export function remainingStageMs(stage, env = process.env, now = Date.now()) {
@@ -44,7 +52,27 @@ export function remainingStageMs(stage, env = process.env, now = Date.now()) {
   if (value === undefined || value === '') return null;
   if (!/^[1-9]\d{12}$/.test(value)) throw new Error('Invalid iOS job start time');
   const remaining = Number(value) + deadline * 1000 - now;
-  return evidenceStages.has(stage) ? Math.max(remaining, minimumStageMs) : remaining;
+  return stage === 'simulator-cleanup' ? Math.max(remaining, minimumCleanupMs) : remaining;
+}
+
+/**
+ * Identify one run of a stage and its end for the processes below it. A stage inside another one keeps the
+ * outer identity as its prefix and cannot end later.
+ */
+export function stageRunEnvironment(stage, env = process.env, now = Date.now()) {
+  const run = randomUUID();
+  const remaining = remainingStageMs(stage, env, now);
+  const ends = [
+    remaining === null
+      ? Infinity
+      : now + Math.min(remaining, (stageLimitSeconds[stage] ?? Infinity) * 1000),
+    Number(env.OROT_JOB_STAGE_ENDS_AT_MS || Infinity),
+  ];
+  const end = Math.min(...ends);
+  return {
+    OROT_JOB_STAGE_RUN: env.OROT_JOB_STAGE_RUN ? `${env.OROT_JOB_STAGE_RUN}/${run}` : run,
+    ...(Number.isFinite(end) ? { OROT_JOB_STAGE_ENDS_AT_MS: String(end) } : {}),
+  };
 }
 
 /** Append one line at once, so an abruptly ended job still shows which stage was running. */

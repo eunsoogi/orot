@@ -5,25 +5,22 @@ import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatab
 jest.mock('../ConversationTaskPanels', () =>
   require('../testSupport/LegacyTreatmentTaskPanels'),
 );
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
-import { useState } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { useEffect } from 'react';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { t } from '../../i18n';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import type { TreatmentExplanationRequest } from '../../treatmentContext/interfaces';
 import { produceTreatmentRequest } from '../../treatmentContext/treatmentRequestProducer';
-import { ConversationHistoryScreen } from '../ConversationHistoryScreen';
 import { ConversationScreen } from '../ConversationScreen';
-import { ConversationSessionsProvider } from '../ConversationSessionsContext';
+import {
+  ConversationSessionsProvider,
+  useConversationSessions,
+} from '../ConversationSessionsContext';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 
-test('a saved treatment task is selected from restored history and reopened after explicit safety input', async () => {
+test('a saved treatment task of the reattached conversation reopens after explicit safety input', async () => {
   const { mkdtempSync, rmSync } = require('node:fs');
   const { tmpdir } = require('node:os');
   const { join } = require('node:path');
@@ -77,11 +74,15 @@ test('a saved treatment task is selected from restored history and reopened afte
       now: () => new Date().toISOString(),
     });
     const onSend = jest.fn();
+    // The app attaches its one stored conversation this way at start.
     function Journey() {
-      const [history, setHistory] = useState(true);
-      return history ? (
-        <ConversationHistoryScreen onBack={() => setHistory(false)} />
-      ) : (
+      const store = useConversationSessions();
+      useEffect(() => {
+        store
+          .attachExisting('saved-session', 0, '2026-10-05T00:00:00.000Z', true)
+          .catch(() => {});
+      }, [store]);
+      return (
         <ConversationScreen
           onBack={jest.fn()}
           onOpenSource={jest.fn()}
@@ -93,7 +94,6 @@ test('a saved treatment task is selected from restored history and reopened afte
       <ConversationSessionsProvider
         options={{
           retention,
-          listSessions: cursor => storage.listSessions(cursor),
           restoreSession: async () => [],
           restoreTasks: async id =>
             storage.readTaskCards(
@@ -104,26 +104,6 @@ test('a saved treatment task is selected from restored history and reopened afte
       >
         <Journey />
       </ConversationSessionsProvider>,
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('conversation-history-list').props.rows,
-      ).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ title: t('treatmentSafety.saved') }),
-        ]),
-      ),
-    );
-    const row = screen
-      .getByTestId('conversation-history-list')
-      .props.rows.find(
-        (value: { title: string }) =>
-          value.title === t('treatmentSafety.saved'),
-      );
-    await fireEvent(
-      screen.getByTestId('conversation-history-list'),
-      'selectSession',
-      { nativeEvent: { id: row.id } },
     );
     await fireEvent.press(
       await screen.findByRole('button', { name: /^저장한 치료 설명:/ }),

@@ -43,7 +43,7 @@ export type {
   EncounterTranscript,
 } from './encounter/contracts';
 export { replyOutputLimit } from './multiAgent/replyOutputLimit';
-export { runMultiAgentWorkflow } from './multiAgent/workflow';
+export { isMultiAgentWorkflowRunnable, runMultiAgentWorkflow } from './multiAgent/workflow';
 export { observeUntilAbort } from './multiAgent/operationObservation';
 export { callModel } from './multiAgent/modelCall';
 export { deferEvidenceAdapter } from './multiAgent/modelCallFreshness';

@@ -26,6 +26,7 @@ import {
 } from '../testSupport/dailyReportFailureStageFixtures';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
 import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
+import { materialConceptWord } from '../materialWords';
 jest.mock('../openDailyReportDatabase');
 afterEach(() => {
   jest.restoreAllMocks();
@@ -103,10 +104,9 @@ test.each([
         if (message?.role !== 'user' || typeof message.content !== 'string')
           throw new Error('Missing Daily input');
         const facts = JSON.parse(message.content).facts as { text: string }[];
-        heartIndex = facts.findIndex(f => f.text.includes('heart_rate'));
-        workoutIndex = facts.findIndex(f =>
-          f.text.includes('workout_duration'),
-        );
+        const at = (concept: string) =>
+          facts.findIndex(f => f.text.includes(materialConceptWord(concept)));
+        [heartIndex, workoutIndex] = [at('heart_rate'), at('workout_duration')];
         expect([heartIndex, workoutIndex]).not.toContain(-1);
       }
       expect(fitsAnalysisContext(request, 8192, 8192)).toBe(true);

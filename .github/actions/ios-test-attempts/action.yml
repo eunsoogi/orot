@@ -1,0 +1,16 @@
+name: Name tests of a later attempt
+description: Say in the run summary which test jobs ran in a later attempt than their build. Changes no result.
+inputs:
+  needs: { description: Results and outputs of the finished jobs as JSON., required: true }
+  cohorts: { description: Selected cohorts of a complete run as JSON., required: false }
+  candidate: { description: Whether a focused run belongs to a candidate., required: false }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        OROT_TEST_JOBS: ${{ inputs.needs }}
+        OROT_TEST_COHORTS: ${{ inputs.cohorts }}
+        OROT_TEST_CANDIDATE: ${{ inputs.candidate }}
+      run: node scripts/ci/ios-test-attempts.mjs

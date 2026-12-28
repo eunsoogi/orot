@@ -1,3 +1,4 @@
+import { readableMoment } from '../readableHealthMaterial';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createRecordRepository } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
@@ -180,9 +181,9 @@ export function expectChosenHealthRead(
   expect(requests.map(request => request.maxOutputTokens)).toEqual([
     1024, 1024, 1024, 1024, 1024,
   ]);
-  expect(JSON.stringify(requests[4]?.messages)).toContain('count/min');
+  expect(JSON.stringify(requests[4]?.messages)).toContain('회/분');
   expect(JSON.stringify(requests[4]?.messages)).toContain(
-    '2026-10-01T01:00:00Z',
+    readableMoment('2026-10-01T01:00:00Z', 'UTC'),
   );
 }
 

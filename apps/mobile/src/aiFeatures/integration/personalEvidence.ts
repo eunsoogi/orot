@@ -18,6 +18,8 @@ import {
 } from './personalEvidenceSource';
 import type { StaleEvidenceArtifact } from './localData';
 import { healthSourceSemantics } from './healthSourceSemantics';
+import { readableMaterialText, rememberMaterialValues } from './materialValues';
+import { deviceTimeZone } from '../../i18n/civilTime';
 
 const CHUNKED_KINDS = new Set<RecordKind>([
   ...STRUCTURED_RECORD_KINDS,
@@ -61,6 +63,7 @@ export function buildPersonalEvidence(
       personalRecordKey(artifact.kind, artifact.id),
     ),
   );
+  const timeZone = deviceTimeZone();
   const items: EvidenceItem[] = [];
   const chunks: EvidenceChunk[] = [];
   const recordsByEvidenceId = new Map<string, LocalHealthEvidenceRecord>();
@@ -84,7 +87,7 @@ export function buildPersonalEvidence(
     if (sourceGone) continue;
     const semantics = healthSourceSemantics(entry);
     // Preserve the payload and revision; share quantity, medication and sleep meanings across AI features.
-    const content =
+    const indexText =
       (persisted?.text ?? `${entry.kind}: ${stableJson(payload(record))}`) +
       (semantics ? `\nsourceSemantics: ${stableJson(semantics)}` : '');
     const examDate =
@@ -98,13 +101,15 @@ export function buildPersonalEvidence(
     const reference = examDate
       ? { ...source.reference, effectiveTime: null, effectiveDate: examDate }
       : source.reference;
+    const content = readableMaterialText(indexText, timeZone);
     const { item, chunk } = input.registry.addSearchPair(
-      { ...source, reference, content },
+      { ...source, reference, content, indexText },
       record.reviewState as ReviewState,
       persisted?.metadata.recordType ?? 'evidence_span',
       persisted?.id,
       persisted,
     );
+    rememberMaterialValues(item.content, chunk.text);
     if (entry.kind === 'evidence_span' && persisted && sourceEntry)
       registerCanonicalDocumentPromptEvidence(input.registry, item, [
         entry,

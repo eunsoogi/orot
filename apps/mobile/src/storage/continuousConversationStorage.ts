@@ -1,6 +1,7 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { listConversationSessionPage } from './conversationSessionPages';
 import { recordConversationDisplayPredecessor } from './conversationDisplayPredecessor';
+import { startConversationSession } from './conversationSessionStarts';
 
 export type ConversationModelIdentity = { providerId: string; modelId: string };
 export async function setupConversationActiveModel(tx: SqlExecutor) {
@@ -24,7 +25,8 @@ export async function setupConversationActiveModel(tx: SqlExecutor) {
 }
 
 /** The pointer contains no transcript or credentials and lives in the existing protected DB.
- * One transaction selects/creates the lease; model A -> B -> A creates three epochs. */
+ * One transaction selects/creates the lease; model A -> B -> A creates three epochs.
+ * The first lease of a process also starts a new session in the same conversation. */
 export function continuousConversationStorage(
   database: SqlDatabase,
   ensure: () => Promise<void>,
@@ -92,6 +94,8 @@ export function continuousConversationStorage(
           )
             throw new Error('Invalid continuous conversation metadata.');
           current();
+          await startConversationSession(tx, row.id);
+          current();
           resolved = {
             id: row.id as string,
             version: row.version as number,
@@ -130,6 +134,7 @@ export function continuousConversationStorage(
         'INSERT OR REPLACE INTO conversation_active_model (singleton, provider_id, model_id, session_id, generation, created_at) VALUES (1, ?, ?, ?, ?, ?)',
         [model.providerId, model.modelId, id, generation, updatedAt],
       );
+      await startConversationSession(tx, id);
       current();
       resolved = { id, version, updatedAt };
     });

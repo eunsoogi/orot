@@ -18,6 +18,11 @@ export function installNotificationDevice() {
       if (failing.has('reply')) throw new Error('Synthetic reply failure.');
       device.replies = [];
     }),
+    readSelection: jest.fn(async (): Promise<unknown> => device.selection),
+    writeSelection: jest.fn(async (value: unknown) => {
+      device.selection = value;
+    }),
+    authorizationStatus: jest.fn(async () => 'authorized'),
     saveDaily: jest.fn(),
   };
   const undo = [
@@ -26,11 +31,9 @@ export function installNotificationDevice() {
       removeListeners: jest.fn(),
       consumeTarget: async () => null,
       consumeDailyTarget: async () => null,
-      authorizationStatus: async () => 'authorized',
-      readSelection: async () => device.selection,
-      writeSelection: async (value: unknown) => {
-        device.selection = value;
-      },
+      authorizationStatus: device.authorizationStatus,
+      readSelection: device.readSelection,
+      writeSelection: device.writeSelection,
       replace: device.replace,
       saveDaily: device.saveDaily,
     }),

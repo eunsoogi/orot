@@ -1,10 +1,18 @@
 import type { AgentMemoryService } from '@orot/agent-memory';
+import type { SourceRecord } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
+import {
+  afterStoppedDeletions,
+  finishStoppedDeletions,
+} from '../memory/finishStoppedDeletions';
+import { noteStoppedDeletions } from '../storage/stoppedSourceDeletions';
 import type { SourceMemoryDeletionResult } from '../memory/removeSourceWithMemory';
 import type { RecordingDeletionTimingProbe } from './recordingDeletionTiming';
 import type {
   RecordingAudioDeletion,
   RecordingLibraryService,
+  RecordingListOptions,
+  StoppedRecordingDeletion,
 } from './recordingLibraryServiceTypes';
 import { notifySavedRecordingDetailDeleted } from './savedRecordingDetailDeletion';
 import { performRecordingDeletion } from './recordingDeletionOperation';
@@ -31,6 +39,8 @@ type SourceRemover = (
   sourceId: string,
   memory: AgentMemoryService,
   timingProbe?: RecordingDeletionTimingProbe,
+  repository?: RecordRepository,
+  verifySource?: (source: SourceRecord) => void,
 ) => Promise<SourceMemoryDeletionResult>;
 type RecordingStateGuard = () => Promise<void>;
 
@@ -40,6 +50,8 @@ interface RecordingLibraryDependencies {
   readonly removeSource?: SourceRemover;
   readonly audioDeletion?: RecordingAudioDeletion;
   readonly assertRecordingStopped?: RecordingStateGuard;
+  /** Called before a list opens, outside the audio queue that it uses. */
+  readonly finishStopped?: () => Promise<void>;
 }
 
 async function loadLocalRepository(): Promise<RecordRepository> {
@@ -96,19 +108,29 @@ async function removeLocalSource(
   memory: AgentMemoryService,
   timingProbe?: RecordingDeletionTimingProbe,
   repository?: RecordRepository,
+  verifySource?: (source: SourceRecord) => void,
 ): Promise<SourceMemoryDeletionResult> {
   const { removeLocalSourceWithMemory } =
     await import('../memory/removeSourceWithMemory');
-  return removeLocalSourceWithMemory(sourceId, memory, timingProbe, repository);
+  return removeLocalSourceWithMemory(
+    sourceId,
+    memory,
+    timingProbe,
+    repository,
+    verifySource,
+  );
 }
 
 /** Lists saved audio sources and coordinates reversible file staging with the existing dependent-data cascade. */
 export function createRecordingLibraryService(
   dependencies: RecordingLibraryDependencies = {},
-): RecordingLibraryService {
+): RecordingLibraryService & StoppedRecordingDeletion {
   const loadRepository = dependencies.loadRepository ?? loadLocalRepository;
   const openMemory = dependencies.openMemory ?? openDeletionMemory;
   const removeSource = dependencies.removeSource ?? removeLocalSource;
+  const finishStopped =
+    dependencies.finishStopped ??
+    (dependencies.loadRepository ? async () => {} : finishStoppedDeletions);
   const audioDeletion = dependencies.audioDeletion ?? nativeAudioDeletion;
   const ensureStopped =
     dependencies.assertRecordingStopped ?? assertRecordingStopped;
@@ -130,6 +152,7 @@ export function createRecordingLibraryService(
           Date.parse(right.recordedAt) - Date.parse(left.recordedAt),
       );
     await audioDeletion.reconcile(recordings.map(source => source.id));
+    await noteStoppedDeletions(repository, recordings);
     return { repository, recordings };
   }
 
@@ -144,10 +167,17 @@ export function createRecordingLibraryService(
     return result;
   }
 
+  /** The app may be finishing an earlier deletion of the same recording. */
+  const deleteByPerson = (...args: Parameters<typeof deleteQueued>) =>
+    afterStoppedDeletions(args[0], { audioCleanupPending: false }, () =>
+      deleteQueued(...args),
+    );
+
   function deleteQueued(
     sourceId: string,
     timingProbe?: RecordingDeletionTimingProbe,
     onCommitted?: (repository: RecordRepository) => void,
+    verifySource?: () => void,
   ) {
     // Confirmation can arrive during a library read; measure that wait before source I/O starts.
     // Queue acquisition succeeds even when the preceding read failed; recovery exclusion is unchanged.
@@ -159,11 +189,13 @@ export function createRecordingLibraryService(
         timingProbe,
         deletionDependencies,
         onCommitted,
+        verifySource,
       );
     });
   }
 
-  async function listOwnedSummaries() {
+  async function listOwnedSummaries(options?: RecordingListOptions) {
+    if (!options?.afterDeletion) await finishStopped();
     const owner = await loadRepository();
     const snapshot = await readRecordingSummarySnapshot(owner);
     return serializeAudioOperation(async () => {
@@ -177,26 +209,36 @@ export function createRecordingLibraryService(
   }
 
   return {
-    list() {
+    async list() {
+      await finishStopped();
       return serializeAudioOperation(async () => {
         const { recordings } = await loadRecordings();
         return recordings;
       });
     },
     listOwnedSummaries,
-    async listSummaries() {
-      return (await listOwnedSummaries()).summaries;
+    async listSummaries(options) {
+      return (await listOwnedSummaries(options)).summaries;
     },
     deleteRecordingFromDetail(sourceId) {
       // Retained lists can discard the committed row while the audio queue
       // still owns cleanup and the detail screen awaits its recovery result.
-      return deleteQueued(sourceId, undefined, repository => {
+      return deleteByPerson(sourceId, undefined, repository => {
         notifySavedRecordingDetailDeleted(repository, sourceId);
       });
     },
-    deleteRecording: deleteQueued,
+    // Not `deleteByPerson`: the running attempt that it waits for calls this.
+    finishStoppedDeletion: (sourceId, _records, verify) =>
+      deleteQueued(
+        sourceId,
+        undefined,
+        repository => notifySavedRecordingDetailDeleted(repository, sourceId),
+        verify,
+      ),
+    deleteRecording: (sourceId, timingProbe) =>
+      deleteByPerson(sourceId, timingProbe),
     deleteRecordingWithCommit(sourceId, onCommitted, timingProbe) {
-      return deleteQueued(sourceId, timingProbe, () => onCommitted());
+      return deleteByPerson(sourceId, timingProbe, () => onCommitted());
     },
   };
 }

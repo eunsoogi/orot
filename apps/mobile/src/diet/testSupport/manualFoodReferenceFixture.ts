@@ -1,5 +1,6 @@
 import type { searchMealFoods } from '../mealFoodSearch';
 import { openSynchronousSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { reuseStatements } from '../../../test-support/reusedSqliteStatements';
 import { createNutritionReferenceSearch } from '../../nutritionReference/nutritionReferenceSearch';
 import { withManualNutritionSimilarity } from '../../nutritionReference/manualNutritionReferenceSearch';
 import type { NutritionReferenceSqlValue } from '../../nutritionReference/nutritionReferenceQuery';
@@ -55,9 +56,10 @@ export async function manualFoodReferenceFixture(
   additional: ReturnType<typeof food>[] = [],
 ) {
   const db = openSynchronousSqliteTestDatabase(':memory:');
+  const prepare = reuseStatements(db);
   const execute = jest.fn(
     async (sql: string, parameters: NutritionReferenceSqlValue[] = []) => ({
-      rows: db.prepare(sql).all(...parameters),
+      rows: prepare(sql).all(...parameters),
     }),
   );
   writeReferenceDatabase(

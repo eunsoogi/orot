@@ -12,7 +12,9 @@ export function exactReport(report, context) {
     context.runId != null &&
     context.attempt != null &&
     String(report?.runId) === String(context.runId) &&
-    String(report?.attempt) === String(context.attempt)
+    (String(report?.attempt) === String(context.attempt) ||
+      // A job that finished in an earlier attempt keeps its report there.
+      String(report?.attempt) === context.carriedAttempts?.[report?.cohort ?? 'authentication'])
   );
 }
 

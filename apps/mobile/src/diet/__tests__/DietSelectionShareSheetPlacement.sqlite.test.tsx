@@ -2,14 +2,17 @@ import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealPrompts';
 import '../testSupport/mockMealSessionDate';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
-  act,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+  dock,
+  pageActions,
+  settleDirectRail,
+  placement,
+  card,
+  invokeShare,
+  expectSharePulse,
+  expectLandscapeRail,
+} from '../testSupport/dietSelectionSharePlacement';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
   mountRegisteredDietRail,
@@ -54,32 +57,6 @@ const underSheet = (statusBottom: number) => ({
   systemSheetPresented: true,
 });
 
-const dock = () => screen.getByTestId('navigation-page-action-surface');
-const card = () => screen.getByTestId(/^diet-meal-card-meal/);
-
-/** Order, frames and neighbours of the actions as the native dock receives them. */
-function placement() {
-  const { actions, layoutMode, railTopInset, railBottomInset, railRightInset } =
-    dock().props;
-  const buttons = within(dock()).getAllByRole('button');
-  return {
-    order: actions.map((action: { id: string }) => action.id),
-    // VoiceOver follows the mounted order.
-    spoken: buttons.map(button => button.props.testID),
-    layoutMode,
-    railTopInset,
-    railBottomInset,
-    railRightInset,
-    settings: StyleSheet.flatten(
-      screen.getByTestId('navigation-floating-settings').props.style,
-    ),
-    tabs: screen.getByTestId('navigation-right-rail').props.railTopInset,
-    content: StyleSheet.flatten(
-      screen.getByTestId('navigation-content-region').props.style,
-    ),
-  };
-}
-
 async function selectMeal(statusBottom: number) {
   const reading = portrait(statusBottom);
   const owner = await mountRegisteredDietRail('home', reading);
@@ -94,6 +71,7 @@ async function selectMeal(statusBottom: number) {
   );
   await fireEvent.press(screen.getByTestId('diet-export-select'));
   await fireEvent.press(card());
+  await settleDirectRail();
   expect(card()).toBeSelected();
   return { owner, reading };
 }
@@ -110,14 +88,6 @@ function holdShare() {
   return { share, finish: (outcome: Outcome) => finish(outcome) };
 }
 
-const invokeShare = () =>
-  act(async () => {
-    const { onAction, railActionOwner } = dock().props;
-    onAction({
-      nativeEvent: { id: 'page:diet-export-execute', railActionOwner },
-    });
-  });
-
 const everyAction = [
   'page:diet-export-cancel',
   'page:diet-export-execute',
@@ -126,7 +96,7 @@ const everyAction = [
 
 describe.each([
   ['room for every action', 258, everyAction],
-  ['too little room', 330, ['page:diet-export-cancel', 'page:overflow']],
+  ['too little room', 330, everyAction],
 ] as const)('with %s', (_, statusBottom, order) => {
   test.each(['cancelled', 'completed'] as const)(
     'actions stay in place from Share until the sheet is %s',
@@ -137,29 +107,48 @@ describe.each([
         expect(before.order).toEqual(order);
         expect(before.spoken).toHaveLength(order.length);
         expect(before.spoken[0]).toBe('diet-export-cancel');
-        expect(before.railTopInset).toBeGreaterThanOrEqual(statusBottom);
+        expect(before.clip?.y ?? before.railTopInset).toBeGreaterThanOrEqual(
+          statusBottom,
+        );
+        if (statusBottom === 330) {
+          expect(before.pages?.flat()).toEqual([
+            ...everyAction,
+            'tab-overview',
+            'tab-diet',
+            'tab-records',
+          ]);
+          expect(
+            screen.queryByTestId('navigation-page-action-surface'),
+          ).toBeNull();
+          expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
+          expect(
+            screen.queryByTestId('navigation-page-action-overflow'),
+          ).toBeNull();
+        }
 
         const { share, finish } = holdShare();
         await invokeShare();
         await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
         // Every direct selection action is disabled in its own place.
+        await settleDirectRail();
         expect(
-          dock()
-            .props.actions.filter(
-              (action: { id: string }) => action.id !== 'page:overflow',
-            )
-            .every((action: { disabled?: boolean }) => action.disabled),
+          pageActions().every(
+            (action: { disabled?: boolean }) => action.disabled,
+          ),
         ).toBe(true);
         expect(placement()).toEqual(before);
 
         // UIKit reports more than once while the sheet opens, stays and closes.
         for (const height of [220, 172, 172, 220]) {
-          await owner.publish(underSheet(height));
-          expect(placement()).toEqual(before);
+          await expectSharePulse(
+            () => owner.publish(underSheet(height)),
+            before,
+          );
         }
         expect(card()).toBeSelected();
 
         await act(async () => finish({ status, missing: 0 }));
+        await settleDirectRail();
         if (status === 'completed') {
           await waitFor(() =>
             expect(placement().order).toEqual([
@@ -167,18 +156,25 @@ describe.each([
               'page:diet-export-select',
             ]),
           );
-          expect(placement().railTopInset).toBe(before.railTopInset);
+          if (statusBottom === 258)
+            expect(placement().railTopInset).toBe(before.railTopInset);
+          else
+            expect(
+              placement().clip?.y ?? placement().railTopInset,
+            ).toBeGreaterThanOrEqual(statusBottom);
           await owner.publish(reading);
           await fireEvent.press(screen.getByTestId('diet-export-select'));
           await fireEvent.press(card());
+          await settleDirectRail();
         } else {
           await waitFor(() =>
-            expect(dock().props.actions[0]).toMatchObject({ disabled: false }),
+            expect(pageActions()[0]).toMatchObject({ disabled: false }),
           );
           expect(placement()).toEqual(before);
           expect(card()).toBeSelected();
           await owner.publish(reading);
         }
+        await settleDirectRail();
         expect(placement()).toEqual(before);
         await owner.verifyPreserved();
       } finally {
@@ -206,10 +202,11 @@ test('rotation still moves the actions while the sheet is shown', async () => {
         },
       ],
     });
-    expect(dock().props.railAvailableHeight).toBe(466);
-    expect(dock().props.railTopInset).toBe(128);
+    await settleDirectRail();
+    expectLandscapeRail(everyAction);
     expect(placement().order[0]).toBe('page:diet-export-cancel');
     await owner.publish(reading);
+    await settleDirectRail();
     expect(placement()).toEqual(before);
   } finally {
     await owner.close();

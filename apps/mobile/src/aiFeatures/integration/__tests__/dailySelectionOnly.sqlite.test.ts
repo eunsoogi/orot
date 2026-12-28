@@ -1,5 +1,6 @@
 import '../../../../test-support/mocks/memoryDatabase';
 import type { SqlDatabase } from '@orot/storage';
+import { materialConceptWord } from '../materialWords';
 import { createRecordRepository } from '@orot/storage';
 import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import * as composition from '../dailyReportAnalysis';
@@ -48,7 +49,7 @@ const factOf = (facts: readonly DailyFact[], concept: string) => {
   return fact.index;
 };
 const chooseHeartRate = (facts: readonly DailyFact[]) => ({
-  indexes: [factOf(facts, 'heart_rate')],
+  indexes: [factOf(facts, materialConceptWord('heart_rate'))],
 });
 /** The measurement at 01:00 lies inside the workout from 00:30 to 01:30. */
 const sentence = {
@@ -129,7 +130,9 @@ describe.each(reportRoutes)('Daily Summary with %s', route => {
     [
       'the measurement was not chosen',
       [workout],
-      facts => ({ indexes: [factOf(facts, 'workout_duration')] }),
+      facts => ({
+        indexes: [factOf(facts, materialConceptWord('workout_duration'))],
+      }),
     ],
     [
       'another value exists for the same moment',
@@ -171,7 +174,9 @@ describe.each(reportRoutes)('Daily Summary with %s', route => {
     const options: Parameters<typeof runDailySummary>[1] = {
       seed: put(pressure),
       value: facts => ({
-        indexes: [factOf(facts, 'blood_pressure_systolic')],
+        indexes: [
+          factOf(facts, materialConceptWord('blood_pressure_systolic')),
+        ],
         analysis: [
           {
             kind: 'action',

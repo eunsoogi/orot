@@ -7,6 +7,7 @@ import {
   jsonValueChangedPredicate,
   memoryContentChangedPredicate,
 } from './memoryContentChange';
+import { onlyClosingEarlierResults } from './reviewedMemoryDeletion';
 import { markerMatchesArtifactSource } from './typedDeletionMarkers';
 import {
   indexedMarkerPeriodTables,
@@ -156,10 +157,24 @@ export async function setupConversationToolGuards(tx: SqlExecutor) {
   ] as const)
     await replaceHealthPeriodTrigger(
       tx,
-      `CREATE TRIGGER tool_parent_${kind} AFTER INSERT ON ${table} BEGIN
+      `CREATE TRIGGER tool_parent_${kind} AFTER INSERT ON ${table} WHEN NOT ${onlyClosingEarlierResults} BEGIN
       DELETE FROM conversation_tool_events WHERE (session_id, run_id, call_id) IN (
         SELECT session_id, run_id, call_id FROM conversation_tool_dependencies
         WHERE record_kind = '${kind}' AND record_id = NEW.id
+      ); END`,
+    );
+  // The deletion of some questions leaves no mark on the answer. The app makes
+  // the table of the answers before these guards.
+  const answers = await tx.execute(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_artifacts'",
+  );
+  if (answers.rows.length)
+    await replaceHealthPeriodTrigger(
+      tx,
+      `CREATE TRIGGER tool_answer_changed AFTER UPDATE ON conversation_artifacts WHEN OLD.result_json IS NOT NEW.result_json BEGIN
+      DELETE FROM conversation_tool_events WHERE (session_id, run_id, call_id) IN (
+        SELECT session_id, run_id, call_id FROM conversation_tool_dependencies
+        WHERE record_kind = 'generated_conversation' AND record_id = OLD.id
       ); END`,
     );
   await tx.execute(

@@ -1,4 +1,5 @@
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
+import { ensureAgentMemorySchema } from '../agentMemorySchema';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { setupUserStatementMemoryGuards } from '../userStatementMemoryGuards';
@@ -26,6 +27,7 @@ async function scenario(
       await conversations.currentGeneration(),
     );
     await setupUserStatementMemoryGuards(f.database);
+    await ensureAgentMemorySchema(f.database);
     const insert = async (id: string, complete = true) => {
       const saved = {
         ...f.saved,
@@ -156,8 +158,8 @@ async function scenario(
       )
     ).rows;
     // A missing record or reviewed memory keeps the result and the summaries
-    // built on it. The uncommitted turn goes, and with it the memory of what it
-    // said.
+    // built on it. The uncommitted turn goes. The memory of what the person said
+    // in it stays for the person.
     expect(rows.map(row => row.id)).toEqual([
       'child',
       'legacy',
@@ -166,7 +168,7 @@ async function scenario(
       'orphan',
       'unrelated',
     ]);
-    expect(memory.some(row => row.id === memoryId)).toBe(fail);
+    expect(memory.some(row => row.id === memoryId)).toBe(true);
     expect(turns.some(row => row.id === 'turn')).toBe(fail);
     const sources = (
       await f.database.execute(

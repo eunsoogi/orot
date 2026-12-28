@@ -41,7 +41,6 @@ test('the retired summary route sends ordinary conversation turns', async () => 
       <AiFeatureFlowScreen
         route="health-summary"
         navigationRouteKey="summary-entry"
-        onRouteStateChange={jest.fn()}
         onBack={jest.fn()}
         onOpenDiseaseHypotheses={jest.fn()}
         onOpenExternalEvidence={jest.fn()}
@@ -109,7 +108,6 @@ test.each([
         <AiFeatureFlowScreen
           route="health-summary"
           navigationRouteKey="summary-retry"
-          onRouteStateChange={jest.fn()}
           onBack={jest.fn()}
           onOpenDiseaseHypotheses={jest.fn()}
           onOpenExternalEvidence={jest.fn()}

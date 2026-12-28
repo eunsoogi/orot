@@ -11,7 +11,7 @@ export const apiKeyProvidersKo = {
     '키 형식이 올바르지 않아요. 키를 다시 확인해 주세요.',
   'apiKeyProvider.error.permission': '이 키에는 모델을 사용할 권한이 없어요.',
   'apiKeyProvider.error.workspace-required':
-    '조직 범위 키에는 워크스페이스 지정이 필요해요. 관리 콘솔에서 사용할 워크스페이스 범위로 키를 발급한 뒤 다시 연결해 주세요. 입력한 키는 저장하지 않았어요.',
+    '조직 키의 기본 워크스페이스를 확인하지 못했어요. 입력한 키는 저장하지 않았어요.',
   'apiKeyProvider.error.quota':
     '사용 한도나 결제 상태 때문에 요청이 거절됐어요.',
   'apiKeyProvider.error.rate-limited':
@@ -50,7 +50,14 @@ export const apiKeyProvidersKo = {
   'apiKeyCard.linkFailed': '페이지를 열지 못했어요. 다시 눌러 주세요.',
   'apiKeyCard.recipient':
     '모델을 고르면 그 기능에 필요한 내용이 {recipient}로 전송돼요. 보내기 전에 동의를 받아요.',
+  // Issuance guides describe the existing one-key connection, not a reporting grant.
+  'apiKeyCard.openAIKeyIssuance':
+    '키 발급 페이지에서 사용할 프로젝트의 일반 API 키를 발급해 주세요. Admin API 키는 AI에 사용할 수 없어요. 일반 키로 조직 전체 사용량과 크레딧을 조회할 수 없어 공식 사용량 페이지에서 확인해 주세요.',
+  'apiKeyCard.billingProjectKeyGuide':
+    '키 발급 페이지에서 사용할 결제 프로젝트에 연결된 모델 호출용 API 키를 발급해 주세요. 이 키만으로 앱에서 프로젝트 전체 사용량과 크레딧을 조회할 수 없어요. 사용량은 Google AI Studio에서 확인해 주세요.',
   'apiKeyCard.unsupported': '{features}에는 아직 쓸 수 없어요.',
+  'apiKeyCard.organizationKeyGuide':
+    '사용량도 보려면 키 발급 페이지에서 기존 권한으로 Personal key를 만들고 범위를 Organization으로 선택해 주세요. 기본 워크스페이스의 연결을 확인하고 이 키 하나만 사용해요. 사용량 읽기 권한이 있는 계정에서만 집계가 표시돼요. 일반 워크스페이스 키도 모델에 사용할 수 있어요.',
   'apiKeyCard.paidRegion':
     '유럽경제지역, 스위스, 영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
   // Keep both free-tier keys side by side: the confirmation copy holds every fact of

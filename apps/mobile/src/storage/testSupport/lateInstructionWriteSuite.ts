@@ -1,5 +1,6 @@
 import { answerFromMemory } from './answerFromMemory';
 import type { State } from './deletedMemoryText';
+import { timeLimit } from './deletionPositions';
 import { textLeftByDeletionAt } from './lateMemoryWrites';
 
 /** The last check of the evidence and the write of a bound instruction are
@@ -22,7 +23,7 @@ export const describeDeletionDuring = (
           expect(swept).toMatchObject({ outcome, left: [], written: [] });
           expect(swept.deletions).toBeGreaterThan(50);
         },
-        240_000,
+        timeLimit(240_000),
       );
     },
   );

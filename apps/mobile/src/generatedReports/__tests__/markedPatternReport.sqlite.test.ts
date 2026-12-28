@@ -161,7 +161,7 @@ test('deleting the conversation or all data still removes a marked comparison', 
   }
 });
 
-test('the one app write that marks a stored answer leaves comparisons readable', async () => {
+test('deleting a prepared question marks no stored answer and leaves comparisons readable', async () => {
   const f = await setup();
   try {
     const visitQuestions = {
@@ -192,7 +192,7 @@ test('the one app write that marks a stored answer leaves comparisons readable',
     await f.db.transaction(async tx => {
       await deletePreparedVisitQuestions(tx, 'visit', ['question']);
     });
-    expect((await storedAnswers(f.db)).marks).toEqual([{ id: 'visit-answer' }]);
+    expect((await storedAnswers(f.db)).marks).toEqual([]);
     expect(await find(f.db, 'pattern')).toMatchObject({ unavailable: false });
     expect(await attachable(f.db)).toEqual(['pattern']);
   } finally {

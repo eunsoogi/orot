@@ -6,7 +6,6 @@ import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentia
 import {
   checkpointCount,
   signal,
-  withPromptSessionConnections,
 } from '../../../storage/testSupport/promptCheckpointSessions';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { localData } from '../testSupport/featureServiceFixtures';
@@ -18,6 +17,8 @@ import {
   reply,
   summaryText,
   postText,
+  smallWindow,
+  withLongTurns,
 } from '../testSupport/remoteConversationHttp';
 
 const vendor = apiKeyProviders[1]!;
@@ -28,8 +29,8 @@ const answer = reply(vendor);
 test('a legacy visible subset and a new process use the same complete eligible session and checkpoint', async () => {
   const report = jest.spyOn(diagnostics, 'providerDiagnostic');
   try {
-    await connectTextVendor(vendor, 640);
-    await withPromptSessionConnections(
+    await connectTextVendor(vendor, smallWindow);
+    await withLongTurns(
       async (first, target, database) => {
         const { storage } = target;
         const data = localData([]).data;
@@ -91,8 +92,8 @@ test('a legacy visible subset and a new process use the same complete eligible s
 });
 
 test('a retained identity with a different question cannot re-enter through a summary or the verbatim tail', async () => {
-  await connectTextVendor(vendor, 640);
-  await withPromptSessionConnections(async (_, target, db) => {
+  await connectTextVendor(vendor, smallWindow);
+  await withLongTurns(async (_, target, db) => {
     for (const id of ['turn-1', 'turn-20']) {
       const http = syntheticConversation(target, [summarize, answer]);
       const result = await http.send({
@@ -106,8 +107,8 @@ test('a retained identity with a different question cannot re-enter through a su
 });
 
 test('switching to a larger model discards the old summary, as do provider and key changes', async () => {
-  await withPromptSessionConnections(async (_, target, db) => {
-    await connectTextVendor(vendor, 640);
+  await withLongTurns(async (_, target, db) => {
+    await connectTextVendor(vendor, smallWindow);
     const initial = syntheticConversation(target, [summarize, answer]);
     await initial.send();
     expect(initial.requests).toHaveLength(2);
@@ -121,7 +122,7 @@ test('switching to a larger model discards the old summary, as do provider and k
     expect(larger.requests).toHaveLength(1);
     expect(postText(larger.requests[0]!).priorDialogue).toHaveLength(20);
     expect(await checkpointCount(db)).toBe(0);
-    await chooseApiModel(vendor, 640);
+    await chooseApiModel(vendor, smallWindow);
     const again = syntheticConversation(target, [
       reply(vendor, 'New summary'),
       answer,
@@ -140,7 +141,7 @@ test('switching to a larger model discards the old summary, as do provider and k
     expect(newKey.requests).toHaveLength(1);
     expect(postText(newKey.requests[0]!).priorDialogue).toHaveLength(20);
     expect(await checkpointCount(db)).toBe(0);
-    await chooseApiModel(vendor, 640);
+    await chooseApiModel(vendor, smallWindow);
     await syntheticConversation(target, [summarize, answer]).send();
     const other = apiKeyProviders[0]!;
     await connectTextVendor(other, 32768);
@@ -154,8 +155,8 @@ test('switching to a larger model discards the old summary, as do provider and k
 test.each(['denied', 'offline', 'empty', 'declined by provider'])(
   'summary %s keeps the tail and adds only the existing notice',
   async mode => {
-    await connectTextVendor(vendor, 640);
-    await withPromptSessionConnections(async (_, target, db) => {
+    await connectTextVendor(vendor, smallWindow);
+    await withLongTurns(async (_, target, db) => {
       const failed =
         mode === 'offline'
           ? ('offline' as const)
@@ -184,15 +185,19 @@ test.each(['denied', 'offline', 'empty', 'declined by provider'])(
         payload.priorDialogue
           .slice(-4)
           .map((turn: { answer: string }) => turn.answer),
-      ).toEqual([17, 18, 19, 20].map(n => 'Synthetic answer turn-' + n));
+      ).toEqual(
+        [17, 18, 19, 20].map(n =>
+          expect.stringMatching(`^Synthetic answer turn-${n} word`),
+        ),
+      );
       expect(await checkpointCount(db)).toBe(0);
     });
   },
 );
 
 test('a length refusal of the answer keeps the existing error and is not retried', async () => {
-  await connectTextVendor(vendor, 640);
-  await withPromptSessionConnections(async (_, target) => {
+  await connectTextVendor(vendor, smallWindow);
+  await withLongTurns(async (_, target) => {
     const http = syntheticConversation(target, [
       summarize,
       {
@@ -212,8 +217,8 @@ test('a length refusal of the answer keeps the existing error and is not retried
 test.each(['delete', 'stop'])(
   'a %s during authorization prevents dispatch of the prepared prefix',
   async mode => {
-    await connectTextVendor(vendor, 640);
-    await withPromptSessionConnections(async (_, target, db) => {
+    await connectTextVendor(vendor, smallWindow);
+    await withLongTurns(async (_, target, db) => {
       const controller = new AbortController();
       const http = syntheticConversation(target, [answer], {
         authorize: async request => {

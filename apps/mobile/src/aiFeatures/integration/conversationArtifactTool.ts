@@ -74,6 +74,7 @@ export function createConversationArtifactTool(
         cursor: continuation?.cursor,
         limit: request.resultLimit,
         signal: request.signal,
+        ...(options.referenceOnly ? {} : { forModel: true }),
       });
       const items: EvidenceItem[] = [];
       const parents: { id: string; revision: string }[] = [];

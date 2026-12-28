@@ -1,3 +1,4 @@
+import { readableHealthMaterial } from './readableHealthMaterial';
 import type { LocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
 import type { ProviderObservationSummary } from './providerObservationProjection';
@@ -100,7 +101,7 @@ function compactSensorSummary(summary: ProviderObservationSummary): string {
     statistics &&
     statistics.minimum === statistics.maximum &&
     statistics.minimum === statistics.mean;
-  return JSON.stringify({
+  const facts = {
     kind: summary.kind,
     concept,
     unit,
@@ -117,5 +118,6 @@ function compactSensorSummary(summary: ProviderObservationSummary): string {
         : {}),
     ...(sleep ? { sleep } : {}),
     ...(limitations.length ? { limitations } : {}),
-  });
+  };
+  return JSON.stringify(readableHealthMaterial(facts));
 }

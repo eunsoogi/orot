@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import type { SqlDatabase } from '@orot/storage';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { createColdConversationServices } from '../coldConversationServices';

@@ -4,11 +4,13 @@ import {
   conversationResumeEvidence,
   conversationResumeJournal,
   conversationResumeClaimValidation,
+  resumeCheckResult,
 } from './conversationWorkflowResumeStages';
 import { continueClaimedConversationWorkflow } from './continueClaimedConversationWorkflow';
 import { coldConversationActionCapture } from '../storage/coldConversationActionCapture';
 import { interruptColdConversationAttempt } from '../storage/interruptColdConversationAttempt';
 import {
+  isMultiAgentWorkflowRunnable,
   preparePendingActionRecovery,
   type EvidenceBatch,
   type MultiAgentCheckpointState,
@@ -28,6 +30,8 @@ import { journalVerifiedConversationDecisions } from './journalVerifiedConversat
  * atomic domain receipt are mandatory; the interrupted mutation adapter is replaced
  * by a one-use read-only result before invoking the original LangGraph thread. */
 export async function runCommittedActionConversationWorkflow<T>(input: {
+  /** Ends with `ready` where a tap would claim the saved point. */
+  checkOnly?: true;
   database: SqlDatabase;
   descriptor: ConversationColdResumeDescriptor;
   actionRecovery: {
@@ -73,6 +77,9 @@ export async function runCommittedActionConversationWorkflow<T>(input: {
     state,
     validateSelection: () => input.validateSelection(signal),
   });
+  if (!isMultiAgentWorkflowRunnable(options))
+    throw new Error('Cold workflow cannot run under the current runtime.');
+  if (input.checkOnly) return resumeCheckResult(validate);
   const claim = await store.claim(
     input.actionRecovery.descriptor,
     input.actionRecovery.process,

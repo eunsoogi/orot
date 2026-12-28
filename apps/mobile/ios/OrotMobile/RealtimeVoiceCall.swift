@@ -37,6 +37,12 @@ final class RealtimeVoiceCall {
     var liveSocketEpoch: UUID?
     var liveStartID: String?
     var liveUnmuteID: String?
+    struct AppReleaseReceipt {
+        let command: String
+        var checkingPermission = false
+    }
+
+    var deferredAppRelease: AppReleaseReceipt?
     var liveExpiresAt: Date?
     var liveSessionID: String?
     var liveExpiryTimer: Timer?
@@ -74,17 +80,18 @@ final class RealtimeVoiceCall {
             guard let self, foreground() else { return }
             showCaptionsFromAway()
             let action = pending; pending = nil; action?()
+            resumeDeferredAppRelease()
         })
         for name in [UIApplication.didEnterBackgroundNotification, UIApplication.protectedDataWillBecomeUnavailableNotification, AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 guard let self else { return }
                 if name == UIApplication.didEnterBackgroundNotification {
-                    let stage = VoiceSystemCallLifecycle.backgroundStage(systemCallActive: systemCallActive,
-                                                                         managed: managedResponsesTransport && !canContinueAcknowledgedManagedCall(), audioStarting: audioStarting)
+                    let stage = backgroundContinuationStage()
                     if id != nil {
                         VoiceSystemCallLifecycle.report(stage)
                     }
                     if stage == .backgroundContinued {
+                        retireDeferredAppReleaseOnBackground()
                         return
                     }
                 } else if name == AVAudioSession.routeChangeNotification {
@@ -127,14 +134,14 @@ final class RealtimeVoiceCall {
                     systemCallPending = false; systemCallActive = true
                     emit("VoiceRealtimeSystemCall", ["callId": current, "active": true])
                     beginAudio()
-                }, ended: { [weak self] in
-                    guard let self, id == current, lifecycleEpoch == lifecycle else { return }
-                    fail()
+                }, ended: { [weak self] ending in
+                    guard let self, id == current, lifecycleEpoch == lifecycle, systemCallOwner == systemOwner else { return }
+                    fail(systemEnd: ending)
                 }, muted: { [weak self] in
                     guard let self, id == current, lifecycleEpoch == lifecycle else { return }
                     // Only a call whose audio had started is resumable from JS.
                     guard ready, liveIsCurrent() else { fail(); return }
-                    muteFromSystemScreen(current)
+                    returnToMute(current)
                 })
                 systemCall.onRelease(owner: systemOwner) { [weak self] in
                     guard let self, id == current, lifecycleEpoch == lifecycle else { return false }

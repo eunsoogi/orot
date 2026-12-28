@@ -1,5 +1,6 @@
 import { attachReadableRecordList } from './readableRecordList';
 import { resumeLocalDataClear } from '../localDataClear/resumeLocalDataClear';
+import { finishStoppedDeletions } from '../memory/finishStoppedDeletions';
 import { beginColdOverviewSpan } from '../appEntry/coldOverviewTrace';
 import { bindAppointmentRepositoryOwner } from './appointmentRepositoryOwner';
 import { startStartupMigrationObservation } from './startupMigrationProgress';
@@ -129,6 +130,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
         openTrace?.('settled');
         currentRepository = records;
         noteStorageOpenOutcome(undefined);
+        finishStoppedDeletions(records); // Never awaited: the start goes on.
         return records;
       })
       .catch(async error => {

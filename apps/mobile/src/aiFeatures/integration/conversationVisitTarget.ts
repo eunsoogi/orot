@@ -7,6 +7,7 @@ import type { AiFeatureLocalData } from './localData';
 import { openAnswerRecords } from './openAnswerSource';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { fingerprint } from './evidenceUtils';
+import { addReadableMaterial } from './materialValues';
 import type { ConversationEntryContext } from './conversationIntent';
 import { withProviderStage } from '../../providers/diagnostics';
 import type { EvidenceItem } from '@orot/agent-runtime';
@@ -121,7 +122,7 @@ export async function prepareConversationVisitTarget(input: {
   if (confirmsSelection && !(await confirmsSelection(appointment, signal)))
     return null;
   if (signal.aborted) return null;
-  return registry.add({
+  return addReadableMaterial(registry, {
     reference: {
       sourceKind: 'personal_record',
       sourceId: appointmentId,

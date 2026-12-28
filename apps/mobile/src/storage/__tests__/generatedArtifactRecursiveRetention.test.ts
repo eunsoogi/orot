@@ -119,7 +119,8 @@ test.each([
       expect(await summaries.read('fourth-summary')).toBeNull();
       expect(await conversations.read('second-turn')).toBeNull();
       expect(await conversations.read('third-turn')).toBeNull();
-      expect(await records.get('visit_question', questionId)).toBeNull();
+      // The question stays for the person, whatever happens to its parents.
+      expect(await records.get('visit_question', questionId)).toEqual(question);
     });
   },
 );

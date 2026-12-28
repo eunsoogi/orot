@@ -87,7 +87,9 @@ async function expectSaved(scene: Scene) {
   ]);
 }
 
-describe.each(visitSaveSurfaces)('%s', surface => {
+// At a Glance runs once for each model below, 'account' included.
+const otherSurfaces = visitSaveSurfaces.filter(name => name !== 'At a Glance');
+describe.each(otherSurfaces)('%s', surface => {
   test.each(causes)('saves a question when %s', (_cause, scene) =>
     expectSaved({ surface, ...scene }),
   );

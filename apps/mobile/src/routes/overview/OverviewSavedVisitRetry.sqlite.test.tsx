@@ -3,21 +3,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
 import { createAppointmentRepository } from '@orot/storage';
 import { installSavedVisitReturnFixture } from './testSupport/savedVisitReturnFixture';
-import {
-  AppointmentReminderProvider,
-  createAppointmentReminderRuntime,
-} from '../../appointmentReminders/AppointmentReminderContext';
-import {
-  OverviewOwnedArtifacts,
-  OverviewVisitArtifactBoundary,
-} from './OverviewOwnedArtifacts';
+import { savedVisitOverviewScene } from './testSupport/savedVisitOverviewScene';
+import { createAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
+import { OverviewVisitArtifactBoundary } from './OverviewOwnedArtifacts';
 import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
-import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { consent } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { t } from '../../i18n';
 
 // Synthetic data on real SQLite. The first read fails in storage.
@@ -53,27 +46,18 @@ test.each(['recovers', 'fails again'] as const)(
         registry: new LocalEvidenceReferenceRegistry(),
       }),
     );
-    const services = createAiFeatureServices(consent, {});
-    const ownership = { isCurrent: () => true, subscribe: () => () => {} };
-    const tree = (
-      <AppointmentReminderProvider runtime={runtime}>
-        <OverviewOwnedArtifacts
-          isCurrent={() => true}
-          retainedPresentation={() => true}
-          ownership={ownership}
-          services={services}
-          onOpenSource={jest.fn()}
-          prepare={undefined}
-        >
-          <Text>Overview</Text>
-          <OverviewVisitArtifactBoundary
-            appointment={{ ...f.prepared.appointment }}
-            appointmentState="ready"
-            loadSaved={reads}
-            render={visit => <>{visit}</>}
-          />
-        </OverviewOwnedArtifacts>
-      </AppointmentReminderProvider>
+    const tree = savedVisitOverviewScene(
+      runtime,
+      undefined,
+      <>
+        <Text>Overview</Text>
+        <OverviewVisitArtifactBoundary
+          appointment={{ ...f.prepared.appointment }}
+          appointmentState="ready"
+          loadSaved={reads}
+          render={visit => <>{visit}</>}
+        />
+      </>,
     );
     let view: Awaited<ReturnType<typeof render>> | undefined;
     try {

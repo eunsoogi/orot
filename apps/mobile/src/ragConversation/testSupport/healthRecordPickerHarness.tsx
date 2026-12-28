@@ -133,7 +133,7 @@ export async function healthRecordPicker(
   const ui = (revision: number) => (
     <PatternComposer store={store} modelRevision={revision} onSend={send} />
   );
-  const view = await render(ui(1));
+  let view = await render(ui(1));
   return {
     ...fixture,
     data,
@@ -143,6 +143,10 @@ export async function healthRecordPicker(
     model,
     boundary,
     changeModel: (revision: number) => view.rerender(ui(revision)),
+    closeScreen: () => view.unmount(),
+    async openScreen() {
+      view = await render(ui(1));
+    },
     phase: (phase: AppStateStatus) =>
       act(async () => {
         AppState.currentState = phase;

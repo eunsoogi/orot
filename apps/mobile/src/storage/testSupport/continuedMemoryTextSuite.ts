@@ -1,5 +1,6 @@
 import { answerFromMemory } from './answerFromMemory';
 import { states, type State } from './deletedMemoryText';
+import { timeLimit } from './deletionPositions';
 import { textLeftByDeletionAt } from './lateMemoryWrites';
 import { kept } from './savedMemoryFile';
 
@@ -28,7 +29,7 @@ export function describeContinuedFromAnotherMemory(withSnapshot: boolean) {
           });
           expect(swept.deletions).toBeGreaterThan(50);
         },
-        240_000,
+        timeLimit(240_000),
       );
     },
   );
@@ -59,7 +60,7 @@ export function describeContinuedFromDeletedMemory(withSnapshot: boolean) {
           expect(swept.outcomes).not.toContain('paused');
           expect(swept.deletions).toBeGreaterThan(50);
         },
-        240_000,
+        timeLimit(240_000),
       );
     },
   );

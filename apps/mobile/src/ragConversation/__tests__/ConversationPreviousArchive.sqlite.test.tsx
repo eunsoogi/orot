@@ -193,7 +193,7 @@ test.each([
           first,
           final,
           oldQuestion,
-          hasOpening: true,
+          sent: true,
         });
       }
       if (action === 'guarded delete') {

@@ -1,4 +1,3 @@
-import type { RecordRepository } from '@orot/storage';
 import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type {
   LocalHealthEvidenceRecord,
@@ -65,13 +64,19 @@ export async function openSavedRecordSource(
 /** The same rule for a saved visit question, which stores a span ID. */
 export async function openSavedSpanSource(
   input: {
-    readonly records: RecordRepository;
     readonly spanId: string;
-    readonly sourceReader: Pick<LocalHealthEvidenceRepository, 'querySource'>;
+    readonly sourceReader: Pick<
+      LocalHealthEvidenceRepository,
+      'querySource' | 'readRecord'
+    >;
   },
   signal: AbortSignal,
 ): Promise<EvidenceSourceReadResult> {
-  const span = await input.records.evidenceSpans.get(input.spanId);
+  const span = await input.sourceReader.readRecord(
+    'evidence_span',
+    input.spanId,
+    signal,
+  );
   if (!span) return { status: 'missing' };
   const result = await input.sourceReader.querySource(span.sourceRecordId, {
     signal,

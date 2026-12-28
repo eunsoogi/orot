@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { act } from '@testing-library/react-native';
-import { inlineReviewToggle } from '../../../nextVisitQuestions/inlineVisitReview';
+import {
+  inlineReviewToggle,
+  inlineReviewUpdate,
+} from '../../../nextVisitQuestions/inlineVisitReview';
 import { Alert, StyleSheet } from 'react-native';
 import {
   fireEvent,
@@ -132,7 +135,13 @@ test('restored candidate snapshots retain their own notice without a saved list'
 });
 
 test('a real save failure remains a separate error while historical information stays visible', async () => {
-  const { store, save } = await show(true);
+  const { store, save, sessionId, message } = await show(true);
+  await act(async () => {
+    const review = inlineReviewUpdate(message.visitQuestions!.review, 'saved', {
+      questionText: '고친 합성 질문일까요?',
+    });
+    store.updateVisitQuestionReview(sessionId, message.id, review);
+  });
   await fireEvent.press(screen.getByTestId('inline-visit-save'));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   const failure = await screen.findByText(

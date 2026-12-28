@@ -1,7 +1,7 @@
 import { verifiedConversationA2UI } from './conversationA2UISelection';
 import { ConversationTimelineMark } from './ConversationTimelineMark';
 import { EarlierInterruptedRequest } from './EarlierInterruptedRequest';
-import { startsLiveTurns } from './joinedHistoryTranscript';
+import { choiceBoundary } from './conversationChoiceBoundary';
 import { conversationFocusTurnId } from './conversationReadingAnchor';
 import { ConversationChoiceBoundary } from './ConversationQuickChoices';
 import { ConversationVoiceEndMarker } from './ConversationVoiceEndMarker';
@@ -92,10 +92,7 @@ export function ConversationTranscriptMessages({
     entryChoices == null ? null : (
       <ConversationChoiceBoundary.Provider
         key="conversation-entry-choices"
-        value={Boolean(
-          (availableMessages ?? messages)[0]?.restoredHistory ||
-          voiceEndCards?.some(card => card.liveAfterMessageId === undefined),
-        )}
+        value={choiceBoundary({ messages, availableMessages, voiceEndCards })}
       >
         {entryChoices}
       </ConversationChoiceBoundary.Provider>
@@ -104,8 +101,6 @@ export function ConversationTranscriptMessages({
   messages.forEach((message, position) => {
     rows.push(...(markerRows(message.id, 'restored') ?? []));
     if (choices && position === firstLive) rows.push(choices);
-    // The choices bring their own divider to this very place.
-    if (choices && startsLiveTurns(message)) return;
     rows.push(...(markerRows(message.id, 'current') ?? []));
     const ownInstructions =
       message === target ? instructions : message.steeringInstructions;

@@ -9,7 +9,11 @@ import type {
   TranscriptEvidenceSegment,
   VisitQuestion,
 } from '@orot/domain';
-import type { RecordRepository, StaleTranscriptArtifact } from '@orot/storage';
+import type {
+  RecordKind,
+  RecordRepository,
+  StaleTranscriptArtifact,
+} from '@orot/storage';
 import type { LocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 
 const recordedAt = '2026-10-01T09:00:00.000Z';
@@ -164,6 +168,12 @@ export function repositories(input: {
     },
   } as unknown as RecordRepository;
   const sourceReader = {
+    readRecord: async (kind: RecordKind, id: string) =>
+      kind === 'evidence_span'
+        ? records.evidenceSpans.get(id)
+        : kind === 'source_record'
+          ? records.sourceRecords.get(id)
+          : records.get(kind, id),
     querySource: jest.fn(async (sourceRecordId: string) => {
       const source = sources.get(sourceRecordId);
       return source

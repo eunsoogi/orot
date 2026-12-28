@@ -1,4 +1,5 @@
 import { getRagConversationFailureCopy } from './copy';
+import type { DisplayMessage } from './conversationDisplayMessage';
 import type {
   ConversationSession,
   ConversationSessionOptions,
@@ -6,7 +7,8 @@ import type {
 } from './conversationSessionTypes';
 import type { StoredConversationLease } from './joinedHistoryDisplay';
 
-/** An interrupted request of an earlier conversation, with its display ids. */
+/** An interrupted request at its saved row, with the ids it is drawn with. It
+ * began before this start of the app, in the current or an earlier conversation. */
 export type EarlierRequest = {
   readonly requestId: string;
   readonly conversation: StoredConversationLease;
@@ -14,8 +16,11 @@ export type EarlierRequest = {
   readonly createdAt: string;
   readonly questionId: number;
   readonly answerId: number;
+  /** The reviewed first reply that was already shown. */
+  readonly initialResponse?: DisplayMessage['initialResponse'];
 };
 
+const placed = { restoredHistory: true, continuedInPlace: true } as const;
 const requestBubble = (
   session: ConversationSession | undefined,
   requestId: string,
@@ -25,9 +30,9 @@ const requestBubble = (
       message.role === 'assistant' && message.toolMessageId === requestId,
   );
 
-/** The one action on an earlier conversation: finish a request that began
- * there. It runs in that conversation, never in the shown one, so its answer
- * is stored with its question and new messages keep going to the current one. */
+/** The one action on a saved row: finish the request that began there. It runs
+ * in the conversation of the row, so its answer is stored with its question.
+ * New messages keep going to the current conversation, after its last turn. */
 export function createEarlierContinuation(input: {
   options: Pick<ConversationSessionOptions, 'coldResume' | 'retention'>;
   snapshot: () => ConversationSnapshot;
@@ -96,22 +101,25 @@ export function createEarlierContinuation(input: {
                   : message,
               )
             : [
-                ...session.messages,
                 {
+                  ...placed,
                   id: request.questionId,
                   role: 'user',
                   content: request.question,
-                  restoredHistory: true,
                 },
                 {
+                  ...placed,
                   id: request.answerId,
                   role: 'assistant',
                   content: '',
-                  restoredHistory: true,
+                  ...(request.initialResponse
+                    ? { initialResponse: request.initialResponse }
+                    : {}),
                   toolMessageId: requestId,
                   incomplete: true,
                   coldResume,
                 },
+                ...session.messages,
               ],
         });
         await input.resume(id, requestId);

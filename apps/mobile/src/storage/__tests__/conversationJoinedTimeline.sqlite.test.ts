@@ -29,18 +29,23 @@ test('paging back reaches every stored row of every conversation once, in time o
         pages.slice(0, -1).every(page => page.items.length === limit),
       ).toBe(true);
     }
-    // Only rows of the current session are not marked as earlier, and a start
-    // is marked exactly where the next older row is in another conversation.
+    // Only rows of the current conversation are not marked as earlier, and a
+    // start is marked where the next older row is in another conversation, or
+    // where the first recorded session of an adopted conversation begins.
     const items = (await joinedPages(storage)).flatMap(page => page.items);
     expect(items.map(item => item.earlier)).toEqual(
       items.map(item => item.sessionId !== epochs[2]),
     );
     expect(items.map(item => item.begins)).toEqual(
-      items.map((item, index) =>
-        items[index + 1]?.sessionId === item.sessionId
-          ? undefined
-          : 'conversation',
-      ),
+      items.map((item, index) => {
+        const older = items[index + 1];
+        const recorded = (row: typeof item) => !row.id.startsWith('old-');
+        if (older?.sessionId === item.sessionId)
+          return recorded(item) && !recorded(older) ? 'session' : undefined;
+        return older && recorded(item) && item.sessionId !== 'old-2'
+          ? 'session'
+          : 'conversation';
+      }),
     );
   });
 });
@@ -62,6 +67,7 @@ test('reading, a new setup and a model change keep every stored conversation as 
       'conversation_artifact_sessions',
       'conversation_display_predecessor',
       'conversation_session_list_pending',
+      'conversation_session_starts',
     ]);
     await joinedPages(storage);
     expect(await conversationTableHashes(database)).toEqual(after);

@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';

@@ -1,23 +1,23 @@
 import { open } from '@op-engineering/op-sqlite';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ToolCall } from '@orot/model-runtime';
-import { createAppointmentRepository } from '@orot/storage';
+import { createAppointmentRepository, type SqlDatabase } from '@orot/storage';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
-import { entryIntentSender } from '../../../ragConversation/entryIntentSender';
 import { runRagConversationTurn } from '../../../ragConversation/service';
-import { readonlyOpen } from '../../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
+import { countedReadonlyOpen } from '../../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
 import * as secureDatabase from '../../../storage/secureDatabase';
 import { createSecureOverviewReader } from '../../../storage/secureOverviewReader';
 import { openConversationToolLoadStore } from '../../../storage/testSupport/conversationToolLoadFixture';
 import { createProtectedNextAppointmentSource } from '../conversationNextAppointment';
+import type { ConversationSessionOptionInput } from '../conversationSessionOptionInput';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createCurrentProtectedOverviewSources } from '../stockProtectedOverviewSources';
 import {
   changeSource,
   putMeasuredWorkout,
   seedViewRecords,
-  viewClock,
+  startViewClock,
   viewFixtures,
 } from './viewAnswerRecords';
 import { forModel, viewReply } from './viewAnswerReplies';
@@ -30,6 +30,8 @@ import type { FileTurnModel } from './selectedFileTurnModels';
 /** When a record of the answer changes. Each point follows a passed check. */
 export type ChangePoint =
   'read' | 'model answers' | 'next request' | 'save' | 'write';
+/** What stands between the app and its database can cut one of them off. */
+const direct = <Store extends SqlDatabase>(opened: Store) => opened;
 type Step = { readonly tool: string; readonly view: string };
 
 /** The app's own Conversation session, service, deletion check, protected
@@ -38,32 +40,25 @@ type Step = { readonly tool: string; readonly view: string };
 export async function viewConversation(
   kind: FileTurnModel,
   /** Whether the person already has a result of each kind that AI wrote. */
-  { earlierResults = false } = {},
+  {
+    earlierResults = false,
+    connect = direct,
+    session,
+  }: {
+    earlierResults?: boolean;
+    connect?: typeof direct;
+    /** What the app adds to its session options. */
+    session?: () => Partial<ConversationSessionOptionInput>;
+  } = {},
 ) {
-  jest.useFakeTimers({
-    now: viewClock,
-    doNotFake: [
-      'nextTick',
-      'queueMicrotask',
-      'setImmediate',
-      'clearImmediate',
-      'setTimeout',
-      'clearTimeout',
-      'setInterval',
-      'clearInterval',
-      'performance',
-    ],
-  });
+  startViewClock();
   const device = viewAnswerDevice();
-  const { f, database, records } = await openConversationToolLoadStore();
+  const store = await openConversationToolLoadStore();
+  const { f, records } = store;
+  const database = connect(store.database);
   const appointments = createAppointmentRepository(records, database);
-  jest.mocked(open).mockImplementation(() => {
-    const connection = readonlyOpen(f.filename, () => {});
-    return {
-      ...connection,
-      closeOwnedPhysical: async () => connection.close(),
-    } as never;
-  });
+  const { count: glance, open: openGlance } = countedReadonlyOpen(f.filename);
+  jest.mocked(open).mockImplementation(() => openGlance() as never);
   const isCurrent = (value: unknown) => value === database;
   jest.mocked(secureDatabase.openLocalStorage).mockResolvedValue(records);
   jest
@@ -161,6 +156,7 @@ export async function viewConversation(
           return outcome;
         },
         ...earlier?.hooks,
+        session,
       },
       {
         ...createLocalEvidenceData(database),
@@ -209,14 +205,8 @@ export async function viewConversation(
           await putMeasuredWorkout(records);
         step = next;
         called = false;
-        const { store } = turn;
-        const { activeId } = store.getSnapshot();
         const first = turn.requests.length;
-        store.setDraft(activeId, 'What does this view say?');
-        await store.send(
-          activeId,
-          entryIntentSender(store, activeId, turn.service, 'composer'),
-        );
+        await turn.askText('What does this view say?');
         step = undefined;
         return { read: called, requests: turn.requests.slice(first) };
       },
@@ -226,6 +216,8 @@ export async function viewConversation(
     database,
     records,
     device,
+    /** The read-only At a Glance connections, and the reads made through them. */
+    glance,
     launch,
     /** Deletes or edits what one view shows. */
     changeView,

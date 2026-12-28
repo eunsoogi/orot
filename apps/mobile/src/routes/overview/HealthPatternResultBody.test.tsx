@@ -122,7 +122,7 @@ test('an archived one-series sleep mean appears once on the shared card', async 
   );
   expect(
     within(screen.getByTestId('saved-health-pattern-result')).getAllByText(
-      /420분/u,
+      /7시간 0분/u,
     ),
   ).toHaveLength(1);
 });

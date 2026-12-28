@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type {
   ConversationPhotoState,
   PhotoDraftFailure,
@@ -43,4 +44,17 @@ export function composerPhotoAccessory(photo?: ComposerPhotoAccessoryInput) {
   const label: typeof photoCleanupNotice | typeof status | typeof unavailable =
     (cleanup ? photoCleanupNotice : undefined) ?? status ?? unavailable;
   return { status, unavailable, cleanup, label };
+}
+
+/** Names the existing photo controls in displayed order without changing their
+ * position or filtering returned drafts. The single-photo names are unchanged. */
+export function composerPhotoLabels(count: number) {
+  return (label: string, index: number) =>
+    count > 1
+      ? t('ragConversation.photo.positioned', {
+          count,
+          index: index + 1,
+          label,
+        })
+      : label;
 }

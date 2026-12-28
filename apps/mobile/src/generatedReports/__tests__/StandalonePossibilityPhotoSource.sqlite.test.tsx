@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unlockedDevice';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { HealthObservation } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';

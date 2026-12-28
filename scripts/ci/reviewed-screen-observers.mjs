@@ -68,11 +68,17 @@ export const reviewedScreenObservers = {
   'src/recording/useRecordingTitleEligibility.ts': 'lock phase',
   'src/routes/overview/OverviewOwnedAnalysisRoute.tsx': 'phase',
   'src/routes/overview/useOverviewProtectedParentActivity.ts': 'execution phase',
-  'src/routes/overview/useOverviewWorkoutPeriodHeartRate.ts': 'execution',
   'src/routes/useOverviewPreparationData.ts': 'pending',
   'src/routes/useSettingsSyncDisplayOwner.ts': 'lock phase',
   'src/storage/pendingPresentationRead.ts': 'lock phase',
+  // Close the kept At a Glance connection of a running answer. Nothing displayed changes.
+  'src/storage/overviewAnswerReads.ts': 'lock lock',
+  // Resume only the eligibility read nominated by an actual committed record
+  // change; keep the saved report and refusal text through phase/lock changes.
+  'src/routes/overview/useDailyAnalysisPress.ts': 'pending',
   'src/routes/overview/useHealthPatternReadLifetime.ts': 'pending',
+  // Resume only the accepted Visit's unfinished final evidence read; keep checked Home cards displayed.
+  'src/routes/overview/overviewVisitSettlement.ts': 'pending',
   // Check the actual database, appointment or source owner. Never revoke for a lock.
   'src/aiFeatures/integration/useDailyReportConversationSourcePanel.ts': 'phase',
   'src/aiFeatures/integration/useSavedVisitQuestionsRead.ts': 'phase',
@@ -107,7 +113,6 @@ export const reviewedScreenObservers = {
   'src/calendar/useCalendarAccessRecord.ts': 'phase',
   // Reconcile external OS authorization or retry the initial capability check, not saved values.
   'src/dailyReminders/useDailyReminderSettings.ts': 'phase',
-  'src/routes/SettingsHealthConnectionSection.tsx': 'pending',
   'src/routes/SettingsReplyNotificationSection.tsx': 'phase',
   // Pause a running menu analysis and resume it on return. Cancel only a pending consent tap.
   'src/diet/useDietMenuAnalysisAccess.ts': 'lock phase',
@@ -147,20 +152,21 @@ export const reviewedScreenObservers = {
   // Keep retained route data separate from gesture eligibility and real owner changes.
   'src/navigation/retainedAccessState.ts': 'phase',
   'src/navigation/useRetainedRouteDataAccess.ts': 'retained',
-  // Resume only a mounted detail read whose current admission failed, once the live owner returns.
-  // Keep a settled body or still-pending read unchanged; do not renew retired actions.
-  'src/memory/useRetryUnsettledMemoryRead.ts': 'phase',
+  // Read again only what a mounted detail or report card could not read: after an unlock or a
+  // return. Keep a settled body or still-pending read unchanged; do not renew retired actions.
+  'src/storage/unreadDisplay.ts': 'lock lock phase',
   // Retire only a queued scroll frame. On return, check the retained page and focus again.
   'src/memory/SavedMemoryBrowser.tsx': 'phase',
   'src/routes/OverviewPreparedVisits.tsx': 'phase',
   // Suspend in-flight navigation, template, preparation, bookmark and conversation work.
-  'src/ragConversation/ConversationHistoryRoute.tsx': 'phase',
   'src/ragConversation/conversationExecutionLease.ts': 'execution',
   'src/ragConversation/conversationPreparationExecution.ts': 'execution',
   'src/ragConversation/conversationTemplateOwner.ts': 'execution',
   'src/ragConversation/conversationWarmExecutionHandoff.ts': 'execution',
   'src/ragConversation/reportBookmarkOwnership.ts': 'phase',
   'src/ragConversation/semanticVisitQuestionsBookmark.ts': 'execution',
+  // Retire only the in-flight typed archived Visit bookmark; retain rendered history and draft.
+  'src/ragConversation/explicitVisitQuestionsBookmark.ts': 'lock',
   // Hold an unsavable decision until the app returns. Its question stays shown and is asked once.
   // Wait for the return and the unlock, and hold back a local write until then. Changes no view.
   'src/ragConversation/conversationAppReturn.ts': 'execution execution',
@@ -177,6 +183,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',
   'src/ragConversation/useConversationReadingPosition.ts': 'phase',
   'src/ragConversation/useReplyScroll.ts': 'phase',
+  // Check a saved question again after a return, only while it has no button. Hides nothing.
+  'src/ragConversation/EarlierInterruptedRequest.tsx': 'phase',
   // Suspend work on attachment drafts; keep the preview and menu until explicit removal.
   'src/ragConversation/directPhotoDraftOwner.ts': 'execution phase',
   // Authorize memory operations, protect settings, recover only pending reads or writes.
@@ -187,6 +195,8 @@ export const reviewedScreenObservers = {
   'src/routes/useAutomaticMemoryPreference.ts': 'lock phase',
   'src/routes/useDailyMemoryActionIntent.ts': 'lock',
   'src/routes/wakeMemoryReadAfterUnlock.ts': 'lock',
+  // Stop finishing an unfinished deletion on lock; resume it after unlock. No screen content.
+  'src/memory/finishStoppedDeletions.ts': 'lock lock',
   'src/storage/publishedDailyMemorySnapshot.ts': 'lock',
   // Retire old recording menu or title actions, or interrupt a manual detail refresh.
   'src/recording/RecordingDetailActionMenu.tsx': 'lock',

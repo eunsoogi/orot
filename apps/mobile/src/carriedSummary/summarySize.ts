@@ -18,6 +18,15 @@ const ENVELOPE_RESERVE = 256;
 /** Room of the stored body for its token, times and escapes. */
 const BODY_FRAME_BYTES = 1024;
 
+/** The limit of the whole block as it is sent, from the declared window only. */
+export const sessionBlockTokens = (
+  option: Parameters<typeof remoteConversationHistoryBudget>[0],
+) =>
+  Math.min(
+    MAX_BLOCK_TOKENS,
+    Math.floor(remoteConversationHistoryBudget(option) / 4),
+  );
+
 /** All sizes follow the declared window only, never a model's name or place. */
 export function carriedSummarySizes(
   option: Pick<
@@ -31,7 +40,7 @@ export function carriedSummarySizes(
   );
   const summaryTokens = Math.min(
     MAX_SUMMARY_TOKENS,
-    Math.min(MAX_BLOCK_TOKENS, Math.floor(budget / 4)) - BLOCK_FRAME_TOKENS,
+    sessionBlockTokens(option) - BLOCK_FRAME_TOKENS,
   );
   const outputTokens = Math.max(RESPONSE_RESERVE, summaryTokens);
   return {

@@ -1,4 +1,5 @@
-import { visitPeriodEvidenceAvailable } from '../storage/visitPeriodEvidencePolicy';
+import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
+import { availableVisitEvidence } from '../storage/visitPeriodEvidencePolicy';
 import { keptSymptom } from './usableSourceEvidence';
 import { readSelectedEvidenceRows } from './readSelectedEvidenceRows';
 import type { RecordKind, RecordMap, SqlExecutor } from '@orot/storage';
@@ -56,10 +57,14 @@ export async function queryHealthEvidenceRows<K extends RecordKind>(
 ): Promise<Array<Record<string, unknown>>> {
   checkHealthEvidenceAbort(signal);
   const condition = filterCondition(kind, filter);
+  const { table } = STORAGE_TABLES[kind];
+  // A record that is marked as deleted is gone while its row is still there.
+  // Mark and row are read together, so no deletion comes in between.
+  const unmarked = ` AND NOT (${recordMarkedDeleted(`${table}.id`, `'${kind}'`)})`;
   const sql = `SELECT id,
       payload_json,
       length(CAST(payload_json AS BLOB)) AS payload_bytes
-     FROM ${STORAGE_TABLES[kind].table} WHERE ${condition.sql}${kind === 'symptom_entry' ? ` AND ${keptSymptom('symptom_entries')}` : ''} ORDER BY id`;
+     FROM ${table} WHERE ${condition.sql}${kind === 'symptom_entry' ? ` AND ${keptSymptom('symptom_entries')}` : ''}${unmarked} ORDER BY id`;
   const guarded = kind === 'visit_question' || kind === 'visit_question_record';
   const result =
     limit === null || guarded
@@ -77,15 +82,16 @@ export async function queryHealthEvidenceRows<K extends RecordKind>(
   checkHealthEvidenceAbort(signal);
   if (kind !== 'visit_question' && kind !== 'visit_question_record')
     return result.rows;
-  const visible = [];
-  for (const row of result.rows)
-    if (
-      await visitPeriodEvidenceAvailable(
+  // Checked together, so a longer list needs no more statements.
+  const open = new Set<unknown>(
+    (
+      await availableVisitEvidence(
         executor,
-        decodeHealthEvidenceRecord(kind, row),
+        result.rows.map(row => decodeHealthEvidenceRecord(kind, row)),
       )
-    )
-      visible.push(row);
+    ).map(({ record }) => record.id),
+  );
+  const visible = result.rows.filter(row => open.has(row.id));
   return visible.slice(0, limit ?? visible.length);
 }
 

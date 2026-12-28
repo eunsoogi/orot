@@ -5,63 +5,27 @@ import {
 import { healthPeriodDeletionGuards } from './healthPeriodContributorGuards';
 import {
   indexedMarkerPeriodTables,
-  markerPeriodContributorMatches,
+  markedPeriodRecord,
 } from './markerPeriodContributors';
+import {
+  onlyDeletions,
+  periodRecordMarks,
+  periodResultOwners as owners,
+  usedPeriodRecordChanged,
+  type DeletionMark,
+  type PeriodResultKind,
+} from './periodRecordOwners';
 import { periodRecordKinds } from './periodRemovalIndexes';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { ensureTypedDeletionMarkers } from './typedDeletionMarkers';
 
-const marks = 'saved_period_record_marks';
-
-/** The saved results that cite a health period. `through` is the last import
- * time of a record that the result can have used, or NULL when that is not
- * known: a result of an earlier build has no saved time. */
-const owners = {
-  generated_conversation: {
-    periods: 'conversation_artifact_periods',
-    id: (row: string) => `${row}.artifact_id`,
-    results: 'conversation_artifacts',
-    result: 'OLD.id',
-    through: 'coalesce(p.data_available_through_key, m.saved_key)',
-  },
-  generated_summary: {
-    periods: 'symptom_summary_periods',
-    id: (row: string) => `${row}.summary_id`,
-    results: 'symptom_summary_runs',
-    result: 'OLD.id',
-    through: 'm.saved_key',
-  },
-  generated_research: {
-    periods: 'research_artifact_periods',
-    // Citations name a research row by this prefix and its integer ID.
-    id: (row: string) => `'research-' || ${row}.artifact_id`,
-    results: 'research_artifacts',
-    result: "'research-' || OLD.id",
-    through: 'm.saved_key',
-  },
-  // What one read gave to a voice call. Its mark also says that a record or
-  // memory it names was edited or deleted (see closeCitingVoiceDeliveries).
-  voice_delivery: {
-    periods: 'conversation_voice_delivery_periods',
-    id: (row: string) => `${row}.artifact_id`,
-    results: 'conversation_voice_deliveries',
-    result: 'OLD.id',
-    through: 'coalesce(p.data_available_through_key, m.saved_key)',
-  },
-} as const;
-type PeriodResultKind = keyof typeof owners;
-
-/** SQL condition: a record that this result used in a cited health period was
- * edited to another value or deleted. It closes the result to models only. */
-export const usedPeriodRecordChanged = (kind: PeriodResultKind, id: string) =>
-  `EXISTS (SELECT 1 FROM ${marks} used
-    WHERE used.report_kind = '${kind}' AND used.report_id = ${id} AND used.closed = 1)`;
+export { usedPeriodRecordChanged };
 
 /** Trigger statement: close every result given to a voice call that names a
  * source which was edited or deleted. `where` is a condition on
  * `conversation_voice_delivery_sources`, by the alias `s` or by its name. */
 export const closeCitingVoiceDeliveries = (where: string, alias: 's' | '') =>
-  `INSERT INTO ${marks} (report_kind, report_id, closed)
+  `INSERT INTO ${periodRecordMarks} (report_kind, report_id, closed)
       SELECT DISTINCT 'voice_delivery', artifact_id, 1 FROM conversation_voice_delivery_sources ${alias} WHERE (${where})
       ON CONFLICT (report_kind, report_id) DO UPDATE SET closed = 1;`;
 
@@ -79,19 +43,29 @@ const close = (
   kind: PeriodResultKind,
   contributes: (used: string) => string,
   row: string,
+  mark: PeriodResultKind | DeletionMark<PeriodResultKind> = kind,
 ) => {
   const owner = owners[kind];
   // A record imported after the save was added to the period, not used. A
   // rewrite of the same values moves the import time, so up to the last such
   // rewrite the import time cannot tell and the record counts as used.
   const used = `(${owner.through} IS NULL OR ${localQueryTimestampKeyExpression(`${row}.ingested_at`)} <=
-      max(${owner.through}, coalesce((SELECT saved_key FROM ${marks} WHERE report_kind = 'rewritten'), '')))`;
-  return `INSERT INTO ${marks} (report_kind, report_id, closed)
-      SELECT DISTINCT '${kind}', ${owner.id('p')}, 1 FROM ${owner.periods} p
-      LEFT JOIN ${marks} m ON m.report_kind = '${kind}' AND m.report_id = ${owner.id('p')}
-      WHERE coalesce(m.closed, 0) = 0 AND ${contributes(used)}
+      max(${owner.through}, coalesce((SELECT saved_key FROM ${periodRecordMarks} WHERE report_kind = 'rewritten'), '')))`;
+  return `INSERT INTO ${periodRecordMarks} (report_kind, report_id, closed)
+      SELECT DISTINCT '${mark}', ${owner.id('p')}, 1 FROM ${owner.periods} p
+      LEFT JOIN ${periodRecordMarks} m ON m.report_kind = '${kind}' AND m.report_id = ${owner.id('p')}
+      WHERE ${mark === kind ? 'coalesce(m.closed, 0) = 0' : `NOT ${usedPeriodRecordChanged(mark, owner.id('p'))}`} AND ${contributes(used)}
       ON CONFLICT (report_kind, report_id) DO UPDATE SET closed = 1;`;
 };
+
+/** The same for a record that is deleted, which also sets the mark of its own. */
+const closeDeleted = (...args: Parameters<typeof close>) =>
+  onlyDeletions(args[0])
+    ? close(...args)
+    : `${close(...args)}
+      ${markDeleted(...args)}`;
+const markDeleted = (...[kind, contributes, row]: Parameters<typeof close>) =>
+  close(kind, contributes, row, onlyDeletions(kind) ? kind : `deleted:${kind}`);
 
 /** Close the results of one catalog that used a health record in a period, once
  * that record is edited to another value or deleted (#4624). Saved results and
@@ -108,7 +82,7 @@ export async function setupPeriodRecordMarks(
   );
   const present = new Set(rows.map(row => row.name));
   if (!present.has(owner.periods) || !present.has(owner.results)) return;
-  await tx.execute(`CREATE TABLE IF NOT EXISTS ${marks} (
+  await tx.execute(`CREATE TABLE IF NOT EXISTS ${periodRecordMarks} (
     report_kind TEXT NOT NULL, report_id TEXT NOT NULL, saved_key TEXT,
     closed INTEGER NOT NULL DEFAULT 0 CHECK (closed IN (0, 1)),
     PRIMARY KEY (report_kind, report_id)) WITHOUT ROWID`);
@@ -120,34 +94,39 @@ export async function setupPeriodRecordMarks(
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER period_record_saved_${kind} AFTER INSERT ON ${owner.periods} BEGIN
-      INSERT INTO ${marks} (report_kind, report_id, saved_key)
+      INSERT INTO ${periodRecordMarks} (report_kind, report_id, saved_key)
       VALUES ('${kind}', ${owner.id('NEW')}, ${now}) ${later}; END`,
   );
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER period_record_result_removed_${kind} AFTER DELETE ON ${owner.results} BEGIN
-      DELETE FROM ${marks} WHERE report_kind = '${kind}' AND report_id = ${owner.result}; END`,
+      DELETE FROM ${periodRecordMarks} WHERE report_kind IN ('${kind}', 'deleted:${kind}') AND report_id = ${owner.result}; END`,
   );
   const records = Object.entries(healthPeriodDeletionGuards()).filter(
     ([table]) => present.has(table),
   );
   for (const [table, guard] of records) {
-    const statement = close(kind, used => `(${guard}) AND ${used}`, 'OLD');
+    const used = [
+      kind,
+      (time: string) => `(${guard}) AND ${time}`,
+      'OLD',
+    ] as const;
     await replaceTriggerDefinition(
       tx,
       `CREATE TRIGGER period_record_deleted_${kind}_${table} AFTER DELETE ON ${table} BEGIN
-      ${statement} END`,
+      ${closeDeleted(...used)} END`,
     );
-    await replaceTriggerDefinition(
-      tx,
-      `CREATE TRIGGER period_record_edited_${kind}_${table} AFTER UPDATE ON ${table} WHEN ${edited} BEGIN
-      ${statement} END`,
-    );
+    if (!onlyDeletions(kind))
+      await replaceTriggerDefinition(
+        tx,
+        `CREATE TRIGGER period_record_edited_${kind}_${table} AFTER UPDATE ON ${table} WHEN ${edited} BEGIN
+      ${close(...used)} END`,
+      );
     await replaceTriggerDefinition(
       tx,
       `CREATE TRIGGER period_record_rewritten_${table} AFTER UPDATE ON ${table}
       WHEN OLD.ingested_at IS NOT NEW.ingested_at AND NOT ${edited} BEGIN
-      INSERT INTO ${marks} (report_kind, report_id, saved_key)
+      INSERT INTO ${periodRecordMarks} (report_kind, report_id, saved_key)
       VALUES ('rewritten', '', ${localQueryTimestampKeyExpression('NEW.ingested_at')}) ${later}; END`,
     );
   }
@@ -157,7 +136,7 @@ export async function setupPeriodRecordMarks(
     await replaceTriggerDefinition(
       tx,
       `CREATE TRIGGER period_record_symptom_fenced_${kind} AFTER INSERT ON legacy_symptom_deleted BEGIN
-      ${close(
+      ${closeDeleted(
         kind,
         used =>
           `EXISTS (SELECT 1 FROM symptom_entries h WHERE h.id = NEW.id
@@ -170,26 +149,57 @@ export async function setupPeriodRecordMarks(
   // the deletion of their rows.
   await ensureTypedDeletionMarkers(tx);
   const indexed = await indexedMarkerPeriodTables(tx);
+  const contributes =
+    (marked: string, id: string) =>
+    (used: string, guards = records) =>
+      `(${guards
+        .map(([table, guard]) =>
+          markedPeriodRecord(
+            table,
+            id,
+            marked,
+            periodRecordKinds[table as keyof typeof periodRecordKinds],
+            `(${guard.replaceAll('OLD.', 'h.')}) AND ${used}`,
+            indexed.has(table),
+          ),
+        )
+        .join(' OR ')})`;
+  const named = "NOT GLOB 'generated-artifact:*'";
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER period_record_source_deleted_${kind} AFTER INSERT ON source_deletion_tombstones
-    WHEN NEW.source_id NOT GLOB 'generated-artifact:*' BEGIN
-    ${close(
-      kind,
-      used =>
-        `(${records
-          .map(([table, guard]) =>
-            markerPeriodContributorMatches(
-              table,
-              'NEW.source_id',
-              'source_deletion_tombstones',
-              periodRecordKinds[table as keyof typeof periodRecordKinds],
-              `(${guard.replaceAll('OLD.', 'h.')}) AND ${used}`,
-              indexed.has(table),
-            ),
-          )
-          .join(' OR ')})`,
-      'h',
-    )} END`,
+    WHEN NEW.source_id ${named} BEGIN
+    ${closeDeleted(kind, contributes('source_deletion_tombstones', 'NEW.source_id'), 'h')} END`,
   );
+  // The first step of a deletion writes here. The second one can still fail, so
+  // this only sets the mark that is read by restsOnDeletedRecord. The trigger
+  // waits for the end of that step: many triggers of saved results can write to
+  // this table, and SQLite would compile it for every save of a result.
+  const first = 'agent_memory_removed_sources';
+  if (!present.has(first)) return;
+  const trigger = `period_record_source_marked_${kind}`;
+  const installed = await tx.execute(
+    "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+    [trigger],
+  );
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER ${trigger} AFTER DELETE ON typed_deletion_write_context
+    WHEN OLD.marker_table = '${first}' AND OLD.source_id ${named} BEGIN
+    ${markDeleted(kind, contributes(first, 'OLD.source_id'), 'h')} END`,
+  );
+  if (installed.rows.length) return;
+  // Deletions that stopped before this build still have their records.
+  const all = records.map(([table]) => [table, '1'] as [string, string]);
+  for (const table of [first, 'source_deletion_tombstones']) {
+    const { rows: stopped } = await tx.execute(
+      `SELECT x.source_id AS id FROM ${table} x WHERE x.source_id ${named}
+        AND EXISTS (SELECT 1 FROM ${owner.periods}) AND ${contributes(table, 'x.source_id')('1', all)}`,
+    );
+    for (const { id } of stopped)
+      await tx.execute(
+        markDeleted(kind, contributes(table, '?1'), 'h').replace(/;$/u, ''),
+        [String(id)],
+      );
+  }
 }

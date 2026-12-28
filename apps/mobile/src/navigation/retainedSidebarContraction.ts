@@ -1,4 +1,3 @@
-import { NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT } from './navigationRootLayout';
 import type {
   NavigationGeometryRect,
   NavigationGeometrySnapshot,
@@ -34,7 +33,8 @@ export function isRetainedSidebarContraction(
     (!current && incoming.attachedRailReceipt !== undefined)
   )
     return false;
-  // A reported contour must be the same axis and fully keyboard-clear. No
+  // A reported contour must be the same axis and fully keyboard-clear. A short
+  // occupied interval retains its owner even before a full target fits. No
   // decorative singleton can bootstrap a previously unobserved rail.
   if (
     current &&
@@ -43,7 +43,7 @@ export function isRetainedSidebarContraction(
       incoming.navigationSide !== settled.navigationSide ||
       current.width !== previous.width ||
       Math.abs(current.x - previous.x) > 0.5 ||
-      current.height < NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT ||
+      current.height <= 0 ||
       current.height > current.width ||
       current.y < window.y ||
       current.y + current.height > keyboard.y + 0.5)

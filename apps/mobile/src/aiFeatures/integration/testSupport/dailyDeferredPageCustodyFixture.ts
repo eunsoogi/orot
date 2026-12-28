@@ -1,3 +1,4 @@
+import { materialConceptWord } from '../materialWords';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import {
@@ -90,7 +91,9 @@ export function factOrdinal(
   }
   const entry =
     slot === undefined
-      ? facts.find(fact => fact.text.includes(reportObservation.concept))
+      ? facts.find(fact =>
+          fact.text.includes(materialConceptWord(reportObservation.concept)),
+        )
       : page(slot);
   if (!entry) throw new Error('Missing issued cell for the synthetic record.');
   return entry.index;

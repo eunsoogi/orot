@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -10,11 +10,15 @@ import { focusedIosTestCohorts, selectFocusedIosTests } from './ios-focused-sele
 import { verifyIosTestCohortResults } from './ios-test-cohort-results.mjs';
 import { verifyIosObservationList } from './ios-test-results.mjs';
 import { verifyFocusedRuntimeEvidence } from './ios-focused-runtime-evidence.mjs';
+import { artifactAttempt, newestCohortReports } from './ios-run-artifact.mjs';
 import { iosTestCohort } from './ios-test-cohorts.mjs';
 
 /** Verify one downloaded focused artifact against its workflow selection and exact run provenance. */
 export function verifyFocusedIosResults(profile, file, name, directory, context) {
   const { sourceSha, runId, attempt } = context ?? {};
+  // Finished jobs of earlier attempts keep their evidence, so each part names the attempt that made it.
+  const { selectionAttempt = attempt, productAttempt = attempt } = context ?? {};
+  const { evidenceAttempt = attempt } = context ?? {};
   if (
     !directory ||
     !/^[a-f0-9]{40}$/.test(sourceSha ?? '') ||
@@ -31,7 +35,7 @@ export function verifyFocusedIosResults(profile, file, name, directory, context)
     if (
       receipt.headSha !== sourceSha ||
       receipt.runId !== String(runId) ||
-      receipt.attempt !== String(attempt) ||
+      receipt.attempt !== String(selectionAttempt) ||
       receipt.fullValidation !== false ||
       receipt.profile !== selection.profile ||
       receipt.configuration !== selection.configuration ||
@@ -53,7 +57,7 @@ export function verifyFocusedIosResults(profile, file, name, directory, context)
   if (
     product.sourceSha !== sourceSha ||
     String(product.runId) !== String(runId) ||
-    String(product.attempt) !== String(attempt) ||
+    String(product.attempt) !== String(productAttempt) ||
     product.spec.configuration !== selection.configuration ||
     !product.spec.compatibleExecutions.includes(selection.profile)
   )
@@ -74,7 +78,7 @@ export function verifyFocusedIosResults(profile, file, name, directory, context)
         ? `${selection.mode}/results.json`
         : 'results.json';
   const cohorts = focusedIosTestCohorts(selection);
-  const runtimeEvidence = (path, runtimeProfile, cohort) => {
+  const runtimeEvidence = (path, runtimeProfile, runtimeAttempt, cohort) => {
     const owner = JSON.parse(readFileSync(join(path, 'simulator-owner.json'), 'utf8'));
     const cleanup = JSON.parse(
       readFileSync(join(path, 'simulator-owner.json.cleanup.json'), 'utf8'),
@@ -86,7 +90,13 @@ export function verifyFocusedIosResults(profile, file, name, directory, context)
       .split('\n')
       .map((line) => JSON.parse(line));
     return {
-      ...verifyFocusedRuntimeEvidence(owner, records, runtimeProfile, { runId, attempt }, cohort),
+      ...verifyFocusedRuntimeEvidence(
+        owner,
+        records,
+        runtimeProfile,
+        { runId, attempt: runtimeAttempt },
+        cohort,
+      ),
       cleanupAbsent: true,
     };
   };
@@ -94,23 +104,26 @@ export function verifyFocusedIosResults(profile, file, name, directory, context)
   let actual;
   if (cohorts.length) {
     const reports = join(directory, 'cohorts');
-    const artifact = (cohort) => `ios-cohort-report-${cohort}-${runId}-${attempt}`;
-    if (
-      JSON.stringify(readdirSync(reports).sort()) !== JSON.stringify(cohorts.map(artifact).sort())
-    )
-      throw new Error('Focused reports omit a selected partition or include an unexpected report');
+    const newest = newestCohortReports(reports, cohorts, () => productAttempt, {
+      GITHUB_RUN_ID: String(runId),
+      GITHUB_RUN_ATTEMPT: String(attempt),
+    });
     actual = cohorts.flatMap((cohort) => {
-      const path = join(reports, artifact(cohort));
+      const report = newest.get(cohort);
+      const path = join(reports, report.name);
       if (context.candidate)
-        runtimes.push(runtimeEvidence(path, iosTestCohort(cohort).profiles[0], cohort));
+        runtimes.push(
+          runtimeEvidence(path, iosTestCohort(cohort).profiles[0], report.attempt, cohort),
+        );
       return verifyIosTestCohortResults(
-        JSON.parse(readFileSync(join(reports, artifact(cohort), 'results.json'), 'utf8')),
+        JSON.parse(readFileSync(join(path, 'results.json'), 'utf8')),
         cohort,
-        { sourceSha, runId: String(runId), attempt: String(attempt) },
+        { sourceSha, runId: String(runId), attempt: report.attempt },
       );
     });
   } else {
-    if (context.candidate) runtimes.push(runtimeEvidence(directory, selection.profile));
+    if (context.candidate)
+      runtimes.push(runtimeEvidence(directory, selection.profile, evidenceAttempt));
     actual = JSON.parse(readFileSync(join(directory, reportFile), 'utf8')).observations;
   }
 
@@ -129,6 +142,7 @@ export function verifyFocusedIosResults(profile, file, name, directory, context)
     sourceSha,
     runId: String(runId),
     attempt: String(attempt),
+    productAttempt: String(productAttempt),
     profile: selection.profile,
     configuration: selection.configuration,
     identifiers: selection.identifiers,
@@ -143,10 +157,15 @@ export function verifyFocusedIosResults(profile, file, name, directory, context)
 
 if (process.argv[1]?.endsWith('/ios-focused-results.mjs')) {
   const [profile, file, name, directory] = process.argv.slice(2);
+  // Jobs that did not run name no artifact. Any other absence keeps the current attempt.
+  const madeIn = (name) => (process.env[name] ? artifactAttempt(process.env[name]) : undefined);
   const result = verifyFocusedIosResults(profile, file, name, directory, {
     sourceSha: process.env.GITHUB_SHA,
     runId: process.env.GITHUB_RUN_ID,
     attempt: process.env.GITHUB_RUN_ATTEMPT,
+    selectionAttempt: madeIn('OROT_FOCUSED_SELECTION_ARTIFACT'),
+    productAttempt: madeIn('OROT_IOS_PRODUCT_ARTIFACT'),
+    evidenceAttempt: madeIn('OROT_FOCUSED_EVIDENCE_ARTIFACT'),
     candidate: process.env.OROT_FOCUSED_CANDIDATE === 'true',
     manifestDigest: process.env.OROT_FOCUSED_MANIFEST_DIGEST,
   });

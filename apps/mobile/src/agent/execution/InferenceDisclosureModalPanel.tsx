@@ -69,7 +69,16 @@ export default function InferenceDisclosureModalPanel({
   // Leaving in any way other than the consent button is the same denied decision.
   const deny = () => onDecision(false);
   const insets = useSafeAreaInsets();
-  const { rail } = useMeasuredModalClosePlacement(0, deny, presentation);
+  const { rail, activateAccessibilityEscape } = useMeasuredModalClosePlacement(
+    0,
+    deny,
+    presentation,
+    {
+      testID: 'inference-disclosure-close',
+      label: navigationText.close.accessibilityLabel,
+      allowEscape: false,
+    },
+  );
   // The safe area already keeps the column off its own inset; add only what the
   // measured rail needs beyond it, so the scroll view itself still reaches the edge.
   const railGap = rail
@@ -105,7 +114,7 @@ export default function InferenceDisclosureModalPanel({
   return (
     <View
       accessibilityViewIsModal
-      onAccessibilityEscape={deny}
+      onAccessibilityEscape={activateAccessibilityEscape}
       onLayout={fit.onWindowLayout}
       style={styles.window}
       testID="inference-disclosure-sheet"
@@ -235,14 +244,7 @@ export default function InferenceDisclosureModalPanel({
           </View>
         </View>
       </SafeAreaLayout>
-      {rail ? (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={deny}
-          label={navigationText.close.accessibilityLabel}
-          testID="inference-disclosure-close"
-        />
-      ) : null}
+      {rail ? <MeasuredModalCloseButton measurement={rail} /> : null}
     </View>
   );
 }

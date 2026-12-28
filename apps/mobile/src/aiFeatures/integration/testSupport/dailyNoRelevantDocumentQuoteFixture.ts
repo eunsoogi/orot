@@ -1,3 +1,4 @@
+import { materialConceptWord } from '../materialWords';
 import { streamFromComplete } from './streamFromComplete';
 import type {
   LanguageModelRequest,
@@ -90,8 +91,11 @@ export function scriptDailyNoRelevantQuote(
           expect(wire.prompt).not.toContain(supplement);
           const facts = requestFacts(request);
           observation =
-            facts.find(fact => fact.text.includes(reportObservation.concept))
-              ?.index ?? -1;
+            facts.find(fact =>
+              fact.text.includes(
+                materialConceptWord(reportObservation.concept),
+              ),
+            )?.index ?? -1;
           if (mode !== 'underlying document is the only evidence')
             expect(observation).toBeGreaterThanOrEqual(0);
           else expect(observation).toBe(-1);

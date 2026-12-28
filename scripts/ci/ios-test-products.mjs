@@ -12,6 +12,7 @@ import {
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { artifactEnvironment } from './ios-run-artifact.mjs';
 import { productContext } from './ios-test-product-context.mjs';
 import { checkArchiveNames, fileDigest, productDigest } from './ios-test-product-integrity.mjs';
 import { verifyTestRunContract } from './ios-test-run-contract.mjs';
@@ -120,15 +121,24 @@ export async function verifyIosTestProducts(
 ) {
   if (![expectedArchive, expectedManifest].every((value) => /^[a-f0-9]{64}$/.test(value ?? '')))
     throw new Error('iOS producer digests are required');
-  const context = productContext(process.cwd(), profile, env);
+  // A rerun of the test job alone receives products of an earlier attempt. Only the attempt may differ.
+  const producer = env.OROT_IOS_PRODUCT_ARTIFACT;
+  const context = productContext(
+    process.cwd(),
+    profile,
+    producer === undefined ? env : artifactEnvironment(producer, env),
+  );
   const directory = resolve(artifactDirectory);
   const archive = join(directory, 'ios-test-products.tar');
   const path = join(directory, 'manifest.json');
   if ((await fileDigest(path)) !== expectedManifest)
     throw new Error('iOS product manifest digest mismatch');
   const manifest = JSON.parse(readFileSync(path, 'utf8'));
-  if (manifest.schemaVersion !== 1 || !isDeepStrictEqual(manifest.context, context))
-    throw new Error('iOS product provenance mismatch');
+  const differences = Object.keys({ ...context, ...manifest.context }).filter(
+    (key) => !isDeepStrictEqual(manifest.context?.[key], context[key]),
+  );
+  if (manifest.schemaVersion !== 1 || differences.length)
+    throw new Error('iOS product provenance mismatch: ' + (differences.join(', ') || 'schema'));
   if ((await fileDigest(archive)) !== expectedArchive || manifest.archiveDigest !== expectedArchive)
     throw new Error('iOS product archive digest mismatch');
   checkArchiveNames(execFileSync('tar', ['-tf', archive], { encoding: 'utf8' }));

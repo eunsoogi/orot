@@ -16,6 +16,7 @@ import type { conversationExternalEvidence } from '../../conversationTools/conve
 import { overviewStepChangeLocator } from './overviewStepChangeEvidence';
 import { captureConversationSources } from './captureConversationSources';
 import { namingReadMemories, readMemories } from './readMemories';
+import { captureTurnOrigin, type TurnOrigin } from './savedTurnOrigin';
 import { overviewSummaryView } from '../../conversationTools/overviewSummaryReceipt';
 
 /** Bump when the allowlisted task/tool factory semantics change; no stored functions or grants. */
@@ -33,6 +34,8 @@ type ColdRagConversationInput = {
   options: MultiAgentWorkflowOptions<unknown>;
   artifactPaging?: import('./artifactPagingSnapshot').ArtifactPagingSnapshot;
   researchPaging?: import('./researchPagingState').ResearchPagingSnapshot;
+  /** Who asked, because it decides the tools and the saves. */
+  origin?: TurnOrigin;
   signal: AbortSignal;
 };
 
@@ -114,6 +117,7 @@ async function captureState(
   return JSON.parse(
     JSON.stringify({
       factoryVersion: coldRagFactoryVersion(input.options),
+      origin: captureTurnOrigin(input.origin),
       invocation: {
         request: input.options.request,
         actions: coldActionContracts(input.options.actions),

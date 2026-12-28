@@ -94,7 +94,7 @@ export function dailyReadAppleProvider(
           fact =>
             fact.index !== heart &&
             fact.index !== index &&
-            fact.text.includes('06:00:00') &&
+            fact.text.includes('06:00') &&
             !fact.text.includes('Synthetic checkup'),
         )?.index ?? -1;
       const toolName = denied

@@ -21,7 +21,8 @@ type PersonalSourceInput = {
 };
 
 /** `readSource` proves the exact cited row for new use. `openSaved` shows the
- * person who tapped the link the same rows as they are now. */
+ * person who tapped the link the same rows as they are now. For both a record
+ * is gone once it is marked as deleted, before its row goes. */
 export const createPersonalSourceReaders = (input: PersonalSourceInput) => ({
   readSource: createPersonalSourceReader(input, false),
   openSaved: createPersonalSourceReader(input, true),

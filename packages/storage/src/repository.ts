@@ -8,6 +8,7 @@ import type { HealthMedicationPage, HealthMedicationPageRequest } from './health
 import type { HealthObservationCursor, HealthObservationPage } from './healthObservationPages';
 import type { HealthObservationPageFilter } from './healthObservationPageFilter';
 import { RecordIdSchema } from '@orot/domain';
+import { everyRecordMarkedDeleted } from './deletionMarks';
 import type { RecordKind, RecordMap, SyncCheckpoint } from './contracts';
 import {
   deleteStoredRecord,
@@ -25,7 +26,6 @@ import type { TranscriptEvidenceRepository } from './transcriptEvidence';
 import {
   hasStoredRecordId as readStoredRecordIdPresence,
   readSourceDeletionSnapshot,
-  SOURCE_DELETION_TOMBSTONES_TABLE,
 } from './sourceDeletionReferences';
 import type { TypedSourceDeletionReader } from './sourceDeletionReferences';
 import type { SqlDatabase, SqlExecutor } from './sql';
@@ -185,10 +185,9 @@ export function createRecordRepository(database: SqlDatabase): RecordRepository 
       ].sort();
       if (normalizedIds.length === 0) return [];
       const result = await database.execute(
-        `SELECT removed.source_id
-         FROM ${SOURCE_DELETION_TOMBSTONES_TABLE} AS removed
-         JOIN json_each(?) AS requested ON requested.value = removed.source_id
-         ORDER BY removed.source_id`,
+        `SELECT requested.value AS source_id FROM json_each(?) AS requested
+         WHERE ${everyRecordMarkedDeleted('requested.value')}
+         ORDER BY requested.value`,
         [JSON.stringify(normalizedIds)],
       );
       return result.rows.map((row) => {

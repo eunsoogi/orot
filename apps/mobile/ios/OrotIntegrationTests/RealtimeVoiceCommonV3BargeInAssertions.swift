@@ -26,7 +26,7 @@ import XCTest
                 startupCurrent: { $0 == id }, owns: { [weak call] in call?.ownsManagedV3($0) == true },
                 ownsRequest: { [weak call] in call?.managedResponses?.ownsCompleted($0) == true }, sourceTicketCurrent: pins.matches,
             ))
-            let output = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}]}"#
+            let output = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}],"complete":true,"gaps":[]}"#
             var requested: [String] = [], cancelled: [String] = []
             let admission = transport.bridge(pins: pins) { event, body in
                 if event == "VoiceRealtimeCommonToolBatch", let item = (body["calls"] as? [[String: String]])?.first,

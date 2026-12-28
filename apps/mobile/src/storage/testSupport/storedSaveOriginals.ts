@@ -27,6 +27,8 @@ const originals: Record<
     id: string;
     reply: Partial<DisplayMessage>;
     sessionId?: string;
+    /** The stored question, where it is not the shared one. */
+    question?: string;
   }>
 > = {
   async 'remember-conversation-answer'(f) {
@@ -40,6 +42,7 @@ const originals: Record<
     return {
       id: 'calendar-turn',
       sessionId: 'follow-up-session',
+      question: 'What does this report mean?',
       reply: {
         dailyReport: {
           identity: daily.identity,
@@ -119,9 +122,11 @@ export async function storedSaveOriginal(
       ? await savedVisitQuestionFixture()
       : undefined;
   const f: Fixture = visit ?? (await setup());
-  const stored =
+  const stored: Awaited<
+    ReturnType<(typeof originals)[keyof typeof originals]>
+  > =
     tool === 'remember-visit-questions'
-      ? { id: visitId, reply: visit!.message, sessionId: undefined }
+      ? { id: visitId, reply: visit!.message }
       : await originals[tool](f);
   const settled = settledTestConnection(f.db);
   const database = guardedNativeDatabase(
@@ -146,7 +151,11 @@ export async function storedSaveOriginal(
     expect(await owner.enable(() => true)).toBe(true);
   }
   const messages: DisplayMessage[] = [
-    { id: 1, role: 'user', content: 'Synthetic question' },
+    {
+      id: 1,
+      role: 'user',
+      content: stored.question ?? 'Synthetic question',
+    },
     {
       content: 'Synthetic reply',
       ...stored.reply,

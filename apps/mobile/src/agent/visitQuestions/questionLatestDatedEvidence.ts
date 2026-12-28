@@ -1,3 +1,4 @@
+import { readableMinutes } from '../../aiFeatures/integration/readableHealthMaterial';
 import { compareTimestamps, TimestampSchema } from '@orot/domain';
 import {
   dateKey,
@@ -57,9 +58,10 @@ export function latestObservedVisitDate(
     // The shared parser's structured quantity binds the whole unit. Never
     // let a bare number or a recognized prefix of an unknown unit prove it.
     const facts = new Set(
-      [...numbers(JSON.stringify({ amount, unit }))].filter(
-        fact => !fact.endsWith('\u0000'),
-      ),
+      [
+        ...numbers(JSON.stringify({ amount, unit })),
+        ...(unit === 'min' ? numbers(readableMinutes(amount)) : []),
+      ].filter(fact => !fact.endsWith('\u0000')),
     );
     return date?.day !== undefined && facts.size
       ? [{ date, numbers: facts }]

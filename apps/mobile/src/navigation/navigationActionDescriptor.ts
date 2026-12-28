@@ -47,3 +47,49 @@ export function navigationMoreDescriptor(root: boolean): NavigationGlassAction {
     primary: !root,
   };
 }
+
+/** The side and its measured no-fit pager always expose the same original action order. */
+export function measuredRailActionDescriptors(
+  navigation: readonly NavigationGlassAction[],
+  pages: readonly NavigationRouteAction[],
+  disabled: boolean,
+) {
+  return [
+    ...navigation.filter(action => action.id === 'back'),
+    ...[
+      ...pages.filter(action => action.railAnchor === 'top'),
+      ...pages.filter(action => action.railAnchor !== 'top'),
+    ].map(action => ({
+      ...pageActionDescriptor(action, disabled),
+      systemImageName: action.systemImageName,
+    })),
+    ...navigation.filter(action => action.id !== 'back'),
+  ];
+}
+
+/** Page measurements depend on rendered controls, not callback lifetime. */
+export function pageActionMeasurementRevision(
+  routeKey: string,
+  width: number,
+  fontScale: number,
+  navigationActions: readonly NavigationGlassAction[],
+  actions: readonly NavigationRouteAction[],
+) {
+  return JSON.stringify([
+    routeKey,
+    width,
+    fontScale,
+    navigationActions,
+    actions.map(action => [
+      action.id,
+      action.label,
+      action.navigationLabel,
+      action.disabled,
+      action.busy,
+      action.systemImageName,
+      action.destructive,
+      action.emphasis,
+      action.railAnchor,
+    ]),
+  ]);
+}

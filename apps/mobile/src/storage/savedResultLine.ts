@@ -1,22 +1,25 @@
 import type { SqlExecutor, SqlValue } from '@orot/storage';
-import { researchTablesAvailable } from './savedReportDisplayAccess';
+import { savedMemorySources } from './savedMemorySources';
 import { voiceCallLinks } from './voiceCallLineage';
 
 /** A result in the line below: an answer or a part of a voice call by its ID,
  * a saved summary or research with its kind in front, and a result that a call
- * received by the ID of its delivery. */
+ * received by the ID of its delivery. A saved memory that a result cites is
+ * part of the line too, because it rests on results of its own. */
 export const summaryNode = 'generated_summary:';
 export const researchNode = 'generated_research:';
+export const memoryNode = 'reviewed_memory:';
 const linked = `CASE e.record_kind WHEN 'generated_conversation' THEN e.record_id
         ELSE e.record_kind || ':' || e.record_id END`;
 const kinds =
-  "('generated_conversation', 'generated_summary', 'generated_research')";
+  "('generated_conversation', 'generated_summary', 'generated_research', 'reviewed_memory')";
+export const memoryId = `substr(l.id, ${memoryNode.length + 1})`;
 export const summaryId = `substr(l.id, ${summaryNode.length + 1})`;
 export const researchKey = `CAST(substr(l.id, ${`${researchNode}research-`.length + 1}) AS INTEGER)`;
 
 /** Each stored link from a result to one that it cites or was built on. The
  * links between answers are by far the most, so they stay on their own. */
-const links = (research: boolean) => [
+const links = (research: boolean, memories: boolean) => [
   {
     to: 'e.record_id',
     from: `line l CROSS JOIN conversation_artifact_sources e
@@ -25,7 +28,7 @@ const links = (research: boolean) => [
   {
     to: linked,
     from: `line l CROSS JOIN conversation_artifact_sources e
-        ON e.artifact_id = l.id AND e.record_kind IN ('generated_summary', 'generated_research')`,
+        ON e.artifact_id = l.id AND e.record_kind IN ('generated_summary', 'generated_research', 'reviewed_memory')`,
   },
   {
     to: linked,
@@ -41,6 +44,15 @@ const links = (research: boolean) => [
         },
       ]
     : []),
+  ...(memories
+    ? [
+        {
+          to: linked,
+          from: `line l CROSS JOIN ${savedMemorySources} e
+        ON l.id GLOB '${memoryNode}*' AND e.memory_id = ${memoryId} AND e.record_kind IN ${kinds}`,
+        },
+      ]
+    : []),
   ...voiceCallLinks(linked, kinds),
 ];
 
@@ -48,15 +60,23 @@ const list = (value: unknown) => JSON.parse(String(value)) as string[];
 
 /** Reads the line of saved results and what they were built on. */
 export async function savedResultLine(sql: SqlExecutor) {
+  const { rows: tables } = await sql.execute(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('research_artifacts', 'research_artifact_invalid', '${savedMemorySources}')`,
+  );
+  const present = new Set(tables.map(row => row.name));
   // Without a research catalog, every cited research result is gone.
-  const research = await researchTablesAvailable(sql);
-  const arms = links(research);
+  const research =
+    present.has('research_artifacts') &&
+    present.has('research_artifact_invalid');
+  const memories = present.has(savedMemorySources);
+  const arms = links(research, memories);
   // A leading SELECT keeps each statement a read for the protected read epoch.
   const read = async (query: string, values: SqlValue[]) =>
     (await sql.execute(`SELECT * FROM (WITH RECURSIVE ${query})`, values))
       .rows[0]!;
   return {
     research,
+    memories,
     /** The line from the results that `roots` selects, and for each named
      * condition on the row `l` the results in the line that meet it. */
     async check<K extends string>(

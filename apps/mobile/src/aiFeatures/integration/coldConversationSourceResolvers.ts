@@ -6,7 +6,9 @@ import type {
   LocalEvidenceReferenceRegistry,
   EvidenceSourceReadResult,
 } from './evidenceRegistry';
+import { readForDisplay } from './openAnswerSource';
 import type { ToolCallScope } from './toolReferenceIndex';
+import { resolvePressedToolSource } from './verifiedBoundToolRead';
 
 export interface ColdConversationSourceOwner {
   readonly sessionId: string;
@@ -115,11 +117,15 @@ export function createColdConversationSourceResolvers() {
       signal: AbortSignal,
     ): Promise<EvidenceSourceReadResult> {
       const alias = copy(reference);
-      return (
-        (await guarded(owner, signal, entry =>
-          entry.registry.readSource(alias, signal),
-        )) ?? { status: 'unavailable' }
-      );
+      const read = async (current: AbortSignal) =>
+        (await guarded(owner, current, entry =>
+          entry.registry.readSource(alias, current, 'saved-source'),
+        )) ?? ({ status: 'unavailable' } as const);
+      // A press opens it as before the restart, and reads no personal data
+      // while the device protects it.
+      return alias.sourceKind === 'external_medical'
+        ? read(signal)
+        : readForDisplay(read)(signal);
     },
     /** Identity resolution is asynchronous too; never expose stale original identifiers from a cache. */
     async resolveSource(
@@ -148,7 +154,7 @@ export function createColdConversationSourceResolvers() {
         !call.callId
       )
         return undefined;
-      return guarded(owner, signal, async entry => {
+      const resolve = async (entry: Registration) => {
         const valid = entry.toolSourceIsCurrent;
         if (!valid || !(await valid(source, call, signal)) || signal.aborted)
           return undefined;
@@ -161,7 +167,10 @@ export function createColdConversationSourceResolvers() {
         return result && !signal.aborted && (await valid(source, call, signal))
           ? result
           : undefined;
-      });
+      };
+      return resolvePressedToolSource(source, signal, () =>
+        guarded(owner, signal, resolve),
+      );
     },
   };
 }

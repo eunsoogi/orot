@@ -34,11 +34,19 @@ export async function setupMemoryPeriodAttestation(tx: SqlExecutor) {
   );
 }
 
+/** Reads which periods the memories with these source IDs prove: see
+ * citedMemoryPeriods, which the caller hands in because it reads this file. */
+type CitedPeriods = (
+  tx: SqlExecutor,
+  sourceIds: readonly string[],
+) => Promise<readonly string[]>;
+
 /** Only a new or already-attested reviewed identity may attest exact persisted current questions.
  * A shared period hash or a later current parent must never upgrade existing legacy text. */
 export async function attestNewMemoryPeriods(
   tx: SqlExecutor,
   record: PersistedMemoryRecord,
+  citedPeriods: CitedPeriods,
 ) {
   const periods = memoryPeriodIds(record);
   if (!periods.length) return;
@@ -71,7 +79,7 @@ export async function attestNewMemoryPeriods(
     )
       return;
   }
-  const parents = await currentPeriodParents(tx, record);
+  const parents = await currentPeriodParents(tx, record, citedPeriods);
   if (!parents) return;
   await setupMemoryPeriodAttestation(tx);
   await tx.execute(
@@ -86,8 +94,9 @@ export async function attestNewMemoryPeriods(
 export async function renewMemoryPeriodAttestation(
   tx: SqlExecutor,
   record: PersistedMemoryRecord,
+  citedPeriods: CitedPeriods,
 ) {
-  const parents = await currentPeriodParents(tx, record);
+  const parents = await currentPeriodParents(tx, record, citedPeriods);
   if (!parents) return;
   await tx.execute(
     'UPDATE memory_period_attestation SET parents_json=? WHERE memory_id=? AND revision=?',
@@ -95,11 +104,12 @@ export async function renewMemoryPeriodAttestation(
   );
 }
 
-/** The current questions that the memory names, when they cover every period of
- * it. Otherwise nothing proves those periods. */
+/** The current questions that the memory names, when they and the memories that
+ * they cite cover every period of it. Otherwise nothing proves those periods. */
 async function currentPeriodParents(
   tx: SqlExecutor,
   record: PersistedMemoryRecord,
+  citedPeriods: CitedPeriods,
 ) {
   const refs =
     (
@@ -107,6 +117,7 @@ async function currentPeriodParents(
         sourceReferences?: readonly { kind: string; id: string }[];
       }
     ).sourceReferences ?? [];
+  const periods = memoryPeriodIds(record);
   const covered = new Set<string>();
   const parents: { id: string; revision: string }[] = [];
   const tables = await tx.execute(
@@ -131,10 +142,11 @@ async function currentPeriodParents(
     parents.push({ id: ref.id, revision: fingerprint(parsed.data) });
     for (const source of parsed.data.healthContextSources ?? [])
       covered.add(healthPeriodDependencyId(source));
+    const { sourceRecordIds } = parsed.data.provenance;
+    if (periods.some(id => !covered.has(id) && sourceRecordIds.includes(id)))
+      for (const id of await citedPeriods(tx, sourceRecordIds)) covered.add(id);
   }
-  return memoryPeriodIds(record).every(id => covered.has(id))
-    ? parents
-    : undefined;
+  return periods.every(id => covered.has(id)) ? parents : undefined;
 }
 
 /** Recheck exact attested parent revisions on every read; a later question with the

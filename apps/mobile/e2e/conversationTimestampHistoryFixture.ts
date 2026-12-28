@@ -51,9 +51,12 @@ export function createConversationTimestampHistoryFixture(): ConversationSession
     throw new Error('Synthetic read-only history must not replay a turn.');
   };
   return {
-    listSessions: async () => ({
-      items: [{ id: sessionId, updatedAt, version }],
-      nextCursor: null,
+    // The read-only History shows the active conversation.
+    continuousSession: async () => ({
+      id: sessionId,
+      version,
+      updatedAt,
+      model: { providerId: 'synthetic-local', modelId: 'synthetic-model' },
     }),
     retention: {
       ...conversationVisualToolSourceSessionOptions.retention!,

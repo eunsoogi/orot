@@ -116,6 +116,21 @@ Decision and safety properties:
 - **Correctness, invalidation, and isolation**: `DerivedData` remains clean on every run; only the validated CAS directory is restored by exact key over OS/arch/macOS/Xcode build/SDK build, lockfiles, Pods/SwiftPM/vendor/codegen inputs, generated `Pods/Manifest.lock` + codegen outputs, and compile scripts/flags. Missing, incompatible, corrupted, symlink-escaping, or oversized (>2.5 GB) entries are deleted and fall back to a clean build. Forbidden paths (`Orot.app`, `OrotMobile.build`, provisioning profiles, certificates, keychains, databases) are never cached. Warm-hit run [50869961821](https://github.com/eunsoogi/orot/actions/runs/50869961821) confirmed an introduced app Swift compile error still fails the required `iOS app compile` check. Full pre-release builds (`release.yml`, `ios-production-validation.yml`) remain independent.
 - **Disable switch**: Set repository variable `IOS_COMPILE_CACHE=off` (also accepts `false`, `0`, `disabled`, `none`, `clean`; unknown values fail safe to a clean build) to bypass restore, validation, CAS flags, and save without changing required check names or runner count.
 
+## Jobs that got no hosted Mac (#4709)
+
+GitHub ends a job with `The job was not acquired by Runner of type hosted even after multiple attempts` when no `xcode-27` Mac takes it. No step has started by then. The figures cover every Mac job of `iOS Compile`, `Unit Test` and `E2E Test` from 2026-12-18 00:00 to 2026-12-25 12:00 UTC, and the annotation of every such job was read.
+
+| Period | Mac jobs that got a Mac or a refusal | Refused |
+| --- | ---: | ---: |
+| December 18 to 21 | 944 | 32 (3%) |
+| December 22 to 25 | 1,245 | 498 (40%) |
+
+A refusal took at least 15 minutes and 22 minutes in the median. Of the 297 refused jobs whose next attempt was decided, 131 (44%) were refused again.
+
+`rerun-unassigned-mac-jobs.yml` now repeats such a job, up to four attempts in total. If refusals were independent, 40% × 44% × 44% × 44%, about 3% of jobs, would still have no Mac after the fourth attempt. This is an estimate, because shortages last for hours. Applied to the recorded attempts of `iOS Compile` and `Unit Test`, the rule selects 439 of the 460 refused jobs and none of the 1,665 other Mac jobs. Of the 21 refused jobs that it leaves alone, 17 had reached the fourth attempt, three belonged to an outdated commit and one run had another cancelled job. How many repeated jobs get a Mac can only be measured after the workflow runs on `main`; each decision is one `unassigned_mac_rerun` line in its log.
+
+`E2E Test` is included since its test jobs can use the build of an earlier attempt. The rule was replayed on 11 unsuccessful runs that a person started on December 25, with 19 attempts. It selects seven attempts, and in each of them exactly one build or test job got no Mac. It leaves alone real failures, every attempt from the fourth on, and attempts that also hold a time limit or a cancellation by a person. The state of the pull request at that time is not on record, so the replay assumes that its commit was still the newest.
+
 ## Hosted Simulator job limit (#4337)
 
 These runs predate the stage limits and set the baseline for the Release test product build. Each job has a 20-minute limit on `xcode-27`.
@@ -150,6 +165,56 @@ The build job now stops an unfinished compile 1,160 seconds after checkout start
 | [51536458774](https://github.com/eunsoogi/orot/actions/runs/51536458774), 2 | 112 s | 141 s | 897 s | Stopped with exit code 124 |
 
 Both jobs failed before the 20-minute limit and uploaded the build log, stage times and resource samples. Neither had an Xcode activity log, so the slow targets are unknown. The test jobs were skipped.
+
+### Test job stop (#4579)
+
+An earlier version stopped tests 1,020 seconds after checkout. Two hosted test jobs showed that this alone does not keep evidence:
+
+| Run | Planned stop | What happened |
+| --- | --- | --- |
+| [50998862173](https://github.com/eunsoogi/orot/actions/runs/50998862173) | 1,020 s, or 1,120 s at the latest | The test step ended at 1,250 s. The following attachment export had a 15-second limit and took 196 s. |
+| [51015666720](https://github.com/eunsoogi/orot/actions/runs/51015666720), 4 | 1,020 s, or 1,120 s at the latest | App preparation ended at 1,470 s. |
+
+The stop in those revisions ran no command between its timer and the signal, so either the timer or the end of the killed command was minutes late. Test jobs with surviving samples show both: one [nightly](https://github.com/eunsoogi/orot/actions/runs/51190350353) job recorded a timer 106 seconds late and a `vm_stat` call of 253 seconds. The whole host stalls, and nothing on that host can guarantee a punctual stop. Progress records are therefore uploaded while the job runs, and a stage no longer waits for a process list or for a killed process to disappear.
+
+The time of the stop is a trade-off. Of 1,149 test jobs that passed between 2026-10-22 and 2026-12-24, the logs of all 128 whose test step ended after 930 seconds give the end of their last test:
+
+| Stop after checkout | Passing jobs that ended their tests later |
+| ---: | ---: |
+| 1,020 s | 58 (5.0%) |
+| 1,060 s | 36 (3.1%) |
+| 1,100 s | 13 (1.1%) |
+| 1,120 s | 10 (0.9%) |
+
+The latest one ended its tests at 1,176 seconds. No job since 2026-12-01 passed later than 1,008 seconds, but only 30 passed in that period. The stop is at 1,100 seconds because the result bundle, its upload and cleanup need most of the remaining 100 seconds. A healthy but very slow job can still reach it. Planning accepted this stop in #4579. These numbers are engineering's count, not yet checked by QA.
+
+A job that the deadline stops names it as the reason: an error annotation, the job summary, `stage-times.json` and the cohort `results.json` say which stage was stopped and which test case was running. The job still fails, and cases that finished before the stop keep their results.
+
+### App preparation stop (#4671)
+
+App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild`, reads its result and takes a screenshot. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
+
+The stop alone does not free the Mac. In [run 51798831098](https://github.com/eunsoogi/orot/actions/runs/51798831098/attempts/4) the services of the Simulator went on using every processor, the evidence upload reached the job limit, and the job ended without naming the stall. The stalled step now names the stall itself and shuts down the Simulator of the job before the evidence is saved. It waits up to 20 seconds for the shutdown.
+
+The limit counts the whole stage. These numbers are engineering's count from 192 job logs with a finished preparation, October to December 2026. The logs were chosen because their jobs ended late, so this is not a random sample, and only 2 of the 116 passing jobs are from December.
+
+| Whole preparation | Jobs | Seconds |
+| --- | ---: | --- |
+| Jobs that passed | 116 | Median 152, 90th percentile 220, slowest 303, 345 and 355 |
+| Did not pass, up to 480 s | 73 | Slowest 358, 384 and 400 |
+| Did not pass, above 480 s | 3 | 532, 551 and 651 |
+
+Three more jobs have no log here, but their uploaded records show 1,041, 1,131 and 1,180 seconds. None of them passed. Preparations that never finished are not in this table.
+
+The planning numbers in #4671 measure shorter parts of the stage: 306 seconds runs from the command to the host test case, and 375 seconds is one `xcodebuild` call. The whole preparation of that second job took 551 seconds, because reading the result and the screenshot took another 152 seconds. The stop would have ended it. That job failed later in a planned test.
+
+In run [51723382764](https://github.com/eunsoogi/orot/actions/runs/51723382764), attempt 6, `xcodebuild` finished after 185 seconds and the stall came afterwards, so a limit on `xcodebuild` alone would have missed it.
+
+The stop cannot be guaranteed on a Mac that stops completely. In one of six stalls a timer fired 106 seconds late. A preparation that finishes before a late timer fires keeps its own result.
+
+One process reader starts before the boot and stays until the job ends, because `ps` often did not answer during a stall. Every 20 seconds it records the short process name and its accumulated CPU time for the 40 names that used the most since the last list. A process that ends between two lists loses its last seconds. The checkpoint `app-preparation` is uploaded about 3 minutes after the stage began, and `busiestSincePreparation` in its `timeline.json` adds the lists up.
+
+After the merge, hosted runs must show how many jobs this stop ended, the longest preparation of a passing job, and which processes the record named in a stall. If it ends more than about 1 of 50 preparations that would have passed, planning decides again.
 
 ## Shared change detection and affected-file checks (#4279)
 
@@ -228,11 +293,11 @@ Three rounds in run [51301469372](https://github.com/eunsoogi/orot/actions/runs/
 
 **Five instead of three.** Calculated for the same 15 machines and unchanged settings, the slowest test step falls from a median of 12.2 to 8.0 minutes and a p90 of 14.1 to 8.9. In the first pull request run, [51301469255](https://github.com/eunsoogi/orot/actions/runs/51301469255), the slowest shard job took 8.3 minutes. In the second, [51314877028](https://github.com/eunsoogi/orot/actions/runs/51314877028), every shard restored a saved cache and the slowest took 7.2. In the first run the five jobs used 32.0 runner minutes together, against 31.3 for the medians of the three earlier jobs. Each full run occupies two more runners at the same time.
 
-**Goal.** CI has one goal per kind of commit instead of one factor for all (owner decision, 2026-12-23, #4484). A commit without native changes should finish its required checks in about 6.5 minutes with five shards, down from about 14. That number is calculated and has not been reached or confirmed yet. In the two pull request runs before the merge, the slowest shard job alone took 8.3 and 7.2 minutes. Hosted runs after the merge will be compared with the goal here. The number of shards stays at five unless the owner decides otherwise from those numbers.
+**Goal.** CI has one goal per kind of commit instead of one factor for all (owner decision, 2026-12-23, #4484). A commit without native changes should finish its required checks in about 6.5 minutes with five shards, down from about 14. That number is calculated and has not been reached or confirmed yet. In the two pull request runs before the merge, the slowest shard job alone took 8.3 and 7.2 minutes. [Hosted times after the merge](#hosted-times-against-the-goals-4484) are compared with the goal below. The number of shards stays at five (owner decision after these numbers, 2026-12-25).
 
 **Workers.** With every core in use, `screenReadCommitLock.sqlite.test.ts` failed in one of 46 earlier shard runs. The case that requires a save within 120 ms failed, and two later cases reached the 15 second limit. The log did not keep the first assertion message, so contention is the likely cause, not a proven one. The test did not fail in 300 earlier shard runs at 75%, 13 of which failed for other tests. It also passed in all three rounds with five shards, but three rounds cannot rule out so rare a failure. Such a failure blocks a pull request until a rerun, so one core stays free for a gain of 0.4 to 0.6 minutes. The option can be measured again once such tests no longer depend on a free core.
 
-**Recorded durations.** Assigning files by the times of an earlier run ended later than Jest's own path split in two of three rounds. Over every combination of the measured machines, the slowest shard changes from a median of 7.20 to 7.15 minutes. The speed of the machines decides the wait more than the split. Jest's path split therefore stays, and no duration record has to be kept.
+**Recorded durations.** Assigning files by the times of an earlier run ended later than Jest's own path split in two of three rounds. Over every combination of the measured machines, the slowest shard changes from a median of 7.20 to 7.15 minutes. The speed of the machines decides the wait more than the split. Jest's path split therefore stays, and no duration record has to be kept. Since #4788, the longest files have [fixed shards](#fixed-shards-for-the-longest-files-4788).
 
 **Cache.** One shard's entry is about 41 MB compressed. Restoring took at most 3 seconds and saving about 2. The daily `main` run saves five entries, about 205 MB a day. The repository already held 10.6 to 10.9 GB, mostly iOS compile caches of about 360 MB each. GitHub evicts the least recently used entries first. Pull requests never save an entry. In a sample of 48 test files with one worker on a developer's Mac, the cache cut the fixed cost of loading and transforming from 57 to 20 seconds (#4484). That sample overstates the gain of a full shard, whose files share modules.
 
@@ -254,6 +319,145 @@ A change of the lockfile, a patch or the Jest and Babel setup starts a new key. 
 | Cache per shard, 75% workers | median 0.929 (0.879 to 0.973, 9 pairs) | 9.4 to 8.7 min, 3 rounds |
 
 Runs: [51254261996](https://github.com/eunsoogi/orot/actions/runs/51254261996) for the first three rows, [51265037272](https://github.com/eunsoogi/orot/actions/runs/51265037272) for recorded durations, [51275329950](https://github.com/eunsoogi/orot/actions/runs/51275329950) for a cache per shard with 100% workers and [51284933725](https://github.com/eunsoogi/orot/actions/runs/51284933725) for the last row. No option reached 2 minutes with three shards at 75% workers, which is why the number of shards changed.
+
+## Fixed shards for the longest files (#4788)
+
+The 20 longest mobile test files run in fixed shards. Every other file keeps the shard that Jest gives it. In a replay on 25 hosted runs, the slowest shard of a run with every deletion position falls from a median of 27.9 to 25.3 minutes and from at most 34.3 to 29.0. These values are calculated. No hosted run had the new split yet.
+
+**Why now.** #4468 rejected recorded durations when the longest file took 97 seconds and the split alone cost the slowest shard 0.7 minutes over the average. On 2026-12-26, 25 files took more than 120 seconds, the longest 386, and the split cost 7.1 minutes.
+
+**Method.** The list of the replay uses only times of earlier runs, and later runs are measured with it. Each shard keeps its measured job time, plus a third of the file time that moves in or out, because three workers share it. Moved time is corrected for the speed of the machine. _Shorter_ and _both switches_ apply the measured ratios of #4781 to its 16 files.
+
+| Deletion sweeps                    | Split          | Slowest shard, median |  Longest | Runs over 35 min |
+| ---------------------------------- | -------------- | --------------------: | -------: | ---------------: |
+| Shorter                            | Jest's split   |              24.3 min | 29.5 min |          0 of 25 |
+| Shorter                            | 20 fixed files |              23.4 min | 27.1 min |          0 of 25 |
+| Every position                     | Jest's split   |              27.9 min | 34.3 min |          0 of 25 |
+| Every position                     | 20 fixed files |              25.3 min | 29.0 min |          0 of 25 |
+| Both switches, as in the daily run | Jest's split   |              30.7 min | 37.9 min |          8 of 25 |
+| Both switches, as in the daily run | 20 fixed files |              28.5 min | 33.0 min |          0 of 25 |
+
+**Limits.** The daily run also transforms all code again. If that costs 12% more, 5 of the 25 runs still pass 35 minutes. All 25 runs are from one day. The slowest machine of a run takes a median of 1.54 times as long as its fastest, and no split can know which shard gets it.
+
+**Rejected.** Assigning every file by the times of an earlier run gains up to 1.8 minutes more in the median. It needs a new record of file times and a hand-over between runs, and the times of `main` pushes are wrong for the daily run.
+
+## Hosted times against the goals (#4484)
+
+Five shards brought commits without a Mac compile from a median of 14.4 to 8.9 minutes (13 commits), not to the goal of about 6.5. From 2026-12-24T08:36Z on, three merged pull requests (#4409, #4433 and #4631) and other new tests doubled the mobile test time step by step, and commits of that kind needed 25.7 minutes. Splitting the slowest test files (#4699) removed the single file that held a shard back, but not the added test time. For the state after #4699 the sample is too small for a conclusion.
+
+**Sample.** 836 pull request runs of `Unit Test`, `iOS Compile`, `Code Quality` and `Policy Check`, created from 2026-12-24T02:22Z to 2026-12-25T14:28Z, read from the GitHub job records and the logs of 760 shard jobs. They belong to 206 commits. 159 had all four workflows complete, 42 were cancelled by a newer push and 5 were still running. No run was started, repeated or cancelled for this.
+
+**Method.** As in the baseline: from the creation of a commit's first run to the end of its last required check, failures and reruns included. The kind is whether the commit requested a Mac compile, because the baseline of 14.4 and 36.1 minutes uses that split. Periods never share an average. The tests that a shard really ran decide the period, and the push time decides it for commits without shards. With an even count the median is the upper of the two middle values, as in the baseline.
+
+| Period | State of the tests |
+| --- | --- |
+| Before | Three shards, 2026-12-22T17:22Z to 2026-12-23T04:52Z |
+| A | Five shards (#4468), without the tests of #4409 |
+| B | With the tests of #4409, merged 2026-12-24T08:36Z |
+| C | With the split of #4699, merged 2026-12-25T10:54Z |
+
+### Push until every required check is complete
+
+Median / p90 in minutes, with the number of commits. Samples of 10 commits or fewer show the range instead of p90.
+
+| Commit | Goal | Before | A | B | C, **sample too small** |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No Mac compile requested | about 6.5 | 14.4 / 19.6 (24) | 8.9 / 18.2 (13) | 25.7 / 41.3 (79) | 22.2, range 3.9 to 24.7 (10) |
+| Accepted or awaited an earlier compile (#4469) | none | none | 16.4, range 6.7 to 22.7 (6) | 29.7, range 22.6 to 34.6 (9) | none |
+| Mac compile requested | Mac wait + about 7 | 36.1 / 119.8 (41) | 18.1, range 14.2 to 27.1 (6) | 35.3 / 73.8 (34) | 17.8 and 29.0 (2) |
+| Mac compile requested, no workflow rerun | Mac wait + about 7 | 22.3 / 54.0 (27) | 16.7, range 14.2 to 18.1 (4) | 24.8 / 50.2 (12) | 29.0 (1) |
+
+The quickest commits selected no mobile shards. In C, the nine commits without a Mac compile that ran the shards took 16.8 to 24.7 minutes, so none was near the goal.
+
+**What finishes last.**
+
+| Commit | Before | A | B | C |
+| --- | --- | --- | --- | --- |
+| No Mac compile requested, reuse included | Unit tests 18 of 24 | Unit tests 18 of 19 | Unit tests 85 of 88 | Unit tests 9 of 10 |
+| Mac compile requested | Compile 36 of 41 | Compile 6 of 6 | Compile 18, unit tests 15, format 1 of 34 | Compile 1, unit tests 1 of 2 |
+
+"Unit tests" is `Unit and component tests`, which waits for the slowest shard. In B the shards took so long that they often outlasted the Mac compile.
+
+### Shards
+
+Seconds, median / p90. Setup is the job time without the test step. All shards restored a saved transform cache. The slowest file is the median of each commit's slowest file in that shard.
+
+| Shard | Wait, A | Setup, A | Tests, A | Slowest file, A | Wait, C | Setup, C | Tests, C | Slowest file, C |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | --- |
+| 1 | 3 / 182 | 27 / 35 | 295 / 410 | 39, `RecentVisitNoPolicyRetained` | 2 / 29 | 27 / 32 | 740 / 896 | 164, `deletionDuringAnswer` |
+| 2 | 3 / 240 | 26 / 33 | 398 / 494 | 44, `App` | 2 / 2 | 31 / 35 | 1,010 / 1,297 | 183, `continuedFromAnotherMemoryWithSnapshot` |
+| 3 | 3 / 287 | 28 / 34 | 413 / 510 | 108, `OverviewUrgentTemplateGate` | 2 / 65 | 26 / 37 | 836 / 1,066 | 224, `endDuringPause` |
+| 4 | 3 / 395 | 26 / 36 | 381 / 511 | 35, `ConversationArchivedVisitInline` | 2 / 18 | 29 / 35 | 909 / 1,176 | 178, `endDuringPauseWithSnapshot` |
+| 5 | 2 / 431 | 28 / 34 | 377 / 452 | 33, `OverviewPossibilityMedicationToolIdentity` | 2 / 5 | 28 / 32 | 802 / 1,030 | 161, `lateInstructionWrite` |
+
+| Commits that ran the shards | Before (58) | A (24) | B (117) | C (11) |
+| --- | ---: | ---: | ---: | ---: |
+| Slowest shard job, min | 12.8 / 14.0 | 8.6 / 9.1 | 20.6 / 24.2 | 18.5 / 22.0 |
+| All mobile shard jobs together, min | 33.0 / 36.7 | 34.4 / 36.7 | 67.7 / 80.8 | 74.4 / 84.6 |
+| Slowest single file, min | not read | 1.8 / 2.1 | 12.5 / 14.8 | 3.9 / 4.9 |
+| Test files over 60 s | not read | 1 | 8 | 38 |
+
+C counts 11 of its 12 commits here, because one ran no shards. One of the 11 is the pull request of #4699, which ran its own split files before the merge. In B the shard that ended last was shard 2 in 73 of 117 commits, and its slowest file, `pausedMemoryText`, took a median of 706 seconds.
+
+### Why the goal is missed
+
+Measured:
+
+- **The goal left out the spread between shards.** The calculation divided the test time by five. In A the average shard job took 6.9 minutes but the slowest 8.6, and a commit ends with the slowest.
+- **The tests doubled, in three steps.** All shards together rose from 34.4 minutes in A to 67.7 in B. The table below splits B by the test files that a commit really ran.
+- **Later tests kept adding time.** Other test files that did not exist in A add 48.0 minutes of file time in C. File time overlaps, because one shard runs several files at once, so it is larger than job time.
+- **The split helped the spread, not the total.** The slowest shard took 1.49 times the average in the last 18 commits of B and 1.28 times in C. The slowest file fell from 14.4 to 3.9 minutes. Those commits also differ in other ways.
+- **Linux jobs waited in B.** The last shard of a commit without a compile or a rerun waited a median of 2.4 and a p90 of 14.9 minutes for its runner. In C that wait was at most 0.3 minutes.
+
+| Commits of B that ran | Commits | All shards together, min | File time of the files added by #4409 / #4433 / #4631, min | File time of other files that A did not have, min |
+| --- | ---: | ---: | ---: | ---: |
+| The tests of #4409 only | 20 | 57.3 / 63.1 | 28.4 / 0 / 0 | 0 |
+| Also those of #4433, merged 2026-12-24T12:24Z | 62 | 66.9 / 73.2 | 34.3 / 10.4 / 0 | 4.3 |
+| Also those of #4631, merged 2026-12-25T02:21Z | 35 | 77.2 / 90.5 | 38.5 / 11.6 / 9.8 | 20.1 |
+
+One file holds most of the time that #4433 added: `lateWriteWithoutSource`, a median of 647 seconds. In #4631 it is `closedAnswerRequests` with 356 seconds. The third step also contains tests of other pull requests, so it is not the effect of #4631 alone. File times are medians and overlap, because one shard runs several files at once.
+
+Estimated: more pull requests at the same time and longer shards probably caused the Linux wait in B. The job records do not show how many runners other work used.
+
+### Commits that need the Mac
+
+| Compile job | Before | A | B | C |
+| --- | ---: | ---: | ---: | ---: |
+| Wait for a Mac, min | 11.9 / 37.8 (33) | 6.2 / 10.1 (6) | 5.3 / 15.1 (33) | 0.2 and 11.9 (2) |
+| Whole job, min | 8.0 / 14.0 (33) | 11.9 / 14.2 (6) | 7.5 / 12.6 (33) | 5.9 and 13.8 (2) |
+| Jobs that never got a Mac | 27 of 60 | 1 of 7 | 26 of 59 | 0 of 2 |
+
+In B the job itself is close to the 7 minutes of the goal. The sample does not show whether the shorter wait comes from fewer Mac requests or from less load on the hosted Macs.
+
+**Reruns for a missing Mac, counted separately.** 36 of the 159 commits had a workflow rerun, 35 of them only because a Mac job never got a runner. For 16 commits, 1 in A and 15 in B, the required compile itself had no Mac, and 15 of them were rerun. The 14 rerun commits in B took a median of 65.2 minutes, including the time until the rerun started. The one that was not rerun ended as failed after 52.1 minutes. For the other 20 rerun commits, only `Swift host regressions` had none. That check is not required, and its rerun did not change when the required checks ended.
+
+### More than five shards
+
+Calculated from A and C, not measured: the shard time without setup is divided by the number of shards, 28 seconds of setup are added, and the slowest shard keeps its present distance from the average. A commit adds about 0.7 minutes before and after the shards, without any wait for runners.
+
+| Shards | Commit time with the tests of A | Commit time with the tests of C |
+| ---: | ---: | ---: |
+| 5 | about 9.3 min | about 19 min |
+| 8 | about 6.3 min | about 12.5 min |
+| 10 | about 5.3 min | about 10 min |
+| 15 | about 3.9 min | about 7.3 min |
+
+With the present tests, ten shards would not reach 6.5 minutes. The slowest file, 3.9 minutes in C, is the floor for any number of shards. Every added shard also occupies one more Linux runner per push, and in B such jobs already waited. The owner decided on 2026-12-25 to keep five shards and to delete tests that are not needed first (#4471). The longer test time since 2026-12-24 is #4721.
+
+### Measurements behind the goals
+
+From the same 600 workflow runs as the baseline, 2026-12-22T17:22Z to 2026-12-23T04:52Z: 88 pull request commits, 65 of them with every required check complete.
+
+| Step | Method | Result | Not measured or limited |
+| --- | --- | --- | --- |
+| M1, parts of each check | Job records: wait, setup and work per job | Mac compile: wait 773 / 2,267 s, setup 207 / 290 s, work 208 / 580 s. Mobile shards: wait 2 to 3 s, setup 26 to 29 s, work 540 to 659 s. `iOS app compile` ended last on 36 of 65 commits, unit tests on 23, policy tests on 4, format on 2 | Setup inside the lint and format step comes from six sampled runs |
+| M2, reuse of whole checks | Replay on merged trees: an earlier success with identical inputs in the pull request or on `main` | No commit of 88 had all 18 checks answered. Mobile tests, typecheck, format, TypeScript lint, LOC, duplication, inventory and policy tests: 0. Other lints: 7 or 8. Compile: 3 of 45 | Inputs count as changed unless proven otherwise |
+| M3, reuse of single test files | Replay with the import closures of #4278 | 0 of 88 commits. One test reaches a median of 2,764 source files. The loosest rule gives 5 commits and 5.3% of the test time | One import graph was used for all commits |
+| M4, Mac queue with fewer own jobs | Relation between the wait and our own open Mac jobs | Expected wait of the pull request compile 11.2 to 8.8 min, p90 39.5 to 29.7. 32% of the waiting happened while none of our Mac jobs ran | An estimate. Replays of the queue did not reproduce the record, and the load of other users is not visible |
+| M5, fixed cost inside a test file | 48 random mobile test files, 268 cases, one worker, on a developer's Mac | Without a transform cache 57.1 of 106.7 s, with it 19.8 of 64.7 s and 27.4 of 83.9 s | Not hosted Linux. The small sample inflates the value without a cache |
+| M7, kinds of commit | Files that the whole pull request changes | Native 45 (51%), median 20.9 min over 33 timed. JavaScript 43 (49%), median 18.7 min over 32 timed. Documentation or tests only: 0 | No commit without any work for a check was in the sample |
+
+The shortest required check completed a median of 37 seconds after the push. That is the floor even for a commit that needs nothing, so 100 times faster is out of reach with the present structure.
 
 ## Paged-list visibility failure after successful producer builds
 

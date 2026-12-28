@@ -1,5 +1,6 @@
 import type { TranscriptEvidenceSegment } from '@orot/domain';
 import { isRecordKind } from './contracts';
+import { recordMarkedDeleted } from './deletionMarks';
 import { decodeLocalQueryRows, parseLocalQueryWindow } from './localQueryContracts';
 import type { LocalQueryWindow, TranscriptQueryResult } from './localQueryContracts';
 import type { StaleTranscriptArtifact } from './transcriptEvidence';
@@ -21,6 +22,8 @@ export async function queryTranscriptEvidence(
   const result = await database.execute(
     `SELECT candidate.payload_json FROM transcript_segments AS candidate
      WHERE json_extract(candidate.payload_json, '$.recordingSourceId') = ?
+       AND NOT (${recordMarkedDeleted('candidate.id', "'transcript_segment'")})
+       AND NOT (${recordMarkedDeleted("json_extract(candidate.payload_json, '$.recordingSourceId')", "'source_record'")})
        AND ${candidateEffectiveAtKey} >= ?
        AND ${candidateEffectiveAtKey} < ?
        AND NOT EXISTS (

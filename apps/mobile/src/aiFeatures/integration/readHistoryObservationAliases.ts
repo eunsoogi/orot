@@ -2,6 +2,7 @@ import { defaultObservationEvidence } from '../../healthEvidence/defaultObservat
 import { RecordIdSchema } from '@orot/domain';
 import { decodeHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
 import { openOwnedObservationHydration } from '../../healthEvidence/historyObservationHydrationOwner';
+import { recordMarkedDeleted } from '../../storage/typedDeletionMarkers';
 import type { ConversationArtifact } from '../../storage/conversationArtifactCodec';
 import type { SavedSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
@@ -70,6 +71,7 @@ export async function readHistoryObservationAliases(
         EXISTS (SELECT 1 FROM transcript_artifact_staleness s
           WHERE s.artifact_kind = 'health_observation' AND s.artifact_id = r.id) AS history_alias_stale
       FROM health_observations r WHERE r.id IN (SELECT value FROM json_each(?))
+        AND NOT (${recordMarkedDeleted('r.id', "'health_observation'")})
         ${defaultObservationEvidence('health_observation')}`,
       [keys],
     );

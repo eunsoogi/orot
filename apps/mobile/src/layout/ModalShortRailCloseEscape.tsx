@@ -2,10 +2,15 @@ import { useLayoutEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
 import { resolveNavigationContentFrame } from '../navigation/navigationContentFrame';
-import { observedAttachedShortNavigationEdge } from '../navigation/navigationDuoGeometry';
+import {
+  occupiedAttachedNavigationEdge,
+  observedAttachedShortNavigationEdge,
+} from '../navigation/navigationDuoGeometry';
+import type { NavigationGeometryRect } from '../navigation/navigationGeometry';
 import type { NavigationGlassAction } from '../navigation/NavigationGlassSurface';
 import { BOTTOM_NAVIGATION_ROOT_LAYOUT } from '../navigation/navigationRootLayout';
 import { topActionTarget } from './floatingTopActionGeometry';
+import { MeasuredEscapeActions } from '../navigation/MeasuredEscapeActions';
 import { GlassIconButton } from './GlassIconButton';
 import { modalShortRailCloseSlot } from './modalShortRailCloseSlot';
 import type { ModalShortCloseContentClearance } from './useMeasuredModalShortCloseContent';
@@ -17,11 +22,19 @@ export function ModalShortRailCloseEscape({
   onClose,
   testID,
   contentClearance,
+  ownedSide,
+  ownedAxis,
+  actions,
+  onAction,
 }: {
   readonly action: NavigationGlassAction;
   readonly onClose: () => void;
   readonly testID: string;
   readonly contentClearance?: ModalShortCloseContentClearance;
+  readonly ownedSide?: 'left' | 'right';
+  readonly ownedAxis?: NavigationGeometryRect;
+  readonly actions?: readonly NavigationGlassAction[];
+  readonly onAction?: (id: string) => void;
 }) {
   const {
     geometry,
@@ -35,12 +48,19 @@ export function ModalShortRailCloseEscape({
     attachedWindowID &&
     attachedWindowID === readingWindowID &&
     !presentationDetached
-      ? observedAttachedShortNavigationEdge(geometry)
+      ? ownedSide &&
+        (occupiedAttachedNavigationEdge(geometry) === ownedSide ||
+          (ownedAxis &&
+            geometry.navigationSide === undefined &&
+            !geometry.navigationFrame))
+        ? ownedSide
+        : observedAttachedShortNavigationEdge(geometry)
       : undefined;
   const frame =
     side &&
     resolveNavigationContentFrame(geometry, BOTTOM_NAVIGATION_ROOT_LAYOUT);
-  const contour = geometry?.navigationFrame;
+  const contour =
+    geometry?.navigationFrame ?? (side === ownedSide ? ownedAxis : undefined);
   const contentIsCurrent = () =>
     !contentClearance || contentClearance.isCurrent();
   const slot =
@@ -62,6 +82,13 @@ export function ModalShortRailCloseEscape({
         )
       : undefined;
   const committed = useRef<(() => void) | undefined>(undefined);
+  const isOwnerCurrent = () =>
+    Boolean(
+      geometry &&
+      committed.current === activate &&
+      isReadingCurrent(geometry) &&
+      contentIsCurrent(),
+    );
   const activate = () => {
     if (
       geometry &&
@@ -84,14 +111,23 @@ export function ModalShortRailCloseEscape({
       style={[styles.slot, { start: slot.left, bottom: slot.bottom }]}
       testID={testID}
     >
-      <GlassIconButton
-        symbolName={action.systemImageName ?? 'xmark'}
-        navigationAction={action}
-        accessibilityLabel={action.accessibilityLabel}
-        onPress={activate}
-        style={styles.target}
-        testID={action.testID}
-      />
+      {ownedSide && actions?.length && onAction ? (
+        <MeasuredEscapeActions
+          actions={actions}
+          activate={onAction}
+          isCurrent={isOwnerCurrent}
+          testID={testID + '-actions'}
+        />
+      ) : (
+        <GlassIconButton
+          symbolName={action.systemImageName ?? 'xmark'}
+          navigationAction={action}
+          accessibilityLabel={action.accessibilityLabel}
+          onPress={activate}
+          style={styles.target}
+          testID={action.testID}
+        />
+      )}
     </View>
   );
 }

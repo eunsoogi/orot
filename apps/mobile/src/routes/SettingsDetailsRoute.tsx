@@ -72,7 +72,13 @@ export function SettingsDetailsRoute({
         />
       );
     case 'settings-account-openai-api':
-      return <SettingsApiAccountRoute route={route} />;
+      return (
+        <SettingsApiAccountRoute
+          route={route}
+          active={active}
+          ownership={actions.ownership}
+        />
+      );
     case 'settings-health-data': // Older route callers use the combined destination.
     case 'settings-privacy':
       return (
@@ -108,7 +114,11 @@ export function SettingsDetailsRoute({
       return <SettingsBackupRoute />;
     default:
       return isRegistryApiKeyAccountRoute(route) ? (
-        <SettingsApiAccountRoute route={route} />
+        <SettingsApiAccountRoute
+          route={route}
+          active={active}
+          ownership={actions.ownership}
+        />
       ) : null;
   }
 }

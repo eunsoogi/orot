@@ -10,6 +10,8 @@ import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 interface RecordsRecentSourceEntryProps {
   readonly record: RecentRecordEntry;
+  /** The deletion of this record did not finish. */
+  readonly failure?: string;
   readonly groupLabel: string;
   readonly documentIndex?: number;
   readonly documentsOpening: boolean;
@@ -22,6 +24,7 @@ interface RecordsRecentSourceEntryProps {
 /** Renders a real local source and routes each record type to its existing destination. */
 export function RecordsRecentSourceEntry({
   record,
+  failure,
   groupLabel,
   documentIndex,
   documentsOpening,
@@ -41,7 +44,7 @@ export function RecordsRecentSourceEntry({
       : record.kind === 'saved_memory'
         ? 'bookmark'
         : 'doc.text';
-  const label = [groupLabel, record.title, record.summary, time]
+  const label = [groupLabel, record.title, record.summary, failure, time]
     .filter(Boolean)
     .join(', ');
 
@@ -71,6 +74,9 @@ export function RecordsRecentSourceEntry({
         <Text style={styles.title}>{record.title}</Text>
         {record.summary ? (
           <Text style={styles.summary}>{record.summary}</Text>
+        ) : null}
+        {failure ? (
+          <Text style={[styles.summary, styles.failure]}>{failure}</Text>
         ) : null}
       </View>
       <Text style={styles.time}>{time}</Text>
@@ -103,6 +109,7 @@ const styles = StyleSheet.create({
     fontSize: appFontSizes.subhead,
     lineHeight: appLineHeights.subhead,
   },
+  failure: { color: appColors.danger },
   time: {
     color: appColors.secondary,
     fontSize: appFontSizes.subhead,

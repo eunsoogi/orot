@@ -10,7 +10,11 @@ import { dirname, join, resolve } from 'node:path';
 import { buildIosTestRunSummary } from './ios-test-run-summary.mjs';
 import { readSourceInventory } from './ios-test-run-source-inventory.mjs';
 import { renderIosTestRunSummaryMarkdown } from './ios-test-run-summary-markdown.mjs';
-import { iosWorkflowExecutionResults, readIosWorkflowTiming } from './ios-test-run-actions-api.mjs';
+import {
+  carriedReportAttempts,
+  iosWorkflowExecutionResults,
+  readIosWorkflowTiming,
+} from './ios-test-run-actions-api.mjs';
 import { summarizeIosTestRunTiming } from './ios-test-run-timing.mjs';
 import { recoverArchivedReports } from './ios-test-legacy-log.mjs';
 
@@ -172,6 +176,13 @@ export async function writeIosTestRunSummary({
       apiUrl: env.GITHUB_API_URL,
       fetchImpl,
     });
+  else if (timingApi.available)
+    context.carriedAttempts = carriedReportAttempts(
+      [...reportsRead.reports, { report: authenticationRead.report }],
+      timingApi.jobs,
+      selectedCohorts,
+      context,
+    );
   const summary = buildIosTestRunSummary({
     selectedCohorts,
     reports: reportsRead.reports,

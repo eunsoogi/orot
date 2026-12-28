@@ -17,9 +17,14 @@ export interface StreamedEvidenceLookup {
   }): readonly LanguageModelMessage[];
   /** Only versioned tasks may separate their already validated history from the current turn.
    * History is a list of blocks in append order: a new turn only adds blocks at its end. */
-  splitConversationTurn?(content: string): {
+  splitConversationTurn?(
+    content: string,
+    original?: LanguageModelMessage,
+  ): {
     readonly history?: readonly string[];
     readonly turn: string;
+    /** The turn as a message, when the task keeps something about the original on it. */
+    readonly turnMessage?: LanguageModelMessage;
   };
 }
 

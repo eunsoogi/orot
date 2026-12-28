@@ -1,3 +1,4 @@
+import { liveArgumentsNotRun } from '../liveArgumentsNotRun';
 import {
   older,
   press,
@@ -167,7 +168,7 @@ test('a tool argument never supplies or changes the saved text', () =>
       }),
     );
     expect(screen.queryByTestId('voice-action-save')).toBeNull();
-    expect(call.results()).toEqual([]);
+    expect(call.results()).toEqual([JSON.parse(liveArgumentsNotRun)]);
     expect(await call.original.saved()).toEqual([]);
   }));
 

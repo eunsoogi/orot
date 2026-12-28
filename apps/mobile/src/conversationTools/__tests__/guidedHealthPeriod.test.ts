@@ -121,7 +121,7 @@ test('correcting a detail cannot add, discard or change a requested comparison o
   const select = { ...relative, numeric };
   const plain = guided.parseInput(relative)!;
   const parsed = guided.parseInput(select)!;
-  expect(parsed.numeric).toHaveProperty('comparison');
+  expect(parsed.numeric).toBe(numeric);
   const canRepair = (values: Record<string, string>) =>
     guided.nativeArgumentCorrection!({
       ...relative,

@@ -173,12 +173,17 @@ export function storedDays(size: CoverageSize) {
   return days;
 }
 
-export async function seedCoverageRecords(
+export const seedCoverageRecords = (
   database: SqlDatabase,
+  size: CoverageSize,
+) => putCoverageRecords(createRecordRepository(database), size);
+
+export async function putCoverageRecords(
+  records: ReturnType<typeof createRecordRepository>,
   size: CoverageSize,
 ) {
   const { observations, symptoms } = coverageRecords(size);
-  await createRecordRepository(database).transaction(async writer => {
+  await records.transaction(async writer => {
     for (const row of observations) await writer.put('health_observation', row);
     for (const row of symptoms) await writer.put('symptom_entry', row);
   });

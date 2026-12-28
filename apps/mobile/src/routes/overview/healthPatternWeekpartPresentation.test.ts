@@ -110,7 +110,7 @@ test('sleep clock labels make clear that weekday attribution uses sleep onset', 
   if (!saved) throw Error('missing archived clock cohort');
   const result = presentSavedHealthPattern(saved);
   expect(result?.comparison).toBe('평일 평균 23:00, 주말 평균 00:00');
-  expect(result?.statement).toContain('60분 늦었어요');
+  expect(result?.statement).toContain('1시간 0분 늦었어요');
   expect(result?.rule).toContain('잠들기 시작한 날짜');
   expect(result?.rule).not.toMatch(/최소|원인|진단/u);
 });

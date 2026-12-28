@@ -4,17 +4,12 @@ import type {
   VisitQuestionGeneration,
 } from '@orot/domain';
 import { fingerprintConsentSnapshot } from '../execution/consentFingerprint';
-import { parseMedicalDocumentExcerpt } from '../../healthEvidence/medicalDocumentExcerpt';
+import { citesUndatedDocument } from '../../healthEvidence/medicalDocumentExcerpt';
 import { visitQuestionCitationKey } from './evidence';
 import type {
   VisitQuestionCandidate,
   VisitQuestionEvidenceItem,
 } from './taskContract';
-
-/** Whether a saved question must keep saying that this document has no exam date. */
-const isUndatedDocument = (source: VisitQuestionEvidenceItem) =>
-  source.sourceKind === 'personal_record' &&
-  parseMedicalDocumentExcerpt(source.content)?.examDate === null;
 
 /** Each version once, in first-seen order. Sources are the same only when kind,
  * source, excerpt and both revisions agree; another excerpt or version of one
@@ -31,8 +26,8 @@ function distinctSources(question: VisitQuestionCandidate) {
     const key = visitQuestionCitationKey(source);
     const seen = distinct.get(key);
     // A repeat may show other text, so the mark survives from either copy.
-    if (seen) seen.undated ||= isUndatedDocument(source);
-    else distinct.set(key, { source, undated: isUndatedDocument(source) });
+    if (seen) seen.undated ||= citesUndatedDocument(source);
+    else distinct.set(key, { source, undated: citesUndatedDocument(source) });
   }
   return [...distinct.values()];
 }

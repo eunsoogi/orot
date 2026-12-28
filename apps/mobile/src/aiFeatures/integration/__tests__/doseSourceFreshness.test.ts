@@ -3,6 +3,7 @@ import { createRecordRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { loadFeatureEvidenceSnapshot } from '../featureEvidenceSnapshot';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { AiFeatureLocalData } from '../localData';
@@ -11,6 +12,8 @@ test('an invalidated derived medication assertion cannot provide a current dose 
   await withMigratedConnection(
     createHealthEvidenceTestDatabase(),
     async ({ database }) => {
+      // The app has its deletion marks before any read.
+      await database.transaction(installAgentMemorySchema);
       const repository = createRecordRepository(database);
       const old = '2026-10-01T00:00:00Z';
       const at = '2026-10-20T00:00:00Z';

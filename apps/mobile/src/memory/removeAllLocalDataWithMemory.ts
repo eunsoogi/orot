@@ -33,6 +33,7 @@ import {
   openLocalStorage,
 } from '../storage/secureDatabase';
 import { withStoredRecordsSeenDateRemoved } from '../storage/storedRecordsSeenDate';
+import { settleStoppedDeletions } from './finishStoppedDeletions';
 import { closeLocalAgentMemory } from './localAgentMemory';
 
 export type AllLocalDataDeletionResult = {
@@ -75,6 +76,7 @@ async function removeAllLocalData(
     openLocalAgentMemoryDatabase(),
     openLocalStorage(),
   ]);
+  await settleStoppedDeletions();
   startMedicalDocumentDeletion();
   try {
     await deleteRecords(database, repository, unsavedIds);

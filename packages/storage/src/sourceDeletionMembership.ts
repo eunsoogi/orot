@@ -1,9 +1,7 @@
 import { RecordIdSchema } from '@orot/domain';
 import { STORAGE_TABLES, type RecordKind } from './contracts';
-import {
-  SOURCE_DELETION_TOMBSTONES_TABLE,
-  sourceDeletionDependencyPredicate,
-} from './sourceDeletionReferences';
+import { everyRecordMarkedDeleted, recordMarkedDeleted } from './deletionMarks';
+import { sourceDeletionDependencyPredicate } from './sourceDeletionReferences';
 import type { SqlDatabase } from './sql';
 import { decodeStoredRecord } from './recordPersistence';
 
@@ -25,7 +23,7 @@ const belongsToSource = [
     WHERE json_extract(payload_json, '$.transcriptId') = wanted.value
       AND json_extract(payload_json, '$.recordingSourceId') = ?2)`,
 ];
-const membership = `SELECT (EXISTS (SELECT 1 FROM source_records WHERE id = ?2) AND NOT EXISTS (
+const membership = `SELECT (EXISTS (SELECT 1 FROM source_records WHERE id = ?2 AND NOT (${recordMarkedDeleted('?2', "'source_record'")})) AND NOT EXISTS (
     SELECT 1 FROM json_each(?1) AS wanted WHERE NOT (${belongsToSource.join(' OR ')})
   )) AS all_live`;
 const pageSize = 50;
@@ -72,10 +70,10 @@ async function readExactSourceDeletionGroup(
     `SELECT state, CASE WHEN state = 'current' THEN payload_json ELSE NULL END AS payload_json
     FROM (SELECT CASE
       WHEN EXISTS (
-        SELECT 1 FROM ${SOURCE_DELETION_TOMBSTONES_TABLE} AS removed
-        JOIN json_each(?1) AS wanted ON wanted.value = removed.source_id
+        SELECT 1 FROM json_each(?1) AS wanted WHERE ${everyRecordMarkedDeleted('wanted.value')}
       ) THEN 'rejected'
       WHEN source.id IS NULL THEN 'missing_source'
+      WHEN ${recordMarkedDeleted('source.id', "'source_record'")} THEN 'rejected'
       WHEN EXISTS (
         SELECT 1 FROM json_each(?1) AS wanted WHERE NOT (${belongsToSource.join(' OR ')})
       ) THEN 'rejected'

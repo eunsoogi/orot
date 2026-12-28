@@ -1,3 +1,4 @@
+import { visitPromptLines } from './visitPromptRow';
 import type { LanguageModelMessage } from '@orot/model-runtime';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
@@ -45,23 +46,11 @@ export function boundedVisitQuestionTask(
     createMessages(
       input: VisitQuestionResponderInput,
     ): readonly LanguageModelMessage[] {
-      // Ephemeral aliases preserve exact citation matching without exposing local record IDs.
-      const evidence = input.evidence.items.map(item => ({
-        evidenceId: item.evidenceId,
-        sourceKind: item.sourceKind,
-        effectiveTime: item.effectiveTime,
-        reviewState: item.reviewState,
-        content: item.content,
-      }));
       return [
         {
           role: 'user',
           content: [
-            `Request: ${input.request}`,
-            `Appointment and user context: ${JSON.stringify(input.context ?? null)}`,
-            `Available evidence: ${JSON.stringify(evidence)}`,
-            `Record conflicts: ${JSON.stringify(input.evidence.conflicts)}`,
-            `Search coverage and limits: ${JSON.stringify(input.evidence.coverage)}`,
+            ...visitPromptLines(input),
             `Offered app clarification IDs: ${JSON.stringify(clarificationIds(input))}`,
           ].join('\n'),
         },

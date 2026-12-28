@@ -1,10 +1,10 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Keyboard } from 'react-native';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { t } from '../i18n';
 import type { ConversationScreenProps } from './ConversationScreenProps';
-import type { ConversationSessions } from './conversationSessionTypes';
-import { ownGeneratedMaterialPickerScope } from './generatedMaterialPickerScope';
+import { confirmSelectedSource } from './confirmSelectedSource';
+import type { ComposerDocument } from './composerDocuments';
 import {
   createHealthRecordBrowser,
   type HealthRecordBrowser,
@@ -12,124 +12,73 @@ import {
 } from './healthRecordBrowser';
 import { healthRecordChoiceLabel } from './healthRecordChoiceRows';
 import { HealthRecordPickerSheet } from './HealthRecordPickerSheet';
-import { pinHealthRecords, type PinnedHealthRecords } from './pinHealthRecords';
-import { sendSelectedHealthRecords } from './sendSelectedHealthRecords';
+import { pinHealthRecords } from './pinHealthRecords';
+import {
+  useComposerDocument,
+  type ComposerDocumentScope,
+} from './useComposerDocument';
 import { useReferencePickerLifecycle } from './useReferencePickerLifecycle';
 
 type Ticket = {
   browser?: HealthRecordBrowser;
   attaching?: boolean;
-  pin?: PinnedHealthRecords;
-  /** Every row and source identity whose deletion must end this choice. */
-  sources?: ReadonlySet<string>;
-  retired?: true;
-  sending?: AbortController;
-  /** Consent is asked again for each Send, but never moves to another model. */
-  sentRevision?: number;
+  /** Who may read the chosen rows: this open picker, later the composer. */
+  owns: () => boolean;
 };
 
-/** One draft owns the open picker, the attached rows and their Send. */
-export function useHealthRecordPicker(
-  store: ConversationSessions,
-  id: number,
-  enabled: boolean,
-  isEntryCurrent?: () => boolean,
-  modelRevision?: number,
-) {
+/** One composer owns the open picker; the attached rows belong to the app. */
+export function useHealthRecordPicker(scope: ComposerDocumentScope) {
+  const { store, enabled, modelRevision } = scope;
+  const held = useComposerDocument('health', scope);
+  const { current, documents, stop } = held;
   const [view, setView] = useState<{
     readonly browser: HealthRecordBrowser;
     readonly state: HealthRecordBrowserState;
   }>();
   const [attaching, setAttaching] = useState(false);
-  const [selected, setSelected] = useState<{ readonly label: string }>();
   const active = useRef<Ticket | null>(null);
-  const live = useRef({ isEntryCurrent, modelRevision });
-  live.current = { isEntryCurrent, modelRevision };
-
-  const current = useCallback(
-    (purpose?: 'display') => {
-      const ticket = active.current;
-      const revision = live.current.modelRevision;
-      return ownGeneratedMaterialPickerScope({
-        store,
-        id,
-        enabled,
-        entry: live.current.isEntryCurrent,
-        modelRevision: revision,
-        ticket: ticket && {
-          retired: ticket.retired,
-          sending: ticket.sending,
-          modelRevision: ticket.sending ? ticket.sentRevision : revision,
-        },
-        purpose,
-        ignoreModel: purpose === 'display',
-      });
-    },
-    [store, id, enabled],
-  );
-  const clear = useCallback(() => {
+  const close = useCallback(() => {
     const ticket = active.current;
     active.current = null;
-    ticket?.sending?.abort();
     ticket?.browser?.dispose();
     setView(undefined);
     setAttaching(false);
-    setSelected(undefined);
   }, []);
-  /** Keep only the removable card; its rows can no longer be sent. */
-  const retire = useCallback((ticket: Ticket) => {
-    if (active.current !== ticket) return;
-    active.current = { retired: true };
-    ticket.sending?.abort();
-  }, []);
-  const observe = useCallback(() => {
-    if (active.current && !current('display')) clear();
-  }, [current, clear]);
+  // An open list belongs to the model it was opened for.
+  useLayoutEffect(() => close, [modelRevision, close]);
+  // Leaving the app pauses the list. It is no reason to end a running Send.
   const suspend = useCallback(() => {
     const ticket = active.current;
     ticket?.browser?.suspend();
     if (ticket) ticket.attaching = false;
     setAttaching(false);
   }, []);
-  const deleted = useCallback(
-    (ids?: ReadonlySet<string>) => {
-      const ticket = active.current;
-      if (ticket?.browser) ticket.browser.removed(ids);
-      const { pin, sources } = ticket ?? {};
-      if (!ticket || !pin) return;
-      if (ids) {
-        if ([...ids].some(item => sources?.has(item))) retire(ticket);
-        return;
-      }
-      pin
-        .hold()
-        .then(witness => {
-          witness?.dispose();
-          if (pin.retired()) retire(ticket);
-        })
-        .catch(() => {});
-    },
-    [retire],
-  );
+  const deleted = useCallback((ids?: ReadonlySet<string>) => {
+    active.current?.browser?.removed(ids);
+  }, []);
   useReferencePickerLifecycle({
     store,
     enabled,
-    observe,
-    clear,
+    picker: active,
+    current,
+    close,
+    stop,
     suspend,
     deleted,
   });
 
   const open = () => {
-    if (active.current || !current()) return;
+    if (active.current || held.document || !current()) return;
     Keyboard.dismiss();
-    const ticket: Ticket = {};
+    const ticket: Ticket = {
+      owns: () => active.current === ticket && current(),
+    };
     const browser: HealthRecordBrowser = createHealthRecordBrowser(
       state => {
         if (active.current === ticket && ticket.browser)
           setView({ browser, state });
       },
-      () => active.current === ticket && current(),
+      () => ticket.owns(),
     );
     ticket.browser = browser;
     active.current = ticket;
@@ -152,7 +101,7 @@ export function useHealthRecordPicker(
         id: record.id,
         revision: fingerprint(record),
       })),
-      () => active.current === ticket && owner.current(),
+      () => ticket.owns() && owner.current(),
     );
     const witness = await pin.hold().catch(() => undefined);
     witness?.dispose();
@@ -164,63 +113,67 @@ export function useHealthRecordPicker(
       browser.refused(pin.retired());
       return;
     }
-    browser.dispose();
-    ticket.browser = undefined;
-    ticket.pin = pin;
-    ticket.sources = new Set(
-      entries.flatMap(({ record }) => [
-        record.id,
-        ...record.provenance.sourceRecordIds,
-      ]),
-    );
-    setSelected({ label: healthRecordChoiceLabel(entries) });
-    setView(undefined);
+    const document: ComposerDocument<'health'> = {
+      kind: 'health',
+      pin,
+      label: healthRecordChoiceLabel(entries),
+      sources: new Set(
+        entries.flatMap(({ record }) => [
+          record.id,
+          ...record.provenance.sourceRecordIds,
+        ]),
+      ),
+    };
+    ticket.owns = () => documents.holds(document);
+    close();
+    documents.add(document);
   };
 
+  /** A locked or inactive app shows nothing new; the next Send says it. */
+  const tellBlocked = () => {
+    if (!store.directPhotoDrafts.paused())
+      Alert.alert(t('ragConversation.health.blocked'));
+  };
   const dispatch = async (
-    ticket: Ticket,
-    pin: PinnedHealthRecords,
-    label: string,
-    text: string,
+    document: ComposerDocument<'health'>,
     onSend: ConversationScreenProps['onSend'],
   ) => {
-    const controller = new AbortController();
-    ticket.sending = controller;
-    ticket.sentRevision = live.current.modelRevision;
-    const replied = await sendSelectedHealthRecords({
-      store,
-      id,
-      text,
-      onSend,
-      pin,
-      label,
-      signal: controller.signal,
-      current: () => active.current === ticket && current(),
-    }).catch(() => false);
-    if (active.current !== ticket) return;
-    if (replied) return clear();
-    ticket.sending = undefined;
-    if (!pin.retired()) return;
-    retire(ticket);
-    Alert.alert(t('ragConversation.health.blocked'));
+    const { pin, label } = document;
+    await held.send(document, onSend, {
+      ready: async () => {
+        const witness = await pin.hold();
+        const live = witness?.current() === true;
+        witness?.dispose();
+        return live;
+      },
+      observe: (signal, isCurrent) => ({
+        selectedHealthRecords: {
+          records: pin.records,
+          signal,
+          isCurrent,
+          holdRevision: pin.hold,
+          confirm: confirmSelectedSource.bind(null, label),
+        },
+      }),
+    });
+    if (!documents.holds(document) || !pin.retired()) return;
+    documents.retire(document);
+    tellBlocked();
   };
 
+  const { document } = held;
   return {
     open,
-    clear,
-    selected,
+    close,
+    selected: document,
     busy: !!view,
     /** True means this tap belongs to the attachment, even when it is refused. */
     intercept(onSend: ConversationScreenProps['onSend']) {
-      const ticket = active.current;
-      if (!ticket) return false;
-      if (ticket.retired) Alert.alert(t('ragConversation.health.blocked'));
-      const text = store
-        .getSnapshot()
-        .sessions.find(session => session.id === id)
-        ?.draft.trim();
-      if (selected && ticket.pin && !ticket.sending && text && current())
-        dispatch(ticket, ticket.pin, selected.label, text, onSend);
+      if (!document) return !!view;
+      if (documents.running(document)) return true;
+      if (document.retired) tellBlocked();
+      else if (!current()) held.refuse();
+      else dispatch(document, onSend).catch(() => {});
       return true;
     },
     surface: view ? (
@@ -228,17 +181,17 @@ export function useHealthRecordPicker(
         {...view}
         attaching={attaching}
         attach={attach}
-        close={clear}
+        close={close}
       />
     ) : null,
-    card: selected
+    card: document
       ? {
           kind: 'health' as const,
-          title: selected.label,
+          title: document.label,
           removeLabel: t('ragConversation.health.remove', {
-            label: selected.label,
+            label: document.label,
           }),
-          onRemove: clear,
+          onRemove: () => documents.remove(document),
         }
       : undefined,
   };

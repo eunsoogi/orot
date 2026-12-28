@@ -101,3 +101,10 @@ export function conversationResumeClaimValidation<T>({
     );
   };
 }
+
+/** The checks of a claim without the claim. */
+export async function resumeCheckResult(validate: () => Promise<boolean>) {
+  if (!(await validate()))
+    throw new Error('Cold workflow changed since it was saved.');
+  return { status: 'ready' as const };
+}

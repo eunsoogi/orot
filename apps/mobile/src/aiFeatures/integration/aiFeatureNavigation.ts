@@ -5,8 +5,6 @@ export type FeatureScreenRoute =
   | 'overview-disease-possibilities'
   | 'health-summary'
   | 'daily-report'
-  | 'saved-analysis'
-  | 'saved-visit-questions'
   | 'entry'
   | 'visit-questions'
   | 'disease-hypotheses'
@@ -28,8 +26,6 @@ export function isFeatureScreenRoute(
     route === 'overview-disease-possibilities' ||
     route === 'health-summary' ||
     route === 'daily-report' ||
-    route === 'saved-analysis' ||
-    route === 'saved-visit-questions' ||
     route === 'entry' ||
     route === 'visit-questions' ||
     route === 'disease-hypotheses' ||

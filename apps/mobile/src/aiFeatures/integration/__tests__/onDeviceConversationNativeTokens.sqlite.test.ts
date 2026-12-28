@@ -7,8 +7,8 @@ import {
 } from '../../../providers/apple/testSupport/nativeLikeTokenCounter';
 import { APPLE_PROVIDER_CAPABILITIES } from '@orot/provider-apple';
 import {
+  conversationHistorySizes,
   fitsRemoteConversationHistory,
-  onDeviceConversationHistory,
 } from '../remoteConversationBudget';
 import {
   conversation,
@@ -115,7 +115,11 @@ test('six ordinary Korean turns need no model count, which would drop the kept c
   const window = 8192;
   const { conversationTurnReserveTokens: reserve } =
     APPLE_PROVIDER_CAPABILITIES;
-  const { budget: room } = onDeviceConversationHistory(window, true, reserve);
+  const { budget: room } = conversationHistorySizes(
+    { contextWindowTokens: window, nativeContextAdmission: true },
+    0,
+    reserve,
+  );
   // The shared estimate alone would refuse them and ask for a count.
   expect(fitsRemoteConversationHistory({ turns: turns(6, answer) }, room)).toBe(
     false,
@@ -143,7 +147,11 @@ test('history is compacted before it takes the room one turn declared', async ()
   const window = 8192;
   const { conversationTurnReserveTokens: reserve } =
     APPLE_PROVIDER_CAPABILITIES;
-  const { budget: room } = onDeviceConversationHistory(window, true, reserve);
+  const { budget: room } = conversationHistorySizes(
+    { contextWindowTokens: window, nativeContextAdmission: true },
+    0,
+    reserve,
+  );
   expect(room).toBe(window - reserve!);
   expect(nativeHistory(turns(10, answer))).toBeLessThan(window / 2);
   expect(nativeHistory(turns(10, answer))).toBeGreaterThan(room);

@@ -6,10 +6,12 @@ import { InlineVisitQuestionCard } from '../../nextVisitQuestions/InlineVisitQue
 import { AppButton } from '../../layout/AppButton';
 import { View } from 'react-native';
 import { inlineReviewCommitted } from '../../nextVisitQuestions/inlineVisitReview';
+import { questionListNotes } from '../../nextVisitQuestions/questionListNotes';
 import { createInlineVisitSave } from '../../nextVisitQuestions/inlineVisitSave';
 import {
   announceSaveNotice,
   failedSaveNotice,
+  storedSaveNotice,
 } from '../../nextVisitQuestions/visitSaveNotice';
 import type { NextVisitQuestionsTheme } from '../../nextVisitQuestions/types';
 import type { DisplayMessage } from '../../ragConversation/ConversationMessage';
@@ -150,6 +152,10 @@ export function ConversationVisitQuestionCard({
                 return;
               }
               const { refused } = outcome.result;
+              const stored =
+                outcome.result.memoryStatus === 'saved'
+                  ? 'saved'
+                  : 'memory_pending';
               store.updateVisitQuestionReview(
                 sessionId,
                 message.id,
@@ -157,7 +163,9 @@ export function ConversationVisitQuestionCard({
                   latest.review,
                   outcome.ownerKey,
                   outcome.result.questions,
+                  questionListNotes(outcome.result),
                   refused,
+                  stored,
                 ),
                 async (reference, signal) =>
                   (await outcome.result.validateSource(reference, signal)) ||
@@ -166,13 +174,14 @@ export function ConversationVisitQuestionCard({
               );
               const count = refused?.length;
               if (count)
-                setNotice(
-                  announceSaveNotice(
-                    t('visitQuestions.save.refusedCount', { count }),
-                  ),
+                announceSaveNotice(
+                  t('visitQuestions.save.refusedCount', { count }),
                 );
-              else if (outcome.result.memoryStatus !== 'saved')
-                setNotice(t('visitQuestions.conversation.save.searchPending'));
+              if (
+                outcome.result.questions.length &&
+                (!count || stored === 'memory_pending')
+              )
+                announceSaveNotice(storedSaveNotice(stored));
             } else if (outcome.status === 'failed' && outcome.deliverToOwner)
               setNotice(announceSaveNotice(failedSaveNotice(outcome.error)));
           } finally {

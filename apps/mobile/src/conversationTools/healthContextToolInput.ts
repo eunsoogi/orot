@@ -41,8 +41,8 @@ export function parseHealthContextToolInput(
     v.window && typeof v.window === 'object' && !Array.isArray(v.window)
       ? (v.window as Record<string, unknown>)
       : { heartRate: undefined };
-  const numeric = parseHealthNumericRequests(v.numeric);
-  if (v.numeric !== undefined && !numeric) return undefined;
+  if (v.numeric !== undefined && !parseHealthNumericRequests(v.numeric))
+    return undefined;
   const scope =
     v.window === undefined
       ? undefined
@@ -83,7 +83,9 @@ export function parseHealthContextToolInput(
           ? ['measurements']
           : [...HEALTH_CONTEXT_TOPICS]),
     detail: v.detail ?? 'summary',
-    ...(numeric ? { numeric } : {}),
+    // Keep the declared form: the graph checks this input against the
+    // declaration again, and the reader decodes it.
+    ...(v.numeric === undefined ? {} : { numeric: v.numeric as JsonObject }),
     ...(v.window ? { window: v.window as JsonObject } : {}),
   };
 }

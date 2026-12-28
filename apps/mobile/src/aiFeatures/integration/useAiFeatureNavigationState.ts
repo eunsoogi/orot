@@ -86,8 +86,7 @@ export function useAiFeatureStatelessRouteLeaveState(
   useLayoutEffect(() => {
     if (
       route.name !== 'conversation-history' &&
-      route.name !== 'summary-history' &&
-      route.name !== 'saved-visit-questions'
+      route.name !== 'summary-history'
     )
       return;
     return navigation.registerLeaveState({
@@ -108,7 +107,6 @@ function isStatefulFeatureRoute(
   | 'overview-daily-summary'
   | 'overview-health-summary'
   | 'overview-disease-possibilities'
-  | 'saved-analysis'
   | 'daily-report'
   | 'entry'
   | 'health-summary'
@@ -125,7 +123,6 @@ function isStatefulFeatureRoute(
     route === 'daily-report' ||
     route === 'health-summary' ||
     route === 'visit-questions' ||
-    route === 'saved-analysis' ||
     route === 'disease-hypotheses' ||
     route === 'conversation-follow-up' ||
     route === 'external-evidence' ||

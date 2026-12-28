@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import { answerFromMemory } from '../testSupport/answerFromMemory';
 import { states, type State } from '../testSupport/deletedMemoryText';
+import { timeLimit } from '../testSupport/deletionPositions';
 import { describeDeletionDuring } from '../testSupport/lateInstructionWriteSuite';
 import { textLeftByDeletionAt } from '../testSupport/lateMemoryWrites';
 
@@ -20,8 +21,8 @@ test.each([
     expect(swept).toMatchObject({ outcome: 'result', left: [], written: [] });
     expect(swept.deletions).toBeGreaterThan(50);
   },
-  240_000,
+  timeLimit(240_000),
 );
 
-// `deletionDuringAnswer` covers the other states.
-describeDeletionDuring('answer', 'result', every.slice(3));
+// `deletionDuringAnswer` and `runningMemoryText` cover the other states.
+describeDeletionDuring('answer', 'result', every.slice(4));

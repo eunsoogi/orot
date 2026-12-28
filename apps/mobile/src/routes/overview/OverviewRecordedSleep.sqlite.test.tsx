@@ -64,16 +64,16 @@ test.each([1, 2])(
         expect(wire).not.toMatch(
           /upperMean|lowerMean|threshold|outcomeDifference|sleep-\d+|synthetic\.watch|member_ids/,
         );
-        expect(answer.statement).toContain('420분');
+        expect(answer.statement).toContain('7시간 0분');
         expect(
           within(screen.getByTestId('health-pattern-result')).getAllByText(
-            /420분/u,
+            /7시간 0분/u,
           ),
         ).toHaveLength(1);
         expect(answer.comparison).not.toMatch(/\d+일분/u);
         expect(answer.retainedAnswer).not.toMatch(/\d+일분/u);
         // The open Conversation shows this text; the mean appears once there too.
-        expect(answer.retainedAnswer?.match(/420분/gu)).toHaveLength(1);
+        expect(answer.retainedAnswer?.match(/7시간 0분/gu)).toHaveLength(1);
         expect(answer.references.length).toBeGreaterThan(0);
         expect(answer.rule).not.toMatch(/주말|차이|진단|최소/u);
         expect(

@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { checkArchiveNames, fileDigest, productDigest } from './ios-test-product-integrity.mjs';
+import { artifactEnvironment } from './ios-run-artifact.mjs';
 import { oauthTestContext, oauthTestEnvironment } from './oauth-test-context.mjs';
 import {
   oauthDiscoveredTests,
@@ -128,7 +129,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       { flag: 'a' },
     );
   } else if (command === 'execute') {
-    const product = await verifyOAuthProducts(directory, first, second);
+    // The products and this receipt keep the attempt that built them.
+    const producer = artifactEnvironment(process.env.OROT_OAUTH_PRODUCT_ARTIFACT);
+    const product = await verifyOAuthProducts(directory, first, second, oauthTestContext(producer));
     try {
       const result = spawnSync('xcrun', ['xctest', product.bundle], {
         encoding: 'utf8',
@@ -151,7 +154,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           manifestDigest: product.manifestDigest,
           harnessBinaryDigest: product.harnessBinaryDigest,
         },
-        process.env,
+        producer,
       );
       writeFileSync(join(directory, 'receipt.json'), JSON.stringify(receipt, null, 2) + '\n');
     } finally {

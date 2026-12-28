@@ -23,7 +23,11 @@ import type {
   ExecutionConsentPort,
   ProviderStopObservation,
 } from './contracts';
-import { authorizeModelCall, type ModelAuthorizationGrant } from './modelAuthorization';
+import {
+  authorizeModelCall,
+  type ModelAuthorizationGrant,
+  type ModelAuthorizationResult,
+} from './modelAuthorization';
 import { observeUntilAbort } from './operationObservation';
 export { observeUntilAbort, type ObservedOperation } from './operationObservation';
 export type ModelCallOutcome =
@@ -132,16 +136,23 @@ export async function callModel(
   onModelStage?: ModelStageObserver,
   confirmToolOffer?: () => boolean,
   providerOwnedReport = false,
+  /** Approves the request that is sent when the caller adds something to it. */
+  authorize?: () => Promise<{ request: LanguageModelRequest; grant: ModelAuthorizationResult }>,
 ): Promise<ModelCallOutcome> {
-  const request = nativeReportRequest(provider, execution, initialRequest);
-  const authorization = await authorizeModelCall(
-    request,
-    execution,
-    consent,
-    signal,
-    provider,
-    providerOwnedReport,
-  );
+  const initial = nativeReportRequest(provider, execution, initialRequest);
+  const { request, grant: authorization } = authorize
+    ? await authorize()
+    : {
+        request: initial,
+        grant: await authorizeModelCall(
+          initial,
+          execution,
+          consent,
+          signal,
+          provider,
+          providerOwnedReport,
+        ),
+      };
   if (authorization.status !== 'authorized') return authorization;
   if (confirmToolOffer?.() === false) return { status: 'consent_required' };
   return dispatchAuthorizedModelCall(

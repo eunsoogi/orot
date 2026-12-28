@@ -1,5 +1,9 @@
 import '../../../test-support/mocks/conversationExecution';
 import {
+  deletionMarkTables,
+  markDeleted,
+} from '../../aiFeatures/integration/testSupport/deletionMarks';
+import {
   deleteInApp,
   deleteRecordOfKind,
   otherRecordKinds,
@@ -46,6 +50,30 @@ test.each(recordDeletions)(
         await expectClosed(opened);
       },
       recordId,
+    ),
+);
+
+test.each(deletionMarkTables)(
+  'the link inside research to a record marked in %s, whose row is still there, says that it is gone',
+  table =>
+    withSavedReports(
+      async f => {
+        await saveResearch(f, f.personal, await saveOtherRecord(f));
+        await markDeleted(f.db, table, 'inside', 'health_observation');
+        // A mark for another kind says nothing about this record.
+        await markDeleted(f.db, table, otherRecord.id, 'dose_event');
+      },
+      async opened => {
+        expect((await openRecordLink(opened)).source).toEqual({
+          status: 'missing',
+        });
+        expect(
+          (await openRecordLink(opened, undefined, 'report', 1)).source,
+        ).toMatchObject({
+          status: 'available',
+          document: { records: [{ record: { id: otherRecord.id } }] },
+        });
+      },
     ),
 );
 
@@ -126,7 +154,7 @@ test.each([
     ),
 );
 
-test('a deletion that has only started stops running work and closes nothing', () =>
+test('a deletion that has only started stops running work, keeps what is saved on display and closes the research to a model', () =>
   withSavedReports(
     async f => {
       const { source } = await saveResearch(f);
@@ -151,7 +179,7 @@ test('a deletion that has only started stops running work and closes nothing', (
       );
       expect(rows).toEqual([]);
       await expectShown(opened);
-      expect(await opened.research.read(1)).not.toBeNull();
+      expect(await opened.research.read(1)).toBeNull();
     },
   ));
 

@@ -132,12 +132,24 @@ export function conversationStatementMemory(
   };
 }
 
+/** The key of the memory copy through which a lookup finds a saved note. */
+export const manualHistoryMemoryKey = (id: string) =>
+  `manual-history-memory:${id}`;
+
+/** A long original is not cut into a misleading partial statement, so no copy
+ * of it is ever made. */
+export const isTooLongForMemory = ({ text }: Pick<AgentMemoryInput, 'text'>) =>
+  text.length > 4000;
+
 /** Project the existing source without rewriting unknown dates or correction lineage. */
 export function manualHistoryMemory(
-  value: ManualHistoryEntry,
+  value: Pick<
+    ManualHistoryEntry,
+    'id' | 'title' | 'details' | 'effectiveDate' | 'recordedAt'
+  >,
 ): AgentMemoryInput {
   return {
-    memoryKey: `manual-history-memory:${value.id}`,
+    memoryKey: manualHistoryMemoryKey(value.id),
     text: `사용자가 직접 남긴 기록 (의학적 검증 아님). 기록 시각: ${value.recordedAt}. 발생일: ${value.effectiveDate.status === 'known' ? value.effectiveDate.date : '알 수 없음'}.\n${value.title}\n${value.details}`,
     kind: 'task_context',
     importance: 0.7,

@@ -37,7 +37,8 @@ export function readPeriodBounds(value: unknown) {
   return { from, to, formatter: dayFormatter(period.timeZone) };
 }
 
-function readPeriod(value: unknown): DayRange[] {
+/** The first and the last local day inside the bounds of the read period. */
+export function readPeriod(value: unknown): DayRange[] {
   const bounds = readPeriodBounds(value);
   if (!bounds) return [];
   const { from, to, formatter } = bounds;

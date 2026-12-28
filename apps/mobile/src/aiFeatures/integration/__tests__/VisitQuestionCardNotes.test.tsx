@@ -13,6 +13,7 @@ import {
   expectLinesInOrder,
   mealNotice,
   photoNotice,
+  shownTimes,
 } from '../../../agent/visitQuestions/testSupport/notedVisitQuestionFixture';
 import {
   appointment,
@@ -112,15 +113,29 @@ async function show(place: string, visitQuestions: ConversationVisitQuestions) {
     visitQuestions,
   }));
   const save = jest.fn(
-    async (input: Parameters<VisitQuestionRouteOperations['save']>[0]) => ({
-      questions: input.questions.map(question => ({
-        ...question,
-        identity: { id: question.identity!.id, expectedRevision: 'committed' },
-      })),
-      caveats: input.caveats,
-      memoryStatus: 'saved' as const,
-      validateSource: async () => true,
-    }),
+    async (input: Parameters<VisitQuestionRouteOperations['save']>[0]) => {
+      expect(input.questions.map(question => question.identity?.id)).toEqual([
+        'saved',
+        'new',
+      ]);
+      return {
+        questions: input.questions.map(question => ({
+          ...question,
+          identity: {
+            id: question.identity!.id,
+            expectedRevision: 'committed',
+          },
+        })),
+        caveats: [
+          'conflicting_records',
+          'truncated_results',
+          'incomplete_coverage',
+        ] as const,
+        localNotices: [mealNotice, photoNotice],
+        memoryStatus: 'saved' as const,
+        validateSource: async () => true,
+      };
+    },
   );
   const shared = {
     sessionId: 1,
@@ -162,9 +177,6 @@ async function show(place: string, visitQuestions: ConversationVisitQuestions) {
   await render(<View />);
   return { store, save };
 }
-
-const shownTimes = (line: string) =>
-  JSON.stringify(screen.toJSON()).split(line).length - 1;
 
 describe.each(['Conversation', 'Overview'])('%s', place => {
   test('new questions show what their own generation holds, not the saved list', async () => {

@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlResult, SqlValue } from '@orot/storage';
+import { reuseStatements } from './reusedSqliteStatements';
 import { openSqliteThreadConnection } from './sqliteThreadConnection';
 
 declare const __dirname: string;
@@ -23,6 +24,7 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
     ? openSqliteThreadConnection(filename)
     : undefined;
   const handle = thread ? undefined : new DatabaseSync(filename);
+  const prepare = handle && reuseStatements(handle);
   const events: { event: string; at: number }[] = [];
   const mark = (event: string) => events.push({ event, at: performance.now() });
   let afterControl: ((query: string) => void) | undefined;
@@ -32,7 +34,7 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
   let tail = Promise.resolve();
   function executeSync(query: string, bindings: SqlValue[] = []): SqlResult {
     if (thread) return thread.executeSync(query, bindings);
-    const statement = handle.prepare(query);
+    const statement = prepare!(query);
     if (statement.columns().length) return { rows: statement.all(...bindings) };
     const result = statement.run(...bindings);
     return { rows: [], rowsAffected: Number(result.changes) };

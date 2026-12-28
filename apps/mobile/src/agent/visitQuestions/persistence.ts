@@ -16,10 +16,8 @@ import type {
   VisitQuestionCandidate,
   SavedQuestionRevision,
 } from './taskContract';
-import {
-  editsSavedQuestion,
-  validateQuestionIdentities,
-} from './persistenceIdentity';
+import { validateQuestionIdentities } from './persistenceIdentity';
+import { editsSavedQuestion } from './savedQuestionEdits';
 import {
   assertNewVisitQuestionEvidence,
   assertVisitQuestionList,
@@ -45,6 +43,7 @@ import {
 import { visitAppointmentRevision } from './visitAppointmentRevision';
 import { notifyReviewedQuestionCommit } from './reviewedQuestionCommits';
 import { appendVisitQuestionPeriod } from '../../storage/visitQuestionPeriods';
+import { withoutMarkedRecords } from '../../storage/unmarkedRecord';
 import { beginReviewMemory } from '../../storage/visitReviewMemory';
 
 export interface SaveReviewedVisitQuestionsInput {
@@ -121,7 +120,8 @@ export async function saveReviewedVisitQuestions(
     questions: offered,
   });
 
-  const saved = await input.repository.transaction(async (writer, sql) => {
+  const saved = await input.repository.transaction(async (stored, sql) => {
+    const writer = withoutMarkedRecords(stored, sql);
     const appointment = await writer.get('appointment', input.appointmentId);
     if (
       !appointment ||

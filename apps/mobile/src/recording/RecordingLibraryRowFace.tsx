@@ -28,6 +28,7 @@ export function RecordingLibraryRowFace({
   disabled,
   onOpen,
   onPlay,
+  opens = true,
   label,
   hint,
   testID,
@@ -44,6 +45,7 @@ export function RecordingLibraryRowFace({
   readonly disabled: boolean;
   readonly onOpen: () => void;
   readonly onPlay?: () => void;
+  readonly opens?: boolean;
   readonly label?: string;
   readonly hint?: string;
   readonly testID?: string;
@@ -109,13 +111,15 @@ export function RecordingLibraryRowFace({
             </View>
           ) : null}
         </View>
-        <View testID={`recording-row-chevron-${id}`} accessible={false}>
-          <AppSymbol
-            name="chevron.right"
-            size={16}
-            color={appColors.secondary}
-          />
-        </View>
+        {opens ? (
+          <View testID={`recording-row-chevron-${id}`} accessible={false}>
+            <AppSymbol
+              name="chevron.right"
+              size={16}
+              color={appColors.secondary}
+            />
+          </View>
+        ) : null}
       </Pressable>
     </>
   );

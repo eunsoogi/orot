@@ -3,9 +3,11 @@ import type { SqlDatabase } from '@orot/storage';
 import { readManualHistoryEntry } from '@orot/storage';
 import { listNotesWithoutConversation } from '../storage/conversationNoteSources';
 import { decodeConversationArtifact } from '../storage/conversationArtifactCodec';
+import { unusableAgentMemoryIds } from '../storage/savedMemorySourceState';
 import { ensureStatementMemoryJobs } from '../storage/userStatementMemoryJobs';
 import {
   conversationStatementMemory,
+  isTooLongForMemory,
   manualHistoryMemory,
 } from './userStatementMemory';
 
@@ -45,14 +47,15 @@ export async function processStatementMemoryJobs(
         if (source) candidate = conversationStatementMemory(source);
       }
       if (!active()) return { failed };
-      // Do not truncate a long original into a misleading partial health statement.
-      if (candidate && candidate.text.length > 4000) candidate = undefined;
+      if (candidate && isTooLongForMemory(candidate)) candidate = undefined;
       if (candidate) {
         // Exact repeated authored wording keeps its existing live source; no semantic merging
         // of negation or changed facts. Never rewrite memory supporting this same answer.
         if (row.source_kind === 'conversation_user_statement') {
           const prior = await database.execute(
-            "SELECT record_json FROM agent_memory_records WHERE json_extract(record_json, '$.meta.provenance.reviewState') = 'user_stated' ORDER BY id LIMIT 500",
+            "SELECT record_json FROM agent_memory_records WHERE json_extract(record_json, '$.meta.provenance.reviewState') = 'user_stated' AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT 500",
+            // A memory that AI may not use any more does not hold these words for it.
+            [JSON.stringify([...(await unusableAgentMemoryIds(database))])],
           );
           const wording = candidate.text.slice(
             candidate.text.indexOf('\n') + 1,

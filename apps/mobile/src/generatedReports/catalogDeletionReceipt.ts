@@ -22,10 +22,8 @@ export async function beginCatalogDeletionReceipt(
     await removed.collect();
     const artifactIds = removed.artifactIds();
     const summaryIds = removed.summaryIds();
-    const invalidatedArtifactIds =
-      typeof mark === 'number' ? await invalidatedSince(tx, mark) : undefined;
-    if (!artifactIds || !summaryIds || !(invalidatedArtifactIds instanceof Set))
-      return;
+    const invalidatedArtifactIds = mark && (await invalidatedSince(tx, mark));
+    if (!artifactIds || !summaryIds || !invalidatedArtifactIds) return;
     if (conversationArtifactId && !artifactIds.has(conversationArtifactId))
       return;
     if (!descendants) return;

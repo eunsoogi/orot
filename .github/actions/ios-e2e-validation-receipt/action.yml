@@ -8,6 +8,11 @@ inputs:
   metadata_only_edit: { description: Metadata-only PR edit flag., required: true }
   reuse_result: { description: Same-head evidence reuse result., required: true }
   oauth_required: { description: Whether OAuth execution was selected., required: true }
+  production_artifact:
+    { description: Artifact name of the production build receipt., required: true }
+  oauth_artifact: { description: Artifact name of the OAuth execution receipt., required: true }
+  oauth_product_artifact:
+    { description: Artifact name of the executed OAuth products., required: true }
 runs:
   using: composite
   steps:
@@ -25,20 +30,22 @@ runs:
       with: { node-version-file: .nvmrc }
     - name: Read the completed production build receipt
       if: inputs.run_ios == 'true'
-      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      uses: ./.github/actions/ios-run-artifact
       with:
-        name: ios-production-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+        name: ${{ inputs.production_artifact }}
         path: artifacts/production-receipt
     - name: Read the separate OAuth execution receipt
       if: inputs.run_ios == 'true' && inputs.oauth_required == 'true'
-      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      uses: ./.github/actions/ios-run-artifact
       with:
-        name: ios-oauth-execution-${{ github.run_id }}-${{ github.run_attempt }}
+        name: ${{ inputs.oauth_artifact }}
         path: artifacts/oauth-receipt
     - name: Verify production receipt at this run and head
       if: inputs.run_ios == 'true'
       shell: bash
       env:
+        OROT_IOS_PRODUCTION_ARTIFACT: ${{ inputs.production_artifact }}
+        OROT_OAUTH_PRODUCT_ARTIFACT: ${{ inputs.oauth_product_artifact }}
         OROT_IOS_OAUTH_REQUIRED: ${{ inputs.oauth_required }}
         OROT_IOS_OAUTH_RECEIPT_PATH: ${{ inputs.oauth_required == 'true' && 'artifacts/oauth-receipt/products/receipt.json' || '' }}
       run: node scripts/ci/ios-production-receipt.mjs verify artifacts/production-receipt/production-receipt.json

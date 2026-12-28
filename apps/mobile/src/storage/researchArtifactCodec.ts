@@ -1,4 +1,8 @@
-import { legacyResearchPeriodAvailable } from './legacyResearchPeriodQuarantine';
+import {
+  legacyResearchPeriodAvailable,
+  researchPeriodPolicies,
+} from './legacyResearchPeriodQuarantine';
+import { rowsByKey } from './rowsByKey';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { retainedResearchMetadata } from '../aiFeatures/integration/retainedResearchSearch';
 import type { ResearchArtifact } from './researchArtifactStorage';
@@ -23,41 +27,64 @@ export const researchOpenToNewUse = (id: string) =>
 
 /** The same transaction can validate a parent immediately before saving its descendant. */
 export const readResearchArtifact = (tx: SqlExecutor, id: string) =>
-  readRow(tx, id, researchOpenToNewUse('research_artifacts.id'));
+  researchArtifactReader(tx, [id])(id);
+
+/** The same check for each of `ids`, with one read of each table for all. */
+export const researchArtifactReader = (
+  tx: SqlExecutor,
+  ids: readonly string[],
+) => rowReader(tx, ids, researchOpenToNewUse('research_artifacts.id'));
 
 /** Display only: the snapshot as it was saved, whether or not a source it
  * cites was edited or deleted since, its period can be verified or its inputs
  * are all known. Hidden, removed and rewritten results stay closed. */
 export const readSavedResearch = (tx: SqlExecutor, id: string) =>
-  readRow(tx, id, unchanged('research_artifacts.id'), true);
+  rowReader(tx, [id], unchanged('research_artifacts.id'), true)(id);
 
-async function readRow(
+function rowReader(
   tx: SqlExecutor,
-  id: string,
+  ids: readonly string[],
   available: string,
   display = false,
-): Promise<ResearchArtifact | null> {
-  const rowId = researchArtifactRowId(id);
-  if (rowId === null) return null;
-  const result = await tx.execute(
-    `SELECT snapshot_json FROM research_artifacts WHERE id = ? AND ${available}`,
-    [rowId],
+) {
+  const known = ids.flatMap(id => researchArtifactRowId(id) ?? []);
+  const keys = known.map(String);
+  const wanted = 'SELECT CAST(value AS INTEGER) FROM json_each(?1)';
+  const snapshots = rowsByKey(
+    tx,
+    keys,
+    `SELECT CAST(id AS TEXT) AS key, snapshot_json FROM research_artifacts WHERE id IN (${wanted}) AND ${available}`,
   );
-  const item = decodeResearchArtifact(
-    rowId,
-    result.rows[0]?.snapshot_json,
-    display,
+  const policies = researchPeriodPolicies(tx, known);
+  // Asked only for a result that names its conversation, so that a database
+  // without conversations can still open the others.
+  const openSessions = rowsByKey(
+    tx,
+    keys,
+    `SELECT CAST(a.id AS TEXT) AS key FROM research_artifacts a
+      JOIN conversation_artifact_sessions s
+        ON s.id = CASE WHEN json_valid(a.snapshot_json) THEN json_extract(a.snapshot_json, '$.originSession') END
+      JOIN conversation_artifact_generation g ON s.generation = g.generation
+      WHERE a.id IN (${wanted}) AND g.singleton = 1 AND s.hidden = 0`,
   );
-  if (item && !display && !(await legacyResearchPeriodAvailable(tx, item)))
-    return null;
-  if (item?.originSession) {
-    const session = await tx.execute(
-      'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON s.generation = g.generation WHERE g.singleton = 1 AND s.id = ? AND s.hidden = 0',
-      [item.originSession],
+  return async (id: string): Promise<ResearchArtifact | null> => {
+    const rowId = researchArtifactRowId(id);
+    if (rowId === null) return null;
+    const key = String(rowId);
+    const item = decodeResearchArtifact(
+      rowId,
+      (await snapshots(key))[0]?.snapshot_json,
+      display,
     );
-    if (!session.rows.length) return null;
-  }
-  return item;
+    if (
+      item &&
+      !display &&
+      !(await legacyResearchPeriodAvailable(tx, item, policies))
+    )
+      return null;
+    if (item?.originSession && !(await openSessions(key)).length) return null;
+    return item;
+  };
 }
 
 /** Revalidate persisted source links and reject unsupported text before exposing a saved snapshot.

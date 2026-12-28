@@ -69,7 +69,7 @@ test('a saved sleep average is stated once in its reopened document', async () =
     )
       throw Error('Missing saved average document');
     const answer = result.document.conversation?.answer;
-    expect(answer?.match(/420분/gu)).toHaveLength(1);
+    expect(answer?.match(/7시간 0분/gu)).toHaveLength(1);
     expect(answer?.split('\n\n')).toHaveLength(3);
     expect(await storedAnswer(f.db, 'sleep-average')).toBe(before);
   } finally {

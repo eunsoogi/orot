@@ -1,6 +1,4 @@
 import '../test-support/mocks/backupReady';
-import '../test-support/mocks/bloodPressureImport';
-import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import {
   act,

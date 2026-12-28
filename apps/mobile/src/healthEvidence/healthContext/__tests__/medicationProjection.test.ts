@@ -1,3 +1,4 @@
+import { materialValues } from '../../../aiFeatures/integration/materialValues';
 import { projectHealthContext } from '../projection';
 import { healthContextDays } from '../window';
 import type { HealthContextReport, HealthMedicationProfile } from '../types';
@@ -119,7 +120,7 @@ test('passes actual dose events and a known absent schedule through SQLite, the 
       conflicts: [],
     }).batch.items[0]!;
     const content = JSON.parse(
-      aliased.content.slice('health_context: '.length),
+      materialValues(aliased.content).slice('health_context: '.length),
     );
     expect(content.medications[0]).toMatchObject({
       scheduleRegistered: false,

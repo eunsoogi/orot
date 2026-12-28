@@ -7,6 +7,7 @@ import type {
   SqlTimingObserver,
 } from '@orot/storage';
 import type { LocalE5RagService } from '../rag/localE5RagService';
+import { whileDeletingSource } from '../storage/stoppedSourceDeletions';
 import { protectedDatabaseOwnerIdentity } from '../storage/protectedReadEpoch';
 import { removedDerivedResults } from '../healthkit/removedDerivedResults';
 import { RecordIdSchema, type SourceRecord } from '@orot/domain';
@@ -150,8 +151,8 @@ export async function removeLocalSourceWithMemory(
     let physicalSourceIds: ReadonlySet<string> | undefined;
     let physical: ReturnType<typeof removedDerivedResults> | undefined;
     let sourceFailure: SourceMemoryDeletionResult['sourceFailure'];
-    const result = await memory
-      .removeSource(
+    const removal = () =>
+      memory.removeSource(
         normalizedSourceId,
         () => {
           // End derived cleanup before the source transaction so the two timings do not overlap.
@@ -201,7 +202,12 @@ export async function removeLocalSourceWithMemory(
             scopedDerivedDeletion: {},
           });
         },
-      )
+      );
+    const result = await whileDeletingSource(
+      normalizedSourceId,
+      removal,
+      () => committed,
+    )
       // Memory commits publish on their own channel. Only an actual source commit
       // can invalidate a mounted archive's source-derived presentation.
       .finally(() => {

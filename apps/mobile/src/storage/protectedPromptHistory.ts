@@ -1,11 +1,12 @@
+import { answerMarkedClosed, readClosedToModelUse } from './closedToModelUse';
 import {
-  answerMarkedClosed,
-  readClosedIn,
-  readClosedToModelUse,
-} from './closedToModelUse';
+  CLOSED_PROMPT_TURNS_SQL,
+  closedPromptTurns,
+  MARKED_PROMPT_TURNS_SQL,
+} from './closedPromptTurns';
 import type { SqlExecutor, SqlResult } from '@orot/storage';
+import { inNewestSession } from './conversationSessionStarts';
 import {
-  SESSION_VOICE_DELIVERIES_SQL,
   VOICE_CALL_LEFT_OUT_SQL,
   VOICE_CALL_READING_SQL,
   voiceCallMarkerSql,
@@ -48,8 +49,7 @@ const reusable = `NOT EXISTS (SELECT 1 FROM conversation_requests r WHERE r.id=a
 /** An answer that is closed, or was built on one that is, never goes back to a
  * model: its text may repeat what was removed (#3158, #4624). */
 const open = 'a.id NOT IN (SELECT id FROM closed)';
-export const CLOSED_PROMPT_TURNS_SQL =
-  'closed(id) AS MATERIALIZED (SELECT value FROM json_each(?))';
+const markedClosed = `(${answerMarkedClosed('a.id')} OR a.id IN (SELECT id FROM marked))`;
 /** Apply the same committed text scope before limiting the implicit window.
  * A retained legacy partial has no request checkpoint to reject it earlier. */
 const committedText = `${reusable}
@@ -62,7 +62,7 @@ const committedText = `${reusable}
 const eligibleText = `${open} AND ${committedText}`;
 /** Left out without a mark of its own: only the check for models closes it,
  * so the person reads no notice about it (#4624, decision 17). */
-const quietlyClosed = `NOT (${open}) AND NOT ${answerMarkedClosed('a.id')} AND ${committedText}`;
+const quietlyClosed = `NOT (${open}) AND NOT ${markedClosed} AND ${committedText}`;
 
 /** Saved call captions of the active owner, joined to their call-end marker.
  * Removing the session, the marker or the caption row removes them here. */
@@ -74,19 +74,9 @@ export const PROTECTED_PROMPT_CALLS_SQL = `owner o
  * and committed text eligibility. Alias `a` is a `conversation_artifacts` row.
  * Eligibility reads `CLOSED_PROMPT_TURNS_SQL`, which `closedPromptTurns` binds. */
 export const PROTECTED_PROMPT_OWNER_SQL = owner;
-export const closedPromptTurns = async (sql: SqlExecutor, sessionId: string) =>
-  JSON.stringify(
-    await readClosedIn(
-      sql,
-      `SELECT id FROM conversation_artifacts WHERE session_id = ?
-        UNION ALL ${SESSION_VOICE_DELIVERIES_SQL}`,
-      [sessionId, sessionId],
-    ),
-  );
 export const PROTECTED_PROMPT_DOCUMENT_SQL = document;
 export const PROTECTED_PROMPT_ELIGIBLE_SQL = eligibleText;
-/** The committed text alone, for a reader with a check of its own for closed
- * answers. */
+/** The committed text alone, for a reader that checks closed answers itself. */
 export const PROTECTED_PROMPT_COMMITTED_SQL = committedText;
 
 function quietTurns(rows: SqlResult['rows']) {
@@ -104,7 +94,7 @@ export function createProtectedPromptHistory(
   const reader = {
     /** Detect an older eligible turn in the same snapshot without returning its text.
      * `expectedIds` may also name call-end markers, which return every saved
-     * part of that call. The implicit window counts call parts like turns. */
+     * part of that call. The implicit window counts call parts like turns, in the newest session. */
     async readProtectedPromptHistoryWindow(
       sessionId: string,
       version: number,
@@ -115,12 +105,12 @@ export function createProtectedPromptHistory(
       if (signal.aborted) return null;
       await ensure();
       if (signal.aborted) return null;
-      const closed = await closedPromptTurns(database, sessionId);
+      const { closed, marked } = await closedPromptTurns(database, sessionId);
       if (signal.aborted) return null;
       const { rows } = await database.execute(
-        `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}, wanted(id) AS (SELECT value FROM json_each(?)), lookahead AS (
+        `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}, ${MARKED_PROMPT_TURNS_SQL}, wanted(id) AS (SELECT value FROM json_each(?)), lookahead AS (
           SELECT a.id, a.created_at FROM conversation_artifacts a JOIN owner o ON o.id=a.session_id
-          WHERE ${eligibleText} AND ? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)
+          WHERE ${eligibleText} AND ${inNewestSession('a')} AND ? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)
           ORDER BY a.created_at DESC, a.id DESC LIMIT 5
         ), recent AS (
           SELECT id FROM lookahead ORDER BY created_at DESC, id DESC LIMIT 4
@@ -138,21 +128,22 @@ export function createProtectedPromptHistory(
           EXISTS(SELECT 1 FROM lookahead LIMIT 1 OFFSET 4) AS has_older_turns,
           (SELECT count(*) FROM (SELECT 1 FROM conversation_artifacts a WHERE a.session_id=o.id
             AND NOT EXISTS (SELECT 1 FROM wanted) AND ? = 1
-            AND NOT ${answerMarkedClosed('a.id')} AND ${committedText} LIMIT 5)) AS recent_shown,
+            AND NOT ${markedClosed} AND ${committedText} AND ${inNewestSession('a')} LIMIT 5)) AS recent_shown,
           (SELECT json_group_array(json_object('id', a.id, 'question', json_extract(${document}, '$.question')))
             FROM wanted w JOIN conversation_artifacts a ON a.id=w.id AND a.session_id=o.id
             WHERE ${quietlyClosed}) AS quiet_json,
           EXISTS(SELECT 1 FROM conversation_artifacts a WHERE a.session_id=o.id
-            AND NOT (${open}) AND ${committedText})
-            OR EXISTS(SELECT 1 FROM ${PROTECTED_PROMPT_CALLS_SQL} WHERE ${VOICE_CALL_LEFT_OUT_SQL}) AS has_closed_turns,
+            AND NOT (${open}) AND ${committedText} AND ${inNewestSession('a')})
+            OR EXISTS(SELECT 1 FROM ${PROTECTED_PROMPT_CALLS_SQL} WHERE ${inNewestSession('m')} AND ${VOICE_CALL_LEFT_OUT_SQL}) AS has_closed_turns,
           NULL AS caption_json, NULL AS recorded, NULL AS cut FROM owner o
         LEFT JOIN text_rows r ON 1
         UNION ALL SELECT m.id, m.created_at, NULL, NULL, 0, 0, NULL, 0, c.caption_json, ${VOICE_CALL_READING_SQL} FROM ${PROTECTED_PROMPT_CALLS_SQL}
-          WHERE m.id IN (SELECT id FROM wanted) OR (? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)))`,
+          WHERE m.id IN (SELECT id FROM wanted) OR (? = 1 AND NOT EXISTS (SELECT 1 FROM wanted) AND ${inNewestSession('m')}))`,
         [
           sessionId,
           version,
           closed,
+          marked,
           JSON.stringify([...new Set(expectedIds)]),
           Number(includeRecent),
           Number(includeRecent),

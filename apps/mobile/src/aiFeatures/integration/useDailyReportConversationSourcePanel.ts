@@ -49,7 +49,9 @@ export function useDailyReportConversationSourcePanel({
 }) {
   const scope = useContext(DailyReportSourceSheetScope);
   const [panel, setPanel] = useState<Panel>();
-  const [handoffUnavailable, setHandoffUnavailable] = useState(false);
+  const [handoffError, setHandoffError] = useState<
+    'aiFeatures.source.unavailable' | 'dailyReport.sourceError'
+  >();
   const active = useRef<Slot | undefined>(undefined);
   const sequence = useRef(0);
   const retire = useCallback((slot = active.current) => {
@@ -97,7 +99,7 @@ export function useDailyReportConversationSourcePanel({
   };
   const start = () => {
     if (!resolve || !scope || !routeCurrent() || active.current) return;
-    setHandoffUnavailable(false);
+    setHandoffError(undefined);
     const controller = new AbortController();
     const { ready, shown } = waitForSourcePresentation(controller.signal, 160);
     const slot: Slot = {
@@ -181,10 +183,10 @@ export function useDailyReportConversationSourcePanel({
     const index = slot.selected;
     if (index === undefined || !resolve) return retire(slot);
     slot.handingOff = true;
-    const failed = () => {
+    const failed = (error: NonNullable<typeof handoffError>) => {
       if (!current(slot)) return;
       retire(slot);
-      setHandoffUnavailable(true);
+      setHandoffError(error);
     };
     async function openSelected(selectedIndex: number) {
       try {
@@ -202,9 +204,15 @@ export function useDailyReportConversationSourcePanel({
         else if (result.status === 'current' && result.sources[selectedIndex]) {
           retire(slot);
           onOpen(result.sources[selectedIndex]!);
-        } else failed();
+        } else
+          failed(
+            // The list was read, but the selected source is no longer in it.
+            result.status === 'current'
+              ? 'dailyReport.sourceError'
+              : 'aiFeatures.source.unavailable',
+          );
       } catch {
-        failed();
+        failed('aiFeatures.source.unavailable');
       } finally {
         if (slot.ownerCurrent?.() === false) retire(slot);
       }
@@ -217,7 +225,7 @@ export function useDailyReportConversationSourcePanel({
   });
   return {
     panel: panel?.slot.ownerCurrent?.() === false ? undefined : panel,
-    handoffUnavailable,
+    handoffError,
     start,
     select,
     dismiss: () => retire(),

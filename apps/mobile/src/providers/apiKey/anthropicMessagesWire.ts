@@ -182,6 +182,14 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
           : undefined,
     );
   },
+  isContextRefusal(status, json) {
+    return (
+      isRecord(json) &&
+      isRecord(json.error) &&
+      json.error.type === 'request_too_large' &&
+      (status === 413 || (status === undefined && json.type === 'error'))
+    );
+  },
   classifyFailure(status, json) {
     const error = isRecord(json) && isRecord(json.error) ? json.error : null;
     const message = error?.message;

@@ -23,16 +23,16 @@ export const heartActivityDayStatements = [
  * and heart_reach >= workout start. Both bounds are inclusive on purpose:
  * retiring an extra date only restores a raw read. A pending marker has no
  * reach yet and is retired as well. Rows that are not workouts produce no
- * candidate and never scan the markers. */
-export function workoutInvalidation(row: 'NEW' | 'OLD', stale: boolean) {
-  const source = stale ? 'r' : row;
+ * candidate and never scan the markers. `named` is that of `invalidate`. */
+export function workoutInvalidation(row: 'NEW' | 'OLD', named?: string) {
+  const source = named ? 'r' : row;
   const start = localQueryTimestampKeyExpression(`${source}.effective_at`);
   const end = localQueryTimestampKeyExpression(
     `json_extract(${source}.payload_json, '$.endedAt')`,
   );
   const workout = `json_extract(${source}.payload_json, '$.concept') = 'workout_duration'`;
-  const from = stale
-    ? `FROM health_observations r WHERE ${row}.artifact_kind = 'health_observation' AND r.id = ${row}.artifact_id AND ${workout}`
+  const from = named
+    ? `FROM health_observations r WHERE ${named} AND ${workout}`
     : `WHERE ${workout}`;
   return `DELETE FROM health_quantity_days WHERE date IN (
       SELECT d.date FROM (SELECT ${start} AS start_key, ${end} AS end_key ${from}) x

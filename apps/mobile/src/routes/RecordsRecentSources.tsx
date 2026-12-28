@@ -13,6 +13,7 @@ import { RecordsRecentSourceState } from './RecordsRecentSourceState';
 import type { GeneratedReportRow } from '../generatedReports/types';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import type { RecordsTabAuthority } from './useAppRootTab';
+import { recentDeletionFailure } from './recentStoppedDeletions';
 import { useRecordsRecentFeed } from './useRecordsRecentFeed';
 import {
   recentReadAttemptEnabled,
@@ -140,6 +141,7 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
                       if (!inert) openRecord(record);
                     }}
                     record={record}
+                    failure={recentDeletionFailure(record, props)}
                   />
                 ))}
               </View>

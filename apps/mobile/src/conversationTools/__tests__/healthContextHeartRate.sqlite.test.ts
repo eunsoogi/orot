@@ -1,3 +1,4 @@
+import { materialValues } from '../../aiFeatures/integration/materialValues';
 import { HealthObservationSchema } from '@orot/domain';
 import type { JsonObject } from '@orot/model-runtime';
 import { createRecordRepository, runMigrations } from '@orot/storage';
@@ -114,7 +115,8 @@ test.each([
       expect(item).toEqual(removed);
       expect(registry.resolve(item!)).toEqual(removedRegistry.resolve(removed));
       expect(registry.resolve(item!)?.locator).toEqual(scope);
-      expect(item!.content).toBe(
+      expect(item!.content).toContain('"unit":"회/분"');
+      expect(materialValues(item!.content)).toBe(
         'typed_heart_rate: ' +
           JSON.stringify({
             category,

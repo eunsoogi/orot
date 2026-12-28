@@ -8,6 +8,7 @@ import { QuestionCardSourcePills } from './CitationSourceButton';
 import { nextVisitQuestionsCopy as copy } from './copy';
 import { QuestionCardEditDetails } from './QuestionCardEditDetails';
 import { QuestionProblemLines } from './QuestionProblemLines';
+import { SavedQuestionMark } from './SavedQuestionMark';
 import type {
   NextVisitEvidenceReference,
   NextVisitQuestion,
@@ -21,6 +22,8 @@ export interface VisitQuestionCandidateCardProps<
 > {
   readonly question: NextVisitQuestion<TReference>;
   readonly selected: boolean;
+  /** The question is stored, also while an edit of it is not saved yet. */
+  readonly saved?: boolean;
   /** What the person has to know or change about this question. */
   readonly problems?: readonly string[];
   readonly index: number;
@@ -44,6 +47,7 @@ export function VisitQuestionCandidateCard<
 >({
   question,
   selected,
+  saved = false,
   problems = [],
   index,
   count,
@@ -58,10 +62,17 @@ export function VisitQuestionCandidateCard<
   const styles = createVisitQuestionCandidateCardStyles(theme);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const number = index + 1;
-  const selectLabel = t('visitQuestions.inline.question.select', { number });
+  const savedLabel = t('visitQuestions.inline.question.origin.saved');
+  const selectLabel = [
+    t('visitQuestions.inline.question.select', { number }),
+    ...(saved ? [savedLabel] : []),
+  ].join(', ');
   const hasSources =
     question.citations.length > 0 ||
     (question.generatedArtifactContext?.length ?? 0) > 0;
+  const savedMark = saved ? (
+    <SavedQuestionMark index={index} theme={theme} />
+  ) : null;
   const checkCircle = (
     <View
       style={[styles.checkCircle, selected && styles.checkCircleSelected]}
@@ -95,6 +106,7 @@ export function VisitQuestionCandidateCard<
             testID={`next-visit-question-text-${index}`}
             value={question.questionText}
           />
+          {savedMark}
           <QuestionCardEditDetails
             question={question}
             index={index}
@@ -135,6 +147,7 @@ export function VisitQuestionCandidateCard<
           >
             {question.questionText}
           </AppText>
+          {savedMark}
           {question.rationale ? (
             <AppText
               style={styles.rationale}

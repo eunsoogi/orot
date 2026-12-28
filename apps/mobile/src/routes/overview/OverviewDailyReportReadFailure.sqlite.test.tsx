@@ -7,6 +7,7 @@ import {
   monitorDisplayCommits,
 } from '../../../test-support/displayTransitions';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
+import { exactDailyFixtureState } from '../testSupport/legacyDailyOriginalFixture';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
   dailyArtifactFixture,
@@ -25,12 +26,13 @@ const body = 'overview-artifact-daily-report-body';
 const retry = 'overview-artifact-daily-report-retry';
 const failed = '저장한 일일 보고서를 불러오지 못했어요.';
 const empty = '아직 오늘의 일일 요약이 없어요.';
+const stale = '기록이 바뀌어 저장된 보고서를 표시할 수 없어요.';
+const create = 'overview-artifact-daily-report-create';
 
-/** #3150: a saved daily report whose read fails (a SQL error, or a saved row
- * that cannot be decoded) shows as a failure with a re-read, never as the
- * create prompt. Reading again shows the saved body once the read works. */
-test.each(['sql', 'decode'] as const)(
-  'a failed saved daily report read (%s) shows a failure and reads again',
+/** Actual failed I/O remains recoverable; a persisted unreceipted rewrite
+ * cannot be retried into a body the app no longer knows is original (#4446). */
+test.each(['sql', 'rewrite'] as const)(
+  'saved Daily distinguishes a transient read failure from a persisted %s',
   async mode => {
     const fixture = await dailyArtifactFixture();
     const app = captureDisplayTransitions();
@@ -79,22 +81,38 @@ test.each(['sql', 'decode'] as const)(
             'SELECT active_run_id AS id FROM daily_report_heads',
           )
         ).rows[0]?.id as string;
-        const raw = (
-          await database.execute(
-            'SELECT result_json FROM symptom_summary_runs WHERE id = ?',
-            [run],
-          )
-        ).rows[0]?.result_json;
         await database.execute(
           "UPDATE symptom_summary_runs SET result_json = '{}' WHERE id = ?",
           [run],
         );
-        restore = async () => {
-          await database.execute(
-            'UPDATE symptom_summary_runs SET result_json = ? WHERE id = ?',
-            [raw, run],
-          );
+        const mutated = await exactDailyFixtureState(database, run);
+        expect(mutated).toMatchObject({
+          sameTime: null,
+          marked: 1,
+          receipt: 0,
+        });
+        reopened = await render(dashboard(), { wrapper: commits.wrapper });
+        const notice = await screen.findByText(stale);
+        const checkCreate = captureEnabledButton(() =>
+          screen.getByTestId(create),
+        );
+        const reads = lookup.mock.calls.length;
+        expect(reads).toBeGreaterThan(0);
+        const stable = () => {
+          expect(screen.getByText(stale)).toBe(notice);
+          expect(screen.queryByText(failed)).toBeNull();
+          expect(screen.queryByText(empty)).toBeNull();
+          expect(screen.queryByTestId(body)).toBeNull();
+          expect(screen.queryByTestId(retry)).toBeNull();
+          checkCreate();
+          expect(lookup).toHaveBeenCalledTimes(reads);
+          expect(fixture.services.sendRagMessage).toHaveBeenCalledTimes(1);
         };
+        commits.watch(stable);
+        await exerciseDisplayTransitions(app, stable);
+        commits.stop();
+        expect(await exactDailyFixtureState(database, run)).toEqual(mutated);
+        return;
       }
       reopened = await render(dashboard(), { wrapper: commits.wrapper });
       expect(await screen.findByText(failed)).toBeVisible();

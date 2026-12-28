@@ -43,7 +43,7 @@ export function PossibilityPhotoSourceControls({
     const cleanups: Array<() => void> = [];
     Promise.all(
       display.photos.map(async (_photo, index) => {
-        const read = await display.open(index, controller.signal);
+        const read = await display.inspect(index, controller.signal);
         if (
           controller.signal.aborted ||
           read.status !== 'available' ||

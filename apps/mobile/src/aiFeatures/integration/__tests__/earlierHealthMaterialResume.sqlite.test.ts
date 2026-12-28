@@ -14,8 +14,10 @@ import {
 import { window } from '../testSupport/healthContextPersistenceFixture';
 import { coldStagedHealthPromptWitness } from '../coldStagedHealthPromptWitness';
 import { requireCurrentHealthMaterial } from '../currentHealthMaterial';
+import { validateColdObservationPolicy } from '../coldObservationPolicy';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { registerHealthContextEvidence } from '../healthContextEvidence';
+import { materialValues } from '../materialValues';
 import { resumeColdRagConversation } from '../resumeColdRagConversation';
 
 const scope = {
@@ -122,6 +124,18 @@ test('both continuation checks refuse the earlier form and accept the current on
       expect(() => check(earlier, document)).toThrow();
       expect(() => check(current, document)).not.toThrow();
     }
+    // Before the material had the words of the app, it held the stored values.
+    const stored = { ...current, content: materialValues(current.content) };
+    expect(stored.content).toContain('"heart_rate"');
+    for (const check of checks) expect(() => check(stored, document)).toThrow();
+    const continueWith = (evidence: typeof current) =>
+      validateColdObservationPolicy(
+        [evidence],
+        registry,
+        new AbortController().signal,
+      );
+    await expect(continueWith(stored)).rejects.toThrow('earlier form');
+    await expect(continueWith(current)).resolves.toBeUndefined();
     // A requested calculation is no other form of the material.
     const calculated = item({
       threshold: {

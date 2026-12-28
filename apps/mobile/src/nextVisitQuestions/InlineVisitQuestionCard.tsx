@@ -4,7 +4,9 @@ import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
 import { DOCUMENT_CAVEAT_CODE, documentCaveatText } from './documentCaveat';
 import { EvidenceCaveats } from './EvidenceCaveats';
+import { inlineReviewChanges } from './inlineReviewChanges';
 import { inlineReviewNotes } from './inlineReviewNotes';
+import { noticesBelowAnswer } from './questionListNotes';
 import {
   inlineReviewMove,
   inlineReviewRemove,
@@ -22,6 +24,7 @@ import type {
 } from './types';
 import { reviewProblems } from './questionProblems';
 import { SaveHint } from './SaveHint';
+import { storedSaveNotice } from './visitSaveNotice';
 import { usePreparedQuestionRemovalConfirmation } from './usePreparedQuestionRemovalConfirmation';
 import { VisitQuestionCandidateCard } from './VisitQuestionCandidateCard';
 import { VisitQuestionTemplate } from './VisitQuestionTemplate';
@@ -62,7 +65,11 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   );
   const selection = inlineReviewSelection(state);
   const problems = reviewProblems(state.items);
-  const selectedCount = state.items.filter(item => item.selected).length;
+  const { changed, count } = inlineReviewChanges(state);
+  const { lastSave } = state;
+  // A save that changes nothing is offered only to write the missing memory.
+  const canSave =
+    Boolean(selection) && (changed || lastSave === 'memory_pending');
   const disabled = isSaving || controlsDisabled;
   // New candidates speak for their own generation; saved rows only when alone.
   const candidates = state.items.filter(item => item.origin === 'candidate');
@@ -70,8 +77,26 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
     (candidates.length ? candidates : state.items).map(item => item.question),
   );
   const notes = inlineReviewNotes(state);
+  // The line of the running or failed save replaces the one of the save before.
+  const message =
+    saveMessage ??
+    (lastSave && !isSaving ? storedSaveNotice(lastSave) : undefined);
+  const refusal =
+    !saveMessage && !isSaving && state.lastRefusedCount
+      ? t('visitQuestions.save.refusedCount', { count: state.lastRefusedCount })
+      : undefined;
+  const messages = [refusal, message].filter((line): line is string =>
+    Boolean(line),
+  );
+  const succeeded = !saveMessage && lastSave === 'saved';
   const submit = async () => {
-    if (!selection || disabled || pending.current === state.ownerKey) return;
+    if (
+      !selection ||
+      !canSave ||
+      disabled ||
+      pending.current === state.ownerKey
+    )
+      return;
     const ownerKey = state.ownerKey;
     pending.current = ownerKey;
     try {
@@ -98,6 +123,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
             key={id}
             question={item.question}
             selected={item.selected}
+            saved={item.origin === 'saved'}
             problems={problems.lines[index]}
             index={index}
             count={state.items.length}
@@ -126,7 +152,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
       ) : null}
       <EvidenceCaveats
         caveats={notes.caveats}
-        notices={notes.localNotices.filter(line => !answerText?.includes(line))}
+        notices={noticesBelowAnswer(notes.localNotices, answerText)}
         theme={theme}
       />
       {restorationNotice ? (
@@ -142,29 +168,37 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           {restorationNotice}
         </AppText>
       ) : null}
-      {saveMessage ? (
+      {messages.map((line, index) => (
         <AppText
-          accessibilityRole="alert"
-          style={{ color: theme.colors.danger }}
+          key={line}
+          testID={
+            index
+              ? 'inline-visit-save-message-followup'
+              : 'inline-visit-save-message'
+          }
+          accessibilityRole={succeeded ? 'text' : 'alert'}
+          style={{
+            color: succeeded ? theme.colors.textMuted : theme.colors.danger,
+          }}
         >
-          {saveMessage}
+          {line}
         </AppText>
-      ) : null}
+      ))}
       <SaveHint shown={problems.blocked} theme={theme} />
       <AppButton
         title={
           isSaving
             ? t('visitQuestions.inline.actions.saving')
-            : !selection
+            : !selection || !count
               ? t('visitQuestions.inline.actions.save')
               : t('visitQuestions.inline.actions.saveCount', {
-                  count: selectedCount,
+                  count,
                 })
         }
         variant="primary"
         style={{ backgroundColor: theme.colors.accent }}
         titleStyle={{ color: theme.colors.onAccent }}
-        disabled={!selection || disabled}
+        disabled={!canSave || disabled}
         busy={isSaving}
         onPress={() => {
           // Async confirmation and save publish their own state; keep press synchronous.

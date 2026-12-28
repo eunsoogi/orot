@@ -1,6 +1,7 @@
 import type { SqlDatabase, SqlTransaction, SqlValue } from '@orot/storage';
 import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
+import { reuseStatements } from '../../../test-support/reusedSqliteStatements';
 
 // The mobile TS configuration excludes Node platform types.
 interface SQLiteHandle {
@@ -25,6 +26,7 @@ export function openFinalSaveSqlite(owned: boolean) {
   const directory = mkdtempSync(join(tmpdir(), 'orot-final-save-'));
   const path = join(directory, 'records.sqlite');
   const primary = new DatabaseSync(path);
+  const prepare = reuseStatements(primary);
   const sibling = new DatabaseSync(path);
   primary.exec('PRAGMA journal_mode = WAL');
   sibling.exec('PRAGMA busy_timeout = 0');
@@ -36,7 +38,7 @@ export function openFinalSaveSqlite(owned: boolean) {
     direct?: (sql: string) => void;
   } = {};
   const execute: SqlDatabase['execute'] = async (sql, parameters = []) => {
-    const statement = primary.prepare(sql);
+    const statement = prepare(sql);
     if (/^\s*(SELECT|PRAGMA)\b/i.test(sql))
       return { rows: statement.all(...parameters) };
     return {

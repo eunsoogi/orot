@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import type { ApiHttpTransport } from './apiKeyProviderTypes';
+import type {
+  ApiKeyRouteAction,
+  ApiKeyRouteActions,
+} from './useApiKeyRouteActions';
 import type { ApiKeyCredentialStore } from './apiKeyCredentialStore';
 import {
   connectApiKey,
@@ -12,7 +16,10 @@ import {
  * the card only sees connection results, never a stored key. */
 export interface ApiKeyAccountAdapter {
   status(): Promise<{ readonly connected: boolean }>;
-  connect(key: string): Promise<ApiKeyConnectionResult>;
+  connect(
+    key: string,
+    action?: ApiKeyRouteAction,
+  ): Promise<ApiKeyConnectionResult>;
   disconnect(): Promise<ApiKeyConnectionResult>;
 }
 
@@ -45,6 +52,7 @@ export function apiKeyConnectionError(
  * until submitted; this hook keeps a boolean connection state, never the key. */
 export function useApiKeyAccountState(
   adapter: ApiKeyAccountAdapter,
+  routeActions?: ApiKeyRouteActions,
 ): ApiKeyAccountState {
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -76,21 +84,27 @@ export function useApiKeyAccountState(
   }, [adapter]);
 
   const run = useCallback(
-    async (work: () => Promise<ApiKeyConnectionResult>) => {
+    async (
+      work: (action?: ApiKeyRouteAction) => Promise<ApiKeyConnectionResult>,
+    ) => {
       if (locked.current) return null;
+      const action = routeActions?.begin();
+      if (routeActions && !action) return null;
       locked.current = true;
       setBusy(true);
       setPending(true);
       setError(null);
       try {
-        const result = await work();
+        const result = await work(action);
         if (!alive.current) return null;
         // A failed action keeps the previous connection state.
         if (result.status !== 'failed')
           setConnected(result.status === 'connected');
+        if (action?.current() === false) return null;
         setError(apiKeyConnectionError(result));
         return result;
       } finally {
+        action?.finish();
         locked.current = false;
         if (alive.current) {
           setBusy(false);
@@ -98,7 +112,7 @@ export function useApiKeyAccountState(
         }
       }
     },
-    [],
+    [routeActions],
   );
 
   return {
@@ -107,7 +121,7 @@ export function useApiKeyAccountState(
     pending,
     readFailed,
     error,
-    connect: key => run(() => adapter.connect(key)),
+    connect: key => run(action => adapter.connect(key, action)),
     disconnect: () => run(() => adapter.disconnect()),
     /** Editing starts from a clean slate. A storage read failure stays visible
      * because it still blocks every action. */
@@ -121,14 +135,20 @@ export function useApiKeyAccountState(
 export function useApiKeyAccount(
   store: ApiKeyCredentialStore,
   transport?: ApiHttpTransport,
+  routeActions?: ApiKeyRouteActions,
 ): ApiKeyAccountState {
   const adapter = useMemo<ApiKeyAccountAdapter>(
     () => ({
       status: () => store.status(),
-      connect: key => connectApiKey(store, key, { transport }),
+      connect: (key, action) =>
+        connectApiKey(store, key, {
+          transport,
+          signal: action?.signal,
+          isCurrent: action?.current,
+        }),
       disconnect: () => disconnectApiKey(store),
     }),
     [store, transport],
   );
-  return useApiKeyAccountState(adapter);
+  return useApiKeyAccountState(adapter, routeActions);
 }
