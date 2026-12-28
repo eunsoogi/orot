@@ -24,6 +24,7 @@ type LocalReproof = {
   dispatchWitness: LiveResultAuthority;
   refresh?: SaveProof;
   current(): boolean;
+  additionalCurrent?: (tx: SqlExecutor) => Promise<boolean>;
   calendarCurrent?: (signal: AbortSignal) => Promise<boolean>;
   selected: Extract<SelectedAiResolution, { status: 'ready' }>;
 };
@@ -110,7 +111,9 @@ export async function persistDailyReportCandidate(
       return await input.storage.save(
         withDailyReportHistoricalDisplay(input, value),
         saveSignal,
-        options,
+        proof.additionalCurrent
+          ? { ...options, additionalCurrent: proof.additionalCurrent }
+          : options,
       );
     } catch {
       return saveSignal.aborted ? { status: 'cancelled' } : { status: 'error' };
@@ -124,17 +127,12 @@ export async function persistDailyReportCandidate(
       proof.selected.onDeviceSelectionWitness?.isCurrent() === true);
   let saved = await save(candidate, signal, {
     current,
-    ...(!input.links?.consulted && proof.refresh && canRefresh()
+    ...(proof.refresh && canRefresh()
       ? { mutationReproof: true as const }
       : {}),
   });
   let reproved = false;
-  if (
-    saved.status === 'stale' &&
-    saved.mutationOnly &&
-    canRefresh() &&
-    !input.links?.consulted
-  ) {
+  if (saved.status === 'stale' && saved.mutationOnly && canRefresh()) {
     const retry = new AbortController();
     const abort = () => retry.abort();
     const checkSelection = () => {
