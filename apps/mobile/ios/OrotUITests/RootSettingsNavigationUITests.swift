@@ -170,6 +170,7 @@ extension RootNavigationUITests {
         _ = try verifyAdaptivePanels(app, prefix: "settings-accounts-panels", navigationID: "navigation-back")
         tap(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-external-provider-list"])
+        try verifyAnthropicUsageLayout(app)
         try backToSettings(app)
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings").control.isSelected)
     }
