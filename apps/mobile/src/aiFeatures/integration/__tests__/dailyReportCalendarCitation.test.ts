@@ -78,7 +78,7 @@ test('a Calendar source click uses the saved proof, and subsequent model evidenc
   const { runId, revision, context, report, lineage } = saved;
   const registry = new LocalEvidenceReferenceRegistry();
   const strict = jest.fn(async () => ({ status: 'error' as const }));
-  const display = jest.fn(async () => saved);
+  const display = jest.fn(async (): Promise<DailyReportLookup> => saved);
   const citation = registerReportCalendarCitation(
     saved,
     fingerprint({ runId, revision, context, report, lineage }),
