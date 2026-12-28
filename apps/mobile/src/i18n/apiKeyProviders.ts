@@ -66,8 +66,8 @@ export const apiKeyProvidersKo = {
   // existing inference key already works.
   'apiKeyCard.existingKeyGuide':
     '이미 모델이 동작하는 API 키는 그대로 쓸 수 있어요. 새 키나 관리자 키, 추가 권한은 필요하지 않아요.',
-  // "Linked account" and "Scope" are the setting names on
-  // https://platform.claude.com/docs/en/manage-claude/api-keys. Keep that spelling.
+  // "Linked account" and "Scope" are the vendor's own setting names. Keep that spelling;
+  // the provider registry links the official page.
   'apiKeyCard.linkedAccountGuide':
     'Linked account는 키를 연결할 대상을 정하는 콘솔 설정이에요. 본인, 서비스 계정, 연결 안 함 중 무엇을 고르는지에 따라 키 종류가 달라져요.',
   'apiKeyCard.keyScopeGuide':

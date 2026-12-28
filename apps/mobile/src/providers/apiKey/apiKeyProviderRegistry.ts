@@ -59,6 +59,8 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
       anthropicCapabilities,
       anthropicMessagesWire,
     ),
+    // The guide names the "Linked account" and "Scope" settings as this page spells them:
+    // https://platform.claude.com/docs/en/manage-claude/api-keys
     connectionNotices: [
       'apiKeyCard.existingKeyGuide',
       'apiKeyCard.linkedAccountGuide',
