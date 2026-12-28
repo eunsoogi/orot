@@ -159,10 +159,17 @@ describe('optional evidence fallback for reviewed memory and public web search',
     expect(accepted).toBe(true);
   });
 
-  test('permits public-search fallback on internal_error and malformed_response while keeping refusal blocked', () => {
+  test('permits public-search fallback on transient availability errors while keeping refusal and malformed responses blocked', () => {
     expect(
       permitsPublicSearchFallback({
-        code: 'internal_error',
+        code: 'provider_unavailable',
+        message: '',
+        retryable: true,
+      }),
+    ).toBe(true);
+    expect(
+      permitsPublicSearchFallback({
+        code: 'rate_limited',
         message: '',
         retryable: true,
       }),
@@ -173,7 +180,7 @@ describe('optional evidence fallback for reviewed memory and public web search',
         message: '',
         retryable: false,
       }),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       permitsPublicSearchFallback({
         code: 'safety_refusal',
