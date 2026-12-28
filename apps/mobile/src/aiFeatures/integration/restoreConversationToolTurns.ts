@@ -13,7 +13,9 @@ import {
   isExternalToolResearch,
   sameToolSource,
 } from '../../storage/conversationToolExternalSource';
+import { isVisitToolSource } from '../../storage/conversationToolVisitSource';
 import { restoreResearchSource } from './restoreResearchSource';
+import { restoreVisitToolSource } from './restoreVisitConversationSources';
 
 /** Reissue local aliases after validating each persisted tool source, never exposing durable IDs. */
 export async function restoreConversationToolTurns(
@@ -51,7 +53,9 @@ export async function restoreConversationToolTurns(
                   !(
                     'kind' in source &&
                     source.kind === 'filtered_medication_period'
-                  ) && !isExternalToolResearch(source),
+                  ) &&
+                  !isExternalToolResearch(source) &&
+                  !isVisitToolSource(source),
               ),
             ),
             registry,
@@ -116,8 +120,10 @@ export async function restoreConversationToolTurns(
                 'kind' in dependency &&
                 dependency.kind === 'filtered_medication_period'
                   ? restoreFilteredToolSource(dependency, registry, storage)
-                  : dependency &&
-                    restored.mapping.get(stableJson(dependency.reference));
+                  : isVisitToolSource(dependency)
+                    ? restoreVisitToolSource(dependency, registry)
+                    : dependency &&
+                      restored.mapping.get(stableJson(dependency.reference));
               if (!alias)
                 throw new RetainedSourceInvalidError(
                   'Tool source is unavailable.',

@@ -17,6 +17,8 @@ import {
 import { openedAsUsed } from './openedAsUsed';
 import { openSavedSource } from './openSavedSource';
 import { restoreRetainedSources } from './restoreRetainedSources';
+import { isVisitConversationSource } from '../../conversationTools/conversationArtifactSources';
+import { openArchivedVisitConversationSource } from './restoreVisitConversationSources';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 
 /** Stands for a citation pressed while the archive could not be read. The owner
@@ -154,6 +156,8 @@ export function createArchivedCitationService(
         EvidenceSourceReadResult | undefined
       > => {
         const source = entry.source;
+        if (isVisitConversationSource(source))
+          return openArchivedVisitConversationSource(source, linked, signal);
         // A link in a saved report opens its target as it is now, corrected or
         // not. This does not turn the original citation into a current model
         // alias, and only a removed target is missing.
@@ -177,7 +181,7 @@ export function createArchivedCitationService(
             ? openUsedRecords(entry.data, source.records)(signal)
             : openSavedSource(source, entry.data, registry, signal);
         const result = await restoreRetainedSources(
-          [entry.source],
+          [source],
           registry,
           entry.data,
           { saved: 'omit' },

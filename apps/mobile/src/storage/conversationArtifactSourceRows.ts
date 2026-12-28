@@ -6,6 +6,7 @@ import {
   isGeneratedConversationSource,
   isGeneratedResearchSource,
   isGeneratedSummarySource,
+  isVisitConversationSource,
 } from '../conversationTools/conversationArtifactSources';
 import type { HealthContextScope } from '../healthEvidence/healthContext/scope';
 import { storeConversationVisitResultDigest } from './conversationVisitDigest';
@@ -21,6 +22,17 @@ export function conversationSourceRows(
   const periods: HealthContextScope[] = [];
   for (const source of sources) {
     if (isConversationPhotoSource(source)) continue;
+    if (isVisitConversationSource(source)) {
+      const { reference } = source;
+      records.push(
+        ['identity', reference.sourceId, reference.sourceRevision],
+        ['identity', reference.evidenceId, reference.evidenceRevision],
+        source.kind === 'visit_meal_record'
+          ? ['visit_meal_record', source.id, source.revision]
+          : ['visit_conversation_photo', source.replyId, source.revision],
+      );
+      continue;
+    }
     if (
       isGeneratedSummarySource(source) ||
       isGeneratedConversationSource(source) ||
