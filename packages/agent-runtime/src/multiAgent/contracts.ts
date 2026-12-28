@@ -179,6 +179,8 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   readonly requireLiveNativeLocalReadConsent?: true;
   readonly prepareOwnedNativeReadContinuation?: import('./ownedNativeReadContinuation').PrepareOwnedNativeReadContinuation;
   readonly tools: readonly import('./evidenceContracts').EvidenceSearchTool[];
+  /** Optional canonical declaration order across bound tools and declared results. */
+  readonly toolOrder?: readonly string[];
   /** Live Settings witnesses for already-offered external reads, never dispatch. */
   readonly refreshExternalToolOffers?: (
     ids: readonly string[],

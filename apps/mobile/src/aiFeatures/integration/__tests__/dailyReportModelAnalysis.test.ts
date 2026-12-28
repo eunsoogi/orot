@@ -114,7 +114,7 @@ test('legacy Daily admits documents and health in sequence without dropping fact
   });
   const { definitions } = offerDailyReportTools({
     toolCalling: true,
-    remoteProcessing: false,
+    extendedReadConsent: true,
   });
   const health = definitions.find(tool => tool.name === appDataReads.health)!;
   const document = definitions.find(

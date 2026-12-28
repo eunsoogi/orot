@@ -67,13 +67,19 @@ export async function readDailyReportWarmSettingsOwner(
       )
     )
       return null;
-    const permission = grant.permissions.find(
-      p =>
-        p.purpose === 'daily_report' &&
-        p.policyVersion === 'daily-report-analysis-v2' &&
-        p.dataCategories.includes('health_records') &&
-        p.sourceKinds.includes('personal_record'),
-    );
+    const permission = (
+      ['daily-report-analysis-v3', 'daily-report-analysis-v2'] as const
+    )
+      .map(policyVersion =>
+        grant.permissions.find(
+          p =>
+            p.purpose === 'daily_report' &&
+            p.policyVersion === policyVersion &&
+            p.dataCategories.includes('health_records') &&
+            p.sourceKinds.includes('personal_record'),
+        ),
+      )
+      .find(Boolean);
     return permission && isCurrent()
       ? {
           isCurrent,

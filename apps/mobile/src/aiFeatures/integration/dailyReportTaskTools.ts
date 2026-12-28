@@ -35,6 +35,7 @@ const object = (value: JsonValue | undefined) =>
  * graph, rather than invoking the model from inside a tool. */
 export function bindDailyReportTaskTools(input: {
   selected: Extract<SelectedAiResolution, { status: 'ready' }>;
+  extendedReadConsent?: boolean;
   snapshot: DailyReportSnapshotResult;
   factSourceIndexes: readonly (readonly number[])[];
   /** Prepared fact index to the ordinal this report's model was shown. */
@@ -55,8 +56,7 @@ export function bindDailyReportTaskTools(input: {
   const facts = seed.facts.map(entry => entry.fact);
   const { definitions } = offerDailyReportTools({
     toolCalling: true,
-    remoteProcessing: selected.remoteProcessing,
-    hasLinks: false,
+    extendedReadConsent: input.extendedReadConsent === true,
     boundScope: day.identity.key,
     nativeToolIntegerMinimum:
       selected.provider.capabilities.nativeToolIntegerMinimum === true,

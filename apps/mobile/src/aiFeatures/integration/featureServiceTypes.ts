@@ -38,6 +38,7 @@ export interface AiFeatureServices extends VisitQuestionSourceService {
   readonly dailyReportSources?: ReturnType<
     typeof import('./dailyReportSources').createDailyReportSourceResolver
   >;
+  readonly dailyReportScopeUpgrade?: import('../../agent/execution/dailyReportScopeUpgrade').DailyReportScopeUpgradeServices;
   prepareVisitQuestionTurn?: ReturnType<
     typeof import('./conversationVisitTurn').createConversationVisitTurn
   >;

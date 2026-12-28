@@ -20,25 +20,33 @@ import {
 import { parseConversationArtifactInput } from './conversationArtifactInput';
 import { pagedArtifactQuerySchema } from './pagedArtifactPresentation';
 
-/** Reads covered by existing Daily Summary remote consent (`daily-report-analysis-v2`
+/** Reads covered by the older Daily Summary consent (`daily-report-analysis-v2`
  * and its calendar/meal variants). Imported medical documents, reviewed memory,
- * saved artifacts, and external search are outside that remote grant. */
+ * saved artifacts, and external search are outside that grant. */
 export const DAILY_REMOTE_READ_CONSENT = Object.freeze([
   appDataReads.health,
   appDataReads.personal,
 ] as const);
 
-/** On-device reads available without an interactive link-consent session. */
-export const DAILY_ON_DEVICE_BASE_READ_CONSENT = Object.freeze([
+/** All same-day reads covered when no transfer consent is required or when the
+ * wider v3 Daily Summary consent is active. */
+export const DAILY_ALL_READ_CONSENT = Object.freeze([
   appDataReads.health,
   appDataReads.personal,
+  appDataReads.memory,
   appDataReads.documents,
+  appDataReads.generated,
+  appDataReads.conversation,
+  appDataReads.research,
+  appDataReads.personalSource,
+  appDataReads.memorySource,
 ] as const);
 
 export interface DailyReportToolOfferInput {
   readonly toolCalling: boolean;
-  readonly remoteProcessing: boolean;
-  readonly hasLinks?: boolean;
+  /** Whether the active consent covers the five wider Daily Summary read kinds
+   * (always true when data stays on the device, or with a v3 remote grant). */
+  readonly extendedReadConsent: boolean;
   readonly boundScope?: string;
   readonly nativeToolIntegerMinimum?: boolean;
 }
@@ -61,13 +69,12 @@ export function describeDailyReportToolRequest(
   };
 }
 
-/** Whether this report's consent covers a read. An on-device report asks for
- * each linked read itself, so a link session covers them all here. */
+/** Whether this report's consent covers a read. Decided strictly by consent
+ * coverage, never by where the model runs. */
 function dailyReadCovered(input: DailyReportToolOfferInput, id: string) {
-  if (!input.remoteProcessing && input.hasLinks) return true;
-  const covered: readonly string[] = input.remoteProcessing
-    ? DAILY_REMOTE_READ_CONSENT
-    : DAILY_ON_DEVICE_BASE_READ_CONSENT;
+  const covered: readonly string[] = input.extendedReadConsent
+    ? DAILY_ALL_READ_CONSENT
+    : DAILY_REMOTE_READ_CONSENT;
   return covered.includes(id);
 }
 

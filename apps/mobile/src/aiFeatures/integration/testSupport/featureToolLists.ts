@@ -127,7 +127,7 @@ export const featureToolLists: Record<
     idsOfSharedTools(
       offerDailyReportTools({
         toolCalling,
-        remoteProcessing: cloud,
+        extendedReadConsent: !cloud,
       }).definitions,
     ),
   'Visit Questions': async ({ toolCalling = true } = {}) =>
