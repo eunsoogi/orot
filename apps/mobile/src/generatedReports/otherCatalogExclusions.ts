@@ -24,7 +24,8 @@ export function canRemoveCatalogRow(row: GeneratedReportRow): boolean {
   return row.origin === 'summary'
     ? row.kind === 'possibilities' ||
         row.kind === 'health_summary' ||
-        row.kind === 'daily_report'
+        row.kind === 'daily_report' ||
+        (row.kind === 'unavailable_summary' && row.unavailable)
     : row.origin === 'visit' && row.kind === 'visit_questions';
 }
 
@@ -165,7 +166,10 @@ async function deleteSummary(tx: SqlExecutor, row: GeneratedReportRow) {
     row.id,
   ]);
   await deleteDailyVersions(tx, versions);
-  if (row.kind === 'health_summary' && (await hasConversationArchive(tx)))
+  if (
+    (row.kind === 'health_summary' || row.kind === 'unavailable_summary') &&
+    (await hasConversationArchive(tx))
+  )
     await tx.execute(
       `DELETE FROM conversation_artifacts WHERE CASE WHEN json_valid(result_json)
         THEN json_extract(result_json,'$.healthSummary.summaryId') END = ?`,

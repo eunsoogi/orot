@@ -10,7 +10,7 @@ export interface GeneratedReportRow {
   readonly key: string;
   readonly id: string;
   readonly origin: 'summary' | 'conversation' | 'visit';
-  readonly kind: GeneratedReportKind;
+  readonly kind: GeneratedReportKind | 'unavailable_summary';
   readonly createdAt: string;
   readonly unavailable: boolean;
   /** Protected catalog revision only; never contains generated or source text. */

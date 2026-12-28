@@ -1,10 +1,11 @@
 import { Platform } from 'react-native';
 import { optionalNativeModule } from '../native/requireNativeModule';
 import type { RecentConversationTapRevision } from './recentConversationTapRevision';
-import type { GeneratedReportRow } from './types';
+import type { GeneratedReportKind, GeneratedReportRow } from './types';
 
 type Selection = RecentConversationTapRevision &
-  Pick<GeneratedReportRow, 'id' | 'kind' | 'createdAt'> & {
+  Pick<GeneratedReportRow, 'id' | 'createdAt'> & {
+    readonly kind: GeneratedReportKind;
     readonly anchor: string;
   };
 
