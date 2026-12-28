@@ -52,6 +52,7 @@ export async function coldRagFactoryFixture(
     researchInputs: tracker,
   });
   const bundle = createConversationToolBundle({
+    selected: f.selected,
     data: local.data,
     observer: conversationScope ? { conversationScope } : undefined,
     registry,

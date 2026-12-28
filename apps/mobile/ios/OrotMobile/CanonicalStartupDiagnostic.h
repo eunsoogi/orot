@@ -67,27 +67,49 @@ inline NSString *protectionErrorDomain(NSError *error) {
     return @"other";
 }
 
+// Whether the volume that holds a file can enforce file protection at all.
+enum class VolumeProtection { supported, unsupported, unavailable };
+
+inline const char *volumeProtectionLabel(VolumeProtection volume) {
+    if (volume == VolumeProtection::supported)
+        return "supported";
+    return volume == VolumeProtection::unsupported ? "unsupported" : "unavailable";
+}
+
 inline NSString *protectionReadbackDetails(const char *target, const char *branch, id observed,
-                                           NSError *error) {
+                                           NSError *error, VolumeProtection volume) {
     NSString *result =
         error ? @"query-error" : (observed && observed != NSNull.null ? @"mismatch" : @"missing");
     return [NSString stringWithFormat:@"target=%s expected=complete observed=%@ branch=%s "
-                                      @"result=%@ error_domain=%@ error_code=%@",
+                                      @"result=%@ error_domain=%@ error_code=%@ volume=%s",
                                       target, protectionGrade(observed), branch, result,
                                       protectionErrorDomain(error),
-                                      error ? @(error.code).stringValue : @"none"];
+                                      error ? @(error.code).stringValue : @"none",
+                                      volumeProtectionLabel(volume)];
 }
 #endif
 
 #if defined(OROT_TESTS) && TARGET_OS_SIMULATOR
+// Ask about the volume of this exact file. A failed or missing answer stays
+// "unavailable" and must never be read as "unsupported".
+inline VolumeProtection volumeProtection(NSString *file) {
+    id supported = nil;
+    if (![[NSURL fileURLWithPath:file] getResourceValue:&supported
+                                                 forKey:NSURLVolumeSupportsFileProtectionKey
+                                                  error:nullptr] ||
+        ![supported isKindOfClass:NSNumber.class])
+        return VolumeProtection::unavailable;
+    return [supported boolValue] ? VolumeProtection::supported : VolumeProtection::unsupported;
+}
+
 inline void traceProtectionReadback(const char *target, const char *branch, id observed,
-                                    NSError *error) {
+                                    NSError *error, VolumeProtection volume) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     if ([defaults boolForKey:@"OROT_TEST_HOST"] &&
         [[defaults volatileDomainForName:@"OrotCanonicalStartupObservation"][@"enabled"]
             isEqual:@YES]) {
         std::fprintf(stderr, "OROT_TEST_CANONICAL_PROTECTION %s\n",
-                     protectionReadbackDetails(target, branch, observed, error).UTF8String);
+                     protectionReadbackDetails(target, branch, observed, error, volume).UTF8String);
     }
 }
 #endif

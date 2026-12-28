@@ -6,7 +6,6 @@ import {
   conversationToolIds,
 } from '../../../conversationTools/conversationToolDeclarations';
 import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
-import { generatedSaveDeclaration } from '../../../conversationTools/generatedSaveDeclarations';
 import * as apple from '../../../providers/apple/nativeBridge';
 import {
   saveSyntheticDocument,
@@ -30,7 +29,7 @@ import { materialConceptWord } from '../materialWords';
 
 afterEach(() => jest.restoreAllMocks());
 
-const ALL_SHARED_READS = [
+const ALL_SHARED_READS: string[] = [
   appDataReads.health,
   appDataReads.personal,
   appDataReads.memory,
@@ -40,6 +39,17 @@ const ALL_SHARED_READS = [
   appDataReads.research,
   appDataReads.personalSource,
   appDataReads.memorySource,
+];
+/** The complete shared list without search consent, the report's reads first. */
+const COMPLETE_LIST = [
+  ...ALL_SHARED_READS,
+  ...Object.values(conversationToolDeclarations)
+    .filter(
+      ({ id, requires }) =>
+        !ALL_SHARED_READS.includes(id) &&
+        !(requires as readonly string[]).includes('search-consent'),
+    )
+    .map(({ id }) => id),
 ];
 
 test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requires- placeholders, and no search without consent', async () => {
@@ -66,7 +76,7 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
   );
   expect(fullOnDevice.offer.offered).toEqual(sharedCheck.offered);
   expect(fullOnDevice.definitions.map(tool => tool.name)).toEqual(
-    ALL_SHARED_READS,
+    COMPLETE_LIST,
   );
   for (const tool of fullOnDevice.definitions) {
     const props = (tool.inputSchema.properties ?? {}) as Record<
@@ -77,7 +87,7 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
   }
 
   for (const remoteProcessing of [false, true]) {
-    const { offer } = offerDailyReportTools({
+    const { offer, declaredResults } = offerDailyReportTools({
       toolCalling: true,
       remoteProcessing,
       hasLinks: !remoteProcessing,
@@ -97,16 +107,12 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
     }
     for (const decl of Object.values(conversationToolDeclarations)) {
       if (decl.kind !== 'action') continue;
-      expect(offer.offers(decl.id)).toBe(false);
-      expect(offer.excluded).toContainEqual(
-        expect.objectContaining({
-          id: decl.id,
-          precondition: generatedSaveDeclaration(decl.id)
-            ? 'generated-save-request'
-            : 'finalized-user-request',
-          reason: 'request-lacks-target',
-        }),
-      );
+      // A report has no user statement or shown result to save.
+      expect(offer.offers(decl.id)).toBe(true);
+      expect(declaredResults.get(decl.id)).toEqual({
+        status: 'nothing_to_act_on',
+        reason: expect.any(String),
+      });
     }
   }
 
@@ -197,9 +203,7 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
       })(reportRequest());
       expect(outcome.status).toBe('completed');
       expect([...capturedWire!.toolNames].sort()).toEqual(
-        ALL_SHARED_READS.filter(
-          name => hasDeferredDocument || name !== appDataReads.documents,
-        ).sort(),
+        [...COMPLETE_LIST].sort(),
       );
       expect(capturedWire?.prompt).not.toContain(deferred);
       expect(askDailyLink).not.toHaveBeenCalled();

@@ -159,14 +159,13 @@ export class AnalysisContextBudgetError extends Error {
   }
 }
 
-/** Only use SDK admission for the same validated local analysis execution. */
+/** Use measured context admission for any validated analysis execution that declares it. */
 export function nativeAnalysisWindow(
   execution: MultiAgentExecutionIdentity,
   providerWindowTokens = ANALYSIS_CONTEXT_TOKENS,
 ): number | undefined {
   const { contextWindowTokens, contextProfile, nativeContextAdmission } = execution.budget;
   if (
-    execution.remoteProcessing ||
     contextProfile !== 'analysis_8k' ||
     nativeContextAdmission !== true ||
     contextWindowTokens === undefined

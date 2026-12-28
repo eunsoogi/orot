@@ -43,10 +43,10 @@ export const fileReply = (
     citations,
   });
 
-/** The model reads the attached file again before it answers. */
-export const readAgain: ToolCall = {
+/** The model first asks for other records, which this turn does not cover. */
+export const readOtherRecords: ToolCall = {
   id: 'call-1',
-  name: 'attached-local-document',
+  name: 'local-personal-records',
   arguments: { query: 'items' },
 };
 

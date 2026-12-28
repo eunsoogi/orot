@@ -12,7 +12,7 @@ import {
   healthPatternTimeRange,
   type HealthPatternToolSource,
 } from './healthPatternSharedTools';
-import { bindScopedAppReads } from './scopedAppReads';
+import { bindScopedAppReadsWithResults } from './scopedAppReads';
 import { isSettingsOnlyExecutionConsent } from '../../agent/execution/settingsOnlyExecutionConsent';
 import {
   eligibleHealthPatternPlans,
@@ -118,6 +118,7 @@ export function createPatternRecommendations(
           summaryCurrent,
         ),
         tools: shared.tools,
+        declaredResultTools: shared.declaredResultTools,
         revalidateEvidence: async (
           references: Parameters<typeof registry.revalidateEvidence>[0],
           revalidationSignal: AbortSignal,
@@ -138,7 +139,7 @@ export function createPatternRecommendations(
           ...task,
           ...owner,
           initialEvidence: { items: [], coverage: [], conflicts: [] },
-          tools: bindScopedAppReads(owner),
+          ...bindScopedAppReadsWithResults(owner),
           consent,
         },
         { signal },

@@ -5,7 +5,6 @@ import {
   type ConversationToolGroup,
 } from '../../conversationTools/conversationToolDeclarations';
 import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
-import { conversationRequestContents } from '../../conversationTools/conversationToolPreconditions';
 import { liveToolPolicyFrom } from '../../voiceConversation/liveConversationToolPolicy';
 import { liveCommonCatalog } from '../../voiceConversation/liveConversationReadCatalog';
 import { widestLiveCommonPolicy } from '../../voiceSettings/liveResponsesSettingsIdentity';
@@ -22,10 +21,7 @@ export type ConversationToolRouteState =
   | 'available'
   | 'with-search-consent'
   /** Not supported on this route (no pill). */
-  | 'text-only'
-  /** Not offered on voice calls yet: the shared builder leaves it out of a
-   * voice call for a declared reason other than search consent. */
-  | 'pending';
+  | 'text-only';
 
 /** The conversation routes each row reports, in display order. Each is a
  * route-state field of `ConversationToolCatalogEntry`; Settings draws its
@@ -54,19 +50,13 @@ export interface ConversationToolCatalog<
     readonly group: ConversationToolCatalogGroup;
     readonly tools: readonly ConversationToolCatalogEntry<D>[];
   }[];
-  /** Tools being prepared for voice calls, counted from the rows above. */
-  readonly livePending: number;
 }
 
-/** The widest request a text Conversation can make: every request fact and
- * model capability, no search consent assumed. Settings shows what such a
- * request is offered, so a tool is never shown as available on text unless
- * some text request can get it. */
-const widestTextRequest = {
+/** A request with a model that calls tools and no search consent assumed. */
+const textRequest = {
   feature: 'conversation',
-  model: { toolCalling: true, onDevice: true },
+  model: { toolCalling: true },
   searchConsent: [],
-  contains: conversationRequestContents,
 } as const;
 
 /** Projects a declaration set onto the Settings rows. Row order inside a
@@ -80,23 +70,16 @@ export function projectConversationToolCatalog<
 ): ConversationToolCatalog<D> {
   const live = new Set(liveRegistered);
   const livePolicy = liveToolPolicyFrom<string>(declarations).policy;
-  const text = offerConversationTools(widestTextRequest, declarations);
-  // Offered: supported. Left out only for search consent: supported with
-  // search consent. Any other declared reason: not supported.
-  const textState = (id: string): ConversationToolRouteState => {
-    if (text.offers(id)) return 'available';
-    const missing = text.excluded.find(item => item.id === id)!.precondition;
-    return missing === 'search-consent' ? 'with-search-consent' : 'text-only';
-  };
-  // A registration may narrow the offer. It cannot supply a missing fact.
+  const text = offerConversationTools(textRequest, declarations);
+  // Offered: supported. Left out: only its search consent is missing.
+  const textState = (id: string): ConversationToolRouteState =>
+    text.offers(id) ? 'available' : 'with-search-consent';
+  // A row never claims a tool the Live registration does not carry.
   const liveState = (id: string): ConversationToolRouteState => {
-    const state = livePolicy[id]!.live;
-    if (state !== 'registered' && state !== 'registered-with-search-consent')
-      return 'pending';
     if (!live.has(id)) return 'text-only';
-    return state === 'registered-with-search-consent'
-      ? 'with-search-consent'
-      : 'available';
+    return livePolicy[id]!.live === 'registered'
+      ? 'available'
+      : 'with-search-consent';
   };
   const entries = Object.entries(declarations).map(([copyKey, tool]) => ({
     group: tool.group,
@@ -117,7 +100,6 @@ export function projectConversationToolCatalog<
           .map(item => item.entry),
       }))
       .filter(item => item.tools.length > 0),
-    livePending: entries.filter(({ entry }) => entry.live === 'pending').length,
   };
 }
 

@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import { toolCallingModel } from '../../../conversationTools/testSupport/toolCallingModel';
 import { readSelectedOverviewStepEvidence } from '../../../routes/overview/selectedOverviewStepEvidence';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { createResearchInputTracker } from '../researchInputTracker';
@@ -28,6 +29,7 @@ export function overviewMetricTool(data: ReturnType<typeof localData>['data']) {
   const ownership = { operationRunId: 'steps', signal };
   const tool = (live: boolean) =>
     createConversationToolBundle({
+      selected: toolCallingModel,
       data,
       registry,
       observer: { inputOrigin: 'composer' },

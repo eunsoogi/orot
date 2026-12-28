@@ -1,3 +1,4 @@
+import { dailyOfferedTools } from '../testSupport/dailyOfferedReads';
 import { streamFromComplete } from '../testSupport/streamFromComplete';
 import { ordinaryDailyBridge } from '../testSupport/dailyReadAppleProvider';
 import {
@@ -188,10 +189,7 @@ test.each(dailyDocumentToolCases)(
         expect(JSON.stringify(result.report)).not.toContain(tail);
       } else if (mode === 'health-only') {
         expect(result.status).toBe('completed');
-        expect(requests[0]?.tools?.map(t => t.name)).toEqual([
-          'local-health-context',
-          'local-personal-records',
-        ]);
+        expect(requests[0]?.tools?.map(t => t.name)).toEqual(dailyOfferedTools);
         const wire = serializeAppleRequest(requests[1]!);
         expect(wire.nativeToolResults).toMatchObject([
           {
@@ -232,7 +230,7 @@ test.each(dailyDocumentToolCases)(
         expect(ordinary).toHaveBeenCalledTimes(1);
         expect(unboundRequests).toHaveLength(1);
         const wire = serializeAppleRequest(unboundRequests[0]!);
-        expect(wire.toolNames).not.toContain('local-medical-documents');
+        expect(wire.toolNames).toEqual(dailyOfferedTools);
         expect(wire.prompt).not.toContain(preview);
         expect(wire.prompt).not.toContain(tail);
         expect(persisted.heads).toHaveLength(1);

@@ -30,7 +30,8 @@ final class ProtectedEncounterTranscriptPage: @unchecked Sendable {
         if !exchange.isEmpty {
             guard dedicatedWire, exchange.count == 2,
                   case let .functionCall(id, name, _) = exchange[0],
-                  name == "local-saved-recording-transcript", request.tools.contains(where: { $0.name == name }),
+                  // The final step lists no tool; its linked exchange still shows what ran.
+                  !name.isEmpty, request.tools.isEmpty || request.tools.contains(where: { $0.name == name }),
                   case let .functionCallOutput(link, _) = exchange[1], link == id
             else { throw ChatGPTResponsesError.invalidRequest }
         }
