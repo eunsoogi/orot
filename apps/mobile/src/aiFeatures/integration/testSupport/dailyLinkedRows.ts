@@ -24,10 +24,21 @@ export const linkCalls = [
 ] as const;
 export async function prepareLinkedRows(database: SqlDatabase) {
   await prepareReportDatabase(database);
+  return seedDailyLinkedRows(database, reportObservation);
+}
+
+/** Seed an additional same-day record without replacing the migrated fixture. */
+export async function seedDailyLinkedRows(
+  database: SqlDatabase,
+  observation: typeof reportObservation,
+  index = 1,
+  directSummary = false,
+) {
+  const suffix = index === 1 ? '' : `-${index}`;
   const createdAt = '2035-01-01T04:00:00.000Z';
-  const id = reportObservation.id;
+  const id = observation.id;
   const typed = { kind: 'health_observation' as const, id };
-  const initial = memoryRecord(1);
+  const initial = memoryRecord(index);
   const memory = {
     ...initial,
     createdAt: Date.parse(createdAt),
@@ -47,10 +58,10 @@ export async function prepareLinkedRows(database: SqlDatabase) {
       ...reference,
       sourceId: id,
       evidenceId: id,
-      effectiveTime: reportObservation.effectiveAt,
+      effectiveTime: observation.effectiveAt,
       locator: { kind: 'structured_record', recordId: id },
     },
-    records: [{ ...typed, revision: fingerprint(reportObservation) }],
+    records: [{ ...typed, revision: fingerprint(observation) }],
   };
   const reviewed = {
     reference: {
@@ -70,14 +81,14 @@ export async function prepareLinkedRows(database: SqlDatabase) {
   };
   const conversations = createConversationArtifactStorage(database);
   await conversations.createSession(
-    'synthetic-session',
+    `synthetic-session${suffix}`,
     await conversations.currentGeneration(),
   );
   const meta = { createdAt, providerId: 'synthetic', modelId: 'synthetic' };
   await conversations.append({
     ...meta,
-    id: 'synthetic-answer',
-    sessionId: 'synthetic-session',
+    id: `synthetic-answer${suffix}`,
+    sessionId: `synthetic-session${suffix}`,
     status: 'complete',
     question: 'private question',
     answer: 'private answer',
@@ -85,9 +96,10 @@ export async function prepareLinkedRows(database: SqlDatabase) {
     citations: [direct.reference],
   });
   const summaries = createSymptomSummaryStorage(database);
+  const summarySource = directSummary ? direct : reviewed;
   await summaries.append({
     ...meta,
-    id: 'synthetic-summary',
+    id: `synthetic-summary${suffix}`,
     modelName: 'Synthetic',
     inputLineage: 'complete',
     analysis: {
@@ -98,15 +110,15 @@ export async function prepareLinkedRows(database: SqlDatabase) {
           summary: 'private summary',
           uncertainty: 'Unverified',
           missingData: [],
-          supportingEvidence: [reviewed.reference],
+          supportingEvidence: [summarySource.reference],
           contraryEvidence: [],
         },
       ],
     },
-    sources: [reviewed],
+    sources: [summarySource],
   });
   const research = createResearchArtifactStorage(database);
-  await research.append(
+  const researchIds = await research.append(
     [
       {
         ...meta,
@@ -125,7 +137,7 @@ export async function prepareLinkedRows(database: SqlDatabase) {
     ],
     await research.currentGeneration(),
   );
-  return { memory, memories, conversations };
+  return { memory, memories, conversations, direct, reviewed, researchIds };
 }
 
 export const linkedWorkoutId = 'synthetic-linked-denial-workout';
