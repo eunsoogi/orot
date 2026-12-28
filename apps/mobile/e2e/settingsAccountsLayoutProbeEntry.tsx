@@ -1,15 +1,23 @@
 import { useMemo } from 'react';
-import { AppRegistry } from 'react-native';
+import { AppRegistry, StyleSheet, View } from 'react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration/featureServices';
+import { AdaptiveColumns } from '../src/layout/AdaptiveColumns';
+import { PageHeading } from '../src/layout/PageHeading';
+import { appSpacing } from '../src/layout/appSpacing';
+import { settingsPageStyles } from '../src/layout/settingsPagePresentation';
 import { appContentLayoutOwner } from '../src/navigation/appContentLayoutPolicy';
 import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter';
+import { NavigationRouteScrollView } from '../src/navigation/NavigationRouteScrollView';
 import { createNavigationController } from '../src/navigation/navigationController';
 import type { NavigationRouteActions } from '../src/navigation/NavigationRouteAdapter';
 import type { AppNavigationRoute } from '../src/routes/appNavigationRoute';
 import { SettingsChatGPTAccountRoute } from '../src/routes/SettingsChatGPTAccountRoute';
 import { SettingsAccountsRoute } from '../src/routes/SettingsAccountsRoute';
 import { SettingsRoute } from '../src/routes/SettingsRoute';
+import { RegistryApiKeyAccountCard } from '../src/providers/apiKey/RegistryApiKeyAccountCard';
+import { apiKeyProviderDescriptor } from '../src/providers/apiKey/apiKeyProviderRegistry';
+import type { ApiKeyCredentialStore } from '../src/providers/apiKey/apiKeyCredentialStore';
 import { createAppleSelectionOption } from '../src/providers/selection/options';
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import type { ProviderSelectionStore } from '../src/providers/selection/types';
@@ -55,7 +63,33 @@ const serviceDependencies: AiFeatureServiceDependencies = {
   },
 };
 
-const readFixtureApiStatus = async () => false;
+const anthropicDescriptor = apiKeyProviderDescriptor('anthropic-api')!;
+
+/** In-memory connected workspace-only fixture for layout and accessibility checks.
+ * Never reads or writes Keychain and refuses outbound credential requests. */
+const syntheticAnthropicStore: ApiKeyCredentialStore = {
+  descriptor: anthropicDescriptor,
+  status: async () => ({ connected: true }),
+  saveKey: async () => {
+    throw new Error('The layout fixture does not save keys.');
+  },
+  removeKey: async () => {
+    throw new Error('The layout fixture does not remove keys.');
+  },
+  consentCredential: async () => ({
+    epoch: '0'.repeat(64),
+    isCurrent: () => true,
+    subscribe: () => () => undefined,
+  }),
+  requestKey: async () => null,
+  subscribe: () => () => undefined,
+  credentialMutation: {
+    capture: () => () => true,
+    subscribe: () => () => undefined,
+  },
+};
+
+const readFixtureApiStatus = async (id: string) => id === 'anthropic-api';
 
 // Keep this fixture on the production adapter while selecting only Settings accounts.
 function SettingsAccountsLayoutProbe() {
@@ -88,7 +122,11 @@ function renderRoute(actions: NavigationRouteActions<AppNavigationRoute>) {
         chatGPTServices={chatGPTServices}
         readApiStatus={readFixtureApiStatus}
         onOpen={name => {
-          if (name === 'settings-account-chatgpt') actions.push(name);
+          if (
+            name === 'settings-account-chatgpt' ||
+            name === 'settings-account-anthropic-api'
+          )
+            actions.push(name);
         }}
       />
     );
@@ -100,6 +138,26 @@ function renderRoute(actions: NavigationRouteActions<AppNavigationRoute>) {
         onSelectionCommitted={() => undefined}
         serviceDependencies={serviceDependencies}
       />
+    );
+  }
+  if (actions.route.name === 'settings-account-anthropic-api') {
+    return (
+      <NavigationRouteScrollView testID="settings-api-account-screen">
+        <AdaptiveColumns
+          testID="settings-api-account-screen-panels"
+          primary={
+            <View style={styles.page}>
+              <PageHeading>{anthropicDescriptor.displayName}</PageHeading>
+              <RegistryApiKeyAccountCard
+                store={syntheticAnthropicStore}
+                active={actions.ownership?.isRouteActive?.() ?? true}
+                ownership={actions.ownership}
+                hideHeading
+              />
+            </View>
+          }
+        />
+      </NavigationRouteScrollView>
     );
   }
   if (actions.route.name !== 'root') return null;
@@ -118,5 +176,13 @@ function renderRoute(actions: NavigationRouteActions<AppNavigationRoute>) {
     />
   );
 }
+
+const styles = StyleSheet.create({
+  page: {
+    ...settingsPageStyles.inset,
+    gap: appSpacing.xl,
+    paddingBottom: appSpacing.xl,
+  },
+});
 
 AppRegistry.registerComponent(appName, () => SettingsAccountsLayoutProbe);

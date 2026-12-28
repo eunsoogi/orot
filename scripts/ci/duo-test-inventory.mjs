@@ -23,6 +23,7 @@ export const duoTests = [
   'OrotUITests/RootNavigationUITests/testSettingsPortraitLayoutAndLargeText',
   'OrotUITests/RootNavigationUITests/testSettingsLargeTextTargetsRemainReachableBesideDuoRail',
   'OrotUITests/RootNavigationUITests/testSettingsAccountsLayoutTracksMeasuredPanels',
+  'OrotUITests/ProviderCatalogAccountUITests/testAnthropicUsageCardSpacingAndLargeKoreanGuidanceAcrossLayouts',
   'OrotUITests/RootNavigationUITests/testSettingsProviderLayoutTracksMeasuredPanels',
   'OrotUITests/RootNavigationUITests/testExpandedReactProviderRailKeepsBackAboveSave',
   'OrotUITests/ProviderSelectionUITests/testAuthSessionCancellationRouteExitRetryAndCallbackKeepSelectionExplicit',

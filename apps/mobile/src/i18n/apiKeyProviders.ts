@@ -56,8 +56,11 @@ export const apiKeyProvidersKo = {
   'apiKeyCard.billingProjectKeyGuide':
     '키 발급 페이지에서 사용할 결제 프로젝트에 연결된 모델 호출용 API 키를 발급해 주세요. 이 키만으로 앱에서 프로젝트 전체 사용량과 크레딧을 조회할 수 없어요. 사용량은 Google AI Studio에서 확인해 주세요.',
   'apiKeyCard.unsupported': '{features}에는 아직 쓸 수 없어요.',
+  // Distinguish Console owner selection, workspace vs organization key scope, and
+  // analytics reporting permission. Never require a new key, broader privileges, or
+  // an admin credential when an existing inference key already works.
   'apiKeyCard.organizationKeyGuide':
-    '사용량도 보려면 키 발급 페이지에서 기존 권한으로 Personal key를 만들고 범위를 Organization으로 선택해 주세요. 기본 워크스페이스의 연결을 확인하고 이 키 하나만 사용해요. 사용량 읽기 권한이 있는 계정에서만 집계가 표시돼요. 일반 워크스페이스 키도 모델에 사용할 수 있어요.',
+    '이미 모델이 동작하는 API 키는 그대로 쓸 수 있어요. 새 키를 만들거나 관리자 키·추가 권한을 요청할 필요는 없어요. 콘솔의 계정 소유자 선택은 키 범위 설정이 아니며, 계정마다 조직 범위 선택이 없거나 워크스페이스 전용 키만 발급될 수 있어요. 앱 안의 실제 API 비용은 조직 범위 키에 조회 권한이 있을 때만 기본 워크스페이스 기준으로 표시되며 크레딧 잔액과는 별개예요. 앱에서 확인할 수 없으면 공식 사용량·결제 페이지에서 확인해 주세요.',
   'apiKeyCard.paidRegion':
     '유럽경제지역, 스위스, 영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
   // Keep both free-tier keys side by side: the confirmation copy holds every fact of

@@ -92,4 +92,75 @@ final class ProviderCatalogAccountUITests: OrotFailFastTestCase {
         XCTAssertGreaterThanOrEqual(action.frame.height, 44)
         XCTAssertEqual(action.frame.midY, card.frame.midY, accuracy: 1)
     }
+
+    /// Verifies compact and Duo spacing of the connected Anthropic usage card and
+    /// long Korean scope guidance at default and Accessibility XXXL text sizes.
+    @MainActor
+    func testAnthropicUsageCardSpacingAndLargeKoreanGuidanceAcrossLayouts() {
+        verifyAnthropicUsageScreen(largeText: false, stage: "anthropic-usage-default-ko")
+        verifyAnthropicUsageScreen(largeText: true, stage: "anthropic-usage-large-ko")
+    }
+
+    @MainActor
+    private func verifyAnthropicUsageScreen(largeText: Bool, stage: String) {
+        let app = XCUIApplication()
+        var args = [
+            "-OROT_TEST_SCENARIO", "settings-accounts-layout",
+            "-OROT_TEST_UI_GEOMETRY", "YES",
+            "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
+        ]
+        if largeText {
+            args += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        }
+        app.launchArguments = args
+        app.launch()
+        defer { app.terminate() }
+
+        let openAccounts = UITestConditions.element(app, "settings-open-accounts")
+        XCTAssertTrue(openAccounts.waitForAppearance(), app.debugDescription)
+        FormUITestConditions.reveal(openAccounts, in: app, scrollID: "navigation-route-scroll")
+        openAccounts.tap()
+
+        let anthropicRow = UITestConditions.element(app, "settings-external-provider-anthropic-api")
+        XCTAssertTrue(anthropicRow.waitForAppearance(), app.debugDescription)
+        FormUITestConditions.reveal(anthropicRow, in: app, scrollID: "settings-accounts-screen")
+        anthropicRow.tap()
+
+        let screen = UITestConditions.element(app, "settings-api-account-screen")
+        let card = UITestConditions.element(app, "provider-usage-card")
+        let usageLink = UITestConditions.element(app, "provider-usage-official")
+        let creditsLink = UITestConditions.element(app, "provider-usage-official-credits")
+        let notice = UITestConditions.element(app, "anthropic-api-notice")
+        XCTAssertTrue(card.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(usageLink.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(creditsLink.waitForAppearance(), app.debugDescription)
+
+        FormUITestConditions.reveal(creditsLink, in: app, scroll: screen)
+        XCTAssertTrue(usageLink.isHittable, app.debugDescription)
+        XCTAssertTrue(creditsLink.isHittable, app.debugDescription)
+        XCTAssertGreaterThanOrEqual(usageLink.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(creditsLink.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(usageLink.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(creditsLink.frame.width, 44)
+        // Adjacent 44pt targets sit flush without an extra card gap or excessive bottom padding.
+        XCTAssertEqual(creditsLink.frame.minY - usageLink.frame.maxY, 0, accuracy: 2)
+        XCTAssertLessThanOrEqual(card.frame.maxY - creditsLink.frame.maxY, 12)
+        attachScreenshot(app, name: stage + "-card")
+
+        FormUITestConditions.reveal(notice, in: app, scroll: screen)
+        XCTAssertTrue(notice.exists, app.debugDescription)
+        XCTAssertFalse(notice.label.contains("Organization으로 선택"), notice.label)
+        if largeText {
+            XCTAssertGreaterThan(notice.frame.height, 44, "Long Korean guidance must wrap at large text")
+        }
+        attachScreenshot(app, name: stage + "-guidance")
+    }
+
+    @MainActor
+    private func attachScreenshot(_ app: XCUIApplication, name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 }
