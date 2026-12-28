@@ -35,24 +35,16 @@ const triggers = async (database: SqlDatabase) =>
   ).rows;
 
 type Calls = Awaited<ReturnType<typeof launch>>;
-/** Checks that compare a whole group of definitions with what the app expects:
- * the daily health totals before each of three setups, the two change logs of
- * the recent lists, and the finished schema. They are few and fixed. */
-const groupCheck =
-  /rootpage|tap_schema_cookie|name, sql FROM main\.sqlite_master WHERE name IN \(SELECT/u;
 
-/** How often the setup got the definition of each trigger. The schema did not
- * change, so the same reads still return the same rows. */
+/** How often the setup got the definition of each trigger, across every
+ * `sqlite_master` read in `completeCanonicalLocalStorageSetup` (including
+ * quantity-day, tap-schema, and retention catalog checks). The schema did not
+ * change, so replaying the same reads returns the exact same rows. */
 async function definitionReads(database: SqlDatabase, calls: Calls) {
   const reads = new Map<string, number>();
   let statements = 0;
-  let groups = 0;
   for (const { sql, parameters } of calls) {
     if (!/sqlite_master/u.test(sql)) continue;
-    if (groupCheck.test(sql)) {
-      groups++;
-      continue;
-    }
     const { rows } = await database.execute(sql, parameters as never);
     const names = rows.flatMap(
       row => /^CREATE TRIGGER (\w+)/u.exec(String(row.sql))?.[1] ?? [],
@@ -60,7 +52,7 @@ async function definitionReads(database: SqlDatabase, calls: Calls) {
     if (names.length) statements++;
     for (const name of names) reads.set(name, (reads.get(name) ?? 0) + 1);
   }
-  return { statements, groups, reads };
+  return { statements, reads };
 }
 
 /** The two writes that close a summary whose source is gone. */
@@ -78,15 +70,14 @@ test('starting an installed database reads each trigger once and repairs nothing
     const calls = await launch(fixture);
 
     expect(await triggers(fixture.database)).toEqual(installed);
-    const { statements, groups, reads } = await definitionReads(
+    const { statements, reads } = await definitionReads(
       fixture.database,
       calls,
     );
-    expect(reads.size).toBeGreaterThan(300);
+    expect(reads.size).toBe(installed.length);
     expect([...reads].filter(([, count]) => count > 1)).toEqual([]);
-    // Eight look-ups by name at most, then one for all the others.
-    expect(statements).toBeLessThanOrEqual(9);
-    expect(groups).toBeLessThanOrEqual(6);
+    // One full catalog read covers every trigger definition at the same schema version.
+    expect(statements).toBe(1);
     expect(repairs(calls)).toBe(0);
   }));
 

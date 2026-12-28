@@ -14,8 +14,7 @@ import type {
   VisitQuestionHealthContextSource,
 } from '@orot/domain';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
-import { readHealthContextReport } from '../healthEvidence/healthContext/reader';
-import { healthContextRevision } from '../healthEvidence/healthContext/scope';
+import { createHealthPeriodCheck } from '../healthEvidence/healthContext/batchedPeriodCheck';
 
 /** Policy belongs to the exact persisted question, never to a caller-supplied period source.
  * Startup installs it so that checking the first question changes no schema.
@@ -125,8 +124,16 @@ async function evaluateVisitPeriods(
     questions.map(({ id }) => id),
     `SELECT question_id AS key, revision, status FROM visit_period_policy WHERE question_id IN (${wantedKeys})`,
   );
-  const periodUnchanged = healthPeriodCheck(tx);
-  const evaluated = [];
+  const evaluated: {
+    id: string;
+    revision: string;
+    available: boolean;
+    settled: boolean;
+  }[] = [];
+  const unsettled: {
+    index: number;
+    sources: readonly VisitQuestionHealthContextSource[];
+  }[] = [];
   for (const question of questions) {
     const { id } = question;
     const revision = fingerprint(question);
@@ -140,32 +147,28 @@ async function evaluateVisitPeriods(
       evaluated.push({ id, revision, available, settled: true });
       continue;
     }
-    let available = true;
-    for (const source of question.healthContextSources ?? [])
-      if (!(await periodUnchanged(source))) available = false;
-    evaluated.push({ id, revision, available, settled: false });
+    unsettled.push({
+      index: evaluated.length,
+      sources: question.healthContextSources ?? [],
+    });
+    evaluated.push({ id, revision, available: true, settled: false });
+  }
+  if (unsettled.length) {
+    const periodUnchanged = healthPeriodCheck(
+      tx,
+      unsettled.flatMap(({ sources }) => sources),
+    );
+    for (const item of unsettled) {
+      let available = true;
+      for (const source of item.sources)
+        if (!(await periodUnchanged(source))) available = false;
+      evaluated[item.index]!.available = available;
+    }
   }
   return evaluated;
 }
 
-/** Whether a cited period still gives the report that was cited. Each period is
- * calculated once, however many questions or answers cite it. */
-export function healthPeriodCheck(tx: SqlExecutor) {
-  const reports = new Map<string, ReturnType<typeof readHealthContextReport>>();
-  return async (source: VisitQuestionHealthContextSource) => {
-    const { topic, window } = source.scope;
-    if (!['measurements', 'activity'].includes(topic)) return true;
-    const key = JSON.stringify([topic, window]);
-    const reading =
-      reports.get(key) ?? readHealthContextReport(tx, window, [topic]);
-    reports.set(key, reading);
-    const report = await reading;
-    return (
-      report.deletionGeneration === source.deletionGeneration &&
-      healthContextRevision(source.scope, report) === source.revision
-    );
-  };
-}
+export const healthPeriodCheck = createHealthPeriodCheck;
 
 /** Only the repository's matching persisted artifact can convey a current-policy decision. */
 export const readVisitPeriodPolicy = (

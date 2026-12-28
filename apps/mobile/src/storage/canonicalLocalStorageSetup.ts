@@ -12,7 +12,11 @@ import {
   type SqlDatabase,
 } from '@orot/storage';
 import { completeSavedMemorySources } from './savedMemorySourceSetup';
-import { carryTriggerDefinitions } from './triggerDefinition';
+import {
+  carryTriggerDefinitions,
+  preloadSchemaCatalog,
+  resumeTriggerDefinitions,
+} from './triggerDefinition';
 import { setupRecentCatalogMutationReceipt } from './recentCatalogMutationReceipt';
 import { installFirstWriteSchema } from './firstWriteSchema';
 import { installRecentSummaryIndex } from './recentSummaryCatalogIndex';
@@ -72,6 +76,7 @@ export async function completeCanonicalLocalStorageSetup(
   let carryTriggers = () => {};
   await database.transaction(async transaction => {
     assertCurrent();
+    await preloadSchemaCatalog(transaction);
     await installAgentMemorySchema(transaction);
     await setupVisitQuestionPeriods(transaction);
     await setupVisitPeriodPolicy(transaction);
@@ -101,13 +106,17 @@ export async function completeCanonicalLocalStorageSetup(
     assertCurrent();
     // Install Visit and note metadata before capturing any protected tap cookie.
     // Source rows themselves are backfilled only after owner publication.
+    let carryAfterRecent = () => {};
     await database.transaction(async tx => {
       assertCurrent();
+      resumeTriggerDefinitions(database, tx);
       await installRecentVisitStampIndex(tx);
       await installRecentVisitIndex(tx);
       await installRecentManualIndex(tx);
       assertCurrent();
+      carryAfterRecent = carryTriggerDefinitions(database, tx);
     });
+    carryAfterRecent();
     assertCurrent();
     const summary = createSymptomSummaryStorage(database);
     if (protectedDatabaseOwnerIdentity(database)) {
