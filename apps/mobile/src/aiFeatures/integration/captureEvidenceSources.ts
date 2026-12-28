@@ -66,7 +66,7 @@ export async function captureEvidenceSources(
       prepared.periodReads &&
       ownsEvidenceRegistryReaders(registry)
         ? registry.readSource(ref, signal, prepared.periodReads)
-        : registry.readSource(ref, signal)));
+        : registry.readSource(ref, signal, 'capture-source')));
     if (!original || read.status === 'missing' || read.status === 'changed')
       throw new RetainedSourceInvalidError(
         'The cited source changed before saving.',
