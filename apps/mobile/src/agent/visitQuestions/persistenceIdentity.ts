@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
+import { reviewedChoice } from '../../storage/visitQuestionCopies';
 import { deletePreparedVisitQuestions } from '../../storage/deletePreparedVisitQuestions';
 import type { VisitQuestion } from '@orot/domain';
 import { localEvidenceFingerprint } from './evidence';
@@ -76,5 +77,10 @@ export function deleteOmittedPreparedQuestions(
   const removed = expectedSavedQuestions
     .map(question => question.id)
     .filter(id => !retained.has(id));
-  return deletePreparedVisitQuestions(transaction, appointmentId, removed);
+  return deletePreparedVisitQuestions(
+    transaction,
+    appointmentId,
+    removed,
+    reviewedChoice(expectedSavedQuestions),
+  );
 }

@@ -1,6 +1,12 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
-import { confirmDialog } from '../ui/confirmDialog';
+import { Alert } from 'react-native';
 import { t } from '../i18n';
+import { currentCanonicalEvidenceOwner } from '../storage/canonicalEvidenceOwner';
+import {
+  emptyQuestionCopies,
+  questionCopies,
+} from '../storage/visitQuestionCopies';
+import { useQuestionCopyPrompt } from './QuestionCopyPrompt';
 
 type QuestionIdentity = { readonly identity?: { readonly id: string } };
 
@@ -15,7 +21,8 @@ export function usePreparedQuestionRemovalConfirmation(draftOwner: unknown) {
     };
   }, [draftOwner]);
 
-  return useCallback(
+  const { ask, sheet } = useQuestionCopyPrompt();
+  const confirmRemoval = useCallback(
     async (
       saved: readonly { readonly id: string }[],
       selected: readonly QuestionIdentity[],
@@ -28,18 +35,29 @@ export function usePreparedQuestionRemovalConfirmation(draftOwner: unknown) {
       if (!owner || pending.current === owner) return false;
       pending.current = owner;
       try {
-        const confirmed = await confirmDialog({
+        const ids = saved.map(row => row.id).filter(id => !selectedIds.has(id));
+        const db = currentCanonicalEvidenceOwner();
+        const notice = db
+          ? await questionCopies(db, { ids })
+          : emptyQuestionCopies();
+        if (current.current !== owner) return false;
+        const confirmed = await ask({
+          notice,
+          records: false,
           title: t('visitQuestions.removeSaved.title'),
-          message: t('visitQuestions.removeSaved.body'),
           cancelLabel: t('visitQuestions.review.actions.cancel'),
           confirmLabel: t('visitQuestions.removeSaved.confirm'),
-          tone: 'destructive',
         });
-        return confirmed && current.current === owner;
+        return current.current === owner ? confirmed : false;
+      } catch {
+        if (current.current === owner)
+          Alert.alert(t('visitQuestions.save.storageFailed'));
+        return false;
       } finally {
         if (pending.current === owner) pending.current = null;
       }
     },
-    [],
+    [ask],
   );
+  return { confirmRemoval, sheet };
 }

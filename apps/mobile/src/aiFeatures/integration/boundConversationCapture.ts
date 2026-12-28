@@ -14,6 +14,12 @@ import {
 } from './evidenceCaptureBatch';
 import { stableEvidenceReference } from './stableEvidenceReference';
 import { fingerprint } from './evidenceUtils';
+import {
+  combineCaptureFinalStatus,
+  readOwnedCaptureRows,
+  refuseCapturePreparation,
+  type CaptureFinalStatus,
+} from './captureFinalStatus';
 
 /** Issued only by discovery's storage owner and explicitly supplied to binding.
  * The inner alias keeps its own native/summary/research/live validation; no graph
@@ -33,41 +39,49 @@ export function createBoundConversationCaptureOwner(input: {
         if (!request.bound) throw new Error('Missing bound capture authority.');
         return request.bound;
       });
-      const current = async (capturePhase: BoundCaptureReadPhase) => {
-        if (signal.aborted || !boundCaptureAuthorityUnchanged(owner))
-          return false;
+      const authorityCurrent = () => boundCaptureAuthorityUnchanged(owner);
+      const owned = () => ownsBoundCaptureAuthority(owner);
+      const current = async (
+        capturePhase: BoundCaptureReadPhase,
+      ): Promise<CaptureFinalStatus> => {
+        if (signal.aborted) return 'cancelled';
+        if (!authorityCurrent()) return 'changed';
         const scoped = reads?.forStorage(input.storage);
         const ids = bindings.map(binding => binding.parentId);
-        const witnessed =
-          scoped && ownsBoundCaptureAuthority(owner)
-            ? await readOwnedBoundParentRows(
-                scoped,
-                input.storage,
-                signal,
-                ids,
-                capturePhase,
+        const witnessedRead =
+          scoped && owned()
+            ? await readOwnedCaptureRows(signal, authorityCurrent, owned, () =>
+                readOwnedBoundParentRows(
+                  scoped,
+                  input.storage,
+                  signal,
+                  ids,
+                  capturePhase,
+                ),
               )
-            : undefined;
+            : { status: 'current' as const, rows: undefined };
+        if (witnessedRead.status !== 'current') return witnessedRead.status;
+        const witnessed = witnessedRead.rows;
         const witnessedRows = witnessed?.rows;
         // Revocation can mean the scoped callback itself was replaced during
         // the read. Recheck authority and retry through the stock reader only.
-        if (
-          witnessed &&
-          !witnessedRows &&
-          (signal.aborted || !ownsBoundCaptureAuthority(owner))
-        )
-          return false;
-        const rows =
-          witnessedRows ??
-          (await (
-            witnessed ? input.storage : (scoped ?? input.storage)
-          ).readMany(ids));
+        if (signal.aborted) return 'cancelled';
+        if (witnessed && !witnessedRows && !owned()) return 'changed';
+        const rowRead = witnessedRows
+          ? { status: 'current' as const, rows: witnessedRows }
+          : await readOwnedCaptureRows(signal, authorityCurrent, owned, () =>
+              (witnessed ? input.storage : (scoped ?? input.storage)).readMany(
+                ids,
+              ),
+            );
+        if (rowRead.status !== 'current') return rowRead.status;
+        const rows = rowRead.rows;
         const tokens = witnessedRows ? witnessed?.tokens : undefined;
         let lastToken: number | undefined;
         let lastDigest: string | undefined;
-        return (
-          !signal.aborted &&
-          boundCaptureAuthorityUnchanged(owner) &&
+        if (signal.aborted) return 'cancelled';
+        const valid =
+          authorityCurrent() &&
           rows.length === bindings.length &&
           rows.every((row, index) => {
             if (!row) return false;
@@ -83,11 +97,12 @@ export function createBoundConversationCaptureOwner(input: {
             return (
               digest !== undefined && digest === bindings[index]!.parentRevision
             );
-          })
-        );
+          });
+        return valid ? 'current' : 'changed';
       };
-      if (!(await current('initial')))
-        throw new Error('The outer conversation parent changed.');
+      const initial = await current('initial');
+      if (initial !== 'current')
+        return refuseCapturePreparation(requests.length, initial);
       const inner = await prepareCaptureSources(
         input.registry,
         bindings.map(binding => binding.reference),
@@ -101,11 +116,16 @@ export function createBoundConversationCaptureOwner(input: {
               status: 'unavailable' as const,
             },
         ),
-        finish: async () =>
-          !signal.aborted &&
-          (await inner.finish()) &&
-          (await current('final')) &&
-          !signal.aborted,
+        finish: async () => {
+          if (signal.aborted) return 'cancelled';
+          if (!boundCaptureAuthorityUnchanged(owner)) return 'changed';
+          const innerStatus = await inner.finish();
+          if (signal.aborted) return 'cancelled';
+          if (!boundCaptureAuthorityUnchanged(owner)) return 'changed';
+          if (innerStatus === 'changed' || innerStatus === 'cancelled')
+            return innerStatus;
+          return combineCaptureFinalStatus(innerStatus, await current('final'));
+        },
       };
     },
   };

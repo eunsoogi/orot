@@ -1,8 +1,11 @@
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import { appDataReads } from '../../conversationTools/appDataReads';
-import { healthArgumentRejectionRule } from '../../conversationTools/healthArgumentCorrection';
-import { readProviderDiagnosticsBridge } from '../../providers/diagnostics';
+import {
+  canonicalHealthNumericAdmission,
+  healthArgumentRejectionRule,
+  reportReadRejection,
+} from '../../conversationTools/healthArgumentCorrection';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { LocalEvidenceData } from '../../healthEvidence/localEvidenceData';
@@ -64,29 +67,28 @@ export function bindDailyReportTaskTools(input: {
     const nativeMinimum =
       id === appDataReads.health &&
       selected.provider.capabilities.nativeToolIntegerMinimum === true;
+    const parseInput = (value: unknown) => parseDailyReportToolCall(id, value);
+    const admission =
+      id === appDataReads.health
+        ? canonicalHealthNumericAdmission(
+            definition.inputSchema,
+            parseInput,
+            true,
+            value =>
+              reportReadRejection(
+                healthArgumentRejectionRule(value, value),
+                'daily-report',
+              ),
+          )
+        : { inputSchema: definition.inputSchema, parseInput };
     return [
       {
         id,
         description: definition.description ?? id,
-        inputSchema: definition.inputSchema,
+        ...admission,
         ...(nativeMinimum ? { nativeToolIntegerMinimum: true as const } : {}),
         sourceKind: 'personal_record',
         execution: 'local_read_only',
-        parseInput: value => {
-          const parsed = parseDailyReportToolCall(id, value);
-          if (!parsed && id === appDataReads.health) {
-            try {
-              readProviderDiagnosticsBridge()?.report(
-                'daily_report',
-                'validation',
-                'daily_health_' + healthArgumentRejectionRule(value, value),
-              );
-            } catch {
-              /* Diagnostic only. */
-            }
-          }
-          return parsed;
-        },
         async search(request) {
           const owns = () => !request.signal.aborted && input.current();
           const window =
@@ -225,13 +227,22 @@ export function bindDailyReportTaskTools(input: {
                     window.effective!,
                   ).within,
               );
-          return batch(
-            items,
-            [],
-            values.length > request.resultLimit,
-            [],
-            fullFactExtendsWindow,
-          );
+          return {
+            ...batch(
+              items,
+              [],
+              values.length > request.resultLimit,
+              [],
+              fullFactExtendsWindow,
+            ),
+            ...(result?.numericUnavailable
+              ? {
+                  readMetadata: {
+                    numericUnavailable: result.numericUnavailable,
+                  },
+                }
+              : {}),
+          };
         },
       },
     ];

@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 import { InlineVisitQuestionCard } from '../InlineVisitQuestionCard';
 import { NextVisitQuestionsScreen } from '../NextVisitQuestionsScreen';
 import { createInlineVisitReview } from '../inlineVisitReview';
+import { reviewedChoice } from '../../storage/visitQuestionCopies';
 import {
   appointment,
   makeProps,
@@ -129,4 +130,41 @@ test('standalone review confirms only the deletion for the current saved draft',
   });
   expect(save).toHaveBeenCalledTimes(1);
   expect(save.mock.calls[0]?.[1]).toEqual(questions.slice(1));
+});
+
+test('inline removal does not show skipped alert when onSave returns false', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const save = jest.fn(async selection => {
+    const choice = reviewedChoice(selection.expectedSavedQuestions);
+    if (choice) choice.skipped = 2;
+    return false;
+  });
+  function Card() {
+    const [state, setState] = useState(() =>
+      createInlineVisitReview('visit', questions.slice(0, 2), [], []),
+    );
+    return (
+      <InlineVisitQuestionCard
+        state={state}
+        onChange={setState}
+        onSave={save}
+        onOpenSource={() => {}}
+        theme={theme}
+        isSaving={false}
+      />
+    );
+  }
+  await render(<Card />);
+  await fireEvent.press(screen.getByTestId('inline-visit-select-0'));
+  await fireEvent.press(screen.getByTestId('inline-visit-save'));
+  expect(alert).toHaveBeenCalledTimes(1);
+  const confirm = alert.mock.calls[0]?.[2]?.find(
+    button => button.style === 'destructive',
+  );
+  await act(async () => {
+    confirm?.onPress?.();
+  });
+  expect(save).toHaveBeenCalledTimes(1);
+  // No second skipped-answer alert when onSave reported a non-committed failure.
+  expect(alert).toHaveBeenCalledTimes(1);
 });

@@ -98,7 +98,7 @@ export function VisitQuestionReview({
     );
   };
   const ready = hasCompleteDraft(drafts) && !saving;
-  const confirmRemoval = usePreparedQuestionRemovalConfirmation(
+  const { confirmRemoval, sheet } = usePreparedQuestionRemovalConfirmation(
     saving ? null : drafts,
   );
   const submit = async () => {
@@ -116,6 +116,7 @@ export function VisitQuestionReview({
 
   return (
     <View style={styles.container}>
+      {sheet}
       <Text accessibilityRole="header" style={styles.title}>
         {t('visitQuestions.review.title')}
       </Text>

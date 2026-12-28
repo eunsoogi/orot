@@ -146,7 +146,14 @@ export interface GeneratedReportReader {
     row: GeneratedReportRow,
     signal: AbortSignal,
     current: () => boolean,
-  ) => Promise<(() => Promise<boolean>) | undefined>;
+  ) => Promise<
+    | (((
+        choice?: import('../storage/visitQuestionCopies').CopyChoice,
+      ) => Promise<boolean>) & {
+        notice?: import('../storage/visitQuestionCopies').QuestionCopies;
+      })
+    | undefined
+  >;
   list(
     before?: {
       createdAt: string;

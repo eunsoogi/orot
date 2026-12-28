@@ -6,6 +6,7 @@ import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { validationContext } from './evidenceValidationContext';
 import { periodCaptureReaders } from './periodCaptureReaders';
 import type { CapturePeriodReads } from './conversationPeriodReadLease';
+import { RetainedSourceInvalidError } from './retainedSourceError';
 
 /** A tapped link opens its current target when the entry can, whether or not
  * it changed since the result was saved. Otherwise a clicked generated
@@ -15,7 +16,7 @@ export async function readRegistrySource(
   registry: LocalEvidenceReferenceRegistry,
   entry: RegistryEntry | undefined,
   signal: AbortSignal,
-  scope?: CapturePeriodReads | 'saved-source',
+  scope?: CapturePeriodReads | 'saved-source' | 'capture-source',
 ): Promise<EvidenceSourceReadResult> {
   if (!entry || signal.aborted) return { status: 'unavailable' };
   try {
@@ -28,7 +29,7 @@ export async function readRegistrySource(
       periodCaptureReaders(
         registry,
         entry,
-        scope === 'saved-source' ? undefined : scope,
+        typeof scope === 'string' ? undefined : scope,
       );
     const read = () =>
       saved
@@ -52,7 +53,15 @@ export async function readRegistrySource(
         : { status: 'changed' };
     }
     return current;
-  } catch {
+  } catch (error) {
+    // Capture requires exact live authority, unlike display of a saved source.
+    // Preserve a known retired identity, never turn it into retryable debt.
+    if (
+      scope &&
+      scope !== 'saved-source' &&
+      error instanceof RetainedSourceInvalidError
+    )
+      return { status: 'changed' };
     return { status: 'unavailable' };
   }
 }

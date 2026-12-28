@@ -37,8 +37,9 @@ function apiAdapter(
   answerAfter?: AnswerAfter,
 ): MealPhotoAdapter {
   const ok = reply('김치찌개')[id]!;
+  // Six replies cover both smaller pause tests and full 6-meal batch completions.
   const { http, selected } = photoSelection(id, ok, true, {
-    later: [ok, ok],
+    later: [ok, ok, ok, ok, ok],
     transport: recorded => async (request, signal) => {
       const answer = await recorded(request, signal);
       await answerAfter?.();
