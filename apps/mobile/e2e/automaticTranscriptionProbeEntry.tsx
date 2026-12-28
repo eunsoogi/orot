@@ -18,7 +18,7 @@ import { automaticProbeProvider } from './transcription/emptySpeechProbeProvider
 type Probe = Awaited<ReturnType<typeof prepareAutomaticProbe>>;
 
 /** Capture/source insertion are synthetic; explicit empty-result mode tests recovery without claiming Speech success. */
-function ProbeEntry() {
+export function ProbeEntry() {
   const [probe, setProbe] = useState<Probe | null>(null);
   const [phase, setPhase] = useState('preparing');
   const [result, setResult] = useState('');
@@ -27,8 +27,13 @@ function ProbeEntry() {
     let unsubscribe = () => {};
     const fail = (error: unknown) => {
       if (!active) return;
-      setPhase('failed');
-      setResult(JSON.stringify({ status: 'failed', message: String(error) }));
+      const failure = JSON.stringify({
+        status: 'failed',
+        message: String(error),
+      });
+      setResult(failure);
+      // XCTest prints the first failed phase snapshot and stops before reading the result.
+      setPhase(`failed: ${failure}`);
     };
     const settings = NativeModules.SettingsManager;
     const launch =
