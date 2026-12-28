@@ -1,6 +1,10 @@
+import { AppState } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
+import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
+import { readOverviewPossibilitySelection } from '../../../routes/overview/readOverviewPossibilitySelection';
+import { installProtection } from '../../../routes/overview/testSupport/overviewPossibilityFixture';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { possibilityReportTemplate } from '../../../ragConversation/conversationReportTemplate';
 import { fingerprint } from '../evidenceUtils';
@@ -79,3 +83,29 @@ export const baseHealthReference: EvidenceReference = {
     recordId: reportObservation.id,
   },
 };
+
+export async function readShownPossibilityObservations(
+  database: SqlDatabase,
+  sessionId: string,
+) {
+  const prev = AppState.currentState;
+  AppState.currentState = 'active';
+  installProtection();
+  const db = guardedNativeDatabase(database);
+  const owner = new AbortController();
+  try {
+    const detail = await readOverviewPossibilitySelection({
+      database: db,
+      activeLease: { id: sessionId, version: 0 },
+      stamp: undefined,
+      signal: owner.signal,
+      isCurrentDatabase: value => value === db,
+      retireSelection: jest.fn(),
+      overviewContinuity: { owns: value => value === db },
+    });
+    return detail?.conversationPossibility?.sections[0]?.content;
+  } finally {
+    owner.abort();
+    AppState.currentState = prev;
+  }
+}

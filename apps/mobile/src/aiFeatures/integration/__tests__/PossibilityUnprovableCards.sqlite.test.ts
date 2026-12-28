@@ -1,7 +1,5 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/ownedMemoryDatabase';
-import { AppState } from 'react-native';
-import type { SqlDatabase } from '@orot/storage';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   acceptPossibilityCreation,
@@ -16,9 +14,6 @@ import {
 import { conversationIntentRequests } from '../conversationIntent';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { decodeConversationArtifact } from '../../../storage/conversationArtifactCodec';
-import { readOverviewPossibilitySelection } from '../../../routes/overview/readOverviewPossibilitySelection';
-import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
-import { installProtection } from '../../../routes/overview/testSupport/overviewPossibilityFixture';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { isPossibilityReport } from '../../../ragConversation/conversationReportPresentation';
 import {
@@ -27,6 +22,7 @@ import {
   boundaryQuestion,
   boundarySessionId,
   buildPossibilityReportText,
+  readShownPossibilityObservations,
   seedReviewedMemorySource,
 } from '../testSupport/possibilityProofBoundaryFixture';
 
@@ -42,29 +38,6 @@ const kinds: readonly UnprovableKind[] = [
   'resumed-lost-seal',
 ];
 const entries: readonly Entry[] = ['shortcut', 'button', 'typed'];
-
-async function readShownObservations(database: SqlDatabase, sessionId: string) {
-  const prev = AppState.currentState;
-  AppState.currentState = 'active';
-  installProtection();
-  const db = guardedNativeDatabase(database);
-  const owner = new AbortController();
-  try {
-    const detail = await readOverviewPossibilitySelection({
-      database: db,
-      activeLease: { id: sessionId, version: 0 },
-      stamp: undefined,
-      signal: owner.signal,
-      isCurrentDatabase: value => value === db,
-      retireSelection: jest.fn(),
-      overviewContinuity: { owns: value => value === db },
-    });
-    return detail?.conversationPossibility?.sections[0]?.content;
-  } finally {
-    owner.abort();
-    AppState.currentState = prev;
-  }
-}
 
 test.each(kinds.flatMap(kind => entries.map(entry => [kind, entry] as const)))(
   'unprovable complete report (%s) via %s stays a card without proof immediately and after reopen',
@@ -165,14 +138,14 @@ test.each(kinds.flatMap(kind => entries.map(entry => [kind, entry] as const)))(
       });
       await storage.append(row, new AbortController().signal);
       // Immediate display before database reopen.
-      expect(await readShownObservations(conn.database, sessionId)).toContain(
-        answer.observations,
-      );
+      expect(
+        await readShownPossibilityObservations(conn.database, sessionId),
+      ).toContain(answer.observations);
       // Persisted display after database close and reopen.
       conn.reopen();
-      expect(await readShownObservations(conn.database, sessionId)).toContain(
-        answer.observations,
-      );
+      expect(
+        await readShownPossibilityObservations(conn.database, sessionId),
+      ).toContain(answer.observations);
     });
   },
 );

@@ -66,8 +66,6 @@ export async function conversationWorkflowOutcome(
       signal,
     );
     if (result.value.answerKind === 'conversation') {
-      // Keep the separate empty-records outcome for explicit Analyze/shortcut;
-      // clarifying replies stay ordinary conversation replies for every entry.
       if (
         options.explicitPossibilityChoice &&
         possibilityAttempt &&
@@ -220,8 +218,6 @@ export async function conversationWorkflowOutcome(
           result.partialEvidence !== true,
         )
       : candidate;
-    // Only a resumed run that lost its in-memory seal across checkpointing may
-    // re-admit an unsealed report, and only after structural + clinical checks pass.
     const presented =
       options.resumed === true &&
       reportEligible &&

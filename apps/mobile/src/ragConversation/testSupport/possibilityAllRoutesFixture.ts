@@ -4,7 +4,6 @@ import {
   type ToolCall,
 } from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
-import { AppState } from 'react-native';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   createReportModel,
@@ -15,16 +14,14 @@ import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evi
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { publicResponse } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
+import { readShownPossibilityObservations } from '../../aiFeatures/integration/testSupport/possibilityProofBoundaryFixture';
 import { stopControl } from '../../aiFeatures/integration/testSupport/silentReply';
 import { conversationIntentRequests } from '../../aiFeatures/integration/conversationIntent';
 import { createHealthContextReader } from '../../healthEvidence/healthContext/reader';
 import { selectedTextProvider } from '../../providers/testSupport/selectedTextProvider';
 import { streamKey } from '../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
-import { readOverviewPossibilitySelection } from '../../routes/overview/readOverviewPossibilitySelection';
-import { installProtection } from '../../routes/overview/testSupport/overviewPossibilityFixture';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { runRagConversationTurn } from '../service';
 import { answer } from './structuredPossibilityReportFixture';
@@ -217,33 +214,14 @@ export async function runPossibilityOnRoute(
     const stored = await createConversationArtifactStorage(conn.database).read(
       turnId,
     );
-    let shownOnScreen = false;
-    if (mode === 'web' && stored) {
-      const prev = AppState.currentState;
-      AppState.currentState = 'active';
-      installProtection();
-      const db = guardedNativeDatabase(conn.database);
-      const owner = new AbortController();
-      try {
-        const detail = await readOverviewPossibilitySelection({
-          database: db,
-          activeLease: { id: sessionId, version: 0 },
-          stamp: undefined,
-          signal: owner.signal,
-          isCurrentDatabase: value => value === db,
-          retireSelection: jest.fn(),
-          overviewContinuity: { owns: value => value === db },
-        });
-        shownOnScreen = Boolean(
-          detail?.conversationPossibility?.sections[0]?.content.includes(
-            answer.observations,
-          ),
-        );
-      } finally {
-        owner.abort();
-        AppState.currentState = prev;
-      }
-    }
+    const shownOnScreen =
+      mode === 'web' && stored
+        ? Boolean(
+            (
+              await readShownPossibilityObservations(conn.database, sessionId)
+            )?.includes(answer.observations),
+          )
+        : false;
     return { outcome, stored, shownOnScreen };
   });
 }
