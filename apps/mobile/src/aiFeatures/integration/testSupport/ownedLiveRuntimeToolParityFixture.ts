@@ -1,4 +1,5 @@
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
+import { toolCallingModel } from '../../../conversationTools/testSupport/toolCallingModel';
 import { ragConversationTask } from '../../../ragConversation/task';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { conversationExternalEvidence } from '../../../conversationTools/conversationExternalEvidence';
@@ -60,6 +61,7 @@ export function fixture(selector: boolean) {
     researchInputs,
   });
   const text = createConversationToolBundle({
+    selected: toolCallingModel,
     data,
     registry,
     observer,

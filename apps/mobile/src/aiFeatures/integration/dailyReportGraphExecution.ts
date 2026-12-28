@@ -4,6 +4,7 @@ import { bindDailyReportGraphDocumentTool } from './dailyReportGraphDocumentTool
 import { bindDailyReportGraphLinkTools } from './dailyReportGraphLinkTools';
 import { bindDailyReportTaskTools } from './dailyReportTaskTools';
 import { offerDailyReportTools } from './dailyReportToolOffer';
+import { unboundToolResults } from '../../conversationTools/offeredToolCompletion';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import { isAllowlistedDailyOnDeviceSelection } from './dailyReportReadContinuation';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
@@ -132,14 +133,41 @@ export async function prepareDailyReportGraphExecution(
         seed: graph.evidence,
       })
     : [];
+  const activeDocuments = documents?.tool.isAvailable?.()
+    ? documents
+    : undefined;
+  const boundTools = [
+    ...tools,
+    ...(activeDocuments ? [activeDocuments.tool] : []),
+    ...(links?.tools ?? []),
+  ];
+  const dailyOffer = offerDailyReportTools({
+    toolCalling: selected.provider.capabilities.toolCalling === true,
+    remoteProcessing: selected.remoteProcessing,
+    hasLinks: Boolean(links),
+    boundScope: day.identity.key,
+    nativeToolIntegerMinimum:
+      selected.provider.capabilities.nativeToolIntegerMinimum === true,
+  });
+  const declaredResultTools = unboundToolResults(dailyOffer.offer, boundTools, {
+    outsideConsent: () => true,
+    definitions: dailyOffer.definitions.map(
+      ({ name, description, inputSchema }) => ({
+        id: name,
+        description: description ?? name,
+        inputSchema,
+      }),
+    ),
+  });
   return {
     status: 'ready' as const,
     graph,
     native,
     nativeCurrent,
     links,
-    documents,
+    documents: activeDocuments,
     tools,
+    declaredResultTools,
     owns,
   };
 }

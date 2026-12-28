@@ -1,5 +1,6 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
+import { readsLocallyAtMost } from './declaredResultTools';
 import { executionLimit } from './executionLimits';
 import type { RuntimeContext } from './runtimeContext';
 import { runStagedNativeAnalysis } from './stagedNativeAnalysis';
@@ -35,16 +36,7 @@ export async function recoverInitialNativeRead<TResult>(
     context.nativeToolMessages?.length ||
     failedLookup?.toolChoice !== 'required' ||
     !failedLookup.tools?.length ||
-    failedLookup.tools.some(
-      (definition) =>
-        !options.tools.some(
-          (candidate) =>
-            candidate.id === definition.name &&
-            candidate.execution === 'local_read_only' &&
-            !candidate.prepareAuthorizedSearch &&
-            !candidate.additionalModelCalls,
-        ),
-    ) ||
+    failedLookup.tools.some(({ name }) => !readsLocallyAtMost(options, name)) ||
     state.modelCalls + 3 > executionLimit(state.budget, 'maxModelCalls')
   )
     return;

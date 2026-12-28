@@ -1,6 +1,9 @@
 import { selectedFilePermissions } from '../../../agent/execution/selectedFileConsentScope';
 import { selectedFileTurn } from '../testSupport/selectedFileTurnFixture';
-import { fileReply, readAgain } from '../testSupport/selectedFileTurnModels';
+import {
+  fileReply,
+  readOtherRecords,
+} from '../testSupport/selectedFileTurnModels';
 import { withRecordings } from '../testSupport/selectedRecordingSqliteFixture';
 
 afterEach(() => jest.restoreAllMocks());
@@ -75,7 +78,7 @@ test.each(clouds)(
   kind =>
     withRecordings(async data => {
       const turn: Turn = selectedFileTurn(kind, data, {
-        reply: index => (index === 0 ? readAgain : fileReply()),
+        reply: index => (index === 0 ? readOtherRecords : fileReply()),
         onRequest: () => turn.setPermissions([]),
       });
       turn.allow();

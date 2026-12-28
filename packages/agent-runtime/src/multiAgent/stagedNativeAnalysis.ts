@@ -1,12 +1,6 @@
 import { hasPreparedInitialStagedLocalRead } from './initialStagedLocalRead';
 import { nativeReportContext } from './nativeReportContext';
-import {
-  auditedLocalCompletion,
-  fitsAuditedLocalRequest,
-  hasAuditedLocalEvidence,
-  hasAuditedRepeatedRead,
-  supportsAuditedLocalCompletion,
-} from './auditedLocalStagedCompletion';
+import * as auditedLocal from './auditedLocalStagedCompletion';
 import {
   completedStagedSourceKinds,
   readStagedScoutChoice,
@@ -20,6 +14,7 @@ import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import { executionLimit } from './executionLimits';
 import { stagedAnalysisModelDispatch } from './stagedAnalysisModelDispatch';
+import { declaredResultNote } from './declaredResultTools';
 import { canFinishAfterConsultedRead } from './singleConsultedReadFinalization';
 import { consumeNativeToolCall, withNativeTools } from './nativeTools';
 import { canonicalJson } from './protocol';
@@ -40,7 +35,7 @@ export async function runStagedNativeAnalysis<TResult>(
 ) {
   const { options } = context;
   const dispatch = stagedAnalysisModelDispatch(context);
-  const auditedPolicy = auditedLocalCompletion(context);
+  const auditedPolicy = auditedLocal.auditedLocalCompletion(context);
   const audited = auditedPolicy !== undefined;
   const fail = (
     kind: 'invalid_output' | 'budget_exceeded' | 'needs_clarification',
@@ -53,8 +48,8 @@ export async function runStagedNativeAnalysis<TResult>(
   if (
     (audited &&
       (recovery ||
-        !supportsAuditedLocalCompletion(context) ||
-        (state.toolCalls === 0 && !hasAuditedLocalEvidence(context, input)))) ||
+        !auditedLocal.supportsAuditedLocalCompletion(context) ||
+        (state.toolCalls === 0 && !auditedLocal.hasAuditedLocalEvidence(context, input)))) ||
     state.budget.contextProfile !== 'analysis_8k' ||
     !options.provider.capabilities.toolCalling ||
     !input.research ||
@@ -68,7 +63,7 @@ export async function runStagedNativeAnalysis<TResult>(
   const sdkReport = nativeReportContext(options.provider, options.execution);
   const fits = (wire: LanguageModelRequest) =>
     audited
-      ? fitsAuditedLocalRequest(context, wire)
+      ? auditedLocal.fitsAuditedLocalRequest(context, wire)
       : fitsSelectedTaskAnalysisContext(options, wire, state.budget.contextWindowTokens);
   const consulted = consultedTask && (await planStagedConsultedFinal(context, state, input, fits));
   if (context.outcome) return { state: completeState() };
@@ -87,7 +82,9 @@ export async function runStagedNativeAnalysis<TResult>(
   const closed = options.task.closedNativeAnalysisScout === true;
   const prepared = hasPreparedInitialStagedLocalRead(context);
   const hasEvidence = Boolean(
-    (audited ? hasAuditedLocalEvidence(context, input) : state.toolCalls || prepared) &&
+    (audited
+      ? auditedLocal.hasAuditedLocalEvidence(context, input)
+      : state.toolCalls || prepared) &&
     (consulted?.researched ? consulted.input : input).evidence.items.length &&
     !missingNativeEvidenceKind(context),
   );
@@ -97,6 +94,8 @@ export async function runStagedNativeAnalysis<TResult>(
       ? finish(state)
       : fail('needs_clarification', 'No current evidence can support the final result.');
   const canFinalize = closed && hasEvidence;
+  // No tool is offered any more, so there is nothing left to select.
+  if (!recovery && context.declaredResults?.settled()) return finish(state);
   if (
     auditedPolicy?.attemptFromOwnedInitialSeed &&
     !recovery &&
@@ -138,8 +137,9 @@ export async function runStagedNativeAnalysis<TResult>(
   const preferFinal = options.task.preferBoundedNativeFinalization === true;
   const format = (allowed: readonly string[]) =>
     closedNativeScoutFormat(allowed, canFinalize, preferFinal);
+  const earlier = declaredResultNote(context);
   const inventory = (allowed: readonly string[]) =>
-    `Scope: ${scope}. Available reads: ${allowed.join(', ')}.`;
+    `Scope: ${scope}. Available reads: ${allowed.join(', ')}.${earlier}`;
   const control: LanguageModelRequest = {
     ...base,
     ...(closed ? { responseFormat: format(names) } : {}),
@@ -167,7 +167,7 @@ export async function runStagedNativeAnalysis<TResult>(
   };
   if (options.refreshExternalToolOffers)
     bindModelToolOfferMessage(control, names, inventory, closed ? format : undefined);
-  if (audited && canFinalize && hasAuditedRepeatedRead(context, state))
+  if (audited && canFinalize && auditedLocal.hasAuditedRepeatedRead(context, state))
     return finish({ ...state, modelCalls: state.modelCalls + 1 });
   if (!recovery && prepared && canFinalize && state.toolCalls === 0)
     return finish({ ...state, modelCalls: state.modelCalls + 1 });

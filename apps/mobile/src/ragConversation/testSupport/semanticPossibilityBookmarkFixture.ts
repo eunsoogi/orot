@@ -74,11 +74,10 @@ export function semanticPossibilityBookmarkFixture(
   const proof = markPossibilityProofOutput(storage);
   const generate = jest.fn(async (call: LanguageModelRequest) => {
     proof.expectNoMarker(call);
-    if (rejected) {
-      expect(call.tools?.find(tool => tool.name === name)).toBeUndefined();
-      return syntheticNoPossibilityOriginal(fallback);
-    }
+    // Every request lists the save; without an original it saves nothing.
     expect(call.tools?.find(tool => tool.name === name)).toBeDefined();
+    if (call.messages.some(message => message.role === 'tool'))
+      return syntheticNoPossibilityOriginal(fallback);
     return providerSuccess({
       text: 'Untrusted provider prose.',
       finishReason: 'tool_calls' as const,
@@ -156,14 +155,17 @@ export function semanticPossibilityBookmarkFixture(
       await submitPossibilityFixture(question);
       if (rejected || retired) {
         await waitFor(() => expect(observed).toHaveBeenCalledTimes(1));
-        const action = generate.mock.calls[0]?.[0].tools?.find(
-          tool => tool.name === name,
-        );
-        expect(Boolean(action)).toBe(retired);
         expect(
           screen.queryByText(t('savedMemory.generatedReportSaved')),
         ).toBeNull();
-        expect(generate).toHaveBeenCalledTimes(1);
+        expect(generate).toHaveBeenCalledTimes(retired ? 1 : 2);
+        if (rejected)
+          expect(generate.mock.calls[1]?.[0].messages).toContainEqual(
+            expect.objectContaining({
+              role: 'tool',
+              result: expect.objectContaining({ status: 'nothing_to_act_on' }),
+            }),
+          );
         expect(confirmHistorySave).toHaveBeenCalledTimes(retired ? 1 : 0);
         expect(write).not.toHaveBeenCalled();
         expect(reopen).not.toHaveBeenCalled();

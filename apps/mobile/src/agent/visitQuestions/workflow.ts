@@ -28,6 +28,7 @@ import { resolveProviderSelection } from '../../providers/selection/providerSele
 import { visitRecommendationRequirements } from '../../providers/selection/options';
 import { createVisitQuestionEvidenceAliases } from './evidenceAliases';
 import { createVisitQuestionEvidenceSearchTools } from './evidenceTools';
+import { visitToolOptions } from './visitToolOffer';
 import type { VisitQuestionContextResult } from './evidenceService';
 import {
   createVisitQuestionTaskResponder,
@@ -127,7 +128,6 @@ export async function runVisitQuestionWorkflow(input: {
           ...selection,
         ),
       initialEvidenceCount: aliases.batch.items.length,
-      onDevice: !remoteProcessing,
       toolCalling: provider.capabilities.toolCalling,
       maxEvidenceItems: budget.maxEvidenceItems,
       healthContextTool: withVisitPeriodCorrection(
@@ -184,7 +184,7 @@ export async function runVisitQuestionWorkflow(input: {
       ),
     ),
     initialEvidence: aliases.batch,
-    tools: buildTools(input.prepared.healthContextTool),
+    ...visitToolOptions(provider, buildTools(input.prepared.healthContextTool)),
     ...(input.prepared.store ? { store: input.prepared.store } : {}),
     consent: input.consent ?? legacyConsent,
     async revalidateEvidence(references, signal) {
