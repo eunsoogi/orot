@@ -60,11 +60,6 @@ test('the completed-take stage scrolls at the outer rail edge only while the cap
 
   await measure(382);
   expectEdge('recording-result-stage', reach);
-  expect(
-    StyleSheet.flatten(
-      screen.getByTestId('recording-result-stage').props.contentContainerStyle,
-    ),
-  ).toMatchObject({ alignItems: 'center', justifyContent: 'center' });
   // A narrower measured frame is a split pane: keep the local edge.
   await measure(290);
   expectEdge('recording-result-stage', undefined);

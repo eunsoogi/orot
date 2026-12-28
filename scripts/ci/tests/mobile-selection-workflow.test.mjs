@@ -8,6 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { selectIosCompile } from '../ios-compile-selection.mjs';
 import { listMobileTestFiles } from '../mobile-direct-reader-inventory.mjs';
+import { MOBILE_SHARD_COUNT } from '../mobile-selection-plan.mjs';
 import { selectChecksForEvent } from '../select-changed-paths.mjs';
 import { pullRequest } from './mobile-selection-fixtures.mjs';
 
@@ -17,6 +18,7 @@ const yaml = createRequire(require.resolve('eslint/package.json'))('js-yaml');
 const workflow = (name) =>
   yaml.load(readFileSync(join(root, `.github/workflows/${name}.yml`), 'utf8'));
 const cli = join(root, 'scripts/ci/run-mobile-selection.mjs');
+const SHARDS = Array.from({ length: MOBILE_SHARD_COUNT }, (_, index) => index + 1);
 const REVISION = 'c'.repeat(40);
 
 function inDirectory(run) {
@@ -102,7 +104,7 @@ test('the selected lane and its gate fail on a missing, failed or partial result
   });
 });
 
-test('selection replaces three shards with one job inside the required result', () => {
+test('selection replaces every shard with one job inside the required result', () => {
   const { jobs, on, permissions } = workflow('unit-test');
   assert.deepEqual(permissions, { contents: 'read' });
   assert.deepEqual(Object.keys(on), ['pull_request', 'push', 'workflow_dispatch', 'schedule']);
@@ -112,7 +114,13 @@ test('selection replaces three shards with one job inside the required result', 
   );
   assert.doesNotMatch(jobs.mobile_shard_1.if, /mobile_mode/);
   // Anything other than an explicit selected mode keeps the complete partition.
-  for (const id of ['mobile_shard_2', 'mobile_shard_3'])
+  const shards = Object.keys(jobs).filter((id) => id.startsWith('mobile_shard_'));
+  assert.deepEqual(
+    shards,
+    SHARDS.map((id) => `mobile_shard_${id}`),
+  );
+  for (const id of SHARDS) assert.equal(jobs[`mobile_shard_${id}`].with.lane, `mobile-${id}`);
+  for (const id of shards.slice(1))
     assert.match(jobs[id].if, /&& needs\.selection\.outputs\.mobile_mode != 'selected' \}\}$/);
   assert.equal(jobs.unit_tests.name, 'Unit and component tests');
   assert.equal(jobs.unit_tests.if, '${{ always() }}');
@@ -134,9 +142,7 @@ test('daily and release validation run the complete suite and a real compile', (
   const { jobs } = workflow('release');
   assert.deepEqual(jobs.publish.needs, ['verify', 'host_regressions', 'unit_suite', 'ios_compile']);
   assert.deepEqual(jobs.unit_suite.strategy.matrix.lane, [
-    'mobile-1',
-    'mobile-2',
-    'mobile-3',
+    ...SHARDS.map((id) => `mobile-${id}`),
     'packages',
   ]);
   // No plan reaches the release lanes, so nothing there can be selected or reused.
@@ -148,6 +154,27 @@ test('daily and release validation run the complete suite and a real compile', (
     assert.equal(jobs[id].if, undefined);
     assert.equal(jobs[id]['continue-on-error'], undefined);
   }
+});
+
+test('every consumer of shard results waits for and counts all shards', () => {
+  const { jobs } = workflow('unit-test');
+  const shards = SHARDS.map((id) => `mobile_shard_${id}`);
+  assert.deepEqual(jobs.unit_tests.needs, ['selection', ...shards, 'unit_packages']);
+  const gate = jobs.unit_tests.steps.find((step) => step.run?.includes('require-unit-lanes.sh'));
+  for (const id of shards) assert.equal(gate.env[id.toUpperCase()], `\${{ needs.${id}.result }}`);
+  assert.deepEqual(jobs.mobile_shadow_pilot.needs, ['selection', ...shards]);
+  assert.equal(
+    jobs.mobile_shadow_pilot.with.shards_succeeded,
+    `\${{ ${shards.map((id) => `needs.${id}.result == 'success'`).join(' && ')} }}`,
+  );
+  // The comparison command has an older default, so a missing count would accept a partial run.
+  const compare = workflow('mobile-shadow-pilot').jobs.pilot.steps.find((step) =>
+    step.run?.includes('run-mobile-shadow-pilot.mjs compare'),
+  );
+  assert.match(compare.run, new RegExp(`--expected-shards ${MOBILE_SHARD_COUNT} `));
+  const suite = readFileSync(join(root, 'scripts/ci/run-test-suite.sh'), 'utf8');
+  assert.ok(suite.includes(`mobile-[1-${MOBILE_SHARD_COUNT}])`));
+  assert.ok(suite.includes(`"--shard=\${lane#mobile-}/${MOBILE_SHARD_COUNT}"`));
 });
 
 test('pull requests never save a map, and only main publishes the missed-failure record', () => {

@@ -33,7 +33,7 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
     subscribe: () => () => {},
   },
 }));
-const apple = createAppleSelectionOption('available');
+const apple = createAppleSelectionOption('available', 4096);
 function Fixture() {
   const { host, actions } = useNavigationPrimaryActionHost('models');
   return (

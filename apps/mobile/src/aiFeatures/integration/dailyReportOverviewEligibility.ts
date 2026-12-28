@@ -1,5 +1,6 @@
 import type { DailyReportIdentity } from '@orot/domain';
 import { readDailyReportImports } from '../../healthEvidence/healthContext/dailyReportImports';
+import { hasDailyReportRecordOfAnyDay } from '../../healthEvidence/healthContext/dailyReportRecordPresence';
 import { readDailyReportPrimarySources } from '../../healthEvidence/healthContext/dailyReportPrimarySources';
 import {
   createDailyReportCalendarWindow,
@@ -14,6 +15,23 @@ import { dailyReportLocalEligibility } from './dailyReportLocalEligibility';
 import { openDailyReportPresentationOwner } from './openDailyReportDatabase';
 import { deviceTimeZone } from '../../i18n/civilTime';
 
+/** Which records the app holds for the Daily Report: some of the asked day,
+ * only some of other days, or none at all. Undefined means it was not
+ * established, which is never a claim that records are missing. */
+export type DailyRecordPresence = 'today' | 'other-day' | 'none';
+
+/** Midnight itself is an empty data window, which cannot be told apart from a
+ * day that was not read. Ask for the first millisecond of that day instead. */
+function eligibilityDay(now: string, timeZone: string) {
+  for (const at of [now, new Date(Date.parse(now) + 1).toISOString()]) {
+    const request = currentDailyReportContextRequest(at, timeZone);
+    if (request.status !== 'ready') return;
+    const result = createDailyReportCalendarWindow(request.request);
+    if (result.status !== 'ready') return;
+    if (result.context.dataWindow) return result.context;
+  }
+}
+
 /** Only reads the sources that can make the current day eligible. It must not
  * install schema, reset TEMP state or compete with the report's model preparation. */
 export async function readDailyOverviewEligibility(input: {
@@ -22,18 +40,11 @@ export async function readDailyOverviewEligibility(input: {
   now: string;
   openOwner: typeof openDailyReportPresentationOwner;
   timeZone?: string;
-}): Promise<boolean | undefined> {
+}): Promise<DailyRecordPresence | undefined> {
   const { identity, signal } = input;
-  const request = currentDailyReportContextRequest(
-    input.now,
-    input.timeZone ?? deviceTimeZone(),
-  );
-  if (request.status !== 'ready' || signal.aborted) return;
-  const result = createDailyReportCalendarWindow(request.request);
-  if (result.status !== 'ready' || result.context.identity.key !== identity.key)
-    return;
-  const day = result.context;
-  if (!day.dataWindow) return;
+  if (signal.aborted) return;
+  const day = eligibilityDay(input.now, input.timeZone ?? deviceTimeZone());
+  if (day?.identity.key !== identity.key) return;
   try {
     const owner = await input.openOwner();
     if (signal.aborted || !owner.current()) return;
@@ -46,7 +57,7 @@ export async function readDailyOverviewEligibility(input: {
     let proof: ReturnType<typeof acquireIndependentReadEpoch>;
     const current = () =>
       !signal.aborted && owner.current() && proof?.current() === true;
-    let eligible: boolean | undefined;
+    let presence: DailyRecordPresence | undefined;
     try {
       await owner.database.transaction(async tx => {
         if (signal.aborted || !owner.current()) return;
@@ -67,18 +78,24 @@ export async function readDailyOverviewEligibility(input: {
         );
         if (!current()) return;
         if (primary.values.length) {
-          eligible = true;
+          presence = 'today';
           return;
         }
         const imports = await readDailyReportImports(tx, day, {});
-        if (current())
-          eligible = dailyReportLocalEligibility(
-            imports.values.length,
-            [...primary.coverage, ...imports.coverage],
-            true,
-          );
+        if (!current()) return;
+        const eligible = dailyReportLocalEligibility(
+          imports.values.length,
+          [...primary.coverage, ...imports.coverage],
+          true,
+        );
+        if (eligible) presence = 'today';
+        if (eligible !== false) return;
+        // Asked only for a day without records, so a day that has some never
+        // pays for it.
+        const any = await hasDailyReportRecordOfAnyDay(tx, current);
+        if (any !== undefined) presence = any ? 'other-day' : 'none';
       });
-      return current() ? eligible : undefined;
+      return current() ? presence : undefined;
     } finally {
       proof?.dispose();
     }

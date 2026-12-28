@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../testSupport/streamFromComplete';
 import { createRecordRepository } from '@orot/storage';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -122,12 +123,12 @@ test.each([
             };
           }
           return {
-            text: '{"indexes":[0]}',
+            text: '{"type":"result","value":{"indexes":[0]}}',
             finishReason: 'complete',
             toolCalls: [],
           };
         });
-      const stream = jest.spyOn(bridge, 'stream');
+      const stream = streamFromComplete(bridge);
       const route = observeConversationGraph();
       const authorize = jest.fn();
       const service = createDailyReportService({
@@ -181,25 +182,24 @@ test.each([
                   : mode === 'cancelled'
                     ? 'cancelled'
                     : mode === 'mutated-native' || replacesSymptom
-                      ? 'malformed_output'
+                      ? 'source_unconfirmed_after_dispatch'
                       : mode === 'refused-native'
                         ? 'provider_refused'
                         : 'provider_unavailable',
             },
       );
       expect(generate).toHaveBeenCalledTimes(calls);
-      expect(read).toHaveBeenCalledTimes(
-        calls === 2
-          ? 7
-          : mode === 'mutated-native' || replacesSymptom
-            ? 4
-            : calls === 1
-              ? 3
-              : 2,
+      expect(read.mock.invocationCallOrder[0]).toBeLessThan(
+        available.mock.invocationCallOrder[0]!,
       );
+      if (mode === 'mutated-native' || replacesSymptom)
+        expect(read.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+          generate.mock.invocationCallOrder[0]!,
+        );
       expect(save).toHaveBeenCalledTimes(completed ? 1 : 0);
       expect(authorize).not.toHaveBeenCalled();
-      expect(stream).not.toHaveBeenCalled();
+      // Every native send is the private stream with the same Daily owner.
+      expect(stream).toHaveBeenCalledTimes(generate.mock.calls.length);
       for (const [index, [wire, , capacity]] of generate.mock.calls.entries()) {
         expectDailySdkDefault(wire, capacity);
         expect(takeDailyAppleRequest(wire)).toEqual({
@@ -208,33 +208,39 @@ test.each([
         });
         expect(takeDailyAppleRequest(wire)).toBeNull();
         expect(JSON.stringify(wire)).not.toContain(runId);
-        const handoff = read.mock.invocationCallOrder[2 + index * 2]!;
-        expect(available.mock.invocationCallOrder[index]).toBeLessThan(handoff);
-        expect(handoff).toBeLessThan(generate.mock.invocationCallOrder[index]!);
+        const ready = available.mock.invocationCallOrder[index]!;
+        const dispatched = generate.mock.invocationCallOrder[index]!;
+        expect(
+          read.mock.invocationCallOrder.some(
+            proof => ready < proof && proof < dispatched,
+          ),
+        ).toBe(true);
       }
-      expect(route.model).toHaveBeenCalledTimes(available.mock.calls.length);
+      expect(route.stream).toHaveBeenCalledTimes(available.mock.calls.length);
       expect(route.graph).toHaveBeenCalledTimes(1);
-      expect(route.steps.get('publish_daily')).toHaveBeenCalledTimes(
+      expect(route.steps.get('invokeResponder')).toHaveBeenCalledTimes(1);
+      expect(route.steps.get('executeSearch')).toHaveBeenCalledTimes(
         completed ? 1 : 0,
       );
-      if (symptom) {
-        if (completed) {
-          const saved = await service(request);
-          expect(saved).toMatchObject({
-            status: 'reused',
-            context: {
-              sourceSnapshot: {
-                records: [
-                  expect.objectContaining({
-                    source: 'symptom_entry',
-                    recordId: symptom.id,
-                  }),
-                ],
-              },
+      expect(route.steps.get('invokeRevision')).toHaveBeenCalledTimes(
+        completed ? 1 : 0,
+      );
+      if (symptom && completed) {
+        const saved = await service(request);
+        expect(saved).toMatchObject({
+          status: 'reused',
+          context: {
+            sourceSnapshot: {
+              records: [
+                expect.objectContaining({
+                  source: 'symptom_entry',
+                  recordId: symptom.id,
+                }),
+              ],
             },
-          });
-          expect(generate).toHaveBeenCalledTimes(calls);
-        }
+          },
+        });
+        expect(generate).toHaveBeenCalledTimes(calls);
       }
     } finally {
       connection.close();

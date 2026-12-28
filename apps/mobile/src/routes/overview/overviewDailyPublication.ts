@@ -170,6 +170,7 @@ export function createOverviewDailyPublication() {
           } finally {
             fail(
               report.status === 'empty' ||
+                report.status === 'unavailable' ||
                 report.presentationOwner?.() === false,
             );
           }

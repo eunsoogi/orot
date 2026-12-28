@@ -27,7 +27,7 @@ final class MealPhotoExportFilesTests: XCTestCase {
 
     func testExportNamesFollowTheMealPattern() {
         XCTAssertTrue(MealPhotoExportFiles.isExportName("orot-meal-20261207-1234-1.jpg"))
-        XCTAssertTrue(MealPhotoExportFiles.isExportName("orot-meal-20261207-0905-20.jpg"))
+        XCTAssertTrue(MealPhotoExportFiles.isExportName("orot-meal-20261207-0905-1000.jpg"))
         for name in [
             "orot-meal-2026127-1234-1.jpg", "orot-meal-20261207-1234-.jpg", "../orot-meal-20261207-1234-1.jpg",
             "orot-meal-20261207-1234-1.jpeg", "orot-meal-20261207-1234-1.jpg/x", "photo.jpg",

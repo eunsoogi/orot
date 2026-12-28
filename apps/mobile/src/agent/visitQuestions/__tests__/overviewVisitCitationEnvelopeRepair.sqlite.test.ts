@@ -42,7 +42,8 @@ const cases = [
   ['null mirror', 'recovered', 'ready', 2],
   ['single object', 'recovered', 'ready', 2],
   ['null mirror', 'repeat', 'rejected_output', 2],
-  ['single object', 'unknown second', 'rejected_output', 2],
+  // A new reason and a changed answer earn one more correction; its repeat ends.
+  ['single object', 'unknown second', 'rejected_output', 3],
   ['array object', 'recovered', 'ready', 2],
   ['extra fields', 'none', 'rejected_output', 1],
   ['omitted', 'retired source', 'refresh_required', 1],
@@ -102,7 +103,7 @@ test.each(cases)(
         if (behavior === 'unknown second') {
           return complete({ ...result, citations: ['unoffered-fixture-id'] });
         }
-        return complete(correct);
+        return complete(result);
       });
       try {
         const option = tx.options[0]!;
@@ -117,7 +118,7 @@ test.each(cases)(
               return pieces.map(piece => {
                 if (piece.kind !== 'prompt' || !('text' in piece)) return 8;
                 if (
-                  !/array of exact current evidenceId|Copy each evidenceId exactly/u.test(
+                  !/only inside each supported question|Copy each evidenceId exactly/u.test(
                     piece.text,
                   )
                 )
@@ -170,7 +171,10 @@ test.each(cases)(
             (args[1] === 'response_correction' ||
               /^task_(envelope|citations)/u.test(String(args[2]))),
         );
-        const readable = shape === 'array object' || shape === 'unknown array';
+        const readable =
+          shape === 'array object' ||
+          shape === 'unknown array' ||
+          behavior === 'unknown second';
         if (calls > 1) {
           expect(repairCounted).toBe(true);
           expect(preservesQuestionOffer).toBe(true);
@@ -178,12 +182,14 @@ test.each(cases)(
           // A readable citation list is a wrong answer to rewrite, so it is replayed.
           expect(replaysRejected).toBe(scoped || readable);
           expect(replayedUntrustedCitation).toBe(
-            scoped || shape === 'unknown array',
+            scoped ||
+              shape === 'unknown array' ||
+              behavior === 'unknown second',
           );
           const writers = tx.requests.filter(
             request => request.responseFormat?.name === 'task_response',
           );
-          expect(writers).toHaveLength(2);
+          expect(writers).toHaveLength(scoped ? calls - 1 : calls);
           expect(writers[1]!.responseFormat).toEqual(
             writers[0]!.responseFormat,
           );

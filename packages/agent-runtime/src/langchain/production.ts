@@ -8,7 +8,6 @@ import { restoreApprovedPlainTextIdentity } from '@orot/model-runtime';
 import { NativeStreamingChatModel } from './streaming';
 import { NativeChatModelError } from './chatModel';
 import { toLangChainMessages } from './messages';
-import { watchLookupAnswerStream } from './lookupAnswerWatchdog';
 
 /** Every production provider uses its terminal response for final text. Live text is preview-only. */
 export function createProductionChatModel(provider: LanguageModelProvider) {
@@ -28,7 +27,8 @@ export async function invokeProductionRequest(
     event: Extract<LanguageModelStreamEvent, { type: 'text_delta' | 'text_snapshot' }>,
   ) => void,
   analysisContextWindow?: number,
-  watchLookupAnswer?: true,
+  lookupAnswer = false,
+  onStreamTextObserved?: () => void,
 ): Promise<LanguageModelResponse> {
   let response: LanguageModelResponse | undefined;
   const observed: LanguageModelProvider = {
@@ -54,24 +54,10 @@ export async function invokeProductionRequest(
               ...options,
               // Only this buffered path accepts unvalidated JSON fragments.
               ...(wire.responseFormat ? { privateStructuredDeltas: true as const } : {}),
-              ...(watchLookupAnswer ? { watchLookupAnswer } : {}),
+              ...(lookupAnswer ? { lookupAnswer: true as const } : {}),
               ...(analysisContextWindow === undefined ? {} : { analysisContextWindow }),
             };
-            // The adapter declares its limits. The call gets its own stop signal so a
-            // stalled request is cancelled while the run signal stays live.
-            const limits = watchLookupAnswer
-              ? provider.capabilities.lookupAnswerWatchdog
-              : undefined;
-            const iterator = (
-              limits
-                ? watchLookupAnswerStream(
-                    (callSignal, onProgress) =>
-                      provider.stream!(wire, { ...execution, callSignal, onProgress }),
-                    limits,
-                    options?.signal ?? signal,
-                  )
-                : provider.stream!(wire, execution)
-            )[Symbol.asyncIterator]();
+            const iterator = provider.stream!(wire, execution)[Symbol.asyncIterator]();
             const stop = () => {
               try {
                 if (iterator.return) {
@@ -88,6 +74,19 @@ export async function invokeProductionRequest(
                 if (result.ok) {
                   const event = result.value;
                   if (event.type === 'completed') response = event.response;
+                  // Observe only the presence of actual text before terminal failure.
+                  // Structured deltas stay private, and no text leaves this callback.
+                  if (
+                    !signal?.aborted &&
+                    (event.type === 'text_delta' || event.type === 'text_snapshot') &&
+                    event.text.length > 0
+                  ) {
+                    try {
+                      onStreamTextObserved?.();
+                    } catch {
+                      /* Failure observation cannot change provider behavior. */
+                    }
+                  }
                   // Keep general LangChain previews buffered. Only a closed, ephemeral
                   // projection is allowed to observe owned native text before completion.
                   if (

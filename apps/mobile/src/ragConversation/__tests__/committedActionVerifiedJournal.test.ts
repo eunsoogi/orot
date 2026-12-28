@@ -70,7 +70,7 @@ test.each([
 ])(
   'committed-action cold resume sets journalVerifiedModelDecisions=$expected for $providerId',
   async ({ providerId, expected }) => {
-    const provider = new InMemoryFakeLanguageModelProvider();
+    const provider = new InMemoryFakeLanguageModelProvider({ id: providerId });
     const descriptor: ConversationColdResumeDescriptor = {
       version: 1,
       manifest: {
@@ -106,7 +106,7 @@ test.each([
         modelId: 'synthetic-model',
         recipient: 'synthetic',
         remoteProcessing: false,
-        allowedScope: { sourceKinds: [] },
+        allowedScope: { sourceKinds: ['personal_record'] },
         budget: DEFAULT_MULTI_AGENT_BUDGET,
       },
       request: 'synthetic question',

@@ -88,17 +88,8 @@ export function LiveToolsConsentStatus({
     );
   if (settings.kind === 'off' || settings.kind === 'active') return null;
   const required = settings.kind === 'consent-required';
-  const searchUpgrade = required && settings.searchUpgrade;
-  const label = t(
-    searchUpgrade
-      ? 'modelSettings.liveToolsSearchConsentLabel'
-      : 'modelSettings.liveToolsConsentRequiredLabel',
-  );
-  const body = t(
-    searchUpgrade
-      ? 'modelSettings.liveToolsSearchConsent'
-      : 'modelSettings.liveToolsConsentRequired',
-  );
+  const label = t('modelSettings.liveToolsConsentRequiredLabel');
+  const body = t('modelSettings.liveToolsConsentRequired');
   return (
     <View style={styles.group} testID="live-tools-consent-status">
       {required ? (

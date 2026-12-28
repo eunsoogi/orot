@@ -45,7 +45,7 @@ const variations: readonly [Partial<RagConversationObserver>, SaveOptions][] = [
   [{ confirmHistorySave: undefined }, {}],
   [{ templateProposalOwner: { ...owner, current: () => false } }, {}],
   [{ expectedVoiceSelection: {} } as never, {}],
-  [{ protectedLocalInput: true }, {}],
+  [{ memoryCommand: true }, {}],
   [{ inputOrigin: 'shortcut' }, {}],
   [
     {

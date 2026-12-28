@@ -30,7 +30,7 @@ const readyRemote = (
   providerId: string,
   modelId: string,
 ): Extract<SelectedAiResolution, { status: 'ready' }> => {
-  const base = createAppleSelectionOption('available');
+  const base = createAppleSelectionOption('available', 4096);
   const provider = { ...base.provider, id: providerId };
   return {
     status: 'ready',
@@ -52,7 +52,7 @@ const readyRemote = (
 const readyLocal = (
   isCurrent: () => boolean,
 ): Extract<SelectedAiResolution, { status: 'ready' }> => {
-  const apple = createAppleSelectionOption('available');
+  const apple = createAppleSelectionOption('available', 4096);
   return {
     status: 'ready',
     selection: {

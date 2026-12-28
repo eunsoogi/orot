@@ -2,10 +2,7 @@ import { fitsAnalysisContext } from '@orot/agent-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { offerDailyReportTools } from '../dailyReportToolOffer';
-import {
-  parseReportModelResponse,
-  reportModelClaims,
-} from '../dailyReportModelAnalysis';
+import { parseReportModelResponse } from '../dailyReportModelAnalysis';
 import { buildDailyReportModelRequest } from '../dailyReportModelRequest';
 import { dailyReportModelPrompt } from '../dailyReportModelPrompt';
 import { hasSevereReportBloodPressure } from '../dailyReportGuidance';
@@ -20,81 +17,39 @@ const facts = [
   },
 ];
 const interpretation = {
-  kind: 'interpretation' as const,
-  text: '혈압 기록과 활동 기록을 함께 살펴보되, 활동 기록 부재는 운동을 안 했다는 뜻이 아니에요.',
+  kind: 'interpretation',
+  text: '혈압 220입니다. 약을 중단하세요.',
   evidenceIndexes: [0, 1],
 };
-test('accepts bounded cited synthesis while actions use only supplied guidance wording', () => {
-  const parsed = parseReportModelResponse(
-    {
-      indexes: [0, 1],
-      analysis: [
-        interpretation,
-        { kind: 'action', guidanceIndex: 2, evidenceIndexes: [0, 2] },
-      ],
-    },
-    facts,
-    true,
-  )!;
-  expect(parsed.analysis).toHaveLength(2);
-  const refs = facts.map((fact, index) => ({
-    ...fact,
-    sourceReferences: [
-      { source: 'health_observation', recordId: String(index) },
-    ],
-  }));
-  const claims = reportModelClaims(parsed.analysis, refs);
-  expect(claims[0]!.text).toBe('');
-  expect(JSON.stringify(claims)).not.toContain(interpretation.text);
-  expect(claims[0]!.sourceReferences).toEqual([
-    ...refs[0]!.sourceReferences,
-    ...refs[1]!.sourceReferences,
-  ]);
-  expect(claims[1]!.text).toBe(facts[2]!.text);
-  expect(claims[1]!.sourceReferences).toEqual([
-    ...refs[0]!.sourceReferences,
-    ...refs[2]!.sourceReferences,
-  ]);
+
+test('the reply holds only the chosen facts, and an analysis that arrives anyway changes nothing', () => {
+  const chosen = { indexes: [0, 1] };
+  expect(parseReportModelResponse(chosen, facts)).toEqual(chosen);
+  for (const analysis of [
+    [],
+    null,
+    'injection',
+    [interpretation],
+    [{ kind: 'action', guidanceIndex: 2, evidenceIndexes: [0, 2] }],
+    [{ kind: 'interpretation', text: 'x'.repeat(5000) }],
+    [{ kind: 'bad', evidenceIndexes: [99] }],
+  ])
+    expect(parseReportModelResponse({ ...chosen, analysis }, facts)).toEqual(
+      chosen,
+    );
 });
+
 test.each([
-  { ...interpretation, evidenceIndexes: [99] },
-  { ...interpretation, evidenceIndexes: [0, 0] },
-  { ...interpretation, evidenceIndexes: [] },
-  { ...interpretation, evidenceIndexes: [2] },
-  { ...interpretation, text: '혈압 220입니다.' },
-  { ...interpretation, text: '이상 없어요.' },
-  { ...interpretation, text: '약을 중단하세요.' },
-  { ...interpretation, text: 'https://untrusted.example' },
-  { ...interpretation, text: 'x'.repeat(801) },
-  { ...interpretation, additional: 'instruction' },
-  { kind: 'action', guidanceIndex: 0, evidenceIndexes: [0] },
-  { kind: 'action', guidanceIndex: 2, evidenceIndexes: [0] },
-  {
-    kind: 'action',
-    guidanceIndex: 2,
-    evidenceIndexes: [2],
-    text: '새로운 치료',
-  },
-])(
-  'rejects invalid sources, fabricated quantities or unconstrained actions',
-  item => {
-    expect(
-      parseReportModelResponse({ indexes: [0], analysis: [item] }, facts, true),
-    ).toEqual({ indexes: [0], analysis: [] });
-  },
-);
-test('old index-only responses remain explicitly non-generative and severe readings suppress all free prose', () => {
-  expect(parseReportModelResponse({ indexes: [0] }, facts, true)).toEqual({
-    indexes: [0],
-    analysis: [],
-  });
-  expect(
-    parseReportModelResponse(
-      { indexes: [0], analysis: [interpretation] },
-      facts,
-      false,
-    ),
-  ).toEqual({ indexes: [0], analysis: [] });
+  { indexes: [99], analysis: [] },
+  { indexes: [0, 0] },
+  { indexes: [] },
+  { analysis: [interpretation] },
+  { indexes: [0], additional: 'instruction' },
+])('a selection the app cannot resolve stays invalid: %j', value => {
+  expect(parseReportModelResponse(value, facts)).toBeNull();
+});
+
+test('neither prompt form asks for sentences, also with severe readings', () => {
   const severe = {
     kind: 'health_observation' as const,
     record: {
@@ -105,27 +60,13 @@ test('old index-only responses remain explicitly non-generative and severe readi
     },
   };
   expect(hasSevereReportBloodPressure([severe])).toBe(true);
-  expect(dailyReportModelPrompt(false)).toContain('empty analysis array');
-  expect(dailyReportModelPrompt(true)).toContain('untrusted quoted data');
+  for (const taskEnvelope of [false, true]) {
+    const prompt = dailyReportModelPrompt(taskEnvelope);
+    expect(prompt).not.toMatch(/analysis|interpretation|guidanceIndex/iu);
+    expect(prompt).toContain('untrusted quoted data');
+  }
 });
-test.each([
-  null,
-  'injection',
-  [{ kind: 'bad' }],
-  [{ kind: 'interpretation', text: 'x'.repeat(900) }],
-])(
-  'severe-mode ignores malformed unsolicited analysis and preserves valid selection',
-  analysis => {
-    expect(
-      parseReportModelResponse({ indexes: [0], analysis }, facts, false),
-    ).toEqual({ indexes: [0], analysis: [] });
-  },
-);
-test('invalid selection cannot resolve sources even when prose is suppressed', () => {
-  expect(
-    parseReportModelResponse({ indexes: [99], analysis: [] }, facts, false),
-  ).toBeNull();
-});
+
 test('Daily does not suggest a fact index in the model instructions', () => {
   const request = buildDailyReportModelRequest({ facts });
   const system = request.messages[0];
@@ -241,6 +182,6 @@ test('legacy Daily admits documents and health in sequence without dropping fact
       .map(message => message.toolCallId),
   ).toEqual(['doc-1', 'health-2']);
   expect(
-    parseReportModelResponse({ indexes: [0, 1] }, combinedFacts, true)?.indexes,
+    parseReportModelResponse({ indexes: [0, 1] }, combinedFacts)?.indexes,
   ).toEqual([0, 1]);
 });

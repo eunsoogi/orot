@@ -1,8 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
-import { AppState } from 'react-native';
-import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
-import { installFingerprint } from '../../storage/testSupport/vectorStore';
+import { installOverviewVisitReplyLifecycle } from './testSupport/overviewVisitReplyLifecycle';
 import {
   pressCreateVisitQuestions,
   type VisitRecordState,
@@ -38,17 +36,7 @@ const unread =
   '건강 기록을 읽지 못해 진료 질문을 만들지 못했어요. 잠시 후 다시 시도해 주세요.';
 const noTopic = '이번 기록에서 진료 때 물어볼 만한 질문을 찾지 못했어요.';
 
-const priorState = AppState.currentState;
-beforeAll(installFingerprint);
-beforeEach(() => {
-  AppState.currentState = 'active';
-  jest.useFakeTimers({ now: new Date(now) });
-});
-afterEach(() => {
-  AppState.currentState = priorState;
-  jest.useRealTimers();
-  jest.restoreAllMocks();
-});
+installOverviewVisitReplyLifecycle();
 
 const recovered: readonly [
   string,
@@ -106,6 +94,23 @@ const recovered: readonly [
     'an evidence ID outside the records',
     'complete',
     [read, questions('evidence-99'), questions()],
+  ],
+  // Each reply fails for a new reason, so each earns its own correction.
+  [
+    'an unknown evidence ID and then a goal question over a record gap',
+    'gap',
+    [read, questions('evidence-99'), goal, questions()],
+  ],
+  [
+    'a second refused read after a completed one',
+    'gap',
+    [
+      impossibleDate,
+      correctedDate,
+      { calls: [health({ topics: ['everything'] })] },
+      read,
+      questions(),
+    ],
   ],
 ];
 

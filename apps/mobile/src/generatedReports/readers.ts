@@ -13,6 +13,7 @@ import {
   bindSelectedRecentSummary,
   selectedRecentSummary,
 } from './catalogRowOwner';
+import { createSavedDailyRecordsSource } from './savedDailyRecordsSource';
 import { createSavedVisitRecordsSource } from './savedVisitRecordsSource';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
 import { readSavedPossibilityDisplay } from './savedPossibilityDisplay';
@@ -41,7 +42,10 @@ export function createGeneratedReportReader(
     if (current?.() === false || (owns && !owns(database)))
       throw new Error('Report catalog owner retired.');
   };
+  const daily =
+    owns && createSavedDailyRecordsSource(database, dependencies, owns);
   const reader: BookmarkedGeneratedReportReader = {
+    ...(daily && { savedDailySource: daily }),
     ...(owns && {
       savedVisitSource: createSavedVisitRecordsSource(
         database,
@@ -201,7 +205,18 @@ export function createGeneratedReportReader(
           dataOwner?.current() !== false &&
           (!verify || (await verify())) &&
           admitted();
-        return displayed ? result : null;
+        if (!displayed || !result) return null;
+        if (!result.savedDailySource) return result;
+        return {
+          ...result,
+          savedDailySource: daily?.current()
+            ? {
+                ...result.savedDailySource,
+                resolve: daily.resolve,
+                claim: daily.claim,
+              }
+            : undefined,
+        };
       } finally {
         if (!displayed) {
           dataOwner?.dispose();

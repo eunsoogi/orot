@@ -2,12 +2,14 @@ import { t } from '../i18n';
 import { askToRetrySave } from './dietPrompts';
 import { alreadyRegisteredNotice, failureNotice } from './dietRegistration';
 import type { DietRepository } from './dietRepository';
+import type { DietRouteActions } from './dietRouteActions';
 import { addPhotosWithRetry } from './mealDetailPhotoSave';
 import {
   announceStampNotice,
   joinNotices,
   takeStampNotice,
 } from './mealStampNotice';
+import { useDietJobAccess } from './useDietJobAccess';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
 import type { useMealDetail } from './useMealDetail';
 
@@ -19,19 +21,23 @@ export function useMealDetailPhotoAdd(
   repository: DietRepository,
   mealId: string | null,
   detail: Pick<ReturnType<typeof useMealDetail>, 'setError' | 'write'>,
+  actions: DietRouteActions,
 ) {
   const add = useDietPhotoAdd(repository);
-  const addPhotos = async (remaining: number) => {
+  const access = useDietJobAccess(actions);
+  const addPhotos = async () => {
     if (!mealId) return;
     detail.setError(null);
-    const outcome = await add.run(remaining);
+    const outcome = await add.run(undefined, (task, settled) =>
+      access.run(new AbortController().signal, task, settled),
+    );
     if (outcome.kind === 'error') detail.setError(outcome.message);
     if (outcome.kind !== 'prepared') return;
     const notices = [
       outcome.registered > 0
         ? t('diet.review.registered', { count: outcome.registered })
         : null,
-      failureNotice(outcome.failures),
+      failureNotice(outcome.failures, outcome.failedPositions),
     ];
     // A failed save asks to retry the same photos; giving up keeps its own message rather
     // than the left-out notice (#3288).

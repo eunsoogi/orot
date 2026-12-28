@@ -18,6 +18,7 @@ import {
   type SyncCommonObservationChangesOptions,
 } from './syncOptions';
 import { serializeFeatureSync } from './syncSerialQueue';
+import { healthImportLease } from '../healthImportRetirement';
 import { rememberHealthKitAutoSyncRequest } from '../autoSyncCheckpoint';
 import { resolveHealthKitSyncAuthorization } from '../syncAuthorization';
 import { NativeWorkoutAnchorRejectedError } from '../sampleChangesValidation';
@@ -48,7 +49,9 @@ async function syncCommonObservationChangesExclusive(
   const { feature, healthKit, repository, now } = options;
   // Observer invalidation may arrive while queued, during native read, or
   // before the transaction exits. Throw to leave the old anchor usable.
+  const requireUncleared = healthImportLease();
   const assertCurrent = (confirmed = true) => {
+    requireUncleared();
     if (!confirmed || options.operationCurrent?.() === false)
       throw new Error('HealthKit workout observation retired.');
   };

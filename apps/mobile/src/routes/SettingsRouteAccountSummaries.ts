@@ -30,7 +30,11 @@ export function useSettingsRouteSummaries(
     setAccountsSummary(checkingAccountSummary);
 
     const snapshot = readSettingsAccountSummary(resolverOptions);
-    resolveSelectedAiProvider(snapshot.options)
+    resolveSelectedAiProvider({
+      ...snapshot.options,
+      // An unread window size is not an unavailable model.
+      allowPendingContext: true,
+    })
       .then(selection => {
         if (!current) return;
         if (selection.status === 'ready') {

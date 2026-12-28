@@ -17,6 +17,8 @@ export type ResolveArchivedCitation = (
   target: ArchivedCitationTarget,
   index: number,
   signal: AbortSignal,
+  /** What the shown link says it is. Without it the source counts as personal. */
+  kind?: SavedArchivedCitation['kind'],
 ) => Promise<
   | {
       readonly kind: 'detail';
@@ -68,7 +70,12 @@ export function useArchivedCitationOpen(
     flight.current = controller;
     const { signal } = controller;
     try {
-      const selected = await resolve(target, citation.ordinal, signal);
+      const selected = await resolve(
+        target,
+        citation.ordinal,
+        signal,
+        citation.kind,
+      );
       // The retained body may still be visible after its action owner retires.
       // Recheck the press owner before either local navigation or an external URL.
       if (signal.aborted || !current()) return;

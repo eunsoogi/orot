@@ -29,6 +29,7 @@ import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evi
 import { syntheticTemplateTransport } from '../../aiFeatures/integration/testSupport/conversationTemplateTransportFixture';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { nativeChatGPTSelectionServices } from '../../providers/selection/chatGPTServices';
+import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 
 const followup = '이 검사는 어떻게 진행하는지 궁금해. 질문으로 만들어줘.';
 test.each(
@@ -107,12 +108,7 @@ test.each(
       citations: [],
       visitQuestions: {
         appointment,
-        review: {
-          ownerKey: 'synthetic',
-          items: [],
-          caveats: [],
-          expectedSavedQuestions: [],
-        },
+        review: createInlineVisitReview('synthetic', [], [], []),
         validateSource: async () => true,
       },
     }));

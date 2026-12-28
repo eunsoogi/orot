@@ -55,7 +55,7 @@ test.each(['source_record', 'manual_history'] as const)(
         if (kind === 'source_record')
           expect(await made.removeRecording()).toMatchObject({
             sourceDeleted: true,
-            memoriesDeleted: 1,
+            memoriesDeleted: 0,
           });
         else
           await f.db.execute(

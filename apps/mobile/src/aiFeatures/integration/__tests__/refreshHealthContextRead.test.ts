@@ -1,3 +1,4 @@
+import { materialValues } from '../materialValues';
 import { refreshHealthContextRead } from '../refreshHealthContextRead';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -94,7 +95,7 @@ test('the RAG tool registers only refreshed content and leaves ordinary freshnes
   });
   if ('status' in result) throw new Error('Expected local batch');
   expect(result.items).toHaveLength(1);
-  expect(result.items[0]!.content).toContain('"entryCount":2');
+  expect(materialValues(result.items[0]!.content)).toContain('"entryCount":2');
   expect(
     await registry.revalidateEvidence(result.items, f.controller.signal),
   ).toBe(true);

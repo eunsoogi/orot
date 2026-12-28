@@ -5,6 +5,7 @@ import {
 } from './provider';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { conversationBackgroundProvider } from './conversationBackgroundProvider';
+import { admitModelRequest } from './admitModelRequest';
 import { conversationReceiptProvider } from './conversationReceiptProvider';
 import { observeConversationProviderExecution } from './observeConversationProviderExecution';
 import { observedSelection } from './analysisInputOwner';
@@ -15,6 +16,7 @@ type ReceiptObserver = Pick<
   | 'expectedConversationModel'
   | 'onExecutionState'
   | 'onProviderExecution'
+  | 'beforeModelRequest'
 >;
 
 /** Both direct calls and workflow selection must use the same request-local observer.
@@ -42,14 +44,18 @@ export function conversationReceiptSelection(
     (!observer?.onProviderReceipt &&
       !observer?.onExecutionState &&
       !observer?.onProviderExecution &&
+      !observer?.beforeModelRequest &&
       !expected?.isCurrent &&
       !expected?.isDurablyCurrent)
   )
     return selected;
   const guarded = warmConversationProviderGuard(
-    observeConversationProviderExecution(
-      selected.provider,
-      observer?.onProviderExecution,
+    admitModelRequest(
+      observeConversationProviderExecution(
+        selected.provider,
+        observer?.onProviderExecution,
+      ),
+      observer?.beforeModelRequest,
     ),
     expected?.isCurrent,
     expected?.isDurablyCurrent,

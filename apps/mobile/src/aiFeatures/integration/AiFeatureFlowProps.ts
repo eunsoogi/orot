@@ -23,6 +23,7 @@ export interface AiFeatureFlowProps {
   readonly navigation: NavigationRouteActions<AiFeatureRouteName>;
   readonly consent: ExecutionConsentPort;
   readonly services: AiFeatureServices;
+  /** No route draws this screen any more; #4471 removes it with the screen. */
   readonly renderVisitQuestions?: (
     input: VisitQuestionsRenderInput,
   ) => ReactElement;

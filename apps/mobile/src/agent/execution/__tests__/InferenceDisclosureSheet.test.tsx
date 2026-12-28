@@ -4,7 +4,6 @@ import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { LanguageModelInputPart } from '@orot/model-runtime';
 import InferenceDisclosureSheet from '../InferenceDisclosureSheet';
-import { appColors } from '../../../layout/appColors';
 
 /** Provides the caller's safe-area context so the sheet's nested Modal provider can initialize in Jest. */
 async function renderWithSafeArea(children: ReactNode) {
@@ -41,26 +40,6 @@ function request(
 }
 
 describe('InferenceDisclosureSheet', () => {
-  it('keeps a visible top grabber outside scrolling content without intercepting native gestures', async () => {
-    const onDecision = jest.fn();
-    await renderWithSafeArea(
-      <InferenceDisclosureSheet request={request()} onDecision={onDecision} />,
-    );
-    const grabber = screen.getByTestId('inference-disclosure-grabber', {
-      includeHiddenElements: true,
-    });
-    expect(grabber).toHaveStyle({
-      marginTop: 6,
-      marginBottom: 8,
-      alignSelf: 'center',
-      width: 36,
-      height: 5,
-      backgroundColor: appColors.secondary,
-    });
-    expect(grabber.props.pointerEvents).toBe('none');
-    expect(grabber.props.accessibilityElementsHidden).toBe(true);
-    expect(onDecision).not.toHaveBeenCalled();
-  });
   it('immediately previews unclassified web text and makes no reusable-consent promise', async () => {
     await renderWithSafeArea(
       <InferenceDisclosureSheet
@@ -104,14 +83,19 @@ describe('InferenceDisclosureSheet', () => {
     await fireEvent.press(screen.getByTestId('inference-disclosure-expand'));
     expect(screen.getByText('Synthetic public topic')).toBeTruthy();
   });
-  it('uses a native downward-dismissible sheet and treats dismissal as cancellation', async () => {
+  it('opens in the full window and treats dismissal as cancellation', async () => {
     const onDecision = jest.fn();
     await renderWithSafeArea(
       <InferenceDisclosureSheet request={request()} onDecision={onDecision} />,
     );
     const modal = screen.getByTestId('inference-disclosure-modal');
-    expect(modal.props.presentationStyle).toBe('pageSheet');
-    expect(modal.props.allowSwipeDismissal).toBe(true);
+    expect(modal.props.presentationStyle).toBe('fullScreen');
+    expect(modal.props.allowSwipeDismissal).toBeUndefined();
+    expect(
+      screen.queryByTestId('inference-disclosure-grabber', {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
     expect(modal.props.transparent).not.toBe(true);
     await fireEvent(modal, 'requestClose');
     expect(onDecision).toHaveBeenCalledTimes(1);

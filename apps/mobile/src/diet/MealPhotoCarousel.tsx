@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type ViewProps } from 'react-native';
 import { t } from '../i18n';
 import { MealPhotoCapsule } from './MealPhotoCapsule';
@@ -17,8 +17,12 @@ type Accessibility = Pick<
   | 'onAccessibilityAction'
 >;
 
+/** Pages kept mounted on each side of the visible one, so memory does not grow with the meal. */
+const PAGE_REACH = 2;
+
 /** Renders only the already-admitted ordered photo views. The caller retains
- * thumbnail/full-file choice, card actions and the existing source owner. */
+ * thumbnail/full-file choice, card actions and the existing source owner.
+ * Pages far from the visible one keep their width but load no photo. */
 export function MealPhotoCarousel<P extends Photo>({
   photos,
   pager,
@@ -42,6 +46,15 @@ export function MealPhotoCarousel<P extends Photo>({
 }) {
   const only = photos[0];
   const multiple = photos.length > 1;
+  // `pager.page` settles only when scrolling ends, so fast swipes follow the offset too.
+  const [passing, setPassing] = useState({
+    scope: pager.scope,
+    page: pager.page,
+  });
+  const near = (index: number) =>
+    Math.abs(index - pager.page) <= PAGE_REACH ||
+    (passing.scope === pager.scope &&
+      Math.abs(index - passing.page) <= PAGE_REACH);
   return (
     <View
       {...accessibility}
@@ -59,14 +72,30 @@ export function MealPhotoCarousel<P extends Photo>({
           onScrollBeginDrag={() => {
             if (pager.onScrollBeginDrag()) onDragStart?.();
           }}
+          onScroll={
+            photos.length > PAGE_REACH + 1
+              ? ({ nativeEvent }) => {
+                  if (pager.width <= 0) return;
+                  const page = Math.round(
+                    nativeEvent.contentOffset.x / pager.width,
+                  );
+                  setPassing(previous =>
+                    previous.scope === pager.scope && previous.page === page
+                      ? previous
+                      : { scope: pager.scope, page },
+                  );
+                }
+              : undefined
+          }
+          scrollEventThrottle={32}
           pagingEnabled
           ref={pager.pager}
           showsHorizontalScrollIndicator={false}
           testID={scrollTestID}
         >
-          {photos.map(photo => (
+          {photos.map((photo, index) => (
             <View key={photo.id} style={{ width: pager.width }}>
-              {renderPhoto(photo)}
+              {near(index) ? renderPhoto(photo) : null}
             </View>
           ))}
         </ScrollView>

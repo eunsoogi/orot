@@ -3,6 +3,7 @@ import type { ConversationSessionOptions } from '../ragConversation/conversation
 import type { NavigationController } from '../navigation/navigationController';
 import type { AppNavigationRoute } from '../routes/appNavigationRoute';
 import type { ReplyIdentity } from './replyNotificationCoordinator';
+import { visibleSavedHistoryDisplay } from '../ragConversation/conversationSavedHistoryDisplay';
 import { replyFocus } from './replyFocus';
 import { validConversationReportTarget } from '../storage/conversationReportTarget';
 import type { createReplyReadiness } from './replyReadiness';
@@ -25,6 +26,12 @@ export function createReplyOpen(input: {
   ): Promise<'approved' | 'declined' | 'unavailable' | 'busy'>;
 }) {
   const retryHistory = createNotificationHistoryRetry(input.sessions);
+  /** Show the joined history. The current conversation stays the active one, so
+   * whatever is typed, spoken or saved there belongs to it. */
+  const openTranscript = () =>
+    input.controller.getSnapshot().currentRoute.name ===
+      'conversation-follow-up' ||
+    input.controller.push('conversation-follow-up');
   return async (
     identity: ReplyIdentity,
   ): Promise<'opened' | 'missing' | 'deferred' | 'cancelled'> => {
@@ -53,6 +60,26 @@ export function createReplyOpen(input: {
             },
       );
       if (decision !== 'approved') return 'deferred';
+      const earlier = await input.retention.isEarlierConversation?.(
+        identity.sessionId,
+      );
+      if (earlier) {
+        const proof = await input.read(identity);
+        const now = input.controller.getSnapshot();
+        if (!currentOwner() || !input.canEnter()) return 'deferred';
+        if (!proof) return 'missing';
+        if (
+          now.isTransitioning ||
+          now.currentRoute.key !== before.currentRoute.key ||
+          !openTranscript() ||
+          !currentOwner() ||
+          !input.canEnter()
+        )
+          return 'deferred';
+        replyFocus.set({ messageId: identity.messageId });
+        input.onReplyOpened?.();
+        return 'opened';
+      }
       const existing = input.sessions.getSnapshot().sessions.find(session => {
         const lease = input.retention?.activeLease(session.id);
         return (
@@ -93,7 +120,13 @@ export function createReplyOpen(input: {
               candidate.toolMessageId === identity.messageId
             : candidate.retainedTurnId === identity.messageId),
       );
-      if (!message) return 'missing';
+      // After a restart the reply is a stored row and not a live message.
+      const saved =
+        !message && session ? visibleSavedHistoryDisplay(session) : undefined;
+      if (!message && !saved) return 'missing';
+      const stored = saved?.find(
+        item => item.row.id === identity.messageId,
+      )?.row;
       const latest = await input.read(identity);
       if (!currentOwner() || !input.canEnter()) return 'deferred';
       if (!latest) return 'missing';
@@ -118,21 +151,23 @@ export function createReplyOpen(input: {
       // Only validated restored metadata identifies a daily completion, never notification text.
       const dailyCompletion =
         identity.purpose !== 'interruption' &&
-        validConversationReportTarget(message.dailyReport);
+        validConversationReportTarget(
+          message
+            ? message.dailyReport
+            : stored?.kind === 'answer' && stored.dailyReport,
+        );
       if (dailyCompletion) {
         if (!input.openConversationRoot?.(before.currentRoute.key))
           return 'deferred';
-      } else if (
-        current.currentRoute.name !== 'conversation-follow-up' &&
-        !input.controller.push('conversation-follow-up')
-      )
-        return 'deferred';
+      } else if (!openTranscript()) return 'deferred';
       // Navigation and selection publish synchronously and can replace this observer.
       if (!currentOwner() || !input.canEnter()) return 'deferred';
       input.sessions.select(sessionId);
       if (!currentOwner() || !input.canEnter()) return 'deferred';
-      if (identity.purpose !== 'interruption')
-        replyFocus.set({ sessionId, messageId: identity.messageId });
+      // No session is named: entering the screen can start a new conversation
+      // for a changed model, and its joined history reaches the reply as well.
+      if (identity.purpose !== 'interruption' || !message)
+        replyFocus.set({ messageId: identity.messageId });
       if (!currentOwner() || !input.canEnter()) return 'deferred';
       input.onReplyOpened?.();
       return 'opened';

@@ -10,7 +10,7 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
         func allows(_ output: String) -> Bool {
             switch self {
             case .aggregate: (1 ... 2048).contains(output.utf8.count)
-            case .canonicalHealth: RealtimeVoiceCanonicalHealthAdmission.validResult(output)
+            case .canonicalHealth: LiveCommonToolCatalog.validResult(RealtimeVoiceCanonicalHealthAdmission.name, output)
             case let .canonicalRead(name): LiveCommonToolCatalog.validResult(name, output)
             }
         }
@@ -40,6 +40,9 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
             self.resultKind = resultKind
             self.continuationDelegation = continuationDelegation
         }
+
+        /// True once any frame was given to the socket, even if its receipt never came.
+        private(set) var hasHandedFrame = false
 
         func claim() -> Bool {
             lock.lock()
@@ -83,6 +86,7 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
                 retire()
                 return false
             }
+            hasHandedFrame = true
             let last = phase == .output
             phase = last ? (requiresWireReceipt ? .awaitingWire : .finished) : .output
             send()

@@ -13,32 +13,34 @@ import {
 import { conversationWorkflowEvidenceCache } from '../aiFeatures/integration/conversationWorkflowEvidenceCache';
 import { bindConversationProviderExecution } from '../aiFeatures/integration/observeConversationProviderExecution';
 import { inheritLivePossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
-import type { RagConversationObserver } from './conversationObserver';
+import type {
+  ConversationGraphBackgroundStatus,
+  RagConversationObserver,
+} from './conversationObserver';
 import { journalVerifiedConversationDecisions } from './journalVerifiedConversationDecisions';
 
 export type ConversationGraphInvocation = MultiAgentInvocation &
   Pick<RagConversationObserver, 'backgroundStatusForLease'>;
 type StatusFactory = ConversationGraphInvocation['backgroundStatusForLease'];
 
-/** Each graph invocation receives closed callbacks from its own acquired lease. */
+/** Each graph invocation receives closed callbacks from its own acquired lease. Only an open
+ * decision outlives one, and it moves to the lease that is acquired on return. */
 function runOwnedGraph<T>(
   options: MultiAgentWorkflowOptions<T>,
   invocation: MultiAgentInvocation,
-  background?: StatusFactory,
+  lease: { readonly status?: ConversationGraphBackgroundStatus },
 ) {
-  if (!background || invocation.signal?.aborted)
+  if (!lease.status || invocation.signal?.aborted)
     return runMultiAgentWorkflow(options, invocation);
-  const attempt = background();
   return runMultiAgentWorkflow(
     {
       ...options,
-      provider: bindConversationProviderExecution(
-        options.provider,
-        attempt.onProviderExecution,
+      provider: bindConversationProviderExecution(options.provider, signal =>
+        lease.status?.onProviderExecution?.(signal),
       ),
       onAcceptedSearch(event) {
         try {
-          attempt.onAcceptedSearch?.(event);
+          lease.status?.onAcceptedSearch?.(event);
         } finally {
           options.onAcceptedSearch?.(event);
         }
@@ -48,7 +50,7 @@ function runOwnedGraph<T>(
       ...invocation,
       onToolEvent(event) {
         try {
-          attempt.onBackgroundTool?.(event);
+          lease.status?.onBackgroundTool?.(event);
         } finally {
           invocation.onToolEvent?.(event);
         }
@@ -59,8 +61,11 @@ function runOwnedGraph<T>(
 
 /** UI binding is explicit and lifetime-scoped. A process restart cannot silently recreate this owner. */
 export interface ConversationWorkflowContinuation {
+  readonly evidenceRefusal?: import('../aiFeatures/integration/evidenceRefusal').EvidenceRefusal;
   readonly validateSelection?: (signal: AbortSignal) => Promise<void>;
   readonly bindPause: (requestPause: () => void) => void;
+  /** Keeps a decision open that no saved copy could continue, until the app is back. */
+  readonly keepDecisionOpen?: () => Promise<boolean>;
   readonly waitForContinue: (
     reason?: ConversationCheckpointPauseReason,
   ) => Promise<boolean>;
@@ -84,17 +89,23 @@ export interface ConversationWorkflowContinuation {
       reason?: ConversationCheckpointPauseReason,
     ): Promise<void>;
     claim(signal: AbortSignal): Promise<void>;
+    /** True only when storage proves that a record changed or was deleted. */
+    sourcesChanged?(): Promise<boolean>;
   };
 }
 
 /** Invoke the same durable LangGraph thread; never call the original send pipeline or replay tool events. */
 export async function runContinuableConversationWorkflow<T>(
-  options: MultiAgentWorkflowOptions<T>,
+  requested: MultiAgentWorkflowOptions<T>,
   invocation: MultiAgentInvocation,
   continuation?: ConversationWorkflowContinuation,
   background?: StatusFactory,
 ): Promise<MultiAgentRunResult<T>> {
-  if (!continuation) return runOwnedGraph(options, invocation, background);
+  if (!continuation)
+    return runOwnedGraph(requested, invocation, {
+      status: invocation.signal?.aborted ? undefined : background?.(),
+    });
+  const options = continuation.evidenceRefusal?.watch(requested) ?? requested;
   const signal = invocation.signal ?? new AbortController().signal;
   const original = conversationWorkflowEvidenceCache(options);
   inheritLivePossibilityAttempt(
@@ -117,7 +128,16 @@ export async function runContinuableConversationWorkflow<T>(
     beforeLocalAction: continuation.persisted.beforeLocalAction,
   };
   while (!signal.aborted) {
-    const pause = createMultiAgentPauseController();
+    const { keepDecisionOpen } = continuation;
+    const lease = { status: background?.() };
+    const pause = createMultiAgentPauseController(
+      keepDecisionOpen &&
+        (async () => {
+          const returned = await keepDecisionOpen();
+          if (returned) lease.status = background?.();
+          return returned;
+        }),
+    );
     continuation.bindPause(() => pause.requestPause());
     const result = await runOwnedGraph(
       durable,
@@ -129,7 +149,7 @@ export async function runContinuableConversationWorkflow<T>(
           configurable: { thread_id: continuation.persisted.threadId },
         },
       },
-      background,
+      lease,
     );
     if (result.status !== 'paused') return result;
     const reason =

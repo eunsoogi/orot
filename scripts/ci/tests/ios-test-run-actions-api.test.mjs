@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  carriedReportAttempts,
   iosWorkflowExecutionResults,
   readIosWorkflowTiming,
 } from '../ios-test-run-actions-api.mjs';
@@ -99,4 +100,23 @@ test('reconstructs per-cohort and auxiliary job outcomes from exact workflow nam
   assert.deepEqual(results.oauth_products, { result: 'success' });
   assert.deepEqual(results.oauth_execution, { result: 'failure' });
   assert.deepEqual(results.production_validation, { result: 'success' });
+});
+
+test('reports of an earlier attempt count only for jobs that passed and were not repeated', () => {
+  const jobs = [
+    { name: 'Test / UI', conclusion: 'success' },
+    { name: 'Test / Core', conclusion: 'cancelled' },
+    { name: 'Test / Keychain authentication', conclusion: 'success' },
+  ];
+  const reports = [
+    { report: { cohort: 'core-ui', attempt: '1' } },
+    { report: { cohort: 'core-ui', attempt: '2' } },
+    { report: { cohort: 'core-integration', attempt: '1' } },
+    { report: { attempt: '1' } },
+    { report: undefined },
+  ];
+  assert.deepEqual(
+    carriedReportAttempts(reports, jobs, ['core-ui', 'core-integration'], { attempt: '3' }),
+    { 'core-ui': '2', authentication: '1' },
+  );
 });

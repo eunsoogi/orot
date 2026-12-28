@@ -3,6 +3,7 @@ import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { createDailyReportFeature } from './dailyReportFeature';
 import { stableJson } from './evidenceUtils';
+import { readForDisplay, readOnPress } from './openAnswerSource';
 import { dailyReportSupplementDisplayRows } from './dailyReportSupplementDisplay';
 import {
   createDailySupplementReaders,
@@ -15,6 +16,9 @@ import { dailyReportCitationPresentation } from './dailyReportCitationPresentati
 
 type Feature = ReturnType<typeof createDailyReportFeature>;
 type Lookup = Awaited<ReturnType<Feature['lookup']>>;
+/** `presentation` lists the links after a press and `saved-source` opens one.
+ * `probe` lists them without a press. A model tool passes no mode. */
+type DailyReportSourceMode = 'presentation' | 'probe' | 'saved-source';
 type DailyReportSourceStatus = 'current' | 'stale' | 'deleted' | 'unavailable';
 
 function lookupStatus(
@@ -37,7 +41,7 @@ function lookupStatus(
 export function createDailyReportSourceResolver(input: {
   data: () => Promise<AiFeatureLocalData>;
   registry: LocalEvidenceReferenceRegistry;
-  report: Feature;
+  report: Pick<Feature, 'lookup'>;
   display?: ReturnType<typeof createDailySupplementReaders>;
 }) {
   const display = input.display;
@@ -46,7 +50,7 @@ export function createDailyReportSourceResolver(input: {
     runId: string,
     revision: number,
     signal: AbortSignal,
-    mode?: 'presentation' | 'saved-source',
+    mode?: DailyReportSourceMode,
     // A caller that has just proven this exact revision, with no awaited work
     // since, may pass that result instead of repeating the same full source
     // reproof back to back. The read below is still bracketed by `after`.
@@ -104,18 +108,19 @@ export function createDailyReportSourceResolver(input: {
         ? dailyReportSupplementDisplayRows(after.context, after.report)
         : [];
     const reload = async (readSignal: AbortSignal) => {
-      if (readSignal.aborted || !owner()) return [];
+      if (readSignal.aborted || !owner())
+        throw new Error('Daily report source read interrupted.');
       const current = await input.report.lookup(
         identity,
         readSignal,
         'saved-source',
       );
+      if (readSignal.aborted || !owner() || current.status === 'error')
+        throw new Error('Daily report lookup failed.');
       return current.status === 'saved' &&
         current.runId === runId &&
         current.revision === revision &&
-        current.presentationOwner?.() === true &&
-        owner() &&
-        !readSignal.aborted
+        current.presentationOwner?.() === true
         ? dailyReportSupplementDisplayRows(current.context, current.report)
         : [];
     };
@@ -137,6 +142,9 @@ export function createDailyReportSourceResolver(input: {
     for (const [index, row] of (presentation ? rows : []).entries()) {
       if (signal.aborted) return { status: 'unavailable' as const };
       const original = await inspectDailySupplementRow(row, signal);
+      // Do not silently omit a supplemental link when its storage read failed.
+      if (original.status === 'unavailable')
+        return { status: 'unavailable' as const };
       if (original.status === 'available')
         availableRows.push({ index: sources.length + index, label: row.text });
     }
@@ -175,10 +183,25 @@ export function createDailyReportSourceRouting(
   input: Omit<Parameters<typeof createDailyReportSourceResolver>[0], 'display'>,
 ) {
   const display = createDailySupplementReaders();
+  const resolve = createDailyReportSourceResolver({ ...input, display });
+  const dailyReportSources: typeof resolve = (...request) => {
+    const [, , , signal, mode] = request;
+    return !mode || mode === 'probe'
+      ? resolve(...request)
+      : readOnPress(signal, () => resolve(...request), {
+          status: 'unavailable' as const,
+        });
+  };
   return {
-    dailyReportSources: createDailyReportSourceResolver({ ...input, display }),
-    readSource: (reference: EvidenceReference, signal: AbortSignal) =>
-      display.get(reference)?.(signal) ??
-      input.registry.readSource(reference, signal, 'saved-source'),
+    dailyReportSources,
+    readSource: (reference: EvidenceReference, signal: AbortSignal) => {
+      const read = async (current: AbortSignal) =>
+        display.get(reference)?.(current) ??
+        input.registry.readSource(reference, current, 'saved-source');
+      // A web or literature link needs no protected data.
+      return reference.sourceKind === 'external_medical'
+        ? read(signal)
+        : readForDisplay(read)(signal);
+    },
   };
 }

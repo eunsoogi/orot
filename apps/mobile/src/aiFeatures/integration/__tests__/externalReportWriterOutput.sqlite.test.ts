@@ -25,6 +25,8 @@ import {
   reportObservation,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 
 jest.mock('../../../storage/secureDatabase', () =>
   require('../../../../test-support/secureDatabaseMock').sourcePresenceMock(),
@@ -39,7 +41,7 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
     const connection = openSqliteTestDatabase(':memory:');
     try {
       await prepareReportDatabase(connection.database);
-      const content = JSON.stringify({
+      const content = encodeDailyGraphResult({
         indexes: [0],
         analysis: Array.from({ length: 4 }, () => ({
           kind: 'interpretation',
@@ -64,7 +66,7 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
           ...selection,
           option: { ...selection.option, contextWindowTokens: selectedWindow },
         }),
-        consent: { authorize: outbound.authorize },
+        consent: dailyTestConsent(outbound.authorize),
       });
       const result = await run(reportRequest());
       expect(observations).toEqual([expectedDefaultReportWire(vendor)]);

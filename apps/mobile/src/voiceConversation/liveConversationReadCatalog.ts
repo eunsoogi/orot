@@ -5,6 +5,8 @@ import { conversationReadDeclarations } from '../conversationTools/conversationR
 import { liveStockHealthDescriptor } from './liveStockHealthDescriptor';
 import {
   createStockLiveToolCatalog,
+  liveArgumentLimit,
+  liveResultLimit,
   type StockLiveToolDescriptor,
 } from './stockLiveToolCatalog';
 
@@ -52,7 +54,7 @@ function acceptsReadResult(name: string) {
   return (serialized: string) => {
     const value: unknown = JSON.parse(serialized);
     if (
-      jsonByteLength(value) > 8192 ||
+      jsonByteLength(value) > liveResultLimit ||
       !record(value) ||
       value.tool !== name ||
       typeof value.complete !== 'boolean' ||
@@ -91,11 +93,11 @@ const readDescriptors: StockLiveToolDescriptor[] =
       parameters: declaration.parameters,
     },
     arguments: {
-      maxCodeUnits: 1024,
+      maxCodeUnits: liveArgumentLimit,
       acceptsExact: acceptsReadArguments(declaration),
     },
     result: {
-      maxCodeUnits: 8192,
+      maxCodeUnits: liveResultLimit,
       acceptsExact: acceptsReadResult(declaration.name),
     },
   }));
@@ -137,11 +139,14 @@ const searchDescriptors = searchGatedLiveConversationTools.map(id => {
   return {
     declaration: { name, description, parameters: inputSchema },
     arguments: {
-      maxCodeUnits: 1024,
+      maxCodeUnits: liveArgumentLimit,
       acceptsExact: (raw: string) =>
         Boolean(publicMedicalTopicLabels(JSON.parse(raw))),
     },
-    result: { maxCodeUnits: 8192, acceptsExact: acceptsReadResult(name) },
+    result: {
+      maxCodeUnits: liveResultLimit,
+      acceptsExact: acceptsReadResult(name),
+    },
   };
 });
 
@@ -159,6 +164,8 @@ const catalogs = Object.freeze({
   'common-tools-v3': liveOutsideReadCatalog,
   'common-tools-v4': liveConversationReadCatalog,
   'common-tools-v5': liveSearchCatalog,
+  // The newer agreement names more kinds of records; the tools are the same.
+  'common-tools-v6': liveSearchCatalog,
 } satisfies Record<LiveCommonPolicy, unknown>);
 
 /** One catalog per consent version, all with the same reads and saves. The

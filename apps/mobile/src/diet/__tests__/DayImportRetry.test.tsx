@@ -78,7 +78,7 @@ async function presentRetry() {
     const lifecycle = useDayLifecycle(actions, input.active, () =>
       discardRef.current(),
     );
-    const imports = useDayImport({ ...input, withJob: lifecycle.withJob });
+    const imports = useDayImport({ ...input, ...lifecycle });
     discardRef.current = imports.discard;
     return imports.failed.length ? (
       <DayImportRetry imports={imports} />

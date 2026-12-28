@@ -12,6 +12,7 @@ import {
   streamFrame,
   streamKey,
 } from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
+import { streamFromReplies } from '../../../providers/apiKey/testSupport/streamFromReplies';
 import { createOpenAiResponsesConversationProvider } from '../../../providers/openAiResponses/openAiResponsesConversationAdapter';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
 import { apiCredentialMutation } from '../../../voiceSettings/voiceConsentIdentity';
@@ -212,7 +213,7 @@ export function syntheticVisitProvider(
       displayName: 'Synthetic',
       reportOutputMaximum: 12_345,
     },
-    transport: async request => {
+    streamTransport: streamFromReplies(async request => {
       const reply = wireReply(request);
       return {
         status: 200,
@@ -221,6 +222,6 @@ export function syntheticVisitProvider(
             ? anthropicMessage(reply, turn)
             : geminiContent(reply, turn),
       };
-    },
+    }),
   });
 }

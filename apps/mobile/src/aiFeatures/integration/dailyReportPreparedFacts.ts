@@ -12,6 +12,7 @@ import {
   incomparableDailyReportIndexes,
 } from './dailyReportFacts';
 import { dailyReportSensorFacts } from './dailyReportSensorFacts';
+import { dailyReportPrimarySourceRecords } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import { dailyReportProviderProjection } from './dailyReportProjection';
 import { hasCompleteDailyObservationProjection } from './dailyReportReadPolicy';
 import type { prepareReportCalendar } from './dailyReportSystemCalendar';
@@ -43,10 +44,7 @@ export async function prepareDailyReportFacts(
     dailyNativeContextWindow(selected) === ANALYSIS_CONTEXT_TOKENS;
   const conflicts = conflictingDailyReportIndexes(snapshot.values);
   const incomparable = incomparableDailyReportIndexes(snapshot.values);
-  const sources = snapshot.sourceSnapshot.records.slice(
-    0,
-    snapshot.values.length,
-  );
+  const sources = dailyReportPrimarySourceRecords(snapshot);
   const local = dailyReportSensorFacts(snapshot.values, sources);
   const rawRequired = new Set([...conflicts, ...incomparable]);
   const required = local.sourceIndexes.flatMap((members, index) =>

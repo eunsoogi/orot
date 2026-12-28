@@ -9,6 +9,7 @@ import {
   navigationMoreDescriptor,
   pageActionDescriptor,
 } from './navigationActionDescriptor';
+import { pinnedActionIndices } from './navigationPinnedAction';
 import { navigationWrappedPlan } from './navigationWrappedPlan';
 import { observeNavigationTest } from './navigationTestObservation';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
@@ -76,6 +77,7 @@ export function useBottomNavigationRow({
           pageWidths: metrics.widths.slice(actions.length, -1),
           moreWidth: metrics.widths.at(-1)!,
           primaryPageIndices: primaryIndices,
+          pinnedPageIndices: pinnedActionIndices(taskActions),
           preferCenteredRoot: actions.some(
             action => action.id === 'tab-diet' && action.selected,
           ),

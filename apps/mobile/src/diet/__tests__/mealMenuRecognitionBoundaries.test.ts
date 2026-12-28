@@ -5,6 +5,7 @@ const { readdirSync, readFileSync } = require('node:fs') as {
 const path = require('node:path') as {
   resolve(...parts: string[]): string;
   join(...parts: string[]): string;
+  basename(file: string): string;
 };
 declare const __dirname: string;
 
@@ -21,6 +22,14 @@ const nativeSource = readFileSync(
   ),
   'utf8',
 );
+/** The shared steps every photo request passes through on its way to the model. */
+const imageWorkflow = path.resolve(
+  __dirname,
+  '../../../../../packages/agent-runtime/src/imageInput',
+);
+const imageWorkflowFiles = readdirSync(imageWorkflow)
+  .filter(name => /\.ts$/.test(name))
+  .map(name => path.join(imageWorkflow, name));
 const code = (text: string) =>
   text
     .split('\n')
@@ -38,7 +47,7 @@ test('the native photo source re-encodes only the clean copy, never the stamped 
 
 test('meal lookup code never branches on a provider name', () => {
   const files = readdirSync(dietDirectory).filter(name =>
-    /^mealMenu.*\.ts$/.test(name),
+    /^(mealMenu.*|mealPhotoSettingsConsent)\.ts$/.test(name),
   );
   expect(files.length).toBeGreaterThanOrEqual(7);
   for (const name of files) {
@@ -53,6 +62,33 @@ test('meal lookup code never branches on a provider name', () => {
       provider: false,
     });
   }
+});
+
+test('nothing between the search button and the model ends a request by the clock', () => {
+  expect(imageWorkflowFiles.length).toBeGreaterThan(0);
+  const timers = [
+    ...readdirSync(dietDirectory)
+      .filter(name =>
+        /^(mealMenu|dietMenu|DietMenu|useDietMenu).*\.tsx?$/.test(name),
+      )
+      .map(name => path.join(dietDirectory, name)),
+    ...[
+      'aiFeatures/integration/conversationModelPhotoInput.ts',
+      'aiFeatures/integration/photoModelSend.ts',
+      'providers/apiKey/apiKeyHttp.ts',
+      'providers/apiKey/nativeApiHttpStream.ts',
+      'providers/apple/imageInput.ts',
+    ].map(name => path.join(dietDirectory, '..', name)),
+    ...imageWorkflowFiles,
+  ].flatMap(file =>
+    [
+      ...code(readFileSync(file, 'utf8')).matchAll(
+        /\bset(?:Timeout|Interval)\(|AbortSignal\.(?:timeout|any)\(/g,
+      ),
+    ].map(() => path.basename(file)),
+  );
+  // The one timer left bounds the lookup of earlier meals on the device, after the answer.
+  expect(timers).toEqual(['mealMenuRecognitionResult.ts']);
 });
 
 export {};

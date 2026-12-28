@@ -6,8 +6,9 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 
 export async function setup(
   initialSelection = { providerId: 'synthetic', modelId: 'a' },
+  databasePath = ':memory:',
 ) {
-  const f = await healthContextFixture();
+  const f = await healthContextFixture(undefined, databasePath);
   const storage = createConversationArtifactStorage(f.database);
   let model = initialSelection.modelId;
   let counter = 0;

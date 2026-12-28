@@ -8,6 +8,11 @@ import {
 } from '../../healthEvidence/healthContext/scope';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { registerHealthContextEvidence } from './healthContextEvidence';
+import {
+  addReadableMaterial,
+  readableMaterialText,
+  rememberMaterialValues,
+} from './materialValues';
 import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
 import { completeVisitHealthContextFacts } from '../../agent/visitQuestions/healthContextFacts';
 import { fingerprint } from './evidenceUtils';
@@ -68,12 +73,10 @@ function registerCurrentPeriod(
     report,
     expectedRevision: source.revision,
   });
-  return {
-    ...item,
-    content: registry.redactText(
-      completeVisitHealthContextFacts(scope, report),
-    ),
-  };
+  const typed = completeVisitHealthContextFacts(scope, report);
+  const content = registry.redactText(readableMaterialText(typed));
+  rememberMaterialValues(content, registry.redactText(typed));
+  return { ...item, content };
 }
 
 /** Restore a computed source from its fixed scope and revision, never from the saved AI question text. */
@@ -124,7 +127,7 @@ export function registerSavedVisitPeriod(
       ? report
       : undefined;
   };
-  return registry.add({
+  return addReadableMaterial(registry, {
     reference: {
       sourceKind: 'personal_record',
       sourceId: id,

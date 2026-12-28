@@ -2,6 +2,7 @@ import { createNutritionReferenceSearch } from '../../nutritionReference/nutriti
 import type { NutritionReferenceSqlValue } from '../../nutritionReference/nutritionReferenceQuery';
 import { withManualNutritionSimilarity } from '../../nutritionReference/manualNutritionReferenceSearch';
 import { foodSearchName } from '../../nutritionReference/foodSearchName';
+import { reuseStatements } from '../../../test-support/reusedSqliteStatements';
 
 type PackagedFoodFixtureRow = readonly [
   code: string,
@@ -34,6 +35,7 @@ export function localPackagedFoodReference(
     };
   };
   const db = new DatabaseSync(':memory:');
+  const prepare = reuseStatements(db);
   db.exec(`
     CREATE TABLE metadata(key TEXT, value TEXT);
     INSERT INTO metadata VALUES ('schemaVersion','1'),('dataVersion','kr-food-2099-01-01'),('indexMode','trigram');
@@ -86,7 +88,7 @@ export function localPackagedFoodReference(
     dietaryFiber = null,
     nutrientBasisId = 2,
   ] of rows) {
-    db.prepare(
+    prepare(
       `INSERT INTO food
       (code,kind,name,search_name,manufacturer_id,nutrient_basis_id,serving_reference,food_weight,energy_kcal,representative_id,category_id,dietary_fiber_g)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -115,7 +117,7 @@ export function localPackagedFoodReference(
           sql: string,
           parameters: NutritionReferenceSqlValue[] = [],
         ) => ({
-          rows: db.prepare(sql).all(...parameters),
+          rows: prepare(sql).all(...parameters),
         }),
       };
       return withManualNutritionSimilarity(

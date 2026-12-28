@@ -1,5 +1,6 @@
 import type { SqlDatabase, SqlTransaction, SqlValue } from '@orot/storage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
+import { reuseStatements } from '../../../test-support/reusedSqliteStatements';
 
 // Test-only structural types keep Node-only modules outside the mobile TS environment.
 interface SyncDatabase {
@@ -20,11 +21,12 @@ export function openInterleavableRecentSourceDatabase(
     DatabaseSync: new (path: string) => SyncDatabase;
   };
   const handle = new DatabaseSync(':memory:');
+  const prepare = reuseStatements(handle);
   let tail = Promise.resolve();
 
   const execute: SqlDatabase['execute'] = async (query, parameters = []) => {
     observeStatement?.(query);
-    const statement = handle.prepare(query);
+    const statement = prepare(query);
     if (/^\s*(SELECT|PRAGMA|EXPLAIN)\b/i.test(query))
       return { rows: statement.all(...parameters) };
     return {

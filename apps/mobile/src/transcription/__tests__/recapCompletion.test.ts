@@ -44,7 +44,7 @@ it.each(['invalid_output', 'cancelled', 'stale_source'] as const)(
 
 it('uses the scoped tool transformation only for the selected Apple identity', async () => {
   const input = recapInput();
-  const option = createAppleSelectionOption('available');
+  const option = createAppleSelectionOption('available', 4096);
   jest
     .mocked(extractTranscriptRecap)
     .mockResolvedValueOnce({ status: 'no_questions' });

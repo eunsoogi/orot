@@ -20,6 +20,8 @@ type BookmarkInput = {
   readonly lease: Lease;
   readonly current: () => boolean;
   readonly savedAt?: string;
+  /** Asked once more right before the commit; a refusal rolls back. */
+  readonly confirmProtected?: () => Promise<boolean>;
   readonly archive?: {
     revision: string;
     confirmProtected: () => Promise<boolean>;
@@ -118,6 +120,8 @@ export function createSavedHealthSummaryReferences(
       readBookmarkedHistoricalHealthSummary.bind(null, database),
     async bookmarkHealthSummary(input: BookmarkInput): Promise<boolean> {
       if (!input.current()) return false;
+      const confirmProtected =
+        input.archive?.confirmProtected ?? input.confirmProtected;
       await ensure();
       let saved = false;
       await database.transaction(async tx => {
@@ -165,7 +169,7 @@ export function createSavedHealthSummaryReferences(
           return;
         // No await between the final UI-owner fence and the synchronous commit.
         if (
-          (input.archive && !(await input.archive.confirmProtected())) ||
+          (confirmProtected && !(await confirmProtected())) ||
           !input.current()
         )
           throw new Error('Summary bookmark owner moved.');

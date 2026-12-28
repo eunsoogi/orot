@@ -6,7 +6,13 @@ import { InlineVisitQuestionCard } from '../../nextVisitQuestions/InlineVisitQue
 import { AppButton } from '../../layout/AppButton';
 import { View } from 'react-native';
 import { inlineReviewCommitted } from '../../nextVisitQuestions/inlineVisitReview';
+import { questionListNotes } from '../../nextVisitQuestions/questionListNotes';
 import { createInlineVisitSave } from '../../nextVisitQuestions/inlineVisitSave';
+import {
+  announceSaveNotice,
+  failedSaveNotice,
+  storedSaveNotice,
+} from '../../nextVisitQuestions/visitSaveNotice';
 import type { NextVisitQuestionsTheme } from '../../nextVisitQuestions/types';
 import type { DisplayMessage } from '../../ragConversation/ConversationMessage';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -80,6 +86,10 @@ export function ConversationVisitQuestionCard({
         state={visit.review}
         theme={theme}
         presentation={presentation}
+        // Overview shows the card without the answer text of its message.
+        answerText={
+          presentation === 'overview-widget' ? undefined : message.content
+        }
         isSaving={saving}
         controlsDisabled={regenerating}
         saveMessage={notice}
@@ -121,8 +131,8 @@ export function ConversationVisitQuestionCard({
                 ),
           );
         }}
-        onSave={async () => {
-          if (regenerating || canInteract?.() === false) return;
+        onSave={async selection => {
+          if (regenerating || canInteract?.() === false) return false;
           setSaving(true);
           onSavingChange?.(true);
           setNotice(null);
@@ -130,17 +140,26 @@ export function ConversationVisitQuestionCard({
             const result = await withConversationVisitSave(
               store,
               visit.review.ownerKey,
-              () => save(visit.review),
+              () =>
+                save({
+                  ...visit.review,
+                  expectedSavedQuestions: selection.expectedSavedQuestions,
+                }),
             );
-            if (result.status === 'busy') return;
+            if (result.status === 'busy') return false;
             const outcome = result.value;
             if (outcome.status === 'committed' && outcome.deliverToOwner) {
               const latest = current();
-              if (!latest) return;
+              if (!latest) return false;
               if (latest.review !== visit.review) {
                 setNotice(t('visitQuestions.conversation.save.conflict'));
-                return;
+                return false;
               }
+              const { refused } = outcome.result;
+              const stored =
+                outcome.result.memoryStatus === 'saved'
+                  ? 'saved'
+                  : 'memory_pending';
               store.updateVisitQuestionReview(
                 sessionId,
                 message.id,
@@ -148,16 +167,29 @@ export function ConversationVisitQuestionCard({
                   latest.review,
                   outcome.ownerKey,
                   outcome.result.questions,
+                  questionListNotes(outcome.result),
+                  refused,
+                  stored,
                 ),
                 async (reference, signal) =>
                   (await outcome.result.validateSource(reference, signal)) ||
                   (!signal.aborted &&
                     (await latest.validateSource(reference, signal))),
               );
-              if (outcome.result.memoryStatus !== 'saved')
-                setNotice(t('visitQuestions.conversation.save.searchPending'));
+              const count = refused?.length;
+              if (count)
+                announceSaveNotice(
+                  t('visitQuestions.save.refusedCount', { count }),
+                );
+              if (
+                outcome.result.questions.length &&
+                (!count || stored === 'memory_pending')
+              )
+                announceSaveNotice(storedSaveNotice(stored));
+              return true;
             } else if (outcome.status === 'failed' && outcome.deliverToOwner)
-              setNotice(t('visitQuestions.conversation.save.failed'));
+              setNotice(announceSaveNotice(failedSaveNotice(outcome.error)));
+            return false;
           } finally {
             setSaving(false);
             onSavingChange?.(false);

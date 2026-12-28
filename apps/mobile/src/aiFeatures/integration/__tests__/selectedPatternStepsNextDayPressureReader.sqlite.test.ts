@@ -4,6 +4,7 @@ import { matchHealthPatternPairs } from '../../../healthEvidence/healthContext/h
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { readCommittedHealthPatternRecommendations } from '../../../healthEvidence/healthContext/healthPatternSummary';
 import { eligibleHealthPatternPlans } from '../../../healthEvidence/healthContext/healthPatternEligibility';
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import {
@@ -22,6 +23,8 @@ test('Steps pair only with the next local civil day’s actual paired pressure p
   const f = openFinalSaveSqlite(true);
   try {
     await prepareReportDatabase(f.database);
+    // The app has its deletion marks before any read.
+    await f.database.transaction(installAgentMemorySchema);
     await initializeMemoryOnlyTempStore(f.database);
     const repository = createRecordRepository(f.database);
     async function steps(

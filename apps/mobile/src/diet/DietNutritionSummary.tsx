@@ -15,7 +15,7 @@ import { DietMacroTotals } from './DietMacroTotals';
 import { dietMacroKeys, dietNutrientSummary } from './dietNutrientPresentation';
 
 export {
-  dietMacroKeys,
+  dietNutrientKeys,
   dietNutrientPresentation,
   dietNutrientSummary,
 } from './dietNutrientPresentation';
@@ -93,8 +93,6 @@ export function DietNutritionSummary({
         totals={totals}
         testIDPrefix={`diet-${scope}-total-macro`}
         describeMissing
-        showEnergy
-        showSodium
         noteDetail={scope === 'meal' && !embedded ? 'full' : 'compact'}
       />
     </View>

@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/deviceKeychain';
+import '../../../test-support/mocks/unlockedDevice';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { calendarFixture } from '../../aiFeatures/integration/testSupport/dailyReportCalendarTestFixture';
@@ -109,13 +110,13 @@ test('a calendar-built daily report and what cites it stay shown after access is
       signal,
     );
     if (archived?.kind !== 'detail') throw new Error('Missing archived link.');
-    expect(
-      await services.readColdConversationSource!(
+    const readArchived = () =>
+      services.readColdConversationSource!(
         archived.owner,
         archived.reference,
         signal,
-      ),
-    ).toMatchObject({ status: 'available' });
+      );
+    expect(await readArchived()).toMatchObject({ status: 'available' });
     expect(selected).toHaveBeenCalledTimes(3);
     expect(authorize).not.toHaveBeenCalled();
     const notices = jest.fn();
@@ -134,6 +135,7 @@ test('a calendar-built daily report and what cites it stay shown after access is
     expect(await openSavedCalendarSources(database, repository, saved)).toEqual(
       opened,
     );
+    expect(await readArchived()).toMatchObject({ status: 'available' });
     expect(await writes()).toBe(before);
     await access.storeCalendarAccess(database, 'fullAccess');
     expect(await open()).toEqual(shown);

@@ -12,10 +12,8 @@ import type { PreparedPersonalSource } from '../../ragConversation/personalToolS
 import type { PendingPersonalSource } from './usePendingPersonalSource';
 import { EvidenceSourceDetailScreen } from './EvidenceSourceDetailScreen';
 import { styles } from './AiFeatureFlow.styles';
-import {
-  PersonalSourceSheet,
-  PersonalSourceSheetStatus,
-} from './PersonalSourceSheet';
+import { PersonalSourceSheet } from './PersonalSourceSheet';
+import { PersonalSourceSheetStatus } from './PersonalSourceSheetStatus';
 
 type Props = {
   navigation: NavigationRouteActions<AiFeatureRouteName>;

@@ -205,6 +205,7 @@ export function createConversationSessionRetention(input: {
         task: import('../storage/conversationTaskCards').ConversationTaskCard;
         observedVoiceCaptions?: unknown;
         captionWriteCurrent?: () => boolean;
+        voiceDeliveries?: readonly string[];
       },
       signal: AbortSignal,
       expectedVoiceLease?: { readonly id: string; readonly version: number },

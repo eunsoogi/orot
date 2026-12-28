@@ -1,7 +1,7 @@
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { t } from '../../i18n';
-import { AppText as Text } from '../../layout/AppText';
 import { PageHeading } from '../../layout/PageHeading';
+import { PageTitleText } from '../../layout/PageTitleText';
 import { appFontSizes } from '../../layout/appTypography';
 
 /** The source page title. Records opens the page as a full screen and uses
@@ -10,31 +10,26 @@ import { appFontSizes } from '../../layout/appTypography';
 export function EvidenceSourceHeading({
   page,
   onLayout,
-  measurement = false,
 }: {
   readonly page: boolean;
   readonly onLayout?: (event: LayoutChangeEvent) => void;
-  readonly measurement?: boolean;
 }) {
   if (page)
     return (
       <View onLayout={onLayout}>
-        <PageHeading
-          testID={measurement ? undefined : 'ai-feature-source-heading'}
-        >
+        <PageHeading testID="ai-feature-source-heading">
           {t('sourceDisplay.inspect')}
         </PageHeading>
       </View>
     );
   return (
-    <Text
-      accessibilityRole="header"
+    <PageTitleText
       onLayout={onLayout}
       testID="ai-feature-source-heading"
       style={styles.heading}
     >
       {t('sourceDisplay.inspect')}
-    </Text>
+    </PageTitleText>
   );
 }
 

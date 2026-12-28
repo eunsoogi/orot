@@ -13,4 +13,5 @@ export type {
   SavedQuestionsSnapshot,
   SavedQuestionsState,
   SaveReviewedQuestionsResult,
+  VisitQuestionGenerationMetadata,
 } from './types';

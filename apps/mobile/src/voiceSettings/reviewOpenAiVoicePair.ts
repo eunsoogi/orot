@@ -3,7 +3,10 @@ import {
   liveVoiceProviderId,
   liveVoiceRecipient,
 } from '../agent/execution/liveVoiceSettingsIdentity';
-import type { SettingsDisclosureSummary } from '../agent/execution/settingsDisclosureSummary';
+import {
+  disclosedInformation,
+  type SettingsDisclosureSummary,
+} from '../agent/execution/settingsDisclosureSummary';
 import { t } from '../i18n';
 import {
   reviewLiveResponsesAggregate,
@@ -73,7 +76,9 @@ export async function reviewOpenAiVoicePair(input: {
         modelId: pair.speechModel,
         recipient: liveVoiceRecipient,
         subtitle: t('modelSettings.liveVoiceConsentTitle'),
-        information: t('modelSettings.liveVoiceConsentScope'),
+        ...disclosedInformation([
+          { kind: 'call-only', text: t('modelSettings.liveVoiceConsentScope') },
+        ]),
         notice: t('modelSettings.liveVoiceConsentNotice'),
       },
       signal,

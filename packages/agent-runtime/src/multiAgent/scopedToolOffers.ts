@@ -1,5 +1,10 @@
-import type { LanguageModelRequest } from '@orot/model-runtime';
+import { executionLimit } from './executionLimits';
+import { evidenceSearchCapacity } from './evidenceCapacity';
 import { canReserveToolModelCall } from './evidenceToolModelBudget';
+import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
+import { conversationToolDefinitionsForProvider } from './guidedSchema';
+import { toolPromptMessages } from './nativeToolMessages';
+import type { LanguageModelRequest } from '@orot/model-runtime';
 import { availableEvidenceTools } from './initialEvidenceSearch';
 import { evidenceToolInScope } from './researchAvailability';
 import { validLocalActions } from './actionContracts';
@@ -47,4 +52,74 @@ export function usableToolNames<TResult>(
     ),
     ...mutations,
   ].map(({ id }) => id);
+}
+
+/** Tool definitions describe capabilities only. No record is read until a model requests it. */
+export function withNativeTools<TResult>(
+  context: RuntimeContext<TResult>,
+  state: WorkflowState,
+  request: LanguageModelRequest,
+  requireEvidence = false,
+  closeReads = false,
+): LanguageModelRequest {
+  const { provider, tools: evidence, actions, declaredResultTools } = context.options;
+  if (
+    !provider.capabilities.toolCalling ||
+    !(evidence.length || actions?.length || declaredResultTools?.length)
+  )
+    return request;
+  const requiredKind = missingNativeEvidenceKind(context);
+  const { reads, mutations, declaredResults } = scopedToolOffers(
+    context,
+    state,
+    request,
+    requiredKind,
+  );
+  const usable = [...reads.filter((tool) => canReserveToolModelCall(tool, state)), ...mutations];
+  // A mandatory lookup never lists a tool that cannot return evidence.
+  const offeredTools = requireEvidence ? usable : [...usable, ...declaredResults];
+  const required =
+    usable.length > 0 &&
+    (requiredKind ||
+      requireEvidence ||
+      (!context.options.task.isEvidenceIndependentResult &&
+        context.options.task.initialNativeToolMode !== 'auto' &&
+        state.toolCalls === 0 &&
+        state.evidenceReferences.length === 0));
+  const available =
+    !closeReads &&
+    !context.finalizeAfterUnchangedRead &&
+    !context.declaredResults?.settled() &&
+    offeredTools.length > 0 &&
+    state.toolCalls < executionLimit(state.budget, 'maxToolCalls') &&
+    state.modelCalls < executionLimit(state.budget, 'maxModelCalls') &&
+    evidenceSearchCapacity(state.budget, state.evidenceReferences.length) > 0;
+  // Rebuild from this invocation's scope. No previous turn can supply declarations.
+  const tools = available
+    ? offeredTools
+    : request.conversationPrefix && provider.capabilities.toolChoiceNone
+      ? [...reads, ...mutations, ...declaredResults]
+      : [];
+  return {
+    ...request,
+    messages: toolPromptMessages(
+      request,
+      context.nativeToolMessages,
+      available,
+      requiredKind,
+      new Set([...reads, ...mutations, ...declaredResults].map((tool) => tool.id)),
+      context.finalizeAfterUnchangedRead,
+    ),
+    ...(tools.length
+      ? {
+          // A factual reply without evidence retries with a mandatory tool; non-factual does not.
+          ...(!available
+            ? { toolChoice: 'none' as const }
+            : required
+              ? { toolChoice: 'required' as const }
+              : {}),
+          tools: conversationToolDefinitionsForProvider(tools, provider.capabilities),
+        }
+      : {}),
+  };
 }

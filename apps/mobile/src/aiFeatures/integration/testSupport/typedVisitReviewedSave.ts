@@ -11,11 +11,17 @@ import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persis
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 
+interface ReviewedSavePorts {
+  readonly context?: Partial<Parameters<typeof prepareVisitQuestionContext>[0]>;
+  readonly memory?: Parameters<typeof saveReviewedVisitQuestions>[0]['memory'];
+}
+
 /** Replace only the native context dependencies. The route rechecks the appointment
  * and writes the review through the production transaction on the mounted store. */
 export function installTypedVisitReviewedSave(
   repository: ReturnType<typeof createRecordRepository>,
   appointment: Appointment,
+  ports: ReviewedSavePorts = {},
 ) {
   return jest
     .mocked(defaultVisitQuestionRouteOperations.save)
@@ -38,6 +44,7 @@ export function installTypedVisitReviewedSave(
             },
             rag: { index: jest.fn(), search: jest.fn(async () => []) },
             buildChunks: async () => [],
+            ...ports.context,
           });
           if (prepared.status !== 'ready') return prepared;
           return {
@@ -47,17 +54,20 @@ export function installTypedVisitReviewedSave(
               expectedSavedQuestions,
               generationCaveats,
               generationQuestionIds,
+              generationNotices,
             ) =>
               saveReviewedVisitQuestions({
                 questions,
                 expectedSavedQuestions,
                 generationCaveats,
                 generationQuestionIds,
+                generationNotices,
                 appointmentId: prepared.appointment.id,
                 expectedAppointmentRevision: prepared.appointmentRevision,
                 evidence: prepared.evidence,
                 revalidateEvidence: prepared.revalidateEvidence,
                 repository,
+                memory: ports.memory,
                 now: options.now,
               }),
           };

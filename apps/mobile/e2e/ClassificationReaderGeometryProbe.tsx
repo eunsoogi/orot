@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { ClassificationReaderSceneControl } from './ClassificationReaderSceneControl';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ClassificationPagedStage } from '../src/medicalAppointments/ClassificationPagedStage';
+import type { ClassificationReaderLayoutReceipt } from '../src/medicalAppointments/useClassificationReaderLayout';
 import { useClassificationLayoutReceipt } from './classificationLayoutReceipt';
 
 // Indexed synthetic text makes both truncation and duplicated pages observable.
@@ -61,9 +62,27 @@ export function ClassificationReaderGeometryProbe() {
           actionLabel="Local action"
           onAction={action}
           testID="classification-geometry-stage"
+          layoutObservation={renderReaderLayoutObservation}
         />
       </View>
     </View>
+  );
+}
+/** The no-store fixture exposes only measured numeric geometry; no production content is copied. */
+function renderReaderLayoutObservation(
+  receipt: ClassificationReaderLayoutReceipt,
+) {
+  const label = JSON.stringify(receipt);
+  return (
+    <Text
+      accessible
+      pointerEvents="none"
+      style={styles.receipt}
+      testID="classification-reader-layout-observation"
+      accessibilityLabel={label}
+    >
+      {label}
+    </Text>
   );
 }
 const styles = StyleSheet.create({
@@ -71,4 +90,12 @@ const styles = StyleSheet.create({
   controls: { height: 45, flexDirection: 'row', alignItems: 'center' },
   button: { minHeight: 45, minWidth: 64, justifyContent: 'center' },
   constrained: { height: 64 },
+  receipt: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    fontSize: 1,
+    bottom: 0,
+    right: 0,
+  },
 });

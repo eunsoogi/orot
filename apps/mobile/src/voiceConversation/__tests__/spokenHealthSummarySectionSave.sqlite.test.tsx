@@ -1,160 +1,107 @@
-import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
-import '../../../test-support/mocks/conversationExecution';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert, AppState } from 'react-native';
-import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
-import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { installReceiptFixturePlatform } from '../../aiFeatures/integration/testSupport/conversationReceiptFixturePlatform';
-import {
-  apple,
-  localData,
-} from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
+import { offerHealthSummarySections } from '../../aiFeatures/integration/offerHealthSummarySections';
 import { t } from '../../i18n';
 import {
-  healthSummarySectionCases,
-  healthSummarySectionModel,
-  seedHealthSummarySections,
-} from '../../memory/testSupport/healthSummarySectionRequests';
-import { healthSummarySectionSelectedModel } from '../../memory/testSupport/healthSummarySectionSelectedModel';
-import { ConversationScreen } from '../../ragConversation/ConversationScreen';
-import {
-  ConversationSessionsProvider,
-  useConversationSessions,
-} from '../../ragConversation/ConversationSessionsContext';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import type { ConversationSessions } from '../../ragConversation/conversationSessions';
-import { activeSessionExecution } from '../../ragConversation/testSupport/continuousSessionFixture';
-import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import {
-  date,
-  setup,
-} from '../../storage/testSupport/conversationHistoryDisplayFixture';
-import { pressAlertButton } from '../../../test-support/pressAlertButton';
-import { conversationVoiceDependencies } from '../conversationVoiceDependencies';
+  fixture,
+  requestSection,
+} from '../testSupport/requestHealthSummarySection';
 
-const fixture = healthSummarySectionCases[0];
+const saved = t('savedMemory.generatedReportHealthSummarySectionSaved');
 
-test.each([
-  ['approved', 1],
-  ['declined', 0],
-])('a section asked for by voice is shown, then %s', async (_, button) => {
-  const f = await setup();
-  const previousState = AppState.currentState;
-  AppState.currentState = 'active';
-  const restore = installReceiptFixturePlatform(() => {});
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  const execution = activeSessionExecution();
-  jest.mocked(conversationExecutionNative).mockReturnValue(execution);
-  let view: Awaited<ReturnType<typeof render>> | undefined;
-  try {
-    const generate = healthSummarySectionModel(
-      fixture,
-      () => {},
-      Promise.resolve(),
-    );
-    const { model, selectedAi } = healthSummarySectionSelectedModel(
-      {
-        ...apple,
-        provider: {
-          ...apple.provider,
-          generate,
-          capabilities: { ...apple.provider.capabilities, toolCalling: true },
-        },
-      },
-      fixture.mode,
-    );
-    const storage = createConversationArtifactStorage(
-      f.db,
-      handle => handle === f.db,
-    );
-    const session = await storage.continuousSession(
-      model,
-      'fixture-active',
-      date,
-      new AbortController().signal,
-    );
-    const { section } = await seedHealthSummarySections(f, session.id);
-    const integration = createConversationSummaryIntegration({
-      consent: { authorize: async () => 'authorized' },
-      dependencies: {},
-      selectedAi,
-      registry: new LocalEvidenceReferenceRegistry(),
-      loadData: async () => ({
-        ...localData([]).data,
-        openConversationArtifactStorage: async () => storage,
-      }),
-      sendRagMessage: jest.fn(),
-      loadSavedVisitQuestions: jest.fn(),
-    });
-    let store!: ConversationSessions;
-    function OwnStore() {
-      store = useConversationSessions();
-      return null;
-    }
-    view = await render(
-      <ConversationSessionsProvider
-        options={integration.conversationSessionOptions()}
-      >
-        <OwnStore />
-        <ConversationScreen
-          onSend={integration.sendRagMessage}
-          onBack={() => {}}
-          onOpenSource={() => {}}
-        />
-      </ConversationSessionsProvider>,
-    );
-    await screen.findByTestId('health-summary-card');
-    const sessionId = store.getSnapshot().activeId;
-    const value = await selectedAi();
-    if (value.status !== 'ready') throw new Error('No synthetic model');
-    const voice = conversationVoiceDependencies({
-      native: {} as never,
-      latest: {
-        current: {
-          store,
-          sessionId,
-          busy: false,
-          photoPending: false,
-          selectionRevision: 0,
-          resolveSelectedAi: async () => value,
-          onSend: integration.sendRagMessage,
-        },
-      },
-      selected: { current: { value, revision: 0, sessionId } },
-      owned: { current: null },
-    });
-    const turn = { sessionId, providerId: model.providerId, turnId: 'spoken' };
-    const { signal } = new AbortController();
-    expect(await voice.authorize(turn, signal)).toBe(true);
-    let answer: Promise<string | undefined> | undefined;
-    await act(async () => {
-      answer = voice
-        .submit(turn, fixture.question, signal)
-        .catch(() => undefined);
-    });
-    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-    expect(alert.mock.calls[0]![1]).toBe(
-      `${section.title}\n\n${section.summary}`,
-    );
-    expect(await storage.listSavedGeneratedReportReferences()).toEqual([]);
-    await pressAlertButton(alert, button);
-    let heard: string | undefined;
-    await act(async () => {
-      heard = await answer;
-    });
-    expect(heard).toBe(
-      button
-        ? t('savedMemory.generatedReportHealthSummarySectionSaved')
-        : undefined,
-    );
-    expect(await storage.listSavedGeneratedReportReferences()).toHaveLength(
-      button,
-    );
-  } finally {
-    await view?.unmount();
-    restore();
-    alert.mockRestore();
-    AppState.currentState = previousState;
-    f.close();
-  }
+test('one part of a saved summary takes the same steps typed or spoken, on every model', async () => {
+  const typed = await requestSection('on-device', 'typed');
+  expect(typed.steps.map(({ tools }) => tools?.[0]?.name)).toEqual([
+    'classify-memory-request',
+    'remember-health-summary-section',
+  ]);
+  expect(typed).toMatchObject({
+    outcome: { status: 'answer', answer: saved },
+    questions: 0,
+    kept: ['health_summary_section'],
+  });
+  expect(await requestSection('cloud', 'typed')).toEqual(typed);
+  // Speaking adds only the confirmation and the spoken reply.
+  const spoken = { ...typed, questions: 1, spoken: saved };
+  expect(await requestSection('on-device', 'spoken')).toEqual(spoken);
+  expect(await requestSection('cloud', 'spoken')).toEqual(spoken);
 });
+
+test('the second request holds only the typed words and the parts of that summary', async () => {
+  const { steps } = await requestSection('cloud', 'typed');
+  const [instruction] = offerHealthSummarySections('', []).payload.messages;
+  expect(steps).toHaveLength(2);
+  const { messages, tools, ...rest } = steps[1]!;
+  expect(rest).toEqual({});
+  expect(tools?.map(({ name }) => name)).toEqual([
+    'remember-health-summary-section',
+  ]);
+  // The instruction is the same without any question or summary.
+  expect(messages).toEqual([
+    instruction,
+    { role: 'user', content: expect.any(String) },
+  ]);
+  const [, sent] = messages;
+  if (sent?.role !== 'user') throw new Error('No request was sent');
+  expect(JSON.parse(String(sent.content))).toEqual({
+    question: fixture.question,
+    sections: [
+      {
+        slot: 'section_1',
+        title: '심박 기록',
+        excerpt: '심박수 128 count/min 기록이 있어요.',
+        uncertainty: '',
+        missingData: [],
+      },
+      {
+        slot: 'section_2',
+        title: 'Synthetic chosen section',
+        excerpt: 'Synthetic chosen content',
+        uncertainty: '',
+        missingData: [],
+      },
+    ],
+  });
+});
+
+test.each(['typed', 'spoken'] as const)(
+  'a permission withdrawn before the summary is sent keeps its text on the device: %s',
+  async entry => {
+    const stopped = await requestSection('cloud', entry, { withdrawn: true });
+    expect(stopped).toMatchObject({
+      outcome: { status: 'failure', kind: 'consent_required' },
+      questions: 0,
+      steps: [{ tools: [{ name: 'classify-memory-request' }] }],
+      kept: [],
+    });
+    expect(JSON.stringify(stopped.steps)).not.toContain('Synthetic chosen');
+    expect(stopped.spoken).toBeUndefined();
+  },
+);
+
+test.each(['on-device', 'cloud'] as const)(
+  'a declined spoken part keeps nothing and claims nothing: %s',
+  async where => {
+    const declined = await requestSection(where, 'spoken', { decline: true });
+    expect(declined).toMatchObject({
+      outcome: { status: 'failure', kind: 'health_summary_section_unverified' },
+      questions: 1,
+      kept: [],
+    });
+    expect(declined.spoken).toBeUndefined();
+  },
+);
+
+test.each(['typed', 'spoken'] as const)(
+  'a cloud model without permission for saved AI results receives nothing: %s',
+  async entry => {
+    const refused = await requestSection('cloud', entry, {
+      covers: 'records-only',
+    });
+    expect(refused).toMatchObject({
+      outcome: { status: 'failure', kind: 'consent_required' },
+      questions: 0,
+      steps: [],
+      kept: [],
+    });
+    expect(refused.spoken).toBeUndefined();
+  },
+);

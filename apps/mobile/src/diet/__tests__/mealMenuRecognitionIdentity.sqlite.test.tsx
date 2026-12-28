@@ -9,6 +9,7 @@ import { parseMealMenuRecognitionReply } from '../mealMenuRecognitionResponse';
 import {
   fakePhotoInput,
   lookupFixture,
+  consentTo,
 } from '../testSupport/mealMenuRecognitionTestSupport';
 
 jest.mock('../../aiFeatures/integration/featurePhotoInput', () => ({
@@ -70,7 +71,7 @@ test.each(['registration', 'manual'] as const)(
       const review = await ports.check('manual');
       if (review.status !== 'consent_required')
         throw new Error('Expected owned consent review');
-      expect(await ports.agree(review.input)).toBe(true);
+      expect(await consentTo(f.consent, review.input)).not.toBeNull();
       const gate = await ports.check(trigger);
       if (gate.status !== 'ready')
         throw new Error('Expected authorized analysis');

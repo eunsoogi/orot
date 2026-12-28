@@ -16,9 +16,9 @@ permissions:
   contents: read
 
 # Isolate main commits because push events can be delivered out of order.
-# Keep per-PR supersession and same-commit deduplication.
+# Pull requests supersede by job instead, because only a job knows whether the compile inputs differ.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'schedule' && github.run_id) || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.run_id) || (github.event_name == 'schedule' && github.run_id) || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -33,10 +33,18 @@ jobs:
       actions: read
     name: Select iOS compile scope
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # A pull request may wait up to 120 minutes for an identical compile that has not finished.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 130 || 5 }}
+    # A newer push ends an older selection, so an outdated commit cannot request a Mac after it.
+    concurrency:
+      group: ios-compile-selection-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
     outputs:
       selection_complete: ${{ steps.select.outputs.selection_complete }}
-      compile: ${{ steps.select.outputs.compile }}
+      compile: ${{ steps.takeover.outputs.compile || steps.select.outputs.compile }}
+      accepted: ${{ steps.takeover.outputs.accepted || steps.select.outputs.accepted }}
+      fingerprint: ${{ steps.select.outputs.fingerprint }}
+      supersede: ${{ steps.select.outputs.supersede }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -51,10 +59,39 @@ jobs:
         with: { compute: 'true' }
       - name: Select compile for changed native inputs
         id: select
+        timeout-minutes: 5
         env:
-          GITHUB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          GITHUB_TOKEN: ${{ contains(fromJSON('["pull_request","push"]'), github.event_name) && github.token || '' }}
           IOS_COMPILE_REUSE: ${{ vars.IOS_COMPILE_REUSE }}
         run: node scripts/ci/ios-compile-selection.mjs
+      # Nothing enters the compile group meanwhile, so the identical compile is not cancelled.
+      - name: Wait for the identical compile of this pull request
+        id: takeover
+        if: ${{ steps.select.outputs.awaited_run != '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          IOS_COMPILE_REUSE: ${{ vars.IOS_COMPILE_REUSE }}
+          AWAITED_RUN: ${{ steps.select.outputs.awaited_run }}
+          AWAITED_ATTEMPT: ${{ steps.select.outputs.awaited_attempt }}
+          AWAITED_COMMIT: ${{ steps.select.outputs.awaited_commit }}
+        run: node scripts/ci/ios-compile-pull-request-cli.mjs await
+      # Later pushes read this step name to learn what the requested compile builds.
+      - name: Requested iOS compile inputs pr=${{ github.event.pull_request.number }} fingerprint=${{ steps.select.outputs.fingerprint }}
+        if: ${{ steps.select.outputs.fingerprint != '' && (steps.takeover.outputs.compile || steps.select.outputs.compile) == 'true' }}
+        run: echo 'Recorded before requesting a Mac'
+
+  # A push that needs no Mac still ends an outdated compile by entering the compile group.
+  supersede:
+    name: Stop an outdated iOS compile
+    needs: selection
+    if: ${{ needs.selection.outputs.compile == 'false' && needs.selection.outputs.supersede == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: ios-compile-mac-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
+    steps:
+      - run: echo 'An earlier push of this pull request no longer needs its compile'
 
   # Allocate a Mac only when native sources or their build inputs changed.
   device_compile:
@@ -63,6 +100,9 @@ jobs:
     if: ${{ needs.selection.outputs.compile == 'true' }}
     runs-on: xcode-27
     timeout-minutes: 40
+    concurrency:
+      group: ios-compile-mac-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
     env:
       # Pin the named bundle because the hosted image default can change between releases.
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -138,6 +178,14 @@ jobs:
       - name: Verified 27B52-24B8118-arm64
         if: steps.identity.outputs.verified == 'true'
         run: echo 'Device compiler matches the pinned build'
+      - name: Identify the compiled inputs
+        id: compiled
+        if: ${{ github.event_name == 'pull_request' }}
+        run: node scripts/ci/ios-compile-pull-request-cli.mjs compiled
+      # Only this step lets a later push of the pull request accept this compile.
+      - name: Compiled iOS inputs pr=${{ github.event.pull_request.number }} fingerprint=${{ steps.compiled.outputs.fingerprint }}
+        if: ${{ steps.compiled.outputs.fingerprint != '' && steps.compiled.outputs.fingerprint == needs.selection.outputs.fingerprint }}
+        run: echo 'The compiled checkout has the recorded inputs'
       - name: Preserve compile diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -164,9 +212,11 @@ jobs:
           SELECTION_COMPLETE: ${{ needs.selection.outputs.selection_complete }}
           COMPILE_SELECTED: ${{ needs.selection.outputs.compile }}
           COMPILE_RESULT: ${{ needs.device_compile.result }}
+          ACCEPTED_COMPILE: ${{ needs.selection.outputs.accepted }}
         run: |
           printf 'selection=%s complete=%s compile=%s result=%s\n' \
             "$SELECTION_RESULT" "$SELECTION_COMPLETE" "$COMPILE_SELECTED" "$COMPILE_RESULT"
+          printf 'accepted_compile=%s\n' "${ACCEPTED_COMPILE:-none}"
           [[ "$SELECTION_RESULT" == 'success' && "$SELECTION_COMPLETE" == 'true' ]]
           if [[ "$COMPILE_SELECTED" == 'true' ]]; then
             [[ "$COMPILE_RESULT" == 'success' ]]

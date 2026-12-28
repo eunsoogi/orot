@@ -51,9 +51,6 @@ async function whileReadingCatalog(
       fence: () => () => true,
       subscribeModel: () => () => undefined,
     });
-    const ask = await ports.check('manual');
-    if (ask.status !== 'consent_required') throw Error(ask.status);
-    await expect(ports.agree(ask.input)).resolves.toBe(true);
     const gate = await ports.check(trigger);
     if (gate.status !== 'ready') throw Error(gate.status);
     const result = ports.run({
@@ -119,7 +116,8 @@ test.each(['remove-unsent', 'reorder'] as const)(
       'manual',
       edit,
     );
-    expect(requests).toHaveLength(1);
+    // The fourth photo follows in its own request unless the person removed it.
+    expect(requests).toHaveLength(edit === 'reorder' ? 2 : 1);
     expect(run).toMatchObject({ outcomes: [{ status: 'found', added: 1 }] });
     expect(saved?.meal.menuItems[0]).toEqual(manual);
     expect(saved?.meal.menuItems[1]).toMatchObject({

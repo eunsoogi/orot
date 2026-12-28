@@ -1,6 +1,5 @@
 import { apiOptionOwner } from '../../providers/apiKey/apiKeySelectionOptions';
 import { selectedChatGPTAccountId } from './savedChatGPTModelLabel';
-import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { warmNativeChatGPTSelection } from './warmNativeChatGPTSelection';
 import type { ConversationSessionOptions } from '../../ragConversation/conversationSessionTypes';
 import type { ConversationSessionOptionInput } from './conversationSessionOptionInput';
@@ -22,10 +21,10 @@ export function continuousSessionOption(
   | 'continuousSession'
   | 'continuousReportSession'
   | 'prepareWarmSend'
-  | 'prepareLocalReportModel'
   | 'captureWarmExecution'
   | 'prepareSavedHistoryRetry'
   | 'captureTemplateSelection'
+  | 'selectionUnchanged'
 > {
   if (!selectedAi) return {};
   let previous:
@@ -34,15 +33,16 @@ export function continuousSessionOption(
       >
     | undefined;
   let templateSelection: (() => boolean) | null = null;
-  let saveSelection: (() => boolean) | null = null;
   const loadSession = async (
     signal: AbortSignal,
     select: NonNullable<typeof selectedAi>,
     report = false,
   ) => {
     previous = undefined;
-    templateSelection = null;
-    saveSelection = null;
+    // Keep the prior templateSelection witness until the next lookup finishes
+    // so selectionUnchanged() still reports a saved-model change while a
+    // lookup is running or after it fails. captureTemplateSelection stays
+    // guarded by `previous = undefined`.
     const witness = captureSelectionWitness?.();
     const selected = await select(signal);
     const metadata = report ? apiOptionOwner(selected.option) : undefined;
@@ -67,11 +67,10 @@ export function continuousSessionOption(
     const current = witness?.(model.providerId);
     // A foreground template can prove a strict native selection without
     // admitting that provider to warm sends, restoration, or saved retries.
-    templateSelection = witness?.(model.providerId, 'template') ?? null;
-    // An API-key selection proves the same saves without adding a routing call.
-    const saves = witness?.(model.providerId, 'save');
-    saveSelection = saves
-      ? () => saves() && selectedApiKeyCurrent(selected.option)
+    const template = witness?.(model.providerId, 'template');
+    // The saved choice stays the same when its API key is replaced or removed.
+    templateSelection = template
+      ? () => template() && selectedApiKeyCurrent(selected.option)
       : null;
     return (previous = {
       ...lease,
@@ -110,8 +109,7 @@ export function continuousSessionOption(
     },
     captureTemplateSelection: ({ lease, requestId, providerId, modelId }) => {
       const target = previous;
-      const selected = templateSelection ?? saveSelection;
-      const savesOnly = templateSelection ? undefined : (true as const);
+      const selected = templateSelection;
       if (
         !target ||
         target.id !== lease.id ||
@@ -126,43 +124,24 @@ export function continuousSessionOption(
       const current = () => previous === target && selected();
       return {
         current,
-        ...(savesOnly && { savesOnly }),
-        recheckOwner: async signal =>
+        sameChoice: selected,
+        recheckOwner: async (signal, afterWrite) =>
           current() &&
           !signal.aborted &&
           (await (
             await openStorage()
-          ).validateWarmLease(target.model, lease, signal, requestId)) &&
+          ).validateWarmLease(
+            target.model,
+            lease,
+            signal,
+            requestId,
+            afterWrite,
+          )) &&
           current() &&
           !signal.aborted,
       };
     },
-    async prepareLocalReportModel(lease, signal) {
-      const target = previous;
-      const selected = target?.selectionCurrent;
-      if (
-        !isOnDeviceAppDataProvider(target?.model.providerId) ||
-        !target ||
-        target.id !== lease.id ||
-        target.version !== lease.version ||
-        !selected?.() ||
-        signal.aborted
-      )
-        return;
-      const current = () => !signal.aborted && selected();
-      const storage = await openStorage();
-      if (
-        previous !== target ||
-        !current() ||
-        !(await storage.validateWarmLease(target.model, lease, signal)) ||
-        previous !== target ||
-        !current()
-      )
-        return;
-      // A benign re-resolution of the same selected provider does not
-      // replace this native selection epoch. The binder reproves the new request.
-      return { modelId: target.model.modelId, lease, current };
-    },
+    selectionUnchanged: () => templateSelection?.() !== false,
     prepareWarmSend: (lease, signal) =>
       warmNativeChatGPTSelection(previous, lease, signal, openStorage),
     continuousSession: signal => loadSession(signal, selectedAi),

@@ -97,6 +97,8 @@ export async function resolveDietClassificationPhoto() {
       throw new Error('Legacy Diet choice is read-only');
     };
     const resolved = await resolveSelectedAiProvider({
+      // A photo request sizes nothing from the model's window.
+      allowPendingContext: true,
       selectionStore: legacyLocal
         ? { load: async () => selected, save: noWrite, clear: noWrite }
         : dietClassificationModelStore,

@@ -12,9 +12,12 @@ extension NavigationGeometryUITestConditions {
         var homeFrame: CGRect?
         for (tab, markers) in roots {
             try NavigationUITestConditions.openTab(app, tab, markers: markers)
-            if tab == "settings", UITestConditions.element(app, "navigation-top-chrome").exists {
-                try verifySettingsTopShortcut(app, testCase: testCase)
-                continue
+            if tab == "settings" {
+                let item = try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings")
+                if settingsTopOwners.contains(item.toolbar.identifier) {
+                    try verifySettingsTopShortcut(app, item: item, testCase: testCase)
+                    continue
+                }
             }
             try verifyRootSelection(app, tab: tab, testCase: testCase)
             let measuredFrame = try captureBoundary(app, navigationID: "navigation-tab-\(tab)", name: "duo-root-\(tab)-boundary", testCase: testCase)
@@ -39,13 +42,27 @@ extension NavigationGeometryUITestConditions {
         }
     }
 
-    /// The Settings shortcut is now independent of the selected-tab marker in the rail.
-    private static func verifySettingsTopShortcut(_ app: XCUIApplication, testCase: XCTestCase) throws {
-        let item = try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings")
-        XCTAssertEqual(item.toolbar.identifier, "navigation-top-chrome")
+    /// Settings can share the top actions host or own its independent floating row.
+    private static var settingsTopOwners: [String] {
+        ["navigation-top-chrome", "navigation-floating-settings"]
+    }
+
+    private static func verifySettingsTopShortcut(_ app: XCUIApplication, item: NavigationUITestConditions.NavigationAction, testCase: XCTestCase) throws {
+        XCTAssertTrue(settingsTopOwners.contains(item.toolbar.identifier))
         XCTAssertTrue(item.control.isHittable && item.control.isSelected)
         XCTAssertEqual(app.buttons.matching(identifier: "navigation-tab-settings").count, 1)
         XCTAssertGreaterThan(item.control.frame.midX, app.frame.midX)
+        XCTAssertGreaterThanOrEqual(item.control.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(item.control.frame.height, 44)
+        XCTAssertTrue(FormScrollGeometry.containsNavigationControl(item.control.frame, in: item.toolbar.frame))
+        for tab in ["overview", "diet", "records"] {
+            XCTAssertFalse(try NavigationUITestConditions.navigationAction(app, "navigation-tab-\(tab)").control.isSelected)
+        }
+        let railIDs = ["navigation-toolbar", "navigation-root-tabs-glass-backdrop"]
+        let rails = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", railIDs)).allElementsBoundByIndex
+        for rail in rails where rail.exists && rail.isHittable {
+            XCTAssertFalse(FormScrollGeometry.containsNavigationControl(item.control.frame, in: rail.frame))
+        }
         try NavigationUITestConditions.panelSnapshot(app, frames: [
             "settings": item.control.frame, "topChrome": item.toolbar.frame,
         ], testCase: testCase)
@@ -161,17 +178,14 @@ extension NavigationUITestConditions {
         // No fabricated action: perform the original user gesture and let the route/focus guard decide.
         XCTAssertFalse(UITestConditions.element(app, "navigation-back").exists, app.debugDescription)
         let window = app.frame
-        let visible = edge.frame.intersection(window)
-        let x = window.minX + min(8, window.width * 0.01)
-        let endX = min(visible.maxX - 4, window.minX + window.width * 0.91)
-        guard !visible.isNull, !visible.isEmpty, visible.minX <= x, endX - x >= 72 else {
+        let viewport = UITestConditions.element(app, "navigation-visible-viewport")
+        guard let path = CompactBackSwipe.path(window: window, stack: viewport.exists ? viewport.frame : .null, route: edge.frame) else {
             throw NSError(domain: "NavigationUITests", code: 7,
                           userInfo: [NSLocalizedDescriptionKey: "Compact Back is outside the real window edge; \(app.debugDescription)"])
         }
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        let y = visible.midY - window.minY
-        let start = origin.withOffset(CGVector(dx: x - window.minX, dy: y))
-        let end = origin.withOffset(CGVector(dx: endX - window.minX, dy: y))
+        let start = origin.withOffset(CGVector(dx: path.start.x - window.minX, dy: path.start.y - window.minY))
+        let end = origin.withOffset(CGVector(dx: path.end.x - window.minX, dy: path.end.y - window.minY))
         start.press(
             forDuration: 0.1,
             thenDragTo: end,

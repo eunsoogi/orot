@@ -49,12 +49,17 @@ export type SelectedAiResolution =
   | { readonly status: 'selection-required' }
   | {
       readonly status: 'unavailable';
-      readonly reason?: 'transient-catalog';
+      /** 'apple-model-not-ready' refuses one request whose window size is still
+       * unread. It says nothing about the next request. */
+      readonly reason?: 'transient-catalog' | 'apple-model-not-ready';
       readonly platformMessage?: string;
       readonly providerErrorCode?: ProviderErrorCode;
     };
 
 export interface SelectedAiResolverOptions {
+  /** For callers that only show the choice, size nothing from its window, or wait
+   * for the size themselves. Others never receive a choice without a size. */
+  readonly allowPendingContext?: true;
   readonly selectionStore?: ProviderSelectionStore;
   readonly chatGPTServices?: ChatGPTSelectionServices;
   readonly loadAppleOption?: typeof loadAppleSelectionOption;

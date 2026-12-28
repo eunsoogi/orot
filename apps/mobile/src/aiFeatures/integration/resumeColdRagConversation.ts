@@ -1,10 +1,11 @@
 import { conversationCheckpointPauseReason } from '../../ragConversation/conversationCheckpointInterruption';
 import { createMultiAgentPauseController } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
-import type { JsonObject, JsonValue } from '@orot/model-runtime';
+import type { JsonValue } from '@orot/model-runtime';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { ConversationContinuationIdentity } from '../../storage/conversationWorkflowContinuationIdentity';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
+import { conversationSourcesChanged } from '../../storage/continuationSourcesChanged';
 import { openConversationRecovery } from '../../storage/openConversationRecovery';
 import { runCommittedActionConversationWorkflow } from '../../ragConversation/runCommittedActionConversationWorkflow';
 import { readConversationColdCallIds } from '../../storage/optionalConversationColdCapture';
@@ -14,10 +15,16 @@ import {
   readColdRagCompletion,
 } from './coldRagCompletion';
 import { createConversationRetentionBridge } from './conversationRetentionBridge';
+import { createEvidenceRefusal } from './evidenceRefusal';
 import { runColdConversationWorkflow } from '../../ragConversation/runColdConversationWorkflow';
 import { conversationWorkflowOutcome } from '../../ragConversation/conversationWorkflowOutcome';
 import { conversationRunInvocation } from './conversationRunOptions';
-import { finishConversationWorkflow } from './finishConversationWorkflow';
+import {
+  answerMemoryOutcome,
+  finishConversationWorkflow,
+} from './finishConversationWorkflow';
+import { assertRetainedOwner, coldRunCapture } from './coldRunSupport';
+import { restoredTurnObserver } from './restoredTurnObserver';
 import * as background from './conversationBackgroundProvider';
 import { resolveConversationSelection } from './conversationVoiceSelection';
 import {
@@ -31,6 +38,9 @@ import {
  * The session lifetime owns normal terminal failure and pending-save settlement, as for live sends.
  */
 export async function resumeColdRagConversation(input: {
+  /** Runs every check of a tap and stops before the claim: nothing is stored
+   * or sent, and the saved point stays as it is. */
+  checkOnly?: true;
   database: SqlDatabase;
   identity: ConversationContinuationIdentity;
   dependencies: RagConversationServiceDependencies;
@@ -41,17 +51,10 @@ export async function resumeColdRagConversation(input: {
     registry: import('./evidenceRegistry').LocalEvidenceReferenceRegistry,
   ): void;
 }) {
-  const { database, identity, observer, dependencies: deps } = input;
-  if (
-    observer.retentionRequestId !== identity.requestId ||
-    observer.retentionSession?.id !== identity.sessionId ||
-    observer.retentionSession.version !== identity.sessionVersion ||
-    !observer.onWorkflowPauseController ||
-    !observer.onRetentionCandidate ||
-    observer.photoInput ||
-    input.signal.aborted
-  )
-    throw new Error('Cold retained owner unavailable.');
+  const { database, identity, dependencies: deps } = input;
+  let { observer } = input;
+  let saves: { dispose(): void } | undefined;
+  assertRetainedOwner(input);
   const linked = background.scope(input.signal, observer);
   const signal = linked.controller.signal;
   try {
@@ -59,6 +62,12 @@ export async function resumeColdRagConversation(input: {
     const descriptor = opened?.descriptor;
     if (!descriptor || signal.aborted)
       throw new Error('Cold continuation unavailable.');
+    observer = await restoredTurnObserver({
+      descriptor,
+      observer,
+      data: await deps.loadLocalData(),
+      signal,
+    });
     const checkSelection = async (
       resolve: RagConversationServiceDependencies['selectedAi'],
     ) => {
@@ -88,6 +97,7 @@ export async function resumeColdRagConversation(input: {
           descriptor.manifest.operationRunId,
         ),
     });
+    saves = factory.saves;
     const completion = await readColdRagCompletion(
       descriptor.reconstruction,
       factory.registry,
@@ -112,14 +122,18 @@ export async function resumeColdRagConversation(input: {
         : {}),
       signal,
     });
-    const pause = createMultiAgentPauseController();
-    observer.onWorkflowPauseController(() => pause.requestPause());
+    const pause = createMultiAgentPauseController(observer.onDecisionKeptOpen);
+    observer.onWorkflowPauseController?.(() => pause.requestPause());
     let possibilityAttempt: PossibilityAttempt | undefined;
     let explicitPossibilityChoice = false;
+    const evidenceRefusal = createEvidenceRefusal(factory.registry, () =>
+      conversationSourcesChanged(database, identity.requestId),
+    );
     const runInput = {
+      checkOnly: input.checkOnly,
       database,
       descriptor,
-      options: factory.options,
+      options: evidenceRefusal.watch(factory.options),
       invocation: {
         ...conversationRunInvocation(
           observer,
@@ -154,24 +168,7 @@ export async function resumeColdRagConversation(input: {
           { ...identity, operationRunId: descriptor.manifest.operationRunId },
           factory.registry,
         ),
-      capture: async (
-        batches: readonly import('@orot/agent-runtime').EvidenceBatch[],
-      ) => {
-        if (
-          factory.bundle.generated.hasUnsupportedPagingState() &&
-          !factory.bundle.generated.artifactPagingSnapshot
-        )
-          throw new Error('Cold paging reconstruction unavailable.');
-        return {
-          ...(await factory.capture(batches)),
-          completion: {
-            ...completion,
-            localRetrievalFailed:
-              completion.localRetrievalFailed ||
-              factory.bundle.localRetrievalFailed(),
-          } as unknown as JsonObject,
-        };
-      },
+      capture: coldRunCapture(factory, completion),
     };
     const result = opened?.actionRecovery
       ? await runCommittedActionConversationWorkflow({
@@ -179,6 +176,7 @@ export async function resumeColdRagConversation(input: {
           actionRecovery: opened.actionRecovery,
         })
       : await runColdConversationWorkflow(runInput);
+    if (result.status === 'ready') return result;
     if (result.status === 'paused')
       return {
         status: 'paused' as const,
@@ -207,7 +205,7 @@ export async function resumeColdRagConversation(input: {
       possibilityAttempt,
     );
     const finished = await finishConversationWorkflow({
-      outcome,
+      outcome: answerMemoryOutcome(outcome, factory.saves.saved()),
       observer,
       retention,
       signal,
@@ -216,6 +214,7 @@ export async function resumeColdRagConversation(input: {
         completion.localRetrievalFailed ||
         factory.bundle.localRetrievalFailed(),
       historyIsCurrent: factory.historyIsCurrent,
+      evidenceRefusal,
       reportIsCurrent: completion.reportReferences.length
         ? factory.historyIsCurrent
         : undefined,
@@ -236,6 +235,7 @@ export async function resumeColdRagConversation(input: {
       registry: factory.registry,
     };
   } finally {
+    saves?.dispose();
     linked.dispose();
   }
 }

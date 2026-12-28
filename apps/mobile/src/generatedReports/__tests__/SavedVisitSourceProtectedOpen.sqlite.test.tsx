@@ -32,6 +32,8 @@ test.each(['resumes', 'retires', 'loses its original owner'] as const)(
       const app = captureDisplayTransitions();
       const native = installOverviewNativeSceneFixture({
         protectedDataAvailable: jest.fn(async () => true),
+        encounterProtectedDataGeneration: async () =>
+          '00000000-0000-4000-8000-000000000000',
       });
       const records = createRecordRepository(database);
       let owned = true;

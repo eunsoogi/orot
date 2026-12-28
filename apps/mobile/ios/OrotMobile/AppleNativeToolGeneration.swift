@@ -174,7 +174,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
 
     func permitsSnapshot() -> Bool {
         lock.lock(); defer { lock.unlock() }
-        return phase == .generating
+        return phase == .generating && admitted()
     }
 
     func hasInvokedTool() -> Bool {

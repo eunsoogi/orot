@@ -21,6 +21,8 @@ export async function typedRemember(
     automaticSave?: true;
     /** The proof an already mounted conversation gave this send. */
     owner?: RagConversationObserver['templateProposalOwner'];
+    /** The conversation was opened from this Daily Summary. */
+    dailySummary?: true;
   },
 ) {
   const f = await healthContextFixture();
@@ -61,6 +63,14 @@ export async function typedRemember(
       templateProposalOwner:
         'owner' in options ? options.owner : currentModelOwner(model),
       confirmHistorySave: confirm,
+      ...(options.dailySummary && {
+        reportBookmark: {
+          artifactId: 'synthetic-daily-summary',
+          kind: 'daily-report' as const,
+          lease: session,
+          current: () => true,
+        },
+      }),
     };
     const outcome = await sendRagMessage(
       question,

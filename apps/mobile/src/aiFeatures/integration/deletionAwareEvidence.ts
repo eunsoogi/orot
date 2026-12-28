@@ -7,9 +7,35 @@ import { parseHealthContextScope } from '../../healthEvidence/healthContext/scop
 import { decodeOverviewHeartRateReceipt } from './overviewHeartRateFact';
 
 import {
+  overviewBodyMassLocator,
+  validOverviewBodyMassReference,
+} from './overviewBodyMassEvidence';
+import {
+  overviewSleepEpisodeLocator,
+  validOverviewSleepEpisodeReference,
+} from './overviewSleepEpisodeEvidence';
+import {
   overviewStepChangeLocator,
   validOverviewComparisonReference,
 } from './overviewStepChangeEvidence';
+import {
+  overviewStepLocator,
+  validOverviewStepReference,
+} from './overviewStepEvidence';
+import {
+  overviewWorkoutDurationLocator,
+  validOverviewWorkoutDurationReference,
+} from './overviewWorkoutDurationEvidence';
+
+/** Overview figures computed from several records, each with the exact shape
+ * its own receipt must have. A kind that is missing here stays refused. */
+const overviewReceipts = [
+  [overviewStepChangeLocator, validOverviewComparisonReference],
+  [overviewStepLocator, validOverviewStepReference],
+  [overviewBodyMassLocator, validOverviewBodyMassReference],
+  [overviewSleepEpisodeLocator, validOverviewSleepEpisodeReference],
+  [overviewWorkoutDurationLocator, validOverviewWorkoutDurationReference],
+] as const;
 
 type EvidenceRevalidator = (
   references: readonly EvidenceReference[],
@@ -32,7 +58,9 @@ function deletionGuardIdentity(
   )
     return reference;
   const fields = locator as Record<string, unknown>;
-  if (fields.kind !== 'local_record') return reference;
+  // The next appointment cites one stored row, so it has a tombstone identity.
+  if (fields.kind !== 'local_record' && fields.kind !== 'live_next_appointment')
+    return reference;
   if (
     typeof fields.recordId !== 'string' ||
     fields.recordId !== reference.evidenceId
@@ -74,17 +102,21 @@ export function revalidateWithLocalDeletionGuard(
         : reference,
   );
   if (identities.some(reference => !reference)) return Promise.resolve(false);
-  const overviewComparisons = (identities as EvidenceReference[]).filter(
+  const overviewFigures = (identities as EvidenceReference[]).filter(
     reference =>
       reference.sourceKind === 'personal_record' &&
-      overviewStepChangeLocator(reference.locator),
+      overviewReceipts.some(([matches]) => matches(reference.locator)),
   );
-  // Comparison IDs describe the complete window. The registry rechecks current
-  // contributor IDs and revisions instead of looking for a synthetic SQL row.
+  // A figure's ID describes the records it was computed from. The registry
+  // rechecks their current IDs and revisions instead of looking for a
+  // synthetic SQL row.
   if (
-    overviewComparisons.some(
+    overviewFigures.some(
       reference =>
-        !resolveIdentity || !validOverviewComparisonReference(reference),
+        !resolveIdentity ||
+        !overviewReceipts.some(
+          ([matches, valid]) => matches(reference.locator) && valid(reference),
+        ),
     )
   )
     return Promise.resolve(false);
@@ -172,7 +204,7 @@ export function revalidateWithLocalDeletionGuard(
       !photos.includes(reference) &&
       !attachedFiles.includes(reference) &&
       !overviewHeartRates.includes(reference) &&
-      !overviewComparisons.includes(reference) &&
+      !overviewFigures.includes(reference) &&
       !(
         reference.sourceKind === 'personal_record' &&
         locator &&
@@ -188,7 +220,7 @@ export function revalidateWithLocalDeletionGuard(
       !photos.includes(reference) &&
       !attachedFiles.includes(reference) &&
       !overviewHeartRates.includes(reference) &&
-      !overviewComparisons.includes(reference),
+      !overviewFigures.includes(reference),
   );
   // Only registry-resolved, validated period locators use generation and aggregate-revision guards.
   // Unknown locators remain fail-closed; a synthetic ID is never passed off as a stored source row.

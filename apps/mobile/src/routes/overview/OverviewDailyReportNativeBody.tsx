@@ -8,7 +8,7 @@ import {
   DailyReportSourceLinks,
   dailyReportSourceAvailability,
 } from '../../aiFeatures/integration/DailyReportSourceLinks';
-import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
+import { dailyReportOverviewDisplay } from '../../aiFeatures/integration/dailyReportDisplayCopy';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -21,6 +21,7 @@ import {
 } from './OverviewDailyReportDetail';
 import { OverviewReportDetail } from './OverviewReportNavigation';
 import { readCompletedDailyUpdate } from './readCompletedDailyUpdate';
+import { useSavedDailyAnalysisPress } from './useDailyAnalysisPress';
 import type { OverviewDailyPublication } from './overviewDailyPublication';
 
 export function OverviewDailyReportNativeBody({
@@ -47,11 +48,11 @@ export function OverviewDailyReportNativeBody({
   >;
   readonly services: Pick<
     AiFeatureServices,
-    'dailyReportSources' | 'sendRagMessage'
+    'dailyReportSources' | 'overviewDailyEligibility' | 'sendRagMessage'
   >;
 }) {
-  // The shell already admitted this exact publication before the push.
-  // Route and phase changes renew action tickets, never the displayed body.
+  // The shell already admitted this publication. Route and phase changes renew
+  // action tickets, never the displayed body.
   const active = useRef<AbortController | undefined>(undefined);
   const [actionStamp, setActionStamp] = useState<AbortController>();
   const pending = useRef<AbortController | undefined>(undefined);
@@ -98,11 +99,9 @@ export function OverviewDailyReportNativeBody({
     };
   }, [lease, sessionId, sharedPublication]);
   const publication = lease.current();
-  const candidate = publication?.value;
+  const value = publication?.value;
   const saved =
-    candidate?.context.identity.key === todayIdentity()?.key
-      ? candidate
-      : undefined;
+    value?.context.identity.key === todayIdentity()?.key ? value : undefined;
   const currentAction = lease.captureActions();
   const canAct = () =>
     Boolean(saved && actionStamp && active.current === actionStamp) &&
@@ -117,6 +116,12 @@ export function OverviewDailyReportNativeBody({
     canAct() &&
     (await confirmProtection(actionStamp.signal, canAct).catch(() => false)) &&
     canAct();
+  const { press, refused } = useSavedDailyAnalysisPress(
+    saved && publication,
+    actionStamp,
+    services.overviewDailyEligibility,
+    () => lease.current()?.value === saved && sessionCurrent(),
+  );
   const regenerate = async () => {
     if (
       !publication ||
@@ -175,14 +180,13 @@ export function OverviewDailyReportNativeBody({
       })
       .then(finish, finish);
   };
-  const report = saved && dailyReportPresentation(saved);
+  const { report } = dailyReportOverviewDisplay(saved ?? undefined);
   const subtitle = useDailyReportDetailSubtitle(saved?.report.generatedAt);
   return (
     <OverviewReportDetail
       kind="daily-summary"
       subtitle={saved ? subtitle : undefined}
       interactive={currentAction()}
-      registeredRouteHeading={Boolean(saved && report)}
     >
       {saved && report ? (
         <>
@@ -192,7 +196,7 @@ export function OverviewDailyReportNativeBody({
             presented={currentAction}
           />
           <OverviewDailyReportContent
-            report={{ ...report, introduction: undefined }}
+            report={report}
             savedSources={saved.context.sourceSnapshot?.records}
             sourceTimeZone={saved.context.identity.timeZone}
             sources={
@@ -214,7 +218,8 @@ export function OverviewDailyReportNativeBody({
                 overview
               />
             }
-            onRegenerate={busy ? undefined : regenerate}
+            refused={refused}
+            onRegenerate={busy ? undefined : () => press(canAct, regenerate)}
           />
         </>
       ) : null}

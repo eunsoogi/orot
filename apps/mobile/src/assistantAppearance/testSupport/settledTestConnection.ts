@@ -13,20 +13,26 @@ export function settledTestConnection(database: SqlDatabase): DB {
       operation: Parameters<NativeSettledTransaction>[0],
       observe: Parameters<NativeSettledTransaction>[1],
     ) {
-      await database.transaction(tx =>
-        operation({
-          ...tx,
-          async execute(query, params) {
-            const result = await tx.execute(query, params);
-            if (
-              query.includes('RETURNING 1 AS advanced') &&
-              result.rowsAffected === 1
-            )
-              return { ...result, rows: [{ advanced: 1 }] };
-            return result;
-          },
-        }),
-      );
+      try {
+        await database.transaction(tx =>
+          operation({
+            ...tx,
+            async execute(query, params) {
+              const result = await tx.execute(query, params);
+              if (
+                query.includes('RETURNING 1 AS advanced') &&
+                result.rowsAffected === 1
+              )
+                return { ...result, rows: [{ advanced: 1 }] };
+              return result;
+            },
+          }),
+        );
+      } catch (error) {
+        // Without a receipt every later protected read would be refused.
+        observe('rolled_back');
+        throw error;
+      }
       observe('committed');
     },
   } as unknown as DB;

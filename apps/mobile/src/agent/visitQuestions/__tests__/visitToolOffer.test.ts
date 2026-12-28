@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../../../aiFeatures/integration/testSupport/streamFromComplete';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
@@ -63,15 +64,12 @@ test('AC1: never offers any visit-question- tool ID and matches shared builder o
   const clarify =
     '{"type":"result","value":{"status":"needs_clarification","message":"어떤 내용을 준비할까요?"},"citations":[]}';
   const appleBridge = new FakeNativeBridge();
-  appleBridge.getAvailability = jest.fn(async () => ({
-    status: 'available' as const,
-    ...onDeviceContextWindow,
-  }));
   const appleRequests: LanguageModelRequest[] = [];
   appleBridge.generate = jest.fn(async request => {
     appleRequests.push(request);
     return { text: clarify, toolCalls: [], finishReason: 'complete' as const };
   });
+  streamFromComplete(appleBridge);
   const apple = selectedOption(
     new AppleFoundationModelsProvider(appleBridge),
     'on-device',
@@ -80,7 +78,7 @@ test('AC1: never offers any visit-question- tool ID and matches shared builder o
     prepared,
     generatedTools,
     selection: apple.selection,
-    providerOptions: [{ ...apple.option, ...onDeviceContextWindow }],
+    providerOptions: [apple.option],
   });
   const appleNames = serializeAppleRequest(appleRequests[0]!).nativeTools.map(
     tool => tool.name,

@@ -3,7 +3,7 @@ import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { useFloatingSettingsInset } from '../../layout/floatingSettingsInset';
+import { useFloatingSettingsLayout } from '../../layout/floatingSettingsInset';
 import { NavigationGlassFallbackSurface } from '../../navigation/NavigationGlassFallbackSurface';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -93,7 +93,7 @@ const crossingLens = {
 
 function LaneEvidence() {
   const frame = useNavigationContentFrame();
-  const inset = useFloatingSettingsInset();
+  const { inset } = useFloatingSettingsLayout();
   return (
     <View
       testID="synthetic-profile-lane"

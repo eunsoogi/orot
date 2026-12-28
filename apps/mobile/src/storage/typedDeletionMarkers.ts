@@ -1,11 +1,17 @@
 import { replaceTriggerDefinition } from './triggerDefinition';
-import type { SqlExecutor } from '@orot/storage';
+import { markerMatchesKind, type SqlExecutor } from '@orot/storage';
 
-/** Unknown legacy markers remain global fences; typed markers apply only to their declared kind. */
-export function markerMatchesKind(table: string, id: string, kind: string) {
-  const rows = `marker_table = '${table}' AND source_id = ${id}`;
-  return `(NOT EXISTS (SELECT 1 FROM typed_deletion_markers WHERE ${rows}) OR EXISTS (SELECT 1 FROM typed_deletion_markers WHERE ${rows} AND (kind = '*' OR kind = ${kind})))`;
-}
+export {
+  everyRecordMarkedDeleted,
+  markerMatchesKind,
+  recordMarkedDeleted,
+} from '@orot/storage';
+
+/** Both tables of marks. */
+export const deletionMarks = [
+  'source_deletion_tombstones',
+  'agent_memory_removed_sources',
+] as const;
 
 /** Resolve aliases through records in the same artifact; unknown aliases remain conservative. */
 export function markerMatchesArtifactSource(

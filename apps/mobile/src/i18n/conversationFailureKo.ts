@@ -2,8 +2,6 @@
 export const conversationFailureKo = {
   'ragConversation.failureAuthentication':
     '선택한 AI 서비스의 계정 연결을 확인한 뒤 다시 시도해 주세요.',
-  'ragConversation.failureAnswerStalled':
-    '답변을 만드는 데 시간이 너무 오래 걸렸어요. 다시 시도해 주세요.',
   'ragConversation.failureRateLimited':
     'AI 서비스가 요청을 잠시 제한했어요. 잠시 후 다시 시도해 주세요.',
   'ragConversation.failureProviderCatalogRefresh':

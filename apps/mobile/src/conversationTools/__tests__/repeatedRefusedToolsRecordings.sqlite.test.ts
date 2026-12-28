@@ -161,7 +161,7 @@ test.each(endlessInputs)(
       ).resolves.toMatchObject(plan);
       expectOneFinalStep(model, calls, [transcriptRead]);
       const [first, last] = [model.requests[0]!, model.requests.at(-1)!].map(
-        serializeApplePage,
+        request => serializeApplePage(request),
       );
       expect(last).toMatchObject({
         mode: 'structured',

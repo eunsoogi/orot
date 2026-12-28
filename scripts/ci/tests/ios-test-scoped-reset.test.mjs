@@ -101,24 +101,24 @@ test('fresh creation, visit preparation, migration, document import, backup and 
   );
   // Stateful journeys, including symptom recovery and appointment input replacement, require a fresh local store.
   assert.deepEqual(full, [
-    'OrotUITests/SummaryAndLiteratureUITests/testSavedSummaryRestoresAfterRelaunchAndHistoryReadRecoversAcrossAppearances',
     'OrotUITests/SummaryAndLiteratureUITests/testLiteratureConsentSearchRecoveryAndCancelledReadAcrossAppearances',
     'OrotUITests/OverviewDuoUITests/testOverviewSummariesReflowAndVisitPreparationRemainsReachable',
     'OrotUITests/OverviewDuoUITests/testLargeTextOverviewActionsStayWithinContentWidth',
     'OrotUITests/OverviewDuoUITests/testOverviewContentClearsBottomNavigation',
+    'OrotUITests/OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
     'OrotUITests/WindowGeometryUITests/testIPhoneGeometryEventsMatchUIKitAndRetainQuestionDraftAcrossSourceNavigation',
     'OrotUITests/OrientationPresentationAnchorUITests/testLandscapeTransitionRetainsQuestionDraftAndSourceRoute',
+    // Compared launches share one seeded store that must start empty.
+    'OrotUITests/ForegroundResponsivenessUITests/testRoutesReachSavedContentWithAndWithoutSyntheticWrites',
     'OrotUITests/RecordingDeletionLatencyUITests/testSyntheticRecordingDeletionTimingDistribution',
     'OrotUITests/RecordingDeletionRecoveryUITests/testFailedDeletionRestoresAudioAndKeepsSourceDuringSlowListRead',
     'OrotUITests/RecordingDeletionRecoveryUITests/testDelayedAudioCleanupKeepsProgressUntilCleanupCompletes',
     'OrotUITests/RecordingDeletionRecoveryUITests/testFreshRecordingCanBeDeletedImmediatelyAfterStopAndSave',
     'OrotUITests/ConversationComposerDockUITests/testDockRemainsReachableAcrossConversationStates',
-    'OrotUITests/ConversationRetentionUITests/testStreamSurvivesNavigationBackgroundAndRestoresAfterRestart',
     'OrotUITests/ConversationContinuousEntryUITests/testContinuousEntryRestoresChoiceBoundaryAfterRestart',
     'OrotUITests/AssistantAppearanceUITests/testRequiredAppearanceNameKeyboardAndRelaunch',
     'OrotUITests/AssistantReplyEntryUITests/testSavedReplyWaitsForAppearanceAndOpensAfterSave',
     'OrotUITests/ReplyFocusGeometryUITests/testSavedReplyAndNewerGenerationRevealWithinRealViewport',
-    'OrotUITests/ConversationRetentionUITests/testCompletionCommitsOnceWhileAnotherConversationIsVisible',
     'OrotUITests/ConversationRetentionUITests/testCompletionCommitsWhileBackgroundLeaseIsActive',
     'OrotUITests/ConversationRetentionUITests/testNativeLeaseEndsAfterCommittedCompletion',
     'OrotUITests/ConversationRetentionUITests/testNativeLeaseEndsAfterProviderFailure',

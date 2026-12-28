@@ -74,7 +74,6 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     !command &&
     observer?.authorizeStandingAuthoredMemory &&
     isUsersOwnRequest(observer) &&
-    !observer.protectedLocalInput &&
     input.remoteMemory !== false &&
     (!entry ||
       plainAuthoredEntry ||
@@ -118,14 +117,12 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     [ids.statedMemory]:
       words &&
       !input.photo &&
-      !observer?.protectedLocalInput &&
       !command &&
       conversationHistoryAvailable(data, observer),
     [ids.ordinaryMemory]:
       words &&
       own &&
       !input.photo &&
-      !observer?.protectedLocalInput &&
       !command &&
       runId &&
       (!entry || plainAuthoredEntry || authoredPossibilityFollowup) &&

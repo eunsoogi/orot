@@ -1,3 +1,4 @@
+import type { OverviewWorkoutResumption } from './overviewWorkoutResumption';
 import type { StartupOverviewProtection } from './startupOverviewProtection';
 
 export type OverviewProtectedParentActivityInput = {
@@ -8,4 +9,5 @@ export type OverviewProtectedParentActivityInput = {
   activeRead: { current: AbortController | undefined };
   deferredRead: { current: number | undefined };
   retry: () => void;
+  resumption: Pick<OverviewWorkoutResumption, 'pause' | 'resume'>;
 };

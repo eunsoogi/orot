@@ -22,8 +22,6 @@ test('Duo remains opt-in with its exact native test inventory', () => {
   const homeBottom = 'OrotUITests/OverviewDuoUITests/testOverviewContentClearsBottomNavigation';
   const homeArtifacts =
     'OrotUITests/OverviewArtifactDuoUITests/testOverviewArtifactActionsFollowNativeSections';
-  const aiFeatureEntry =
-    'OrotUITests/FeatureEntryDuoUITests/testFeatureEntryActionsStayWithinContentLaneAfterOrientationChange';
   const settingsHome =
     'OrotUITests/RootNavigationUITests/testSettingsLayoutTracksMeasuredDuoSpaceAndLargeText';
   const settingsAccounts =
@@ -48,8 +46,6 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     'OrotUITests/HealthImportDuoUITests/testHealthRecordsLibraryOpensHealthDataSettings';
   const healthDataSettingsReflow =
     'OrotUITests/HealthImportDuoUITests/testHealthDataSettingsReflowKeepsSelectionAndPermissionDisclosure';
-  const diseaseHypothesesReflow =
-    'OrotUITests/DiseaseHypothesesDuoUITests/testDuoReflowPreservesSelectedEvidenceAndSummaryActions';
   const evidenceSourceReflow =
     'OrotUITests/EvidenceSourceDuoUITests/testEvidenceSourceDetailsReflowWithoutLosingReturnState';
   const evidenceSourceBoundary =
@@ -62,16 +58,6 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     'OrotUITests/HealthImportDuoUITests/testHealthRecordPeriodAndRowsSurviveDuoGeometryChanges';
   const medicationHistoryReflow =
     'OrotUITests/HealthImportDuoUITests/testMedicationHistoryAndPeriodSurviveDuoReflow';
-  const keyboardUndoReflow =
-    'OrotUITests/KeyboardSafeAreaUITests/testConversationOutputComposerAndSwipeUndoAcrossAppearances';
-  const conversationLongTitlesAndFullSwipe =
-    'OrotUITests/KeyboardSafeAreaUITests/testConversationLongTitlesAndFullSwipeAcrossTextSizes';
-  const savedOutputActions =
-    'OrotUITests/ConversationHistoryDuoUITests/testSavedOutputActionsOpenAndReturnFromHistory';
-  const historyRotationAccessibility =
-    'OrotUITests/ConversationHistoryDuoUITests/testLandscapeHistoryKeepsLargeTextAndVoiceOverOrder';
-  const conversationFailureRecovery =
-    'OrotUITests/ConversationComposerDockUITests/testFailureKeepsComposerReachable';
   const syncStatusReflow =
     'OrotUITests/SettingsSyncStatusDuoUITests/testSyncStatusAndRecoveryStayInsideDuoRegionsAcrossReflow';
   const recordingLiveReflow =
@@ -121,6 +107,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     homeSummary,
     homeLargeText,
     homeBottom,
+    'OrotUITests/OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
     homeArtifacts,
     settingsHome,
     'OrotUITests/RootNavigationUITests/testSettingsPortraitLayoutAndLargeText',
@@ -132,8 +119,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     providerSelectionReflow,
     settingsBackup,
     privacySettingsReflow,
-    aiFeatureEntry,
-    'OrotUITests/FeatureEntryDuoUITests/testPortraitConversationActionsOpenHistoryAndStartNewSession',
+    'OrotUITests/ExternalConsentUITests/testTallestConsentFitsOnePageOnAClosedDuo',
     'OrotUITests/WindowGeometryUITests/testDuoGeometryEventsMatchUIKitAndRetainQuestionDraftAcrossSourceNavigation',
     'OrotUITests/WindowGeometryUITests/testDuoPortraitGeometryRetainsQuestionDraftAcrossSourceNavigation',
     'OrotUITests/OrientationPresentationAnchorUITests/testLandscapeTransitionRetainsQuestionDraftAndSourceRoute',
@@ -159,18 +145,14 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     healthImportLibrary,
     'OrotUITests/HealthImportDuoUITests/testSyntheticHealthLibraryAndDetailKeepContentBoundariesAtBothTextSizes',
     healthDataSettingsReflow,
-    diseaseHypothesesReflow,
     evidenceSourceReflow,
     evidenceSourceBoundary,
     healthImportReflow,
     healthImportLargeText,
     healthRecordDetailReflow,
     medicationHistoryReflow,
-    keyboardUndoReflow,
-    conversationLongTitlesAndFullSwipe,
-    savedOutputActions,
-    historyRotationAccessibility,
-    conversationFailureRecovery,
+    'OrotUITests/ConversationHistoryDuoUITests/testSavedOutputActionsOpenAndReturnFromHistory',
+    'OrotUITests/ConversationComposerDockUITests/testFailureKeepsComposerReachable',
     'OrotUITests/ConversationComposerDockUITests/testDuoComposerAndActionsRemainReachable',
     syncStatusReflow,
     recordingLiveReflow,
@@ -184,13 +166,11 @@ test('Duo remains opt-in with its exact native test inventory', () => {
   assert.ok(iPhoneFixtures.includes(homeBottom));
   assert.ok(!iPhoneFixtures.includes(homeArtifacts));
   assert.ok(!coreTests.includes(homeArtifacts));
-  assert.ok(!iPhoneFixtures.includes(aiFeatureEntry));
   assert.ok(!iPhoneFixtures.includes(settingsHome));
   assert.ok(!iPhoneFixtures.includes(settingsBackup));
   assert.ok(!coreTests.includes(homeSummary));
   assert.ok(!coreTests.includes(homeLargeText));
   assert.ok(!coreTests.includes(homeBottom));
-  assert.ok(!coreTests.includes(aiFeatureEntry));
   assert.ok(!coreTests.includes(settingsHome));
   assert.ok(!coreTests.includes(settingsBackup));
   assert.ok(!iPhoneFixtures.includes(recordsHub));
@@ -206,7 +186,6 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     privacySettingsReflow,
     healthLibraryReflow,
     healthDataSettingsReflow,
-    diseaseHypothesesReflow,
     evidenceSourceReflow,
     evidenceSourceBoundary,
     healthImportLibrary,
@@ -218,7 +197,6 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     assert.ok(!coreTests.includes(duoOnlyCase));
   }
   assert.ok(iPhoneFixtures.includes(standardKeyboardSave));
-  assert.ok(iPhoneFixtures.includes(keyboardUndoReflow));
   assert.ok(providerSelectionTests.includes(providerAuthReflow));
   assert.ok(speechTests.includes(savedDraftTranscription));
   assert.ok(!speechTests.includes(activeTranscriptionReflow));

@@ -37,7 +37,7 @@ jest.mock('../../../voiceSettings/voiceSettingsStore', () => ({
   },
 }));
 
-const apple = createAppleSelectionOption('available');
+const apple = createAppleSelectionOption('available', 4096);
 
 type Capture = (x: number, y: number, width: number, height: number) => void;
 

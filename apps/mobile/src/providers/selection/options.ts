@@ -19,34 +19,35 @@ export const visitRecommendationRequirements = {
 export const APPLE_FOUNDATION_MODEL_SELECTION_ID =
   'apple-foundation-models-system-default';
 
-// Legacy on-device Foundation Models had a 4k input-plus-output window.
-const LEGACY_APPLE_CONTEXT_WINDOW = 4096;
-
+/** An available model must report its own window size (iOS 26.4 or later).
+ * Without one the model is not offered, because no size is assumed for it.
+ * Native admission without a usable size means that the system has not read the
+ * size yet: the model stays available, and requests wait for the size. */
 export function createAppleSelectionOption(
   status: AppleAvailabilityStatus,
   nativeContextWindow?: number,
   nativeContextAdmission?: boolean,
 ): ProviderSelectionOption {
-  const unavailableMessage = appleUnavailableMessage(status);
-  const { contextWindowTokens: contextWindow } =
-    declaredContextWindow(nativeContextWindow);
+  const { contextWindowTokens } = declaredContextWindow(nativeContextWindow);
+  const admitted = nativeContextAdmission === true;
+  const unavailableMessage =
+    status === 'available' && contextWindowTokens === undefined && !admitted
+      ? providerSelectionText.appleRequiresNewerSystem
+      : appleUnavailableMessage(status);
   // Apple exposes the system-selected model as one choice, not a versioned catalog.
   return {
     provider: appleFoundationModelsProvider,
     modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
     displayName: 'Apple Intelligence',
     privacyBoundary: 'on-device',
-    ...(status === 'available'
-      ? {
-          ...(nativeContextAdmission === true && contextWindow !== undefined
-            ? { nativeContextAdmission: true as const }
-            : {}),
-          ...(nativeContextAdmission === true && nativeContextWindow === 0
-            ? { nativeContextProbePending: true as const }
-            : {}),
-          contextWindowTokens: contextWindow ?? LEGACY_APPLE_CONTEXT_WINDOW,
-        }
-      : {}),
+    ...(unavailableMessage !== null
+      ? {}
+      : contextWindowTokens === undefined
+        ? { nativeContextProbePending: true as const }
+        : {
+            ...(admitted ? { nativeContextAdmission: true as const } : {}),
+            contextWindowTokens,
+          }),
     availability:
       unavailableMessage === null
         ? { status: 'available' }
@@ -74,6 +75,22 @@ export async function loadAppleSelectionOption(): Promise<ProviderSelectionOptio
       },
     };
   }
+}
+
+/** Gives a size that is still being read up to one second before a request is
+ * sized. The last answer is returned even when the size is still missing. */
+export async function loadSizedAppleOption(
+  load: () => Promise<ProviderSelectionOption>,
+): Promise<ProviderSelectionOption> {
+  let option = await load();
+  for (const delayMs of [120, 880]) {
+    if (!option.nativeContextProbePending) break;
+    await new Promise<void>(done => {
+      setTimeout(done, delayMs);
+    });
+    option = await load();
+  }
+  return option;
 }
 
 export function createChatGPTSelectionOptions(

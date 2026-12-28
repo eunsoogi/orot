@@ -1,7 +1,6 @@
-import {
-  RecentRecordingMetadataRefresh,
-  type RecentRecordingMetadata,
-} from './RecentRecordingMetadataRefresh';
+import { RecentRecordingMetadataRefresh } from './RecentRecordingMetadataRefresh';
+import { useRecentRecordingPresentation } from './useRecentRecordingPresentation';
+import { isDeletionStopped } from '../storage/stoppedSourceDeletions';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
@@ -66,16 +65,15 @@ export function RecordingReviewRoute({
     selection?.recentRouteKey === routeKey &&
     selectedSource,
   );
-  const [presentation, setPresentation] = useState<{
-    owner: typeof selection;
-    value: RecentRecordingMetadata;
-    durationMs: number | null;
-  }>();
+  const { presentation, publish } = useRecentRecordingPresentation(selection);
   const metadata =
     recent && presentation?.owner === selection
       ? presentation.value
       : undefined;
   const source = metadata?.status === 'missing' ? undefined : selectedSource;
+  // The deletion of this recording did not finish: offer only a new one.
+  const stopped = source ? isDeletionStopped(source) : false;
+  const playableId = stopped ? undefined : source?.id;
   const busy = interaction.busy || exportBusy || review.busy || deleteBusy;
   const dirty = interaction.dirty || review.dirty;
   useNavigationLeaveStateRegistration({
@@ -88,14 +86,24 @@ export function RecordingReviewRoute({
   });
   const routePlayback = useRouteRecordingPlayback(
     recordingService,
-    source?.id,
+    playableId,
     focused,
   );
   const playback = useRecordingDetailPlayback(
     routePlayback,
-    source?.id,
+    playableId,
     focused,
   );
+  const deletion = source ? (
+    <SavedRecordingDeleteAction
+      source={source}
+      active={focused}
+      actionsDisabled={busy || dirty}
+      routeOwner={routeOwner}
+      onBusyChange={setDeleteBusy}
+      onDeleted={onBack}
+    />
+  ) : null;
   return (
     <NavigationRouteScrollView pullToRefresh={recent}>
       {recent && selectedSource && routeOwner ? (
@@ -105,27 +113,7 @@ export function RecordingReviewRoute({
           active={focused}
           enabled={!busy && !dirty}
           owner={routeOwner}
-          publish={value =>
-            setPresentation(previous => {
-              // A failed retry is not permission to restore panels hidden by a deletion.
-              if (
-                previous?.owner === selection &&
-                value.status === 'unavailable' &&
-                previous?.value.status === 'missing'
-              )
-                return previous;
-              return {
-                owner: selection,
-                value,
-                durationMs:
-                  value.status === 'ready'
-                    ? value.durationMs
-                    : previous?.owner === selection
-                      ? previous.durationMs
-                      : (selection?.summary.durationMs ?? null),
-              };
-            })
-          }
+          publish={publish}
         />
       ) : null}
       <View style={styles.page}>
@@ -140,7 +128,9 @@ export function RecordingReviewRoute({
         {metadata?.status === 'unavailable' ? (
           <AppText>{t('recording.detail.refreshUnavailable')}</AppText>
         ) : null}
-        {source && selection ? (
+        {stopped ? (
+          deletion
+        ) : source && selection ? (
           /* Stable route-owned panel slots keep transcript drafts and review requests mounted through window reflow. */
           <AdaptiveColumns
             primary={
@@ -210,14 +200,7 @@ export function RecordingReviewRoute({
                   onBusyChange={setExportBusy}
                   actionsDisabled={busy || dirty}
                 />
-                <SavedRecordingDeleteAction
-                  source={source}
-                  active={focused}
-                  actionsDisabled={busy || dirty}
-                  routeOwner={routeOwner}
-                  onBusyChange={setDeleteBusy}
-                  onDeleted={onBack}
-                />
+                {deletion}
               </View>
             }
             testID="recording-review-layout"

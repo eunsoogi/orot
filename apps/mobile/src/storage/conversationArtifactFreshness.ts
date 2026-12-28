@@ -1,3 +1,4 @@
+import { answerRewritten, markCloses } from './rewrittenAnswer';
 import { reportSourceEdited } from './savedReportSourceEdits';
 import {
   createConversationAncestryTraversal,
@@ -53,7 +54,12 @@ export async function assertConversationArtifactCurrent(
   // A previously committed turn can be reopened using its original record lineage.
   if (requireGeneration && artifact.dailyReport) {
     const target = artifact.dailyReport;
-    const active = await validateDailyReportArtifact(tx, target.runId, history);
+    const active = await validateDailyReportArtifact(
+      tx,
+      target.runId,
+      history,
+      true,
+    );
     if (
       active?.context.identity.key !== target.identity.key ||
       active.revision !== target.revision
@@ -76,6 +82,14 @@ export async function assertConversationArtifactCurrent(
     ).rows.length
   )
     throw new RetainedSourceInvalidError('The saved report is out of date.');
+  // Records lists a marked comparison only so that the person can delete it.
+  // Other kinds of answers keep their own rules.
+  if (
+    markCloses(artifact) &&
+    (await tx.execute(`SELECT 1 WHERE ${answerRewritten('?')}`, [artifact.id]))
+      .rows.length
+  )
+    throw new RetainedSourceInvalidError('The saved answer was rewritten.');
   const ancestry = createConversationAncestryTraversal(
     tx,
     requireGeneration || collectValidated || canBatchOrdinary
@@ -144,7 +158,7 @@ export async function assertConversationArtifactCurrent(
             `SELECT a.result_json, a.id, a.session_id, a.created_at FROM conversation_artifacts a
           JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
           JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
-          WHERE a.id = ? AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id = a.id) AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)
+          WHERE a.id = ? AND NOT ${answerRewritten('a.id')} AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)
           AND NOT ${reportSourceEdited('generated_conversation', 'a.id', true)}`,
             [source.id],
           );

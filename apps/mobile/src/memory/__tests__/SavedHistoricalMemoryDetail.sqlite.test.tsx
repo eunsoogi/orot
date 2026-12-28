@@ -16,14 +16,25 @@ import {
   invalidateHistoricalMemoryFixture,
 } from '../testSupport/historicalMemoryFixture';
 beforeEach(resetHistoricalProtectionMock);
+/** The memory is still the person's own readable row. Only its proof is gone. */
+const storedBoundaries = new Set<string>([
+  'explicit record tombstone',
+  'explicit source tombstone',
+  'forged text',
+  'mismatched appointment',
+  'non-owner review',
+  'orphan source identity',
+  'replacement missing attestation',
+  'replacement different parent revision',
+]);
 async function verifyHistoricalReview(laterReview: boolean) {
   const file = await historicalMemoryFixture(laterReview);
   const text = file.retained.text;
   try {
     expect(await listSavedMemories(file.storage)).toEqual([]);
-    expect(await loadSavedLocalMemories()).not.toEqual(
-      expect.arrayContaining([expect.objectContaining({ text })]),
-    );
+    expect(await loadSavedLocalMemories()).toMatchObject([
+      { text, historicalSnapshot: true },
+    ]);
     const view = await render(<SavedMemoryDetail memoryId={file.id} />);
     try {
       expect(
@@ -73,7 +84,7 @@ test.each([false, true])(
 );
 
 test.each(historicalMemoryBoundaryCases)(
-  'never discloses historical prose for %s',
+  'a review that this device cannot prove shows only text that is still stored: %s',
   async boundary => {
     const file = await historicalMemoryFixture(
       boundary.startsWith('replacement '),
@@ -95,6 +106,18 @@ test.each(historicalMemoryBoundaryCases)(
               '기억을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
             ),
           ).toBeTruthy();
+        } else if (storedBoundaries.has(boundary)) {
+          expect(
+            (await screen.findByTestId('saved-memory-verbatim')).props.children,
+          ).toBe(
+            boundary === 'forged text'
+              ? 'Unowned fabricated prose'
+              : file.retained.text,
+          );
+          expect(
+            screen.getByTestId('saved-memory-historical-context'),
+          ).toBeTruthy();
+          expect(screen.getByTestId('saved-memory-review-again')).toBeTruthy();
         } else {
           expect(
             await screen.findByText(
@@ -102,7 +125,9 @@ test.each(historicalMemoryBoundaryCases)(
             ),
           ).toBeTruthy();
         }
-        expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
+        if (!storedBoundaries.has(boundary))
+          expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
+        expect(await listSavedMemories(file.storage)).toEqual([]);
         expect(resumeStatementMemoryAfterRead).not.toHaveBeenCalled();
         expect(createAgentMemory).not.toHaveBeenCalled();
       } finally {

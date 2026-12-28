@@ -27,7 +27,7 @@ export function useModelSettingsReview(
   store: ProviderSelectionStore,
   settingsPhotoReview = false,
 ) {
-  const { reuseApproval, prepareJointCalendarReview } =
+  const { reuseApproval, prepareJointCalendarReview, reviewMealPhotos } =
     useModelSettingsServices();
   const { reviewDisclosure, disclosureSheet, cancelDisclosure } =
     useSettingsDisclosure();
@@ -52,9 +52,11 @@ export function useModelSettingsReview(
     // Only the canonical Conversation save includes selected-file transfer in the unified sheet.
     offered: Pick<ReviewedModelInputs, 'mealGeneration'> & {
       readonly reviewSelectedFile?: boolean;
-      readonly saveLocal?: (current: () => boolean) => Promise<void>;
+      readonly saveLocal?: (
+        current: () => boolean,
+      ) => Promise<true | 'unchanged'>;
     } = {},
-  ) => {
+  ): Promise<boolean | 'unchanged'> => {
     if (
       pending.current ||
       latest.current.owner !== owner ||
@@ -117,6 +119,10 @@ export function useModelSettingsReview(
           ? offered.mealGeneration
           : undefined;
       const mealRecords = mealGeneration !== undefined;
+      const mealPhotos = settings
+        ? ((await reviewMealPhotos?.(option, store)) ?? null)
+        : null;
+      if (!current()) return false;
       const disclosure =
         enabled &&
         disclosureFor(
@@ -126,6 +132,7 @@ export function useModelSettingsReview(
           calendar ?? undefined,
           photoDisclosed,
           reviewed,
+          mealPhotos,
         );
       if (
         disclosure &&
@@ -142,9 +149,12 @@ export function useModelSettingsReview(
           },
           store,
         )) &&
-        (!calendar || (await calendar.alreadyApproved()))
+        (!calendar || (await calendar.alreadyApproved())) &&
+        !(await mealPhotos?.needed())
       )
-        return current() && (!calendar || calendar.isCurrent());
+        return current() && (!calendar || calendar.isCurrent())
+          ? 'unchanged'
+          : false;
       const saveLocal =
         slot === 'conversation' &&
         !calendar &&
@@ -168,8 +178,8 @@ export function useModelSettingsReview(
         return false;
       if (decision === 'keep-local') {
         if (!saveLocal) return false;
-        await saveLocal(current);
-        return current();
+        const saved = await saveLocal(current);
+        return current() ? saved : false;
       }
       const written = disclosure
         ? {
@@ -180,6 +190,9 @@ export function useModelSettingsReview(
         : {};
       if (calendar) await calendar.commit(written);
       else await commit(current, written);
+      // The same tap, after the choice it belongs to was saved.
+      if (mealPhotos && !(await mealPhotos.grant(current)))
+        throw new Error('Meal photo consent was not saved');
       // The joint writer already settled; a later Calendar-only change must not strand the Conversation picker.
       return current();
     } finally {

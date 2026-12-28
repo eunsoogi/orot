@@ -4,14 +4,5 @@ import { t } from '../../i18n';
 export function getAiFeatureIntegrationCopy() {
   return {
     articleOpenError: t('aiFeatures.externalEvidence.articleOpenError'),
-    visitQuestionsSaveInProgressTitle: t(
-      'aiFeatures.visitQuestions.saveInProgressTitle',
-    ),
-    visitQuestionsSaveInProgressMessage: t(
-      'aiFeatures.visitQuestions.saveInProgressMessage',
-    ),
-    visitQuestionsSaveInProgressConfirm: t(
-      'aiFeatures.visitQuestions.saveInProgressConfirm',
-    ),
   };
 }

@@ -63,7 +63,7 @@ export function installProtection(admitExecution = false) {
 }
 
 export function stockSender(
-  f: Fixture,
+  f: Pick<Fixture, 'item' | 'registry'>,
   legacy = false,
   inherited: readonly EvidenceReference[] = [],
 ) {

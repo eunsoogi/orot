@@ -83,8 +83,11 @@ export function possibilityCorrectionFixtureResponse(
 ) {
   const value: JsonObject = {
     type: 'result',
-    value: { answerKind: 'grounded', answer: body },
-    citations: [...citations],
+    value: {
+      answerKind: 'grounded',
+      answer: body,
+      supportingEvidenceIds: [...citations],
+    },
   };
   return providerSuccess<LanguageModelResponse>({
     text: JSON.stringify(value),

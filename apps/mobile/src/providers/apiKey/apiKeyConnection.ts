@@ -4,6 +4,11 @@ import type {
 } from './apiKeyProviderTypes';
 import { isAcceptableApiKey } from './apiKeyCredentialStore';
 import type { ApiKeyCredentialStore } from './apiKeyCredentialStore';
+import { connectAnthropicOrganization } from './anthropicOrganizationConnection';
+import {
+  scopedApiKeyDescriptor,
+  validAnthropicWorkspaceScope,
+} from './anthropicWorkspaceScope';
 import { loadApiKeyModelCatalog } from './apiKeyModelCatalog';
 
 export type ApiKeyConnectionResult =
@@ -18,6 +23,7 @@ export type ApiKeyConnectionResult =
 interface ConnectionDependencies {
   readonly transport?: ApiHttpTransport;
   readonly signal?: AbortSignal;
+  readonly isCurrent?: () => boolean;
 }
 
 /** Verifies a new key against the vendor's model catalog before storing it. A rejected
@@ -31,16 +37,31 @@ export async function connectApiKey(
   const apiKey = key.trim();
   if (!isAcceptableApiKey(apiKey))
     return { status: 'failed', kind: 'invalid-key' };
-  const catalog = await loadApiKeyModelCatalog(
-    store.descriptor,
-    apiKey,
-    dependencies,
-  );
+  const witness = store.credentialMutation.capture();
+  const isCurrent = () =>
+    !dependencies.signal?.aborted &&
+    dependencies.isCurrent?.() !== false &&
+    witness?.() === true;
+  if (!isCurrent()) return { status: 'failed', kind: 'cancelled' };
+  const initial = await loadApiKeyModelCatalog(store.descriptor, apiKey, {
+    ...dependencies,
+    isCurrent,
+  });
+  const catalog =
+    !initial.ok && initial.kind === 'workspace-required' && isCurrent()
+      ? await connectAnthropicOrganization(store.descriptor, apiKey, {
+          ...dependencies,
+          isCurrent,
+        })
+      : initial;
   if (!catalog.ok) return { status: 'failed', kind: catalog.kind };
-  if (dependencies.signal?.aborted)
-    return { status: 'failed', kind: 'cancelled' };
+  if (!isCurrent()) return { status: 'failed', kind: 'cancelled' };
   try {
-    await store.saveKey(apiKey);
+    if ('scope' in catalog) {
+      if (!validAnthropicWorkspaceScope(catalog.scope))
+        return { status: 'failed', kind: 'malformed' };
+      await store.saveKey(apiKey, catalog.scope);
+    } else await store.saveKey(apiKey);
   } catch {
     return { status: 'failed', kind: 'storage' };
   }
@@ -53,16 +74,21 @@ export async function checkApiKeyConnection(
   dependencies: ConnectionDependencies = {},
 ): Promise<ApiKeyConnectionResult> {
   let apiKey: string | null;
+  const credential = await store.consentCredential();
+  if (!credential) return { status: 'disconnected' };
   try {
-    apiKey = await store.requestKey();
+    apiKey = await store.requestKey(credential.epoch);
   } catch {
     return { status: 'failed', kind: 'storage' };
   }
   if (!apiKey) return { status: 'disconnected' };
   const catalog = await loadApiKeyModelCatalog(
-    store.descriptor,
+    scopedApiKeyDescriptor(
+      store.descriptor,
+      credential.anthropicWorkspace?.workspaceId,
+    ),
     apiKey,
-    dependencies,
+    { ...dependencies, isCurrent: credential.isCurrent },
   );
   return catalog.ok
     ? { status: 'connected', modelCount: catalog.models.length }

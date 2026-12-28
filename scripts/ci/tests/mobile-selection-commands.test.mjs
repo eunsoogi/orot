@@ -15,13 +15,14 @@ import {
   testPath,
   TESTS,
 } from './mobile-selection-fixtures.mjs';
+import { MOBILE_SHARD_COUNT } from '../mobile-selection-plan.mjs';
 import { hosted, mainRun, prediction, qualify } from './mobile-selection-hosted-fixture.mjs';
 
 const [ALPHA, BETA, GAMMA] = ['alpha', 'beta', 'gamma'].map(testPath);
 const RUNTIME = { node: '22.23.2', arch: 'x64', image: 'ubuntu24-1', timezone: 'UTC' };
 
-/** Write three shard results the way the lanes publish them, then run one command on them. */
-async function withLanes({ failed = [], shards = 3, runtimes = [RUNTIME] }, run) {
+/** Write the shard results the way the lanes publish them, then run one command on them. */
+async function withLanes({ failed = [], shards = MOBILE_SHARD_COUNT, runtimes = [RUNTIME] }, run) {
   const directory = mkdtempSync(join(tmpdir(), 'mobile-selection-commands-'));
   const write = (name, value) => {
     const path = join(directory, name);
@@ -31,7 +32,7 @@ async function withLanes({ failed = [], shards = 3, runtimes = [RUNTIME] }, run)
   };
   try {
     for (let shard = 0; shard < shards; shard += 1) {
-      const own = TESTS.filter((_, index) => index % 3 === shard);
+      const own = TESTS.filter((_, index) => index % MOBILE_SHARD_COUNT === shard);
       write(`lanes/${shard}/jest-sanitized.json`, {
         complete: true,
         passedTests: own.filter((name) => !failed.includes(name)),
@@ -66,7 +67,8 @@ test('the main audit records only failures that the prediction left out', async 
   assert.deepEqual(state.failed, [ALPHA, BETA]);
   assert.deepEqual(state.misses, [{ sha: sha(2), test: BETA, kind: 'skip', runId: 900 }]);
   // A lost shard leaves the comparison incomplete instead of clean.
-  assert.equal((await auditMain(github, 2, { shards: 2 })).complete, false);
+  for (let shards = 1; shards < MOBILE_SHARD_COUNT; shards += 1)
+    assert.equal((await auditMain(github, 2, { shards })).complete, false, `${shards} shards`);
 });
 
 test('the main audit reads what the merged pull request really ran', async () => {

@@ -6,7 +6,6 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
 import RecordingScreen from '../RecordingScreen';
 import type { TranscriptEvidenceService } from '../../transcription/transcriptEvidenceService';
 import {
@@ -205,11 +204,8 @@ test('completed route centers saved status and restart without changing capture 
   await fireEvent.press(screen.getByTestId('recording-microphone-control'));
 
   const stage = await screen.findByTestId('recording-result-stage');
-  expect(StyleSheet.flatten(stage.props.contentContainerStyle)).toMatchObject({
-    flexGrow: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  });
+  // The title scrolls with the result, under the top buttons.
+  expect(within(stage).getByTestId('recording-title')).toBeVisible();
   expect(stage.props.keyboardShouldPersistTaps).toBe('handled');
   expect(stage.props.keyboardDismissMode).toBe('on-drag');
   expect(screen.queryByTestId('recording-content-columns')).toBeNull();

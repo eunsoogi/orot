@@ -51,7 +51,8 @@ export type {
   LocalHealthEvidenceRecord,
 } from './localEvidenceQueries';
 
-/** Reads paged snapshots and exact source-linked rows from the app's existing SQLCipher store. */
+/** Reads paged snapshots and exact source-linked rows from the app's existing SQLCipher store.
+ * A record that is marked as deleted reads as gone, also while its row is still there. */
 export function createLocalHealthEvidenceRepository(
   database: SqlDatabase,
 ): LocalHealthEvidenceRepository {

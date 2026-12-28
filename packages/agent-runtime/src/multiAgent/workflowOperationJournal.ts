@@ -44,9 +44,11 @@ export interface WorkflowSteeringStore {
       readonly status: 'queued' | 'prepared' | 'applied' | 'not_applied' | 'delivery_pending';
     }[]
   >;
+  /** `evidence` is what the request was built from, checked again before it is saved. */
   bind(
     operationId: string,
     request: LanguageModelRequest,
+    evidence?: readonly EvidenceReference[],
   ): Promise<LanguageModelRequest | undefined>;
   acknowledge(operationId: string): Promise<boolean>;
 }

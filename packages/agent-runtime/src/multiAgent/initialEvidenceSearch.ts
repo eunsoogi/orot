@@ -37,9 +37,17 @@ export function availableEvidenceTools<T>(
   options: MultiAgentWorkflowOptions<T>,
   state: WorkflowState,
 ): readonly EvidenceSearchTool[] {
-  return state.initialSearchStatus && !['pending', 'success'].includes(state.initialSearchStatus)
-    ? options.tools.filter((tool) => tool.execution !== 'external_read_only')
-    : options.tools;
+  const tools =
+    state.initialSearchStatus && !['pending', 'success'].includes(state.initialSearchStatus)
+      ? options.tools.filter((tool) => tool.execution !== 'external_read_only')
+      : options.tools;
+  return tools.filter((tool) => {
+    try {
+      return tool.isAvailable?.() !== false;
+    } catch {
+      return false;
+    }
+  });
 }
 
 /** Failed retrieval is distinct from a completed search with no matching records. */

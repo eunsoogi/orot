@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createManualHistoryRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';

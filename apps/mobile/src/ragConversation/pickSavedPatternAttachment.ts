@@ -15,6 +15,8 @@ export async function pickSavedPatternAttachment(input: {
   available: () => Promise<boolean>;
 }) {
   const { database, id, preview, current, available } = input;
+  // Null: the original is gone. Undefined: a lock, a failed read or a write that
+  // overtook it leaves that open for a later check.
   const fresh = async () => {
     if (!current() || !(await available()) || !current()) return;
     const read = captureIndependentReadRevision(database);
@@ -28,7 +30,9 @@ export async function pickSavedPatternAttachment(input: {
     const result = value as Awaited<
       ReturnType<typeof readSavedPatternAttachment>
     >;
-    if (result?.saved.createdAt === preview.savedAt) return { result, live };
+    return result?.saved.createdAt === preview.savedAt
+      ? { result, live }
+      : null;
   };
   const selected = await fresh();
   if (!selected?.live() || !selectedPatternText(selected.result.pattern))
@@ -43,15 +47,15 @@ export async function pickSavedPatternAttachment(input: {
   const recheck = async () => {
     if (retired) return;
     const next = await fresh().catch(() => undefined);
-    if (!next?.live() || next.result.revision !== parent.revision) {
-      retired = true;
-      return;
-    }
-    return next;
+    if (next === undefined || next?.live() === false) return;
+    if (next?.result.revision === parent.revision) return next;
+    retired = true;
   };
   return {
     preview,
     identity: () => ({ ...parent }),
+    /** True once a check found the original changed or gone. */
+    retired: () => retired,
     async recheck() {
       return Boolean(await recheck());
     },

@@ -8,6 +8,13 @@ export const dietMacroKeys = [
   'sugarsG',
 ] as const;
 
+/** Drawn and spoken order of a nutrition total: calories, then the others. */
+export const dietNutrientKeys = [
+  'energyKcal',
+  ...dietMacroKeys,
+  'sodiumMg',
+] as const;
+
 const nutrients = {
   energyKcal: 'kcal',
   carbohydrateG: 'g',

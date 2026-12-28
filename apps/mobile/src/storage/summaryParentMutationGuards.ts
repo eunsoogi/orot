@@ -4,11 +4,8 @@ import {
   retireTriggerDefinitions,
 } from './triggerDefinition';
 import { setupSavedBookmarkIncarnations } from './savedBookmarkIncarnations';
-import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
-import {
-  jsonValueChangedPredicate,
-  memoryContentChangedPredicate,
-} from './memoryContentChange';
+import type { SqlExecutor } from '@orot/storage';
+import { citedRecordEdits, summariesCiting } from './citedSourceChanges';
 import { setupVisitQuestionGeneratedSourceGuards } from './visitQuestionGeneratedSources';
 import { markEditedSummaries } from './conversationSourceWithdrawals';
 import {
@@ -65,42 +62,14 @@ export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
     WHEN OLD.id IS NOT NEW.id OR OLD.created_at IS NOT NEW.created_at OR OLD.model_name IS NOT NEW.model_name OR OLD.result_json IS NOT NEW.result_json BEGIN
     ${removeSummaries(descendants)} END`,
   );
-  for (const [kind, { table }] of Object.entries(STORAGE_TABLES)) {
-    await markOnSourceEdit(
+  // Mark the summaries that cite an edited record, with the receipt that keeps
+  // them readable.
+  for (const { name, event, when, cited } of citedRecordEdits)
+    await replaceTriggerDefinition(
       tx,
-      `summary_parent_source_changed_${kind}`,
-      `UPDATE ON ${table}
-      WHEN OLD.id IS NOT NEW.id OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')}`,
-      `record_kind = '${kind}' AND record_id = OLD.id`,
+      `CREATE TRIGGER ${name} AFTER ${event}${when ? `\n      WHEN ${when}` : ''} BEGIN
+    ${markEditedSummaries(summariesCiting(cited))} END`,
     );
-  }
-  // The deletion of a symptom first commits this fence, then removes the row.
-  await markOnSourceEdit(
-    tx,
-    'summary_parent_symptom_fenced',
-    'INSERT ON legacy_symptom_deleted',
-    `summary_id IN (${completeSummaries("SELECT summary_id FROM symptom_summary_sources WHERE record_kind = 'symptom_entry' AND record_id = NEW.id")})`,
-  );
-  await markOnSourceEdit(
-    tx,
-    'summary_parent_memory_changed',
-    `UPDATE ON agent_memory_records WHEN OLD.id IS NOT NEW.id OR ${memoryContentChangedPredicate()}`,
-    "record_kind = 'reviewed_memory' AND record_id = OLD.id",
-  );
-  // A correction adds a successor and keeps the cited original row.
-  await markOnSourceEdit(
-    tx,
-    'summary_parent_manual_corrected',
-    'INSERT ON manual_history_entries WHEN NEW.supersedes_id IS NOT NULL',
-    "record_kind = 'manual_history' AND record_id = NEW.supersedes_id",
-  );
-  await markOnSourceEdit(
-    tx,
-    'summary_parent_manual_changed',
-    `UPDATE ON manual_history_entries
-    WHEN OLD.id IS NOT NEW.id OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')}`,
-    "record_kind = 'manual_history' AND record_id = OLD.id",
-  );
   // A Summary's period changing (an added, edited or corrected row that
   // only falls inside it) no longer invalidates results built on it.
   await retireTriggerDefinitions(tx, [
@@ -111,26 +80,4 @@ export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
       '_update',
     ]),
   ]);
-  for (const event of ['INSERT', 'UPDATE'])
-    await markOnSourceEdit(
-      tx,
-      `summary_parent_source_stale_${event.toLowerCase()}`,
-      `${event} ON transcript_artifact_staleness`,
-      'record_kind = NEW.artifact_kind AND record_id = NEW.artifact_id',
-    );
-}
-
-/** Mark the summaries that cite an edited source, with the receipt that keeps
- * them readable. */
-async function markOnSourceEdit(
-  tx: SqlExecutor,
-  name: string,
-  event: string,
-  cited: string,
-) {
-  await replaceTriggerDefinition(
-    tx,
-    `CREATE TRIGGER ${name} AFTER ${event} BEGIN
-    ${markEditedSummaries(`SELECT summary_id AS id FROM symptom_summary_sources WHERE ${cited}`)} END`,
-  );
 }

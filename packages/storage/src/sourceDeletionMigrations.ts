@@ -11,6 +11,7 @@ import {
   removeRecordingFromAnswers,
   visitAnswerGuardDefinitions,
 } from './visitAnswerSourceDeletion';
+import { visitQuestionGuardDefinitions } from './visitQuestionSourceDeletion';
 
 /** Persists source/dependent identity fences before cascading local records on deletion. */
 export async function createSourceDeletionIntegrity(transaction: SqlExecutor): Promise<void> {
@@ -61,8 +62,8 @@ export async function createSourceDeletionIntegrity(transaction: SqlExecutor): P
     RecordKind,
     (typeof STORAGE_TABLES)[RecordKind],
   ][]) {
-    // The visit answers have their own guards, installed with the cascades.
-    if (kind === 'source_record' || kind === 'visit_question_record') continue;
+    // Questions and visit answers have their own guards, installed with the cascades.
+    if (['source_record', 'visit_question', 'visit_question_record'].includes(kind)) continue;
     const table = definition.table;
     const removedReference = removedRecordReferencePredicate(kind, 'NEW.payload_json', 'NEW.id');
     await transaction.execute(
@@ -94,7 +95,10 @@ export async function createSourceDeletionIntegrity(transaction: SqlExecutor): P
  * Visit Questions list and the visit answers of the person: those stay for
  * display, and their fence keeps them out of every new use. */
 function sourceDeletionCascadeDefinitions() {
-  const definitions: { name: string; sql: string }[] = visitAnswerGuardDefinitions();
+  const definitions: { name: string; sql: string }[] = [
+    ...visitQuestionGuardDefinitions(),
+    ...visitAnswerGuardDefinitions(),
+  ];
   for (const [kind, definition] of Object.entries(STORAGE_TABLES) as [
     RecordKind,
     (typeof STORAGE_TABLES)[RecordKind],

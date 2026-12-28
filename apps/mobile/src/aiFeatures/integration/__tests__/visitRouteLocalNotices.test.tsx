@@ -17,7 +17,7 @@ jest.mock('../../../agent/visitQuestions/workflow', () => ({
   runVisitQuestionWorkflow: jest.fn(),
 }));
 
-const option = createAppleSelectionOption('available');
+const option = createAppleSelectionOption('available', 4096);
 const selection = { providerId: option.provider.id, modelId: option.modelId };
 const ready: Extract<SelectedAiResolution, { status: 'ready' }> = {
   status: 'ready',

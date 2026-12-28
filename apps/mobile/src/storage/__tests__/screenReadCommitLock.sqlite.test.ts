@@ -35,6 +35,7 @@ test('without the commit gate, a reader holding its lock past 120 ms fails the w
     fixture.writeSync('UPDATE t SET v = v + 1000 WHERE v = 1');
     expect(() => fixture.writeSync('COMMIT')).toThrow(/locked/);
     fixture.writeSync('ROLLBACK');
+    fixture.release();
     expect((await read).rows).toHaveLength(100);
     expect(fixture.committed(changed)).toEqual([]);
   } finally {
@@ -54,7 +55,6 @@ test('a COMMIT after the callback interrupts the running reader statement instea
       'one',
     );
     await holding;
-    const started = Date.now();
     const saved = owner.transaction(async tx => {
       await tx.execute('UPDATE t SET v = v + 1000 WHERE v = 1');
     });
@@ -65,10 +65,9 @@ test('a COMMIT after the callback interrupts the running reader statement instea
       async db => (await db.execute('SELECT max(v) AS v FROM t')).rows[0]?.v,
       'one',
     );
+    // The held reader statement ends only when it is interrupted, so a save that
+    // waited for it would never settle.
     await expect(saved).resolves.toBeUndefined();
-    // The reader statement would step 100 rows at 5 ms (about 500 ms); the
-    // save does not wait for it.
-    expect(Date.now() - started).toBeLessThan(120);
     // The writer answers the interrupted read, as on `main`.
     await expect(firstRead).resolves.toBe(100);
     await expect(laterRead).resolves.toBe(1001);

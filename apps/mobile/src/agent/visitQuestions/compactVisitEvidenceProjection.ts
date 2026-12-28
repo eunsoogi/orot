@@ -1,11 +1,7 @@
-const expectedStatisticSemantics = {
-  sampleCount: 'Number of observation samples, never a measured amount.',
-  latest:
-    'One latest measured amount with its occurrence time, never a sample count or period total.',
-  recordedDays: 'Calendar days with observations, not the number of samples.',
-  sensorSeries:
-    'Separate measurement sources; do not add overlapping sources into a daily total.',
-};
+import { materialValues } from '../../aiFeatures/integration/materialValues';
+import { readableHealthMaterial } from '../../aiFeatures/integration/readableHealthMaterial';
+import { quantityMeaning } from '../../healthEvidence/healthContext/materialMeaning';
+
 function compactStatisticSemantics(value: unknown) {
   if (
     !value ||
@@ -15,10 +11,10 @@ function compactStatisticSemantics(value: unknown) {
   )
     return value;
   const fields = value as Record<string, unknown>;
-  return Object.entries(expectedStatisticSemantics).every(
+  return Object.entries(quantityMeaning).every(
     ([key, content]) => fields[key] === content,
   )
-    ? 'Samples≠amount. Latest=last value/time, not count/total. Recorded days≠samples. Never sum sensor overlap.'
+    ? 'Samples≠amount/days. Latest=last value/time, not count/total. Only datesWithoutRecords have no record, for this kind only; no daily rows≠unrecorded days. Never sum sensor overlap.'
     : value;
 }
 
@@ -54,7 +50,7 @@ export function compactVisitEvidence(
       return undefined;
     try {
       const result: unknown = JSON.parse(
-        value.replace(/^health_context: /, ''),
+        materialValues(value).replace(/^health_context: /, ''),
       );
       return result && typeof result === 'object' && !Array.isArray(result)
         ? (result as Record<string, unknown>)
@@ -117,7 +113,11 @@ export function compactVisitEvidence(
               ),
             }
           : content;
-      return [...row.slice(0, 4), { health_context: health }];
+      const { timeZone } = (content.period ?? {}) as { timeZone?: string };
+      return [
+        ...row.slice(0, 4),
+        { health_context: readableHealthMaterial(health, timeZone) },
+      ];
     }
     const distinct = Object.fromEntries(
       Object.entries(content).filter(

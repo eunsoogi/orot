@@ -27,6 +27,8 @@ const originals: Record<
     id: string;
     reply: Partial<DisplayMessage>;
     sessionId?: string;
+    /** The stored question, where it is not the shared one. */
+    question?: string;
   }>
 > = {
   async 'remember-conversation-answer'(f) {
@@ -40,6 +42,7 @@ const originals: Record<
     return {
       id: 'calendar-turn',
       sessionId: 'follow-up-session',
+      question: 'What does this report mean?',
       reply: {
         dailyReport: {
           identity: daily.identity,
@@ -106,8 +109,12 @@ const identity: Record<GeneratedSaveToolId, string> = {
 };
 
 /** One stored original of the kind a save tool names, in a real test
- * database, with the displayed conversation that shows it. */
-export async function storedSaveOriginal(tool: GeneratedSaveToolId) {
+ * database, with the displayed conversation that shows it. An error of
+ * `afterCommit` reaches a writer whose commit is already known. */
+export async function storedSaveOriginal(
+  tool: GeneratedSaveToolId,
+  afterCommit?: () => void,
+) {
   mockDevice.calendar = calendarFixture();
   mockDevice.keychain.clear();
   const visit =
@@ -115,15 +122,20 @@ export async function storedSaveOriginal(tool: GeneratedSaveToolId) {
       ? await savedVisitQuestionFixture()
       : undefined;
   const f: Fixture = visit ?? (await setup());
-  const stored =
+  const stored: Awaited<
+    ReturnType<(typeof originals)[keyof typeof originals]>
+  > =
     tool === 'remember-visit-questions'
-      ? { id: visitId, reply: visit!.message, sessionId: undefined }
+      ? { id: visitId, reply: visit!.message }
       : await originals[tool](f);
   const settled = settledTestConnection(f.db);
   const database = guardedNativeDatabase(
     settled,
     undefined,
-    settled.transactionWithSettlement,
+    async (operation, observe) => {
+      await settled.transactionWithSettlement!(operation, observe);
+      afterCommit?.();
+    },
   );
   // The app's startup installs this before any call.
   await database.transaction(setupHeardCallAnswers);
@@ -139,7 +151,11 @@ export async function storedSaveOriginal(tool: GeneratedSaveToolId) {
     expect(await owner.enable(() => true)).toBe(true);
   }
   const messages: DisplayMessage[] = [
-    { id: 1, role: 'user', content: 'Synthetic question' },
+    {
+      id: 1,
+      role: 'user',
+      content: stored.question ?? 'Synthetic question',
+    },
     {
       content: 'Synthetic reply',
       ...stored.reply,
@@ -159,6 +175,8 @@ export async function storedSaveOriginal(tool: GeneratedSaveToolId) {
     session: { id: stored.sessionId ?? 'selected', version: 0 },
     messages,
     database,
+    /** The connection under the guard; it also sees an open transaction's rows. */
+    connection: f.db,
     storage,
     saved,
     /** Give the stored conversation a new version, as deleting it does. */

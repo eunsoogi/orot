@@ -23,7 +23,10 @@ const certificates = new WeakMap<
   object,
   { lease: RecentMaterialReadyLease; id: string } & Stamp
 >();
+/** False only for a changed, deleted or retired selection. A lock or a failed
+ * read throws, because it says nothing about the memory. */
 type Confirm = (current: () => boolean) => Promise<boolean>;
+const unreadable = () => new Error('The selected memory could not be read.');
 const detailProofs = new WeakMap<() => boolean, Confirm>();
 const manualCorrections = new WeakMap<
   () => boolean,
@@ -99,57 +102,61 @@ export function reopenCertifiedRecentAgentMemory<Row extends object>(
 ): Promise<void> | undefined {
   const certificate = certificates.get(displayed);
   if (!certificate) return;
-  const confirmProtection = bindLocalProtectedDataGeneration();
+  const tapProtection = bindLocalProtectedDataGeneration();
   // Missing native method keeps the existing active-page path. A native
   // denial resolves undefined and must never retry as an unbound selection.
-  if (!confirmProtection) return;
+  if (!tapProtection) return;
+  let confirmProtection = tapProtection;
   const { lease, id, stamp, cookie, source } = certificate;
   let manual = { id, stamp, cookie };
   const owner = () => lease.isCurrent();
   const confirm: Confirm = async active => {
     const owns = () => active() && owner();
-    if (!owns() || !(await confirmProtection()) || !owns()) return false;
+    if (!owns()) return false;
+    // A lock ends its witness for good, so every check asks the device anew.
+    // The row stamp below, not the witness, finds a changed or deleted memory.
+    const protection = bindLocalProtectedDataGeneration();
+    if (!protection || !(await protection())) throw unreadable();
+    if (!owns()) return false;
     const revision = captureIndependentReadRevision(lease.database);
-    if (!revision) return false;
+    if (!revision) throw unreadable();
     const selectedManual = manual;
     let valid = false;
-    try {
-      await lease.database.transaction(async tx => {
-        if (!owns()) return;
-        if (source === 'manual') {
-          valid = await verifyRecentManualMemory(tx, selectedManual, owns);
-          return;
-        }
-        const schema = await readRecentAgentMemoryTapSchema(tx);
-        if (!owns() || recentAgentMemoryTapCookie(schema.rows) !== cookie)
-          return;
-        const admitted = await tx.execute(
-          `SELECT 1 FROM agent_memory_records m JOIN ${recentAgentMemoryTapTable} r ON r.id=m.id JOIN ${recentAgentMemoryTapSequence} s ON s.singleton=1 AND typeof(s.value)='integer' AND s.value>=r.stamp WHERE m.id=? AND CAST(r.stamp AS TEXT)=? AND m.recent_metadata_version=1 AND m.recent_legacy_pending=0`,
-          [id, stamp],
-        );
-        if (!owns() || admitted.rows.length !== 1) return;
-        const quarantine = await tx.execute(
-          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_parent_quarantine'",
-        );
-        if (!owns()) return;
-        valid =
-          (
-            await readSliceExclusions(tx, [{ id }], quarantine.rows.length > 0)
-          ).get(id) === false;
-      });
-    } catch {
-      return false;
-    }
-    return (
-      valid &&
-      owns() &&
-      (await confirmProtection()) &&
-      owns() &&
-      revision.current() &&
-      (source !== 'manual' || manual === selectedManual)
-    );
+    await lease.database.transaction(async tx => {
+      if (!owns()) return;
+      if (source === 'manual') {
+        valid = await verifyRecentManualMemory(tx, selectedManual, owns);
+        return;
+      }
+      const schema = await readRecentAgentMemoryTapSchema(tx);
+      if (!owns() || recentAgentMemoryTapCookie(schema.rows) !== cookie) return;
+      const admitted = await tx.execute(
+        `SELECT 1 FROM agent_memory_records m JOIN ${recentAgentMemoryTapTable} r ON r.id=m.id JOIN ${recentAgentMemoryTapSequence} s ON s.singleton=1 AND typeof(s.value)='integer' AND s.value>=r.stamp WHERE m.id=? AND CAST(r.stamp AS TEXT)=? AND m.recent_metadata_version=1 AND m.recent_legacy_pending=0`,
+        [id, stamp],
+      );
+      if (!owns() || admitted.rows.length !== 1) return;
+      const quarantine = await tx.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_parent_quarantine'",
+      );
+      if (!owns()) return;
+      valid =
+        (
+          await readSliceExclusions(tx, [{ id }], quarantine.rows.length > 0)
+        ).get(id) === false;
+    });
+    if (!valid || !owns()) return false;
+    if (!(await protection())) throw unreadable();
+    if (!owns()) return false;
+    // A write during the check may be about any row.
+    if (!revision.current()) throw unreadable();
+    if (source === 'manual' && manual !== selectedManual) return false;
+    // Corrections go on with the unlocked period of the latest shown read.
+    confirmProtection = protection;
+    return true;
   };
-  return confirm(current).then(verified => {
+  // A tap and a repeated tap check never open what could not be read.
+  const verify = () => confirm(current).catch(() => false);
+  return verify().then(verified => {
     if (!verified || !current() || !owner()) return;
     const selected = { ...displayed };
     bindCatalogRowOwner(selected, owner);
@@ -231,6 +238,6 @@ export function reopenCertifiedRecentAgentMemory<Row extends object>(
         },
       });
     }
-    return select(selected, () => confirm(current), current);
+    return select(selected, verify, current);
   });
 }

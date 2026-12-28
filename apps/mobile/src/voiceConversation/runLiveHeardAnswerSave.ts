@@ -8,6 +8,7 @@ import {
 import type { CallAnswerTarget } from './heardCallAnswer';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { bindConversationSaveConfirmation } from './liveSaveConfirmation';
+import { UnwrittenSaveError } from '../storage/unwrittenSave';
 import { runLiveSaveAction } from './runLiveSaveAction';
 import type { runLiveStoredSave } from './runLiveStoredSave';
 
@@ -56,7 +57,7 @@ export async function runLiveHeardAnswerSave(
       // A new conversation has no stored session until something is saved in it.
       const lease = await store.treatment.begin(sessionId, operation);
       dispatched = true;
-      saved = await storage.saveHeardCallAnswer({
+      const write = storage.saveHeardCallAnswer({
         id,
         owner: lease,
         answer: text,
@@ -69,6 +70,13 @@ export async function runLiveHeardAnswerSave(
             now.version === lease.version
           );
         },
+      });
+      saved = await write.catch(error => {
+        // An interrupted save is reported as it was left: the writer refused it
+        // before the commit. Without an interruption the result stays careful.
+        if (operation.aborted && error instanceof UnwrittenSaveError)
+          dispatched = false;
+        throw error;
       });
       return { items: [], coverage: [], conflicts: [] };
     },

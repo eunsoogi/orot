@@ -1,6 +1,6 @@
 import { SAVED_REPORT_SOURCE_EDITS } from './savedReportSourceEdits';
 import type { SqlExecutor } from '@orot/storage';
-import { voiceCallMarkerSql } from './voiceCallPromptTurns';
+import { voiceCallMarkerSql } from './voiceCallLineage';
 import { replaceTriggerDefinition } from './triggerDefinition';
 
 /** Derived, session-scoped prompt context. A row never replaces or rewrites the

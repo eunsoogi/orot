@@ -65,11 +65,16 @@ export function createConversationArtifactTool(
       )
         throw new Error('The conversation artifact cursor is invalid.');
       const discovery = await data.conversationArtifactDiscovery(registry);
+      // The continuation of a list on the screen reads nothing for a model.
+      const read = options.referenceOnly
+        ? discovery.read
+        : discovery.readForModel;
       const page = await discovery.search({
         query,
         cursor: continuation?.cursor,
         limit: request.resultLimit,
         signal: request.signal,
+        ...(options.referenceOnly ? {} : { forModel: true }),
       });
       const items: EvidenceItem[] = [];
       const parents: { id: string; revision: string }[] = [];
@@ -78,7 +83,7 @@ export function createConversationArtifactTool(
       let lastCursor: string | undefined;
       let resumeCursor: string | undefined;
       for (const [index, metadata] of page.items.entries()) {
-        const detail = await discovery.read(metadata.id, request.signal);
+        const detail = await read(metadata.id, request.signal);
         if (!detail || detail.metadata.revision !== metadata.revision) {
           omitted++;
           continue;
@@ -99,7 +104,7 @@ export function createConversationArtifactTool(
             );
         for (const id of await data.findIdentifiers(body, request.signal))
           registry.registerSensitiveIdentifier(id);
-        const latest = await discovery.read(metadata.id, request.signal);
+        const latest = await read(metadata.id, request.signal);
         if (
           !latest ||
           latest.metadata.revision !== metadata.revision ||
@@ -124,7 +129,8 @@ export function createConversationArtifactTool(
           reference: pagedArtifactReference(metadata, () => null, 'unreviewed'),
           readSource,
           validate: async (signal: AbortSignal) =>
-            (await readSource(signal)).status === 'available',
+            (await readSource(signal)).status === 'available' &&
+            (await read(metadata.id, signal)) !== null,
         };
         let item = registry.add({ ...base, content: body });
         let full = !options.referenceOnly;

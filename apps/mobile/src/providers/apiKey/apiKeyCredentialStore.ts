@@ -6,13 +6,18 @@ import {
 } from 'react-native-keychain';
 import { createConsentGeneration } from '../../agent/execution/consentGeneration';
 import { createCredentialMutationOwner } from '../../agent/execution/credentialMutation';
-import type { ApiKeyProviderDescriptor } from './apiKeyProviderTypes';
+import { validAnthropicWorkspaceScope } from './anthropicWorkspaceScope';
+import type {
+  ApiKeyProviderDescriptor,
+  AnthropicWorkspaceScope,
+} from './apiKeyProviderTypes';
 
 const keychainAccount = 'api-key-credential';
 
 interface StoredApiKey {
   readonly apiKey: string;
   readonly credentialEpoch: string;
+  readonly anthropicWorkspace?: AnthropicWorkspaceScope;
 }
 
 /** Keys are printable ASCII without whitespace; the bound matches the OpenAI key panel. */
@@ -29,14 +34,26 @@ function parseStored(password: string): StoredApiKey {
     typeof parsed.apiKey !== 'string' ||
     !isAcceptableApiKey(parsed.apiKey) ||
     typeof parsed.credentialEpoch !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(parsed.credentialEpoch)
+    !/^[a-f0-9]{64}$/.test(parsed.credentialEpoch) ||
+    (parsed.anthropicWorkspace !== undefined &&
+      !validAnthropicWorkspaceScope(parsed.anthropicWorkspace))
   )
     throw new Error('API credential unavailable');
-  return { apiKey: parsed.apiKey, credentialEpoch: parsed.credentialEpoch };
+  return {
+    apiKey: parsed.apiKey,
+    credentialEpoch: parsed.credentialEpoch,
+    ...(parsed.anthropicWorkspace && {
+      anthropicWorkspace: {
+        organizationId: parsed.anthropicWorkspace.organizationId,
+        workspaceId: parsed.anthropicWorkspace.workspaceId,
+      },
+    }),
+  };
 }
 
 export interface ApiKeyConsentCredential {
   readonly epoch: string;
+  readonly anthropicWorkspace?: AnthropicWorkspaceScope;
   isCurrent(): boolean;
   subscribe(listener: () => void): () => void;
 }
@@ -58,9 +75,15 @@ export function createApiKeyCredentialStore(
   };
   const read = async (): Promise<StoredApiKey | null> => {
     const stored = await getGenericPassword({ service });
-    return stored ? parseStored(stored.password) : null;
+    const value = stored ? parseStored(stored.password) : null;
+    if (descriptor.id !== 'anthropic-api' && value?.anthropicWorkspace)
+      throw new Error('API credential unavailable');
+    return value;
   };
-  const write = (apiKey: string | null) => {
+  const write = (
+    apiKey: string | null,
+    anthropicWorkspace?: AnthropicWorkspaceScope,
+  ) => {
     // Invalidate in-flight requests and grants before the first asynchronous step.
     const finish = mutation.begin();
     return serialize(async () => {
@@ -71,6 +94,7 @@ export function createApiKeyCredentialStore(
       const value: StoredApiKey = {
         apiKey,
         credentialEpoch: createConsentGeneration(),
+        ...(anthropicWorkspace && { anthropicWorkspace }),
       };
       const saved = await setGenericPassword(
         keychainAccount,
@@ -89,11 +113,25 @@ export function createApiKeyCredentialStore(
     async status(): Promise<{ readonly connected: boolean }> {
       return serialize(async () => ({ connected: (await read()) !== null }));
     },
-    saveKey(key: string): Promise<void> {
+    saveKey(
+      key: string,
+      anthropicWorkspace?: AnthropicWorkspaceScope,
+    ): Promise<void> {
       const apiKey = key.trim();
-      if (!isAcceptableApiKey(apiKey))
+      if (
+        !isAcceptableApiKey(apiKey) ||
+        (anthropicWorkspace !== undefined &&
+          (descriptor.id !== 'anthropic-api' ||
+            !validAnthropicWorkspaceScope(anthropicWorkspace)))
+      )
         return Promise.reject(new Error('Invalid API credential'));
-      return write(apiKey);
+      return write(
+        apiKey,
+        anthropicWorkspace && {
+          organizationId: anthropicWorkspace.organizationId,
+          workspaceId: anthropicWorkspace.workspaceId,
+        },
+      );
     },
     removeKey(): Promise<void> {
       return write(null);
@@ -106,6 +144,9 @@ export function createApiKeyCredentialStore(
       if (!stored || !witness()) return null;
       return {
         epoch: stored.credentialEpoch,
+        ...(stored.anthropicWorkspace && {
+          anthropicWorkspace: stored.anthropicWorkspace,
+        }),
         isCurrent: witness,
         subscribe: listener => mutation.subscribe(listener),
       };

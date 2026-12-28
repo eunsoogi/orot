@@ -111,7 +111,7 @@ export async function approveMountedContextualOpening(
         cancel() {},
       });
   const option = {
-    ...createAppleSelectionOption('available'),
+    ...createAppleSelectionOption('available', 4096),
     ...(plan
       ? { modelId, privacyBoundary: 'selected-context-remote' as const }
       : {}),

@@ -27,7 +27,6 @@ function sampleDailyRequest(hasLinks: boolean): LanguageModelRequest {
     nativeToolIntegerMinimum: true,
   });
   return buildDailyReportModelRequest({
-    allowAnalysis: true,
     selected: { provider: { capabilities: { structuredOutput: true } } },
     reportContext: {
       localDate: '2035-01-01',

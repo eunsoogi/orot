@@ -1,4 +1,11 @@
-import { exactAgentMemoryDeletionRevision } from './agentMemoryDeletionMarkers';
+import {
+  exactAgentMemoryDeletionRevision,
+  withdrawnAgentMemoryIds,
+} from './agentMemoryDeletionMarkers';
+import {
+  deletedSymptomIds,
+  referencesDeletedSymptom,
+} from './agentMemorySymptomQuarantine';
 import { directMemoryParentsAvailable } from './agentMemoryDirectParents';
 import {
   reviewedMemoryRevision as revision,
@@ -6,6 +13,7 @@ import {
   memoryPeriodsAttested,
 } from './agentMemoryPeriodAttestation';
 import type { SqlExecutor } from '@orot/storage';
+import { projectDefaultSavedMemory } from '@orot/agent-memory';
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
 import {
   referencesAnySource,
@@ -28,6 +36,17 @@ export async function setupMemoryParentQuarantine(tx: SqlExecutor) {
   );
   await tx.execute(
     'CREATE TRIGGER IF NOT EXISTS memory_parent_quarantine_removed AFTER DELETE ON agent_memory_records BEGIN DELETE FROM memory_parent_quarantine WHERE memory_id=OLD.id; END',
+  );
+}
+
+/** Stop every AI use of this exact memory and keep its row as it is. */
+export async function quarantineMemory(
+  tx: SqlExecutor,
+  record: PersistedMemoryRecord,
+) {
+  await tx.execute(
+    'INSERT OR IGNORE INTO memory_parent_quarantine VALUES (?,?)',
+    [record.id, revision(record)],
   );
 }
 
@@ -107,10 +126,7 @@ export async function memoryParentAvailable(
   )
     return true;
   await setupMemoryParentQuarantine(tx);
-  await tx.execute(
-    'INSERT OR IGNORE INTO memory_parent_quarantine VALUES (?,?)',
-    [record.id, revision(record)],
-  );
+  await quarantineMemory(tx, record);
   present.add('memory_parent_quarantine');
   quarantinedIds.add(record.id);
   return false;
@@ -128,6 +144,20 @@ export async function memoryParentQuarantineRevision(tx: SqlExecutor) {
   return JSON.stringify([[...sources.ids].sort(), sources.marked]);
 }
 
+type UnavailableMemory = {
+  readonly id: string;
+  readonly createdAt: number;
+  /** The stored text for display, or null when this row cannot be shown. */
+  readonly saved: ReturnType<typeof projectDefaultSavedMemory>;
+} & (
+  | {
+      readonly reason: 'unverifiable_parent';
+      readonly recovery: 'review_again';
+    }
+  | { readonly reason: 'source_removed' }
+);
+
+/** Every stored memory that AI may not use, with its text for display only. */
 export async function unavailableMemoryMetadata(
   tx: SqlExecutor,
   observe?: (id: string, serialized: string) => void,
@@ -136,25 +166,33 @@ export async function unavailableMemoryMetadata(
   const rows = await tx.execute(
     'SELECT id, record_json FROM agent_memory_records ORDER BY id',
   );
-  const result: {
-    id: string;
-    createdAt: number;
-    reason: 'unverifiable_parent';
-    recovery: 'review_again';
-  }[] = [];
+  const result: UnavailableMemory[] = [];
+  const withdrawn = await withdrawnAgentMemoryIds(tx);
+  const removedSymptoms = await deletedSymptomIds(tx);
   const retired = new Set(await exactAgentMemoryDeletionRevision(tx));
   const parentSources = sources ?? (await memoryParentQuarantineSources(tx));
   for (const row of rows.rows) {
     if (retired.has(row.id)) continue;
     const record = decodeAgentMemoryRecord(row.record_json);
-    if (!(await memoryParentAvailable(tx, record, parentSources))) {
+    // A row under another identity is not the memory that it claims to be.
+    const saved =
+      row.id === record.id ? projectDefaultSavedMemory(record) : null;
+    const sourceRemoved =
+      withdrawn.has(record.id) ||
+      (saved !== null && referencesDeletedSymptom(record, removedSymptoms));
+    if (
+      sourceRemoved ||
+      !(await memoryParentAvailable(tx, record, parentSources))
+    ) {
       if (row.id === record.id && typeof row.record_json === 'string')
         observe?.(record.id, row.record_json);
       result.push({
         id: record.id,
         createdAt: record.createdAt,
-        reason: 'unverifiable_parent',
-        recovery: 'review_again',
+        saved,
+        ...(sourceRemoved
+          ? { reason: 'source_removed' }
+          : { reason: 'unverifiable_parent', recovery: 'review_again' }),
       });
     }
   }

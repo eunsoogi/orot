@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@orot/storage';
+import type { RecordRepository, SqlDatabase } from '@orot/storage';
 
 type Port = keyof typeof import('../src/storage/secureDatabase');
 
@@ -35,6 +35,17 @@ export function sourcePresenceMock(has: (id: string) => boolean = () => true) {
 /** Keep custom record stores lazy so the host can install them after imports. */
 export function localStorageMock(read: () => unknown) {
   return { openLocalStorage: async () => read() };
+}
+
+/** Keep the current record repository identity live across test owner replacements. */
+export function ownedLocalRecordRepositoryMock(
+  current: () => RecordRepository,
+) {
+  return {
+    ...localStorageMock(current),
+    isCurrentLocalRecordRepository: (candidate: RecordRepository) =>
+      candidate === current(),
+  };
 }
 
 export function overviewStepsMock(readDisplaySteps = jest.fn()) {

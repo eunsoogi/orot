@@ -12,4 +12,7 @@ runs:
       shell: bash
       env:
         LOG_DIRECTORY: ${{ inputs.log_directory }}
-      run: scripts/ci/run-command.sh ios-host-spotlight "$LOG_DIRECTORY/spotlight.log" -- node scripts/ci/suppress-hosted-spotlight.mjs
+      # Start the job clock and stage record here, because this is the first step after checkout on every Mac.
+      run: |
+        node scripts/ci/ios-job-stages.mjs begin "$LOG_DIRECTORY"
+        scripts/ci/run-command.sh ios-host-spotlight "$LOG_DIRECTORY/spotlight.log" -- node scripts/ci/suppress-hosted-spotlight.mjs

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { countComparisons } from '../collect-mobile-qualification.mjs';
+import { completeRunSeconds, countComparisons } from '../collect-mobile-qualification.mjs';
 import {
   currentVersions,
   evaluateQualification,
@@ -12,6 +12,11 @@ import {
   readQualification,
   REUSE_SOURCES,
 } from '../mobile-selection-qualification.mjs';
+import { MOBILE_SHARD_COUNT } from '../mobile-selection-plan.mjs';
+import {
+  compareShadowWithAuthoritative,
+  mergeAuthoritativeShardResults,
+} from '../mobile-shadow-compare.mjs';
 import { SELECTOR_SOURCES } from '../mobile-selector-version.mjs';
 import { DIGESTS, qualificationRecord, sha } from './mobile-selection-fixtures.mjs';
 
@@ -145,4 +150,61 @@ test('only comparisons that recorded the current versions are counted', () => {
   });
   assert.deepEqual(reuse, { source: DIGESTS.reuse, comparisons: [[1, sha(1), 0, 5]] });
   assert.deepEqual(excluded, { 'another-selector': 2, incomplete: 1 });
+});
+
+test('the collection cost never mixes runs with another number of shards', () => {
+  const job = (id, conclusion = 'success') => [
+    `mobile_shard_${id} / mobile-${id}`,
+    conclusion,
+    '2026-12-23T00:00:00Z',
+    '2026-12-23T00:01:00Z',
+  ];
+  const complete = [1, 2, 3, 4, 5].map((id) => job(id));
+  assert.equal(completeRunSeconds(complete), 300);
+  // Earlier runs had three shards; a partial, failed or repeated shard is not a complete run.
+  for (const jobs of [
+    complete.slice(0, 3),
+    complete.slice(0, 4),
+    [...complete.slice(0, 4), job(5, 'skipped')],
+    [...complete.slice(0, 4), job(5, 'failure')],
+    [...complete.slice(0, 4), job(1)],
+    [...complete, job(1)],
+    [],
+  ])
+    assert.equal(completeRunSeconds(jobs), null);
+});
+
+test('a comparison of three results out of five shards never joins the sample', () => {
+  const shard = (id) => ({ complete: true, passedTests: [`${id}.test.ts`], failedTests: [] });
+  const shadowPlan = {
+    complete: true,
+    selectedTests: [],
+    totalTests: 5,
+    selectorVersion: DIGESTS.selection,
+  };
+  const compare = (ids) =>
+    compareShadowWithAuthoritative({
+      shadowPlan,
+      authoritativeResult: mergeAuthoritativeShardResults(ids.map(shard), MOBILE_SHARD_COUNT),
+      headSha: sha(1),
+    });
+  const count = (comparison) =>
+    countComparisons(
+      [
+        {
+          id: 1,
+          head: sha(1),
+          main: false,
+          seconds: null,
+          selection: [comparison].filter((value) => value.comparisonStatus === 'completed'),
+          reuse: [],
+        },
+      ],
+      DIGESTS,
+    ).selection.comparisons.length;
+  assert.equal(count(compare([1, 2, 3, 4, 5])), 1);
+  for (const ids of [[1, 2, 3], [1, 2, 3, 4], []]) {
+    assert.equal(compare(ids).qualifying, false);
+    assert.equal(count(compare(ids)), 0);
+  }
 });

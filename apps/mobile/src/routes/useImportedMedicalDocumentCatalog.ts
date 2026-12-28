@@ -23,10 +23,13 @@ import type { NavigationRouteOwnership } from '../navigation/navigationRouteCont
 import { useRetainedRouteDataAccess } from '../navigation/useRetainedRouteDataAccess';
 import { subscribeRecentSourceSaved } from '../storage/recentSourceEvents';
 import { confirmDialog } from '../ui/confirmDialog';
+import { useStoppedDocumentDeletions } from './useStoppedDocumentDeletions';
 
 type ListState =
   | { status: 'loading' | 'unavailable' }
   | { status: 'ready'; rows: readonly MedicalDocumentSourceRecord[] };
+
+const noRows: readonly MedicalDocumentSourceRecord[] = [];
 
 export function useImportedMedicalDocumentCatalog({
   active,
@@ -77,6 +80,15 @@ export function useImportedMedicalDocumentCatalog({
     () => state.status !== 'loading',
     undefined,
     true,
+  );
+  useStoppedDocumentDeletions(
+    state.status === 'ready' ? state.rows : noRows,
+    (rows, noted) =>
+      setState(previous =>
+        previous.status === 'ready' && previous.rows === rows
+          ? { status: 'ready', rows: noted }
+          : previous,
+      ),
   );
   const lastActionVersion = useRef(actionVersion.current);
   if (lastActionVersion.current !== actionVersion.current) {

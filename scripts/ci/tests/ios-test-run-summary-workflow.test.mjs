@@ -25,7 +25,7 @@ test('diagnostic report publication cannot change the strict completeness result
   assert.equal(steps[uploadIndex]['continue-on-error'], true);
   assert.equal(steps[verifyIndex]['continue-on-error'], undefined);
   const artifactDownloads = steps.filter((step) =>
-    step.uses?.startsWith('actions/download-artifact@'),
+    /^actions\/download-artifact@|ios-run-artifact$/.test(step.uses ?? ''),
   );
   assert.equal(artifactDownloads.length, 2);
   for (const download of artifactDownloads) assert.equal(download['continue-on-error'], true);

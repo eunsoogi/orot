@@ -1,7 +1,9 @@
+import type { ReturnedInput } from './conversationReturnedInput';
 import { beginWarmDispatchTurn as beginTurn } from './conversationWarmDispatchReservation';
 import { hasShownUnsavedAnswer } from './conversationShownAnswerExpiry';
 import { finishConversationLiveRequest } from './finishConversationLiveRequest';
 import { liveConversationObservers } from './conversationLiveObservers';
+import { createConversationFileTurnRetention as createFileTurn } from './conversationFileTurnRetention';
 import { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import { createConversationSteeringOwner } from './conversationSteeringOwner';
 import { createConversationColdRequest } from './conversationColdRequest';
@@ -10,18 +12,18 @@ import * as turnActivity from './conversationTurnActivity';
 import {
   type ConversationActivityTracker,
   activityNotifier,
-  createConversationActivity as createActivity,
 } from './conversationActivity';
 import { createConversationRequestDisposal } from './conversationRequestDisposal';
 import { conversationHistoryPayload } from './conversationHistoryPayload';
 import { publishConversationAnswer } from './conversationDailyReportMemoryJobs';
-import { prepareConversationRequest } from './conversationRequestStart';
-import { bindRequestCancel } from './conversationRequestIdentity';
+import {
+  prepareConversationRequest,
+  beginConversationRequestOwner,
+} from './conversationRequestStart';
 import { ownsOutcome, acceptMedia } from './conversationOutcomeOwnership';
 import { createConversationRequestSaveRecovery } from './conversationRequestSaveRecovery';
 import { createConversationRequestLifetime } from './conversationRequestLifetime';
 import { startConversationRetainedRequest as startRetainedRequest } from './conversationPhotoRequestStart';
-import type { ConversationExecutionAdapter } from './conversationExecutionLease';
 import type { createConversationRequestPreview as requestPreview } from './conversationRequestPreview';
 import { bindConversationPreview as bindPreview } from './conversationPreviewSetup';
 import {
@@ -40,14 +42,15 @@ export function createConversationSessionRequests(
   update: (id: number, change: Partial<ConversationSession>) => void,
   conversationScope: (id: number) => string,
   retention?: ConversationSessionOptions['retention'],
-  execution?: ConversationExecutionAdapter,
+  execution?: ConversationSessionOptions['execution'],
   photo?: Parameters<typeof startRetainedRequest>[0]['photo'],
   cold?: ConversationSessionOptions['coldResume'],
   memoryPort?: ConversationSessionOptions['ordinaryMemory'],
   activeSelection?: (id: number) => number | undefined,
 ) {
   const steering = createConversationSteeringOwner(find, update);
-  const ordinaryMemory = createConversationOrdinaryMemoryOwner(memoryPort);
+  const app = { execution, activeSelection, find, update };
+  const ordinaryMemory = createConversationOrdinaryMemoryOwner(memoryPort, app);
   let messageId = 0;
   const saveRecovery = createConversationRequestSaveRecovery(update, find);
   const controllers = new Map<number, AbortController>();
@@ -65,10 +68,8 @@ export function createConversationSessionRequests(
   });
   const retainPartial = retainPartialFor(find, update, () => ++messageId);
   const ownership = {
-    find,
-    update,
+    ...app,
     conversationScope,
-    activeSelection,
     cold,
     confirmPhotoResume: photo?.consent.confirm,
     retention,
@@ -84,18 +85,19 @@ export function createConversationSessionRequests(
   const preparePreview = bindPreview(find, update);
   const stop = createConversationStopHandler({ ...ownership, retainPartial });
   const cancel = (...args: Parameters<typeof stop>) => {
-    ordinaryMemory.discard(args[0]);
+    ordinaryMemory.discardRequest(args[0]);
     return stop(...args);
   };
   return {
     cancel,
     steer(id: number) {
-      ordinaryMemory.discard(id);
+      ordinaryMemory.discardRequest(id);
       return steering.submit(id);
     },
     clearSteering: steering.clear,
     reserveUserMessageId: () => ++messageId,
     discardOpenings: saveRecovery.discardOpenings,
+    awaitsSave: saveRecovery.awaitsSave,
     ...createConversationRequestDisposal(ownership),
     async send(
       id: number,
@@ -105,6 +107,7 @@ export function createConversationSessionRequests(
       onOwner?: (cancel: () => boolean) => void,
       visitRetryOf?: number,
       currentFileDraft?: PendingTurn['localFileDraft'],
+      returnedInput?: ReturnedInput,
     ) {
       const session = find(id);
       const start = prepareConversationRequest(
@@ -115,24 +118,19 @@ export function createConversationSessionRequests(
         currentFileDraft,
       );
       if (!start) return;
-      const { request, responseId, change, copy, memoryMode } = start;
+      const { request, responseId, copy } = start;
       const currentFile = Boolean(request.localFileDraft);
       const { question, userMessageId } = request;
       const fail = failureReporter(find, update, request, retainPartial, id);
       const history = conversationHistoryPayload(session.messages, question);
-      const controller = new AbortController();
-      const { signal } = controller;
-      const snapshot = createActivity(id, responseId, userMessageId);
-      snapshots.set(id, snapshot);
-      controllers.set(id, controller);
-      pendingTurns.set(id, request);
-      const memory = currentFile
-        ? undefined
-        : ordinaryMemory.begin(id, question, signal, memoryMode);
-      onOwner?.(bindRequestCancel(controllers, id, controller, cancel));
-      update(id, { ...change, requestActivity: snapshot.getSnapshot() });
-      const current = () =>
-        controllers.get(id) === controller && !signal.aborted;
+      const { controller, snapshot, memory, current } =
+        beginConversationRequestOwner(ownership, {
+          id,
+          start,
+          onOwner,
+          cancel,
+          returnedInput,
+        });
       let memoryShown = false;
       let activity: turnActivity.ConversationTurnActivity | undefined;
       let retained: Awaited<ReturnType<typeof beginTurn>>;
@@ -143,6 +141,7 @@ export function createConversationSessionRequests(
           retention && !currentFile
             ? await beginTurn(retention, id, controller.signal, onSend)
             : undefined;
+        returnedInput?.attach(retained);
         if (current() && (retained || hasPhoto))
           photoInput = await startRetainedRequest({
             id,
@@ -169,11 +168,9 @@ export function createConversationSessionRequests(
           activityChanged: activityNotifier(current, update, id, snapshot),
         });
         activities.set(id, activity);
-        const outcome = await onSend(
-          question,
-          history,
-          controller.signal,
-          liveConversationObservers(ownership, {
+        const fileTurn = createFileTurn(ownership, id, request, current);
+        const outcome = await onSend(question, history, controller.signal, {
+          ...liveConversationObservers(ownership, {
             id,
             session,
             request,
@@ -185,7 +182,8 @@ export function createConversationSessionRequests(
             photoInput,
             memory,
           }),
-        );
+          ...fileTurn?.observer,
+        });
         if (
           !ownsOutcome(current(), controllers.get(id) === controller, request)
         )
@@ -212,7 +210,7 @@ export function createConversationSessionRequests(
             request.committed && retained ? retained.toolMessageId : undefined,
           retentionUnavailable: Boolean(retained && !request.committed),
           retainedRequest: retained,
-          currentFile,
+          currentFile: fileTurn,
           restorePromptToComposer: request.restorePromptToComposer,
           find,
           update,

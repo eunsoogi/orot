@@ -6,10 +6,7 @@ import {
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
 import { conversationContextHistory } from '../conversationContextHistory';
 import { createConversationContextPorts } from '../conversationContextPorts';
-import {
-  conversationContextRouteKey,
-  usesAppOwnedConversationSummary,
-} from '../conversationContextRoute';
+import { conversationContextRouteKey } from '../conversationContextRoute';
 import type { SelectedAiResolution } from '../provider';
 import {
   checkpointCount,
@@ -36,19 +33,26 @@ const credential = (epoch: string) => async () => ({
   subscribe: () => () => {},
 });
 
-test('only ChatGPT Plan and API-key text routes use the app-owned summary', async () => {
-  expect(usesAppOwnedConversationSummary('chatgpt-plan:acct:model')).toBe(true);
-  expect(usesAppOwnedConversationSummary('anthropic-api')).toBe(true);
-  expect(usesAppOwnedConversationSummary('gemini-api')).toBe(true);
-  expect(usesAppOwnedConversationSummary('apple-foundation-models')).toBe(
-    false,
-  );
-  expect(
-    await conversationContextRouteKey(selected('apple-foundation-models')),
-  ).toBeNull();
+test('every model has a route, and an unknown credential has none', async () => {
+  for (const id of ['apple-foundation-models', 'apple-private-cloud-compute'])
+    expect(await conversationContextRouteKey(selected(id))).toContain(id);
   expect(
     await conversationContextRouteKey(selected('gemini-api'), async () => null),
   ).toBeNull();
+  expect(
+    await conversationContextRouteKey(selected('synthetic-unknown')),
+  ).toBeNull();
+});
+
+test('only a small declared window is part of the route', async () => {
+  const key = (contextWindowTokens?: number) =>
+    conversationContextRouteKey(
+      { ...selected('gemini-api'), option: { contextWindowTokens } } as Ready,
+      credential('epoch-1'),
+    );
+  expect(await key(4096)).toContain('"contextWindowTokens":4096');
+  for (const larger of [8193, 200_000])
+    expect(await key(larger)).toBe(await key());
 });
 
 test('a new key, provider or model produces a different route identity', async () => {

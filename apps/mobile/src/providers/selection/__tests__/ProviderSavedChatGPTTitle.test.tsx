@@ -40,7 +40,8 @@ const services: ChatGPTSelectionServices = {
   signOut: jest.fn(),
   cancelSignIn: jest.fn(),
 };
-const loadAppleOption = async () => createAppleSelectionOption('available');
+const loadAppleOption = async () =>
+  createAppleSelectionOption('available', 4096);
 
 const credential = jest.mocked(readChatGPTConsentCredential);
 const choice = {

@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { STORAGE_TABLES } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportService } from '../dailyReportService';
@@ -62,7 +63,7 @@ test('blocks legitimate Read until projection and provider output without counti
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'pre-read-redaction',
       resolveSelected: async () => selectedReportProvider(model, true),
-      consent: { authorize },
+      consent: dailyTestConsent(authorize),
     });
     result = run({
       ...reportRequest(),

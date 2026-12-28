@@ -1,4 +1,5 @@
 import type { EvidenceItem } from '@orot/agent-runtime';
+import { materialValues } from '../aiFeatures/integration/materialValues';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import { isObject } from './taskHistory';
@@ -21,6 +22,7 @@ export function citedDoses(
   resolve?: LocalEvidenceIdentityResolver,
 ): Dose[] {
   if (item.sourceKind !== 'personal_record') return [];
+  const content = materialValues(item.content);
   const original = resolve ? resolve(item) : item;
   if (!original || original.sourceKind !== 'personal_record') return [];
   const locator = original.locator;
@@ -30,11 +32,9 @@ export function citedDoses(
       locator.kind === 'local_record' &&
       locator.recordKind === 'dose_event' &&
       locator.recordId === original.evidenceId &&
-      item.content.startsWith('dose_event: ')
+      content.startsWith('dose_event: ')
     ) {
-      const row: unknown = JSON.parse(
-        item.content.slice('dose_event: '.length),
-      );
+      const row: unknown = JSON.parse(content.slice('dose_event: '.length));
       return isObject(row) && taken(row)
         ? [{ at: row.effectiveAt ?? item.effectiveTime }]
         : [];
@@ -43,12 +43,10 @@ export function citedDoses(
     if (
       scope?.topic !== 'medications' ||
       !scope.window.doseHistory ||
-      !item.content.startsWith('health_context: ')
+      !content.startsWith('health_context: ')
     )
       return [];
-    const page: unknown = JSON.parse(
-      item.content.slice('health_context: '.length),
-    );
+    const page: unknown = JSON.parse(content.slice('health_context: '.length));
     if (
       !isObject(page) ||
       page.topic !== 'medications' ||

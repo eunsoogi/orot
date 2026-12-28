@@ -17,9 +17,11 @@ import {
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
 import { openConversationReadingPosition } from './openConversationReadingPosition';
-import { conversationReadingAnchorIndex } from './conversationReadingAnchor';
+import {
+  conversationReadingAnchorIndex,
+  currentConversationHasMore,
+} from './conversationReadingAnchor';
 import type { DisplayMessage } from './conversationDisplayMessage';
-
 import type { Owner } from './conversationReadingPositionTypes';
 /** Restore only local reading intent. Layout and restoration never dispatch or manufacture chat turns. */
 export function useConversationReadingPosition(input: {
@@ -146,7 +148,7 @@ export function useConversationReadingPosition(input: {
           }
         }
       } catch {
-        /* Protected storage failure must not hide already validated chat or start work. */
+        /* Protected storage failure must not hide validated chat or start work. */
       } finally {
         state.reading = false;
         if (current()) {
@@ -161,7 +163,7 @@ export function useConversationReadingPosition(input: {
     if (
       state.target &&
       state.ready &&
-      !input.hasMore &&
+      !currentConversationHasMore(input) &&
       !input.loading &&
       !input.blocked &&
       conversationReadingAnchorIndex(input.messages, state.target) === -1

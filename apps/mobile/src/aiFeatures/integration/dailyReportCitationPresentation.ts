@@ -2,7 +2,10 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import type { DailyReportOutput } from '@orot/domain';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { sensorSummaryText } from './dailyReportSensorFacts';
+import {
+  earlierSensorSummaryText,
+  sensorSummaryText,
+} from './dailyReportSensorFacts';
 import { dailyReportDocumentCitationLabels } from './dailyReportDocumentCitationLabels';
 import {
   isBulkSensorObservation,
@@ -74,7 +77,9 @@ export async function dailyReportCitationPresentation(
     if (
       !summary ||
       (!summary.content.statistics && !summary.content.sleep) ||
-      sensorSummaryText(summary.content) !== claim.text ||
+      ![sensorSummaryText, earlierSensorSummaryText].some(
+        text => text(summary.content) === claim.text,
+      ) ||
       summary.memberIds.length !== members.length ||
       summary.memberIds.some((id, index) => indexes.get(id) !== members[index])
     ) {

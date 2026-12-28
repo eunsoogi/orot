@@ -14,6 +14,8 @@ import { selectedReferenceRecheck } from './selectedReferenceRecheck';
 
 // Transcript revisions are append-only. Deleting the source cascades to all
 // segments and tombstones its ID. Never load segment text or an audio locator.
+// No result means that nothing is known, because the read failed or a write
+// overtook it. A result without a revision means that the source is gone.
 async function sample(database: SqlDatabase, row: RecentMediaRow) {
   const result: {
     epoch?: ReturnType<typeof acquireIndependentReadEpoch>;
@@ -44,15 +46,17 @@ async function sample(database: SqlDatabase, row: RecentMediaRow) {
       )
         result.revision = JSON.stringify([item.digest, item.revisions]);
     });
-    if (result.revision && result.epoch?.current())
+    if (result.epoch?.current())
       return { revision: result.revision, epoch: result.epoch };
   } catch {
-    // A failed read cannot renew the selection.
+    // A failed read neither renews nor ends the selection.
   }
   result.epoch?.dispose();
 }
 
-/** The picker owns retirement on deletion, lock, replacement and unmount.
+/** The choice ends when its source changed or is gone, or when its owner retires
+ * it. A lock or a failed read refuses only this hold, so that the kept recording
+ * can go after the unlock.
  * Use a fresh short read for each handoff so unrelated indexing can commit. */
 export async function pinRecordingTranscript(row: RecentMediaRow) {
   if (row.key !== row.id || !isRecentAudioPageCurrent(row)) return;
@@ -80,7 +84,8 @@ export async function pinRecordingTranscript(row: RecentMediaRow) {
     if (
       !(await currentRecordingProtection()) ||
       !current() ||
-      !first.epoch.current()
+      !first.epoch.current() ||
+      !revision
     )
       return;
   } finally {
@@ -95,32 +100,30 @@ export async function pinRecordingTranscript(row: RecentMediaRow) {
     token = null;
   };
   const hold: HoldRecordingRevision = async () => {
-    let reading: Awaited<ReturnType<typeof sample>>;
+    if (
+      !check(selected) ||
+      !(await currentRecordingProtection()) ||
+      !check(selected)
+    )
+      return;
+    const reading = await sample(database, row);
+    if (!reading) return;
+    const { epoch } = reading;
     let acquired = false;
     try {
-      if (
-        !check(selected) ||
-        !(await currentRecordingProtection()) ||
-        !check(selected)
-      )
+      if (reading.revision !== revision) {
+        // Only an unlocked read proves that the source changed.
+        if (await currentRecordingProtection()) retire();
         return;
-      reading = await sample(database, row);
-      if (
-        !reading?.epoch.current() ||
-        !check({ ...selected, revision: reading.revision })
-      )
-        return;
-      const { epoch } = reading;
+      }
+      if (!epoch.current() || !check(selected)) return;
       acquired = true;
       return {
         current: () => check(selected) && epoch.current(),
         dispose: () => epoch.dispose(),
       };
     } finally {
-      if (!acquired) {
-        reading?.epoch.dispose();
-        retire();
-      }
+      if (!acquired) epoch.dispose();
     }
   };
   return { hold, retire, current: () => check(selected) };

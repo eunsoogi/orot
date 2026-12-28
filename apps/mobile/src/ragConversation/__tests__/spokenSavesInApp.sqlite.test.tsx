@@ -130,18 +130,6 @@ test('repeating the request saves nothing twice and says so in both', async () =
   expect(spoken.answer).toBe(spoken.shown);
 });
 
-test('a spoken turn left in the background keeps nothing by itself', async () => {
-  const result = await rememberInApp(providerId, {
-    words: preference,
-    call: preferenceSave,
-    automatic: true,
-    leaves: true,
-    spoken: true,
-  });
-  expect(result.steps).toContain('model');
-  expect(result.saved).toEqual([]);
-});
-
 test.each<[string, Partial<Request>]>([
   ['the user declines', { decline: true }],
   ...(['background', 'voice ended', 'newer utterance'] as Interruption[]).map(

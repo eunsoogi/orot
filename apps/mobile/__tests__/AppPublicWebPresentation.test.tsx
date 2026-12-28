@@ -2,8 +2,6 @@ import { chooseSystemOption } from '../src/layout/testSupport/systemSelectionTes
 import { openFeatureModelChoices } from '../src/routes/testSupport/openFeatureModelChoices';
 import { assertFeatureModelSelectLayout } from '../src/routes/testSupport/assertFeatureModelSelectLayout';
 import '../test-support/mocks/backupReady';
-import '../test-support/mocks/bloodPressureImport';
-import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import {
   fireEvent,
@@ -35,6 +33,7 @@ import {
   syntheticBridge,
   title,
 } from '../test-support/syntheticPublicWebBridge';
+import { openDisclosureRows } from '../src/agent/execution/testSupport/openDisclosureRows';
 jest.mock('../src/storage/settingsConsentAuthority', () =>
   jest.requireActual(
     '../src/agent/execution/testSupport/syntheticConsentAuthority',
@@ -102,9 +101,11 @@ test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
     );
     assertFeatureModelSelectLayout('pending');
     await press('provider-selection-confirm');
-    expect(
-      await screen.findByTestId('inference-disclosure-scope'),
-    ).toHaveTextContent(/공개 웹검색/);
+    await screen.findByTestId('inference-disclosure-scope');
+    await openDisclosureRows();
+    expect(screen.getByTestId('inference-disclosure-scope')).toHaveTextContent(
+      /공개 웹검색/,
+    );
     expect(await settingsStorage.read('conversation', 'public-web')).toBeNull();
     await press('inference-disclosure-allow');
     await screen.findByTestId('settings-title');

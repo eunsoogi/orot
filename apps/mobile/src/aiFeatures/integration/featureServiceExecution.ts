@@ -8,6 +8,7 @@ import {
 } from '../../agent/evidenceWorkflowBudget';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import type {
+  EvidenceLocalDays,
   EvidenceReference,
   EvidenceSearchTool,
   MultiAgentWorkflowOptions,
@@ -16,6 +17,7 @@ import type { AiFeatureLocalData } from './localData';
 import { createLocalEvidenceSearchTool } from './evidenceSearchTool';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { LocalEvidenceSnapshot } from './evidenceSnapshot';
+import { privateEvidenceRagForTurn } from './privateEvidenceRag';
 import { requireSelectedAi } from './provider';
 import { withNativeHealthDayMinimum } from '../../conversationTools/healthContextToolDefinition';
 import { bindHealthContextTool } from './bindHealthContextTool';
@@ -36,6 +38,8 @@ export function toolsFor(
   healthOverview = false,
   feature: 'disease' | 'rag' = 'disease',
 ) {
+  // Every feature that offers these lookups gets the private index from here.
+  const rag = privateEvidenceRagForTurn(data.rag, registry);
   const healthContext = bindHealthContextTool(data, registry, feature);
   return [
     ...(healthContext ? [healthContext] : []),
@@ -47,9 +51,9 @@ export function toolsFor(
       registry,
       allowHealthOverview: healthOverview,
       observeRankedSearch: feature === 'rag',
-      rag: data.rag,
+      rag,
       prepareChunks: (chunks, signal) =>
-        indexChangedFeatureEvidence(data, { chunks }, signal),
+        indexChangedFeatureEvidence(rag, { chunks }, signal),
       async loadSnapshot(query, request) {
         const scope = request.allowedScope;
         const next = await loadFeatureEvidenceSnapshot(
@@ -65,6 +69,7 @@ export function toolsFor(
               ? { sourceIds: registry.localSourceIds(scope.sourceIds) }
               : {}),
             ...(scope.timeRange ? { timeRange: scope.timeRange } : {}),
+            ...(scope.localDays ? { localDays: scope.localDays } : {}),
           },
           // Ordinary raw search never sends reviewed-memory items. Keep the
           // cross-store identifier scan, but materialize only its own sources.
@@ -81,9 +86,9 @@ export function toolsFor(
       sourceKind: 'reviewed_memory',
       maxResults: localResultLimit,
       snapshot,
-      rag: data.rag,
+      rag,
       prepareChunks: (chunks, signal) =>
-        indexChangedFeatureEvidence(data, { chunks }, signal),
+        indexChangedFeatureEvidence(rag, { chunks }, signal),
       async loadSnapshot(_query, request) {
         const next = await loadFeatureMemorySnapshot(
           data,
@@ -122,6 +127,8 @@ export function executionOptions(input: {
     readonly fromInclusive: string;
     readonly toExclusive: string;
   };
+  /** The days of that range, for records that have a date and no time. */
+  readonly localDays?: EvidenceLocalDays;
 }) {
   const generatedArtifacts = input.tools.some(
     tool => tool.sourceKind === 'generated_artifact',
@@ -147,6 +154,7 @@ export function executionOptions(input: {
           ...(input.external ? (['external_medical'] as const) : []),
         ],
         ...(input.timeRange ? { timeRange: input.timeRange } : {}),
+        ...(input.localDays ? { localDays: input.localDays } : {}),
       },
       // Both local and literature tools need time for retrieval plus a cited answer.
       budget:

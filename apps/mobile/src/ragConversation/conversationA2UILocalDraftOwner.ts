@@ -1,4 +1,7 @@
-import { visibleSavedHistoryDisplay } from './conversationSavedHistoryDisplay';
+import {
+  visibleSavedHistoryDisplay,
+  type SavedHistoryDisplayRow,
+} from './conversationSavedHistoryDisplay';
 import { createConversationA2UIModalArbiter } from './conversationA2UIModalArbiter';
 import {
   captureReportBookmarkOwner,
@@ -46,6 +49,9 @@ export const ConversationA2UILocalDraftOwner = createContext<Owner | undefined>(
   undefined,
 );
 
+const ownsLayout = (row: SavedHistoryDisplayRow, root: ConversationA2UINode) =>
+  row.kind === 'answer' && row.archivedA2UIPresentation === root;
+
 /** Resolve the stamp from live owning session state, not a render snapshot
  * and never the model's fixed draft stamp. Closing/replacing a session or
  * starting another request must invalidate already queued native callbacks. */
@@ -65,19 +71,26 @@ export function useConversationA2UILocalDraftOwner(
       const session = store
         .getSnapshot()
         .sessions.find(item => item.id === sessionId);
+      const saved = session && visibleSavedHistoryDisplay(session);
       return (
-        active?.id === lease.id &&
-        active.version === lease.version &&
         ownsPresentation?.() === true &&
         (archiveVisibility?.routeOwnsDraft ?? archiveVisibility)?.() === true &&
         archiveVisibility?.route?.isCurrent() === true &&
         !!session &&
         !session.busy &&
         !session.preparingSend &&
-        !!visibleSavedHistoryDisplay(session)?.some(
-          ({ row }) =>
-            row.kind === 'answer' && row.archivedA2UIPresentation === root,
-        )
+        !!saved &&
+        (active?.id === lease.id && active.version === lease.version
+          ? saved.some(({ row }) => ownsLayout(row, root))
+          : // A layout of an earlier conversation keeps its own lease.
+            !!session.joinedHistory?.some(
+              ({ entry }) =>
+                entry.kind === 'turn' &&
+                entry.earlier &&
+                entry.conversation.id === lease.id &&
+                entry.conversation.version === lease.version &&
+                ownsLayout(entry.row, root),
+            ))
       );
     };
     const resolveSurface = (root: ConversationA2UINode) => {

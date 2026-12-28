@@ -20,7 +20,7 @@ struct LiveObservedCaptionBuffer {
     private var seen = Set<String>()
     private var lines: [(role: String, text: String)] = []
     private var units = 0
-    private var truncated = false
+    private(set) var truncated = false
 
     init(limits: Limits = Limits()) {
         self.limits = limits
@@ -128,6 +128,17 @@ final class LiveCallCaptions {
         display.append(event, owner: owner)
     }
 
+    /// Past the bound of the stored text nothing more waits, so the screen never holds more than it.
+    func holdUntilReturn(_ line: [String: Any]) {
+        if !current.truncated {
+            display.hold(line)
+        }
+    }
+
+    func takeHeld() -> [[String: Any]] {
+        display.takeHeld()
+    }
+
     /// A stop retried after a failed audio release has no owner left and keeps the first receipt.
     func close(_ owner: LiveObservedCaptionBuffer.Owner?) {
         guard let owner else { return }
@@ -152,6 +163,21 @@ private struct LiveCaptionDisplay {
     private var order = 0
     private var role: String?
     private var text = ""
+    /// The newest text of each line that changed while the app was away, in spoken order.
+    private var held: [[String: Any]] = []
+
+    /// The mark tells the app that these words are late: they complete the screen and ask for nothing.
+    mutating func hold(_ line: [String: Any]) {
+        if let last = held.last?["itemId"] as? String, last == line["itemId"] as? String {
+            held.removeLast()
+        }
+        held.append(line.merging(["whileAway": true]) { $1 })
+    }
+
+    mutating func takeHeld() -> [[String: Any]] {
+        defer { held = [] }
+        return held
+    }
 
     mutating func append(_ event: [String: Any], owner incoming: LiveObservedCaptionBuffer.Owner) -> [String: Any]? {
         guard owner == nil || owner == incoming,

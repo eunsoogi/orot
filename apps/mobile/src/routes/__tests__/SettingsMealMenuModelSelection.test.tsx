@@ -4,6 +4,8 @@ import { observeBridge } from '../../providers/apiKey/testSupport/httpStreamBrid
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/safeArea';
+import { allowMealPhotos } from '../../diet/testSupport/mealPhotoReceiptsPerTest';
 import {
   act,
   fireEvent,
@@ -36,7 +38,7 @@ jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: () => undefined,
 }));
 
-const base = createAppleSelectionOption('available');
+const base = createAppleSelectionOption('available', 4096);
 function option(modelId: string) {
   const provider: LanguageModelProvider = {
     ...base.provider,
@@ -113,6 +115,8 @@ test('OpenAI Responses shows the provider order and restores the exact Menu choi
   const { start } = observeBridge();
   // The Pro snapshot supports the Menu SSE photo port without structured output.
   const ids = ['gpt-6-luna', 'gpt-5.2-pro-2025-12-11'];
+  const responses = 'OpenAI API (Responses)';
+  const chosen = { providerId: 'openai-api-responses', modelId: ids[1] };
   const otherIds = ['gpt-oss-120b', 'gpt-image-2', 'ft:menu:unknown'];
   const refresh = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
@@ -138,10 +142,7 @@ test('OpenAI Responses shows the provider order and restores the exact Menu choi
     await providerSelectionStore.save(pair(prior));
     await dietClassificationModelStore.save(pair(day));
     const view = await renderSettings();
-    await chooseSystemOption(
-      'menu-feature-model-provider',
-      'OpenAI API (Responses)',
-    );
+    await chooseSystemOption('menu-feature-model-provider', responses);
     expect(refresh).not.toHaveBeenCalled();
     expect(await voiceSettingsStore.consentAccountEpoch(false)).toBeNull();
     await act(async () => {
@@ -165,22 +166,19 @@ test('OpenAI Responses shows the provider order and restores the exact Menu choi
     await chooseSystemOption('menu-feature-model-model', ids[1]!);
     expect(await mealMenuClassificationModelStore.loadStrict()).toBeNull();
     await saveFeatureModel();
+    expect(await mealMenuClassificationModelStore.loadStrict()).toBeNull();
+    await allowMealPhotos();
     await waitFor(async () =>
-      expect(await mealMenuClassificationModelStore.loadStrict()).toEqual({
-        providerId: 'openai-api-responses',
-        modelId: ids[1],
-      }),
+      expect(await mealMenuClassificationModelStore.loadStrict()).toEqual(
+        chosen,
+      ),
     );
     await view.unmount();
     const cold = await renderSettings();
     const savedPairVisible = () => {
-      expect(menuModel()).toHaveProp('accessibilityValue', {
-        text: ids[1],
-      });
-      expect(screen.getByTestId('menu-feature-model-provider')).toHaveProp(
-        'accessibilityValue',
-        { text: 'OpenAI API (Responses)' },
-      );
+      expect(menuModel()).toHaveProp('accessibilityValue', { text: ids[1] });
+      const provider = screen.getByTestId('menu-feature-model-provider');
+      expect(provider).toHaveProp('accessibilityValue', { text: responses });
     };
     await waitFor(savedPairVisible);
     expect(
@@ -205,7 +203,7 @@ test('OpenAI Responses shows the provider order and restores the exact Menu choi
       status: 'unavailable',
     });
     expect(systemChoices('diet-feature-model-provider')).not.toContainEqual(
-      expect.objectContaining({ label: 'OpenAI API (Responses)' }),
+      expect.objectContaining({ label: responses }),
     );
     expect(await providerSelectionStore.loadStrict()).toEqual(pair(prior));
     expect(await dietClassificationModelStore.loadStrict()).toEqual(pair(day));

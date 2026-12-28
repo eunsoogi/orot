@@ -1,23 +1,10 @@
 import { NativeEventEmitter } from 'react-native';
-import { optionalNativeModule } from '../../native/requireNativeModule';
+import { nativeHttpEventStreamModule } from './nativeApiHttpStreamModule';
 import { ApiConnectionError } from './apiKeyHttp';
 import type {
   ApiHttpStreamPacket,
   ApiHttpStreamTransport,
 } from './apiKeyProviderTypes';
-
-interface NativeHttpEventStreamModule {
-  addListener: (event: string) => void;
-  removeListeners: (count: number) => void;
-  start(
-    id: string,
-    url: string,
-    headers: Readonly<Record<string, string>>,
-    body: string,
-    watchedAnswer: boolean,
-  ): void;
-  cancel(id: string): void;
-}
 
 const eventName = 'HttpEventStreamPacket';
 let nextRequestId = 0;
@@ -27,9 +14,7 @@ let nextRequestId = 0;
 export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
   async function* (request, signal, options) {
     if (signal?.aborted) throw new ApiConnectionError('cancelled');
-    const native = optionalNativeModule<NativeHttpEventStreamModule>(
-      'HttpEventStreamModule',
-    );
+    const native = nativeHttpEventStreamModule();
     if (!native || request.method !== 'POST' || request.body === undefined)
       throw new ApiConnectionError('unavailable');
 
@@ -65,13 +50,8 @@ export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
     signal?.addEventListener('abort', abort, { once: true });
     try {
       if (signal?.aborted) throw new ApiConnectionError('cancelled');
-      native.start(
-        id,
-        request.url,
-        request.headers,
-        request.body,
-        options?.watchedAnswer === true,
-      );
+      native.start(id, request.url, request.headers, request.body);
+      options?.onTransportDispatch?.();
       while (!signal?.aborted) {
         const packet = packets.shift();
         if (!packet) {
@@ -85,7 +65,6 @@ export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
         stopped =
           packet.type === 'end' ||
           packet.type === 'failure' ||
-          packet.type === 'stalled' ||
           packet.type === 'httpError';
         yield packet;
         if (stopped) return;

@@ -7,7 +7,7 @@ import { RAG_CONVERSATION_BUDGET } from '../budget';
 import { EVIDENCE_WORKFLOW_BUDGET } from '../../agent/evidenceWorkflowBudget';
 
 test('shipping workflows use unbounded execution while retaining a retrieval page size', () => {
-  const option = createAppleSelectionOption('available');
+  const option = createAppleSelectionOption('available', 4096);
   const input = {
     selected: {
       status: 'ready' as const,

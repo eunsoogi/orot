@@ -1,3 +1,4 @@
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { appTypography } from '../layout/appTypography';
@@ -13,41 +14,46 @@ export function SavedConversationAnswerDetail({
   isReadCurrent,
   canDisplay = isReadCurrent,
   blocked = false,
+  readOwnership,
 }: {
   readonly artifactId: string;
   readonly isReadCurrent: () => boolean;
   readonly canDisplay?: () => boolean;
   readonly blocked?: boolean;
+  readonly readOwnership?: NavigationRouteOwnership;
 }) {
   const [value, setValue] = useState<{
     artifactId: string;
     answer: string | null;
+    failed?: true;
   }>();
   const settled = useRef(false);
-  const attempt = useRetryUnsettledMemoryRead(blocked, settled);
-  useEffect(() => {
-    settled.current = false;
-    let mounted = true;
-    const current = () => mounted && isReadCurrent();
-    const publish = (answer: string | null) => {
-      if (!current()) return;
-      settled.current = true;
-      setValue({ artifactId, answer });
-    };
-    if (current())
-      openSavedGeneratedReportReferences(current)
-        .then(storage => {
+  const { attempt, read } = useRetryUnsettledMemoryRead(
+    blocked,
+    settled,
+    isReadCurrent,
+    readOwnership,
+  );
+  useEffect(
+    () =>
+      read(
+        async current => {
+          const storage = await openSavedGeneratedReportReferences(current);
           const owns = () =>
             current() && storage.isCurrentDatabase?.() !== false;
-          return owns()
-            ? storage.readSavedConversationAnswer(artifactId, owns)
-            : null;
-        })
-        .then(publish, () => publish(null));
-    return () => {
-      mounted = false;
-    };
-  }, [artifactId, attempt, isReadCurrent]);
+          const answer = await storage.readSavedConversationAnswer(
+            artifactId,
+            owns,
+          );
+          // Without its database an empty result says nothing about the answer.
+          if (!owns()) throw new Error('The saved answer could not be read.');
+          return answer;
+        },
+        answer => setValue({ artifactId, answer }),
+        () => setValue({ artifactId, answer: null, failed: true }),
+      ),
+    [artifactId, attempt, read],
+  );
   if (!canDisplay()) return null;
   if (value?.artifactId !== artifactId)
     return <Text>{t('savedMemory.loading')}</Text>;
@@ -56,8 +62,13 @@ export function SavedConversationAnswerDetail({
       <Text accessibilityRole="header" style={appTypography.title3}>
         {t('historyDisplay.answerMemoryTitle')}
       </Text>
-      <Text selectable style={appTypography.body}>
-        {value.answer ?? t('savedMemory.notFound')}
+      <Text
+        selectable
+        accessibilityRole={value.failed && 'alert'}
+        style={appTypography.body}
+      >
+        {value.answer ??
+          t(value.failed ? 'savedMemory.failed' : 'savedMemory.notFound')}
       </Text>
     </View>
   );

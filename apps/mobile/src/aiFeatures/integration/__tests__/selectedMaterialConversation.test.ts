@@ -108,6 +108,7 @@ it.each([
         summaryArtifactDiscovery: async () => ({
           search,
           revalidatePage: jest.fn(),
+          readForModel: jest.fn(),
           read: async id =>
             id !== 'secret-id'
               ? null

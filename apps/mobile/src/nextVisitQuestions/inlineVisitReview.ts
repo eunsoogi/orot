@@ -1,5 +1,8 @@
 import { createQuestionIdentity } from './questionIdentity';
 import { copyQuestions, isValidReview } from './questionReview';
+import { editedReviewEntry, type ReviewedQuestion } from './questionProblems';
+import type { RefusedVisitQuestion } from '../agent/visitQuestions/saveRefusal';
+import { questionListNotes, type QuestionListNotes } from './questionListNotes';
 import type {
   EvidenceCaveat,
   NextVisitEvidenceReference,
@@ -7,27 +10,33 @@ import type {
   NextVisitQuestionUpdate,
 } from './types';
 
+export type StoredSaveOutcome = 'saved' | 'memory_pending';
+
 export interface InlineVisitReview<T extends NextVisitEvidenceReference> {
   readonly ownerKey: string;
-  readonly items: readonly {
-    readonly question: NextVisitQuestion<T>;
+  readonly items: readonly (ReviewedQuestion<T> & {
     readonly origin: 'saved' | 'candidate';
-    readonly selected: boolean;
-  }[];
+  })[];
   readonly expectedSavedQuestions: readonly {
     readonly id: string;
     readonly revision: string;
   }[];
+  /** The stored list in its order, which tells what another save would change. */
+  readonly savedQuestions: readonly NextVisitQuestion<T>[];
+  /** Stored outcome, retained across redraws; missing memory also survives edits. */
+  readonly lastSave?: StoredSaveOutcome;
+  readonly lastRefusedCount?: number;
   readonly caveats: readonly EvidenceCaveat[];
   /** Only a live generation supplies this provenance; cold candidates must not borrow saved-list caveats. */
   readonly generationMetadata?: import('./types').VisitQuestionGenerationMetadata;
+  /** Caveats and notices stored with the saved rows; never those of new candidates. */
+  readonly savedNotes?: QuestionListNotes;
 }
 
 export interface InlineVisitSelection<T extends NextVisitEvidenceReference> {
   readonly questions: readonly NextVisitQuestion<T>[];
   readonly expectedSavedQuestions: InlineVisitReview<T>['expectedSavedQuestions'];
   readonly caveats: readonly EvidenceCaveat[];
-  /** Only a live generation supplies this provenance; cold candidates must not borrow saved-list caveats. */
   readonly generationMetadata?: import('./types').VisitQuestionGenerationMetadata;
 }
 
@@ -74,6 +83,7 @@ export function createInlineVisitReview<T extends NextVisitEvidenceReference>(
     ownerKey,
     items,
     expectedSavedQuestions,
+    savedQuestions: copyQuestions(saved),
     caveats: [...caveats],
     ...(generationCaveats === undefined
       ? {}
@@ -91,18 +101,31 @@ export function createInlineVisitReview<T extends NextVisitEvidenceReference>(
   };
 }
 
+/** Edits clear last-save feedback but cannot settle an outstanding memory write. */
+function changedReview<T extends NextVisitEvidenceReference>(
+  { lastSave, lastRefusedCount: _refused, ...state }: InlineVisitReview<T>,
+  items: InlineVisitReview<T>['items'],
+  retainPending = true,
+): InlineVisitReview<T> {
+  return {
+    ...state,
+    items,
+    ...(retainPending && lastSave === 'memory_pending' ? { lastSave } : {}),
+  };
+}
+
 export function inlineReviewToggle<T extends NextVisitEvidenceReference>(
   state: InlineVisitReview<T>,
   id: string,
 ): InlineVisitReview<T> {
-  return {
-    ...state,
-    items: state.items.map(item =>
+  return changedReview(
+    state,
+    state.items.map(item =>
       item.question.identity?.id === id
         ? { ...item, selected: !item.selected }
         : item,
     ),
-  };
+  );
 }
 
 export function inlineReviewUpdate<T extends NextVisitEvidenceReference>(
@@ -111,22 +134,19 @@ export function inlineReviewUpdate<T extends NextVisitEvidenceReference>(
   update: NextVisitQuestionUpdate<T>,
 ): InlineVisitReview<T> {
   const { questionText, rationale, priority } = update;
-  return {
-    ...state,
-    items: state.items.map(item =>
+  return changedReview(
+    state,
+    state.items.map(item =>
       item.question.identity?.id === id
-        ? {
-            ...item,
-            question: {
-              ...item.question,
-              ...(questionText !== undefined ? { questionText } : {}),
-              ...(rationale !== undefined ? { rationale } : {}),
-              ...(priority !== undefined ? { priority } : {}),
-            },
-          }
+        ? editedReviewEntry(item, {
+            ...item.question,
+            ...(questionText !== undefined ? { questionText } : {}),
+            ...(rationale !== undefined ? { rationale } : {}),
+            ...(priority !== undefined ? { priority } : {}),
+          })
         : item,
     ),
-  };
+  );
 }
 
 export function inlineReviewMove<T extends NextVisitEvidenceReference>(
@@ -141,26 +161,24 @@ export function inlineReviewMove<T extends NextVisitEvidenceReference>(
   if (index < 0 || target < 0 || target >= state.items.length) return state;
   const items = [...state.items];
   [items[index], items[target]] = [items[target]!, items[index]!];
-  return { ...state, items };
+  return changedReview(state, items);
 }
-
 /** Removing a saved row is explicit; an unselected saved row can still be restored before saving. */
 export function inlineReviewRemove<T extends NextVisitEvidenceReference>(
   state: InlineVisitReview<T>,
   id: string,
 ): InlineVisitReview<T> {
-  return {
-    ...state,
-    items: state.items.flatMap(item =>
+  return changedReview(
+    state,
+    state.items.flatMap(item =>
       item.question.identity?.id !== id
         ? [item]
         : item.origin === 'saved'
           ? [{ ...item, selected: false }]
           : [],
     ),
-  };
+  );
 }
-
 /** The empty selection never calls persistence and cannot be presented as saved. */
 export function inlineReviewSelection<T extends NextVisitEvidenceReference>(
   state: InlineVisitReview<T>,
@@ -168,7 +186,7 @@ export function inlineReviewSelection<T extends NextVisitEvidenceReference>(
   const questions = state.items
     .filter(item => item.selected)
     .map(item => item.question);
-  return isValidReview(questions)
+  return isValidReview(state.items)
     ? {
         questions: copyQuestions(questions),
         expectedSavedQuestions: state.expectedSavedQuestions,
@@ -179,35 +197,51 @@ export function inlineReviewSelection<T extends NextVisitEvidenceReference>(
       }
     : null;
 }
-
-/** A successful save replaces only the selected rows; unchecked new candidates remain editable. */
+/** Replace selected rows; unchecked candidates and typed refused questions stay editable. */
 export function inlineReviewCommitted<T extends NextVisitEvidenceReference>(
   state: InlineVisitReview<T>,
   ownerKey: string,
   saved: readonly NextVisitQuestion<T>[],
+  savedNotes: QuestionListNotes,
+  refused: readonly RefusedVisitQuestion[] = [],
+  outcome: StoredSaveOutcome = 'saved',
 ): InlineVisitReview<T> {
   if (state.ownerKey !== ownerKey) return state;
-  const selected = state.items.filter(item => item.selected);
+  const reasons = new Map(refused.map(({ id, reason }) => [id, reason]));
+  const stored = state.items.filter(
+    item => item.selected && !reasons.has(item.question.identity!.id),
+  );
   if (
-    selected.length !== saved.length ||
+    stored.length !== saved.length ||
     saved.some(
       (question, index) =>
-        question.identity?.id !== selected[index]?.question.identity?.id ||
+        question.identity?.id !== stored[index]?.question.identity?.id ||
         !question.identity?.expectedRevision,
     )
   )
     throw new Error('The saved question response does not match this review.');
   let index = 0;
   const items = state.items.flatMap(item => {
+    const refusal = reasons.get(item.question.identity!.id);
+    if (refusal) return [{ ...item, refusal }];
     if (item.selected)
       return [
         { question: saved[index++]!, origin: 'saved' as const, selected: true },
       ];
-    return item.origin === 'candidate' ? [item] : [];
+    // With no stored rows, the save has not removed anything.
+    return item.origin === 'candidate' || !saved.length ? [item] : [];
   });
+  const next = changedReview(state, items, !saved.length);
+  const refusal = refused.length ? { lastRefusedCount: refused.length } : {};
+  if (!saved.length) return { ...next, ...refusal };
   return {
-    ...state,
-    items,
+    ...next,
+    ...refusal,
+    ...(outcome === 'memory_pending' || !refused.length
+      ? { lastSave: outcome }
+      : {}),
+    savedQuestions: copyQuestions(saved),
+    savedNotes: questionListNotes(savedNotes),
     expectedSavedQuestions: saved.map(question => ({
       id: question.identity!.id,
       revision: question.identity!.expectedRevision!,

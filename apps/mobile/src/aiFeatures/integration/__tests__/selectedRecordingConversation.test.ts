@@ -7,6 +7,7 @@ import { ragConversationTask } from '../../../ragConversation/task';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { createRagConversationService } from '../ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { apple } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import {
   chosen,
@@ -84,6 +85,7 @@ it.each([
       }),
       selectedAi: async () => ({
         ...fake.selected,
+        option: apple,
         provider: {
           ...fake.selected.provider,
           generate,
@@ -136,6 +138,8 @@ it.each([
     expect(options.continuation).toBeUndefined();
     expect(options.previousMessages).toEqual([]);
     expect(options.suppressA2UIPresentation).toBe(true);
+    // The window that the model declares sets how long the answer may be.
+    expect(options.contextWindowTokens).toBe(4096);
     expect(options.workflow.tools.map(tool => tool.id)).toEqual([
       'local-saved-recording-transcript',
     ]);

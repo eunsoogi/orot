@@ -68,3 +68,33 @@ test('restores more than the old call quota of protected pages without losing ex
     await restoreOrderedEvidenceBatches(options, references, f.controller.signal),
   ).toBeUndefined();
 });
+
+test('restores checked overlapping pages without losing raw coverage or accepting conflicting content', async () => {
+  const f = fixture();
+  const first = f.batch;
+  const a = first.items[0]!;
+  const b = { ...a, evidenceId: 'evidence-next-page' };
+  let second = {
+    ...first,
+    items: [a, b],
+    coverage: first.coverage.map((entry) => ({ ...entry, resultLimit: 2, returnedCount: 2 })),
+  };
+  const references = referencesFromBatch({ ...first, items: [a, b] });
+  const options = {
+    execution: {
+      allowedScope: f.request.allowedScope,
+      budget: { ...DEFAULT_MULTI_AGENT_BUDGET, executionLimits: 'unbounded' },
+    },
+    task: { nativeEvidenceProgress: 'until_unchanged' },
+    restoreEvidenceBatches: async () => [first, second],
+  } as unknown as MultiAgentWorkflowOptions<unknown>;
+  const restore = () => restoreOrderedEvidenceBatches(options, references, f.controller.signal);
+  expect(await restore()).toEqual({
+    ...first,
+    items: [a, b],
+    coverage: [...first.coverage, ...second.coverage],
+    conflicts: [...first.conflicts, ...second.conflicts],
+  });
+  second = { ...second, items: [{ ...a, content: 'conflicting content at the same revision' }, b] };
+  expect(await restore()).toBeUndefined();
+});

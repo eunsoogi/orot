@@ -53,9 +53,13 @@ export function withDailyReportOpening<T>(
   request: DailyReportServiceRequest,
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   includesSystemCalendar: boolean,
-  run: (consent: DailyReportRunInput['consent']) => Promise<T>,
+  run: (
+    consent: DailyReportRunInput['consent'],
+    awaitOpening: () => Promise<void>,
+  ) => Promise<T>,
 ): Promise<T> {
-  if (!request.observer?.onTaskStreamEvent) return run(input.consent);
+  if (!request.observer?.onTaskStreamEvent)
+    return run(input.consent, async () => {});
   return withConcurrentConversationOpening({
     consent: input.consent,
     signal: request.signal,

@@ -1,8 +1,6 @@
 import * as keychain from 'react-native-keychain';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
-import { routedVisitRequests } from './urgentTemplateKindRequests';
 import { catalogEntry } from './remoteConversationHttp';
-import { captureNativeConversationSelectionWitness } from '../conversationNativeSelectionWitness';
 import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentialStore';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import { loadApiKeyCatalogOptions } from '../../../providers/apiKey/apiKeySelectionOptions';
@@ -17,72 +15,56 @@ import { providerSelectionStore } from '../../../providers/selection/keychainSel
 export const urgentApiTemplateAdapters = ['claude', 'gemini'] as const;
 export type OutboundApproval = Parameters<ExecutionConsentPort['authorize']>[0];
 const templateTool = 'propose_conversation_template';
-const openingInstruction =
-  'Write one brief natural Korean opening reply to this particular user request, before any investigation. ';
-const openingSystem = (value: unknown) =>
-  typeof value === 'string' &&
-  value.startsWith(openingInstruction) &&
-  value.includes(
-    'Return JSON with only text (the opening sentence) and layout (plain or card)',
-  );
-function wireOpeningText(
-  body: string,
-  claude: boolean,
-  modelId: string,
-): string | undefined {
+type RouterChoice = () =>
+  string | { intent: string; urgency?: 'urgent' | 'not-urgent' };
+
+/** The user text of a template request, or nothing for any other request. */
+function proposedText(body: string, claude: boolean): string | undefined {
   const wire = JSON.parse(body);
-  if (wire.tools !== undefined) return;
-  if (claude) {
-    const [message] = wire.messages ?? [];
-    const [part] = message?.content ?? [];
-    const expectedKeys = wire.stream === true ? 5 : 4;
-    if (
-      Object.keys(wire).length === expectedKeys &&
-      wire.model === modelId &&
-      wire.max_tokens === 128 &&
-      openingSystem(wire.system) &&
-      wire.messages?.length === 1 &&
-      message?.role === 'user' &&
-      message.content.length === 1 &&
-      part?.type === 'text' &&
-      typeof part.text === 'string'
-    )
-      return part.text;
-    return;
-  }
-  const [message] = wire.contents ?? [];
-  const [part] = message?.parts ?? [];
-  if (
-    Object.keys(wire).length === 3 &&
-    wire.generationConfig?.maxOutputTokens === 128 &&
-    wire.systemInstruction?.parts?.length === 1 &&
-    openingSystem(wire.systemInstruction.parts[0]?.text) &&
-    wire.contents?.length === 1 &&
-    message?.role === 'user' &&
-    message.parts.length === 1 &&
-    typeof part?.text === 'string'
-  )
-    return part.text;
+  const tools: { name: string }[] = claude
+    ? (wire.tools ?? [])
+    : (wire.tools ?? []).flatMap(
+        (entry: { functionDeclarations?: { name: string }[] }) =>
+          entry.functionDeclarations ?? [],
+      );
+  if (!tools.some(tool => tool.name === templateTool)) return;
+  return claude
+    ? wire.messages[0].content[0].text
+    : wire.contents[0].parts[0].text;
 }
 
-function hasTemplateTool(body: string, claude: boolean) {
-  const wire = JSON.parse(body);
-  return (
-    Array.isArray(wire.tools) &&
-    wire.tools.some(
-      (entry: { name?: string; functionDeclarations?: { name: string }[] }) =>
-        claude
-          ? entry.name === templateTool
-          : entry.functionDeclarations?.some(
-              tool => tool.name === templateTool,
-            ),
-    )
-  );
+/** The router's choice in each vendor's documented tool-call reply. */
+function choiceReply(chosen: ReturnType<RouterChoice>, claude: boolean) {
+  // These adapters check the reply against the whole declared schema.
+  const args = {
+    opening: '함께 살펴볼게요.',
+    openingLayout: 'plain',
+    urgency: 'not-urgent',
+    ...(typeof chosen === 'string' ? { intent: chosen } : chosen),
+  };
+  const call = { id: 'synthetic-template-choice', name: templateTool };
+  return claude
+    ? {
+        type: 'message',
+        stop_reason: 'tool_use',
+        content: [{ type: 'tool_use', ...call, input: args }],
+      }
+    : {
+        candidates: [
+          {
+            finishReason: 'STOP',
+            content: { parts: [{ functionCall: { ...call, args } }] },
+          },
+        ],
+      };
 }
+
 /** Real stock resolver and wire adapter, with only device credentials and the
- * HTTP endpoint replaced. The urgent turn must never send a template POST. */
+ * HTTP endpoint replaced. A template POST gets the router's choice; every other
+ * request of the turn is unexpected. */
 export function stockApiUrgentTemplateTransport(
   adapter: (typeof urgentApiTemplateAdapters)[number],
+  routerChoice: RouterChoice,
 ) {
   const claude = adapter === 'claude';
   const providerId = claude ? 'anthropic-api' : 'gemini-api';
@@ -123,7 +105,7 @@ export function stockApiUrgentTemplateTransport(
   const catalog = syntheticApiHttp({
     status: 200,
     json: claude
-      ? { data: [syntheticAnthropicModel(modelId)] }
+      ? { data: [syntheticAnthropicModel(modelId, { max_tokens: 12_345 })] }
       : catalogEntry(descriptor, modelId, undefined),
   });
   // The explicit Settings setup owns this GET, not the mounted turn.
@@ -141,110 +123,48 @@ export function stockApiUrgentTemplateTransport(
     return { providerId, modelId };
   });
   const proposals: string[] = [];
-  const openings: string[] = [];
   let unexpectedRequests = 0;
-  let catalogReads = 0;
-  const catalogUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
   const generateUrl = claude
     ? 'https://api.anthropic.com/v1/messages'
-    : `${catalogUrl}/${modelId}:generateContent`;
-  const streamUrl = claude
-    ? generateUrl
-    : `${catalogUrl}/${modelId}:streamGenerateContent?alt=sse`;
-  const matchOpeningPost = (body: string) => {
-    try {
-      if (hasTemplateTool(body, claude)) proposals.push(templateTool);
-      else return wireOpeningText(body, claude, modelId);
-    } catch {
-      return;
-    }
-  };
+    : `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`;
   jest
     .spyOn(nativeApiHttpStream, 'nativeApiHttpStreamTransport')
-    .mockImplementation(async function* (request) {
-      const opening =
-        request.url === streamUrl &&
-        request.method === 'POST' &&
-        typeof request.body === 'string'
-          ? matchOpeningPost(request.body)
-          : undefined;
-      if (opening !== undefined) {
-        openings.push(opening);
-        yield { type: 'httpError', status: 503, body: '{}' };
-        return;
-      }
+    .mockImplementation(async function* () {
       unexpectedRequests++;
       throw new Error('Unexpected synthetic API stream request.');
     });
-  const emptyJson = async () => ({});
-  const unavailable = { status: 503, redirected: false, json: emptyJson };
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (resource, init) => {
     const url = String(resource);
-    const opening =
+    const text =
       url === generateUrl &&
       init?.method === 'POST' &&
       typeof init.body === 'string'
-        ? matchOpeningPost(init.body)
+        ? proposedText(init.body, claude)
         : undefined;
-    if (opening !== undefined) {
-      openings.push(opening);
-      return { ...unavailable, url } as Response;
+    if (text === undefined) {
+      unexpectedRequests++;
+      throw new Error('Unexpected synthetic API request.');
     }
-    if (init?.method === 'GET') catalogReads++;
-    unexpectedRequests++;
-    throw new Error('Unexpected synthetic API request.');
+    proposals.push(text);
+    const json = async () => choiceReply(routerChoice(), claude);
+    return { status: 200, redirected: false, url, json } as Response;
   });
   return {
     proposals,
-    assertOrdinarySelection(
+    /** Zero calls alone could mean the selection was refused. */
+    assertSelection(
       execution: Pick<
         OutboundApproval,
         'providerId' | 'modelId' | 'recipient' | 'remoteProcessing'
       >,
-      request: string,
-      consentCalls: readonly [OutboundApproval][],
     ) {
-      // Zero calls alone could mean the selection was refused.
       expect(execution).toMatchObject({
         providerId,
         modelId,
         recipient: descriptor.recipient,
         remoteProcessing: true,
       });
-      // Ordinary API selection must not establish native template admission.
-      expect(
-        captureNativeConversationSelectionWitness()?.(providerId, 'template'),
-      ).toBeNull();
-      expect(catalogReads).toBe(0);
-      const opening = routedVisitRequests.some(
-        candidate => candidate === request,
-      )
-        ? request
-        : undefined;
-      const approvals = consentCalls.map(([approval]) => approval);
-      expect(unexpectedRequests).toBe(0);
-      expect(openings).toEqual(opening === undefined ? [] : [opening]);
-      if (opening === undefined) {
-        expect(approvals).toEqual([]);
-      } else {
-        expect(approvals).toHaveLength(1);
-        const [approval] = approvals;
-        expect(approval).toMatchObject({
-          providerId,
-          modelId,
-          recipient: descriptor.recipient,
-          remoteProcessing: true,
-          consentScope: { purpose: 'record_conversation' },
-        });
-        const system = approval?.payload.messages[0];
-        expect(system?.role === 'system' && openingSystem(system.content)).toBe(
-          true,
-        );
-        expect(approval?.payload).toEqual({
-          maxOutputTokens: 128,
-          messages: [system, { role: 'user', content: opening }],
-        });
-      }
     },
+    unexpectedRequests: () => unexpectedRequests,
   };
 }

@@ -4,7 +4,14 @@ import {
   ConversationAttachmentChooser,
   AttachmentChooserEnabled,
 } from './ConversationAttachmentChooser';
-import { useContext, useMemo, type ComponentProps } from 'react';
+import {
+  useContext,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+} from 'react';
+import { captureDirectPhotoGroup } from '@orot/model-runtime';
 import { ConversationComposer } from './ConversationComposer';
 import { useConversationDirectPhoto } from './useConversationDirectPhoto';
 import type {
@@ -41,6 +48,20 @@ export function ConversationDirectPhotoComposer({
     [images],
   );
   const image = images?.[0];
+  const { documents } = store.directPhotoDrafts;
+  useSyncExternalStore(documents.subscribe, documents.version);
+  const held = documents.all().length;
+  // Photos of an ended Send come back also when the composer holds something, so
+  // it can hold more than one message takes. Only its Send checks the limits.
+  const overLimit = useMemo(
+    () =>
+      held + (images ? 1 : 0) > 1 ||
+      Boolean(images && !captureDirectPhotoGroup(images)),
+    [held, images],
+  );
+  const [refused, setRefused] = useState(false);
+  // The notice ends as soon as enough was removed.
+  if (refused && !overLimit) setRefused(false);
   if (!photo)
     return (
       <ConversationComposer
@@ -91,8 +112,17 @@ export function ConversationDirectPhotoComposer({
     busy: composer.busy || Boolean(sending),
     onSteer: sending ? undefined : composer.onSteer,
     onCancel: sending ? direct.remove : composer.onCancel,
-    onSend: selected ? direct.send : composer.onSend,
-    preflightError: message ?? composer.preflightError,
+    onSend: () => {
+      if (!overLimit) return (selected ? direct.send : composer.onSend)();
+      if (store.directPhotoDrafts.paused()) return;
+      // This reason replaces the notice that came back with the photos.
+      store.setError(session.id, '');
+      setRefused(true);
+    },
+    preflightError:
+      refused && overLimit
+        ? t('ragConversation.health.limit')
+        : (message ?? composer.preflightError),
   };
   return chooser ? (
     <ConversationAttachmentChooser

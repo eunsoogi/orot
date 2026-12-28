@@ -21,6 +21,7 @@ import {
   dailyOfferedReads,
   dailyOfferedTools,
 } from '../testSupport/dailyOfferedReads';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import {
   prepareReportDatabase,
   reportRequest,
@@ -69,7 +70,7 @@ async function report(
               ],
             }
           : {
-              text: '{"indexes":[0]}',
+              text: '{"type":"result","value":{"indexes":[0]}}',
               finishReason: 'complete',
               toolCalls: [],
             },
@@ -80,7 +81,7 @@ async function report(
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'synthetic-outside-consent',
       resolveSelected: async () => selectedReportProvider(provider, true),
-      consent: { authorize: async () => 'authorized' },
+      consent: dailyTestConsent(),
     })(reportRequest());
   });
   return { outcome, requests, statements };
@@ -104,8 +105,10 @@ test('reads outside the remote consent return one declared result, read nothing 
   const { outcome, requests, statements } = await report(uncovered);
   expect(outcome).toMatchObject({ status: 'completed' });
   expect(requests).toHaveLength(uncovered.length + 1);
-  // No query ran between the first call and the last declared result.
-  expect(statements).toEqual([]);
+  // Only the graph's generation-counter check runs between model steps; no record table is read.
+  expect(
+    statements.filter(sql => !/PRAGMA|health_context_generation/u.test(sql)),
+  ).toEqual([]);
   const last = requests.at(-1)!;
   expect(last.messages.filter(({ role }) => role === 'tool')).toEqual(
     uncovered.map((_name, index) => ({
@@ -117,8 +120,10 @@ test('reads outside the remote consent return one declared result, read nothing 
       },
     })),
   );
-  // Nothing parsed the arguments, so they do not travel back.
-  expect(JSON.stringify(last.messages)).not.toContain('private words');
+  // Nothing parsed the arguments, so no tool result echoes them.
+  expect(
+    JSON.stringify(last.messages.filter(({ role }) => role === 'tool')),
+  ).not.toContain('private words');
   for (const request of requests)
     expect(request.tools?.map(tool => tool.name)).toEqual(dailyOfferedTools);
 });
@@ -127,14 +132,20 @@ describe.each(endlessInputs)(
   'a model that repeats a refused tool: %s',
   (input, calls) => {
     test('a remote report completes in one final step without tools', async () => {
-      const model = endlessToolCaller(input, () => '{"indexes":[0]}');
+      const model = endlessToolCaller(
+        input,
+        () => '{"type":"result","value":{"indexes":[0]}}',
+      );
       const { outcome } = await report([], model.reply);
       expect(outcome).toMatchObject({ status: 'completed' });
       expectOneFinalStep(model, calls, covered);
     });
 
     test('an on-device report completes in one final step without tools', async () => {
-      const model = endlessToolCaller(input, () => '{"indexes":[0]}');
+      const model = endlessToolCaller(
+        input,
+        () => '{"type":"result","value":{"indexes":[0]}}',
+      );
       const { report: outcome } = await onDeviceReport(
         8192,
         0,

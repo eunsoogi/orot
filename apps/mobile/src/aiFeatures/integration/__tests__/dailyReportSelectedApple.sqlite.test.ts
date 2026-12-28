@@ -20,17 +20,18 @@ test.each(['on-device', 'approved-pcc', 'missing-pcc'] as const)(
       await prepareReportDatabase(connection.database);
       const remoteProcessing = mode !== 'on-device';
       const response = {
-        text: '{"indexes":[0]}',
+        text: '{"type":"result","value":{"indexes":[0]}}',
         toolCalls: [],
         finishReason: 'complete' as const,
       };
       const stream = jest.fn(async function* () {
         yield { type: 'completed' as const, response };
       });
+      const generate = jest.fn(async () => response);
       const provider = new AppleFoundationModelsProvider(
         {
           getAvailability: async () => ({ status: 'available' }),
-          generate: async () => response,
+          generate,
           stream,
           cancel: jest.fn(),
         },
@@ -101,10 +102,13 @@ test.each(['on-device', 'approved-pcc', 'missing-pcc'] as const)(
       const result = await service(reportRequest());
       if (mode === 'missing-pcc') {
         expect(result).toEqual({ status: 'failed', code: 'consent_required' });
+        expect(generate).not.toHaveBeenCalled();
         expect(stream).not.toHaveBeenCalled();
       } else {
         expect(result.status).toBe('completed');
+        // Both routes send the one report over the private stream.
         expect(stream).toHaveBeenCalledTimes(1);
+        expect(generate).not.toHaveBeenCalled();
       }
       if (remoteProcessing) {
         expect(authorize).toHaveBeenCalledWith(

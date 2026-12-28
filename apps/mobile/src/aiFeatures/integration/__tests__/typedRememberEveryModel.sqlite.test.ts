@@ -144,6 +144,8 @@ test('no code that handles a save asks where the model runs', () => {
     'conversationMutationExecution.ts',
     'prepareConversationMutation.ts',
     'finishConversationWorkflow.ts',
+    'conversationSummaryIntegration.ts',
+    'conversationVoiceSelection.ts',
   ];
   for (const file of handling)
     expect([
@@ -152,10 +154,4 @@ test('no code that handles a save asks where the model runs', () => {
         source(file),
       )?.[0],
     ]).toEqual([file, undefined]);
-  // The typed route keeps one check, for a Daily Report save that stays here.
-  const route = source('conversationSummaryIntegration.ts');
-  expect(route.match(/isOnDeviceAppDataProvider\(/gu)).toHaveLength(1);
-  expect(route).toMatch(
-    /protectedLocalInput &&\s+!isOnDeviceAppDataProvider\(/u,
-  );
 });

@@ -1,5 +1,5 @@
 import type { Appointment } from '@orot/domain';
-import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
+import { sameVisitAppointment } from '../../agent/visitQuestions/visitAppointmentRevision';
 import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
 
 /** Opaque display identity only. Neither role is a grant to read or send. */
@@ -38,6 +38,7 @@ export function matchesGeneratedVisitDisplay(
 export function latestOverviewVisitMessage(
   messages: readonly DisplayMessage[] | undefined,
   appointment: Appointment | null | undefined,
+  admitted: (message: DisplayMessage) => boolean = () => true,
 ) {
   if (!appointment) return undefined;
   return messages
@@ -45,8 +46,10 @@ export function latestOverviewVisitMessage(
     .reverse()
     .find(
       item =>
+        admitted(item) &&
         item.visitQuestions &&
-        samePreparedVisit(item.visitQuestions.appointment, appointment) &&
+        // Calendar sync can write the same visit again under the shown questions.
+        sameVisitAppointment(item.visitQuestions.appointment, appointment) &&
         item.retainedTurnId &&
         !item.savedHistoryDisplayOnly &&
         !item.visitQuestionsUnavailable &&

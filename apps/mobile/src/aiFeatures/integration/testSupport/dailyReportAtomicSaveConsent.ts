@@ -6,16 +6,16 @@ export function dailyReportAtomicSaveConsent(
   refused: boolean,
   remoteLive: boolean,
 ) {
-  let authorized: OutboundProcessingRequest | undefined;
+  const authorized = new WeakSet<OutboundProcessingRequest>();
   const selection = createCredentialMutationOwner();
   const current = selection.capture();
   if (!current) throw new Error('Missing synthetic selection witness.');
   const auth = jest.fn(async (request?: OutboundProcessingRequest) => {
-    authorized = request;
+    if (request && !refused) authorized.add(request);
     return refused ? ('renewal_required' as const) : ('authorized' as const);
   });
   const isAuthorizationCurrent = (request: OutboundProcessingRequest) =>
-    request === authorized && !request.signal.aborted && current();
+    authorized.has(request) && !request.signal.aborted && current();
   return {
     auth,
     switchSelection: () => selection.begin()(),

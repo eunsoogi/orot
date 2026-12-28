@@ -9,9 +9,10 @@ import type {
   NextVisitQuestionsTheme,
 } from './types';
 
-/** Shows evidence limits in the standalone generation and review flows; a
- * notice about the shown questions' undated documents comes first, then the
- * app-written lines about Conversation photos or meals that were not used. */
+/** Shows evidence limits in the generation and review flows, on the question
+ * card and below saved lists. A notice about the given questions' undated
+ * documents comes first, then the app-written lines about Conversation photos
+ * or meals that were not used. */
 export function EvidenceCaveats({
   caveats,
   notices = [],

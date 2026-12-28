@@ -9,11 +9,15 @@ export async function loadVisitQuestionAppointment(
   if (appointmentId !== undefined) {
     if (!appointmentId.trim()) return null;
     // Exact-ID checks need only the canonical row, not the broader agent query facade.
-    const { openLocalStorage } =
+    const { openLocalAgentMemoryDatabase } =
       require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
-    const records = await openLocalStorage();
+    const { createLocalHealthEvidenceRepository } =
+      require('../../healthEvidence/localEvidenceRepository') as typeof import('../../healthEvidence/localEvidenceRepository');
+    const records = createLocalHealthEvidenceRepository(
+      await openLocalAgentMemoryDatabase(),
+    );
     const checked = checkedUpcomingCalendarAppointment(
-      await records.get('appointment', appointmentId),
+      await records.readRecord('appointment', appointmentId),
       now,
       appointmentId,
     );

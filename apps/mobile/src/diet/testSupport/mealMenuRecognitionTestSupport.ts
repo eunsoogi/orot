@@ -7,8 +7,14 @@ import type {
   ConversationPhotoSendInput,
 } from '../../aiFeatures/integration/conversationModelPhotoInput';
 import { createMealMenuAutoAnalysisStore } from '../mealMenuAutoAnalysisSetting';
-import { createMealMenuRecognitionConsent } from '../mealMenuRecognitionConsent';
-import type { SupportedPhotoInput } from '../mealMenuRecognitionGate';
+import {
+  createMealMenuRecognitionConsent,
+  type MealMenuRecognitionConsent,
+} from '../mealMenuRecognitionConsent';
+import {
+  recognitionTarget,
+  type SupportedPhotoInput,
+} from '../mealMenuRecognitionGate';
 import { createMealMenuRecognitionStore } from '../mealMenuRecognitionStore';
 import { preparedPhoto } from './dietTestSupport';
 
@@ -76,6 +82,28 @@ export function fakePhotoInput(
     send,
   };
   return { input, send };
+}
+
+/** What the unified consent of the model settings records; photos that stay on the
+ * device need none, so nothing is recorded for them. */
+export const consentTo = (
+  consent: MealMenuRecognitionConsent,
+  input: SupportedPhotoInput,
+) => consent.grant(recognitionTarget(input));
+
+/** The row the registration switch had while it also stored the consent it was given with. */
+export async function storeSwitchWithConsent(
+  f: Pick<Awaited<ReturnType<typeof lookupFixture>>, 'database' | 'setting'>,
+  digest: string | null,
+) {
+  // The first read creates the table.
+  await f.setting.read();
+  await f.database.transaction(async tx => {
+    await tx.execute(
+      "INSERT INTO meal_menu_auto_analysis (singleton, state, granted_digest) VALUES (1, 'on', ?)",
+      [digest],
+    );
+  });
 }
 
 export async function lookupFixture() {

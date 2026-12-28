@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
-import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
+import { AppState, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { AppText as Text } from '../layout/AppText';
@@ -10,16 +8,25 @@ import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
-import { completeDietMenuAnalysis } from './dietMenuAnalysisCompletion';
+import {
+  completeDietMenuAnalysis,
+  dietMenuAnalysisCompletionNotice,
+  mealsSavedSummary,
+} from './dietMenuAnalysisCompletion';
 import { useDietMenuAnalysis } from './dietMenuAnalysisPorts';
-import { DietMenuAnalysisConsent } from './DietMenuAnalysisConsent';
-import { DietMenuAnalysisProgress } from './DietMenuAnalysisProgress';
+import {
+  DietMenuAnalysisProgress,
+  type DietMenuAnalysisCompletionNotice,
+} from './DietMenuAnalysisProgress';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
 import type { MealMenuRecognitionRun } from './mealMenuRecognition';
+import { useDietMenuAnalysisAccess } from './useDietMenuAnalysisAccess';
+import { useDietMenuAnalysisPhotos } from './useDietMenuAnalysisPhotos';
 
-/** Each saved meal gets one request, after consent for this account and model.
- * Skip, Back, lock or leaving the app cancel active requests. Saved menus stay.
+/** Each saved meal is analyzed in bounded requests; the opener already checked the consent.
+ * Skip and Back cancel active requests; leaving the app or a lock only pauses them, and
+ * the return goes on with the photos that have no answer yet. Saved menus stay.
  * The completion action runs once, even if the screen closed first. */
 export function DietMenuAnalysisRoute({
   actions,
@@ -32,41 +39,134 @@ export function DietMenuAnalysisRoute({
   const inset = useNavigationContentInset();
   // The screen keeps its own copy; the session entry is cleared when the screen ends.
   const [request] = useState(state.analysis);
-  const [phase, setPhase] = useState<'consent' | 'progress'>(
-    request?.gate.status === 'ready' ? 'progress' : 'consent',
-  );
-  const [agreeing, setAgreeing] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [finished, setFinished] = useState(0);
-  const [photoCounts, setPhotoCounts] = useState<readonly number[]>([]);
+  const [completion, setCompletion] =
+    useState<DietMenuAnalysisCompletionNotice | null>(null);
+  const { photoCount, reached, split, photoTotal, onPhotos, stopped } =
+    useDietMenuAnalysisPhotos(repository, request, finished);
   const mounted = useRef(false);
   const controller = useRef<AbortController | null>(null);
-  const [protection] = useState(createNativeProtectedDataWitness);
-  const locked = useRef(false);
-  const [declining, setDeclining] = useState(false);
-  const deciding = useRef(false);
+  const lifecycle = useRef<AbortController | null>(null);
+  const access = useDietMenuAnalysisAccess();
   const started = useRef(false);
   const ended = useRef(false);
   const leaving = useRef(false);
+  const left = useRef(false);
+  const homeNoticeDelivered = useRef(false);
+  // Navigation can refuse to go back; automatic leave then stops while manual exit retries.
+  const refused = useRef(false);
+  // True once the person may exit directly from the settled screen (natural completion,
+  // alert presentation error, navigation refusal, or a superseded mounted screen).
+  const recoverable = useRef(false);
   const backRef = useRef(actions.onBack);
   backRef.current = actions.onBack;
 
+  // Meals are already saved before this screen opens, so `<`, swipe-back and automatic
+  // return are always permitted under NavigationRouteAdapter.
+  useNavigationLeaveStateRegistration({
+    canLeave: true,
+    hasUnsavedChanges: false,
+    isRecording: false,
+    hasOngoingOperation: false,
+    revision: 0,
+    inputRevision: 0,
+  });
+
+  const deliverHomeNotice = useCallback(() => {
+    if (
+      !request ||
+      request.next !== 'saved' ||
+      !request.homeNotice ||
+      homeNoticeDelivered.current
+    )
+      return;
+    homeNoticeDelivered.current = true;
+    session.update({ homeNotice: request.homeNotice });
+  }, [request, session]);
+
+  const goBack = useCallback(
+    async ({
+      recordHomeNotice = false,
+    }: { readonly recordHomeNotice?: boolean } = {}) => {
+      if (leaving.current || left.current) return false;
+      leaving.current = true;
+      const didLeave = await backRef.current().catch(() => false);
+      leaving.current = false;
+      if (didLeave) {
+        left.current = true;
+        refused.current = false;
+        if (recordHomeNotice) deliverHomeNotice();
+        return true;
+      }
+      refused.current = true;
+      recoverable.current = true;
+      return false;
+    },
+    [deliverHomeNotice],
+  );
+
   const finish = useCallback(
-    (run: MealMenuRecognitionRun | null) => {
+    (
+      run: MealMenuRecognitionRun | null,
+      options?: { readonly bySkip?: boolean },
+    ) => {
       if (!request || ended.current) return;
       ended.current = true;
+      const summary =
+        request.next === 'saved'
+          ? mealsSavedSummary(run, request.mealIds.length, photoTotal.current)
+          : undefined;
+      const showRecovery = (focusKey: string) => {
+        recoverable.current = true;
+        if (!mounted.current || left.current) return;
+        setCompletion(
+          dietMenuAnalysisCompletionNotice({ request, summary, focusKey }),
+        );
+      };
+      if (request.next === 'saved' && mounted.current) {
+        // Natural completion exposes an immediate recovery exit; an explicit skip keeps the
+        // button disabled while awaiting alert confirmation until failure or refusal.
+        const directExit = !options?.bySkip;
+        if (directExit) recoverable.current = true;
+        setCompletion(
+          dietMenuAnalysisCompletionNotice({
+            request,
+            summary,
+            actionDisabled: !directExit,
+            focusKey: directExit ? 'settled' : undefined,
+          }),
+        );
+      }
+      const needsForegroundWait =
+        AppState.currentState !== 'active' || !access.open();
+      const waitUntilActive = () =>
+        AppState.currentState === 'active' && access.open()
+          ? Promise.resolve(true)
+          : access.ready((lifecycle.current ??= new AbortController()).signal);
+
       completeDietMenuAnalysis({
         request,
         run,
+        photoTotal: photoTotal.current,
         session,
-        // Only the screen that is still on top may go back; `<` may have closed it already.
-        leave: () =>
-          mounted.current && !leaving.current
-            ? backRef.current()
-            : Promise.resolve(false),
-      }).catch(() => undefined);
+        waitUntilActive: needsForegroundWait ? waitUntilActive : undefined,
+        // Unmounted without manual exit means `<`/swipe already left, so preserve homeNotice.
+        leave: () => {
+          if (left.current || leaving.current || refused.current)
+            return Promise.resolve(false);
+          return mounted.current ? goBack() : Promise.resolve(true);
+        },
+      })
+        .then(outcome => {
+          if (outcome === 'completed' || left.current) {
+            if (request.next === 'saved') homeNoticeDelivered.current = true;
+            return;
+          }
+          showRecovery(outcome);
+        })
+        .catch(() => showRecovery('error'));
     },
-    [request, session],
+    [access, goBack, photoTotal, request, session],
   );
 
   const start = useCallback(() => {
@@ -78,159 +178,60 @@ export function DietMenuAnalysisRoute({
     ports
       .run({
         mealIds: request.mealIds,
+        trigger: request.trigger,
         photoInput: request.gate.input,
         signal,
+        access,
         onProgress: count => {
           if (mounted.current) setFinished(count);
         },
+        onPhotos,
       })
       .then(finish, () => finish(null));
-  }, [finish, ports, request, session]);
+  }, [access, finish, onPhotos, ports, request, session]);
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       controller.current?.abort();
+      lifecycle.current?.abort();
       // Closing settles this screen even when a cancelled provider resolves later.
-      finish(null);
+      finish(stopped());
     };
-  }, [finish]);
+  }, [finish, stopped]);
 
-  useEffect(() => {
-    if (phase === 'progress') start();
-  }, [phase, start]);
+  useEffect(() => start(), [start]);
 
-  useEffect(() => {
-    // A cancelled request never owns the next consent tap.
-    const cancel = () => controller.current?.abort();
-    const stop = protection?.subscribeToLoss(
-      () => {
-        locked.current = true;
-        cancel();
-      },
-      () => {
-        locked.current = false;
-      },
-    );
-    const subscription = subscribeToAppStateChanges(next => {
-      if (next !== 'active') cancel();
-    });
-    return () => {
-      subscription.remove();
-      stop?.();
-    };
-  }, [protection]);
-
-  useEffect(() => {
-    if (!request || request.mealIds.length === 0) return;
-    let current = true;
-    Promise.all(request.mealIds.map(id => repository.readMeal(id)))
-      .then(meals => {
-        if (current)
-          setPhotoCounts(meals.map(meal => meal?.photos.length ?? 0));
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [repository, request]);
-
-  useNavigationLeaveStateRegistration({
-    canLeave: !agreeing,
-    hasUnsavedChanges: false,
-    isRecording: false,
-    hasOngoingOperation: agreeing,
-    revision: Number(agreeing),
-    inputRevision: 0,
-  });
-
-  // Keep the batch screen until the saved alert is acknowledged.
+  // Keep the batch screen until the saved alert is acknowledged, or exit directly on recovery.
   const skip = () => {
-    if (leaving.current || ended.current) return;
+    if (leaving.current || left.current) return;
+    if (ended.current) {
+      if (!recoverable.current) return;
+      goBack({ recordHomeNotice: request?.next === 'saved' }).catch(
+        () => undefined,
+      );
+      return;
+    }
     controller.current?.abort();
-    if (request?.next === 'saved') return finish(null);
-    leaving.current = true;
-    actions.onBack().catch(() => undefined);
-  };
-
-  const agree = async () => {
-    if (
-      !request ||
-      deciding.current ||
-      leaving.current ||
-      locked.current ||
-      session.getState().analysis !== request ||
-      (protection && !protection.isForeground())
-    )
-      return;
-    const decision = new AbortController();
-    controller.current = decision;
-    deciding.current = true;
-    setAgreeing(true);
-    setFailed(false);
-    const available = !protection || (await protection.confirmAvailable());
-    const current = () =>
-      mounted.current &&
-      !decision.signal.aborted &&
-      session.getState().analysis === request;
-    const agreed =
-      available &&
-      current() &&
-      (await ports.agree(request.gate.input, current).catch(() => false));
-    if (!mounted.current) return;
-    setAgreeing(false);
-    if (!current()) {
-      deciding.current = false;
-      return;
-    }
-    if (agreed) setPhase('progress');
-    else {
-      deciding.current = false;
-      setFailed(true);
-    }
-  };
-
-  const declineAndLeave = () => {
-    if (deciding.current || leaving.current) return;
-    deciding.current = true;
-    setDeclining(true);
-    ports
-      .decline()
-      .catch(() => {
-        if (mounted.current) Alert.alert(t('settings.dietMenuAuto.offFailed'));
-      })
-      .then(() => {
-        if (!mounted.current) return;
-        skip();
-      });
+    if (request?.next === 'saved') return finish(stopped(), { bySkip: true });
+    goBack().catch(() => undefined);
   };
 
   const total = request?.mealIds.length ?? 0;
-  let body;
-  if (!request)
-    body = <Text style={styles.missing}>{t('diet.detail.missing')}</Text>;
-  else if (phase === 'consent')
-    body = (
-      <DietMenuAnalysisConsent
-        agreeing={agreeing || declining}
-        failed={failed}
-        input={request.gate.input}
-        onAgree={() => {
-          agree().catch(() => undefined);
-        }}
-        onSkip={declineAndLeave}
-      />
-    );
-  else
-    body = (
-      <DietMenuAnalysisProgress
-        finished={finished}
-        onSkip={skip}
-        photoCount={photoCounts[Math.min(finished, total - 1)] ?? null}
-        total={total}
-      />
-    );
+  const body = request ? (
+    <DietMenuAnalysisProgress
+      completion={completion}
+      finished={finished}
+      onSkip={skip}
+      photoCount={photoCount}
+      reached={reached}
+      split={split}
+      total={total}
+    />
+  ) : (
+    <Text style={styles.missing}>{t('diet.detail.missing')}</Text>
+  );
   return (
     <View style={[styles.screen, inset]} testID="diet-analysis-screen">
       <AdaptiveColumns

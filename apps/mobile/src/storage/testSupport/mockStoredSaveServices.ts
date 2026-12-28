@@ -1,3 +1,4 @@
+import type { ConversationExecutionAdapter } from '../../ragConversation/conversationExecutionLease';
 import type { calendarFixture } from '../../aiFeatures/integration/testSupport/dailyReportCalendarTestFixture';
 
 /** The device services a save of a stored original can reach: Keychain,
@@ -5,6 +6,8 @@ import type { calendarFixture } from '../../aiFeatures/integration/testSupport/d
 export const mockDevice = {
   protection: jest.fn(async () => true),
   subscribeProtection: jest.fn(() => () => {}),
+  /** Replaces the native execution bridge, for a test in which the app is left. */
+  execution: undefined as ConversationExecutionAdapter | undefined,
   keychain: new Map<string, { username: string; password: string }>(),
   database: undefined as unknown,
   bookmarks: undefined as unknown,
@@ -41,10 +44,11 @@ jest.mock('../../calendar/calendarBridge', () => ({
   createCalendarBridge: () => mockDevice.calendar!.bridge,
 }));
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: mockDevice.protection,
-    subscribe: mockDevice.subscribeProtection,
-  }),
+  conversationExecutionNative: () =>
+    mockDevice.execution ?? {
+      bridgeAvailable: true,
+      currentPhase: () => 'active',
+      protectedDataAvailable: mockDevice.protection,
+      subscribe: mockDevice.subscribeProtection,
+    },
 }));

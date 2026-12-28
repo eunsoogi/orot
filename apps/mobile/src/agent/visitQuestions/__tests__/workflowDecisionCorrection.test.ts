@@ -1,5 +1,5 @@
 import { onDeviceReport } from '../testSupport/onDeviceReport';
-import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
+import { singleSuggestionOutput } from '../testSupport/responseCorrectionFixtures';
 import { makeProvider, preparedContext } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
@@ -12,8 +12,8 @@ test.each([false, true])(
   'unsupported verification gets at most one correction, repeated=%s',
   async repeated => {
     const { provider, requests } = makeProvider([
-      suggestionOutput(unsupported),
-      suggestionOutput(repeated ? unsupported : useful),
+      singleSuggestionOutput(unsupported),
+      singleSuggestionOutput(repeated ? unsupported : useful),
     ]);
     const result = await runVisitQuestionWorkflow({
       prepared: preparedContext(),

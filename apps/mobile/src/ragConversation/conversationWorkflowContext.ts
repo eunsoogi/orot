@@ -91,8 +91,8 @@ export function conversationWorkflowContext(
 /** Invocation-only policy stays out of the model messages and saved identity. */
 export function liveTurnContext(options: RagConversationRunOptions) {
   const { workflow } = options;
-  // Every route that declares lookup-answer limits qualifies. Consent and the
-  // selected recipient are still checked before each call, including the retry.
+  // Every route qualifies. Consent and the selected recipient are still checked
+  // before each call.
   const chat =
     (options.entryIntent ?? 'conversation') === 'conversation' &&
     !workflow.photoInput;
@@ -102,9 +102,6 @@ export function liveTurnContext(options: RagConversationRunOptions) {
     scope: requestsRoutedPossibilityReport({ context })
       ? ('owned-possibility' as const)
       : ('routed' as const),
-    watchLookupAnswer:
-      chat && workflow.provider?.capabilities.lookupAnswerWatchdog
-        ? (true as const)
-        : undefined,
+    lookupAnswer: chat ? (true as const) : undefined,
   };
 }

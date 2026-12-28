@@ -1,7 +1,10 @@
 import { periodChoice } from '../../conversationTools/guidedHealthPeriod';
 import type { JsonObject } from '@orot/model-runtime';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
-import { healthNumericObjectToolSchema } from '../../healthEvidence/healthContext/numericRequest';
+import {
+  healthNumericObjectToolSchema,
+  parseHealthNumericRequests,
+} from '../../healthEvidence/healthContext/numericRequest';
 import { visitInstantPattern } from '../../conversationTools/visitInstantPattern';
 
 // ISO minutes with an explicit offset denote the same instant as adding
@@ -86,7 +89,15 @@ export function taggedVisitPeriodTool(
       )
     )
       return undefined;
-    const { period, ...common } = input;
+    const { period, ...given } = input;
+    // The local schema declares an object; a compact text means the same.
+    const common =
+      localApple && given.numeric !== undefined
+        ? {
+            ...given,
+            numeric: parseHealthNumericRequests(given.numeric) ?? null,
+          }
+        : given;
     if (!Object.hasOwn(input, 'period')) {
       const canonical = tool.parseInput(common);
       return canonical ? { canonical, domain: canonical } : undefined;

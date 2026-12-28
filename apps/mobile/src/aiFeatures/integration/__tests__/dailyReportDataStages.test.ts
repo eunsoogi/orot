@@ -11,6 +11,7 @@ import {
 } from '../testSupport/dailyReportFailureStageFixtures';
 
 jest.mock('../../../providers/diagnostics', () => ({
+  ...jest.requireActual('../../../providers/diagnostics'),
   providerDiagnostic: jest.fn(),
   reportProviderException: jest.fn(),
 }));
@@ -60,7 +61,7 @@ test('separates initial snapshot, fact projection and pre-dispatch reproof', asy
                 snapshotReads += 1;
                 if (snapshotReads === 1) await snapshot.wait();
                 if (snapshotReads === 2) await reproof.wait();
-                if (snapshotReads === 3) await postProvider.wait();
+                if (snapshotReads === 5) await postProvider.wait();
               }
               return tx.execute(query, parameters);
             },

@@ -9,6 +9,7 @@ import {
   openLocalAgentMemory,
 } from './localAgentMemory';
 import { removeLocalSourceWithMemory } from './removeSourceWithMemory';
+import { SqlCipherAgentMemoryStorage } from '../storage/agentMemoryStorage';
 import { SqlCipherRagEmbeddingStorage } from '../storage/ragEmbeddingStorage';
 import {
   openLocalAgentMemoryDatabase,
@@ -125,9 +126,17 @@ export async function runAgentMemoryProbe(
         sourceRecord.id,
         memory,
       );
-      if (!deletion.sourceDeleted || deletion.memoriesDeleted !== 1) {
+      // The person confirmed this memory, so its text stays for display only.
+      const kept = await new SqlCipherAgentMemoryStorage(
+        embeddingDatabase,
+      ).listUnavailableMetadata();
+      if (
+        !deletion.sourceDeleted ||
+        deletion.memoriesDeleted !== 0 ||
+        !kept.some(row => row.saved?.text === correctedText)
+      ) {
         throw new Error(
-          'Removing the source did not remove its linked memory.',
+          'Removing the source did not keep its linked memory for display.',
         );
       }
       if (await repository.sourceRecords.get(sourceRecord.id)) {

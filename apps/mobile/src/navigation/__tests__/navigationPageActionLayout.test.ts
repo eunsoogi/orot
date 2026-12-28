@@ -3,14 +3,17 @@ import {
   fittedPageRailRun,
   pageActionRailLayout,
   splitMeasuredPageActions,
-  splitPageActions,
 } from '../navigationPageActionLayout';
+import { splitPageActions } from '../navigationPinnedAction';
 import {
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
   NAVIGATION_ROOT_RAIL_HEIGHT,
 } from '../navigationRootLayout';
 import { navigationRailPresentation } from '../navigationRailPresentation';
+
+const named = (...ids: string[]) =>
+  ids.map((id): { id: string; destructive?: boolean } => ({ id }));
 
 test('keeps a safe root rail when the complete bottom-anchored action group fits', () => {
   // Window heights include the 214pt four-tab root rail (54pt taller than three tabs).
@@ -95,33 +98,37 @@ test.each([
 );
 
 test('fits measured UIKit widths including the overflow button and every gap', () => {
-  const actions = ['one', 'two', 'three'];
+  const actions = named('one', 'two', 'three');
   expect(splitMeasuredPageActions(actions, [140, 130, 125, 48], 402)).toEqual({
-    visible: ['one', 'two'],
-    overflow: ['three'],
+    visible: named('one', 'two'),
+    overflow: named('three'),
   });
-  expect(splitMeasuredPageActions(['long'], [400, 48], 320)).toEqual({
+  expect(splitMeasuredPageActions(named('long'), [400, 48], 320)).toEqual({
     visible: [],
-    overflow: ['long'],
+    overflow: named('long'),
   });
-  expect(splitMeasuredPageActions(['a', 'b'], [100, 100, 48], 256)).toEqual({
-    visible: ['a', 'b'],
+  expect(
+    splitMeasuredPageActions(named('a', 'b'), [100, 100, 48], 256),
+  ).toEqual({
+    visible: named('a', 'b'),
     overflow: [],
   });
-  expect(splitMeasuredPageActions(['a', 'b'], [100, 100, 48], 255)).toEqual({
-    visible: ['a'],
-    overflow: ['b'],
+  expect(
+    splitMeasuredPageActions(named('a', 'b'), [100, 100, 48], 255),
+  ).toEqual({
+    visible: named('a'),
+    overflow: named('b'),
   });
   expect(splitMeasuredPageActions(actions, [], 402)).toEqual({
     visible: [],
     overflow: actions,
   });
   // These widths exercise the production labels' ordering; UIKit supplies the real measurements.
-  const koreanActions = [
+  const koreanActions = named(
     '증상과 기록 요약하기',
     '가능성 살펴보기',
     '저장된 요약 보기',
-  ];
+  );
   expect(
     splitMeasuredPageActions(koreanActions, [146, 130, 118, 48], 402),
   ).toEqual({
@@ -132,10 +139,15 @@ test('fits measured UIKit widths including the overflow button and every gap', (
 
 test('reserves navigation widths before deciding which page actions fit', () => {
   expect(
-    splitMeasuredPageActions(['save', 'cancel'], [80, 80, 44], 328, [48, 64]),
+    splitMeasuredPageActions(
+      named('save', 'cancel'),
+      [80, 80, 44],
+      328,
+      [48, 64],
+    ),
   ).toEqual({
-    visible: ['save'],
-    overflow: ['cancel'],
+    visible: named('save'),
+    overflow: named('cancel'),
   });
 });
 
@@ -169,13 +181,13 @@ test('places Back before page actions and preserves Home at the rail end', () =>
 });
 
 test('reserves a reachable overflow slot while preserving action order', () => {
-  expect(splitPageActions(['add', 'save', 'cancel'], 2)).toEqual({
-    visible: ['add'],
-    overflow: ['save', 'cancel'],
+  expect(splitPageActions(named('add', 'save', 'cancel'), 2)).toEqual({
+    visible: named('add'),
+    overflow: named('save', 'cancel'),
   });
-  expect(splitPageActions(['add', 'save'], 1)).toEqual({
+  expect(splitPageActions(named('add', 'save'), 1)).toEqual({
     visible: [],
-    overflow: ['add', 'save'],
+    overflow: named('add', 'save'),
   });
 });
 

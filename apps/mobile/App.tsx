@@ -1,4 +1,5 @@
-import { allowsAppNavigationRoute } from './src/routes/appNavigationRoute';
+import { createAppNavigation } from './src/routes/createAppNavigation';
+import { withLocalDataClearRemount } from './src/localDataClear/withLocalDataClearRemount';
 import { useAppAuxiliaryRuntime } from './src/appEntry/useAppAuxiliaryRuntime';
 import { AppCanonicalConversationScene } from './src/routes/AppCanonicalConversationScene';
 import {
@@ -27,13 +28,9 @@ import { AiFeatureSharedNavigationStateProvider } from './src/aiFeatures/integra
 import { useAppAiServices } from './src/routes/AppConversationScene';
 import { renderVisitQuestionsRoute } from './src/routes/OverviewVisitQuestionsRoute';
 import MedicalAppointmentRoute from './src/medicalAppointments/MedicalAppointmentRoute';
-import {
-  createNavigationController,
-  NavigationRouteAdapter,
-} from './src/navigation';
+import { NavigationRouteAdapter } from './src/navigation';
 import { appContentLayoutOwner } from './src/navigation/appContentLayoutPolicy';
 import { createNavigationRootTabs } from './src/navigation/rootTabs';
-import type { AppNavigationRoute } from './src/routes/AppRouteContent';
 import * as overview from './src/routes/AppOverviewDataBoundary';
 import type { AppProps } from './src/routes/AppEntryProps';
 import { appColors } from './src/layout/appColors';
@@ -87,12 +84,7 @@ function App({
   const [selectedProvider, setSelectedProvider] = useState('');
   const [healthRecordDetailSelection, setHealthRecordDetailSelection] =
     useState<HealthRecordsDetailSelection | null>(null);
-  const [appNavigation] = useState(() =>
-    createNavigationController<AppNavigationRoute>(
-      'root',
-      allowsAppNavigationRoute,
-    ),
-  );
+  const [appNavigation] = useState(createAppNavigation);
   const dailyShell = useMemo(
     () => createDailyShellRegistration(appNavigation),
     [appNavigation],
@@ -243,5 +235,7 @@ const styles = StyleSheet.create({
   appShell: { flex: 1, backgroundColor: appColors.background },
 });
 export default withFirstRunRestore(
-  withAssistantAppearance(withAppointmentReminderApp(App)),
+  withAssistantAppearance(
+    withLocalDataClearRemount(withAppointmentReminderApp(App)),
+  ),
 );

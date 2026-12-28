@@ -136,6 +136,7 @@ export function createConversationToolBundle(input: {
             data: input.data,
             registry: input.registry,
             operationRunId: turn.operationRunId,
+            signal: turn.signal,
             current: () => !turn.signal.aborted && modelCurrent(),
           };
           const prepared = receipt

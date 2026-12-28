@@ -15,7 +15,7 @@ import {
   useOverviewReadRefs,
 } from './useOverviewPendingTabRead';
 import { useCallback, useEffect, useRef } from 'react';
-import { createOverviewHeartGeneration } from './overviewHeartGeneration';
+import { useOverviewWorkoutResumption } from './overviewWorkoutResumption';
 import { bindWorkoutChartDiscard } from './overviewWorkoutChartDiscard';
 import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
 import { useOverviewHeartImports } from './overviewHeartSourceLifecycle';
@@ -43,9 +43,11 @@ export function useOverviewMetrics() {
     discardOrdinaryChart,
     retireWorkout,
     publishWorkout,
+    heartReceipt,
   } = display;
   const readRefs = useOverviewReadRefs(activeRead);
   const { loadGeneration, deferredRead } = readRefs;
+  const resumption = useOverviewWorkoutResumption(heartReceipt, loadGeneration);
   const startupProtection = useRef(createStartupOverviewProtection());
   const { attempt, retry, intent, accept, canRetain } = useOverviewReadIntent(
     loadGeneration,
@@ -69,6 +71,7 @@ export function useOverviewMetrics() {
     hasSnapshot,
     deferredRead,
     retry,
+    resumption,
     startupProtection: startupProtection.current,
   });
   useOverviewHeartImports(readOwner, retry, readRefs);
@@ -111,12 +114,7 @@ export function useOverviewMetrics() {
     );
     const settled = () => clock.onReturn(mayPublish, invalidateSnapshot);
     const gate = createCompatibilityWorkoutGate(controller.signal);
-    const heartRead = createOverviewHeartGeneration(
-      controller.signal,
-      current,
-      now,
-      gate.ready,
-    );
+    const heartRead = resumption.begin(controller, current, now, gate.ready);
     const workoutChart = bindWorkoutChartDiscard({
       current: selectionCurrent,
       publish: snapshot => {
@@ -244,6 +242,7 @@ export function useOverviewMetrics() {
     retireWorkout,
     discardOrdinaryChart,
     invalidateSnapshot,
+    resumption,
   ]);
   return { ...overviewDisplayFacet(display), retry };
 }

@@ -52,13 +52,12 @@ export function PatternComposer({
 }
 
 export function Picker({ store }: { store: Store }) {
-  const picker = useGeneratedMaterialPicker(
+  const picker = useGeneratedMaterialPicker({
     store,
-    store.getSnapshot().activeId,
-    true,
-    undefined,
-    1,
-  );
+    id: store.getSnapshot().activeId,
+    enabled: true,
+    modelRevision: 1,
+  });
   return (
     <>
       <Pressable accessibilityRole="button" onPress={picker.open}>
@@ -94,6 +93,9 @@ export function protectGeneratedPatternSelection(db: SqlDatabase) {
     current: async () => protectedData,
     lock() {
       protectedData = false;
+    },
+    unlock() {
+      protectedData = true;
     },
     restore() {
       open.mockRestore();

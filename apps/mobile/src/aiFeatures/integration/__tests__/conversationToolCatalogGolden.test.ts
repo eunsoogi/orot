@@ -85,16 +85,12 @@ test('every consent version registers the same tools in the same order', () => {
     );
   expect(names('common-tools-v3')).toEqual(v4Tools);
   expect(names('common-tools-v4')).toEqual(v4Tools);
-  expect(names('common-tools-v5')).toEqual(v4Tools);
-  expect(names('common-tools-v5', [searches[0]!])).toEqual([
-    ...v4Tools,
-    searches[0],
-  ]);
-  expect(names('common-tools-v5', [searches[1]!])).toEqual([
-    ...v4Tools,
-    searches[1],
-  ]);
-  expect(names('common-tools-v5', searches)).toEqual([...v4Tools, ...searches]);
+  for (const policy of ['common-tools-v5', 'common-tools-v6']) {
+    expect(names(policy)).toEqual(v4Tools);
+    for (const search of searches)
+      expect(names(policy, [search])).toEqual([...v4Tools, search]);
+    expect(names(policy, searches)).toEqual([...v4Tools, ...searches]);
+  }
 });
 
 test('reads Live availability from the one widest Live policy', () => {

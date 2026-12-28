@@ -58,10 +58,10 @@ function generatedVisitReview() {
   );
 }
 
-export function generatedVisitFixtureResult() {
+export function generatedVisitFixtureResult(visit = appointment) {
   return {
     status: 'ready',
-    appointment,
+    appointment: visit,
     review: generatedVisitReview(),
     selectedAi: { provider: { id: 'provider' }, modelId: 'model' },
     generation: {

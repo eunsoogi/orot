@@ -37,7 +37,10 @@ export function requireSelectedAi(
 ): Extract<SelectedAiResolution, { status: 'ready' }> {
   if (result.status !== 'ready')
     throw new AiProviderSelectionError(
-      result.status,
+      result.status === 'unavailable' &&
+        result.reason === 'apple-model-not-ready'
+        ? result.reason
+        : result.status,
       result.status === 'unavailable' ? result.providerErrorCode : undefined,
     );
   return result;

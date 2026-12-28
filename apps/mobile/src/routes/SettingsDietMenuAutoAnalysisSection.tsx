@@ -1,138 +1,108 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { t } from '../i18n';
+import { AppButton } from '../layout/AppButton';
 import { useDietMenuAnalysis } from '../diet/dietMenuAnalysisPorts';
-import { useDietSession } from '../diet/dietSession';
-import type { SupportedPhotoInput } from '../diet/mealMenuRecognitionGate';
+import type { MealMenuRecognitionGate } from '../diet/mealMenuRecognitionGate';
 import { SettingsMemoryControl } from './SettingsMemoryControl';
 
-type AutoAnalysisState =
-  | { readonly status: 'checking' }
-  /** `unsupported`: the model cannot see photos. `unavailable`: the route is not usable now. */
-  | { readonly status: 'unsupported' | 'unavailable'; readonly on: boolean }
-  | {
-      readonly status: 'supported';
-      readonly on: boolean;
-      readonly input: SupportedPhotoInput;
-      readonly consented: boolean;
-    };
+function statusText(on: boolean, gate: MealMenuRecognitionGate | null) {
+  if (!on) return t('settings.dietMenuAuto.off');
+  if (gate?.status === 'consent_required')
+    return t('settings.dietMenuAuto.onWithoutConsent');
+  return gate?.status === 'ready'
+    ? t('settings.dietMenuAuto.on', {
+        provider: gate.input.providerName,
+        model: gate.input.modelName,
+      })
+    : undefined;
+}
 
 /**
- * "식사를 등록할 때 메뉴 자동 분석" (DESIGN_SPEC 7, SPEC 6.2). Turning it on without a receipt
- * for the selected account and model opens the consent step first; skipping there keeps it
- * off. Turning it off never asks. The preference does not grant permission.
+ * "식사를 등록할 때 메뉴 자동 분석" (DESIGN_SPEC 7, SPEC 6.2): a plain preference. Changing
+ * it asks for no consent; without one the section points to the model settings.
  */
 export function SettingsDietMenuAutoAnalysisSection({
-  onOpenConsent,
+  onOpenModelSettings,
 }: {
-  /** Opens the analysis screen at its consent step; absent where navigation is not owned. */
-  readonly onOpenConsent?: () => void;
+  readonly onOpenModelSettings: () => void;
 }) {
   const ports = useDietMenuAnalysis();
-  const [{ analysis }, session] = useDietSession();
-  const [state, setState] = useState<AutoAnalysisState>({
-    status: 'checking',
-  });
+  const focused = useIsFocused();
+  // Unknown until the first readable answer; a failed read never shows as off.
+  const [on, setOn] = useState<boolean>();
+  const [gate, setGate] = useState<MealMenuRecognitionGate | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
-  const [checks, setChecks] = useState(0);
-  const mounted = useRef(true);
-  useEffect(
-    () => () => {
-      mounted.current = false;
-    },
-    [],
-  );
+  const writes = useRef(0);
 
   useEffect(() => {
-    let current = true;
-    setState({ status: 'checking' });
-    Promise.all([ports.automatic(), ports.check('manual')])
-      .then(([on, gate]) => {
-        if (!current) return;
-        setState(
-          'input' in gate
-            ? {
-                status: 'supported',
-                on,
-                input: gate.input,
-                consented: gate.status === 'ready',
-              }
-            : {
-                status:
-                  gate.status === 'unavailable' ? 'unavailable' : 'unsupported',
-                on,
-              },
-        );
-      })
-      .catch(() => current && setState({ status: 'unsupported', on: false }));
-    return () => {
-      current = false;
+    if (!focused) return;
+    let latest = 0;
+    // What is shown stays until the new answer arrives, and after an unreadable one.
+    const check = () => {
+      const version = ++latest;
+      const written = writes.current;
+      const current = () => version === latest;
+      ports.automatic().then(
+        value => current() && written === writes.current && setOn(value),
+        () => undefined,
+      );
+      ports.check('manual').then(
+        value => current() && setGate(value),
+        () => undefined,
+      );
     };
-  }, [analysis, checks, ports]);
-  useEffect(
-    () => ports.subscribeModel(() => setChecks(count => count + 1)),
-    [ports],
-  );
+    check();
+    const stop = ports.subscribeModel(check);
+    return () => {
+      latest = -1;
+      stop();
+    };
+  }, [focused, ports]);
 
-  const change = useCallback(
-    async (next: boolean) => {
-      if (changing || state.status === 'checking') return;
-      setChanging(true);
-      setError(null);
-      try {
-        if (!next) await ports.decline();
-        else if (state.status !== 'supported') return;
-        else if (state.consented) {
-          if (!(await ports.agree(state.input)) && mounted.current)
-            setError(t('settings.dietMenuAuto.onFailed'));
-        } else if (onOpenConsent) {
-          session.update({
-            analysis: {
-              mealIds: [],
-              trigger: 'registration',
-              next: 'settings',
-              gate: { status: 'consent_required', input: state.input },
-            },
-          });
-          onOpenConsent();
-          return;
-        }
-      } catch {
-        if (mounted.current)
-          setError(
-            next
-              ? t('settings.dietMenuAuto.onFailed')
-              : t('settings.dietMenuAuto.offFailed'),
-          );
-      } finally {
-        if (mounted.current) {
-          setChanging(false);
-          setChecks(count => count + 1);
-        }
-      }
-    },
-    [changing, onOpenConsent, ports, session, state],
-  );
-
-  const on = state.status !== 'checking' && state.on;
-  // Off can always be chosen; on needs a model that accepts photos.
-  const disabled =
-    changing ||
-    state.status === 'checking' ||
-    ((state.status === 'unsupported' || state.status === 'unavailable') && !on);
+  const change = async (next: boolean) => {
+    writes.current++;
+    setChanging(true);
+    setError(null);
+    try {
+      await ports.setAutomatic(next);
+      setOn(next);
+    } catch {
+      setError(
+        t(
+          next
+            ? 'settings.dietMenuAuto.onFailed'
+            : 'settings.dietMenuAuto.offFailed',
+        ),
+      );
+    } finally {
+      setChanging(false);
+    }
+  };
 
   return (
-    <SettingsMemoryControl
-      title={t('settings.dietMenuAuto.title')}
-      description={[t('settings.dietMenuAuto.info')]}
-      testID="settings-diet-menu-auto"
-      value={state.status === 'checking' ? undefined : on}
-      disabled={disabled}
-      error={Boolean(error)}
-      status={error ?? undefined}
-      onValueChange={next => {
-        change(next).catch(() => undefined);
-      }}
-    />
+    <>
+      <SettingsMemoryControl
+        title={t('settings.dietMenuAuto.title')}
+        description={[t('settings.dietMenuAuto.info')]}
+        testID="settings-diet-menu-auto"
+        value={on}
+        disabled={changing || on === undefined}
+        error={Boolean(error)}
+        status={error ?? (on === undefined ? undefined : statusText(on, gate))}
+        onValueChange={next => {
+          change(next).catch(() => undefined);
+        }}
+      />
+      {on && gate?.status === 'consent_required' ? (
+        <AppButton
+          variant="neutral"
+          title={t('diet.menuFind.openModelSettings')}
+          onPress={onOpenModelSettings}
+          testID="settings-diet-menu-auto-open-model"
+        />
+      ) : null}
+    </>
   );
 }

@@ -28,7 +28,10 @@ test('required unit job executes installed native source and fails without its r
     caller,
     / {2}unit_packages:[\s\S]*?uses: \.\/\.github\/workflows\/unit-test-lane\.yml\n\s+with:\n\s+lane: packages/,
   );
-  assert.match(caller, /name: Unit and component tests\n\s+needs: \[[^\n]*unit_packages\]/);
+  assert.match(
+    caller,
+    /name: Unit and component tests\n\s+needs:\s+\[[^\]]*\bunit_packages,?\s*\]/,
+  );
   const workflow = readFileSync('.github/workflows/unit-test-lane.yml', 'utf8');
   assert.equal((workflow.match(/scripts\/native-cache\/run-tests\.sh/g) ?? []).length, 1);
   assert.match(

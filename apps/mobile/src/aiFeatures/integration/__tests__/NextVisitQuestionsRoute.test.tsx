@@ -18,7 +18,7 @@ import type { NextVisitQuestionsRouteProps } from '../NextVisitQuestionsRoute';
 import { NextVisitQuestionsRoute } from '../NextVisitQuestionsRoute';
 import type { VisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 
-const option = createAppleSelectionOption('available');
+const option = createAppleSelectionOption('available', 4096);
 const selection: ProviderSelection = {
   providerId: option.provider.id,
   modelId: option.modelId,
@@ -62,12 +62,14 @@ const reviewedQuestion = {
 test('renders the visit route with selected AI, generation, source, and save actions', async () => {
   // Synthetic operation results verify screen wiring; production data adapters are tested separately.
   const validateSource = jest.fn(async () => true);
+  // The context of the save does not know the citations of a kept question.
+  const validateAfterSave = jest.fn(async () => false);
   const save = jest.fn(
     async (input: Parameters<VisitQuestionRouteOperations['save']>[0]) => ({
       questions: input.questions,
       caveats: input.caveats,
       memoryStatus: 'saved' as const,
-      validateSource,
+      validateSource: validateAfterSave,
     }),
   );
   const generate = jest.fn(async () => ({
@@ -104,7 +106,12 @@ test('renders the visit route with selected AI, generation, source, and save act
     sourceId: 's1',
     evidenceId: 'e1',
   };
-  const registerVisitQuestionSource = jest.fn(() => registeredSource);
+  const registerVisitQuestionSource = jest.fn(
+    (
+      _reference: VisitQuestionEvidenceItem,
+      _validate: (signal: AbortSignal) => Promise<boolean>,
+    ) => registeredSource,
+  );
   const props: NextVisitQuestionsRouteProps = {
     onBack: jest.fn(),
     onOpenProviderSelection: jest.fn(),
@@ -213,6 +220,12 @@ test('renders the visit route with selected AI, generation, source, and save act
       '검토한 질문을 이 예약에 저장했어요.',
     ),
   );
+  // A source that opened before the save still opens after it.
+  await fireEvent.press(screen.getAllByTestId('next-visit-source-0-0')[0]!);
+  expect(registerVisitQuestionSource).toHaveBeenCalledTimes(2);
+  const [, validate] = registerVisitQuestionSource.mock.lastCall!;
+  await expect(validate(new AbortController().signal)).resolves.toBe(true);
+  expect(validateAfterSave).toHaveBeenCalledTimes(1);
   // The enclosing NavigationRouteAdapter owns the single guarded Back action.
   expect(screen.queryByTestId('next-visit-questions-back')).toBeNull();
   expect(props.onBack).not.toHaveBeenCalled();

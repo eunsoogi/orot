@@ -75,14 +75,15 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
           if (active) {
             if (/^(?:CREATE|ALTER|DROP)\b/i.test(query.trimStart()))
               schemaCalls++;
-            const key = query.includes('source_deletion_tombstones')
-              ? 'deletion-fence'
-              : query.includes('sqlite_master')
-                ? 'quarantine-table-check'
-                : query.includes('SELECT id FROM legacy_symptom_deleted')
-                  ? 'quarantine-all-ids'
-                  : query.includes('AS source_json')
-                    ? 'record-read'
+            // The record read also checks the deletion marks.
+            const key = query.includes('AS source_json')
+              ? 'record-read'
+              : query.includes('source_deletion_tombstones')
+                ? 'deletion-fence'
+                : query.includes('sqlite_master')
+                  ? 'quarantine-table-check'
+                  : query.includes('SELECT id FROM legacy_symptom_deleted')
+                    ? 'quarantine-all-ids'
                     : query.includes('transcript_artifact_staleness')
                       ? 'stale-check'
                       : query.includes(

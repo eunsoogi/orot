@@ -9,9 +9,9 @@ import {
 // A group remains an exact diagnostic union while native work uses the full plan's bounded leaves.
 test('focused aggregate groups retain their exact original methods across independent jobs', () => {
   for (const [group, count] of [
-    ['navigation', 4],
+    ['navigation', 5],
     ['calendar', 2],
-    ['questions', 5],
+    ['questions', 4],
     ['recordings', 3],
     ['all', 14],
   ]) {

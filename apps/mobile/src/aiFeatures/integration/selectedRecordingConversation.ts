@@ -181,6 +181,7 @@ async function runSelectedRecordingConversation(
         : {}),
       onValidatedEvidence: references =>
         retention.onValidatedEvidence(references),
+      contextWindowTokens: selected.option?.contextWindowTokens,
       workflow: {
         ...options,
         execution: {
@@ -209,6 +210,7 @@ async function runSelectedRecordingConversation(
     retention,
     protectedCurrent,
     getArchived,
+    Boolean(file),
   );
   if (
     file &&

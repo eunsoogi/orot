@@ -107,23 +107,6 @@ test('a real open failure stays a read failure without fallback', async () => {
   expect(f.protectedDataAvailable).not.toHaveBeenCalled();
 });
 
-test('legacy workout choice yields a protected receipt for the grouped heart card', async () => {
-  jest.mocked(projectOverviewMetricSnapshot).mockClear();
-  const f = fixture();
-  const publish = jest.fn(() => {
-    f.events.push('publish');
-  });
-  await expect(
-    f.read.readWorkoutChoice(new AbortController().signal, publish),
-  ).resolves.toBe('published');
-  expect(publish).toHaveBeenCalledWith({
-    witness: JSON.stringify([preferenceUpdatedAt, preferenceValue]),
-    expires: expect.any(Number),
-  });
-  expect(projectOverviewMetricSnapshot).not.toHaveBeenCalled();
-  expect(f.events).toEqual(['begin', 'settled', 'close', 'publish']);
-});
-
 test('keeps the non-iOS chart compatibility route without borrowing native storage', async () => {
   const platform = jest.requireMock('react-native').Platform;
   platform.OS = 'android';

@@ -46,6 +46,10 @@ changed, Orot shows the new details for the user to review and confirm. If the
 event is missing or no longer resolves, Orot asks the user to choose another
 event. Orot does not silently change or cancel the saved appointment.
 
+Deleting all data from Settings also turns the Calendar import off. iOS keeps
+the permission, so Orot stores that the import is off and reads no event until
+the user asks for Calendar access again.
+
 Calendar selection, permission, empty-state, confirmation, and next-visit text
 use the app's Korean strings.
 

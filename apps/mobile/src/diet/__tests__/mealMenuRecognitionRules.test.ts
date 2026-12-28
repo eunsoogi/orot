@@ -227,13 +227,13 @@ describe('photos to send', () => {
     return bytes.toString('base64');
   };
 
-  test('only the first three photos in display order are planned', () => {
+  test('every photo is planned in display order', () => {
     const photos = [4, 2, 0, 3, 1].map(order => ({
       id: `photo-${order}`,
       order,
     }));
     expect(planMealMenuRecognitionPhotos(photos)).toEqual({
-      photoIds: ['photo-0', 'photo-1', 'photo-2'],
+      photoIds: ['photo-0', 'photo-1', 'photo-2', 'photo-3', 'photo-4'],
       photoCount: 5,
     });
   });

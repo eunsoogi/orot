@@ -8,10 +8,8 @@ import {
 import { useState } from 'react';
 import { AppState } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import {
-  PersonalSourceSheet,
-  PersonalSourceSheetStatus,
-} from '../../aiFeatures/integration/PersonalSourceSheet';
+import { PersonalSourceSheet } from '../../aiFeatures/integration/PersonalSourceSheet';
+import { PersonalSourceSheetStatus } from '../../aiFeatures/integration/PersonalSourceSheetStatus';
 import { createConversationReadingPositionStorage } from '../../storage/conversationReadingPositionStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { ConversationHistory } from '../ConversationHistory';

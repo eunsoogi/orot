@@ -17,6 +17,7 @@ export function useOverviewProtectedParentActivity(
     hasSnapshot,
     deferredRead,
     retry,
+    resumption,
     startupProtection,
   } = input;
   const position = useNavigationRouteScrollPosition();
@@ -51,6 +52,7 @@ export function useOverviewProtectedParentActivity(
         // Only a read that has yet to publish needs to resume.
         if (!hasSnapshot.current && activeRead.current) {
           deferredRead.current ??= 0;
+          resumption.pause();
           activeRead.current.abort();
           activeRead.current = undefined;
         }
@@ -58,7 +60,7 @@ export function useOverviewProtectedParentActivity(
         if (deferredRead.current !== undefined || takeStartupWake()) {
           resumed = true;
           offset = undefined;
-          retry();
+          resumption.resume(retry);
         } else if (offset) {
           const saved = offset;
           const revision = phaseRevision;
@@ -101,6 +103,7 @@ export function useOverviewProtectedParentActivity(
     hasSnapshot,
     deferredRead,
     retry,
+    resumption,
     startupProtection,
     position,
   ]);

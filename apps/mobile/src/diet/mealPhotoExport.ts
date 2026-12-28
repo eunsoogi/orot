@@ -4,14 +4,12 @@ import type { MealPhotoExportItem, MealPhotoFiles } from './mealPhotoNative';
 import { mealPhotoStampRequest } from './mealPhotoStamps';
 
 /**
- * What one export hands to the share sheet (SPEC 4.2-4.4): the stamped copies of the chosen
- * meals' photos, at most 20, meal time first and then photo order, each named
+ * What one export hands to the share sheet (SPEC 4.2-4.4): the stamped copies of all photos of
+ * the chosen meals, meal time first and then photo order, each named
  * `orot-meal-YYYYMMDD-HHMM-N.jpg` from the meal's own local time. `N` counts photos with the same
  * minute within this export, so names never collide. The stamp text and key are the ones the
  * detail draws (`mealPhotoStamps.ts`), so an up-to-date copy is reused rather than redrawn.
  */
-export const MEAL_EXPORT_PHOTO_LIMIT = 20;
-
 /** Photo ids with files; all of them while the file lookup is still loading (`files` null). */
 export function usablePhotoIds(
   stored: StoredMeal,
@@ -71,7 +69,6 @@ export function planMealExport(
     missing += stored.photos.length - photoIds.length;
     let base: string | undefined;
     for (const id of photoIds) {
-      if (items.length === MEAL_EXPORT_PHOTO_LIMIT) return { items, missing };
       const photo = stored.photos.find(candidate => candidate.id === id);
       const request = photo && mealPhotoStampRequest(photo, stored.meal);
       if (!request) {

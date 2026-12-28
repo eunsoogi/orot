@@ -110,6 +110,7 @@ export function ConversationReadOnlyRoute({
     <ConversationSourcePresentationScopes
       owner={isEntryCurrent}
       services={services}
+      onOpenSource={sources.onOpenSource}
     >
       <View style={styles.screen} testID="conversation-read-only-transcript">
         <View
@@ -150,7 +151,6 @@ export function ConversationReadOnlyRoute({
                     }
               }
               resolveColdToolSource={services.resolveColdConversationToolSource}
-              previousDisplayOwner={{ store, route: isEntryCurrent }}
               sessionId={session.id}
               compact={composerLayout.compact}
               // Saved layout changes do not express an intent to follow a live reply.

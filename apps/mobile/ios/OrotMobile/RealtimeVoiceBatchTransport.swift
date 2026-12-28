@@ -14,6 +14,16 @@ final class LiveQueuedToolPermit {
         batch?.continuationDelegation != nil
     }
 
+    /// Answers without a continuation carry no record and start no response.
+    private var answersOnly: Bool {
+        batch?.answersOnly == true
+    }
+
+    /// One result at a time owns the queue. Plain answers may wait before or after it.
+    func mayFollow(_ queue: [RealtimeSocketWrite]) -> Bool {
+        answersOnly || queue.allSatisfy { $0.permit?.answersOnly != false }
+    }
+
     var issued = false
     private(set) var continuationObservationRetired = false
 
@@ -99,7 +109,7 @@ final class LiveQueuedToolPermit {
         return MainActor.assumeIsolated { batch.matches(call, text: value, at: index) }
     }
 
-    /// Permit only the Live Responses output envelope and a single final continuation.
+    /// Permit only the Live Responses output envelope and a single final continuation, if any.
     /// This is not user approval; the native owner must separately approve these exact bytes.
     func prepare(_ frames: [[String: Any]]) -> [RealtimeSocketWrite]? {
         guard frameCountAllowed(frames.count), authorizeHandoff() else { return nil }
@@ -110,7 +120,8 @@ final class LiveQueuedToolPermit {
             guard let type = frame["type"] as? String,
                   let eventID = frame["event_id"] as? String, let command = UUID(uuidString: eventID),
                   events.insert(command).inserted else { return nil }
-            if index == frames.count - 1 {
+            let continues = index == frames.count - 1 && !answersOnly
+            if continues {
                 guard type == "response.create", frame.count == 2 else { return nil }
             } else {
                 guard type == "response.item.create", frame.count == 3,
@@ -123,7 +134,7 @@ final class LiveQueuedToolPermit {
             }
             guard let data = try? JSONSerialization.data(withJSONObject: frame),
                   let text = String(data: data, encoding: .utf8) else { return nil }
-            writes.append(RealtimeSocketWrite(text: text, isInput: false, permit: self, isFinalContinuation: index == frames.count - 1, managedEventID: eventID))
+            writes.append(RealtimeSocketWrite(text: text, isInput: false, permit: self, isFinalContinuation: continues, managedEventID: eventID))
         }
         return writes
     }

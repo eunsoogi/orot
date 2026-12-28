@@ -117,7 +117,7 @@ function protectedForegroundFixture() {
 
 test('shows the exact bundled saved name before native readiness, then clears it on invalidation', async () => {
   protectedForegroundFixture();
-  const option = createAppleSelectionOption('available');
+  const option = createAppleSelectionOption('available', 4096);
   const availability = deferred<typeof option>();
   const local = deferred<{ providerId: string; modelId: string }>();
   let current = true;

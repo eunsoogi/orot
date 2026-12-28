@@ -12,6 +12,8 @@ import { retainedHistoryTurns } from '../../../ragConversation/conversationHisto
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { captureGeneratedBookmarks } from '../../../ragConversation/semanticReportBookmarkSender';
 import { runRagConversationTurn } from '../../../ragConversation/service';
+import type { departingApp } from '../../../ragConversation/testSupport/departingApp';
+import { requestInDepartingApp } from '../../../ragConversation/testSupport/requestInDepartingApp';
 import { speakOverConversation } from '../../../voiceConversation/testSupport/speakOverConversation';
 import { createConversationSummaryIntegration } from '../conversationSummaryIntegration';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -35,6 +37,10 @@ export async function typedGeneratedSave(
       view: ReturnType<typeof displayedOriginal>,
       retireRun: () => void,
     ) => unknown;
+    /** Runs while the model still answers, before it makes the call. */
+    whileModelAnswers?: () => void;
+    /** Runs the request under the leases of this app. */
+    app?: ReturnType<typeof departingApp>;
     approve?: boolean;
     spoken?: true;
     /** The proof an already mounted conversation gave this send. */
@@ -68,6 +74,7 @@ export async function typedGeneratedSave(
     // changes while the model answers instead of during the confirmation.
     const asks = options.spoken || tool !== 'remember-visit-questions';
     const generate = jest.fn(async () => {
+      options.whileModelAnswers?.();
       if (!asks) await meanwhile();
       return providerSuccess({
         text: 'Untrusted provider prose.',
@@ -97,7 +104,14 @@ export async function typedGeneratedSave(
       await meanwhile();
       return options.approve ?? true;
     });
-    const { signal } = new AbortController();
+    const held =
+      options.app &&
+      (await requestInDepartingApp(
+        options.app,
+        original.database,
+        request.question,
+      ));
+    const signal = held?.signal ?? new AbortController().signal;
     const base: RagConversationObserver = {
       ...(options.spoken ? {} : { inputOrigin: 'composer' as const }),
       suppressContextualOpening: true,
@@ -117,6 +131,7 @@ export async function typedGeneratedSave(
               recheck: async () => ownsRun,
             },
       confirmHistorySave: confirm,
+      ...held?.observer,
     };
     const consent = { authorize: async () => 'authorized' as const };
     const onDevice = providerId === apple.provider.id;
@@ -179,6 +194,7 @@ export async function typedGeneratedSave(
           onSend: sendRagMessage,
         })
       : await type();
+    await held?.settle();
     return {
       ...result,
       confirm,

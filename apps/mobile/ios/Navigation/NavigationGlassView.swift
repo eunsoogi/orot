@@ -12,7 +12,30 @@ final class NavigationGlassSurfaceView: UIView {
     }
 
     @objc var onAction: RCTBubblingEventBlock?
+    @objc var onShortRailMount: RCTDirectEventBlock? {
+        didSet { setNeedsLayout() }
+    }
+
+    @objc var shortRailMountRequest: NSDictionary? {
+        didSet {
+            if oldValue != shortRailMountRequest {
+                shortRail.isHidden = true
+                setNeedsLayout()
+            }
+        }
+    }
+
+    let shortRailMountAuthority = NavigationShortRailMountAuthority()
     @objc var railActionOwner: String?
+    @objc var scrollRailPlan: NSDictionary? {
+        didSet {
+            if oldValue != scrollRailPlan {
+                shortRail.isHidden = true
+                updatePresentation()
+            }
+        }
+    }
+
     @objc var pageMetricsRequest: NSDictionary = [:] {
         didSet { setNeedsLayout() }
     }
@@ -64,7 +87,8 @@ final class NavigationGlassSurfaceView: UIView {
     }
 
     let rootBar = NavigationRootGlassBar()
-    private let windowRailHost = NavigationWindowRailHost()
+    let shortRail = NavigationShortRailScrollView()
+    let windowRailHost = NavigationWindowRailHost()
     override var isHidden: Bool {
         didSet { windowRailHost.isHidden = isHidden }
     }
@@ -73,12 +97,12 @@ final class NavigationGlassSurfaceView: UIView {
     // The shared renderer keeps its flexible gap behind root tabs when Back is split out.
     let innerActionsSpacer = UIView()
     var renderedActions: [NavigationActionDescriptor] = []
-    private var actionDispatcher: ((String, UIButton) -> Void)?
+    var actionDispatcher: ((String, UIButton) -> Void)?
     var contextualButtons: [String: UIButton] = [:]
     var contextualButtonWidthConstraints: [String: NSLayoutConstraint] = [:]
     var contextualButtonFixedWidthConstraints: [String: NSLayoutConstraint] = [:]
-    private var bottomPlacementConstraints: [NSLayoutConstraint] = []
-    private var railPlacementConstraints: [NSLayoutConstraint] = []
+    var bottomPlacementConstraints: [NSLayoutConstraint] = []
+    var railPlacementConstraints: [NSLayoutConstraint] = []
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -126,16 +150,17 @@ final class NavigationGlassSurfaceView: UIView {
     }
 
     override func layoutSubviews() {
-        let host = layoutMode != "bottom" ? windowRailHost.mount(for: self, availableHeight: railAvailableHeight, side: layoutMode, width: NavigationRootGlassBar.exteriorWidth + railRightInset) : nil
+        let host = layoutMode != "bottom" ? windowRailHost.mount(for: self, availableHeight: railAvailableHeight, side: layoutMode, width: portalWidth) : nil
         // A resize can reclamp the same portal before React changes any props.
         // Compare the exact anchor, not the frame, so a stable layout cannot reschedule itself.
-        let rightPortalTopChanged = host.map {
+        let rightPortalTopChanged = scrollRailPlan == nil && (host.map {
             layoutMode == "right" && contextualRailTop(hostHeight: $0.bounds.height, mountedToWindow: true) != railPlacementConstraints[6].constant
-        } ?? false
+        } ?? false)
         if rootBar.superview !== (host ?? self) || rightPortalTopChanged {
             updatePresentation()
         }
         super.layoutSubviews()
+        layoutMeasuredShortRail(in: host)
         NavigationPageMetrics.publish(pageMetricsRequest, width: bounds.width, traits: traitCollection, lastKey: &lastPageMetricsKey, emit: onPageMetrics)
         #if OROT_TESTS
             NavigationRailMountTestObservation.layout(owner: self, portal: windowRailHost)
@@ -180,66 +205,6 @@ final class NavigationGlassSurfaceView: UIView {
         // Action composition determines the rail height before its parent resolves frames.
         updatePresentation()
         renderInnerActions(contextualBack, onAction: actionDispatcher)
-    }
-
-    /// Reparents existing controls into a window-coordinate host without changing action identity.
-    private func updatePresentation() {
-        let usesRightRail = layoutMode != "bottom"
-        let hasRootTabs = renderedActions.contains(where: \.rootTab)
-        let backAction = renderedActions.first { $0.id == "back" }
-        let showsBottomBack = !usesRightRail && hasRootTabs && backAction != nil
-        NSLayoutConstraint.deactivate(bottomPlacementConstraints + railPlacementConstraints)
-        NavigationRailConstraints.configureBottomInsets(bottomPlacementConstraints, isPageDock: isPageDock)
-        // Reserve the measured contextual target and normal toolbar gap before the tab material.
-        let measuredBackWidth = backAction.flatMap {
-            NavigationGlassButton.fixedWidth(for: $0, usesRightRail: false, traits: traitCollection)
-        } ?? 48
-        bottomPlacementConstraints[0].constant = 16 + (showsBottomBack ? measuredBackWidth + innerActions.spacing : 0)
-        bottomPlacementConstraints[3].constant = max(minimumRootBottomHeight, bottomHeight)
-        bottomPlacementConstraints[7].constant = max(48, bottomHeight)
-        let host = usesRightRail ? windowRailHost.mount(for: self, availableHeight: railAvailableHeight, side: layoutMode, width: NavigationRootGlassBar.exteriorWidth + railRightInset) ?? self : self
-        if rootBar.superview !== host {
-            for view in [rootBar, innerActions] {
-                host.addSubview(view)
-            }
-            railPlacementConstraints = NavigationRailConstraints.make(rootBar: rootBar, innerActions: innerActions, host: host)
-        }
-        if host === self {
-            windowRailHost.removeFromSuperview()
-        }
-        bottomPlacementConstraints.forEach { $0.isActive = !usesRightRail }
-        railPlacementConstraints.forEach { $0.isActive = usesRightRail }
-        // Mirror the measured lane for left-side multitasking; the legacy inset property is edge-relative.
-        railPlacementConstraints[0].constant = layoutMode == "left" ? -max(0, host.bounds.width - NavigationRootGlassBar.exteriorWidth - railRightInset) : -railRightInset
-        // Recompute height after composition changes; retain each target and bottom clearance.
-        railPlacementConstraints[2].constant = rootBar.railHeight
-        // Anchor the root surface to the usable lane bottom, not the screen edge.
-        railPlacementConstraints[3].constant = -railBottomInset
-        railPlacementConstraints[4].constant = layoutMode == "left" ? railRightInset : 0
-        railPlacementConstraints[5].constant = layoutMode == "left" ? -max(0, host.bounds.width - NavigationRootGlassBar.exteriorWidth - railRightInset) : -railRightInset
-        railPlacementConstraints[6].constant = contextualRailTop(
-            hostHeight: host.bounds.height,
-            mountedToWindow: host === windowRailHost,
-        )
-        railPlacementConstraints[7].constant = -railBottomInset
-        rootBar.setVerticalLayout(usesRightRail)
-        rootBar.setBottomHeight(max(minimumRootBottomHeight, bottomHeight))
-        innerActions.axis = usesRightRail ? .vertical : .horizontal
-        innerActions.alignment = usesRightRail ? .fill : .center
-        for (id, button) in contextualButtons {
-            guard let action = renderedActions.first(where: { $0.id == id }) else { continue }
-            NavigationGlassButton.setHeight(bottomHeight, for: action, button: button, usesRightRail: usesRightRail)
-            NavigationRailConstraints.updateFixedWidth(for: action, button: button, usesRightRail: usesRightRail, constraints: &contextualButtonFixedWidthConstraints)
-        }
-        let showsContextualBack = hasRootTabs && backAction != nil
-        rootBar.isHidden = !hasRootTabs
-        innerActions.isHidden = !showsContextualBack && rootBar.isHidden == false
-        if showsContextualBack {
-            // Keep root targets above the flexible contextual gap, which overlaps their material.
-            host.bringSubviewToFront(rootBar)
-        }
-        host.setNeedsLayout()
-        setNeedsLayout()
     }
 
     /// Only mounted buttons consume touches; the gaps remain available to the route underneath.

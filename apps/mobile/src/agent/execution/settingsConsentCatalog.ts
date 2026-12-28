@@ -27,7 +27,7 @@ import {
   liveResponsesPermissions,
   liveResponsesAggregateV2Permissions,
   liveResponsesCommonToolsPermissions,
-  liveResponsesSearchResultPermission,
+  liveResponsesAddedPermissions,
   liveResponsesProviderId,
 } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import type { SettingsConsentPermission } from './settingsConsentGrant';
@@ -176,7 +176,7 @@ export function isCatalogPermission(value: SettingsConsentPermission): boolean {
     ...liveVoice,
     ...liveResponsesPermissions,
     ...liveResponsesAggregateV2Permissions,
-    liveResponsesSearchResultPermission,
+    ...liveResponsesAddedPermissions,
     ...Object.values(publicSearchSettingsPermissions),
   ].some(
     known =>
@@ -213,7 +213,7 @@ export function isCatalogDomainPermission(
         ? [
             ...liveResponsesPermissions,
             ...liveResponsesCommonToolsPermissions,
-            liveResponsesSearchResultPermission,
+            ...liveResponsesAddedPermissions,
           ]
         : settingsPermissionsForFeature(feature, providerId, {
             directPhoto: true,

@@ -124,14 +124,23 @@ export function streamFrame(json: unknown): ApiHttpStreamPacket {
   };
 }
 
+/** At the output limit, or when the context window filled. Gemini names both the same. */
+type EndedEarly = 'limited' | 'window';
+const stopReason = (finish: 'complete' | 'pending' | EndedEarly) =>
+  finish === 'window'
+    ? 'model_context_window_exceeded'
+    : finish === 'limited'
+      ? 'max_tokens'
+      : 'end_turn';
+
 /** Native frames for a split structured response. A withheld terminal lets
  * the test prove cancellation before any subsequent output is available. */
 export function textFrames(
   id: ApiKeyProviderId,
   chunks: readonly string[],
-  finish: 'complete' | 'limited' | 'pending' = 'complete',
+  finish: 'complete' | 'pending' | EndedEarly = 'complete',
 ) {
-  const limited = finish === 'limited';
+  const limited = finish === 'limited' || finish === 'window';
   const pending = finish === 'pending';
   if (id === 'gemini-api')
     return [
@@ -160,24 +169,31 @@ export function textFrames(
           { type: 'content_block_stop', index: 0 },
           {
             type: 'message_delta',
-            delta: { stop_reason: limited ? 'max_tokens' : 'end_turn' },
+            delta: { stop_reason: stopReason(finish) },
           },
           claudeStop,
         ]),
   ];
 }
 
-/** A completed text answer, as the non-streaming endpoint returns it. */
-export function textReply(id: ApiKeyProviderId, text: string) {
+/** A text answer, as the non-streaming endpoint returns it. */
+export function textReply(
+  id: ApiKeyProviderId,
+  text: string,
+  finish: 'complete' | EndedEarly = 'complete',
+) {
   if (id === 'gemini-api')
     return {
       candidates: [
-        { finishReason: 'STOP', content: { role: 'model', parts: [{ text }] } },
+        {
+          finishReason: finish === 'complete' ? 'STOP' : 'MAX_TOKENS',
+          content: { role: 'model', parts: [{ text }] },
+        },
       ],
     };
   return {
     type: 'message',
-    stop_reason: 'end_turn',
+    stop_reason: stopReason(finish),
     content: [{ type: 'text', text }],
   };
 }

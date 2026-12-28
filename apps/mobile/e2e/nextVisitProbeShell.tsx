@@ -8,7 +8,10 @@ import { appColors } from '../src/layout/appColors';
 import { t } from '../src/i18n';
 import type { NextVisitQuestionsRouteState } from '../src/nextVisitQuestions/types';
 
-/** Fixture controls live in a separate modal; the product uses the real safe-area and Glass shell. */
+/**
+ * Fixture controls live in a separate modal; the product uses the real safe-area and Glass shell.
+ * The native stack keeps every route mounted, so the modal is mounted once outside the routes and only while open.
+ */
 export function NextVisitProbeShell({
   adapterStatus,
   canReload,
@@ -41,86 +44,83 @@ export function NextVisitProbeShell({
     (next: NextVisitQuestionsRouteState) => setState(next),
     [],
   );
+  const closeTools = () => setToolsOpen(false);
   return (
-    <NavigationRouteAdapter
-      controller={controller}
-
-      leaveState={{
-        readState: () => ({
-          canLeave: !state.isSaving,
-          hasUnsavedChanges: state.hasUnsavedChanges,
-          hasOngoingOperation: state.isGenerating,
-          isRecording: false,
-          revision: state.revision,
-          inputRevision: state.revision,
-        }),
-      }}
-    >
-      {actions => (
-        <>
-          {actions.route.name === 'questions' ? (
-            children(onState, actions.route.key)
+    <>
+      <NavigationRouteAdapter
+        controller={controller}
+        leaveState={{
+          readState: () => ({
+            canLeave: !state.isSaving,
+            hasUnsavedChanges: state.hasUnsavedChanges,
+            hasOngoingOperation: state.isGenerating,
+            isRecording: false,
+            revision: state.revision,
+            inputRevision: state.revision,
+          }),
+        }}
+      >
+        {actions =>
+          actions.route.name === 'questions' ? (
+            <>
+              {children(onState, actions.route.key)}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('probe.nextVisit.tools')}
+                onPress={() => setToolsOpen(true)}
+                style={styles.tools}
+                testID="next-visit-probe-tools"
+              >
+                <AppSymbol name="wrench.and.screwdriver" size={16} />
+              </Pressable>
+            </>
           ) : (
             <AppButton
               testID="next-visit-probe-home"
               title={t('probe.nextVisit.open')}
               onPress={() => actions.push('questions')}
             />
-          )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('probe.nextVisit.tools')}
-            onPress={() => setToolsOpen(true)}
-            style={styles.tools}
-            testID="next-visit-probe-tools"
-          >
-            <AppSymbol name="wrench.and.screwdriver" size={16} />
-          </Pressable>
-          <Modal
-            visible={toolsOpen}
-            animationType="none"
-            onRequestClose={() => setToolsOpen(false)}
-          >
-            <View style={styles.modal}>
-              <Text style={styles.text} testID="next-visit-probe-boundary">
-                {t('probe.nextVisit.boundary')}
-              </Text>
-              <Text
-                style={styles.text}
-                testID="next-visit-probe-adapter-status"
-              >
-                {adapterStatus}
-              </Text>
-              {adapterStatus === 'synthetic-generating' ? (
-                <AppButton
-                  title={t('probe.nextVisit.complete')}
-                  testID="next-visit-probe-complete-generation"
-                  onPress={() => {
-                    onComplete();
-                    setToolsOpen(false);
-                  }}
-                />
-              ) : null}
-              {canReload ? (
-                <AppButton
-                  title={t('probe.nextVisit.reload')}
-                  testID="next-visit-probe-reload-screen"
-                  onPress={() => {
-                    onReload();
-                    setToolsOpen(false);
-                  }}
-                />
-              ) : null}
+          )
+        }
+      </NavigationRouteAdapter>
+      {toolsOpen ? (
+        <Modal visible animationType="none" onRequestClose={closeTools}>
+          <View style={styles.modal}>
+            <Text style={styles.text} testID="next-visit-probe-boundary">
+              {t('probe.nextVisit.boundary')}
+            </Text>
+            <Text style={styles.text} testID="next-visit-probe-adapter-status">
+              {adapterStatus}
+            </Text>
+            {adapterStatus === 'synthetic-generating' ? (
               <AppButton
-                title={t('probe.nextVisit.closeTools')}
-                testID="next-visit-probe-close-tools"
-                onPress={() => setToolsOpen(false)}
+                title={t('probe.nextVisit.complete')}
+                testID="next-visit-probe-complete-generation"
+                onPress={() => {
+                  onComplete();
+                  closeTools();
+                }}
               />
-            </View>
-          </Modal>
-        </>
-      )}
-    </NavigationRouteAdapter>
+            ) : null}
+            {canReload ? (
+              <AppButton
+                title={t('probe.nextVisit.reload')}
+                testID="next-visit-probe-reload-screen"
+                onPress={() => {
+                  onReload();
+                  closeTools();
+                }}
+              />
+            ) : null}
+            <AppButton
+              title={t('probe.nextVisit.closeTools')}
+              testID="next-visit-probe-close-tools"
+              onPress={closeTools}
+            />
+          </View>
+        </Modal>
+      ) : null}
+    </>
   );
 }
 
@@ -128,7 +128,8 @@ const styles = StyleSheet.create({
   tools: {
     position: 'absolute',
     top: 0,
-    right: 0,
+    // Stay beside the 30-point scroll-indicator lane that accessibility reports at the trailing edge.
+    right: 44,
     minWidth: 44,
     minHeight: 44,
     alignItems: 'center',

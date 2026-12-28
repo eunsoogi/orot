@@ -13,6 +13,10 @@ import { createDailyReportFeature } from '../dailyReportFeature';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
 import {
+  expectDailyOwnerReadReceipts,
+  expectDailyOwnerScopeDenial,
+} from '../testSupport/dailyDocumentOwnerReceiptAssertions';
+import {
   reportObservation,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
@@ -36,6 +40,7 @@ const refused = [
 test.each([
   ...refused,
   'read',
+  'replay-read',
   'locked',
   'unavailable',
   'db-retired',
@@ -106,7 +111,8 @@ test.each([
       const result = await started.result;
       const { index, heart, plan } = model.indexes;
       const saved = await readAtomicReportPersistence(database, runId);
-      const delivered = mode === 'read' || mode === 'invalid-source';
+      const delivered =
+        mode === 'read' || mode === 'replay-read' || mode === 'invalid-source';
       // Count the original supplemental projection independently of callback delivery or saving.
       const reads = projections.mock.calls.filter(([, , facts]) =>
         facts.some(fact => fact.modelText === prefix + supplement),
@@ -117,30 +123,30 @@ test.each([
           ? 0
           : mode === 'read'
             ? 5
-            : delivered
-              ? 3
-              : denied
-                ? 2
-                : 1,
+            : mode === 'replay-read'
+              ? 4
+              : delivered
+                ? 3
+                : denied
+                  ? 2
+                  : 1,
       );
-      if (denied) {
+      if (mode === 'local-health-context') {
+        expectDailyOwnerScopeDenial(generate.mock.calls[1]![0], supplement);
+      } else if (denied) {
         const correction = serializeAppleRequest(generate.mock.calls[1]![0]);
         expect(correction.nativeToolResults).toEqual([
           {
             toolCallId: 'synthetic-call',
             result:
-              mode === 'local-health-context'
-                ? expect.objectContaining({
-                    items: [],
-                    status: 'out_of_window',
-                    reason: 'requested_window_outside_daily_report_window',
-                  })
-                : mode === 'write'
-                  ? expect.objectContaining({ status: 'nothing_to_act_on' })
-                  : { status: 'outside_consent', usableTools },
+              mode === 'write'
+                ? expect.objectContaining({ status: 'nothing_to_act_on' })
+                : { status: 'outside_consent', usableTools },
           },
         ]);
         expect(correction.prompt).not.toContain(supplement);
+      }
+      if (denied) {
         expect(cancel).not.toHaveBeenCalled();
         expect(result).toMatchObject({
           status: 'failed',
@@ -149,7 +155,9 @@ test.each([
       }
       if (mode !== 'cancel-before') {
         const offer = serializeAppleRequest(generate.mock.calls[0]![0]);
-        expect(offer.toolNames).toEqual(dailyOfferedTools);
+        expect([...offer.toolNames].sort()).toEqual(
+          [...dailyOfferedTools].sort(),
+        );
         expect(offer.prompt).not.toContain(supplement);
         expect(index).toBeGreaterThanOrEqual(0);
         if (!delivered && !denied) expect(cancel).toHaveBeenCalled();
@@ -174,6 +182,17 @@ test.each([
         createDailyReportIdentity('2035-01-01', 'UTC'),
       );
       if (mode !== 'read') {
+        if (mode === 'replay-read') {
+          const issued = await generate.mock.results.at(-1)?.value;
+          expect(issued?.toolCalls).toEqual([
+            {
+              id: 'lookup-1',
+              name: 'local-health-context',
+              arguments: { topics: ['measurements'] },
+            },
+          ]);
+          expect(result).toMatchObject({ code: 'malformed_output' });
+        }
         expect(reopened.status).toBe('missing');
         expect(result.status).toBe('failed');
         expect(saved).toEqual({ heads: [], row: [] });
@@ -182,45 +201,10 @@ test.each([
       expect(result.status).toBe('completed');
       if (result.status !== 'completed') throw new Error('Expected report.');
       const refs = result.report.observations.flatMap(o => o.sourceReferences);
-      const completed = serializeAppleRequest(generate.mock.calls[4]![0]);
-      expect(completed.toolNames).toEqual([]);
-      const earlier = serializeAppleRequest(generate.mock.calls[3]![0]);
-      expect(
-        earlier.nativeToolResults.map(receipt => receipt.toolCallId),
-      ).toEqual(['lookup-1']);
-      expect(completed.nativeToolCalls.map(call => call.id)).toEqual([
-        'h0',
-        'lookup-2',
-      ]);
-      expect(completed.nativeToolResults).toEqual([
-        {
-          toolCallId: 'h0',
-          result: {
-            items: [
-              {
-                index: heart,
-                kind: 'health_observation',
-                sourceCount: 1,
-                matchesInitialFact: true,
-              },
-            ],
-          },
-        },
-        {
-          toolCallId: 'lookup-2',
-          result: {
-            items: [
-              {
-                index: plan,
-                kind: 'appointment',
-                sourceCount: 1,
-                matchesInitialFact: true,
-              },
-            ],
-          },
-        },
-      ]);
-      expect(JSON.stringify(completed.nativeToolResults)).not.toContain(
+      expectDailyOwnerReadReceipts(
+        generate.mock.calls.map(([request]) => request),
+        heart,
+        plan,
         appointment.id,
       );
       expect(refs).toContainEqual({

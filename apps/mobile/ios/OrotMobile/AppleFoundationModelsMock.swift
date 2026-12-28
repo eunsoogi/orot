@@ -24,7 +24,11 @@
 
         func availability() -> [String: Any] {
             lock.lock(); defer { lock.unlock() }
-            return ["status": status]
+            // The app offers only a model that reports its window size. A fixed small
+            // size without native admission keeps the scripted requests unchanged.
+            return status == "available"
+                ? ["status": status, "contextWindowTokens": 4096]
+                : ["status": status]
         }
 
         func observation() -> [String: Any] {

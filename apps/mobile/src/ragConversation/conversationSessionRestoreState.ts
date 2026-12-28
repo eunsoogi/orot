@@ -12,6 +12,7 @@ import { t } from '../i18n';
 export function createConversationSessionRestoreState(input: {
   readPlainContextPage?: import('./conversationSessionTypes').ConversationSessionOptions['readPlainContextPage'];
   readPresentation?: import('./conversationSavedHistoryDisplay').ReadSavedHistoryDisplay;
+  readJoined?: import('./joinedHistoryDisplay').ReadJoinedHistory;
   presentationLease?: import('./loadOwnedSavedHistoryDisplay').ReadPresentationLease;
   page?: import('./conversationHistoryPage').ReadConversationHistoryPage;
   find?: (id: number) => ConversationSession | undefined;
@@ -98,7 +99,7 @@ export function createConversationSessionRestoreState(input: {
               ? t('dailyReport.title')
               : '') ||
           getRagConversationCopy().newConversation,
-        error: '',
+        ...(input.find?.(id)?.errorSurface ? {} : { error: '' }),
         restoreFailed: false,
         restoring: false,
       });
@@ -200,6 +201,7 @@ export function conversationRestorationForOptions(
     read: options.restoreSession,
     page: options.restoreSessionPage,
     readPresentation: options.readSavedHistoryDisplay,
+    readJoined: options.readJoinedHistory,
     presentationLease: options.retention?.activeLease,
     readPlainContextPage: options.readPlainContextPage,
     find,

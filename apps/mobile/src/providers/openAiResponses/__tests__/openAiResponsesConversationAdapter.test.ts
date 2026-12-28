@@ -1,10 +1,9 @@
+import { mockResponsesConversationAccount } from '../testSupport/mockResponsesConversationAccount';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import {
   answer,
   record,
 } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
-import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
-import { apiCredentialMutation } from '../../../voiceSettings/voiceConsentIdentity';
 import type {
   ApiHttpRequest,
   ApiHttpStreamPacket,
@@ -16,16 +15,6 @@ import {
   streamRequest,
 } from '../../apiKey/testSupport/syntheticApiKeyStream';
 import { createOpenAiResponsesConversationProvider } from '../openAiResponsesConversationAdapter';
-
-jest.mock('../../../voiceSettings/voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    accountRevisionMatches: jest.fn(),
-    responsesCredentials: jest.fn(),
-  },
-}));
-jest.mock('../../../voiceSettings/voiceConsentIdentity', () => ({
-  apiCredentialMutation: { capture: jest.fn(), subscribe: jest.fn() },
-}));
 
 function fixture(
   output: readonly unknown[],
@@ -50,12 +39,7 @@ function fixture(
       : []),
     { type: 'end' },
   ];
-  jest.mocked(voiceSettingsStore.accountRevisionMatches).mockReturnValue(true);
-  jest
-    .mocked(voiceSettingsStore.responsesCredentials)
-    .mockResolvedValue(streamKey);
-  jest.mocked(apiCredentialMutation.capture).mockReturnValue(() => true);
-  jest.mocked(apiCredentialMutation.subscribe).mockReturnValue(jest.fn());
+  mockResponsesConversationAccount();
   const transport: ApiHttpStreamTransport = async function* (request) {
     requests.push(request);
     yield* packets;
@@ -158,12 +142,15 @@ it('never executes tool calls in an unfinished turn or a disallowed schema', asy
 it('does not POST after the caller authorization has expired', async () => {
   const f = fixture([localTool]);
   const dispose = jest.fn();
+  const onTransportDispatch = jest.fn();
   await expect(
     f.provider.generate(streamRequest, {
+      onTransportDispatch,
       nativeHandoffFence: async () => ({ current: () => false, dispose }),
     }),
   ).resolves.toMatchObject({ ok: false });
   expect(f.requests).toHaveLength(0);
+  expect(onTransportDispatch).not.toHaveBeenCalled();
   expect(dispose).toHaveBeenCalledTimes(1);
 });
 

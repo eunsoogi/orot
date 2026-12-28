@@ -4,7 +4,7 @@ import type { ChatGPTSelectionServices } from '../../../providers/selection/chat
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import { resolveSelectedAiProvider } from '../provider';
 
-const apple = createAppleSelectionOption('available');
+const apple = createAppleSelectionOption('available', 4096);
 
 test.each(['unchanged', 'changed while loading'] as const)(
   'binds only an unchanged default on-device selection to its mutation owner: %s',

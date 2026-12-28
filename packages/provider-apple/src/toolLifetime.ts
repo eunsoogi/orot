@@ -13,7 +13,9 @@ interface Lease {
   release(cancel: boolean): void;
 }
 
-/** Keeps the SDK callback cancellable between provider replies and validated tool results. */
+/** Keeps the SDK callback cancellable between provider replies and validated tool results.
+ * No time limit ends it: a slow tool or a silent model must not end an answer. A run
+ * releases what it left behind by aborting its signal when it ends. */
 export class AppleToolLifetime {
   private readonly calls = new Map<string, Lease>();
   private readonly responses = new WeakMap<LanguageModelResponse, Lease>();
@@ -30,6 +32,11 @@ export class AppleToolLifetime {
       previous.add(lease);
     }
     for (const lease of previous) lease.resuming = true;
+    // A caller without a signal cannot report its end. Its next request shows that it left
+    // an unanswered call, so native producers cannot pile up.
+    if (!signal)
+      for (const lease of new Set(this.calls.values()))
+        if (!lease.signal && !lease.resuming && !lease.retiring) lease.release(true);
     let finished = false;
     return (response?: LanguageModelResponse, requestId?: string) => {
       if (finished) return;
@@ -71,18 +78,6 @@ export class AppleToolLifetime {
     let released = false;
     const ids = response.toolCalls.map((call) => call.id);
     const abort = () => lease.release(true);
-    // The graph's deadline is authoritative. This finite backstop also releases calls made
-    // without a caller signal or abandoned before a matching tool result is submitted.
-    const timer = setTimeout(abort, 90_000);
-    // Node consumers may exit while idle; React Native returns a numeric timer instead.
-    const hostTimer: unknown = timer;
-    if (
-      typeof hostTimer === 'object' &&
-      hostTimer !== null &&
-      'unref' in hostTimer &&
-      typeof hostTimer.unref === 'function'
-    )
-      hostTimer.unref();
     const lease: Lease = {
       signal,
       resuming: false,
@@ -92,7 +87,6 @@ export class AppleToolLifetime {
         if (released) return;
         released = true;
         this.responses.delete(response);
-        clearTimeout(timer);
         signal?.removeEventListener('abort', abort);
         for (const id of ids) if (this.calls.get(id) === lease) this.calls.delete(id);
         if (cancel) this.cancel(requestId);

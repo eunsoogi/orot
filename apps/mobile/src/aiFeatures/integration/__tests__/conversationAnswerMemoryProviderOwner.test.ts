@@ -4,6 +4,7 @@ import {
 } from '../conversationAnswerMemoryProviderOwner';
 
 type Args = Parameters<typeof conversationSaveOwner>;
+type WatchedOwner = Parameters<typeof observeAnswerMemoryProviderOwner>[0];
 const providerId = 'chatgpt-plan:synthetic';
 const modelId = 'synthetic-model';
 const selected = {
@@ -15,15 +16,15 @@ const selected = {
 
 function fixture() {
   let live = true;
-  let retire: () => void = () => {};
+  const retired = new Set<Parameters<WatchedOwner['watch']>[0]>();
   const unwatch = jest.fn();
   const owner = {
     providerId,
     modelId,
     current: () => live,
     recheck: jest.fn(async () => true),
-    watch(listener: () => void) {
-      retire = listener;
+    watch(listener: Parameters<WatchedOwner['watch']>[0]) {
+      retired.add(listener);
       return unwatch;
     },
   };
@@ -33,7 +34,8 @@ function fixture() {
     setLive: (value: boolean) => {
       live = value;
     },
-    retire: () => retire(),
+    retire: (reason?: 'app-left') =>
+      retired.forEach(listener => listener(reason)),
   };
 }
 
@@ -99,4 +101,29 @@ it('an inactive-and-return owner cannot revive the same pending confirmation', a
   expect(unwatch).toHaveBeenCalledTimes(1);
   guard.dispose();
   expect(unwatch).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['the app is left and opened again', 'app-left', true],
+  ['the model changes and returns', undefined, false],
+] as const)('an open question when %s', async (_change, reason, valid) => {
+  const { owner, setLive, retire } = fixture();
+  const { signal } = new AbortController();
+  const guard = observeAnswerMemoryProviderOwner(owner, signal);
+  // An archived answer is guarded by a second observer of the same owner.
+  const outer = observeAnswerMemoryProviderOwner(owner, signal);
+  const approved = guard.ask(async () => {
+    setLive(false);
+    retire(reason);
+    expect(guard.isCurrent()).toBe(false);
+    setLive(true);
+    return true;
+  });
+  await expect(approved).resolves.toBe(true);
+  await expect(guard.recheck()).resolves.toBe(valid);
+  expect(outer.isCurrent()).toBe(valid);
+  // The answer is given: from now on leaving the app ends the save.
+  retire('app-left');
+  expect(guard.isCurrent()).toBe(false);
+  outer.dispose();
 });

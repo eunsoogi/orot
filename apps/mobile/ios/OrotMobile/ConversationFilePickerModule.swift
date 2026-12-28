@@ -47,11 +47,12 @@ public final class ConversationFilePickerModule: NSObject {
                     }
                     owner.activePickers.removeValue(forKey: draftKey)
                     switch outcome {
-                    case let .selected(receipt):
+                    case let .selected(receipt, name):
                         resolve([
                             "id": receipt.id.uuidString,
                             "mediaType": receipt.mediaType,
                             "byteCount": receipt.byteCount,
+                            "name": name,
                         ])
                     case .cancelled:
                         resolve(NSNull())

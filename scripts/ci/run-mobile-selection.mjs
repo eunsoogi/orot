@@ -13,6 +13,7 @@ import {
 import { mobileTestInputs, runtimeIdentity } from './mobile-selection-inputs.mjs';
 import {
   countDispositions,
+  MOBILE_SHARD_COUNT,
   PLAN_SCHEMA_VERSION,
   reusablePass,
   selectedRunProblems,
@@ -101,7 +102,7 @@ export async function observe(
   const runtime = runtimes.length === 1 ? JSON.parse(runtimes[0]) : null;
   const inputs = readInputs({ root: ROOT, baseSha: pull.base.sha, runtime });
   const shards = readLanes(lanes, 'jest-sanitized.json');
-  const results = mergeAuthoritativeShardResults(shards, 3);
+  const results = mergeAuthoritativeShardResults(shards, MOBILE_SHARD_COUNT);
   const identity = {
     runId: Number(env.GITHUB_RUN_ID),
     headSha: pull.head.sha,
@@ -156,7 +157,10 @@ export async function audit(
 ) {
   const revision = env.GITHUB_SHA;
   const runId = Number(env.GITHUB_RUN_ID);
-  const results = mergeAuthoritativeShardResults(readLanes(lanes, 'jest-sanitized.json'), 3);
+  const results = mergeAuthoritativeShardResults(
+    readLanes(lanes, 'jest-sanitized.json'),
+    MOBILE_SHARD_COUNT,
+  );
   const inputs = readInputs({ root: ROOT, baseSha: revision, runtime: null });
   const map = await evidence.mainMap(revision, { strict: true });
   const prediction = map

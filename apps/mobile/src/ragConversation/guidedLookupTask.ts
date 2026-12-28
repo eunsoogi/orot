@@ -16,6 +16,7 @@ import {
   orderedConversationTask,
 } from './freshConversationTask';
 import { splitConversationTurn } from './conversationRequestHistory';
+import { versionUnderSavingGuidance } from './savingGuidanceTask';
 import { withVersionedConversationPrompt } from './possibilityClinicalRelevance';
 import {
   compactEvidenceLookupTask,
@@ -108,7 +109,10 @@ export function guidedLookupTools(
 ) {
   if (usesClosedPossibilityScout(task.taskVersion))
     return routedDiseaseNumericTools(task.taskVersion, tools);
-  const saved = restoreGuidedLookup(task.taskVersion);
+  // The saving guidance changes no lookup contract.
+  const saved = restoreGuidedLookup(
+    versionUnderSavingGuidance(task.taskVersion) ?? task.taskVersion,
+  );
   if (!saved) return tools;
   const legacy = historical.includes(saved);
   return tools.map(tool => {

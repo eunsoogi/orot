@@ -6,6 +6,10 @@ import {
 } from './conversationAuthoredMemoryToolDescription';
 import type { StandingAuthoredMemoryApproval } from '../../storage/standingAuthoredMemoryApproval';
 import { observeAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
+import {
+  createApprovedSaveSession,
+  type ApprovedSaveSession,
+} from '../../ragConversation/carryOutApprovedSave';
 import type {
   LocalActionTool,
   MultiAgentWorkflowOptions,
@@ -15,14 +19,14 @@ import type { ConversationHistorySave } from '../../storage/conversationHealthHi
 import type { ConversationActionIdentity } from '../../storage/conversationActionReceipt';
 import { t } from '../../i18n';
 import { authoredMemoryAvailable } from './conversationSaveAvailability';
+import type { RagConversationObserver } from '../../ragConversation/service';
+import type { AiFeatureLocalData } from './localData';
 
 type ConfirmTerminal = NonNullable<
   MultiAgentWorkflowOptions<GroundedRagAnswer>['confirmTerminalLocalAction']
 >;
 const declared = statementSaveDeclaration('remember-current-user-statement')!;
 const actionId = declared.name;
-import type { RagConversationObserver } from '../../ragConversation/service';
-import type { AiFeatureLocalData } from './localData';
 
 export function conversationAuthoredMemoryAction(input: {
   data: AiFeatureLocalData;
@@ -52,11 +56,17 @@ export function conversationAuthoredMemoryAction(input: {
       }
     | undefined;
   let pending:
-    | { input: ConversationHistorySave; grant: NonNullable<typeof approved> }
+    | {
+        grant: NonNullable<typeof approved>;
+        session: ApprovedSaveSession<true>;
+      }
     | undefined;
   const dispose = () => {
+    pending?.session.finish();
+    pending?.grant.guard.setHolding(false);
     pending?.grant.guard.dispose();
     pending = undefined;
+    approved?.guard.setHolding(false);
     approved?.guard.dispose();
     approved = undefined;
   };
@@ -75,7 +85,6 @@ export function conversationAuthoredMemoryAction(input: {
     !owner
   )
     return result;
-  // Bind the advertised note and the accepted input to the same current turn.
   const mixedNote =
     standing && input.generalStanding ? mixedAuthoredNote(question) : undefined;
   const parse = authoredMemoryToolParser(
@@ -99,15 +108,7 @@ export function conversationAuthoredMemoryAction(input: {
     pending = undefined;
     const guard = prepared.grant.guard;
     try {
-      if (
-        !(await guard.recheck()) ||
-        !(await data.confirmAuthoredMemoryTerminal?.(
-          prepared.input,
-          offer.signal,
-        )) ||
-        !guard.isCurrent()
-      )
-        return;
+      if (!(await prepared.session.confirm())) return;
       receipt = 'saved';
       return {
         committed: true,
@@ -117,6 +118,8 @@ export function conversationAuthoredMemoryAction(input: {
         },
       };
     } finally {
+      prepared.session.finish();
+      guard.setHolding(false);
       guard.dispose();
     }
   };
@@ -152,7 +155,9 @@ export function conversationAuthoredMemoryAction(input: {
         );
         if (
           (!standingApproval?.current() &&
-            (standing || !(await confirm?.(parsed.statement, signal)))) ||
+            (standing ||
+              !confirm ||
+              !(await guard.ask(() => confirm(parsed.statement, signal))))) ||
           !(await guard.recheck())
         )
           return false;
@@ -172,37 +177,72 @@ export function conversationAuthoredMemoryAction(input: {
     async execute({ input: value, signal, operationRunId, operationKey }) {
       const grant = approved;
       approved = undefined;
+      if (
+        !grant ||
+        grant.signal !== signal ||
+        signal.aborted ||
+        grant.operation?.operationRunId !== operationRunId ||
+        grant.operation.operationKey !== operationKey ||
+        parse(value)?.statement !== grant.statement
+      ) {
+        grant?.guard.dispose();
+        throw new Error('A fresh authored memory approval is required.');
+      }
+      grant.guard.setHolding(true);
+      const makeSave = (fence: () => boolean): ConversationHistorySave => ({
+        requestId,
+        sessionId: owner.id,
+        sessionVersion: owner.version,
+        question,
+        localOnly: true,
+        approvedCurrentSentence: {
+          statement: grant.statement,
+          current: fence,
+        },
+        authoredTerminal: grant.operation,
+        ...(grant.standingApproval
+          ? { standingApproval: grant.standingApproval }
+          : {}),
+      });
+      const session = createApprovedSaveSession<true>({
+        execution: grant.guard.execution,
+        lease: observer.onApprovedSave?.(),
+        signal,
+        sameOwner: () =>
+          grant.guard.ownerOnly() &&
+          observer.expectedConversationModel?.isCurrent?.() !== false &&
+          grant.standingApproval?.current() !== false,
+        watchOwner: grant.guard.watchOwnerLost,
+        recheck: (...check) => grant.guard.recheckOwner(...check),
+        write: async (fence, writeSignal) => {
+          const id = await data.saveConversationHistory?.(
+            makeSave(fence),
+            writeSignal,
+          );
+          return id ? (true as const) : undefined;
+        },
+        readback: async (fence, confirmSignal) => {
+          const confirmed = await data.confirmAuthoredMemoryTerminal?.(
+            makeSave(fence),
+            confirmSignal,
+          );
+          return confirmed && fence() ? (true as const) : undefined;
+        },
+      });
       try {
-        if (
-          !grant ||
-          grant.signal !== signal ||
-          grant.operation?.operationRunId !== operationRunId ||
-          grant.operation.operationKey !== operationKey ||
-          !(await grant.guard.recheck()) ||
-          parse(value)?.statement !== grant.statement
-        )
-          throw new Error('A fresh authored memory approval is required.');
-        const save: ConversationHistorySave = {
-          requestId,
-          sessionId: owner.id,
-          sessionVersion: owner.version,
-          question,
-          localOnly: true,
-          approvedCurrentSentence: {
-            statement: grant.statement,
-            current: grant.guard.isCurrent,
-          },
-          authoredTerminal: grant.operation,
-          ...(grant.standingApproval
-            ? { standingApproval: grant.standingApproval }
-            : {}),
-        };
-        const id = await data.saveConversationHistory?.(save, signal);
-        if (!id) throw new Error('The approved memory could not be saved.');
-        pending = { input: save, grant };
+        const outcome = await session.write();
+        if (outcome.status !== 'committed') {
+          if (outcome.status === 'cancelled') receipt = 'not_attempted';
+          throw new Error('The approved memory could not be saved.');
+        }
+        pending = { grant, session };
         return { items: [], coverage: [], conflicts: [] };
       } finally {
-        if (!pending) grant?.guard.dispose();
+        if (!pending) {
+          session.finish();
+          grant.guard.setHolding(false);
+          grant.guard.dispose();
+        }
       }
     },
   });

@@ -10,6 +10,7 @@ import { createConversationSessionAttachment } from './conversationSessionAttach
 import { createConversationHistoryLoader } from './conversationHistoryLoader';
 import { createConversationListedSessions } from './conversationListedSessions';
 import { createSavedTitleRefresh } from './conversationSavedTitle';
+import { createEarlierContinuation } from './earlierContinuation';
 
 export function createConversationSessionReadPorts(input: {
   options: ConversationSessionOptions;
@@ -99,6 +100,15 @@ export function createConversationSessionReadPorts(input: {
     restoration,
     attachExisting,
     history: {
+      ...createEarlierContinuation({
+        options,
+        snapshot,
+        update,
+        valid,
+        attach: ({ id, version }, createdAt) =>
+          attachExisting(id, version, createdAt, false),
+        resume: input.requests.resumeCold,
+      }),
       loadHistory: history.first,
       loadMoreHistory: history.more,
       historyHasMore: history.hasMore,

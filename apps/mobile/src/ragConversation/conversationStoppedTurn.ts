@@ -36,6 +36,27 @@ export function showStoppedConversationTurn(input: {
   current?: () => boolean;
 }) {
   if (input.current?.() === false) return;
+  const publishedSession = input.find(input.id);
+  const responseId =
+    input.turn?.liveFinalResponseId ?? input.turn?.coldResponseId;
+  // A later cleanup can be interrupted without undoing the answer already committed
+  // and published for this exact request. The caller still aborts and settles its work.
+  if (
+    input.turn?.committed &&
+    responseId !== undefined &&
+    publishedSession.pendingMessage === null &&
+    publishedSession.messages.some(
+      message =>
+        message.id === responseId &&
+        message.role === 'assistant' &&
+        !message.incomplete &&
+        Boolean(message.retainedTurnId) &&
+        message.retainedTurnId === message.toolMessageId,
+    )
+  ) {
+    input.update(input.id, { busy: false });
+    return;
+  }
   const copy = getRagConversationCopy();
   if (input.turn?.localFileDraft) {
     input.update(input.id, {
@@ -188,7 +209,12 @@ export function createConversationStopHandler(input: {
       // System interruption is not an explicit user cancellation; persist the true state.
       input.activities.get(id)?.finish(status);
       if (!current()) return;
-      if ((turn?.coldStopping || turn?.saving) && !cleanup.settled) {
+      // A saved file answer is shown; retiring its row would hide a stored turn.
+      const publishing = turn?.localFileDraft && turn.committed;
+      if (
+        (turn?.coldStopping || turn?.saving || publishing) &&
+        !cleanup.settled
+      ) {
         diagnose?.('stop-awaiting-commit');
         if (diagnose) stopSettlement.start(controller);
         return;

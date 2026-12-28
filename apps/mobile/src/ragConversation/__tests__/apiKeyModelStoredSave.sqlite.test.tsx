@@ -22,10 +22,10 @@ test.each(
 );
 
 test.each(apiKeyModels)(
-  'a replaced key ends the proof of %s, which admits no routing call',
+  'a replaced key ends the proof of %s',
   async providerId => {
     await sendWithApiKeyModel(providerId, async (owner, replaceKey) => {
-      expect(owner).toMatchObject({ providerId, savesOnly: true });
+      expect(owner).toMatchObject({ providerId });
       expect(await owner!.recheck(new AbortController().signal)).toBe(true);
       replaceKey();
       expect(owner!.current()).toBe(false);

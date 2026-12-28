@@ -11,13 +11,14 @@ import {
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { prepareOtherCatalogRemoval } from '../otherCatalogExclusions';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { Alert, AppState } from 'react-native';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
+import { dailyReportRecoveryFixture } from '../../storage/testSupport/dailyReportRecoveryFixture';
+import { createDailyReportStorage } from '../../storage/dailyReportStorage';
 import { createGeneratedReportReader } from '../readers';
 import { listGeneratedReports, listRecentMaterial } from '../catalog';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { unlockRecords } from '../testSupport/recordsScreen';
 
 test('the generated list confirms and deletes the exact persistent item for every kind', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'orot-materials-reopen-'));
@@ -25,18 +26,7 @@ test('the generated list confirms and deletes the exact persistent item for ever
   const f = await setup(path);
   const database = guardedNativeDatabase(f.db);
   const receipts = captureCatalogDeletionFixture();
-  const originalState = AppState.currentState;
-  AppState.currentState = 'active';
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    begin: async () => false,
-    end: () => {},
-    isActive: async () => false,
-    protectedDataAvailable: async () => true,
-    subscribe: () => () => {},
-  });
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const { alert, restore } = unlockRecords();
   const time = '2035-01-01T00:00:00Z';
   let unmount: (() => Promise<void>) | undefined;
   try {
@@ -47,32 +37,26 @@ test('the generated list confirms and deletes the exact persistent item for ever
     });
     await f.save('conversation-answer', { entryIntent: 'possibilities' });
     await createSymptomSummaryStorage(f.db).prepareRetentionGuards();
-    for (const [id, presentation] of [
-      ['standalone-possibility', undefined],
-      ['health-summary', 'symptom_summary'],
-      ['daily-report', undefined],
-    ] as const) {
-      await f.db.execute('INSERT INTO symptom_summary_runs VALUES (?,?,?,?)', [
-        id,
-        time,
-        'synthetic',
-        JSON.stringify({
-          id,
-          analysis: { hypotheses: [], ...(presentation && { presentation }) },
-          sources: [],
-          providerId: 'local',
-          modelId: 'synthetic',
-        }),
-      ]);
-      await f.db.execute(
-        'INSERT INTO summary_period_policy (summary_id, status) VALUES (?, ?)',
-        [id, 'current'],
-      );
-    }
-    await f.db.execute(
-      'INSERT INTO daily_report_revisions (identity_key, revision, run_id) VALUES (?,?,?)',
-      ['synthetic-day', 1, 'daily-report'],
-    );
+    await f.summaryStorage.append({
+      ...f.saved,
+      id: 'standalone-possibility',
+      analysis: {
+        hypotheses: f.saved.analysis.hypotheses.map(section => ({
+          ...section,
+          title: 'Saved title',
+          summary: 'Saved possibility text',
+          uncertainty: 'Saved limits',
+        })),
+      },
+    });
+    await f.summaryStorage.append({ ...f.saved, id: 'health-summary' });
+    const { candidate } = await dailyReportRecoveryFixture(f.db);
+    expect(
+      await createDailyReportStorage(f.db).save({
+        ...candidate,
+        runId: 'daily-report',
+      }),
+    ).toEqual({ status: 'saved' });
     for (const [id, appointmentId] of [
       ['question-1', 'visit'],
       ['question-2', 'visit'],
@@ -152,8 +136,7 @@ test('the generated list confirms and deletes the exact persistent item for ever
   } finally {
     await unmount?.();
     receipts.stop();
-    alert.mockRestore();
-    AppState.currentState = originalState;
+    restore();
     f.close();
     try {
       const reopened = openSqliteTestDatabase(path);

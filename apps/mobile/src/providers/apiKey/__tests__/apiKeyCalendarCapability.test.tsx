@@ -76,7 +76,7 @@ const renderScreen = (
   render(
     <ProviderSelectionScreen
       presentation="settings-provider"
-      options={[createAppleSelectionOption('available'), ...options]}
+      options={[createAppleSelectionOption('available', 4096), ...options]}
       requirements={{ inputTypes: ['text'] as const }}
       apiKeyCatalog={{ refreshing: false, refresh }}
       selectionStore={

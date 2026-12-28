@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { StyleSheet } from 'react-native';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
-import { AppText } from '../layout/AppText';
+import { PageTitleText } from '../layout/PageTitleText';
 import { appColors } from '../layout/appColors';
 import { MeasuredRouteScrollView } from '../navigation/MeasuredRouteScrollView';
 import { SavedSummaryHistory } from './SavedSummaryHistory';
@@ -30,9 +30,9 @@ export function SummaryHistoryScreen({
           contentStyle={styles.content}
           trailingGutter={appSpacing.xxl}
         >
-          <AppText accessibilityRole="header" style={styles.heading}>
+          <PageTitleText style={styles.heading}>
             {t('summaryHistory.title')}
-          </AppText>
+          </PageTitleText>
           <SavedSummaryHistory
             history={history}
             expanded

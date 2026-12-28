@@ -1,7 +1,3 @@
-import type {
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { ReportCalendarReader } from './dailyReportSystemCalendar';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
@@ -86,7 +82,6 @@ export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
     calendar: import('../../healthEvidence/healthContext/dailyReportWindow').DailyReportCalendarWindow,
     runId: string,
   ) => Promise<boolean | Extract<SelectedAiResolution, { status: 'ready' }>>;
-  readonly dispatchAuthority?: import('./dailyReportDispatchAuthority').DailyReportDispatchAuthority;
   /** New-report Conversation images and meals, bound to their own stores. */
   readonly conversationSupplement?: import('./dailyReportSupplement').DailyReportSupplement;
   readonly data: LocalEvidenceData;
@@ -101,6 +96,8 @@ export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
     typeof import('./dailyReportSnapshotRefresh').createDailyReportSnapshotRefresh
   >;
   readonly storage: ReturnType<typeof createDailyReportStorage>;
+  /** Told once about each report that was newly saved. It never rejects. */
+  readonly onReportSaved?: (runId: string) => Promise<void>;
   readonly deadlineContext: DailyReportDeadlineContext;
   readonly stageRecovery?: ReturnType<
     typeof import('./dailyReportRecoveryBridge').createDailyReportRecoveryBridge
@@ -144,12 +141,6 @@ export interface DailyReportNativeDocumentOwner {
   /** Retained through persistence after the callback has closed. */
   sourceCurrent?(): boolean;
   retire(): void;
-  dispatch(
-    request: LanguageModelRequest,
-    signal: AbortSignal,
-    // The native adapter must run this at its owned handoff, not before availability awaits.
-    reproveAtHandoff: () => Promise<boolean>,
-  ): Promise<LanguageModelResponse>;
 }
 export type DailyReportOpenNativeDocumentOwner = (input: {
   readonly selected: Extract<SelectedAiResolution, { status: 'ready' }>;

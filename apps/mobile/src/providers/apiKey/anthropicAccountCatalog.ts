@@ -6,6 +6,7 @@ import type {
   ApiKeyConsentCredential,
   ApiKeyCredentialStore,
 } from './apiKeyCredentialStore';
+import { scopedApiKeyDescriptor } from './anthropicWorkspaceScope';
 import { loadApiKeyModelCatalog } from './apiKeyModelCatalog';
 import { isRecord, isSafeModelId } from './wireJson';
 import { declaredPositiveReportMaximum } from '@orot/model-runtime';
@@ -66,23 +67,30 @@ export async function loadAnthropicAccountCatalog(
   if (!key) return { ...cancelled, state: { status: 'disconnected' } };
   const seen = new Set<string>();
   const ambiguous = new Set<string>();
-  const listed = await loadApiKeyModelCatalog(descriptor, key, {
-    // Pages are expected to contain unique IDs. Conflicting raw lifecycle or
-    // capability rows must not preserve the first page's obsolete positive.
-    observeModelPage: page => {
-      if (!isRecord(page) || !Array.isArray(page.data)) return;
-      for (const row of page.data) {
-        if (!isRecord(row) || row.type !== 'model' || !isSafeModelId(row.id))
-          continue;
-        if (seen.has(row.id)) ambiguous.add(row.id);
-        seen.add(row.id);
-      }
+  const listed = await loadApiKeyModelCatalog(
+    scopedApiKeyDescriptor(
+      descriptor,
+      credential.anthropicWorkspace?.workspaceId,
+    ),
+    key,
+    {
+      // Pages are expected to contain unique IDs. Conflicting raw lifecycle or
+      // capability rows must not preserve the first page's obsolete positive.
+      observeModelPage: page => {
+        if (!isRecord(page) || !Array.isArray(page.data)) return;
+        for (const row of page.data) {
+          if (!isRecord(row) || row.type !== 'model' || !isSafeModelId(row.id))
+            continue;
+          if (seen.has(row.id)) ambiguous.add(row.id);
+          seen.add(row.id);
+        }
+      },
+      transport: dependencies.transport,
+      signal: dependencies.signal,
+      requireComplete: true,
+      isCurrent: refresh.current,
     },
-    transport: dependencies.transport,
-    signal: dependencies.signal,
-    requireComplete: true,
-    isCurrent: refresh.current,
-  });
+  );
   if (!refresh.current()) return cancelled;
 
   if (!listed.ok) {

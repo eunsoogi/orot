@@ -1,4 +1,5 @@
 import { dailyOfferedTools } from '../testSupport/dailyOfferedReads';
+import { streamFromComplete } from '../testSupport/streamFromComplete';
 import { createRecordRepository } from '@orot/storage';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { makeMedicalDocumentEvidenceSpans } from '../../../medicalDocuments/medicalDocumentImportRecords';
@@ -17,7 +18,6 @@ import { createDailyReportService } from '../dailyReportService';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
 import {
   dailyQuoteRangeReply,
-  expectDailyMixedInertReceipt,
   openingDailyMixedIndexes,
 } from '../testSupport/dailyDocumentQuoteExchange';
 import {
@@ -89,7 +89,7 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
       nativeContextAdmission: true,
       contextWindowTokens: 8192,
     });
-    const stream = jest.spyOn(bridge, 'stream');
+    const stream = streamFromComplete(bridge);
     let observationIndex = -1;
     let documentIndex = -1;
     let attempts = 0;
@@ -114,7 +114,9 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
           case 1: {
             expect(wire.nativeToolResults).toEqual([]);
             expect(wire.nativeToolCalls).toEqual([]);
-            expect(wire.toolNames).toEqual(dailyOfferedTools);
+            expect([...wire.toolNames].sort()).toEqual(
+              [...dailyOfferedTools].sort(),
+            );
             expect(wire.prompt).not.toContain(quote);
             expect(wire.prompt).not.toContain(reportObservation.id);
             ({ observationIndex, documentIndex } = openingDailyMixedIndexes(
@@ -122,33 +124,27 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
               reportObservation.concept,
             ));
             return distinct
-              ? readCall(ordinaryId, ordinaryTool, { topics: ['measurements'] })
+              ? readCall(ordinaryId, ordinaryTool, {
+                  topics: ['measurements'],
+                })
               : readCall(documentId, documentTool, {
                   query: 'Synthetic Daily document',
                 });
           }
           case 2:
             expect(wire.nativeToolCalls.map(c => c.id)).toEqual([ordinaryId]);
-            expect(wire.nativeToolResults).toEqual([
+            expect(wire.nativeToolResults).toMatchObject([
               {
                 toolCallId: ordinaryId,
                 result: {
-                  items: [
-                    expect.objectContaining({
-                      index: observationIndex,
-                      kind: 'health_observation',
-                      sourceCount: 1,
-                      text: expect.stringContaining(
-                        '[local identifier withheld]',
-                      ),
-                    }),
-                  ],
+                  evidenceIds: [expect.any(String)],
+                  coverage: [expect.objectContaining({ returnedCount: 1 })],
                 },
               },
             ]);
+            expect(wire.prompt).toContain('[local identifier withheld]');
             observationResult = wire.nativeToolResults[0]?.result;
             expect(wire.toolNames).toContain(documentTool);
-            expect(wire.toolNames).not.toContain(ordinaryTool);
             expect(wire.prompt).not.toContain(quote);
             expect(wire.prompt).not.toContain(reportObservation.id);
             return readCall(documentId, documentTool, {
@@ -172,13 +168,18 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
             expect(wire.nativeResponseSchema?.kind).toBe('object');
             expect(wire.nativeToolCalls).toEqual([]);
             expect(wire.nativeToolResults).toEqual([]);
-            expect(wire.toolNames).not.toContain(documentTool);
-            expectDailyMixedInertReceipt(
-              request,
-              distinct
-                ? { name: ordinaryTool, index: 0, result: observationResult }
-                : undefined,
-            );
+            if (distinct) {
+              const inert = request.messages.filter(
+                message =>
+                  message.role === 'user' &&
+                  typeof message.content === 'string' &&
+                  message.content.includes('approvedEarlierReceipt'),
+              );
+              expect(JSON.stringify(inert)).toContain(ordinaryTool);
+              expect(JSON.stringify(inert)).toContain(
+                JSON.stringify(observationResult).replaceAll('"', '\\"'),
+              );
+            }
             expect(wire.prompt).toContain('exactExcerptQuotes');
             expect(wire.prompt).toContain(quote);
             expect(wire.prompt).not.toContain(preview);
@@ -186,7 +187,10 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
             expect(wire.prompt).not.toContain(documentId);
             return {
               ...terminal,
-              structuredOutput: { indexes: [observationIndex, documentIndex] },
+              structuredOutput: {
+                type: 'result',
+                value: { indexes: [observationIndex, documentIndex] },
+              },
             };
           }
           default:
@@ -237,7 +241,8 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
     );
     expect(saved?.report).toEqual(outcome.report);
     expect(generate).toHaveBeenCalledTimes(distinct ? 4 : 3);
-    expect(stream).not.toHaveBeenCalled();
+    // Every native send is the private stream with the same Daily owner.
+    expect(stream).toHaveBeenCalledTimes(generate.mock.calls.length);
     expect(authorize).not.toHaveBeenCalled();
   });
 }

@@ -19,6 +19,7 @@ export interface DietHomeExportRail {
 /**
  * Selection order is fixed: Close, Share, Delete. Busy or disabled state and the
  * room on the rail never reorder it, so nothing else takes the place of Delete.
+ * Close stays direct: without room for Close, More and Delete, Delete is in More.
  * No action asks for bottom-row priority, which would skip Close for Share.
  */
 export function homeExportActions(
@@ -50,6 +51,7 @@ export function homeExportActions(
       systemImageName: 'xmark',
       navigationPriority: 'secondary',
       emphasis: 'secondary',
+      keepDirect: true,
       disabled: exporting || deleting,
       onPress: rail.onCancel,
     },

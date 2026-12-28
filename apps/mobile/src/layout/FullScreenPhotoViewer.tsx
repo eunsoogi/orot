@@ -1,4 +1,6 @@
-import { Modal, StyleSheet, View, useColorScheme } from 'react-native';
+import { useState } from 'react';
+import { fullScreenPhotoViewerStyles as styles } from './fullScreenPhotoViewerStyles';
+import { Modal, View, useColorScheme } from 'react-native';
 import {
   SafeAreaProvider,
   SafeAreaView,
@@ -17,11 +19,10 @@ import {
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
 import { PhotoZoomViewport } from './PhotoZoomViewport';
-import { FloatingModalPageActions } from './FloatingModalActionHeader';
+import { FloatingTopActionHost } from './FloatingTopActionHost';
 import { modalGlassRailProps } from './usePhotoViewerRail';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 import { useModalRailActions } from './useModalRailActions';
-import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 import {
   useRailPreservingFullscreenPresentation,
   type RailPreservingFullscreenPresentation,
@@ -121,13 +122,28 @@ function PhotoViewerStage({
     if (id === closeActionId) onClose();
     if (id === deleteActionId && remove) deletePhoto?.onPress();
   };
-  const placement = useModalRailActions(rail, actions, activate, testID);
+  const [photoOwner, setPhotoOwner] = useState({ uri: photoURI, revision: 0 });
+  if (photoOwner.uri !== photoURI)
+    setPhotoOwner({ uri: photoURI, revision: photoOwner.revision + 1 });
+  const placement = useModalRailActions(
+    rail,
+    actions,
+    activate,
+    testID,
+    String(photoOwner.revision),
+  );
+  const recover = Boolean(
+    (rail || compact.occupiedShort) && !placement.keepsRailAction(action.id),
+  );
   const activateDock = (id: string) => {
     if (rail || owner.canActivate()) placement.activate(id);
   };
   const close = (
     <NavigationGlassSurface
       actions={placement.actions}
+      scrollRailPlan={placement.scrollRailPlan}
+      shortRailMount={placement.shortRailMount}
+      actionPresentationRevision={placement.actionPresentationRevision}
       isPageDock
       {...modalGlassRailProps(rail)}
       onAction={({ nativeEvent }) => activateDock(nativeEvent.id)}
@@ -183,7 +199,7 @@ function PhotoViewerStage({
             ]
           : styles.compactBar
       }
-      testID={testID + '-controls'}
+      testID={testID + (recover ? '-rail-host' : '-controls')}
     >
       {close}
     </SafeAreaView>
@@ -192,59 +208,42 @@ function PhotoViewerStage({
     <View
       style={styles.screen}
       accessibilityViewIsModal
-      onAccessibilityEscape={onClose}
+      onAccessibilityEscape={() => {
+        if (placement.canActivate()) onClose();
+      }}
     >
-      <View style={styles.stage} testID={testID + '-stage'}>
-        <PhotoZoomViewport
-          key={photoURI}
-          photoURI={photoURI}
-          imageCache={imageCache}
-          imageLabel={imageLabel}
-          onError={onError}
-          testID={testID}
-        />
-      </View>
-      {top ? (
-        <FloatingModalPageActions
-          actions={actions}
-          onAction={id => (owner.canActivate() ? activate(id) : undefined)}
-          insets={insets}
-          testID={testID + '-controls'}
-        />
-      ) : rail || owner.show ? (
-        controls
-      ) : compact.occupiedShort ? (
+      <FloatingTopActionHost
+        actions={top ? actions : []}
+        onAction={id => (owner.canActivate() ? activate(id) : undefined)}
+        testID={testID + '-controls'}
+      >
+        <View style={styles.stage} testID={testID + '-stage'}>
+          <PhotoZoomViewport
+            key={photoURI}
+            photoURI={photoURI}
+            imageCache={imageCache}
+            imageLabel={imageLabel}
+            onError={onError}
+            testID={testID}
+          />
+        </View>
+      </FloatingTopActionHost>
+      {top ? null : rail || owner.show ? controls : null}
+      {recover ? (
         <ModalShortRailCloseEscape
           action={action}
-          onClose={onClose}
+          onClose={() => {
+            if (placement.isRailEscapeCurrent(action.id)) onClose();
+          }}
+          ownedSide={rail?.side}
+          ownedAxis={rail?.ownedAxis}
+          actions={rail ? actions : undefined}
+          onAction={id => {
+            if (placement.isRailEscapeCurrent(id)) activate(id);
+          }}
           testID={testID + '-controls'}
         />
       ) : null}
     </View>
   );
 }
-const styles = StyleSheet.create({
-  // eslint-disable-next-line orot-design/no-raw-color-literals -- Photos are viewed on a fixed black stage in both appearances.
-  screen: { flex: 1, backgroundColor: '#000' },
-  compactSurface: { width: 72 },
-  railSurface: { height: '100%', padding: 0 },
-  fallbackClose: { alignItems: 'flex-end' },
-  fallbackRail: { gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING },
-  controlsSide: { position: 'absolute', top: 0, bottom: 0 },
-  controlsLeft: { left: 0, alignItems: 'flex-start' },
-  controlsRight: { right: 0, alignItems: 'flex-end' },
-  compactBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-  },
-  compactFallback: {
-    width: undefined,
-    paddingHorizontal: 0,
-    paddingTop: 0,
-    paddingBottom: 0,
-  },
-  stage: { flex: 1, minWidth: 0, minHeight: 0 },
-});

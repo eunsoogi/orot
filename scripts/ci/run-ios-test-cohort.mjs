@@ -12,6 +12,13 @@ import {
   executeIosTestCohortTasks,
 } from './ios-test-cohort-execution.mjs';
 import { readIosTestObservations } from './ios-test-results.mjs';
+import { nameDeadlineStop, readDeadlineStop } from './ios-deadline-stop.mjs';
+import {
+  clearSimulatorStop,
+  nameSimulatorStop,
+  readSimulatorStop,
+} from './ios-simulator-stop-record.mjs';
+import { remainingStageMs } from './ios-job-stages.mjs';
 
 const [cohort, runFile, ownerFile, output] = process.argv.slice(2);
 if (!output || !existsSync(runFile) || existsSync(output))
@@ -55,15 +62,25 @@ const prepareUi = createIosTestUiPreparationGate({
     command(
       'ios-ui-preparation',
       log,
-      'scripts/ci/prepare-ios-test-ui.mjs',
-      [preparationProfile, preparationRunFile, preparationOwnerFile, preparationDirectory],
+      // Its own stage gives preparation a time and a limit apart from the planned tests.
+      'scripts/ci/run-ios-stage.mjs',
+      [
+        'app-preparation',
+        '--',
+        process.execPath,
+        'scripts/ci/prepare-ios-test-ui.mjs',
+        preparationProfile,
+        preparationRunFile,
+        preparationOwnerFile,
+        preparationDirectory,
+      ],
       preparationSuite,
     ),
 });
 for (const task of tasks) prepareUi(task);
 const started = Date.now();
 
-const report = await executeIosTestCohortTasks(tasks, async (task) => {
+const executeTask = async (task) => {
   // Each execution/reset driver reads live ownership immediately before its Apple operation. The coordinator performs no Simulator mutation and must not repeat that inventory.
   const taskDirectory = join(directory, task.profile + '-' + task.suite);
   mkdirSync(taskDirectory);
@@ -128,7 +145,9 @@ const report = await executeIosTestCohortTasks(tasks, async (task) => {
     executionError = error;
   }
   // Export first-attempt evidence before proceeding, including when Xcode reports an unsuccessful task.
-  if (existsSync(bundle)) {
+  // A stopped test skips this slow step: its bundle holds the same attachments and is uploaded next.
+  const exportMs = remainingStageMs('attachment-export');
+  if (existsSync(bundle) && (exportMs === null || exportMs > 0)) {
     try {
       execFileSync(
         'xcrun',
@@ -167,6 +186,18 @@ const report = await executeIosTestCohortTasks(tasks, async (task) => {
     throw executionError;
   }
   return observations;
+};
+const report = await executeIosTestCohortTasks(tasks, async (task) => {
+  clearSimulatorStop();
+  try {
+    return await executeTask(task);
+  } catch (error) {
+    const log = join(directory, task.profile + '-' + task.suite, 'tests.log');
+    throw nameDeadlineStop(
+      nameSimulatorStop(error, readSimulatorStop()),
+      readDeadlineStop(process.env.OROT_JOB_STAGES, [log]),
+    );
+  }
 });
 const elapsedMs = Date.now() - started;
 const uiPreparationLogValue = uiPreparationTiming.gateElapsedMs ?? 'not_required';

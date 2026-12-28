@@ -38,18 +38,19 @@ test.each([
   try {
     const requests: LanguageModelRequest[] = [];
     const { provider } = workflowOptions();
-    const selected = selectedOption({
-      ...provider,
-      id: 'synthetic-guided-visit',
-      capabilities: {
-        ...provider.capabilities,
-        ...(mode === 'known-small-context'
-          ? { contextWindowTokens: 8_750 }
-          : {}),
-        toolCalling: true,
-        nativeVisitToolGuidance: true,
-        structuredOutput: true,
-        requestControls: ['maxOutputTokens'],
+    const selected = selectedOption(
+      {
+        ...provider,
+        id: 'synthetic-guided-visit',
+        capabilities: {
+          ...provider.capabilities,
+          ...(mode === 'known-small-context'
+            ? { contextWindowTokens: 8_750 }
+            : {}),
+          toolCalling: true,
+          nativeVisitToolGuidance: true,
+          structuredOutput: true,
+          requestControls: ['maxOutputTokens'],
       },
       generate: async (request, options) => {
         expect(options?.analysisContextWindow).toBeUndefined();
@@ -99,9 +100,10 @@ test.each([
           return complete({ decision: 'ready_to_finalize' });
         }
         expect(request.tools).toBeUndefined();
-        expect(request.messages.some(message => message.role === 'tool')).toBe(
-          false,
-        );
+        if (mode !== 'known-small-context')
+          expect(
+            request.messages.some(message => message.role === 'tool'),
+          ).toBe(false);
         if (mode === 'unoffered-final-tool')
           return lookup('unoffered', 'sleep');
         if (
@@ -116,7 +118,7 @@ test.each([
               message =>
                 message.role === 'user' &&
                 typeof message.content === 'string' &&
-                message.content.includes('citations as an array'),
+                message.content.includes('not an outer citations field'),
             ),
           ).toBe(true);
         if (requests.length === 4) expectFittingCorrection(mode, request);
@@ -124,17 +126,26 @@ test.each([
           message =>
             message.role === 'user' &&
             typeof message.content === 'string' &&
-            message.content.includes('Available evidence:'),
+            (message.content.includes('Available evidence:') ||
+              message.content.includes('Evidence [id,kind,time,review,text] ')),
         );
         if (raw?.role !== 'user' || typeof raw.content !== 'string')
           throw Error('Missing current evidence');
-        const ev = JSON.parse(
-          raw.content
-            .split('\n')
-            .find(line => line.startsWith('Available evidence: '))!
-            .slice('Available evidence: '.length),
+        const line = raw.content
+          .split('\n')
+          .find(
+            row =>
+              row.startsWith('Available evidence: ') ||
+              row.startsWith('Evidence [id,kind,time,review,text] '),
+          )!;
+        const parsed = JSON.parse(
+          line.startsWith('Available evidence: ')
+            ? line.slice('Available evidence: '.length)
+            : line.slice('Evidence [id,kind,time,review,text] '.length),
         );
-        const eid = ev[0].evidenceId;
+        const eid = Array.isArray(parsed[0])
+          ? parsed[0][0]
+          : parsed[0].evidenceId;
         return complete({
           type: 'result',
           value: {
@@ -159,7 +170,9 @@ test.each([
           citations: [eid],
         });
       },
-    });
+      },
+      'on-device',
+    );
     const result = await runVisitQuestionWorkflow({
       prepared: {
         ...f.prepared,
@@ -174,8 +187,6 @@ test.each([
         },
       },
       selection: selected.selection,
-      recipient: 'Synthetic recipient',
-      confirmConsent: async () => true,
       signal: controller.signal,
       providerOptions: [
         {
@@ -228,8 +239,11 @@ test.each([
       expect(result.status).toBe('rejected_output');
       expect(events.filter(e => e.status === 'completed')).toHaveLength(1);
     } else if (mode === 'known-small-context') {
-      expect(requests).toHaveLength(1);
-      expect(result.status).toBe('budget_exceeded');
+      // With the shared tool list, the overflowing decision step closes reads
+      // and finalizes from already-checked evidence instead of exceeding budget.
+      expect(requests).toHaveLength(2);
+      expect(requests[1]?.tools).toBeUndefined();
+      expect(result.status).toBe('ready');
     } else {
       expect(requests).toHaveLength(2);
       expect(result.status).toBe(

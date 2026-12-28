@@ -2,6 +2,7 @@ import { appointment } from '../../agent/visitQuestions/testSupport/persistenceF
 import { render, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { ConversationMessage } from '../ConversationMessage';
+import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 
 // Relative constraints keep the opposite-side gap as the measured content column changes.
 test('uses relative opposite message lanes without fixed-width text', async () => {
@@ -47,12 +48,7 @@ test('keeps final questions in the assistant lane with compact inner padding', a
         content: '합성 안내 문장은 일반 답변 여백을 유지합니다.',
         visitQuestions: {
           appointment,
-          review: {
-            ownerKey: 'synthetic',
-            items: [],
-            caveats: [],
-            expectedSavedQuestions: [],
-          },
+          review: createInlineVisitReview('synthetic', [], [], []),
           validateSource: async () => true,
         },
       }}
@@ -106,12 +102,7 @@ it.each([undefined, () => null])(
           content: '합성 안내',
           visitQuestions: {
             appointment,
-            review: {
-              ownerKey: 'synthetic',
-              items: [],
-              caveats: [],
-              expectedSavedQuestions: [],
-            },
+            review: createInlineVisitReview('synthetic', [], [], []),
             validateSource: async () => true,
           },
         }}

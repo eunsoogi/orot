@@ -12,10 +12,8 @@ import type {
 } from '@orot/model-runtime';
 import {
   fitsRemoteConversationHistory,
-  type onDeviceConversationHistory,
+  type BoundedSummary,
 } from './remoteConversationBudget';
-
-type Local = ReturnType<typeof onDeviceConversationHistory>;
 
 /** History travels in the task context as JSON: one `priorDialogue` entry per
  * turn and the summary string. Each is counted as the prompt text it becomes,
@@ -36,15 +34,15 @@ function historyPieces({
 }
 
 /**
- * On-device history and compaction decisions with the selected model's own
- * token count (#2627 step D ratios unchanged): history may use half of the
+ * History and compaction decisions of a small window with the selected model's
+ * own token count (#2627 step D ratios unchanged): history may use half of the
  * window and a summary half of that, at most the response ceiling. Only a
  * choice that declares native admission uses it; undefined elsewhere. A failed
  * count decides that one check with the shared estimate exactly as before.
  */
-export function onDeviceNativeHistoryPorts(
+export function nativeHistoryPorts(
   provider: LanguageModelProvider,
-  local: Local,
+  local: BoundedSummary,
 ):
   | Required<
       Pick<ConversationContextPorts, 'fits' | 'fitsSummary' | 'summaryRoom'>

@@ -1,5 +1,9 @@
 import { conversationIntentRequests } from '../aiFeatures/integration/conversationIntent';
 import type { RagConversationRunOptions } from './service';
+import {
+  routedPossibilitySourceVersion,
+  routedSourceBindingPlanners,
+} from './routedPossibilitySourceVersion';
 import { createClosedReportEvidenceNames } from './closedReportEvidenceNames';
 import { ownedPossibilityFinalGuidance } from './ownedPossibilityFinalGuidance';
 import type {
@@ -67,10 +71,8 @@ export const usesEvidenceAwareOverview = (version: string | undefined) =>
 export const usesFixedOverviewRead = (version: string | undefined) =>
   version === routedFixedOverviewPossibilityVersion ||
   usesEvidenceAwareOverview(version);
-
 export const usesClosedPossibilityScout = (version: string | undefined) =>
   version === routedClosedNativeScoutVersion || usesFixedOverviewRead(version);
-
 export function routedScoutFlags<T>(
   version: string,
   ownsHealth: ((item: EvidenceItem) => boolean) | undefined,
@@ -81,6 +83,9 @@ export function routedScoutFlags<T>(
   },
 ) {
   return {
+    // Every routed report reads and corrects while that adds something new.
+    nativeEvidenceProgress: 'until_unchanged' as const,
+    correctUntilUnchanged: true as const,
     ...(owned &&
       ownedPossibilityFinalGuidance(
         owned.task,
@@ -135,7 +140,6 @@ export function routedScoutFlags<T>(
     }),
   };
 }
-
 type PlannerVersion = '79' | '80' | '82' | '83';
 const planners = { '79': true, '80': true, '82': true, '83': true } as const;
 const freshByPlanner = {
@@ -148,6 +152,7 @@ const plannerByFresh = {
   '90': '80',
   '91': '82',
   '92': '83',
+  ...routedSourceBindingPlanners,
   [routedPortableAliasCorrectionVersion]: '80',
   [routedExternalReportOutputVersion]: '80',
   [routedStagedAliasCorrectionVersion]: '82',
@@ -168,10 +173,8 @@ const plannerByFresh = {
   [routedNamedEvidenceOverviewVersion]: '82',
   [routedRecoveredCitationOverviewVersion]: '82',
 } as const satisfies Readonly<Record<string, PlannerVersion>>;
-
 export type RoutedPossibilityTaskVersion =
   PlannerVersion | keyof typeof plannerByFresh;
-
 /** Earlier versions retain their exact schema and clinical checkpoint identity. */
 export function routedPossibilityTaskVersion(
   version: string,
@@ -185,10 +188,12 @@ export function routedPossibilityTaskVersion(
 export function freshRoutedPossibilityVersion(
   version: '80' | '82' | '83' = routedPortableResearchVersion,
   options?: RagConversationRunOptions,
+  bindReportSources = false,
 ) {
   const explicit = chooseExplicitPossibilityVersion(version, options);
-  if (explicit) return explicit;
-
+  const live = <T extends RoutedPossibilityTaskVersion>(base: T) =>
+    bindReportSources ? routedPossibilitySourceVersion(base) : base;
+  if (explicit) return live(explicit);
   const fixed =
     options?.fixedOverviewPossibility === true &&
     options.entryIntent === 'possibilities' &&
@@ -201,22 +206,20 @@ export function freshRoutedPossibilityVersion(
     !options.validatedPriorTurns?.length &&
     !options.priorDialogueSummary &&
     options.question === conversationIntentRequests.possibilities;
-  if (version !== '82' || !fixed) return freshByPlanner[version];
+  if (version !== '82' || !fixed) return live(freshByPlanner[version]);
   const local =
     options.workflow.execution.remoteProcessing === false &&
     !options.workflow.initialSearch &&
     !options.publicEvidence;
   return local
     ? routedRecoveredCitationOverviewVersion
-    : freshByPlanner[version];
+    : live(freshByPlanner[version]);
 }
-
 export function hasDiscriminatedPossibilitySchema(
   version: RoutedPossibilityTaskVersion,
 ) {
   return Object.hasOwn(plannerByFresh, version);
 }
-
 export function routedPossibilityPlanner(
   version: RoutedPossibilityTaskVersion,
 ): PlannerVersion {
@@ -224,7 +227,6 @@ export function routedPossibilityPlanner(
     ? plannerByFresh[version as keyof typeof plannerByFresh]
     : (version as PlannerVersion);
 }
-
 export function usesStagedRoutedPossibility(version: string): boolean {
   const typed = routedPossibilityTaskVersion(version);
   const planner = typed && routedPossibilityPlanner(typed);

@@ -1,4 +1,4 @@
-import type { EvidenceItem } from '@orot/agent-runtime';
+import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import type {
   LocalEvidenceReferenceRegistry,
@@ -11,8 +11,11 @@ import {
 import { registerCanonicalSensorPromptEvidence } from './canonicalMedicationSensorPromptEvidence';
 import { healthOverviewFacts } from './healthOverviewFacts';
 import { fingerprint } from './evidenceUtils';
+import { rememberMaterialValues } from './materialValues';
+import { readableHealthMaterial } from './readableHealthMaterial';
 
-/** Redact identifiers only in textual leaves, never in counts or numeric statistics. */
+/** Redact identifiers only in textual leaves, never in counts or numeric
+ * statistics, and say the rest in the words of the app. */
 export function providerJsonContent(
   registry: LocalEvidenceReferenceRegistry,
   value: unknown,
@@ -27,7 +30,10 @@ export function providerJsonContent(
       );
     return entry;
   };
-  return prefix + JSON.stringify(visit(value));
+  const typed = visit(value) as Record<string, unknown>;
+  const content = prefix + JSON.stringify(readableHealthMaterial(typed));
+  rememberMaterialValues(content, prefix + JSON.stringify(typed));
+  return content;
 }
 
 /** Registration keeps original source identities; serialization preserves typed numbers. */
@@ -63,6 +69,14 @@ export function providerRecordFacts(
   };
 }
 
+/** The latest time among checked members, or null when one has no time. */
+export function latestEffectiveTime(members: readonly EvidenceReference[]) {
+  const times = members.map(member => member.effectiveTime);
+  return times.every(time => time !== null)
+    ? ([...times].sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null)
+    : null;
+}
+
 /** Collapse only bulk sensor evidence, binding the derived fact to every original
  * member. The local reader retains the originals for UI, deletion and revision checks. */
 export function providerObservationEvidence(
@@ -70,6 +84,9 @@ export function providerObservationEvidence(
   rows: ReadonlyMap<string, LocalHealthEvidenceRecord>,
   registry: LocalEvidenceReferenceRegistry,
   selectedRecordId?: string,
+  /** A read bound to one period dates its summary by the latest member, as a
+   * health overview does. Every member was already checked against the period. */
+  boundedPeriod = false,
 ): EvidenceItem[] {
   const sensorItems = items.filter(item => {
     const row = rows.get(item.evidenceId);
@@ -125,7 +142,7 @@ export function providerObservationEvidence(
           topic: 'sensor_summary',
           references: references.map(reference => ({ ...reference! })),
         },
-        effectiveTime: null,
+        effectiveTime: boundedPeriod ? latestEffectiveTime(members) : null,
         reviewState: members.every(member => member.reviewState === 'reviewed')
           ? 'reviewed'
           : 'unknown',

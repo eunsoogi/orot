@@ -23,11 +23,17 @@ export function createRealtimeSettingsPermission(
     parked: boolean;
     authorized: boolean;
   } | null = null;
+  let refused = false;
   const stop = () => {
     const prior = active;
     active = null;
+    refused = false;
     prior?.controller.abort();
     prior?.stop();
+  };
+  const refuse = () => {
+    stop();
+    refused = true;
   };
   return {
     consent,
@@ -40,6 +46,12 @@ export function createRealtimeSettingsPermission(
       active !== null &&
       !active.parked &&
       consent.isAuthorizationCurrent?.(active.request) === true,
+    /** The consent itself is missing or was withdrawn. A stopped, parked or
+     * cancelled request says nothing about the consent. */
+    denied: () =>
+      refused ||
+      (active !== null &&
+        consent.isAuthorizationCurrent?.(active.request) !== true),
     async authorize(model: string, invalidated: () => void) {
       stop();
       if (liveAudioOnly && model !== liveVoiceModelId) return false;
@@ -81,13 +93,13 @@ export function createRealtimeSettingsPermission(
           active !== owner ||
           controller.signal.aborted
         ) {
-          if (active === owner) stop();
+          if (active === owner) refuse();
           return false;
         }
         owner.stop =
           consent.subscribeAuthorizationInvalidation?.(request, () => {
             if (active === owner) {
-              stop();
+              refuse();
               invalidated();
             }
           }) ?? (() => {});
@@ -95,11 +107,11 @@ export function createRealtimeSettingsPermission(
         const permitted =
           active === owner &&
           consent.isAuthorizationCurrent?.(request) === true;
-        if (!permitted && active === owner) stop();
+        if (!permitted && active === owner) refuse();
         owner.authorized = permitted;
         return permitted;
       } catch {
-        if (active === owner) stop();
+        if (active === owner) refuse();
         return false;
       }
     },

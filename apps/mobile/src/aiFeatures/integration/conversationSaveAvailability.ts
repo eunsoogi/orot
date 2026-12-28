@@ -76,7 +76,6 @@ export function visitQuestionsBookmarkAvailable(
     generatedSaveRequest(observer) &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
-    !observer.protectedLocalInput &&
     modelOwner.current() &&
     admission.scope === 'visit-questions-link' &&
     admission.isCurrent() &&

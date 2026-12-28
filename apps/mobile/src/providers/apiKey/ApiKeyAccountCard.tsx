@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppText as Text } from '../../layout/AppText';
@@ -24,10 +24,12 @@ export function ApiKeyAccountCard({
   provider,
   account,
   hideHeading = false,
+  connectedDetails,
 }: {
   readonly provider: ApiKeyCardProvider;
   readonly account: ApiKeyAccountState;
   readonly hideHeading?: boolean;
+  readonly connectedDetails?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const testID = `${provider.id}-account`;
@@ -112,6 +114,9 @@ export function ApiKeyAccountCard({
           </View>
         ) : null}
       </View>
+      {account.connected && !account.pending && !account.readFailed
+        ? connectedDetails
+        : null}
       <ApiKeyCardNotes provider={provider} testID={provider.id} />
     </View>
   );

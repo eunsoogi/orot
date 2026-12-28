@@ -1,9 +1,11 @@
 import { bindPastHistoryActionCandidateProof } from './pastHistoryActionCandidates';
+import { carryOutApprovedSave } from '../../ragConversation/carryOutApprovedSave';
+import { templateOwnerSaveHooks } from '../../ragConversation/conversationApprovedSaveLease';
 import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import { statementSaveDeclaration } from '../../conversationTools/statementSaveDeclarations';
 import { conversationIntentRequests } from './conversationIntent';
 import { fingerprint, stableJson } from './evidenceUtils';
-import type { LocalActionTool } from '@orot/agent-runtime';
+import type { EvidenceBatch, LocalActionTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { RagConversationObserver } from '../../ragConversation/service';
@@ -25,6 +27,7 @@ export function conversationHistoryAction(input: {
   observer?: RagConversationObserver;
   question: string;
   admittedQuestions: readonly string[];
+  onCommitted?: () => void;
 }): LocalActionTool[] {
   const { data, registry, observer, question } = input;
   const session = observer?.retentionSession;
@@ -48,36 +51,29 @@ export function conversationHistoryAction(input: {
   let approvedSignal: AbortSignal | undefined;
   let approved: { requestId: string; text: string } | undefined;
   const selection = (value: unknown) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value))
-      return undefined;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return;
     const obj = value as Record<string, unknown>;
     if (Object.keys(obj).length !== 1 || typeof obj.userMessage !== 'string')
       return undefined;
-    const matches = candidates.filter(
-      candidate => candidate.question === obj.userMessage,
-    );
-    // Repeated prior wording must not make the current turn ambiguous.
+    const matches = candidates.filter(c => c.question === obj.userMessage);
     const selected =
-      matches.find(candidate => candidate.id === requestId) ??
+      matches.find(c => c.id === requestId) ??
       (matches.length === 1 ? matches[0] : undefined);
     if (
       !selected ||
       Object.values(conversationIntentRequests).includes(selected.question) ||
       selected.question === '오늘의 보고서' ||
-      hasConversationMemoryCommand(selected.question)
+      hasConversationMemoryCommand(selected.question) ||
+      !isEligibleConversationMemorySource(selected.question)
     )
       return undefined;
-    const text = selected.question;
-    if (!isEligibleConversationMemorySource(text)) return undefined;
-    return { requestId: selected.id, text };
+    return { requestId: selected.id, text: selected.question };
   };
   const resultEvidence = async (
     id: string,
     signal: AbortSignal,
     expected?: import('@orot/domain').ManualHistoryEvidence,
-  ): Promise<import('@orot/agent-runtime').EvidenceBatch> => {
-    // A save may have committed after cancellation. Do not start a follow-up
-    // read or register evidence from a different entry as its result.
+  ): Promise<EvidenceBatch> => {
     if (signal.aborted) throw new Error('History save cancelled.');
     const evidence = await data.manualHistory.getEvidence(id);
     if (
@@ -92,20 +88,37 @@ export function conversationHistoryAction(input: {
       repository: data.manualHistory,
       registry,
     });
-    return {
-      items,
-      coverage: [
-        {
-          sourceKind: 'personal_record',
-          searchedSourceIds: items.map(item => item.sourceId),
-          gaps: [],
-          truncated: false,
-          resultLimit: 1,
-          returnedCount: items.length,
-        },
-      ],
-      conflicts: [],
+    const coverage = {
+      sourceKind: 'personal_record' as const,
+      searchedSourceIds: items.map(item => item.sourceId),
+      gaps: [] as string[],
+      truncated: false,
+      resultLimit: 1,
+      returnedCount: items.length,
     };
+    return { items, coverage: [coverage], conflicts: [] };
+  };
+  const saveRequest = (
+    selected: { requestId: string; text: string },
+    operation: { operationRunId: string; operationKey: string },
+  ) => ({
+    requestId,
+    sessionId: session.id,
+    sessionVersion: session.version,
+    question,
+    approvedSource: selected,
+    operation,
+  });
+  const matchedApproval = (value: unknown, signal: AbortSignal) => {
+    const selected = selection(value);
+    return approved &&
+      approvedSignal === signal &&
+      selected &&
+      !signal.aborted &&
+      approved.requestId === selected.requestId &&
+      approved.text === selected.text
+      ? selected
+      : undefined;
   };
   const actions: LocalActionTool[] = [
     {
@@ -136,26 +149,11 @@ export function conversationHistoryAction(input: {
         operationKey,
         evidenceReferences,
       }) {
-        const selected = selection(value);
-        if (
-          !approved ||
-          approvedSignal !== signal ||
-          !selected ||
-          signal.aborted ||
-          approved.requestId !== selected.requestId ||
-          approved.text !== selected.text
-        )
-          return undefined;
+        const selected = matchedApproval(value, signal);
+        if (!selected) return undefined;
         approved = undefined;
         const id = await data.recoverConversationHistory?.(
-          {
-            requestId,
-            sessionId: session.id,
-            sessionVersion: session.version,
-            question,
-            approvedSource: selected,
-            operation: { operationRunId, operationKey },
-          },
+          saveRequest(selected, { operationRunId, operationKey }),
           signal,
         );
         if (!id || signal.aborted) return undefined;
@@ -181,60 +179,66 @@ export function conversationHistoryAction(input: {
         operationRunId,
         operationKey,
       }) {
-        const selected = selection(value);
-        if (
-          !approved ||
-          approvedSignal !== signal ||
-          !selected ||
-          signal.aborted ||
-          approved.requestId !== selected.requestId ||
-          approved.text !== selected.text
-        )
-          return undefined;
+        const selected = matchedApproval(value, signal);
+        if (!selected) return undefined;
         approved = undefined;
-        // This port cannot create a receipt. The domain checks the exact invocation,
-        // original source and current non-deleted result in one read transaction.
         const saved = await data.recoverConversationHistoryResult?.(
-          {
-            requestId,
-            sessionId: session.id,
-            sessionVersion: session.version,
-            question,
-            approvedSource: selected,
-            operation: { operationRunId, operationKey },
-          },
+          saveRequest(selected, { operationRunId, operationKey }),
           signal,
         );
         if (!saved || signal.aborted) return undefined;
-        // The receipt transaction supplies the exact domain evidence snapshot. Refuse
-        // any change in the later registry read, including title or other metadata.
         const batch = await resultEvidence(saved.id, signal, saved.evidence);
         return signal.aborted ? undefined : batch;
       },
       async execute({ input: value, signal, operationRunId, operationKey }) {
-        const selected = selection(value);
-        if (
-          !approved ||
-          approvedSignal !== signal ||
-          !selected ||
-          approved.requestId !== selected.requestId ||
-          approved.text !== selected.text ||
-          signal.aborted
-        )
-          throw new Error('A fresh user decision is required.');
+        const selected = matchedApproval(value, signal);
+        if (!selected) throw new Error('A fresh user decision is required.');
         approved = undefined;
-        const id = await data.saveConversationHistory!(
-          {
-            requestId,
-            sessionId: session.id,
-            sessionVersion: session.version,
-            question,
-            approvedSource: selected,
-            operation: { operationRunId, operationKey },
-          },
+        const owner = observer.templateProposalOwner;
+        const baseInput = saveRequest(selected, {
+          operationRunId,
+          operationKey,
+        });
+        let savedId: string | undefined;
+        const outcome = await carryOutApprovedSave<EvidenceBatch>({
+          ...templateOwnerSaveHooks(owner),
+          lease: observer.onApprovedSave?.(),
           signal,
-        );
-        return resultEvidence(id, signal);
+          sameOwner: () =>
+            (owner?.ownerOnly?.() ??
+              owner?.sameOwner?.() ??
+              owner?.current() ??
+              true) &&
+            observer.expectedConversationModel?.isCurrent?.() !== false,
+          write: async (fence, writeSignal) => {
+            savedId = await data.saveConversationHistory!(
+              { ...baseInput, current: fence },
+              writeSignal,
+            );
+            return savedId
+              ? { items: [], coverage: [], conflicts: [] }
+              : undefined;
+          },
+          readback: async (fence, confirmSignal) => {
+            const recovered = await data.recoverConversationHistoryResult?.(
+              baseInput,
+              confirmSignal,
+              true,
+            );
+            const id = recovered?.id ?? savedId;
+            if (!id || !fence()) return undefined;
+            const batch = await resultEvidence(
+              id,
+              confirmSignal,
+              recovered?.evidence,
+            );
+            return fence() ? batch : undefined;
+          },
+        });
+        if (outcome.status !== 'committed')
+          throw new Error('The approved health history could not be saved.');
+        input.onCommitted?.();
+        return outcome.value;
       },
     },
   ];

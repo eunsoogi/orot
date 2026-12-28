@@ -4,6 +4,7 @@ import type {
   SqlTransaction,
   SqlValue,
 } from '@orot/storage';
+import { reuseStatements } from '../../../test-support/reusedSqliteStatements';
 
 interface TestStatement {
   all(...parameters: SqlValue[]): Array<Record<string, SqlValue>>;
@@ -26,11 +27,12 @@ export function createHealthEvidenceTestDatabase(path = ':memory:'): {
   close(): void;
 } {
   const connection = new DatabaseSync(path);
+  const prepare = reuseStatements(connection);
   const executeSync = (
     query: string,
     parameters: SqlValue[] = [],
   ): SqlResult => {
-    const statement = connection.prepare(query);
+    const statement = prepare(query);
     if (/^\s*(SELECT|PRAGMA|EXPLAIN)\b/i.test(query)) {
       return { rows: statement.all(...parameters) };
     }

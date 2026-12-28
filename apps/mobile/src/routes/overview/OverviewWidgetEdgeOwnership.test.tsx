@@ -15,18 +15,18 @@ import {
 } from './metricSelection';
 import {
   choices,
-  grip,
+  dragSurface,
   grid,
   layout,
   pointer,
 } from './testSupport/overviewWidgetGestureFixture';
 
 let mockRecords: RecordRepository;
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: async () => mockRecords,
-  isCurrentLocalRecordRepository: (candidate: RecordRepository) =>
-    candidate === mockRecords,
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').ownedLocalRecordRepositoryMock(
+    () => mockRecords,
+  ),
+);
 
 const gridWidth = 720;
 const { cardWidth } = resolveOverviewMetricGridLayout(
@@ -176,9 +176,9 @@ test.each([
           cardWidth,
           heights[index]!,
         );
-      await act(async () => grip().props.onResponderGrant(dragAt(175, 25)));
+      await act(async () => dragSurface().begin(dragAt(175, 25)));
       expect(drawnMarker()).not.toBeNull();
-      await act(async () => grip().props.onResponderMove(pointer(x, y)));
+      await act(async () => dragSurface().change(pointer(x, y)));
       expect(drawnMarker()).toBeNull();
       expect(scrollTo).not.toHaveBeenCalled();
       focused = phase !== 'blur';
@@ -187,13 +187,13 @@ test.each([
         expect(scrollTo).not.toHaveBeenCalled();
         expect(pendingContentCheck).toBeDefined();
         if (phase === 'late gutter') {
-          await act(async () => grip().props.onResponderMove(pointer(760, y)));
+          await act(async () => dragSurface().change(pointer(760, y)));
         } else if (phase === 'late translate') {
           gridX += 35;
         } else if (phase === 'late content') {
           contentWidth = 100;
         } else if (phase === 'late cancel') {
-          await act(async () => grip().props.onResponderTerminate());
+          await act(async () => dragSurface().cancel());
         }
         await act(async () => pendingContentCheck?.());
       }
@@ -201,11 +201,11 @@ test.each([
       if (phase === 'reenter') {
         // A gutter must not retire the gesture before the finger returns.
         expect(release).not.toHaveBeenCalled();
-        await act(async () => grip().props.onResponderMove(dragAt(175, 25)));
+        await act(async () => dragSurface().change(dragAt(175, 25)));
         expect(drawnMarker()).not.toBeNull();
-        await act(async () => grip().props.onResponderTerminate());
+        await act(async () => dragSurface().cancel());
       } else {
-        await act(async () => grip().props.onResponderRelease(pointer(x, y)));
+        await act(async () => dragSurface().end(pointer(x, y)));
       }
       expect(release).toHaveBeenCalledTimes(1);
       expect(await loadOverviewWidgetSelection(mockRecords)).toEqual(

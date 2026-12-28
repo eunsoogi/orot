@@ -1,4 +1,4 @@
-import { splitPageActions } from './navigationPageActionLayout';
+import { splitPageActions } from './navigationPinnedAction';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
 
 /** Use the winning geometry plan, keeping the same registered owner during transitions. */

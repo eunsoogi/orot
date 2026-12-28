@@ -1,6 +1,7 @@
 import type { EvidenceSourceReadResult } from '../../aiFeatures/integration/evidenceRegistry';
 import type { HealthContextWindow } from '../../healthEvidence/healthContext/types';
 import type { PatternComposerOrigin } from '../../ragConversation/healthPatternComposerTurn';
+import type { RagConversationFailureKind } from '../../ragConversation/outcome';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ProviderErrorCode } from '@orot/model-runtime';
@@ -35,7 +36,12 @@ export type ComparableHealthPattern = Readonly<{
 export type HealthPatternScreenOutcome =
   | ComparableHealthPattern
   | Readonly<{
-      status: 'non-comparable' | 'failed' | 'denied' | 'cancelled';
+      status: 'non-comparable' | 'denied' | 'cancelled';
+    }>
+  | Readonly<{
+      status: 'failed';
+      /** Absent only when no analysis reported a cause. */
+      kind?: RagConversationFailureKind;
     }>
   | Readonly<{
       status: 'model-unavailable';

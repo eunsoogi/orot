@@ -1,4 +1,3 @@
-import { StyleSheet } from 'react-native';
 import { appSpacing } from '../layout/appSpacing';
 import {
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
@@ -6,14 +5,18 @@ import {
   NAVIGATION_ROOT_BACK_GROUP_HEIGHT,
   NAVIGATION_ROOT_RAIL_HEIGHT,
 } from './navigationRootLayout';
+import {
+  pinnedActionIndex,
+  pinnedActionSlots,
+  splitPageActions,
+  type PageActionSplit,
+  type PlacedPageAction,
+} from './navigationPinnedAction';
 
 const step =
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING;
 const groupGap = appSpacing.sm;
-
-type RailAnchor = 'default' | 'top' | 'bottom';
-type AnchoredRailAction = { readonly railAnchor?: RailAnchor };
 
 /** Only the separator between two genuine groups gets two intervals. An
  * elastic spacer at the edge is not a control and owns no fixed clearance. */
@@ -25,9 +28,17 @@ export function pageRailSpan(count: number, hasTwoGroups: boolean): number {
 }
 
 function hasSplitPageRailGroups(
-  actions: readonly AnchoredRailAction[],
+  actions: readonly PlacedPageAction[],
   visibleCount: number,
 ): boolean {
+  // Which actions are direct changes with the screen state. Beside Delete, always
+  // charge for both groups so that the state cannot change what fits.
+  if (pinnedActionIndex(actions) >= 0)
+    return (
+      visibleCount > 1 &&
+      actions.some(action => action.railAnchor === 'top') &&
+      actions.some(action => action.railAnchor !== 'top')
+    );
   const { visible, overflow } = splitPageActions(actions, visibleCount);
   return (
     visible.some(action => action.railAnchor === 'top') &&
@@ -38,7 +49,7 @@ function hasSplitPageRailGroups(
 /** Tighten a single page run after commit filtering or overflow chose the
  * actual controls. An admitted split keeps its deliberate elastic region. */
 export function fittedPageRailRun(
-  actions: readonly AnchoredRailAction[],
+  actions: readonly PlacedPageAction[],
   rail: {
     readonly railTopInset?: number;
     readonly railBottomInset?: number;
@@ -114,7 +125,7 @@ export function pageActionRailLayout({
   rootTabs: boolean;
   navigationCount: number;
   actionCount: number;
-  actions?: readonly AnchoredRailAction[];
+  actions?: readonly PlacedPageAction[];
   hasContextualBack?: boolean;
   pinContextualBack?: boolean;
   compact?: boolean;
@@ -188,24 +199,14 @@ export function pageActionRailLayout({
   };
 }
 
-/** Overflow occupies one slot and preserves the original action order. */
-export function splitPageActions<T>(actions: readonly T[], capacity: number) {
-  if (actions.length <= capacity) return { visible: actions, overflow: [] };
-  const visibleCount = Math.max(0, capacity - 1);
-  return {
-    visible: actions.slice(0, visibleCount),
-    overflow: actions.slice(visibleCount),
-  };
-}
-
 /** Reserve native toolbar insets and every stack gap before exposing a prefix. */
-export function splitMeasuredPageActions<T>(
+export function splitMeasuredPageActions<T extends PlacedPageAction>(
   actions: readonly T[],
   widths: readonly number[],
   surfaceWidth: number,
   navigationWidths: readonly number[] = [],
   horizontalInsets = 44,
-) {
+): PageActionSplit<T> {
   const fits = (values: readonly number[]) =>
     fitsBottomNavigationRow({
       width: surfaceWidth,
@@ -220,29 +221,29 @@ export function splitMeasuredPageActions<T>(
     !widths.every(width => Number.isFinite(width) && width >= 0) ||
     !Number.isFinite(surfaceWidth)
   )
-    return { visible: [] as readonly T[], overflow: actions };
+    return { visible: [], overflow: actions };
   const actionWidths = widths.slice(0, -1);
-  if (fits(actionWidths))
-    return { visible: actions, overflow: [] as readonly T[] };
+  if (fits(actionWidths)) return { visible: actions, overflow: [] };
   const more = widths[widths.length - 1]!;
-  let count = 0;
+  const pinned = pinnedActionIndex(actions);
+  const kept = pinnedActionSlots(actions) - 2;
+  const reserved = pinned < 0 ? [] : [actionWidths[pinned]!];
+  const keepsDelete =
+    pinned >= 0 && fits([...actionWidths.slice(0, kept), more, ...reserved]);
+  // Beside a direct Delete, only the actions before it compete for the rest.
+  const tail = keepsDelete ? reserved : [];
+  const limit = pinned < 0 ? actions.length : pinned;
+  let count = keepsDelete ? kept : 0;
   while (
-    count < actions.length &&
-    fits([...actionWidths.slice(0, count + 1), more])
+    count < limit &&
+    fits([...actionWidths.slice(0, count + 1), more, ...tail])
   )
     count += 1;
-  return { visible: actions.slice(0, count), overflow: actions.slice(count) };
+  if (!keepsDelete)
+    return { visible: actions.slice(0, count), overflow: actions.slice(count) };
+  return {
+    visible: [...actions.slice(0, count), actions[pinned]!],
+    overflow: actions.filter((_, index) => index >= count && index !== pinned),
+    moreIndex: count,
+  };
 }
-
-/** Row and rail containers for the page action dock. */
-export const pageActionDockStyles = StyleSheet.create({
-  actions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: appSpacing.sm,
-  },
-  railActions: {
-    position: 'absolute',
-    gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-  },
-});

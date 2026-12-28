@@ -31,7 +31,6 @@ test.each([
   ['internal_error', 'provider_internal'],
   ['context_limit', 'provider_context_limit'],
   ['report_context_limit', 'provider_context_limit'],
-  ['response_stalled', 'provider_answer_stalled'],
   ['malformed_response', 'provider_response_malformed'],
   ['provider_unavailable', 'provider_unavailable'],
 ] as const)(

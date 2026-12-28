@@ -1,3 +1,4 @@
+import { requiresNativeLocalReadAuthority } from './nativeLocalReadAuthority';
 import { observeModelStage } from './modelStageDiagnostics';
 import { allowCheckedEmptyOwnedConsultedRead } from './ownedInitialConsultedRead';
 import { executionLimit } from './executionLimits';
@@ -23,9 +24,8 @@ import { toolProviderStop } from './evidenceToolModelBudget';
 import { deferEvidenceAdapter } from './modelCallFreshness';
 import { observeUntilAbort } from './modelCall';
 import type { Runtime } from '@langchain/langgraph/web';
-import { rememberAcceptedStagedRead } from './stagedRepeatedLocalRead';
-import { appendNativeToolResultMessage } from './nativeTools';
 import { evidenceIsFresh } from './toolResultEvidenceFreshness';
+import { settleNativeEvidenceRead } from './settleNativeEvidenceRead';
 export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
   const executeSearch = async (state: WorkflowState, runtime: Runtime) => {
     if (context.signal.aborted) {
@@ -43,11 +43,30 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       );
       return completeState();
     }
+    const id = context.pendingNativeToolCallId;
+    const protectedRead =
+      !!id && tool.execution === 'local_read_only' && requiresNativeLocalReadAuthority(context);
+    const owner = protectedRead ? context.nativeLocalReadAuthority : undefined;
+    const current = () => !protectedRead || (owner?.callId === id && owner?.current() === true);
+    const signal = owner?.signal ?? context.signal;
+    const accept = () => {
+      if (context.signal.aborted) {
+        canceled(context, toolProviderStop(tool));
+        return false;
+      }
+      if (!current()) {
+        stop(context, 'The selected local read is no longer authorized.', 'consent_required');
+        return false;
+      }
+      return true;
+    };
+    if (!accept()) return completeState();
     if (context.beforeTaskInputChange) {
       const fenced = await observeUntilAbort(
-        deferEvidenceAdapter(context.signal, () => context.beforeTaskInputChange!(context.signal)),
-        context.signal,
+        deferEvidenceAdapter(signal, () => context.beforeTaskInputChange!(signal)),
+        signal,
       );
+      if (!accept()) return completeState();
       if (fenced.kind === 'cancelled') canceled(context, 'not_started');
       else if (fenced.kind !== 'value')
         stop(context, 'The conversation input could not be prepared safely.', 'stale_evidence');
@@ -62,13 +81,14 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
     try {
       const search = () =>
         observeUntilAbort(
-          invokePreparedEvidenceSearch(context, state, tool, runtime.store),
-          context.signal,
+          invokePreparedEvidenceSearch(context, state, tool, runtime.store, { signal, current }),
+          signal,
         );
       const observe = context.options.onModelStage;
       const searched = await (observe
         ? observeModelStage(observe, 'tool_search_wait', search)
         : search());
+      if (!accept()) return completeState();
       if (searched.kind === 'cancelled') {
         canceled(context, toolProviderStop(tool));
         return completeState();
@@ -99,15 +119,17 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       }
       batch = searched.value.batch;
     } catch {
+      if (!accept()) return completeState();
       if (context.signal.aborted) canceled(context, toolProviderStop(tool));
       else stop(context, 'The allowlisted evidence search failed.', 'unavailable');
       return completeState();
     }
-    reportProgress(context, {
-      type: 'evidence_search',
-      status: 'completed',
-      sourceKind: tool.sourceKind,
-    });
+    if (!context.pendingNativeToolCallId)
+      reportProgress(context, {
+        type: 'evidence_search',
+        status: 'completed',
+        sourceKind: tool.sourceKind,
+      });
     if (context.signal.aborted) {
       canceled(context, toolProviderStop(tool));
       return completeState();
@@ -142,50 +164,18 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       );
       return completeState();
     }
-    if (exceedsEvidenceCapacity(state.budget, prior.length + next.length)) {
+    if (
+      !(context.pendingNativeToolCallId && context.options.task.nativeEvidenceProgress) &&
+      exceedsEvidenceCapacity(state.budget, prior.length + next.length)
+    ) {
       stop(context, 'The evidence item budget was exceeded.', 'budget_exceeded');
       return completeState();
     }
-    if (context.pendingNativeToolCallId) {
-      const combined = {
-        items: [...context.currentEvidence.items, ...batch.items],
-        coverage: [...context.currentEvidence.coverage, ...batch.coverage],
-        conflicts: [...context.currentEvidence.conflicts, ...batch.conflicts],
-      };
-      if (hasDuplicate) {
-        stop(context, 'The tool returned duplicate evidence.', 'invalid_output');
-        return completeState();
-      }
-      if (combined.items.length && !(await evidenceIsFresh(context, combined)))
-        return completeState();
-      const callId = context.pendingNativeToolCallId;
-      const result = JSON.parse(
-        JSON.stringify(
-          context.options.task.nativeToolResultMode === 'evidence_references'
-            ? {
-                contentLocation: 'current_task_messages',
-                evidenceIds: batch.items.map((item) => item.evidenceId),
-                coverage: batch.coverage,
-                conflicts: batch.conflicts,
-              }
-            : batch,
-        ),
-      );
-      if (!appendNativeToolResultMessage(context.nativeToolMessages, callId, result)) {
-        stop(context, 'The evidence result did not match one pending tool call.', 'invalid_output');
-        return completeState();
-      }
-      context.pendingNativeToolCallId = undefined;
-      rememberAcceptedStagedRead(context, state, normalizedInput, batch);
-      if (toolStatus === 'completed') reportAcceptedSearch(context);
-      finishToolEvent(context, toolStatus, next);
-      context.currentEvidence = combined;
-      return {
-        phase: 'revised_response' as const,
-        evidenceReferences: referencesFromBatch(combined),
-        pendingOperation: undefined,
-      };
-    }
+    if (context.pendingNativeToolCallId)
+      return settleNativeEvidenceRead(context, state, tool, batch, normalizedInput, hasDuplicate, {
+        signal,
+        current,
+      });
     const owned = allowCheckedEmptyOwnedConsultedRead(context, state, tool, batch);
     const stops = !owned && emptySearchStops(batch, prior.length);
     if (hasDuplicate || (stops && requiresCompleteResearch(context.options, state))) {

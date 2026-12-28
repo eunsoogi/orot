@@ -27,6 +27,7 @@ export function createConversationPagedRestoreState(
   const planPlainHistoryForSend = createPlainHistoryPlanner(input, owners);
   const forget = (id: number) => {
     owners.get(id)?.controller?.abort();
+    owners.get(id)?.watch?.abort();
     owners.delete(id);
   };
   const load = (
@@ -131,7 +132,7 @@ export function createConversationPagedRestoreState(
             ? {
                 restoring: false,
                 restoreFailed: false,
-                error: '',
+                ...(session.errorSurface ? {} : { error: '' }),
                 steeringInstructions: [],
                 steeringAvailable: false,
                 dailyReport: undefined,

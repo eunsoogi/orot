@@ -4,7 +4,6 @@ import { t } from '../i18n';
 import { DietNotice } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import type { DietMenuResult, DietSession } from './dietSession';
-import { MEAL_MENU_RECOGNITION_PHOTO_LIMIT } from './mealMenuRecognitionPhotos';
 
 type Notice = {
   readonly message: string;
@@ -12,19 +11,29 @@ type Notice = {
   readonly action?: 'settings' | 'retry';
 };
 
-function foundNotice(result: DietMenuResult): Notice {
+/** After a stop on the way, the reason and its action stay below what was found. */
+function foundNotice(result: DietMenuResult, failure: Notice | null): Notice {
   const lines = [
     result.trigger === 'registration' && result.added > 0
       ? t('diet.menuResult.found', { count: result.added })
       : result.added > 0
         ? t('diet.menuResult.manualFound', { count: result.added })
-        : t('diet.menuResult.manualNone'),
-    result.photoCount > MEAL_MENU_RECOGNITION_PHOTO_LIMIT
-      ? t('diet.menuResult.firstThree', { count: result.photoCount })
+        : failure
+          ? null
+          : t('diet.menuResult.manualNone'),
+    result.usedCount < result.photoCount
+      ? t('diet.menuResult.usedPhotos', {
+          count: result.photoCount,
+          used: result.usedCount,
+        })
       : null,
     result.overflow > 0 ? t('diet.detail.menuLimit') : null,
+    failure?.message,
   ];
-  return { message: lines.filter(Boolean).join('\n'), tone: 'info' };
+  return {
+    ...(failure ?? { tone: 'info' }),
+    message: lines.filter(Boolean).join('\n'),
+  };
 }
 
 /** The stored result of the last analysis of this meal; skipped or running shows nothing. */
@@ -78,12 +87,16 @@ export function DietMenuRecognitionNotice({
   // The found count belongs to this visit only.
   useEffect(
     () => () => {
-      if (session.getState().menuResult?.mealId === mealId)
-        session.update({ menuResult: null });
+      const { menuResult, savedMenuResults } = session.getState();
+      if (menuResult?.mealId === mealId) session.update({ menuResult: null });
+      const others = savedMenuResults.filter(item => item.mealId !== mealId);
+      if (others.length < savedMenuResults.length)
+        session.update({ savedMenuResults: others });
     },
     [mealId, session],
   );
-  const notice = found ? foundNotice(found) : failureNotice(stored);
+  const failure = failureNotice(stored);
+  const notice = found ? foundNotice(found, failure) : failure;
   if (!notice) return null;
   return (
     <DietNotice

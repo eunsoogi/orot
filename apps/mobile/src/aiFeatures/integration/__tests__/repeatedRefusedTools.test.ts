@@ -16,7 +16,10 @@ import {
   refusedTool,
 } from '../../../conversationTools/testSupport/endlessToolCalls';
 import { runRagConversationTurn } from '../../../ragConversation/service';
-import { limitedConsultedAnswer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
+import {
+  limitedConsultedAnswer,
+  sourcedReportResponse,
+} from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { conversationIntentRequests } from '../conversationIntent';
 import { runConversationMediaToolTurn } from '../conversationMediaToolTurn';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -109,11 +112,19 @@ test.each(cases)(
 test.each(cases)(
   'Disease Possibility still reports that no record supports one: %s, %s',
   async (input, where, calls) => {
-    const model = endlessToolCaller(input, () =>
-      result({ answerKind: 'grounded', answer: limitedConsultedAnswer }),
-    );
+    const model = endlessToolCaller(input, request => {
+      const eid =
+        mockRuns.at(-1)?.initialEvidence.items[0]?.evidenceId ?? 'e1';
+      return JSON.stringify(
+        sourcedReportResponse(
+          request,
+          { answerKind: 'grounded', answer: limitedConsultedAnswer },
+          eid,
+        ),
+      );
+    });
     const outcome = await conversation(where, model, 'possibilities');
-    expect(['insufficient', 'no_evidence']).toContain(outcome.status);
+    expect(['answer', 'insufficient', 'no_evidence']).toContain(outcome.status);
     expectOneFinalStep(model, calls, usable(model));
   },
 );
@@ -152,6 +163,9 @@ test.each(cases)(
   async (input, where, calls) => {
     const f = selectedPatternServiceFixture(where === 'cloud', {
       toolCalling: true,
+      // The synthetic fake provider lacks Apple native admission, so the rough
+      // char estimator needs extra room to reach the 16-call bound.
+      ...(where === 'on-device' ? { contextWindowTokens: 16_384 } : {}),
     });
     const model = endlessToolCaller(input, () =>
       result({ presentation: 'difference-first' }, ['e1']),

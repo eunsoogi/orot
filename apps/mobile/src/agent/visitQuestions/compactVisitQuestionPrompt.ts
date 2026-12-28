@@ -1,4 +1,10 @@
 export { analysisWorkflowBudget as visitTaskBudget } from '../evidenceWorkflowBudget';
+import {
+  readableCoverage,
+  readableSourceTime,
+  readableVisitContext,
+} from '../../aiFeatures/integration/readablePromptRows';
+import { visitPromptRow } from './visitPromptRow';
 import { compactVisitEvidence } from './compactVisitEvidenceProjection';
 import { ANALYSIS_CONTEXT_TOKENS } from '@orot/agent-runtime';
 import type {
@@ -42,7 +48,7 @@ function visitMessages(
         input.evidence.items.map(item => [
           item.evidenceId,
           item.sourceKind,
-          item.effectiveTime,
+          readableSourceTime(item.effectiveTime),
           item.reviewState,
           item.content,
         ]),
@@ -64,29 +70,13 @@ function visitMessages(
         input.request,
         legacy
           ? 'Appointment and user context: ' +
-            JSON.stringify(input.context ?? null)
+            JSON.stringify(readableVisitContext(input.context))
           : input.context == null
             ? ''
-            : 'Visit ' + JSON.stringify(input.context),
+            : 'Visit ' + JSON.stringify(readableVisitContext(input.context)),
         legacy
           ? 'Available evidence: ' +
-            JSON.stringify(
-              input.evidence.items.map(
-                ({
-                  evidenceId,
-                  sourceKind,
-                  effectiveTime,
-                  reviewState,
-                  content,
-                }) => ({
-                  evidenceId,
-                  sourceKind,
-                  effectiveTime,
-                  reviewState,
-                  content,
-                }),
-              ),
-            )
+            JSON.stringify(input.evidence.items.map(visitPromptRow))
           : input.evidence.items.length
             ? 'Evidence [id,kind,time,review,text] ' + compact
             : '',
@@ -98,7 +88,7 @@ function visitMessages(
             JSON.stringify(keys) +
             ' ' +
             JSON.stringify(
-              input.evidence.coverage.map(row =>
+              readableCoverage(input.evidence.coverage).map(row =>
                 keys.map(
                   key => (row as unknown as Record<string, unknown>)[key],
                 ),

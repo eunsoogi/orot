@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlResult, SqlTransaction, SqlValue } from '../src/sql';
+import { reuseStatements } from '../../../apps/mobile/test-support/reusedSqliteStatements';
 
 type Statement = {
   all(...parameters: SqlValue[]): Array<Record<string, SqlValue>>;
@@ -28,10 +29,11 @@ export function openSqliteTestDatabase(
   close(): void;
 } {
   const handle = openSynchronousSqliteTestDatabase(path);
+  const prepare = reuseStatements(handle);
   let tail = Promise.resolve();
 
   function executeSync(query: string, parameters: SqlValue[] = []): SqlResult {
-    const statement = handle.prepare(query);
+    const statement = prepare(query);
     if (/^\s*(SELECT|PRAGMA|EXPLAIN)\b/i.test(query)) {
       return { rows: statement.all(...parameters) };
     }

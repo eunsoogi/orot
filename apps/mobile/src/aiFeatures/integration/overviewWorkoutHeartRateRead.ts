@@ -17,7 +17,10 @@ import type {
 import { loadOverviewMetricSelectionProof } from '../../routes/overview/metricSelection';
 import { overviewWorkoutReadWindow } from '../../routes/overview/overviewWorkoutSnapshotRecovery';
 import { supportedTypedHeartRatePeriod } from '../../healthEvidence/typedHeartRateWindow';
-import { acquireWorkoutReadEpoch } from '../../storage/protectedReadEpoch';
+import {
+  awaitIndependentReadSettlement,
+  independentReadMutation,
+} from '../../storage/protectedReadEpoch';
 
 type ReadOwner = {
   database: SqlDatabase;
@@ -54,7 +57,7 @@ export function provedWorkoutPeriod(
 
 /** Read exactly the approved instants through the same native workout membership
  * and sample accumulator used by the Overview card, not its display window. */
-export async function readApprovedOverviewWorkoutHeartRate(
+async function readOnce(
   approved: WorkoutPeriod,
   owner: ReadOwner,
   now = new Date(),
@@ -62,13 +65,8 @@ export async function readApprovedOverviewWorkoutHeartRate(
   const period = provedWorkoutPeriod(approved);
   if (!period || !owner.current() || owner.signal.aborted) return;
   const { currentWindow } = overviewWorkoutReadWindow(period, now);
-  const epoch = acquireWorkoutReadEpoch(owner.database);
-  if (!epoch) return;
   const current = () =>
-    !owner.signal.aborted &&
-    owner.current() &&
-    currentWindow() &&
-    epoch.current();
+    !owner.signal.aborted && owner.current() && currentWindow();
   try {
     if (!(await owner.confirm()) || !current()) return;
     const selection = await loadOverviewMetricSelectionProof(owner.repository);
@@ -107,15 +105,10 @@ export async function readApprovedOverviewWorkoutHeartRate(
       kind: 'health_observation' as const,
       record: record!,
     }));
+    // Cards arranged during the read do not change what it returns. The checks
+    // after the read compare with the setting that it ended with.
     const latest = await loadOverviewMetricSelectionProof(owner.repository);
-    if (
-      latest.witness !== selection.witness ||
-      !latest.selection.includes('heartRate') ||
-      !current() ||
-      !(await owner.confirm()) ||
-      !current()
-    )
-      return;
+    if (!current() || !(await owner.confirm()) || !current()) return;
     return {
       fact: {
         category: 'workout_heart_rate' as const,
@@ -128,7 +121,7 @@ export async function readApprovedOverviewWorkoutHeartRate(
       cohort: JSON.stringify(
         [...cohort].sort((a, b) => a.id.localeCompare(b.id)),
       ),
-      selectionWitness: selection.witness,
+      selectionWitness: latest.witness,
       dependencies,
       dependencyRevision: stableJson(
         dependencies.map(row => fingerprint(row.record)),
@@ -137,8 +130,41 @@ export async function readApprovedOverviewWorkoutHeartRate(
   } catch {
     // Storage and protection failures cannot authorize an aggregate.
     return;
-  } finally {
-    epoch.dispose();
+  }
+}
+
+type Read = NonNullable<Awaited<ReturnType<typeof readOnce>>>;
+const sameRead = (left: Read, right: Read) =>
+  sameWorkoutPeriodMeasurements(left.measurements, right.measurements) &&
+  left.cohort === right.cohort &&
+  left.dependencyRevision === right.dependencyRevision;
+const maximumReads = 4;
+
+/** A read that no write overlapped is final. The count of writes covers the
+ * whole database, also what a turn stores about itself, so an overlap refuses
+ * nothing: the read runs again, and its values count once two reads in a row
+ * found the same workouts and the same samples. Only an edited workout or
+ * sample makes them differ. */
+export async function readApprovedOverviewWorkoutHeartRate(
+  approved: WorkoutPeriod,
+  owner: ReadOwner,
+  now = new Date(),
+) {
+  const { database, signal } = owner;
+  let previous: Read | undefined;
+  for (let reads = 0; reads < maximumReads; reads++) {
+    // This also refuses a database whose last write has an unknown end.
+    if (!(await awaitIndependentReadSettlement(database, undefined, signal)))
+      return;
+    const before = independentReadMutation(database);
+    const read = await readOnce(approved, owner, now);
+    if (
+      !read ||
+      (before !== undefined && independentReadMutation(database) === before) ||
+      (previous && sameRead(previous, read))
+    )
+      return read;
+    previous = read;
   }
 }
 
@@ -198,12 +224,7 @@ export async function prepareApprovedOverviewWorkoutHeartRate(
           !fresh ||
           attempt.signal.aborted ||
           fresh.selectionWitness !== initial.selectionWitness ||
-          !sameWorkoutPeriodMeasurements(
-            initial.measurements,
-            fresh.measurements,
-          ) ||
-          fresh.cohort !== initial.cohort ||
-          fresh.dependencyRevision !== initial.dependencyRevision;
+          !sameRead(initial, fresh);
         return !retired;
       } finally {
         owner.signal.removeEventListener('abort', cancel);

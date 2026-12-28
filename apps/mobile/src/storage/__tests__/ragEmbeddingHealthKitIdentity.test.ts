@@ -30,7 +30,7 @@ function queryProvider(): FixtureEmbeddings {
 }
 
 describe('HealthKit structured-record retrieval identity', () => {
-  it('searches a live sample and excludes its retained chunk after local deletion and reopen', async () => {
+  it('searches a live sample and excludes its retained chunk after deletion and reopen', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'orot-rag-healthkit-id-'));
     const databasePath = join(directory, 'local.sqlite');
     let database = createDatabase(databasePath);
@@ -63,9 +63,12 @@ describe('HealthKit structured-record retrieval identity', () => {
       ).resolves.toMatchObject([{ chunk: { id: chunk.id } }]);
       expect(textStore.search).toHaveBeenCalledTimes(1);
 
-      await repository.deleteAllLocalData(
-        async (transaction, _sourceIds, localIds) =>
-          vectorStore.clear(localIds, transaction),
+      await repository.delete('health_observation', record.id);
+      await database.transaction(transaction =>
+        vectorStore.clear(
+          [record.id, ...record.provenance.sourceRecordIds],
+          transaction,
+        ),
       );
       await database.closeAsync?.();
 

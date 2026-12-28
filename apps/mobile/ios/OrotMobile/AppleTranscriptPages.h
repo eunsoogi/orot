@@ -10,12 +10,14 @@ FOUNDATION_EXPORT void OrotSetAppleTranscriptProtected(BOOL available);
 FOUNDATION_EXPORT NSString *OrotAppleProtectionEpoch(void);
 
 @interface OrotAppleTranscriptPages : RCTEventEmitter
+// `use` holds a value of AppleTranscriptPageTurn.Use and `content` the digest of the request.
 + (BOOL)validateModelReceipt:(NSDictionary *)receipt
                         page:(NSInteger)page
-                     consume:(BOOL)consume
+                         use:(NSInteger)use
+                     content:(NSString *)content
               moduleRegistry:(id)registry
                   projection:(BOOL(NS_NOESCAPE ^)(NSArray<NSData *> *, NSString *))projection
-    NS_SWIFT_NAME(validateModelReceipt(_:page:consume:moduleRegistry:projection:));
+    NS_SWIFT_NAME(validateModelReceipt(_:page:use:content:moduleRegistry:projection:));
 @end
 
 NS_ASSUME_NONNULL_END

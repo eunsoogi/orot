@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../i18n';
 import { ragConversationTask } from '../task';
 
 test('keeps entry purpose and the selected evidence alias separate from editable question text', () => {
@@ -162,7 +163,7 @@ test.each(['scheduled', 'rescheduled', 'completed', 'cancelled'])(
     const body = JSON.parse(message.content);
     expect(body.evidence[0]).toMatchObject({
       content,
-      effectiveTime,
+      effectiveTime: formatDateTime(new Date(effectiveTime)),
       eventState: status,
     });
     // A calendar title alone never establishes that its consultation happened.

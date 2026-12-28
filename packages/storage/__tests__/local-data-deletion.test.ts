@@ -1,5 +1,6 @@
 import { createLangGraphCheckpointStorage } from '../src/checkpointStorage';
 import { openEncryptedStorage } from '../src/open';
+import { createRecordRepository } from '../src/repository';
 import {
   createDatabase,
   hashA,
@@ -14,7 +15,7 @@ import {
 import { transcriptSegment } from './localQueryTestSupport';
 
 describe('all-local-data deletion', () => {
-  it('clears records, sync state, vectors, and graph checkpoints while retaining source fences', async () => {
+  it('clears records, sync state, vectors, graph checkpoints and every trace of what was deleted', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'orot-all-local-delete-'));
     let database = createDatabase(join(directory, 'database.sqlite'));
     try {
@@ -72,7 +73,9 @@ describe('all-local-data deletion', () => {
 
       const deleted = await repository.deleteAllLocalData(async (transaction, sourceRecordIds) => {
         expect(sourceRecordIds).toEqual([source.id]);
-        await transaction.execute('DELETE FROM deletion_vector_probe');
+        // Related work reads the records before the sweep removes them.
+        const { rows } = await transaction.execute('SELECT id FROM source_records');
+        expect(rows).toEqual([{ id: source.id }]);
       });
 
       expect(deleted).toEqual({ sourceRecordIds: [source.id] });
@@ -84,27 +87,27 @@ describe('all-local-data deletion', () => {
       );
       const vectors = await database.execute('SELECT count(*) AS count FROM deletion_vector_probe');
       const tombstones = await database.execute(
-        'SELECT count(*) AS count FROM source_deletion_tombstones WHERE source_id = ?',
-        [source.id],
+        'SELECT count(*) AS count FROM source_deletion_tombstones',
       );
       expect(vectors.rows[0]?.count).toBe(0);
-      expect(tombstones.rows[0]?.count).toBe(1);
+      expect(tombstones.rows[0]?.count).toBe(0);
       await expect(
-        repository.listDeletedSourceReferenceIds([standaloneEncounter.id]),
-      ).resolves.toEqual([standaloneEncounter.id]);
+        repository.listDeletedSourceReferenceIds([source.id, standaloneEncounter.id]),
+      ).resolves.toEqual([]);
 
       await database.closeAsync?.();
       database = createDatabase(join(directory, 'database.sqlite'));
       const reopened = await openEncryptedStorage(options(database));
-      await expect(reopened.put('encounter', standaloneEncounter)).rejects.toThrow(
-        'Deleted evidence cannot be reinserted.',
-      );
+      // The same Health sample or file can be imported again from the start.
+      await reopened.put('encounter', standaloneEncounter);
+      await expect(
+        reopened.sourceRecords.create(sourceRecord(source.id, hashA)),
+      ).resolves.toMatchObject({ id: source.id });
+      // Deleting one record afterwards still leaves its trace: the guards are back.
+      await reopened.sourceRecords.delete(source.id);
       await expect(reopened.sourceRecords.create(sourceRecord(source.id, hashA))).rejects.toThrow(
         'A deleted source cannot be reimported.',
       );
-      await expect(
-        reopened.sourceRecords.create(sourceRecord('replacement-source', hashA)),
-      ).resolves.toMatchObject({ id: 'replacement-source' });
     } finally {
       await database.closeAsync?.();
       rmSync(directory, { recursive: true, force: true });
@@ -145,19 +148,34 @@ describe('all-local-data deletion', () => {
       await database.execute('INSERT INTO deletion_vector_probe (chunk_id) VALUES (?)', [
         'synthetic-chunk',
       ]);
-      await database.execute(`
-        CREATE TRIGGER reject_source_deletion
-        BEFORE DELETE ON source_records
-        BEGIN SELECT RAISE(ABORT, 'injected source deletion failure'); END
-      `);
+      // A guard cannot reject the sweep, which takes the guards down first.
+      const failing = createRecordRepository({
+        ...database,
+        transaction: (operation) =>
+          database.transaction((transaction) =>
+            operation({
+              ...transaction,
+              execute: async (query, parameters) => {
+                if (query.startsWith('DELETE FROM main."source_records"'))
+                  throw new Error('injected source deletion failure');
+                return transaction.execute(query, parameters);
+              },
+            }),
+          ),
+      });
+      const guards = async () =>
+        (await database.execute("SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger'"))
+          .rows[0]?.n;
+      const guardsBefore = await guards();
 
       await expect(
-        repository.deleteAllLocalData(async (transaction, sourceRecordIds) => {
+        failing.deleteAllLocalData(async (transaction, sourceRecordIds) => {
           expect(sourceRecordIds).toEqual([source.id]);
           await transaction.execute('DELETE FROM deletion_vector_probe');
         }),
       ).rejects.toThrow('injected source deletion failure');
 
+      expect(await guards()).toBe(guardsBefore);
       expect(await repository.sourceRecords.get(source.id)).not.toBeNull();
       expect(await repository.get('encounter', 'retained-encounter')).not.toBeNull();
       await expect(repository.getSyncCheckpoint('healthkit:last-import')).resolves.toEqual({
@@ -191,7 +209,6 @@ describe('all-local-data deletion', () => {
       const segment = transcriptSegment(recording.id);
       await repository.transcripts.append([segment]);
 
-      // Transcript rows reject direct deletion while their recording source remains present.
       await expect(repository.deleteAllLocalData()).resolves.toEqual({
         sourceRecordIds: [recording.id],
       });

@@ -162,6 +162,8 @@ export const overviewKo = {
   'overview.metricReorder': '{metric} 순서 변경',
   'overview.metricReorderHint':
     '손잡이를 드래그하거나 위 또는 아래로 이동하세요.',
+  'overview.metricWidgetMoveHint':
+    '위 또는 아래로 이동해 순서를 바꿀 수 있어요.',
   'overview.metricMoveUp': '위로 이동',
   'overview.metricMoveDown': '아래로 이동',
   'overview.metricReorderPosition': '{position} / {total}',

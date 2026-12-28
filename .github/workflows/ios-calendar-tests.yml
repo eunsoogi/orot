@@ -2,8 +2,8 @@ name: Calendar integration tests
 on:
   workflow_call:
     inputs:
-      # One producer prefix selects products; each consumer still verifies the supplied content digests.
-      artifact_name: { type: string, default: ios-test-release-products }
+      # The producer names its products; each consumer still verifies the supplied content digests.
+      artifact_name: { required: true, type: string }
       archive_digest: { required: true, type: string }
       manifest_digest: { required: true, type: string }
       cohorts: { required: true, type: string }
@@ -26,6 +26,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: calendar-consent
@@ -48,6 +49,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: calendar-appointments

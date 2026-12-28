@@ -89,6 +89,7 @@ export async function prepareDailyReportConversationEvidence(input: {
   const isCurrent = async () => {
     if (input.signal.aborted) return false;
     const latest = await read();
+    if (latest.status === 'unavailable') input.registry.failedReads++;
     return (
       latest.status === 'current' &&
       stableJson(

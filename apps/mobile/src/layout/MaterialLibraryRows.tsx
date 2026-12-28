@@ -18,6 +18,7 @@ import {
 } from './MaterialLibrarySwipeRow';
 import { hubSpacing } from './hubSpacing';
 import { appSpacing } from './appSpacing';
+import { useFloatingSettingsLayout } from './floatingSettingsInset';
 import { appFontSizes, appLineHeights } from './appTypography';
 
 /** Library chrome applies the Records gutters once; only actual rows get a surface. */
@@ -52,6 +53,7 @@ export const materialLibraryStyles = StyleSheet.create({
     paddingVertical: materialLibraryFacePadding,
   },
   virtualScreen: { flex: 1 },
+  underButtons: { paddingTop: 0 },
   virtualHeader: { gap: appSpacing.md, marginBottom: appSpacing.md },
   virtualFooter: { marginTop: appSpacing.md },
   middleStart: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
@@ -129,8 +131,16 @@ export function VirtualMaterialLibraryRows<Row>({
   readonly groupTestID: string;
   readonly renderRow: (item: Row, index: number) => ReactNode;
 }) {
+  // Beside top buttons the sheet already starts its content at the title line,
+  // so rows and header scroll on under the buttons.
+  const beside = useFloatingSettingsLayout().contentTop !== undefined;
   return (
-    <MaterialLibraryScreen style={materialLibraryStyles.virtualScreen}>
+    <MaterialLibraryScreen
+      style={[
+        materialLibraryStyles.virtualScreen,
+        beside && materialLibraryStyles.underButtons,
+      ]}
+    >
       <FlatList
         {...props}
         data={rows}

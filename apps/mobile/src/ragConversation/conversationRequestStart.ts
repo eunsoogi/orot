@@ -2,21 +2,29 @@ import {
   matchesCurrentLocalFileDraft,
   type LocalFileDraftSnapshot,
 } from './currentFileConversationTurn';
+import {
+  bindReturnedInput,
+  suppressAutomaticComposerRestore,
+  type ReturnedInput,
+} from './conversationReturnedInput';
+import {
+  createConversationActivity,
+  type ConversationActivityTracker,
+} from './conversationActivity';
+import { bindRequestCancel } from './conversationRequestIdentity';
+import type { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import { confirmedQuickChoiceId } from './conversationQuickChoicePreview';
 import { getRagConversationCopy } from './copy';
-import { t } from '../i18n';
+import { conversationQuestionTitle } from './conversationQuestionTitle';
 import { captureMessageInstant } from './conversationMessageTimestamp';
 import type {
   ConversationSession,
   PendingTurn,
 } from './conversationSessionTypes';
 
-export type ExplicitQuestion =
-  string | { readonly failedQuestion: ConversationSession['messages'][number] };
-
 /** The app's transcript of what the user said on this turn. */
 type SpokenQuestion = { readonly spokenQuestion: string };
-export type TurnPrompt = ExplicitQuestion | SpokenQuestion;
+export type TurnPrompt = string | SpokenQuestion;
 
 /** Starts a composer turn or an explicit turn without exposing its prompt as a draft. */
 export function prepareConversationRequest(
@@ -26,33 +34,10 @@ export function prepareConversationRequest(
   hasPhoto = false,
   localFileDraft?: LocalFileDraftSnapshot,
 ) {
-  const spoken =
-    typeof prompt === 'object' && 'spokenQuestion' in prompt
-      ? prompt.spokenQuestion
-      : undefined;
-  const previous =
-    typeof prompt === 'object' && 'failedQuestion' in prompt
-      ? prompt.failedQuestion
-      : undefined;
-  if (
-    previous &&
-    (previous !== session.messages.at(-1) ||
-      previous.role !== 'user' ||
-      !previous.failed ||
-      !previous.lookupRetry)
-  )
-    return null;
   const explicitQuestion =
-    typeof prompt === 'string' ? prompt : (spoken ?? previous?.content);
+    typeof prompt === 'object' ? prompt.spokenQuestion : prompt;
   const question = (explicitQuestion ?? session.draft).trim();
-  // An explicit retry must not consume text typed during the wait or preflight,
-  // even if the user typed exactly the original question again.
-  const restorePromptToComposer =
-    explicitQuestion === undefined ||
-    (previous?.lookupRetry?.restoredDraftRevision ===
-      (session.draftEditRevision ?? 0) &&
-      previous.content === question &&
-      session.draft === question);
+  const restorePromptToComposer = explicitQuestion === undefined;
   if (
     (!question && !hasPhoto) ||
     (localFileDraft &&
@@ -80,25 +65,24 @@ export function prepareConversationRequest(
     userMessageId,
     ...(localFileDraft ? { localFileDraft } : {}),
     liveFinalResponseId: responseId,
-    // A retry owns the original input source even when a later edit owns the draft.
-    inputOrigin:
-      previous?.lookupRetry?.origin ??
-      (prompt === undefined ? 'composer' : 'shortcut'),
-    restorePromptToComposer,
+    inputOrigin: prompt === undefined ? 'composer' : 'shortcut',
+    get restorePromptToComposer() {
+      return (
+        restorePromptToComposer && !suppressAutomaticComposerRestore(request)
+      );
+    },
     saving: false,
     committed: false,
   };
   const change: Partial<ConversationSession> = {
     preparingQuickChoice: undefined,
     ...(restorePromptToComposer ? { draft: '' } : {}),
-    // A reopened saved conversation keeps its saved title, as History lists it.
-    title:
-      localFileDraft !== undefined ||
-      session.messages.length ||
-      (session.savedHistoryDisplay?.length &&
-        session.title !== copy.newConversation)
-        ? session.title
-        : (question || t('ragConversation.photo.message')).slice(0, 36),
+    // A file question names the conversation only once it is saved.
+    title: conversationQuestionTitle(
+      session,
+      question,
+      localFileDraft !== undefined || session.messages.length > 0,
+    ),
     messages: [
       ...session.messages.filter(
         message =>
@@ -119,7 +103,12 @@ export function prepareConversationRequest(
               : new Date().toISOString(),
         },
         deliveryPending: true,
-        ...(localFileDraft === undefined ? {} : { localFilePrompt: true }),
+        ...(localFileDraft === undefined
+          ? {}
+          : {
+              localFilePrompt: true,
+              attachedFile: localFileDraft.attachedFile,
+            }),
         ...(hasPhoto ? { photoAttached: true } : {}),
       },
     ],
@@ -134,10 +123,57 @@ export function prepareConversationRequest(
     },
   };
   const authored =
-    spoken === undefined
-      ? restorePromptToComposer && !hasPhoto
-      : ('spoken' as const);
+    typeof prompt === 'object'
+      ? ('spoken' as const)
+      : restorePromptToComposer && !hasPhoto;
   const memoryMode =
     confirmedChoice === undefined ? authored : ('quick-choice' as const);
   return { request, responseId, change, copy, memoryMode };
+}
+
+/** The optimistic request and its controller are attached together before publishing activity. */
+export function beginConversationRequestOwner(
+  owner: {
+    controllers: Map<number, AbortController>;
+    pendingTurns: Map<number, PendingTurn>;
+    snapshots: Map<number, ConversationActivityTracker>;
+    find: (id: number) => ConversationSession;
+    update: (id: number, changes: Partial<ConversationSession>) => void;
+    ordinaryMemory: ReturnType<typeof createConversationOrdinaryMemoryOwner>;
+  },
+  input: {
+    id: number;
+    start: NonNullable<ReturnType<typeof prepareConversationRequest>>;
+    onOwner?: (cancel: () => boolean) => void;
+    cancel: (id: number) => void;
+    returnedInput?: ReturnedInput;
+  },
+) {
+  const { id, start, onOwner, cancel, returnedInput } = input;
+  const { request, responseId, change, memoryMode } = start;
+  const { question, userMessageId } = request;
+  const { controllers, pendingTurns, snapshots, ordinaryMemory, find, update } =
+    owner;
+  const currentFile = Boolean(request.localFileDraft);
+  const controller = new AbortController();
+  const { signal } = controller;
+  const snapshot = createConversationActivity(id, responseId, userMessageId);
+  snapshots.set(id, snapshot);
+  controllers.set(id, controller);
+  pendingTurns.set(id, request);
+  const memory = currentFile
+    ? undefined
+    : ordinaryMemory.begin(id, question, signal, memoryMode);
+  onOwner?.(bindRequestCancel(controllers, id, controller, cancel));
+  const current = () => controllers.get(id) === controller && !signal.aborted;
+  bindReturnedInput(
+    returnedInput,
+    request,
+    current,
+    controller,
+    () => find(id),
+    patch => update(id, patch),
+  );
+  update(id, { ...change, requestActivity: snapshot.getSnapshot() });
+  return { controller, snapshot, memory, current };
 }

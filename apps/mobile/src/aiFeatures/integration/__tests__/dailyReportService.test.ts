@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
@@ -22,7 +23,7 @@ function selected(
   provider = new InMemoryFakeLanguageModelProvider({
     capabilities: { streaming: false },
     response: {
-      text: '{"indexes":[0]}',
+      text: '{"type":"result","value":{"indexes":[0]}}',
       toolCalls: [],
       finishReason: 'complete',
     },
@@ -63,7 +64,7 @@ test('uses real SQLite for explicit generation, source validation, save and reus
     const resolveSelected = jest.fn(async () => selected());
     const service = createDailyReportService({
       database: connection.database,
-      consent: { authorize: async () => 'authorized' },
+      consent: dailyTestConsent(),
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'run',
       resolveSelected,
@@ -108,7 +109,7 @@ test('rejects a source correction made while the provider is generating', async 
     const provider = new InMemoryFakeLanguageModelProvider({
       capabilities: { streaming: false },
       response: {
-        text: '{"indexes":[0]}',
+        text: '{"type":"result","value":{"indexes":[0]}}',
         toolCalls: [],
         finishReason: 'complete',
       },
@@ -123,7 +124,7 @@ test('rejects a source correction made while the provider is generating', async 
     };
     const service = createDailyReportService({
       database: connection.database,
-      consent: { authorize: async () => 'authorized' },
+      consent: dailyTestConsent(),
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'run',
       resolveSelected: async () => selected(provider),
@@ -150,7 +151,7 @@ test('a failed regeneration write keeps the previous encrypted report revision',
     );
     const service = createDailyReportService({
       database: connection.database,
-      consent: { authorize: async () => 'authorized' },
+      consent: dailyTestConsent(),
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'run-before-failure',
       resolveSelected: async () => selected(),
@@ -177,7 +178,7 @@ test('a failed regeneration write keeps the previous encrypted report revision',
     };
     const regenerate = createDailyReportService({
       database: failingDatabase,
-      consent: { authorize: async () => 'authorized' },
+      consent: dailyTestConsent(),
       now: () => '2035-01-01T12:10:00Z',
       createRunId: () => 'run-after-failure',
       resolveSelected: async () => selected(),

@@ -179,6 +179,8 @@
                 0
             }
 
+            func setInputMuted(_: Bool) {}
+
             func stop() {
                 stops += 1
             }

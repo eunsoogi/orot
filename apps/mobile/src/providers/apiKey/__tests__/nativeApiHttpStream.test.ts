@@ -1,3 +1,8 @@
+import { installNativeModule } from '../../../../test-support/installNativeModule';
+import {
+  hasMenuResponsesTransport,
+  loadMenuResponsesOptions,
+} from '../../openAiResponses/openAiResponsesMenuAdapter';
 import { deliverPacket, observeBridge } from '../testSupport/httpStreamBridge';
 import type { ApiHttpRequest } from '../apiKeyProviderTypes';
 import { nativeApiHttpStreamTransport } from '../nativeApiHttpStream';
@@ -22,7 +27,6 @@ it('cancels a pending native read and ignores packets that arrive afterward', as
     outbound.url,
     outbound.headers,
     outbound.body,
-    false,
   );
   controller.abort();
   deliverPacket(id, {
@@ -64,26 +68,53 @@ it('isolates simultaneous streams and closes both listeners on completion', asyn
   expect(native.removeListeners).toHaveBeenCalledTimes(2);
 });
 
-it('passes the watched-answer flag and ends at a native stall', async () => {
+it('reports the handoff once, after the native request starts', async () => {
   const native = observeBridge();
+  const onTransportDispatch = jest.fn(() => {
+    expect(native.start).toHaveBeenCalledTimes(1);
+  });
   const iterator = nativeApiHttpStreamTransport(outbound, undefined, {
-    watchedAnswer: true,
+    onTransportDispatch,
   })[Symbol.asyncIterator]();
   const pending = iterator.next();
   const id = native.start.mock.calls[0]![0] as string;
-  expect(native.start).toHaveBeenCalledWith(
-    id,
-    outbound.url,
-    outbound.headers,
-    outbound.body,
-    true,
+  expect(onTransportDispatch).toHaveBeenCalledTimes(1);
+  deliverPacket(id, { type: 'end' });
+  await pending;
+  expect(onTransportDispatch).toHaveBeenCalledTimes(1);
+});
+
+it('menu availability follows the current bridge without changing absent stream behavior', async () => {
+  const restoreMissing = installNativeModule(
+    'HttpEventStreamModule',
+    undefined,
   );
-  deliverPacket(id, { type: 'stalled' });
-  await expect(pending).resolves.toEqual({
-    done: false,
-    value: { type: 'stalled', id },
-  });
-  await expect(iterator.next()).resolves.toMatchObject({ done: true });
-  // The native session removed itself; cancel is idempotent and stops listening.
-  expect(native.removeListeners).toHaveBeenCalledWith(1);
+  try {
+    expect(hasMenuResponsesTransport()).toBe(false);
+    await expect(loadMenuResponsesOptions()).resolves.toEqual([]);
+    await expect(
+      nativeApiHttpStreamTransport(outbound)[Symbol.asyncIterator]().next(),
+    ).rejects.toMatchObject({ kind: 'unavailable' });
+    const restorePartial = installNativeModule('HttpEventStreamModule', {
+      start: jest.fn(),
+    });
+    try {
+      expect(hasMenuResponsesTransport()).toBe(false);
+      await expect(loadMenuResponsesOptions()).resolves.toEqual([]);
+    } finally {
+      restorePartial();
+    }
+    const restoreComplete = installNativeModule('HttpEventStreamModule', {
+      start: jest.fn(),
+      cancel: jest.fn(),
+    });
+    try {
+      expect(hasMenuResponsesTransport()).toBe(true);
+    } finally {
+      restoreComplete();
+    }
+    expect(hasMenuResponsesTransport()).toBe(false);
+  } finally {
+    restoreMissing();
+  }
 });

@@ -6,13 +6,12 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { conversationHistoryPageOption } from '../../aiFeatures/integration/conversationHistoryPageOption';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
-import { createAppleSelectionOption } from '../../providers/selection/options';
+import { unusedAppleModel } from '../../providers/testSupport/unusedAppleModel';
 import { t } from '../../i18n';
 
 import { createConversationSessions } from '../conversationSessions';
@@ -20,18 +19,7 @@ import { setup } from '../testSupport/continuousSessionFixture';
 
 test('a rejected protected first page retries the same canonical owner without dispatch', async () => {
   const fixture = await setup();
-  const generate = jest.fn(async () => {
-    throw new Error('Unexpected model execution');
-  });
-  const provider = new AppleFoundationModelsProvider({
-    getAvailability: async () => ({ status: 'available' }),
-    generate,
-    async *stream() {
-      throw new Error('Unexpected model execution');
-    },
-    cancel: jest.fn(),
-  });
-  const option = { ...createAppleSelectionOption('available'), provider };
+  const { generate, provider, option } = unusedAppleModel();
   const selection = jest.fn(async () => ({
     status: 'ready' as const,
     selection: { providerId: provider.id, modelId: option.modelId },

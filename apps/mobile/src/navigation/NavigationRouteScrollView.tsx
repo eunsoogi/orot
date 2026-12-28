@@ -11,7 +11,7 @@ import {
 } from 'react';
 import {
   RefreshControl,
-  ScrollView,
+  type ScrollView,
   StyleSheet,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -20,7 +20,7 @@ import {
   NavigationRouteRefreshContext,
   useNavigationRouteRefreshHost,
 } from './navigationRouteRefresh';
-import { NavigationRouteFloatingHeaderHost } from './NavigationRouteFloatingHeader';
+import { TitleScrollView } from '../layout/TitleScrollView';
 import { useNavigationContentInset } from './useNavigationContentInset';
 import { useNavigationEdgeVerticalScroll } from './navigationEdgeScroll';
 import {
@@ -204,38 +204,36 @@ export function NavigationRouteScrollView({
       <NavigationRouteRefreshContext.Provider
         value={pullToRefresh ? refresh.register : null}
       >
-        <NavigationRouteFloatingHeaderHost scroll={position}>
-          <ScrollView
-            ref={scrollViewRef}
-            automaticallyAdjustKeyboardInsets
-            {...edge.indicatorProps}
-            contentContainerStyle={[
-              styles.content,
-              navigationInset,
-              ownedBottomGap !== undefined && { paddingBottom: ownedBottomGap },
-              edge.contentStyle,
-            ]}
-            keyboardShouldPersistTaps="handled"
-            onScroll={updateCurrentOffset}
-            onScrollBeginDrag={noteTouch}
-            onTouchStart={noteTouch}
-            refreshControl={
-              pullToRefresh ? (
-                <RefreshControl
-                  testID="navigation-route-refresh"
-                  refreshing={refresh.refreshing}
-                  onRefresh={refresh.onRefresh}
-                />
-              ) : undefined
-            }
-            scrollEnabled={scrollEnabled}
-            scrollEventThrottle={16}
-            style={[styles.fill, edge.scrollViewStyle]}
-            testID={testID}
-          >
-            {children}
-          </ScrollView>
-        </NavigationRouteFloatingHeaderHost>
+        <TitleScrollView
+          ref={scrollViewRef}
+          automaticallyAdjustKeyboardInsets
+          {...edge.indicatorProps}
+          contentContainerStyle={[
+            styles.content,
+            navigationInset,
+            ownedBottomGap !== undefined && { paddingBottom: ownedBottomGap },
+            edge.contentStyle,
+          ]}
+          keyboardShouldPersistTaps="handled"
+          onScroll={updateCurrentOffset}
+          onScrollBeginDrag={noteTouch}
+          onTouchStart={noteTouch}
+          refreshControl={
+            pullToRefresh ? (
+              <RefreshControl
+                testID="navigation-route-refresh"
+                refreshing={refresh.refreshing}
+                onRefresh={refresh.onRefresh}
+              />
+            ) : undefined
+          }
+          scrollEnabled={scrollEnabled}
+          scrollEventThrottle={16}
+          style={[styles.fill, edge.scrollViewStyle]}
+          testID={testID}
+        >
+          {children}
+        </TitleScrollView>
       </NavigationRouteRefreshContext.Provider>
     </NavigationRouteScrollPositionContext.Provider>
   );

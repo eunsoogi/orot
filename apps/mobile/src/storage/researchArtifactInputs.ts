@@ -19,6 +19,7 @@ import {
 import { reportSourceEdited } from './savedReportSourceEdits';
 import { assertRetainedEvidenceCurrent } from './retainedEvidenceFreshness';
 import { setupResearchInputGuards } from './researchInputGuards';
+import { setupPeriodRecordMarks } from './periodRecordMarks';
 import {
   decodeResearchArtifact,
   readResearchArtifact,
@@ -152,6 +153,7 @@ export async function setupResearchInputs(tx: SqlExecutor) {
     'CREATE INDEX IF NOT EXISTS research_artifact_source_id ON research_artifact_sources (record_id)',
   );
   await setupResearchInputGuards(tx);
+  await setupPeriodRecordMarks(tx, 'generated_research');
   await tx.execute(
     "CREATE TABLE IF NOT EXISTS research_period_policy (artifact_id INTEGER PRIMARY KEY NOT NULL, status TEXT NOT NULL CHECK(status IN ('current','quarantined')))",
   );

@@ -56,8 +56,19 @@ enum HealthRecordsBoundaryUITestConditions {
                     (towardStart ? viewport.minY - frame.minY : frame.maxY - viewport.maxY)
                 // Match the existing form policy: approach a tall, partially exposed target by its measured clipped distance.
                 let distance = min(max(overflow + 8, 30), (owner.horizontal ? viewport.width : viewport.height) * 0.45)
-                let start = CGPoint(x: owner.horizontal ? viewport.minX + viewport.width * (towardStart ? 0.25 : 0.75) : x,
+                var start = CGPoint(x: owner.horizontal ? viewport.minX + viewport.width * (towardStart ? 0.25 : 0.75) : x,
                                     y: owner.horizontal ? viewport.midY : viewport.minY + viewport.height * (towardStart ? 0.25 : 0.75))
+                if !owner.horizontal {
+                    // The nested strip may not take this drag, and neither may the floating assistant.
+                    let nested = index + 1 < owners.count && frame.intersects(viewport) ? frame : nil
+                    guard let tree = try? app.snapshot(),
+                          let clear = FormDragStart.horizontalPosition(for: start, in: viewport, of: tree, outside: nested)
+                    else {
+                        XCTFail("No measured drag start outside the floating controls: \(targetID)")
+                        return
+                    }
+                    start.x = clear
+                }
                 let end = CGPoint(x: start.x + (owner.horizontal ? (towardStart ? distance : -distance) : 0),
                                   y: start.y + (owner.horizontal ? 0 : (towardStart ? distance : -distance)))
                 // The measured owner also anchors input, preserving its native display instead of the application's default display.

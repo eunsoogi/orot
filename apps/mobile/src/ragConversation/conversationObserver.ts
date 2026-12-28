@@ -48,6 +48,9 @@ export type RagConversationObserver = Pick<
   ) => Promise<
     import('./conversationWorkflowContinuation').ConversationWorkflowContinuation['persisted']
   >;
+  /** Asked right before each request to the model, on every route. False: the
+   * chosen model changed, so the first request must not leave. */
+  readonly beforeModelRequest?: () => boolean;
   /** Status-only provider observation starts inside authorized, current model invocation. */
   readonly onProviderExecution?: (
     signal?: AbortSignal,
@@ -59,6 +62,11 @@ export type RagConversationObserver = Pick<
   >;
   /** Owned pause/continue controls never submit a new question. */
   readonly onWorkflowPauseController?: (requestPause: () => void) => void;
+  /** Resolves to true when the app is back and an open, unsaved decision may go on. */
+  readonly onDecisionKeptOpen?: () => Promise<boolean>;
+  /** Holds the request lease across an approved save's departure/lock wait and commit proof. */
+  readonly onApprovedSave?: () =>
+    import('./carryOutApprovedSave').ApprovedSaveLeaseHost | undefined;
   readonly onWorkflowPaused?: (
     reason?: ConversationCheckpointPauseReason,
   ) => Promise<boolean>;
@@ -85,6 +93,9 @@ export type RagConversationObserver = Pick<
     operationRunId: string,
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
   ) => import('@orot/agent-runtime').LocalActionTool | undefined;
+  /** Whether this send still has its model, account and conversation, also when it started while
+   * the app was away. Its memory is saved only while this is true. */
+  readonly onOrdinaryMemoryModel?: (sameOwner: () => boolean) => void;
   /** Whether `bindOrdinaryMemorySidecar` can bind now, without binding. */
   readonly ordinaryMemorySidecarReady?: () => boolean;
   /** Exact durable text request and its actual native continued grant; scope grants no model or source authority. */
@@ -101,8 +112,6 @@ export type RagConversationObserver = Pick<
   readonly reportBookmark?: import('./semanticReportBookmarkSender').BoundReportBookmark;
   readonly possibilityBookmark?: import('./semanticReportBookmarkSender').BoundPossibilityBookmark;
   readonly visitQuestionsBookmark?: import('./semanticReportBookmarkSender').BoundVisitQuestionsBookmark;
-  /** A previously local-only input cannot acquire external search by fallback. */
-  readonly protectedLocalInput?: true;
   /** A typed request to remember something. The same steps serve every
    * selected model, and only a stored save may be reported as saved. */
   readonly memoryCommand?: true;
@@ -120,6 +129,7 @@ export type RagConversationObserver = Pick<
   /** Runtime-only admission captured from the current Pattern Finder route, never restored from chat history. */
   readonly healthPatternComposerTurn?: import('./healthPatternComposerTurn').HealthPatternComposerTurn;
   readonly templateProposalOwner?: import('./conversationTemplateOwner').ConversationTemplateOwner;
+  readonly preparedTemplateOpening?: import('./conversationTemplateOwner').PreparedTemplateOpening;
   /** A model-only routing stage already used this send's optional opening budget. */
   readonly suppressContextualOpening?: true;
   /** Local-only storage permission; available only to the live request owner. */

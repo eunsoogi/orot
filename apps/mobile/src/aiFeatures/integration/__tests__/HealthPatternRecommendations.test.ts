@@ -241,7 +241,9 @@ test.each([undefined, true] as const)(
     expect(await f.recommend()).toEqual([novel, deterministic]);
     expect(f.generate).toHaveBeenCalledTimes(1);
     const [wire, options] = f.generate.mock.calls[0]!;
-    expect(wire.maxOutputTokens).toBe(384);
+    // This synthetic adapter has no SDK/report-output identity. It inherits
+    // the shared planning reserve, not a recommendation-specific cap.
+    expect(wire.maxOutputTokens).toBe(1024);
     expect(wire.tools ?? []).toHaveLength(0);
     expect(options?.analysisContextWindow).toBe(native ? 8192 : undefined);
   },

@@ -1,3 +1,4 @@
+import '../../layout/testSupport/ordinaryTextSize';
 import { act, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import {
@@ -7,7 +8,7 @@ import {
   readerWindowID,
 } from '../testSupport/mountedClassificationReader';
 
-const guard = 'classification-reader-protected-band';
+const stage = 'classification-reader-stage';
 
 test.each(['left', 'right'] as const)(
   '%s reader has no actionable top Close while its own sidebar is unmeasured',
@@ -23,9 +24,11 @@ test.each(['left', 'right'] as const)(
       escape,
       unmount,
     } = await mountClassificationReader(side);
+    const clearance = () =>
+      StyleSheet.flatten(reader().getByTestId(stage).props.style).paddingTop;
     const expectWait = () => {
       expect(reader().queryByTestId(top)).toBeNull();
-      expect(reader().queryByTestId(guard)).toBeNull();
+      expect(clearance()).toBeUndefined();
       expect(
         reader().queryByTestId(close, { includeHiddenElements: true }),
       ).toBeNull();
@@ -65,7 +68,7 @@ test.each(['left', 'right'] as const)(
         side,
       );
       expect(reader().queryByTestId(top)).toBeNull();
-      expect(reader().queryByTestId(guard)).toBeNull();
+      expect(clearance()).toBeUndefined();
       expect(bodyInset()).toBe(initialPadding);
 
       await setChild({ windowDetached: readerWindowID });
@@ -75,7 +78,7 @@ test.each(['left', 'right'] as const)(
       const formerTop = reader().getByTestId(close).props.onPress;
       expect(typeof formerTop).toBe('function');
       expect(reader().getByTestId(top)).toBeVisible();
-      expect(reader().getByTestId(guard)).toBeVisible();
+      expect(clearance()).toBe(75);
       await setChild(packet);
       expect(reader().queryByTestId(top)).toBeNull();
       await act(async () => formerTop());

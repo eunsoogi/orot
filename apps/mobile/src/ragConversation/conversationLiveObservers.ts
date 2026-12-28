@@ -15,6 +15,7 @@ import {
   type createConversationRequestPreview,
 } from './conversationRequestPreview';
 import { retainedHistoryTurns, savedCalls } from './conversationHistoryPayload';
+import { approvedSaveOf } from './conversationApprovedSaveObserver';
 import { requestIdentityObserver } from './conversationRequestIdentity';
 import type {
   ConversationSession,
@@ -165,16 +166,7 @@ export function liveConversationObservers(
         }
       : {}),
     ...execution,
-    onWorkflowPauseController(requestPause) {
-      return execution.onWorkflowPauseController(() => {
-        if (current()) owner.ordinaryMemory.discard(id);
-        requestPause();
-      });
-    },
-    onWorkflowPaused(reason) {
-      if (current()) owner.ordinaryMemory.discard(id);
-      return execution.onWorkflowPaused(reason);
-    },
+    onApprovedSave: approvedSaveOf(execution, request, controller),
     onSteeringReady: store => owner.steering.bind(id, store, current),
     conversationScope: owner.conversationScope(id),
     ...(photoInput ? { photoInput } : {}),
@@ -183,6 +175,7 @@ export function liveConversationObservers(
       find: () => owner.find(id),
       lease: () => owner.retention?.activeLease(id),
       current: () => current() && ownsReportSelection(),
+      sameOwner: ownsReportSelection,
       currentUserId: request.userMessageId,
       priorRetainedAnswerId: retainedHistory.at(-1)?.id,
     }),

@@ -14,7 +14,8 @@ mkdir -p "$(dirname "$log_path")"
 printf 'Running %s\n' "$step_name"
 
 set +e
-"$@" 2>&1 | tee "$log_path"
+# An interrupt must not end the logger before the command has written its last lines.
+"$@" 2>&1 | tee -i "$log_path"
 command_status=${PIPESTATUS[0]}
 set -e
 exit "$command_status"

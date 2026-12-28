@@ -1,6 +1,15 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { healthSleepAwakeConflict } from '../../healthEvidence/healthContext/observationSemantics';
 import { asQuestionObject } from './questionShape';
+import { numericFacts } from './questionFacts';
+import {
+  latestObservedCivilDay,
+  latestObservedVisitDate,
+} from './questionLatestDatedEvidence';
+import { stages } from '../../aiFeatures/integration/healthContextDisplay';
+import { materialValues } from '../../aiFeatures/integration/materialValues';
+import { materialConceptWord } from '../../aiFeatures/integration/materialWords';
+import { readableAmount } from '../../aiFeatures/integration/readableHealthMaterial';
 
 function entries(value: unknown) {
   return Array.isArray(value)
@@ -20,6 +29,34 @@ function labels(value: unknown, field: string) {
         .filter(nonemptyText),
     ),
   ];
+}
+
+/** Keep each checked series and its exact latest observation. Use the words
+ * of the health material (not the rounded chart display) and name the
+ * local day the fact check accepts, never a raw UTC instant. No totals, comparisons, or new clinical claims are inferred. */
+function measuredTopics(quantities: unknown, period: unknown) {
+  return entries(quantities).flatMap(row => {
+    const { concept, unit } = row;
+    if (!nonemptyText(concept)) return [];
+    const label = materialConceptWord(concept);
+    const latest = asQuestionObject(row.latest);
+    if (
+      !latest ||
+      typeof latest.amount !== 'number' ||
+      !Number.isFinite(latest.amount) ||
+      !nonemptyText(unit)
+    )
+      return [{ label }];
+    const date = latestObservedCivilDay(period, latest);
+    if (!date) return [{ label }];
+    const value = readableAmount(latest.amount, unit, concept);
+    // Pair a value with its day only when the fact check accepts that pair. A
+    // bare count has no unit to prove, so naming its day would refuse the reply.
+    const [proven] = latestObservedVisitDate(period, row, numericFacts);
+    if (![...numericFacts(value)].every(fact => proven?.numbers.has(fact)))
+      return [{ label, latest: { value } }];
+    return [{ label, latest: { value, date } }];
+  });
 }
 
 type VisitMedicationTopic = { name: string; useEvidence: string };
@@ -50,7 +87,8 @@ function prefixedMedicationNames(records: readonly VisitMedicationTopic[]) {
   return { useEvidenceByPrefix, names };
 }
 
-function topicSummary(content: string) {
+function topicSummary(shown: string) {
+  const content = materialValues(shown);
   const prefix = 'health_context: ';
   if (!content.startsWith(prefix)) return;
   let period: ReturnType<typeof asQuestionObject>;
@@ -63,9 +101,8 @@ function topicSummary(content: string) {
   switch (topic) {
     case 'measurements':
     case 'activity': {
-      // A measured concept is a discussion topic, not a claim about trends or results.
-      const concepts = labels(period?.quantities, 'concept');
-      if (concepts.length) return { topic, concepts };
+      const quantities = measuredTopics(period?.quantities, period?.period);
+      if (quantities.length) return { topic, quantities };
       break;
     }
     case 'symptoms': {
@@ -109,12 +146,14 @@ function topicSummary(content: string) {
     case 'sleep': {
       const sleep = asQuestionObject(period?.sleep);
       if (!sleep) break;
-      const stages = Object.entries(asQuestionObject(sleep.stageMinutes) ?? {})
+      const recorded = Object.entries(
+        asQuestionObject(sleep.stageMinutes) ?? {},
+      )
         .filter(([, value]) => typeof value === 'number' && value > 0)
-        .map(([stage]) => stage);
+        .map(([stage]) => stages[stage] ?? stage);
       return {
         topic,
-        ...(stages.length ? { stages } : {}),
+        ...(recorded.length ? { stages: recorded } : {}),
         ...(Array.isArray(period?.limitations) &&
         period.limitations.includes(healthSleepAwakeConflict)
           ? { limitation: healthSleepAwakeConflict }
@@ -124,9 +163,9 @@ function topicSummary(content: string) {
   }
 }
 
-/** A closed agenda writer sees exact aliases and qualitative topics, not a
- * second copy of measurements or their metadata. The validation/presentation
- * input is untouched and the source links can open the original records. */
+/** A closed agenda writer sees exact aliases, compact checked observations and
+ * other source-owned topics, not a second copy of full period data. Validation
+ * and source links still use the original records. */
 export function overviewVisitAgendaMessages(input: TaskResponderInput) {
   const topics = input.evidence.items.map(item => {
     const topic = topicSummary(item.content);
@@ -149,7 +188,7 @@ export function overviewVisitAgendaMessages(input: TaskResponderInput) {
         'Record topics [evidenceId,review,topic]: ' + JSON.stringify(topics),
         'Put one of these exact displayed evidence IDs in its evidenceIds: ' +
           input.evidence.items.map(item => item.evidenceId).join(', ') +
-          '.',
+          '. Never copy an ID into questionText or rationale: write the observation in words, without parentheses.',
       ]
         .filter(Boolean)
         .join('\n'),

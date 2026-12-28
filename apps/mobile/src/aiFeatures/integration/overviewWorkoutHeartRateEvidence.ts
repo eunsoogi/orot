@@ -2,6 +2,10 @@ import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSumm
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { fingerprintConsentSnapshot } from '../../agent/execution/consentFingerprint';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import {
+  answerFigureReaders,
+  type OpenAnswerRecords,
+} from './openAnswerSource';
 import type { prepareApprovedOverviewWorkoutHeartRate } from './overviewWorkoutHeartRateRead';
 
 type Proof = NonNullable<
@@ -26,7 +30,10 @@ export function overviewWorkoutHeartRateReceipt(locator: unknown) {
 
 /** The provider gets only the displayed value and its approved period. The
  * opaque receipt binds both the native sample membership and imported workouts. */
-export async function prepareWorkoutHeartRateEvidence(proof: Proof) {
+export async function prepareWorkoutHeartRateEvidence(
+  proof: Proof,
+  open?: OpenAnswerRecords,
+) {
   const digest = await fingerprintConsentSnapshot(proof.revisionInput);
   const locator = overviewWorkoutHeartRateReceipt({
     kind,
@@ -50,18 +57,7 @@ export async function prepareWorkoutHeartRateEvidence(proof: Proof) {
     registry.add({
       reference,
       content: kind + ': ' + JSON.stringify(proof.fact),
-      validate: proof.revalidate,
-      async readSource(signal) {
-        return (await proof.revalidate(signal))
-          ? {
-              status: 'available',
-              document: {
-                sourceKind: 'personal_record',
-                records: proof.dependencies,
-              },
-            }
-          : { status: 'changed' };
-      },
+      ...answerFigureReaders(proof.dependencies, proof.revalidate, open),
     });
 }
 

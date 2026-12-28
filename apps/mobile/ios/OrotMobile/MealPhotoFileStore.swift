@@ -80,7 +80,8 @@ struct MealPhotoFileStore {
             for url in targets {
                 try? fileManager.removeItem(at: url)
             }
-            throw error is MealPhotoFileStoreFailure ? error : MealPhotoFileStoreFailure.cleanupFailed
+            // The original error stays, so a full device is reported as such.
+            throw error
         }
     }
 

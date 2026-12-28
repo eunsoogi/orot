@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState, type ReactNode } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { NavigationGlassFallbackSurface } from './NavigationGlassFallbackSurface';
 import { useNativeRailDispatch } from './useNativeRailDispatch';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
@@ -9,95 +9,23 @@ import {
   ROOT_TAB_SURFACE_HEIGHT,
 } from './navigationLayout';
 import {
-  type NativeSyntheticEvent,
   Platform,
   requireNativeComponent,
   StyleSheet,
   useWindowDimensions,
-  type StyleProp,
-  type ViewProps,
-  type ViewStyle,
 } from 'react-native';
 
-export interface NavigationGlassAction {
-  readonly id: string;
-  readonly label: string;
-  readonly accessibilityLabel: string;
-  readonly accessibilityHint?: string;
-  readonly testID: string;
-  readonly systemImageName?: string;
-  readonly disabled?: boolean;
-  readonly busy?: boolean;
-  readonly primary?: boolean;
-  /** Danger tone wins over primary so a delete never renders as the brand action. */
-  readonly destructive?: boolean;
-  readonly railAnchor?: 'default' | 'top' | 'bottom';
-  readonly selected?: boolean;
-  /** Keeps root-only sizing and selected glass from leaking into contextual actions. */
-  readonly rootTab?: boolean;
-  readonly showsTitleWithSystemImage?: boolean;
-  readonly titleBelowImage?: boolean;
-  readonly layoutWidth?: number;
-}
-
-export interface NavigationGlassActionEvent {
-  readonly id: string;
-  readonly railActionOwner?: string;
-}
-
-export type NavigationGlassActionEventHandler = (
-  event: NativeSyntheticEvent<NavigationGlassActionEvent>,
-) => void;
-
-export interface NavigationGlassSurfaceProps {
-  readonly children: ReactNode;
-  readonly style?: StyleProp<ViewStyle>;
-  readonly fallbackStyle?: StyleProp<ViewStyle>;
-  readonly clearChrome?: boolean;
-  readonly testID: string;
-  readonly actions?: readonly NavigationGlassAction[];
-  readonly onAction?: NavigationGlassActionEventHandler;
-  readonly layoutMode?: 'bottom' | 'left' | 'right';
-  readonly railTopInset?: number;
-  readonly railBackTopInset?: number;
-  readonly railBottomInset?: number;
-  readonly railRightInset?: number;
-  /** Explicit window extent after keyboard avoidance, independent of React host bounds. */
-  readonly railAvailableHeight?: number;
-  readonly bottomHeight?: number;
-  readonly isPageDock?: boolean;
-  readonly pageMetricsRequest?: {
-    readonly revision: string;
-    readonly actions: readonly NavigationGlassAction[];
-  };
-  readonly onPageMetrics?: (
-    event: NativeSyntheticEvent<{
-      revision: string;
-      width: number;
-      widths: number[];
-      baselineWidths?: number[];
-      heights: number[];
-      category?: string;
-    }>,
-  ) => void;
-}
-
-interface NavigationGlassNativeProps extends ViewProps {
-  readonly geometryLayoutRevision?: string;
-  readonly railActionOwner?: string;
-  readonly actions?: readonly NavigationGlassAction[];
-  readonly onAction?: NavigationGlassActionEventHandler;
-  readonly layoutMode?: 'bottom' | 'left' | 'right';
-  readonly railTopInset?: number;
-  readonly railBackTopInset?: number;
-  readonly railBottomInset?: number;
-  readonly railRightInset?: number;
-  readonly railAvailableHeight?: number;
-  readonly bottomHeight?: number;
-  readonly isPageDock?: boolean;
-  readonly pageMetricsRequest?: NavigationGlassSurfaceProps['pageMetricsRequest'];
-  readonly onPageMetrics?: NavigationGlassSurfaceProps['onPageMetrics'];
-}
+import type {
+  NavigationGlassAction,
+  NavigationGlassSurfaceProps,
+  NavigationGlassNativeProps,
+} from './navigationGlassSurfaceContracts';
+export type {
+  NavigationGlassAction,
+  NavigationGlassActionEvent,
+  NavigationGlassActionEventHandler,
+  NavigationGlassSurfaceProps,
+} from './navigationGlassSurfaceContracts';
 
 const NativeNavigationGlassSurface =
   Platform.OS === 'ios'
@@ -124,6 +52,9 @@ export function NavigationGlassSurface({
   railTopInset,
   railBackTopInset,
   railAvailableHeight,
+  scrollRailPlan,
+  shortRailMount,
+  actionPresentationRevision,
   bottomHeight,
   isPageDock,
   pageMetricsRequest,
@@ -133,8 +64,16 @@ export function NavigationGlassSurface({
   testID,
 }: NavigationGlassSurfaceProps) {
   const { dispatch, actionOwner } = useNativeRailDispatch(
-    onAction,
+    onAction &&
+      (event => {
+        if (scrollRailPlan && shortRailMount && !shortRailMount.isMounted())
+          return;
+        onAction(event);
+      }),
     layoutMode === 'left' || layoutMode === 'right',
+    scrollRailPlan || actionPresentationRevision
+      ? JSON.stringify([scrollRailPlan?.identity, actionPresentationRevision])
+      : undefined,
   );
   const overlay = useContext(NavigationOverlayLayoutContext);
   const geometry = useNavigationGeometry();
@@ -213,6 +152,12 @@ export function NavigationGlassSurface({
         railTopInset={railTopInset}
         railBackTopInset={railBackTopInset}
         railAvailableHeight={railAvailableHeight}
+        scrollRailPlan={scrollRailPlan}
+        shortRailMountRequest={shortRailMount?.nativeRequest}
+        onShortRailMount={
+          shortRailMount &&
+          (({ nativeEvent }) => shortRailMount.receiveNative(nativeEvent))
+        }
         railActionOwner={actionOwner}
         bottomHeight={isBottom ? resolvedHeight : undefined}
         style={[
@@ -231,6 +176,10 @@ export function NavigationGlassSurface({
       clearChrome={clearChrome}
       actions={actions}
       layoutMode={layoutMode}
+      onAction={dispatch}
+      scrollRailPlan={scrollRailPlan}
+      shortRailMount={shortRailMount}
+      railActionOwner={actionOwner}
       style={fallbackStyle ? [style, fallbackStyle] : style}
       testID={testID}
     >

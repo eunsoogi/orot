@@ -90,6 +90,7 @@ function preparedContext(): Extract<
     searchEvidence: async () => collection,
     reloadPersonalEvidence: async reference =>
       reference.evidenceId === evidence.evidenceId ? evidence : undefined,
+    loadCitedSource: async () => evidence,
     revalidateEvidence: async references =>
       references.every(
         reference =>

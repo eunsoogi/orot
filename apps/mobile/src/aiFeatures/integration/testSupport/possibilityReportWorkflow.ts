@@ -1,9 +1,12 @@
 import type {
-  JsonObject,
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
-import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
+import {
+  answer,
+  asksForReportSources,
+  sourcedReportResponse,
+} from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { window } from './healthContextPersistenceFixture';
 
 /** The citable evidence alias in a synthetic model request. Defaults accept
@@ -64,7 +67,8 @@ export function syntheticPossibilityReportWorkflow(medication?: {
   const workflow = ({
     messages,
     tools,
-  }: Pick<LanguageModelRequest, 'messages'> & {
+    responseFormat,
+  }: Pick<LanguageModelRequest, 'messages' | 'responseFormat'> & {
     tools?: readonly { name: string }[];
   }): LanguageModelResponse => {
     const first = messages[0];
@@ -75,16 +79,7 @@ export function syntheticPossibilityReportWorkflow(medication?: {
         'Pick one available read using only its exact name',
       );
     const embedded =
-      isScout ||
-      messages.some(
-        message =>
-          message.role === 'user' &&
-          typeof message.content === 'string' &&
-          message.content.startsWith('JSON only:') &&
-          message.content.includes(
-            'Include all five nonempty Korean body sections',
-          ),
-      );
+      isScout || asksForReportSources({ messages, responseFormat });
     const source = requestEvidence(messages, {
       embedded,
       allowMultiple: Boolean(medication),
@@ -99,11 +94,11 @@ export function syntheticPossibilityReportWorkflow(medication?: {
       final++;
       if (medication?.failFinal)
         throw new Error('Synthetic final response unavailable');
-      const response: JsonObject = {
-        type: 'result',
-        value: { answerKind: 'grounded', answer },
-        citations: [source],
-      };
+      const response = sourcedReportResponse(
+        { messages, responseFormat },
+        { answerKind: 'grounded', answer },
+        source,
+      );
       return {
         ...complete(JSON.stringify(response)),
         structuredOutput: response,

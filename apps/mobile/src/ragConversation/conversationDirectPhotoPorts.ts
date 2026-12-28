@@ -40,7 +40,10 @@ export const conversationDirectPhotoPorts = {
     const selection = providerSelectionStore.liveWitness();
     const revision = consentRevision();
     if (!selection || !canReuseConsent()) return null;
-    const selected = await resolveSelectedAiProvider();
+    const selected = await resolveSelectedAiProvider({
+      // A photo request sizes nothing from the model's window.
+      allowPendingContext: true,
+    });
     if (!selection() || selected.status !== 'ready') return null;
     // Observe only the recipient selected for this photo.
     const credential = await settingsConsentCredential(selected.provider.id);

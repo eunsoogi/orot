@@ -53,7 +53,7 @@ test.each(['privacy', 'stay-then-discard', 'save'] as const)(
     const controller = createNavigationController<AppNavigationRoute>('root');
     const persisted = selectionStore(null);
     const committed = jest.fn();
-    const option = createAppleSelectionOption('available');
+    const option = createAppleSelectionOption('available', 4096);
     const settings = recordsRouteTestProps();
     const serviceDependencies = {
       selectedAi: {

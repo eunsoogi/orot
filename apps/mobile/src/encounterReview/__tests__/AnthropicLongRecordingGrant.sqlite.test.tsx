@@ -180,7 +180,7 @@ test.each(['save and reopen', 'revoke before the second page'] as const)(
               releasePage.release();
             });
             expect(
-              await screen.findByText(reviewCopy.unavailable),
+              await screen.findByText(reviewCopy['consent-denied']),
             ).toBeVisible();
             expect(pages).toHaveLength(1);
             expect(fixture.grantReads()).toBe(1);

@@ -1,7 +1,8 @@
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { appSpacing } from '../layout/appSpacing';
 import { NavigationActionButton } from './NavigationActionButton';
-import { pageActionDockStyles as styles } from './navigationPageActionLayout';
 import { splitRailAnchors } from './navigationRailAnchorLayout';
+import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from './navigationRootLayout';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
 
 /**
@@ -63,3 +64,16 @@ export function NavigationPageActionButtons({
     </>
   );
 }
+
+/** Row and rail containers for the page action dock. */
+const styles = StyleSheet.create({
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: appSpacing.sm,
+  },
+  railActions: {
+    position: 'absolute',
+    gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
+  },
+});

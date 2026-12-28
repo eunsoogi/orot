@@ -17,7 +17,7 @@ import { modelSettingsVoiceFixture } from '../../agent/execution/testSupport/mod
 
 // UI lifetime test: only the owner stores/catalog are synthetic, with no native account fallback.
 test('replacement calendar and voice owners discard the old draft and same-revision catalog', async () => {
-  const apple = createAppleSelectionOption('available');
+  const apple = createAppleSelectionOption('available', 4096);
   const first: ModelSettingsServices = {
     calendar: {
       load: async () => ({
@@ -101,7 +101,7 @@ test('keeps the Decisions label before, during and after explicit catalog discov
         finish = resolve;
       }),
   );
-  const apple = createAppleSelectionOption('available');
+  const apple = createAppleSelectionOption('available', 4096);
   const saved = { providerId: 'openai-api-decisions', modelId: 'gpt-6-luna' };
   const services: ModelSettingsServices = {
     calendar: {

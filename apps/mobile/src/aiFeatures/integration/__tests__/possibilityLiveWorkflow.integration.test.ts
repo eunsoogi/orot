@@ -182,9 +182,10 @@ test.each([
       } else if (grounded) {
         expect(result).toMatchObject({
           status: 'answer',
-          citations: [
+          // The reviewed memory and the note saved from conversation.
+          citations: transportFixture.records.map(() =>
             expect.objectContaining({ sourceKind: 'reviewed_memory' }),
-          ],
+          ),
         });
         expect(generate).toHaveBeenCalledTimes(4);
         transportFixture.assertScoped(

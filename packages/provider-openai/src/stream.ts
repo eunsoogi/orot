@@ -11,7 +11,7 @@ import {
   type ToolCall,
 } from '@orot/model-runtime';
 import { EventQueue } from './event-queue';
-import { ChatGPTPlanStreamObservers } from './stream-observers';
+import { observe } from './observe';
 import { toProviderError } from './errors';
 import type { ChatGPTPlanProviderOptions } from './provider';
 import type { ChatGPTPlanNativeEvent } from './native-contract';
@@ -25,7 +25,7 @@ export function createChatGPTPlanStream(
   continuationsByCallID: CompletedContinuationCache,
   steering?: LanguageModelExecutionOptions['midTurnSteering'],
   onResponseStarted?: () => void,
-  onProgress?: LanguageModelExecutionOptions['onProgress'],
+  onTransportDispatch?: () => void,
 ): AsyncIterable<ProviderResult<LanguageModelStreamEvent>> {
   return {
     [Symbol.asyncIterator]() {
@@ -36,7 +36,7 @@ export function createChatGPTPlanStream(
         continuationsByCallID,
         steering,
         onResponseStarted,
-        onProgress,
+        onTransportDispatch,
       );
     },
   };
@@ -44,7 +44,7 @@ export function createChatGPTPlanStream(
 
 class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<LanguageModelStreamEvent>> {
   private readonly steering: MidTurnSteering;
-  private readonly observers: ChatGPTPlanStreamObservers;
+  private responseStarted = false;
   private prepared: ReturnType<typeof prepareRequest>;
   private readonly queue = new EventQueue<ChatGPTPlanNativeEvent>();
   private unsubscribe = () => {};
@@ -64,10 +64,9 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
     request: LanguageModelRequest,
     private readonly continuationsByCallID: CompletedContinuationCache,
     steering?: LanguageModelExecutionOptions['midTurnSteering'],
-    onResponseStarted?: () => void,
-    onProgress?: LanguageModelExecutionOptions['onProgress'],
+    private readonly onResponseStarted?: () => void,
+    private readonly onTransportDispatch?: () => void,
   ) {
-    this.observers = new ChatGPTPlanStreamObservers(onResponseStarted, onProgress);
     this.steering = new MidTurnSteering(options, requestID, steering);
     this.prepared = prepareRequest(options.model.slug, request, continuationsByCallID);
     this.cancelled = new Promise((resolve) => {
@@ -112,12 +111,11 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
         );
       }
       if (event.type === 'response_started') {
-        if (!this.observers.responseStarted(event.responseId))
+        if (!event.responseId?.trim() || event.responseId.length > 200)
           return this.finish(malformedResponse());
-        return this.next();
-      }
-      if (event.type === 'progress') {
-        this.observers.progress(event);
+        // A throwing observer cannot fail the stream.
+        if (!this.responseStarted) observe(() => this.onResponseStarted?.());
+        this.responseStarted = true;
         return this.next();
       }
       if (event.type === 'steering_ready' || event.type === 'steering') {
@@ -197,6 +195,7 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
           this.nativeCancellationSent = false;
           if (this.closed && !this.terminal) this.cancelNativeRequest();
         });
+      this.onTransportDispatch?.();
     }
     return this.startTask;
   }

@@ -23,11 +23,6 @@ import {
   passedGate,
 } from '../../diet/testSupport/dietMenuAnalysisSupport';
 import { lookupFixture } from '../../diet/testSupport/mealMenuRecognitionTestSupport';
-import {
-  agreeToMealMenuAutoAnalysis,
-  declineMealMenuAutoAnalysis,
-} from '../../diet/mealMenuAutoAnalysisSetting';
-import { recognitionTarget } from '../../diet/mealMenuRecognitionGate';
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 
@@ -36,7 +31,22 @@ jest.mock('../AppOverviewRoute', () => ({}));
 jest.mock('../RecordsMaterialDestination', () => ({}));
 jest.mock('../RecordsRoute', () => ({}));
 jest.mock('../ScheduleOwnedRoute', () => ({}));
-jest.mock('../SettingsProviderRoute', () => ({}));
+jest.mock('../SettingsProviderRoute', () => ({
+  SettingsProviderRoute() {
+    const { useNavigationLeaveStateRegistration } =
+      jest.requireActual<typeof import('../../navigation')>('../../navigation');
+    // A page without a leave state cannot be left.
+    useNavigationLeaveStateRegistration({
+      canLeave: true,
+      hasUnsavedChanges: false,
+      isRecording: false,
+      hasOngoingOperation: false,
+      revision: 0,
+      inputRevision: 0,
+    });
+    return null;
+  },
+}));
 jest.mock('../../diet/DietHomeRoute', () => ({}));
 jest.mock('../../diet/MealDetailRoute', () => ({}));
 jest.mock('../../diet/MealReviewRoute', () => ({}));
@@ -61,17 +71,16 @@ const toggle = 'settings-diet-menu-auto-toggle';
 const title = 'settings-diet-title';
 
 test.each(['compact', 'measured Duo'] as const)(
-  'Settings moves the existing diet preference and consent return into its own page on %s',
+  'the diet page owns the registration preference and leads to the model settings for its consent on %s',
   async layout => {
     const fixture = await lookupFixture();
     const controller = createNavigationController<AppNavigationRoute>('root');
     const session = createDietSession('2035-01-01');
-    const pending = passedGate('consent_required');
-    const fake = fakeDietMenuAnalysis({ gate: pending });
+    const fake = fakeDietMenuAnalysis({ gate: passedGate('consent_required') });
     const ports = {
       ...fake,
-      automatic: async () => (await fixture.setting.read()).state === 'on',
-      decline: async () => declineMealMenuAutoAnalysis(fixture.setting),
+      automatic: async () => (await fixture.setting.read()).state !== 'off',
+      setAutomatic: (on: boolean) => fixture.setting.write(on),
     };
     const settings = recordsRouteTestProps();
     const tree = await render(
@@ -135,16 +144,16 @@ test.each(['compact', 'measured Duo'] as const)(
       expect(mealRecords).toBeDisabled();
       await fireEvent.press(mealRecords);
       expect(screen.queryByTestId('inference-disclosure-sheet')).toBeNull();
-      expect(screen.queryByTestId('settings-diet-menu-auto-status')).toBeNull();
-      expect(await fixture.setting.read()).toEqual({ state: 'unasked' });
-      await fireEvent(screen.getByTestId(toggle), 'valueChange', true);
+      expect(screen.getByTestId(toggle)).toHaveProp('value', true);
+      await fireEvent.press(
+        await screen.findByRole('button', { name: '모델 설정 열기' }),
+      );
       await waitFor(() =>
         expect(controller.getSnapshot().currentRoute.name).toBe(
-          'diet-menu-analysis',
+          'settings-provider',
         ),
       );
-      expect(fake.agree).not.toHaveBeenCalled();
-      expect(await fixture.setting.read()).toEqual({ state: 'unasked' });
+      expect(await fixture.setting.read()).toEqual({ state: 'unset' });
       await back();
       await screen.findByTestId(title);
       await back();
@@ -160,15 +169,6 @@ test.each(['compact', 'measured Duo'] as const)(
         screen.queryByTestId('settings-diet-record-sharing-toggle'),
       ).toBeNull();
       await back();
-      if (!('input' in pending))
-        throw new Error('Synthetic photo input is required');
-      expect(
-        await agreeToMealMenuAutoAnalysis({
-          store: fixture.setting,
-          consent: fixture.consent,
-          target: recognitionTarget(pending.input),
-        }),
-      ).toBe(true);
       fake.check.mockResolvedValue(passedGate('ready'));
       await fireEvent.press(await screen.findByTestId(root));
       expect(await screen.findByTestId(toggle)).toHaveProp('value', true);

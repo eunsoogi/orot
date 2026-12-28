@@ -117,7 +117,6 @@ export function VoiceActivityIndicator({
     meter.direction === direction
       ? meter.levels
       : silence;
-  const muted = phase === 'stopped' || phase === 'ended';
   return (
     <View
       style={styles.frame}
@@ -138,7 +137,7 @@ export function VoiceActivityIndicator({
             />
           ) : (
             <AppSymbol
-              name={muted ? 'mic.slash' : 'ellipsis'}
+              name={phase === 'stopped' ? 'mic.slash' : 'ellipsis'}
               size={20}
               color={appColors.primary}
             />

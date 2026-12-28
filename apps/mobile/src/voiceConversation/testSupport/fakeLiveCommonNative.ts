@@ -32,7 +32,7 @@ export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
     readLiveCallCaptions: jest.fn(
       async (_id: string): Promise<unknown> => null,
     ),
-    pauseRealtimeCall: jest.fn(),
+    pauseRealtimeCall: jest.fn(async () => {}),
     resumeRealtimeCall: jest.fn(),
     addListener: jest.fn(),
     removeListeners: jest.fn(),
@@ -63,6 +63,9 @@ export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
       (_id: string, _challenge: string, _bytes: string) => true,
     ),
     retireLiveCommonConversationResult: jest.fn(() => true),
+    reportLiveCommonConversationSave: jest.fn(
+      (_id: string, _challenge: string, _status: string) => {},
+    ),
     settleLiveCommonConversationResult: jest.fn(
       async (_id: string, _challenge: string, _approved: string) =>
         settle ? settle() : true,

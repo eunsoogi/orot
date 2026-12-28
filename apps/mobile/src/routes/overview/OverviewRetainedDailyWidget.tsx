@@ -1,10 +1,6 @@
+import { dailyReportOverviewDisplay } from '../../aiFeatures/integration/dailyReportDisplayCopy';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import { useContext } from 'react';
 import { View } from 'react-native';
-import {
-  dailyReportOverviewTakeaway,
-  dailyReportPresentation,
-} from '../../aiFeatures/integration/conversationDailyReportText';
 import {
   DailyReportSourceLinks,
   dailyReportSourceAvailability,
@@ -16,9 +12,10 @@ import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
 import { ReportActionButton } from '../../layout/ReportActionButton';
-import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext';
-import { dailyOverviewStatusMessage } from './overviewDailyStatusMessage';
-import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
+import { useDailyHealthConnection } from './DailySummaryEligibilityContext';
+import type { DailyRecordPresence } from '../../aiFeatures/integration/dailyReportOverviewEligibility';
+import { dailyOverviewDisplay } from './overviewDailyStatusMessage';
+import { DailyNoRecordsNotice } from './DailyNoRecordsNotice';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
@@ -44,9 +41,10 @@ export function OverviewRetainedDailyWidget({
   disabled,
   blocked,
   onCreate,
+  refused = 0,
   openDetail,
   dailyReportSources,
-  hasEligibleLocalRecords,
+  localRecords,
   onOpenSource,
   canAct,
   invalidate,
@@ -57,17 +55,16 @@ export function OverviewRetainedDailyWidget({
   disabled: boolean;
   blocked?: OverviewWidgetBlockedState;
   onCreate: (regenerate?: DailyReportRegeneration) => void;
+  refused?: number;
   openDetail?: OpenDailyReportDetail;
   dailyReportSources: AiFeatureServices['dailyReportSources'];
-  hasEligibleLocalRecords?: boolean;
+  localRecords?: DailyRecordPresence;
   onOpenSource?: (source: EvidenceReference) => void;
   canAct: RetainedRouteActionAuthority;
   invalidate: () => void;
   onRetry?: () => void;
 }) {
   const cardStyle = useOverviewDailyCardStyle();
-  const eligibility = useContext(DailySummaryEligibilityContext);
-  const headingHealthSettings = useContext(OverviewHealthConnectionAction);
   const saved = read.status === 'saved' ? read.value : undefined;
   const revision = saved
     ? JSON.stringify([saved.context.identity.key, saved.runId, saved.revision])
@@ -87,17 +84,13 @@ export function OverviewRetainedDailyWidget({
     openDetail,
   );
   const date = generatedMaterialDate(saved?.report.generatedAt);
-  const report = saved ? dailyReportPresentation(saved) : undefined;
-  const takeaway =
-    saved && report && dailyReportOverviewTakeaway(saved, report);
-  const noRecords =
-    read.status === 'empty' &&
-    (hasEligibleLocalRecords ?? eligibility.hasEligibleHealthRecords) === false;
-  // Keep a local recovery route unless the health heading offers this exact action.
-  const openHealthSettings =
-    noRecords && headingHealthSettings !== eligibility.onOpenHealthData
-      ? eligibility.onOpenHealthData
-      : undefined;
+  const { report, takeaway, takeawayHeading } =
+    dailyReportOverviewDisplay(saved);
+  const display = dailyOverviewDisplay(read, localRecords);
+  const missing = display.missing;
+  const openHealthSettings = useDailyHealthConnection(
+    missing === 'dailyReport.overview.noRecords',
+  );
   useOverviewArtifactReceipt(
     intent,
     read.status === 'saved' ? 'settled' : read.status,
@@ -155,9 +148,9 @@ export function OverviewRetainedDailyWidget({
                 : 'dailyReport.overview.analyze',
             )}
             busy={busy}
-            disabled={disabled || noRecords || read.status === 'loading'}
-            blocked={noRecords ? undefined : blocked}
-            onPress={() => onCreate()}
+            disabled={disabled || !!missing || read.status === 'loading'}
+            blocked={missing ? undefined : blocked}
+            onPress={() => onCreate(display.regeneration)}
           />
         )}
       </View>
@@ -177,7 +170,7 @@ export function OverviewRetainedDailyWidget({
                 title: report.title,
                 sections: [
                   {
-                    title: t('dailyReport.focus.takeaway'),
+                    title: takeawayHeading,
                     content: takeaway,
                   },
                 ],
@@ -186,24 +179,25 @@ export function OverviewRetainedDailyWidget({
               appearance="dailyOverview"
             />
           ) : null
-        ) : noRecords ? (
+        ) : missing ? (
           <AppText
             style={overviewArtifactStyles.caption}
             testID={`${testID}-status`}
           >
-            {t('dailyReport.overview.noRecords')}
+            {t(missing)}
           </AppText>
         ) : (
           <OverviewArtifactStatus
             intent={intent}
-            status={read.status === 'saved' ? 'error' : read.status}
+            status={display.status}
             testID={testID}
             onRetry={onRetry}
             generationBusy={busy}
             inlineRetry
-            message={dailyOverviewStatusMessage(read)}
+            message={display.message}
           />
         )}
+        <DailyNoRecordsNotice refused={refused} />
       </View>
       {footer ? <View style={styles.footer}>{footer}</View> : null}
       {openHealthSettings ? (
@@ -220,11 +214,7 @@ export function OverviewRetainedDailyWidget({
         />
       ) : null}
       <OverviewDailyReportDetail
-        report={
-          showDetails && report
-            ? { ...report, introduction: undefined }
-            : undefined
-        }
+        report={showDetails ? report : undefined}
         date={saved?.report.generatedAt}
         sourceTimeZone={saved?.context.identity.timeZone}
         savedSources={saved?.context.sourceSnapshot?.records}

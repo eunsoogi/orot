@@ -1,9 +1,5 @@
 import { decodeConversationArtifact as original } from '../../../test-support/conversationDecodeOriginal';
 import { serialized } from '../../../test-support/conversationDecodeFixture';
-import {
-  stableJson,
-  utf8ByteLength,
-} from '../../aiFeatures/integration/evidenceUtils';
 import { decodeConversationArtifact as candidate } from '../conversationArtifactCodec';
 
 /** Original frozen decoder is the oracle; all data is synthetic JSON. */
@@ -129,47 +125,3 @@ test('never shares mutable decoded results across invocations', () => {
   expect(parity(input)?.sources).toHaveLength(3);
   expect(candidate(input)?.answer).toBe('Answer');
 });
-
-test.each(['external', 'personal'])(
-  'compares %s original and candidate CPU without call spying',
-  kind => {
-    const value = JSON.parse(serialized(1332));
-    if (kind === 'personal') {
-      for (const [index, source] of value.sources.entries()) {
-        source.reference.sourceKind = 'personal_record';
-        source.records = [
-          {
-            kind: 'health_observation',
-            id: `synthetic-${index}`,
-            revision: 'revision',
-          },
-        ];
-        value.citations[index].sourceKind = 'personal_record';
-      }
-    }
-    const input = JSON.stringify(value);
-    const canonicalUnits = value.sources.reduce(
-      (sum: number, source: { reference: unknown }) =>
-        sum + stableJson(source.reference).length,
-      0,
-    );
-    const start = performance.now();
-    const before = original(input);
-    const originalMs = performance.now() - start;
-    const next = performance.now();
-    const after = candidate(input);
-    const candidateMs = performance.now() - next;
-    expect(after).toEqual(before);
-    console.log(
-      JSON.stringify({
-        synthetic: true,
-        kind,
-        count: 1332,
-        jsonBytes: utf8ByteLength(input),
-        canonicalUnits,
-        originalMs,
-        candidateMs,
-      }),
-    );
-  },
-);

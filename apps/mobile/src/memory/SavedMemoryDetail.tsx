@@ -1,6 +1,8 @@
 import { SavedConversationAnswerDetail } from './SavedConversationAnswerDetail';
 import { SavedGeneratedReportDetail } from './SavedGeneratedReportDetail';
 import { SavedMemoryContent } from './SavedMemoryContent';
+import { retainsRouteData } from './savedMemoryReadOwnership';
+import { useSavedMemoryPresentationKey } from './useSavedMemoryPresentationKey';
 import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
@@ -66,7 +68,9 @@ export function SavedMemoryDetail({
     if (!proof) return load;
     const read = load ?? contextLoad;
     return async () => {
-      const current = () => ownership?.isCurrent() !== false;
+      // An empty list says that the memory changed or is gone. A lock or a
+      // failed check throws, so the detail stays loading or offers Retry.
+      const current = () => retainsRouteData(ownership);
       if (!(await proof(current))) return [];
       const rows = await read();
       return (await proof(current)) ? rows : [];
@@ -86,6 +90,11 @@ export function SavedMemoryDetail({
   const readyRead = ownerLost ? null : selection.readyRead;
   const rows = ownerLost ? [] : selection.rows;
   const row = rows.find(value => value.id === selectedId);
+  const presentationKey = useSavedMemoryPresentationKey(
+    deletionCommitted ? null : readyRead,
+    row,
+    selectedOwner,
+  );
   // Editable history and generated reports retain their own detail lifecycles.
   const isPlainMemory =
     row &&
@@ -149,9 +158,11 @@ export function SavedMemoryDetail({
       )}
       {!deletionCommitted && readyRead && row && isHistoryMemory(row) && (
         <HistoryMemoryDetail
-          key={JSON.stringify([readyRead.request, row.id])}
+          key={presentationKey}
           record={row.record}
+          notReused={row.notReused}
           blocked={blocked}
+          readOwnership={ownership}
           isReadCurrent={readyRead.isCurrent}
           onDeleted={() => {
             // Route ownership can disappear before the child unmounts.
@@ -186,13 +197,14 @@ export function SavedMemoryDetail({
         row &&
         isGeneratedReportMemory(row) && (
           <SavedGeneratedReportDetail
-            key={JSON.stringify([readyRead.request, row.id])}
+            key={presentationKey}
             artifactId={row.artifactId}
             reportKind={row.reportKind}
             onCurrentHealthSummary={readyRead.resumeCurrentHealthSummary}
             isReadCurrent={readyRead.isCurrent}
             canDisplay={readyRead.canDisplay}
             blocked={blocked}
+            readOwnership={ownership}
           />
         )}
       {!deletionCommitted &&
@@ -200,11 +212,12 @@ export function SavedMemoryDetail({
         row &&
         isConversationAnswerMemory(row) && (
           <SavedConversationAnswerDetail
-            key={JSON.stringify([readyRead.request, row.id])}
+            key={presentationKey}
             artifactId={row.artifactId}
             isReadCurrent={readyRead.isCurrent}
             canDisplay={readyRead.canDisplay}
             blocked={blocked}
+            readOwnership={ownership}
           />
         )}
       {!deletionCommitted &&

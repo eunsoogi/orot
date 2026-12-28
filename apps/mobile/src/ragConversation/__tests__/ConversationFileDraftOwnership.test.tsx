@@ -93,7 +93,8 @@ test.each(MODES)(
     let release = () => {};
     const gate = new Promise<void>(resolve => (release = resolve));
     if (late) {
-      ordinarySend.mockImplementationOnce(async () => {
+      ordinarySend.mockImplementationOnce(async (...[, , , turn]) => {
+        turn?.beforeModelRequest?.();
         await gate;
         if (mode === 'lateEraseFailure')
           throw Error('Synthetic response failure');

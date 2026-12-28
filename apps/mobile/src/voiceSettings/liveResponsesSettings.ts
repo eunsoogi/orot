@@ -4,11 +4,13 @@ import { settingsConsentRepository } from '../storage/settingsConsentRepository'
 import {
   isLiveResponsesBackend,
   isLiveCommonPolicy,
+  hasLiveAggregateRule,
   type LiveResponsesBackend,
   liveResponsesAggregateV2Permissions,
   liveResponsesProviderId,
   liveResponsesRecipient,
   liveResponsesSlot,
+  widestLiveCommonPolicy,
 } from './liveResponsesSettingsIdentity';
 import {
   binding,
@@ -43,7 +45,8 @@ export type { LiveResponsesSettings } from './liveResponsesSettingsState';
  * agree. Missing versus unreadable is distinct, so an opted-in call cannot
  * silently change processing path after an authority or account failure.
  * Settings presentation requires fresh review for older or revoked grants;
- * only common-tools-v5 is 'active' there. */
+ * only the newest common policy is 'active' there. An older common policy is
+ * not active for a call either: its text named fewer kinds of records. */
 export async function loadLiveResponsesSettings(
   expectedCredentialEpoch?: string,
   purpose?: 'tool-reproof' | 'settings-presentation',
@@ -131,22 +134,20 @@ export async function loadLiveResponsesSettings(
       pair?.pair.voiceGeneration,
     );
     if (!permission || !current()) return { kind: 'unavailable' };
-    // The retired heart-rate aggregate witness applies only to the original aggregate versions.
-    const headless =
-      permission !== 'interactive-v1' &&
-      permission !== 'common-tools-v4' &&
-      permission !== 'common-tools-v5';
+    const headless = hasLiveAggregateRule(permission);
     const after = await voiceSettingsStore.liveCredentials();
     if (!current() || after.credentialEpoch !== credential)
       return { kind: 'unavailable' };
     const saved =
       presentation && pair ? { savedPreferences: pair.preferences } : {};
     const subscribe = observeLiveResponsesSettings(current);
-    if (presentation && permission !== 'common-tools-v5')
+    if (
+      permission !== widestLiveCommonPolicy &&
+      (presentation || isLiveCommonPolicy(permission))
+    )
       return {
         kind: 'consent-required',
         preferenceGrantGeneration: expected.generation,
-        searchUpgrade: permission === 'common-tools-v4',
         backendModel: expected.backendModel,
         credentialEpoch: credential,
         ...saved,

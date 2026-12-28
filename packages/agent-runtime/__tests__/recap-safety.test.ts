@@ -54,7 +54,7 @@ describe('Recap validation and cancellation boundaries', () => {
     });
   });
 
-  it.each(['content_filtered', 'length_limit', 'tool_calls'] as const)(
+  it.each(['content_filtered', 'tool_calls'] as const)(
     'does not accept an incomplete %s response',
     async (finishReason) => {
       const { options, generate } = extractionFixture();
@@ -64,6 +64,23 @@ describe('Recap validation and cancellation boundaries', () => {
       expect(await extractTranscriptRecap(options)).toEqual({ status: 'invalid_output' });
     },
   );
+
+  it('asks once more after a cut response and never a third time', async () => {
+    const cut = providerSuccess({ text: '{}', toolCalls: [], finishReason: 'length_limit' });
+    const once = extractionFixture();
+    once.generate.mockResolvedValueOnce(cut as never);
+    expect(await extractTranscriptRecap(once.options)).toMatchObject({ status: 'result' });
+    expect(once.generate).toHaveBeenCalledTimes(2);
+    expect(once.generate.mock.calls[1]![0]).toEqual(once.generate.mock.calls[0]![0]);
+    expect(once.consent.authorize).toHaveBeenCalledTimes(2);
+    const twice = extractionFixture();
+    twice.generate.mockResolvedValueOnce(cut as never).mockResolvedValueOnce(cut as never);
+    expect(await extractTranscriptRecap(twice.options)).toEqual({
+      status: 'unavailable',
+      errorCode: 'output_length_limit',
+    });
+    expect(twice.generate).toHaveBeenCalledTimes(2);
+  });
 
   it('never dispatches without outbound consent or after cancellation', async () => {
     const { options, generate, consent } = extractionFixture();

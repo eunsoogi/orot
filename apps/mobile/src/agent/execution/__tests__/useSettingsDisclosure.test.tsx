@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { disclosedInformation } from '../settingsDisclosureSummary';
 import { useSettingsDisclosure } from '../useSettingsDisclosure';
 
 const summary = {
@@ -6,7 +7,7 @@ const summary = {
   modelId: 'gpt-live-1.1',
   recipient: 'OpenAI Live API',
   subtitle: 'Synthetic title',
-  information: 'Synthetic scope',
+  ...disclosedInformation([{ kind: 'conversation', text: 'Synthetic scope' }]),
   notice: 'Synthetic notice',
 };
 

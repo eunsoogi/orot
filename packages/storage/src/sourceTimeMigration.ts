@@ -1,4 +1,5 @@
 import type { SqlExecutor } from './sql';
+import { rebuildTables } from './tableRebuild';
 
 /** Preserve all existing integrity rules while allowing unknown clinical times in imported sources. */
 export async function migrateSourceTimes(transaction: SqlExecutor): Promise<void> {
@@ -23,27 +24,14 @@ export async function migrateSourceTimes(transaction: SqlExecutor): Promise<void
     )
   )
     return;
-  const schema = await transaction.execute(
-    "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL AND (type = 'trigger' OR (type = 'index' AND tbl_name IN ('source_records', 'evidence_spans'))) ORDER BY type, name",
+  await rebuildTables(
+    transaction,
+    tables.map((table) => ({
+      table,
+      definition:
+        'id TEXT PRIMARY KEY NOT NULL, effective_at TEXT, recorded_at TEXT, ingested_at TEXT NOT NULL, payload_json TEXT NOT NULL CHECK (json_valid(payload_json))',
+      columns: ['id', 'effective_at', 'recorded_at', 'ingested_at', 'payload_json'],
+    })),
+    '_v15',
   );
-  // Triggers on other tables also reference these tables; remove them only inside this transaction.
-  for (const row of schema.rows) {
-    if (row.type === 'trigger' && typeof row.name === 'string') {
-      await transaction.execute('DROP TRIGGER "' + row.name.replace(/"/g, '""') + '"');
-    }
-  }
-  for (const table of tables) {
-    await transaction.execute(
-      `CREATE TABLE ${table}_v15 (id TEXT PRIMARY KEY NOT NULL, effective_at TEXT, recorded_at TEXT, ingested_at TEXT NOT NULL, payload_json TEXT NOT NULL CHECK (json_valid(payload_json)))`,
-    );
-    await transaction.execute(
-      `INSERT INTO ${table}_v15 SELECT id, effective_at, recorded_at, ingested_at, payload_json FROM ${table}`,
-    );
-    await transaction.execute(`DROP TABLE ${table}`);
-    await transaction.execute(`ALTER TABLE ${table}_v15 RENAME TO ${table}`);
-  }
-  for (const row of schema.rows) {
-    if (typeof row.sql !== 'string') throw new Error('Invalid database schema definition.');
-    await transaction.execute(row.sql);
-  }
 }

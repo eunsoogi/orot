@@ -2,7 +2,6 @@ import '../testSupport/remoteConversationKeychain';
 import { estimatedMessagesTokens } from '@orot/agent-runtime';
 import { apiKeyProviders } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import {
-  withPromptSessionConnections,
   signal,
   checkpointCount,
 } from '../../../storage/testSupport/promptCheckpointSessions';
@@ -13,6 +12,7 @@ import {
   reply,
   summaryText,
   postText,
+  withLongTurns,
 } from '../testSupport/remoteConversationHttp';
 
 describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
@@ -21,7 +21,7 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
     it.each([-1, 0, 1])(
       'sends exactly the eligible session at limit + %i estimated tokens',
       async difference => {
-        await withPromptSessionConnections(async (first, target, db) => {
+        await withLongTurns(async (first, target, db) => {
           await first.append('uncommitted', 21, { status: 'partial' });
           await first.append('wrong-session', 22, {
             sessionId: 'synthetic-other',

@@ -13,7 +13,7 @@ const view = 'prepared_visit_questions';
 
 export function withPreparedVisitView(
   base: EvidenceSearchTool,
-  input: Omit<Parameters<typeof readPreparedVisitToolSource>[0], 'signal'> & {
+  input: Parameters<typeof readPreparedVisitToolSource>[0] & {
     readonly operationRunId: string;
   },
   read = readPreparedVisitToolSource,
@@ -44,7 +44,7 @@ export function withPreparedVisitView(
     async search(request) {
       const owned = bindRequest(request);
       if (!owned) return base.search(request);
-      const { current, batch } = owned;
+      const { current, ownerCurrent, batch } = owned;
       if (
         !current() ||
         !parseInput(request.input) ||
@@ -61,8 +61,7 @@ export function withPreparedVisitView(
       // even though the model can still answer from its other evidence.
       const selected = await read({
         ...input,
-        current,
-        signal: request.signal,
+        current: ownerCurrent,
       }).catch(() => undefined);
       if (
         !selected ||
@@ -73,7 +72,6 @@ export function withPreparedVisitView(
       )
         return batch([]);
       const { prepared, detail, discovery } = selected;
-      const { metadata } = detail;
       // Content is admitted only after its stored identifiers are registered for
       // redaction; an incomplete scan withholds the card instead of failing.
       const identifiers = await input.data
@@ -87,7 +85,7 @@ export function withPreparedVisitView(
         confirm: () => prepared.revalidate(request.signal),
         batch,
         registry: () => input.registry,
-        metadata,
+        detail,
         view,
         prepared,
         discovery,

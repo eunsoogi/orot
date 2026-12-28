@@ -8,7 +8,6 @@ import {
   MealLastPhotoError,
   MealNotFoundError,
   MealPhotoAlreadyRegisteredError,
-  MealPhotoLimitError,
   moveMealPhoto,
   readMeal,
   removeMealPhoto,
@@ -81,7 +80,7 @@ describe('meal records', () => {
     }
   });
 
-  it('never creates a meal without photos and keeps at most five', async () => {
+  it('never creates a meal without photos and renumbers the rest after a removal', async () => {
     const { database, close } = await migrated();
     try {
       await expect(
@@ -89,13 +88,11 @@ describe('meal records', () => {
       ).rejects.toThrow();
       const photos = [0, 1, 2, 3, 4].map((order) => photo('full', order, hash(String(order))));
       await insertMeal(database, mealWith('full', photos), photos);
-      await expect(
-        addMealPhotos(database, 'full', [photo('full', 5, hash('9'))]),
-      ).rejects.toBeInstanceOf(MealPhotoLimitError);
+      await addMealPhotos(database, 'full', [photo('full', 0, hash('9'))]);
       const removed = await removeMealPhoto(database, 'full', photos[0]!.id);
       expect(removed.id).toBe(photos[0]!.id);
       const left = (await readMeal(database, 'full'))!.photos;
-      expect(left.map((item) => item.order)).toEqual([0, 1, 2, 3]);
+      expect(left.map((item) => item.order)).toEqual([0, 1, 2, 3, 4]);
       expect(left[0]!.contentHash).toBe(hash('1'));
       await moveMealPhoto(database, 'full', left[3]!.id, 0);
       expect((await readMeal(database, 'full'))!.photos[0]!.contentHash).toBe(hash('4'));

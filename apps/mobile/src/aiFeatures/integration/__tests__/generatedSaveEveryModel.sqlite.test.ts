@@ -1,5 +1,6 @@
 import { typedGeneratedSave as typedSave } from '../testSupport/typedGeneratedSave';
 import { AppState } from 'react-native';
+import { captureDisplayTransitions } from '../../../../test-support/displayTransitions';
 import { generatedSaveDeclarations } from '../../../conversationTools/generatedSaveDeclarations';
 import { t } from '../../../i18n';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
@@ -100,5 +101,26 @@ test.each(commands)(
     expect(result.generate).not.toHaveBeenCalled();
     expect(result.confirm).not.toHaveBeenCalled();
     expect(result.saved).toEqual([]);
+  },
+);
+
+test.each(tools)(
+  'saves once after the app was left and opened again: %s',
+  async tool => {
+    const app = captureDisplayTransitions();
+    try {
+      const result = await typedSave(tool, 'synthetic-tools', {
+        meanwhile() {
+          app.move('inactive');
+          app.move('background');
+          app.move('active');
+        },
+      });
+      expect(result.outcome).toMatchObject({ status: 'answer' });
+      expect(result.saved).toEqual([result.id]);
+      expect(result.confirm.mock.calls.length).toBeLessThan(2);
+    } finally {
+      app.restore();
+    }
   },
 );

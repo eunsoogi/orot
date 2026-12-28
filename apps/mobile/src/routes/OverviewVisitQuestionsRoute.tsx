@@ -7,6 +7,8 @@ import { defaultVisitQuestionRouteOperations as defaults } from '../aiFeatures/i
 import { useAppointmentReminderRuntime } from '../appointmentReminders/AppointmentReminderContext';
 import { nextVisitQuestionsCopy as copy } from '../nextVisitQuestions/copy';
 import { isEligibleNextVisit } from './nextAppointment';
+import { VisitAppointmentChangedError } from '../agent/visitQuestions/saveRefusal';
+import { sameVisitAppointment } from '../agent/visitQuestions/visitAppointmentRevision';
 import { samePreparedVisit } from '../aiFeatures/integration/visitRoutePreparation';
 
 /** This is only an entry eligibility check. The generator still performs its original current-query, fingerprint and consent validation. */
@@ -32,14 +34,17 @@ function OverviewVisitQuestionsRoute(props: NextVisitQuestionsRouteProps) {
   const expectedId = runtime?.overviewPreparationTargets.get(routeKey);
   const operations = useMemo(() => {
     if (!expectedId) return undefined;
-    const isCurrent = async (appointment: Appointment) => {
+    const isCurrent = async (
+      appointment: Appointment,
+      isSameVisit: typeof samePreparedVisit,
+    ) => {
       if (appointment.id !== expectedId) return false;
       const now = new Date().toISOString();
       const current = await defaults.loadAppointment(now, expectedId);
       return Boolean(
         current &&
         canGenerateOverviewVisit(current, Date.parse(now)) &&
-        samePreparedVisit(current, appointment),
+        isSameVisit(current, appointment),
       );
     };
     return {
@@ -54,7 +59,7 @@ function OverviewVisitQuestionsRoute(props: NextVisitQuestionsRouteProps) {
       },
       async generate(input: Parameters<typeof defaults.generate>[0]) {
         if (input.signal.aborted) return { status: 'cancelled' as const };
-        if (!(await isCurrent(input.appointment)))
+        if (!(await isCurrent(input.appointment, samePreparedVisit)))
           return {
             status: 'refresh_required' as const,
             message: copy.generation.refreshRequired,
@@ -62,8 +67,11 @@ function OverviewVisitQuestionsRoute(props: NextVisitQuestionsRouteProps) {
         return defaults.generate(input);
       },
       async save(input: Parameters<typeof defaults.save>[0]) {
-        if (!(await isCurrent(input.appointment)))
-          throw new Error('The Overview preparation target changed.');
+        // Calendar sync may write the same visit again before the save.
+        if (!(await isCurrent(input.appointment, sameVisitAppointment)))
+          throw new VisitAppointmentChangedError(
+            'The Overview preparation target changed.',
+          );
         return defaults.save(input);
       },
     };

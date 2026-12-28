@@ -168,36 +168,16 @@ final class AppSymbolSizingIntegrationTests: OrotFailFastTestCase {
                 XCTAssertLessThanOrEqual(bodyBounds.height, CompactSymbolAcceptance.pointSize + 0.5)
                 XCTAssertEqual(bodyBounds.width, rootBounds.width, accuracy: 0.5, "Body and root \(name) glyph widths should match")
                 XCTAssertEqual(bodyBounds.height, rootBounds.height, accuracy: 0.5, "Body and root \(name) glyph heights should match")
+                var composerMeasurements: [String: Double] = [:]
                 if name == "arrow.up" || name == "stop.fill" {
-                    let composer = ComposerGlassActionView(frame: CGRect(x: -100, y: -100, width: 120, height: 44))
-                    composer.busy = name == "stop.fill"
-                    composer.sendBackgroundColor = .systemBlue
-                    composer.sendForegroundColor = .white
-                    controller.view.addSubview(composer)
-                    composer.layoutIfNeeded()
-                    let button = try XCTUnwrap(composer.subviews.compactMap { $0 as? UIButton }.first)
-                    let icon = try XCTUnwrap(AppSymbolSizingTestAssertions.firstImageView(in: button))
-                    let composerBounds = try XCTUnwrap(AppSymbolSizingTestAssertions.visibleGlyphBounds(in: icon))
-                    XCTAssertTrue(button.isEnabled && button.bounds.size == CGSize(width: 44, height: 44), "\(name) remains enabled with its native hit target")
-                    XCTAssertLessThanOrEqual(max(abs(composerBounds.width - bodyBounds.width), abs(composerBounds.height - bodyBounds.height)), 0.5, "\(name): composer \(composerBounds) differs from body \(bodyBounds)")
-                    let backing = try XCTUnwrap(button.subviews.first { $0.layer.cornerRadius == 16 })
-                    XCTAssertFalse(backing.isUserInteractionEnabled)
-                    XCTAssertFalse(backing.isAccessibilityElement)
-                    XCTAssertEqual(backing.bounds.size, CGSize(width: 32, height: 32))
-                    XCTAssertEqual(backing.center, icon.center)
-                    XCTAssertEqual(backing.center, CGPoint(x: 22, y: 22))
-                    XCTAssertEqual(backing.isHidden, name != "arrow.up")
-                    if name == "arrow.up" {
-                        XCTAssertEqual(backing.backgroundColor, .systemBlue)
-                        XCTAssertEqual(icon.tintColor, .white)
-                        composer.disabled = true
-                        XCTAssertLessThan(backing.alpha, 1)
-                        XCTAssertTrue(!button.isEnabled && button.bounds.size == CGSize(width: 44, height: 44), "Disabled send stays unavailable without shrinking its hit target")
-                    }
+                    composerMeasurements = try AppSymbolSizingTestAssertions.assertComposerAction(
+                        name, matching: bodyBounds, in: controller.view,
+                    )
                 }
                 appearanceSizes[name] = CGSize(width: bodyBounds.width, height: bodyBounds.height)
                 measurements[name] = ["bodyWidth": Double(bodyBounds.width), "bodyHeight": Double(bodyBounds.height),
                                       "rootWidth": Double(rootBounds.width), "rootHeight": Double(rootBounds.height)]
+                    .merging(composerMeasurements) { $1 }
             }
 
             XCTAssertEqual(rootButtons[1].accessibilityValue, "진행 중")

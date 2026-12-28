@@ -52,6 +52,8 @@ export async function resolveCalendarModel(
       // Resolve the exact inspected choice once; a second Keychain read could mix destinations.
       return resolveSelectedAiProvider({
         ...options,
+        // Classification sizes nothing from the model's window.
+        allowPendingContext: true,
         selectionStore: {
           load: async () => selection,
           save: value => store.save(value),

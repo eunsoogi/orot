@@ -98,22 +98,20 @@ export function conversationVoiceDependencies(input: {
       latest.current.photoPending ||
       latest.current.store.photoDrafts.get(id).status !== 'empty',
     async authorize(identity, signal) {
-      if (
-        signal.aborted ||
-        !current(identity) ||
-        !(await requireLocalVoiceProcessing())
-      )
-        return false;
+      const stillCurrent = () => !signal.aborted && current(identity);
+      if (!stillCurrent()) throw new Error('Voice call is no longer current');
+      if (!(await requireLocalVoiceProcessing())) return false;
       const result = await latest.current.resolveSelectedAi();
       const approved = selected.current?.value;
-      return Boolean(
-        !signal.aborted &&
-        current(identity) &&
-        approved &&
-        result.status === 'ready' &&
-        result.provider.id === approved.provider.id &&
-        result.modelId === approved.modelId,
-      );
+      if (
+        !stillCurrent() ||
+        !approved ||
+        result.status !== 'ready' ||
+        result.provider.id !== approved.provider.id ||
+        result.modelId !== approved.modelId
+      )
+        throw new Error('Voice selection changed');
+      return true;
     },
     async submit(identity, text, signal) {
       const live = latest.current;

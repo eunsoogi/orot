@@ -3,68 +3,42 @@ import UIKit
 /// Native chrome only. It never receives the original, the paint callbacks or a file grant.
 @MainActor
 final class MedicalDocumentViewerActionChrome: UIView {
-    enum Action: String, CaseIterable {
-        case close, previous, next
-        var identifier: String {
-            "medical-document-original-\(rawValue)"
-        }
-
-        var label: String {
-            switch self {
-            case .close: "닫기"
-            case .previous: "이전 페이지"
-            case .next: "다음 페이지"
-            }
-        }
-
-        var symbol: String {
-            switch self {
-            case .close: "xmark"
-            case .previous: "chevron.left"
-            case .next: "chevron.right"
-            }
-        }
+    let keyboard = NavigationDockedKeyboard()
+    /// Under the buttons of a rail, and otherwise the title of the document it scrolls with.
+    let counter = UILabel()
+    enum Mode: Equatable {
+        case rail(MedicalDocumentViewerActionLayout), top([CGRect])
     }
 
-    struct PageControls: Equatable {
-        var previous: Bool
-        var next: Bool
-        var counter: String?
-        func allows(_ action: Action) -> Bool {
-            switch action {
-            case .close: true
-            case .previous: previous
-            case .next: next
-            }
-        }
-    }
-
-    private let keyboard = NavigationDockedKeyboard()
-    private let counter = UILabel()
-    private var pageControls: PageControls?
-    private var layout: MedicalDocumentViewerActionLayout?
+    var pageControls: PageControls?
+    var mode: Mode?
     private var overflow = false
+    private var pagedRail = false
+    let pager = NavigationShortRailScrollView()
+    let pagerOwner = UUID().uuidString
     private var buttons: [Action: GlassIconButton] = [:]
     private var overflowButton: GlassIconButton?
     private var menuToken = UUID()
-    private weak var ownerWindow: UIWindow?
-    private var rejectedReceipt: String?
+    weak var ownerWindow: UIWindow?
     var activate: ((Action) -> Void)?
     override init(frame: CGRect) {
         super.init(frame: frame)
         isHidden = true
         accessibilityElementsHidden = true
-        counter.textAlignment = .center
-        counter.numberOfLines = 0
-        counter.font = .preferredFont(forTextStyle: .caption2)
         counter.adjustsFontForContentSizeCategory = true
         counter.isAccessibilityElement = true
         counter.accessibilityIdentifier = "medical-document-original-page-count"
-        addSubview(counter)
+        counter.minimumScaleFactor = 0.5
         NotificationCenter.default.addObserver(
             self, selector: #selector(geometryChanged(_:)),
             name: Notification.Name("OrotNavigationSurfaceGeometryDidChange"), object: nil,
         )
+        if #available(iOS 17.0, *) {
+            // The line of the buttons and the title follow the text size without a new window size.
+            registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+                view.superview?.setNeedsLayout()
+            }
+        }
     }
 
     @available(*, unavailable)
@@ -76,7 +50,6 @@ final class MedicalDocumentViewerActionChrome: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         retirePresentation()
-        rejectedReceipt = nil
         keyboard.changed = { [weak self] in self?.superview?.setNeedsLayout() }
         keyboard.attach(to: window)
         superview?.setNeedsLayout()
@@ -89,7 +62,11 @@ final class MedicalDocumentViewerActionChrome: UIView {
 
     /// Don't make the transparent scope a hit target over the document scroll view.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        super.hitTest(point, with: event) as? UIControl
+        let hit = super.hitTest(point, with: event)
+        if let hit, !pager.isHidden, hit === pager || hit.isDescendant(of: pager) {
+            return hit
+        }
+        return hit as? UIControl
     }
 
     func setPageControls(_ value: PageControls) {
@@ -100,77 +77,127 @@ final class MedicalDocumentViewerActionChrome: UIView {
         superview?.setNeedsLayout()
     }
 
-    /// The body frame changes only for the exact measured side; never guess a compact ink-free margin.
-    func reconcile(safe: CGRect) -> CGRect {
-        guard let window, let layout = resolve(safe: safe) else {
-            retirePresentation()
-            return safe
+    /// On a proven side rail the buttons are in its lane; everywhere else they float over the
+    /// document on the shared line. Close is always one of them or in their menu.
+    func reconcile(safe: CGRect, admitsRail: Bool) -> MedicalDocumentViewerPlacement {
+        let rail = admitsRail ? resolve(safe: safe) : nil
+        // A detached or unresolved native contour is not positive evidence of
+        // a top lane. Hide its old targets until this same window proves the
+        // next owner; ordinary bottom geometry still replaces the side.
+        if rail == nil, admitsRail, let window, window === ownerWindow,
+           case let .rail(previous) = mode,
+           NavigationSurfaceGeometry.mountedFrame(in: window)?.side != "bottom"
+        {
+            isHidden = true
+            accessibilityElementsHidden = true
+            let titleHeight = captionHeight(rail: nil)
+            let retainedBody = previous.body(in: safe).intersection(safe)
+            return .init(lane: retainedBody.width > 0 ? retainedBody : safe, titleHeight: titleHeight)
         }
-        let height = captionHeight(width: layout.lane.width)
+        if rail == nil, admitsRail, let window,
+           NavigationSurfaceGeometry.attachedRailReceipt(in: window) != nil,
+           let mounted = NavigationSurfaceGeometry.mountedFrame(in: window),
+           mounted.side == "left" || mounted.side == "right"
+        {
+            // The attached axis and document cannot share a usable body.
+            // Keep the document readable without claiming a top hit target.
+            retirePresentation()
+            return .init(lane: safe, titleHeight: captionHeight(rail: nil))
+        }
+        let railHeight = captionHeight(rail: rail, attach: false)
         let actions: [Action] = pageControls == nil ? [.close] : [.close, .previous, .next]
-        let needsMenu = !layout.directFits(actions.count, captionHeight: height)
-        if self.layout != layout || window !== ownerWindow || needsMenu != overflow ||
-            (!needsMenu && buttons.count != actions.count)
+        let needsPager = rail.map { !$0.directFits(actions.count, captionHeight: railHeight) } ?? false
+        let needsMenu = rail == nil && actions.count > FloatingTopActionGeometry.capacity(width: safe.width)
+        let height = needsPager ? captionHeight(rail: nil) : captionHeight(rail: rail)
+        let count = needsMenu ? 1 : actions.count
+        let line = FloatingTopActionGeometry.line(in: self)
+        let next = rail.map(Mode.rail) ?? .top(FloatingTopActionGeometry.frames(
+            count: count, safe: safe, line: line, obstacles: FloatingTopActionGeometry.obstacles(in: self),
+        ))
+        let keepsPager = needsPager && pagedRail && window === ownerWindow
+        if !keepsPager, mode != next || window !== ownerWindow || needsMenu != overflow ||
+            needsPager != pagedRail || (!needsMenu && buttons.count != actions.count)
         {
             retirePresentation()
-            self.layout = layout
             ownerWindow = window
             overflow = needsMenu
-            if needsMenu {
-                let more = button("ellipsis", label: "추가 동작", id: "medical-document-original-more")
-                overflowButton = more
-                addSubview(more)
-            } else {
-                for action in actions {
-                    let control = button(action.symbol, label: action.label, id: action.identifier)
-                    control.onGlassIconPress = { [weak self, weak control] _ in
-                        guard let self, let control, buttons[action] === control else { return }
-                        dispatch(action, from: control)
-                    }
-                    buttons[action] = control
-                    addSubview(control)
-                }
+            pagedRail = needsPager
+            if !needsPager {
+                mount(actions)
             }
-            isHidden = false
-            accessibilityElementsHidden = false
-            refreshControls()
         }
-        if let overflowButton {
-            overflowButton.frame = layout.slot(0)
+        mode = next
+        isHidden = false
+        accessibilityElementsHidden = false
+        switch next {
+        case let .top(frames):
+            place(actions, at: frames)
+            return .init(bounds: bounds, safe: safe, line: line, buttons: frames, titleHeight: height)
+        case let .rail(rail):
+            if needsPager {
+                installPager(actions, rail: rail)
+                // The counter stays in the document when the physical lane can
+                // only hold the actionable pages, instead of dropping it.
+                return .init(lane: rail.body(in: safe), titleHeight: height)
+            }
+            place(actions, at: (0 ..< count).map { rail.slot($0) })
+            counter.isHidden = height == 0
+            if !counter.isHidden {
+                counter.frame = rail.slot(count, height: height)
+                accessibilityElements?.append(counter)
+            }
+            return .init(lane: rail.body(in: safe))
+        }
+    }
+
+    private func mount(_ actions: [Action]) {
+        if overflow {
+            let more = button("ellipsis", label: "추가 동작", id: "medical-document-original-more")
+            overflowButton = more
+            addSubview(more)
         } else {
-            for (index, action) in actions.enumerated() {
-                buttons[action]?.frame = layout.slot(index)
+            for action in actions {
+                let control = button(action.symbol, label: action.label, id: action.identifier)
+                control.onGlassIconPress = { [weak self, weak control] _ in
+                    guard let self, let control, buttons[action] === control else { return }
+                    dispatch(action, from: control)
+                }
+                buttons[action] = control
+                addSubview(control)
             }
         }
-        let visibleCount = needsMenu ? 1 : actions.count
-        counter.isHidden = height == 0 || !layout.directFits(visibleCount, captionHeight: height)
-        if !counter.isHidden {
-            counter.frame = layout.slot(visibleCount, height: height)
-        }
-        var ordered: [Any] = overflowButton.map { [$0 as Any] } ?? actions.compactMap { buttons[$0].map { $0 as Any } }
-        if !counter.isHidden {
-            ordered.append(counter)
-        }
-        accessibilityElements = ordered
-        return layout.body(in: safe)
+        isHidden = false
+        accessibilityElementsHidden = false
+        refreshControls()
     }
 
-    var receipt: String? {
-        layout?.receipt
+    private func place(_ actions: [Action], at frames: [CGRect]) {
+        let shown = overflowButton.map { [$0] } ?? actions.compactMap { buttons[$0] }
+        for (control, frame) in zip(shown, frames) {
+            control.frame = frame
+        }
+        accessibilityElements = shown
     }
 
-    func reject(_ receipt: String) {
-        rejectedReceipt = receipt
+    var isOnRail: Bool {
+        if case .rail = mode {
+            true
+        } else {
+            false
+        }
     }
 
     func retirePresentation() {
-        guard layout != nil else { return }
-        layout = nil
+        guard mode != nil else { return }
+        mode = nil
         ownerWindow = nil
         menuToken = UUID()
         overflowButton?.menu = nil
         overflowButton?.removeFromSuperview()
         overflowButton = nil
+        pager.isHidden = true
+        pager.removeFromSuperview()
+        pagedRail = false
         buttons.values.forEach { $0.removeFromSuperview() }
         buttons.removeAll()
         isHidden = true
@@ -185,33 +212,14 @@ final class MedicalDocumentViewerActionChrome: UIView {
         activate = nil
     }
 
-    private func resolve(safe: CGRect) -> MedicalDocumentViewerActionLayout? {
-        guard let window, window.isKeyWindow,
-              let receipt = NavigationSurfaceGeometry.attachedRailReceipt(in: window), receipt != rejectedReceipt,
-              let mounted = NavigationSurfaceGeometry.mountedFrame(in: window),
-              let side = MedicalDocumentViewerActionLayout.Side(rawValue: mounted.side),
-              let superview, superview.window === window, frame == superview.bounds,
-              bounds.origin == .zero, superview.bounds.origin == .zero else { return nil }
-        let local = superview.convert(mounted.frame, from: window)
-        let covered = keyboard.frame(in: window).map { superview.convert($0, from: window) }
-        let verticalSafe = superview.convert(window.safeAreaLayoutGuide.layoutFrame, from: window)
-        return MedicalDocumentViewerActionLayout(
-            receipt: receipt, side: side, mounted: local, bounds: frame, safe: safe,
-            verticalSafe: verticalSafe, keyboard: covered, target: NavigationRootGlassBar.exteriorWidth,
-        )
-    }
-
-    private func captionHeight(width: CGFloat) -> CGFloat {
-        pageControls?.counter == nil ? 0 : ceil(counter.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
-    }
-
     private func dispatch(_ action: Action, from control: GlassIconButton) {
-        guard let window, window === ownerWindow,
-              window.windowScene?.activationState == .foregroundActive,
-              let superview, let layout, resolve(safe: superview.safeAreaLayoutGuide.layoutFrame) == layout,
+        guard let window, window === ownerWindow, window.windowScene?.activationState == .foregroundActive,
               control.window === window, control.isEnabled, NavigationSurfaceGeometry.isVisible(control),
-              layout.lane.contains(control.frame),
               action == .close || pageControls?.allows(action) == true else { return }
+        if case let .rail(layout) = mode {
+            guard let superview, resolve(safe: superview.safeAreaLayoutGuide.layoutFrame) == layout,
+                  layout.lane.contains(control.frame) else { return }
+        }
         activate?(action)
     }
 
@@ -237,14 +245,5 @@ final class MedicalDocumentViewerActionChrome: UIView {
         more.menu = UIMenu(children: items)
         more.showsMenuAsPrimaryAction = true
         more.accessibilityValue = pageControls?.counter
-    }
-
-    private func button(_ symbol: String, label: String, id: String) -> GlassIconButton {
-        let control = GlassIconButton(frame: .zero)
-        control.symbolName = symbol
-        control.actionLabel = label
-        control.actionTestID = id
-        control.navigationAction = ["id": "page:\(id)", "label": label, "clearChrome": true]
-        return control
     }
 }

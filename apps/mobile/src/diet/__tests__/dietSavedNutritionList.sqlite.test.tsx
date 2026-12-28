@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { Dimensions, StyleSheet, View } from 'react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { manualMenuItem } from '../mealEdits';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
@@ -61,7 +61,7 @@ test.each([320, 920, 272])(
           session={fixture.session}
         >
           <View style={{ width }}>
-            <DietHomeRoute actions={fixture.actions} />
+            <DietHomeScreen actions={fixture.actions} />
           </View>
         </DietProviders>,
       );

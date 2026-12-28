@@ -1,0 +1,17 @@
+name: Store the compile cache of the Release test product
+description: Store what this build compiled when no equal cache exists. A failure here never changes the build result.
+runs:
+  using: composite
+  steps:
+    - name: Choose whether to store the compile cache
+      id: cache
+      continue-on-error: true
+      shell: bash
+      run: node scripts/ci/ios-test-compile-cache-cli.mjs save-key
+    - name: Store the compile cache
+      if: steps.cache.outputs.save_key != ''
+      continue-on-error: true
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ steps.cache.outputs.path }}
+        key: ${{ steps.cache.outputs.save_key }}

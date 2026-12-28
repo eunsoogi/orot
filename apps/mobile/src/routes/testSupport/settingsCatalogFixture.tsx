@@ -215,7 +215,7 @@ export function settingsCatalogFixture() {
             selectionStore,
             chatGPTServices: services,
             loadAppleOption: async () =>
-              createAppleSelectionOption('available'),
+              createAppleSelectionOption('available', 4096),
           },
         } as never
       }

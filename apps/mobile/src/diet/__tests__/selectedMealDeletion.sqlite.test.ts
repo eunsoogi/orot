@@ -62,6 +62,34 @@ it('removes exactly selected meals including unavailable export photos, only aft
   expect(await repo.readMeal('kept')).not.toBeNull();
 });
 
+it('deletes a meal of 100 photos together with more than 20 other meals', async () => {
+  const native = fakeNative();
+  const repo = createDietRepository(async () => db.database, native.native);
+  const photos = Array.from({ length: 125 }, (_, index) => ({
+    ...preparedPhoto('0', '2026-12-07T01:00:00.000Z'),
+    contentHash: `sha256:${String(index).padStart(64, '0')}`,
+  }));
+  native.store(...photos.map(photo => photo.id));
+  const groups = [
+    photos.slice(0, 100),
+    ...photos.slice(100).map(photo => [photo]),
+  ];
+  let index = 0;
+  await repo.saveDrafts(
+    groups.map(group => ({ key: group[0]!.id, photos: group })),
+    () => `meal-${index++}`,
+    now,
+  );
+  const { meals } = await repo.loadDay(date, range);
+  expect(meals).toHaveLength(26);
+  const choices = meals.map(meal => mealExportChoice(meal, null));
+  await expect(
+    repo.deleteSelectedMeals(choices, now, () => true),
+  ).resolves.toBe(true);
+  expect((await repo.loadDay(date, range)).meals).toEqual([]);
+  expect(native.files.size).toBe(0);
+});
+
 it('rolls back all selected meals when one native SQLite delete is refused', async () => {
   const native = fakeNative();
   const repo = createDietRepository(async () => db.database, native.native);

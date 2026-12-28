@@ -2,7 +2,7 @@
 set -uo pipefail
 
 if [[ $# -ne 2 ]]; then
-  printf 'Usage: %s <unit|packages|mobile-1|mobile-2|mobile-3|mobile-selected> <artifact-directory>\n' "$0" >&2
+  printf 'Usage: %s <unit|packages|mobile-1..mobile-5|mobile-selected> <artifact-directory>\n' "$0" >&2
   exit 2
 fi
 
@@ -20,10 +20,10 @@ case "$lane" in
     command=(pnpm test:unit:packages)
     expected_runs=9
     ;;
-  mobile-[1-3])
+  mobile-[1-5])
     is_mobile_shard=true
     raw_jest_json="$artifact_dir/jest-raw.json"
-    command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/3" --json "--outputFile=$PWD/$raw_jest_json")
+    command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/5" "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json")
     expected_runs=1
     ;;
   mobile-selected)
@@ -43,6 +43,10 @@ case "$lane" in
     ;;
 esac
 
+if [[ "$is_mobile_shard" == true && -n "${OROT_JEST_CACHE_DIR:-}" ]]; then
+  command+=("--cacheDirectory=$OROT_JEST_CACHE_DIR")
+fi
+
 log_path="$artifact_dir/unit-test.log"
 if [[ "$is_mobile_shard" == true && "${OROT_MOBILE_TEST_MAP_COLLECT:-0}" == "1" ]]; then
   export OROT_MOBILE_TEST_MAP_DIR="$PWD/$artifact_dir/test-map"
@@ -52,6 +56,8 @@ scripts/ci/run-command.sh unit "$log_path" -- "${command[@]}"
 command_status=$?
 
 if [[ "$is_mobile_shard" == true ]]; then
+  # Needs the times of the files, which the sanitized result leaves out.
+  node scripts/ci/warn-long-mobile-tests.mjs "$raw_jest_json" || true
   # Sanitize Jest JSON immediately and delete the raw file so no sensitive test output is uploaded.
   node scripts/ci/run-mobile-shadow-pilot.mjs sanitize "$raw_jest_json" "$artifact_dir/jest-sanitized.json" || true
   # Earlier passes are comparable only on the same Node.js and runner image.

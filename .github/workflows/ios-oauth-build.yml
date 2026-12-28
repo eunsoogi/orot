@@ -2,6 +2,8 @@ name: OAuth build
 on:
   workflow_call:
     outputs:
+      artifact_name:
+        value: ${{ jobs.build.outputs.artifact_name }}
       archive_digest:
         value: ${{ jobs.build.outputs.archive_digest }}
       manifest_digest:
@@ -18,6 +20,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 20
     outputs:
+      artifact_name: ios-oauth-products-${{ github.run_id }}-${{ github.run_attempt }}
       archive_digest: ${{ steps.products.outputs.archive_digest }}
       manifest_digest: ${{ steps.products.outputs.manifest_digest }}
     steps:

@@ -1,6 +1,7 @@
 import { createRealtimeSettingsPermission } from '../createRealtimeSettingsPermission';
 import { createRealtimeVoiceSession } from '../realtimeVoiceSession';
 import type { NativeRealtimeVoice } from '../nativeRealtimeVoice';
+import { realtimeVoiceControls } from '../testSupport/realtimeVoiceSessionFixture';
 import {
   liveModel,
   type Preferences,
@@ -38,11 +39,7 @@ function fixture() {
   };
   const credentials = jest.fn(async () => configured);
   const native: NativeRealtimeVoice = {
-    open: jest.fn(async () => {}),
-    stop: jest.fn(async () => {}),
-    pause: jest.fn(async () => {}),
-    resume: jest.fn(async () => {}),
-    interrupt: jest.fn(async () => {}),
+    ...realtimeVoiceControls(),
     onState: jest.fn(() => () => {}),
     onTranscript: jest.fn(() => () => {}),
     onInterrupted: jest.fn(() => () => {}),
@@ -135,4 +132,43 @@ it('revocation during deferred credentials or native open cannot revive the old 
   expect(
     jest.mocked(late.native.stop).mock.calls.every(args => args[0] === id),
   ).toBe(true);
+});
+
+it('refuses Live audio consent for another model before requesting consent or opening a session', async () => {
+  const run = fixture();
+  try {
+    expect(await run.permission.authorize('gpt-6-sol', jest.fn())).toBe(false);
+    expect(run.permission.current()).toBe(false);
+    expect(run.authorize).not.toHaveBeenCalled();
+    run.session.start();
+    await flush();
+    expect(run.credentials).not.toHaveBeenCalled();
+    expect(run.native.open).not.toHaveBeenCalled();
+
+    expect(await run.permission.authorize(liveModel, jest.fn())).toBe(true);
+    run.session.start();
+    await flush();
+    expect(run.authorize).toHaveBeenCalledTimes(1);
+    expect(run.authorize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        modelId: liveModel,
+        consentScope: expect.objectContaining({ purpose: 'live_audio' }),
+      }),
+    );
+    expect(run.credentials).toHaveBeenCalledTimes(1);
+    expect(run.native.open).toHaveBeenCalledTimes(1);
+    expect(run.native.open).toHaveBeenCalledWith(
+      expect.any(String),
+      liveModel,
+      'synthetic-key',
+      '',
+      false,
+      run.configured.preferences,
+      expect.any(Function),
+    );
+  } finally {
+    run.session.dispose();
+    run.permission.stop();
+    await flush();
+  }
 });

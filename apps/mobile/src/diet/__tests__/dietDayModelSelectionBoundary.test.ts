@@ -68,6 +68,7 @@ test('keeps the explicit compatible Apple model, never rewrites it to Decisions'
   expect(await loadDietClassificationSelection()).toBe(apple);
   await resolveDietClassificationPhoto();
   expect(resolveSelectedAiProvider).toHaveBeenCalledWith({
+    allowPendingContext: true,
     selectionStore: dietClassificationModelStore,
   });
   expect(resolveMealPhotoDecisions).not.toHaveBeenCalled();

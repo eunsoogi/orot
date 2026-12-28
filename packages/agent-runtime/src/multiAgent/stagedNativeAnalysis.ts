@@ -7,7 +7,11 @@ import {
   hasAuditedRepeatedRead,
   supportsAuditedLocalCompletion,
 } from './auditedLocalStagedCompletion';
-import { completedStagedSourceKinds, readStagedScoutChoice } from './stagedNativeScoutInputs';
+import {
+  completedStagedSourceKinds,
+  readStagedScoutChoice,
+  unreadableScoutChoice,
+} from './stagedNativeScoutInputs';
 import { hasSettledRepeatedLocalRead } from './stagedRepeatedLocalRead';
 import { drainStagedToolCallback, rememberStagedToolCallback } from './stagedToolCallbackDrain';
 import { closedNativeScoutFormat } from './closedNativeScout';
@@ -88,6 +92,11 @@ export async function runStagedNativeAnalysis<TResult>(
     (consulted?.researched ? consulted.input : input).evidence.items.length &&
     !missingNativeEvidenceKind(context),
   );
+  // The last producer has drained. An unchanged observation selects no other tool.
+  if (!recovery && context.finalizeAfterUnchangedRead)
+    return hasEvidence
+      ? finish(state)
+      : fail('needs_clarification', 'No current evidence can support the final result.');
   const canFinalize = closed && hasEvidence;
   // No tool is offered any more, so there is nothing left to select.
   if (!recovery && context.declaredResults?.settled()) return finish(state);
@@ -100,8 +109,7 @@ export async function runStagedNativeAnalysis<TResult>(
     !context.nativeToolMessages?.length &&
     canFinalize
   ) {
-    // This first graph slot is already reserved. There was no scout dispatch,
-    // so reuse it for the counted writer rather than charging another call.
+    // No scout used this reserved first graph slot: the counted writer takes it.
     return finish(state);
   }
   const freshOffers = withNativeTools(context, state, request).tools ?? [];
@@ -174,11 +182,9 @@ export async function runStagedNativeAnalysis<TResult>(
   const scout = await dispatch('staged_consulted_scout_wait', control);
   if (!scout) return { state: completeState() };
   if (scout.status !== 'response') return { state: finishModelFailure(context, scout) };
-  const choice = await readStagedScoutChoice(
-    scout.response,
-    state,
-    closed ? canFinalize : undefined,
-  );
+  const choice =
+    (await readStagedScoutChoice(scout.response, state, closed ? canFinalize : undefined)) ??
+    unreadableScoutChoice(!recovery && hasEvidence);
   if (!choice) return fail('invalid_output', 'The read selection was invalid.');
   if (choice.decision === 'needs_another_read')
     return fail('needs_clarification', 'More evidence is needed but no bounded read was selected.');

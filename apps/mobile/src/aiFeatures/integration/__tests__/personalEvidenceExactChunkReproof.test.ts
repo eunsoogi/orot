@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/unlockedDevice';
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createBoundToolSourceRoutes } from '../verifiedBoundToolRead';
 import { preparePersonalSourceByResolver } from '../../../ragConversation/personalToolSourceRoute';
@@ -19,6 +21,8 @@ import {
 
 test('freshness reads grouped cited identities, never uncited candidates or a prior pass', async () => {
   await withMigratedDatabase(async connection => {
+    // The app has its deletion marks before any read.
+    await connection.database.transaction(installAgentMemorySchema);
     const database = connection.database;
 
     const writer = createRecordRepository(database);

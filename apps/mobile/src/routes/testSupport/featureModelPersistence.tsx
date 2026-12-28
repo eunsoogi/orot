@@ -124,7 +124,7 @@ export async function assertFeatureModelRoundTrip(
       diet: dietClassificationModelStore,
     })[feature].load();
   const expected = {
-    providerId: createAppleSelectionOption('available').provider.id,
+    providerId: createAppleSelectionOption('available', 4096).provider.id,
     modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
   };
   let view: Awaited<ReturnType<typeof mounted>> | undefined;

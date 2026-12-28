@@ -95,7 +95,7 @@ jobs:
             --base "$PR_BASE_SHA" \
             --head "$PR_HEAD_SHA" \
             --pr "$PR_NUMBER" \
-            --expected-shards 3 \
+            --expected-shards 5 \
             --plan-output artifacts/mobile-shadow-pilot/selection-plan.json \
             --output artifacts/mobile-shadow-pilot/comparison.json \
             "${shard_args[@]}"

@@ -32,7 +32,7 @@ test.each([
     'partial_stream',
   ],
 ] as const)(
-  'Daily keeps the terminal %s outcome without a save or retry',
+  'Daily keeps the terminal %s outcome without a save, and only a cut reply is asked for once more',
   async (_, code, streaming, partial, expected) => {
     const sqlite = openSqliteTestDatabase(':memory:');
     try {
@@ -78,9 +78,10 @@ test.each([
         status: 'failure',
         kind: expected === 'partial_stream' ? 'provider_unavailable' : expected,
       });
-      expect(authorize).toHaveBeenCalledTimes(1);
-      expect(generate).toHaveBeenCalledTimes(Number(!streaming));
-      expect(stream).toHaveBeenCalledTimes(Number(streaming));
+      const requests = code === 'output_length_limit' ? 2 : 1;
+      expect(authorize).toHaveBeenCalledTimes(requests);
+      expect(generate).toHaveBeenCalledTimes(streaming ? 0 : requests);
+      expect(stream).toHaveBeenCalledTimes(streaming ? requests : 0);
       expect(
         (await database.execute('SELECT result_json FROM symptom_summary_runs'))
           .rows,

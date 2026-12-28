@@ -4,8 +4,6 @@ import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { dietUndoNavigationAction } from './useDietDuoSidebar';
-import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
@@ -16,18 +14,16 @@ import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 export { DIET_UNDO_MS } from './dietUndo';
 
 /**
- * "식사를 지웠어요." with "실행 취소" (SPEC 10.1, DESIGN_SPEC area 4.2). The undo also sits
- * in the bottom navigation actions, so it stays in view when the deleted meal was far down
- * the list. The period itself runs in the session (`dietUndo`), not in this view.
+ * "식사를 지웠어요." with "실행 취소" (SPEC 10.1, DESIGN_SPEC area 4.2). The home also
+ * registers the undo with its other actions, so it stays in view when the deleted meal was
+ * far down the list. The period itself runs in the session (`dietUndo`), not in this view.
  */
 export function DietUndoBar({
   mealId,
   onUndo,
-  registerNavigationAction = true,
 }: {
   readonly mealId: string;
   readonly onUndo: () => void;
-  readonly registerNavigationAction?: boolean;
 }) {
   // A live region is Android only. VoiceOver moves to "실행 취소" for each new deletion, so
   // one double tap undoes it; the button's name carries the result, which is heard once,
@@ -36,11 +32,6 @@ export function DietUndoBar({
   const focusReady = useDietUndoBarFocus(session, mealId);
   const undoButton = useAccessibilityFocus<ComponentRef<typeof View>>(
     focusReady ? mealId : null,
-  );
-  // On the Duo rail the home registers undo itself, ahead of "사진 추가" (#3246).
-  useNavigationRouteActions(
-    [dietUndoNavigationAction(onUndo)],
-    registerNavigationAction,
   );
   return (
     <View

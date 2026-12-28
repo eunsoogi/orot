@@ -21,6 +21,7 @@ import {
   type MedicalDocumentThumbnailScope,
 } from './medicalDocumentThumbnailOwnership';
 import { isSavedMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoUtils';
+import { isDeletionStopped } from '../storage/stoppedSourceDeletions';
 import type { MedicalDocumentSourceRecord } from './medicalDocumentImportService';
 
 const gap = StyleSheet.hairlineWidth;
@@ -133,6 +134,7 @@ export function MedicalDocumentLibraryGrid({
             const renderTile = (visible: boolean) => {
               const thumbnail =
                 visible &&
+                !isDeletionStopped(document) &&
                 document.contentHash &&
                 admitted?.scope.admits(document) ? (
                   <MedicalDocumentThumbnailHost

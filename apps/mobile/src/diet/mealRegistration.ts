@@ -1,6 +1,5 @@
 import {
   groupMealPhotosByTime,
-  MEAL_LIMITS,
   resolveMealPhotoTime,
   uniqueMealPhotosByContent,
   type MealPhoto,
@@ -20,6 +19,8 @@ export interface PhotoPreparation {
   readonly photos: readonly PreparedMealPhoto[];
   /** One reason per photo that could not be stored, in selection order. */
   readonly failures: readonly MealPhotoImportFailure[];
+  /** Place of each failure in the selection, from 1, as the picker numbers photos. */
+  readonly failedPositions: readonly number[];
   /** Stored files that repeat another photo of the same selection; their files are discarded. */
   readonly repeatedIds: readonly string[];
 }
@@ -42,10 +43,12 @@ export function prepareImportedPhotos(
   context: PreparationContext,
 ): PhotoPreparation {
   const failures: MealPhotoImportFailure[] = [];
+  const failedPositions: number[] = [];
   const stored: PreparedMealPhoto[] = [];
-  for (const result of results) {
+  for (const [index, result] of results.entries()) {
     if (result.status === 'failed') {
       failures.push(result.reason);
+      failedPositions.push(index + 1);
       continue;
     }
     const time = resolveMealPhotoTime({
@@ -75,6 +78,7 @@ export function prepareImportedPhotos(
   return {
     photos,
     failures,
+    failedPositions,
     repeatedIds: stored
       .filter(photo => !kept.has(photo.id))
       .map(photo => photo.id),
@@ -118,18 +122,12 @@ export function splitMealDraft(
   ];
 }
 
-/** Whether a meal can join the one before it without passing the five-photo limit. */
+/** Whether there is a meal before this one that it can join. */
 export function canMergeWithPrevious(
   drafts: readonly MealDraft[],
   draftIndex: number,
 ): boolean {
-  const previous = drafts[draftIndex - 1];
-  const draft = drafts[draftIndex];
-  return Boolean(
-    previous &&
-    draft &&
-    previous.photos.length + draft.photos.length <= MEAL_LIMITS.photosPerMeal,
-  );
+  return Boolean(drafts[draftIndex - 1] && drafts[draftIndex]);
 }
 
 export function mergeWithPrevious(

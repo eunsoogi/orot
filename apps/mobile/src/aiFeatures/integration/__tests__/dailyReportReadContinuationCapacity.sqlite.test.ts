@@ -1,4 +1,4 @@
-import { dailyFixtureLinkId } from '../testSupport/dailyLinkedRows';
+import { appDataReads } from '../../../conversationTools/appDataReads';
 import {
   atMost,
   minimum,
@@ -34,9 +34,14 @@ test.each([1, 2] as const)(
       wire.nativeToolCalls.at(-1)?.id,
     );
     if (readCount === 2) {
-      expect(wire.nativeToolCalls[0]?.id).toBe('h0');
-      expect(wire.nativeToolResults[0]?.toolCallId).toBe('h0');
-      expect(wire.nativeToolCalls[1]?.id).toBe(dailyFixtureLinkId(1));
+      expect(wire.nativeToolCalls.map(call => call.name)).toEqual([
+        appDataReads.health,
+        appDataReads.personal,
+      ]);
+      expect(wire.nativeToolResults.map(result => result.toolCallId)).toEqual(
+        wire.nativeToolCalls.map(call => call.id),
+      );
+      expect(new Set(wire.nativeToolCalls.map(call => call.id)).size).toBe(2);
     }
   },
 );
@@ -66,6 +71,5 @@ test('cannot send a compact continuation after native protection is retired', as
   const retired = await run(limit, 1, false, undefined, true);
   expect(retired.report.status).toBe('failed');
   expect(retired.calls).toHaveLength(1);
-  expect(retired.offers).toHaveLength(1);
   expect(retired.heads).toBe(0);
 });

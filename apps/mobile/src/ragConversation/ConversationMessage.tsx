@@ -1,3 +1,4 @@
+import { dailyReportDisplayTakeaway } from '../aiFeatures/integration/dailyReportDisplayCopy';
 import { ConversationBubbleActivity } from './ConversationBubbleActivity';
 import { useConversationMarkdownLinkError } from './useConversationMarkdownLinkError';
 import type { ConversationBubbleCopyScope } from './ConversationBubbleCopyHost';
@@ -13,6 +14,7 @@ import {
   ConversationMessageText,
   conversationAssistantTextFormat,
 } from './ConversationMessageText';
+import { ConversationAttachedFileName } from './ConversationAttachedFileName';
 import { ConversationSentPhoto } from './ConversationSentPhoto';
 import { useStoredConversationPhoto } from './useStoredConversationPhoto';
 import { sentPhotoPreview } from './conversationBubblePaint';
@@ -191,11 +193,17 @@ export function ConversationMessage({
               response={message.initialResponse}
             />
           ) : null}
+          {user && message.attachedFile ? (
+            <ConversationAttachedFileName file={message.attachedFile} />
+          ) : null}
           {message.content ? (
             <ConversationMessageText
               content={message.content}
               passageEvidence={evidence.passageEvidence}
               evidenceOf={message}
+              dailyTakeawayHeading={dailyReportDisplayTakeaway(
+                message.dailyReport?.identity,
+              )}
               verifiedA2UI={a2ui.select(suppliedMessage, verifiedA2UI)}
               savedPossibilityNarrative={message.savedPossibilityNarrative}
               user={user}

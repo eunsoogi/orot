@@ -1,9 +1,5 @@
 import { openLocalStorage } from '../storage/secureDatabase';
-import {
-  errorKindLabel,
-  sqliteFailureLabel,
-} from '../storage/storageFailureDetail';
-import { appearanceFailureCode } from '../assistantAppearance/appearanceLoadDiagnostics';
+import { setupFailureLabel } from '../assistantAppearance/setupFailureLabel';
 import {
   seedSyntheticEncounter,
   type syntheticEncounterModel,
@@ -19,18 +15,6 @@ type SetupStage =
   | 'source-readback'
   | 'title-update'
   | 'review-prepare';
-
-/** Only fixed labels leave this function. Messages can hold record text, keys or paths,
- * so the storage open reuses the closed code list and other steps keep the error kind.
- * XCTest matches the `failed` prefix and prints the whole label as its failure evidence.
- */
-function setupFailureLabel(stage: SetupStage, error: unknown) {
-  const category =
-    stage === 'storage-open'
-      ? appearanceFailureCode(error, false)
-      : [sqliteFailureLabel(error) ?? '-', errorKindLabel(error)].join('/');
-  return `failed; stage=${stage}; category=${category}`;
-}
 
 /** Prepares the owned recording for the native review probe. Resolves to `ready` or to the
  * terminal failure label; it never rejects, so the probe cannot lose the failed step.

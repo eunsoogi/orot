@@ -121,13 +121,12 @@ export function useCompactRouteChrome<Name extends string>({
           pages,
           hasBack: snapshot.canGoBack || Boolean(routeBackAction),
           width,
-          renderTop: (topPages, columns, settingsPlacement, hosted) => (
+          renderTop: (topPages, placement) => (
             <NavigationTopChrome
               actions={topPages}
               settings={settings}
-              settingsPlacement={settingsPlacement}
-              hosted={hosted}
-              columns={columns}
+              placement={placement}
+              routeKey={snapshot.currentRoute.key}
               disabled={snapshot.isTransitioning}
               isCurrent={isCurrent}
               onSettings={() => {

@@ -17,7 +17,7 @@ import type { ProviderSelection } from '../types';
 import { ProviderCatalogAccount } from '../ProviderCatalogAccount';
 import { providerSelectionText } from '../text';
 
-const apple = createAppleSelectionOption('available');
+const apple = createAppleSelectionOption('available', 4096);
 const remote = {
   ...apple,
   modelId: 'chosen-model',
@@ -84,6 +84,44 @@ test('marks a pending model immediately and keeps confirmation in the same scrol
       screen.getByTestId('provider-option-1').props.accessibilityState.selected,
     ).toBe(true),
   );
+});
+
+test('a saved local model without a window size stays saved, names the reason, and cannot be pressed', async () => {
+  const save = jest.fn(async () => {});
+  const clear = jest.fn(async () => {});
+  const store = {
+    load: async () => ({
+      providerId: apple.provider.id,
+      modelId: apple.modelId,
+    }),
+    save,
+    clear,
+  };
+  await render(
+    <ProviderSelectionScreen
+      options={[createAppleSelectionOption('available'), remote]}
+      selectionStore={store}
+      requirements={requirements}
+    />,
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByTestId('provider-option-1').props.accessibilityState.disabled,
+    ).toBe(false),
+  );
+  const local = screen.getByTestId('provider-option-0');
+  expect(local.props.accessibilityState.disabled).toBe(true);
+  expect(
+    within(local).getByText(
+      'Apple Intelligence는 iOS 26.4 이상에서 사용할 수 있어요.',
+    ),
+  ).toBeTruthy();
+  await fireEvent.press(local);
+  expect(
+    screen.getByTestId('provider-option-1').props.accessibilityState.selected,
+  ).toBe(false);
+  expect(save).not.toHaveBeenCalled();
+  expect(clear).not.toHaveBeenCalled();
 });
 
 test('late Apple availability preserves an already loaded remote catalog', async () => {
@@ -175,7 +213,7 @@ it('keeps the selected radio inside the conversation viewport without a summary 
   await render(
     <ProviderSelectionScreen
       presentation="settings-provider"
-      options={[createAppleSelectionOption('available')]}
+      options={[createAppleSelectionOption('available', 4096)]}
       requirements={{ inputTypes: ['text'] }}
       selectionStore={{
         load: async () => null,

@@ -1,3 +1,5 @@
+import type { ImageInputRequest } from '@orot/model-runtime';
+
 import { withPhotoToolTurns } from '../testSupport/mediaToolPorts';
 import { createConversationPhotoImageSend } from '../sendConversationPhotoImage';
 import {
@@ -89,4 +91,39 @@ describe('photo turn', () => {
     await expect(send()).resolves.toEqual({ status: 'cancelled' });
     expect(turn.continuations).toEqual([]);
   });
+});
+
+test('an admitted photo tool start with a typed size refusal cannot fall back or send the original again', async () => {
+  const f = mediaToolTurnFixture();
+  const photo = setupPhotoSend();
+  const turn = scriptedMediaTurn([readEarlier]);
+  const start = jest.fn(async (request: Parameters<typeof turn.start>[0]) => {
+    // The existing common tool offer loads the local source once before dispatch.
+    // No tool handler has read records or requested downstream consent yet.
+    expect(f.loadLocalData).toHaveBeenCalledTimes(1);
+    expect(f.source.data.readCandidates).not.toHaveBeenCalled();
+    expect(f.source.data.loadCurrentChunks).not.toHaveBeenCalled();
+    expect(f.authorize).not.toHaveBeenCalled();
+    (request as ImageInputRequest & typeof request).onFailure?.({
+      code: 'context_limit',
+      message: 'Synthetic private detail',
+      retryable: false,
+      answered: true,
+    });
+    return null;
+  });
+  withPhotoToolTurns({ ...turn, start });
+  const send = createConversationPhotoImageSend({
+    ...photo.input,
+    tools: toolsOf(f),
+  });
+  await expect(send()).resolves.toEqual({ status: 'context_limit' });
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(turn.continuations).toEqual([]);
+  expect(photo.startPhotoResponse).not.toHaveBeenCalled();
+  expect(photo.ordinaryStart).not.toHaveBeenCalled();
+  expect(f.loadLocalData).toHaveBeenCalledTimes(1);
+  expect(f.source.data.readCandidates).not.toHaveBeenCalled();
+  expect(f.source.data.loadCurrentChunks).not.toHaveBeenCalled();
+  expect(f.authorize).not.toHaveBeenCalled();
 });

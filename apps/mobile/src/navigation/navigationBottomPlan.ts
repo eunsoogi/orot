@@ -9,6 +9,7 @@ export function navigationBottomPlan({
   pageWidths,
   moreWidth,
   primaryPageIndices = [],
+  pinnedPageIndices = [],
   preferCenteredRoot = false,
 }: {
   width: number;
@@ -17,6 +18,9 @@ export function navigationBottomPlan({
   pageWidths: readonly number[];
   moreWidth: number;
   primaryPageIndices?: readonly number[];
+  /** Delete, after a first action that must stay with it. Whether they are direct
+   * depends on the width alone, never on how many other actions there are. */
+  pinnedPageIndices?: readonly number[];
   preferCenteredRoot?: boolean;
 }) {
   const dimensions = [width, moreWidth, ...navigationWidths, ...pageWidths];
@@ -98,33 +102,48 @@ export function navigationBottomPlan({
           : remaining >= 0,
     };
   };
+  const pinned = pinnedPageIndices.length > 0;
+  const deleteIndex = pinnedPageIndices.at(-1);
+  // Explicit primary actions stay direct ahead of Delete.
+  const kept = [...new Set([...primaryPageIndices, ...pinnedPageIndices])];
   // A collision with the page group never changes a stock-fit root capsule.
   if (preferCenteredRoot && onlyRootTabs && allPages.length > 0) {
-    const beside = geometry(allNavigation, allPages, false, 'beside');
-    const above = geometry(allNavigation, allPages, false, 'above');
-    const stockFits = geometry(allNavigation, [], false, 'above').fits;
-    if (stockFits) {
-      const direct = beside.fits ? beside : above;
-      if (direct.fits) {
+    const fitsRow = (
+      pages: readonly number[],
+      overflow: boolean,
+      row: 'beside' | 'above',
+    ) => geometry(allNavigation, pages, overflow, row).fits;
+    if (fitsRow([], false, 'above')) {
+      // Delete keeps its row too: a further action goes into More instead of
+      // raising the whole group.
+      const pinnedRow = pinned
+        ? (['beside', 'above'] as const).find(row => fitsRow(kept, true, row))
+        : undefined;
+      const row =
+        pinnedRow ??
+        (!pinned && fitsRow(allPages, false, 'beside') ? 'beside' : 'above');
+      if (pinned === Boolean(pinnedRow) && fitsRow(allPages, false, row)) {
         return {
-          ...direct,
+          ...geometry(allNavigation, allPages, false, row),
           navigationIndices: allNavigation,
           pageIndices: allPages,
           overflowNavigation: [],
           overflowPages: [],
         };
       }
-      const pages: number[] = [];
+      const pages = pinnedRow ? [...kept] : [];
       for (const index of new Set([...primaryPageIndices, ...allPages])) {
         if (
           allPages.includes(index) &&
-          geometry(allNavigation, [...pages, index], true, 'above').fits
+          !pages.includes(index) &&
+          (pinnedRow || index !== deleteIndex) &&
+          fitsRow([...pages, index], true, row)
         )
           pages.push(index);
       }
       pages.sort((left, right) => left - right);
       return {
-        ...geometry(allNavigation, pages, true, 'above'),
+        ...geometry(allNavigation, pages, true, row),
         navigationIndices: allNavigation,
         pageIndices: pages,
         overflowNavigation: [],
@@ -132,16 +151,6 @@ export function navigationBottomPlan({
       };
     }
   }
-  const full = geometry(allNavigation, allPages, false);
-  if (full.fits)
-    return {
-      ...full,
-      navigationIndices: allNavigation,
-      pageIndices: allPages,
-      overflowNavigation: [],
-      overflowPages: [],
-    };
-
   const selected = navigation.findIndex(
     action => action.rootTab && action.selected,
   );
@@ -153,10 +162,25 @@ export function navigationBottomPlan({
     : back >= 0
       ? [back]
       : [];
+  const keepsPinned = pinned && geometry(requiredNavigation, kept, true).fits;
+  const full = geometry(allNavigation, allPages, false);
+  const direct = full.fits
+    ? {
+        ...full,
+        navigationIndices: allNavigation,
+        pageIndices: allPages,
+        overflowNavigation: [],
+        overflowPages: [],
+      }
+    : null;
+  if (direct && keepsPinned === pinned) return direct;
+
   const visibleNavigation = [...requiredNavigation];
-  const visiblePages = [...new Set(primaryPageIndices)].filter(index =>
-    allPages.includes(index),
-  );
+  const visiblePages = keepsPinned
+    ? kept
+    : [...new Set(primaryPageIndices)].filter(index =>
+        allPages.includes(index),
+      );
   if (!visiblePages.length && allPages.length) visiblePages.push(0);
   // On a root row, More can retain ordinary page actions when the selected tab
   // and a direct page action cannot both fit; explicit primary actions stay direct.
@@ -166,7 +190,11 @@ export function navigationBottomPlan({
     !geometry(visibleNavigation, visiblePages, true).fits
   )
     visiblePages.length = 0;
-  if (!geometry(visibleNavigation, visiblePages, true).fits) return null;
+  if (!geometry(visibleNavigation, visiblePages, true).fits) return direct;
+  // Without room beside More, Delete stays in More in every state.
+  const pageOrder = keepsPinned
+    ? allPages
+    : allPages.filter(index => index !== deleteIndex);
   const candidates = [
     ...allNavigation
       .filter(
@@ -175,7 +203,7 @@ export function navigationBottomPlan({
           navigation[index]?.id === 'home',
       )
       .map(index => ({ kind: 'navigation' as const, index })),
-    ...allPages
+    ...pageOrder
       .filter(index => !visiblePages.includes(index))
       .map(index => ({ kind: 'page' as const, index })),
     ...allNavigation

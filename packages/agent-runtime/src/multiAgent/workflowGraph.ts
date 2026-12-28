@@ -16,7 +16,14 @@ export function makeGraph<TResult>(
   const nodes = createNodes(context);
   const actions = createActionNodes(context);
   const wrap = pauseBoundaryWrapper(context);
-  const route = (state: WorkflowState) => routeForPhase(state.phase);
+  // A finished run always ends, whatever phase or wait is still recorded. Interactive runs have
+  // no step limit, so a finished state that repeated a step would never stop writing checkpoints.
+  const route = (state: WorkflowState) => (state.terminal ? 'stop' : routeForPhase(state.phase));
+  /** An undispatched operation that waits for a decision re-enters its own node. */
+  const waitAt =
+    <Node extends string>(node: Node) =>
+    (state: WorkflowState) =>
+      state.awaitingAuthorization && !state.terminal ? node : route(state);
   // Persist initial channels before a requested drain; no provider/tool runs in this node.
   return (
     new StateGraph(MultiAgentState)
@@ -53,39 +60,34 @@ export function makeGraph<TResult>(
       .addEdge(START, 'checkpointStart')
       .addConditionalEdges('checkpointStart', route, workflowNodeRoutes)
       .addConditionalEdges('prepareAction', (state) => (state.terminal ? END : 'executeAction'))
-      .addConditionalEdges(
-        'executeAction',
-        (s) => (s.awaitingAuthorization ? 'executeAction' : route(s)),
-        { ...workflowNodeRoutes, executeAction: 'executeAction' },
-      )
+      .addConditionalEdges('executeAction', waitAt('executeAction'), {
+        ...workflowNodeRoutes,
+        executeAction: 'executeAction',
+      })
       .addConditionalEdges('prepareResponder', (state) =>
         state.terminal ? END : 'invokeResponder',
       )
-      .addConditionalEdges(
-        'invokeResponder',
-        (s) => (s.awaitingAuthorization ? 'invokeResponder' : route(s)),
-        { ...workflowNodeRoutes, invokeResponder: 'invokeResponder' },
-      )
+      .addConditionalEdges('invokeResponder', waitAt('invokeResponder'), {
+        ...workflowNodeRoutes,
+        invokeResponder: 'invokeResponder',
+      })
       .addConditionalEdges('prepareResearcher', (state) =>
         state.terminal ? END : 'invokeResearcher',
       )
-      .addConditionalEdges(
-        'invokeResearcher',
-        (s) => (s.awaitingAuthorization ? 'invokeResearcher' : route(s)),
-        { ...workflowNodeRoutes, invokeResearcher: 'invokeResearcher' },
-      )
+      .addConditionalEdges('invokeResearcher', waitAt('invokeResearcher'), {
+        ...workflowNodeRoutes,
+        invokeResearcher: 'invokeResearcher',
+      })
       .addConditionalEdges('prepareSearch', (state) => (state.terminal ? END : 'executeSearch'))
-      .addConditionalEdges(
-        'executeSearch',
-        (s) => (s.awaitingAuthorization ? 'executeSearch' : route(s)),
-        { ...workflowNodeRoutes, executeSearch: 'executeSearch' },
-      )
+      .addConditionalEdges('executeSearch', waitAt('executeSearch'), {
+        ...workflowNodeRoutes,
+        executeSearch: 'executeSearch',
+      })
       .addConditionalEdges('prepareRevision', (state) => (state.terminal ? END : 'invokeRevision'))
-      .addConditionalEdges(
-        'invokeRevision',
-        (s) => (s.awaitingAuthorization ? 'invokeRevision' : route(s)),
-        { ...workflowNodeRoutes, invokeRevision: 'invokeRevision' },
-      )
+      .addConditionalEdges('invokeRevision', waitAt('invokeRevision'), {
+        ...workflowNodeRoutes,
+        invokeRevision: 'invokeRevision',
+      })
       .compile({ store: graphOptions.store, checkpointer: graphOptions.checkpointer })
   );
 }

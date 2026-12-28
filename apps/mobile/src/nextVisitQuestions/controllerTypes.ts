@@ -25,6 +25,10 @@ export interface NextVisitQuestionsController<
   readonly saveMessage: string | null;
   readonly sourceReference: TReference | null;
   readonly isReviewValid: boolean;
+  /** Lines under each draft question, in the order of the draft. */
+  readonly questionProblems: readonly (readonly string[])[];
+  /** Saving waits until the person fixes a marked question. */
+  readonly fixBeforeSave: boolean;
   readonly hasUnsavedChanges: NextVisitQuestionsRouteState['hasUnsavedChanges'];
   generate(): Promise<void>;
   cancelGeneration(): void;
@@ -40,6 +44,7 @@ export interface NextVisitQuestionsController<
   ): void;
   moveQuestion(index: number, offset: -1 | 1): void;
   removeQuestion(index: number): void;
+  readonly sheet?: import('react').ReactNode;
   save(): Promise<void>;
   openSource(reference: TReference): void;
   closeSource(): void;

@@ -187,8 +187,11 @@ test.each([
       if (mode !== 'ready') {
         await reached('settled', settle);
         expect(listModels).not.toHaveBeenCalled();
+        // A changed conversation is looked up at once, for the next Send.
         expect(listAccounts).toHaveBeenCalledTimes(
-          (mode === 'owner-deleted' ? 2 : 3) - Number(warm),
+          (mode === 'owner-deleted' ? 2 : 3) -
+            Number(warm) +
+            Number(mode === 'pointer-changed'),
         );
         expect(authorize).not.toHaveBeenCalled();
         expect(generate).not.toHaveBeenCalled();

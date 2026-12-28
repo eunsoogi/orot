@@ -19,6 +19,7 @@ import type { NavigationReservedRegion } from '../../navigation/navigationGeomet
 import { createNavigationRootTabs } from '../../navigation/rootTabs';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { MealDetailRoute } from '../MealDetailRoute';
+import { startMealUndo } from '../dietUndo';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { saveExportMeal } from './dietExportSupport';
 import { DietProviders, dietScreenFixture } from './dietScreenSupport';
@@ -160,10 +161,7 @@ export async function mountRegisteredDietRail(
   const capture = () => {
     const nav = screen.queryByTestId('navigation-right-rail');
     const dock = screen.queryByTestId('navigation-page-action-surface');
-    const headers = [
-      ...screen.queryAllByTestId('navigation-route-floating-header'),
-      ...screen.queryAllByTestId('navigation-top-chrome'),
-    ];
+    const headers = screen.queryAllByTestId('navigation-top-chrome');
     return {
       side: nav?.props.layoutMode ?? null,
       backOnRail: Boolean(nav && within(nav).queryByTestId('navigation-back')),
@@ -189,6 +187,20 @@ export async function mountRegisteredDietRail(
     enqueueNativeExport,
     settle,
     capture,
+    offerUndo: async () => {
+      const other = await saveExportMeal(
+        fixture,
+        '2026-12-07T05:00:00.000Z',
+        1,
+      );
+      await act(async () => {
+        await fixture.repository.deleteMeal(
+          other.mealId,
+          '2026-12-07T06:00:00.000Z',
+        );
+        startMealUndo(fixture.session, fixture.repository, other.mealId);
+      });
+    },
     changeRoot: () => view.rerender(scene('overview')),
     verifyPreserved: async () =>
       expect(await fixture.repository.readMeal(mealId)).toEqual(stored),

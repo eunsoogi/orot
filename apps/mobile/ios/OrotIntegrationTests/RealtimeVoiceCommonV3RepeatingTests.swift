@@ -29,11 +29,17 @@ import XCTest
                 let oldContinuation = f.task.completions.removeFirst()
 
                 if mode == "replacement-before-receipt" {
-                    f.onRequest = { XCTFail("Ambiguous successor cannot execute.") }
+                    var requests = 0
+                    let waiting = expectation(description: "the next question runs after the exact receipt")
+                    f.onRequest = { requests += 1; waiting.fulfill() }
                     f.delegate("second", offset: 10)
+                    await f.task.drainMain()
+                    XCTAssertEqual(requests, 0, "The next question waits for the open continuation.")
+                    XCTAssertTrue(outcomes.isEmpty)
                     oldContinuation(nil)
-                    await fulfillment(of: [settled], timeout: 1)
-                    XCTAssertEqual(outcomes, [false])
+                    await fulfillment(of: [settled, waiting], timeout: 1)
+                    XCTAssertEqual(outcomes, [true])
+                    XCTAssertNotEqual(f.challenge, first)
                     XCTAssertEqual(f.task.frames, ["function-first", "response.create"])
                     continue
                 }
@@ -147,7 +153,7 @@ import XCTest
         let owner = LiveResponsesAdmission.Owner(callID: "fixture-call", sessionID: "fixture-session", epoch: UUID())
         let pins = LiveCommonV3SourcePins()
         let task = CommonV3HeldSocketTask()
-        let output = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}]}"#
+        let output = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}],"complete":true,"gaps":[]}"#
         private(set) var socket: RealtimeVoiceSocket!
         private var bridge: LiveResponsesToolBridge?
         private var transport: LiveCanonicalContextV3Transport!
@@ -177,7 +183,7 @@ import XCTest
             socket.open(model: "gpt-live-1.1", key: "synthetic")
             XCTAssertNotNil(transport.acknowledge(owner))
             socket.received = { [weak self] in self?.submit($0) }
-            bridge = LiveResponsesToolBridge(admission: admission, registry: registry) { [weak socket] in
+            bridge = LiveResponsesToolBridge(admission: admission, registry: registry, sendBatch: { [weak socket] in socket?.sendTicketedToolBatch($0) == true }) { [weak socket] in
                 if socket?.discardManagedToolFrames() == true {
                     socket?.close()
                 }

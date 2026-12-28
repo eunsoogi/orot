@@ -23,6 +23,7 @@ import {
 } from '../readers';
 import { holdMockHealthSummaryProtection } from '../testSupport/standaloneHealthSummaryFixture';
 import type { GeneratedReportRow } from '../types';
+import { dailyTestConsent } from '../../aiFeatures/integration/testSupport/dailyTestConsent';
 
 test('the owned full Records route cold-opens the exact committed Daily predecessor, not the current head', () =>
   withReopenableDatabase(async connection => {
@@ -40,7 +41,7 @@ test('the owned full Records route cold-opens the exact committed Daily predeces
         createRunId: () => runId,
         now: () => now,
         resolveSelected: async () => selectedReportProvider(provider, true),
-        consent: { authorize },
+        consent: dailyTestConsent(authorize),
       });
     const first = await service(
       priorId,

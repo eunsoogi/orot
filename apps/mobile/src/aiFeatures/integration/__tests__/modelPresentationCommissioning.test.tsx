@@ -14,7 +14,7 @@ import {
   type ResolveConversationModelDisplay,
 } from '../provider';
 
-const option = createAppleSelectionOption('available');
+const option = createAppleSelectionOption('available', 4096);
 const shownName = () => screen.queryByText(option.displayName);
 const isBusy = () =>
   screen.getByTestId('ai-feature-select-provider').props.accessibilityState

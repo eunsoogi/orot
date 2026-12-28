@@ -5,10 +5,18 @@ import {
   useState,
   type ComponentRef,
 } from 'react';
-import { I18nManager, type LayoutChangeEvent, type View } from 'react-native';
+import {
+  useWindowDimensions,
+  type LayoutChangeEvent,
+  type View,
+} from 'react-native';
 import { appSpacing } from '../layout/appSpacing';
-import { floatingModalActionTarget } from '../layout/FloatingModalActionHeader';
-import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
+import {
+  topActionClearance,
+  topActionGutter,
+  topActionLine,
+  topActionTarget as target,
+} from '../layout/floatingTopActionGeometry';
 import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
 import { NavigationWindowActionAttachment } from '../navigation/NavigationWindowActionAttachment';
 import type {
@@ -24,7 +32,6 @@ export type ClassificationReaderCloseBand = Readonly<{
 }>;
 
 type Host = ComponentRef<typeof View>;
-const target = floatingModalActionTarget;
 
 function contains(
   outer: NavigationGeometryRect,
@@ -51,7 +58,9 @@ function clearBandFits(
   geometry: NavigationGeometrySnapshot,
   owner: NavigationGeometryRect,
   stage: ClassificationReaderCloseBand,
+  fontScale: number,
 ) {
+  const clearance = topActionClearance(fontScale);
   const frame = geometry.viewportBounds ?? geometry.windowBounds;
   const safe = geometry.safeAreaFrame;
   const safeLeft = Math.max(frame.x, safe.x);
@@ -68,28 +77,23 @@ function clearBandFits(
       stage.height,
       stage.emptyTop,
     ].every(Number.isFinite) ||
-    owner.width < target + 2 * pageHeadingHorizontalInset ||
+    owner.width < target + 2 * topActionGutter ||
     owner.height < target ||
     Math.abs(owner.x - (safeLeft - frame.x + appSpacing.lg)) > 1 ||
     Math.abs(owner.y - (safeTop - frame.y)) > 1 ||
     Math.abs(owner.width - (safeRight - safeLeft - 2 * appSpacing.lg)) > 1 ||
     Math.abs(owner.height - (safeBottom - safeTop)) > 1 ||
     stage.height > owner.height + 1 ||
-    // The measured stage may include the old header guard or may have already
-    // reclaimed those 44 points. Either way it must belong to this body.
-    stage.height < owner.height - target - 1 ||
+    // The stage may start at the top of this body or below the buttons.
+    // Either way it must belong to this body.
+    stage.height < owner.height - clearance - 1 ||
     Math.abs(stage.width - owner.width) > 1 ||
-    stage.emptyTop < target + appSpacing.xs
+    stage.emptyTop < clearance
   )
     return false;
   const safeTarget = {
-    x:
-      frame.x +
-      owner.x +
-      (I18nManager.isRTL
-        ? pageHeadingHorizontalInset
-        : owner.width - pageHeadingHorizontalInset - target),
-    y: frame.y + owner.y,
+    x: safeRight - topActionGutter - target,
+    y: safeTop + topActionLine(fontScale) - target / 2,
     width: target,
     height: target,
   };
@@ -106,6 +110,7 @@ export function useClassificationReaderCloseBand(
 ) {
   const { geometry, attachedWindowID, readingWindowID, presentationDetached } =
     useNavigationWindowObservation();
+  const { fontScale } = useWindowDimensions();
   const { epoch, isCurrent } = useContext(NavigationWindowActionAttachment);
   const root = useRef<Host>(null);
   const host = useRef<Host>(null);
@@ -162,7 +167,7 @@ export function useClassificationReaderCloseBand(
       measured &&
       measured.key === key &&
       isCurrent(epoch) &&
-      clearBandFits(geometry, measured.rect, stage),
+      clearBandFits(geometry, measured.rect, stage, fontScale),
     ),
   };
 }

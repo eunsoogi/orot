@@ -18,7 +18,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { HealthPatternToolSource } from '../healthPatternSharedTools';
 import { createSelectedHealthPatternService } from '../selectedHealthPatternService';
 
-const window = {
+const januaryWindow = {
   fromInclusive: '2035-01-01T00:00:00Z',
   toExclusive: '2035-01-29T00:00:00Z',
   timeZone: 'UTC',
@@ -38,8 +38,14 @@ const reporter = (value: unknown) =>
 
 export function selectedPatternServiceFixture(
   remoteProcessing = false,
-  options: { toolCalling?: boolean; tools?: HealthPatternToolSource } = {},
+  options: {
+    toolCalling?: boolean;
+    tools?: HealthPatternToolSource;
+    window?: typeof januaryWindow;
+    contextWindowTokens?: number;
+  } = {},
 ) {
+  const window = options.window ?? januaryWindow;
   const question = { plan, question: 'Synthetic pattern question' };
   const untouched = { plan, question: 'Synthetic pattern question' };
   const provider = new InMemoryFakeLanguageModelProvider({
@@ -52,7 +58,6 @@ export function selectedPatternServiceFixture(
     reporter({
       type: 'result',
       value: { presentation: 'difference-first' },
-      citations: ['e1'],
     }),
   );
   let revision = 0;
@@ -88,7 +93,14 @@ export function selectedPatternServiceFixture(
           : ('on-device' as const),
         availability: { status: 'available' as const },
         // The on-device SDK counts its own requests, as in the app.
-        ...(remoteProcessing ? {} : onDeviceContextWindow),
+        ...(remoteProcessing
+          ? {}
+          : {
+              ...onDeviceContextWindow,
+              ...(options.contextWindowTokens !== undefined
+                ? { contextWindowTokens: options.contextWindowTokens }
+                : {}),
+            }),
       },
     };
   });
@@ -115,7 +127,9 @@ export function selectedPatternServiceFixture(
         sourceKey: 'synthetic:' + metric,
         observations: values.map((value, i) => {
           const id = 'private-synthetic-id-' + metric + i;
-          const at = '2035-01-0' + (i + 1) + 'T12:00:00Z';
+          const at = new Date(
+            Date.parse(window.fromInclusive) + (i * 24 + 12) * 60 * 60 * 1000,
+          ).toISOString();
           records.set(id, 's0');
           const reference: EvidenceReference = {
             sourceKind: 'personal_record',

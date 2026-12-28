@@ -4,8 +4,11 @@ import { expectSelectedMaterial } from '../../ragConversation/testSupport/expect
 import { dailyReportDeviceAuthorityFixture } from '../testSupport/dailyReportDeviceAuthorityFixture';
 import { expectAutomaticReportReference } from '../testSupport/dailyReportAutomaticMemoryAcceptance';
 import { expectBookmarkSynchronousCommit } from '../testSupport/savedGeneratedReportCommitAcceptance';
-import { expectReportBookmarkMounted } from '../testSupport/savedGeneratedReportBookmarkAcceptance';
-import { prepareOwnedDailyBookmarkFixtureSession } from '../testSupport/dailyBookmarkDeviceSelectionFixture';
+import {
+  expectReportBookmarkMounted,
+  explicitDailySaveModels,
+} from '../testSupport/savedGeneratedReportBookmarkAcceptance';
+import { prepareOwnedDailyBookmarkFixtureSession } from '../testSupport/dailyBookmarkSelectionFixture';
 import { HealthObservationSchema } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
 import {
@@ -21,6 +24,7 @@ import { readHealthContextGeneration } from '../../healthEvidence/healthContext/
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createDailyReportStorage } from '../dailyReportStorage';
+import { expectOlderDailyBookmarkDisplay } from '../testSupport/expectOlderDailyBookmarkDisplay';
 jest.mock('../../agent/execution/consentGeneration', () => {
   let sequence = 0;
   return {
@@ -30,12 +34,7 @@ jest.mock('../../agent/execution/consentGeneration', () => {
 jest.mock('../../memory/openSavedGeneratedReportReferences', () => ({
   openSavedGeneratedReportReferences: jest.fn(),
 }));
-test.each([
-  'tap',
-  'explicit-local',
-  'semantic',
-  'semantic-exact-device',
-] as const)(
+test.each(['explicit-on-device', 'explicit-cloud', 'semantic'] as const)(
   'bookmarks the original daily report and sweeps deleted roots: %s',
   async mode => {
     const device = dailyReportDeviceAuthorityFixture();
@@ -126,7 +125,7 @@ test.each([
       );
       await prepareOwnedDailyBookmarkFixtureSession(
         conversations,
-        mode === 'semantic-exact-device',
+        explicitDailySaveModels[mode],
       );
       const historical = {
         id: 'already-committed',
@@ -204,12 +203,11 @@ test.each([
         runId: 'daily-report-two',
         revision: 2,
       });
-      expect(
-        await conversations.readSavedGeneratedReportReference(
-          historical.id,
-          () => true,
-        ),
-      ).toBeNull();
+      await expectOlderDailyBookmarkDisplay(
+        connection.database,
+        conversations,
+        historical,
+      );
       expect(await save()).toBe(false);
       connection.close();
       connection = openSqliteTestDatabase(path);

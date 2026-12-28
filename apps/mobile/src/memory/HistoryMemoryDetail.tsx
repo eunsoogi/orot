@@ -27,12 +27,14 @@ import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 export function HistoryMemoryDetail({
   record,
+  notReused,
   onChanged,
   captureCorrection,
   proveSelected,
   admitCorrection,
   onDeleted,
   isReadCurrent,
+  readOwnership,
   blocked = false,
   openRepository = openHistoryRepository,
 }: HistoryMemoryDetailProps) {
@@ -46,7 +48,12 @@ export function HistoryMemoryDetail({
   const alive = useRef(true);
   const busy = useRef(false);
   const settled = useRef(false);
-  const attempt = useRetryUnsettledMemoryRead(blocked, settled);
+  const { attempt, read } = useRetryUnsettledMemoryRead(
+    blocked,
+    settled,
+    isReadCurrent,
+    readOwnership,
+  );
   const committedCorrection = useRef<
     { id: string; receipt?: object } | undefined
   >(undefined);
@@ -66,50 +73,31 @@ export function HistoryMemoryDetail({
     [key, record, recordDraft],
   );
   useLayoutEffect(() => {
-    settled.current = false;
     setError('');
-    if (proveSelected) {
-      setRepository(null);
-      setHistory([]);
-    }
-    let mounted = true;
-    const current = () => mounted && (isReadCurrent?.() ?? true);
-    async function load() {
-      if (!current()) return;
-      try {
+    return read(
+      async current => {
         const repo = await openRepository();
-        if (!current()) return;
         const versions = await readExactSelectedHistory(
           repo,
           record.id,
           current,
           proveSelected,
         );
-        if (!current()) return;
         if (!versions || versions.at(-1)?.id !== record.id)
           throw new Error('Selected history is no longer current.');
-        settled.current = true;
+        return { repo, versions };
+      },
+      ({ repo, versions }) => {
         setRepository(repo);
         setHistory(versions);
-      } catch {
-        if (current()) {
-          settled.current = true;
-          setError(t('manualHistory.error.history'));
-        }
-      }
-    }
-    load();
-    return () => {
-      mounted = false;
-    };
-  }, [
-    attempt,
-    record.id,
-    openRepository,
-    revision,
-    isReadCurrent,
-    proveSelected,
-  ]);
+      },
+      () => {
+        setRepository(null);
+        setHistory([]);
+        setError(t('manualHistory.error.history'));
+      },
+    );
+  }, [attempt, record.id, openRepository, revision, proveSelected, read]);
   const publishCorrection = useCallback(() => {
     const committed = committedCorrection.current;
     if (!committed || !alive.current || isReadCurrent?.() === false) return;
@@ -126,6 +114,7 @@ export function HistoryMemoryDetail({
     const current = () => alive.current && (isReadCurrent?.() ?? true);
     if (
       !repository ||
+      !settled.current ||
       busy.current ||
       committedCorrection.current ||
       !current()
@@ -206,6 +195,7 @@ export function HistoryMemoryDetail({
             <ManualHistoryEntryDetails
               readingLayout
               provenanceNote={t('manualHistory.provenance')}
+              notReused={notReused}
               entry={record}
               history={history}
               deleting={saving}

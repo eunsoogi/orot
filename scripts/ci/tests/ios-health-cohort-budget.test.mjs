@@ -209,6 +209,11 @@ for (const failure of [undefined, 'missing', 'swapped', 'cancelled', 'failed', '
           GITHUB_SHA: context.sourceSha,
           GITHUB_RUN_ID: context.runId,
           GITHUB_RUN_ATTEMPT: context.attempt,
+          OROT_IOS_EXECUTION_RESULTS: JSON.stringify({
+            debug_products: {
+              outputs: { artifact_name: `ios-products-${context.runId}-${context.attempt}` },
+            },
+          }),
           OROT_IOS_TEST_COHORTS: JSON.stringify(cohorts),
           OROT_IOS_VALIDATION_TIER: 'pr',
           OROT_IOS_OAUTH_TESTS: 'false',

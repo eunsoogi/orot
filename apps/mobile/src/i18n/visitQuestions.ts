@@ -69,7 +69,6 @@ export const visitQuestionsKo = {
   'visitQuestions.inline.actions.save': '선택한 질문 저장',
   'visitQuestions.inline.actions.saveCount': '선택한 질문 저장 ({count})',
   'visitQuestions.saved.count': '{count}개',
-  'visitQuestions.saved.emptyForVisit': '이 진료에 저장된 질문이 없어요.',
   'visitQuestions.conversation.restorationNotice':
     '저장된 질문과 처음 생성된 후보를 불러왔어요. 저장하지 않은 편집은 반영되지 않았을 수 있어요.',
   'visitQuestions.conversation.save.conflict':
@@ -78,10 +77,41 @@ export const visitQuestionsKo = {
     '질문은 저장됐지만 검색 반영은 다시 시도해야 해요.',
   'visitQuestions.conversation.save.failed':
     '질문을 저장하지 못했어요. 예약과 근거를 확인하고 다시 시도해 주세요.',
+  'visitQuestions.save.refusedCount':
+    '질문 {count}개를 저장하지 못했어요. 각 질문의 안내를 확인해 주세요.',
+  'visitQuestions.save.appointmentChanged':
+    '진료 일정이 바뀌었어요. 일정을 확인하고 질문을 다시 준비해 주세요.',
+  'visitQuestions.save.storageFailed':
+    '질문을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  'visitQuestions.save.fixFirst': '표시된 질문을 고치면 저장할 수 있어요.',
+  'visitQuestions.refused.sourceDeleted':
+    '근거로 쓴 기록이 삭제됐어요. 질문을 다시 준비해 주세요.',
+  'visitQuestions.refused.evidenceChanged':
+    '근거로 쓴 기록이 바뀌었어요. 질문을 다시 준비해 주세요.',
+  'visitQuestions.refused.unsupportedValue':
+    '근거 기록에 없는 날짜나 수치가 들어 있어요. 기록에 있는 값으로 고쳐 주세요.',
+  'visitQuestions.rule.questionTooLong':
+    '질문이 300자를 넘었어요. 줄여 주세요.',
+  'visitQuestions.rule.questionTooShort':
+    '질문이 비어 있거나 너무 짧아요. 내용을 써 주세요.',
+  'visitQuestions.rule.questionWithoutMark':
+    '질문 끝에 물음표(?)를 넣어 주세요.',
+  'visitQuestions.rule.questionNotKorean': '질문은 한국어로 써 주세요.',
+  'visitQuestions.rule.questionRepeated':
+    '다른 질문과 내용이 같아요. 한쪽을 고쳐 주세요.',
+  'visitQuestions.rule.rationaleTooLong':
+    '이유가 400자를 넘었어요. 줄여 주세요.',
+  'visitQuestions.rule.rationaleTooShort':
+    '이유가 비어 있거나 너무 짧아요. 내용을 써 주세요.',
+  'visitQuestions.rule.rationaleNotKorean': '이유는 한국어로 써 주세요.',
   'visitQuestions.conversation.actions.regenerate': '질문 다시 만들기',
   'visitQuestions.conversation.actions.prepare': '진료 질문 준비하기',
   'visitQuestions.conversation.regenerate.pendingMessage':
     '작성 중인 메시지를 보내거나 지운 뒤 질문을 다시 만들어 주세요.',
+  'visitQuestions.conversation.readOnly.regenerate':
+    '이 질문은 지금 저장할 수 없어요. 질문을 다시 만들면 선택해서 저장할 수 있어요.',
+  'visitQuestions.conversation.readOnly.closed':
+    '이 질문은 지금 저장할 수 없어요.',
   'visitQuestions.conversation.answer.ready':
     '진료에서 물어볼 질문을 준비했어요. 선택하고 수정한 뒤 저장할 수 있어요.',
   'visitQuestions.retained.loadError': '진료 기록을 다시 불러오지 못했어요.',
@@ -116,7 +146,25 @@ export const visitQuestionsKo = {
   'visitQuestions.manual.questionAtConfirmation': '확인 당시 질문: {question}',
   'visitQuestions.removeSaved.title': '제외한 질문을 영구 삭제할까요?',
   'visitQuestions.removeSaved.body':
-    '제외한 질문과 대화에 저장된 해당 질문 사본을 삭제해요. 직접 작성하거나 수정한 공식 답변과 이력은 남아요.',
+    '제외한 질문과 이 질문을 만든 답변에 저장된 사본, 녹음에서 찾은 이 질문의 답변을 삭제해요. 답변에 다른 질문이 없으면 답변 전체를 삭제해요. 직접 작성하거나 수정한 공식 답변과 이력은 남아요.',
+  'visitQuestions.removeSaved.records':
+    '이 자료와 이 자료를 만든 답변, 녹음에서 찾은 질문의 답변을 영구 삭제해요. 만든 답변에 저장하지 않은 질문이 있으면 그 질문은 남아요. 직접 작성하거나 수정한 공식 답변과 이력은 남아요.',
+  'visitQuestions.removeSaved.reworded':
+    '질문을 바꿔 쓴 문장은 다른 답변에 남을 수 있어요.',
+  'visitQuestions.removeSaved.answers':
+    '이 질문의 문장이 그대로 들어 있는 답변이 {count}개 있어요. 함께 삭제할 답변을 선택할 수 있어요.',
+  'visitQuestions.removeSaved.mine': '내가 보낸 메시지는 삭제되지 않아요.',
+  'visitQuestions.removeSaved.both':
+    '보고서 {reportCount}개와 기억 {memoryCount}개에도 같은 문장이 있어요. 기록과 기억에서 삭제할 수 있어요.',
+  'visitQuestions.removeSaved.reports':
+    '보고서 {count}개에도 같은 문장이 있어요. 기록에서 삭제할 수 있어요.',
+  'visitQuestions.removeSaved.memories':
+    '기억 {count}개에도 같은 문장이 있어요. 기억에서 삭제할 수 있어요.',
+  'visitQuestions.removeSaved.calls':
+    '음성 통화 자막 {count}개에도 같은 문장이 있어요. 통화 자막은 아직 따로 삭제할 수 없어요.',
+  'visitQuestions.removeSaved.together': '질문과 답변 {count}개 삭제',
+  'visitQuestions.removeSaved.skipped':
+    '질문은 삭제했어요. 안내한 뒤 바뀌거나 새로 생긴 답변 {count}개는 삭제하지 않았어요.',
   'visitQuestions.removeSaved.confirm': '삭제하고 저장',
   'visitQuestions.manual.source.deleted': '출처 삭제됨',
   'visitQuestions.manual.source.deletedLoadError':

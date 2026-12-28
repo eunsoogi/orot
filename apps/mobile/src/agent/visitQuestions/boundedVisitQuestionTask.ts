@@ -1,3 +1,4 @@
+import { visitPromptLines } from './visitPromptRow';
 import type { LanguageModelMessage } from '@orot/model-runtime';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
@@ -8,7 +9,7 @@ import type {
 } from './taskContract';
 import {
   createVisitSelectionResultSchema,
-  validateVisitClarificationResult,
+  expandVisitClarificationSelection,
   visitClarificationIds as clarificationIds,
 } from './clarificationSelection';
 import {
@@ -45,23 +46,11 @@ export function boundedVisitQuestionTask(
     createMessages(
       input: VisitQuestionResponderInput,
     ): readonly LanguageModelMessage[] {
-      // Ephemeral aliases preserve exact citation matching without exposing local record IDs.
-      const evidence = input.evidence.items.map(item => ({
-        evidenceId: item.evidenceId,
-        sourceKind: item.sourceKind,
-        effectiveTime: item.effectiveTime,
-        reviewState: item.reviewState,
-        content: item.content,
-      }));
       return [
         {
           role: 'user',
           content: [
-            `Request: ${input.request}`,
-            `Appointment and user context: ${JSON.stringify(input.context ?? null)}`,
-            `Available evidence: ${JSON.stringify(evidence)}`,
-            `Record conflicts: ${JSON.stringify(input.evidence.conflicts)}`,
-            `Search coverage and limits: ${JSON.stringify(input.evidence.coverage)}`,
+            ...visitPromptLines(input),
             `Offered app clarification IDs: ${JSON.stringify(clarificationIds(input))}`,
           ].join('\n'),
         },
@@ -88,6 +77,14 @@ export function boundedVisitQuestionTask(
         return undefined;
       return 'Rewrite each questionText as one concise Korean question ending with exactly one question mark. Preserve exact evidenceIds, uncertainty and clinical safety. Return only the requested JSON.';
     },
-    validateResult: validateVisitClarificationResult,
+    validateResult(value, input, citations) {
+      // Expand only a currently offered app-owned choice; keep the original
+      // validator and its exact alias owner for all dated clinical evidence.
+      return task.validateResult(
+        expandVisitClarificationSelection(value, input),
+        input,
+        citations,
+      );
+    },
   };
 }

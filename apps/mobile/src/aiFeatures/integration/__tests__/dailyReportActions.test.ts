@@ -179,30 +179,9 @@ test('a taken dose stays in retained detail with distinct attribution, never in 
   const values = [dose('taken')];
   const sources = sourcesFor(values);
   const action = summarize(values)[0]!;
-  const sameAction = { ...action, kind: 'action' as const };
-  const extraRef = {
-    source: 'dose_event',
-    recordId: 'another-admitted-record',
-  };
-  const modelDuplicate = {
-    ...sameAction,
-    sourceReferences: [...action.sourceReferences, extraRef],
-  };
-  const result = dailyReportAnalysis(
-    values,
-    sources,
-    [0],
-    [],
-    [],
-    [sameAction, modelDuplicate],
-  );
+  const result = dailyReportAnalysis(values, sources, [0], [], []);
   expect(result.filter(item => !item.focus)).toEqual([
     { ...action, section: 'actions' },
-    {
-      section: 'model',
-      text: 'AI가 바로 앞의 안내를 선택할 때 함께 참고한 기록이에요.',
-      sourceReferences: [extraRef],
-    },
   ]);
   expect(result.filter(item => item.focus)).toEqual([]);
   const observed = { ...action, text: '원본 복용 기록' };

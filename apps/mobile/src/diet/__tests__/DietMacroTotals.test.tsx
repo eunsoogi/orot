@@ -5,8 +5,11 @@ import {
 } from '@orot/domain';
 import { render, screen, within } from '@testing-library/react-native';
 import { StyleSheet, View } from 'react-native';
+import { OverviewMetricCard } from '../../routes/overview/OverviewMetricCard';
+import { metricCardProjection } from '../../routes/overview/testSupport/overviewMetricCardFixture';
 import { DietMacroTotals } from '../DietMacroTotals';
 import { DietNutritionSummary } from '../DietNutritionSummary';
+import { expectNutritionRows } from '../testSupport/nutritionRows';
 
 const item: MealMenuItem = {
   name: '합성 메뉴',
@@ -34,6 +37,8 @@ const summaryValues = {
   proteinG: '0 g',
   fatG: '- g',
   sugarsG: '3 g',
+  energyKcal: '0 kcal',
+  sodiumMg: '188 mg',
 } as const;
 
 test.each([320, 820])(
@@ -45,12 +50,7 @@ test.each([320, 820])(
         <DietMacroTotals totals={totals} testIDPrefix="overview-meal" />
         <DietNutritionSummary scope="meal" totals={totals} />
         <DietNutritionSummary scope="day" totals={totals} />
-        <DietMacroTotals
-          totals={totals}
-          testIDPrefix="menu"
-          showEnergy
-          showSodium
-        />
+        <DietMacroTotals totals={totals} testIDPrefix="menu" />
       </View>,
     );
     for (const [key, amount] of Object.entries(summaryValues)) {
@@ -64,29 +64,13 @@ test.each([320, 820])(
     }
     const meal = within(screen.getByTestId('diet-nutrition-meal'));
     expect(meal.getByLabelText('영양 정보 없음')).toHaveTextContent('- g');
-    const energy = meal.getByTestId('diet-meal-total-macro-energyKcal');
-    const sodium = meal.getByTestId('diet-meal-total-macro-sodiumMg');
-    expect(energy.parent).toBe(sodium.parent);
-    expect(energy.parent).toBe(
-      meal.getByTestId('diet-meal-total-macro-sugarsG').parent,
-    );
-    expect(within(energy).getByText('0 kcal')).toBeVisible();
-    expect(within(sodium).getByText('188 mg')).toBeVisible();
     for (const prefix of [
+      'overview-meal',
       'diet-meal-total-macro',
       'diet-day-total-macro',
       'menu',
-    ]) {
-      const strip = screen.getByTestId(`${prefix}-strip`);
-      expect(strip).toHaveProp('horizontal', true);
-      expect(
-        StyleSheet.flatten(strip.props.contentContainerStyle),
-      ).toMatchObject({ flexWrap: 'nowrap' });
-      expect(within(strip).getByText('0 kcal')).toBeVisible();
-      expect(within(strip).getByText('188 mg')).toBeVisible();
-    }
-    expect(screen.queryByTestId('overview-meal-energyKcal')).toBeNull();
-    expect(screen.queryByTestId('overview-meal-sodiumMg')).toBeNull();
+    ])
+      expectNutritionRows(prefix);
     expect(
       within(screen.getByTestId('overview-meal-carbohydrateG')).getByText(
         '추정 포함',
@@ -106,18 +90,29 @@ test('an empty saved meal has no false total; the widget keeps its empty metric 
   expect(screen.getAllByText('- g')).toHaveLength(4);
 });
 
-test.each([
-  ['energyKcal', 'sodiumMg'],
-  ['sodiumMg', 'energyKcal'],
-] as const)('adds %s without implicitly exposing %s', async (shown, hidden) => {
+test('calories use the number and unit styles of an Overview widget value', async () => {
   await render(
-    <DietMacroTotals
-      totals={null}
-      testIDPrefix="optional"
-      showEnergy={shown === 'energyKcal'}
-      showSodium={shown === 'sodiumMg'}
-    />,
+    <>
+      <OverviewMetricCard
+        metric={metricCardProjection('bodyMass', 70.4)}
+        width={320}
+      />
+      <DietMacroTotals
+        totals={mealNutritionTotals([item])}
+        testIDPrefix="menu"
+      />
+    </>,
   );
-  expect(screen.getByTestId(`optional-${shown}`)).toBeVisible();
-  expect(screen.queryByTestId(`optional-${hidden}`)).toBeNull();
+  const styles = (value: string, unit: string) => {
+    const number = screen.getByText(value);
+    return [number, within(number).getByText(unit)].map(node =>
+      StyleSheet.flatten(node.props.style),
+    );
+  };
+  const calories = styles('0 kcal', 'kcal');
+  expect(calories).toEqual(styles('70.4 kg', 'kg'));
+  expect(calories).toMatchObject([
+    { fontSize: 38, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    { fontSize: 22, fontWeight: '400' },
+  ]);
 });

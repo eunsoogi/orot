@@ -1,3 +1,5 @@
+import type { MultiAgentExecutionIdentity } from '@orot/agent-runtime';
+
 /** Build the exact categories disclosed for the selected workflow and its enabled tools. */
 export function evidenceConsentScope(input: {
   readonly purpose:
@@ -23,3 +25,19 @@ export function evidenceConsentScope(input: {
       : 'local-records-v1',
   };
 }
+
+/** The one scope of the requests that open an ordinary Conversation turn: the
+ * combined template choice, the opening and its review. They send only the
+ * authored text. A saved permission names source kinds, so a request that names
+ * none is covered by no permission and never reaches a remote model. */
+export const conversationEntryScope = (): Required<
+  Pick<MultiAgentExecutionIdentity, 'consentScope' | 'allowedScope'>
+> => ({
+  consentScope: evidenceConsentScope({
+    purpose: 'record_conversation',
+    generatedArtifacts: false,
+    external: false,
+    publicWeb: false,
+  }),
+  allowedScope: { sourceKinds: ['personal_record', 'reviewed_memory'] },
+});

@@ -23,12 +23,17 @@ struct NavigationDisabledActionHostRegression {
         Tone(name: "sheet destructive", primary: false, destructive: true, clearChrome: false),
     ]
 
-    static func action(_ tone: Tone, disabled: Bool, paused: Bool = false) -> NavigationActionDescriptor {
-        guard let descriptor = NavigationActionDescriptor([
+    static func payload(_ tone: Tone, disabled: Bool, paused: Bool = false) -> [String: Any] {
+        [
             "id": "page:diet-meal", "label": "Meal", "accessibilityLabel": "Meal", "testID": "meal",
             "systemImageName": "trash", "showsTitleWithSystemImage": true, "primary": tone.primary,
             "destructive": tone.destructive, "clearChrome": tone.clearChrome, "disabled": disabled, "paused": paused,
-        ] as [String: Any]) else { preconditionFailure("\(tone.name): payload must decode") }
+        ]
+    }
+
+    static func action(_ tone: Tone, disabled: Bool, paused: Bool = false) -> NavigationActionDescriptor {
+        guard let descriptor = NavigationActionDescriptor(payload(tone, disabled: disabled, paused: paused))
+        else { preconditionFailure("\(tone.name): payload must decode") }
         return descriptor
     }
 
@@ -121,13 +126,105 @@ struct NavigationDisabledActionHostRegression {
         }
     }
 
+    /// The production header uses UIKit's configuration image; prove its drawn pixels
+    /// against the actual mounted rail glyph, including disabled and restored same-button states.
+    static func verifyHeader(_ appearance: Host.Appearance) -> Int {
+        guard #available(iOS 17.0, *) else { preconditionFailure("UIKit trait overrides required") }
+        let parent = UIViewController(), child = UIViewController()
+        parent.loadViewIfNeeded()
+        parent.addChild(child)
+        parent.setOverrideTraitCollection(appearance.traits, forChild: child)
+        child.loadViewIfNeeded()
+        let root = child.view!
+        root.frame = CGRect(x: 0, y: 0, width: 320, height: 200)
+        parent.view.addSubview(root)
+        child.didMove(toParent: parent)
+        root.overrideUserInterfaceStyle = appearance.traits.userInterfaceStyle
+        Host.applyAppearance(appearance, to: root)
+        var differences = 0
+        func matches(_ left: [Double], _ right: [Double]) -> Bool {
+            zip(left, right).allSatisfy { abs($0 - $1) < 0.02 }
+        }
+        for tone in tones where tone.clearChrome {
+            let header = GlassIconButton(frame: CGRect(x: 0, y: 0, width: 48, height: 48))
+            let rail = UIButton(type: .system)
+            rail.frame = CGRect(x: 64, y: 0, width: 48, height: 48)
+            root.addSubview(header)
+            root.addSubview(rail)
+            Host.applyAppearance(appearance, to: header)
+            Host.applyAppearance(appearance, to: rail)
+            header.symbolName = "trash"
+            header.actionLabel = "Meal"
+            header.actionTestID = "meal"
+            var presses = 0
+            header.onGlassIconPress = { _ in presses += 1 }
+            var original: (pixel: [Double], button: CGRect, glyph: CGRect)?
+            for (disabled, paused) in [(false, false), (true, false), (true, true), (false, false)] {
+                header.navigationAction = payload(tone, disabled: disabled, paused: paused) as NSDictionary
+                header.disabled = disabled
+                Host.applyAppearance(appearance, to: header)
+                rail.isEnabled = !disabled
+                NavigationContextualActionContent.update(rail, for: action(tone, disabled: disabled, paused: paused))
+                header.setNeedsLayout()
+                header.layoutIfNeeded()
+                rail.setNeedsLayout()
+                rail.layoutIfNeeded()
+                guard let glyph = header.imageView,
+                      let content = rail.subviews.compactMap({ $0 as? UIStackView }).first
+                else { preconditionFailure("the native action glyph must be mounted") }
+                content.layoutIfNeeded()
+                content.updateTraitsIfNeeded()
+                let railGlyph = Host.content(of: rail).icon
+                Host.applyAppearance(appearance, to: railGlyph)
+                Host.applyAppearance(appearance, to: glyph)
+                let pixel = Host.glyphPixel(glyph), railPixel = Host.glyphPixel(railGlyph)
+                let stage = "\(appearance.name), \(tone.name), disabled=\(disabled), paused=\(paused)"
+                print("header raster \(stage): header=\(pixel) rail=\(railPixel)")
+                precondition(header.isEnabled == !disabled && header.isAccessibilityElement)
+                precondition(header.accessibilityLabel == "Meal" && header.accessibilityIdentifier == "meal")
+                let before = presses
+                header.sendActions(for: .touchUpInside)
+                precondition(presses - before == (disabled ? 0 : 1), "native activation must respect the disabled state")
+                if let original {
+                    precondition(header.frame == original.button && glyph.frame == original.glyph, "the header action moved")
+                    if !disabled {
+                        precondition(matches(pixel, original.pixel), "the same action did not recover")
+                    }
+                    if disabled, !paused {
+                        precondition(!matches(pixel, original.pixel), "a disabled action still looks enabled")
+                    }
+                } else {
+                    original = (pixel, header.frame, glyph.frame)
+                }
+                if tone.destructive {
+                    if !matches(pixel, railPixel) {
+                        differences += 1
+                        print("destructive header raster differs from shared content: \(stage)")
+                    }
+                } else if disabled {
+                    precondition(pixel[0 ... 2].allSatisfy { abs($0 - pixel[0]) < 0.02 },
+                                 "disabled neutral or prominent header gained a tint")
+                }
+            }
+            header.removeFromSuperview()
+            rail.removeFromSuperview()
+        }
+        return differences
+    }
+
     static func main() {
         setvbuf(stdout, nil, _IOLBF, 0)
         for tone in tones {
             verify(tone)
         }
+        var headerDifferences = 0
         for appearance in Host.appearances {
             verifyDisabledFill(appearance)
+            headerDifferences += verifyHeader(appearance)
+        }
+        if headerDifferences != 0 {
+            print("destructive header raster mismatches: \(headerDifferences)")
+            exit(1)
         }
         print("navigation disabled action: passed")
     }

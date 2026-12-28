@@ -109,6 +109,9 @@ export function ConversationSessionsProvider({
     </RootVisibilityContext.Provider>
   );
 }
+/** For a drawing that only reads: no store of its own when none is provided. */
+export const useOptionalConversationSessions = () => useContext(Context);
+
 export function useConversationSessions() {
   const retained = useContext(Context);
   const [local] = useState(createConversationSessions);

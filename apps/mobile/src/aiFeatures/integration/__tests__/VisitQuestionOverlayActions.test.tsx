@@ -1,6 +1,11 @@
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
 import '../../../../test-support/mocks/availableAppleOption';
 import '../../../../test-support/mocks/safeArea';
+jest.mock('../AiFeatureFlowScreen', () => ({
+  AiFeatureFlowScreen: jest.requireActual<
+    typeof import('../testSupport/RetainedVisitFlowScreen')
+  >('../testSupport/RetainedVisitFlowScreen').RetainedVisitFlowScreen,
+}));
 jest.mock('../../../storage/settingsConsentAuthority', () =>
   jest.requireActual(
     '../../../agent/execution/testSupport/syntheticConsentAuthority',

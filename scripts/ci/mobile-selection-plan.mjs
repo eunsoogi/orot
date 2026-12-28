@@ -2,8 +2,10 @@ import { fullChecksForced } from './check-scope.mjs';
 import { computeShadowSelection } from './mobile-shadow-selector.mjs';
 
 export const PLAN_SCHEMA_VERSION = 1;
-// A selected run replaces three shards with one job, so it may hold one shard's share of the suite.
-const MAX_SELECTED_FRACTION = 1 / 3;
+/** Every complete run splits the suite into this many jobs; fewer results are never complete. */
+export const MOBILE_SHARD_COUNT = 5;
+// A selected run replaces all shards with one job, so it may hold one shard's share of the suite.
+const MAX_SELECTED_FRACTION = 1 / MOBILE_SHARD_COUNT;
 
 /** Explain why this event must run every mobile test before any evidence is considered. */
 export function completeRunReason({ eventName, payload, runAttempt, force }) {

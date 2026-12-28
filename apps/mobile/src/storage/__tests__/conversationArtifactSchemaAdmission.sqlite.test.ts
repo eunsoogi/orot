@@ -52,7 +52,12 @@ test('shares one successful schema transaction only for the exact owner', async 
     expect(first.transaction.mock.calls.length - beforeReuse).toBe(1);
 
     current = false;
-    await expect(wrap().currentGeneration()).rejects.toThrow('owner retired');
+    const retired = wrap().currentGeneration();
+    await expect(retired).rejects.toThrow('owner retired');
+    await expect(retired).rejects.toMatchObject({
+      name: 'RetainedSourceInvalidError',
+      reason: 'stale',
+    });
     await expect(
       createConversationArtifactStorage(second).currentGeneration(),
     ).resolves.toBe(values[0]);

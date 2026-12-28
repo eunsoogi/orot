@@ -43,6 +43,7 @@ export const liveSaveInterruptions: LiveSaveInterruptions<
     },
     ['not_saved'],
   ],
+  muted: [() => press('voice-call-mute'), []],
   'call ended': [() => press('voice-call-end'), []],
   superseded: [
     call =>

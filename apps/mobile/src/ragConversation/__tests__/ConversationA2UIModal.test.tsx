@@ -6,6 +6,8 @@ import '../../../test-support/mocks/conversationExecution';
 import { a2uiAnswerContract } from '../testSupport/a2uiAnswerContract';
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { PixelRatio } from 'react-native';
+import { topActionLine } from '../../layout/floatingTopActionGeometry';
 import { ConversationA2UISurface } from '../ConversationA2UISurface';
 import { conversationA2UICatalog } from '../conversationA2UI';
 import { ConversationA2UILocalDraftOwner } from '../conversationA2UILocalDraftOwner';
@@ -105,6 +107,12 @@ it('opens only from an exact live tap, closes on retirement, and restores inline
   expect(screen.queryByText('검증된 내용')).toBeNull();
   await fireEvent.press(screen.getByTestId('conversation-a2ui-open-modal'));
   expect(await screen.findByText('검증된 내용')).toBeTruthy();
+  // The shared line of the top buttons, over the scrolled panel.
+  expect(screen.getByTestId('floating-modal-action-overlay')).toHaveStyle({
+    position: 'absolute',
+    right: 20,
+    top: topActionLine(PixelRatio.getFontScale()) - 22,
+  });
   await fireEvent.press(screen.getByTestId('conversation-a2ui-close-modal'));
   expect(screen.queryByText('검증된 내용')).toBeNull();
 

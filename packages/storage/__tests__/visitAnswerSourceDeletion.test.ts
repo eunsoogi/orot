@@ -91,7 +91,7 @@ test('a kept answer can be changed and cleared, but accepts nothing else', async
         ]),
       ).rejects.toThrow(refused);
       await expect(
-        x.records.put('visit_question', { ...x.question, questionText: 'Rewritten' }),
+        x.records.put('visit_question', { ...x.question, evidenceSpanIds: [spanId, 'x'] }),
       ).rejects.toThrow(refused);
       // Nor does the row come back once it is gone.
       const { rows } = await x.database.execute('SELECT * FROM visit_question_records');

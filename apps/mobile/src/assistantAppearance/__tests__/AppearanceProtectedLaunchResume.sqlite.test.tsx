@@ -6,9 +6,8 @@ import {
   NativeModules,
   type AppStateStatus,
 } from 'react-native';
-import type { DB } from '@op-engineering/op-sqlite';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import type { NativeSettledTransaction } from '../../storage/nativeTransactionSettlement';
+import { settledTestConnection } from '../testSupport/settledTestConnection';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
 import {
@@ -75,31 +74,7 @@ function Content() {
 
 /** The native factory offer over the one persistent synthetic database. */
 function offer() {
-  const connection = {
-    ...sql.database,
-    closeOwnedPhysical: jest.fn(async () => {}),
-    selectOwnedTransactions() {},
-    async transactionWithSettlement(
-      operation: Parameters<NativeSettledTransaction>[0],
-      observe: Parameters<NativeSettledTransaction>[1],
-    ) {
-      await sql.database.transaction(tx =>
-        operation({
-          ...tx,
-          async execute(query, params) {
-            const result = await tx.execute(query, params);
-            if (
-              query.includes('RETURNING 1 AS advanced') &&
-              result.rowsAffected === 1
-            )
-              return { ...result, rows: [{ advanced: 1 }] };
-            return result;
-          },
-        }),
-      );
-      observe('committed');
-    },
-  } as unknown as DB;
+  const connection = settledTestConnection(sql.database);
   return {
     connection,
     isCurrent: () => true,

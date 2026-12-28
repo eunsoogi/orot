@@ -103,32 +103,29 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         // leaves the calendar horizontally scrollable inside its own lane.
         let fitContent = content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
         fitContent.priority = .defaultHigh
-        let sidePadding: CGFloat = 6
+        let sidePadding = DateSelectionCalendarView.sidePadding
         let notice = UILabel()
         notice.text = copy.preserveOriginal
         notice.numberOfLines = 0
         notice.font = .preferredFont(forTextStyle: .footnote)
         notice.adjustsFontForContentSizeCategory = true
-        notice.isHidden = !showsOriginalNotice
         let host = DateSelectionSheetActionHost(
-            copy: copy, body: [notice, scroll], calendar: calendar,
+            copy: copy, scroll: scroll, notice: showsOriginalNotice ? notice : nil, calendar: calendar,
             rail: rail, ownsFullWindow: modalPresentationStyle == .overFullScreen,
             cancel: { [weak self] in self?.cancelled() }, done: { [weak self] in self?.done() },
         )
         actionHost = host
         view.addSubview(host)
-        scroll.addSubview(calendar)
         NSLayoutConstraint.activate([
             host.leftAnchor.constraint(equalTo: view.leftAnchor),
             host.rightAnchor.constraint(equalTo: view.rightAnchor),
             host.topAnchor.constraint(equalTo: view.topAnchor),
             host.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            calendar.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 12),
             calendar.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -12),
             calendar.centerXAnchor.constraint(equalTo: content.centerXAnchor),
             calendar.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: sidePadding),
             calendar.widthAnchor.constraint(greaterThanOrEqualToConstant: 7 * 44),
-            calendar.widthAnchor.constraint(lessThanOrEqualToConstant: 440),
+            calendar.widthAnchor.constraint(lessThanOrEqualToConstant: DateSelectionCalendarView.maximumWidth),
             {
                 let fill = calendar.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -2 * sidePadding)
                 fill.priority = .defaultHigh

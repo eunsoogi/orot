@@ -11,6 +11,7 @@ import { ApiConnectionError } from '../apiKey/apiKeyHttp';
 import { nativeApiHttpStreamTransport } from '../apiKey/nativeApiHttpStream';
 import { classifyHttpStatus } from '../apiKey/wireJson';
 import { OPENAI_RESPONSES_PROVIDER_ID } from './openAiResponsesIdentity';
+import { isOpenAiResponsesHttpContextRefusal } from './openAiResponsesFailure';
 import { openAiResponsesTextWire } from './openAiResponsesTextWire';
 
 /** A separate provider instance from the menu image adapter. The standard
@@ -49,7 +50,11 @@ export function createOpenAiResponsesConversationProvider(
     const stop = () => abort.abort();
     const unsubscribe = apiCredentialMutation.subscribe(stop);
     outer?.addEventListener('abort', stop, { once: true });
-    const guarded: ApiHttpStreamTransport = async function* (outbound, signal) {
+    const guarded: ApiHttpStreamTransport = async function* (
+      outbound,
+      signal,
+      options,
+    ) {
       // Optional higher-level authorization is rechecked immediately before
       // native start. Keep the fence until the transport acknowledges launch.
       const acquire = execution?.nativeHandoffFence;
@@ -57,7 +62,9 @@ export function createOpenAiResponsesConversationProvider(
       try {
         if (signal?.aborted || !isCurrent() || (acquire && !fence?.current()))
           throw new ApiConnectionError('cancelled');
-        for await (const packet of streamTransport(outbound, signal)) {
+        // Forward observation to native start, not to fence acquisition or
+        // the first packet. The inner adapter owns that dispatch boundary.
+        for await (const packet of streamTransport(outbound, signal, options)) {
           fence?.dispose();
           fence = undefined;
           if (!isCurrent()) throw new ApiConnectionError('cancelled');
@@ -73,7 +80,10 @@ export function createOpenAiResponsesConversationProvider(
         {
           descriptor: {
             displayName,
-            wire: { classifyFailure: classifyHttpStatus },
+            wire: {
+              classifyFailure: classifyHttpStatus,
+              isContextRefusal: isOpenAiResponsesHttpContextRefusal,
+            },
           },
           modelId,
           requestKey: async () => {

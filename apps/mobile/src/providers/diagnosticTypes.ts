@@ -2,7 +2,13 @@ import type { ConversationHistoryStage } from './conversationHistoryDiagnostic';
 export type { Outcome } from './diagnosticOutcomes';
 /** Closed diagnostic tokens only; native code independently enforces this boundary. */
 export type Feature =
-  'rag' | 'disease' | 'visit' | 'daily_report' | 'health_summary' | 'storage';
+  | 'rag'
+  | 'disease'
+  | 'visit'
+  | 'daily_report'
+  | 'health_summary'
+  | 'health_pattern'
+  | 'storage';
 export type Stage =
   | 'summary_result'
   | 'report_sql_first'

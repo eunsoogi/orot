@@ -1,11 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { TitleScrollView } from '../layout/TitleScrollView';
 import { useNavigationEdgeVerticalScroll } from './navigationEdgeScroll';
 import { useNavigationContentInset } from './useNavigationContentInset';
 
@@ -35,14 +30,14 @@ export function MeasuredRouteScrollView({
       style={styles.fill}
       testID={testID + '-host'}
     >
-      <ScrollView
+      <TitleScrollView
         {...edge.indicatorProps}
         contentContainerStyle={[contentStyle, inset, edge.contentStyle]}
         style={[style, edge.scrollViewStyle]}
         testID={testID}
       >
         {children}
-      </ScrollView>
+      </TitleScrollView>
     </View>
   );
 }

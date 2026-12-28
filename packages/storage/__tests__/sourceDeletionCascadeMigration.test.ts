@@ -82,10 +82,10 @@ test('version 20 refreshes physical source cascades without changing retained ev
       };
     };
     const before = await state(database);
-    expect(CURRENT_SCHEMA_VERSION).toBe(22);
+    expect(CURRENT_SCHEMA_VERSION).toBe(23);
     await runMigrations(database);
     expect(await state(database)).toEqual(before);
-    expect((await database.execute('PRAGMA user_version')).rows).toEqual([{ user_version: 22 }]);
+    expect((await database.execute('PRAGMA user_version')).rows).toEqual([{ user_version: 23 }]);
     const noWrite = {
       ...database,
       transaction: async () => {

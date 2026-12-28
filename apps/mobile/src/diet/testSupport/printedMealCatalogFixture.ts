@@ -1,12 +1,9 @@
 import { localPackagedFoodReference } from './localPackagedFoodReference';
 import { readMeal } from '@orot/storage';
-import { resolveFeaturePhotoInput } from '../../aiFeatures/integration/featurePhotoInput';
 import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { manualMenuItem } from '../mealEdits';
-import { recognitionTarget } from '../mealMenuRecognitionGate';
-import { agreeToMealMenuAutoAnalysis } from '../mealMenuAutoAnalysisSetting';
 import { lookupFixture } from './mealMenuRecognitionTestSupport';
 
 export async function printedMeal(
@@ -66,15 +63,6 @@ export async function printedMeal(
       fence: () => () => current,
       subscribeModel: () => () => undefined,
     });
-    const input = await resolveFeaturePhotoInput(photo.onDevice);
-    if (input.status !== 'supported') throw new Error(input.status);
-    if (trigger === 'registration')
-      await agreeToMealMenuAutoAnalysis({
-        store: meals.setting,
-        consent: meals.consent,
-        target: recognitionTarget(input),
-      });
-    else await meals.consent.grant(recognitionTarget(input));
     const gate = await ports.check(trigger);
     if (gate.status !== 'ready') throw new Error(gate.status);
     return {

@@ -62,7 +62,6 @@ export function resolveChartTooltipViewport(
       frame.side,
       frame.systemIndicatorAtTop,
       rectKey(frame.navigationFrame),
-      frame.preChromeContentTop,
     ],
     geometry && [
       rectKey(geometry.windowBounds),

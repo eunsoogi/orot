@@ -28,6 +28,35 @@ test('default signing inputs carry no iCloud entitlement', () => {
   assert.equal(project.includes('OrotMobile.iCloudBackup.entitlements'), false);
 });
 
+// iOS refuses a background task whose identifier Info.plist does not permit.
+test('Info.plist permits both background tasks under the bundle identifier of the build', () => {
+  const project = readFileSync('apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj', 'utf8');
+  // Both Debug and Release app configurations must use the same permitted-task prefix.
+  assert.deepEqual(
+    [...project.matchAll(/^\s*OROT_APP_BUNDLE_IDENTIFIER = ([^;]+);$/gm)].map((match) => match[1]),
+    ['com.orot.mobile', 'com.orot.mobile'],
+  );
+  assert.equal(
+    [...project.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = "\$\(OROT_APP_BUNDLE_IDENTIFIER\)";/g)]
+      .length,
+    2,
+  );
+  const permitted =
+    /<key>BGTaskSchedulerPermittedIdentifiers<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(
+      read('Info.plist'),
+    )?.[1];
+  assert.deepEqual(
+    [...(permitted ?? '').matchAll(/<string>([^<]+)<\/string>/g)].map((match) => match[1]),
+    ['$(PRODUCT_BUNDLE_IDENTIFIER).conversation.*', '$(PRODUCT_BUNDLE_IDENTIFIER).icloud-backup'],
+  );
+});
+
+test('the default device build asks only for HealthKit', () => {
+  const plist = read('OrotMobile.entitlements');
+  assert.deepEqual(keys(plist), ['com.apple.developer.healthkit']);
+  assert.match(plist, /<key>com\.apple\.developer\.healthkit<\/key>\s*<true\s*\/>/);
+});
+
 test('the opt-in entitlements add only CloudKit for the Orot container', () => {
   const plist = read('OrotMobile.iCloudBackup.entitlements');
   assert.deepEqual(keys(plist), [

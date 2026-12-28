@@ -3,12 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { t } from '../i18n';
 import { announceDietExportSelectionEnd } from './dietExportAnnouncement';
-import type { DietNoticeContent } from './DietNotice';
-import {
-  MEAL_EXPORT_PHOTO_LIMIT,
-  mealExportChoice,
-  type MealExportChoice,
-} from './mealPhotoExport';
+import { mealExportChoice, type MealExportChoice } from './mealPhotoExport';
 import type { MealPhotoFiles } from './mealPhotoNative';
 
 /** Spoken counts wait for the last of quick changes (DESIGN_SPEC 8.2). */
@@ -17,29 +12,24 @@ export const SELECTION_ANNOUNCE_DELAY_MS = 400;
 export interface MealCardSelection {
   readonly selected: boolean;
   readonly selectable: boolean;
-  /** Not selected, and its photos would pass the 20-photo limit. */
-  readonly limited: boolean;
   readonly reason?: string;
 }
 
 /**
  * 식단 목록 selection mode (SPEC 4.2, DESIGN_SPEC 5.1). Chosen meals keep their photos as they
  * were when chosen, so the selection survives date changes. Meals without usable photos and a
- * meal waiting for undo cannot be chosen; a meal that would pass 20 photos stays unchosen and
- * explains the limit. The mode lives in this screen's state, so leaving the tab ends it.
+ * meal waiting for undo cannot be chosen. Any number of meals and photos can be chosen. The
+ * mode lives in this screen's state, so leaving the tab ends it.
  */
 export function useDietExportSelection({
   owner,
   files,
   pendingUndoMealId,
-  onNotice,
 }: {
   owner: object;
   files: Record<string, MealPhotoFiles> | null;
   pendingUndoMealId: string | null;
-  onNotice: (notice: DietNoticeContent | null) => void;
 }) {
-  const limitShown = useRef(false);
   type ChoiceState = {
     owner: object;
     chosen: ReadonlyMap<string, MealExportChoice>;
@@ -62,20 +52,10 @@ export function useDietExportSelection({
     stored.deletedAt === null &&
     stored.meal.id !== pendingUndoMealId &&
     choiceFor(stored).photoIds.length > 0;
-  const fits = (stored: StoredMeal, total: number) =>
-    total + choiceFor(stored).photoIds.length <= MEAL_EXPORT_PHOTO_LIMIT;
-  const announceLimit = () => {
-    const message = t('diet.export.limit', { limit: MEAL_EXPORT_PHOTO_LIMIT });
-    onNotice({ message });
-    limitShown.current = true;
-    AccessibilityInfo.announceForAccessibility(message);
-  };
-
   const start = (stored?: StoredMeal) => {
     if (latest.current?.owner === owner) return false;
-    if (stored && (!selectable(stored) || !fits(stored, 0))) return false;
+    if (stored && !selectable(stored)) return false;
     const choice = stored && choiceFor(stored);
-    limitShown.current = false;
     // The first row and the mode publish in one owner-bound state change.
     publish({
       owner,
@@ -94,9 +74,6 @@ export function useDietExportSelection({
   const end = (queueAfterNotice = false) => {
     if (latest.current?.owner !== owner) return;
     publish(undefined);
-    // The limit notice belongs to the selection; other notices stay.
-    if (limitShown.current) onNotice(null);
-    limitShown.current = false;
     announceDietExportSelectionEnd(
       t('diet.export.selectionEnded'),
       queueAfterNotice,
@@ -107,17 +84,11 @@ export function useDietExportSelection({
     if (previous?.owner !== owner) return;
     const id = stored.meal.id;
     const next = new Map(previous.chosen);
-    if (next.delete(id)) {
-      publish({ owner, chosen: next });
-      return;
+    if (!next.delete(id)) {
+      if (!selectable(stored)) return;
+      next.set(id, choiceFor(stored));
     }
-    if (!selectable(stored)) return;
-    const total = [...next.values()].reduce(
-      (count, choice) => count + choice.photoIds.length,
-      0,
-    );
-    if (!fits(stored, total)) return announceLimit();
-    publish({ owner, chosen: next.set(id, choiceFor(stored)) });
+    publish({ owner, chosen: next });
   };
 
   const cardSelection = (stored: StoredMeal): MealCardSelection => {
@@ -126,7 +97,6 @@ export function useDietExportSelection({
     return {
       selected,
       selectable: canSelect,
-      limited: !selected && canSelect && !fits(stored, photos),
       reason: canSelect ? undefined : t('diet.export.unselectable'),
     };
   };
@@ -142,11 +112,6 @@ export function useDietExportSelection({
     end,
     toggle,
     cardSelection,
-    /** Shows another notice in place of the limit one, which `end` then leaves alone. */
-    notify: (notice: DietNoticeContent | null) => {
-      limitShown.current = false;
-      onNotice(notice);
-    },
   };
 }
 

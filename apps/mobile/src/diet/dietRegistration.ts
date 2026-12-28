@@ -42,10 +42,33 @@ export function mealIdsFor(drafts: readonly MealDraft[]): () => string {
   return () => ids[next++]!;
 }
 
+/** "2, 5~9" for ascending places, so a long run of failures stays short. */
+function positionRanges(positions: readonly number[]): string {
+  const ranges: [number, number][] = [];
+  for (const position of positions) {
+    const last = ranges.at(-1);
+    if (last && last[1] === position - 1) last[1] = position;
+    else ranges.push([position, position]);
+  }
+  return ranges
+    .map(([from, to]) => (from === to ? `${from}` : `${from}~${to}`))
+    .join(', ');
+}
+
+/** Why photos were left out and, for an album selection of several, which ones. */
 export function failureNotice(
   failures: readonly MealPhotoImportFailure[],
+  positions?: readonly number[],
 ): string | undefined {
   if (failures.length === 0) return undefined;
+  if (positions?.length) {
+    const which = t('diet.review.failedPositions', {
+      positions: positionRanges(positions),
+    });
+    return new Set(failures).size === 1
+      ? `${which}\n${importFailureMessage(failures[0]!)}`
+      : which;
+  }
   return failures.length === 1
     ? importFailureMessage(failures[0]!)
     : t('diet.review.failed', { count: failures.length });
@@ -72,7 +95,7 @@ export async function registerAddedPhotos(
     return { kind: 'none' };
   if (outcome.kind === 'error')
     return { kind: 'notice', message: outcome.message };
-  const { photos, failures, registered } = outcome;
+  const { photos, failures, failedPositions, registered } = outcome;
   const discard = () =>
     repository
       .discardPhotos(photos.map(photo => photo.id))
@@ -81,7 +104,7 @@ export async function registerAddedPhotos(
     await discard();
     return { kind: 'none' };
   }
-  const failed = failureNotice(failures);
+  const failed = failureNotice(failures, failedPositions);
   const leftOut = [
     registered > 0 ? t('diet.review.registered', { count: registered }) : null,
     failed,
@@ -95,7 +118,12 @@ export async function registerAddedPhotos(
   if (outcome.source === 'album' && photos.length > 1)
     return {
       kind: 'review',
-      review: { drafts: suggestMealDrafts(photos), registered, failures },
+      review: {
+        drafts: suggestMealDrafts(photos),
+        registered,
+        failures,
+        failedPositions,
+      },
     };
   const drafts = [{ key: photos[0]!.id, photos }];
   for (;;) {

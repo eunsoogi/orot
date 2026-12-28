@@ -38,7 +38,9 @@ test('identical alias shapes in another registry cannot borrow authority, and ea
     },
   };
   let current = true;
-  const finish = jest.fn(async () => current);
+  const finish = jest.fn(async () =>
+    current ? ('current' as const) : ('changed' as const),
+  );
   const prepare = jest.fn(async () => ({ results: [result], finish }));
   const first = new LocalEvidenceReferenceRegistry();
   const owner = { registry: first, prepare };

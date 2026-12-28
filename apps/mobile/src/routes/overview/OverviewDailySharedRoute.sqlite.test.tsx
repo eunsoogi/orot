@@ -19,18 +19,22 @@ import { protectedConversationCatalogRemoval } from '../../generatedReports/prot
 import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import {
-  dailyArtifactFixture,
-  identity,
-} from './testSupport/overviewDailyArtifactTestFixture';
+import { identity } from './testSupport/overviewDailyArtifactTestFixture';
 import {
   exerciseDailyHistorySource,
   installDailyHistorySource,
 } from './testSupport/overviewDailyHistoryJourney';
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-import { expectOverviewDailyRegeneration } from './testSupport/expectOverviewDailyRegeneration';
-const scene = registerOverviewNativeSceneFixture();
+import {
+  checkedDailyFixture,
+  expectOverviewDailyRegeneration,
+  seedCheckedDailyFixture,
+} from './testSupport/expectOverviewDailyRegeneration';
+let protectedData = true;
+const scene = registerOverviewNativeSceneFixture({
+  protectedDataAvailable: async () => protectedData,
+});
 const shared = 'overview-analysis-daily-summary';
 const legacy = 'overview-daily-report-detail';
 const goBack = async () => {
@@ -59,7 +63,7 @@ test.each([
     Dimensions.set({ window: { ...window, width } });
     const app = captureDisplayTransitions();
     const date = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
-    let protectedData = true;
+    protectedData = true;
     const probe = jest.fn(async () =>
       protectedData
         ? {
@@ -80,20 +84,12 @@ test.each([
       end: jest.fn(),
       subscribe: () => () => {},
     });
-    const fixture = await dailyArtifactFixture();
+    const fixture = await checkedDailyFixture();
     const appointments = createAppointmentStore();
     const restoreHistory = installDailyHistorySource(fixture.retention.options);
     let mounted: Awaited<ReturnType<typeof render>> | undefined;
     try {
-      const generation = fixture.services.dailyReport.start(identity, {
-        kind: 'reuse_or_generate',
-      });
-      if (generation.status !== 'started')
-        throw new Error('Daily seed refused');
-      await generation.result;
-      expect((await fixture.reportStorage.lookup(identity)).status).toBe(
-        'saved',
-      );
+      await seedCheckedDailyFixture(fixture, retirement === 'regenerate');
       const lookup = jest.spyOn(fixture.services.dailyReport, 'lookup');
       const resolve = jest.spyOn(fixture.services, 'dailyReportSources');
       mounted = await render(
@@ -139,7 +135,7 @@ test.each([
         await within(daily).findByTestId('overview-daily-report-regenerate'),
       ).toBeEnabled();
       if (retirement === 'regenerate')
-        return await expectOverviewDailyRegeneration(fixture);
+        return await expectOverviewDailyRegeneration(fixture, app.move);
       expect(screen.queryByTestId(legacy)).toBeNull();
       expect(screen.getByTestId('assistant-profile-label')).toBeVisible();
       expect(screen.getByTestId('rag-conversation-composer')).toBeVisible();
@@ -201,7 +197,7 @@ test.each([
         expect(reportReads()).toBe(reads);
         return;
       } else if (retirement === 'owner') {
-        const replacement = await dailyArtifactFixture();
+        const replacement = await checkedDailyFixture();
         try {
           await exerciseDailyHistorySource(goBack, () =>
             act(async () => {

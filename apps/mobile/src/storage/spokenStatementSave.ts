@@ -4,6 +4,7 @@ import {
   type SqlExecutor,
 } from '@orot/storage';
 import { spokenStatement } from '../manualHistory/spokenStatement';
+import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
 import {
   insertConversationHistoryNote,
   requireUnchangedHistoryEntry,
@@ -53,6 +54,7 @@ export async function saveSpokenStatement(
 ): Promise<string> {
   const { requestId, sessionId, line, statement } = input;
   let result = '';
+  let replaced = false;
   await database.transaction(async tx => {
     const requireOwner = async () => {
       const owned =
@@ -84,7 +86,7 @@ export async function saveSpokenStatement(
           : 'conversation-history:') + requestId;
     if (existing) await requireUnchangedHistoryEntry(tx, id, statement);
     else {
-      await insertConversationHistoryNote(tx, id, statement);
+      replaced = await insertConversationHistoryNote(tx, id, statement);
       await tx.execute(
         'INSERT INTO conversation_history_receipts VALUES (?, ?, ?, ?)',
         [requestId, sessionId, id, requestId],
@@ -95,5 +97,6 @@ export async function saveSpokenStatement(
     tx.commit();
     result = id;
   });
+  if (replaced) notifyCommittedAgentMemoryVisibility(database);
   return result;
 }

@@ -106,6 +106,15 @@ extension VoiceRealtimeModule {
             transport.settleBridge(callId: call, challenge: challengeId, exact: output) { resolve($0) }
         }
     }
+
+    /// JavaScript knows whether an interrupted save was stored; only its closed status crosses.
+    @objc(reportLiveCommonConversationSave:challengeId:status:)
+    func reportLiveCommonConversationSave(_ call: String, challengeId: String, status: String) {
+        DispatchQueue.main.async {
+            guard self.active == call else { return }
+            self.commonV3?.reportSave(challenge: challengeId, status: status)
+        }
+    }
 }
 
 extension RealtimeVoiceCall {
@@ -113,9 +122,9 @@ extension RealtimeVoiceCall {
         guard id == owner.callID, liveSessionID == owner.sessionID,
               liveSocketEpoch == owner.epoch, liveIsCurrent() else { return false }
         // A suspended owner needs the existing socket for mute and unmute controls.
-        // Tool execution and result handoff still require active audio and the exact challenge.
+        // Tool execution and result handoff still require a call that is not muted and the exact challenge.
         if managedResponses?.isSuspendedForMute == true {
-            return foreground()
+            return foreground() || keepsMutedConnection()
         }
         return ready && !paused && token != nil && managedExecutionAllowed()
     }

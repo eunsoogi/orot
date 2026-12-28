@@ -144,6 +144,8 @@ test.each([
       if (mode === 'lock') {
         protectedNow = false;
         await act(() => emit({ kind: 'protectedData', available: false }));
+        // The network transfer goes on, and its answer waits for the unlock.
+        await act(() => f.completePhoto());
       }
       if (mode === 'owner-dispose') {
         await act(() => f.store.dispose());
@@ -170,6 +172,12 @@ test.each([
         await act(() => emit({ kind: 'expired', requestId: id }));
         await act(() => releaseAttachment());
       }
+      if (mode === 'lock' || mode === 'terminal-unproved') {
+        expect(f.session().currentDisplayMessages).toEqual([
+          expect.objectContaining({ deliveryPending: true }),
+        ]);
+        protectedNow = true;
+      }
       await act(() => {
         AppState.currentState = 'active';
         emit({ kind: 'foreground' });
@@ -177,7 +185,9 @@ test.each([
       next = await render(f.view);
       if (
         mode === 'background-complete' ||
-        mode === 'attachment-expired-after-reply'
+        mode === 'attachment-expired-after-reply' ||
+        mode === 'lock' ||
+        mode === 'terminal-unproved'
       ) {
         expect(await screen.findByText('합성 이미지 설명')).toBeTruthy();
         expect(screen.queryByText(/전송 중/u)).toBeNull();
@@ -215,8 +225,7 @@ test.each([
         expect(
           screen.queryByTestId('conversation-sent-photo-image'),
         ).toBeNull();
-        if (mode !== 'terminal-unproved')
-          expect(f.cancel).toHaveBeenCalledWith('image-request');
+        expect(f.cancel).toHaveBeenCalledWith('image-request');
         expect(screen.queryByText('합성 이미지 설명')).toBeNull();
         expect(Boolean(screen.queryByText('사진 전송이 중단됐어요.'))).toBe(
           mode === 'expiry' || mode === 'denied' || mode === 'single-denied',

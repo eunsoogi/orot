@@ -1,9 +1,11 @@
+import type { ArchivedVisitContent } from './archivedVisitContent';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import {
   archivedVisitBookmarkOriginal,
   archivedVisitRevision,
   type ArchivedVisitBookmarkMarker,
 } from './archivedVisitBookmarkIdentity';
+import { readArchivedVisitState } from './archivedVisitState';
 
 export type VisitBookmarkQuestion = Readonly<{
   id: string;
@@ -11,10 +13,16 @@ export type VisitBookmarkQuestion = Readonly<{
   rationale: string;
 }>;
 
-export type ArchivedVisitInlineQuestion = VisitBookmarkQuestion & {
-  readonly priority: 'routine' | 'important';
-};
-type Preview = Readonly<{ questions: readonly ArchivedVisitInlineQuestion[] }>;
+export type ArchivedVisitPreview = Readonly<{
+  questions: readonly (ArchivedVisitContent['questions'][number] & {
+    /** Stored in Records now. */
+    readonly saved: boolean;
+  })[];
+  notes: ArchivedVisitContent['notes'];
+  /** The visit is ahead and confirmed, so new questions can be made for it. */
+  upcoming: boolean;
+}>;
+type Preview = ArchivedVisitPreview;
 type Lease = Readonly<{ id: string; version: number }>;
 type Current = () => boolean;
 
@@ -36,10 +44,7 @@ export function createArchivedVisitBookmarkAccess(
     row: Record<string, unknown> | undefined,
     id: string,
     current: Current,
-  ) => Promise<{
-    target: string;
-    questions: readonly ArchivedVisitInlineQuestion[];
-  } | null>,
+  ) => Promise<(ArchivedVisitContent & { target: string }) | null>,
   bookmark: (
     input: Omit<PreviewOwner, 'serialized'>,
     archived: { serialized: string; confirmProtected: () => Promise<boolean> },
@@ -78,11 +83,24 @@ export function createArchivedVisitBookmarkAccess(
           return;
         const value = await resolve(tx, row, original.id, input.current);
         if (!value || !input.current()) return;
+        const { upcoming, savedIds } = await readArchivedVisitState(
+          tx,
+          value.appointmentId,
+          value.questions.map(question => question.id),
+        );
+        if (!input.current()) return;
         staged = {
           preview: Object.freeze({
             questions: Object.freeze(
-              value.questions.map(question => Object.freeze({ ...question })),
+              value.questions.map(question =>
+                Object.freeze({
+                  ...question,
+                  saved: savedIds.has(question.id),
+                }),
+              ),
             ),
+            notes: value.notes,
+            upcoming,
           }),
           owner: {
             artifactId: original.id,

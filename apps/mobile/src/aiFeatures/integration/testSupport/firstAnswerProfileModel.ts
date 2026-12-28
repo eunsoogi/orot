@@ -45,7 +45,11 @@ export function installFirstAnswerModel(trace: Trace) {
       if (source) {
         const response: JsonObject = {
           type: 'result',
-          value: { answerKind: 'grounded', answer: answerText },
+          value: {
+            answerKind: 'grounded',
+            answer: answerText,
+            a2uiFrames: [],
+          },
           citations: [source],
         };
         return {
@@ -60,7 +64,7 @@ export function installFirstAnswerModel(trace: Trace) {
           message.content.startsWith('{') &&
           Array.isArray(JSON.parse(message.content).facts),
       );
-      if (daily) return complete('{"indexes":[0]}');
+      if (daily) return complete('{"type":"result","value":{"indexes":[0]}}');
       if (tools?.some(tool => tool.name === 'local-health-context')) {
         toolCalls++;
         return {
@@ -79,7 +83,10 @@ export function installFirstAnswerModel(trace: Trace) {
         item =>
           item.role === 'system' &&
           typeof item.content === 'string' &&
-          item.content.includes('If uncertain return DENY.'),
+          // The first-reply review and the tool-reply review.
+          /Review (?:untrusted strings|an untrusted provisional)/.test(
+            item.content,
+          ),
       );
       return complete(review ? 'ALLOW' : '기록을 확인할게요.');
     },

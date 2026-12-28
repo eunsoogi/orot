@@ -17,7 +17,7 @@ import { getRagConversationCopy } from './copy';
 import { ConversationSteeringComposer } from './ConversationSteeringComposer';
 import { OverviewComposerOmitsFooter } from './ConversationOverviewContent';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
-import { composerSendWithReportBookmark } from './explicitDailyReportBookmark';
+import { composerSendWithReportBookmark } from './composerReportBookmarkSend';
 import type { ReportBookmarkVisibility } from './reportBookmarkOwnership';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type {
@@ -28,7 +28,7 @@ import type { useConversationScreenControls } from './useConversationScreenContr
 
 type Controls = Pick<
   ReturnType<typeof useConversationScreenControls>,
-  'photo' | 'status' | 'trailingAction' | 'restart'
+  'photo' | 'status' | 'trailingAction'
 >;
 
 /** Input callbacks belong to one uninterrupted route/session activation.
@@ -148,6 +148,8 @@ export function ConversationOwnedComposer({
     draftInput.owns(draftActivation) && photo.isCleanupCurrent();
   const overviewDock = useContext(OverviewComposerOmitsFooter);
   const references = useContext(ReferencePickerEnabled);
+  const { documents } = store.directPhotoDrafts;
+  useSyncExternalStore(documents.subscribe, documents.version);
   const props = {
     ...controls,
     photo: cleanupOwner
@@ -203,7 +205,9 @@ export function ConversationOwnedComposer({
     preflightError,
     onChangeText: (value: string) => draftInput.write(draftActivation, value),
   };
-  if (references && referenceRevision !== undefined)
+  // A held document stays visible also where none can be chosen or sent now;
+  // the Send there is refused instead of leaving without it.
+  if (references && (referenceRevision !== undefined || documents.all()[0]))
     return (
       <AttachmentChooserEnabled.Provider value>
         <ConversationRecordingComposer

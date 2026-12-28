@@ -1,3 +1,7 @@
+import {
+  readableMaterialText,
+  rememberMaterialValues,
+} from '../../aiFeatures/integration/materialValues';
 import type {
   VisitQuestionEvidenceBatch,
   VisitQuestionEvidenceItem,
@@ -79,6 +83,17 @@ function providerEvidenceContent(content: string): string {
   }
 }
 
+/** The alias has the words of the app and the original keeps its values. */
+function readableAliasContent(
+  { sourceKind }: VisitQuestionEvidenceItem,
+  typed: string,
+) {
+  if (sourceKind !== 'personal_record') return typed;
+  const content = readableMaterialText(typed);
+  rememberMaterialValues(content, typed);
+  return content;
+}
+
 /** Replaces storage identifiers and locators before a shared runtime builds provider messages. */
 export function createVisitQuestionEvidenceAliases(
   original: VisitQuestionEvidenceBatch,
@@ -151,9 +166,12 @@ export function createVisitQuestionEvidenceAliases(
         evidenceId: evidenceAlias,
         evidenceRevision: `evidence-revision-${nextEvidenceIndex}`,
         locator: { kind: 'opaque_evidence_reference', id: evidenceAlias },
-        content: alreadyRedacted
-          ? item.content
-          : providerEvidenceContent(item.content),
+        content: readableAliasContent(
+          item,
+          alreadyRedacted
+            ? item.content
+            : providerEvidenceContent(item.content),
+        ),
       };
       aliasToOriginal.set(visitQuestionEvidenceIdentityKey(alias), item);
       if (projectionKey) {

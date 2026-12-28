@@ -21,7 +21,7 @@ export async function adoptConversationLifetimeLease(
     interrupt: (id: number) => void;
     acceptNativeExpiry?: (id: number) => boolean;
   },
-  early: WarmExecutionHandoff,
+  early?: WarmExecutionHandoff,
 ) {
   const { id, controller } = entry;
   const current = () =>
@@ -61,4 +61,14 @@ export async function adoptConversationLifetimeLease(
   );
   const observed = early?.lastState();
   if (observed) opportunity(observed);
+}
+
+/** A released lease is never revived. The same request asks iOS for a new one. */
+export async function renewConversationLifetimeLease(
+  entry: ConversationLifetimeEntry,
+  entries: Map<number, ConversationLifetimeEntry>,
+  input: Parameters<typeof adoptConversationLifetimeLease>[2],
+) {
+  entry.executionId = `${entry.leasePrefix ?? `${entry.turn.toolMessageId}:lease:${entry.id}`}:${++entry.leaseAttempt}`;
+  await adoptConversationLifetimeLease(entry, entries, input);
 }

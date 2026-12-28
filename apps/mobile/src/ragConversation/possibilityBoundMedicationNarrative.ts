@@ -1,5 +1,6 @@
 import type { EvidenceItem } from '@orot/agent-runtime';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import { materialValues } from '../aiFeatures/integration/materialValues';
 import { t } from '../i18n';
 import {
   datedEvidence,
@@ -18,7 +19,7 @@ export function readBoundPossibilityProjection(
 ) {
   if (!content.startsWith(prefix)) return;
   try {
-    const result = JSON.parse(content.slice(prefix.length));
+    const result = JSON.parse(materialValues(content).slice(prefix.length));
     return isObject(result) ? result : undefined;
   } catch {
     return undefined;
@@ -144,10 +145,12 @@ function citedPeriodObservation(
 }
 
 export function renderBoundPossibilityObservation(
-  item: EvidenceItem,
+  { content, ...reference }: EvidenceItem,
   resolve?: LocalEvidenceIdentityResolver,
   preservePeriodMeasurements = false,
 ) {
+  // The typed values prove a time and an amount; the words are for the model.
+  const item = { ...reference, content: materialValues(content) };
   if (item.sourceKind !== 'personal_record') return;
   const original = resolve ? resolve(item) : item;
   const locator = original?.locator;

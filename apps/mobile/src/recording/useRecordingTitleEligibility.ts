@@ -45,7 +45,10 @@ export function useRecordingTitleEligibility(
       const current = () =>
         active && request === revision && owner.isCurrent() && selected();
       const checkAvailability = async () => {
-        const resolved = await resolveSelectedAiProvider();
+        const resolved = await resolveSelectedAiProvider({
+          // Presentation only; the title service resolves again on tap.
+          allowPendingContext: true,
+        });
         if (!current()) return;
         settled = true;
         if (

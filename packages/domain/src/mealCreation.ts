@@ -1,4 +1,4 @@
-import { MEAL_LIMITS, type MealEntry, type MealPhoto } from './meals';
+import { type MealEntry, type MealPhoto } from './meals';
 import { mealSlotForLocalTime } from './mealTime';
 
 /**
@@ -48,8 +48,8 @@ export const MEAL_GROUPING_GAP_MS = 30 * 60 * 1000;
 
 /**
  * Suggests meals for photos added together: photos sorted by time form one meal
- * while each is within 30 minutes of the previous one, and a meal that reaches
- * five photos continues in the next meal. People can still split or merge.
+ * while each is within 30 minutes of the previous one, however many there are.
+ * People can still split or merge.
  */
 export function groupMealPhotosByTime<T extends Pick<MealPhoto, 'capturedAt'>>(
   photos: readonly T[],
@@ -64,7 +64,6 @@ export function groupMealPhotosByTime<T extends Pick<MealPhoto, 'capturedAt'>>(
     const joins =
       current &&
       previous &&
-      current.length < MEAL_LIMITS.photosPerMeal &&
       Date.parse(photo.capturedAt) - Date.parse(previous.capturedAt) <= MEAL_GROUPING_GAP_MS;
     if (joins) current.push(photo);
     else groups.push([photo]);

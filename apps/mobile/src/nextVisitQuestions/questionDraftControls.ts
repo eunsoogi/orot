@@ -16,6 +16,10 @@ export function useQuestionDraftControls<
   draftQuestions: readonly NextVisitQuestion<TReference>[],
   setDraftQuestions: DraftQuestionSetter<TReference>,
   onDraftEdited: () => void,
+  onQuestionUpdated: (
+    before: NextVisitQuestion<TReference>,
+    after: NextVisitQuestion<TReference>,
+  ) => void,
 ) {
   const updateQuestion = useCallback(
     (index: number, update: NextVisitQuestionUpdate<TReference>) => {
@@ -33,9 +37,10 @@ export function useQuestionDraftControls<
           itemIndex === index ? { ...question, ...update } : question,
         ),
       );
+      onQuestionUpdated(original, { ...original, ...update });
       onDraftEdited();
     },
-    [draftQuestions, onDraftEdited, setDraftQuestions],
+    [draftQuestions, onDraftEdited, onQuestionUpdated, setDraftQuestions],
   );
 
   const moveQuestion = useCallback(

@@ -1,3 +1,4 @@
+import type { conversationModelConsent } from '../../agent/execution/testSupport/conversationModelConsent';
 import type { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { fireEvent, screen } from '@testing-library/react-native';
@@ -37,8 +38,9 @@ export const healthSummarySectionCases = [
     mode: 'whole-summary',
     question: 'Keep a link to the entire health summary for later, please.',
   },
-  { mode: 'remote', question: originalQuestion },
   { mode: 'no-selection-proof', question: originalQuestion },
+  { mode: 'no-artifact-consent', question: originalQuestion },
+  { mode: 'no-artifact-consent', question: '앞에 정리한 내용은 무슨 뜻이야?' },
   { mode: 'malformed-tool', question: originalQuestion },
   { mode: 'protection-lost', question: originalQuestion },
   { mode: 'selection-before', question: originalQuestion },
@@ -47,11 +49,42 @@ export const healthSummarySectionCases = [
   { mode: 'stop-during-classifier', question: originalQuestion },
 ] as const;
 
-export const replaceSelection = () =>
+export const healthSummarySectionCasesOnEveryModel = (
+  ['on-device', 'cloud'] as const
+).flatMap(where =>
+  healthSummarySectionCases
+    // Nothing leaves the device, so only a cloud model needs a permission.
+    .filter(({ mode }) => where === 'cloud' || mode !== 'no-artifact-consent')
+    .map(fixture => ({ ...fixture, where })),
+);
+
+const replaceSelection = () =>
   providerSelectionStore.save({
     providerId: apple.provider.id,
     modelId: 'different-synthetic-model',
   });
+
+/** Another model is chosen while the offer of the parts waits for permission. */
+export function replaceSelectionBeforeSection(
+  authorize: ReturnType<typeof conversationModelConsent>['authorize'],
+  sectionText: string,
+) {
+  beforeSectionPermission(authorize, sectionText, replaceSelection);
+}
+
+/** Something changes after the request was classified, just before the app asks
+ * whether the text of the summary may be sent. */
+export function beforeSectionPermission(
+  authorize: ReturnType<typeof conversationModelConsent>['authorize'],
+  sectionText: string,
+  change: () => unknown,
+) {
+  const permit = authorize.getMockImplementation()!;
+  authorize.mockImplementation(async request => {
+    if (JSON.stringify(request.payload).includes(sectionText)) await change();
+    return permit(request);
+  });
+}
 
 export function healthSummarySectionModel(
   { mode, question }: (typeof healthSummarySectionCases)[number],
@@ -125,10 +158,10 @@ export async function submitHealthSummaryMemoryMessage(question: string) {
 export function expectedHealthSummaryMemoryTools(
   mode: (typeof healthSummarySectionCases)[number]['mode'],
 ) {
-  if (mode === 'remote' || mode === 'no-selection-proof') return [];
-  if (mode === 'ordinary')
-    return ['classify-memory-request', 'propose_conversation_template'];
+  if (mode === 'no-selection-proof' || mode === 'no-artifact-consent')
+    return [];
   if (
+    mode === 'ordinary' ||
     mode === 'authored' ||
     mode === 'whole-summary' ||
     mode === 'selection-before' ||

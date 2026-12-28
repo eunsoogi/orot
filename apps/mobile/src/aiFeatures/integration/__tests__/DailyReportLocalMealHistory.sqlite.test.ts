@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { mealNutritionTotals } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
 import { food } from '../../../../../../packages/storage/__tests__/mealStorageSupport';
@@ -68,7 +69,7 @@ test('a real saved Daily local-nutrition line must not enter the next prompt', a
       {
         data,
         storage: reports,
-        consent: { authorize: async () => 'authorized' },
+        consent: dailyTestConsent(),
         now,
         createRunId: () => 'independent-nutrition',
         resolveSelected: async () => selectedReportProvider(provider, true),

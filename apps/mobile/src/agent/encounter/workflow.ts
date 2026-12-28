@@ -18,11 +18,14 @@ import { readEncounterTranscript } from './transcript';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { persistEncounterApproval } from './persistence';
 import { encounterConflicts } from './conflicts';
+import { extractEncounterCandidates } from './extraction';
 import {
-  extractEncounterCandidates,
+  EncounterRequestFailed,
   InvalidEncounterCandidates,
-} from './extraction';
+} from './extractionFailures';
 import type { EncounterModelOptions } from './extraction';
+
+type ExtractionFailure = 'invalid-candidates' | 'request-failed';
 import type { RecordRepository } from '@orot/storage';
 
 /** Domain adapter is also used by native integration tests; persistence always goes through the app repository. */
@@ -32,7 +35,7 @@ export function createEncounterGraphPort(
   requireCurrentSession = false,
   onDiagnostic?: EncounterGraphOptions['onDiagnostic'],
   expectedTranscript?: EncounterTranscript,
-  onRejectedCandidates?: () => void,
+  onExtractionFailure?: (failure: ExtractionFailure) => void,
 ): EncounterGraphPort {
   const loadCurrent: EncounterGraphPort['load'] = async (sourceId, signal) => {
     requireEncounterActive(signal);
@@ -71,7 +74,9 @@ export function createEncounterGraphPort(
         });
       } catch (error) {
         if (error instanceof InvalidEncounterCandidates && !signal.aborted)
-          onRejectedCandidates?.();
+          onExtractionFailure?.('invalid-candidates');
+        if (error instanceof EncounterRequestFailed && !signal.aborted)
+          onExtractionFailure?.('request-failed');
         throw error;
       }
     },
@@ -102,13 +107,13 @@ export async function runLocalEncounterProcessing(input: {
   requireCurrentReviewSession?: boolean;
   expectedTranscript?: EncounterTranscript;
   onDiagnostic?: EncounterGraphOptions['onDiagnostic'];
-  onRejectedCandidates?: () => void;
+  onExtractionFailure?: (failure: ExtractionFailure) => void;
 }) {
   if (input.signal?.aborted) return { status: 'cancelled' as const };
   const database = await openLocalAgentMemoryDatabase();
   // Open the existing marker owner before installing source-linked checkpoint cleanup triggers.
   await new SqlCipherAgentMemoryStorage(database).listRemovedSourceIds();
-  const { expectedTranscript, onRejectedCandidates, ...graphInput } = input;
+  const { expectedTranscript, onExtractionFailure, ...graphInput } = input;
   return runEncounterProcessingGraph({
     ...graphInput,
     checkpointer: new SqliteCheckpointSaver(
@@ -123,13 +128,13 @@ export async function runLocalEncounterProcessing(input: {
       input.requireCurrentReviewSession,
       input.onDiagnostic,
       expectedTranscript,
-      onRejectedCandidates,
+      onExtractionFailure,
     ),
   });
 }
 
-/** An invalid proposal is not a record or a recoverable checkpoint. Expose the
- * specific failure only for the same source and exact transcript that ran. */
+/** An invalid proposal or a failed request is not a record or a recoverable
+ * checkpoint. Expose the specific failure only for the same source and exact transcript that ran. */
 export async function runFreshShortEncounterProcessing(
   input: Parameters<typeof runLocalEncounterProcessing>[0] & {
     expectedTranscript: EncounterTranscript;
@@ -138,20 +143,16 @@ export async function runFreshShortEncounterProcessing(
   repository: RecordRepository,
   confirm: () => Promise<boolean>,
 ) {
-  let explicitlyRejected = false;
+  let failure: ExtractionFailure | undefined;
   const result = await runLocalEncounterProcessing({
     ...input,
-    onRejectedCandidates: () => {
-      explicitlyRejected = true;
+    onExtractionFailure: value => {
+      failure = value;
     },
   });
   // Check the original native/selection lease before reading local data again.
   if (!(await confirm())) return undefined;
-  if (
-    result.status !== 'unavailable' ||
-    !explicitlyRejected ||
-    input.signal.aborted
-  )
+  if (result.status !== 'unavailable' || !failure || input.signal.aborted)
     return result;
   try {
     const exact = await repository.transaction(async (writer, sql) => {
@@ -166,11 +167,9 @@ export async function runFreshShortEncounterProcessing(
         encounterCanonical(input.expectedTranscript)
       );
     });
-    return exact && !input.signal.aborted
-      ? { status: 'invalid-candidates' as const }
-      : result;
+    return exact && !input.signal.aborted ? { status: failure } : result;
   } catch {
-    // Invalidated or unreadable transcript must not be described as a current proposal.
+    // Invalidated or unreadable transcript must not be described as a current failure.
     return result;
   }
 }

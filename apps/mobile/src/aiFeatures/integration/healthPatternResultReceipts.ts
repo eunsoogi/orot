@@ -74,7 +74,7 @@ export function createHealthPatternResultReceipts() {
         answer: string;
         requestText: string;
       },
-    ): Promise<boolean> {
+    ): Promise<'saved' | 'changed' | 'failed'> {
       const receipt = issued.get(result);
       if (
         !receipt ||
@@ -84,7 +84,7 @@ export function createHealthPatternResultReceipts() {
         !input.answer.trim() ||
         !input.requestText.trim()
       )
-        return false;
+        return 'failed';
       const attachment = decodeSavedHealthPattern({
         ...result.comparison,
         version: result.comparison.status === 'observed' ? 2 : 1,
@@ -92,11 +92,11 @@ export function createHealthPatternResultReceipts() {
         status: result.status,
         presentation: result.presentation,
       });
-      if (!attachment) return false;
+      if (!attachment) return 'failed';
       saving.add(result);
       try {
         if (!(await receipt.reproveScope(input.signal)) || !current(input))
-          return false;
+          return 'changed';
         const captured = await captureConversationSources(
           result.references,
           receipt.registry,
@@ -111,7 +111,7 @@ export function createHealthPatternResultReceipts() {
           !(await receipt.reproveScope(input.signal)) ||
           !current(input)
         )
-          return false;
+          return 'changed';
         await input.onRetentionCandidate(
           {
             question: input.requestText,
@@ -129,9 +129,9 @@ export function createHealthPatternResultReceipts() {
         );
         // Canonical writer resolution means the atomic completion won, even if cancellation arrived afterward.
         saved.add(result);
-        return true;
+        return 'saved';
       } catch {
-        return false;
+        return 'failed';
       } finally {
         saving.delete(result);
       }

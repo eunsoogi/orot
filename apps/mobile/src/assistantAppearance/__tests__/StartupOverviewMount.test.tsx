@@ -15,7 +15,6 @@ import type { SelectedOverviewSnapshot } from '../../routes/overview/selectedOve
 import { prepareStartupOverviewProjection } from '../../storage/startupOverviewProjection';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 
-jest.unmock('../../appEntry/useStartupMinimumDisplay');
 jest.mock('../../storage/startupOverviewProjection', () => ({
   prepareStartupOverviewProjection: jest.fn(),
 }));

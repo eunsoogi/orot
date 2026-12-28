@@ -122,7 +122,6 @@ public final class OpenAIProviderModule: RCTEventEmitter {
                     switch responsePacket {
                     case let .responseStarted(id): slot.event(["type": "response_started", "responseId": id] as NSDictionary)
                     case let .textDelta(text): slot.event(["type": "text_delta", "text": text] as NSDictionary)
-                    case let .progress(kind): slot.event(["type": "progress", "kind": kind.rawValue] as NSDictionary)
                     case let .toolCall(toolCall):
                         emittedToolCallIDs.insert(toolCall.id)
                         slot.event(["type": "tool_call", "toolCall": Self.nativeToolCall(toolCall)] as NSDictionary)

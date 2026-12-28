@@ -7,6 +7,7 @@ export const styles = StyleSheet.create({
   group: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   reader: { flex: 1, justifyContent: 'center' },
   viewport: { overflow: 'hidden' },
+  readerScrollContent: { width: '100%' },
   text: {
     fontSize: appFontSizes.title3,
     lineHeight: appLineHeights.title2,

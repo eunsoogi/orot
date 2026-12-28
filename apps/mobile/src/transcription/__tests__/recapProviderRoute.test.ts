@@ -33,7 +33,7 @@ test.each([
   async mode => {
     const input = recapInput();
     const controller = new AbortController();
-    const local = createAppleSelectionOption('available');
+    const local = createAppleSelectionOption('available', 4096);
     const scoped = mode === 'references' || mode === 'wrong-reference';
     const dispatchedRemote = mode === 'remote' || mode === 'refused';
     const remote = new InMemoryFakeLanguageModelProvider({

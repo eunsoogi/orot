@@ -1,3 +1,4 @@
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
@@ -14,6 +15,8 @@ test('ordinary personal-record tool revalidates cited protected chunks without w
   await withMigratedConnection(
     createHealthEvidenceTestDatabase(),
     async ({ database }) => {
+      // The app has its deletion marks before any read.
+      await database.transaction(installAgentMemorySchema);
       const writer = createRecordRepository(database);
       const at = '2026-10-18T00:00:00.000Z';
       const fixture = Array.from({ length: 32 }, (_, index) => ({

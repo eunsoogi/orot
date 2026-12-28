@@ -27,11 +27,10 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [compact]), .completed)
         let compactTitleHeight = try verifyLongNextVisit(app)
-        // The synthetic Sleep card has no value, so it shows one status sentence instead of an empty plot.
-        let sleepStatus = UITestConditions.element(app, "overview-metric-status-sleep-message")
-        _ = try XCTUnwrap(FormUITestConditions.reveal(sleepStatus, in: app, scrollID: "navigation-route-scroll",
+        let sleepDuration = UITestConditions.element(app, "overview-sleep-duration-core")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(sleepDuration, in: app, scrollID: "navigation-route-scroll",
                                                       requireHittable: false))
-        XCTAssertFalse(UITestConditions.element(app, "overview-metric-chart-sleep").exists)
+        OverviewSleepCardUITestConditions.verifyStages(in: UITestConditions.element(app, "overview-metric-sleep"), app: app)
 
         XCUIDevice.shared.orientation = .landscapeLeft
         let expanded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -112,7 +111,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         NavigationUITestConditions.route(app, markers: ["calendar-title"])
     }
 
-    /// A Home metric without a value keeps one reachable status sentence at XXXL on both iPhone layouts.
+    /// A Home metric keeps its saved reading reachable inside its card at XXXL.
     @MainActor
     func testHomeLargeTextChartValuesRemainReachable() throws {
         let app = XCUIApplication()
@@ -125,7 +124,8 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
             "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
         ]
         app.launch()
-        XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "rag-conversation-screen"), in: app))
+        // Each case also runs alone on a fresh Simulator, where onboarding comes before Home.
+        try RoutesAppearanceUITestConditions.prepare(app)
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         let homeScroll = UITestConditions.element(app, "navigation-route-scroll")
@@ -134,23 +134,9 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         OverviewMetricScrollUITestConditions.revealCard(
             card, in: app, homeScroll: homeScroll, navigationOcclusion: navigation.toolbar,
         )
-        XCTAssertTrue(card.exists && card.isHittable, card.debugDescription)
-        OverviewMetricGeometryConditions.captureCard(card, in: app, testCase: self)
-        // No sleep value: the card keeps one readable status sentence at XXXL and draws no empty plot.
-        let status = UITestConditions.element(app, "overview-metric-status-sleep-message")
-        XCTAssertTrue(status.exists, app.debugDescription)
-        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            status.label == "최근 14일과 오늘에 기록이 없어요."
-        }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, status.label)
-        XCTAssertGreaterThanOrEqual(status.frame.minY, card.frame.minY - 1)
-        XCTAssertLessThanOrEqual(status.frame.maxY, card.frame.maxY + 1)
-        XCTAssertFalse(UITestConditions.element(app, "overview-metric-chart-sleep").exists)
+        // The saved hour of core sleep keeps its value, stage and time span readable at XXXL.
+        OverviewSleepCardUITestConditions.captureCard(card, in: app, testCase: self)
         XCTAssertFalse(app.staticTexts["표시할 기록이 없어요."].exists)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "home-large-text-empty-metric-status"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
     }
 
     /// Actual speech exposes provenance and both saved pressure values while the plot uses dark colors.
@@ -171,6 +157,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         ]
         app.launch()
         defer { app.terminate() }
+        try RoutesAppearanceUITestConditions.prepare(app)
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try HealthRecordsBoundaryUITestConditions.tap(
             app, identifier: "records-open-health-library",
@@ -195,42 +182,40 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         darkCapture.lifetime = .keepAlways
         add(darkCapture)
 
-        try voiceOver.assertSpeech(
-            from: chart,
-            expected: "121",
-            forbiddenTerms: [],
-            phase: "selected-systolic-value",
-            testCase: self,
+        // The card is one image. The adjustable selected measurement is behind its details button.
+        try HealthRecordsBoundaryUITestConditions.tap(
+            app, identifier: "health-record-chart-values-blood_pressure-details",
+            owners: [.init(identifier: "health-records-scroll")], testCase: self,
         )
-        try voiceOver.assertSpeech(
-            from: chart,
-            expected: "79",
-            forbiddenTerms: [],
-            phase: "selected-diastolic-value",
-            testCase: self,
-        )
+        let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            chart.exists && chart.label.hasPrefix("선택한 측정값")
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [opened]), .completed, chart.debugDescription)
+        UITestConditions.scrollTo(chart, in: scroll)
+        for expected in ["121 mmHg", "79 mmHg", "디자인 검증용 데이터"] {
+            XCTAssertTrue(chart.label.contains(expected), chart.label)
+        }
 
-        try voiceOver.assertSpeech(
-            from: chart,
-            expected: "디자인 검증용 데이터",
-            forbiddenTerms: [],
-            phase: "selected-source",
-            testCase: self,
-        )
+        // The service returns at most the first 64 characters of an utterance. The newest reading fits its diastolic
+        // value and source; the previous one has no app name, so its speech also reaches the systolic value.
+        let latest = chart.label
+        for (phase, expected) in [
+            ("selected-label", String(latest.prefix(60))),
+            ("selected-diastolic-value", "79"),
+            ("selected-source", "디자인 검증용 데이터"),
+        ] {
+            try voiceOver.assertSpeech(from: chart, expected: expected, forbiddenTerms: [], phase: phase, testCase: self)
+        }
 
-        let initialLabel = chart.label
-        // An adjustable VoiceOver element changes with a one-finger downward swipe.
-        chart.swipeDown()
-        let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in chart.label != initialLabel }, object: nil)
+        // VoiceOver adjusts the focused element with a one-finger flick anywhere on the screen.
+        // The selected measurement is too short for a flick inside it, so use the page behind it.
+        scroll.swipeDown()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in chart.label != latest }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, chart.debugDescription)
         XCTAssertTrue(chart.label.contains("122 mmHg"), chart.label)
         XCTAssertTrue(chart.label.contains("78 mmHg"), chart.label)
-        try voiceOver.assertSpeech(
-            from: chart,
-            expected: "122",
-            forbiddenTerms: [],
-            phase: "previous-selected-systolic-value",
-            testCase: self,
-        )
+        for (phase, expected) in [("previous-selected-systolic-value", "122"), ("previous-selected-diastolic-value", "78")] {
+            try voiceOver.assertSpeech(from: chart, expected: expected, forbiddenTerms: [], phase: phase, testCase: self)
+        }
     }
 }

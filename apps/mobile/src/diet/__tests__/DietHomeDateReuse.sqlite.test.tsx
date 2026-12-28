@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { withMealPhotoStamps } from '../stampedDietRepository';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
@@ -30,7 +30,7 @@ it('revisits an unchanged day without a second database, file or stamp request',
   });
   const view = await render(
     <DietProviders repository={repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
   try {

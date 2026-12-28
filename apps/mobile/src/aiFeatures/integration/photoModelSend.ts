@@ -1,6 +1,7 @@
 import { ImageInputChatModel, imageAnalysisMessage } from '@orot/agent-runtime';
 import {
   captureDirectPhotoGroup,
+  type ImageInputFailure,
   type ImageInputPort,
   type ProviderError,
 } from '@orot/model-runtime';
@@ -27,6 +28,12 @@ export function conversationPhotoFailure(
     default:
       return 'unavailable';
   }
+}
+
+/** A positively typed context refusal is distinct evidence, not a new generic
+ * photo recovery category. An offline result keeps its existing precedence. */
+export function photoContextRefusal(error: ProviderError | undefined): boolean {
+  return error?.code === 'context_limit' && error.connectivity !== 'offline';
 }
 
 /**
@@ -57,7 +64,7 @@ export async function sendPhotosThroughModel(
     (input.responseFormat && !port.structuredOutput)
   )
     return { status: 'failed', reason: 'unavailable' };
-  let failure: ProviderError | undefined;
+  let failure: ImageInputFailure | undefined;
   try {
     const model = new ImageInputChatModel(port, {
       isCurrent: current,
@@ -77,5 +84,12 @@ export async function sendPhotosThroughModel(
   } catch {
     if (!current()) return { status: 'cancelled' };
   }
-  return { status: 'failed', reason: conversationPhotoFailure(failure) };
+  return {
+    status: 'failed',
+    reason: conversationPhotoFailure(failure),
+    ...(photoContextRefusal(failure)
+      ? { providerErrorCode: 'context_limit' as const }
+      : {}),
+    ...(failure?.answered ? { answered: true as const } : {}),
+  };
 }

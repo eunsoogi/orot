@@ -12,7 +12,11 @@ export type ConversationMemoryReceipt =
   | 'authored-not-saved'
   /** The user asked to remember something and the model called no save. */
   | 'command-not-saved'
-  | 'generated-report';
+  | 'generated-report'
+  /** A committed past health history save whose turn stopped before final reply. */
+  | 'history-saved'
+  /** The save of a stored report was refused before anything was written. */
+  | 'report-not-saved';
 
 export function admittedMutationAnswerIds(
   history: {
@@ -51,15 +55,20 @@ export function settleConversationMemoryReceipt({
   authored = 'not_attempted',
   priorAnswer = 'not_attempted',
   reportCommitted,
+  reportRefused = false,
+  historyCommitted = false,
 }: {
   authored?: MemoryAttempt;
   priorAnswer?: MemoryAttempt | 'already_saved';
   reportCommitted: boolean;
+  reportRefused?: boolean;
+  historyCommitted?: boolean;
 }): ConversationMemoryReceipt {
   if (reportCommitted) return 'generated-report';
   if (authored === 'saved' || priorAnswer === 'saved') return 'saved';
   if (priorAnswer === 'already_saved') return 'already_saved';
   if (priorAnswer === 'not_saved') return 'not_saved';
   if (authored === 'not_saved') return 'authored-not-saved';
-  return 'not_attempted';
+  if (historyCommitted) return 'history-saved';
+  return reportRefused ? 'report-not-saved' : 'not_attempted';
 }

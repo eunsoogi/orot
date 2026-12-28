@@ -12,8 +12,9 @@ import { useReplyScroll } from '../useReplyScroll';
 function useTranscript(
   isCurrent: () => boolean,
   scroll: { scrollTo: jest.Mock } | null,
+  settled?: () => boolean,
 ) {
-  const focus = useReplyFocusForSession(7, isCurrent);
+  const focus = useReplyFocusForSession(7, isCurrent, settled);
   const history = useRef(
     scroll as unknown as ComponentRef<typeof ScrollView> | null,
   );
@@ -205,4 +206,32 @@ test('rechecks laid out focus when route authority commits after the foreground 
     view.unmount();
     subscription.mockRestore();
   }
+});
+
+test('a conversation that can still be replaced does not use up the target', async () => {
+  const subscription = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation(() => ({ remove: jest.fn() }));
+  let settled = false;
+  const scroll = { scrollTo: jest.fn() };
+  const view = await renderHook(() =>
+    useTranscript(
+      () => true,
+      scroll,
+      () => settled,
+    ),
+  );
+  await act(() => replyFocus.set({ messageId: 'answer' }));
+  await act(() => {
+    view.result.current.layout.container(100);
+    view.result.current.layout.message(25);
+  });
+  expect(scroll.scrollTo).not.toHaveBeenCalled();
+  expect(replyFocus.get()?.messageId).toBe('answer');
+  settled = true;
+  await view.rerender(undefined);
+  expect(scroll.scrollTo).toHaveBeenCalledWith({ y: 125, animated: false });
+  expect(replyFocus.get()).toBeNull();
+  view.unmount();
+  subscription.mockRestore();
 });

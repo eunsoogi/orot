@@ -15,6 +15,7 @@ export function heartRateTransport(
   data: AiFeatureLocalData,
   fake: ReturnType<typeof publicEvidenceFixture>,
   window: Record<string, string>,
+  numeric?: string,
 ) {
   const generate = jest.fn(async (request: LanguageModelRequest) => {
     if (generate.mock.calls.length === 1) {
@@ -26,7 +27,7 @@ export function heartRateTransport(
           {
             id: 'heart-rate-read',
             name: 'local-health-context',
-            arguments: { window },
+            arguments: { window, ...(numeric && { numeric }) },
           },
         ],
       });

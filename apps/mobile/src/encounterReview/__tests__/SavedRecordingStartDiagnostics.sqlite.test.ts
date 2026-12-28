@@ -96,7 +96,7 @@ test.each(['current', 'locked', 'revised'])(
     jest
       .mocked(resolveSelectedAiProvider)
       .mockResolvedValueOnce({ status: 'unavailable' });
-    expect(await start()).toEqual({ status: 'unavailable' });
+    expect(await start()).toEqual({ status: 'model-unavailable' });
     expect(stages()).toEqual([
       ['storage', 'encounter_review_selection', 'unavailable'],
     ]);

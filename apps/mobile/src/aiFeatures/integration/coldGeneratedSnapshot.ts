@@ -16,6 +16,7 @@ type Document = Extract<
 >['document'];
 
 /** Read authoritative snapshots without invoking catalog restoration or allocating aliases.
+ * The request goes on only with what a model may still read (#4624).
  * Legacy citations, treatment ownership and native photo lineage need their own contracts. */
 export async function readColdGeneratedSnapshot(
   source: ColdLinkedSource,
@@ -25,7 +26,7 @@ export async function readColdGeneratedSnapshot(
   if (signal.aborted) return null;
   if (source.kind === 'generated_research') {
     const discovery = await data.researchArtifactDiscovery?.();
-    const value = await discovery?.read(source.id, signal);
+    const value = await discovery?.readForModel(source.id, signal);
     if (!value || signal.aborted) return null;
     return {
       metadata: value.metadata,
@@ -41,7 +42,7 @@ export async function readColdGeneratedSnapshot(
     };
   }
   const storage = await data.openConversationArtifactStorage?.();
-  const saved = await storage?.read(source.id);
+  const saved = await storage?.readForModel(source.id, signal);
   if (
     !saved ||
     signal.aborted ||

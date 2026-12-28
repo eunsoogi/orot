@@ -114,6 +114,8 @@ struct LiveV3SerialTransitions {
     let allowsFreshSpeech: (Bool) -> Bool
     let rememberFunction: (String) -> Bool
     let acknowledgeBatch: ([LiveResponsesAdmission.Request]) -> Void
+    let receipt: LiveSerialReceipt
+    let interruptedSaves: LiveInterruptedSaves
 }
 
 @MainActor
@@ -186,7 +188,7 @@ extension RealtimeVoiceCall {
         let owns = { [weak self] in
             guard let self else { return false }
             return id == callID && liveSessionID == sessionID && liveSocketEpoch == socketEpoch
-                && token != nil && ready && !paused && managedExecutionAllowed() && liveIsCurrent()
+                && mayWriteManagedResult() && liveIsCurrent()
         }
         let current = { owns() && approvedCurrent() && owns() }
         if let ticket {
@@ -226,8 +228,9 @@ extension RealtimeVoiceCall {
         managedBackgroundOwner = (owner, token, captureEpoch)
     }
 
+    /// Whether this call may go on while the app is not in front. Mute keeps the proof.
     func canContinueAcknowledgedManagedCall() -> Bool {
-        guard systemCallActive, systemCallOwner != nil, ready, !audioStarting, !paused,
+        guard systemCallActive, systemCallOwner != nil, ready, !audioStarting,
               let proof = managedBackgroundOwner, token == proof.audio, captureEpoch == proof.capture,
               id == proof.owner.callID, liveSessionID == proof.owner.sessionID, liveSocketEpoch == proof.owner.epoch,
               liveIsCurrent()
@@ -235,8 +238,9 @@ extension RealtimeVoiceCall {
         return UIApplication.shared.isProtectedDataAvailable
     }
 
+    /// Whether tools may run. While away, a muted call keeps its connection but no tools.
     func managedExecutionAllowed() -> Bool {
-        foreground() || canContinueAcknowledgedManagedCall()
+        foreground() || (!paused && canContinueAcknowledgedManagedCall())
     }
 }
 
