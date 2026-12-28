@@ -70,6 +70,35 @@ function menusFound(run: MealMenuRecognitionRun, total: number) {
   return t('diet.menuSaved.partial', { found, missing: total - found });
 }
 
+export type DietMenuAnalysisCompletionOutcome =
+  'completed' | 'alert_failed' | 'leave_refused' | 'superseded';
+
+/** Builds the completed-state copy and recovery action shown on the analysis screen. */
+export function dietMenuAnalysisCompletionNotice({
+  request,
+  summary,
+  focusKey,
+  actionDisabled = false,
+}: {
+  readonly request: DietMenuAnalysisRequest;
+  readonly summary?: string;
+  readonly focusKey?: string;
+  readonly actionDisabled?: boolean;
+}) {
+  const saved = request.next === 'saved';
+  return {
+    title: saved
+      ? t('diet.review.savedCountTitle', { count: request.mealIds.length })
+      : t('diet.analysis.completedLabel'),
+    summary,
+    actionTitle: saved
+      ? t('diet.analysis.returnToDiet')
+      : t('diet.review.savedConfirm'),
+    actionDisabled,
+    focusKey,
+  };
+}
+
 /**
  * Ends one analysis screen exactly once, also after it was already closed by `<` (then
  * `leave` is null). The meals are stored before analysis starts, so every path reloads the
@@ -78,6 +107,8 @@ function menusFound(run: MealMenuRecognitionRun, total: number) {
  *   used when the work stopped on the way (the failure itself is stored on the meal);
  * - `saved`: the saved alert with the menu lines, then the 식단 list; a meal that stopped
  *   on the way keeps its photo numbers for its own detail.
+ * When alert presentation fails or navigation refuses to leave, returns an explicit outcome
+ * instead of swallowing the failure or writing `homeNotice` prematurely.
  */
 export async function completeDietMenuAnalysis({
   request,
@@ -85,20 +116,34 @@ export async function completeDietMenuAnalysis({
   photoTotal,
   session,
   leave,
+  waitUntilActive,
 }: {
   readonly request: DietMenuAnalysisRequest;
   readonly run: MealMenuRecognitionRun | null;
   /** All photos of the request, when known; meals never reached are not in `run`. */
   readonly photoTotal?: number | null;
   readonly session: DietSession;
-  readonly leave: (() => Promise<unknown>) | null;
-}): Promise<void> {
+  readonly leave: (() => Promise<boolean | void>) | null;
+  /** Optional foreground gate when settlement happens while the app is inactive or locked. */
+  readonly waitUntilActive?: () => Promise<boolean>;
+}): Promise<DietMenuAnalysisCompletionOutcome> {
   const active = session.getState().analysis;
+  const summary =
+    request.next === 'saved'
+      ? mealsSavedSummary(run, request.mealIds.length, photoTotal)
+      : undefined;
   if (active !== request) {
-    // A newer request owns the screen, but a saved batch still needs its acknowledgement.
-    if (request.next === 'saved')
-      await announceMealsSaved(request.mealIds.length, undefined);
-    return;
+    // A newer request owns the screen, but a saved batch still needs its acknowledgement
+    // with its own menu summary without popping the newer screen.
+    if (request.next === 'saved') {
+      if (waitUntilActive && !(await waitUntilActive())) return 'superseded';
+      try {
+        await announceMealsSaved(request.mealIds.length, summary);
+      } catch {
+        return 'alert_failed';
+      }
+    }
+    return 'superseded';
   }
   const earlierResults = session
     .getState()
@@ -115,8 +160,8 @@ export async function completeDietMenuAnalysis({
       menuResult: outcome ? detailResult(outcome, request.trigger) : null,
       savedMenuResults: earlierResults,
     });
-    await leave?.();
-    return;
+    const left = leave ? (await leave().catch(() => false)) !== false : true;
+    return left ? 'completed' : 'leave_refused';
   }
   session.changed({
     analysis: null,
@@ -127,12 +172,16 @@ export async function completeDietMenuAnalysis({
         .map(outcome => detailResult(outcome, request.trigger)),
     ],
   });
-  await announceMealsSaved(
-    request.mealIds.length,
-    mealsSavedSummary(run, request.mealIds.length, photoTotal),
-  );
-  if (session.getState().analysis) return;
-  await leave?.();
-  // The home stays mounted underneath, so it takes the notice once it is back on top.
+  if (waitUntilActive && !(await waitUntilActive())) return 'leave_refused';
+  try {
+    await announceMealsSaved(request.mealIds.length, summary);
+  } catch {
+    return 'alert_failed';
+  }
+  if (session.getState().analysis) return 'superseded';
+  const left = leave ? (await leave().catch(() => false)) !== false : true;
+  if (!left) return 'leave_refused';
+  // The home stays mounted underneath, so it takes the notice only once return succeeds.
   if (request.homeNotice) session.update({ homeNotice: request.homeNotice });
+  return 'completed';
 }
