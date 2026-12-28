@@ -37,7 +37,6 @@ const detailCopy = {
   } satisfies Record<GeneratedReportRow['origin'], string>,
   loading: '이 자료를 불러오는 중이에요.',
   failed: '이 자료를 불러오지 못했어요.',
-  unavailable: '현재 열 수 없는 자료예요.',
 } as const;
 
 /** One readable column inside the route's existing scroll owner. Metadata is
@@ -77,7 +76,9 @@ export function GeneratedReportDetailPresentation({
   return (
     <SavedReportDetail
       testID="generated-material-detail"
-      kind={row.kind}
+      {...(row.kind === 'unavailable_summary'
+        ? { title: generatedReportCopy.unavailable_summary }
+        : { kind: row.kind })}
       focusKey={row.key}
       hidden={!visible}
       metadata={
@@ -169,11 +170,13 @@ export function GeneratedReportDetailPresentation({
       ) : (
         <View style={styles.status}>
           <AppText accessibilityRole="alert" style={styles.statusTitle}>
-            {detailCopy.unavailable}
+            {generatedReportCopy.unavailableMaterial}
           </AppText>
-          <AppText style={styles.description}>
-            {generatedReportCopy.unavailable}
-          </AppText>
+          {row.kind !== 'unavailable_summary' ? (
+            <AppText style={styles.description}>
+              {generatedReportCopy.unavailable}
+            </AppText>
+          ) : null}
         </View>
       )}
     </SavedReportDetail>

@@ -214,6 +214,7 @@ export function GeneratedReportBrowser({
           )}
           <GeneratedReportStatus
             state={state}
+            kind={selected?.kind}
             retry={() => (selected ? read(selected) : list())}
           />
           {selected && detail && state === 'ready' ? (

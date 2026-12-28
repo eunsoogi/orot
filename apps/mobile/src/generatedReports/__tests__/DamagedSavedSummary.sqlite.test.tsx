@@ -1,60 +1,32 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
-import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import { createGeneratedReportReader } from '../readers';
+import {
+  damageCases,
+  incomplete,
+  marker,
+  seedDamagedSummary,
+  unreadable,
+  type SummaryKind,
+} from '../testSupport/damagedSavedSummaryFixture';
+import { t } from '../../i18n';
 
-type Fixture = Awaited<ReturnType<typeof setup>>;
-type Body = Fixture['saved'];
-const marker = 'Synthetic damaged text';
-
-const unreadable = {
-  'text cut off': (body: Body) => JSON.stringify(body).slice(0, -40),
-  'no source list': (body: Body) =>
-    JSON.stringify({ ...body, sources: undefined }),
-  'no provider': (body: Body) =>
-    JSON.stringify({ ...body, providerId: undefined }),
-};
-const incomplete = {
-  'a broken section': (body: Body) =>
-    JSON.stringify({
-      ...body,
-      analysis: { ...body.analysis, hypotheses: [{ title: marker }] },
-    }),
-  'a broken source': (body: Body) =>
-    JSON.stringify({ ...body, sources: [{ kind: 'unknown' }] }),
-};
-const kinds = ['possibilities', 'health_summary'] as const;
+type Damage = Parameters<typeof seedDamagedSummary>[1];
 
 /** Store the damaged row beside an intact one and open the real Records list. */
 async function openRecords(
-  kind: (typeof kinds)[number],
-  damage: (body: Body) => string,
+  kind: SummaryKind,
+  damage: Damage,
   check: () => Promise<void>,
 ) {
-  const f = await setup(':memory:');
+  const f = await seedDamagedSummary(kind, damage, 'raw');
   try {
-    const hypotheses = f.saved.analysis.hypotheses.map(item => ({
-      ...item,
-      title: marker,
-      summary: marker,
-      uncertainty: marker,
-    }));
-    const body = {
-      ...f.saved,
-      id: 'damaged',
-      analysis:
-        kind === 'possibilities'
-          ? { hypotheses }
-          : { ...f.saved.analysis, hypotheses },
-    };
-    await f.summaryStorage.append({ ...body, id: 'intact' });
-    const stored = damage(body);
-    // The save path refuses such a body, so write the stored row directly.
-    await f.db.execute(
-      'INSERT INTO symptom_summary_runs (id, created_at, model_name, result_json) VALUES (?, ?, ?, ?)',
-      [body.id, body.createdAt, body.modelName, stored],
-    );
     const reader = createGeneratedReportReader(f.db, {
       data: async () => ({ readHealthContext: f.read }) as AiFeatureLocalData,
       records: async () => f.repository,
@@ -76,40 +48,37 @@ async function openRecords(
       (
         await f.db.execute(
           'SELECT result_json FROM symptom_summary_runs WHERE id = ?',
-          [body.id],
+          [f.body.id],
         )
       ).rows,
-    ).toEqual([{ result_json: stored }]);
+    ).toEqual([{ result_json: f.stored }]);
   } finally {
     f.close();
   }
 }
 
-/** Records cannot tell what an unreadable body is, so it lists no row for it. */
-test.each(
-  kinds.flatMap(kind =>
-    Object.entries(unreadable).map(([name, damage]) => ({
-      kind,
-      name,
-      damage,
-    })),
-  ),
-)('Records leaves out a saved $kind row with $name', ({ kind, damage }) =>
-  openRecords(kind, damage, async () => {
-    expect(screen.queryByTestId('generated-report-summary:damaged')).toBeNull();
-  }),
+/** Body damage does not let the catalog guess a report type or expose its text. */
+test.each(damageCases(unreadable))(
+  'Records lists a saved $kind row with $name as unavailable',
+  ({ kind, damage }) =>
+    openRecords(kind, damage, async () => {
+      const row = await screen.findByTestId('generated-report-summary:damaged');
+      expect(
+        within(row).getByText(t('settings.aiTools.group.saved')),
+      ).toBeVisible();
+      expect(
+        within(row).getByText(/현재 열 수 없는 자료예요\./u),
+      ).toBeVisible();
+      await fireEvent.press(row);
+      expect(
+        await screen.findByText('현재 열 수 없는 자료예요.'),
+      ).toBeVisible();
+      expect(screen.queryByText(marker)).toBeNull();
+    }),
 );
 
 /** The row stays listed, and opening it shows the unavailable notice, no text. */
-test.each(
-  kinds.flatMap(kind =>
-    Object.entries(incomplete).map(([name, damage]) => ({
-      kind,
-      name,
-      damage,
-    })),
-  ),
-)(
+test.each(damageCases(incomplete))(
   'Records lists a saved $kind row with $name but no text',
   ({ kind, damage }) =>
     openRecords(kind, damage, async () => {
