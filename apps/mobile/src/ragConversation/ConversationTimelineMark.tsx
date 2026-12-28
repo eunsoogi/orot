@@ -1,12 +1,14 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
+import { conversationDeletionCopy as copy } from '../i18n/conversationDeletionKo';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 import type { ConversationTaskCard } from '../storage/conversationTaskCardCodec';
 import { useOptionalConversationSessions } from './ConversationSessionsContext';
+import { useConversationDeletionHandlers } from './ConversationDeletionContext';
 import { ConversationVoiceEndMarker } from './ConversationVoiceEndMarker';
 import type { TimelineMark } from './joinedHistoryDisplay';
 
@@ -21,7 +23,14 @@ export const ReadOnlyReportCardContext = createContext<
 >(undefined);
 
 /** One place of the joined history that holds no message. */
-export function ConversationTimelineMark({ mark }: { mark: TimelineMark }) {
+export function ConversationTimelineMark({
+  mark,
+  sessionId,
+}: {
+  readonly mark: TimelineMark;
+  readonly sessionId?: string;
+}) {
+  const handlers = useConversationDeletionHandlers();
   if (mark.kind === 'session-start') {
     const rule = (
       <View
@@ -33,13 +42,30 @@ export function ConversationTimelineMark({ mark }: { mark: TimelineMark }) {
         pointerEvents="none"
       />
     );
-    if (!mark.words) return rule;
+    const deleteSession =
+      sessionId && handlers?.onRequestDeleteSession ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={copy.sessionAction}
+          testID={`conversation-session-start-delete-${sessionId}`}
+          onPress={() => handlers.onRequestDeleteSession?.(sessionId)}
+          style={styles.sessionAction}
+        >
+          <AppText style={styles.sessionActionText}>
+            {copy.sessionAction}
+          </AppText>
+        </Pressable>
+      ) : null;
+    if (!mark.words && !deleteSession) return rule;
     return (
       <View style={styles.start}>
         {rule}
-        <AppText style={styles.note}>
-          {t('ragConversation.history.sessionStart')}
-        </AppText>
+        {mark.words ? (
+          <AppText style={styles.note}>
+            {t('ragConversation.history.sessionStart')}
+          </AppText>
+        ) : null}
+        {deleteSession}
       </View>
     );
   }
@@ -67,6 +93,11 @@ function EarlierConversationCard({
   return (
     <ConversationVoiceEndMarker
       task={card.task}
+      deleteTarget={{
+        id: card.id,
+        sessionId: conversation.id,
+        createdAt: card.createdAt,
+      }}
       readObserved={
         card.hasObservedVoiceCaptions && readQuote
           ? signal => readQuote({ conversation, marker: card.id, signal })
@@ -84,5 +115,11 @@ const styles = StyleSheet.create({
     fontSize: appFontSizes.subhead,
     lineHeight: appLineHeights.subhead,
     textAlign: 'center',
+  },
+  sessionAction: { alignSelf: 'center', paddingVertical: appSpacing.xs },
+  sessionActionText: {
+    color: appColors.danger,
+    fontSize: appFontSizes.caption,
+    fontWeight: '600',
   },
 });

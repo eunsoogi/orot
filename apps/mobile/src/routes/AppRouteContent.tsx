@@ -60,6 +60,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
           <RecordsRoute
             {...recordNav}
             onOpenGeneratedReports={() => actions.push('generated-reports')}
+            onOpenSavedResearch={() => actions.push('saved-research')}
             onOpenImportedMedicalDocuments={() =>
               actions.push('medical-documents')
             }
@@ -173,7 +174,8 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     case 'manual-history':
     case 'generated-reports':
     case 'generated-report-detail':
-    case 'generated-report-source': {
+    case 'generated-report-source':
+    case 'saved-research': {
       const props = { actions, onOpenMemory: openMemory, ...recordNav };
       return <RecordsMaterialDestination {...props} />;
     }

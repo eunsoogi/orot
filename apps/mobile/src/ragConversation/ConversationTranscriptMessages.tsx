@@ -9,9 +9,8 @@ import { conversationVoiceEndPlacement } from './conversationVoiceEndPlacement';
 import { ConversationActivityBubble } from './ConversationActivityBubble';
 import { ConversationTranscriptEntranceScope } from './ConversationTranscriptEntranceScope';
 import { conversationBubbleKey } from './conversationBubbleEntrances';
-import { ConversationMessageReceipt } from './ConversationMessageReceipt';
-import { ConversationAnswerTimestamp } from './ConversationAnswerTimestamp';
-import { conversationFixtureTimestampId } from './conversationMessageTimestamp';
+import { ConversationTranscriptRowMeta } from './ConversationTranscriptRowMeta';
+import { voiceCallDeletionTargetForCard } from './answerDeletionTarget';
 import {
   type ComponentProps,
   type ReactNode,
@@ -84,6 +83,10 @@ export function ConversationTranscriptMessages({
           key={JSON.stringify([card.id, card.revision])}
           task={card.task}
           readObserved={card.observedQuote}
+          deleteTarget={voiceCallDeletionTargetForCard(
+            card,
+            renderMessage.toolSourceSessionId,
+          )}
         />
       ));
   // Keep the same keyed choice block across first live append and older prepends.
@@ -146,7 +149,14 @@ export function ConversationTranscriptMessages({
     );
     // The read-only route offers no action, so it only draws the request.
     const bubble = message.timelineMark ? (
-      <ConversationTimelineMark mark={message.timelineMark} />
+      <ConversationTimelineMark
+        mark={message.timelineMark}
+        sessionId={
+          (message.earlierConversation?.id ??
+            renderMessage.toolSourceSessionId) ||
+          undefined
+        }
+      />
     ) : message.earlierRequest && renderMessage.onContinueCold ? (
       <EarlierInterruptedRequest
         message={message}
@@ -188,27 +198,11 @@ export function ConversationTranscriptMessages({
             {bubbleRows(after)}
           </>
         )}
-        {message.role === 'user' ? (
-          <ConversationMessageReceipt
-            testID={conversationFixtureTimestampId(
-              'conversation-message-receipt',
-              message.id,
-            )}
-            now={now}
-            delivery={message.delivery}
-            pending={message.deliveryPending}
-            localChoicePending={message.localChoicePending}
-          />
-        ) : (
-          <ConversationAnswerTimestamp
-            testID={conversationFixtureTimestampId(
-              'conversation-answer-timestamp',
-              message.id,
-            )}
-            timestamp={message.answerCreatedAt}
-            now={now}
-          />
-        )}
+        <ConversationTranscriptRowMeta
+          message={message}
+          now={now}
+          sessionId={renderMessage.toolSourceSessionId}
+        />
       </ReplyMessageContainer>,
     );
   });

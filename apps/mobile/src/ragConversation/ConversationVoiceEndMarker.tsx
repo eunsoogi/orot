@@ -1,13 +1,22 @@
-import { StyleSheet, View, DynamicColorIOS, Platform } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  DynamicColorIOS,
+  Platform,
+} from 'react-native';
 import {
   ConversationObservedVoiceQuote,
   type ReadObservedVoiceQuote,
 } from './ConversationObservedVoiceQuote';
 import { t } from '../i18n';
+import { conversationDeletionCopy as copy } from '../i18n/conversationDeletionKo';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import type { VoiceEndTaskCard } from '../storage/conversationTaskCardCodec';
+import type { VoiceCallDeletionTarget } from '../storage/voiceCallDeletion';
+import { useConversationDeletionHandlers } from './ConversationDeletionContext';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
@@ -16,10 +25,18 @@ import { appFontSizes } from '../layout/appTypography';
 export function ConversationVoiceEndMarker({
   task,
   readObserved,
+  deleteTarget,
 }: {
   readonly readObserved?: ReadObservedVoiceQuote;
   readonly task: VoiceEndTaskCard;
+  readonly deleteTarget?: VoiceCallDeletionTarget;
 }) {
+  const handlers = useConversationDeletionHandlers();
+  const canDeleteCall = Boolean(deleteTarget && handlers?.onDeleteCall);
+  const canDeleteSession = Boolean(
+    deleteTarget && handlers?.onRequestDeleteSession,
+  );
+  const hasActions = canDeleteCall || canDeleteSession;
   const title = t('ragConversation.voice.endCall');
   const duration = t('ragConversation.voice.endedDuration', {
     minutes: Math.floor(task.durationSeconds / 60),
@@ -27,7 +44,7 @@ export function ConversationVoiceEndMarker({
   });
   return (
     <View
-      accessible={!readObserved}
+      accessible={!readObserved && !hasActions}
       accessibilityRole="text"
       accessibilityLabel={`${title}, ${duration}`}
       testID="conversation-voice-end-marker"
@@ -39,6 +56,36 @@ export function ConversationVoiceEndMarker({
         <AppText style={styles.duration}>{duration}</AppText>
         {readObserved ? (
           <ConversationObservedVoiceQuote read={readObserved} />
+        ) : null}
+        {hasActions && deleteTarget ? (
+          <View style={styles.actions}>
+            {canDeleteCall ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={copy.callAction}
+                testID={`conversation-call-delete-${deleteTarget.id}`}
+                onPress={() => handlers?.onDeleteCall?.(deleteTarget)}
+                style={styles.action}
+              >
+                <AppText style={styles.actionText}>{copy.callAction}</AppText>
+              </Pressable>
+            ) : null}
+            {canDeleteSession ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={copy.sessionAction}
+                testID={`conversation-call-session-delete-${deleteTarget.id}`}
+                onPress={() =>
+                  handlers?.onRequestDeleteSession?.(deleteTarget.sessionId)
+                }
+                style={styles.action}
+              >
+                <AppText style={styles.actionText}>
+                  {copy.sessionAction}
+                </AppText>
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
       </View>
     </View>
@@ -66,4 +113,16 @@ const styles = StyleSheet.create({
   copy: { flexShrink: 1, minWidth: 0, gap: appSpacing.xs },
   title: { fontSize: appFontSizes.body, fontWeight: '600' },
   duration: { color: appColors.secondary, fontSize: appFontSizes.footnote },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: appSpacing.sm,
+    marginTop: appSpacing.xs,
+  },
+  action: { paddingVertical: appSpacing.xs },
+  actionText: {
+    color: appColors.danger,
+    fontSize: appFontSizes.caption,
+    fontWeight: '600',
+  },
 });
