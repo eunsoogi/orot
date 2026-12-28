@@ -29,7 +29,6 @@ export function createHealthPeriodCheck(
         const { topic, window } = source.scope;
         if (
           (topic !== 'measurements' && topic !== 'activity') ||
-          window.typedHeartRateCategory !== undefined ||
           source.deletionGeneration !== generation.deletionGeneration
         )
           continue;
@@ -45,7 +44,7 @@ export function createHealthPeriodCheck(
     const { topic, window } = source.scope;
     if (topic !== 'measurements' && topic !== 'activity') return true;
     const key = JSON.stringify([topic, window]);
-    if (prefetchedSources && window.typedHeartRateCategory === undefined) {
+    if (prefetchedSources) {
       const { generation, reports: batched } = await loadBatch();
       if (generation.deletionGeneration !== source.deletionGeneration)
         return false;
