@@ -3,6 +3,48 @@ import XCTest
 extension RootNavigationUITests {
     /// Permissions and Sync owns one native scroller and no legacy Health Data cards.
     @MainActor
+    func verifyAnthropicUsageLayout(_ app: XCUIApplication) throws {
+        tap(app, "settings-external-provider-anthropic-api")
+        NavigationUITestConditions.route(app, markers: ["settings-api-account-screen"])
+        verifyAnthropicUsageCard(app, stage: "anthropic-usage-default", largeText: false)
+        tap(app, "navigation-back")
+        NavigationUITestConditions.route(app, markers: ["settings-external-provider-list"])
+    }
+
+    /// Checks compact and Duo spacing of the connected Anthropic usage card and Korean scope guidance.
+    @MainActor
+    private func verifyAnthropicUsageCard(_ app: XCUIApplication, stage: String, largeText: Bool) {
+        let screen = UITestConditions.element(app, "settings-api-account-screen")
+        let card = UITestConditions.element(app, "provider-usage-card")
+        let usageLink = UITestConditions.element(app, "provider-usage-official")
+        let creditsLink = UITestConditions.element(app, "provider-usage-official-credits")
+        let notice = UITestConditions.element(app, "anthropic-api-notice")
+        XCTAssertTrue(card.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(usageLink.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(creditsLink.waitForAppearance(), app.debugDescription)
+
+        FormUITestConditions.reveal(creditsLink, in: app, scroll: screen)
+        XCTAssertTrue(usageLink.isHittable, app.debugDescription)
+        XCTAssertTrue(creditsLink.isHittable, app.debugDescription)
+        XCTAssertGreaterThanOrEqual(usageLink.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(creditsLink.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(usageLink.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(creditsLink.frame.width, 44)
+        // Adjacent 44pt targets sit flush without an extra card gap or excessive bottom padding.
+        XCTAssertEqual(creditsLink.frame.minY - usageLink.frame.maxY, 0, accuracy: 2)
+        XCTAssertLessThanOrEqual(card.frame.maxY - creditsLink.frame.maxY, 12)
+        capture(app, stage + "-card")
+
+        FormUITestConditions.reveal(notice, in: app, scroll: screen)
+        XCTAssertTrue(notice.exists, app.debugDescription)
+        XCTAssertFalse(notice.label.contains("Organization으로 선택"), notice.label)
+        if largeText {
+            XCTAssertGreaterThan(notice.frame.height, 44, "Long Korean guidance must wrap at large text")
+        }
+        capture(app, stage + "-guidance")
+    }
+
+    @MainActor
     func verifyHealthDataStatusViewport(_ app: XCUIApplication) throws {
         let page = UITestConditions.element(app, "settings-permissions-and-sync-scroll")
         XCTAssertTrue(page.exists && !page.frame.isEmpty)
@@ -63,6 +105,14 @@ extension RootNavigationUITests {
         XCTAssertTrue(viewport.frame.contains(textFrame), "The app information text must fit in the visible viewport")
         // The attachment still needs visual review; accessibility frames alone cannot establish rendered text.
         capture(app, "settings-large-text-app-info-revealed")
+
+        let accounts = UITestConditions.element(app, "settings-open-accounts")
+        FormUITestConditions.reveal(accounts, in: app, scrollID: "navigation-route-scroll")
+        accounts.tap()
+        NavigationUITestConditions.route(app, markers: ["settings-external-provider-list"])
+        tap(app, "settings-external-provider-anthropic-api")
+        NavigationUITestConditions.route(app, markers: ["settings-api-account-screen"])
+        verifyAnthropicUsageCard(app, stage: "anthropic-usage-large", largeText: true)
     }
 
     /// Preserves the Settings panel and accessibility checks when rotation is unavailable.

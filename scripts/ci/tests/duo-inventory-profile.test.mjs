@@ -26,8 +26,6 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     'OrotUITests/RootNavigationUITests/testSettingsLayoutTracksMeasuredDuoSpaceAndLargeText';
   const settingsAccounts =
     'OrotUITests/RootNavigationUITests/testSettingsAccountsLayoutTracksMeasuredPanels';
-  const anthropicUsageLayout =
-    'OrotUITests/ProviderCatalogAccountUITests/testAnthropicUsageCardSpacingAndLargeKoreanGuidanceAcrossLayouts';
   const settingsProvider =
     'OrotUITests/RootNavigationUITests/testSettingsProviderLayoutTracksMeasuredPanels';
   const reactProviderRail =
@@ -115,7 +113,6 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     'OrotUITests/RootNavigationUITests/testSettingsPortraitLayoutAndLargeText',
     'OrotUITests/RootNavigationUITests/testSettingsLargeTextTargetsRemainReachableBesideDuoRail',
     settingsAccounts,
-    anthropicUsageLayout,
     settingsProvider,
     reactProviderRail,
     providerAuthReflow,
