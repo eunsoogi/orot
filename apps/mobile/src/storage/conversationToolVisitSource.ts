@@ -4,6 +4,8 @@ import type {
 } from '@orot/agent-runtime';
 import type { SqlExecutor } from '@orot/storage';
 import { visitConversationToolId } from '../agent/visitQuestions/conversationEvidenceTool';
+import type { VisitConversationArtifactSource } from '../conversationTools/conversationArtifactSources';
+import { assertConversationSourcesNotRemoved } from './conversationArtifactDependencies';
 import { assertVisitConversationSourceCurrent } from './visitConversationArtifactFreshness';
 
 const PHOTO_REPLY_ID = /^photo-reply:[0-9a-f]{32}$/u;
@@ -120,7 +122,7 @@ export function decodeVisitToolSource(
   };
 }
 
-/** Validate a Visit period tool source in the owning SQLite transaction. */
+/** Validate a Visit period tool source and its logical-deletion fence in the owning SQLite transaction. */
 export async function assertVisitToolSourceCurrent(
   tx: SqlExecutor,
   source: VisitConversationToolSource,
@@ -131,8 +133,7 @@ export async function assertVisitToolSourceCurrent(
     effectiveTime: null,
     reviewState: 'unknown' as const,
   };
-  await assertVisitConversationSourceCurrent(
-    tx,
+  const visitSource: VisitConversationArtifactSource =
     source.kind === 'visit_tool_meal'
       ? {
           kind: 'visit_meal_record',
@@ -148,8 +149,9 @@ export async function assertVisitToolSourceCurrent(
           position: source.position,
           revision: source.revision,
           occurredAt: source.occurredAt,
-        },
-  );
+        };
+  await assertConversationSourcesNotRemoved(tx, { sources: [visitSource] });
+  await assertVisitConversationSourceCurrent(tx, visitSource);
 }
 
 /** Index keys for `conversation_tool_dependencies` matching Visit conversation source triggers. */

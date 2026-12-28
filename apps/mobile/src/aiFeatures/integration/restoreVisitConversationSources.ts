@@ -1,4 +1,5 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
+import type { VisitQuestionConversationSource } from '@orot/domain';
 import {
   conversationSourceItem,
   parseConversationLocator,
@@ -12,6 +13,7 @@ import {
   type ConversationArtifactSource,
   type VisitConversationArtifactSource,
 } from '../../conversationTools/conversationArtifactSources';
+import type { VisitConversationToolSource } from '../../storage/conversationToolVisitSource';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -64,4 +66,47 @@ export async function openArchivedVisitConversationSource(
   const parsed = parseConversationLocator(source.reference.locator);
   if (!parsed) return undefined;
   return readConversationEvidenceSource(parsed, signal);
+}
+
+/**
+ * Re-register a persisted Visit period tool source (`visit_tool_meal` or
+ * `visit_tool_photo`) as an opaque registry alias without exposing durable IDs.
+ * SQLite snapshot reads already proved lineage freshness and tombstone fences;
+ * opening the bound reference re-reads the current meal or sent-photo review.
+ */
+export function restoreVisitToolSource(
+  source: VisitConversationToolSource,
+  registry: LocalEvidenceReferenceRegistry,
+): EvidenceReference {
+  const visitSource: VisitQuestionConversationSource =
+    source.kind === 'visit_tool_meal'
+      ? {
+          kind: 'meal_record',
+          id: source.id,
+          revision: source.revision,
+          occurredAt: source.occurredAt,
+          label: '',
+        }
+      : {
+          kind: 'conversation_photo',
+          id: `${source.replyId}#${source.position}`,
+          revision: source.revision,
+          occurredAt: source.occurredAt,
+          label: '',
+          observation: '',
+        };
+  return registry.add({
+    reference: {
+      ...source.reference,
+      locator: null,
+      effectiveTime: source.occurredAt,
+      reviewState: 'unknown',
+    },
+    content: '',
+    readSource: readSignal =>
+      readConversationEvidenceSource(visitSource, readSignal),
+    validate: async validateSignal =>
+      !validateSignal.aborted &&
+      (await visitConversationSources.validate(visitSource)),
+  });
 }

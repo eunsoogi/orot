@@ -13,6 +13,8 @@ import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistra
 import { localData } from './featureServiceFixtures';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { captureConversationVisitCandidates } from '../captureConversationVisitCandidates';
+import { visitConversationToolId } from '../../../agent/visitQuestions/conversationEvidenceTool';
+import type { VisitConversationToolSource } from '../../../storage/conversationToolVisitSource';
 
 export const visitTurnCreatedAt = '2026-12-07T00:00:00.000Z';
 
@@ -160,4 +162,61 @@ export async function createRetainedVisitTurnFixture(kind: 'meal' | 'photo') {
   };
   await fx.storage.append(artifact);
   return { ...fx, registry, register, cited, artifact, turnId };
+}
+
+/** Append a synthetic `local-conversation-period` Visit meal or photo tool event into SQLite. */
+export async function appendVisitToolEventFixture(
+  kind: 'meal' | 'photo',
+  fx: Awaited<ReturnType<typeof setupVisitConversationFixture>>,
+  sessionId: string,
+  callId: string,
+) {
+  const { rows } = await fx.f.archive.execute(
+    'SELECT version FROM conversation_artifact_sessions WHERE id = ?',
+    [sessionId],
+  );
+  const item = kind === 'meal' ? fx.mealItems[0]! : fx.photoItem;
+  const reference = {
+    sourceKind: 'personal_record' as const,
+    sourceId: item.sourceId,
+    sourceRevision: item.sourceRevision,
+    evidenceId: item.evidenceId,
+    evidenceRevision: item.evidenceRevision,
+  };
+  const dependency: VisitConversationToolSource =
+    kind === 'meal'
+      ? {
+          kind: 'visit_tool_meal',
+          reference,
+          id: 'lunch-1',
+          revision: item.sourceRevision,
+          occurredAt: item.effectiveTime!,
+        }
+      : {
+          kind: 'visit_tool_photo',
+          reference,
+          replyId: item.sourceId
+            .replace('conversation_photo:', '')
+            .split('#')[0]!,
+          position: 1,
+          revision: 'sent-jpeg-v1',
+          occurredAt: item.effectiveTime!,
+        };
+  await fx.storage.appendToolEvent({
+    sessionId,
+    messageId: `msg-${callId}`,
+    createdAt: visitTurnCreatedAt,
+    sessionVersion: Number(rows[0]!.version),
+    event: {
+      version: 1,
+      operationRunId: `run-${callId}`,
+      callId,
+      toolName: visitConversationToolId,
+      order: 1,
+      status: 'completed',
+      inputSummary: { sourceKind: 'personal_record' },
+      sources: [reference],
+    },
+    dependencies: [dependency],
+  });
 }
