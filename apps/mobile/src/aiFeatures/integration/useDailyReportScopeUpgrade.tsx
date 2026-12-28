@@ -28,7 +28,9 @@ export function useDailyReportScopeUpgrade(
   const [prompt, setPrompt] = useState<PromptState | null>(null);
   const identityRef = useRef(identityKey);
   identityRef.current = identityKey;
+  const mountedRef = useRef(true);
   const checkingRef = useRef<AbortController | null>(null);
+  const phaseRef = useRef<'idle' | 'commit'>('idle');
   const resolvingRef = useRef(false);
 
   // Close without recording a decline if the displayed date changes while open.
@@ -37,21 +39,25 @@ export function useDailyReportScopeUpgrade(
   }, [identityKey, prompt]);
 
   // Close without starting if account, model, or grant changes while open.
+  // Self-triggered authority rotation during commit is ignored here; commit
+  // still revalidates selection, credential, and consent revision.
   useEffect(() => {
     if (!prompt) return;
     const unsubscribe = prompt.subscribe(() => {
+      if (phaseRef.current === 'commit') return;
       setPrompt(current => (current === prompt ? null : current));
     });
-    if (!prompt.isCurrent()) setPrompt(null);
+    if (phaseRef.current !== 'commit' && !prompt.isCurrent()) setPrompt(null);
     return unsubscribe;
   }, [prompt]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
       checkingRef.current?.abort();
-    },
-    [],
-  );
+    };
+  }, []);
 
   const requestBeforeGenerate = useCallback(
     async (targetKey: string, start: () => void) => {
@@ -68,7 +74,11 @@ export function useDailyReportScopeUpgrade(
           controller.signal,
           services,
         );
-        if (controller.signal.aborted || identityRef.current !== targetKey)
+        if (
+          !mountedRef.current ||
+          controller.signal.aborted ||
+          identityRef.current !== targetKey
+        )
           return;
         if (result.status === 'proceed') {
           start();
@@ -77,7 +87,11 @@ export function useDailyReportScopeUpgrade(
         setPrompt({ ...result, identityKey: targetKey, onProceed: start });
       } catch {
         // A read failure never blocks the report with the existing grant.
-        if (!controller.signal.aborted && identityRef.current === targetKey)
+        if (
+          mountedRef.current &&
+          !controller.signal.aborted &&
+          identityRef.current === targetKey
+        )
           start();
       } finally {
         if (checkingRef.current === controller) checkingRef.current = null;
@@ -91,17 +105,29 @@ export function useDailyReportScopeUpgrade(
       if (!prompt || resolvingRef.current) return;
       const active = prompt;
       resolvingRef.current = true;
-      const stillCurrent = () =>
-        identityRef.current === active.identityKey && active.isCurrent();
+      const uiCurrent = () =>
+        mountedRef.current && identityRef.current === active.identityKey;
       try {
-        const ok = approved
-          ? await active.approve(stillCurrent)
-          : await active.decline(stillCurrent);
-        setPrompt(current => (current === active ? null : current));
-        if (ok && stillCurrent()) active.onProceed();
+        let ok: boolean;
+        if (approved) {
+          phaseRef.current = 'commit';
+          // During commit, authority generation rotates by design; guard only
+          // UI/date/selection/credential currency rather than the old witness.
+          ok = await active.approve(uiCurrent);
+        } else {
+          ok = await active.decline(() => uiCurrent() && active.isCurrent());
+        }
+        if (mountedRef.current)
+          setPrompt(current => (current === active ? null : current));
+        const stillValid = approved
+          ? uiCurrent() && active.isRequestCurrent()
+          : uiCurrent() && active.isCurrent();
+        if (ok && stillValid) active.onProceed();
       } catch {
-        setPrompt(current => (current === active ? null : current));
+        if (mountedRef.current)
+          setPrompt(current => (current === active ? null : current));
       } finally {
+        phaseRef.current = 'idle';
         resolvingRef.current = false;
       }
     },

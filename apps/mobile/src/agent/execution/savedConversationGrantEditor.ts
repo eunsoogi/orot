@@ -193,6 +193,7 @@ export async function openSavedConversationGrantEditor(
     model,
     searchFault,
     isCurrent,
+    requestCurrent,
     credential,
     subscribe(listener: () => void) {
       const check = () => {

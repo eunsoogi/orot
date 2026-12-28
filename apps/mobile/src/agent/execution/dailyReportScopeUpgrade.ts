@@ -41,6 +41,7 @@ export type DailyReportScopeUpgradeCheck =
       readonly status: 'prompt';
       readonly summary: SettingsDisclosureSummary;
       readonly isCurrent: () => boolean;
+      readonly isRequestCurrent: () => boolean;
       readonly subscribe: (listener: () => void) => () => void;
       readonly approve: (stillCurrent: () => boolean) => Promise<boolean>;
       readonly decline: (stillCurrent: () => boolean) => Promise<boolean>;
@@ -96,6 +97,7 @@ export async function checkDailyReportScopeUpgrade(
     status: 'prompt',
     summary,
     isCurrent: editor.isCurrent,
+    isRequestCurrent: editor.requestCurrent,
     subscribe: editor.subscribe,
     // Keep all earlier rows unchanged and append the new v3 rows after them.
     approve: stillCurrent =>

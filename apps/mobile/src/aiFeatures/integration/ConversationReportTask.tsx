@@ -47,6 +47,7 @@ export function ConversationReportTask({
         ownsOperation={ownsOperation}
         resolveSources={services.dailyReportSources}
         onOpenSource={onOpenSource}
+        scopeUpgradeServices={services.dailyReportScopeUpgrade}
       />
     );
   // A reminder card that already holds a result reads its day in the same way.

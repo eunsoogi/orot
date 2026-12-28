@@ -41,4 +41,5 @@ export interface DailyReportRouteProps {
     target: NonNullable<ConversationEntryContext['dailyReport']>,
   ) => Promise<void>;
   readonly taskRevision?: number;
+  readonly scopeUpgradeServices?: import('../../agent/execution/dailyReportScopeUpgrade').DailyReportScopeUpgradeServices;
 }

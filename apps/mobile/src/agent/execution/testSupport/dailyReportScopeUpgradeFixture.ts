@@ -57,12 +57,17 @@ export async function setupDailyReportScopeUpgradeFixture(withMeals: boolean) {
   const granted = await authority.activate();
 
   return {
+    authority,
     setModel(modelId: string) {
       selected = { ...selected, modelId };
       notify();
     },
     setAccount(nextEpoch: string) {
       epoch = nextEpoch;
+      notify();
+    },
+    async revoke() {
+      await authority.suspend();
       notify();
     },
     async build(database: Parameters<typeof createSettingsConsentStorage>[0]) {
@@ -128,14 +133,17 @@ export async function setupDailyReportScopeUpgradeFixture(withMeals: boolean) {
         },
         authority: () => authority,
         repository: async () => storage,
-        credential: async () => ({
-          epoch,
-          isCurrent: () => true,
-          subscribe: fn => {
-            listeners.add(fn);
-            return () => listeners.delete(fn);
-          },
-        }),
+        credential: async () => {
+          const captured = epoch;
+          return {
+            epoch: captured,
+            isCurrent: () => epoch === captured,
+            subscribe: fn => {
+              listeners.add(fn);
+              return () => listeners.delete(fn);
+            },
+          };
+        },
         declineStore: async () => declineStore,
       };
       return { storage, services, initial };

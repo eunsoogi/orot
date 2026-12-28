@@ -123,6 +123,7 @@ export function DailyReportFlowScreen({
       navigationRouteKey={routeKey}
       onNavigationStateChange={onNavigationStateChange}
       ownsOperation={ownsOperation}
+      scopeUpgradeServices={services.dailyReportScopeUpgrade}
     />
   ) : (
     fallback

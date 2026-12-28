@@ -1,9 +1,8 @@
 import { OverviewReportRemoval } from './OverviewReportRemoval';
 import type { AiFeatureFlowScreenProps } from '../../aiFeatures/integration/AiFeatureFlowScreenTypes';
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
-import { useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import {
   DailyReportSourceLinks,
   dailyReportSourceAvailability,
@@ -11,6 +10,7 @@ import {
 import { dailyReportOverviewDisplay } from '../../aiFeatures/integration/dailyReportDisplayCopy';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
+import { useDailyReportScopeUpgrade } from '../../aiFeatures/integration/useDailyReportScopeUpgrade';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { overviewChoiceOptions } from '../../ragConversation/selectConversationChoice';
 import { startOwnedConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
@@ -22,6 +22,7 @@ import {
 import { OverviewReportDetail } from './OverviewReportNavigation';
 import { readCompletedDailyUpdate } from './readCompletedDailyUpdate';
 import { useSavedDailyAnalysisPress } from './useDailyAnalysisPress';
+import { useOverviewDailyDetailActionStamp } from './useOverviewDailyDetailActionStamp';
 import type { OverviewDailyPublication } from './overviewDailyPublication';
 
 export function OverviewDailyReportNativeBody({
@@ -48,56 +49,22 @@ export function OverviewDailyReportNativeBody({
   >;
   readonly services: Pick<
     AiFeatureServices,
-    'dailyReportSources' | 'overviewDailyEligibility' | 'sendRagMessage'
+    | 'dailyReportSources'
+    | 'dailyReportScopeUpgrade'
+    | 'overviewDailyEligibility'
+    | 'sendRagMessage'
   >;
 }) {
   // The shell already admitted this publication. Route and phase changes renew
   // action tickets, never the displayed body.
-  const active = useRef<AbortController | undefined>(undefined);
-  const [actionStamp, setActionStamp] = useState<AbortController>();
   const pending = useRef<AbortController | undefined>(undefined);
+  const { active, actionStamp } = useOverviewDailyDetailActionStamp(
+    lease,
+    sessionId,
+    sharedPublication,
+    pending,
+  );
   const [busy, setBusy] = useState(false);
-  const [, refresh] = useReducer((n: number) => n + 1, 0);
-  useLayoutEffect(() => {
-    let suspended = false;
-    const parkActions = () => {
-      pending.current?.abort();
-      active.current?.abort();
-      active.current = undefined;
-      setActionStamp(undefined);
-    };
-    const wake = () => {
-      parkActions();
-      if (suspended || AppState.currentState !== 'active' || !lease.current()) {
-        refresh();
-        return;
-      }
-      const attempt = new AbortController();
-      active.current = attempt;
-      setActionStamp(attempt);
-    };
-    const removed = lease.subscribe(wake);
-    const stopScene = sharedPublication.subscribeScene(phase => {
-      suspended = phase === 'suspended';
-      wake();
-    });
-    const epoch = sharedPublication.epoch();
-    const publicationChanged = sharedPublication.subscribe(() => {
-      if (sharedPublication.epoch() !== epoch) lease.retire();
-      refresh();
-    });
-    const phase = subscribeToAppStateChanges(wake);
-    wake();
-    return () => {
-      active.current?.abort();
-      pending.current?.abort();
-      active.current = undefined;
-      removed();
-      publicationChanged();
-      stopScene();
-      phase.remove();
-    };
-  }, [lease, sessionId, sharedPublication]);
   const publication = lease.current();
   const value = publication?.value;
   const saved =
@@ -133,8 +100,10 @@ export function OverviewDailyReportNativeBody({
       return;
     const update = lease.beginUpdate();
     if (!update) return;
-    const epoch = sharedPublication.epoch();
-    const afterRead = sharedPublication.readSequence();
+    const [epoch, afterRead] = [
+      sharedPublication.epoch(),
+      sharedPublication.readSequence(),
+    ];
     const operation = startOwnedConversationReportTurn(
       store,
       canAct,
@@ -144,10 +113,7 @@ export function OverviewDailyReportNativeBody({
       overviewChoiceOptions,
       update.previous.value,
     );
-    if (!operation) {
-      update.finish();
-      return;
-    }
+    if (!operation) return update.finish();
     const attempt = new AbortController();
     pending.current = attempt;
     setBusy(true);
@@ -157,6 +123,12 @@ export function OverviewDailyReportNativeBody({
       update.finish();
       setBusy(false);
     };
+    const stillCurrent = () =>
+      update.current() &&
+      sharedPublication.epoch() === epoch &&
+      AppState.currentState === 'active' &&
+      isCurrent() &&
+      sessionCurrent();
     readCompletedDailyUpdate({
       request: operation,
       store,
@@ -166,22 +138,51 @@ export function OverviewDailyReportNativeBody({
       afterRead,
       epoch,
       signal: attempt.signal,
-      current: () =>
-        update.current() &&
-        sharedPublication.epoch() === epoch &&
-        AppState.currentState === 'active' &&
-        isCurrent() &&
-        sessionCurrent(),
+      current: stillCurrent,
       confirmProtection: () =>
         confirmProtection(attempt.signal, update.current),
     })
-      .then(next => {
-        if (next && !attempt.signal.aborted) update.adopt(next);
-      })
+      .then(next => next && !attempt.signal.aborted && update.adopt(next))
       .then(finish, finish);
   };
+  const scopeUpgrade = useDailyReportScopeUpgrade(
+    saved?.context.identity.key,
+    true,
+    services.dailyReportScopeUpgrade,
+  );
   const { report } = dailyReportOverviewDisplay(saved ?? undefined);
   const subtitle = useDailyReportDetailSubtitle(saved?.report.generatedAt);
+  const onRegenerate =
+    busy || !saved
+      ? undefined
+      : () =>
+          press(canAct, () => {
+            scopeUpgrade.requestBeforeGenerate(
+              saved.context.identity.key,
+              () => {
+                regenerate();
+              },
+            );
+          });
+  const sourceLinks = saved ? (
+    <DailyReportSourceLinks
+      sourceAvailable={dailyReportSourceAvailability(saved.report)}
+      identity={saved.context.identity}
+      runId={saved.runId}
+      revision={saved.revision}
+      resolve={services.dailyReportSources}
+      allowAction={canAct}
+      confirmAction={confirmAction}
+      allowPresentation={currentAction}
+      controlsDisabled={busy}
+      onOpen={source =>
+        canAct() && lease.openCitation(() => onOpenSource(source))
+      }
+      onStale={lease.retire}
+      testIDPrefix="overview-daily-report-source-detail"
+      overview
+    />
+  ) : undefined;
   return (
     <OverviewReportDetail
       kind="daily-summary"
@@ -199,30 +200,13 @@ export function OverviewDailyReportNativeBody({
             report={report}
             savedSources={saved.context.sourceSnapshot?.records}
             sourceTimeZone={saved.context.identity.timeZone}
-            sources={
-              <DailyReportSourceLinks
-                sourceAvailable={dailyReportSourceAvailability(saved.report)}
-                identity={saved.context.identity}
-                runId={saved.runId}
-                revision={saved.revision}
-                resolve={services.dailyReportSources}
-                allowAction={canAct}
-                confirmAction={confirmAction}
-                allowPresentation={currentAction}
-                controlsDisabled={busy}
-                onOpen={source => {
-                  if (canAct()) lease.openCitation(() => onOpenSource(source));
-                }}
-                onStale={lease.retire}
-                testIDPrefix="overview-daily-report-source-detail"
-                overview
-              />
-            }
+            sources={sourceLinks}
             refused={refused}
-            onRegenerate={busy ? undefined : () => press(canAct, regenerate)}
+            onRegenerate={onRegenerate}
           />
         </>
       ) : null}
+      {scopeUpgrade.sheet}
     </OverviewReportDetail>
   );
 }
