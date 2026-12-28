@@ -1,54 +1,15 @@
-import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { captureEvidenceSources } from '../../aiFeatures/integration/captureEvidenceSources';
-import { captureConversationVisitCandidates } from '../../aiFeatures/integration/captureConversationVisitCandidates';
+import { captureConversationToolSources } from '../../aiFeatures/integration/captureConversationToolSources';
+import { visitConversationToolId } from '../../agent/visitQuestions/conversationEvidenceTool';
 import { RetainedSourceInvalidError } from '../../aiFeatures/integration/retainedSourceError';
 import { photoId } from '../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
 import { mealTimeReference } from '../../healthEvidence/mealTimeReceipt';
 import {
-  createVisitTestRegistry,
-  makeVisitCandidate,
-  registerAppointmentTarget,
-  setupVisitConversationFixture,
+  createRetainedVisitTurnFixture as createRetainedVisitTurn,
   visitTurnCreatedAt,
 } from '../../aiFeatures/integration/testSupport/visitConversationParityFixture';
 import { decodeConversationArtifact } from '../conversationArtifactCodec';
 import { readClosedToModelUse } from '../closedToModelUse';
-
-async function createRetainedVisitTurn(kind: 'meal' | 'photo') {
-  const fx = await setupVisitConversationFixture(1, 'visit-session');
-  const cited = kind === 'meal' ? fx.mealItems[0]! : fx.photoItem;
-  const { registry, register } = createVisitTestRegistry(fx.data);
-  const target = registerAppointmentTarget(registry);
-  const candidate = makeVisitCandidate(`q-${kind}`, [cited], kind);
-  const captured = await captureConversationVisitCandidates({
-    target,
-    candidates: [candidate],
-    validate: fx.validate,
-    register,
-    registry,
-    signal: new AbortController().signal,
-  });
-  const turnId = `visit-turn-${kind}`;
-  const artifact = {
-    id: turnId,
-    sessionId: 'visit-session',
-    createdAt: visitTurnCreatedAt,
-    status: 'complete' as const,
-    providerId: 'synthetic',
-    modelId: 'synthetic-model',
-    question: '진료 질문을 준비해 주세요',
-    answer: '준비했어요',
-    sources: captured.sources,
-    citations: [],
-    visitQuestions: {
-      appointmentId: appointment.id,
-      source: captured.source,
-      candidates: captured.candidates,
-    },
-  };
-  await fx.storage.append(artifact);
-  return { ...fx, registry, register, cited, artifact, turnId };
-}
 
 describe('Visit conversation_evidence storage protections and lifecycle fences', () => {
   test('non-Visit captureEvidenceSources refuses conversation_evidence and codec rejects non-Visit payloads', async () => {
@@ -68,6 +29,60 @@ describe('Visit conversation_evidence storage protections and lifecycle fences',
       f.close();
     }
   });
+
+  test.each(['meal', 'photo'] as const)(
+    'local-conversation-period tool event captures and appends %s lineage while other tools reject it',
+    async kind => {
+      const { f, storage, registry, register, cited } =
+        await createRetainedVisitTurn(kind);
+      try {
+        const reg = register(cited, async () => true);
+        const toolEvent = {
+          version: 1 as const,
+          operationRunId: `run-${kind}`,
+          callId: `call-${kind}`,
+          toolName: visitConversationToolId,
+          order: 1,
+          status: 'completed' as const,
+          inputSummary: { sourceKind: 'personal_record' as const },
+          sources: [
+            {
+              sourceKind: reg.sourceKind,
+              sourceId: reg.sourceId,
+              sourceRevision: reg.sourceRevision,
+              evidenceId: reg.evidenceId,
+              evidenceRevision: reg.evidenceRevision,
+            },
+          ],
+        };
+        const captured = await captureConversationToolSources(
+          toolEvent,
+          registry,
+          storage,
+          'visit-session',
+        );
+        await expect(
+          storage.appendToolEvent({
+            sessionId: 'visit-session',
+            messageId: `msg-${kind}`,
+            createdAt: visitTurnCreatedAt,
+            sessionVersion: 0,
+            ...captured,
+          }),
+        ).resolves.toBeUndefined();
+        await expect(
+          captureConversationToolSources(
+            { ...toolEvent, toolName: 'local-evidence-search' },
+            registry,
+            storage,
+            'visit-session',
+          ),
+        ).rejects.toThrow(RetainedSourceInvalidError);
+      } finally {
+        f.close();
+      }
+    },
+  );
 
   test('meal menu edit closes Visit meal turn while time-only meal_record_time citation stays open', async () => {
     const { f, storage, turnId } = await createRetainedVisitTurn('meal');

@@ -12,6 +12,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistration';
 import { localData } from './featureServiceFixtures';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+import { captureConversationVisitCandidates } from '../captureConversationVisitCandidates';
 
 export const visitTurnCreatedAt = '2026-12-07T00:00:00.000Z';
 
@@ -123,4 +124,40 @@ export function createVisitTestRegistry(
     async () => data,
   ).registerVisitQuestionSource;
   return { registry, register };
+}
+
+export async function createRetainedVisitTurnFixture(kind: 'meal' | 'photo') {
+  const fx = await setupVisitConversationFixture(1, 'visit-session');
+  const cited = kind === 'meal' ? fx.mealItems[0]! : fx.photoItem;
+  const { registry, register } = createVisitTestRegistry(fx.data);
+  const target = registerAppointmentTarget(registry);
+  const candidate = makeVisitCandidate(`q-${kind}`, [cited], kind);
+  const captured = await captureConversationVisitCandidates({
+    target,
+    candidates: [candidate],
+    validate: fx.validate,
+    register,
+    registry,
+    signal: new AbortController().signal,
+  });
+  const turnId = `visit-turn-${kind}`;
+  const artifact = {
+    id: turnId,
+    sessionId: 'visit-session',
+    createdAt: visitTurnCreatedAt,
+    status: 'complete' as const,
+    providerId: 'synthetic',
+    modelId: 'synthetic-model',
+    question: '진료 질문을 준비해 주세요',
+    answer: '준비했어요',
+    sources: captured.sources,
+    citations: [],
+    visitQuestions: {
+      appointmentId: appointment.id,
+      source: captured.source,
+      candidates: captured.candidates,
+    },
+  };
+  await fx.storage.append(artifact);
+  return { ...fx, registry, register, cited, artifact, turnId };
 }

@@ -6,11 +6,16 @@ import type {
 import type { ToolLineage } from '../../storage/conversationToolLineage';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
+import { visitConversationToolId } from '../../agent/visitQuestions/conversationEvidenceTool';
 import {
   isConversationPhotoSource,
   isVisitConversationSource,
 } from '../../conversationTools/conversationArtifactSources';
 import { captureConversationSources } from './captureConversationSources';
+import {
+  captureVisitConversationEvidenceSource,
+  isVisitConversationEvidenceReference,
+} from './visitConversationArtifactSource';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 
 /** Capture source lineage locally; never persist a search input, result text, or opaque locator. */
@@ -59,6 +64,46 @@ export async function captureConversationToolSources(
     }
     const alias = registry.resolveToolReference(source);
     if (!alias) throw new Error('Tool source is unavailable.');
+    if (
+      event.toolName === visitConversationToolId &&
+      isVisitConversationEvidenceReference(alias, registry)
+    ) {
+      const retained = await observeCapturedToolSource(source.sourceKind, () =>
+        captureVisitConversationEvidenceSource(
+          alias,
+          registry,
+          new AbortController().signal,
+        ),
+      );
+      const ref = retained.original;
+      const projected: ToolSourceReference = {
+        sourceKind: ref.sourceKind,
+        sourceId: ref.sourceId,
+        sourceRevision: ref.sourceRevision,
+        evidenceId: ref.evidenceId,
+        evidenceRevision: ref.evidenceRevision,
+      };
+      references.push(projected);
+      dependencies.push(
+        retained.source.kind === 'visit_meal_record'
+          ? {
+              kind: 'visit_tool_meal',
+              reference: projected,
+              id: retained.source.id,
+              revision: retained.source.revision,
+              occurredAt: retained.source.occurredAt,
+            }
+          : {
+              kind: 'visit_tool_photo',
+              reference: projected,
+              replyId: retained.source.replyId,
+              position: retained.source.position,
+              revision: retained.source.revision,
+              occurredAt: retained.source.occurredAt,
+            },
+      );
+      continue;
+    }
     const captured = await observeCapturedToolSource(source.sourceKind, () =>
       captureConversationSources(
         [alias],

@@ -5,19 +5,21 @@ import {
   type SqlDatabase,
   type SqlExecutor,
 } from '@orot/storage';
-import type { ConversationArtifactSource } from '../conversationTools/conversationArtifactSources';
-import { isPeriodSummarySource } from '../diseaseHypotheses/savedSummaries';
-import { decodeConversationArtifact } from './conversationArtifactCodec';
 import {
   isGeneratedConversationSource,
   isGeneratedResearchSource,
   isGeneratedSummarySource,
   isConversationPhotoSource,
   isVisitConversationSource,
+  type ConversationArtifactSource,
 } from '../conversationTools/conversationArtifactSources';
-import type { FilteredToolPeriod } from './conversationToolFilteredPeriod';
+import { isPeriodSummarySource } from '../diseaseHypotheses/savedSummaries';
+import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { decodeFilteredToolPeriod } from './conversationToolFilteredPeriodCodec';
-import { readFilteredToolPeriod } from './conversationToolFilteredPeriod';
+import {
+  readFilteredToolPeriod,
+  type FilteredToolPeriod,
+} from './conversationToolFilteredPeriod';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import {
   isExternalToolResearch,
@@ -25,6 +27,7 @@ import {
   sameToolSource,
   type ExternalToolResearch,
 } from './conversationToolExternalSource';
+import * as visitTool from './conversationToolVisitSource';
 
 /** Decode the existing source contract without persisting a synthetic conversation artifact. */
 export function decodeToolLineage(
@@ -34,13 +37,9 @@ export function decodeToolLineage(
 ) {
   if (!Array.isArray(value)) throw new Error('Invalid tool source lineage.');
   const isFiltered = (item: unknown) =>
-    Boolean(
-      item &&
-      typeof item === 'object' &&
-      (item as { kind?: unknown }).kind === 'filtered_medication_period',
-    );
+    (item as { kind?: unknown } | null)?.kind === 'filtered_medication_period';
   const regular = value
-    .filter(item => !isFiltered(item))
+    .filter(item => !isFiltered(item) && !visitTool.isVisitToolSource(item))
     .map(item => (isExternalToolResearch(item) ? item.research : item));
   const artifact = decodeConversationArtifact(
     JSON.stringify({
@@ -75,13 +74,16 @@ export function decodeToolLineage(
   )
     throw new Error('Tool source lineage does not match its event.');
   let regularIndex = 0;
-  const sources: (
-    ConversationArtifactSource | FilteredToolPeriod | ExternalToolResearch
-  )[] = value.map(item => {
+  const sources: ToolLineage[number][] = value.map(item => {
     if (isFiltered(item)) {
       const filtered = decodeFilteredToolPeriod(item);
       if (!filtered) throw new Error('Invalid filtered tool source.');
       return filtered;
+    }
+    if (visitTool.isVisitToolSource(item)) {
+      const visit = visitTool.decodeVisitToolSource(item, event);
+      if (!visit) throw new Error('Invalid Visit period tool source.');
+      return visit;
     }
     const source = artifact.sources[regularIndex++]!;
     if (isConversationPhotoSource(source) || isVisitConversationSource(source))
@@ -149,7 +151,10 @@ export function decodeToolLineage(
 }
 
 export type ToolLineage = readonly (
-  ConversationArtifactSource | FilteredToolPeriod | ExternalToolResearch
+  | ConversationArtifactSource
+  | FilteredToolPeriod
+  | ExternalToolResearch
+  | visitTool.VisitConversationToolSource
 )[];
 
 /** Validate each dependency within the same database snapshot as the event. */
@@ -163,7 +168,8 @@ export async function assertToolLineage(
   const regular = lineage.sources.flatMap(source =>
     isExternalToolResearch(source)
       ? [source.research]
-      : 'kind' in source && source.kind === 'filtered_medication_period'
+      : visitTool.isVisitToolSource(source) ||
+          ('kind' in source && source.kind === 'filtered_medication_period')
         ? []
         : [source],
   );
@@ -174,9 +180,12 @@ export async function assertToolLineage(
     requireGeneration,
     validatePeriod,
   );
-  for (const source of lineage.sources)
-    if ('kind' in source && source.kind === 'filtered_medication_period')
+  for (const source of lineage.sources) {
+    if (visitTool.isVisitToolSource(source))
+      await visitTool.assertVisitToolSourceCurrent(tx, source);
+    else if ('kind' in source && source.kind === 'filtered_medication_period')
       await readFilteredToolPeriod(tx, source, requireGeneration);
+  }
 }
 
 /** Prepare immutable SQL bindings before the writer owns the queue. The caller
@@ -190,28 +199,28 @@ export function prepareToolLineageIndex(
   const prefix = [key, sessionId, event.operationRunId, event.callId];
   const records: [string, string][] = [];
   const periods: [string, string, string][] = [];
+  const pushPeriod = (scope: FilteredToolPeriod['scope']) =>
+    periods.push([
+      scope.topic,
+      localQueryTimestampKey(scope.window.fromInclusive),
+      localQueryTimestampKey(scope.window.toExclusive),
+    ]);
   for (const source of sources) {
-    if (isExternalToolResearch(source)) {
+    if (isExternalToolResearch(source))
       records.push(['generated_research', source.research.id]);
-    } else if (
-      'kind' in source &&
-      (source.kind === 'conversation_photo' ||
-        source.kind === 'visit_meal_record' ||
-        source.kind === 'visit_conversation_photo')
-    ) {
+    else if (visitTool.isVisitToolSource(source))
+      records.push(...visitTool.visitToolSourceRecords(source));
+    else if ('kind' in source && source.kind === 'filtered_medication_period')
+      pushPeriod(source.scope);
+    else if (
+      isConversationPhotoSource(source) ||
+      isVisitConversationSource(source)
+    )
       throw new Error('Photo tool sources are unsupported.');
-    } else if (
-      ('kind' in source && source.kind === 'filtered_medication_period') ||
-      isPeriodSummarySource(source)
-    ) {
-      periods.push([
-        source.scope.topic,
-        localQueryTimestampKey(source.scope.window.fromInclusive),
-        localQueryTimestampKey(source.scope.window.toExclusive),
-      ]);
-    } else if ('kind' in source && source.kind.startsWith('generated_')) {
+    else if (isPeriodSummarySource(source)) pushPeriod(source.scope);
+    else if ('kind' in source && source.kind.startsWith('generated_'))
       records.push([source.kind, source.id]);
-    } else if ('records' in source) {
+    else if ('records' in source) {
       for (const id of [source.reference.sourceId, source.reference.evidenceId])
         records.push(['identity', id]);
       for (const record of source.records)
