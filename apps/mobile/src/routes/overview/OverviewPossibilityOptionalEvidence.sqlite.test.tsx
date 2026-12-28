@@ -8,13 +8,13 @@ import {
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { providerSuccess } from '@orot/model-runtime';
+import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { runWithDiseaseConversationPhotos } from '../../aiFeatures/integration/diseaseConversationEvidence';
 import { t } from '../../i18n';
 import { workflowUnavailableDiagnostic } from '../../providers/workflowUnavailableDiagnostic';
 import { conversationExecutionDiagnostics } from '../../ragConversation/conversationExecutionDiagnostics';
 import { getRagConversationFailureCopy } from '../../ragConversation/copy';
-import { runRagConversationTurn } from '../../ragConversation/service';
 import { canonicalPossibilityFixture } from '../../ragConversation/testSupport/semanticPossibilityBookmarkFixture';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
@@ -76,13 +76,6 @@ describe('Disease Possibility optional evidence fallback and cross-model consist
     const f = await healthContextFixture();
     try {
       const canonical = canonicalPossibilityFixture(f.item.evidenceId);
-      const chunk = f.registry.toSearchChunk(
-        f.item,
-        'synthetic local evidence',
-        {
-          status: 'unreviewed',
-        },
-      );
       const externalTool = failingExternalEvidenceTool();
       let turn = 0;
       const generate = jest.fn(async () => {
@@ -99,53 +92,67 @@ describe('Disease Possibility optional evidence fallback and cross-model consist
               },
             ],
           });
-        return canonical.generate();
-      });
-      const personalCoverage = {
-        sourceKind: 'personal_record' as const,
-        searchedSourceIds: [f.item.sourceId],
-        returnedCount: 1,
-        resultLimit: 1,
-        gaps: [],
-        truncated: false,
-      };
-      const outcome = await runRagConversationTurn(
-        {
-          ...canonical.options,
-          question: t('conversationIntent.possibilities'),
-          entryIntent: 'possibilities',
-          authoredCurrentRequest: true,
-          explicitPossibilityChoice: true,
-          loadCurrentEvidence: async () => ({
-            batch: {
-              items: [f.item],
-              coverage: [personalCoverage],
-              conflicts: [],
-            },
-            chunks: [chunk],
+        return providerSuccess({
+          text: JSON.stringify({
+            type: 'result',
+            value: { summary: 'Supported answer from personal evidence' },
+            citations: [],
           }),
-          rag: { search: jest.fn(async () => [{ chunk, score: 1 }] as never) },
-          resolveLocalEvidenceIdentity: ref => f.registry.resolve(ref),
-          workflow: {
-            ...canonical.options.workflow,
-            provider: {
-              ...canonical.options.workflow.provider,
-              capabilities: {
-                ...canonical.options.workflow.provider.capabilities,
-                toolCalling: true,
+          finishReason: 'complete' as const,
+          toolCalls: [],
+        });
+      });
+      const outcome = await runMultiAgentWorkflow(
+        {
+          ...canonical.options.workflow,
+          request: t('conversationIntent.possibilities'),
+          initialEvidence: {
+            items: [f.item],
+            coverage: [
+              {
+                sourceKind: 'personal_record',
+                searchedSourceIds: [f.item.sourceId],
+                returnedCount: 1,
+                resultLimit: 1,
+                gaps: [],
+                truncated: false,
               },
-              generate,
+            ],
+            conflicts: [],
+          },
+          task: {
+            taskType: 'possibility-optional-external-fallback',
+            taskVersion: '1',
+            systemPrompt: 'Answer from valid personal evidence.',
+            resultSchema: { type: 'object' },
+            allowOptionalExternalFallback: true,
+            allowUnofferedToolRecovery: true,
+            isEvidenceIndependentResult: () => true,
+            createMessages: () => [
+              { role: 'user', content: t('conversationIntent.possibilities') },
+            ],
+            validateResult: value => ({
+              status: 'valid',
+              value: value as never,
+            }),
+          },
+          provider: {
+            ...canonical.options.workflow.provider,
+            capabilities: {
+              ...canonical.options.workflow.provider.capabilities,
+              toolCalling: true,
             },
-            tools: [externalTool],
-            revalidateEvidence: (refs, sig) =>
-              f.registry.revalidateEvidence(refs, sig),
-            execution: {
-              ...canonical.options.workflow.execution,
-              providerId: 'sample',
-              modelId: 'sample',
-              allowedScope: {
-                sourceKinds: ['personal_record', 'external_medical'],
-              },
+            generate,
+          },
+          tools: [externalTool],
+          revalidateEvidence: (refs, sig) =>
+            f.registry.revalidateEvidence(refs, sig),
+          execution: {
+            ...canonical.options.workflow.execution,
+            providerId: 'sample',
+            modelId: 'sample',
+            allowedScope: {
+              sourceKinds: ['personal_record', 'external_medical'],
             },
           },
         },
@@ -153,7 +160,7 @@ describe('Disease Possibility optional evidence fallback and cross-model consist
       );
 
       expect(externalTool.search).toHaveBeenCalledTimes(1);
-      expect(outcome).toMatchObject({ status: 'answer' });
+      expect(outcome).toMatchObject({ status: 'result' });
       expect(
         workflowUnavailableDiagnostic(
           'The previous staged read did not release its native producer.',

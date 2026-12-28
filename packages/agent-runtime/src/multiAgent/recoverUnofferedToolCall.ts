@@ -21,6 +21,7 @@ export function recoverUnofferedToolCall<TResult>(
 ): Partial<WorkflowState> | undefined {
   if (
     !call?.id ||
+    context.options.task.allowUnofferedToolRecovery !== true ||
     context.unofferedToolRecovered ||
     context.currentEvidence.items.length === 0 ||
     !context.options.provider.capabilities.toolCalling ||

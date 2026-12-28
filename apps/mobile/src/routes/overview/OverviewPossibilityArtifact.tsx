@@ -99,7 +99,10 @@ export function OverviewPossibilityArtifact({
       (artifact.canCreate || artifact.actionBusy === true),
   );
   const reportDetail = useContext(OverviewReportDetailContext);
-  useOverviewInlineErrorOwner(artifact.sessionId, !displayOnly);
+  const inlineErrorHosted = useOverviewInlineErrorOwner(
+    artifact.sessionId,
+    !displayOnly,
+  );
   const reload = artifact.state === 'error' ? artifact.reload : undefined;
   const blocked =
     !displayOnly &&
@@ -185,7 +188,11 @@ export function OverviewPossibilityArtifact({
           }
         />
       )}
-      {!displayOnly && artifact.requestError && !artifact.retryRollback ? (
+      {inlineErrorHosted &&
+      !displayOnly &&
+      !blocked &&
+      artifact.requestError &&
+      !artifact.retryRollback ? (
         <OverviewPossibilityInlineError
           error={artifact.requestError}
           hasVisibleReport={artifact.state === 'ready'}

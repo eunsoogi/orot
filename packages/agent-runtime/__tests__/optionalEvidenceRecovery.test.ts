@@ -72,7 +72,12 @@ function buildOptions(
       allowedScope: { sourceKinds: ['personal_record', 'external_medical'] },
     },
     tools,
-    task: { ...defaults.task, isEvidenceIndependentResult: () => true },
+    task: {
+      ...defaults.task,
+      isEvidenceIndependentResult: () => true,
+      allowOptionalExternalFallback: true,
+      allowUnofferedToolRecovery: true,
+    },
   };
   return { options, generate };
 }

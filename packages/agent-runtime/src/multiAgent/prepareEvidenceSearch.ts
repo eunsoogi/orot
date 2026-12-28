@@ -135,7 +135,9 @@ export async function invokePreparedEvidenceSearch<TResult>(
         // remaining evidence and state the limitation. Cancellation, permission,
         // consent and budget stops remain untouched.
         const allowExternalFallback =
-          tool.execution === 'external_read_only' && context.currentEvidence.items.length > 0;
+          tool.execution === 'external_read_only' &&
+          context.options.task.allowOptionalExternalFallback === true &&
+          context.currentEvidence.items.length > 0;
         if (
           (tool.execution !== 'local_read_only' && !allowExternalFallback) ||
           request.signal.aborted

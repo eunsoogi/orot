@@ -16,6 +16,7 @@ import {
   photoReviewPeriod,
 } from '../../healthEvidence/conversationReviewLimits';
 import { deviceTimeZone } from '../../i18n/civilTime';
+import { isRetiredPhotoInventoryFailure } from '../../storage/conversationPhotoReview';
 
 /** Count meals in the reviewed period only. Their text is never read. */
 async function mealsInPeriod(period: {
@@ -134,8 +135,15 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
       },
     });
   } catch (error) {
-    // Re-throw cancellations and failures originating inside the main analysis.
-    if (signal.aborted || runFailed || made) throw error;
+    // Re-throw cancellations, retired protected-data/owner/revision failures,
+    // and failures originating inside the main analysis.
+    if (
+      signal.aborted ||
+      runFailed ||
+      made ||
+      isRetiredPhotoInventoryFailure(error)
+    )
+      throw error;
     photoStepFailed = true;
   }
   if (made)

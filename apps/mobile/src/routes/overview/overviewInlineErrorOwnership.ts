@@ -56,7 +56,7 @@ export function possibilityInlineErrorState(
 export function useOverviewInlineErrorOwner(
   sessionId: number | undefined,
   active: boolean,
-) {
+): boolean {
   const publish = useContext(OverviewInlineErrorContext);
   useLayoutEffect(() => {
     if (!active || sessionId === undefined || !publish) return;
@@ -64,4 +64,5 @@ export function useOverviewInlineErrorOwner(
     publish(owner);
     return () => publish(current => (current === owner ? undefined : current));
   }, [active, sessionId, publish]);
+  return Boolean(publish);
 }

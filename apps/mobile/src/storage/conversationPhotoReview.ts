@@ -13,6 +13,17 @@ import {
   currentMedicalDocumentGeneration,
 } from '../medicalDocuments/medicalDocumentLifecycle';
 
+const retiredInventoryFailures = new WeakSet<object>();
+
+/** True when photo inventory failed after protected data, owner, or read revision retired. */
+export function isRetiredPhotoInventoryFailure(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    retiredInventoryFailures.has(error)
+  );
+}
+
 /** A run owns one period, one archive and the original session versions. A
  * hidden session is terminal even if the user subsequently undoes the hide.
  * No image bytes are retained in this inventory or returned by a recheck. */
@@ -49,7 +60,11 @@ export async function openConversationPhotoReview(
   // protected archive and read revision are still current.
   const groups = await readConversationPhotoSubmissions(database, period).catch(
     error => {
-      if (!owned() || !revision.current()) throw error;
+      if (!owned() || !revision.current()) {
+        if (typeof error === 'object' && error !== null)
+          retiredInventoryFailures.add(error);
+        throw error;
+      }
       return undefined;
     },
   );
