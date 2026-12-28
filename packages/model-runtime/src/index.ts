@@ -16,6 +16,11 @@ export {
 export { providerProcessingLocation } from './processing';
 export type { ProviderProcessingLocation } from './processing';
 export { nativeContextTokenCounter } from './contextTokens';
+export {
+  resolveStagedAnalysisCapabilities,
+  supportsStagedAnalysisCapabilities,
+  type StagedAnalysisCapabilities,
+} from './stagedAnalysisCapabilities';
 export type {
   ContextTokenPiece,
   NativeContextTokenCounter,
