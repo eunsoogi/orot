@@ -134,9 +134,9 @@ final class RealtimeVoiceCall {
                     systemCallPending = false; systemCallActive = true
                     emit("VoiceRealtimeSystemCall", ["callId": current, "active": true])
                     beginAudio()
-                }, ended: { [weak self] in
-                    guard let self, id == current, lifecycleEpoch == lifecycle else { return }
-                    fail()
+                }, ended: { [weak self] ending in
+                    guard let self, id == current, lifecycleEpoch == lifecycle, systemCallOwner == systemOwner else { return }
+                    fail(systemEnd: ending)
                 }, muted: { [weak self] in
                     guard let self, id == current, lifecycleEpoch == lifecycle else { return }
                     // Only a call whose audio had started is resumable from JS.

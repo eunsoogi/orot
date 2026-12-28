@@ -9,6 +9,7 @@ import type {
   RealtimeTranscript,
 } from './nativeRealtimeVoiceTypes';
 import { NativeEventEmitter } from 'react-native';
+import { systemCallEndReason } from './voiceSystemCall';
 import { createVoiceEventSubscriber } from './voiceNativeEvents';
 import { optionalVoiceRealtimeModule } from './voiceRealtimeModule';
 import {
@@ -211,8 +212,10 @@ function nativeOwnedVoice(
       : {}),
     onInterrupted: listener =>
       subscribe('VoiceRealtimeInterrupted', event => {
-        if (typeof event.callId === 'string')
-          listener(event.callId, event.routeChanged === true);
+        if (typeof event.callId !== 'string') return;
+        const ending = systemCallEndReason(event);
+        if (ending) listener(event.callId, false, ending);
+        else listener(event.callId, event.routeChanged === true);
       }),
   };
 }
