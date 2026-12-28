@@ -1,5 +1,5 @@
 import type { CapturePeriodReads } from './conversationPeriodReadLease';
-import { ownsEvidenceRegistryReaders } from './evidenceRegistryReadOwner';
+import { readCaptureRegistrySource } from './evidenceRegistryReadOwner';
 import { stableEvidenceReference } from './stableEvidenceReference';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -62,11 +62,12 @@ export async function captureEvidenceSources(
     // The registry still runs its live read/validate sequence and generation fences.
     const read =
       ready ??
-      (await (prepared?.registry === registry &&
-      prepared.periodReads &&
-      ownsEvidenceRegistryReaders(registry)
-        ? registry.readSource(ref, signal, prepared.periodReads)
-        : registry.readSource(ref, signal)));
+      (await readCaptureRegistrySource(
+        registry,
+        ref,
+        signal,
+        prepared?.registry === registry ? prepared.periodReads : undefined,
+      ));
     if (!original || read.status === 'missing' || read.status === 'changed')
       throw new RetainedSourceInvalidError(
         'The cited source changed before saving.',

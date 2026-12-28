@@ -8,6 +8,12 @@ import {
 } from './evidenceCaptureBatch';
 import { fingerprint } from './evidenceUtils';
 import { stableEvidenceReference } from './stableEvidenceReference';
+import {
+  combineCaptureFinalStatus,
+  readOwnedCaptureRows,
+  refuseCapturePreparation,
+  type CaptureFinalStatus,
+} from './captureFinalStatus';
 
 type Input = {
   alias: EvidenceReference;
@@ -76,13 +82,20 @@ export function conversationToolCapture(input: Input) {
           return {
             results: requests.map(() => ({ status: 'unavailable' as const })),
             strict: requests.map((_, index) => index),
-            finish: async () => !signal.aborted,
+            strictUnavailableIsPermanent: true,
+            finish: async () => (signal.aborted ? 'cancelled' : 'current'),
           };
-        const current = async () => {
-          if (signal.aborted || !owned()) return false;
-          const turns = await input.storage.readToolTurns(input.sessionId);
-          return (
-            !signal.aborted &&
+        const current = async (): Promise<CaptureFinalStatus> => {
+          const readResult = await readOwnedCaptureRows(
+            signal,
+            owned,
+            owned,
+            () => input.storage.readToolTurns(input.sessionId),
+          );
+          if (readResult.status !== 'current') return readResult.status;
+          const turns = readResult.rows;
+          if (signal.aborted) return 'cancelled';
+          const valid =
             owned() &&
             selected.every(binding => {
               const expected = binding.input;
@@ -104,10 +117,12 @@ export function conversationToolCapture(input: Input) {
                 lineage &&
                 fingerprint({ event, lineage }) === binding.revision
               );
-            })
-          );
+            });
+          return valid ? 'current' : 'changed';
         };
-        if (!(await current())) throw new Error('Tool capture source changed.');
+        const initial = await current();
+        if (initial !== 'current')
+          return refuseCapturePreparation(requests.length, initial);
         const inner = await prepareCaptureSources(
           input.registry,
           selected.map(binding => binding.input.alias),
@@ -123,11 +138,16 @@ export function conversationToolCapture(input: Input) {
           ),
           // Recheck original inner callbacks before the final strict call/session
           // snapshot. Neither a prior capture nor a disposed history scope grants validity.
-          finish: async () =>
-            !signal.aborted &&
-            owned() &&
-            (await inner.finish()) &&
-            (await current()),
+          finish: async () => {
+            if (signal.aborted) return 'cancelled';
+            if (!owned()) return 'changed';
+            const innerStatus = await inner.finish();
+            if (signal.aborted) return 'cancelled';
+            if (!owned()) return 'changed';
+            if (innerStatus === 'changed' || innerStatus === 'cancelled')
+              return innerStatus;
+            return combineCaptureFinalStatus(innerStatus, await current());
+          },
         };
       },
     };

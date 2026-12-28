@@ -67,7 +67,7 @@ test.each(['delete', 'cancel', 'error'] as const)(
           [{ id: saved.id, revision: fingerprint(saved) }],
           controller.signal,
         );
-        expect(await pending.finish()).toBe(false);
+        expect(await pending.finish()).toBe('changed');
       } else {
         await expect(
           owner.prepare(

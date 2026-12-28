@@ -10,3 +10,10 @@ export class RetainedSourceInvalidError extends Error {
     this.name = 'RetainedSourceInvalidError';
   }
 }
+
+/** An old archive owner can never gain authority through a save retry. */
+export const retiredConversationArchiveOwner = () =>
+  new RetainedSourceInvalidError(
+    'Conversation archive database owner retired.',
+    'stale',
+  );
