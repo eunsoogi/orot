@@ -7,6 +7,7 @@ import {
 import { closeCitingVoiceDeliveries } from './periodRecordMarks';
 import { onlyMarkingMemory } from './reviewedMemoryDeletion';
 import { completeSummaries } from './summaryDeletionPolicy';
+import { recordMarkedDeleted } from './typedDeletionMarkers';
 import {
   recordReportSourceEdits,
   reportSourceEdited,
@@ -42,7 +43,7 @@ export const savedAnswer = (
 /** A committed ordinary chat answer. Answers that carry a saved report
  * (Disease Possibility original, visit questions) and uncommitted rows such
  * as task cards keep their existing whole-row removal on deletion. */
-const chatAnswer = (id: string) =>
+export const chatAnswer = (id: string) =>
   savedAnswer(
     id,
     ` AND NOT coalesce(CASE WHEN json_valid(wa.result_json) THEN
@@ -158,6 +159,13 @@ export async function setupMarkedSummaryAnswers(tx: SqlExecutor) {
   );
 }
 
+/** SQL condition on a citation `s`: the rows above are written for it once the
+ * deletion of the record is finished. A deletion can stop after its first step,
+ * and the answer then already shows what it shows afterwards. */
+const withdrawnByMark = `s.record_kind NOT IN ('', 'identity', 'reviewed_memory', 'generated_summary', 'generated_conversation', 'generated_research')
+      AND (${recordMarkedDeleted('s.record_id', 's.record_kind')})
+      AND ${chatAnswer('s.artifact_id')} AND NOT ${reportAnswer('s.artifact_id')}`;
+
 /** Display-only: withdrawn record IDs per saved answer, in one read. */
 export async function readWithdrawnSourceIds(
   tx: SqlExecutor,
@@ -167,7 +175,9 @@ export async function readWithdrawnSourceIds(
   if (!ids.length) return withdrawn;
   const { rows } = await tx.execute(
     `SELECT artifact_id, record_id FROM conversation_artifact_withdrawn_sources
-     WHERE artifact_id IN (SELECT value FROM json_each(?))`,
+     WHERE artifact_id IN (SELECT value FROM json_each(?1))
+     UNION SELECT s.artifact_id, s.record_id FROM ${edges} s
+     WHERE s.artifact_id IN (SELECT value FROM json_each(?1)) AND ${withdrawnByMark}`,
     [JSON.stringify(ids)],
   );
   for (const row of rows) {

@@ -124,8 +124,9 @@ test.each(['rollback', 'failure', 'commit', 'phase-one'] as const)(
         expect(await f.display([report.id])).toMatchObject([
           { id: report.id, answer: reportAnswer },
         ]);
+        // The answer shows the same as after the finished deletion above.
         expect(await f.display([saved.id])).toMatchObject([
-          { id: saved.id, answer: saved.answer, savedCitationSourceCount: 1 },
+          { id: saved.id, answer: saved.answer, savedCitationSourceCount: 0 },
         ]);
       } else {
         await expect(remove()).rejects.toThrow(/Synthetic/);
