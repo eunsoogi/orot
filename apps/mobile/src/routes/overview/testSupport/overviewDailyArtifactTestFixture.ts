@@ -60,17 +60,24 @@ export function savedDailyReports(
   return requestOwner as NonNullable<AiFeatureServices['dailyReport']>;
 }
 
-export async function dailyArtifactFixture(path = ':memory:', day = identity) {
+export async function dailyArtifactFixture(
+  path = ':memory:',
+  day = identity,
+  remoteProcessing = false,
+) {
   const connection = openSqliteTestDatabase(path);
   const { database } = connection;
   await prepareReportDatabase(database);
   const reportStorage = createDailyReportStorage(database);
   let selectedDatabase = database;
   const model = reportProvider();
-  const selected = selectedTextProvider(model);
+  const selected = selectedTextProvider(model, remoteProcessing);
   const generate = jest.spyOn(model, 'generate');
+  const authorize = jest.fn(async () => 'authorized' as const);
   let runSequence = 0;
   const run = reportService(database, model, {
+    remoteProcessing,
+    authorize,
     createRunId: () =>
       ++runSequence === 1 ? 'synthetic-run' : `synthetic-run-${runSequence}`,
   });
@@ -154,6 +161,7 @@ export async function dailyArtifactFixture(path = ':memory:', day = identity) {
     data,
     registry,
     generate,
+    authorize,
     model,
     repository,
     database,

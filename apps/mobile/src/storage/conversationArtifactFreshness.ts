@@ -54,7 +54,12 @@ export async function assertConversationArtifactCurrent(
   // A previously committed turn can be reopened using its original record lineage.
   if (requireGeneration && artifact.dailyReport) {
     const target = artifact.dailyReport;
-    const active = await validateDailyReportArtifact(tx, target.runId, history);
+    const active = await validateDailyReportArtifact(
+      tx,
+      target.runId,
+      history,
+      true,
+    );
     if (
       active?.context.identity.key !== target.identity.key ||
       active.revision !== target.revision
