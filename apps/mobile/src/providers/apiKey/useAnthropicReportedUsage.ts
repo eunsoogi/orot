@@ -8,8 +8,9 @@ import {
   type ProviderUsageOwner,
 } from '../providerUsage';
 import {
-  currentProviderReportedUsage,
-  type ProviderReportedUsage,
+  reportedCostView,
+  settleReportedCost,
+  type ReportedCostRecord,
 } from '../providerReportedUsage';
 import { readAnthropicOrganizationAnalytics } from './anthropicOrganizationAnalytics';
 import type {
@@ -45,9 +46,8 @@ export function useAnthropicReportedUsage(
   const bound = useRef<Owner | undefined>(undefined);
   const pending = useRef<ApiKeyRouteAction | undefined>(undefined);
   const [owner, setOwner] = useState<Owner>();
-  const [snapshot, setSnapshot] = useState<ProviderReportedUsage>();
+  const [record, setRecord] = useState<ReportedCostRecord>();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -59,9 +59,8 @@ export function useAnthropicReportedUsage(
       pending.current = undefined;
       if (alive) {
         setOwner(undefined);
-        setSnapshot(undefined);
+        setRecord(undefined);
         setBusy(false);
-        setFailed(false);
       }
     };
     const load = async () => {
@@ -116,8 +115,8 @@ export function useAnthropicReportedUsage(
       }
     };
     controller.signal.addEventListener('abort', cancel, { once: true });
+    // The settled record stays as it is, so a stopped check returns to it unchanged.
     setBusy(true);
-    setFailed(false);
     try {
       const value = await readAnthropicOrganizationAnalytics({
         store,
@@ -131,8 +130,7 @@ export function useAnthropicReportedUsage(
         reportingTransport: transport,
       });
       if (ownerCurrent() && actionCurrent()) {
-        setSnapshot(value);
-        setFailed(!value);
+        setRecord(previous => settleReportedCost(previous, value));
       }
     } finally {
       controller.signal.removeEventListener('abort', cancel);
@@ -146,9 +144,7 @@ export function useAnthropicReportedUsage(
 
   return {
     eligible: !!owner && owner.credential.isCurrent(),
-    snapshot: currentProviderReportedUsage(owner?.owner, snapshot),
-    busy,
-    failed,
+    view: reportedCostView({ owner: owner?.owner, record, checking: busy }),
     refresh,
   };
 }
