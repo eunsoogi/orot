@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { t } from '../../i18n';
+import { UnifiedConsentManagementSection } from '../../agent/execution/UnifiedConsentManagementSection';
 import { CalendarModelSettingsPanel } from '../../calendarModelSettings/CalendarModelSettingsPanel';
 import { VoiceSettingsPanel } from '../../voiceSettings/VoiceSettingsPanel';
 import { FeatureDietModelPanel } from './FeatureDietModelPanel';
@@ -44,8 +45,14 @@ export function FeatureModelSettingsSections({
   const [dietBusy, setDietBusy] = useState(false);
   const [menuBusy, setMenuBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
+  const [consentClearing, setConsentClearing] = useState(false);
   const locked =
-    conversationLocked || calendarBusy || dietBusy || menuBusy || voiceBusy;
+    conversationLocked ||
+    calendarBusy ||
+    dietBusy ||
+    menuBusy ||
+    voiceBusy ||
+    consentClearing;
   const section = (id: Section): FeatureSectionState => ({
     active: id === active,
     disabled: id !== active && locked,
@@ -87,6 +94,14 @@ export function FeatureModelSettingsSections({
       if (active === 'calendar') onState(state, true);
     },
     [active, onState],
+  );
+  const trackConsentClearing = useCallback(
+    (clearing: boolean) => {
+      setConsentClearing(clearing);
+      // Clearing external transfer consent blocks leaving until durable revocation completes.
+      onState({ hasPendingSelection: false, isSavingSelection: clearing });
+    },
+    [onState],
   );
   return (
     <View style={settingsSubsectionStyles.stack}>
@@ -135,6 +150,14 @@ export function FeatureModelSettingsSections({
           active={active === 'voice'}
           featureSection={section('voice')}
           onFeatureBusy={trackVoice}
+        />
+      </FeatureModelGroup>
+      <FeatureModelGroup
+        title={t('unifiedConsent.sectionTitle')}
+        testID="feature-model-section-unified-consent"
+      >
+        <UnifiedConsentManagementSection
+          onClearingChange={trackConsentClearing}
         />
       </FeatureModelGroup>
     </View>

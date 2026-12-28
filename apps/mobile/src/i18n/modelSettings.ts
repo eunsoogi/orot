@@ -88,7 +88,7 @@ export const modelSettingsKo = {
   'modelSettings.liveResponsesConsentTitle':
     '음성 대화에 OpenAI Responses를 사용할까요?',
   'modelSettings.liveResponsesConsentNotice':
-    '기존 OpenAI API 계정을 사용하며 음성 통화와 별도로 API 사용료가 발생할 수 있어요. 모든 외부 전송 동의는 설정의 개인정보 보호에서 한 번에 지울 수 있어요.',
+    '기존 OpenAI API 계정을 사용하며 음성 통화와 별도로 API 사용료가 발생할 수 있어요. 모든 외부 전송 동의는 기능별 모델의 통합 동의에서 한 번에 지울 수 있어요.',
   'modelSettings.liveVoiceUnselected': '선택',
   'modelSettings.voiceChooseSpeechToSave': '저장할 음성 모델을 선택해 주세요.',
   'modelSettings.voiceChooseToolToSave':

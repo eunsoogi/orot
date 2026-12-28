@@ -1,0 +1,240 @@
+import '../../../test-support/mocks/bottomSafeArea';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  AppState,
+  Dimensions,
+  Linking,
+  StyleSheet,
+  type AppStateStatus,
+} from 'react-native';
+import { overseasTransferNoticeKo } from '../../i18n/overseasTransferNoticeKo';
+import { privacyPolicyNoticeKo } from '../../i18n/privacyPolicyNoticeKo';
+import { SettingsPrivacyRoute } from '../../routes/SettingsPrivacyRoute';
+import ProviderSelectionConfirmation from '../../providers/selection/ProviderSelectionConfirmation';
+import { ProviderSelectionFooter } from '../../providers/selection/ProviderSelectionFooter';
+import { APPLE_PCC_PROVIDER_ID } from '../../providers/selection/privateCloudCompute';
+import type { ProviderSelectionOption } from '../../providers/selection/types';
+
+function makeOption(
+  providerId: string,
+  displayName: string,
+  privacyBoundary: 'on-device' | 'selected-context-remote',
+  recipient?: string,
+): ProviderSelectionOption {
+  return {
+    provider: { id: providerId },
+    modelId: `${providerId}-model`,
+    displayName,
+    privacyBoundary,
+    recipient,
+    availability: { status: 'available' },
+  } as unknown as ProviderSelectionOption;
+}
+
+describe('Privacy notices and neutral summary', () => {
+  const originalWindow = Dimensions.get('window');
+
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    await act(async () => {
+      Dimensions.set({ window: originalWindow, screen: originalWindow });
+    });
+  });
+
+  test('renders read-only privacy and overseas notices without fixed vendor, placeholders, or operator fields', async () => {
+    await render(<SettingsPrivacyRoute policy />);
+
+    const summary = screen.getByTestId('settings-privacy-policy-summary');
+    expect(summary).toHaveTextContent(
+      /기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않아요/,
+    );
+    expect(summary).not.toHaveTextContent(/OpenAI|ChatGPT/);
+
+    expect(screen.getByTestId('settings-privacy-policy-document')).toBeTruthy();
+    expect(
+      screen.getByTestId('settings-privacy-external-transfer'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('inference-consent-clear')).toBeNull();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.queryAllByRole('switch')).toHaveLength(0);
+
+    // Confirm shipped notice content matches actual code paths and omits bracketed placeholders.
+    const texts = [privacyPolicyNoticeKo, overseasTransferNoticeKo].flatMap(
+      doc => [
+        doc.title,
+        doc.localOnlyLead,
+        doc.unifiedConsentLead,
+        ...doc.sections.flatMap(section => [
+          section.heading,
+          ...(section.paragraphs ?? []),
+          ...(section.items ?? []).flatMap(item => [
+            item.title,
+            item.summary,
+            item.detail ?? '',
+            item.link?.label ?? '',
+          ]),
+          ...(section.links ?? []).map(link => link.label),
+        ]),
+      ],
+    );
+    const serialized = texts.join('\n');
+    expect(serialized).not.toMatch(/\[[^\]]+\]/u);
+    expect(serialized).not.toMatch(/시행 전|확인 필요|정식 명칭|편집자 참고/u);
+    expect(serialized).toContain('긴 변 512픽셀 이하');
+    expect(serialized).toContain('긴 변 최대 1,440픽셀');
+    expect(serialized).toContain('Europe PMC');
+    expect(serialized).toContain('ChatGPT 또는 Anthropic의 웹 검색');
+    expect(serialized).toContain('Apple Private Cloud Compute');
+    expect(serialized).toContain('PDF나 UTF-8 TXT 파일 원본');
+    expect(serialized).toContain('Hugging Face');
+    expect(serialized).toContain('최대 4주간');
+  });
+
+  test('supports large Dynamic Type, accessible links, and preserves display across AppState return', async () => {
+    Dimensions.set({
+      window: { ...originalWindow, width: 390, height: 844, fontScale: 3 },
+      screen: { ...originalWindow, width: 390, height: 844, fontScale: 3 },
+    });
+    let listener: ((next: AppStateStatus) => void) | undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, fn) => {
+      listener = fn as (next: AppStateStatus) => void;
+      return { remove: jest.fn() };
+    });
+    const openURL = jest
+      .spyOn(Linking, 'openURL')
+      .mockRejectedValueOnce(new Error('offline'));
+
+    await render(<SettingsPrivacyRoute policy />);
+
+    expect(screen.getAllByRole('header').length).toBeGreaterThanOrEqual(10);
+    for (const node of screen.getAllByText(/./)) {
+      expect(node.props.numberOfLines).toBeUndefined();
+      expect(node.props.allowFontScaling).not.toBe(false);
+      expect(node.props.maxFontSizeMultiplier).toBeUndefined();
+    }
+
+    const link = screen.getByTestId('privacy-notice-link-kisa-privacy');
+    expect(
+      StyleSheet.flatten(link.props.style)?.minHeight,
+    ).toBeGreaterThanOrEqual(44);
+    await fireEvent.press(link);
+    expect(openURL).toHaveBeenCalledWith('https://privacy.kisa.or.kr/');
+    expect(
+      await screen.findByTestId('privacy-notice-link-error-kisa-privacy'),
+    ).toBeTruthy();
+
+    await act(async () => {
+      listener?.('inactive');
+      listener?.('background');
+      listener?.('active');
+    });
+    expect(screen.getByTestId('settings-privacy-policy-document')).toBeTruthy();
+    expect(
+      screen.getByTestId('settings-privacy-external-transfer'),
+    ).toBeTruthy();
+    expect(
+      screen.getByTestId('privacy-notice-link-error-kisa-privacy'),
+    ).toBeTruthy();
+  });
+
+  test('neutralizes unselected remote footer and preserves actual recipients across account switches', async () => {
+    const view = await render(
+      <ProviderSelectionFooter
+        featureLayout={false}
+        inlineConsent
+        message="선택한 AI 없음"
+        onCancel={jest.fn()}
+        onConfirm={jest.fn()}
+        option={null}
+        registerActions={false}
+        remoteAvailable
+        resolution={null}
+        saveError={false}
+        saving={false}
+      />,
+    );
+    expect(view.getByTestId('provider-selection-footer')).not.toHaveTextContent(
+      /OpenAI|ChatGPT/,
+    );
+    await view.unmount();
+
+    const cases: ReadonlyArray<{
+      readonly option: ProviderSelectionOption;
+      readonly expected: RegExp;
+      readonly forbidden?: RegExp;
+    }> = [
+      {
+        option: makeOption(
+          'apple-foundation',
+          'Apple Intelligence',
+          'on-device',
+        ),
+        expected: /이 기기/,
+        forbidden: /OpenAI/,
+      },
+      {
+        option: makeOption(
+          APPLE_PCC_PROVIDER_ID,
+          'Apple Intelligence (PCC)',
+          'selected-context-remote',
+        ),
+        expected: /Private Cloud Compute/,
+        forbidden: /OpenAI/,
+      },
+      {
+        option: makeOption(
+          'anthropic-api',
+          'Claude Synthetic',
+          'selected-context-remote',
+        ),
+        expected: /Anthropic/,
+        forbidden: /OpenAI/,
+      },
+      {
+        option: makeOption(
+          'gemini-api',
+          'Gemini Synthetic',
+          'selected-context-remote',
+        ),
+        expected: /Google Cloud API/,
+        forbidden: /OpenAI/,
+      },
+      {
+        option: makeOption(
+          'chatgpt-plan:synthetic',
+          'GPT Synthetic',
+          'selected-context-remote',
+        ),
+        expected: /OpenAI/,
+      },
+      {
+        option: makeOption(
+          'custom-remote-synthetic',
+          'Custom Synthetic',
+          'selected-context-remote',
+        ),
+        expected: /선택한 AI 서비스/,
+        forbidden: /OpenAI/,
+      },
+    ];
+
+    for (const item of cases) {
+      const rendered = await render(
+        <ProviderSelectionConfirmation
+          blockedMessage={null}
+          canConfirm
+          onCancel={jest.fn()}
+          onConfirm={jest.fn()}
+          option={item.option}
+          saving={false}
+        />,
+      );
+      const copy = rendered.getByTestId(
+        'provider-selection-confirmation-privacy',
+      );
+      expect(copy).toHaveTextContent(item.expected);
+      if (item.forbidden) expect(copy).not.toHaveTextContent(item.forbidden);
+      await rendered.unmount();
+    }
+  });
+});

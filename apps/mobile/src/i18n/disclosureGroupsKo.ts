@@ -39,5 +39,5 @@ export const disclosureGroupsKo = {
   'disclosureGroup.continuingLine':
     '계속 적용돼요. 모델 설정에서 철회할 수 있어요.',
   'disclosureGroup.callFeeLine':
-    'API 사용료가 따로 발생할 수 있어요. 설정의 개인정보 보호에서 지울 수 있어요.',
+    'API 사용료가 따로 발생할 수 있어요. 기능별 모델의 통합 동의에서 지울 수 있어요.',
 } as const;

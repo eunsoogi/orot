@@ -1,0 +1,27 @@
+/** Copy for unified consent policy/overseas checkboxes, full-text triggers, and read-only modals. */
+export const unifiedConsentKo = {
+  'settings.externalTransfer': 'AI 외부전송',
+  'settings.externalTransferSummary':
+    '같은 계정과 AI에서 같은 기능으로 같은 종류와 범위의 정보를 전송할 때에는 한 번만 동의받아요. 동의 내역에는 전송 원문 대신 해시값만 저장해요.',
+  'settings.externalTransferPrivacy':
+    '기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않아요. 외부 AI를 사용하면 질문과 동의한 범위의 기록·첨부 자료가 선택한 AI 서비스로 전송되며, 기능별 모델의 통합 동의에서 전송 대상과 범위를 확인하고 동의를 철회하거나 초기화할 수 있어요.',
+  'unifiedConsent.sectionTitle': '통합 동의',
+  'unifiedConsent.sectionDescription':
+    '개인정보 처리방침 확인과 선택 국외 이전 동의는 아래에서 각각 선택하고 철회할 수 있어요. 전문을 열거나 닫아도 선택 상태는 바뀌지 않아요.',
+  'unifiedConsent.privacyPolicyTitle': '개인정보 처리방침 확인',
+  'unifiedConsent.privacyPolicySubtitle':
+    '기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않아요.',
+  'unifiedConsent.privacyPolicyViewFull': '전문 보기',
+  'unifiedConsent.privacyPolicyViewFullLabel': '개인정보 처리방침 전문 보기',
+  'unifiedConsent.overseasTransferTitle': '(선택) 개인정보 국외 이전 동의',
+  'unifiedConsent.overseasTransferSubtitle':
+    '외부 AI·외부 검색 등 국외 이전이 필요한 기능에만 적용돼요. 동의하지 않아도 기기 내 분석은 쓸 수 있어요.',
+  'unifiedConsent.overseasTransferViewFull': '전문 보기',
+  'unifiedConsent.overseasTransferViewFullLabel':
+    '개인정보 국외 이전 안내 전문 보기',
+  'unifiedConsent.closeFullText': '닫기',
+  'unifiedConsent.linkOpenError':
+    '외부 안내 페이지를 열지 못했어요. 나중에 다시 시도해 주세요.',
+  'unifiedConsent.checkedStateHint': '선택됨',
+  'unifiedConsent.uncheckedStateHint': '선택 안 함',
+} as const;

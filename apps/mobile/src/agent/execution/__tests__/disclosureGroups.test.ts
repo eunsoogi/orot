@@ -117,7 +117,7 @@ test('a short call scope is its own line, and an unknown notice has no line', ()
   expect(
     disclosureNoticeLine(t('modelSettings.liveResponsesConsentNotice')),
   ).toBe(
-    'API 사용료가 따로 발생할 수 있어요. 설정의 개인정보 보호에서 지울 수 있어요.',
+    'API 사용료가 따로 발생할 수 있어요. 기능별 모델의 통합 동의에서 지울 수 있어요.',
   );
   expect(disclosureNoticeLine('새 안내')).toBeUndefined();
 });

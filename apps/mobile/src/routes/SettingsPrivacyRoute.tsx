@@ -1,25 +1,27 @@
 import { PageHeading } from '../layout/PageHeading';
 import { settingsPageInsets } from '../layout/settingsPagePresentation';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
+import { overseasTransferNoticeKo } from '../i18n/overseasTransferNoticeKo';
+import { privacyPolicyNoticeKo } from '../i18n/privacyPolicyNoticeKo';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
+import { PrivacyNoticeDocument } from '../privacy/PrivacyNoticeDocument';
 import {
   settingsInsetListSurface,
   settingsListColors,
 } from './settingsListColors';
 import { SettingsPermissionRow } from './SettingsPermissionRow';
-import { InferenceConsentSettings } from '../agent/execution/InferenceConsentSettings';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
-/** Measures privacy panels while keeping OS-owned permissions and consent scope explicit. */
+/** Measures read-only privacy policy, overseas notice, and OS-owned permission guidance. */
 export function SettingsPrivacyRoute({
   policy = false,
 }: {
@@ -30,15 +32,11 @@ export function SettingsPrivacyRoute({
   const edge = useNavigationEdgeVerticalScroll({
     trailingPadding: navigationInset.paddingRight,
   });
-  const [isClearingConsent, setIsClearingConsent] = useState(false);
-  const handleConsentClearingChange = useCallback((clearing: boolean) => {
-    setIsClearingConsent(clearing);
-  }, []);
   useNavigationLeaveStateRegistration({
-    canLeave: !isClearingConsent,
+    canLeave: true,
     hasUnsavedChanges: false,
     isRecording: false,
-    hasOngoingOperation: isClearingConsent,
+    hasOngoingOperation: false,
     revision: 0,
     inputRevision: 0,
   });
@@ -67,7 +65,7 @@ export function SettingsPrivacyRoute({
               {t(policy ? 'settings.privacyPolicy' : 'settings.permissions')}
             </PageHeading>
             {!policy ? (
-              <SettingsPermissionList disabled={isClearingConsent} />
+              <SettingsPermissionList />
             ) : (
               <View style={styles.secondaryColumn}>
                 <View
@@ -81,17 +79,17 @@ export function SettingsPrivacyRoute({
                     {t('settings.externalTransferSummary')}
                   </Text>
                   <Text style={styles.policyBody}>
-                    {t('provider.selection.remotePrivacy')}
+                    {t('settings.externalTransferPrivacy')}
                   </Text>
                 </View>
-                <View
-                  style={styles.externalSection}
+                <PrivacyNoticeDocument
+                  document={privacyPolicyNoticeKo}
+                  testID="settings-privacy-policy-document"
+                />
+                <PrivacyNoticeDocument
+                  document={overseasTransferNoticeKo}
                   testID="settings-privacy-external-transfer"
-                >
-                  <InferenceConsentSettings
-                    onClearingChange={handleConsentClearingChange}
-                  />
-                </View>
+                />
               </View>
             )}
           </View>

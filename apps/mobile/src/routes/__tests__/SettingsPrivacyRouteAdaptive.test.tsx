@@ -1,12 +1,6 @@
 import '../../../test-support/mocks/bottomSafeArea';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { appColors } from '../../layout/appColors';
 import { Alert, Dimensions, StyleSheet, Text } from 'react-native';
@@ -84,16 +78,9 @@ afterEach(() => {
   Dimensions.set({ window: originalWindow, screen: originalScreen });
 });
 
-test('uses native privacy regions and retains confirmation, progress, and cleared state through reflow', async () => {
+test('uses native privacy regions, stays read-only, and preserves both notices through reflow', async () => {
   const controller = createNavigationController<AppNavigationRoute>('root');
   const reset = jest.mocked(resetInferenceConsentReceipts);
-  const alert = jest.spyOn(Alert, 'alert');
-  let finishClear: (() => void) | undefined;
-  reset.mockReturnValue(
-    new Promise<void>(resolve => {
-      finishClear = resolve;
-    }),
-  );
   measuredBounds.set('settings-privacy-columns-host', { x: 24, width: 1500 });
 
   await render(
@@ -127,6 +114,7 @@ test('uses native privacy regions and retains confirmation, progress, and cleare
   ).toBeNull();
   for (const id of [
     'settings-privacy-policy-summary',
+    'settings-privacy-policy-document',
     'settings-privacy-external-transfer',
   ]) {
     expect(
@@ -136,6 +124,10 @@ test('uses native privacy regions and retains confirmation, progress, and cleare
     });
   }
   expect(columnsAxis()).toBe('column');
+  expect(screen.queryByTestId('inference-consent-clear')).toBeNull();
+  expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  expect(screen.queryAllByRole('switch')).toHaveLength(0);
+  expect(screen.queryByTestId('privacy-open-system-settings')).toBeNull();
 
   await fireEvent(
     screen.getByTestId('navigation-window-geometry-sensor'),
@@ -150,30 +142,6 @@ test('uses native privacy regions and retains confirmation, progress, and cleare
     )?.width,
   ).toBeGreaterThan(320);
 
-  await fireEvent.press(screen.getByTestId('inference-consent-clear'));
-  expect(alert).toHaveBeenCalledTimes(1);
-  expect(reset).not.toHaveBeenCalled();
-  alert.mock.calls[0]?.[2]?.[0]?.onPress?.();
-  expect(reset).not.toHaveBeenCalled();
-
-  await fireEvent.press(screen.getByTestId('inference-consent-clear'));
-  await act(async () => {
-    alert.mock.calls[1]?.[2]?.[1]?.onPress?.();
-  });
-  expect(
-    screen.getByTestId('inference-consent-clear').props.accessibilityState
-      ?.disabled,
-  ).toBe(true);
-  expect(screen.getByTestId('inference-consent-clearing')).toBeTruthy();
-  expect(screen.queryByTestId('privacy-open-system-settings')).toBeNull();
-
-  await act(async () => {
-    expect(await controller.requestBack()).toBe(false);
-  });
-  expect(controller.getSnapshot().currentRoute.name).toBe(
-    'settings-privacy-policy',
-  );
-
   measuredBounds.set('settings-privacy-columns-host', { x: 24, width: 552 });
   await act(async () => {
     Dimensions.set({ window: viewport(600, 2), screen: viewport(600, 2) });
@@ -184,19 +152,14 @@ test('uses native privacy regions and retains confirmation, progress, and cleare
     { nativeEvent: geometry(600, false) },
   );
   expect(columnsAxis()).toBe('column');
-  expect(screen.getByTestId('inference-consent-clearing')).toBeTruthy();
+  expect(screen.getByTestId('settings-privacy-policy-document')).toBeTruthy();
+  expect(screen.getByTestId('settings-privacy-external-transfer')).toBeTruthy();
+  expect(reset).not.toHaveBeenCalled();
 
-  await act(async () => finishClear?.());
-  await waitFor(() =>
-    expect(screen.getByText(/동의 내역을 지웠어요/u)).toBeTruthy(),
-  );
-  expect(
-    screen.getByTestId('inference-consent-clear').props.accessibilityState
-      ?.disabled,
-  ).toBe(false);
-  expect(controller.getSnapshot().currentRoute.name).toBe(
-    'settings-privacy-policy',
-  );
+  await act(async () => {
+    expect(await controller.requestBack()).toBe(true);
+  });
+  expect(controller.getSnapshot().currentRoute.name).toBe('root');
 });
 
 test('privacy explanations do not change iOS permissions or stored consent', async () => {

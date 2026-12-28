@@ -14,8 +14,10 @@ const styles = StyleSheet.create({
 /** Revoking consent clears durable receipts and invalidates approvals held by active workflows. */
 export function InferenceConsentSettings({
   onClearingChange,
+  onCleared,
 }: {
   readonly onClearingChange?: (clearing: boolean) => void;
+  readonly onCleared?: () => void;
 }) {
   const [status, setStatus] = useState<
     'idle' | 'clearing' | 'cleared' | 'failed'
@@ -27,6 +29,7 @@ export function InferenceConsentSettings({
     try {
       await resetInferenceConsentReceipts();
       setStatus('cleared');
+      onCleared?.();
     } catch {
       setStatus('failed');
     } finally {
