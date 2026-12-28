@@ -3,6 +3,8 @@ import type { PrivacyNoticeItem } from './privacyNoticeTypes';
 /** Shared lead statements and feature-specific transfer disclosures reused by both notices.
  * Names in braces come from the provider registry when the notice is resolved. */
 export const privacyNoticeSharedLeadKo = {
+  draftStatus:
+    '시행 전 검토안입니다. 문의처, 시행일, 받는 곳별 세부 사항은 확정한 뒤 추가합니다.',
   localOnlyLead:
     '기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않습니다. 외부 검색이나 클라우드 백업 등 별도로 켠 기능은 아래 설명에 따라 정보를 전송할 수 있습니다.',
   unifiedConsentLead:

@@ -7,6 +7,7 @@ import {
 /** Full Korean international transfer notice without unconfirmed placeholders or fixed vendors. */
 export const overseasTransferNoticeKo: PrivacyNoticeDocumentContent = {
   id: 'overseas',
+  draftStatus: privacyNoticeSharedLeadKo.draftStatus,
   title: '오롯 개인정보 국외 이전 안내',
   localOnlyLead: privacyNoticeSharedLeadKo.localOnlyLead,
   unifiedConsentLead: privacyNoticeSharedLeadKo.unifiedConsentLead,

@@ -15,7 +15,7 @@ export const unifiedConsentKo = {
   'unifiedConsent.privacyPolicyViewFullLabel': '개인정보 처리방침 전문 보기',
   'unifiedConsent.overseasTransferTitle': '(선택) 개인정보 국외 이전 동의',
   'unifiedConsent.overseasTransferSubtitle':
-    '외부 AI·외부 검색 등 국외 이전이 필요한 기능에만 적용돼요. 선택만으로는 전송되지 않고, 기능마다 받는 곳과 범위를 확인하고 따로 동의해야 해요. 선택을 풀면 저장된 외부 전송 동의도 모두 지워요. 동의하지 않아도 기기 내 분석은 쓸 수 있어요.',
+    '외부 AI·외부 검색처럼 개인정보를 나라 밖으로 보내는 기능에 필요해요. 선택하지 않으면 이런 기능으로는 아무것도 보내지 않고, 기기 내 분석은 그대로 쓸 수 있어요. 선택해도 바로 전송되지는 않고, 기능마다 받는 곳과 범위를 확인하고 따로 동의해야 해요. 선택을 풀면 저장된 외부 전송 동의도 모두 지워요.',
   'unifiedConsent.overseasTransferViewFull': '전문 보기',
   'unifiedConsent.overseasTransferViewFullLabel':
     '개인정보 국외 이전 안내 전문 보기',

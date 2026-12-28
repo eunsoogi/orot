@@ -23,6 +23,8 @@ export interface PrivacyNoticeSection {
 
 export interface PrivacyNoticeDocumentContent {
   readonly id: 'privacy' | 'overseas';
+  /** What the text still lacks, as its first line. */
+  readonly draftStatus: string;
   readonly title: string;
   readonly localOnlyLead: string;
   readonly unifiedConsentLead: string;

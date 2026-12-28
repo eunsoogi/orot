@@ -35,6 +35,7 @@ export function PrivacyNoticeDocument({
 
   return (
     <View style={styles.container} testID={testID}>
+      <Text style={styles.body}>{document.draftStatus}</Text>
       <Text accessibilityRole="header" style={styles.documentTitle}>
         {document.title}
       </Text>

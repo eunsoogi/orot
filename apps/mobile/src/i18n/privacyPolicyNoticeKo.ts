@@ -7,6 +7,7 @@ import {
 /** Full Korean privacy policy notice without unconfirmed placeholders or operator identity fields. */
 export const privacyPolicyNoticeKo: PrivacyNoticeDocumentContent = {
   id: 'privacy',
+  draftStatus: privacyNoticeSharedLeadKo.draftStatus,
   title: '오롯 개인정보 처리방침',
   localOnlyLead: privacyNoticeSharedLeadKo.localOnlyLead,
   unifiedConsentLead: privacyNoticeSharedLeadKo.unifiedConsentLead,

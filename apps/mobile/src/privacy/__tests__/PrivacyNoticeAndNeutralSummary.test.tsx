@@ -1,5 +1,11 @@
 import '../../../test-support/mocks/bottomSafeArea';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import {
   AppState,
   Dimensions,
@@ -59,6 +65,7 @@ describe('Privacy notices and neutral summary', () => {
 
     // Confirm shipped notice content matches actual code paths and omits bracketed placeholders.
     const texts = [privacyPolicyNotice, overseasTransferNotice].flatMap(doc => [
+      doc.draftStatus,
       doc.title,
       doc.localOnlyLead,
       doc.unifiedConsentLead,
@@ -76,7 +83,20 @@ describe('Privacy notices and neutral summary', () => {
     ]);
     const serialized = texts.join('\n');
     expect(serialized).not.toMatch(/\[[^\]]+\]|[{}]/u);
-    expect(serialized).not.toMatch(/시행 전|확인 필요|정식 명칭|편집자 참고/u);
+    // Each full text starts with the one fixed line that says it is a draft.
+    const draft =
+      '시행 전 검토안입니다. 문의처, 시행일, 받는 곳별 세부 사항은 확정한 뒤 추가합니다.';
+    for (const id of [
+      'settings-privacy-policy-document',
+      'settings-privacy-external-transfer',
+    ])
+      expect(
+        within(screen.getByTestId(id)).getAllByText(/./)[0],
+      ).toHaveTextContent(draft);
+    expect(serialized.split(draft)).toHaveLength(3);
+    expect(serialized.replaceAll(draft, '')).not.toMatch(
+      /시행 전|검토안|확인 필요|정식 명칭|편집자 참고/u,
+    );
     expect(serialized).toContain('긴 변 512픽셀 이하');
     expect(serialized).toContain('긴 변 최대 1,440픽셀');
     expect(serialized).toContain('Europe PMC');
