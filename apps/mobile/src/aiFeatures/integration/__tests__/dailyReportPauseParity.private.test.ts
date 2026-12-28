@@ -8,6 +8,7 @@ import {
 import { dailyReportSupplement } from '../dailyReportSupplement';
 import * as supplementRun from '../dailyReportSupplementRun';
 import * as reportContext from '../selectedAppleReportContext';
+import { storedOverseasSelection } from '../../../privacy/testSupport/storedOverseasSelection';
 import { prepareLinkedRows } from '../testSupport/dailyLinkedRows';
 import {
   dailyPauseModel,
@@ -20,6 +21,10 @@ import {
   warmCheckpoints,
 } from '../testSupport/pauseDailyConversation';
 
+// The gate reads its real store here, not the shared "already selected" setup.
+jest.mock('../../../agent/execution/overseasTransferSelection', () =>
+  jest.requireActual('../../../agent/execution/overseasTransferSelection'),
+);
 jest.mock('../../../providers/selection/keychainSelectionStore', () => ({
   ...jest.requireActual('../../../providers/selection/keychainSelectionStore'),
   providerSelectionStore: {
@@ -56,10 +61,16 @@ type Rows = Awaited<ReturnType<typeof prepareLinkedRows>>;
 const kinds = ['on-device', 'cloud'] as const;
 const documentText = 'PAUSED_DOCUMENT_BODY clinical excerpt text. '.repeat(12);
 
-beforeEach(() => {
+let overseas: ReturnType<typeof storedOverseasSelection>;
+beforeEach(async () => {
   AppState.currentState = 'active';
+  overseas = storedOverseasSelection();
+  await overseas.choose(true);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  overseas.close();
+});
 
 /** The same synthetic day, run without a pause or resumed after `whilePaused`. */
 async function run(
@@ -167,6 +178,17 @@ test('withdrawn consent stops only the resume that sends data off the device', a
   const cloud = await run('cloud', [], withdraw);
   expect(cloud.output).toEqual({ status: 'failed', code: 'cancelled' });
   expect(cloud.requests).toHaveLength(0);
+});
+
+test('an unselected overseas row stops only the resume that sends data off the device', async () => {
+  const unselect = () => overseas.choose(false);
+  const local = await run('on-device', [], unselect);
+  expect(local.output?.status).toBe('completed');
+  await overseas.choose(true);
+  const cloud = await run('cloud', [], unselect);
+  expect(cloud.output?.status).toBe('failed');
+  // Not even the opening reply of the conversation.
+  expect(cloud.sent).toHaveLength(0);
 });
 
 test.each(kinds)(
