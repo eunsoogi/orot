@@ -71,7 +71,9 @@ export async function prepareSingleAnswerDeletion(
     async commit(): Promise<SingleAnswerDeletionOutcome> {
       if (consumed) return 'changed';
       consumed = true;
-      let outcome: SingleAnswerDeletionOutcome = 'failed';
+      const state: { outcome: SingleAnswerDeletionOutcome } = {
+        outcome: 'failed',
+      };
       const abortTx = new Error('Single answer deletion aborted.');
       try {
         await database.transaction(async tx => {
@@ -81,7 +83,7 @@ export async function prepareSingleAnswerDeletion(
             hooks.hasActiveWork,
           );
           if (current.status === 'active_work') {
-            outcome = 'active_work';
+            state.outcome = 'active_work';
             throw abortTx;
           }
           if (
@@ -90,7 +92,7 @@ export async function prepareSingleAnswerDeletion(
             current.sessionVersion !== initial.sessionVersion ||
             current.generation !== initial.generation
           ) {
-            outcome = 'changed';
+            state.outcome = 'changed';
             throw abortTx;
           }
           const args = [
@@ -159,19 +161,19 @@ export async function prepareSingleAnswerDeletion(
               throw abortTx;
           }
           await closeMemoriesOfConversation(tx);
-          outcome = 'deleted';
+          state.outcome = 'deleted';
         });
       } catch (error) {
         if (error !== abortTx) return 'failed';
       }
-      if (outcome === 'deleted') {
+      if (state.outcome === 'deleted') {
         notifyConversationVisibilityChanged(target.sessionId);
         if (initial.branch === 'direct_photo_turn')
           await hooks.reconcileStoredPhotos?.().catch(() => {});
         if (initial.branch === 'attachment_turn')
           await hooks.retryConfirmedPhotoCleanup?.().catch(() => {});
       }
-      return outcome;
+      return state.outcome;
     },
   };
 }

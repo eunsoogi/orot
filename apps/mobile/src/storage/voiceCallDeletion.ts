@@ -91,12 +91,14 @@ export async function prepareVoiceCallDeletion(
     async commit(): Promise<VoiceCallDeletionOutcome> {
       if (consumed) return 'changed';
       consumed = true;
-      let outcome: VoiceCallDeletionOutcome = 'failed';
+      const state: { outcome: VoiceCallDeletionOutcome } = {
+        outcome: 'failed',
+      };
       const abortTx = new Error('Voice call deletion aborted.');
       try {
         await database.transaction(async tx => {
           if (hasActiveWork?.(target.sessionId)) {
-            outcome = 'active_work';
+            state.outcome = 'active_work';
             throw abortTx;
           }
           const current = await readOwnedMarker(tx, target);
@@ -107,7 +109,7 @@ export async function prepareVoiceCallDeletion(
             current.sessionVersion !== initial.sessionVersion ||
             current.generation !== initial.generation
           ) {
-            outcome = 'changed';
+            state.outcome = 'changed';
             throw abortTx;
           }
 
@@ -186,14 +188,14 @@ export async function prepareVoiceCallDeletion(
           }
 
           await closeMemoriesOfConversation(tx);
-          outcome = 'deleted';
+          state.outcome = 'deleted';
         });
       } catch (error) {
         if (error !== abortTx) return 'failed';
       }
-      if (outcome === 'deleted')
+      if (state.outcome === 'deleted')
         notifyConversationVisibilityChanged(target.sessionId);
-      return outcome;
+      return state.outcome;
     },
   };
 }

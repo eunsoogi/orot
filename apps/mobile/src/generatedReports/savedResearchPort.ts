@@ -1,4 +1,4 @@
-import { openSecureConversationArchiveDatabase } from '../storage/secureConversationArchiveDatabase';
+import { openLocalConversationArchiveDatabase } from '../storage/secureConversationArchiveDatabase';
 import {
   listSavedResearchCatalog,
   prepareResearchArtifactDeletion,
@@ -12,7 +12,7 @@ import type { SavedResearchBrowserPort } from './SavedResearchBrowser';
  * "저장한 조사 결과" lists and deletes snapshots without exposing SQL to UI.
  */
 export function createSavedResearchBrowserPort(
-  openDb = openSecureConversationArchiveDatabase,
+  openDb = openLocalConversationArchiveDatabase,
 ): SavedResearchBrowserPort {
   const ready = async () => {
     const db = await openDb();

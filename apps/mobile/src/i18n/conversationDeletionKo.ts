@@ -17,7 +17,7 @@ export const conversationDeletionCopy = {
   confirmDelete: generatedReportCopy.catalogRemove,
   close: generatedReportCopy.close,
   failedMaterial: generatedReportCopy.catalogRemoveFailed,
-  failedConversation: () => t('ragConversation.history.deleteFailed'),
+  failedConversation: () => t('ragConversation.conversation.deleteFailed'),
   activeWorkBlocked: '진행 중인 작업이 끝난 뒤 삭제할 수 있어요.',
   scopeChanged: '삭제할 내용이 바뀌었어요. 다시 확인해 주세요.',
   unavailableMaterial: generatedReportCopy.unavailable,

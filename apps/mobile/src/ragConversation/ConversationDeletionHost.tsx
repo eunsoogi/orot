@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Alert } from 'react-native';
-import { openSecureConversationArchiveDatabase } from '../storage/secureConversationArchiveDatabase';
+import { openLocalConversationArchiveDatabase } from '../storage/secureConversationArchiveDatabase';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import {
   prepareSingleAnswerDeletion,
@@ -34,10 +34,10 @@ type ReadySession = Extract<PreparedSessionDeletion, { status: 'ready' }>;
  */
 export function ConversationDeletionHost({
   children,
-  openDb = openSecureConversationArchiveDatabase,
+  openDb = openLocalConversationArchiveDatabase,
 }: {
   readonly children: ReactNode;
-  readonly openDb?: typeof openSecureConversationArchiveDatabase;
+  readonly openDb?: typeof openLocalConversationArchiveDatabase;
 }) {
   const store = useOptionalConversationSessions();
   const [pendingSession, setPendingSession] = useState<ReadySession | null>(

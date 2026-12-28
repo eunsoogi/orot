@@ -121,7 +121,7 @@ export function SavedResearchBrowser({
           testID={`saved-research-detail-delete-${row.id}`}
           title={copy.researchAction}
           accessibilityLabel={copy.researchAction}
-          variant="danger"
+          variant="destructive"
           onPress={() => removeRow(row)}
         />
       </View>
@@ -167,7 +167,7 @@ export function SavedResearchBrowser({
                 testID={`saved-research-delete-${row.id}`}
                 title={copy.researchAction}
                 accessibilityLabel={copy.researchAction}
-                variant="danger"
+                variant="destructive"
                 onPress={() => removeRow(row)}
               />
             </View>

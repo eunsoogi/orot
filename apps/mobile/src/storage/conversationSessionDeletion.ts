@@ -63,13 +63,16 @@ export async function prepareConversationSessionDeletion(
     async commit(): Promise<SessionDeletionOutcome> {
       if (consumed) return 'changed';
       consumed = true;
-      let outcome: SessionDeletionOutcome = 'failed';
-      let queuedPhotos = false;
+      const state: { outcome: SessionDeletionOutcome; queuedPhotos: boolean } =
+        {
+          outcome: 'failed',
+          queuedPhotos: false,
+        };
       const abortTx = new Error('Session deletion aborted.');
       try {
         await database.transaction(async tx => {
           if (hooks.hasActiveWork?.(sessionId)) {
-            outcome = 'active_work';
+            state.outcome = 'active_work';
             throw abortTx;
           }
           if (await hasStorageTable(tx, 'conversation_requests')) {
@@ -78,13 +81,13 @@ export async function prepareConversationSessionDeletion(
               [sessionId],
             );
             if (active.rows.length > 0) {
-              outcome = 'active_work';
+              state.outcome = 'active_work';
               throw abortTx;
             }
           }
           const current = await readSessionDeletionPreviewInTx(tx, sessionId);
           if (!current || current.scopeRevision !== preview.scopeRevision) {
-            outcome = 'changed';
+            state.outcome = 'changed';
             throw abortTx;
           }
 
@@ -122,7 +125,7 @@ export async function prepareConversationSessionDeletion(
                 'INSERT OR IGNORE INTO conversation_session_photo_cleanup (source_id, pending) VALUES (?, 1)',
                 [row.source_id],
               );
-              queuedPhotos = true;
+              state.queuedPhotos = true;
             }
           }
 
@@ -136,19 +139,19 @@ export async function prepareConversationSessionDeletion(
           );
           if (removed.rowsAffected !== 1) throw abortTx;
           await closeMemoriesOfConversation(tx);
-          outcome = 'deleted';
+          state.outcome = 'deleted';
         });
       } catch (error) {
         if (error !== abortTx) return 'failed';
       }
-      if (outcome === 'deleted') {
+      if (state.outcome === 'deleted') {
         notifyConversationVisibilityChanged(sessionId);
         drainVisitQuestionRemovals();
         await hooks.reconcileStoredPhotos?.().catch(() => {});
-        if (queuedPhotos)
+        if (state.queuedPhotos)
           await hooks.retryConfirmedPhotoCleanup?.().catch(() => {});
       }
-      return outcome;
+      return state.outcome;
     },
   };
 }

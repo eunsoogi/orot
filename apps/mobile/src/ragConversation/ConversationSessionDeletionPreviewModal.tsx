@@ -98,7 +98,7 @@ export function ConversationSessionDeletionPreviewModal({
             <AppButton
               testID="conversation-session-delete-confirm"
               title={copy.sessionAction}
-              variant="danger"
+              variant="destructive"
               onPress={onConfirmDelete}
             />
           </View>
