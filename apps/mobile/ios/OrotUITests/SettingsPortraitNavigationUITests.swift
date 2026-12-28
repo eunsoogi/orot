@@ -18,7 +18,6 @@ extension RootNavigationUITests {
         let card = UITestConditions.element(app, "provider-usage-card")
         let usageLink = UITestConditions.element(app, "provider-usage-official")
         let creditsLink = UITestConditions.element(app, "provider-usage-official-credits")
-        let notice = UITestConditions.element(app, "anthropic-api-notice")
         XCTAssertTrue(card.waitForAppearance(), app.debugDescription)
         XCTAssertTrue(usageLink.waitForAppearance(), app.debugDescription)
         XCTAssertTrue(creditsLink.waitForAppearance(), app.debugDescription)
@@ -40,20 +39,39 @@ extension RootNavigationUITests {
         XCTAssertEqual(creditsLink.frame.minY - usageLink.frame.maxY, 0, accuracy: 2)
         XCTAssertLessThanOrEqual(card.frame.maxY - creditsLink.frame.maxY, 12)
 
-        if notice.frame.height > screen.frame.height {
-            // Accessibility XXXL guidance is taller than the viewport, so scroll until
-            // part of it shows instead of requiring the full text block to fit at once.
-            for _ in 0 ..< 4 where !notice.frame.intersects(screen.frame) {
-                screen.swipeUp()
+        verifyAnthropicKeyGuidance(app, screen: screen, stage: stage)
+    }
+
+    /// Each guidance line is its own text element, in visual order and inside the page width.
+    @MainActor
+    private func verifyAnthropicKeyGuidance(_ app: XCUIApplication, screen: XCUIElement, stage: String) {
+        let notices = app.staticTexts.matching(identifier: "anthropic-api-notice")
+        XCTAssertEqual(notices.count, 4, app.debugDescription)
+        let labels = notices.allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(labels.map { $0.contains("Linked account") }, [false, true, false, false], "\(labels)")
+        XCTAssertEqual(labels.map { $0.contains("Scope") }, [false, false, true, false], "\(labels)")
+        for index in labels.indices {
+            let notice = notices.element(boundBy: index)
+            if notice.frame.height > screen.frame.height {
+                // Accessibility XXXL guidance can be taller than the viewport, so scroll until
+                // part of it shows instead of requiring the full text block to fit at once.
+                for _ in 0 ..< 4 where !notice.frame.intersects(screen.frame) {
+                    screen.swipeUp()
+                }
+                XCTAssertTrue(notice.frame.intersects(screen.frame), app.debugDescription)
+            } else {
+                FormUITestConditions.reveal(notice, in: app, scroll: screen)
             }
-            XCTAssertTrue(notice.frame.intersects(screen.frame), app.debugDescription)
-        } else {
-            FormUITestConditions.reveal(notice, in: app, scroll: screen)
-            XCTAssertTrue(notice.exists, app.debugDescription)
+            let frame = notice.frame
+            XCTAssertGreaterThanOrEqual(frame.minX, screen.frame.minX)
+            XCTAssertLessThanOrEqual(frame.maxX, screen.frame.maxX)
+            if index > 0 {
+                // Both frames are read at one scroll position; lines must not overlap.
+                XCTAssertGreaterThanOrEqual(frame.minY, notices.element(boundBy: index - 1).frame.maxY)
+            }
+            XCTAssertFalse(notice.label.contains("Organization으로 선택"), notice.label)
+            capture(app, stage + "-guidance-\(index + 1)")
         }
-        XCTAssertGreaterThan(notice.frame.height, 44, "Long Korean guidance must wrap")
-        XCTAssertFalse(notice.label.contains("Organization으로 선택"), notice.label)
-        capture(app, stage + "-guidance")
     }
 
     @MainActor

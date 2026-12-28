@@ -81,7 +81,7 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
-test('no-scope-picker and workspace-only keys stay usable, avoid reporting calls, and distinguish owner from scope', async () => {
+test('no-scope-picker and workspace-only keys stay usable, avoid reporting calls, and name the Console settings', async () => {
   const store = createApiKeyCredentialStore(descriptor);
   const transport = jest.fn(
     async (_request: ApiHttpRequest): Promise<ApiHttpResponse> =>
@@ -107,9 +107,14 @@ test('no-scope-picker and workspace-only keys stay usable, avoid reporting calls
   expect(screen.queryByTestId('provider-reported-usage')).toBeNull();
   expect(screen.queryByRole('progressbar')).toBeNull();
 
-  const notice = screen.getByTestId('anthropic-api-notice');
-  const text = String(notice.props.children);
-  expect(text).toContain('계정 소유자');
+  const text = screen
+    .getAllByTestId('anthropic-api-notice')
+    .map(line => String(line.props.children))
+    .join('\n');
+  expect(text).toContain('Linked account');
+  expect(text).toContain('Scope');
+  expect(text).not.toContain('계정 소유자');
+  expect(text).toContain('그대로 쓸 수 있어요');
   expect(text).toContain('워크스페이스 전용 키');
   expect(text).toContain('조직 범위 키');
   expect(text).toContain('조회 권한');

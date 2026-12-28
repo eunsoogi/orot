@@ -50,17 +50,30 @@ export const apiKeyProvidersKo = {
   'apiKeyCard.linkFailed': '페이지를 열지 못했어요. 다시 눌러 주세요.',
   'apiKeyCard.recipient':
     '모델을 고르면 그 기능에 필요한 내용이 {recipient}로 전송돼요. 보내기 전에 동의를 받아요.',
+  // Key guides: one topic per entry and at most two sentences, because each entry is
+  // one help line. Usage links belong to the usage card and are not repeated here.
   // Issuance guides describe the existing one-key connection, not a reporting grant.
   'apiKeyCard.openAIKeyIssuance':
-    '키 발급 페이지에서 사용할 프로젝트의 일반 API 키를 발급해 주세요. Admin API 키는 AI에 사용할 수 없어요. 일반 키로 조직 전체 사용량과 크레딧을 조회할 수 없어 공식 사용량 페이지에서 확인해 주세요.',
-  'apiKeyCard.billingProjectKeyGuide':
-    '키 발급 페이지에서 사용할 결제 프로젝트에 연결된 모델 호출용 API 키를 발급해 주세요. 이 키만으로 앱에서 프로젝트 전체 사용량과 크레딧을 조회할 수 없어요. 사용량은 Google AI Studio에서 확인해 주세요.',
+    '키 발급 페이지에서 사용할 프로젝트의 일반 API 키를 발급해 주세요. Admin API 키는 AI에 사용할 수 없어요.',
+  'apiKeyCard.openAIKeyUsage':
+    '일반 키로는 앱에서 조직 전체 사용량과 크레딧을 조회할 수 없어요.',
+  'apiKeyCard.billingProjectKeyIssuance':
+    '키 발급 페이지에서 사용할 결제 프로젝트에 연결된 모델 호출용 API 키를 발급해 주세요.',
+  'apiKeyCard.billingProjectKeyUsage':
+    '이 키만으로는 앱에서 프로젝트 전체 사용량과 크레딧을 조회할 수 없어요.',
   'apiKeyCard.unsupported': '{features}에는 아직 쓸 수 없어요.',
-  // Distinguish Console owner selection, workspace vs organization key scope, and
-  // analytics reporting permission. Never require a new key, broader privileges, or
-  // an admin credential when an existing inference key already works.
-  'apiKeyCard.organizationKeyGuide':
-    '이미 모델이 동작하는 API 키는 그대로 쓸 수 있어요. 새 키를 만들거나 관리자 키·추가 권한을 요청할 필요는 없어요. 콘솔의 계정 소유자 선택은 키 범위 설정이 아니며, 계정마다 조직 범위 선택이 없거나 워크스페이스 전용 키만 발급될 수 있어요. 앱 안의 실제 API 비용은 조직 범위 키에 조회 권한이 있을 때만 기본 워크스페이스 기준으로 표시되며 크레딧 잔액과는 별개예요. 앱에서 확인할 수 없으면 공식 사용량·결제 페이지에서 확인해 주세요.',
+  // Never require a new key, broader privileges, or an admin credential when an
+  // existing inference key already works.
+  'apiKeyCard.existingKeyGuide':
+    '이미 모델이 동작하는 API 키는 그대로 쓸 수 있어요. 새 키나 관리자 키, 추가 권한은 필요하지 않아요.',
+  // "Linked account" and "Scope" are the setting names on
+  // https://platform.claude.com/docs/en/manage-claude/api-keys. Keep that spelling.
+  'apiKeyCard.linkedAccountGuide':
+    'Linked account는 키를 연결할 대상을 정하는 콘솔 설정이에요. 본인, 서비스 계정, 연결 안 함 중 무엇을 고르는지에 따라 키 종류가 달라져요.',
+  'apiKeyCard.keyScopeGuide':
+    'Scope는 키를 쓸 범위를 워크스페이스 하나나 조직 전체로 정하는 콘솔 설정이에요. 조직 범위를 고를 수 없거나 워크스페이스 전용 키만 발급될 수도 있어요.',
+  'apiKeyCard.reportedCostGuide':
+    '앱 안의 실제 API 비용은 조회 권한이 있는 조직 범위 키에서만 기본 워크스페이스 기준으로 표시돼요. 이 비용은 크레딧 잔액과는 별개예요.',
   'apiKeyCard.paidRegion':
     '유럽경제지역, 스위스, 영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
   // Keep both free-tier keys side by side: the confirmation copy holds every fact of
