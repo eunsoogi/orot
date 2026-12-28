@@ -24,10 +24,7 @@ export function trackDailyReportHistoricalDispatch(
       },
     }),
   };
-  closedCandidates.set(
-    tracked,
-    () => !requestedNativeOwner && input.links?.consulted !== true,
-  );
+  closedCandidates.set(tracked, () => !requestedNativeOwner);
   return tracked;
 }
 

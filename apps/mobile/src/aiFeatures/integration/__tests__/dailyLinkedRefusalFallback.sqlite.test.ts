@@ -133,7 +133,7 @@ test.each([r.conversation, r.generated])(
         ).rows;
       const before = await rows();
       const session = dailyLinkSession(
-        { database, ask: async () => true },
+        { database },
         day,
         snapshot,
         [[0]],

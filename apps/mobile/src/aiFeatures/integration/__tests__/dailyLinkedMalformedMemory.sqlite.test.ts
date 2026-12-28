@@ -99,7 +99,7 @@ test.each([false, true])(
         }),
       );
       const session = dailyLinkSession(
-        { database, ask: async () => true },
+        { database },
         day,
         snapshot,
         groups,

@@ -13,7 +13,6 @@ export const remainingDifferences = {
   'apps/mobile/src/aiFeatures/integration/dailyDocumentOwner.ts': 1,
   'apps/mobile/src/aiFeatures/integration/dailyReportProviderSelection.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyReportReadContinuation.ts': 3,
-  'apps/mobile/src/aiFeatures/integration/dailyReportToolOffer.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyReportWarmPause.ts': 1,
   'apps/mobile/src/aiFeatures/integration/overviewConsultedPossibility.ts': 1,
   'apps/mobile/src/aiFeatures/integration/overviewConsultedPossibilityOwner.ts': 3,
@@ -48,7 +47,7 @@ export const consentChecks = {
   'apps/mobile/src/agent/execution/prepareJointCalendarReview.ts': 2,
   'apps/mobile/src/agent/execution/savedModelSearchChoices.ts': 1,
   'apps/mobile/src/agent/execution/selectedFileConsentScope.ts': 1,
-  'apps/mobile/src/agent/execution/settingsConsentAuthorization.ts': 3,
+  'apps/mobile/src/agent/execution/settingsConsentAuthorization.ts': 4,
   'apps/mobile/src/agent/execution/settingsConsentCredential.ts': 1,
   'apps/mobile/src/agent/execution/settingsConsentOwner.ts': 1,
   'apps/mobile/src/agent/execution/settingsConsentRecipient.ts': 1,
@@ -62,8 +61,6 @@ export const consentChecks = {
   'apps/mobile/src/aiFeatures/integration/conversationPhotoPreparation.ts': 1,
   'apps/mobile/src/aiFeatures/integration/conversationPhotoService.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyReportCandidatePersistence.ts': 1,
-  // The Daily transfer consent does not cover imported medical documents.
-  'apps/mobile/src/aiFeatures/integration/dailyReportGraphFacts.ts': 1,
   'apps/mobile/src/aiFeatures/integration/featurePhotoInput.ts': 6,
   'apps/mobile/src/aiFeatures/integration/healthPatternRecommendations.ts': 1,
   'apps/mobile/src/aiFeatures/integration/recordingSelectionRecipient.ts': 1,
@@ -153,7 +150,5 @@ export const adapterHandling = {
   'packages/agent-runtime/src/multiAgent/contextualInitialReply.ts': 2,
   'packages/agent-runtime/src/multiAgent/nativeContextTokens.ts': 2,
   'packages/agent-runtime/src/multiAgent/nativeReportContext.ts': 3,
-  // Native handoff: checks that the bound native session is the on-device one.
-  'packages/agent-runtime/src/multiAgent/ownedNativeReadContinuation.ts': 1,
   'packages/agent-runtime/src/multiAgent/providerReportOutput.ts': 1,
 };

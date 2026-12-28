@@ -1,5 +1,15 @@
 import type { SettingsConsentPermission } from './settingsConsentGrant';
 import { settingsPermissionKey } from './settingsConsentKeys';
+import { dailyReportExtendedBasePermissions } from './dailyReportExtendedPermissions';
+export {
+  DAILY_REPORT_EXTENDED_CATEGORIES,
+  DAILY_REPORT_EXTENDED_SOURCE_KINDS,
+  dailyReportExtendedBasePermissions,
+  dailyReportExtendedMealPermissions,
+  dailyReportExtendedPermissionsToAppend,
+  grantCoversExtendedDailySummary,
+  grantCoversLegacyDailySummary,
+} from './dailyReportExtendedPermissions';
 
 /** The ordinary Conversation transmission catalog. Voice derives a closed subset
  * of the same operation rows, without adopting the text recipient or its grant. */
@@ -75,6 +85,7 @@ export const baseConversationPermissions: readonly SettingsConsentPermission[] =
       ['health_records', 'calendar_plans'],
       ['personal_record'],
     ),
+    ...dailyReportExtendedBasePermissions,
     permission(
       'encounter_transcript_review',
       'single-recording-v1',
@@ -89,7 +100,7 @@ export const baseConversationPermissions: readonly SettingsConsentPermission[] =
     ),
   ];
 
-// Only these four scopes may opt into menu text. In particular, a future
+// Only these scopes may opt into menu text. In particular, a future
 // Conversation purpose must not inherit meals, and an older grant keeps every
 // original policy version and category exactly as saved.
 const mealPolicies = [
@@ -102,6 +113,16 @@ const mealPolicies = [
     'daily_report',
     'daily-report-calendar-analysis-v2',
     'daily-report-calendar-meals-analysis-v2',
+  ],
+  [
+    'daily_report',
+    'daily-report-analysis-v3',
+    'daily-report-meals-analysis-v3',
+  ],
+  [
+    'daily_report',
+    'daily-report-calendar-analysis-v3',
+    'daily-report-calendar-meals-analysis-v3',
   ],
   ['visit_questions', 'local-records-v1', 'local-records-meals-v1'],
   ['visit_questions', 'local-artifacts-v1', 'local-artifacts-meals-v1'],

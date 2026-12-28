@@ -37,10 +37,12 @@ export async function runDailyReportTask(
     reportContext: ReportModelContext;
     includesSystemCalendar?: boolean;
     includesMeals?: boolean;
+    extendedReadConsent?: boolean;
     evidence: NonNullable<ReturnType<typeof prepareDailyReportTaskEvidence>>;
     consent: ExecutionConsentPort;
     tools: readonly EvidenceSearchTool[];
     declaredResultTools?: readonly DeclaredResultTool[];
+    prepareContinuation?: PrepareOwnedNativeReadContinuation;
     signal: AbortSignal;
     current(): boolean;
     onDispatch?(): void;
@@ -49,7 +51,6 @@ export async function runDailyReportTask(
     nativeDocument?: {
       owner: DailyReportNativeDocumentOwner;
       reprove(signal: AbortSignal): Promise<boolean>;
-      prepareContinuation?: PrepareOwnedNativeReadContinuation;
     };
   } & WorkflowResultPublication<
     NonNullable<ReturnType<typeof parseReportModelResponse>>
@@ -73,9 +74,7 @@ export async function runDailyReportTask(
       sourceKinds: [
         ...new Set<EvidenceSourceKind>([
           'personal_record',
-          ...(input.nativeDocument
-            ? input.tools.map(tool => tool.sourceKind)
-            : []),
+          ...input.tools.map(tool => tool.sourceKind),
         ]),
       ],
     },
@@ -105,15 +104,15 @@ export async function runDailyReportTask(
       task: createDailyReportTask({
         reportContext: input.reportContext,
         facts: task => input.evidence.factsForTask(task),
-        ownsAutomaticNativeCallback: Boolean(nativeProvider),
+        ownsAutomaticNativeCallback: Boolean(
+          nativeProvider || input.prepareContinuation,
+        ),
       }),
       provider,
       consent: input.consent,
       tools: input.tools,
       declaredResultTools: input.declaredResultTools,
-      prepareOwnedNativeReadContinuation: nativeProvider
-        ? input.nativeDocument?.prepareContinuation
-        : undefined,
+      prepareOwnedNativeReadContinuation: input.prepareContinuation,
       initialEvidence: input.evidence.initialEvidence,
       requireLiveNativeLocalReadConsent: true,
       onNativeToolDenial: dailyNativeToolDenialObserver(),

@@ -1,4 +1,3 @@
-import { DAILY_ON_DEVICE_BASE_READ_CONSENT as usableTools } from '../dailyReportToolOffer';
 import { dailyOfferedTools } from '../testSupport/dailyOfferedReads';
 import { prepareDailyAppleOwnerFixture } from '../testSupport/dailyAppleOwnerFixture';
 import {
@@ -28,15 +27,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-const refused = [
-  'local-reviewed-memory',
-  'local-generated-artifacts',
-  'local-conversation-artifacts',
-  'local-research-artifacts',
-  'artifact-personal-source',
-  'artifact-reviewed-memory-source',
-  'local-health-context',
-] as const;
+const refused = ['local-health-context'] as const;
 test.each([
   ...refused,
   'read',
@@ -138,10 +129,7 @@ test.each([
         expect(correction.nativeToolResults).toEqual([
           {
             toolCallId: 'synthetic-call',
-            result:
-              mode === 'write'
-                ? expect.objectContaining({ status: 'nothing_to_act_on' })
-                : { status: 'outside_consent', usableTools },
+            result: expect.objectContaining({ status: 'nothing_to_act_on' }),
           },
         ]);
         expect(correction.prompt).not.toContain(supplement);

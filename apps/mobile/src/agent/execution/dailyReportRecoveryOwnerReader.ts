@@ -112,19 +112,26 @@ export function createDailyReportRecoveryOwnerReader(ports: {
         credentialEpoch: credential.epoch,
       };
       if (stableJson(grant.identity) !== stableJson(identity)) return null;
-      const policyVersion = context.systemCalendar
-        ? 'daily-report-calendar-analysis-v2'
-        : 'daily-report-analysis-v2';
+      const policyVersions = context.systemCalendar
+        ? [
+            'daily-report-calendar-analysis-v3',
+            'daily-report-calendar-analysis-v2',
+          ]
+        : ['daily-report-analysis-v3', 'daily-report-analysis-v2'];
       const categories = context.systemCalendar
         ? ['health_records', 'calendar_plans']
         : ['health_records'];
-      const permission = grant.permissions.find(
-        p =>
-          p.purpose === 'daily_report' &&
-          p.policyVersion === policyVersion &&
-          categories.every(c => p.dataCategories.includes(c)) &&
-          p.sourceKinds.includes('personal_record'),
-      );
+      const permission = policyVersions
+        .map(policyVersion =>
+          grant.permissions.find(
+            p =>
+              p.purpose === 'daily_report' &&
+              p.policyVersion === policyVersion &&
+              categories.every(c => p.dataCategories.includes(c)) &&
+              p.sourceKinds.includes('personal_record'),
+          ),
+        )
+        .find(Boolean);
       if (!permission || !current()) return null;
       issued = true;
       return {

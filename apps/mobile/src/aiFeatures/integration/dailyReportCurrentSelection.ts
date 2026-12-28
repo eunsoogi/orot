@@ -42,6 +42,7 @@ export async function selectCurrentDailyReportFacts<
     selection: DailyReportSelectedFacts,
     authority: LiveResultAuthority,
   ) => Promise<T>,
+  extendedReadConsent = false,
 ): Promise<T | { status: 'failed'; code: DailyReportFailureCode }> {
   const identity = stableJson([
     calendar,
@@ -82,6 +83,7 @@ export async function selectCurrentDailyReportFacts<
       external,
       proof,
       currentOwner,
+      extendedReadConsent,
     );
     if (execution.status !== 'ready') return fail(execution.code);
     const {
@@ -107,6 +109,7 @@ export async function selectCurrentDailyReportFacts<
         },
         includesSystemCalendar: !!external?.facts.length,
         includesMeals: input.conversationSupplement?.includesMeals,
+        extendedReadConsent,
         evidence: graph.evidence,
         consent: reportConsent(input.consent, input.deadlineContext),
         onConsent: () => {
@@ -122,6 +125,9 @@ export async function selectCurrentDailyReportFacts<
           ...(links?.tools ?? []),
         ],
         declaredResultTools,
+        prepareContinuation: documents
+          ? async continuation => documents.takeContinuation(continuation)
+          : undefined,
         nativeDocument: native
           ? {
               owner: native,
@@ -130,8 +136,6 @@ export async function selectCurrentDailyReportFacts<
                 (await revalidate(signal)) &&
                 (!links || (await links.current())) &&
                 nativeCurrent(),
-              prepareContinuation: async continuation =>
-                documents?.takeContinuation(continuation),
             }
           : undefined,
         async prepareValidatedPublication(authority) {

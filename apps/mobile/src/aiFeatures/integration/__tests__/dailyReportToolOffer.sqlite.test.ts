@@ -62,15 +62,13 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
 
   const fullOnDevice = offerDailyReportTools({
     toolCalling: true,
-    remoteProcessing: false,
-    hasLinks: true,
+    extendedReadConsent: true,
     boundScope: '2035-01-01@UTC',
   });
   const sharedCheck = offerConversationTools(
     describeDailyReportToolRequest({
       toolCalling: true,
-      remoteProcessing: false,
-      hasLinks: true,
+      extendedReadConsent: true,
       boundScope: '2035-01-01@UTC',
     }),
   );
@@ -86,11 +84,10 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
     expect(props).not.toHaveProperty('index');
   }
 
-  for (const remoteProcessing of [false, true]) {
+  for (const extendedReadConsent of [true, false]) {
     const { offer, declaredResults } = offerDailyReportTools({
       toolCalling: true,
-      remoteProcessing,
-      hasLinks: !remoteProcessing,
+      extendedReadConsent,
     });
     for (const id of [
       conversationToolIds.web,
@@ -179,10 +176,8 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
           toolCalls: [],
         };
       });
-      const askDailyLink = jest.fn(async () => false);
       const outcome = await createDailyReportService({
         database,
-        askDailyLink,
         openNativeDailyDocumentOwner: dailyDocumentOwner(() => true),
         now: () => '2035-01-01T12:00:00Z',
         createRunId: () => 'synthetic-on-device-9-tools',
@@ -206,7 +201,6 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
         [...COMPLETE_LIST].sort(),
       );
       expect(capturedWire?.prompt).not.toContain(deferred);
-      expect(askDailyLink).not.toHaveBeenCalled();
     });
   }
 });

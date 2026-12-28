@@ -18,6 +18,7 @@ export function bindDailyReportGraphLinkTools(input: {
   snapshot: DailyReportSnapshotResult;
   groups: readonly (readonly number[])[];
   admitted: Map<number, DailyRead>;
+  ordinals?: ReadonlyMap<number, number>;
   current(): boolean;
   reprove(signal: AbortSignal): Promise<boolean>;
 }) {
@@ -27,11 +28,12 @@ export function bindDailyReportGraphLinkTools(input: {
     input.snapshot,
     input.groups,
     input.admitted,
+    input.ordinals,
+    input.current,
   );
   const { definitions } = offerDailyReportTools({
     toolCalling: true,
-    remoteProcessing: false,
-    hasLinks: true,
+    extendedReadConsent: true,
     boundScope: input.day.identity.key,
   });
   const tools = definitions.flatMap((definition): EvidenceSearchTool[] => {
@@ -92,7 +94,6 @@ export function bindDailyReportGraphLinkTools(input: {
   return {
     tools,
     current: session.recheck,
-    consulted: session.consulted,
     close: session.close,
   };
 }

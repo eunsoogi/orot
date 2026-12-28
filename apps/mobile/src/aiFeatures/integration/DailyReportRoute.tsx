@@ -20,6 +20,7 @@ import { DailyReportSavedSection } from './DailyReportSavedSection';
 import { DailyReportResultRecovery } from './DailyReportResultRecovery';
 import { DailyReportSelectToday } from './DailyReportSelectToday';
 import { useReportTaskPersistence } from './useReportTaskPersistence';
+import { useDailyReportScopeUpgrade } from './useDailyReportScopeUpgrade';
 
 export function DailyReportRoute({
   feature,
@@ -60,6 +61,10 @@ export function DailyReportRoute({
     ownsOperation,
     onTaskResult,
   );
+  const scopeUpgrade = useDailyReportScopeUpgrade(identity?.key, !inline);
+  const onGeneratePress = () =>
+    identity &&
+    scopeUpgrade.requestBeforeGenerate(identity.key, state.generate);
   const resultPersistence = useRetainExistingReport(
     state.lookup,
     expectedReport,
@@ -84,7 +89,6 @@ export function DailyReportRoute({
         : current;
     setIdentity(previous => (previous?.key === next?.key ? previous : next));
     setChosenToday(!initialDate || next?.key === current?.key);
-    // Identity keys encode the date and zone; equivalent objects must not release an active operation.
   }, [initialDate, initialZone]);
   const isToday = identity?.key === today?.key;
   const hasTodaySelector = showTodaySelection && (!chosenToday || !isToday);
@@ -99,7 +103,6 @@ export function DailyReportRoute({
     !state.resultSaveFailed,
   );
   useEffect(() => {
-    // Repeated taps during a run are consumed, never queued as a later retry.
     if (!claimRequestedStart || (!canGenerate && !state.busy)) return;
     if (
       claimRequestedStart() &&
@@ -109,7 +112,6 @@ export function DailyReportRoute({
       state.generate();
   }, [claimRequestedStart, canGenerate, state]);
   const lookup = state.lookup;
-  // A restored conversation points to one exact revision; a reminder points to its day.
   const revisionChanged = Boolean(
     expectedReport &&
     !reminder &&
@@ -118,7 +120,6 @@ export function DailyReportRoute({
       lookup.revision !== expectedReport.revision),
   );
   const saved = lookup?.status === 'saved' && !revisionChanged ? lookup : null;
-  // An invalidated or unreadable report has a known state distinct from a missing day.
   const notice = dailyReportLookupNotice(lookup, isToday, hasTodaySelector);
   const failure = state.failure;
   const regenerate = saved || revisionChanged || lookup?.status === 'stale';
@@ -229,8 +230,9 @@ export function DailyReportRoute({
         }}
       />
       {generateTitle && canGenerate && !state.busy && !recoveryBusy ? (
-        <AppButton title={t(generateTitle)} onPress={state.generate} />
+        <AppButton title={t(generateTitle)} onPress={onGeneratePress} />
       ) : null}
+      {scopeUpgrade.sheet}
     </>
   );
   return inline ? (

@@ -8,7 +8,13 @@ import {
 
 /** The rows of a consent in reading order. */
 const groupKinds = {
-  conversation: ['conversation', 'call-audio', 'call-tools', 'call-only'],
+  conversation: [
+    'conversation',
+    'daily-summary',
+    'call-audio',
+    'call-tools',
+    'call-only',
+  ],
   meals: ['meal-records'],
   photos: ['sent-photos', 'report-photos', 'meal-photos', 'day-photos'],
   files: ['file', 'file-text'],
