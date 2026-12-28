@@ -18,6 +18,7 @@ export function overviewProfileReply(
     | 'pendingMessage'
     | 'error'
     | 'errorSurface'
+    | 'errorIntent'
     | 'messages'
     | 'currentDisplayMessages'
     | 'leaseRefreshRequired'
@@ -33,8 +34,13 @@ export function overviewProfileReply(
   if (!canPaint) return undefined;
   if (session.error.trim()) {
     // When the mounted Possibility surface owns inline error presentation,
-    // never cover the visible report with a floating error overlay.
-    if (inlineErrorOwner === 'possibilities') return undefined;
+    // suppress only Possibility-owned errors; ordinary conversation failures
+    // still surface in the floating reply bubble so they are never silently dropped.
+    if (
+      inlineErrorOwner === 'possibilities' &&
+      session.errorIntent !== 'conversation'
+    )
+      return undefined;
     // Draft-bound errors already have their own alert in the composer.
     return !session.errorSurface
       ? { type: 'error' as const, text: session.error }

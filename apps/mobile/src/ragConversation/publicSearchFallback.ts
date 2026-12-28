@@ -12,6 +12,13 @@ import {
 import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import { isObject } from './taskHistory';
 
+/** True when the user explicitly asked to search the web or online sources. */
+export function requestsExplicitWebSearch(request: string): boolean {
+  return /(?:웹|인터넷|온라인).*(?:검색|찾|확인)|(?:search|look up|find).*\b(?:web|internet|online)\b|\b(?:web|internet|online)\b.*(?:search|look up|find)/iu.test(
+    request,
+  );
+}
+
 /** Only optional public search availability may be missing from a grounded local-record
  * answer. Citation binding, clinical validation and freshness still run normally.
  * No external claim, local coverage gap, conflict or literature request qualifies.
@@ -27,9 +34,7 @@ export function acceptsLocalPublicSearchFallback(
     !('answerKind' in value) ||
     value.answerKind !== 'grounded' ||
     requestsLiteratureExplanation(input.request) ||
-    /(?:웹|인터넷|온라인).*(?:검색|찾|확인)|(?:search|look up|find).*\b(?:web|internet|online)\b|\b(?:web|internet|online)\b.*(?:search|look up|find)/iu.test(
-      input.request,
-    ) ||
+    requestsExplicitWebSearch(input.request) ||
     input.evidence.conflicts.length ||
     !input.evidence.items.length ||
     input.evidence.items.some(
@@ -62,6 +67,7 @@ export function acceptsLocalPublicSearchFallback(
     ) &&
     external.every(
       entry =>
+        isUnavailableReadCoverage(entry) ||
         (isUnavailableLiteratureCoverage(entry) &&
           requestsRoutedPossibilityReport(input) &&
           optionalPossibilityLiteratureRequest(

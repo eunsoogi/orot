@@ -99,10 +99,6 @@ export function OverviewPossibilityArtifact({
       (artifact.canCreate || artifact.actionBusy === true),
   );
   const reportDetail = useContext(OverviewReportDetailContext);
-  const inlineErrorHosted = useOverviewInlineErrorOwner(
-    artifact.sessionId,
-    !displayOnly,
-  );
   const reload = artifact.state === 'error' ? artifact.reload : undefined;
   const blocked =
     !displayOnly &&
@@ -111,6 +107,10 @@ export function OverviewPossibilityArtifact({
     artifact.createBlocked !== 'answering'
       ? artifact.createBlocked
       : undefined;
+  const inlineErrorHosted = useOverviewInlineErrorOwner(
+    artifact.sessionId,
+    !displayOnly && !blocked,
+  );
   const conversationError =
     !reload &&
     blocked !== undefined &&

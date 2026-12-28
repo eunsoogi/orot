@@ -50,8 +50,11 @@ export async function openConversationPhotoReview(
   // Keep inventory and file ownership on this same admitted connection.
   // Reopening after account or database replacement could bind a new owner.
   const links = createConversationStoredPhotoLinks(database, async () => {
-    if (!owned())
-      throw new Error('Conversation archive database owner retired.');
+    if (!owned()) {
+      const error = new Error('Conversation archive database owner retired.');
+      retiredInventoryFailures.add(error);
+      throw error;
+    }
   });
   const photos = createConversationStoredPhotos(async () => links);
   const revision = captureIndependentReadRevision(database);
@@ -96,7 +99,16 @@ export async function openConversationPhotoReview(
       const proof = captureIndependentReadRevision(database);
       if (!proof) return;
       if (!revision.current()) {
-        const now = await readConversationPhotoSubmissions(database, period);
+        const now = await readConversationPhotoSubmissions(
+          database,
+          period,
+        ).catch(error => {
+          if (!owned() || !revision.current()) {
+            if (typeof error === 'object' && error !== null)
+              retiredInventoryFailures.add(error);
+          }
+          throw error;
+        });
         if (JSON.stringify(now) !== JSON.stringify(groups)) return;
       }
       return owned() && proof.current() ? proof : undefined;

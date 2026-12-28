@@ -111,8 +111,8 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   acceptsIncompleteEvidence?(value: JsonValue, input: TaskResponderInput): boolean;
   /** Continue a non-native research cycle with incomplete results for task-specific final validation. */
   readonly allowIncompleteEvidenceResearch?: boolean;
-  /** Opt-in: degrade a throwing optional external tool to a closed gap when valid evidence already exists. */
-  readonly allowOptionalExternalFallback?: boolean;
+  /** Opt-in: degrade a throwing optional external tool to a closed gap when valid evidence exists or during optional initial search. */
+  readonly allowOptionalExternalFallback?: boolean | ((toolId: string) => boolean);
   /** Opt-in: allow one recovery turn for an unoffered optional tool when valid evidence already exists. */
   readonly allowUnofferedToolRecovery?: boolean;
   /** Exhaustive tasks must cite every supplied item; ordinary answers cite only their selected evidence. */

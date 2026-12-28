@@ -135,10 +135,11 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
       },
     });
   } catch (error) {
-    // Re-throw cancellations, retired protected-data/owner/revision failures,
-    // and failures originating inside the main analysis.
+    // Re-throw cancellations (including async AbortError before signal flips),
+    // retired protected-data/owner/revision failures, and main analysis errors.
     if (
       signal.aborted ||
+      (error instanceof Error && error.name === 'AbortError') ||
       runFailed ||
       made ||
       isRetiredPhotoInventoryFailure(error)

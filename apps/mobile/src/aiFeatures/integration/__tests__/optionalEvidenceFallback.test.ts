@@ -9,6 +9,7 @@ import {
   publicSearchFailureGaps,
 } from '../publicSearchFailure';
 import { conversationPublicSearchPlan } from '../conversationPublicSearchPlan';
+import { runWithDiseaseConversationPhotos } from '../diseaseConversationEvidence';
 
 const personalItem = {
   sourceKind: 'personal_record' as const,
@@ -215,5 +216,24 @@ describe('optional evidence fallback for reviewed memory and public web search',
       entryIntent: 'conversation',
     });
     expect(ordinaryPlan.skipNotice).toBe(false);
+  });
+
+  test('re-throws AbortError from optional photo preparation before signal flips', async () => {
+    const photoAnalysis = require('../../../healthEvidence/conversationPhotoAnalysis');
+    const abortError = new Error('internal photo abort');
+    abortError.name = 'AbortError';
+    jest
+      .spyOn(photoAnalysis, 'runWithConversationPhotos')
+      .mockRejectedValueOnce(abortError);
+    const run = jest.fn(async () => 'text-fallback');
+    await expect(
+      runWithDiseaseConversationPhotos({
+        selected: {} as never,
+        signal: new AbortController().signal,
+        run,
+        stale: v => v,
+      }),
+    ).rejects.toThrow('internal photo abort');
+    expect(run).not.toHaveBeenCalled();
   });
 });

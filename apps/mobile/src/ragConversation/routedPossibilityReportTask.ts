@@ -1,6 +1,9 @@
 import { withRoutedPossibilityAnalysisTask } from './compactRoutedPossibilityPrompt';
 import { withRoutedPossibilitySourceBinding } from './routedPossibilitySourceBinding';
 import { routedPossibilitySourceBase } from './routedPossibilitySourceVersion';
+import { conversationToolIds } from '../conversationTools/conversationToolDeclarations';
+import { requestsLiteratureExplanation } from './literatureIntent';
+import { requestsExplicitWebSearch } from './publicSearchFallback';
 import type {
   EvidenceItem,
   MultiAgentBudget,
@@ -22,6 +25,7 @@ export function withRoutedPossibilityReportTask<T>(
   ownsDocument?: Witness,
   ownsMedication?: Witness,
   resolveHealth?: LocalEvidenceIdentityResolver,
+  question?: string,
 ) {
   const previous = routedPossibilitySourceBase(version);
   const report = withRoutedPossibilityAnalysisTask(
@@ -34,7 +38,22 @@ export function withRoutedPossibilityReportTask<T>(
     ownsMedication,
     resolveHealth,
   );
-  return previous && report.taskVersion === previous
-    ? withRoutedPossibilitySourceBinding({ ...report, taskVersion: version })
-    : report;
+  const bound =
+    previous && report.taskVersion === previous
+      ? withRoutedPossibilitySourceBinding({ ...report, taskVersion: version })
+      : report;
+  // Wire optional external fallback (excluding explicit literature/web requests
+  // and preserving external-medical-literature's unknown-error boundary) and
+  // single-turn unoffered-tool recovery identically across all model locations.
+  const optionalExternal =
+    !question ||
+    (!requestsLiteratureExplanation(question) &&
+      !requestsExplicitWebSearch(question));
+  return {
+    ...bound,
+    allowUnofferedToolRecovery: true,
+    allowOptionalExternalFallback: optionalExternal
+      ? (toolId: string) => toolId !== conversationToolIds.literature
+      : false,
+  };
 }

@@ -168,7 +168,19 @@ describe('Disease Possibility error ownership and inline alert behavior', () => 
           kind: 'unavailable',
         }));
       });
+      // Ordinary chat failures never bleed into the Possibility inline error slot,
+      // yet still render once as a dismissible floating alert on Overview.
       expect(screen.getByText(structuredAnswer.observations)).toBeVisible();
+      expect(
+        screen.queryByTestId('overview-possibility-inline-error'),
+      ).toBeNull();
+      const floatingAlerts = screen.getAllByTestId('rag-conversation-error');
+      expect(floatingAlerts).toHaveLength(1);
+      expect(floatingAlerts[0]?.props.accessibilityRole).toBe('alert');
+      expect(floatingAlerts[0]?.props.accessible).not.toBe(false);
+      await fireEvent.press(
+        screen.getByTestId('overview-floating-error-dismiss'),
+      );
       expect(screen.queryByTestId('rag-conversation-error')).toBeNull();
     } finally {
       await view?.unmount();

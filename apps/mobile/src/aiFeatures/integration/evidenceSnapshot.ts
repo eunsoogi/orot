@@ -138,19 +138,19 @@ export async function createLocalEvidenceSnapshot(input: {
           ];
           // When every reviewed memory record was excluded, mark the optional
           // memory coverage as a non-blocking unavailable read instead of
-          // blocking valid personal health records as insufficient.
+          // blocking valid personal health records as insufficient. When some
+          // reviewed memories remain valid, keep those ranked memories non-blocking.
           const allExcluded =
             memory.excludedCount > 0 && memoryIds.length === 0;
           return [
             {
               sourceKind: 'reviewed_memory' as const,
               searchedSourceIds: memoryIds,
-              gaps: memoryGaps,
-              truncated: !allExcluded && memory.excludedCount > 0,
-              ...(allExcluded ? { unavailable: true as const } : {}),
-              ...(memory.excludedCount === 0
-                ? { selectionMethod: 'ranked_retrieval' as const }
-                : {}),
+              gaps: allExcluded ? memoryGaps : [],
+              truncated: false,
+              ...(allExcluded
+                ? { unavailable: true as const }
+                : { selectionMethod: 'ranked_retrieval' as const }),
               resultLimit: 8,
               returnedCount: 0,
             },

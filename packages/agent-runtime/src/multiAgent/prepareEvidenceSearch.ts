@@ -130,14 +130,18 @@ export async function invokePreparedEvidenceSearch<TResult>(
         outcome = await dispatched;
       } catch (error) {
         // A failed local read-only lookup, or an optional external read when valid
-        // evidence is already loaded, is one missing source rather than a failed turn:
-        // report an empty, named, non-blocking gap so the responder can answer from
-        // remaining evidence and state the limitation. Cancellation, permission,
-        // consent and budget stops remain untouched.
+        // evidence is already loaded or during an optional deferred initial search,
+        // is one missing source rather than a failed turn: report an empty, named,
+        // non-blocking gap so the responder can answer from remaining evidence and
+        // state the limitation. Cancellation, permission, consent and budget stops remain untouched.
+        const externalFallback = context.options.task.allowOptionalExternalFallback;
+        const externalFallbackAllowed =
+          externalFallback === true ||
+          (typeof externalFallback === 'function' && externalFallback(tool.id));
         const allowExternalFallback =
           tool.execution === 'external_read_only' &&
-          context.options.task.allowOptionalExternalFallback === true &&
-          context.currentEvidence.items.length > 0;
+          externalFallbackAllowed &&
+          (context.currentEvidence.items.length > 0 || state.initialSearchStatus === 'pending');
         if (
           (tool.execution !== 'local_read_only' && !allowExternalFallback) ||
           request.signal.aborted

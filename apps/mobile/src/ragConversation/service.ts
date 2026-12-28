@@ -185,6 +185,7 @@ export async function runRagConversationTurn(
           options.proveCanonicalDocumentPromptEvidence,
           options.proveCanonicalMedicationSensorPromptEvidence,
           options.resolveLocalEvidenceIdentity,
+          question,
         )
       : conversationTask;
     const result = await runContinuableConversationWorkflow(
