@@ -1,3 +1,5 @@
+import { resumedSelection } from './analysisInputOwner';
+import { resumeDailyDocumentHandoff } from './dailyReportProviderSelection';
 import { dailyReportWarmProviderGuard } from './dailyReportWarmProviderGuard';
 import { readDailyReportWarmSettingsOwner } from '../../agent/execution/dailyReportWarmSettingsOwner';
 import { fingerprint } from './evidenceUtils';
@@ -33,8 +35,7 @@ export async function dailyReportWarmPause(input: {
     !session ||
     !requestId ||
     !observer?.onWorkflowPauseController ||
-    !observer.onWorkflowPaused ||
-    !selected.remoteProcessing
+    !observer.onWorkflowPaused
   )
     return true;
   let settingsOwner: Awaited<
@@ -58,9 +59,7 @@ export async function dailyReportWarmPause(input: {
   try {
     if (!(await eligible())) return false;
     settingsOwner = await readDailyReportWarmSettingsOwner(
-      selected.provider.id,
-      selected.modelId,
-      selected.recipient,
+      selected,
       request.signal,
     );
     if (!settingsOwner || !(await eligible())) return false;
@@ -79,9 +78,7 @@ export async function dailyReportWarmPause(input: {
     const foreground = () => current() && AppState.currentState === 'active';
     if (!foreground() || !(await eligible())) return false;
     const renewed = await readDailyReportWarmSettingsOwner(
-      selected.provider.id,
-      selected.modelId,
-      selected.recipient,
+      selected,
       request.signal,
     );
     if (
@@ -100,7 +97,7 @@ export async function dailyReportWarmPause(input: {
     )
       return false;
     // The one-use SQLite claim is consumed before either opening/final may start;
-    // both still pass independent current Settings consent at real dispatch.
+    // a cloud model still passes independent current Settings consent at real dispatch.
     if (
       !(await checkpoint.claim(foreground)) ||
       !(await checkpoint.markDispatchPossible(
@@ -125,7 +122,9 @@ export async function dailyReportWarmPause(input: {
       current,
       dispatch,
     );
-    return { ...selected, provider, option: { ...selected.option, provider } };
+    const resumed = resumedSelection(selected, provider);
+    resumeDailyDocumentHandoff(selected, resumed);
+    return resumed;
   } catch {
     return false;
   }
