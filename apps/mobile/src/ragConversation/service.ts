@@ -1,3 +1,4 @@
+import { resolveStagedAnalysisCapabilities } from '@orot/model-runtime';
 import { reportOutputLengthProvider } from '../providers/reportOutputLengthProvider';
 import { guidedReadOptions } from './guidedLookupTask';
 import {
@@ -143,19 +144,21 @@ export async function runRagConversationTurn(
         ? armPossibilityAttempt(context, question)
         : undefined;
     const { execution, provider, actions } = options.workflow;
-    const reportRemote = !!possibilityAttempt && execution.remoteProcessing;
+    const reportAttempt = Boolean(possibilityAttempt);
     const analysisBudget =
       options.entryIntent === 'possibilities' ? execution.budget : undefined;
     const selectedWindow = analysisBudget?.contextWindowTokens;
+    const capabilities = resolveStagedAnalysisCapabilities(
+      provider,
+      selectedWindow,
+    );
     const stagedVersion =
       !validPhoto &&
       !!options.proveCanonicalHealthPromptEvidence &&
       analysisBudget?.contextProfile === 'analysis_8k' &&
       selectedWindow !== undefined &&
-      !execution.remoteProcessing &&
-      provider.capabilities.toolCalling &&
-      (provider.capabilities.contextWindowTokens ?? Infinity) >=
-        selectedWindow &&
+      capabilities.toolCalling &&
+      capabilities.declaredWindowTokens === selectedWindow &&
       !actions?.length
         ? selectedWindow === 4096
           ? routedStagedNarrowVersion
@@ -186,7 +189,7 @@ export async function runRagConversationTurn(
     const result = await runContinuableConversationWorkflow(
       {
         ...options.workflow,
-        provider: reportOutputLengthProvider(provider, reportRemote, scope),
+        provider: reportOutputLengthProvider(provider, reportAttempt, scope),
         lookupAnswer,
         ...conversationReplyRules(context, options.contextWindowTokens),
         ...(recovery

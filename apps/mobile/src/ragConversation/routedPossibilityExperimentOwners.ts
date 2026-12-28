@@ -75,7 +75,7 @@ export function chooseExplicitPossibilityVersion(
   if (
     !alias &&
     planner === '80' &&
-    options.workflow?.execution.remoteProcessing &&
+    options.workflow &&
     options.workflow.provider.id === options.workflow.execution.providerId &&
     supportsProviderDefaultReportOutput(options.workflow.provider)
   )
