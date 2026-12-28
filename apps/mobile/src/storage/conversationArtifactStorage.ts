@@ -38,6 +38,7 @@ import { withPossibilityDocuments } from './possibilityDocumentContext';
 import type { ConversationArtifact } from './conversationArtifactCodec';
 import { readCommittedScreen } from './committedScreenRead';
 import { closeMemoriesOfConversation } from './savedMemorySourceState';
+import { retiredConversationArchiveOwner } from '../aiFeatures/integration/retainedSourceError';
 /** Session and source validation share each write transaction; no retry can reopen a removed session. */
 export function createConversationArtifactStorage(
   database: SqlDatabase,
@@ -46,14 +47,14 @@ export function createConversationArtifactStorage(
   let ready: Promise<void> | undefined;
   const ensure = async () => {
     if (isCurrentDatabase?.(database) === false)
-      throw new Error('Conversation archive database owner retired.');
+      throw retiredConversationArchiveOwner();
     ready ??= ensureConversationArtifactSchema(database).catch(error => {
       ready = undefined;
       throw error;
     });
     await ready;
     if (isCurrentDatabase?.(database) === false)
-      throw new Error('Conversation archive database owner retired.');
+      throw retiredConversationArchiveOwner();
   };
   const ownsDatabase = () => isCurrentDatabase?.(database) !== false;
   const readConversationDisplayPredecessor =

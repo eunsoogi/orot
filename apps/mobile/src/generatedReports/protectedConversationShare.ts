@@ -9,6 +9,7 @@ import {
   conversationShareNative,
   type ShareResult,
 } from './conversationShareNative';
+import { isConversationMaterialKind } from './conversationMaterialKind';
 import { conversationShareRevision } from './recentConversationTapRevision';
 import { validateSharedConversation } from './validateSharedConversation';
 import type { GeneratedReportRow } from './types';
@@ -40,6 +41,7 @@ export async function shareConversationReport(
   controller: AbortController,
   current: () => boolean,
 ): Promise<ShareResult> {
+  if (!isConversationMaterialKind(row.kind)) return 'unavailable';
   const revision = conversationShareRevision(row);
   const database = selectedRecentSummary(row)?.database;
   const native = conversationShareNative();

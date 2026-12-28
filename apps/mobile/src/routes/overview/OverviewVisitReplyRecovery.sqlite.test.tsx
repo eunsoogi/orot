@@ -10,15 +10,16 @@ import {
   type SyntheticVisitReply,
 } from './testSupport/syntheticVisitReplies';
 import {
-  questions,
   clarify,
+  correctedDate,
   goal,
   health,
-  search,
-  read,
-  window,
   impossibleDate,
-  correctedDate,
+  questions,
+  read,
+  refused,
+  search,
+  window,
 } from './testSupport/visitReplyScripts';
 
 jest.mock('../../aiFeatures/integration/visitQuestionsContextLoader', () => ({
@@ -64,6 +65,21 @@ const recovered: readonly [
   ],
   ['a goal question over a record gap', 'gap', [read, goal, questions()]],
   ['a goal question over full records', 'complete', [read, goal, questions()]],
+  [
+    'a read beside a refused tool',
+    'gap',
+    [{ calls: [health(), refused] }, questions()],
+  ],
+  [
+    'a refused tool beside a read',
+    'complete',
+    [{ calls: [refused, health()] }, questions()],
+  ],
+  [
+    'a refused tool before the read',
+    'gap',
+    [{ calls: [refused] }, read, questions()],
+  ],
   [
     'a read with an impossible date',
     'gap',

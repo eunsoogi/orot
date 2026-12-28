@@ -35,10 +35,20 @@ export function summaryCatalogProjection(
   const presentation = indexed ? 'r.presentation' : summaryPresentation;
   const body = indexed ? 'r.body_ok' : summaryBody;
   const daily = tables.has('daily_report_revisions');
+  // Only full Records may offer a physically saved standalone row whose
+  // body cannot even identify its report kind. JSON inspection stays guarded.
+  const recovery = !feed && !indexed;
+  const damaged = `CASE ${daily ? 'WHEN d.run_id IS NOT NULL THEN 0' : ''}
+    WHEN json_valid(r.result_json) THEN NOT COALESCE((${body}),0)
+    ELSE 1 END`;
   const history = indexed
     ? 'r.history_ok'
     : savedBodyTime(daily ? 'd.run_id IS NOT NULL' : '0');
   const source = indexedSource ?? 'symptom_summary_runs';
+  const membership = `(${daily ? 'd.run_id IS NOT NULL OR' : ''} (${body}))`;
+  const listed = recovery
+    ? `CASE WHEN (${damaged}) THEN 1 WHEN json_valid(r.result_json) THEN ${membership} ELSE 0 END`
+    : `(${indexed ? '1' : 'json_valid(r.result_json)'}) AND ${membership}`;
   const versioned = tables.has(summaryCatalogRevisions);
   const removalVersion = versioned
     ? daily
@@ -89,16 +99,14 @@ export function summaryCatalogProjection(
     : '0';
   return `SELECT 'summary:'||r.id AS key,r.id,'summary' AS origin,
     ${indexed ? 'r.rank AS rank,' : ''}
-    CASE ${daily ? "WHEN d.run_id IS NOT NULL THEN 'daily_report'" : ''}
+    CASE ${recovery ? `WHEN (${damaged}) THEN 'unavailable_summary' WHEN NOT json_valid(r.result_json) THEN NULL` : ''} ${daily ? "WHEN d.run_id IS NOT NULL THEN 'daily_report'" : ''}
       WHEN ${presentation}='symptom_summary' THEN 'health_summary'
       ELSE 'possibilities' END AS kind,r.created_at AS createdAt,
-    NOT COALESCE((${readable}),0) AS unavailable,
+    ${recovery ? `CASE WHEN (${damaged}) OR NOT json_valid(r.result_json) THEN 1 ELSE NOT COALESCE((${readable}),0) END` : `NOT COALESCE((${readable}),0)`} AS unavailable,
     ${removalVersion} AS removalVersion
     FROM ${source} r ${daily ? 'LEFT JOIN daily_report_revisions d ON d.run_id=r.id' : ''}
     ${versioned ? `LEFT JOIN ${summaryCatalogRevisions} v ON v.summary_id=r.id` : ''}
-    WHERE (${summaryVisibility}) AND (${currentDaily}) AND (${indexed ? '1' : 'json_valid(r.result_json)'}) AND (
-      ${daily ? 'd.run_id IS NOT NULL OR' : ''}
-    (${body}))`;
+    WHERE (${summaryVisibility}) AND (${currentDaily}) AND (${listed})`;
 }
 
 /** Permanent list membership rules shared by materialization and read-time defense. */

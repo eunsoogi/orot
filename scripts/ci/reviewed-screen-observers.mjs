@@ -71,6 +71,8 @@ export const reviewedScreenObservers = {
   'src/routes/useOverviewPreparationData.ts': 'pending',
   'src/routes/useSettingsSyncDisplayOwner.ts': 'lock phase',
   'src/storage/pendingPresentationRead.ts': 'lock phase',
+  // Close the kept At a Glance connection of a running answer. Nothing displayed changes.
+  'src/storage/overviewAnswerReads.ts': 'lock lock',
   // Resume only the eligibility read nominated by an actual committed record
   // change; keep the saved report and refusal text through phase/lock changes.
   'src/routes/overview/useDailyAnalysisPress.ts': 'pending',

@@ -1,4 +1,5 @@
 import { appDataReads } from '../../../conversationTools/appDataReads';
+import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import type { SyntheticVisitReply } from './syntheticVisitReplies';
 
 /** Scripted Visit replies shared by every synthetic model kind. */
@@ -31,6 +32,11 @@ export const health = (args: object = {}) => ({
 });
 export const search = { name: appDataReads.personal, args: { query: '수면' } };
 export const read: SyntheticVisitReply = { calls: [health()] };
+// Listed for every feature. A visit request has no Daily Summary to bookmark.
+export const refused = {
+  name: conversationToolIds.dailyReport,
+  args: { target: 'preceding_daily_report' },
+};
 export const window = {
   fromInclusive: '2026-09-31T00:00:00Z',
   toExclusive: '2026-10-05T00:00:00Z',

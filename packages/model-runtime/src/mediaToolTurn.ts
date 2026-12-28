@@ -24,6 +24,8 @@ export interface MediaToolTurnContinuation {
   readonly signal: AbortSignal;
   /** Owner, selection, consent and model fence, sampled up to the native start. */
   readonly isCurrent: () => boolean;
+  /** The final step: the model answers from what it has and lists no tool. */
+  readonly withoutTools?: true;
 }
 
 /**

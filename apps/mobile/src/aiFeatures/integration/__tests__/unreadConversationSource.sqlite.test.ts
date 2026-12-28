@@ -79,18 +79,24 @@ test.each([
 
       const failure = await fail(f);
       await expect(loadCitedSource(ports, item)).rejects.toThrow();
-      // A saved question that shows this source stays closed, not broken.
-      expect(await visitConversationSources.validate(source)).toBe(false);
+      // A failed read propagates from validate and reports unavailable, never missing.
+      await expect(visitConversationSources.validate(source)).rejects.toThrow();
       const { signal } = new AbortController();
       expect(await readConversationEvidenceSource(source, signal)).toEqual({
-        status: 'missing',
+        status: 'unavailable',
       });
       failure.mockRestore();
 
       expect(await loadCitedSource(ports, item)).toMatchObject(current);
+      expect(
+        await readConversationEvidenceSource(source, signal),
+      ).toMatchObject({ status: 'available' });
       await remove(f);
       expect(await loadCitedSource(ports, item)).toEqual({
         refused: 'source_deleted',
+      });
+      expect(await readConversationEvidenceSource(source, signal)).toEqual({
+        status: 'missing',
       });
     } finally {
       f.close();

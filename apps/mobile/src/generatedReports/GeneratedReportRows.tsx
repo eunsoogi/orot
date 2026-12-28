@@ -10,7 +10,7 @@ import {
   MaterialLibraryScreen,
   useMaterialLibraryTitleInset,
 } from '../layout/MaterialLibraryRows';
-import { generatedReportCopy as copy } from './text';
+import { generatedReportCopy as copy, unavailableReportCopy } from './text';
 import type { GeneratedReportRow } from './types';
 import { GeneratedReportCatalogRemoval } from './GeneratedReportCatalogRemoval';
 import type { CatalogShare } from './catalogBrowserActions';
@@ -124,7 +124,7 @@ export function GeneratedReportRows({
                       : undefined
                   }
                   title={copy[row.kind]}
-                  summary={`${formatDateTime(new Date(row.createdAt))}${row.unavailable ? ' ' + copy.unavailable : ''}`}
+                  summary={`${formatDateTime(new Date(row.createdAt))}${row.unavailable ? ' ' + unavailableReportCopy(row.kind) : ''}`}
                   onPress={() => {
                     cancelShare();
                     setOpenRow(undefined);
@@ -225,14 +225,18 @@ export function GeneratedReportDescription({
 export function GeneratedReportStatus({
   state,
   retry,
+  kind,
 }: {
   readonly state: 'idle' | 'loading' | 'ready' | 'failed' | 'unavailable';
   readonly retry: () => void;
+  readonly kind?: GeneratedReportRow['kind'];
 }) {
   if (state === 'loading')
     return <AppText accessibilityLiveRegion="polite">{copy.loading}</AppText>;
   if (state === 'unavailable')
-    return <AppText accessibilityRole="alert">{copy.unavailable}</AppText>;
+    return (
+      <AppText accessibilityRole="alert">{unavailableReportCopy(kind)}</AppText>
+    );
   if (state !== 'failed') return null;
   return (
     <>

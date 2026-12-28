@@ -8,6 +8,8 @@ import type { ConversationEntryContext } from './conversationIntent';
 import type { createDailyReportSourceResolver } from './dailyReportSources';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { captureEvidenceSources } from './captureEvidenceSources';
+import { RetainedSourceInvalidError } from './retainedSourceError';
+import type { ConversationRetentionCandidate } from '../../ragConversation/conversationRetention';
 import { dailyReportConversationFailure } from './dailyReportConversationFailure';
 import { conversationDailyReportText } from './conversationDailyReportText';
 
@@ -78,7 +80,14 @@ export function createConversationDailyReport(input: {
       if (signal.aborted) return { status: 'failure', kind: 'cancelled' };
       if (generated.status === 'failed')
         return dailyReportConversationFailure(generated.code);
-      const saved = await input.feature.lookup(identity);
+      // A committed operation is not by itself a current read or source
+      // admission. Temporary failure reuses the existing explicit retry
+      // path, never a false stale decision or a fabricated retained answer.
+      const unconfirmed = () =>
+        dailyReportConversationFailure('source_unconfirmed_after_dispatch');
+      const saved = await input.feature.lookup(identity, signal);
+      if (signal.aborted) return { status: 'failure', kind: 'cancelled' };
+      if (saved.status === 'error') return unconfirmed();
       if (saved.status !== 'saved' || saved.runId !== generated.runId)
         return { status: 'failure', kind: 'stale_evidence' };
       const target = { identity, runId: saved.runId, revision: saved.revision };
@@ -92,6 +101,8 @@ export function createConversationDailyReport(input: {
         undefined,
         saved,
       );
+      if (signal.aborted) return { status: 'failure', kind: 'cancelled' };
+      if (resolved.status === 'unavailable') return unconfirmed();
       if (resolved.status !== 'current')
         return { status: 'failure', kind: 'stale_evidence' };
       const answer = conversationDailyReportText(saved);
@@ -100,27 +111,49 @@ export function createConversationDailyReport(input: {
       // Capture cited source identities before retention; the exact report reference additionally
       // guards the full input lineage on restore, including uncited records and calendar changes.
       if (observer?.onRetentionCandidate) {
-        try {
+        // The initial resolver already proved this exact revision. A deferred
+        // local retry must reprove the same target, not run the model again.
+        const prepare = async (
+          captureSignal: AbortSignal,
+          retry = false,
+        ): Promise<ConversationRetentionCandidate> => {
+          if (retry) {
+            const current = await input.feature.lookup(identity, captureSignal);
+            if (captureSignal.aborted || current.status === 'error')
+              throw new Error('The saved Daily report could not be read.');
+            if (
+              current.status !== 'saved' ||
+              current.runId !== target.runId ||
+              current.revision !== target.revision
+            )
+              throw new RetainedSourceInvalidError(
+                'The saved Daily report changed before saving.',
+              );
+          }
           const captured = await captureEvidenceSources(
             resolved.sources,
             input.registry,
-            signal,
+            captureSignal,
           );
-          await observer.onRetentionCandidate(
-            {
-              question,
-              answer,
-              dailyReport: target,
-              dailyReportSections,
-              providerId: saved.context.provider.providerId,
-              modelId: saved.context.provider.modelId,
-              sources: captured.sources,
-              citations: resolved.sources.map(ref =>
-                captured.mapping.get(JSON.stringify(ref))!,
-              ),
-            },
-            signal,
-          );
+          if (captureSignal.aborted)
+            throw new Error('Answer capture was cancelled.');
+          return {
+            question,
+            answer,
+            dailyReport: target,
+            dailyReportSections,
+            providerId: saved.context.provider.providerId,
+            modelId: saved.context.provider.modelId,
+            sources: captured.sources,
+            citations: resolved.sources.map(ref =>
+              captured.mapping.get(JSON.stringify(ref))!,
+            ),
+          };
+        };
+        let candidate: ConversationRetentionCandidate | undefined;
+        try {
+          candidate = await prepare(signal);
+          await observer.onRetentionCandidate(candidate, signal);
           if (
             remember &&
             'startedByCaller' in operation &&
@@ -131,8 +164,13 @@ export function createConversationDailyReport(input: {
           )
             // Optional local reference: failure must not relabel a committed answer.
             remember(target);
-        } catch {
-          if (!signal.aborted) observer.onRetentionFailure?.();
+        } catch (error) {
+          if (!signal.aborted)
+            observer.onRetentionFailure?.(
+              candidate || error instanceof RetainedSourceInvalidError
+                ? undefined
+                : retrySignal => prepare(retrySignal, true),
+            );
         }
       }
       if (signal.aborted) return { status: 'failure', kind: 'cancelled' };

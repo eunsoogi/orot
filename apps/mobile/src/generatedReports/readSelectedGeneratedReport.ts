@@ -40,7 +40,7 @@ export async function readSelected(
   historicalDaily?: boolean,
 ): Promise<GeneratedReportDetail | null> {
   const current = () => !signal.aborted && selected?.() !== false;
-  if (!current()) return null;
+  if (!current() || row.kind === 'unavailable_summary') return null;
   if (row.origin === 'conversation') {
     return readConversationReportEvidence(
       database,

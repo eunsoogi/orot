@@ -2,10 +2,12 @@ import AVFoundation
 import CallKit
 import Foundation
 
+enum VoiceSystemCallEnd: String { case action = "system_end_action", failure }
+
 /// No contact, model, transcript or health data is published to the system call UI or Recents.
 protocol VoiceSystemCallPort: AnyObject {
     func start(owner: UUID, prepare: @escaping () throws -> Void, activated: @escaping () -> Void,
-               ended: @escaping () -> Void, muted: @escaping () -> Void) throws
+               ended: @escaping (VoiceSystemCallEnd) -> Void, muted: @escaping () -> Void) throws
     func end(owner: UUID)
     /// Show the app's own mute on the system call screen.
     func setMuted(_ muted: Bool, owner: UUID)
@@ -104,7 +106,7 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
     private(set) var lease = VoiceSystemCallLease()
     private var prepare: (() throws -> Void)?
     private var activated: (() -> Void)?
-    private var ended: (() -> Void)?
+    private var ended: ((VoiceSystemCallEnd) -> Void)?
     private(set) var muted: (() -> Void)?
     private var timeout: Timer?
 
@@ -125,7 +127,7 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
     }
 
     func start(owner: UUID, prepare: @escaping () throws -> Void, activated: @escaping () -> Void,
-               ended: @escaping () -> Void, muted: @escaping () -> Void) throws
+               ended: @escaping (VoiceSystemCallEnd) -> Void, muted: @escaping () -> Void) throws
     {
         dispatchPrecondition(condition: .onQueue(.main))
         guard uuid == nil, lease.acquire(owner) else { throw Failure.busy }
@@ -142,14 +144,14 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
             DispatchQueue.main.async {
                 guard let self, self.uuid == id, let error else { return }
                 Self.reportRequestTransactionFailure(error)
-                self.finish(notify: true)
+                self.finish(ending: .failure)
             }
         }
         // A transaction acknowledgment is not activation. Never keep a silent pending call indefinitely.
         timeout = Timer.scheduledTimer(withTimeInterval: 15, repeats: false) { [weak self] _ in
             guard let self, uuid == id else { return }
             Self.report(.timeout)
-            finish(notify: true)
+            finish(ending: .failure)
         }
     }
 
@@ -185,7 +187,7 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
             try prepare()
             action.fulfill()
             provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: Date())
-        } catch { action.fail(); finish(notify: true) }
+        } catch { action.fail(); finish(ending: .failure) }
     }
 
     func provider(_ provider: CXProvider, didActivate _: AVAudioSession) {
@@ -201,7 +203,7 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
             if uuid != nil {
                 Self.report(.deactivated)
             }
-            finish(notify: true)
+            finish(ending: .failure)
         }
     }
 
@@ -210,27 +212,27 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
             if uuid != nil {
                 Self.report(.reset)
             }
-            finish(notify: true)
+            finish(ending: .failure)
         }
     }
 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         guard provider === self.provider, action.callUUID == uuid else { action.fail(); return }
         Self.report(.ended)
-        finish(notify: true); action.fulfill()
+        finish(ending: .action); action.fulfill()
     }
 
     func provider(_ provider: CXProvider, timedOutPerforming action: CXAction) {
         guard provider === self.provider else { return }
-        action.fail(); finish(notify: true)
+        action.fail(); finish(ending: .failure)
     }
 
     func end(owner: UUID) {
         guard lease.owner == owner else { return }
-        finish(notify: false)
+        finish(ending: nil)
     }
 
-    private func finish(notify: Bool) {
+    private func finish(ending: VoiceSystemCallEnd?) {
         guard let id = uuid else { return }
         let callback = ended
         if let owner = lease.owner {
@@ -240,8 +242,8 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
         timeout?.invalidate(); timeout = nil
         provider.reportCall(with: id, endedAt: Date(), reason: .remoteEnded)
         provider.invalidate()
-        if notify {
-            callback?()
+        if let ending {
+            callback?(ending)
         }
     }
 }

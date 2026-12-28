@@ -4,6 +4,7 @@ import type { LiveConversation } from './liveGeneratedTargets';
 import { observeLiveCallSaves } from './liveCallSaves';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
+import type { LiveTurnResult } from './liveTurnResult';
 import type {
   LiveCommonConversationPort,
   LiveCommonTurn,
@@ -140,21 +141,23 @@ export function liveCommonConversationRun(
           const protectedDataAvailable = () => port.protectedDataAvailable();
           // From here a failure proves nothing; the save itself says the rest.
           outcome = 'unknown';
-          const result = turn.save
-            ? await runLiveSave({
-                graph,
-                save: turn.save,
-                confirm,
-                conversation,
-                protectedDataAvailable,
-                saves,
-              })
-            : await runLiveConversationTurn(
-                graph,
-                turn.mutation,
-                confirm,
-                protectedDataAvailable,
-              );
+          const result: LiveTurnResult | undefined =
+            turn.outsideConsent ??
+            (turn.save
+              ? await runLiveSave({
+                  graph,
+                  save: turn.save,
+                  confirm,
+                  conversation,
+                  protectedDataAvailable,
+                  saves,
+                })
+              : await runLiveConversationTurn(
+                  graph,
+                  turn.mutation,
+                  confirm,
+                  protectedDataAvailable,
+                ));
           if (result?.status === 'stored_save') outcome = result.outcome;
           unsaved = outcome === 'not_saved';
           if (

@@ -1,4 +1,4 @@
-import type { LanguageModelRequest } from '@orot/model-runtime';
+import { resolveStagedAnalysisCapabilities, type LanguageModelRequest } from '@orot/model-runtime';
 import { fitsAnalysisContext } from './analysisContextBudget';
 import type { TaskResponderInput } from './contracts';
 import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
@@ -17,13 +17,14 @@ export function shouldStageOverflowingNativeInitialRead<TResult>(
   revised: boolean,
 ): boolean {
   const { options } = context;
-  const providerWindow = options.provider.capabilities.contextWindowTokens ?? 4096;
+  const capabilities = resolveStagedAnalysisCapabilities(
+    options.provider,
+    state.budget.contextWindowTokens,
+  );
   if (
     !options.task.stageNativeInitialReadOnBudgetOverflow ||
-    options.execution.remoteProcessing ||
     state.budget.contextWindowTokens !== 4096 ||
-    !Number.isSafeInteger(providerWindow) ||
-    Math.min(providerWindow, state.budget.contextWindowTokens) !== 4096 ||
+    capabilities.declaredWindowTokens !== 4096 ||
     state.budget.contextProfile !== 'analysis_8k' ||
     state.budget.nativeContextAdmission === true ||
     state.phase !== 'task_response' ||
@@ -32,7 +33,7 @@ export function shouldStageOverflowingNativeInitialRead<TResult>(
     input.evidence.items.length ||
     state.evidenceReferences.length ||
     options.task.nativeToolResultMode !== 'evidence_references' ||
-    !options.provider.capabilities.toolCalling ||
+    !capabilities.toolCalling ||
     options.actions?.length ||
     options.journalVerifiedModelDecisions ||
     !input.research?.canRequestEvidence ||

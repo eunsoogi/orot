@@ -5,10 +5,7 @@ import {
   projectConversationToolCatalog,
 } from '../conversationToolCatalog';
 import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
-import {
-  conversationToolDeclarations,
-  conversationToolIds,
-} from '../../../conversationTools/conversationToolDeclarations';
+import { conversationToolDeclarations } from '../../../conversationTools/conversationToolDeclarations';
 import { canonicalLiveCommonRegistration } from '../../../voiceConversation/ownedLiveConversationDeclarations';
 import {
   liveConversationToolPolicy,
@@ -73,15 +70,6 @@ test('shows every save as supported in text and on calls', () => {
     expect(action.text).toBe('available');
     expect(action.live).toBe('available');
   }
-  // Each tool a voice call is not offered yet is being prepared there.
-  const excluded = declared.filter(
-    tool => !liveConversationToolPolicy[tool.id].live.startsWith('registered'),
-  );
-  const missing = entries(catalog).filter(entry => entry.live === 'pending');
-  expect(missing.map(entry => entry.id).sort()).toEqual(
-    excluded.map(tool => tool.id).sort(),
-  );
-  expect(catalog.livePending).toBe(excluded.length);
   // Searches need the same Conversation-tab consent on both routes.
   for (const id of searchGatedLiveConversationTools)
     expect(entries(catalog).find(entry => entry.id === id)?.text).toBe(
@@ -103,7 +91,7 @@ test('never claims Live availability for a tool the registration lacks', () => {
     expect(catalog.find(entry => entry.id === id)?.live).toBe('text-only');
 });
 
-test('registration cannot override a missing request fact', () => {
+test('registration cannot override a missing search consent', () => {
   const registered = declared.map(tool => tool.id);
   expect(conversationToolCatalog(registered)).toEqual(
     conversationToolCatalog(),
@@ -111,11 +99,10 @@ test('registration cannot override a missing request fact', () => {
 });
 
 test('follows a wider Live offer when the registration carries it', () => {
-  const base = conversationToolCatalog();
   const { recordingTranscript } = conversationToolDeclarations;
   const future = {
     ...conversationToolDeclarations,
-    recordingTranscript: { ...recordingTranscript, requires: ['read-consent'] },
+    recordingTranscript: { ...recordingTranscript, requires: [] },
   } as const;
   const resolve = (registered: string[]) =>
     projectConversationToolCatalog(future, registered);
@@ -126,28 +113,24 @@ test('follows a wider Live offer when the registration carries it', () => {
   const narrower = widestLive().filter(id => id !== recordingTranscript.id);
   expect(state(narrower)).toBe('text-only');
   expect(state(widestLive())).toBe('available');
-  expect(resolve(widestLive()).livePending).toBe(base.livePending);
 });
 
-test('being prepared for Live follows from the voice call offer alone', () => {
-  // No list of pending tools is kept: a row is being prepared exactly when
-  // the builder leaves the tool out of a voice call for a declared reason
-  // other than search consent.
+test('every row works on calls: search consent is the only difference', () => {
   const searches = declared
-    .filter(tool => tool.requires.includes('search-consent'))
-    .map(tool => tool.id);
-  const call = offerConversationTools(voiceCallToolRequest(searches));
-  for (const entry of entries()) {
-    const left = call.excluded.find(item => item.id === entry.id);
-    expect(entry.live === 'pending').toBe(
-      Boolean(left && left.precondition !== 'search-consent'),
-    );
-    if (entry.live === 'pending') expect(widestLive()).not.toContain(entry.id);
-  }
-  // A call registers the visit questions save like the text route.
+    .filter(tool =>
+      (tool.requires as readonly string[]).includes('search-consent'),
+    )
+    .map(tool => tool.id as string);
   expect(
-    entries().find(entry => entry.id === conversationToolIds.visitQuestions),
-  ).toMatchObject({ text: 'available', live: 'available' });
+    offerConversationTools(voiceCallToolRequest(searches)).excluded,
+  ).toEqual([]);
+  for (const entry of entries())
+    expect([entry.id, entry.text, entry.live]).toEqual([
+      entry.id,
+      ...(searches.includes(entry.id)
+        ? ['with-search-consent', 'with-search-consent']
+        : ['available', 'available']),
+    ]);
 });
 
 test('does not depend on a provider or selected model', () => {

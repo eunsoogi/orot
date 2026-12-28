@@ -45,7 +45,9 @@ export async function seedHeartRates(
 
 /** The model can only cite what a local read returned on this wire. */
 export function returnedEvidence(body: string) {
-  const id = /evidenceIds[\\"]+:\s*\[[\\"]+([\w-]+)/.exec(body)?.[1];
+  const id =
+    /evidenceIds[\\"]+:\s*\[[\\"]+([\w-]+)/.exec(body)?.[1] ??
+    /evidenceId[\\"]+:\s*[\\"]+([\w-]+)/.exec(body)?.[1];
   if (!id) throw new Error('The read returned no evidence.');
   return id;
 }

@@ -14,6 +14,7 @@ import {
   reportRequest,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { dailyOfferedTools } from '../testSupport/dailyOfferedReads';
 import { dailyReportAtomicSaveConsent } from '../testSupport/dailyReportAtomicSaveConsent';
 import { dailySymptomReadFixture } from '../testSupport/dailySymptomReadFixture';
 
@@ -116,10 +117,9 @@ test('AC1, AC3 & AC6: remote tool-calling model calls two shared reads, rejects 
     if (outcome.status !== 'completed')
       throw new Error(`Expected completion, got: ${JSON.stringify(outcome)}`);
 
-    expect(requests[0]!.tools?.map(tool => tool.name)).toEqual([
-      appDataReads.health,
-      appDataReads.personal,
-    ]);
+    expect(requests[0]!.tools?.map(tool => tool.name)).toEqual(
+      dailyOfferedTools,
+    );
     expect(requests[1]!.messages.at(-1)).toMatchObject({
       role: 'tool',
       toolCallId: 'call-out-of-window',

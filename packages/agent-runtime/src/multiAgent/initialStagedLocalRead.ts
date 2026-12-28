@@ -1,3 +1,4 @@
+import { resolveStagedAnalysisCapabilities } from '@orot/model-runtime';
 import { createLangChainEvidenceTool } from '../langchain/evidenceTool';
 import type { EvidenceBatch } from './contracts';
 import { evidenceSearchCapacity } from './evidenceCapacity';
@@ -17,14 +18,18 @@ export async function prepareInitialStagedLocalRead<T>(
   const { options, signal } = context;
   const { execution, task } = options;
   const { budget, allowedScope } = execution;
+  const capabilities = resolveStagedAnalysisCapabilities(
+    options.provider,
+    budget.contextWindowTokens,
+  );
   const current = () => !signal.aborted && !context.timedOut();
   if (
     !task.prepareStagedInitialLocalRead ||
     !task.proveStagedRepeatedRead ||
     !task.retireStagedNativeCallback ||
     !task.stagedNativeAnalysis ||
-    execution.remoteProcessing ||
-    !options.provider.capabilities.toolCalling ||
+    !capabilities.toolCalling ||
+    capabilities.declaredWindowTokens !== 8192 ||
     budget.contextProfile !== 'analysis_8k' ||
     budget.contextWindowTokens !== 8192 ||
     budget.nativeContextAdmission !== true ||

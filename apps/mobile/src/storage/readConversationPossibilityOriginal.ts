@@ -18,6 +18,8 @@ export type ConversationPossibilityOriginalInput = Readonly<{
   lease: Readonly<{ id: string; version: number }>;
   current: () => boolean;
   confirmProtected: () => Promise<boolean | null>;
+  /** When true, storage or epoch failures throw so callers can report unavailable instead of missing. */
+  propagateErrors?: boolean;
 }>;
 
 const ownedRow = (
@@ -158,9 +160,10 @@ export function createConversationPossibilityOriginalReader(
       confirmProtected,
     } = input;
     const { id: sessionId, version } = input.lease;
+    const throwOnError = Boolean(requireReference || input.propagateErrors);
     const epoch = acquireIndependentReadEpoch(database);
     if (!epoch) {
-      if (requireReference) throw interruptedBookmarkRead();
+      if (throwOnError) throw interruptedBookmarkRead();
       return null;
     }
     const current = () =>
@@ -199,8 +202,10 @@ export function createConversationPossibilityOriginalReader(
       );
     };
     try {
-      if (!current() || (await confirmProtected()) !== true || !current())
+      if (!current() || (await confirmProtected()) !== true || !current()) {
+        if (input.propagateErrors) throw interruptedBookmarkRead();
         return null;
+      }
       const first = await selected();
       // A saved display reads the committed row once; strict readers compare
       // a second protected selection before reusing the result. Both build
@@ -208,7 +213,7 @@ export function createConversationPossibilityOriginalReader(
       if (!savedDisplay && (!first || (await confirmProtected()) !== true))
         return null;
       const last = savedDisplay || !current() ? first : await selected();
-      if (requireReference && !epoch.current()) throw interruptedBookmarkRead();
+      if (throwOnError && !epoch.current()) throw interruptedBookmarkRead();
       if (!last?.result || last.raw !== first?.raw || !current()) return null;
       return {
         ...last.result,
@@ -222,8 +227,8 @@ export function createConversationPossibilityOriginalReader(
           : {}),
       };
     } catch (error) {
-      // The screen of a bookmark tells a failed read from a missing original.
-      if (requireReference) throw error;
+      // Callers that distinguish failed reads from missing originals rethrow.
+      if (throwOnError) throw error;
       return null;
     } finally {
       epoch.dispose();

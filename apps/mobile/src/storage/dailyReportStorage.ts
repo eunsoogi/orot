@@ -107,6 +107,13 @@ export function createDailyReportStorage(
         // Direct source validation runs inside the same write transaction as the active pointer.
         const records = retainedDailyReportRecords(input.lineage);
         await assertRetainedRecordsCurrent(tx, records, manualHistory);
+        // Disclosed linked metadata may have influenced selection without a final citation.
+        // Reprove its exact stamps in the same write transaction, even without health drift.
+        if (
+          options?.additionalCurrent &&
+          !(await options.additionalCurrent(tx))
+        )
+          return;
         if (!(await guard.revalidate(signal)) || !guard.isCurrent()) return;
         const existing = (
           await tx.execute(

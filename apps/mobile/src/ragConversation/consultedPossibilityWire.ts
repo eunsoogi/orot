@@ -16,6 +16,7 @@ import type { RoutedPossibilityTaskVersion } from './routedPossibilityVersions';
 import { usesConsultedPossibilityResult } from './routedPossibilityExperimentOwners';
 import { compactRoutedHealthEvidence } from './compactRoutedHealthEvidence';
 import { ownedConsultedCalendarMessage } from './consultedPossibilityCalendar';
+import { decodeConsultedPossibilityValue } from './possibilityCompletionTask';
 import {
   consultedDocumentContent,
   consultedDocumentDateGuidance,
@@ -90,12 +91,17 @@ export function consultedPossibilityGuide(
   const sections = ground.properties.answer.properties;
   const names = Object.keys(sections);
   if (names.length !== 5) return;
+  const completionSchema = ground.properties.completion;
   const body = {
     anyOf: [
       {
         ...ground,
         required: ['answerKind', ...names],
-        properties: { answerKind: ground.properties.answerKind, ...sections },
+        properties: {
+          answerKind: ground.properties.answerKind,
+          ...sections,
+          ...(completionSchema ? { completion: completionSchema } : {}),
+        },
       },
       {
         ...plain,
@@ -224,27 +230,15 @@ export function consultedPossibilityGuide(
           ? { answerKind: 'conversation', answer: value.answer }
           : undefined;
       }
-      if (
-        value.answerKind !== 'grounded' ||
-        Object.keys(value).length !== names.length + 1
-      )
-        return;
-      const answer: Record<string, string> = {};
-      for (const name of names) {
-        const field = value[name];
-        if (
-          !Object.hasOwn(value, name) ||
-          typeof field !== 'string' ||
-          !field.trim()
-        )
-          return;
-        // The stock section title is presentation, not source or model prose.
-        // Leave unexpected, repeated or internal headings to the original guard.
-        answer[name] = ownedFirstRead
-          ? stripOwnedPossibilitySectionLabel(name, field)
-          : field;
-      }
-      return { answerKind: 'grounded', answer };
+      return decodeConsultedPossibilityValue(
+        value,
+        names,
+        Boolean(completionSchema),
+        (name, field) =>
+          ownedFirstRead
+            ? stripOwnedPossibilitySectionLabel(name, field)
+            : field,
+      );
     },
   };
 }

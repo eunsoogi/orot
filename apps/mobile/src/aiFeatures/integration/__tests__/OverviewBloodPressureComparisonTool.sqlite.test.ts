@@ -1,4 +1,5 @@
 import { comparisonReceipt } from '../testSupport/comparisonReceipt';
+import { toolCallingModel } from '../../../conversationTools/testSupport/toolCallingModel';
 import { captureConversationSources } from '../captureConversationSources';
 import { readSelectedOverviewStepChange } from '../../../routes/overview/selectedOverviewStepChange';
 import { readSelectedOverviewProjection } from '../../../routes/overview/selectedOverviewSnapshot';
@@ -96,6 +97,7 @@ test('the ordinary registry exposes the selected Blood Pressure comparison with 
     const registry = new LocalEvidenceReferenceRegistry();
     const signal = new AbortController().signal;
     const live = createConversationToolBundle({
+      selected: toolCallingModel,
       data,
       registry,
       observer: { inputOrigin: 'composer' },

@@ -68,8 +68,9 @@ export function ownedPossibilityPhotoDisplay(
   /** The report asks this by itself to know which photos it can offer. */
   const inspect = async (index: number, signal: AbortSignal) => {
     const photo = photos[index];
-    if (!photo || signal.aborted || !owner.current())
-      return { status: 'missing' } as const;
+    if (!photo) return { status: 'missing' } as const;
+    if (signal.aborted || !owner.current())
+      return { status: 'unavailable' } as const;
     const native = createNativeProtectedDataWitness();
     if (
       !native?.isForeground() ||

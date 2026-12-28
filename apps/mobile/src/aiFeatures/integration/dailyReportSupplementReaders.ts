@@ -108,7 +108,8 @@ export async function inspectDailySupplementRow(
       document: { sourceKind: 'conversation_evidence', source, meal },
     };
   } catch {
-    return signal.aborted ? { status: 'unavailable' } : { status: 'missing' };
+    // Any storage failure is unavailable; confirmed absence or revision mismatch returns missing above.
+    return { status: 'unavailable' };
   }
 }
 
@@ -118,17 +119,28 @@ export async function openDailySupplementRow(
   owned: () => boolean,
   recheck: (signal: AbortSignal) => Promise<readonly Row[]>,
 ): Promise<EvidenceSourceReadResult> {
-  const admitted = async (active: AbortSignal) =>
-    !active.aborted &&
-    owned() &&
-    (await recheck(active)).some(
-      candidate => stableJson(candidate) === stableJson(row),
-    ) &&
-    !active.aborted &&
-    owned();
-  if (!(await admitted(signal))) return { status: 'missing' };
+  // Distinguish lookup/ownership failures from a confirmed report revision without this row.
+  const check = async (
+    active: AbortSignal,
+  ): Promise<'admitted' | 'missing' | 'unavailable'> => {
+    if (active.aborted || !owned()) return 'unavailable';
+    let rows: readonly Row[];
+    try {
+      rows = await recheck(active);
+    } catch {
+      return 'unavailable';
+    }
+    if (active.aborted || !owned()) return 'unavailable';
+    return rows.some(candidate => stableJson(candidate) === stableJson(row))
+      ? 'admitted'
+      : 'missing';
+  };
+  const before = await check(signal);
+  if (before !== 'admitted') return { status: before };
   const result = await inspectDailySupplementRow(row, signal);
-  if (!(await admitted(signal))) return { status: 'missing' };
+  if (result.status === 'unavailable') return result;
+  const after = await check(signal);
+  if (after !== 'admitted') return { status: after };
   if (
     result.status !== 'available' ||
     result.document.sourceKind !== 'conversation_evidence'
@@ -146,9 +158,11 @@ export async function openDailySupplementRow(
           ...photo,
           current,
           async read(imageSignal) {
-            if (!(await admitted(imageSignal)) || !current()) return;
+            if ((await check(imageSignal)) !== 'admitted' || !current()) return;
             const image = await photo.read(imageSignal);
-            return image && current() && (await admitted(imageSignal))
+            return image &&
+              current() &&
+              (await check(imageSignal)) === 'admitted'
               ? image
               : undefined;
           },

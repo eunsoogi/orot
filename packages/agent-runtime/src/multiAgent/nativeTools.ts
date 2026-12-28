@@ -21,6 +21,7 @@ import {
 import { correctNativeRead } from './nativeReadCorrection';
 import { parsedToolInput, selectNativeCall } from './nativeReadSelection';
 import { hasToolCallIdentity } from './nativeToolMessages';
+import { answerDeclaredResultTool } from './declaredResultTools';
 import { withNativeTools } from './scopedToolOffers';
 export { withNativeTools } from './scopedToolOffers';
 export {
@@ -53,7 +54,12 @@ export async function consumeNativeToolCall<TResult>(
   // A correction answers for exactly one rejected read, so it never chooses among calls.
   const { call, ambiguous } = matchesScope
     ? { call: response.toolCalls[0], ambiguous: response.toolCalls.length !== 1 }
-    : selectNativeCall(response, reads, requiredKind);
+    : selectNativeCall(response, reads, requiredKind, context.options.declaredResultTools);
+  const answered =
+    matchesScope || ambiguous
+      ? undefined
+      : answerDeclaredResultTool(context, state, response, call);
+  if (answered) return answered;
   const action = call && context.options.actions?.find((value) => value.id === call.name);
   const tool = call && (reads.find((value) => value.id === call.name) ?? action);
   const input = schemaRejected ? undefined : parsedToolInput(tool, call?.arguments);

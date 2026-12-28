@@ -50,3 +50,30 @@ test('progress keeps the ring, caption and skip still when they fit and only scr
   expect(viewport().props.scrollEnabled).toBe(false);
   await view.unmount();
 });
+
+test('single-meal completion stops the indeterminate spinner and reflects actionDisabled', async () => {
+  const onSkip = jest.fn();
+  const view = await render(
+    <DietMenuAnalysisProgress
+      finished={0}
+      total={1}
+      photoCount={1}
+      completion={{
+        title: '식사 1개를 저장했어요.',
+        actionTitle: '식단으로 돌아가기',
+        actionDisabled: true,
+      }}
+      onSkip={onSkip}
+    />,
+  );
+  expect(view.queryByText('…')).toBeNull();
+  expect(view.getByRole('progressbar').props.accessibilityValue).toEqual({
+    min: 0,
+    max: 100,
+    now: 100,
+  });
+  expect(
+    view.getByTestId('diet-analysis-skip').props.accessibilityState?.disabled,
+  ).toBe(true);
+  await view.unmount();
+});

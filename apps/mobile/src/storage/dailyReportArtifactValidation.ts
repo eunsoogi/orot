@@ -1,7 +1,13 @@
 import { beginReportCalendarProof } from './reportCalendarTransactionTiming';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
-import { openReportCalendarGuard } from '../aiFeatures/integration/dailyReportSystemCalendar';
-import { invalidateDailyReportRun } from './dailyReportInvalidation';
+import {
+  openReportCalendarGuard,
+  revalidateReportCalendarSnapshot,
+} from '../aiFeatures/integration/dailyReportSystemCalendar';
+import {
+  dailyReportCalendarInvalidated,
+  invalidateDailyReportRun,
+} from './dailyReportInvalidation';
 import { storedCalendarAccessWithdrawn } from './calendarAccessRecord';
 import type { ManualHistoryRepository, SqlExecutor } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
@@ -95,8 +101,8 @@ type CalendarGuard = Extract<
 /** Validate the active pointer and every retained source in one database
  * snapshot. Calendar access only governs reading the Calendar again: after
  * withdrawal a report saved with access stays the basis as saved, with no
- * Calendar read once the withdrawal is stored. Only a change observed with
- * access, or a range that cannot be read for another reason, invalidates. */
+ * Calendar read once the withdrawal is stored. Only a positive change
+ * observed with access invalidates; temporary unreadability fails closed. */
 export async function validateDailyReportArtifact(
   tx: SqlExecutor,
   id: string,
@@ -118,7 +124,10 @@ export async function validateDailyReportArtifact(
     }
     if (opened.status === 'ready') guard = opened.guard;
     else if (opened.status !== 'withdrawn') {
-      await invalidateDailyReportRun(tx, id);
+      if (dailyReportCalendarInvalidated(opened.status))
+        await invalidateDailyReportRun(tx, id);
+      else if (propagateOperationalErrors)
+        throw new Error('The saved Daily Calendar source could not be read.');
       return null;
     }
   }
@@ -134,19 +143,17 @@ export async function validateDailyReportArtifact(
     );
     if (guard) {
       const proof = beginReportCalendarProof(tx, bound);
-      let current: boolean;
-      let withdrawn = false;
+      let status;
       try {
-        current =
-          (await guard.revalidate(undefined, undefined, () => {
-            withdrawn = true;
-          })) && guard.isCurrent();
+        status = await revalidateReportCalendarSnapshot(guard);
       } finally {
         proof?.();
       }
-      // Access lost during this proof is withdrawal, not a change.
-      if (!current && !withdrawn) {
-        await invalidateDailyReportRun(tx, id);
+      if (status !== 'ready' && status !== 'withdrawn') {
+        if (dailyReportCalendarInvalidated(status))
+          await invalidateDailyReportRun(tx, id);
+        else if (propagateOperationalErrors)
+          throw new Error('The saved Daily Calendar source could not be read.');
         return null;
       }
     }

@@ -29,6 +29,8 @@ export interface DailyReportSaveOptions {
   readonly mutationReproof?: true;
   /** The owner is read synchronously at the native commit boundary. */
   readonly current?: () => boolean;
+  /** Revalidate already disclosed linked inputs on the same writer, not in a nested transaction. */
+  readonly additionalCurrent?: (tx: SqlExecutor) => Promise<boolean>;
   readonly refreshInsideSave?: (
     tx: SqlExecutor,
   ) => Promise<Pick<

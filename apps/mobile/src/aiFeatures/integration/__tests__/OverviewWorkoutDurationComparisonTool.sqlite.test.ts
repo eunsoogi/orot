@@ -1,4 +1,5 @@
 import { comparisonReceipt } from '../testSupport/comparisonReceipt';
+import { toolCallingModel } from '../../../conversationTools/testSupport/toolCallingModel';
 import { withOverviewMetrics } from '../testSupport/overviewMetricBridges';
 import { createRecordRepository } from '@orot/storage';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
@@ -71,6 +72,7 @@ test('ordinary Workouts Recent Changes follows the displayed source total, compl
     const registry = new LocalEvidenceReferenceRegistry();
     const signal = new AbortController().signal;
     const tool = createConversationToolBundle({
+      selected: toolCallingModel,
       data,
       registry,
       observer: { inputOrigin: 'composer' },

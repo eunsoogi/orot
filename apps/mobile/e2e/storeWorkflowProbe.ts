@@ -7,6 +7,7 @@ import type { Appointment } from '@orot/domain';
 import { openLocalRecordQueryService } from '../src/agent/localRecordQuery';
 import { prepareVisitQuestionContext } from '../src/agent/visitQuestions/evidenceService';
 import { runVisitQuestionWorkflow } from '../src/agent/visitQuestions/workflow';
+import { onDeviceReport } from '../src/agent/visitQuestions/testSupport/onDeviceReport';
 import { openLocalStorage } from '../src/storage/secureDatabase';
 import { createStoreWorkflowProvider } from './storeWorkflowProvider';
 import { openLocalAgentMemory } from '../src/memory/localAgentMemory';
@@ -99,10 +100,6 @@ export async function probeStoreWorkflow(input: {
         );
       let observedIds: string[] = [];
       const synthetic = createStoreWorkflowProvider(input.text, input.fixture);
-      const selection = {
-        providerId: synthetic.provider.id,
-        modelId: 'synthetic',
-      };
       const result = await runVisitQuestionWorkflow({
         prepared: {
           ...prepared,
@@ -117,16 +114,7 @@ export async function probeStoreWorkflow(input: {
             return evidence;
           },
         },
-        selection,
-        providerOptions: [
-          {
-            provider: synthetic.provider,
-            modelId: selection.modelId,
-            displayName: 'Synthetic model',
-            privacyBoundary: 'on-device',
-            availability: { status: 'available' },
-          },
-        ],
+        ...onDeviceReport(synthetic.provider),
       });
       return { prepared, result, observedIds, calls: synthetic.calls() };
     };
