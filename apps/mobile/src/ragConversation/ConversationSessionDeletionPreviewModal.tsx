@@ -1,10 +1,5 @@
-import {
-  Modal,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatDateTime } from '../i18n';
 import { conversationDeletionCopy as copy } from '../i18n/conversationDeletionKo';
 import { AppButton } from '../layout/AppButton';
