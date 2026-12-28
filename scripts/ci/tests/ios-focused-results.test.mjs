@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { focusedReportFolders } from '../ios-focused-results.mjs';
 import { focusedIosTestCohorts, selectFocusedIosTests } from '../ios-focused-selection.mjs';
 import { iosTestCohortTasks } from '../ios-test-cohorts.mjs';
 import { iosTestInventory } from '../ios-test-inventory.mjs';
@@ -47,6 +48,8 @@ inputs.push([
   'scripts/ci/recording-persistence-test-phases.mjs',
   'group/recording-persistence',
 ]);
+for (const group of ['state-persistence', 'encounter-review-persistence'])
+  inputs.push(['ios/core', `scripts/ci/${group}-test-phases.mjs`, `group/${group}`]);
 inputs.push([
   'ios/core',
   'apps/mobile/ios/OrotIntegrationTests/KeychainAuthenticationIntegrationTests.m',
@@ -91,20 +94,8 @@ function fixture(input, mutate = () => {}, environment = context, mutateFiles = 
     mutate(manifest, report);
     mkdirSync(join(directory, 'product-artifact'));
     writeFileSync(join(directory, 'product-artifact/manifest.json'), JSON.stringify(manifest));
-    const path =
-      selection.mode === 'fixture'
-        ? 'fixtures/results.json'
-        : [
-              'backup',
-              'local-model',
-              'speech-journey',
-              'fixture-isolation',
-              'recording-persistence',
-              'state-persistence',
-              'encounter-review-persistence',
-            ].includes(selection.mode)
-          ? selection.mode + '/results.json'
-          : 'results.json';
+    const folder = focusedReportFolders[selection.mode];
+    const path = folder ? folder + '/results.json' : 'results.json';
     if (path.includes('/')) mkdirSync(join(directory, path.split('/')[0]));
     writeFileSync(join(directory, path), JSON.stringify(report));
     if (selection.mode === 'authentication') {
@@ -165,6 +156,22 @@ test('Linux focus aggregation reads every evidence layout and always marks selec
     assert.deepEqual(report.identifiers, selection.identifiers);
     assert.equal(report.selectedCases, selection.expectedCount);
   }
+});
+
+test('a focused report that was not uploaded fails the aggregation of every mode with a folder', () => {
+  const covered = new Set();
+  for (const input of inputs) {
+    const selection = selectFocusedIosTests(...input);
+    const folder = focusedReportFolders[selection.mode];
+    if (!folder || focusedIosTestCohorts(selection).length) continue;
+    covered.add(selection.mode);
+    const result = fixture(input, undefined, context, (directory) =>
+      rmSync(join(directory, folder), { recursive: true }),
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, new RegExp(`ENOENT.*${folder}/results\\.json`));
+  }
+  assert.deepEqual([...covered].sort(), Object.keys(focusedReportFolders).sort());
 });
 
 test('partitioned focus rejects a missing partition or an unexpected cohort artifact', () => {

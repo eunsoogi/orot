@@ -230,21 +230,9 @@ jobs:
         run: node scripts/ci/ios-stage-report.mjs artifacts/ios-focus ui-preparation.log speech-assets.log tests.log
       - name: Preserve integration execution diagnostics
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: ./.github/actions/ios-focused-diagnostics
         with:
           name: ios-focused-execution-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            artifacts/ios-focus/*.log
-            artifacts/ios-focus/*.json
-            artifacts/ios-focus/*.jsonl
-            artifacts/ios-focus/*.png
-            artifacts/ios-focus/*.xcresult
-            artifacts/ios-focus/attachments
-            artifacts/ios-focus/backup
-            artifacts/ios-focus/local-model
-            artifacts/ios-focus/fixtures
-            artifacts/ios-focus/product-artifact/manifest.json
-          retention-days: 7
       # The job waits for its background recorder, so end it last and in every case.
       - if: always()
         run: node scripts/ci/ios-progress.mjs finish artifacts/ios-focus
