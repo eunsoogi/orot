@@ -1,7 +1,10 @@
 import { isSettingsOnlyExecutionConsent } from '../../agent/execution/settingsOnlyExecutionConsent';
 import { withLiveConsentSignal } from '../../agent/execution/withLiveConsentSignal';
 import { t } from '../../i18n';
-import { isExecutionConsentCurrent } from '@orot/agent-runtime';
+import {
+  ExternalReadFailedError,
+  isExecutionConsentCurrent,
+} from '@orot/agent-runtime';
 import { publicSearchToolDefinitions } from './publicSearchToolDefinitions';
 import {
   publicWebConsentRequest,
@@ -29,6 +32,7 @@ import { publicWebCoverage } from './publicWebCoverage';
 import { publicWebUnavailableEvidence } from './publicWebUnavailableEvidence';
 import {
   PublicSearchOfflineError,
+  isSettledPublicSearchFailure,
   permitsPublicSearchFallback,
 } from './publicSearchFailure';
 import { reportPublicSearchProviderFailure } from '../../providers/publicSearchDiagnostics';
@@ -171,9 +175,11 @@ export function createPublicWebEvidence(input: {
           )
             throw new PublicSearchOfflineError();
           if (!result.ok)
-            throw new Error(
-              'The selected model could not return cited public web evidence.',
-            );
+            throw new (
+              isSettledPublicSearchFailure(result.error)
+                ? ExternalReadFailedError
+                : Error
+            )('The selected model could not return cited public web evidence.');
           const response = result.value;
           if (
             !response.text.trim() ||
