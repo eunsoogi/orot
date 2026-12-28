@@ -132,7 +132,7 @@ test('inactive AppState at run settlement waits for active foreground before Ale
     const alertSpy = jest
       .spyOn(Alert, 'alert')
       .mockImplementation((_t, _m, buttons) => {
-        alertState = AppState.currentState;
+        alertState = AppState.currentState ?? null;
         buttons?.[0]?.onPress?.();
       });
     let resolveRun!: (v: { status: 'finished'; outcomes: [] }) => void;

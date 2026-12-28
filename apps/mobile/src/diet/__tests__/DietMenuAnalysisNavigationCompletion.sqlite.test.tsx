@@ -104,7 +104,7 @@ test('all five model types complete 6/6 batch identically through real Navigatio
       let summary: string | undefined;
       jest.spyOn(Alert, 'alert').mockImplementation((t, m, buttons) => {
         title = String(t);
-        summary = m;
+        summary = m ?? undefined;
         buttons?.[0]?.onPress?.();
       });
       const { ports, input } = await f.agreedModel(create());
