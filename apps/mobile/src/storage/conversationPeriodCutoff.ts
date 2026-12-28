@@ -3,6 +3,7 @@ import {
   parseHealthContextScope,
   type HealthContextScope,
 } from '../healthEvidence/healthContext/scope';
+import { persistedPeriodTopics } from './measurementPeriodTopic';
 
 interface PeriodCutoff {
   topic: string;
@@ -11,15 +12,21 @@ interface PeriodCutoff {
   cutoff: string | null;
 }
 
-function period(scope: HealthContextScope): PeriodCutoff {
-  return {
-    topic: scope.topic,
-    from: localQueryTimestampKey(scope.window.fromInclusive),
-    to: localQueryTimestampKey(scope.window.toExclusive),
-    cutoff: scope.window.dataAvailableThrough
-      ? localQueryTimestampKey(scope.window.dataAvailableThrough)
-      : null,
-  };
+function periodsFor(
+  scope: HealthContextScope,
+  measurementKinds?: readonly string[],
+): PeriodCutoff[] {
+  const from = localQueryTimestampKey(scope.window.fromInclusive);
+  const to = localQueryTimestampKey(scope.window.toExclusive);
+  const cutoff = scope.window.dataAvailableThrough
+    ? localQueryTimestampKey(scope.window.dataAvailableThrough)
+    : null;
+  return persistedPeriodTopics(scope, measurementKinds).map(topic => ({
+    topic,
+    from,
+    to,
+    cutoff,
+  }));
 }
 
 /** Multiple sources may share a period; an unbounded contributor must never acquire a cutoff. */
@@ -30,20 +37,22 @@ export async function appendConversationPeriod(
   table:
     | 'conversation_artifact_periods'
     | 'conversation_voice_delivery_periods' = 'conversation_artifact_periods',
+  measurementKinds?: readonly string[],
 ): Promise<void> {
-  const p = period(scope);
-  await tx.execute(
-    `INSERT INTO ${table}
-      (artifact_id, topic, from_key, to_key, data_available_through_key)
-      VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT (artifact_id, topic, from_key, to_key) DO UPDATE SET
-      data_available_through_key = CASE
-        WHEN ${table}.data_available_through_key IS NULL
-          OR excluded.data_available_through_key IS NULL THEN NULL
-        ELSE max(${table}.data_available_through_key,
-          excluded.data_available_through_key) END`,
-    [artifactId, p.topic, p.from, p.to, p.cutoff],
-  );
+  for (const p of periodsFor(scope, measurementKinds)) {
+    await tx.execute(
+      `INSERT INTO ${table}
+        (artifact_id, topic, from_key, to_key, data_available_through_key)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT (artifact_id, topic, from_key, to_key) DO UPDATE SET
+        data_available_through_key = CASE
+          WHEN ${table}.data_available_through_key IS NULL
+            OR excluded.data_available_through_key IS NULL THEN NULL
+          ELSE max(${table}.data_available_through_key,
+            excluded.data_available_through_key) END`,
+      [artifactId, p.topic, p.from, p.to, p.cutoff],
+    );
+  }
 }
 
 function historicalPeriods(serialized: unknown): PeriodCutoff[] {
@@ -59,18 +68,24 @@ function historicalPeriods(serialized: unknown): PeriodCutoff[] {
       const scope = parseHealthContextScope(source.scope);
       // Ambiguous historical metadata retains the old conservative invalidation policy.
       if (!scope) return [];
-      const next = period(scope);
-      const key = JSON.stringify([next.topic, next.from, next.to]);
-      const prior = groups.get(key);
-      if (prior) {
-        next.cutoff =
-          prior.cutoff === null || next.cutoff === null
-            ? null
-            : prior.cutoff > next.cutoff
-              ? prior.cutoff
-              : next.cutoff;
+      const kinds = Array.isArray(source.measurementKinds)
+        ? source.measurementKinds.filter(
+            (kind: unknown): kind is string => typeof kind === 'string',
+          )
+        : undefined;
+      for (const next of periodsFor(scope, kinds)) {
+        const key = JSON.stringify([next.topic, next.from, next.to]);
+        const prior = groups.get(key);
+        if (prior) {
+          next.cutoff =
+            prior.cutoff === null || next.cutoff === null
+              ? null
+              : prior.cutoff > next.cutoff
+                ? prior.cutoff
+                : next.cutoff;
+        }
+        groups.set(key, next);
       }
-      groups.set(key, next);
     }
     return [...groups.values()];
   } catch {

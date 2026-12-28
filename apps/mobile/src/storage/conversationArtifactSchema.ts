@@ -164,6 +164,9 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_artifact_periods (artifact_id TEXT NOT NULL, topic TEXT NOT NULL, from_key TEXT NOT NULL, to_key TEXT NOT NULL, PRIMARY KEY (artifact_id, topic, from_key, to_key))',
   );
+  await tx.execute(
+    'CREATE INDEX IF NOT EXISTS conversation_artifact_periods_scope ON conversation_artifact_periods (topic, from_key, to_key)',
+  );
   await ensureConversationPeriodCutoff(tx);
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',

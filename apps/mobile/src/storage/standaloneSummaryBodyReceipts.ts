@@ -59,6 +59,13 @@ export async function setupStandaloneSummaryBodyReceipts(tx: SqlExecutor) {
     UPDATE standalone_summary_body_receipts SET source_revision = 0 WHERE summary_id = OLD.id; END`);
 
   const period = healthPeriodDeletionGuards('measurements').health_observations;
+  // Standalone summaries can persist per-kind or empty measurement period rows;
+  // any newly inserted, non-numerically changed, or stale measurement inside
+  // that window must still retire source_revision.
+  const anyPeriod = healthPeriodDeletionGuards(
+    'measurements',
+    'any_measurement',
+  ).health_observations;
   await replaceHealthPeriodTrigger(
     tx,
     `CREATE TRIGGER IF NOT EXISTS standalone_body_numeric_source_revised
@@ -75,7 +82,7 @@ export async function setupStandaloneSummaryBodyReceipts(tx: SqlExecutor) {
   const retire = (query: string) =>
     `UPDATE standalone_summary_body_receipts SET source_revision = 0
        WHERE source_revision = 1 AND summary_id IN (${query});`;
-  const oldPeriods = `SELECT p.summary_id FROM symptom_summary_periods p WHERE ${period}`;
+  const oldPeriods = `SELECT p.summary_id FROM symptom_summary_periods p WHERE ${anyPeriod}`;
   const newPeriods = oldPeriods.replaceAll('OLD.', 'NEW.');
   await replaceHealthPeriodTrigger(
     tx,
@@ -99,7 +106,7 @@ export async function setupStandaloneSummaryBodyReceipts(tx: SqlExecutor) {
   for (const event of ['INSERT', 'UPDATE']) {
     const stalePeriods = `SELECT p.summary_id FROM symptom_summary_periods p
       JOIN health_observations h ON h.id = NEW.artifact_id
-      WHERE ${period.replaceAll('OLD.', 'h.')}`;
+      WHERE ${anyPeriod.replaceAll('OLD.', 'h.')}`;
     await replaceHealthPeriodTrigger(
       tx,
       `CREATE TRIGGER IF NOT EXISTS standalone_body_source_stale_${event.toLowerCase()}

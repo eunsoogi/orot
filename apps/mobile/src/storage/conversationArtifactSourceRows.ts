@@ -17,7 +17,10 @@ export function conversationSourceRows(
   sources: ConversationArtifact['sources'],
 ) {
   const records: [kind: string, id: string, revision: string][] = [];
-  const periods: HealthContextScope[] = [];
+  const periods: {
+    readonly scope: HealthContextScope;
+    readonly measurementKinds?: readonly string[];
+  }[] = [];
   for (const source of sources) {
     if (isConversationPhotoSource(source)) continue;
     if (
@@ -27,7 +30,10 @@ export function conversationSourceRows(
     ) {
       records.push([source.kind, source.id, source.revision]);
     } else if (isPeriodSummarySource(source)) {
-      periods.push(source.scope);
+      periods.push({
+        scope: source.scope,
+        measurementKinds: source.measurementKinds,
+      });
     } else {
       const { reference } = source;
       if (reference.sourceKind !== 'external_medical')
@@ -59,8 +65,14 @@ export async function appendConversationSourceRows(
     ...cited.records,
   ];
   // Periods are few and must preserve the shared max-cutoff/unbounded merge contract.
-  for (const scope of cited.periods)
-    await appendConversationPeriod(tx, value.id, scope);
+  for (const { scope, measurementKinds } of cited.periods)
+    await appendConversationPeriod(
+      tx,
+      value.id,
+      scope,
+      'conversation_artifact_periods',
+      measurementKinds,
+    );
   if (records.length)
     await tx.execute(
       `INSERT OR IGNORE INTO conversation_artifact_sources (artifact_id, record_kind, record_id)
