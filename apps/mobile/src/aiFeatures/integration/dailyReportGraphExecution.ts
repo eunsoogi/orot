@@ -34,6 +34,7 @@ export async function prepareDailyReportGraphExecution(
   external: Awaited<ReturnType<typeof prepareReportCalendar>> | undefined,
   proof: ReturnType<typeof createDailyReportLiveProof>,
   currentOwner: () => boolean,
+  extendedReadConsent: boolean,
 ) {
   const { revalidate } = proof;
   // Urgent guidance needs no further read before it is shown.
@@ -52,6 +53,7 @@ export async function prepareDailyReportGraphExecution(
   });
   const graph = prepareDailyReportGraphFacts({
     selected,
+    excludeDocumentFacts: !extendedReadConsent,
     snapshot,
     prepared,
     facts: projected.facts,
@@ -65,6 +67,9 @@ export async function prepareDailyReportGraphExecution(
   if (!graph.evidence.facts.some(({ fact }) => fact.role === 'evidence'))
     return { status: 'failed' as const, code: 'source_unavailable' as const };
 
+  const ordinals = new Map(
+    graph.indexes.map((canonical, ordinal) => [canonical, ordinal]),
+  );
   const native =
     allowReads &&
     proof.refresh &&
@@ -82,34 +87,43 @@ export async function prepareDailyReportGraphExecution(
       : undefined;
   const nativeCurrent = () => owns() && native?.current() !== false;
   const links =
-    native && input.links
+    allowReads &&
+    extendedReadConsent &&
+    selected.provider.capabilities.toolCalling === true &&
+    input.links
       ? bindDailyReportGraphLinkTools({
           access: input.links,
           day: day,
           snapshot,
           groups: prepared.factSourceIndexes,
           admitted: projected.admitted,
+          ordinals,
           current: nativeCurrent,
           reprove: revalidate,
         })
       : undefined;
-  const docDefinition = native
+  const canQuoteDocuments =
+    allowReads &&
+    extendedReadConsent &&
+    selected.provider.capabilities.toolCalling === true &&
+    selected.provider.capabilities.structuredOutput === true;
+  const docDefinition = canQuoteDocuments
     ? offerDailyReportTools({
         toolCalling: true,
-        remoteProcessing: false,
-        hasLinks: Boolean(links),
+        extendedReadConsent: true,
         boundScope: day.identity.key,
         nativeToolIntegerMinimum:
           selected.provider.capabilities.nativeToolIntegerMinimum === true,
       }).definitions.find(def => def.name === appDataReads.documents)
     : undefined;
   const documents =
-    native && docDefinition
+    canQuoteDocuments && docDefinition
       ? bindDailyReportGraphDocumentTool(
           {
             day: day,
             groups: prepared.factSourceIndexes,
             admitted: projected.admitted,
+            ordinals,
             seed: graph.evidence,
             data: input.data,
             current: nativeCurrent,
@@ -121,11 +135,10 @@ export async function prepareDailyReportGraphExecution(
   const tools = allowReads
     ? bindDailyReportTaskTools({
         selected,
+        extendedReadConsent,
         snapshot,
         factSourceIndexes: prepared.factSourceIndexes,
-        ordinals: new Map(
-          graph.indexes.map((canonical, ordinal) => [canonical, ordinal]),
-        ),
+        ordinals,
         day: day,
         data: input.data,
         current: nativeCurrent,
@@ -136,19 +149,18 @@ export async function prepareDailyReportGraphExecution(
   const activeDocuments = documents?.tool.isAvailable?.()
     ? documents
     : undefined;
-  const boundTools = [
-    ...tools,
-    ...(activeDocuments ? [activeDocuments.tool] : []),
-    ...(links?.tools ?? []),
-  ];
   const dailyOffer = offerDailyReportTools({
     toolCalling: selected.provider.capabilities.toolCalling === true,
-    remoteProcessing: selected.remoteProcessing,
-    hasLinks: Boolean(links),
+    extendedReadConsent,
     boundScope: day.identity.key,
     nativeToolIntegerMinimum:
       selected.provider.capabilities.nativeToolIntegerMinimum === true,
   });
+  const boundTools = dailyOffer.offer.select([
+    ...tools,
+    ...(activeDocuments ? [activeDocuments.tool] : []),
+    ...(links?.tools ?? []),
+  ]);
   const declaredResultTools = unboundToolResults(dailyOffer.offer, boundTools, {
     outsideConsent: () => true,
     definitions: dailyOffer.definitions.map(
@@ -167,6 +179,7 @@ export async function prepareDailyReportGraphExecution(
     links,
     documents: activeDocuments,
     tools,
+    toolOrder: dailyOffer.offer.offered,
     declaredResultTools,
     owns,
   };

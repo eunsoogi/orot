@@ -54,6 +54,19 @@ export function usableToolNames<TResult>(
   ].map(({ id }) => id);
 }
 
+/** Preserve a caller-supplied declaration order when bound tools and declared
+ * results are interleaved from a shared catalog. */
+function orderTools<T extends { readonly id: string }>(
+  items: readonly T[],
+  order: readonly string[] | undefined,
+): readonly T[] {
+  if (!order?.length || items.length < 2) return items;
+  const rank = new Map(order.map((id, index) => [id, index]));
+  return [...items].sort(
+    (a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length),
+  );
+}
+
 /** Tool definitions describe capabilities only. No record is read until a model requests it. */
 export function withNativeTools<TResult>(
   context: RuntimeContext<TResult>,
@@ -62,7 +75,7 @@ export function withNativeTools<TResult>(
   requireEvidence = false,
   closeReads = false,
 ): LanguageModelRequest {
-  const { provider, tools: evidence, actions, declaredResultTools } = context.options;
+  const { provider, tools: evidence, actions, declaredResultTools, toolOrder } = context.options;
   if (
     !provider.capabilities.toolCalling ||
     !(evidence.length || actions?.length || declaredResultTools?.length)
@@ -77,7 +90,9 @@ export function withNativeTools<TResult>(
   );
   const usable = [...reads.filter((tool) => canReserveToolModelCall(tool, state)), ...mutations];
   // A mandatory lookup never lists a tool that cannot return evidence.
-  const offeredTools = requireEvidence ? usable : [...usable, ...declaredResults];
+  const offeredTools = requireEvidence
+    ? orderTools(usable, toolOrder)
+    : orderTools([...usable, ...declaredResults], toolOrder);
   const required =
     usable.length > 0 &&
     (requiredKind ||
@@ -98,7 +113,7 @@ export function withNativeTools<TResult>(
   const tools = available
     ? offeredTools
     : request.conversationPrefix && provider.capabilities.toolChoiceNone
-      ? [...reads, ...mutations, ...declaredResults]
+      ? orderTools([...reads, ...mutations, ...declaredResults], toolOrder)
       : [];
   return {
     ...request,

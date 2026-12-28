@@ -11,12 +11,8 @@ import {
   endlessToolCaller,
   expectOneFinalStep,
 } from '../../../conversationTools/testSupport/endlessToolCalls';
-import { run as onDeviceReport } from '../testSupport/dailyReportContinuationCapacityFixture';
 import { createDailyReportService } from '../dailyReportService';
-import {
-  DAILY_ON_DEVICE_BASE_READ_CONSENT,
-  DAILY_REMOTE_READ_CONSENT,
-} from '../dailyReportToolOffer';
+import { DAILY_REMOTE_READ_CONSENT } from '../dailyReportToolOffer';
 import {
   dailyOfferedReads,
   dailyOfferedTools,
@@ -139,23 +135,6 @@ describe.each(endlessInputs)(
       const { outcome } = await report([], model.reply);
       expect(outcome).toMatchObject({ status: 'completed' });
       expectOneFinalStep(model, calls, covered);
-    });
-
-    test('an on-device report completes in one final step without tools', async () => {
-      const model = endlessToolCaller(
-        input,
-        () => '{"type":"result","value":{"indexes":[0]}}',
-      );
-      const { report: outcome } = await onDeviceReport(
-        8192,
-        0,
-        true,
-        undefined,
-        false,
-        model.reply,
-      );
-      expect(outcome).toMatchObject({ status: 'completed' });
-      expectOneFinalStep(model, calls, DAILY_ON_DEVICE_BASE_READ_CONSENT);
     });
   },
 );

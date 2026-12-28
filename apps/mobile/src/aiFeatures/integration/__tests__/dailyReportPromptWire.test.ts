@@ -40,7 +40,7 @@ test('the smallest Daily wire names index zero and cannot guess a shifted source
 test('Daily can dispatch a boundary offer with the shared health tool without relaxing the cap', () => {
   const [healthTool] = offerDailyReportTools({
     toolCalling: true,
-    remoteProcessing: false,
+    extendedReadConsent: true,
   }).definitions.filter(tool => tool.name === appDataReads.health);
   if (!healthTool) throw new Error('Expected shared health tool.');
   const offer = (length: number) => {

@@ -7,7 +7,6 @@ import type {
 } from './contracts';
 import { executionLimit } from './executionLimits';
 import { callModelWithEvidenceFreshness, deferEvidenceAdapter } from './modelCallFreshness';
-import { nativeReportContext } from './nativeReportContext';
 import { closeOwnedNativeToolHistory, nativeToolMessagesForRequest } from './nativeToolMessages';
 import { observeUntilAbort } from './operationObservation';
 import { canonicalJson } from './protocol';
@@ -38,10 +37,11 @@ export type PrepareOwnedNativeReadContinuation = (input: {
 export function validOwnedNativeReadContinuation<T>(
   options: MultiAgentWorkflowOptions<T>,
 ): boolean {
+  // Owned document-quote continuations follow declared model capabilities
+  // (tool calling and structured output), never where the model runs.
   return (
     !options.prepareOwnedNativeReadContinuation ||
-    (nativeReportContext(options.provider, options.execution)?.route === 'on-device' &&
-      options.provider.capabilities.toolCalling &&
+    (options.provider.capabilities.toolCalling &&
       options.provider.capabilities.structuredOutput &&
       !options.operationJournal &&
       !options.checkpointer &&
