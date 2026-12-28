@@ -14,6 +14,7 @@ import type {
 import { conversationRestoredMessages } from './conversationRestoredMessages';
 import { getRagConversationCopy } from './copy';
 import { t } from '../i18n';
+import { sessionError } from './conversationError';
 import { unfinishedCanonical } from './canonicalHistoryRetry';
 export function createConversationPagedRestoreState(
   input: {
@@ -155,7 +156,7 @@ export function createConversationPagedRestoreState(
             initial
               ? {
                   restoreFailed: true,
-                  error: t('ragConversation.history.restoreFailed'),
+                  ...sessionError(t('ragConversation.history.restoreFailed')),
                 }
               : { historyLoadFailed: true },
           );

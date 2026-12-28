@@ -30,6 +30,8 @@ function resultCoverage(
       ? { requestedTimeRange: request.allowedScope.timeRange }
       : {}),
     gaps: [...(base?.gaps ?? []), ...(failure ? [failure] : [])],
+    // The rows that were left out stay a stated limit of every read of this source.
+    ...(base?.limitations ? { limitations: base.limitations } : {}),
     truncated: unavailable ? false : Boolean(base?.truncated || truncated),
     ...(unavailable ? { unavailable: true as const } : {}),
     resultLimit: request.resultLimit,

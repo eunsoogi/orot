@@ -7,6 +7,7 @@ import {
   routedStagedNarrowVersion,
 } from './compactRoutedPossibilityPrompt';
 import { withRoutedPossibilityReportTask } from './routedPossibilityReportTask';
+import { withOptionalEvidenceRecovery } from './optionalEvidenceRecovery';
 import { usesClosedPossibilityScout } from './routedPossibilityVersions';
 import { bindCurrentConversationTask } from './currentConversationTask';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
@@ -174,18 +175,18 @@ export async function runRagConversationTurn(
         ? options.documentRangeRecovery
         : undefined;
     const reportTask = analysisBudget
-      ? withRoutedPossibilityReportTask(
-          conversationTask,
-          { context },
-          analysisBudget,
-          freshRoutedPossibilityVersion(stagedVersion, options, true),
-          stagedVersion
-            ? options.proveCanonicalHealthPromptEvidence
-            : undefined,
-          options.proveCanonicalDocumentPromptEvidence,
-          options.proveCanonicalMedicationSensorPromptEvidence,
-          options.resolveLocalEvidenceIdentity,
-          question,
+      ? withOptionalEvidenceRecovery(
+          withRoutedPossibilityReportTask(
+            conversationTask,
+            { context },
+            analysisBudget,
+            freshRoutedPossibilityVersion(stagedVersion, options, true),
+            stagedVersion && options.proveCanonicalHealthPromptEvidence,
+            options.proveCanonicalDocumentPromptEvidence,
+            options.proveCanonicalMedicationSensorPromptEvidence,
+            options.resolveLocalEvidenceIdentity,
+          ),
+          { request: question, context },
         )
       : conversationTask;
     const result = await runContinuableConversationWorkflow(

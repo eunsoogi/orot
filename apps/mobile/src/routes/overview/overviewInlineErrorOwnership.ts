@@ -6,6 +6,10 @@ import {
   type SetStateAction,
 } from 'react';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
+import {
+  possibilityErrorKind,
+  type ConversationErrorKind,
+} from '../../ragConversation/conversationError';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
 export type InlineErrorOwner = {
@@ -20,7 +24,7 @@ export const OverviewInlineErrorContext = createContext<
 
 export type PossibilityInlineError = Readonly<{
   text: string;
-  kind: 'generation' | 'save';
+  kind: ConversationErrorKind;
   dismiss: () => void;
 }>;
 
@@ -39,14 +43,14 @@ export function possibilityInlineErrorState(
   const text = session.error.trim();
   if (!text || session.errorSurface)
     return { sessionId, requestError: undefined };
-  // Isolate ordinary chat failures so they never bleed onto a visible Disease Possibility report.
-  if (session.errorIntent === 'conversation')
-    return { sessionId, requestError: undefined };
+  // Only a named error of a possibility request belongs beside its report.
+  const kind = possibilityErrorKind(session);
+  if (!kind) return { sessionId, requestError: undefined };
   return {
     sessionId,
     requestError: {
       text,
-      kind: session.errorKind ?? 'generation',
+      kind,
       dismiss: () => store.dismissError(session.id),
     },
   };

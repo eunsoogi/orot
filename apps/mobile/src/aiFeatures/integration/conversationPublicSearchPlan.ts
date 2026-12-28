@@ -103,7 +103,9 @@ export async function conversationPublicSearchPlan(input: {
     onInitialSearchStatus(
       value: MultiAgentCheckpointState['initialSearchStatus'],
     ) {
-      if (deferred && value && value !== 'pending') status = value;
+      // After a preflight search only a later failure can change what is shown.
+      if (value && value !== 'pending' && (deferred || value === 'unavailable'))
+        status = value;
     },
   };
 }

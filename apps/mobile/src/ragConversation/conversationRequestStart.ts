@@ -16,6 +16,7 @@ import type { createConversationOrdinaryMemoryOwner } from './conversationOrdina
 import { confirmedQuickChoiceId } from './conversationQuickChoicePreview';
 import { t } from '../i18n';
 import { getRagConversationCopy } from './copy';
+import { requestError } from './conversationError';
 import { conversationQuestionTitle } from './conversationQuestionTitle';
 import { captureMessageInstant } from './conversationMessageTimestamp';
 import type {
@@ -63,6 +64,7 @@ export function prepareConversationRequest(
   const responseId = nextId();
   const requestIntent =
     explicitQuestion !== undefined &&
+    !localFileDraft &&
     (question === t('conversationIntent.possibilities') ||
       session.entryIntent === 'possibilities')
       ? ('possibilities' as const)
@@ -121,7 +123,13 @@ export function prepareConversationRequest(
       },
     ],
     busy: true,
-    error: session.unsavedCount ? copy.unsavedAnswersRemain() : '',
+    ...(session.unsavedCount
+      ? requestError(copy.unsavedAnswersRemain(), 'save', {
+          requestIntent: session.unsavedOverviewPossibilityTurnId
+            ? 'possibilities'
+            : 'conversation',
+        })
+      : { error: '' }),
     // Loading is status, not a fabricated assistant reply. Only reviewed provider text
     // may populate the ephemeral first response when the model selects a tool.
     pendingMessage: {

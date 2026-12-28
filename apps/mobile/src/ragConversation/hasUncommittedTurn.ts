@@ -1,5 +1,9 @@
 import type { createConversationTurnRetention } from './conversationTurnRetention';
-import type { PendingTurn } from './conversationSessionTypes';
+import { generationError } from './conversationError';
+import type {
+  ConversationSession,
+  PendingTurn,
+} from './conversationSessionTypes';
 
 /** A settled uncommitted turn needs interruption tracking, unless generation succeeded or a save/Stop owns it. */
 export function hasUncommittedTurn(
@@ -17,9 +21,11 @@ export function hasUncommittedTurn(
 }
 
 /** Fence failures must not overwrite an already-recorded save failure or answered turn. */
-export function shouldReportFenceFailure(
+export function reportFenceFailure(
   request: PendingTurn | undefined,
-  errorKind: string | undefined,
-): boolean {
-  return !request?.answered && errorKind !== 'save';
+  session: Pick<ConversationSession, 'errorKind'> | undefined,
+  update: (change: Partial<ConversationSession>) => void,
+) {
+  if (!request?.answered && session?.errorKind !== 'save')
+    update(generationError('unavailable', request));
 }

@@ -1,8 +1,5 @@
 import { t } from '../i18n';
-import type {
-  RagConversationFailureKind,
-  RagConversationOutcome,
-} from './outcome';
+import type { RagConversationFailureKind } from './outcome';
 
 /** Resolves UI copy for the current render and localizes the citation label around its ID. */
 export function getRagConversationCopy() {
@@ -76,21 +73,4 @@ export function getRagConversationFailureCopy(
     unavailable: 'ragConversation.unavailable',
   } as const satisfies Record<RagConversationFailureKind, string>;
   return t(keyByKind[kind]);
-}
-
-/** Tell the user what the save actually produced without discarding a valid reply. */
-export function completionNotice(
-  outcome: Extract<RagConversationOutcome, { status: 'answer' }>,
-  retentionUnavailable?: boolean,
-) {
-  if (outcome.possibilityConversationOnly)
-    return { error: t('ragConversation.failurePossibilityConversationOnly') };
-  return retentionUnavailable &&
-    !outcome.committedAnswerMemory &&
-    !outcome.alreadySavedAnswerMemory
-    ? {
-        error: t('ragConversation.conversation.answerSaveSourceUnavailable'),
-        errorKind: 'save' as const,
-      }
-    : {};
 }

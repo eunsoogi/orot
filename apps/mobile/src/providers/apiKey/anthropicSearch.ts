@@ -3,7 +3,11 @@ import {
   type PublicWebSearchResponse,
   type ProviderResult,
 } from '@orot/model-runtime';
-import { isPublicWebUrl } from '../../externalMedicalEvidence/publicWebSources';
+import {
+  distinctPublicWebSources,
+  isPublicWebUrl,
+  type PublicWebSource,
+} from '../../externalMedicalEvidence/publicWebSources';
 import { isRecord, malformed } from './wireJson';
 
 // Server tools can fail inside a successful HTTP envelope. Only preserve cited
@@ -23,7 +27,7 @@ export function parseCitedSearch(
     json.usage.server_tool_use.web_search_requests !== 1
   )
     return invalid();
-  const links = new Map<string, string>();
+  const links: PublicWebSource[] = [];
   const text: string[] = [];
   let searched = false;
   for (const block of json.content) {
@@ -48,14 +52,14 @@ export function parseCitedSearch(
         citation.title.length > 256
       )
         return invalid();
-      links.set(citation.url, citation.title);
+      links.push({ url: citation.url, title: citation.title });
     }
   }
   const answer = text.join('').trim();
-  if (!answer || !links.size || links.size > 8) return invalid();
+  if (!answer || !links.length) return invalid();
   return providerSuccess({
     text: answer,
     callCount: 1,
-    citations: Array.from(links, ([url, title]) => ({ url, title })),
+    citations: distinctPublicWebSources(links),
   });
 }

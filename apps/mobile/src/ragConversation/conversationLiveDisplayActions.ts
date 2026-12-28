@@ -4,6 +4,7 @@ import {
   canPaintOverviewDirectPhoto,
   latestOverviewDisplayMessage,
 } from './overviewLiveConversationTurn';
+import { sessionError } from './conversationError';
 import { conversationSessionErrorState } from './conversationSessionErrorState';
 
 export function conversationLiveDisplayActions(
@@ -33,12 +34,7 @@ export function conversationLiveDisplayActions(
     if (!ownsActiveSession(id)) return;
     const session = find(id);
     if (session.busy || !session.error.trim()) return;
-    update(id, {
-      error: '',
-      errorKind: undefined,
-      errorIntent: undefined,
-      errorRequestId: undefined,
-    });
+    update(id, { error: '' });
   };
   const setDraft = (id: number, draft: string) => {
     if (!draft) clearReturnedInput?.(id);
@@ -51,6 +47,7 @@ export function conversationLiveDisplayActions(
     setDraft,
     setEntryPrompt: (id: number, entryPrompt?: string) =>
       update(id, { entryPrompt }),
-    setError: (id: number, error: string) => update(id, { error }),
+    setError: (id: number, error: string) =>
+      update(id, error ? sessionError(error) : { error }),
   };
 }

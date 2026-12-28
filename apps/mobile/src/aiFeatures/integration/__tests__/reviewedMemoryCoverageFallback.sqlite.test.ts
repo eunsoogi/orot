@@ -80,6 +80,9 @@ describe('reviewed_memory coverage propagation on excluded rows', () => {
       expect(covPartial.truncated).toBe(false);
       expect(covPartial.gaps).toEqual([]);
       expect(covPartial.returnedCount).toBe(1);
+      // The rows that were left out stay stated without blocking the answer.
+      expect(covPartial.limitations).toEqual(covAll.gaps);
+      expect(covAll.limitations).toBeUndefined();
     } finally {
       f.close();
     }

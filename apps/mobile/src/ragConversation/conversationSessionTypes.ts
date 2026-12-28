@@ -206,12 +206,10 @@ export interface ConversationSession {
   readonly leaseRefreshRequired?: boolean;
   readonly error: string;
   readonly errorSurface?: 'composerPreflight';
-  /** Distinguishes generation failures from post-answer persistence failures. */
-  readonly errorKind?: 'generation' | 'save';
-  /** Scopes errors to the owning request intent so unrelated failures do not bleed over reports. */
-  readonly errorIntent?: 'possibilities' | 'conversation';
-  /** Owning user message id for the error so stale/delayed errors cannot overwrite newer turns. */
-  readonly errorRequestId?: number;
+  /** What failed, so that a surface never describes another kind of failure. */
+  readonly errorKind?: import('./conversationError').ConversationErrorKind;
+  /** The request intent that owns the error; without one no report surface claims it. */
+  readonly errorIntent?: PendingTurn['requestIntent'];
   readonly unsavedCount?: number;
   readonly unsavedOverviewPossibilityTurnId?: string;
   readonly retryingSave?: boolean;

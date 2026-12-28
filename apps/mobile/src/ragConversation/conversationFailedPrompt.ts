@@ -1,5 +1,6 @@
 import { retiredFileConversationTurn } from './currentFileConversationTurn';
 import { getRagConversationFailureCopy } from './copy';
+import { generationError } from './conversationError';
 import {
   conversationEvidenceRejectsDraft,
   type RagConversationFailureKind,
@@ -28,10 +29,11 @@ export function conversationFailureReporter(
   ) => {
     const kind = typeof failure === 'string' ? failure : failure.kind;
     const failureCopy = getRagConversationFailureCopy(kind);
+    const failed = generationError(kind, request);
     if (request.localFileDraft)
       return update(id, {
         ...retiredFileConversationTurn(find(id), request),
-        error: request.localFileDraft.ended?.() ? '' : failureCopy,
+        ...(request.localFileDraft.ended?.() ? { error: '' } : failed),
       });
     if (interruptedVisit) {
       const { messages } = find(id);
@@ -51,7 +53,7 @@ export function conversationFailureReporter(
         update(id, {
           pendingMessage: null,
           messages: [...earlier, question, response],
-          error: failureCopy,
+          ...failed,
         });
         return;
       }
@@ -109,11 +111,7 @@ export function conversationFailureReporter(
       failureCopy,
       false,
       request.restorePromptToComposer,
-      {
-        errorKind: 'generation',
-        errorIntent: request.requestIntent,
-        errorRequestId: request.userMessageId,
-      },
+      failed,
     );
   };
 }
@@ -169,10 +167,7 @@ export function restoreFailedPrompt(
   error?: string,
   idle = false,
   restorePromptToComposer = true,
-  errorMeta?: Pick<
-    ConversationSession,
-    'errorKind' | 'errorIntent' | 'errorRequestId'
-  >,
+  owner?: Pick<ConversationSession, 'errorKind' | 'errorIntent'>,
 ) {
   const session = find(id);
   const hasDifferentDraft =
@@ -191,7 +186,7 @@ export function restoreFailedPrompt(
           }
         : message,
     ),
-    ...(error === undefined ? {} : { error, ...errorMeta }),
+    ...(error === undefined ? {} : { ...owner, error }),
     ...(idle ? { busy: false } : {}),
   });
 }

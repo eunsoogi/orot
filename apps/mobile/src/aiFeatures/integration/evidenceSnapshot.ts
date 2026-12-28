@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { ReadValidationChunks } from './evidenceValidationContext';
 import type { HealthEvidenceInventory } from '../../healthEvidence/coverage';
 import type { EvidenceBatch, EvidenceItem } from '@orot/agent-runtime';
@@ -106,7 +107,7 @@ export async function createLocalEvidenceSnapshot(input: {
   ];
   const memoryGaps =
     memory.excludedCount > 0
-      ? ['일부 로컬 기억을 안전하게 확인할 수 없어 검색에서 제외했어요.']
+      ? [t('ragConversation.unreadSource.memoryPartlyExcluded')]
       : [];
   const personalGaps = [
     ...inventoryGaps(input.inventory),
@@ -139,7 +140,8 @@ export async function createLocalEvidenceSnapshot(input: {
           // When every reviewed memory record was excluded, mark the optional
           // memory coverage as a non-blocking unavailable read instead of
           // blocking valid personal health records as insufficient. When some
-          // reviewed memories remain valid, keep those ranked memories non-blocking.
+          // reviewed memories remain valid, keep those ranked memories non-blocking
+          // and state the exclusion as a limitation of that read.
           const allExcluded =
             memory.excludedCount > 0 && memoryIds.length === 0;
           return [
@@ -148,6 +150,9 @@ export async function createLocalEvidenceSnapshot(input: {
               searchedSourceIds: memoryIds,
               gaps: allExcluded ? memoryGaps : [],
               truncated: false,
+              ...(memoryGaps.length && !allExcluded
+                ? { limitations: memoryGaps }
+                : {}),
               ...(allExcluded
                 ? { unavailable: true as const }
                 : { selectionMethod: 'ranked_retrieval' as const }),

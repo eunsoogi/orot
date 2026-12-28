@@ -1,6 +1,7 @@
 import { observeConversationFinalization as finalize } from './conversationFinalizationDiagnostics';
 import type { createConversationTurnRetention } from './conversationTurnRetention';
 import type { ConversationSession } from './conversationSessionTypes';
+import { requestError } from './conversationError';
 import type { PendingTurn } from './conversationSessionTypes';
 import type { RagConversationObserver } from './service';
 import { t } from '../i18n';
@@ -8,6 +9,12 @@ import { isPossibilityReport } from './conversationReportPresentation';
 import type { ExactOwnedSaveRetry } from './conversationRetrySave';
 
 type Turn = ReturnType<typeof createConversationTurnRetention>;
+type SaveCopy =
+  | 'answerSaveFailed'
+  | 'answerSaveSourceUnavailable'
+  | 'answerSaveRetry'
+  | 'answerSaveSourceChanged'
+  | 'unsavedAnswersRemain';
 
 /** Keep failed writes until explicitly retried or their owning conversation is removed. */
 export function createConversationRequestSaveRecovery(
@@ -16,10 +23,17 @@ export function createConversationRequestSaveRecovery(
 ) {
   const pending = new Map<number, Turn[]>();
   const exactPossibilities = new WeakSet<Turn>();
+  const requests = new WeakMap<Turn, PendingTurn>();
+  const saveError = (copy: SaveCopy, turn?: Turn) =>
+    requestError(
+      t(`ragConversation.conversation.${copy}`),
+      'save',
+      turn && requests.get(turn),
+    );
   const retrying = new Map<number, AbortController>();
   const observed = new Map<number, Set<Turn>>();
   const suspended = new Set<number>();
-  const failed = (id: number, turn: Turn, request?: PendingTurn) => {
+  const failed = (id: number, turn: Turn) => {
     const turns = pending.get(id) ?? [];
     if (turn.canRetry() && !turns.includes(turn)) turns.push(turn);
     if (turns.length) pending.set(id, turns);
@@ -32,12 +46,10 @@ export function createConversationRequestSaveRecovery(
         turns[0].canRetry()
           ? turns[0].toolMessageId
           : undefined,
-      error: turns.length
-        ? t('ragConversation.conversation.answerSaveFailed')
-        : t('ragConversation.conversation.answerSaveSourceUnavailable'),
-      errorKind: 'save',
-      errorIntent: request?.requestIntent,
-      errorRequestId: request?.userMessageId,
+      ...saveError(
+        turns.length ? 'answerSaveFailed' : 'answerSaveSourceUnavailable',
+        turn,
+      ),
     });
   };
   return {
@@ -59,6 +71,7 @@ export function createConversationRequestSaveRecovery(
     > {
       const turns = observed.get(id) ?? new Set<Turn>();
       turns.add(turn);
+      requests.set(turn, request);
       observed.set(id, turns);
       return {
         async onRetentionCandidate(candidate, signal) {
@@ -78,7 +91,7 @@ export function createConversationRequestSaveRecovery(
         onRetentionFailure(prepare) {
           request.answered = true;
           if (prepare && current()) turn.defer(prepare);
-          if (current()) failed(id, turn, request);
+          if (current()) failed(id, turn);
         },
       };
     },
@@ -135,12 +148,16 @@ export function createConversationRequestSaveRecovery(
               }
             : {}),
           unsavedCount: turns.length,
-          error: turns.length
-            ? t('ragConversation.conversation.unsavedAnswersRemain')
+          ...(turns.length
+            ? saveError('unsavedAnswersRemain', turns[0])
             : // A saved reply is prose from here on, so say why it is no report.
               stamp?.possibilityConversationOnly
-              ? t('ragConversation.failurePossibilityConversationOnly')
-              : '',
+              ? requestError(
+                  t('ragConversation.failurePossibilityConversationOnly'),
+                  'reply',
+                  requests.get(turn),
+                )
+              : { error: '' }),
         });
       } catch {
         if (pending.get(id) === turns && !suspended.has(id)) {
@@ -151,9 +168,10 @@ export function createConversationRequestSaveRecovery(
           }
           update(id, {
             unsavedCount: turns.length,
-            error: turn.hasPending()
-              ? t('ragConversation.conversation.answerSaveRetry')
-              : t('ragConversation.conversation.answerSaveSourceChanged'),
+            ...saveError(
+              turn.hasPending() ? 'answerSaveRetry' : 'answerSaveSourceChanged',
+              turn,
+            ),
           });
         }
       } finally {
@@ -185,7 +203,7 @@ export function createConversationRequestSaveRecovery(
       if (count)
         update(id, {
           unsavedCount: count,
-          error: t('ragConversation.conversation.unsavedAnswersRemain'),
+          ...saveError('unsavedAnswersRemain', turns[0]),
         });
     },
     forget(id: number) {

@@ -29,7 +29,7 @@ import { localClaimsMatch } from './localEvidenceClaims';
 import { failureFromWorkflow } from './outcome';
 import { publishPublicWebConversationLayout } from './conversationA2UIPublicWebLayout';
 import { reportConversationA2UIFinalAdmission } from './conversationA2UIFinalDiagnostic';
-import { withUnreadSourceNotice } from './unreadSourceNotice';
+import { webSearchStatus, withUnreadSourceNotice } from './unreadSourceNotice';
 
 export type ConversationOutcomeOptions = Pick<
   RagConversationRunOptions,
@@ -52,7 +52,7 @@ export async function conversationWorkflowOutcome(
   signal?: AbortSignal,
   possibilityAttempt?: PossibilityAttempt,
 ): Promise<RagConversationOutcome> {
-  options.onInitialSearchStatus?.(result.checkpoint.initialSearchStatus);
+  options.onInitialSearchStatus?.(webSearchStatus(result));
   reportWorkflowOutcome(
     'rag',
     result.status,

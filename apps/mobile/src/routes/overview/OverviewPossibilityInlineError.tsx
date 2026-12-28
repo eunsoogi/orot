@@ -8,7 +8,7 @@ import { appTypography } from '../../layout/appTypography';
 import type { PossibilityInlineError } from './overviewInlineErrorOwnership';
 
 /**
- * Renders a Disease Possibility generation or save failure inline beneath the
+ * Renders an error of a Disease Possibility request inline beneath the
  * visible report so it never covers report text and remains dismissible.
  */
 export function OverviewPossibilityInlineError({
@@ -35,7 +35,6 @@ export function OverviewPossibilityInlineError({
         </AppText>
       </View>
       <Pressable
-        accessibilityHint={t('ragConversation.dismissFloatingReply')}
         accessibilityLabel={t('ragConversation.dismissError')}
         accessibilityRole="button"
         hitSlop={8}

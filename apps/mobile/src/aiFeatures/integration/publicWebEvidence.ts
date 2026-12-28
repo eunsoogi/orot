@@ -25,6 +25,7 @@ import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 import { jsonByteLength, stableJson } from './evidenceUtils';
 import {
   PUBLIC_WEB_SOURCE_ID,
+  distinctPublicWebSources,
   publicWebSources,
 } from '../../externalMedicalEvidence/publicWebSources';
 import { stoppablePublicWebRequest } from './stoppablePublicWebRequest';
@@ -202,10 +203,7 @@ export function createPublicWebEvidence(input: {
               title: t('externalMedicalEvidence.publicSearchSourceTitle'),
               retrievedAt: at,
               revisionBasis: 'retrieval_snapshot',
-              sources: response.citations.map(source => ({
-                title: source.title,
-                url: source.url,
-              })),
+              sources: distinctPublicWebSources(response.citations),
             },
             content: `Provenance: model-generated explanation from a bounded public web search, not original source passages or personal findings.\n${response.text}`,
           };

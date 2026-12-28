@@ -1,14 +1,13 @@
 import type { ReturnedInput } from './conversationReturnedInput';
 import { beginWarmDispatchTurn as beginTurn } from './conversationWarmDispatchReservation';
 import { hasShownUnsavedAnswer } from './conversationShownAnswerExpiry';
-import { shouldReportFenceFailure } from './hasUncommittedTurn';
+import { reportFenceFailure } from './hasUncommittedTurn';
 import { finishConversationLiveRequest } from './finishConversationLiveRequest';
 import { liveConversationObservers } from './conversationLiveObservers';
 import { createConversationFileTurnRetention as createFileTurn } from './conversationFileTurnRetention';
 import { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import { createConversationSteeringOwner } from './conversationSteeringOwner';
 import { createConversationColdRequest } from './conversationColdRequest';
-import { getRagConversationFailureCopy } from './copy';
 import * as turnActivity from './conversationTurnActivity';
 import * as activityMod from './conversationActivity';
 import { createConversationRequestDisposal } from './conversationRequestDisposal';
@@ -54,8 +53,9 @@ export function createConversationSessionRequests(
     acceptNativeExpiry: id =>
       !hasShownUnsavedAnswer(pendingTurns.get(id), find(id)),
     reportFenceFailure: id =>
-      shouldReportFenceFailure(pendingTurns.get(id), find(id)?.errorKind) &&
-      update(id, { error: getRagConversationFailureCopy('unavailable') }),
+      reportFenceFailure(pendingTurns.get(id), find(id), change =>
+        update(id, change),
+      ),
   });
   const retainPartial = retainPartialFor(find, update, () => ++messageId);
   const ownership = {
@@ -148,10 +148,11 @@ export function createConversationSessionRequests(
         if (!current()) return;
         snapshot.waiting();
         update(id, { requestActivity: snapshot.getSnapshot() });
-        preview = preparePreview(id, retained, current, copy.previewSaveFailed);
+        preview = preparePreview(id, retained, current, request);
         activity = turnActivity.createConversationTurnActivity({
           id,
           userMessageId,
+          request,
           responseId,
           find,
           update,
@@ -212,7 +213,7 @@ export function createConversationSessionRequests(
           retentionUnavailable: Boolean(retained && !request.committed),
           retainedRequest: retained,
           currentFile: fileTurn,
-          restorePromptToComposer: request.restorePromptToComposer,
+          request,
           find,
           update,
         });

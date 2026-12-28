@@ -147,6 +147,8 @@ export function validateEvidenceBatch(
         (sourceId) => !isSourceAllowed(scope, coverage.sourceKind, sourceId),
       ) ||
       coverage.gaps.some((gap) => !gap.trim()) ||
+      (coverage.limitations !== undefined &&
+        (!coverage.limitations.length || coverage.limitations.some((limit) => !limit.trim()))) ||
       (coverage.unavailable !== undefined && !isUnavailableReadCoverage(coverage)) ||
       (coverage.noNewFindings !== undefined && coverage.noNewFindings !== true)
     ) {
