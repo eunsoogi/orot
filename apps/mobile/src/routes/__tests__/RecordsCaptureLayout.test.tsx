@@ -33,9 +33,9 @@ test.each([1, 1.5, 3.571])(
 );
 
 test.each([
-  [900, 1, 2],
-  [390, 1, 2],
-  [390, 2, 6],
+  [900, 1, 3],
+  [390, 1, 3],
+  [390, 2, 7],
 ] as const)(
   'reflows the material directory at width %s and text scale %s',
   async (width, fontScale, rowCount) => {
@@ -50,6 +50,7 @@ test.each([
         onOpenSchedule={jest.fn()}
         onOpenManualHistory={jest.fn()}
         onOpenGeneratedReports={jest.fn()}
+        onOpenSavedResearch={jest.fn()}
         onOpenImportedMedicalDocuments={jest.fn()}
         medicalDocumentOpening={false}
         medicalDocumentDisabled={false}
