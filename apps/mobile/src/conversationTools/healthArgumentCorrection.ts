@@ -3,7 +3,11 @@ import type {
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
-import { parseHealthNumericRequests } from '../healthEvidence/healthContext/numericRequest';
+import {
+  healthNumericObjectToolSchema,
+  parseHealthNumericRequests,
+} from '../healthEvidence/healthContext/numericRequest';
+import { canonicalHealthNumericInput } from './healthContextToolInput';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import {
@@ -27,9 +31,17 @@ type Rule =
   | 'scope_changed';
 
 // Only trusted fixed labels cross the diagnostics boundary, never field names supplied by a model.
-export function reportReadRejection(code: Rule | Denial) {
+export function reportReadRejection(
+  code: Rule | Denial,
+  feature: 'conversation' | 'daily-report' = 'conversation',
+) {
   try {
-    readProviderDiagnosticsBridge()?.report('rag', 'admission', code);
+    const daily = feature === 'daily-report';
+    readProviderDiagnosticsBridge()?.report(
+      daily ? 'daily_report' : 'rag',
+      daily ? 'validation' : 'admission',
+      daily ? 'daily_health_' + code : code,
+    );
   } catch {
     // A failed diagnostic cannot grant or block a read.
   }
@@ -81,25 +93,98 @@ export function healthArgumentRejectionRule(raw: unknown, flat: unknown): Rule {
   return 'window_scope';
 }
 
-/** An invalid argument is never a reason to widen a request to all records.
- * Keep every identifiable scope boundary. Conflicting or unrecognizable
- * periods cannot be repaired by guessing which part the user intended. */
+function sameCorrection(scope: JsonObject, detailOnly = false) {
+  return (parsed: JsonObject) => {
+    const same =
+      stableJson(parsed) ===
+      stableJson(detailOnly ? { ...scope, detail: parsed.detail } : scope);
+    if (!same) reportReadRejection('scope_changed');
+    return same;
+  };
+}
+
+/** Only a caller that owns a task without requested numeric calculation can
+ * correct a structurally unspecified optional field. Nonempty intent cannot be
+ * erased, and a valid wire conversion must preserve the entire parsed scope. */
 export function healthArgumentCorrection(
   raw: unknown,
   flat: unknown,
   tool: Pick<EvidenceSearchTool, 'parseInput'>,
+  allowUnspecifiedNumeric = false,
 ) {
   const reason = healthArgumentRejectionRule(raw, flat);
+  if (!object(flat)) {
+    reportReadRejection(reason);
+    return;
+  }
+  if (reason === 'window_scope' && flat.numeric !== undefined) {
+    const equivalent = tool.parseInput(flat);
+    if (equivalent) return sameCorrection(equivalent);
+  }
   reportReadRejection(reason);
+  if (reason === 'numeric_invalid' && allowUnspecifiedNumeric) {
+    const { numeric, ...rest } = flat;
+    const unspecified =
+      numeric === null ||
+      (typeof numeric === 'string' && !numeric.trim()) ||
+      (object(numeric) && Object.keys(numeric).length === 0);
+    if (!unspecified) return;
+    const scope = tool.parseInput(rest);
+    return scope ? sameCorrection(scope) : undefined;
+  }
   // Only presentation detail may change. Let the offered reader resolve its
   // own defaults, including measurement-only heart rate and medication history.
-  if (reason !== 'detail_invalid' || !object(flat)) return;
+  if (reason !== 'detail_invalid') return;
   const scope = tool.parseInput({ ...flat, detail: 'summary' });
-  if (!scope) return;
-  return (parsed: JsonObject) => {
-    const same =
-      stableJson(parsed) === stableJson({ ...scope, detail: parsed.detail });
-    if (!same) reportReadRejection('scope_changed');
-    return same;
+  return scope ? sameCorrection(scope, true) : undefined;
+}
+
+/** The structured domain input is common. The wire also accepts the old compact
+ * form, but both are decoded by the same parser before the tool is admitted. */
+export function canonicalHealthNumericAdmission(
+  inputSchema: JsonObject,
+  parseDeclared: EvidenceSearchTool['parseInput'],
+  allowUnspecifiedNumeric: boolean,
+  onRejected: (value: unknown) => void,
+): Pick<
+  EvidenceSearchTool,
+  | 'inputSchema'
+  | 'nativeToolInputSchema'
+  | 'parseInput'
+  | 'nativeArgumentCorrection'
+> {
+  const properties = inputSchema.properties;
+  const legacy = object(properties) ? properties.numeric : undefined;
+  if (!object(properties) || !object(legacy))
+    return { inputSchema, parseInput: parseDeclared };
+  const structured = healthNumericObjectToolSchema();
+  const parseInput = (value: unknown) => {
+    const parsed = canonicalHealthNumericInput(parseDeclared(value));
+    if (!parsed) onRejected(value);
+    return parsed;
+  };
+  return {
+    inputSchema: {
+      ...inputSchema,
+      properties: { ...properties, numeric: structured },
+    },
+    nativeToolInputSchema: {
+      ...inputSchema,
+      properties: {
+        ...properties,
+        numeric: {
+          description: structured.description,
+          anyOf: [structured, legacy],
+        },
+      },
+    },
+    parseInput,
+    nativeArgumentCorrection: rejected =>
+      healthArgumentCorrection(
+        rejected,
+        rejected,
+        { parseInput },
+        allowUnspecifiedNumeric,
+      ),
   };
 }

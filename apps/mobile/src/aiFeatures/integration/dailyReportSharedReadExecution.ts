@@ -1,4 +1,8 @@
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
+import {
+  unavailableNumericFacts,
+  parseHealthNumericRequests,
+} from '../../healthEvidence/healthContext/numericRequest';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
@@ -95,7 +99,7 @@ async function collectProjectedDailyReads(
     members: readonly number[],
     initialText: string,
   ) => boolean,
-): Promise<{ result: JsonValue; reads: DailyRead[] }> {
+): Promise<{ result: JsonObject; reads: DailyRead[] }> {
   const items: JsonValue[] = [];
   const reads: DailyRead[] = [];
   for (const read of ctx.admitted.values()) {
@@ -144,7 +148,7 @@ export async function executeDailyScopedRead(
       (parsed.topics as readonly HealthContextTopic[] | undefined) ?? [],
     );
     const window = dailyRequestedHealthWindow(ctx.day, parsed)?.effective;
-    return collectProjectedDailyReads(
+    const checked = await collectProjectedDailyReads(
       ctx,
       appDataReads.health,
       (first, members) =>
@@ -152,6 +156,23 @@ export async function executeDailyScopedRead(
         (!window ||
           dailyFactWindowRelation(ctx.fresh, members, window).overlaps),
     );
+    // This same-day snapshot exposes exact admitted facts, not completed-day
+    // numeric series. Report the existing typed limitation instead of silently
+    // pretending an ordinary fact answers a comparison or threshold count.
+    const requested = parseHealthNumericRequests(parsed.numeric);
+    const missing = unavailableNumericFacts(requested, {}).numericUnavailable;
+    return missing
+      ? {
+          ...checked,
+          result: {
+            ...checked.result,
+            numericUnavailable: {
+              ...(missing.comparison ? { comparison: missing.comparison } : {}),
+              ...(missing.threshold ? { threshold: missing.threshold } : {}),
+            },
+          },
+        }
+      : checked;
   }
   const query = String(parsed.query ?? '');
   if (queryMentionsOutOfWindowDate(ctx.day, query))
