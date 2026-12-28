@@ -199,9 +199,12 @@ test.each([
         expect(await artifacts.read(identity.requestId)).toBeNull();
         expect(generate).toHaveBeenCalledTimes(4);
       } else if (mode === 'unavailable') {
-        expect(result).toEqual({
-          status: 'failure',
-          kind: 'validation_failed',
+        expect(result).toMatchObject({
+          status: 'answer',
+          answer: expect.stringContaining(
+            '어떤 증상이 있었는지 알려주시겠어요?',
+          ),
+          citations: [],
         });
         expect(generate).toHaveBeenCalledTimes(3);
       } else {

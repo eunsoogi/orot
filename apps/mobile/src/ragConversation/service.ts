@@ -11,6 +11,7 @@ import { usesClosedPossibilityScout } from './routedPossibilityVersions';
 import { bindCurrentConversationTask } from './currentConversationTask';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
+import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import { conversationRunFailure } from './conversationRunFailure';
 import { conversationInitialEvidence } from './conversationInitialEvidence';
 import { runContinuableConversationWorkflow } from './conversationWorkflowContinuation';
@@ -140,7 +141,7 @@ export async function runRagConversationTurn(
     providerDiagnostic('rag', 'workflow', 'started');
     const { context, lookupAnswer, scope } = liveTurnContext(options);
     const possibilityAttempt =
-      options.entryIntent === 'possibilities' && !validPhoto
+      !validPhoto && requestsRoutedPossibilityReport({ context })
         ? armPossibilityAttempt(context, question)
         : undefined;
     const { execution, provider, actions } = options.workflow;

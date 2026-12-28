@@ -32,14 +32,33 @@ export function requestsLiteratureExplanation(question: string): boolean {
   );
 }
 
-/** Only the exact stock local-record report request treats literature as optional. */
+const explicitLiteratureDestination = /\b(?:europe\s*pmc|pubmed)\b/iu;
+
+/** Possibility reports without an explicit literature request treat literature
+ * as optional, whether started from the shortcut, Analyze, or typed words. */
 export function optionalPossibilityLiteratureRequest(
   question: string | undefined,
   intent: unknown,
+  typedPossibilityReport = false,
 ): boolean {
+  if (intent !== 'possibilities' || !question?.trim()) return false;
+  if (question === conversationIntentRequests.possibilities) return true;
   return (
-    intent === 'possibilities' &&
-    question === conversationIntentRequests.possibilities
+    typedPossibilityReport &&
+    !requestsLiteratureExplanation(question) &&
+    !explicitLiteratureDestination.test(question)
+  );
+}
+
+/** Shared context-based check for live, cold-resumed and mixed-evidence paths. */
+export function optionalPossibilityLiteratureForContext(
+  question: string | undefined,
+  context: Record<string, unknown> | undefined,
+): boolean {
+  return optionalPossibilityLiteratureRequest(
+    question,
+    context?.intent,
+    context?.typedPossibilityReport === true,
   );
 }
 
