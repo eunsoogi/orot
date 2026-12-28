@@ -8,6 +8,7 @@ import {
   isGeneratedSummarySource,
 } from '../conversationTools/conversationArtifactSources';
 import type { HealthContextScope } from '../healthEvidence/healthContext/scope';
+import { storeConversationVisitResultDigest } from './conversationVisitDigest';
 import type { ConversationArtifact } from './conversationArtifactCodec';
 
 /** The stored identities and the periods of these sources. The answers and the
@@ -47,7 +48,10 @@ export function conversationSourceRows(
 export async function appendConversationSourceRows(
   tx: SqlExecutor,
   value: ConversationArtifact,
+  serialized?: string,
 ) {
+  if (value.visitQuestions && serialized)
+    await storeConversationVisitResultDigest(tx, value.id, serialized);
   // Use the same pre-existing cascade edge as explicit citations, but context
   // identities are deliberately excluded from evidence validation/projection.
   const cited = conversationSourceRows(value.sources);
