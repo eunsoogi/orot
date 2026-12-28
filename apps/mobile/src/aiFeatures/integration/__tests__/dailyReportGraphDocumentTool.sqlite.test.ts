@@ -83,7 +83,7 @@ test('the shared document tool releases only a one-use protected quote after the
     if (!graph) throw new Error('Missing seed');
     const definition = offerDailyReportTools({
       toolCalling: true,
-      remoteProcessing: false,
+      extendedReadConsent: true,
     }).definitions.find(tool => tool.name === appDataReads.documents)!;
     const bound = bindDailyReportGraphDocumentTool(
       {

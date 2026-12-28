@@ -204,7 +204,7 @@ export const reviewedScreenObservers = {
   'src/routes/MedicalDocumentDetailRoute.tsx': 'phase',
   'src/routes/RecentRecordingMetadataRefresh.tsx': 'phase',
   // Retain the published report; gate new opens, publication, source and regenerate actions.
-  'src/routes/overview/OverviewDailyReportNativeBody.tsx': 'phase scene',
+  'src/routes/overview/useOverviewDailyDetailActionStamp.ts': 'phase scene',
   'src/routes/overview/dailyReportSceneAdmission.ts': 'bridge execution',
   'src/routes/overview/dailyShellRegistration.ts': 'phase',
   'src/routes/overview/overviewDailyPublication.ts': 'scene',

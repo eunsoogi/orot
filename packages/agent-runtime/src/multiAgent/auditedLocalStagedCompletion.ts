@@ -1,5 +1,10 @@
 import { AIMessage, ToolMessage } from '@langchain/core/messages';
-import type { JsonObject, LanguageModelProvider, LanguageModelRequest } from '@orot/model-runtime';
+import {
+  resolveStagedAnalysisCapabilities,
+  type JsonObject,
+  type LanguageModelProvider,
+  type LanguageModelRequest,
+} from '@orot/model-runtime';
 import type { EvidenceBatch, TaskResponderContract, TaskResponderInput } from './contracts';
 import { referencesFromBatch } from './evidence';
 import { nativeAnalysisFit, nativeContextMeter } from './nativeContextTokens';
@@ -54,21 +59,26 @@ export function auditedLocalCompletion<T>(context: RuntimeContext<T>) {
   return policies.get(context.options.task);
 }
 
-/** No remote, checkpointed, delegated, or already restored analysis can
- * switch to this producer-ownership lane. Never trust a size estimate here. */
+/** No checkpointed, delegated, or already restored analysis can switch to
+ * this producer-ownership lane. Gate by declared capabilities and window, not location. */
 export function supportsAuditedLocalCompletion<T>(context: RuntimeContext<T>) {
   const { execution, provider, tools, checkpointer, operationJournal } = context.options;
+  const capabilities = resolveStagedAnalysisCapabilities(
+    provider,
+    execution.budget.contextWindowTokens,
+  );
   const native = nativeContextMeter(provider, execution);
   return (
     auditedLocalCompletion(context)?.provider === provider &&
-    !execution.remoteProcessing &&
     !checkpointer &&
     !operationJournal &&
     execution.budget.contextWindowTokens === 8192 &&
+    capabilities.declaredWindowTokens === 8192 &&
     native?.window === 8192 &&
-    provider.capabilities.processing === 'on-device' &&
-    provider.capabilities.structuredOutput === true &&
-    typeof provider.retireToolCallback === 'function' &&
+    capabilities.structuredOutput &&
+    capabilities.toolCalling &&
+    capabilities.tokenCounter !== undefined &&
+    capabilities.retireToolCallback &&
     tools.every((tool) => tool.execution === 'local_read_only' && !tool.additionalModelCalls)
   );
 }

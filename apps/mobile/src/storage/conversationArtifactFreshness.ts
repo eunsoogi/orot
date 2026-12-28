@@ -17,7 +17,9 @@ import {
   isGeneratedConversationSource,
   isGeneratedSummarySource,
   isConversationPhotoSource,
+  isVisitConversationSource,
 } from '../conversationTools/conversationArtifactSources';
+import { assertVisitConversationSourceCurrent } from './visitConversationArtifactFreshness';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import {
@@ -128,6 +130,8 @@ export async function assertConversationArtifactCurrent(
       if (isConversationPhotoSource(source)) {
         // The protected request/source join above is the authority for this photo.
         continue;
+      } else if (isVisitConversationSource(source)) {
+        await assertVisitConversationSourceCurrent(tx, source);
       } else if (isGeneratedSummarySource(source)) {
         // Observe this original await without adding a promise or changing its owner.
         const finishRead = profileHistoryValidation

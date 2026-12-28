@@ -1,4 +1,3 @@
-import { interactiveDailyMode } from './dailyLinkConsent';
 import { dailyReportPresentationOwnerLost } from './dailyReportPresentationOwnerLost';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DailyReportIdentity } from '@orot/domain';
@@ -199,7 +198,7 @@ export function useDailyReportRoute(
         : lookup.status === 'deleted'
           ? { kind: 'revise' as const, expectedRunId: null }
           : { kind: 'reuse_or_generate' as const };
-    const operation = feature.start(identity, interactiveDailyMode(mode));
+    const operation = feature.start(identity, mode);
     if (operation.status !== 'started') {
       setFailure(operation.status);
       return;

@@ -43,6 +43,7 @@ jest.mock('../../../aiFeatures/integration/provider', () => ({
   },
 }));
 jest.mock('../settingsConsentAuthorization', () => ({
+  ...jest.requireActual('../settingsConsentAuthorization'),
   createSettingsConsentAuthorization: () => {
     throw new Error('Authorization forbidden');
   },

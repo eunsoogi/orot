@@ -15,8 +15,7 @@ export function validBudget<TResult>(options: MultiAgentWorkflowOptions<TResult>
     (options.execution.budget.nativeContextAdmission === undefined ||
       (options.execution.budget.nativeContextAdmission === true &&
         options.execution.budget.contextProfile === 'analysis_8k' &&
-        options.execution.budget.contextWindowTokens !== undefined &&
-        !options.execution.remoteProcessing)) &&
+        options.execution.budget.contextWindowTokens !== undefined)) &&
     Object.keys(options.execution.budget).every(
       (key) =>
         key === 'executionLimits' ||

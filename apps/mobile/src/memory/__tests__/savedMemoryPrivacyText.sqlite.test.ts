@@ -15,7 +15,6 @@ import {
   type ModelLookup,
 } from '../testSupport/modelLookups';
 import {
-  nameInMemoryText,
   savedMemoryKind,
   savedMemoryKinds,
   type SavedMemoryKind,
@@ -117,7 +116,7 @@ test('every kind the Memory screen lists is classified, and no other', () => {
 });
 
 test.each(models)(
-  'a model %s reads exactly the classified items, and the Memory text names each',
+  'a model %s reads exactly the classified items, and the Memory text defers AI read scope to model settings',
   model => {
     // An unnoticed failure would make a readable kind look private.
     expect(all[model]!.failed).toEqual([]);
@@ -127,16 +126,12 @@ test.each(models)(
       tools: toolsReturning(found(model), words[word]),
     }));
     expect(observed).toEqual(classified);
-    for (const { privacy } of savedMemoryTexts)
-      for (const { kind, tools } of observed)
-        for (const tool of tools) {
-          const name = nameInMemoryText(kind, tool);
-          expect({
-            kind,
-            tool,
-            named: !!name && privacy.includes(name),
-          }).toEqual({ kind, tool, named: true });
-        }
+    for (const { privacy } of savedMemoryTexts) {
+      expect(privacy).toContain(
+        '이 화면을 열 때는 기억을 이 기기에서만 불러와요.',
+      );
+      expect(privacy).toContain('모델 설정의 전송 동의');
+    }
   },
 );
 

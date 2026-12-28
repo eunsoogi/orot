@@ -44,8 +44,8 @@ test('one exact local scope confirms all completed SQLite topics, but no inserti
   }
 });
 
-test.each(['exact empty', 'other tool', 'changed window'] as const)(
-  'only an accepted canonical read and live recapture certify an empty Visit: %s',
+test.each(['exact empty', 'changed window'] as const)(
+  'only a live recapture certifies an empty Visit without dispatching a model request: %s',
   async mode =>
     withProtectedVisit(async fixture => {
       await fixture.records.delete(
@@ -56,32 +56,22 @@ test.each(['exact empty', 'other tool', 'changed window'] as const)(
       const recheck = jest.fn();
       const transport = scriptedProvider(async (_wire, call) => {
         if (call === 0) {
-          const canonical = mode !== 'other tool';
           const period: JsonObject = {
             period: { mode: 'relative', days: 30 },
             detail: 'summary',
           };
-          const ranked: JsonObject = { query: '합성 수면 기록' };
           return {
             text: '',
             finishReason: 'tool_calls',
             toolCalls: [
               {
                 id: 'fixture-local-read',
-                name: canonical
-                  ? 'local-health-context'
-                  : 'local-personal-records',
-                arguments: canonical ? period : ranked,
+                name: 'local-health-context',
+                arguments: period,
               },
             ],
           };
         }
-        if (mode === 'changed window')
-          await fixture.records.put('health_observation', {
-            ...fixture.observation,
-            endedAt: '2026-10-01T02:00:00Z',
-            value: { kind: 'text', text: '3' },
-          });
         return complete({
           type: 'result',
           value: {
@@ -101,6 +91,12 @@ test.each(['exact empty', 'other tool', 'changed window'] as const)(
               ticket &&
               (async () => {
                 recheck();
+                if (mode === 'changed window')
+                  await fixture.records.put('health_observation', {
+                    ...fixture.observation,
+                    endedAt: '2026-10-01T02:00:00Z',
+                    value: { kind: 'text', text: '3' },
+                  });
                 return ticket();
               })
             );
@@ -114,15 +110,17 @@ test.each(['exact empty', 'other tool', 'changed window'] as const)(
         confirmConsent,
       });
       expect(confirmConsent).not.toHaveBeenCalled();
+      expect(recheck).toHaveBeenCalledTimes(1);
       if (mode === 'exact empty') {
+        expect(transport.requests).toHaveLength(0);
         expect(result).toMatchObject({
           status: 'no_evidence',
           emptyScope: 'recent_local_health',
         });
       } else {
+        expect(transport.requests.length).toBeGreaterThan(0);
         expect(result.status).not.toBe('no_evidence');
       }
-      expect(recheck).toHaveBeenCalledTimes(mode === 'other tool' ? 0 : 1);
     }),
 );
 
@@ -217,14 +215,13 @@ test.each(['prefetch', 'revalidate', 'capture', 'recapture'] as const)(
       });
       try {
         await entered;
-        const calls = phase === 'recapture' ? 2 : 0;
-        expect(transport.requests).toHaveLength(calls);
+        expect(transport.requests).toHaveLength(0);
         controller.abort();
         // Only the JS abort boundary may resolve this run while the read is held.
         for (let turn = 0; turn < 100 && !settled; turn += 1)
           await Promise.resolve();
         expect(settled).toEqual({ status: 'cancelled' });
-        expect(transport.requests).toHaveLength(calls);
+        expect(transport.requests).toHaveLength(0);
       } finally {
         release();
         await running;

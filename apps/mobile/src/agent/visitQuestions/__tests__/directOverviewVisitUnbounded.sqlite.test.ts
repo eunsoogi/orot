@@ -1,6 +1,7 @@
 import { utf8ByteLength } from '@orot/agent-runtime';
 import { medicationDefinition } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createExecutionConsentRegistry } from '../../execution/consentRegistry';
+import { visitBaseConsentScope } from '../../execution/inferenceConsentScopes';
 import { analysisWorkflowBudget } from '../../evidenceWorkflowBudget';
 import { prepareDirectOverviewVisitEvidence } from '../directOverviewVisitEvidence';
 import {
@@ -57,6 +58,7 @@ test('direct Visit prefetch keeps a dense material topic under the same unbounde
           modelId: 'synthetic-model',
           recipient: 'on-device',
           remoteProcessing: false,
+          consentScope: visitBaseConsentScope(false),
           allowedScope: scope,
           budget,
         },
@@ -96,3 +98,69 @@ test('direct Visit prefetch keeps a dense material topic under the same unbounde
     jest.useRealTimers();
   }
 });
+
+test.each([
+  'missing_personal_record',
+  'narrowed_source_ids',
+  'narrowed_time_range',
+  'missing_health_category',
+] as const)(
+  'skips direct Overview prefetch when scope or consent excludes general health records (%s)',
+  async mode => {
+    jest.useFakeTimers({ now: new Date(now) });
+    const f = await visitHealthFixture('sleep');
+    try {
+      const search = jest.fn(f.prepared.overviewHealthContextTool!.search);
+      const { provider } = makeProvider([]);
+      const scopes = {
+        missing_personal_record: { sourceKinds: ['reviewed_memory'] as const },
+        narrowed_source_ids: {
+          sourceKinds: ['personal_record'] as const,
+          sourceIds: ['only-one'],
+        },
+        narrowed_time_range: {
+          sourceKinds: ['personal_record'] as const,
+          timeRange: {
+            fromInclusive: '2026-10-01T00:00:00Z',
+            toExclusive: '2026-10-02T00:00:00Z',
+          },
+        },
+        missing_health_category: { sourceKinds: ['personal_record'] as const },
+      };
+      const consentScope =
+        mode === 'missing_health_category'
+          ? {
+              ...visitBaseConsentScope(false),
+              dataCategories: ['appointments'] as const,
+            }
+          : visitBaseConsentScope(false);
+      const result = await prepareDirectOverviewVisitEvidence(
+        {
+          execution: {
+            operationRunId: 'synthetic-scope-check',
+            providerId: provider.id,
+            modelId: 'synthetic-model',
+            recipient: 'synthetic-remote',
+            remoteProcessing: true,
+            consentScope,
+            allowedScope: scopes[mode],
+            budget: analysisWorkflowBudget({}),
+          },
+          provider,
+          request: '진료 질문을 만들어 주세요.',
+          task: createVisitQuestionTaskResponder(),
+          initialEvidence: { items: [], coverage: [], conflicts: [] },
+          tools: [{ ...f.prepared.overviewHealthContextTool!, search }],
+          consent: createExecutionConsentRegistry(async () => false),
+          revalidateEvidence: async () => true,
+        },
+        new AbortController().signal,
+      );
+      expect(result).toEqual({ status: 'unavailable' });
+      expect(search).not.toHaveBeenCalled();
+    } finally {
+      f.close();
+      jest.useRealTimers();
+    }
+  },
+);

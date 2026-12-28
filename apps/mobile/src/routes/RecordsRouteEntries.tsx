@@ -2,6 +2,7 @@ import { View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
 import { t } from '../i18n';
+import { conversationDeletionCopy } from '../i18n/conversationDeletionKo';
 import { MedicalDocumentImportAction } from '../medicalDocuments/MedicalDocumentImportAction';
 import { RecordsMaterialLauncher } from './RecordsMaterialLauncher';
 import { styles } from './recordsRouteEntryStyles';
@@ -103,7 +104,7 @@ export function RecordsRouteEntries({
       icon: 'magnifyingglass',
       // eslint-disable-next-line orot-design/no-raw-color-literals -- Launcher tile tint behind a white symbol (at least 3:1 non-text contrast); the tile title carries meaning.
       iconBackground: '#5b6fa6',
-      title: t('dailyReport.link.research'),
+      title: conversationDeletionCopy.researchSectionTitle(),
       onPress: onOpenSavedResearch,
       disabled: !materialsActive,
       testID: 'records-open-saved-research',

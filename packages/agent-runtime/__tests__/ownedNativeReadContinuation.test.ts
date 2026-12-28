@@ -142,3 +142,103 @@ test.each([
     expect(settled).toHaveBeenCalledTimes(mode === 'current' ? 1 : 0);
   },
 );
+
+test('cloud model with toolCalling and structuredOutput runs the same owned quote continuation', async () => {
+  const wires: LanguageModelRequest[] = [];
+  const provider: LanguageModelProvider = {
+    id: 'synthetic-cloud',
+    kind: 'openai_compatible',
+    displayName: 'Synthetic Cloud',
+    capabilities: {
+      streaming: false,
+      toolCalling: true,
+      structuredOutput: true,
+      inputTypes: ['text'],
+      outputTypes: ['text'],
+      processing: 'remote',
+    },
+    async generate(wire) {
+      wires.push(wire);
+      if (wires.length === 1)
+        return {
+          ok: true,
+          value: {
+            text: '',
+            finishReason: 'tool_calls',
+            toolCalls: [{ id: 'cloud-quote', name: toolId, arguments: { query: 'page' } }],
+          },
+        };
+      if (wires.length === 2) {
+        expect(wire.responseFormat?.name).toBe('ExactQuote');
+        expect(wire.tools ?? []).toEqual([]);
+        return { ok: true, value: output({ ranges: [{ start: 0, end: 5 }] }) };
+      }
+      expect(JSON.stringify(wire.messages)).not.toContain('cloud-quote');
+      return {
+        ok: true,
+        value: output({ type: 'result', value: 'bounded', citations: [item.evidenceId] }),
+      };
+    },
+  };
+  const execution: MultiAgentExecutionIdentity = {
+    operationRunId: 'cloud-owned-quote',
+    providerId: provider.id,
+    modelId: 'synthetic-model',
+    recipient: 'Synthetic Cloud',
+    remoteProcessing: true,
+    allowedScope: { sourceKinds: ['personal_record'] },
+    budget: { ...DEFAULT_MULTI_AGENT_BUDGET, executionLimits: 'unbounded', timeoutMs: null },
+  };
+  const tool: EvidenceSearchTool = {
+    id: toolId,
+    description: 'Read metadata',
+    sourceKind: 'personal_record',
+    execution: 'local_read_only',
+    inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+    parseInput: (v) =>
+      v && typeof v === 'object' && 'query' in v && typeof v.query === 'string'
+        ? { query: v.query }
+        : undefined,
+    search: async (req) => ({
+      items: [],
+      conflicts: [],
+      coverage: [
+        { ...coverage, resultLimit: req.resultLimit, returnedCount: 0, gaps: ['quote pending'] },
+      ],
+    }),
+  };
+  const settled = jest.fn(async () => ({
+    items: [item],
+    conflicts: [],
+    coverage: [{ ...coverage, returnedCount: 1 }],
+  }));
+  const result = await runMultiAgentWorkflow({
+    execution,
+    provider,
+    tools: [tool],
+    request: 'Synthetic report',
+    task: {
+      ...task,
+      initialNativeToolMode: 'auto',
+      nativeEvidenceProgress: 'until_unchanged',
+      allowPartialEvidence: true,
+    },
+    consent: { authorize: async () => 'authorized' },
+    initialEvidence: { items: [], coverage: [], conflicts: [] },
+    revalidateEvidence: async () => true,
+    prepareOwnedNativeReadContinuation: async () => ({
+      format: {
+        name: 'ExactQuote',
+        schema: { type: 'object', properties: { ranges: { type: 'array' } } },
+      },
+      instruction: 'Select an exact range.',
+      data: { text: 'PRIVATE_SYNTHETIC_EXCERPT' },
+      receipt: { index: 0, quoteSelectionPending: true },
+      revalidate: async () => true,
+      settle: settled,
+    }),
+  });
+  expect(result.status).toBe('result');
+  expect(wires).toHaveLength(3);
+  expect(settled).toHaveBeenCalledTimes(1);
+});

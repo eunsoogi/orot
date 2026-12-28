@@ -7,6 +7,10 @@ import {
   observedRecordAnswerPolicy,
 } from '../agent/execution/observedRecordAnswerPolicy';
 import { withVersionedConversationPrompt } from './possibilityClinicalRelevance';
+import {
+  possibilityCompletionTaskVersion,
+  withPossibilityCompletion,
+} from './possibilityCompletionTask';
 import { ragConversationTask as historicalTask } from './task';
 import { splitConversationTurn } from './conversationRequestHistory';
 
@@ -42,3 +46,13 @@ export const freshPossibilityMeasuredEvidenceTask =
     freshPossibilityEvidenceProseTask.systemPrompt,
     '78',
   );
+
+/** Expose optional completion: complete | partial on fresh possibility reports
+ * for every model without altering saved v78 checkpoints. */
+export const freshPossibilityCompletionTask = withVersionedConversationPrompt(
+  freshPossibilityMeasuredEvidenceTask,
+  freshPossibilityMeasuredEvidenceTask.systemPrompt,
+  possibilityCompletionTaskVersion,
+  undefined,
+  withPossibilityCompletion,
+);

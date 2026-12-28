@@ -5,34 +5,13 @@
 
 // Known differences in behavior that are still to be removed. This group only shrinks.
 export const remainingDifferences = {
-  'apps/mobile/src/agent/visitQuestions/directOverviewVisitEvidence.ts': 1,
-  'apps/mobile/src/agent/visitQuestions/overviewVisitPrefetch.ts': 1,
-  'apps/mobile/src/agent/visitQuestions/overviewVisitRecovery.ts': 1,
-  'apps/mobile/src/agent/visitQuestions/ownedDirectOverviewVisitTask.ts': 2,
-  'apps/mobile/src/agent/visitQuestions/workflow.ts': 1,
   'apps/mobile/src/aiFeatures/integration/dailyDocumentOwner.ts': 1,
   'apps/mobile/src/aiFeatures/integration/dailyReportProviderSelection.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyReportReadContinuation.ts': 3,
-  'apps/mobile/src/aiFeatures/integration/dailyReportToolOffer.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyReportWarmPause.ts': 1,
-  'apps/mobile/src/aiFeatures/integration/overviewConsultedPossibility.ts': 1,
-  'apps/mobile/src/aiFeatures/integration/overviewConsultedPossibilityOwner.ts': 3,
   'apps/mobile/src/aiFeatures/integration/publicWebEvidence.ts': 1,
   'apps/mobile/src/providers/dailyDocumentHandoff.ts': 1,
   'apps/mobile/src/ragConversation/conversationTemplateProposal.ts': 2,
-  'apps/mobile/src/ragConversation/routedPossibilityExperimentOwners.ts': 1,
-  'apps/mobile/src/ragConversation/routedPossibilityVersions.ts': 2,
-  'apps/mobile/src/ragConversation/service.ts': 2,
-  'packages/agent-runtime/src/multiAgent/auditedLocalStagedCompletion.ts': 2,
-  'packages/agent-runtime/src/multiAgent/initialStagedLocalRead.ts': 1,
-  'packages/agent-runtime/src/multiAgent/ownedInitialConsultedRead.ts': 1,
-  'packages/agent-runtime/src/multiAgent/recoverInitialNativeRead.ts': 1,
-  'packages/agent-runtime/src/multiAgent/singleConsultedReadFinalization.ts': 1,
-  'packages/agent-runtime/src/multiAgent/stagedFinalEvidenceProjection.ts': 1,
-  'packages/agent-runtime/src/multiAgent/stagedNativeAnalysis.ts': 1,
-  'packages/agent-runtime/src/multiAgent/stagedNativeInitialBudget.ts': 1,
-  'packages/agent-runtime/src/multiAgent/stagedRepeatedLocalRead.ts': 1,
-  'packages/agent-runtime/src/multiAgent/workflowRun.ts': 1,
 };
 
 // Ask for or prove consent, check the same model and recipient, or tell the person
@@ -48,7 +27,7 @@ export const consentChecks = {
   'apps/mobile/src/agent/execution/prepareJointCalendarReview.ts': 2,
   'apps/mobile/src/agent/execution/savedModelSearchChoices.ts': 1,
   'apps/mobile/src/agent/execution/selectedFileConsentScope.ts': 1,
-  'apps/mobile/src/agent/execution/settingsConsentAuthorization.ts': 3,
+  'apps/mobile/src/agent/execution/settingsConsentAuthorization.ts': 4,
   'apps/mobile/src/agent/execution/settingsConsentCredential.ts': 1,
   'apps/mobile/src/agent/execution/settingsConsentOwner.ts': 1,
   'apps/mobile/src/agent/execution/settingsConsentRecipient.ts': 1,
@@ -62,8 +41,6 @@ export const consentChecks = {
   'apps/mobile/src/aiFeatures/integration/conversationPhotoPreparation.ts': 1,
   'apps/mobile/src/aiFeatures/integration/conversationPhotoService.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyReportCandidatePersistence.ts': 1,
-  // The Daily transfer consent does not cover imported medical documents.
-  'apps/mobile/src/aiFeatures/integration/dailyReportGraphFacts.ts': 1,
   'apps/mobile/src/aiFeatures/integration/featurePhotoInput.ts': 6,
   'apps/mobile/src/aiFeatures/integration/healthPatternRecommendations.ts': 1,
   'apps/mobile/src/aiFeatures/integration/recordingSelectionRecipient.ts': 1,
@@ -134,7 +111,6 @@ export const consentChecks = {
 // Token counting, window size, session handling and native handoff.
 export const adapterHandling = {
   'apps/mobile/src/agent/visitQuestions/directOverviewVisitEvidence.ts': 1,
-  'apps/mobile/src/agent/visitQuestions/workflow.ts': 1,
   'apps/mobile/src/aiFeatures/integration/coldNativeReportOutput.ts': 1,
   'apps/mobile/src/aiFeatures/integration/dailyReportContextBudget.ts': 1,
   'apps/mobile/src/aiFeatures/integration/overviewPossibilityNativeContext.ts': 2,
@@ -142,18 +118,13 @@ export const adapterHandling = {
   'apps/mobile/src/calendarModelSettings/calendarBatchModel.ts': 1,
   'apps/mobile/src/providers/apple/imageInput.ts': 1,
   'apps/mobile/src/providers/encounterPages/encounterPageRoutes.ts': 1,
-  'apps/mobile/src/providers/localStagedAnalysisProvider.ts': 2,
   'apps/mobile/src/providers/recording/nativeHandoffFence.ts': 1,
   'apps/mobile/src/providers/reportNativeContext.ts': 4,
   'apps/mobile/src/providers/reportOutputLengthProvider.ts': 2,
   'apps/mobile/src/providers/selection/conversationNativeSelectionWitness.ts': 1,
   'apps/mobile/src/providers/transcriptRecap.ts': 3,
-  'packages/agent-runtime/src/multiAgent/analysisContextBudget.ts': 1,
-  'packages/agent-runtime/src/multiAgent/budgetValidation.ts': 1,
   'packages/agent-runtime/src/multiAgent/contextualInitialReply.ts': 2,
   'packages/agent-runtime/src/multiAgent/nativeContextTokens.ts': 2,
   'packages/agent-runtime/src/multiAgent/nativeReportContext.ts': 3,
-  // Native handoff: checks that the bound native session is the on-device one.
-  'packages/agent-runtime/src/multiAgent/ownedNativeReadContinuation.ts': 1,
   'packages/agent-runtime/src/multiAgent/providerReportOutput.ts': 1,
 };

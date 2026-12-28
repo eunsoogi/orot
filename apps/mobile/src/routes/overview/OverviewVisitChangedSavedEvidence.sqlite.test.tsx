@@ -53,13 +53,9 @@ function expectInConversation(
 }
 
 describe.each(visitModelKinds)('%s', model => {
-  // The new question reads from 01:00 on October 1, so a night at 00:10 is
-  // evidence of the saved question alone. The on-device run reads 30 days
-  // ahead of the model, which makes every such night its own evidence too.
-  test.each([
-    ['before', '2026-10-03T01'] as const,
-    ...(model === 'on-device' ? [] : [['during', '2026-10-01T00'] as const]),
-  ])(
+  // Every model reads the bounded 30-day window ahead of the first model call,
+  // so a change before generation invalidates only the previously saved question.
+  test.each([['before', '2026-10-03T01'] as const])(
     'shows new questions when only the saved evidence changed %s generation',
     async (when, day) => {
       let before: unknown;
