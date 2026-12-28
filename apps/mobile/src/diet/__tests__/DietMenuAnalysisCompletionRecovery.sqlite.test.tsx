@@ -2,10 +2,7 @@ import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, AppState } from 'react-native';
 import type { DietMenuAnalysisRequest } from '../dietSession';
-import {
-  setupSixMealsBatchFixture,
-  sixReplyApiAdapter,
-} from '../testSupport/dietMenuAnalysisCompletionSupport';
+import { setupSixMealsBatchFixture } from '../testSupport/dietMenuAnalysisCompletionSupport';
 import { mealPhotoAdapters } from '../testSupport/mealPhotoAdapters';
 import { text } from '../testSupport/mealMenuRecognitionRunner';
 
@@ -69,7 +66,7 @@ test('Alert throw is not swallowed and leaves a usable recovery exit with homeNo
       throw new Error('Alert presentation failed');
     });
     const { ports, input } = await f.agreedModel(
-      sixReplyApiAdapter('anthropic-api'),
+      mealPhotoAdapters['Claude API']!(),
     );
     await f.open(ports, input, {
       mealIds,
@@ -103,7 +100,7 @@ test('navigation refusal keeps homeNotice until retry succeeds without a second 
     f.actions.onBack.mockResolvedValueOnce(true);
 
     const { ports, input } = await f.agreedModel(
-      sixReplyApiAdapter('gemini-api'),
+      mealPhotoAdapters['Gemini API']!(),
     );
     await f.open(ports, input, {
       mealIds,

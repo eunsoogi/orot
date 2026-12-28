@@ -4,12 +4,10 @@ import { Text } from 'react-native';
 import { createNavigationController } from '../../navigation/navigationController';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { useNavigationLeaveStateRegistration } from '../../navigation/useNavigationLeaveStateRegistration';
-import { photoSelection } from '../../providers/apiKey/testSupport/apiKeyPhotoSelection';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
 import { DietMenuAnalysisRoute } from '../DietMenuAnalysisRoute';
 import { DietProviders } from './dietScreenSupport';
 import { mealMenuPauseFixture } from './mealMenuPauseFixture';
-import { type MealPhotoAdapter } from './mealPhotoAdapters';
 import { cleanJpeg } from './mealMenuRecognitionTestSupport';
 
 function DietRouteStub() {
@@ -41,46 +39,6 @@ export async function setupSixMealsBatchFixture() {
     return ids.map(id => cleanJpeg(photoMap.get(id) ?? 0));
   });
   return { f, mealIds };
-}
-
-/** Mocked API-key adapter that replies with a valid menu for all 6 meals in a batch. */
-export function sixReplyApiAdapter(
-  id: 'anthropic-api' | 'gemini-api',
-): MealPhotoAdapter {
-  const ok =
-    id === 'anthropic-api'
-      ? {
-          status: 200,
-          json: {
-            type: 'message',
-            stop_reason: 'end_turn',
-            content: [{ type: 'text', text: '김치찌개' }],
-          },
-        }
-      : {
-          status: 200,
-          json: {
-            candidates: [
-              {
-                finishReason: 'STOP',
-                content: { parts: [{ text: '김치찌개' }] },
-              },
-            ],
-          },
-        };
-  const { http, selected } = photoSelection(id, ok, true, {
-    later: [ok, ok, ok, ok, ok],
-  });
-  return {
-    selected,
-    submitted: () =>
-      http.requests.map(req => ({
-        photos: [...(req.body ?? '').matchAll(/"data":"([^"]+)"/g)].map(
-          m => m[1]!,
-        ),
-        text: '',
-      })),
-  };
 }
 
 /** Renders DietMenuAnalysisRoute inside a real NavigationRouteAdapter stack. */

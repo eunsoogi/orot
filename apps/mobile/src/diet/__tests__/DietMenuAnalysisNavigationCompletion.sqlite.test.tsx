@@ -7,12 +7,8 @@ import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
 import {
   renderAnalysisInNavigationStack,
   setupSixMealsBatchFixture,
-  sixReplyApiAdapter,
 } from '../testSupport/dietMenuAnalysisCompletionSupport';
-import {
-  mealPhotoAdapters,
-  type MealPhotoAdapter,
-} from '../testSupport/mealPhotoAdapters';
+import { mealPhotoAdapters } from '../testSupport/mealPhotoAdapters';
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -97,19 +93,11 @@ test('single-meal detail flow returns to diet-meal once through real NavigationR
 });
 
 test('all five model types complete 6/6 batch identically through real NavigationRouteAdapter', async () => {
-  const adapters: Record<string, () => MealPhotoAdapter> = {
-    'Apple on-device': () => mealPhotoAdapters['Apple on-device']!(),
-    'Apple Private Cloud Compute': () =>
-      mealPhotoAdapters['Apple Private Cloud Compute']!(),
-    'ChatGPT Plan': () => mealPhotoAdapters['ChatGPT Plan']!(),
-    'Claude API': () => sixReplyApiAdapter('anthropic-api'),
-    'Gemini API': () => sixReplyApiAdapter('gemini-api'),
-  };
   const results: Record<
     string,
     { title: string; summary?: string; route: string }
   > = {};
-  for (const [name, create] of Object.entries(adapters)) {
+  for (const [name, create] of Object.entries(mealPhotoAdapters)) {
     const { f, mealIds } = await setupSixMealsBatchFixture();
     try {
       let title = '';
@@ -151,7 +139,7 @@ test('all five model types complete 6/6 batch identically through real Navigatio
     summary: '메뉴도 찾아 넣었어요. 맞는지 확인해 주세요.',
     route: 'root',
   };
-  for (const name of Object.keys(adapters)) {
+  for (const name of Object.keys(mealPhotoAdapters)) {
     expect(results[name]).toEqual(expected);
   }
 });
