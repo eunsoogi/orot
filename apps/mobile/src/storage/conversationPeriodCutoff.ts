@@ -131,3 +131,14 @@ export async function ensureConversationPeriodCutoff(
     after = page.rows[page.rows.length - 1]!.id as string;
   }
 }
+
+/** Install the cited periods of saved answers and their lookup by record kind and time. */
+export async function setupConversationPeriods(tx: SqlExecutor) {
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS conversation_artifact_periods (artifact_id TEXT NOT NULL, topic TEXT NOT NULL, from_key TEXT NOT NULL, to_key TEXT NOT NULL, PRIMARY KEY (artifact_id, topic, from_key, to_key))',
+  );
+  await tx.execute(
+    'CREATE INDEX IF NOT EXISTS conversation_artifact_periods_scope ON conversation_artifact_periods (topic, from_key, to_key)',
+  );
+  await ensureConversationPeriodCutoff(tx);
+}

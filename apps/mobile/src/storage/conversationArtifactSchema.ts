@@ -19,7 +19,7 @@ import { setupSavedGeneratedReportReferences } from './savedGeneratedReportRefer
 import { type SqlExecutor } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../healthEvidence/healthContext/generation';
 import { healthPeriodDeletionGuards } from './healthPeriodDependencies';
-import { ensureConversationPeriodCutoff } from './conversationPeriodCutoff';
+import { setupConversationPeriods } from './conversationPeriodCutoff';
 import { setupConversationPeriodGuards } from './conversationPeriodGuards';
 import { setupPeriodRecordMarks } from './periodRecordMarks';
 import {
@@ -162,13 +162,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     `CREATE TRIGGER conversation_summary_changed AFTER UPDATE ON symptom_summary_runs WHEN OLD.result_json IS NOT NEW.result_json OR OLD.id IS NOT NEW.id BEGIN
     DELETE FROM conversation_artifacts WHERE id IN (${generatedConversationDescendants('generated_summary')}); END`,
   );
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS conversation_artifact_periods (artifact_id TEXT NOT NULL, topic TEXT NOT NULL, from_key TEXT NOT NULL, to_key TEXT NOT NULL, PRIMARY KEY (artifact_id, topic, from_key, to_key))',
-  );
-  await tx.execute(
-    'CREATE INDEX IF NOT EXISTS conversation_artifact_periods_scope ON conversation_artifact_periods (topic, from_key, to_key)',
-  );
-  await ensureConversationPeriodCutoff(tx);
+  await setupConversationPeriods(tx);
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',
   );
