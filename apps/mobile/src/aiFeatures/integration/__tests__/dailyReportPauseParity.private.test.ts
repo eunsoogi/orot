@@ -165,7 +165,7 @@ test('withdrawn consent stops only the resume that sends data off the device', a
   const local = await run('on-device', [], withdraw);
   expect(local.output?.status).toBe('completed');
   const cloud = await run('cloud', [], withdraw);
-  expect(cloud.output).toEqual({ status: 'failed', code: 'cancelled' });
+  expect(cloud.output).toEqual({ status: 'failed', code: 'consent_required' });
   expect(cloud.requests).toHaveLength(0);
 });
 
@@ -175,7 +175,7 @@ test.each(kinds)(
     const paused = await run(kind, [], () => {
       mockPauseOwner.selected = false;
     });
-    expect(paused.output).toEqual({ status: 'failed', code: 'cancelled' });
+    expect(paused.output).toEqual({ status: 'failed', code: 'error' });
     expect(paused.requests).toHaveLength(0);
   },
 );

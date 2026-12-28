@@ -71,6 +71,16 @@ export interface DailyReportServiceInput {
   ) => boolean;
 }
 
+/** The end of a paused report's Continue. A refusal is not a stop by the person. */
+export type DailyReportResume =
+  | { readonly status: 'failed'; readonly code: DailyReportFailureCode }
+  | {
+      readonly status: 'resumed';
+      readonly selected: Extract<SelectedAiResolution, { status: 'ready' }>;
+      /** Names the reason when the resumed report is refused later. */
+      readonly refusal: () => Promise<DailyReportFailureCode>;
+    };
+
 /** Prepared dependencies shared by the lookup and generation stages. */
 export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
   readonly links?: import('./dailyLinkSession').DailyLinkAccess;
@@ -80,7 +90,8 @@ export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
     initial: import('../../healthEvidence/healthContext/dailyReportSnapshotResult').DailyReportSnapshotResult,
     calendar: import('../../healthEvidence/healthContext/dailyReportWindow').DailyReportCalendarWindow,
     runId: string,
-  ) => Promise<boolean | Extract<SelectedAiResolution, { status: 'ready' }>>;
+    supplement?: import('./dailyReportSupplement').DailyReportSupplement,
+  ) => Promise<true | DailyReportResume>;
   /** New-report Conversation images and meals, bound to their own stores. */
   readonly conversationSupplement?: import('./dailyReportSupplement').DailyReportSupplement;
   readonly data: LocalEvidenceData;

@@ -25,6 +25,7 @@ type WarmSelection = Pick<
 >;
 type ModelOwner = {
   readonly isCurrent: () => boolean;
+  readonly credentialCurrent: () => boolean;
   readonly identity: Omit<SettingsConsentIdentity, 'authorityGeneration'>;
 };
 
@@ -54,6 +55,7 @@ async function readModelOwner(
   return isCurrent()
     ? {
         isCurrent,
+        credentialCurrent: credential.isCurrent,
         identity: {
           ...selection,
           recipient,
@@ -70,11 +72,9 @@ async function readTransferConsent(owner: ModelOwner) {
   const state = await authority.current();
   if (!state) return null;
   const authorityCurrent = authority.witness(state.generation);
-  const isCurrent = () =>
-    owner.isCurrent() &&
-    canReuseConsent() &&
-    consentRevision() === revision &&
-    authorityCurrent();
+  const consentCurrent = () =>
+    canReuseConsent() && consentRevision() === revision && authorityCurrent();
+  const isCurrent = () => owner.isCurrent() && consentCurrent();
   if (!isCurrent()) return null;
   const repository = await settingsConsentRepository();
   const grant = parseSettingsConsentGrant(
@@ -99,17 +99,45 @@ async function readTransferConsent(owner: ModelOwner) {
   const extended = grantCoversExtendedDailySummary(grant.permissions);
   if (!extended && !grantCoversLegacyDailySummary(grant.permissions))
     return null;
+  const saved = stableJson(grant);
   return {
     isCurrent,
     identity: stableJson([identity, { extended }, grant.catalogVersion]),
+    model: owner,
+    grant: saved,
+    coversMeals: grant.permissions.some(
+      permission =>
+        permission.purpose === 'daily_report' &&
+        permission.dataCategories.includes('meal_records'),
+    ),
+    /** The stored grant can change without a Settings save, so read it again. */
+    consentUnchanged: async () =>
+      consentCurrent() &&
+      stableJson(
+        parseSettingsConsentGrant(
+          await repository.read('conversation', 'model'),
+        ),
+      ) === saved &&
+      consentCurrent(),
   };
+}
+
+export interface DailyReportWarmSettingsOwner {
+  readonly isCurrent: () => boolean;
+  readonly identity: string;
+  readonly model: ModelOwner;
+  /** The whole stored grant and its check. Absent when nothing leaves the device. */
+  readonly grant?: string;
+  /** Whether the grant covers a Daily Summary that used a meal. */
+  readonly coversMeals?: boolean;
+  readonly consentUnchanged?: () => Promise<boolean>;
 }
 
 /** Fixed protected stores, no provider resolution or authorization side effects. */
 export async function readDailyReportWarmSettingsOwner(
   selected: WarmSelection,
   signal: AbortSignal,
-) {
+): Promise<DailyReportWarmSettingsOwner | null> {
   try {
     const owner = await readModelOwner(selected, signal);
     if (!owner) return null;
@@ -118,9 +146,36 @@ export async function readDailyReportWarmSettingsOwner(
       return {
         isCurrent: owner.isCurrent,
         identity: stableJson([owner.identity]),
+        model: owner,
       };
     return await readTransferConsent(owner);
   } catch {
     return null;
   }
+}
+
+/** Why a refused resume lost its settings: true when the consent or only the
+ * credential identity changed, false when the model or account did. Saving
+ * consent also retires the selection witness, so the witnesses alone cannot
+ * tell. This reads Settings once, only to choose a text, and grants nothing.
+ * It throws when Settings cannot be read. */
+export async function dailyReportWarmConsentChanged(
+  selected: WarmSelection,
+  paused: DailyReportWarmSettingsOwner,
+) {
+  const { credentialCurrent, identity } = paused.model;
+  const selection = await providerSelectionStore.load();
+  if (
+    selection?.providerId !== identity.providerId ||
+    selection.modelId !== identity.modelId ||
+    settingsConsentRecipient(selected.provider.id) !== identity.recipient
+  )
+    return false;
+  const credential = await settingsConsentCredential(
+    identity.providerId,
+    false,
+  );
+  if (!credential || !credentialCurrent()) return false;
+  if (credential.epoch !== identity.credentialEpoch) return true;
+  return (await paused.consentUnchanged?.()) === false;
 }
