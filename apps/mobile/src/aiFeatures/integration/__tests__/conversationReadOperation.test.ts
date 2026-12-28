@@ -110,7 +110,7 @@ test.each([false, true])(
               })),
               new AbortController().signal,
             );
-            expect(await pending.finish()).toBe(true);
+            expect(await pending.finish()).toBe('current');
           } else {
             const page = await f.discovery.readSession({
               sessionId: 'session',
