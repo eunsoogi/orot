@@ -40,3 +40,35 @@ test.each(selectableModels)(
     }
   },
 );
+
+/** The caveats and lines that the app shows below the questions. */
+const line = 'Synthetic line about a photo';
+const visitQuestionGeneration = {
+  version: 1,
+  caveats: ['incomplete_coverage'],
+  notices: [line],
+};
+test.each(selectableModels)(
+  'a request to %s has none of the notes below the questions, also not of a rewritten answer',
+  async model => {
+    const send = (change: Parameters<typeof sentAfter>[1]) =>
+      sentAfter(model, change, { visitQuestionGeneration });
+    const reduced = await send(f => deleteQuestions(f.db, 'q4'));
+    const rewritten = await send(f =>
+      rewriteAnswer(
+        f.db,
+        "json_set(result_json, '$.visitQuestionGeneration.notices[0]', 'Edited line')",
+      ),
+    );
+    for (const text of reduced) expect(text).toContain(answerText());
+    for (const text of rewritten) {
+      expect(text).not.toContain(answerText());
+      expect(text).not.toContain('Edited line');
+      expect(named(text)).toEqual([]);
+    }
+    for (const text of [...reduced, ...rewritten]) {
+      expect(text).not.toContain(line);
+      expect(text).not.toContain('visitQuestionGeneration');
+    }
+  },
+);

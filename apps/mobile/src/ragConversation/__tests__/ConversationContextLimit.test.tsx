@@ -1,4 +1,7 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { createApiKeyLanguageModelProvider } from '../../providers/apiKey/apiKeyLanguageModelProvider';
+import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
+import { syntheticApiHttp } from '../../providers/apiKey/testSupport/syntheticApiHttp';
+import { screen } from '@testing-library/react-native';
 import {
   InMemoryFakeLanguageModelProvider,
   type LanguageModelProvider,
@@ -7,30 +10,23 @@ import {
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../packages/provider-apple/__tests__/providerTestSupport';
 import { t } from '../../i18n';
-import { createConversationSessions } from '../conversationSessions';
-import { runRagConversationTurn } from '../service';
-import { fixture } from '../testSupport/conversationEnvelopeFixtures';
-import { Transcript } from '../testSupport/VerifiedStreamTranscript';
+
+import {
+  failedTurn,
+  question,
+  opening,
+  partial,
+  tooLarge,
+  general,
+  oneShot,
+  type SyntheticModel,
+} from '../testSupport/contextLimitConversationFixture';
 
 jest.mock('../../layout/AiResponseText', () => ({
   AiResponseText: require('react-native').Text,
 }));
 
-const question = 'Synthetic question';
-const opening = 'Synthetic first reply';
-const partial = 'Synthetic partial answer';
-const tooLarge =
-  '이 요청은 선택한 모델이 한 번에 처리할 수 있는 범위를 넘었어요.';
-const general = '답변을 만들지 못했어요. 잠시 후 다시 시도해 주세요.';
-const oneShot = { streaming: false, toolCalling: false } as const;
-
 type Failure = Extract<ProviderErrorCode, 'context_limit' | 'internal_error'>;
-
-type SyntheticModel = {
-  readonly provider: LanguageModelProvider;
-  readonly sent: jest.SpyInstance;
-  readonly remoteProcessing: boolean;
-};
 
 /** The real on-device adapter with a synthetic native rejection. */
 function onDevice(failure: Failure): SyntheticModel {
@@ -68,55 +64,6 @@ function cloud(failure: Failure): SyntheticModel {
     provider,
     sent: jest.spyOn(provider, 'generate'),
     remoteProcessing: true,
-  };
-}
-
-/** Send one typed question through the real session store, turn and transcript. */
-async function failedTurn(
-  { provider, sent, remoteProcessing }: SyntheticModel,
-  shown: { opening?: string; partial?: string } = {},
-) {
-  const store = createConversationSessions();
-  await render(<Transcript store={store} />);
-  const id = store.getSnapshot().activeId;
-  const { options } = fixture();
-  const { workflow } = options;
-  let beforeFailure: unknown;
-  await act(async () => {
-    store.setDraft(id, question);
-    await store.send(id, async (text, previousMessages, signal, observer) => {
-      if (shown.opening)
-        await observer!.onReviewedOpening!(
-          { callId: 'first', text: shown.opening },
-          signal!,
-        );
-      if (shown.partial)
-        observer!.onTaskStreamEvent!({
-          type: 'text_snapshot',
-          text: shown.partial,
-        });
-      beforeFailure = store.getSnapshot().sessions[0]!.pendingMessage;
-      return runRagConversationTurn({
-        ...options,
-        question: text,
-        previousMessages,
-        workflow: {
-          ...workflow,
-          provider,
-          execution: {
-            ...workflow.execution,
-            providerId: provider.id,
-            remoteProcessing,
-          },
-        },
-      });
-    });
-  });
-  return {
-    store,
-    session: store.getSnapshot().sessions[0]!,
-    sent,
-    beforeFailure,
   };
 }
 
@@ -180,6 +127,59 @@ test.each(models)(
     expect(screen.getByText(opening)).toBeTruthy();
     expect(screen.getAllByText(general)).toHaveLength(1);
     expect(screen.queryByText(tooLarge)).toBeNull();
+    store.dispose();
+  },
+);
+
+test.each(['window', 'limited'] as const)(
+  'actual Claude terminal %s retains the ordinary Conversation distinction',
+  async finish => {
+    const terminal = {
+      status: 200,
+      json: {
+        type: 'message',
+        stop_reason:
+          finish === 'window' ? 'model_context_window_exceeded' : 'max_tokens',
+        content: [{ type: 'text', text: partial }],
+      },
+    };
+    // The existing output-length path may repeat once. Both responses are
+    // scripted, so this control never turns queue exhaustion into a network error.
+    const http = syntheticApiHttp(
+      terminal,
+      ...(finish === 'limited' ? [terminal] : []),
+    );
+    const actual = createApiKeyLanguageModelProvider({
+      descriptor: apiKeyProviderDescriptor('anthropic-api')!,
+      modelId: 'synthetic-claude',
+      modelDisplayName: 'Synthetic Claude',
+      requestKey: async () => 'synthetic-key',
+      transport: http.transport,
+    });
+    const provider: LanguageModelProvider = {
+      ...actual,
+      capabilities: { ...actual.capabilities, ...oneShot },
+      generate: actual.generate.bind(actual),
+    };
+    const sent = jest.spyOn(provider, 'generate');
+    const { store } = await failedTurn(
+      { provider, sent, remoteProcessing: true },
+      { opening, partial },
+    );
+    expect(screen.getByText(opening)).toBeTruthy();
+    const lengthMessage = t('ragConversation.failureOutputLength');
+    if (finish === 'window') {
+      expect(screen.getByText(partial)).toBeTruthy();
+      expect(screen.getAllByText(tooLarge)).toHaveLength(1);
+      expect(screen.queryByText(lengthMessage)).toBeNull();
+    } else {
+      // Baseline: a normal output-length cut follows the existing second
+      // request path and displays its existing message, not a context refusal.
+      expect(screen.queryByText(partial)).toBeNull();
+      expect(screen.getAllByText(lengthMessage)).toHaveLength(1);
+      expect(screen.queryByText(tooLarge)).toBeNull();
+    }
+    expect(http.requests).toHaveLength(finish === 'window' ? 1 : 2);
     store.dispose();
   },
 );

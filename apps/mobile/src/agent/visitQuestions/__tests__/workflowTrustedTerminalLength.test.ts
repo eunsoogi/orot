@@ -223,7 +223,7 @@ describe.each(vendors)('%s goes through selected stock Visit', vendor => {
           reportMaximum,
           reportMaximum,
         ]);
-      const cut = mode === 'limit-valid-looking' || mode === 'explicit-context';
+      const cut = mode === 'limit-valid-looking';
       expect(dispatched).toBe(cut ? 3 : 2);
       expect(context.searchEvidence).toHaveBeenCalledTimes(1);
       if (mode === 'complete') expect(result.status).toBe('ready');

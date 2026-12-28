@@ -19,6 +19,7 @@ export const dailyReportAnalysisKo = {
   'dailyReport.meal.majorContribution':
     '이 중 {nutrient} {amount}은 {slot} 기록에서 왔어요.',
   'dailyReport.focus.takeaway': '오늘의 핵심',
+  'dailyReport.focus.pastTakeaway': '이날의 핵심',
   'dailyReport.focus.change': '먼저 살펴볼 신호',
   'dailyReport.focus.similar': '평소와 비슷한 점',
   'dailyReport.focus.gap': '판단하기에 기록이 부족한 점',

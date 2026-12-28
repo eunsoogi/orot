@@ -83,6 +83,13 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   const message =
     saveMessage ??
     (lastSave && !isSaving ? storedSaveNotice(lastSave) : undefined);
+  const refusal =
+    !saveMessage && !isSaving && state.lastRefusedCount
+      ? t('visitQuestions.save.refusedCount', { count: state.lastRefusedCount })
+      : undefined;
+  const messages = [refusal, message].filter((line): line is string =>
+    Boolean(line),
+  );
   const succeeded = !saveMessage && lastSave === 'saved';
   const submit = async () => {
     if (
@@ -169,17 +176,22 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           {restorationNotice}
         </AppText>
       ) : null}
-      {message ? (
+      {messages.map((line, index) => (
         <AppText
-          testID="inline-visit-save-message"
+          key={line}
+          testID={
+            index
+              ? 'inline-visit-save-message-followup'
+              : 'inline-visit-save-message'
+          }
           accessibilityRole={succeeded ? 'text' : 'alert'}
           style={{
             color: succeeded ? theme.colors.textMuted : theme.colors.danger,
           }}
         >
-          {message}
+          {line}
         </AppText>
-      ) : null}
+      ))}
       <SaveHint shown={problems.blocked} theme={theme} />
       <AppButton
         title={

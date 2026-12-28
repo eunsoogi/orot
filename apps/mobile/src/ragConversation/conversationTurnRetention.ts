@@ -6,7 +6,7 @@ import { conversationDailyReportMemoryAdmission } from './conversationDailyRepor
 import { conversationLocalClarification } from './conversationLocalClarification';
 import { createConversationDeliveryRetention } from './conversationDeliveryRetention';
 import { createConversationOpeningRetention } from './conversationOpeningRetention';
-import { notifyInterruptedTurn } from './notifyInterruptedTurn';
+import { createConversationStoredTypedCheckpoint } from './conversationStoredTypedCheckpoint';
 import { completedMemorySource } from './ordinaryConversationCompletionSource';
 import type { ConversationTurnRetentionInput } from './conversationTurnRetentionInput';
 import type { ConversationArtifact } from '../storage/conversationArtifactCodec';
@@ -21,9 +21,7 @@ export function createConversationTurnRetention(
   const delivery = createConversationDeliveryRetention();
   let pending: ConversationArtifact | undefined;
   let initialPossibilityWrite = false;
-  let requestAdmission:
-    | import('../storage/conversationRequestAdmission').ConversationRequestAdmission
-    | undefined;
+  const checkpoint = createConversationStoredTypedCheckpoint(input);
   let finishInitial: (() => void) | undefined;
   let initialSettled: Promise<void> | undefined;
   let preparation: Retention.PrepareConversationRetention | undefined;
@@ -31,7 +29,6 @@ export function createConversationTurnRetention(
   let writing = false;
   let suspended = false;
   let resumeRequested = false;
-  let authoredCheckpoint: string | undefined;
   const answerClock: { value?: string } = {};
   const write = async (
     value: ConversationArtifact,
@@ -94,54 +91,13 @@ export function createConversationTurnRetention(
     ...{ toolMessageId: input.turnId, requestCreatedAt: input.createdAt },
     answerCreatedAt: () => answerClock.value,
     ordinaryMemorySource: () =>
-      completedMemorySource(input, authoredCheckpoint),
+      completedMemorySource(input, checkpoint.authoredCheckpoint()),
     ...(input.storage.openWorkflowContinuation
       ? { openWorkflowContinuation: input.storage.openWorkflowContinuation }
       : {}),
-    async startRequest(
-      question: string,
-      signal: AbortSignal,
-      submittedInput?: import('./conversationSubmittedInput').ConversationSubmittedInput,
-    ) {
-      if (input.restored)
-        throw new Error('An adopted request must not be resubmitted.');
-      if (
-        !input.storage.startRequest ||
-        !input.storage.interruptRequest ||
-        signal.aborted
-      )
-        throw new Error('Conversation request storage is unavailable.');
-      await input.storage.startRequest({
-        id: input.turnId,
-        sessionId: input.sessionId,
-        sessionVersion: input.sessionVersion ?? 0,
-        question,
-        createdAt: input.createdAt,
-        ...(submittedInput ? { submittedInput } : {}),
-        onCommittedAdmission: receipt => {
-          if (!signal.aborted) requestAdmission = receipt;
-        },
-      });
-      if (signal.aborted) {
-        throw new Error('The conversation request was cancelled.');
-      }
-      authoredCheckpoint = submittedInput ? undefined : question;
-    },
-    async interruptRequest(
-      status: 'cancelled' | 'interrupted',
-      reason?: import('./conversationExecutionLease').ConversationRecoveryReason,
-    ) {
-      if (!input.storage.interruptRequest)
-        throw new Error('Conversation request storage is unavailable.');
-      await input.storage.interruptRequest(
-        input.turnId,
-        input.sessionId,
-        input.sessionVersion ?? 0,
-        status,
-        reason,
-      );
-      await notifyInterruptedTurn(input, status, reason);
-    },
+    ...checkpoint.ports,
+    markReturnedTypedRequest: checkpoint.markReturned,
+    retireReturnedTypedRequest: checkpoint.retire,
     recordToolEvent: (
       event: import('@orot/agent-runtime').ConversationToolEvent,
     ) => recordConversationToolEvent(input, event),
@@ -165,6 +121,7 @@ export function createConversationTurnRetention(
     },
     /** Capture identity, not retry authority. */
     captureInitialPossibilityWriteForHide() {
+      const requestAdmission = checkpoint.requestAdmission();
       const value = pending;
       if (
         !input.hideStorage ||

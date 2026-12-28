@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
 import type { SqlDatabase } from '@orot/storage';
 import { ConversationScreen } from '../../../ragConversation/ConversationScreen';
 import {
@@ -28,11 +29,21 @@ export async function mountFileConversation(
   prepare?: (
     app: FileConversation,
     movePhase: ReturnType<typeof mockDirectPhotoAppState>['phase'],
-  ) => void,
+  ) => void | Promise<void>,
+  sharedSettings?: {
+    filePorts: NonNullable<
+      Parameters<typeof launchFileConversation>[2]
+    >['filePorts'];
+    render: (screen: ReactNode, app: FileConversation) => ReactNode;
+    screen: (app: FileConversation) => ReactNode;
+    beforeAsk?: () => Promise<void>;
+  },
 ) {
   const state = mockDirectPhotoAppState();
-  const app = await launchFileConversation(kind, database);
-  prepare?.(app, state.phase);
+  const app = await launchFileConversation(kind, database, {
+    filePorts: sharedSettings?.filePorts,
+  });
+  await prepare?.(app, state.phase);
   app.store.dispose();
   const owner = Object.assign(() => true, {
     route: { isCurrent: () => true, subscribe: () => () => {} },
@@ -40,6 +51,7 @@ export async function mountFileConversation(
   let store!: ConversationSessions;
   function Screen() {
     store = useConversationSessions();
+    if (sharedSettings) return sharedSettings.screen(app);
     return (
       <ConversationScreen
         onBack={() => {}}
@@ -50,9 +62,13 @@ export async function mountFileConversation(
   }
   const view = await render(
     <DailyReportSourceSheetScopeProvider owner={owner}>
-      <ConversationSessionsProvider options={app.options}>
-        <Screen />
-      </ConversationSessionsProvider>
+      {sharedSettings ? (
+        sharedSettings.render(<Screen />, app)
+      ) : (
+        <ConversationSessionsProvider options={app.options}>
+          <Screen />
+        </ConversationSessionsProvider>
+      )}
     </DailyReportSourceSheetScopeProvider>,
   );
   const session = () => {
@@ -75,6 +91,8 @@ export async function mountFileConversation(
   };
   await act(() => store.synchronizeModel());
   await settle();
+  await sharedSettings?.beforeAsk?.();
+  if (sharedSettings) await settle();
   await act(async () => {
     await app.ask('txt', fileQuestion, undefined, store);
   });

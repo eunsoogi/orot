@@ -1,5 +1,5 @@
 import { NativeModules } from 'react-native';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { now } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
@@ -207,9 +207,11 @@ export async function pressCreateVisitQuestions(input: {
   try {
     const create = 'overview-artifact-visit-questions-create';
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
-    await fireEvent.press(screen.getByTestId(create));
-    await waitFor(() => expect(outcome).toBeDefined(), { timeout: 8000 });
-    await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId(create));
+      await waitFor(() => expect(outcome).toBeDefined(), { timeout: 8000 });
+      await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    });
     // Read before the card unmounts.
     const card = JSON.stringify(screen.toJSON());
     const scene = { f, storage, store, loadLocalData, mount, emit, leave };

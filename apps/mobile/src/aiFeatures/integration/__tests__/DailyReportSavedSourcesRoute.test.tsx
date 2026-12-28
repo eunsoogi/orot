@@ -87,6 +87,9 @@ test.each([true, false])(
     expect(screen.getByText('저장된 버전 1')).toBeTruthy();
     expect(lookup).toHaveBeenCalledTimes(1);
     expect(
+      screen.queryByText('기록이 바뀌어 저장된 보고서를 표시할 수 없어요.'),
+    ).toBeNull();
+    expect(
       screen.queryByText(
         '기록이 바뀌어 저장된 보고서를 표시할 수 없어요. 오늘을 선택해 다시 요약할 수 있어요.',
       ),

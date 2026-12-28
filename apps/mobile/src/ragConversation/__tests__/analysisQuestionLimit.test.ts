@@ -27,7 +27,6 @@ describe.each(reportRoutes)('%s in a conversation about an analysis', route => {
         : reply('합성 답변이에요.', ' '.repeat(50_000)),
     ],
     ['text', reply('가'.repeat(50_000))],
-    ['a reply that fills the window', 'full'],
   ])(
     'ends endless %s and answers a typed question from one second request',
     async (_, endless) => {
@@ -50,7 +49,29 @@ describe.each(reportRoutes)('%s in a conversation about an analysis', route => {
     },
   );
 
-  test('leaves the length of a report to its own rules and asks again once when it fills the window', async () => {
+  test.each(['typed question', 'report'] as const)(
+    'does not repeat a context refusal after partial text in a %s',
+    async analysis => {
+      for (const second of [good, 'full']) {
+        const turn = await runLimitedTurn(
+          route,
+          'without a lookup',
+          ['full', second],
+          { analysis },
+        );
+        expect(turn.outcome).toEqual({
+          status: 'failure',
+          kind: 'provider_context_limit',
+        });
+        expect(turn.asked).toHaveLength(1);
+        expect(JSON.stringify([turn.outcome, turn.shown])).not.toContain(
+          '합성 답변',
+        );
+      }
+    },
+  );
+
+  test('leaves the length of a report to its own rules', async () => {
     const run = (...attempts: Attempt[]) =>
       runLimitedTurn(route, 'without a lookup', attempts, {
         analysis: 'report',
@@ -58,12 +79,5 @@ describe.each(reportRoutes)('%s in a conversation about an analysis', route => {
     // Longer than every limit for an answer, and still one request.
     const long = await run(reply('가'.repeat(50_000)));
     expect(long.asked).toHaveLength(1);
-    // The second reply is judged as it would be without the first.
-    const again = await run('full', good);
-    expect(again.outcome).toEqual((await run(good)).outcome);
-    expect(again.asked).toHaveLength(2);
-    const cut = await run('full', 'full');
-    expect(cut.outcome).toMatchObject({ status: 'failure' });
-    expect(cut.asked).toHaveLength(2);
   });
 });

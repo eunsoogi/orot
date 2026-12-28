@@ -13,7 +13,11 @@ import {
   createSavedDiseasePossibilityReferences,
   setupSavedDiseasePossibilityReferences,
 } from './savedDiseasePossibilityReferences';
-import { readSavedDailyReportArtifact } from './dailyReportArtifactValidation';
+import {
+  exactSavedDailyReport,
+  readSavedDailyReportArtifact,
+} from './dailyReportArtifactValidation';
+import { readHistoricalDailyBody } from './dailyReportHistoricalBody';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
@@ -142,7 +146,7 @@ export function createSavedGeneratedReportReferences(
       await database.transaction(async tx => {
         const row = (
           await tx.execute(
-            `SELECT a.result_json, b.report_id ${visibleDailyReportBookmarks} AND a.id = ?`,
+            `SELECT a.result_json, b.report_id, run.created_at AS report_created_at ${visibleDailyReportBookmarks} AND a.id = ?`,
             [artifactId],
           )
         ).rows[0];
@@ -158,10 +162,26 @@ export function createSavedGeneratedReportReferences(
         if (await savedReportAccessWithdrawn(tx, artifact.id)) return;
         const reference = artifact.dailyReport;
         if (row?.report_id !== reference.runId || !current()) return;
-        const original = await readSavedDailyReportArtifact(
-          tx,
-          reference.runId,
-        );
+        const active = await readSavedDailyReportArtifact(tx, reference.runId);
+        const historical =
+          !active && typeof row.report_created_at === 'string' && current()
+            ? await readHistoricalDailyBody(
+                tx,
+                { id: reference.runId, createdAt: row.report_created_at },
+                current,
+              )
+            : null;
+        const original =
+          active ??
+          (historical &&
+            exactSavedDailyReport(historical.runId, {
+              checked: {
+                context: historical.context,
+                report: historical.report,
+              },
+              revision: historical.revision,
+              lineage: historical.lineage,
+            }));
         if (
           !current() ||
           !original ||

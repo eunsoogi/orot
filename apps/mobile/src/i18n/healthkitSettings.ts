@@ -118,12 +118,14 @@ export const healthkitSettingsKo = {
     '요청을 완료하지 못했어요. 잠시 후 다시 요약해 주세요.',
   ...dailyReportFailuresKo,
   'dailyReport.cancelled': '보고서 생성을 취소했어요.',
+  'dailyReport.staleShort': '기록이 바뀌어 저장된 보고서를 표시할 수 없어요.',
   'dailyReport.stale':
     '기록이 바뀌어 저장된 보고서를 표시할 수 없어요. 오늘을 선택해 다시 요약할 수 있어요.',
   'dailyReport.deleted':
     '저장된 보고서를 찾을 수 없어요. 보고서나 출처 기록이 삭제되었을 수 있어요.',
   'dailyReport.deletedSource':
     '보고서의 출처 기록이 삭제되어 저장된 내용을 표시할 수 없어요.',
+  'dailyReport.missingOldShort': '이 날짜에 저장된 보고서가 없어요.',
   'dailyReport.missingOld':
     '이 날짜에 저장된 보고서가 없어요. 오늘을 선택해 새로운 보고서를 만들 수 있어요.',
   'dailyReport.lookupError':

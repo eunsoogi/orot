@@ -33,6 +33,8 @@ export interface GeneratedReportDetail {
   readonly visitQuestionNotes?: import('../nextVisitQuestions/storedQuestionNotes').StoredQuestionNotes;
   readonly analysis?: import('../diseaseHypotheses/types').DiseaseHypothesisAnalysis;
   /** Only from the exact validated standalone Daily Report; not an archive link target. */
+  /** Exact saved day, for relative display labels only. */
+  readonly dailyReportIdentity?: import('@orot/domain').DailyReportIdentity;
   readonly dailyReport?: import('../ragConversation/conversationReportTemplate').ConversationReport;
   /** Saved display metadata only; confers no source opening or read authority. */
   readonly savedDailySources?: import('./SavedDailyReportBody').SavedDailySources;

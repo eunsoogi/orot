@@ -47,6 +47,7 @@ export const restartedLocalTables: Readonly<Record<string, string>> = {
   recent_conversation_catalog_fill_v2: 'after_id = NULL',
   recent_manual_catalog_fill_v1: 'after_id = NULL',
   recent_summary_catalog_fill_v7: 'after_id = NULL',
+  recent_summary_catalog_fill_v8: 'after_id = NULL',
   recent_visit_catalog_fill_v1: 'after_id = NULL',
   research_artifact_generation: 'generation = @',
 };

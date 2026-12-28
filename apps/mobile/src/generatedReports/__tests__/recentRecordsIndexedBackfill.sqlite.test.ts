@@ -1,5 +1,9 @@
 import { localConversationMemoryIdPrefix } from '@orot/storage';
-import { advanceRecentSummaryIndex } from '../../storage/recentSummaryCatalogIndex';
+import {
+  advanceRecentSummaryIndex,
+  recentSummaryTable,
+  recentSummaryFill,
+} from '../../storage/recentSummaryCatalogIndex';
 import { advanceRecentConversationIndex } from '../../storage/recentConversationCatalogIndex';
 import { advanceRecentVisitIndex } from '../../storage/recentVisitCatalogIndex';
 import { advanceRecentManualIndex } from '../../storage/recentManualCatalogIndex';
@@ -67,7 +71,7 @@ test('interrupted multi-batch backfill across all four index families resumes wi
       }
       // Reset fill markers to simulate pre-existing rows before backfill.
       for (const [table, fill] of [
-        ['recent_summary_catalog_v7', 'recent_summary_catalog_fill_v7'],
+        [recentSummaryTable, recentSummaryFill],
         [
           'recent_conversation_catalog_v2',
           'recent_conversation_catalog_fill_v2',

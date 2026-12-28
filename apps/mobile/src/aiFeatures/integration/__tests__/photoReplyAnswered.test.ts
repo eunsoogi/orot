@@ -65,6 +65,47 @@ describe.each(Object.keys(adapters))('%s', name => {
       status: 'failed',
       reason: 'unavailable',
       ...(failing === 'no reply' ? {} : { answered: true }),
+      // The Apple 'replied' fixture throws the exact native context-limit tag.
+      ...(failing === 'replied' &&
+      (name === 'Apple on-device' || name === 'Apple Private Cloud Compute')
+        ? { providerErrorCode: 'context_limit' }
+        : {}),
     });
   });
 });
+
+test.each([
+  ['onDevice', 'CONTEXT_LIMIT_EXCEEDED'],
+  ['onDevice', 'INCOMPLETE_REPLY'],
+  ['privateCloud', 'CONTEXT_LIMIT_EXCEEDED'],
+  ['privateCloud', 'INCOMPLETE_REPLY'],
+] as const)(
+  '%s keeps generic answered/unavailable recovery with one dispatch for %s',
+  async (route, code) => {
+    const fixture = appleImageInputFixture({
+      reply: async () => {
+        throw Object.assign(new Error('synthetic'), { code });
+      },
+    });
+    const input = await resolveFeaturePhotoInput(fixture[route]);
+    if (input.status !== 'supported') throw new Error(input.status);
+    await expect(
+      input.send({
+        jpegBase64s: [syntheticDirectJPEG],
+        prompt: '메뉴 이름만',
+        signal: new AbortController().signal,
+        isCurrent: () => true,
+      }),
+    ).resolves.toEqual({
+      status: 'failed',
+      reason: 'unavailable',
+      answered: true,
+      ...(code === 'CONTEXT_LIMIT_EXCEEDED'
+        ? { providerErrorCode: 'context_limit' }
+        : {}),
+    });
+    expect(fixture.requests).toHaveLength(1);
+    expect(fixture.native.analyzeImages).toHaveBeenCalledTimes(1);
+    expect(fixture.native.cancel).not.toHaveBeenCalled();
+  },
+);

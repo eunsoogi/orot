@@ -4,7 +4,7 @@ import type { Appointment } from '@orot/domain';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 import { startOverviewVisitQuestions } from './startOverviewVisitQuestions';
-import { latestOverviewVisitMessage } from './overviewVisitDisplayReceipt';
+import type { OverviewVisitSettlementOwner } from './overviewVisitSettlement';
 
 type Owner = OverviewVisitQuestionsOwner;
 export type OverviewVisitFailure = 'answer_unverified' | 'records_unread';
@@ -49,7 +49,7 @@ export function useOverviewVisitAction({
   invalidate,
   failed,
   clearFailure,
-  settle,
+  captureSettlement,
 }: Pick<Owner, 'appointment' | 'prepare' | 'store'> & {
   session: { readonly id: number } | undefined;
   allowed: boolean;
@@ -59,7 +59,10 @@ export function useOverviewVisitAction({
   invalidate: () => void;
   failed: () => void;
   clearFailure: () => void;
-  settle?: (previousReceipt: string | undefined) => Promise<boolean>;
+  captureSettlement: (
+    appointment: Appointment,
+    sessionId: number,
+  ) => OverviewVisitSettlementOwner;
 }) {
   const starting = useRef(false);
   const [pending, setPending] = useState(false);
@@ -86,6 +89,8 @@ export function useOverviewVisitAction({
     clearFailure();
     setTerminalResult(undefined);
     setFailure(undefined);
+    let settlement: OverviewVisitSettlementOwner | undefined;
+    const acceptedCurrent = () => settlement?.current() ?? current(appointment);
     try {
       if (!current(appointment)) return;
       if (!(await loadAppointment(appointment))) {
@@ -95,10 +100,6 @@ export function useOverviewVisitAction({
       if (!current(appointment)) return;
       const snapshot = store.getSnapshot();
       if (snapshot.activeId !== session.id) return;
-      const previous = latestOverviewVisitMessage(
-        snapshot.sessions.find(item => item.id === session.id)?.messages,
-        appointment,
-      )?.retainedTurnId;
       const observed: {
         scope?: TerminalScope;
         failure?: OverviewVisitFailure;
@@ -108,6 +109,7 @@ export function useOverviewVisitAction({
         appointment,
         sessionId: session.id,
         prepare: async (...args) => {
+          settlement ??= captureSettlement(appointment, session.id);
           const result = await prepare(...args);
           observed.failure = visitFailure(result);
           observed.scope =
@@ -117,28 +119,36 @@ export function useOverviewVisitAction({
                   result.visitNoSupportedTopic === true
                 ? 'no_supported_topic'
                 : undefined;
-          return result;
+          return result.status === 'answer' && result.visitQuestions
+            ? {
+                ...result,
+                visitQuestions: {
+                  ...result.visitQuestions,
+                  overviewAdmission: settlement.admission,
+                },
+              }
+            : result;
         },
         current: () => current(appointment),
       });
       if (
-        current(appointment) &&
         store.getSnapshot().sessions.find(item => item.id === session.id)?.error
       ) {
-        setFailure(observed.failure);
-        failed();
-      } else if (observed.scope && current(appointment))
-        setTerminalResult({ appointment, scope: observed.scope });
-      else if (
-        current(appointment) &&
-        settle &&
-        !(await settle(previous)) &&
-        current(appointment)
-      )
-        failed();
+        if (acceptedCurrent()) {
+          setFailure(observed.failure);
+          failed();
+        }
+      } else if (observed.scope) {
+        if (acceptedCurrent())
+          setTerminalResult({ appointment, scope: observed.scope });
+      } else {
+        const verified = await settlement?.settle();
+        if (!verified && acceptedCurrent()) failed();
+      }
     } catch {
-      if (current(appointment)) failed();
+      if (acceptedCurrent()) failed();
     } finally {
+      settlement?.close();
       starting.current = false;
       setPending(false);
     }
