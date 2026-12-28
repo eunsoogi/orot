@@ -8,10 +8,17 @@ import {
 } from './conversationVisitQuestionReference';
 
 /** Serialize newly retained Visit Questions with a deduplicated background-evidence table
- * so every candidate keeps its exact ordered links without N-fold per-question duplication. */
+ * when any candidate carries background AI results, keeping turns without background
+ * context in the existing compact unversioned shape. */
 export function serializeConversationVisitQuestionReference(
   visit: ConversationVisitQuestionReference,
 ) {
+  if (
+    !visit.candidates.some(
+      candidate => candidate.generatedArtifactContext?.length,
+    )
+  )
+    return visit;
   const backgroundEvidence: VisitQuestionEvidenceItem[] = [];
   const indexByKey = new Map<string, number>();
   const registerBackground = (item: VisitQuestionEvidenceItem): number => {
