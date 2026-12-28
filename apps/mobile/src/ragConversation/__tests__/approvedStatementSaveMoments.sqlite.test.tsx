@@ -43,7 +43,6 @@ const saves = {
     },
   },
 } as const;
-
 const models = [APPLE_PROVIDER_ID, 'anthropic-api'] as const;
 
 async function runMountedStatementSave(
@@ -83,6 +82,7 @@ async function runMountedStatementSave(
     systemCall: true,
     model: {
       call: input.call,
+      holdCall: Boolean(input.before?.length),
       data: {
         manualHistory: new Proxy({} as never, {
           get: (_, key) =>
@@ -137,6 +137,7 @@ async function runMountedStatementSave(
   try {
     await f.ready();
     for (const words of input.before ?? []) await send(words);
+    if (input.before?.length) f.model.renewCall();
     const messagesBefore = f.session().messages.map(m => m.content);
     alert.mockClear();
     await send(input.words);

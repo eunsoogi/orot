@@ -34,7 +34,7 @@ export async function rememberInApp(
     .mockReturnValue(activeSessionExecution());
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const f = await conversationInApp(providerId, {
-    model: { statement: input.statement, call: input.call },
+    model: { statement: input.statement, call: input.call, holdCall: true },
     automatic: input.automatic === true,
     execution: () => activeSessionExecution(),
   });
@@ -76,6 +76,7 @@ export async function rememberInApp(
     const heard = session()?.messages.at(-1)?.content;
     const request = async () => {
       alert.mockClear();
+      renewCall();
       const { answer, settled } = await send(input.words);
       const asked = alert.mock.calls.map(([, message]) => message);
       if (asked.length) {
@@ -86,10 +87,7 @@ export async function rememberInApp(
       return { asked, answer: await answer() };
     };
     let result = await request();
-    if (input.again) {
-      renewCall();
-      result = await request();
-    }
+    if (input.again) result = await request();
     await act(async () => {
       await Promise.all(f.settlements);
     });

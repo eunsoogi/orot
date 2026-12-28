@@ -49,7 +49,19 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
     kind: 'helper',
   },
   {
+    path: 'apps/mobile/src/conversationTools/__tests__/refusedToolBoundCoverage.test.ts',
+    kind: 'fs-read',
+  },
+  {
+    path: 'apps/mobile/src/conversationTools/__tests__/repeatedRefusedToolsRecordings.sqlite.test.ts',
+    kind: 'helper',
+  },
+  {
     path: 'apps/mobile/src/conversationTools/__tests__/toolFreeModelSteps.test.ts',
+    kind: 'fs-read+helper',
+  },
+  {
+    path: 'apps/mobile/src/conversationTools/__tests__/toolListBuilders.test.ts',
     kind: 'fs-read+helper',
   },
   {
@@ -124,6 +136,10 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
   {
     path: 'apps/mobile/src/providers/selection/__tests__/NoProviderLogoFiles.test.js',
     kind: 'fs-read',
+  },
+  {
+    path: 'apps/mobile/src/providers/selection/__tests__/selectableModelToolCalling.test.ts',
+    kind: 'fs-read+helper',
   },
   {
     path: 'apps/mobile/src/storage/__tests__/carriedSummaryErasure.sqlite.test.ts',

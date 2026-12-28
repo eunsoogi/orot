@@ -23,7 +23,6 @@ test('Apple and portable Visit tools use shared query bounds and names', () => {
   const unchanged = createVisitQuestionEvidenceSearchTools(options);
   const guided = createVisitQuestionEvidenceSearchTools({
     ...options,
-    onDevice: true,
     toolCalling: true,
   });
   expect(guided.map(tool => tool.id)).toEqual([

@@ -4,13 +4,13 @@ import {
   type EvidenceLocalDays,
   type EvidenceSearchTool,
 } from '@orot/agent-runtime';
-import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import {
   offerConversationTools,
   type ConversationToolOffer,
 } from '../../conversationTools/conversationToolOffer';
-import { conversationReadTargets } from '../../conversationTools/conversationToolRequest';
+import type { DeclaredResultTool } from '../../conversationTools/declaredToolResults';
+import { unboundToolResults } from '../../conversationTools/offeredToolCompletion';
 import { dateKey } from '../../healthEvidence/healthContext/calendarDate';
 import type { HealthContextWindow } from '../../healthEvidence/healthContext/types';
 import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
@@ -22,15 +22,21 @@ import { toolsFor } from './featureServiceExecution';
 import type { AiFeatureLocalData } from './localData';
 import { privateEvidenceRagForTurn } from './privateEvidenceRag';
 
-type SelectedModel = Parameters<typeof isOnDeviceAppDataSelection>[0] & {
+/** Whether the model can call tools is all the list depends on; where it runs
+ * never reaches this builder. */
+type SelectedModel = {
   readonly provider: {
+    readonly id?: string;
     readonly capabilities: { readonly toolCalling?: boolean };
   };
+  readonly remoteProcessing?: boolean;
 };
 
 export interface HealthPatternTools {
   readonly offer: ConversationToolOffer;
   readonly tools: readonly EvidenceSearchTool[];
+  /** The other offered tools, each with the result it declares. */
+  readonly declaredResultTools: readonly DeclaredResultTool[];
 }
 
 /** Builds the tool list of one Health Pattern model step. */
@@ -62,19 +68,17 @@ export function createHealthPatternToolSource(
       feature: 'health-pattern',
       model: {
         toolCalling: selected.provider.capabilities.toolCalling === true,
-        onDevice: isOnDeviceAppDataSelection(selected),
       },
-      contains: conversationReadTargets(data),
       searchConsent: [],
     });
+    const tools = offer.select([
+      ...toolsFor(undefined, data, registry, 6, true, 'rag'),
+      ...conversationGeneratedTools(data, registry, undefined).tools,
+    ]);
     return {
       offer,
-      tools: offer
-        .select([
-          ...toolsFor(undefined, data, registry, 6, true, 'rag'),
-          ...conversationGeneratedTools(data, registry, undefined).tools,
-        ])
-        .map(datedReads),
+      tools: tools.map(datedReads),
+      declaredResultTools: unboundToolResults(offer, tools),
     };
   };
 }

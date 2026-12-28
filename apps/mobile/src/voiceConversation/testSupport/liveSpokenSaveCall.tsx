@@ -42,6 +42,7 @@ export async function liveSpokenSaveCall(
       renewLease(): Promise<unknown>;
     },
   ) => Promise<void>,
+  policy?: Parameters<typeof openLiveSaveCall>[0]['policy'],
 ) {
   const fixture = await healthContextFixture();
   const { database } = fixture;
@@ -96,6 +97,7 @@ export async function liveSpokenSaveCall(
     await openLiveSaveCall(
       {
         store,
+        policy,
         data: {
           openConversationArtifactStorage: async () => storage,
           async saveSpokenStatement(input, signal) {

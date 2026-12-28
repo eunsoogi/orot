@@ -5,6 +5,7 @@ import type {
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { takeDailyAppleRequest } from '../../../providers/apple/dailyRequestBinding';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
+import { dailyOfferedTools } from './dailyOfferedReads';
 import { dailyQuoteRangeReply } from './dailyDocumentQuoteExchange';
 import { singleObservationCall } from './dailyReadAppleProvider';
 
@@ -68,10 +69,7 @@ export function ownDailyNativeDocumentFixture({
       return singleObservationCall();
     }
     if (mode === 'old-date') {
-      expect(request.tools?.map(t => t.name)).toEqual([
-        'local-health-context',
-        'local-personal-records',
-      ]);
+      expect(request.tools?.map(t => t.name)).toEqual(dailyOfferedTools);
       expect(JSON.stringify(request)).not.toContain(tail);
       return final;
     }

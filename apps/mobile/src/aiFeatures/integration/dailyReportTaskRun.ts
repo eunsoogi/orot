@@ -25,6 +25,7 @@ import type { SelectedAiResolution } from './provider';
 import { dailyDocumentWorkflowProvider } from './dailyDocumentOwner';
 import type { DailyReportNativeDocumentOwner } from './dailyReportTypes';
 import { selectedAppleReportContext } from './selectedAppleReportContext';
+import type { DeclaredResultTool } from '../../conversationTools/declaredToolResults';
 import { reportOutputLengthProvider } from '../../providers/reportOutputLengthProvider';
 
 /** Assemble the exact existing Daily consent scope and provider for the shared
@@ -39,6 +40,7 @@ export async function runDailyReportTask(
     evidence: NonNullable<ReturnType<typeof prepareDailyReportTaskEvidence>>;
     consent: ExecutionConsentPort;
     tools: readonly EvidenceSearchTool[];
+    declaredResultTools?: readonly DeclaredResultTool[];
     signal: AbortSignal;
     current(): boolean;
     onDispatch?(): void;
@@ -108,6 +110,7 @@ export async function runDailyReportTask(
       provider,
       consent: input.consent,
       tools: input.tools,
+      declaredResultTools: input.declaredResultTools,
       prepareOwnedNativeReadContinuation: nativeProvider
         ? input.nativeDocument?.prepareContinuation
         : undefined,

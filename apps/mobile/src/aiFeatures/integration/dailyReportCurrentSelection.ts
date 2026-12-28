@@ -84,8 +84,16 @@ export async function selectCurrentDailyReportFacts<
       currentOwner,
     );
     if (execution.status !== 'ready') return fail(execution.code);
-    const { graph, native, nativeCurrent, links, documents, tools, owns } =
-      execution;
+    const {
+      graph,
+      native,
+      nativeCurrent,
+      links,
+      documents,
+      tools,
+      declaredResultTools,
+      owns,
+    } = execution;
     let committed: T | undefined;
     let result: Awaited<ReturnType<typeof runDailyReportTask>>;
     try {
@@ -113,6 +121,7 @@ export async function selectCurrentDailyReportFacts<
           ...(documents ? [documents.tool] : []),
           ...(links?.tools ?? []),
         ],
+        declaredResultTools,
         nativeDocument: native
           ? {
               owner: native,

@@ -68,6 +68,8 @@ export interface RuntimeContext<TResult> {
   researchInput?: JsonObject;
   nativeToolMessages?: import('./nativeTools').NativeToolMessages;
   pendingNativeToolCallId?: string;
+  /** The declared results this turn already returned. */
+  declaredResults?: import('./declaredResultTurn').DeclaredResultTurn;
   nativeLocalReadAuthority?: import('./nativeLocalReadAuthority').NativeLocalReadAuthority;
   retiredNativeToolCallIds?: Set<string>;
   /** Current-run marker for the last checked tool observation, without content. */

@@ -12,6 +12,7 @@ export type AppNavigationRoute =
   | 'generated-reports'
   | 'generated-report-detail'
   | 'generated-report-source'
+  | 'saved-research'
   | 'recording-review'
   | 'health-records'
   | 'health-records-detail'

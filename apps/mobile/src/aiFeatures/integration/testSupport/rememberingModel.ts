@@ -38,6 +38,9 @@ export function rememberingModel(input: {
   readonly statement?: string;
   readonly call?: SaveCall;
   readonly calls?: readonly SaveCall[];
+  /** Every save is listed from the first message on, so the model keeps its
+   * call until `renewCall` marks the request it belongs to. */
+  readonly holdCall?: boolean;
   /** Runs each time the model is asked, before it answers, with whether this
    * request lets the model choose an ordinary memory. */
   readonly onAsk?: (choosesMemory: boolean) => void | Promise<void>;
@@ -59,6 +62,7 @@ export function rememberingModel(input: {
     !calls.length && statement
       ? [{ name: ids.currentStatement, arguments: { statement } }]
       : calls;
+  let held = input.holdCall === true;
   let made = 0;
   const steps: string[] = [];
   const offered: string[][] = [];
@@ -70,7 +74,7 @@ export function rememberingModel(input: {
         JSON.stringify(sent).includes('rememberCurrentStatement'),
     );
     offered.push(names.filter(name => saves.has(name)).sort());
-    const call = planned[made];
+    const call = held ? undefined : planned[made];
     if (call && names.includes(call.name)) {
       made += 1;
       input.onCall?.(made);
@@ -173,8 +177,9 @@ export function rememberingModel(input: {
       ragRunner: runRagConversationTurn,
     }),
   });
-  /** Lets the model make its call once more, for a repeated request. */
+  /** Lets the model make its call, once more for a repeated request. */
   const renewCall = () => {
+    held = false;
     made = 0;
   };
   return {
