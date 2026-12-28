@@ -5,6 +5,10 @@ import {
   notifyLocalSourceDeleted,
   type SourceDeletionDetails,
 } from '../../storage/localDataClearEvents';
+import {
+  reviewedChoice,
+  type CopyChoice,
+} from '../../storage/visitQuestionCopies';
 import { deleteOmittedPreparedQuestions } from './persistenceIdentity';
 
 export async function beginVisitNotice(
@@ -23,17 +27,32 @@ export async function beginVisitNotice(
     : undefined;
   await capture?.beforeWrite();
   const mark = capture ? await invalidatedSince(sql) : undefined;
+  const choice = reviewedChoice(input.expectedSavedQuestions);
   const deleted = await deleteOmittedPreparedQuestions(sql, input, reviewed);
+  // Hold skipped count until the outer save transaction actually commits.
+  const pendingSkipped = deleted && choice ? choice.skipped : 0;
+  if (choice) choice.skipped = 0;
   return {
     wrote(id: string) {
       if (deleted) visitQuestionIds.add(id);
     },
-    async finish(): Promise<{ details?: SourceDeletionDetails } | undefined> {
+    async finish(): Promise<
+      | {
+          details?: SourceDeletionDetails;
+          copyChoice?: CopyChoice;
+          skipped?: number;
+        }
+      | undefined
+    > {
       if (!deleted) return;
       await capture?.collect();
       const artifactIds = capture?.artifactIds();
       const summaryIds = capture?.summaryIds();
       const invalidated = mark && (await invalidatedSince(sql, mark));
+      const committedCopy =
+        choice && pendingSkipped
+          ? { copyChoice: choice, skipped: pendingSkipped }
+          : {};
       return artifactIds && summaryIds && invalidated
         ? {
             details: {
@@ -44,15 +63,25 @@ export async function beginVisitNotice(
               artifactIds,
               summaryIds,
             },
+            ...committedCopy,
           }
-        : {};
+        : committedCopy;
     },
   };
 }
 
 export function notifyVisitNotice(
-  committed: { details?: SourceDeletionDetails } | undefined,
+  committed:
+    | {
+        details?: SourceDeletionDetails;
+        copyChoice?: CopyChoice;
+        skipped?: number;
+      }
+    | undefined,
 ) {
+  if (committed?.copyChoice && committed.skipped) {
+    committed.copyChoice.skipped = committed.skipped;
+  }
   if (committed)
     notifyLocalSourceDeleted('local', undefined, committed.details);
 }

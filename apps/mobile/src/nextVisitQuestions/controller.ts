@@ -77,6 +77,7 @@ export function useNextVisitQuestionsController<
     fixBeforeSave,
   } = useQuestionMarks(draftQuestions);
   const {
+    sheet,
     save,
     saveMessage,
     clearMessage: clearSaveMessage,
@@ -223,6 +224,7 @@ export function useNextVisitQuestionsController<
     updateQuestion,
     moveQuestion,
     removeQuestion,
+    sheet,
     save,
     openSource: setSourceReference,
     closeSource: () => setSourceReference(null),

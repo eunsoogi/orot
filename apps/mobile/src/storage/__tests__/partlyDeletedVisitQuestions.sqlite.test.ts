@@ -7,7 +7,6 @@ import {
 import type { Fixture } from '../testSupport/savedResearchOverOneRecord';
 import {
   afterRestart,
-  hidden,
   openTo,
   shown,
   usable,
@@ -152,13 +151,20 @@ test('a deletion that fails changes nothing', () =>
     },
   ));
 
-test('deleting every question deletes the answer, as before', () =>
+test('deleting every question deletes the answer while keeping the authored user message', () =>
   afterRestart(
     f => deleteQuestions(f.db, ...questionIds),
     async opened => {
       const db = opened.database;
       expect(await opened.storage.read(id)).toBeNull();
-      expect(await shown(opened)).toMatchObject({ ...hidden, bookmarks: 0 });
+      expect(await shown(opened)).toMatchObject({
+        bookmark: [],
+        bookmarks: 0,
+        conversation: { answer: false, opening: undefined },
+        joined: { answer: false, opening: undefined },
+        position: 0,
+        questions: 'none',
+      });
       expect(await placesOf(db, /MARKER-/)).toEqual([]);
       const { rows } = await db.execute(
         'SELECT 1 FROM conversation_deleted_artifacts WHERE id = ?',

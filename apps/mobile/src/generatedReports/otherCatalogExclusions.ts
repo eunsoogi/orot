@@ -11,6 +11,7 @@ import {
   dailyVersionsDeletedWith,
   deleteDailyVersions,
 } from '../storage/dailyReportDayDeletion';
+import type { CopyChoice } from '../storage/visitQuestionCopies';
 import { deletePreparedVisitQuestions } from '../storage/deletePreparedVisitQuestions';
 
 /** A swipe never grants authority: only exact catalog rows enter confirmation.
@@ -92,7 +93,7 @@ export async function prepareOtherCatalogRemoval(
   row: GeneratedReportRow,
   authority: RemovalAuthority,
   captureCommitted?: (details: SourceDeletionDetails) => void,
-): Promise<(() => Promise<boolean>) | undefined> {
+): Promise<((choice?: CopyChoice) => Promise<boolean>) | undefined> {
   if (
     row.origin === 'conversation' ||
     !row.removalVersion ||
@@ -105,7 +106,7 @@ export async function prepareOtherCatalogRemoval(
   )
     return;
   let consumed = false;
-  return async () => {
+  return async choice => {
     if (consumed) return false;
     consumed = true;
     if (!authority.current()) return false;
@@ -134,6 +135,7 @@ export async function prepareOtherCatalogRemoval(
             tx,
             row.id,
             authority.current,
+            choice,
           );
           deleted = visitQuestionIds !== undefined;
         }
@@ -141,6 +143,7 @@ export async function prepareOtherCatalogRemoval(
         if (!authority.current()) throw revoked;
       });
     } catch (error) {
+      if (choice) choice.skipped = 0;
       if (error !== revoked) throw error;
       return false;
     }
@@ -189,6 +192,7 @@ async function deleteVisitQuestionGroup(
   tx: SqlExecutor,
   appointmentId: string,
   current: () => boolean,
+  choice?: CopyChoice,
 ) {
   const { rows } = await tx.execute(
     `SELECT id FROM visit_questions WHERE CASE WHEN json_valid(payload_json)
@@ -197,6 +201,6 @@ async function deleteVisitQuestionGroup(
   );
   if (!current() || rows.some(row => typeof row.id !== 'string')) return;
   const ids = rows.map(row => String(row.id));
-  if (await deletePreparedVisitQuestions(tx, appointmentId, ids))
+  if (await deletePreparedVisitQuestions(tx, appointmentId, ids, choice))
     return new Set(ids);
 }

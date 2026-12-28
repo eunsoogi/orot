@@ -146,7 +146,25 @@ export const visitQuestionsKo = {
   'visitQuestions.manual.questionAtConfirmation': '확인 당시 질문: {question}',
   'visitQuestions.removeSaved.title': '제외한 질문을 영구 삭제할까요?',
   'visitQuestions.removeSaved.body':
-    '제외한 질문과 대화에 저장된 해당 질문 사본을 삭제해요. 직접 작성하거나 수정한 공식 답변과 이력은 남아요.',
+    '제외한 질문과 이 질문을 만든 답변에 저장된 사본, 녹음에서 찾은 이 질문의 답변을 삭제해요. 답변에 다른 질문이 없으면 답변 전체를 삭제해요. 직접 작성하거나 수정한 공식 답변과 이력은 남아요.',
+  'visitQuestions.removeSaved.records':
+    '이 자료와 이 자료를 만든 답변, 녹음에서 찾은 질문의 답변을 영구 삭제해요. 만든 답변에 저장하지 않은 질문이 있으면 그 질문은 남아요. 직접 작성하거나 수정한 공식 답변과 이력은 남아요.',
+  'visitQuestions.removeSaved.reworded':
+    '질문을 바꿔 쓴 문장은 다른 답변에 남을 수 있어요.',
+  'visitQuestions.removeSaved.answers':
+    '이 질문의 문장이 그대로 들어 있는 답변이 {count}개 있어요. 함께 삭제할 답변을 선택할 수 있어요.',
+  'visitQuestions.removeSaved.mine': '내가 보낸 메시지는 삭제되지 않아요.',
+  'visitQuestions.removeSaved.both':
+    '보고서 {reportCount}개와 기억 {memoryCount}개에도 같은 문장이 있어요. 기록과 기억에서 삭제할 수 있어요.',
+  'visitQuestions.removeSaved.reports':
+    '보고서 {count}개에도 같은 문장이 있어요. 기록에서 삭제할 수 있어요.',
+  'visitQuestions.removeSaved.memories':
+    '기억 {count}개에도 같은 문장이 있어요. 기억에서 삭제할 수 있어요.',
+  'visitQuestions.removeSaved.calls':
+    '음성 통화 자막 {count}개에도 같은 문장이 있어요. 통화 자막은 아직 따로 삭제할 수 없어요.',
+  'visitQuestions.removeSaved.together': '질문과 답변 {count}개 삭제',
+  'visitQuestions.removeSaved.skipped':
+    '질문은 삭제했어요. 안내한 뒤 바뀌거나 새로 생긴 답변 {count}개는 삭제하지 않았어요.',
   'visitQuestions.removeSaved.confirm': '삭제하고 저장',
   'visitQuestions.manual.source.deleted': '출처 삭제됨',
   'visitQuestions.manual.source.deletedLoadError':
