@@ -209,6 +209,15 @@ export function GeneratedReportDetailDestination({
     onDeleted,
   });
   const actCurrent = () => isCurrent() && canActForCurrentRender();
+  const dailyCurrent = () =>
+    actCurrent() &&
+    isPublishedDailySource(state, dataOwner.current, generation.current);
+  const retry = () =>
+    state.status === 'failed' &&
+    canActForCurrentRender() &&
+    request.current === owner &&
+    !refreshing.current &&
+    read();
   if (!visible && !sourceTrip.current) return null;
   return (
     <>
@@ -216,9 +225,7 @@ export function GeneratedReportDetailDestination({
       <GeneratedReportDetailPresentation
         row={row}
         visible={visible}
-        onRetry={() => {
-          if (state.status === 'failed' && actCurrent()) read();
-        }}
+        onRetry={retry}
         isCurrent={isCurrent}
         sourceOpenFailed={
           owner !== null && externalCitation.failedOwner === owner.signal
@@ -233,13 +240,7 @@ export function GeneratedReportDetailDestination({
           scroll,
           openReportSource,
           externalCitation,
-          dailyCurrent: () =>
-            actCurrent() &&
-            isPublishedDailySource(
-              state,
-              dataOwner.current,
-              generation.current,
-            ),
+          dailyCurrent,
           retire: invalidate,
         })}
       />
