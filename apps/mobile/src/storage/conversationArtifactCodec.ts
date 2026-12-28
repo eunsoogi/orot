@@ -13,6 +13,10 @@ import { validHistoricalDialogueParents } from './conversationHistoricalDialogue
 import { validConversationReportTarget } from './conversationReportTarget';
 import { validConversationPhotoArtifactSource } from './conversationPhotoArtifactValidation';
 import {
+  isVisitConversationArtifactSourceKind,
+  validVisitConversationArtifactSource,
+} from './visitConversationArtifactValidation';
+import {
   isGeneratedArtifactSourceKind,
   isSupportedArtifactRecordKind,
   isValidGeneratedArtifactSource,
@@ -148,6 +152,9 @@ export function decodeConversationArtifact(
         if (!isValidGeneratedArtifactSource(source, ref)) return null;
       } else if (source.kind === 'conversation_photo') {
         if (!validConversationPhotoArtifactSource(source, value)) return null;
+      } else if (isVisitConversationArtifactSourceKind(source.kind)) {
+        if (!validVisitConversationArtifactSource(source, ref, value))
+          return null;
       } else if (source.kind === 'health_context_period') {
         if (!isValidHealthContextPeriodSource(source, ref)) return null;
       } else {

@@ -27,6 +27,7 @@ import {
 import { restoreResearchSource } from './restoreResearchSource';
 import { restoredVisitQuestions } from './rebindConversationVisitCandidates';
 import { registerConversationPhotoEvidence } from './conversationPhotoEvidence';
+import { restoreVisitConversationSources } from './restoreVisitConversationSources';
 import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 type ParentHydration = (
   id: string,
@@ -137,6 +138,13 @@ async function hydrate(
       restored.mapping.set(stableJson(source.reference), referenceOnly(item));
     }
   }
+  const visitOk = await restoreVisitConversationSources(
+    saved.sources,
+    input.registry,
+    restored.mapping,
+    input.signal,
+  );
+  if (!visitOk) return null;
   let inheritedSourceUnknown = restored.archivedWorkout;
   for (const source of saved.sources) {
     if (
