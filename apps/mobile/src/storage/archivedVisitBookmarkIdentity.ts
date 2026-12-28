@@ -19,11 +19,18 @@ const issued = new WeakMap<
 >();
 let nextKey = 0;
 
-/** Hash only an already-loaded, bounded archive row, never load any sources for its marker. */
-export function archivedVisitRevision(serialized: unknown) {
-  return typeof serialized === 'string' && serialized.length <= 256 * 1024
-    ? fingerprintText(serialized)
-    : undefined;
+/** Hash an already-loaded archive row without loading external sources.
+ * Passive archive list reads may supply a transaction-maintained derived digest
+ * from conversation_visit_result_digests; explicit protected open always omits
+ * cachedDigest and verifies the exact result_json bytes directly. */
+export function archivedVisitRevision(
+  serialized: unknown,
+  cachedDigest?: unknown,
+) {
+  if (typeof serialized !== 'string') return undefined;
+  if (typeof cachedDigest === 'string' && cachedDigest.length > 0)
+    return cachedDigest;
+  return fingerprintText(serialized);
 }
 
 export function bindArchivedVisitBookmark(

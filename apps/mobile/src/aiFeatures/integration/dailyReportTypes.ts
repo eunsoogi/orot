@@ -53,7 +53,6 @@ export interface DailyReportDeadlineContext {
 
 export interface DailyReportServiceInput {
   readonly database: SqlDatabase;
-  readonly askDailyLink?: typeof import('./dailyLinkConsent').askDailyLink;
   /** Private continuation scoped to the production database and current day. */
   readonly openNativeDailyDocumentOwner?: DailyReportOpenNativeDocumentOwner;
   readonly calendarReader?: ReportCalendarReader;

@@ -83,7 +83,7 @@ test('a generic SQL failure after one successful link leaves the whole lookup un
       committed++;
     };
     const session = dailyLinkSession(
-      { database, ask: async () => true },
+      { database },
       day,
       snapshot,
       groups,

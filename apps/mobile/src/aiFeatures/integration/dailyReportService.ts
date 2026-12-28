@@ -40,10 +40,9 @@ export function createDailyReportService(
         runDailyReport(
           {
             ...input,
-            links:
-              input.askDailyLink && !request.scope.sourceIds
-                ? { database: input.database, ask: input.askDailyLink }
-                : undefined,
+            links: !request.scope.sourceIds
+              ? { database: input.database }
+              : undefined,
             consent: conversationConsentScope(input.consent, request.observer),
             data,
             prepareSnapshotRefresh: (original, calendar, scope) =>

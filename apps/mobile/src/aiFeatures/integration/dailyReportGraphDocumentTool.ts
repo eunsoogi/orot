@@ -50,15 +50,25 @@ export function createDailyReportGraphDocumentTool(input: {
   day: DailyReportCalendarWindow;
   groups: readonly (readonly number[])[];
   admitted: ReadonlyMap<number, DailyRead>;
+  /** Prepared fact index to the ordinal shown to the model. */
+  ordinals?: ReadonlyMap<number, number>;
   seed: Seed;
   data: Pick<LocalEvidenceData, 'findIdentifiers'>;
   current(): boolean;
   onNoEvidence?(): void;
   reprove(signal: AbortSignal): Promise<DailyReportSnapshotResult | null>;
 }) {
+  // Only expose deferred document spans that exist in the model's ordinal map.
+  const modelAdmitted = input.ordinals
+    ? new Map(
+        [...input.admitted].filter(([index]) => input.ordinals!.has(index)),
+      )
+    : input.admitted;
+  const ordinalOf = (canonical: number) =>
+    input.ordinals ? input.ordinals.get(canonical) : canonical;
   const quoted = new Set<number>();
   const hasUnreadSpan = () =>
-    [...input.admitted.values()].some(
+    [...modelAdmitted.values()].some(
       candidate => candidate.span !== undefined && !quoted.has(candidate.index),
     );
   const prepare = async (request: EvidenceSearchRequest) => {
@@ -67,7 +77,7 @@ export function createDailyReportGraphDocumentTool(input: {
     if (!current()) return;
     const choice = selectDailyDocumentRead(
       input.day,
-      input.admitted,
+      modelAdmitted,
       quoted,
       String(request.input.query ?? ''),
     );
@@ -87,6 +97,8 @@ export function createDailyReportGraphDocumentTool(input: {
         },
       };
     const { read } = choice;
+    const ordinal = ordinalOf(read.index);
+    if (ordinal === undefined) return;
     const expected = read.span!;
     const reprove = async () => {
       if (!current()) return null;
@@ -127,12 +139,12 @@ export function createDailyReportGraphDocumentTool(input: {
         }
         return batch(request, [], [DAILY_NO_MATCH_REASON]);
       }
-      const original = input.seed.facts[read.index]?.fact;
+      const original = input.seed.facts[ordinal]?.fact;
       if (original?.undeliveredDocumentEvidence !== true) return;
       const content =
         original.text + '\\n' + JSON.stringify({ exactExcerptQuotes: quotes });
       const item = input.seed.registerProjection(
-        read.index,
+        ordinal,
         content,
         input.current,
       );
@@ -142,8 +154,8 @@ export function createDailyReportGraphDocumentTool(input: {
       continuation: {
         format: dailyDocumentQuoteOutput,
         instruction: dailyDocumentQuoteInstruction,
-        receipt: { index: read.index, quoteSelectionPending: true },
-        data: { index: read.index, text: projected.text },
+        receipt: { index: ordinal, quoteSelectionPending: true },
+        data: { index: ordinal, text: projected.text },
         revalidate: async (proofSignal: AbortSignal) =>
           !proofSignal.aborted && Boolean(await reprove()),
         settle,

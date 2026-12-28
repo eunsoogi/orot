@@ -93,6 +93,7 @@ test('opened rows show every full text word for word', async () => {
   const scope = within(screen.getByTestId(id('scope')));
   const texts = [
     t('modelSettings.consentConversationData'),
+    t('modelSettings.consentDailySummaryData', names),
     t('modelSettings.consentMealRecordsBesidePhotos'),
     t('modelSettings.consentAnalysisPhotos', names),
     t('ragConversation.photo.imageSettingsConsent', names),

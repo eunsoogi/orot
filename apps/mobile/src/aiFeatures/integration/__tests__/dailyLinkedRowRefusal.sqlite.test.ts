@@ -75,13 +75,7 @@ async function scenario(database: SqlDatabase, reverse: boolean) {
     }),
   );
   const start = (db = database) =>
-    dailyLinkSession(
-      { database: db, ask: async () => true },
-      day,
-      snapshot,
-      groups,
-      reads,
-    );
+    dailyLinkSession({ database: db }, day, snapshot, groups, reads);
   const call = (
     session: ReturnType<typeof start>,
     name: Parameters<ReturnType<typeof start>['lookup']>[0],

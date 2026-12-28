@@ -4,6 +4,7 @@ import { saveRemovedMaterialQuestion } from './removedMaterialQuestion';
 import type { SqlExecutor } from '@orot/storage';
 import { preserveAuthoredVisitAnswers } from './preserveAuthoredVisitAnswers';
 import { followReducedAnswers } from './savedVisitQuestionRevisions';
+import { refreshConversationVisitResultDigests } from './conversationVisitDigest';
 import {
   DELETED_VISIT_QUESTIONS,
   ensureVisitQuestionDeletions,
@@ -110,6 +111,7 @@ async function deleteSelection(
         [ids, appointmentId, ids],
       ),
     );
+    await refreshConversationVisitResultDigests(tx, appointmentId);
   }
   return true;
 }
