@@ -89,9 +89,9 @@ test('lists edited and original wording matches once, counts reports/memories/ca
         selected: new Set(['later-chosen']),
         skipped: 0,
       };
-      await f.db.transaction(tx =>
-        deletePreparedVisitQuestions(tx, visitId, ['q4'], choice),
-      );
+      await f.db.transaction(async tx => {
+        await deletePreparedVisitQuestions(tx, visitId, ['q4'], choice);
+      });
       expect(choice.skipped).toBe(0);
       expect(await f.storage.read('later-chosen')).toBeNull();
       expect((await f.storage.read('later-unselected'))?.answer).toBe(

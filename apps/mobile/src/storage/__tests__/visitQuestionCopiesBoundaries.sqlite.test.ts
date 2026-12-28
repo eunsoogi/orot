@@ -67,9 +67,9 @@ test('excludes closed rewritten health-pattern answers while keeping visible rew
         selected: new Set(['visible-rewritten-ordinary']),
         skipped: 0,
       };
-      await f.db.transaction(tx =>
-        deletePreparedVisitQuestions(tx, visitId, ['q4'], choice),
-      );
+      await f.db.transaction(async tx => {
+        await deletePreparedVisitQuestions(tx, visitId, ['q4'], choice);
+      });
       expect(choice.skipped).toBe(1);
       expect(await f.storage.read('visible-rewritten-ordinary')).toBeDefined();
       expect(await f.storage.read('closed-pattern')).toBeDefined();
@@ -148,14 +148,14 @@ test('compares each question against its own creation time and excludes earlier 
         selected: new Set(['later-after-b']),
         skipped: 0,
       };
-      await f.db.transaction(tx =>
-        deletePreparedVisitQuestions(
+      await f.db.transaction(async tx => {
+        await deletePreparedVisitQuestions(
           tx,
           visitId,
           ['q1', 'qB', 'qStandalone'],
           choice,
-        ),
-      );
+        );
+      });
       expect(choice.skipped).toBe(0);
       expect(await f.storage.read('later-after-b')).toBeNull();
       expect(await f.storage.read('earlier-coincidental')).toBeDefined();

@@ -160,10 +160,10 @@ export function GeneratedReportBrowser({
     return loadReportPresentation(controller.signal, canAccess, load, failed);
   }
   const metadataOwner = request.current ?? inactiveOwner.current;
-  const metadataCurrent = () =>
-    canAccess() &&
+  const renderCurrent = () =>
     catalog.currentRoute() &&
     (request.current ?? inactiveOwner.current) === metadataOwner;
+  const metadataCurrent = () => canAccess() && renderCurrent();
   const { actions, sheet } = useCatalogBrowserActions(
     destination,
     ownership,

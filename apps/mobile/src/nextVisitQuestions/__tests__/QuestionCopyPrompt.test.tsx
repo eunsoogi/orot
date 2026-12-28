@@ -171,7 +171,6 @@ describe('showSkipped and non-visit Records confirmation', () => {
       origin: 'summary',
       kind: 'health_summary',
       id: 's1',
-      title: '건강 요약',
       createdAt: '2026-10-05T10:00:00.000Z',
       removalVersion: 'v1',
       unavailable: false,
@@ -181,7 +180,7 @@ describe('showSkipped and non-visit Records confirmation', () => {
       row,
       async () => ({
         list: async () => [],
-        open: async () => undefined,
+        read: async () => null,
         prepareCatalogRemoval: async () => async () => true,
       }),
       () => true,
