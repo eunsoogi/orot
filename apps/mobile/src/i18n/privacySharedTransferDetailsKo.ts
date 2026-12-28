@@ -1,6 +1,7 @@
 import type { PrivacyNoticeItem } from './privacyNoticeTypes';
 
-/** Shared lead statements and feature-specific transfer disclosures reused by both notices. */
+/** Shared lead statements and feature-specific transfer disclosures reused by both notices.
+ * Names in braces come from the provider registry when the notice is resolved. */
 export const privacyNoticeSharedLeadKo = {
   localOnlyLead:
     '기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않습니다. 외부 검색이나 클라우드 백업 등 별도로 켠 기능은 아래 설명에 따라 정보를 전송할 수 있습니다.',
@@ -11,12 +12,12 @@ export const privacyNoticeSharedLeadKo = {
 
 export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
   {
-    id: 'gemini-unpaid-terms',
-    title: 'Gemini API 이용 시 주의',
+    id: 'free-tier-terms',
+    title: '{freeTierApis} 이용 시 주의',
     summary:
       'Google의 무료 서비스 약관이 적용되면 입력과 답변이 서비스 개선에 사용되고 사람이 검토할 수 있습니다. 이 경우 건강 기록 등 민감정보와 개인정보, 기밀정보를 보내지 마세요.',
     link: {
-      id: 'gemini-unpaid-terms-link',
+      id: 'free-tier-terms-link',
       label: 'Google의 무료 서비스 약관 보기',
       url: 'https://aistudio.google.com/docs/terms#unpaid-services',
     },
@@ -25,7 +26,7 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'remote-analysis-and-files',
     title: '원격 분석',
     summary:
-      'Apple Private Cloud Compute가 제공되고 이를 선택하면 요청에 필요한 내용이 기기 밖에서 처리됩니다. 외부 AI에 문서를 첨부할 때 Anthropic 또는 Gemini를 사용하면 선택 방식에 따라 PDF나 UTF-8 TXT 파일 원본이 전송될 수 있습니다.',
+      'Apple Private Cloud Compute가 제공되고 이를 선택하면 요청에 필요한 내용이 기기 밖에서 처리됩니다. 외부 AI에 문서를 첨부할 때 {documentApis}를 사용하면 선택 방식에 따라 PDF나 UTF-8 TXT 파일 원본이 전송될 수 있습니다. 외부 AI로 하루 요약을 만들 때는 가져온 진료 문서의 제목, 날짜, 본문에서 읽은 글도 전송될 수 있습니다. 이때 연결된 기억과 저장한 AI 요약, 대화 답변, 조사 결과는 내용 없이 연결 여부와 시각만 전송합니다.',
   },
   {
     id: 'photo-and-calendar-classification',
@@ -37,7 +38,7 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'public-search-paths',
     title: '검색',
     summary:
-      '의학 문헌 검색은 별도 동의 시 기기 내 모델을 사용해도 영국 EMBL-EBI의 Europe PMC로 검색어를 보낼 수 있습니다. 공개 웹 검색은 ChatGPT 또는 Anthropic의 웹 검색 기능을 통해 처리합니다. 두 검색의 수신처는 다를 수 있습니다.',
+      '의학 문헌 검색은 별도 동의 시 기기 내 모델을 사용해도 EMBL-EBI의 Europe PMC로 검색어를 보낼 수 있습니다. 공개 웹 검색은 ChatGPT 또는 {searchApis}의 웹 검색 기능을 통해 처리합니다. 두 검색의 수신처는 다를 수 있습니다.',
   },
   {
     id: 'voice-calls',
@@ -49,7 +50,7 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'consent-receipts',
     title: '동의 내역',
     summary:
-      '동의 확인용 해시값과 계속 허용한 서비스·모델·수신자·계정 연결 구분값·목적·자료 종류·출처 유형을 저장합니다. 동의 내역에는 전송 원문과 기록 ID를 저장하지 않습니다. 동의 내역을 지우면 식사 등록 시 메뉴 사진 자동 분석도 꺼집니다.',
+      '동의 확인용 해시값과 계속 허용한 서비스·모델·수신자·계정 연결 구분값·목적·자료 종류·출처 유형을 저장합니다. 통합 동의에서 고른 처리방침 확인과 국외 이전 선택도 문서 버전과 함께 저장합니다. 동의 내역에는 전송 원문과 기록 ID를 저장하지 않습니다. 동의 내역을 지우면 식사 등록 시 메뉴 사진 자동 분석도 꺼집니다.',
   },
   {
     id: 'conversation-and-menu-photos',
@@ -61,7 +62,7 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'organization-connection',
     title: '연결 관리',
     summary:
-      'Anthropic 조직 키를 연결할 때 워크스페이스 목록을 확인하고, 권한에 따라 사용량과 비용 집계를 조회할 수 있습니다.',
+      '{organizationApis} 조직 키를 연결할 때 워크스페이스 목록을 확인하고, 권한에 따라 사용량과 비용 집계를 조회할 수 있습니다.',
   },
   {
     id: 'local-model-download',
@@ -73,6 +74,6 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'icloud-backup',
     title: '백업',
     summary:
-      'iCloud 백업을 지원하는 버전에서 이 기능을 켜면 백업에는 기기에서 암호화한 기록과 녹음, 의료 문서, 식단 사진이 포함됩니다. 대화 글과 답변은 백업에 포함되지만 대화에 직접 첨부해 전송한 사진 사본은 오롯 iCloud 백업과 iOS 기기 백업에서 제외됩니다. 기기에서 삭제한 기록과 사진은 오롯의 백업 관리 기준에 따라 최대 4주간 남을 수 있습니다. 즉시 제거하려면 백업 목록에서 해당 자료가 포함된 백업을 삭제하세요. 이 기간은 Apple의 자체 보관기간을 의미하지 않습니다.',
+      'iCloud 백업을 지원하는 버전에서 이 기능을 켜면 백업에는 기기에서 암호화한 기록과 녹음, 의료 문서, 식단 사진이 포함됩니다. 대화 글과 답변은 백업에 포함되지만 대화에 직접 첨부해 전송한 사진 사본은 오롯 iCloud 백업과 iOS 기기 백업에서 제외됩니다. 기기에서 삭제한 기록과 사진은 백업에 남을 수 있습니다. 오롯은 새 백업을 만들 때 기기마다 최근 백업 3개와 지난 7일의 날짜별, 지난 4주의 주별 마지막 백업을 남기고 나머지를 정리합니다. 새 백업이 없으면 이전 백업이 4주보다 오래 남을 수 있습니다. 즉시 제거하려면 백업 목록에서 해당 자료가 포함된 백업을 삭제하세요. 이 기준은 Apple의 자체 보관기간을 의미하지 않습니다.',
   },
 ];

@@ -15,13 +15,14 @@ export const unifiedConsentKo = {
   'unifiedConsent.privacyPolicyViewFullLabel': '개인정보 처리방침 전문 보기',
   'unifiedConsent.overseasTransferTitle': '(선택) 개인정보 국외 이전 동의',
   'unifiedConsent.overseasTransferSubtitle':
-    '외부 AI·외부 검색 등 국외 이전이 필요한 기능에만 적용돼요. 동의하지 않아도 기기 내 분석은 쓸 수 있어요.',
+    '외부 AI·외부 검색 등 국외 이전이 필요한 기능에만 적용돼요. 선택만으로는 전송되지 않고, 기능마다 받는 곳과 범위를 확인하고 따로 동의해야 해요. 선택을 풀면 저장된 외부 전송 동의도 모두 지워요. 동의하지 않아도 기기 내 분석은 쓸 수 있어요.',
   'unifiedConsent.overseasTransferViewFull': '전문 보기',
   'unifiedConsent.overseasTransferViewFullLabel':
     '개인정보 국외 이전 안내 전문 보기',
   'unifiedConsent.closeFullText': '닫기',
   'unifiedConsent.linkOpenError':
     '외부 안내 페이지를 열지 못했어요. 나중에 다시 시도해 주세요.',
-  'unifiedConsent.checkedStateHint': '선택됨',
-  'unifiedConsent.uncheckedStateHint': '선택 안 함',
+  'unifiedConsent.choicesUnreadable':
+    '선택한 내용을 읽지 못했어요. 화면을 다시 열어 주세요.',
+  'unifiedConsent.choiceUnsaved': '선택을 저장하지 못했어요. 다시 눌러 주세요.',
 } as const;

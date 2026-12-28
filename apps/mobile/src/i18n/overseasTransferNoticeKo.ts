@@ -56,7 +56,7 @@ export const overseasTransferNoticeKo: PrivacyNoticeDocumentContent = {
           id: 'public-web-search',
           title: '공개 웹 검색',
           summary:
-            '시점과 방법: 검색 시 ChatGPT 또는 Anthropic의 검색 기능에 요청',
+            '시점과 방법: 검색 시 ChatGPT 또는 {searchApis}의 검색 기능에 요청',
           detail: '항목과 목적: 공개 주제 검색어로 웹 자료 검색',
         },
         {
@@ -85,7 +85,7 @@ export const overseasTransferNoticeKo: PrivacyNoticeDocumentContent = {
       id: 'refusal-and-impact',
       heading: '4. 거부 방법과 영향',
       paragraphs: [
-        '동의에 근거하는 이전은 동의하지 않을 수 있습니다. 동의하지 않으면 해당 서비스로 보내는 기능은 사용할 수 없으며, 기기에서 지원하는 로컬 기능을 이용할 수 있습니다. 외부 AI 동의는 통합 동의에서 철회하거나 초기화할 수 있습니다. 공개 검색과 백업은 별도로 관리하세요. AI 동의 철회만으로 백업은 중지되지 않습니다.',
+        '동의에 근거하는 이전은 동의하지 않을 수 있습니다. 동의하지 않으면 해당 서비스로 보내는 기능은 사용할 수 없으며, 기기에서 지원하는 로컬 기능을 이용할 수 있습니다. 외부 전송 동의는 통합 동의에서 철회하거나 초기화할 수 있으며, 이때 외부 AI와 외부 검색 동의가 함께 철회됩니다. 백업은 별도로 관리하세요. 동의 철회만으로 백업은 중지되지 않습니다.',
       ],
     },
     {

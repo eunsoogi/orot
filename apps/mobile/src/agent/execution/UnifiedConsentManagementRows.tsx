@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
-import { overseasTransferNoticeKo } from '../../i18n/overseasTransferNoticeKo';
-import { privacyPolicyNoticeKo } from '../../i18n/privacyPolicyNoticeKo';
+import {
+  overseasTransferNotice,
+  privacyPolicyNotice,
+} from '../../privacy/privacyNotices';
 import { appColors } from '../../layout/appColors';
 import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
@@ -35,9 +37,9 @@ export function UnifiedConsentNoticeRows({
   >(null);
   const activeDocument =
     openDocument === 'privacy'
-      ? privacyPolicyNoticeKo
+      ? privacyPolicyNotice
       : openDocument === 'overseas'
-        ? overseasTransferNoticeKo
+        ? overseasTransferNotice
         : null;
 
   return (

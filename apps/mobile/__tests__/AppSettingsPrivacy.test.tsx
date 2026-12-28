@@ -76,7 +76,7 @@ test('shows concrete permission guidance and opens the iOS app settings page', a
   await fireEvent.press(screen.getByTestId('settings-open-privacy-policy'));
   expect(
     await screen.findByTestId('settings-privacy-policy-title'),
-  ).toHaveTextContent('개인정보 처리 방침');
+  ).toHaveTextContent('개인정보 처리방침');
   expect(screen.getByTestId('settings-privacy-policy-document')).toBeTruthy();
   expect(screen.getByTestId('settings-privacy-external-transfer')).toBeTruthy();
   expect(screen.queryByTestId('inference-consent-clear')).toBeNull();

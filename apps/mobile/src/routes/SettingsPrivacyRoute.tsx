@@ -5,8 +5,10 @@ import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
-import { overseasTransferNoticeKo } from '../i18n/overseasTransferNoticeKo';
-import { privacyPolicyNoticeKo } from '../i18n/privacyPolicyNoticeKo';
+import {
+  overseasTransferNotice,
+  privacyPolicyNotice,
+} from '../privacy/privacyNotices';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
@@ -83,11 +85,11 @@ export function SettingsPrivacyRoute({
                   </Text>
                 </View>
                 <PrivacyNoticeDocument
-                  document={privacyPolicyNoticeKo}
+                  document={privacyPolicyNotice}
                   testID="settings-privacy-policy-document"
                 />
                 <PrivacyNoticeDocument
-                  document={overseasTransferNoticeKo}
+                  document={overseasTransferNotice}
                   testID="settings-privacy-external-transfer"
                 />
               </View>

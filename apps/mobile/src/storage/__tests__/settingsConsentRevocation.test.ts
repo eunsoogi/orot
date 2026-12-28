@@ -7,6 +7,7 @@ import {
 } from '../settingsConsentStorage';
 import { settingsConsentRepository } from '../settingsConsentRepository';
 import { settingsConsentAuthority } from '../settingsConsentAuthority';
+import { unifiedConsentChoicesStore } from '../unifiedConsentChoices';
 import {
   inferenceConsentReceipts,
   resetInferenceConsentReceipts,
@@ -85,8 +86,12 @@ async function fixture() {
   const analysisSwitch = jest
     .spyOn(mealMenuAutoAnalysisStore, 'write')
     .mockResolvedValue();
+  const choose = jest
+    .spyOn(unifiedConsentChoicesStore, 'choose')
+    .mockResolvedValue();
   return {
     analysisSwitch,
+    choose,
     connection,
     grants,
     create,
@@ -124,6 +129,11 @@ test('SQL cleanup failure cannot resurrect grants after a recreated authority ow
     expect(f.legacyClear).toHaveBeenCalledTimes(1);
     // The registration analysis is off before its receipts are gone.
     expect(f.analysisSwitch.mock.calls).toEqual([[false]]);
+    // Withdrawal unselects overseas transfer and keeps the policy confirmation.
+    expect(f.choose.mock.calls).toEqual([[{ overseasTransfer: false }]]);
+    expect(f.legacyClear.mock.invocationCallOrder[0]).toBeLessThan(
+      f.choose.mock.invocationCallOrder[0]!,
+    );
     expect(f.analysisSwitch.mock.invocationCallOrder[0]).toBeLessThan(
       f.legacyClear.mock.invocationCallOrder[0]!,
     );

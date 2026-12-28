@@ -11,14 +11,16 @@ const styles = StyleSheet.create({
   container: { gap: appSpacing.sm },
 });
 
-/** Revoking consent clears durable receipts and invalidates approvals held by active workflows. */
-export function InferenceConsentSettings({
-  onClearingChange,
-  onCleared,
-}: {
+interface InferenceConsentResetOptions {
   readonly onClearingChange?: (clearing: boolean) => void;
   readonly onCleared?: () => void;
-}) {
+}
+
+/** Revoking consent clears durable receipts and invalidates approvals held by active workflows. */
+export function useInferenceConsentReset({
+  onClearingChange,
+  onCleared,
+}: InferenceConsentResetOptions) {
   const [status, setStatus] = useState<
     'idle' | 'clearing' | 'cleared' | 'failed'
   >('idle');
@@ -56,6 +58,22 @@ export function InferenceConsentSettings({
     );
   }
 
+  return { status, confirmClear };
+}
+
+export function InferenceConsentSettings(
+  options: InferenceConsentResetOptions,
+) {
+  return (
+    <InferenceConsentResetControls {...useInferenceConsentReset(options)} />
+  );
+}
+
+/** The clear action and its outcome, for a surface that also starts the reset itself. */
+export function InferenceConsentResetControls({
+  status,
+  confirmClear,
+}: ReturnType<typeof useInferenceConsentReset>) {
   return (
     <View style={styles.container}>
       <AppButton

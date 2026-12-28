@@ -2,6 +2,7 @@ import { settingsConsentSlots } from './settingsConsentStorage';
 import { settingsConsentAuthority } from './settingsConsentAuthority';
 import { settingsConsentRepository } from './settingsConsentRepository';
 import { mealMenuAutoAnalysisStore } from '../diet/mealMenuAutoAnalysisSetting';
+import { unifiedConsentChoicesStore } from './unifiedConsentChoices';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
 import {
@@ -102,5 +103,7 @@ export async function resetInferenceConsentReceipts() {
   // Off before its receipts go: a consent given later never restarts sending by itself.
   await mealMenuAutoAnalysisStore.write(false);
   await inferenceConsentReceipts.clear();
+  // Last, so that a display choice that cannot be saved never keeps a consent.
+  await unifiedConsentChoicesStore.choose({ overseasTransfer: false });
   finishConsentReset();
 }

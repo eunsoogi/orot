@@ -25,6 +25,10 @@ import {
 } from '../../storage/inferenceConsentStorage';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../../storage/settingsConsentStorage';
+import {
+  createUnifiedConsentChoicesStore,
+  unifiedConsentChoicesStore,
+} from '../../storage/unifiedConsentChoices';
 import { classifyDay, dayModel } from '../classifyDayPhotos';
 import { dietClassificationModelStore } from '../dietClassificationModel';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
@@ -74,6 +78,10 @@ export async function mealPhotoSettingsFixture() {
       createInferenceConsentStorage(meals.database),
     ),
     ...delegate(mealMenuAutoAnalysisStore, meals.setting),
+    ...delegate(
+      unifiedConsentChoicesStore,
+      createUnifiedConsentChoicesStore(meals.database),
+    ),
   ];
   const removeFingerprint = installConsentFingerprint();
   const vendor = mealPhotoVendorDouble();

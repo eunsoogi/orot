@@ -1,12 +1,15 @@
-import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { appColors } from '../../layout/appColors';
 import { appSpacing } from '../../layout/appSpacing';
 import { AppText as Text } from '../../layout/AppText';
 import { appFontSizes, appLineHeights } from '../../layout/appTypography';
-import { InferenceConsentSettings } from './InferenceConsentSettings';
+import {
+  InferenceConsentResetControls,
+  useInferenceConsentReset,
+} from './InferenceConsentSettings';
 import { UnifiedConsentNoticeRows } from './UnifiedConsentManagementRows';
+import { useUnifiedConsentChoices } from './useUnifiedConsentChoices';
 
 interface UnifiedConsentManagementSectionProps {
   readonly onClearingChange?: (clearing: boolean) => void;
@@ -15,27 +18,17 @@ interface UnifiedConsentManagementSectionProps {
 /**
  * Single settings surface for privacy-policy acknowledgment, optional overseas
  * transfer choice, full-text inspection, and clearing stored external transfer consent.
- * Reading or acknowledging notices here never grants outbound inference or search consent.
+ * Selecting a row never grants outbound inference or search consent. Unselecting the
+ * overseas row withdraws every stored transfer consent, after the same confirmation.
  */
 export function UnifiedConsentManagementSection({
   onClearingChange,
 }: UnifiedConsentManagementSectionProps) {
-  const [policyChecked, setPolicyChecked] = useState(false);
-  const [overseasChecked, setOverseasChecked] = useState(false);
-  const [clearing, setClearing] = useState(false);
-
-  const handleClearingChange = useCallback(
-    (next: boolean) => {
-      setClearing(next);
-      onClearingChange?.(next);
-    },
-    [onClearingChange],
-  );
-
-  const handleCleared = useCallback(() => {
-    setPolicyChecked(false);
-    setOverseasChecked(false);
-  }, []);
+  const { choices, status, choose, showWithdrawn } = useUnifiedConsentChoices();
+  const reset = useInferenceConsentReset({
+    onClearingChange,
+    onCleared: showWithdrawn,
+  });
 
   return (
     <View style={styles.container} testID="unified-consent-management">
@@ -43,16 +36,34 @@ export function UnifiedConsentManagementSection({
         {t('unifiedConsent.sectionDescription')}
       </Text>
       <UnifiedConsentNoticeRows
-        disabled={clearing}
-        onToggleOverseas={() => setOverseasChecked(current => !current)}
-        onTogglePolicy={() => setPolicyChecked(current => !current)}
-        overseasChecked={overseasChecked}
-        policyChecked={policyChecked}
+        disabled={
+          reset.status === 'clearing' ||
+          status === 'loading' ||
+          status === 'unreadable'
+        }
+        onToggleOverseas={() =>
+          choices.overseasTransfer
+            ? reset.confirmClear()
+            : choose('overseasTransfer', true)
+        }
+        onTogglePolicy={() => choose('privacyPolicy', !choices.privacyPolicy)}
+        overseasChecked={choices.overseasTransfer}
+        policyChecked={choices.privacyPolicy}
       />
-      <InferenceConsentSettings
-        onCleared={handleCleared}
-        onClearingChange={handleClearingChange}
-      />
+      {status === 'unreadable' || status === 'unsaved' ? (
+        <Text
+          accessibilityRole="alert"
+          style={styles.error}
+          testID="unified-consent-choice-error"
+        >
+          {t(
+            status === 'unreadable'
+              ? 'unifiedConsent.choicesUnreadable'
+              : 'unifiedConsent.choiceUnsaved',
+          )}
+        </Text>
+      ) : null}
+      <InferenceConsentResetControls {...reset} />
     </View>
   );
 }
@@ -63,6 +74,11 @@ const styles = StyleSheet.create({
   },
   description: {
     color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
+  error: {
+    color: appColors.danger,
     fontSize: appFontSizes.subhead,
     lineHeight: appLineHeights.callout,
   },

@@ -7,180 +7,176 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert, AppState, StyleSheet, type AppStateStatus } from 'react-native';
-import { UnifiedConsentManagementSection } from '../UnifiedConsentManagementSection';
+import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { resetInferenceConsentReceipts } from '../../../storage/inferenceConsentStorage';
+import {
+  createUnifiedConsentChoicesStore,
+  unifiedConsentChoicesStore,
+} from '../../../storage/unifiedConsentChoices';
+import { UnifiedConsentManagementSection } from '../UnifiedConsentManagementSection';
 
 jest.mock('../../../storage/inferenceConsentStorage', () => ({
   resetInferenceConsentReceipts: jest.fn(),
 }));
 
-describe('UnifiedConsentManagementSection', () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-    jest.mocked(resetInferenceConsentReceipts).mockReset();
-  });
+const policy = 'unified-consent-privacy-policy';
+const overseas = 'unified-consent-overseas-transfer';
+const reset = jest.mocked(resetInferenceConsentReceipts);
+let connection: ReturnType<typeof openSqliteTestDatabase>;
 
-  test('starts unchecked, never auto-selects when opening or closing full text, and preserves state on AppState return', async () => {
-    let listener: ((next: AppStateStatus) => void) | undefined;
-    jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, fn) => {
-      listener = fn as (next: AppStateStatus) => void;
-      return { remove: jest.fn() };
-    });
-    const fetchSpy = jest.fn();
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+beforeEach(() => {
+  connection = openSqliteTestDatabase(':memory:');
+  const store = createUnifiedConsentChoicesStore(connection.database);
+  jest.spyOn(unifiedConsentChoicesStore, 'read').mockImplementation(store.read);
+  jest
+    .spyOn(unifiedConsentChoicesStore, 'choose')
+    .mockImplementation(store.choose);
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+  reset.mockReset();
+  connection.close();
+});
 
-    try {
-      await render(<UnifiedConsentManagementSection />);
+const box = (row: string) => screen.getByTestId(`${row}-checkbox`);
+const state = (row: string) => box(row).props.accessibilityState;
+async function open(
+  props: Parameters<typeof UnifiedConsentManagementSection>[0] = {},
+) {
+  const view = await render(<UnifiedConsentManagementSection {...props} />);
+  await waitFor(() => expect(state(policy)?.disabled).toBe(false));
+  return view;
+}
+const stored = () => unifiedConsentChoicesStore.read();
 
-      const policyBox = screen.getByTestId(
-        'unified-consent-privacy-policy-checkbox',
-      );
-      const overseasBox = screen.getByTestId(
-        'unified-consent-overseas-transfer-checkbox',
-      );
-      expect(policyBox.props.accessibilityRole).toBe('checkbox');
-      expect(policyBox.props.accessibilityState?.checked).toBe(false);
-      expect(overseasBox.props.accessibilityRole).toBe('checkbox');
-      expect(overseasBox.props.accessibilityState?.checked).toBe(false);
-
-      // Opening and closing either full-text modal must never toggle its checkbox.
-      await fireEvent.press(
-        screen.getByTestId('unified-consent-privacy-policy-detail'),
-      );
+test('both rows start unselected, and opening or closing a full text selects nothing', async () => {
+  await open();
+  for (const [row, document] of [
+    [policy, 'privacy'],
+    [overseas, 'overseas'],
+  ] as const) {
+    expect(box(row).props.accessibilityRole).toBe('checkbox');
+    expect(state(row)?.checked).toBe(false);
+    const detail = screen.getByTestId(`${row}-detail`);
+    expect(detail.props.accessibilityRole).toBe('button');
+    for (const target of [box(row), detail])
       expect(
-        screen.getByTestId('privacy-notice-modal-document-privacy'),
-      ).toBeTruthy();
-      await fireEvent.press(
-        screen.getByTestId('privacy-notice-modal-close-privacy'),
-      );
-      expect(
-        screen.getByTestId('unified-consent-privacy-policy-checkbox').props
-          .accessibilityState?.checked,
-      ).toBe(false);
-
-      await fireEvent.press(
-        screen.getByTestId('unified-consent-overseas-transfer-detail'),
-      );
-      expect(
-        screen.getByTestId('privacy-notice-modal-document-overseas'),
-      ).toBeTruthy();
-      await fireEvent.press(
-        screen.getByTestId('privacy-notice-modal-close-overseas'),
-      );
-      expect(
-        screen.getByTestId('unified-consent-overseas-transfer-checkbox').props
-          .accessibilityState?.checked,
-      ).toBe(false);
-
-      // Acknowledging the privacy policy leaves optional overseas transfer unchecked and sends no network traffic.
-      await fireEvent.press(policyBox);
-      expect(
-        screen.getByTestId('unified-consent-privacy-policy-checkbox').props
-          .accessibilityState?.checked,
-      ).toBe(true);
-      expect(
-        screen.getByTestId('unified-consent-overseas-transfer-checkbox').props
-          .accessibilityState?.checked,
-      ).toBe(false);
-      expect(fetchSpy).not.toHaveBeenCalled();
-
-      await act(async () => {
-        listener?.('inactive');
-        listener?.('background');
-        listener?.('active');
-      });
-      expect(
-        screen.getByTestId('unified-consent-privacy-policy-checkbox').props
-          .accessibilityState?.checked,
-      ).toBe(true);
-      expect(
-        screen.getByTestId('unified-consent-overseas-transfer-checkbox').props
-          .accessibilityState?.checked,
-      ).toBe(false);
-
-      // Touch targets stay >= 44pt for both checkboxes and detail buttons.
-      for (const id of [
-        'unified-consent-privacy-policy-checkbox',
-        'unified-consent-privacy-policy-detail',
-        'unified-consent-overseas-transfer-checkbox',
-        'unified-consent-overseas-transfer-detail',
-      ]) {
-        expect(
-          StyleSheet.flatten(screen.getByTestId(id).props.style)?.minHeight,
-        ).toBeGreaterThanOrEqual(44);
-      }
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-  });
-
-  test('clearing consent locks navigation during revocation, resets checkboxes, and leaves local-only inference offline', async () => {
-    const reset = jest.mocked(resetInferenceConsentReceipts);
-    const alert = jest.spyOn(Alert, 'alert');
-    const onClearingChange = jest.fn();
-    let finishClear: (() => void) | undefined;
-    reset.mockReturnValue(
-      new Promise<void>(resolve => {
-        finishClear = resolve;
-      }),
-    );
-
-    await render(
-      <UnifiedConsentManagementSection onClearingChange={onClearingChange} />,
-    );
+        StyleSheet.flatten(target.props.style)?.minHeight,
+      ).toBeGreaterThanOrEqual(44);
+    await fireEvent.press(detail);
+    expect(
+      screen.getByTestId(`privacy-notice-modal-document-${document}`),
+    ).toBeTruthy();
+    expect(state(row)?.checked).toBe(false);
     await fireEvent.press(
-      screen.getByTestId('unified-consent-privacy-policy-checkbox'),
+      screen.getByTestId(`privacy-notice-modal-close-${document}`),
     );
-    await fireEvent.press(
-      screen.getByTestId('unified-consent-overseas-transfer-checkbox'),
-    );
-    expect(
-      screen.getByTestId('unified-consent-overseas-transfer-checkbox').props
-        .accessibilityState?.checked,
-    ).toBe(true);
-
-    await fireEvent.press(screen.getByTestId('inference-consent-clear'));
-    expect(alert).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      alert.mock.calls[0]?.[2]?.[1]?.onPress?.();
-    });
-
-    expect(onClearingChange).toHaveBeenCalledWith(true);
-    expect(screen.getByTestId('inference-consent-clearing')).toBeTruthy();
-
-    await act(async () => finishClear?.());
-    await waitFor(() =>
-      expect(screen.getByTestId('inference-consent-cleared')).toBeTruthy(),
-    );
-    expect(onClearingChange).toHaveBeenLastCalledWith(false);
-    expect(
-      screen.getByTestId('unified-consent-privacy-policy-checkbox').props
-        .accessibilityState?.checked,
-    ).toBe(false);
-    expect(
-      screen.getByTestId('unified-consent-overseas-transfer-checkbox').props
-        .accessibilityState?.checked,
-    ).toBe(false);
-
-    // Local-only inference remains available without outbound network requests even with overseas transfer declined.
-    const fetchSpy = jest.fn();
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = fetchSpy as unknown as typeof fetch;
-    try {
-      const localProvider = {
-        id: 'apple-foundation-models',
-        privacyBoundary: 'on-device' as const,
-        generate: async (prompt: string) => ({
-          text: `local:${prompt}`,
-          remoteProcessing: false,
-        }),
-      };
-      const result = await localProvider.generate('synthetic symptom summary');
-      expect(result.remoteProcessing).toBe(false);
-      expect(fetchSpy).not.toHaveBeenCalled();
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    expect(state(row)?.checked).toBe(false);
+  }
+  expect(await stored()).toEqual({
+    privacyPolicy: false,
+    overseasTransfer: false,
   });
+});
+
+test('confirming the policy leaves the overseas row alone and is still there on return', async () => {
+  let listener: ((next: AppStateStatus) => void) | undefined;
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, next) => {
+    listener = next as (phase: AppStateStatus) => void;
+    return { remove: jest.fn() };
+  });
+  const view = await open();
+  await fireEvent.press(box(policy));
+  const expectPolicyOnly = () => {
+    expect(state(policy)?.checked).toBe(true);
+    expect(state(overseas)?.checked).toBe(false);
+  };
+  expectPolicyOnly();
+  for (const phase of ['inactive', 'background', 'active'] as const) {
+    await act(async () => listener?.(phase));
+    expectPolicyOnly();
+  }
+  expect(await stored()).toEqual({
+    privacyPolicy: true,
+    overseasTransfer: false,
+  });
+  await view.unmount();
+  await open();
+  expectPolicyOnly();
+  await fireEvent.press(box(policy));
+  expect(await stored()).toMatchObject({ privacyPolicy: false });
+  expect(reset).not.toHaveBeenCalled();
+});
+
+test('unselecting overseas transfer asks first, then withdraws every stored transfer consent', async () => {
+  const alert = jest.spyOn(Alert, 'alert');
+  const onClearingChange = jest.fn();
+  let finish!: () => void;
+  reset.mockReturnValue(
+    new Promise<void>(resolve => {
+      finish = resolve;
+    }),
+  );
+  await open({ onClearingChange });
+  await fireEvent.press(box(policy));
+  await fireEvent.press(box(overseas));
+  expect(await stored()).toMatchObject({ overseasTransfer: true });
+
+  // Cancelling keeps the choice and the stored consent together.
+  await fireEvent.press(box(overseas));
+  alert.mock.calls[0]?.[2]?.[0]?.onPress?.();
+  expect(state(overseas)?.checked).toBe(true);
+  expect(reset).not.toHaveBeenCalled();
+
+  await fireEvent.press(box(overseas));
+  await act(async () => {
+    // The press starts the reset; the test decides when it settles.
+    alert.mock.calls[1]?.[2]?.[1]?.onPress?.();
+  });
+  expect(reset).toHaveBeenCalledTimes(1);
+  expect(onClearingChange).toHaveBeenLastCalledWith(true);
+  expect(state(overseas)).toMatchObject({ checked: true, disabled: true });
+
+  await act(async () => finish());
+  expect(screen.getByTestId('inference-consent-cleared')).toBeTruthy();
+  expect(onClearingChange).toHaveBeenLastCalledWith(false);
+  expect(state(overseas)?.checked).toBe(false);
+  expect(state(policy)?.checked).toBe(true);
+});
+
+test('a failed withdrawal keeps the overseas row selected', async () => {
+  const alert = jest.spyOn(Alert, 'alert');
+  reset.mockRejectedValue(new Error('Synthetic write failure'));
+  await open();
+  await fireEvent.press(box(overseas));
+  await fireEvent.press(box(overseas));
+  await act(async () => {
+    // The press starts the reset; the test decides when it settles.
+    alert.mock.calls[0]?.[2]?.[1]?.onPress?.();
+  });
+  expect(screen.getByTestId('inference-consent-failed')).toBeTruthy();
+  expect(state(overseas)?.checked).toBe(true);
+});
+
+test('a choice that cannot be saved or read is never shown as selected', async () => {
+  const view = await open();
+  jest
+    .mocked(unifiedConsentChoicesStore.choose)
+    .mockRejectedValueOnce(new Error('Synthetic write failure'));
+  await fireEvent.press(box(overseas));
+  expect(
+    await screen.findByTestId('unified-consent-choice-error'),
+  ).toBeTruthy();
+  expect(state(overseas)?.checked).toBe(false);
+  await view.unmount();
+
+  jest
+    .mocked(unifiedConsentChoicesStore.read)
+    .mockRejectedValueOnce(new Error('Synthetic read failure'));
+  await render(<UnifiedConsentManagementSection />);
+  expect(
+    await screen.findByTestId('unified-consent-choice-error'),
+  ).toBeTruthy();
+  expect(state(overseas)).toMatchObject({ checked: false, disabled: true });
+  expect(screen.getByTestId('inference-consent-clear')).toBeTruthy();
 });

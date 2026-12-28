@@ -122,7 +122,7 @@ export const ko = {
   'settings.title': '설정',
   'settings.notifications': '알림',
   'settings.memory': '기억',
-  'settings.privacyPolicy': '개인정보 처리 방침',
+  'settings.privacyPolicy': '개인정보 처리방침',
   'settings.informationFor': '{title} 정보',
   'settings.summary': '내 기록과 연결을 관리해요.',
   'settings.provider': 'AI 제공자와 모델',

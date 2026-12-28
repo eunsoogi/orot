@@ -31,7 +31,7 @@ test('Settings lists data sources as its last destination', async () => {
     'button',
   );
   expect(rows.slice(-2).map(row => row.props.accessibilityLabel)).toEqual([
-    '개인정보 처리 방침',
+    '개인정보 처리방침',
     '데이터 출처',
   ]);
   fireEvent.press(screen.getByTestId('settings-open-data-sources'));

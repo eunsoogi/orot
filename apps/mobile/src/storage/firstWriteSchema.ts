@@ -43,6 +43,7 @@ import { voicePairSelectionSchema } from './settingsVoicePairSelection';
 import { setupSummaryWindowLinks } from './summaryWindowLink';
 import { setupUserStatementMemoryGuards } from './userStatementMemoryGuards';
 import { setupRetiredMemoryRecovery } from './retiredMemoryRecovery';
+import { setupUnifiedConsentChoices } from './unifiedConsentChoices';
 import { ensureStatementMemoryJobs } from './userStatementMemoryJobs';
 
 /** Schema whose owners would otherwise create it with their first write.
@@ -67,6 +68,7 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     setupCalendarAccessRecord,
     setupInferenceConsentReceipts,
     setupSettingsConsentGrants,
+    setupUnifiedConsentChoices,
     setupDailyReportScopeDeclines,
     setupMemoryEnrollments,
     // Saved memory and the search cache.

@@ -7,8 +7,7 @@ import {
   StyleSheet,
   type AppStateStatus,
 } from 'react-native';
-import { overseasTransferNoticeKo } from '../../i18n/overseasTransferNoticeKo';
-import { privacyPolicyNoticeKo } from '../../i18n/privacyPolicyNoticeKo';
+import { overseasTransferNotice, privacyPolicyNotice } from '../privacyNotices';
 import { SettingsPrivacyRoute } from '../../routes/SettingsPrivacyRoute';
 import ProviderSelectionConfirmation from '../../providers/selection/ProviderSelectionConfirmation';
 import { ProviderSelectionFooter } from '../../providers/selection/ProviderSelectionFooter';
@@ -59,35 +58,38 @@ describe('Privacy notices and neutral summary', () => {
     expect(screen.queryAllByRole('switch')).toHaveLength(0);
 
     // Confirm shipped notice content matches actual code paths and omits bracketed placeholders.
-    const texts = [privacyPolicyNoticeKo, overseasTransferNoticeKo].flatMap(
-      doc => [
-        doc.title,
-        doc.localOnlyLead,
-        doc.unifiedConsentLead,
-        ...doc.sections.flatMap(section => [
-          section.heading,
-          ...(section.paragraphs ?? []),
-          ...(section.items ?? []).flatMap(item => [
-            item.title,
-            item.summary,
-            item.detail ?? '',
-            item.link?.label ?? '',
-          ]),
-          ...(section.links ?? []).map(link => link.label),
+    const texts = [privacyPolicyNotice, overseasTransferNotice].flatMap(doc => [
+      doc.title,
+      doc.localOnlyLead,
+      doc.unifiedConsentLead,
+      ...doc.sections.flatMap(section => [
+        section.heading,
+        ...(section.paragraphs ?? []),
+        ...(section.items ?? []).flatMap(item => [
+          item.title,
+          item.summary,
+          item.detail ?? '',
+          item.link?.label ?? '',
         ]),
-      ],
-    );
+        ...(section.links ?? []).map(link => link.label),
+      ]),
+    ]);
     const serialized = texts.join('\n');
-    expect(serialized).not.toMatch(/\[[^\]]+\]/u);
+    expect(serialized).not.toMatch(/\[[^\]]+\]|[{}]/u);
     expect(serialized).not.toMatch(/시행 전|확인 필요|정식 명칭|편집자 참고/u);
     expect(serialized).toContain('긴 변 512픽셀 이하');
     expect(serialized).toContain('긴 변 최대 1,440픽셀');
     expect(serialized).toContain('Europe PMC');
-    expect(serialized).toContain('ChatGPT 또는 Anthropic의 웹 검색');
+    expect(serialized).toContain('ChatGPT 또는 Anthropic Claude API의 웹 검색');
     expect(serialized).toContain('Apple Private Cloud Compute');
     expect(serialized).toContain('PDF나 UTF-8 TXT 파일 원본');
     expect(serialized).toContain('Hugging Face');
-    expect(serialized).toContain('최대 4주간');
+    expect(serialized).toContain(
+      'Anthropic Claude API 또는 Google Gemini API를 사용하면',
+    );
+    // The three newest backups stay whatever their age, so no limit is promised.
+    expect(serialized).toContain('4주보다 오래 남을 수 있습니다');
+    expect(serialized).not.toMatch(/최대 4주|영국/u);
   });
 
   test('supports large Dynamic Type, accessible links, and preserves display across AppState return', async () => {
