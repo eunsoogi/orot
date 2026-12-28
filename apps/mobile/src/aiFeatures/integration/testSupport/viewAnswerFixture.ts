@@ -5,7 +5,7 @@ import { createAppointmentRepository, type SqlDatabase } from '@orot/storage';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { runRagConversationTurn } from '../../../ragConversation/service';
-import { readonlyOpen } from '../../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
+import { countedReadonlyOpen } from '../../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
 import * as secureDatabase from '../../../storage/secureDatabase';
 import { createSecureOverviewReader } from '../../../storage/secureOverviewReader';
 import { openConversationToolLoadStore } from '../../../storage/testSupport/conversationToolLoadFixture';
@@ -57,13 +57,8 @@ export async function viewConversation(
   const { f, records } = store;
   const database = connect(store.database);
   const appointments = createAppointmentRepository(records, database);
-  jest.mocked(open).mockImplementation(() => {
-    const connection = readonlyOpen(f.filename, () => {});
-    return {
-      ...connection,
-      closeOwnedPhysical: async () => connection.close(),
-    } as never;
-  });
+  const { count: glance, open: openGlance } = countedReadonlyOpen(f.filename);
+  jest.mocked(open).mockImplementation(() => openGlance() as never);
   const isCurrent = (value: unknown) => value === database;
   jest.mocked(secureDatabase.openLocalStorage).mockResolvedValue(records);
   jest
@@ -221,6 +216,8 @@ export async function viewConversation(
     database,
     records,
     device,
+    /** The read-only At a Glance connections, and the reads made through them. */
+    glance,
     launch,
     /** Deletes or edits what one view shows. */
     changeView,

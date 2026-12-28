@@ -84,6 +84,27 @@ export function readonlyOpen(
   };
 }
 
+/** Opens one file as the native reader does and counts the connections and the
+ * transactions read through them. */
+export function countedReadonlyOpen(filename: string) {
+  const count = { opened: 0, closed: 0, reads: 0 };
+  const open = () => {
+    count.opened++;
+    const connection = readonlyOpen(filename, () => {
+      count.closed++;
+    });
+    return {
+      ...connection,
+      transaction(work: Parameters<SqlDatabase['transaction']>[0]) {
+        count.reads++;
+        return connection.transaction(work);
+      },
+      closeOwnedPhysical: async () => connection.close(),
+    };
+  };
+  return { count, open };
+}
+
 export async function seed(db: SqlDatabase) {
   await prepareBorrowedDatabase(db);
   await ensureHealthContextGeneration(db);

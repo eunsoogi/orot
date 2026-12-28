@@ -11,7 +11,6 @@ import { captureOverviewWorkoutClock } from '../routes/overview/overviewWorkoutC
 import { captureBodyMassClock } from '../routes/overview/overviewBodyMassClock';
 import { projectOverviewMetricSnapshot } from '../routes/overview/metricLoader';
 import { readOverviewBloodPressureFacet } from '../routes/overview/readOverviewBloodPressureFacet';
-import { readSelectedOverviewSleepEpisode } from '../routes/overview/selectedOverviewSleepEpisode';
 import {
   readOverviewPreferenceProof,
   type SelectedOverviewSnapshot,
@@ -144,25 +143,11 @@ export function createSecureOverviewChartReads(run: RunSecureOverviewChart) {
       false,
       { current },
     );
-  const readSleepEpisode = (
-    now: Date,
-    signal: AbortSignal,
-    publish: (
-      value: Awaited<ReturnType<typeof readSelectedOverviewSleepEpisode>>,
-    ) => void,
-  ) =>
-    run(
-      tx => readSelectedOverviewSleepEpisode(tx, now, signal),
-      signal,
-      publish,
-    );
-
   return {
     chart,
     readSleepDisplay,
     readBodyMassDisplay: readQuantityDisplay('bodyMass'),
     readWorkoutsDisplay: readQuantityDisplay('workouts'),
     readBloodPressureDisplay,
-    readSleepEpisode,
   };
 }
