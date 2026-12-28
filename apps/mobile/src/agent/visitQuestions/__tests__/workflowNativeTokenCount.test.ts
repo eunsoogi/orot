@@ -65,7 +65,9 @@ async function run(
         ? selectionTokens
         : 'text' in piece
           ? Math.ceil(piece.text.length / 8)
-          : 40,
+          : piece.kind === 'tools' && Array.isArray(piece.value)
+            ? piece.value.length * 350
+            : 40,
     ),
   );
   const provider: LanguageModelProvider = {

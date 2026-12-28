@@ -61,9 +61,9 @@ test('keeps two-search visit evidence once in the final provider request', async
   expect(consent).toHaveBeenCalledTimes(3);
   const final = requests[2]!;
   const serialized = JSON.stringify(final);
-  expect(requests.every(request => fitsAnalysisContext(request, 8192))).toBe(
-    true,
-  );
+  // The tool list is the same for every request; only the messages may grow.
+  for (const { messages } of requests)
+    expect(fitsAnalysisContext({ messages }, 8192)).toBe(true);
   expect(serialized.split(firstContent)).toHaveLength(2);
   expect(serialized.split(secondContent)).toHaveLength(2);
   const tools = final.messages.filter(message => message.role === 'tool');

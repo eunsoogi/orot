@@ -4,7 +4,6 @@ import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/d
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { dailyReadAt } from '../dailyReportReadPolicy';
 import { dailyLinkSession } from '../dailyLinkSession';
-import { consumeDailyPrompt, interactiveDailyMode } from '../dailyLinkConsent';
 import type { DailyLinkName } from '../dailyLinkedSource';
 import { linkCalls, prepareLinkedRows } from '../testSupport/dailyLinkedRows';
 
@@ -27,15 +26,8 @@ const receipt = (name: DailyLinkName, evidenceId = 'e1') =>
           }
         : { items: [{ index: 0, linkedAt, via: 'o' }] };
 
-test('a request can ask once and cannot recover prompt rights from storage', () => {
-  const mode = interactiveDailyMode({ kind: 'generate' });
-  expect(consumeDailyPrompt(JSON.parse(JSON.stringify(mode)))).toBe(false);
-  expect(consumeDailyPrompt(mode)).toBe(true);
-  expect(consumeDailyPrompt(mode)).toBe(false);
-});
-
 test.each(linkCalls)(
-  '%s requires an independent live grant and cannot recover it',
+  '%s runs once per domain without per-report prompts and fails closed on stale sources',
   async name => {
     const calendar = createDailyReportCalendarWindow({
       localDate: '2035-01-01',
@@ -54,18 +46,16 @@ test.each(linkCalls)(
       const transaction = jest.spyOn(database, 'transaction');
       const controller = new AbortController();
       let current = true;
-      let allowed = true;
       let renewed = true;
-      const ask = jest.fn(
-        async (domain: DailyLinkName) => domain !== name || allowed,
-      );
       const start = () =>
         dailyLinkSession(
-          { database, ask },
+          { database },
           day,
           snapshot,
           [[0]],
           new Map([[0, row]]),
+          undefined,
+          () => current && !controller.signal.aborted,
         );
       const call = (
         session: ReturnType<typeof start>,
@@ -96,20 +86,6 @@ test.each(linkCalls)(
         expect(session.isEligible(name)).toBe(true);
         return session;
       };
-      const denied = await ready();
-      allowed = false;
-      transaction.mockClear();
-      expect(await call(denied, name)).toEqual({
-        items: [],
-        reason: 'link_consent_declined',
-      });
-      expect(transaction).not.toHaveBeenCalled();
-      allowed = true;
-      expect(await call(denied, name)).toEqual({
-        items: [],
-        reason: 'no_matching_records_in_daily_report_window',
-      });
-      denied.close();
       const stale = await ready();
       renewed = false;
       transaction.mockClear();
@@ -119,6 +95,11 @@ test.each(linkCalls)(
       renewed = true;
       const active = await ready();
       expect(await call(active, name)).toEqual(receipt(name));
+      expect(active.isEligible(name)).toBe(false);
+      expect(await call(active, name)).toEqual({
+        items: [],
+        reason: 'no_matching_records_in_daily_report_window',
+      });
       expect(await active.recheck()).toBe(true);
       current = false;
       expect(await active.recheck()).toBe(false);
@@ -126,21 +107,6 @@ test.each(linkCalls)(
       current = true;
       expect(active.isEligible(name)).toBe(false);
       expect(await active.recheck()).toBe(false);
-      const restored = await ready();
-      ask.mockClear();
-      allowed = false;
-      expect(await call(restored, name)).toEqual({
-        items: [],
-        reason: 'link_consent_declined',
-      });
-      expect(ask).toHaveBeenCalledWith(
-        name,
-        controller.signal,
-        expect.objectContaining({ max: 6 }),
-      );
-      expect(restored.isEligible(name)).toBe(false);
-      restored.close();
-      allowed = true;
       const refreshed = await ready();
       expect(await call(refreshed, name)).toEqual(receipt(name));
       if (name === r.memory || name === r.memorySource) {
@@ -154,71 +120,3 @@ test.each(linkCalls)(
     }
   },
 );
-
-test('skipping or throwing inside access.ask keeps consulted false and suppresses further prompts', async () => {
-  const calendar = createDailyReportCalendarWindow({
-    localDate: '2035-01-01',
-    timeZone: 'UTC',
-    requestedAt: '2035-01-01T12:00:00Z',
-  });
-  if (calendar.status !== 'ready') throw new Error('Missing calendar');
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    const { database } = db;
-    await prepareLinkedRows(database);
-    const day = calendar.context;
-    const snapshot = await readDailyReportSnapshot(database, day, {});
-    const row = dailyReadAt(snapshot, [[0]], day, 0);
-    if (!row) throw new Error('Missing anchor');
-    const controller = new AbortController();
-    const declined = dailyLinkSession(
-      { database, ask: async () => false },
-      day,
-      snapshot,
-      [[0]],
-      new Map([[0, row]]),
-    );
-    expect(
-      await declined.lookup(
-        r.memory,
-        { query: 'linked' },
-        controller.signal,
-        () => true,
-        async () => true,
-      ),
-    ).toEqual({ items: [], reason: 'link_consent_declined' });
-    expect(declined.consulted()).toBe(false);
-    expect(declined.isEligible(r.generated)).toBe(false);
-    declined.close();
-    const failing = dailyLinkSession(
-      {
-        database,
-        ask: async () => {
-          throw new Error('injected ask failure');
-        },
-      },
-      day,
-      snapshot,
-      [[0]],
-      new Map([[0, row]]),
-    );
-    expect(
-      await failing.lookup(
-        r.memory,
-        { query: 'linked' },
-        controller.signal,
-        () => true,
-        async () => true,
-      ),
-    ).toEqual({
-      items: [],
-      reason: 'no_matching_records_in_daily_report_window',
-    });
-    expect(failing.consulted()).toBe(false);
-    expect(failing.isEligible(r.generated)).toBe(false);
-    failing.close();
-  } finally {
-    jest.restoreAllMocks();
-    db.close();
-  }
-});

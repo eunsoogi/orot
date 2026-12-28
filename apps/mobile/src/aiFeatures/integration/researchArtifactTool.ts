@@ -1,3 +1,4 @@
+import { conversationToolDescriptions } from '../../conversationTools/conversationToolDeclarations';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import {
   pagedArtifactQuerySchema,
@@ -27,8 +28,7 @@ export function createResearchArtifactTool(
     id: appDataReads.research,
     sourceKind: 'generated_artifact',
     execution: 'local_read_only',
-    description:
-      'Search previously retained public research snapshots. Publication entries contain citation metadata only; web explanations are generated historical text, not original passages or verified clinical facts. Use the continuation token to inspect older results.',
+    description: conversationToolDescriptions[appDataReads.research],
     inputSchema: pagedArtifactQuerySchema(),
     parseInput: parseConversationArtifactInput,
     async search(request) {

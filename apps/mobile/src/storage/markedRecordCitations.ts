@@ -38,6 +38,8 @@ const ofRecord =
   "(e.record_kind < 'generated_' OR e.record_kind > 'generated_~') AND e.record_kind <> 'reviewed_memory'";
 const marked = `CASE
       WHEN cited.record_kind IN ('', 'identity', 'source_identity') THEN ${everyRecordMarkedDeleted('cited.record_id')}
+      WHEN cited.record_kind = 'visit_meal_record' THEN ${recordMarkedDeleted('cited.record_id', "'meal_record'")}
+      WHEN cited.record_kind = 'visit_conversation_photo' THEN ${recordMarkedDeleted('cited.record_id', "'conversation_photo'")}
       ELSE ${recordMarkedDeleted('cited.record_id', 'cited.record_kind')} END`;
 
 /** SQL condition: the result in the row `l` of the line cites a record that is

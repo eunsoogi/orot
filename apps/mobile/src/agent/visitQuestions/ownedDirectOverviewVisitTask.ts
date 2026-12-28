@@ -1,3 +1,4 @@
+import { nativeContextTokenCounter } from '@orot/model-runtime';
 import {
   ANALYSIS_CONTEXT_TOKENS,
   analysisContextWindow,
@@ -6,7 +7,6 @@ import {
   type MultiAgentWorkflowOptions,
   type TaskResponderInput,
 } from '@orot/agent-runtime';
-import { supportsLocalStagedAnalysisProvider } from '../../providers/localStagedAnalysisProvider';
 import {
   conversationIntentRequests,
   directOverviewVisitRequestText,
@@ -42,9 +42,10 @@ export function ownedDirectOverviewVisitTask(
   if (
     resuming ||
     options.checkpointer ||
-    execution.remoteProcessing ||
-    execution.recipient !== 'on-device' ||
-    !supportsLocalStagedAnalysisProvider(provider, execution.providerId) ||
+    provider.capabilities.structuredOutput !== true ||
+    provider.capabilities.toolCalling !== true ||
+    !nativeContextTokenCounter(provider) ||
+    typeof provider.retireToolCallback !== 'function' ||
     budget.contextProfile !== 'analysis_8k' ||
     budget.contextWindowTokens !== ANALYSIS_CONTEXT_TOKENS ||
     analysisContextWindow(
@@ -54,6 +55,7 @@ export function ownedDirectOverviewVisitTask(
     budget.nativeContextAdmission !== true ||
     consentScope?.purpose !== 'visit_questions' ||
     !consentScope.dataCategories.includes('health_records') ||
+    consentScope.dataCategories.includes('meal_records') ||
     !execution.allowedScope.sourceKinds.includes('personal_record') ||
     !hasSufficientEvidence({ request: options.request, evidence: seed })
   )
@@ -71,8 +73,7 @@ export function ownedDirectOverviewVisitTask(
       ) &&
     !execution.allowedScope.sourceIds &&
     !execution.allowedScope.timeRange &&
-    onlyPassiveDiscovery &&
-    !consentScope.dataCategories.includes('meal_records');
+    onlyPassiveDiscovery;
   return withAuditedLocalStagedCompletion(task, {
     provider,
     ...(generalOverview

@@ -44,6 +44,7 @@ import { setupDirectPhotoReplies } from './conversationDirectPhotoReplies';
 import { setupConversationPreviewSchema } from './conversationPreviewSchema';
 import { setupConversationSessionStarts } from './conversationSessionStarts';
 import { setupConversationPromptCheckpoints } from './conversationPromptCheckpointSchema';
+import { setupConversationVisitResultDigests } from './conversationVisitDigest';
 
 /** Install dependency cleanup in the same encrypted store as records and retained output. */
 export async function setupConversationArtifactSchema(tx: SqlExecutor) {
@@ -242,5 +243,6 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await setupConversationSessionStarts(tx);
   // Derived prompt checkpoints depend on the owner, request, and withdrawal tables above.
   await setupConversationPromptCheckpoints(tx);
+  await setupConversationVisitResultDigests(tx);
   await setupConversationDerivedIndexes(tx);
 }

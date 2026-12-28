@@ -21,7 +21,7 @@ export const conversationDeletionCopy = {
   activeWorkBlocked: '진행 중인 작업이 끝난 뒤 삭제할 수 있어요.',
   scopeChanged: '삭제할 내용이 바뀌었어요. 다시 확인해 주세요.',
   unavailableMaterial: generatedReportCopy.unavailable,
-  researchSectionTitle: () => t('dailyReport.link.research'),
+  researchSectionTitle: () => '저장한 조사 결과',
   researchEmpty: '저장한 조사 결과가 없어요.',
   researchLoadFailed: generatedReportCopy.failed,
   researchOpen: '열기',

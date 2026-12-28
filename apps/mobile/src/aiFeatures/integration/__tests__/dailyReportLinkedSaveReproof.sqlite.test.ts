@@ -10,7 +10,6 @@ import { serializeAppleRequest } from '../../../providers/apple/serializeRequest
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { selectDailyAppleProvider } from '../testSupport/dailyReadAppleProvider';
 import { createDailyReportFeature } from '../dailyReportFeature';
-import { interactiveDailyMode } from '../dailyLinkConsent';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import {
   dailyFixtureLinkId,
@@ -177,15 +176,12 @@ test.each([
         { createOperationRunId: () => 'terminal-proof', selectedAi: {} },
       );
       const identity = createDailyReportIdentity('2035-01-01', 'UTC');
-      const started = feature.start(
-        identity,
-        interactiveDailyMode(reportRequest().mode),
-      );
+      const started = feature.start(identity, reportRequest().mode);
       if (started.status !== 'started') throw new Error(started.status);
       const outcome = await started.result;
       expect(interleaved).toBe(mutation !== 'none');
       retryRace?.verify();
-      expect(ask).toHaveBeenCalledTimes(Number(link !== 'unasked'));
+      expect(ask).not.toHaveBeenCalled();
       if (link === 'admitted') {
         expect(retrieval.mock.calls.length).toBeGreaterThan(0);
         expect(await retrieval.mock.results[0]?.value).toMatchObject({

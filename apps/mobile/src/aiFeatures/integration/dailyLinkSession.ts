@@ -9,7 +9,6 @@ import {
   type LinkedRow,
   type Parent,
 } from './dailyLinkedSource';
-import type { askDailyLink } from './dailyLinkConsent';
 import {
   DAILY_NO_MATCH_REASON,
   dailyOutOfWindowResult,
@@ -25,12 +24,9 @@ const LINK_DOMAINS: ReadonlySet<DailyLinkName> = new Set([
   r.personalSource,
   r.memorySource,
 ]);
-const MAX_LINK_PROMPTS = LINK_DOMAINS.size;
 
 export type DailyLinkAccess = {
   database: SqlDatabase;
-  ask: typeof askDailyLink;
-  consulted?: boolean;
 };
 
 type DisclosedSource = {
@@ -55,7 +51,7 @@ function memoryAnchor(source?: LinkedRow) {
  * Same-day linked-record session for `local-reviewed-memory`, saved artifacts,
  * and their `artifact-*-source` drill-downs. Uses shared query / evidenceId
  * inputs rather than Daily-only `{ index }` arguments. One request per domain
- * per generation; declining or failing a prompt stops further link prompts.
+ * per generation, returning only link presence, timestamp, and path metadata.
  */
 export function dailyLinkSession(
   access: DailyLinkAccess,
@@ -63,14 +59,17 @@ export function dailyLinkSession(
   snapshot: DailyReportSnapshotResult,
   groups: readonly (readonly number[])[],
   reads: Map<number, DailyRead>,
+  ordinals?: ReadonlyMap<number, number>,
+  sessionCurrent: () => boolean = () => true,
 ) {
   const anchors = new Map(
     [...reads].flatMap(([index, read]) => {
       const members = groups[index];
       if (read.span || members?.length !== 1) return [];
       const row = snapshot.lineage[members[0]!];
-      return row && row.kind !== 'transcript_segment'
-        ? [[index, row] as const]
+      const ordinal = ordinals ? ordinals.get(index) : index;
+      return row && row.kind !== 'transcript_segment' && ordinal !== undefined
+        ? [[ordinal, row] as const]
         : [];
     }),
   );
@@ -81,11 +80,8 @@ export function dailyLinkSession(
   const disclosed = new Map<string, DisclosedSource>();
   let sequence = 0;
   let closed = false;
-  let declined = false;
-  let prompted = 0;
 
-  const isEligible = (name: DailyLinkName) =>
-    !closed && !declined && !used.has(name);
+  const isEligible = (name: DailyLinkName) => !closed && !used.has(name);
 
   const recheck = async (tx?: SqlExecutor) => {
     if (closed) return false;
@@ -98,8 +94,6 @@ export function dailyLinkSession(
       LINK_DOMAINS.has(name as DailyLinkName),
     isEligible,
     recheck,
-    // True only after an approved lookup began, not after a skipped or failed prompt.
-    consulted: () => access.consulted === true,
     close() {
       closed = true;
       proofs.length = 0;
@@ -135,18 +129,7 @@ export function dailyLinkSession(
       }
 
       used.add(name);
-      prompted += 1;
       try {
-        const allowed = await access.ask(name, signal, {
-          current: prompted,
-          max: MAX_LINK_PROMPTS,
-        });
-        if (!current()) return;
-        if (!allowed) {
-          declined = true;
-          return { items: [], reason: 'link_consent_declined' };
-        }
-        access.consulted = true;
         if (!(await refresh()) || !current()) return;
         if (!(await recheck()) || !current()) return;
 
@@ -155,6 +138,23 @@ export function dailyLinkSession(
           target: Parameters<typeof readDailyLink>[3],
           ...options: [refuse?: () => undefined, transaction?: SqlExecutor]
         ) => readDailyLink(db, domain, day, target, current, ...options);
+        // Saved proofs outlive an individual per-call AbortSignal and must check
+        // the live report session rather than a completed tool call's signal.
+        const proofCurrent = () => !closed && sessionCurrent();
+        const readProof = (
+          domain: Parent | typeof r.memory,
+          target: Parameters<typeof readDailyLink>[3],
+          transaction?: SqlExecutor,
+        ) =>
+          readDailyLink(
+            db,
+            domain,
+            day,
+            target,
+            proofCurrent,
+            undefined,
+            transaction,
+          );
 
         if (name === r.personalSource || name === r.memorySource) {
           const evidenceId = String(args.evidenceId ?? '');
@@ -166,11 +166,11 @@ export function dailyLinkSession(
           const target = name === r.personalSource ? anchor : linked;
           if (!target || !current()) return;
           const check = async (tx?: SqlExecutor) =>
-            (await read(prior.parent, target, undefined, tx))?.stamp ===
+            (await readProof(prior.parent, target, tx))?.stamp ===
               prior.row.stamp &&
             (name !== r.memorySource ||
               (anchor !== undefined &&
-                (await read(r.memory, anchor, undefined, tx))?.stamp ===
+                (await readProof(r.memory, anchor, tx))?.stamp ===
                   source?.stamp));
           if (!(await check()) || !current()) return;
           proofs.push(check);
@@ -220,8 +220,7 @@ export function dailyLinkSession(
         for (const { index, row, target, direct } of pending) {
           const expected = row.stamp;
           proofs.push(
-            async tx =>
-              (await read(name, target, undefined, tx))?.stamp === expected,
+            async tx => (await readProof(name, target, tx))?.stamp === expected,
           );
           const via = direct ? 'o' : 'm';
           if (name === r.memory) memories.set(index, row);
@@ -240,7 +239,6 @@ export function dailyLinkSession(
         }
         return items.length ? { items } : empty;
       } catch {
-        if (!access.consulted) declined = true;
         return current() ? empty : undefined;
       }
     },

@@ -21,6 +21,8 @@ export function prepareDailyReportGraphFacts(input: {
   snapshot: DailyReportSnapshotResult;
   prepared: Prepared;
   selected: Extract<SelectedAiResolution, { status: 'ready' }>;
+  /** True when the active consent does not cover imported medical documents. */
+  excludeDocumentFacts?: boolean;
   external?: Calendar;
   supplement?: DailyReportSupplement;
   /** Metadata-first projection of every prepared fact, not raw deferred page contents. */
@@ -37,8 +39,8 @@ export function prepareDailyReportGraphFacts(input: {
     external?.snapshot.isCurrent() !== false &&
     supplement?.current() !== false;
   if (!current()) return;
-  // The Daily transfer consent does not cover imported medical documents.
-  const consented = input.selected.remoteProcessing
+  // Exclude imported medical documents only when the active consent does not cover them.
+  const consented = input.excludeDocumentFacts
     ? dailyReportRemoteFacts(prepared, snapshot, external, supplement)
     : undefined;
   const indexes = consented?.indexes ?? prepared.facts.map((_, index) => index);

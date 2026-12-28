@@ -6,7 +6,7 @@ import {
   recordingSelectionRecipient,
   sameRecordingRecipient,
 } from './recordingSelectionRecipient';
-import type { SelectedLocalFile } from './selectedLocalFileTool';
+import type { SelectedLocalFile } from './selectedLocalFileEvidence';
 import {
   selectedFileRouteCurrent,
   selectedFileSelection,

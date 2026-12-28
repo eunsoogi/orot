@@ -13,6 +13,11 @@ import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import type { GroundedRagAnswer } from './task';
 import { isObject } from './taskHistory';
 import {
+  possibilityClinicalVersions as mixed,
+  possibilityCompletionTaskVersion,
+  supportsPossibilityCompletion,
+} from './possibilityCompletionTask';
+import {
   composeMixedMedicationPossibility,
   readBoundPossibilityProjection,
 } from './possibilityBoundMedicationNarrative';
@@ -25,9 +30,7 @@ export const possibilityUnverifiedIntake = 'possibility_unverified_intake';
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const originalTasks = new WeakMap<Task, Task>();
 // Ordered (early stop), p1 (period) and -prefix (layout) replay separately.
-const earlier = ['73', '75', '77', '78', '84', '86', '88', '86p1'] as const;
-const later = ['88p1', '84-ordered', '88-ordered', '88-ordered-p1'] as const;
-const mixed = [...earlier, ...later] as const;
+const guardedVersions = new Set(['77', '78', possibilityCompletionTaskVersion]);
 const administrativeObservationStatuses: ReadonlySet<unknown> = new Set([
   'not_interacted',
   'notification_not_sent',
@@ -35,13 +38,10 @@ const administrativeObservationStatuses: ReadonlySet<unknown> = new Set([
   'not_logged',
   'unknown',
 ]);
-function isAdministrativeObservation(dose: unknown): boolean {
-  return (
-    isObject(dose) &&
-    dose.eventKind === 'observed' &&
-    administrativeObservationStatuses.has(dose.observationStatus)
-  );
-}
+const isAdministrativeObservation = (dose: unknown): boolean =>
+  isObject(dose) &&
+  dose.eventKind === 'observed' &&
+  administrativeObservationStatuses.has(dose.observationStatus);
 
 /** Only recognized current registry identities have a role. Raw source text cannot enroll itself. */
 function administrativeMedicationPresence(
@@ -70,49 +70,44 @@ function administrativeMedicationPresence(
       references &&
       administrativePresence(
         references,
-        reference =>
-          isObject(reference.locator) &&
-          reference.locator.kind === 'local_record' &&
-          reference.locator.recordKind === 'medication_definition' &&
-          reference.locator.recordId === reference.evidenceId,
+        ref =>
+          isObject(ref.locator) &&
+          ref.locator.kind === 'local_record' &&
+          ref.locator.recordKind === 'medication_definition' &&
+          ref.locator.recordId === ref.evidenceId,
       )
     );
   }
   const period = parseHealthContextScope(locator);
-  if (period?.topic !== 'medications') return;
-  const facts = readBoundPossibilityProjection(
-    item.content,
-    'health_context: ',
-  );
+  const facts =
+    period?.topic === 'medications'
+      ? readBoundPossibilityProjection(item.content, 'health_context: ')
+      : undefined;
   if (facts?.topic !== 'medications') return;
   const doseHistory = facts.doseHistory;
-  if (period.window.doseHistory) {
+  if (period!.window.doseHistory) {
     if (!isObject(doseHistory) || typeof doseHistory.hasMore !== 'boolean')
       return;
     const { records } = doseHistory;
     return Array.isArray(records) &&
-      records.length <= period.window.doseHistory.pageSize
+      records.length <= period!.window.doseHistory.pageSize
       ? administrativePresence(records, isAdministrativeObservation)
       : undefined;
   }
-  if (Object.hasOwn(facts, 'doseHistory')) return;
-  const medications = facts.medications;
-  return Array.isArray(medications)
-    ? administrativePresence(
-        medications,
-        row =>
-          isObject(row) &&
-          row.source === 'healthkit_registration' &&
-          row.useEvidence === 'catalog_only' &&
-          row.taken === 0 &&
-          row.skipped === 0,
-      )
-    : undefined;
+  if (Object.hasOwn(facts, 'doseHistory') || !Array.isArray(facts.medications))
+    return;
+  return administrativePresence(
+    facts.medications,
+    row =>
+      isObject(row) &&
+      row.source === 'healthkit_registration' &&
+      row.useEvidence === 'catalog_only' &&
+      row.taken === 0 &&
+      row.skipped === 0,
+  );
 }
 const reportRelevance =
-  'Focus on reported symptoms and changes, relevant clinical findings, measured trends, and explicitly recorded intake where pertinent. ' +
-  'Medication registration, archive flags and scheduled/reminder times are administrative context, not evidence for or against disease or actual intake. Omit those fields from report claims, citations and next steps. Do not ask the user to collect scheduling or registration details. ' +
-  'A confirmed or recorded dose may be relevant at its actual event time, not its scheduled time. Do not infer diagnosis or cause from intake alone. If usable observations are missing, clarify the symptoms and when they began rather than inventing a possibility.';
+  'Focus on reported symptoms and changes, relevant clinical findings, measured trends, and explicitly recorded intake where pertinent. Medication registration, archive flags and scheduled/reminder times are administrative context, not evidence for or against disease or actual intake. Omit those fields from report claims, citations and next steps. Do not ask the user to collect scheduling or registration details. A confirmed or recorded dose may be relevant at its actual event time, not its scheduled time. Do not infer diagnosis or cause from intake alone. If usable observations are missing, clarify the symptoms and when they began rather than inventing a possibility.';
 
 export function withPossibilityClinicalRelevance(
   base: Task,
@@ -150,8 +145,6 @@ export function withPossibilityClinicalRelevance(
       const administrative = classified.flatMap(({ item, presence }) =>
         presence === 'all' ? [item] : [],
       );
-      const hasMixedAdministrativeAlias =
-        mixedPolicy && classified.some(({ presence }) => presence === 'some');
       if (
         administrative.length &&
         administrative.length === input.evidence.items.length
@@ -183,7 +176,10 @@ export function withPossibilityClinicalRelevance(
             message: possibilityUnverifiedIntake,
           }
         );
-      if (!administrative.length && !hasMixedAdministrativeAlias)
+      if (
+        !administrative.length &&
+        !(mixedPolicy && classified.some(({ presence }) => presence === 'some'))
+      )
         return validated;
       const adminKeys = new Set(administrative.map(localClaimKey));
       if (
@@ -206,20 +202,19 @@ export function withPossibilityClinicalRelevance(
           composeMixedMedicationPossibility(
             cited,
             resolve,
-            taskVersion === '78',
+            taskVersion === '78' || supportsPossibilityCompletion(taskVersion),
           );
-        if (!answer)
-          return {
-            status: 'needs_clarification',
-            message: possibilityAdministrativeCitation,
-          };
-        // Validate the assembled body before issuing its ownership receipt.
-        return base.validateResult({ ...value, answer }, input, boundCitations);
+        return answer
+          ? base.validateResult({ ...value, answer }, input, boundCitations)
+          : {
+              status: 'needs_clarification',
+              message: possibilityAdministrativeCitation,
+            };
       }
       return validated;
     },
   };
-  const guarded = ['77', '78'].includes(taskVersion)
+  const guarded = guardedVersions.has(taskVersion)
     ? withPossibilityEvidenceIdentifierProse(task)
     : task;
   originalTasks.set(guarded, base);
@@ -242,9 +237,14 @@ export function withVersionedConversationPrompt(
   systemPrompt: string,
   taskVersion: (typeof mixed)[number] | `${(typeof mixed)[number]}-prefix`,
   lookup?: StreamedEvidenceLookup,
+  transform?: (base: Task) => Task,
 ): Task {
   const base = originalTasks.get(task);
   if (!base) throw new Error('Expected a versioned Conversation task.');
   const updated = { ...base, systemPrompt, ...lookup };
-  return withPossibilityClinicalRelevance(updated, undefined, taskVersion);
+  return withPossibilityClinicalRelevance(
+    transform ? transform(updated) : updated,
+    undefined,
+    taskVersion,
+  );
 }

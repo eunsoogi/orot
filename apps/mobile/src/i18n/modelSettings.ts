@@ -51,6 +51,13 @@ export const modelSettingsKo = {
     '하루 요약, 진료 질문, 질환 가능성을 새로 만들 때 해당 기간에 대화로 보낸 사진 중 필요한 사진을 {recipient}의 {model}로 자동 전송합니다. 이미지 입력을 지원할 때만 대화에 보냈던 사진을 그대로 사용하며, 당시 질문과 답변은 함께 보내지 않습니다. 사진에 보이는 건강 정보도 전송될 수 있습니다.',
   'modelSettings.consentConversationData':
     '대화와 보고서 생성에 필요한 질문, 선택한 건강 기록, 검토한 기억, 이전 대화, 생성 결과, 진료 예약과 질문, 녹음 전사문, 사진에서 읽은 텍스트, 일정 계획 및 검색 결과를 전송합니다. 사진 보관함에서 원본을 다시 가져오지 않습니다.',
+  'modelSettings.consentDailySummaryData':
+    '하루 요약을 만들 때 가져온 진료 문서의 제목, 날짜, 본문에서 읽은 텍스트도 {recipient}의 {model}로 전송합니다. 그날 기록과 연결된 검토한 기억, 저장한 AI 요약, 저장한 대화 답변, 저장한 조사 결과는 내용 없이 연결 여부와 시각만 전송합니다.',
+  'modelSettings.dailySummaryUpgradeTitle': '하루 요약에 쓰는 자료 추가 동의',
+  'modelSettings.dailySummaryUpgradeNote':
+    '동의하지 않아도 하루 요약은 지금 범위로 만들어요. 나중에 모델 설정에서 동의할 수 있어요.',
+  'modelSettings.dailySummaryUpgradeApprove': '동의하고 요약하기',
+  'modelSettings.dailySummaryUpgradeDecline': '동의 없이 요약하기',
   'modelSettings.consentCalendarData':
     '일정의 진료 관련성을 분류하기 위해 캘린더 일정 제목과 시간을 전송합니다.',
   'modelSettings.consentVoiceData':

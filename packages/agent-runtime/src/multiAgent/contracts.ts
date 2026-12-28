@@ -5,6 +5,7 @@ import type { TaskContractBase } from './taskContractBase';
 import type { EvidenceRestoration } from './evidenceRestoration';
 import type { TaskResultValidator } from './taskResultValidation';
 export type { TaskClarificationValue, TaskResultValidation } from './taskResultValidation';
+import type { DeclaredResultToolsOption } from './declaredResultTools';
 export type { MultiAgentPhase } from './actionContracts';
 import type {
   JsonObject,
@@ -128,7 +129,6 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   readonly proveStagedRepeatedRead?: (batch: EvidenceBatch) => string | undefined;
   readonly portableFinalEmbedsCitationIds?: true;
   readonly prepareStagedInitialLocalRead?: true;
-  readonly nativeToolDescriptions?: Readonly<Partial<Record<string, string>>>;
   readonly preferStructuredStagedFinal?: true | 'final_and_correction';
   readonly finalResultPartition?: {
     readonly by: 'source_kind';
@@ -145,7 +145,7 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   validateResult: TaskResultValidator<TResult, TaskResponderInput>;
 }
 export interface MultiAgentWorkflowOptions<TResult = JsonValue>
-  extends EvidenceRestoration, LocalActionRecoveryLifecycle {
+  extends EvidenceRestoration, LocalActionRecoveryLifecycle, DeclaredResultToolsOption {
   readonly execution: MultiAgentExecutionIdentity;
   readonly provider: LanguageModelProvider;
   readonly onCoverageDiagnostic?: import('./coverageDiagnostics').CoverageDiagnosticObserver;
@@ -179,6 +179,8 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   readonly requireLiveNativeLocalReadConsent?: true;
   readonly prepareOwnedNativeReadContinuation?: import('./ownedNativeReadContinuation').PrepareOwnedNativeReadContinuation;
   readonly tools: readonly import('./evidenceContracts').EvidenceSearchTool[];
+  /** Optional canonical declaration order across bound tools and declared results. */
+  readonly toolOrder?: readonly string[];
   /** Live Settings witnesses for already-offered external reads, never dispatch. */
   readonly refreshExternalToolOffers?: (
     ids: readonly string[],
@@ -195,7 +197,6 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   readonly checkpointer?: BaseCheckpointSaver;
   readonly store?: BaseStore;
 }
-
 export type {
   MultiAgentCheckpointState,
   MultiAgentInvocation,

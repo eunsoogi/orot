@@ -1,7 +1,7 @@
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import {
   makeProvider,
   preparedContext,
-  selectedOption,
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
@@ -44,12 +44,11 @@ describe('conflicting search results', () => {
         citations: [],
       }),
     ]);
-    const { selection, option } = selectedOption(provider, 'on-device');
+    const selected = onDeviceReport(provider);
 
     const result = await runVisitQuestionWorkflow({
       prepared: preparedWithConflict,
-      selection,
-      providerOptions: [option],
+      ...selected,
     });
 
     expect(result.status).toBe('ready');

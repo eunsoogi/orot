@@ -16,6 +16,8 @@ import {
 export function InferenceDisclosureFooter({
   complete,
   settings,
+  approveLabel,
+  cancelLabel,
   onDecision,
   localSaveAction,
   columnWidth,
@@ -23,6 +25,8 @@ export function InferenceDisclosureFooter({
 }: {
   readonly complete: boolean;
   readonly settings: boolean;
+  readonly approveLabel?: string;
+  readonly cancelLabel?: string;
   readonly onDecision: (approved: boolean) => void;
   readonly localSaveAction?: ReactNode;
   /** Zero until the page is measured. */
@@ -41,11 +45,14 @@ export function InferenceDisclosureFooter({
       onPress={() => onDecision(true)}
       style={action}
       testID="inference-disclosure-allow"
-      title={t(
-        settings
-          ? 'medicalAppointments.inferenceDisclosure.settingsAgree'
-          : 'medicalAppointments.inferenceDisclosure.allow',
-      )}
+      title={
+        approveLabel ??
+        t(
+          settings
+            ? 'medicalAppointments.inferenceDisclosure.settingsAgree'
+            : 'medicalAppointments.inferenceDisclosure.allow',
+        )
+      }
     />
   );
   const cancel = (
@@ -53,7 +60,7 @@ export function InferenceDisclosureFooter({
       onPress={() => onDecision(false)}
       style={action}
       testID="inference-disclosure-cancel"
-      title={t('medicalAppointments.inferenceDisclosure.cancel')}
+      title={cancelLabel ?? t('medicalAppointments.inferenceDisclosure.cancel')}
       variant="neutral"
     />
   );

@@ -190,6 +190,7 @@ export async function resumeColdRagConversation(input: {
       {
         workflow: factory.options,
         explicitPossibilityChoice,
+        resumed: true,
         resolveLocalEvidenceIdentity: reference =>
           factory.registry.resolve(reference),
         readHistoricalArtifact: (reference, current) =>

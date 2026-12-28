@@ -13,6 +13,7 @@ import {
   indexedMarkerPeriodTables,
   markerPeriodContributorMatches,
 } from './markerPeriodContributors';
+import { setupVisitConversationToolGuards } from './visitConversationToolGuards';
 
 /** Tool-only turns need the same source invalidation as retained conversation artifacts. */
 export async function setupConversationToolGuards(tx: SqlExecutor) {
@@ -79,8 +80,10 @@ export async function setupConversationToolGuards(tx: SqlExecutor) {
   );
   const markerMatch = (marker: string) =>
     `conversation_tool_dependencies.record_id = NEW.source_id AND conversation_tool_dependencies.record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(marker, 'NEW.source_id', 'conversation_tool_dependencies', 'identity')}`;
-  await tx.execute(
-    `CREATE TRIGGER IF NOT EXISTS tool_marker_source_deletion_tombstones AFTER INSERT ON source_deletion_tombstones BEGIN DELETE FROM conversation_tool_events WHERE EXISTS (SELECT 1 FROM conversation_tool_dependencies WHERE session_id = conversation_tool_events.session_id AND run_id = conversation_tool_events.run_id AND call_id = conversation_tool_events.call_id AND ${markerMatch('source_deletion_tombstones')}); END`,
+  // Replaced so upgraded databases pick up typed visit-source marker normalization.
+  await replaceHealthPeriodTrigger(
+    tx,
+    `CREATE TRIGGER tool_marker_source_deletion_tombstones AFTER INSERT ON source_deletion_tombstones BEGIN DELETE FROM conversation_tool_events WHERE EXISTS (SELECT 1 FROM conversation_tool_dependencies WHERE session_id = conversation_tool_events.session_id AND run_id = conversation_tool_events.run_id AND call_id = conversation_tool_events.call_id AND ${markerMatch('source_deletion_tombstones')}); END`,
   );
   // Recording cascades can insert a fence for every affected typed identity. Find
   // matching calls by exact record ID, retaining the same wildcard/alias rules.
@@ -180,6 +183,7 @@ export async function setupConversationToolGuards(tx: SqlExecutor) {
   await tx.execute(
     `CREATE TRIGGER IF NOT EXISTS tool_summary_changed AFTER UPDATE ON symptom_summary_runs WHEN OLD.result_json IS NOT NEW.result_json OR OLD.id IS NOT NEW.id BEGIN ${erase('conversation_tool_dependencies', "p.record_kind = 'generated_summary' AND p.record_id = OLD.id")} END`,
   );
+  await setupVisitConversationToolGuards(tx);
 }
 
 /** Reorient the existing covering index atomically, without maintaining a second copy.

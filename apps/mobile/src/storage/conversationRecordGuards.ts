@@ -8,6 +8,7 @@ import {
   jsonValueChangedPredicate,
   memoryContentChangedPredicate,
 } from './memoryContentChange';
+import { setupVisitConversationRecordGuards } from './visitConversationRecordGuards';
 
 /** Attest observed in-place quantity corrections for committed reports. Any
  * other edit, and the deletion of a cited record by the person or by Apple
@@ -37,6 +38,7 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
     WHEN OLD.id IS NOT NEW.id OR OLD.effective_at IS NOT NEW.effective_at BEGIN
     ${retainCitingReports(citedMeal)} END`,
   );
+  await setupVisitConversationRecordGuards(tx);
   for (const [kind, { table }] of Object.entries(STORAGE_TABLES)) {
     const cited = `s.record_kind = '${kind}' AND s.record_id = OLD.id`;
     // A deleted cited row keeps the saved report, like an edited one. An

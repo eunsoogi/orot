@@ -194,6 +194,7 @@ async function pattern(
   let reads = () => 0;
   const f = selectedPatternServiceFixture(false, {
     toolCalling: true,
+    contextWindowTokens: 65_536,
     tools: async ({ registry }) => {
       const evidence = readsOf({
         admit: ({ content, ...reference }) =>
@@ -205,7 +206,11 @@ async function pattern(
           }),
       });
       reads = evidence.reads;
-      return { offer: {} as never, tools: [evidence.tool] };
+      return {
+        offer: {} as never,
+        tools: [evidence.tool],
+        declaredResultTools: [],
+      };
     },
   });
   const model = reader(wanted, () =>

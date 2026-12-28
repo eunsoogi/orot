@@ -6,8 +6,10 @@ import {
   isGeneratedConversationSource,
   isGeneratedResearchSource,
   isGeneratedSummarySource,
+  isVisitConversationSource,
 } from '../conversationTools/conversationArtifactSources';
 import type { HealthContextScope } from '../healthEvidence/healthContext/scope';
+import { storeConversationVisitResultDigest } from './conversationVisitDigest';
 import type { ConversationArtifact } from './conversationArtifactCodec';
 
 /** The stored identities and the periods of these sources. The answers and the
@@ -20,6 +22,17 @@ export function conversationSourceRows(
   const periods: HealthContextScope[] = [];
   for (const source of sources) {
     if (isConversationPhotoSource(source)) continue;
+    if (isVisitConversationSource(source)) {
+      const { reference } = source;
+      records.push(
+        ['identity', reference.sourceId, reference.sourceRevision],
+        ['identity', reference.evidenceId, reference.evidenceRevision],
+        source.kind === 'visit_meal_record'
+          ? ['visit_meal_record', source.id, source.revision]
+          : ['visit_conversation_photo', source.replyId, source.revision],
+      );
+      continue;
+    }
     if (
       isGeneratedSummarySource(source) ||
       isGeneratedConversationSource(source) ||
@@ -47,7 +60,10 @@ export function conversationSourceRows(
 export async function appendConversationSourceRows(
   tx: SqlExecutor,
   value: ConversationArtifact,
+  serialized?: string,
 ) {
+  if (value.visitQuestions && serialized)
+    await storeConversationVisitResultDigest(tx, value.id, serialized);
   // Use the same pre-existing cascade edge as explicit citations, but context
   // identities are deliberately excluded from evidence validation/projection.
   const cited = conversationSourceRows(value.sources);
