@@ -131,20 +131,13 @@ test.each([
         throw Error('Expected a completed cold report');
       if (mode.endsWith('nonreport')) {
         expect(generate).toHaveBeenCalledTimes(1);
-        if (mode === 'shortcut nonreport') {
-          expect(result.outcome).toEqual({
-            status: 'failure',
-            kind: 'validation_failed',
-          });
-          expect(onRetentionCandidate).not.toHaveBeenCalled();
-          expect(await reopened.read(identity.requestId)).toBeNull();
-        } else {
-          expect(result.outcome).toMatchObject({ status: 'answer' });
-          expect(onRetentionCandidate).toHaveBeenCalledTimes(1);
-          const stored = await reopened.read(identity.requestId);
-          expect(stored?.answer).toContain('안녕하세요.');
-          expect(stored?.possibilityOriginal).toBeUndefined();
-        }
+        expect(result.outcome).toMatchObject({ status: 'answer' });
+        expect(onRetentionCandidate).toHaveBeenCalledTimes(1);
+        const stored = await reopened.read(identity.requestId);
+        expect(stored?.answer).toContain('안녕하세요.');
+        expect(stored?.possibilityOriginal).toBeUndefined();
+        if (mode !== 'foreign entry nonreport')
+          expect(stored?.possibilityConversationOnly).toBe(true);
         return;
       }
       expect(result.outcome.status).toBe('answer');

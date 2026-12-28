@@ -137,17 +137,19 @@ test.each(['shortcut', 'button', 'typed'] as const)(
   },
 );
 
-// A typed request without the proof of a report is stored as a reply.
-test('a typed answer that will be a reply keeps its form when it is saved again', async () => {
+// A typed complete report that cites a memory stays a card when saving fails and succeeds on retry.
+test('a typed memory report keeps its card form when it is saved again', async () => {
   const feature = await mountPossibilityReportScreen('apple');
   try {
     const undo = await feature.failSaves();
-    await feature.ask('typed', 'memory');
-    expect(feature.drawn()).toBe('prose');
+    const text = await feature.ask('typed', 'memory');
+    expect(feature.drawn()).toBe('card');
     expect(feature.session().error).toContain(saveFailed);
     await undo();
     await feature.retrySave();
-    expect(feature.drawn()).toBe('prose');
+    expect(feature.drawn()).toBe('card');
+    expect(feature.session().error).toBe('');
+    await feature.expectShown(text);
   } finally {
     await feature.close();
   }
