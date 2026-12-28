@@ -39,8 +39,13 @@ export async function saveVisitAnswer(
   { db, storage }: Store,
   {
     records = [],
+    documents = {},
     ...fields
-  }: Partial<ConversationArtifact> & { records?: readonly Source[] } = {},
+  }: Partial<ConversationArtifact> & {
+    records?: readonly Source[];
+    /** Text that only this question cites, from the source of the visit. */
+    documents?: Partial<Record<QuestionId, string>>;
+  } = {},
 ) {
   const repository = createRecordRepository(db);
   if (!(await repository.get('appointment', visitId)))
@@ -81,7 +86,10 @@ export async function saveVisitAnswer(
         questionText: questionText(id),
         rationale: `Reason ${wordOf(id)}`,
         priority: 'important' as const,
-        citations: [],
+        citations: [documents[id] ?? []].flat().map(content => ({
+          ...source,
+          content,
+        })),
       })),
     },
     ...fields,

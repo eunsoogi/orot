@@ -105,6 +105,9 @@ export function createSummaryArtifactTool(
       for (const metadata of usable) {
         const detail = await read(metadata.id, request.signal);
         if (!detail || detail.metadata.revision !== metadata.revision) {
+          // It passed the check of the page before: a record that was marked as
+          // deleted since then refuses the page below.
+          if (!detail) parents.push(metadata);
           omitted += 1;
           continue;
         }

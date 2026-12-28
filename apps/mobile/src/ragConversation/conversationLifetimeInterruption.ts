@@ -3,6 +3,7 @@ import type {
   StopStatus,
 } from './conversationLifetimeEntry';
 import type { ConversationExecutionAdapter } from './conversationExecutionLease';
+import { ReturnedTypedRequestRetirementUnresolved } from './conversationStoredTypedCheckpoint';
 
 /** Revoke continued execution immediately, but retain the ordinary lease until durable cleanup settles. */
 export function interruptConversationLifetime(
@@ -32,7 +33,13 @@ export function interruptConversationLifetime(
       entry.interruptionReason ??
         (status === 'cancelled' ? 'user-stopped' : 'provider-failed'),
     );
-  })().catch(reportFenceFailure);
+  })().catch(error => {
+    // The exact returned-input owner preserves the not-sent notice and blocks
+    // a same-composer retry until its storage retirement is proved. Do not
+    // replace that notice with the unrelated failed-answer message.
+    if (!(error instanceof ReturnedTypedRequestRetirementUnresolved))
+      reportFenceFailure();
+  });
 }
 
 /** Synchronous stop for the exact operation that owns durable atomic Hide. */
