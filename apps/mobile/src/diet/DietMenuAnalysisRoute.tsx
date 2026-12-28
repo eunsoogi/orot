@@ -118,21 +118,22 @@ export function DietMenuAnalysisRoute({
           : undefined;
       const showRecovery = (focusKey: string) => {
         recoverable.current = true;
-        if (!mounted.current) return;
+        if (!mounted.current || left.current) return;
         setCompletion(
           dietMenuAnalysisCompletionNotice({ request, summary, focusKey }),
         );
       };
       if (request.next === 'saved' && mounted.current) {
-        // Natural completion clears stale analyzing copy immediately and exposes a direct
-        // exit in case the native alert callback never arrives. An explicit skip keeps
-        // waiting for the alert acknowledgement unless the alert fails or leave is refused.
-        if (!options?.bySkip) recoverable.current = true;
+        // Natural completion exposes an immediate recovery exit; an explicit skip keeps the
+        // button disabled while awaiting alert confirmation until failure or refusal.
+        const directExit = !options?.bySkip;
+        if (directExit) recoverable.current = true;
         setCompletion(
           dietMenuAnalysisCompletionNotice({
             request,
             summary,
-            focusKey: options?.bySkip ? undefined : 'settled',
+            actionDisabled: !directExit,
+            focusKey: directExit ? 'settled' : undefined,
           }),
         );
       }
@@ -149,17 +150,15 @@ export function DietMenuAnalysisRoute({
         photoTotal: photoTotal.current,
         session,
         waitUntilActive: needsForegroundWait ? waitUntilActive : undefined,
-        // Only the screen that is still on top may go back; `<` may have closed it already.
-        leave: () =>
-          mounted.current &&
-          !leaving.current &&
-          !left.current &&
-          !refused.current
-            ? goBack()
-            : Promise.resolve(false),
+        // Unmounted without manual exit means `<`/swipe already left, so preserve homeNotice.
+        leave: () => {
+          if (left.current || leaving.current || refused.current)
+            return Promise.resolve(false);
+          return mounted.current ? goBack() : Promise.resolve(true);
+        },
       })
         .then(outcome => {
-          if (outcome === 'completed') {
+          if (outcome === 'completed' || left.current) {
             if (request.next === 'saved') homeNoticeDelivered.current = true;
             return;
           }

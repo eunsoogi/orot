@@ -78,10 +78,12 @@ export function dietMenuAnalysisCompletionNotice({
   request,
   summary,
   focusKey,
+  actionDisabled = false,
 }: {
   readonly request: DietMenuAnalysisRequest;
   readonly summary?: string;
   readonly focusKey?: string;
+  readonly actionDisabled?: boolean;
 }) {
   const saved = request.next === 'saved';
   return {
@@ -92,6 +94,7 @@ export function dietMenuAnalysisCompletionNotice({
     actionTitle: saved
       ? t('diet.analysis.returnToDiet')
       : t('diet.review.savedConfirm'),
+    actionDisabled,
     focusKey,
   };
 }

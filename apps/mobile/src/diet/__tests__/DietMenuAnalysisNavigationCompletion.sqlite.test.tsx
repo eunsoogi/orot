@@ -1,5 +1,5 @@
 import '../../../test-support/mocks/safeArea';
-import { waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { readMeal } from '@orot/storage';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -141,5 +141,66 @@ test('all five model types complete 6/6 batch identically through real Navigatio
   };
   for (const name of Object.keys(mealPhotoAdapters)) {
     expect(results[name]).toEqual(expected);
+  }
+});
+
+test('pressing back during saved analysis or pending alert preserves homeNotice', async () => {
+  const { f, mealIds } = await setupSixMealsBatchFixture();
+  try {
+    let confirmAlert: (() => void) | undefined;
+    jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
+      confirmAlert = () => buttons?.[0]?.onPress?.();
+    });
+    const { ports, input } = await f.agreedModel(
+      mealPhotoAdapters['Apple on-device']!(),
+    );
+    const controller = createNavigationController<AppNavigationRoute>('root');
+    controller.push('diet-review');
+    f.session.update({
+      analysis: {
+        mealIds,
+        trigger: 'registration',
+        next: 'saved',
+        homeNotice: 'deferred-back-notice',
+        gate: { status: 'ready', input },
+      },
+    });
+    controller.replace('diet-menu-analysis');
+
+    const view = await renderAnalysisInNavigationStack(f, ports, controller);
+    await waitFor(() => expect(confirmAlert).toBeDefined());
+    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await waitFor(() =>
+      expect(controller.getSnapshot().currentRoute.name).toBe('root'),
+    );
+    await act(async () => confirmAlert?.());
+    await waitFor(() =>
+      expect(f.session.getState().homeNotice).toBe('deferred-back-notice'),
+    );
+    await view.unmount();
+  } finally {
+    f.end();
+  }
+});
+
+test('explicit skip disables CTA while alert awaits and leaves back exit usable', async () => {
+  const { f, mealIds } = await setupSixMealsBatchFixture();
+  try {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const held = await f.openHeld({
+      mealIds,
+      trigger: 'registration',
+      next: 'saved',
+      homeNotice: 'skip-notice',
+    });
+    await waitFor(() => expect(held.sent()).toHaveLength(1));
+    await fireEvent.press(screen.getByTestId('diet-analysis-skip'));
+    expect(
+      screen.getByTestId('diet-analysis-skip').props.accessibilityState
+        ?.disabled,
+    ).toBe(true);
+    expect(f.actions.onBack).not.toHaveBeenCalled();
+  } finally {
+    f.end();
   }
 });

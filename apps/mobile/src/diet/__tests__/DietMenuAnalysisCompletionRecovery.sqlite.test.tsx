@@ -49,11 +49,13 @@ test('missing Alert callback clears stale copy, moves focus, and exits once via 
     await fireEvent.press(screen.getByTestId('diet-analysis-skip'));
     await waitFor(() => expect(f.actions.onBack).toHaveBeenCalledTimes(1));
     expect(f.session.getState().homeNotice).toBe('recovered-notice');
+    const focusCallsBeforeLate = focusSpy.mock.calls.length;
 
-    // A late alert callback after manual exit must not navigate twice.
+    // A late alert callback after manual exit must not navigate twice or refire focus.
     await act(async () => lateConfirm?.());
     expect(f.actions.onBack).toHaveBeenCalledTimes(1);
     expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(focusSpy).toHaveBeenCalledTimes(focusCallsBeforeLate);
   } finally {
     f.end();
   }

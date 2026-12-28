@@ -20,6 +20,8 @@ export interface DietMenuAnalysisCompletionNotice {
   readonly title: string;
   readonly summary?: string;
   readonly actionTitle: string;
+  /** True while waiting for an explicit skip's alert acknowledgement before recovery activates. */
+  readonly actionDisabled?: boolean;
   readonly focusKey?: string;
 }
 
@@ -83,13 +85,13 @@ export function DietMenuAnalysisProgress({
             <View style={styles.stage} testID="diet-analysis-stage">
               <ClassificationMovingStage
                 stage="progress"
-                classified={finished}
+                classified={completed ? total : finished}
                 total={total}
                 saving={false}
                 progressRing={{
                   accessibilityLabel: label,
                   testIDPrefix: 'diet-analysis-progress',
-                  mode: several ? 'determinate' : 'indeterminate',
+                  mode: several || completed ? 'determinate' : 'indeterminate',
                 }}
               />
             </View>
@@ -136,6 +138,7 @@ export function DietMenuAnalysisProgress({
             </View>
           </View>
           <AppButton
+            disabled={completion?.actionDisabled}
             onPress={onSkip}
             style={styles.skip}
             testID="diet-analysis-skip"
