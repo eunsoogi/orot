@@ -203,23 +203,31 @@ describe.each(Object.keys(adapters))('web sources from the %s', name => {
   );
 });
 
+const web = '인터넷에서 검색해서 가능한 질환을 알려 주세요.';
+const papers = '관련 논문을 찾아서 가능한 질환을 설명해 주세요.';
 test.each([
-  ['web', '인터넷에서 검색해서 가능한 질환을 알려 주세요.'],
-  ['literature', '관련 논문을 찾아서 가능한 질환을 설명해 주세요.'],
+  ['web', 'shortcut', web, {}],
+  ['web', 'typed', web, { entry: typedPossibilityEntry }],
+  ['literature', 'shortcut', papers, {}],
+  ['literature', 'typed', papers, { entry: typedPossibilityEntry }],
 ])(
-  'a request for %s is never quietly answered from personal records',
-  (_source, question) =>
+  'a request for %s (%s) is never quietly answered from personal records',
+  (_source, _entry, question, entry) =>
     withMigratedDatabase(async ({ database }) => {
       const world = await possibilityServiceFixture(database, {
         question,
-        entry: typedPossibilityEntry,
+        ...entry,
       });
       await world.start();
       const app = world.app();
       app.search.mockResolvedValue(failed('internal_error'));
-      const outcome = await app.send();
-      expect(outcome.status).not.toBe('answer');
+      expect(await app.send()).toMatchObject({
+        status: 'failure',
+        kind: 'unavailable',
+      });
       expect(app.search).toHaveBeenCalledTimes(1);
+      // Only the opening and its review ran; no model went on without the source.
+      expect(app.generate).toHaveBeenCalledTimes(2);
       expect(app.saves).toEqual([]);
       expect(await world.reopened()).toBeFalsy();
     }),
