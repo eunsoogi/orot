@@ -12,7 +12,15 @@ final class HostVoiceApp: VoiceSystemCallPort {
     var consented = true
     private var mute = VoiceSystemCallMute()
     private var muted: (() -> Void)?
-    private(set) var end: (() -> Void)?
+    private var ended: ((VoiceSystemCallEnd) -> Void)?
+    var end: (() -> Void)? {
+        ended.map { callback in { callback(.failure) } }
+    }
+
+    var acceptedEnd: (() -> Void)? {
+        ended.map { callback in { callback(.action) } }
+    }
+
     private(set) var owner: UUID?
     /// How many system calls were started.
     private(set) var starts = 0
@@ -37,10 +45,10 @@ final class HostVoiceApp: VoiceSystemCallPort {
     }
 
     func start(owner: UUID, prepare: @escaping () throws -> Void, activated: @escaping () -> Void,
-               ended: @escaping () -> Void, muted: @escaping () -> Void) throws
+               ended: @escaping (VoiceSystemCallEnd) -> Void, muted: @escaping () -> Void) throws
     {
         starts += 1
-        self.owner = owner; self.muted = muted; end = ended
+        self.owner = owner; self.muted = muted; self.ended = ended
         mute = VoiceSystemCallMute()
         try prepare()
         activated()
@@ -51,9 +59,14 @@ final class HostVoiceApp: VoiceSystemCallPort {
         mute.perform(action, muted: isMuted, mute: {}, answer: { _ in })
     }
 
+    /// Emulate an accepted End action, not a real CallKit UI event.
+    func pressSystemEnd() {
+        acceptedEnd?()
+    }
+
     func end(owner: UUID) {
         guard owner == self.owner else { return }
-        self.owner = nil; muted = nil; end = nil; mute.end()
+        self.owner = nil; muted = nil; ended = nil; mute.end()
     }
 
     /// A host tool has no application object. Shipping code reads only this one property of it.

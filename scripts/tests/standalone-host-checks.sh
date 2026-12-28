@@ -21,6 +21,9 @@ repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 "$repository_root/scripts/tests/conversation-native-lease-ownership-host.sh"
 "$repository_root/scripts/tests/recording-playback-completion-host.sh"
 
+# Local voice termination ownership and the accepted system End reason. No CallKit or audio capture.
+"$repository_root/scripts/tests/voice-duplex-system-end-host.sh"
+
 # The size and the completeness of an Apple model reply, which show that the SDK cut it. No model runs.
 "$repository_root/scripts/tests/apple-reply-token-count-host.sh"
 

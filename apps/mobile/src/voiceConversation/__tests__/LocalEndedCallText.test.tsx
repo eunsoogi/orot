@@ -11,6 +11,7 @@ import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 import { LocalConversationVoiceEntry } from '../LocalConversationVoiceEntry';
 import { callScreen, endedCall, mutedCall } from '../testSupport/endedCallText';
 import { press } from '../testSupport/liveSaveInterruptions';
+import { registerLocalSystemEndActionTests } from '../testSupport/localSystemEndActionTests';
 
 // No saved voice settings: the device's own voice conversation is selected.
 jest.mock('react-native-keychain', () => ({
@@ -95,7 +96,9 @@ async function localCall(opening?: Promise<void>) {
     native,
     say,
     lines: () => screen.queryAllByTestId('voice-transcript-line'),
-    nativeEnds: () => emit('VoiceCallInterrupted'),
+    nativeEnds: (fields = {}) => emit('VoiceCallInterrupted', fields),
+    systemActive: (systemCallId: string) =>
+      emit('VoiceCallSystemCall', { callId: systemCallId, active: true }),
     move: (phase: AppStateStatus) =>
       act(async () => {
         AppState.currentState = phase;
@@ -121,6 +124,7 @@ async function localCall(opening?: Promise<void>) {
   };
   return call;
 }
+registerLocalSystemEndActionTests(localCall);
 type Call = Awaited<ReturnType<typeof localCall>>;
 type Step = (call: Call) => Promise<unknown>;
 

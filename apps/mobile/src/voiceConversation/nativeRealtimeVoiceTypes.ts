@@ -2,6 +2,7 @@ import type {
   createRealtimeToolRequests,
   RealtimeToolNative,
 } from './realtimeToolRequests';
+import type { SystemCallEndReason } from './voiceSystemCall';
 import type { VoicePhase, VoiceState } from './voiceTurn';
 import type { Preferences } from '../voiceSettings/liveVoicePreferences';
 
@@ -36,7 +37,11 @@ export interface NativeRealtimeVoice {
   onPaused?(listener: (id: string) => void): () => void;
   onResumed?(listener: (id: string) => void): () => void;
   onInterrupted(
-    listener: (id: string, routeChanged?: boolean) => void,
+    listener: (
+      id: string,
+      routeChanged?: boolean,
+      ending?: SystemCallEndReason,
+    ) => void,
   ): () => void;
 }
 
