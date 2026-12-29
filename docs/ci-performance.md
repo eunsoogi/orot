@@ -254,9 +254,9 @@ Checks that stay complete are the inventory, Source LOC, duplication, `Lint / Sh
 
 ## Selected mobile tests and same-PR reuse (#4278)
 
-Selection and reuse are implemented but inactive. Every pull request still runs all three mobile shards, so there is no measured speedup to report. The conditions for activation are in [development.md](development.md#선택된-모바일-테스트).
+The tracked qualification record activates selection; reuse stays off. No selected pull request run has been measured yet, so there is no speedup to report. The conditions are in [development.md](development.md#선택된-모바일-테스트).
 
-**Evidence.** Only comparisons that record the current selector version count. The selector changed in #4358, so the count restarted: at 2026-12-22 09:55 UTC it was 0 of 200. The earlier sample stays excluded. Its first selector had missed three failures.
+**Evidence.** Only comparisons that record the current selector version count. The selector changed in #4358, so the count restarted: at 2026-12-22 09:55 UTC it was 0 of 200. The earlier sample stays excluded. Its first selector had missed three failures. By 2026-12-29 the current selector had [538 completed comparisons](https://github.com/eunsoogi/orot/issues/4276#issuecomment-8174140111) with no missed failure. It selected fewer tests in 22 of them (4.1%).
 
 **Expected saving.** #4358 recalculated 86 earlier pull request runs with the current selector. 81 of them need the complete suite and five select 2.9% to 7.0% of it, so 94.5% of all test files would still run. Before setup and planning cost, that limits the average saving to about 5.5% of mobile test time. Most pull requests would see no difference. Reuse has no estimate, because no run has proposed it.
 
