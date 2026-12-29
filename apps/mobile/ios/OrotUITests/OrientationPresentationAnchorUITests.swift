@@ -86,7 +86,7 @@ final class OrientationPresentationAnchorUITests: OrotFailFastTestCase {
             matched = candidate
             return true
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "The native geometry event and committed context must match the active UIKit window")
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [UITestConditions.element(app, "navigation-test-observation")]), .completed, "The native geometry event and committed context must match the active UIKit window")
         return try XCTUnwrap(matched)
     }
 

@@ -175,7 +175,7 @@ final class ProviderSelectionUITests: OrotFailFastTestCase {
         let ready = NSPredicate { _, _ in target.exists && target.isHittable && !target.frame.isEmpty && app.frame.contains(target.frame) }
         if !ready.evaluate(with: nil) {
             let condition = XCTNSPredicateExpectation(predicate: ready, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [condition]), .completed, app.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [condition], on: [target]), .completed, app.debugDescription)
         }
         target.tap()
     }

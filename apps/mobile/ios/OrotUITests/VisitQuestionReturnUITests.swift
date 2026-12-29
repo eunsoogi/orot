@@ -28,11 +28,11 @@ extension VisitQuestionConsentUITests {
         XCTAssertFalse(question.isEmpty)
 
         XCUIDevice.shared.press(.home)
-        XCTAssertTrue(FixtureSetupUITestConditions.wait(in: app) {
+        XCTAssertTrue(FixtureSetupUITestConditions.wait(in: app, on: [app]) {
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
         }, "The app did not reach the background")
         app.activate()
-        XCTAssertTrue(FixtureSetupUITestConditions.wait(in: app) { app.state == .runningForeground })
+        XCTAssertTrue(FixtureSetupUITestConditions.wait(in: app, on: [app]) { app.state == .runningForeground })
         XCTAssertEqual(UITestConditions.text(UITestConditions.element(app, "visit-persistence-process")), process)
         XCTAssertEqual(draft.value as? String, question)
 
@@ -42,7 +42,7 @@ extension VisitQuestionConsentUITests {
         save.tap()
         XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "next-visit-saved-list"), in: app), app.debugDescription)
         let snapshot = UITestConditions.element(app, "visit-persistence-snapshot")
-        XCTAssertTrue(FixtureSetupUITestConditions.wait(in: app) {
+        XCTAssertTrue(FixtureSetupUITestConditions.wait(in: app, on: [snapshot]) {
             UITestConditions.text(snapshot).hasPrefix("[\"")
         }, app.debugDescription)
         XCTAssertEqual(UITestConditions.text(UITestConditions.element(app, "visit-persistence-process")), process)

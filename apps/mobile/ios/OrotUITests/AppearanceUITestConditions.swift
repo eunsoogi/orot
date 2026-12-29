@@ -110,7 +110,7 @@ enum AppearanceUITestConditions {
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             XCUIDevice.shared.appearance == appearance
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [app]), .completed)
         let observed = XCUIDevice.shared.appearance
         XCTAssertTrue([XCUIDevice.Appearance.light, .dark].contains(observed))
         let command = stage == "restored" ? "restore" : (observed == .dark ? "dark" : "light")
@@ -130,7 +130,7 @@ enum AppearanceUITestConditions {
                 override: expectedOverride, originalOverride: previousObservation.originalOverrideStyle,
             ) == true
         }, object: nil)
-        let applicationResult = UITestConditions.wait(for: [applicationChanged])
+        let applicationResult = UITestConditions.wait(for: [applicationChanged], on: [refreshMarker])
         let evidence: [String: Any] = try [
             "stage": stage, "previous": previous.rawValue, "requested": appearance.rawValue,
             "observed": XCUIDevice.shared.appearance.rawValue, "appState": app.state.rawValue,
@@ -168,7 +168,7 @@ enum AppearanceUITestConditions {
             return observation.status == "refreshed" && observation.session == session && observation.appliedCount >= 0 &&
                 ["light", "dark"].contains(observation.applicationScheme) && (0 ... 2).contains(observation.originalOverrideStyle)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "Appearance observation must register the owned session")
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [marker]), .completed, "Appearance observation must register the owned session")
         return try (marker, XCTUnwrap(observation))
     }
 }

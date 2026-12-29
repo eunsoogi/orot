@@ -132,7 +132,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
         let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [background]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [background], on: [app]), .completed)
         app.activate()
         UITestConditions.waitForForeground(app)
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
@@ -166,7 +166,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
             message = status.exists ? UITestConditions.text(status) : ""
             return message == "동기화 완료" && UITestConditions.element(app, "settings-sync-status-updated-at").exists
         }, object: nil)
-        let result = UITestConditions.wait(for: [completed])
+        let result = UITestConditions.wait(for: [completed], on: [status, UITestConditions.element(app, "settings-sync-status-updated-at")])
         recordHealthImportSaveOutcome(app, completed: result == .completed, message: message)
         XCTAssertEqual(result == .completed ? message : nil, "동기화 완료")
     }
