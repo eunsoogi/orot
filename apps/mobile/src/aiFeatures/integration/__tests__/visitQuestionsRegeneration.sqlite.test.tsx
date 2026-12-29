@@ -2,10 +2,8 @@ import '../testSupport/mockVisitSaveOwners';
 import { screen } from '@testing-library/react-native';
 import { readMeal, updateMeal } from '@orot/storage';
 import { withDatabasePath } from '../../../../test-support/withMigratedDatabase';
-import {
-  openVisitRegenerationScene,
-  regeneratedQuestions,
-} from '../testSupport/visitRegenerationScene';
+import { regeneratedQuestions } from '../testSupport/visitRegenerationModel';
+import { openVisitRegenerationScene } from '../testSupport/visitRegenerationScene';
 import {
   earlierResultCount,
   visitRegenerationPhoto,
