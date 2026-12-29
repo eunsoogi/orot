@@ -88,6 +88,15 @@ jobs:
         # Inventory tests scan the checkout, so keep their generated logs in runner temp.
         run: scripts/ci/run-command.sh install "$RUNNER_TEMP/orot-gate-tests/install.log" -- pnpm install --frozen-lockfile
 
+      # Both checks read the whole checkout, so they run for every pull request.
+      - name: Check code size budgets
+        env:
+          BUDGET_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci/code-size.mjs check ${BUDGET_BASE:+--base "$BUDGET_BASE"}
+
+      - name: Check the list of user-visible features
+        run: node scripts/ci/user-features.mjs check-source
+
       - name: Run CI, release, and quality gate tests
         env:
           AFFECTED: ${{ contains(steps.scope.outputs.affected_checks, ',policy,') && '--affected' || '' }}

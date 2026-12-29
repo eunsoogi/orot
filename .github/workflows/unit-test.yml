@@ -202,10 +202,9 @@ jobs:
           MOBILE_SHARD_5: ${{ needs.mobile_shard_5.result }}
           UNIT_PACKAGES: ${{ needs.unit_packages.result }}
         run: bash scripts/ci/require-unit-lanes.sh
-      - name: Set up Node.js
-        if: ${{ needs.selection.outputs.mobile_mode == 'selected' }}
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
-        with: { node-version-file: .nvmrc }
+      - name: Require every listed user feature to be shown
+        if: ${{ needs.selection.outputs.unit_tests == 'true' }}
+        uses: ./.github/actions/user-feature-check
       - name: Download the plan
         if: ${{ needs.selection.outputs.mobile_mode == 'selected' }}
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093

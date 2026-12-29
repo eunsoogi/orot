@@ -172,6 +172,15 @@ ESLint는 파일마다 독립적인 규칙만 사용합니다. import, 타입이
 node scripts/ci/run-policy-tests.mjs
 ```
 
+### 사용자에게 보이는 기능과 코드 크기
+
+삭제 작업이 화면 기능을 함께 없애거나, 지운 만큼 다른 코드가 늘어나는 것을 막는 검사입니다. 기존 필수 검사 안에서 실행하며 검사 이름은 그대로입니다.
+
+- [사용자 기능 목록](user-features.md): 화면, 화면에서 할 수 있는 동작, 문구 키와 이를 보여 주는 테스트를 적습니다. 정책 검사는 목록을 소스와 비교합니다. `Unit and component tests`는 모바일 테스트가 실제로 화면에 그린 내용을 기록해, 목록에 있던 항목이 사라지면 실패합니다. 새 항목은 알리기만 하고 실패시키지 않습니다.
+- [코드 크기 한도](code-size-budgets.md): 영역마다 빈 줄과 주석을 뺀 줄 수의 상한을 적습니다. 상한을 넘거나 상한을 올리면 정책 검사가 실패합니다.
+
+기록은 `scripts/jest/user-feature-*.cjs`가 하며 `OROT_USER_FEATURE_DIR`가 있을 때만 켜집니다. 카탈로그 문구, 테스트 식별자와 컴포넌트 이름만 저장하고 테스트 데이터의 문장은 저장하지 않습니다.
+
 ## CI workflow 경계
 
 Code Quality, Unit Test, Policy Check, iOS Compile workflow는 workflow-level path filter 없이 필수 check를 만듭니다. 중복 검사는 매번 실행하고, 나머지는 각 workflow의 changed-path selector가 적용할 작업을 선택합니다. 정확한 경로 판정과 실패 시 선택 범위는 selector와 각 workflow 구현을 따릅니다. Markdown은 코드 formatting과 lint inventory에 포함되지 않지만, 문서 변경에도 policy check는 항상 실행하는 테스트와 해당 문서를 읽는 테스트를 실행합니다.

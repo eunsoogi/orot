@@ -23,6 +23,8 @@ const ACTION_ROLES = new Set([
 ]);
 const ACTION_HANDLER =
   /^on(?:Press|Click|ChangeText|EndEditing|ValueChange|AccessibilityAction|Refresh|\w+(?:Press|Choice|Action|Select|Toggle|Pick))$/;
+// A test may show a part of the app without the route or sheet around it.
+const ANY_SCREEN = 'any screen';
 const LETTER = /\p{L}/gu;
 const PLACEHOLDER = /\{[A-Za-z]\w*\}/gu;
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
@@ -73,7 +75,7 @@ function screenOf(fiber) {
   let body = false;
   for (let node = fiber; node; node = node.return) {
     const props = node.memoizedProps ?? node.pendingProps;
-    if (props?.accessibilityElementsHidden === true) return null;
+    if (props?.accessibilityElementsHidden === true) return { hidden: true };
     let name = componentName(node);
     if (name === 'Modal') {
       // The component that asked for the sheet names it, not the shared modal frames.
@@ -113,18 +115,9 @@ function createRecorder() {
   const screens = new Set();
   const actions = new Map();
   const catalogs = [];
-
-  const chains = new Map(); // MEASUREMENT ONLY
-  let fiber = null;
   const addAction = (screen, kind, label, testID) => {
-    const entry = [screen ?? '', kind, label ?? '', testID ?? ''];
+    const entry = [screen ?? ANY_SCREEN, kind, label ?? '', testID ?? ''];
     actions.set(entry.join('\0'), entry);
-    const names = [];
-    for (let node = fiber; node; node = node.return) {
-      const name = componentName(node);
-      if (name && names.at(-1) !== name) names.push(name);
-    }
-    chains.set([...entry, names].join('\0'), [entry, names]);
   };
 
   return {
@@ -152,8 +145,8 @@ function createRecorder() {
       const items = Array.isArray(props.actions) && props.onAction ? props.actions : null;
       const isText = instance.children.some((child) => typeof child.text === 'string');
       if (!handlers.length && !isText) return;
-      fiber = instance.unstable_fiber;
       const found = screenOf(instance.unstable_fiber);
+      if (found?.hidden) return;
       const screen = found?.screen;
       // The navigation bar surrounds every route, so only its body proves that a screen has content.
       if (found?.body) screens.add(screen);
@@ -174,15 +167,9 @@ function createRecorder() {
       const texts = [...read].filter((key) => textPattern(catalog[key], false)?.test(shownText));
       const named = [...actions.values()].flatMap(([screen, kind, label, testID]) => {
         const name = nameAction(label, testID);
-        return screen && name ? [`${screen} | ${kind} | ${name}`] : [];
+        return name ? [`${screen} › ${kind} › ${name.replace(/[\s`]+/gu, ' ')}`] : [];
       });
       return {
-        chains: [...chains.values()].map(([[screen, kind, label, testID], names]) => [
-          screen,
-          kind,
-          nameAction(label, testID),
-          names.join('<'),
-        ]),
         screens: [...screens].sort(),
         actions: [...new Set(named)].sort(),
         texts: texts.sort(),
@@ -192,11 +179,11 @@ function createRecorder() {
   };
 }
 
-if (typeof afterAll === 'function' && process.env.OROT_USER_FEATURE_DIR) {
+if (globalThis.afterAll && process.env.OROT_USER_FEATURE_DIR) {
   const recorder = createRecorder();
   globalThis.__OROT_USER_FEATURES__ = recorder;
-  const testFile = path.relative(REPO_ROOT, expect.getState().testPath);
-  afterAll(() => {
+  const testFile = path.relative(REPO_ROOT, globalThis.expect.getState().testPath);
+  globalThis.afterAll(() => {
     const directory = path.resolve(REPO_ROOT, process.env.OROT_USER_FEATURE_DIR);
     fs.mkdirSync(directory, { recursive: true });
     const record = { testFile, ...recorder.result() };

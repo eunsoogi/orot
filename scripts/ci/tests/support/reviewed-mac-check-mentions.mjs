@@ -26,6 +26,10 @@ export const GUARDS = {
       '.github/workflows/version-pr.yml': ['scripts/version/tests/*.test.mjs'],
       'scripts/ci/audit-policy-inputs.mjs': ['tests;'],
       'scripts/ci/check-scope.mjs': ['tests'],
+      'scripts/ci/code-size.mjs': [
+        '/(?:^|\\/)(?:tests?|Tests|__tests__|__mocks__|__fixtures__|fixtures|testSupport|test-support|e2e|\\w+Tests|OrotTestSupport)\\//',
+        '(tests)',
+      ],
       'scripts/ci/duplication-policy.mjs': [
         '/^(?:apps\\/mobile\\/src|packages)\\/(?:.*\\/)?(?:tests?|Tests)\\//',
       ],
