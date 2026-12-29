@@ -81,6 +81,14 @@ test('no health record is read once an earlier reason is known', async () => {
   expect(inspected).not.toHaveBeenCalled();
 });
 
+test.each(pausedReportModels)(
+  '%s: a new report completes after a refused resume',
+  async kind => {
+    const { next } = await refusal(kind, { change: changes.anotherDay });
+    expect(next).toBe('completed');
+  },
+);
+
 test('settings that cannot be read show the general text', async () => {
   const { error } = await refusal('cloud', {
     async change(day, report) {

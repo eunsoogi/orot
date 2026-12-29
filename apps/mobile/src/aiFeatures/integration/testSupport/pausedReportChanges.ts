@@ -107,6 +107,11 @@ export const recordReadFails: PausedReportChange = () => {
       throw new Error('Synthetic read failure.');
     });
 };
+/** Ends an injected read failure and keeps the synthetic model in place. */
+export function recordsReadAgain() {
+  const refresh = refreshes.createDailyReportSnapshotRefresh;
+  if (jest.isMockFunction(refresh)) refresh.mockRestore();
+}
 export const appInactive: PausedReportChange = (_day, report) =>
   report.phase('inactive');
 /** The conversation has not been told about this lock. */

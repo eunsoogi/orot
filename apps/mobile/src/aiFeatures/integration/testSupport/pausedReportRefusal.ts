@@ -6,7 +6,11 @@ import {
   type PausedReportModel,
 } from './pausedReportDay';
 import { t } from '../../../i18n';
-import { watchClaim, type PausedReportChange } from './pausedReportChanges';
+import {
+  recordsReadAgain,
+  watchClaim,
+  type PausedReportChange,
+} from './pausedReportChanges';
 import { warmCheckpoints } from './pauseDailyConversation';
 
 export type RefusalCase = {
@@ -71,11 +75,12 @@ async function pressAfter(
   expect(report.resume()).toBeUndefined();
   const phases = (await warmCheckpoints(day.database)).map(row => row.phase);
   expect(phases).not.toContain('dispatch_possible');
-  jest.restoreAllMocks();
+  claim.change = undefined;
+  recordsReadAgain();
   report.recover();
   await report.ask();
   expect(report.output()).toBeDefined();
-  return { error, shown, draft };
+  return { error, shown, draft, next: report.output()?.status };
 }
 export const refusal = (
   kind: PausedReportModel,
