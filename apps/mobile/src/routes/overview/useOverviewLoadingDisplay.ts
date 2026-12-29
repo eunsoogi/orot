@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { StartupSceneCovered } from '../../appEntry/AppRuntimeActivation';
 
 /** Shared timing for every At a Glance widget's saved-artifact read, in
  * milliseconds. A local read normally ends before `delay`, so it never shows
@@ -21,7 +22,9 @@ export type OverviewLoadingDisplay =
   | 'settled';
 
 /** Presentation only: this never changes the owner's read state or its
- * startup receipt. `attempt` restarts the timing for an explicit re-read. */
+ * startup receipt. `attempt` restarts the timing for an explicit re-read.
+ * A line that only the startup splash covered was never seen, so it has no
+ * minimum: the settled value must already be there when the splash hides. */
 export function useOverviewLoadingDisplay(
   loading: boolean,
   attempt = 0,
@@ -29,6 +32,8 @@ export function useOverviewLoadingDisplay(
   const [visible, setVisible] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const shownAt = useRef(0);
+  const covered = useContext(StartupSceneCovered);
+  if (covered && visible && !loading) setVisible(false);
   useEffect(() => {
     setTimedOut(false);
     if (!loading) return;
@@ -45,6 +50,10 @@ export function useOverviewLoadingDisplay(
       clearTimeout(expire);
     };
   }, [loading, attempt]);
+  useEffect(() => {
+    // A read still open when the splash hides is seen from that moment.
+    if (!covered) shownAt.current = Date.now();
+  }, [covered]);
   useEffect(() => {
     if (loading || !visible) return;
     const remaining =

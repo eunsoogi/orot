@@ -4,7 +4,16 @@ import { t } from '../../i18n';
 import { OverviewHeartPanel } from './OverviewHeartPanel';
 import { createMetric } from './testSupport/overviewMetricLayoutFixtures';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
-import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
+import {
+  useStartupOverviewGroupReceipt,
+  useStartupOverviewSelectionReceipt,
+} from '../../appEntry/StartupOverviewViewReceipts';
+import {
+  StartupInitialEntry,
+  StartupOverviewCanonicalEntry,
+} from '../../appEntry/StartupOverviewCanonicalEntry';
+import type { StartupOverviewReportOwner } from './StartupOverviewReportPreparation';
+import { useContext, useEffect } from 'react';
 
 jest.mock('../../appEntry/StartupOverviewViewReceipts', () => {
   const actual = jest.requireActual(
@@ -132,4 +141,75 @@ test('a display-only section time-out leaves the workout receipt to the read', a
   );
   expect(panel().getAllByText(t('chart.state.error'))).toHaveLength(1);
   expect(receipt).toHaveBeenLastCalledWith('workoutHeart', undefined);
+});
+
+const startupOwner = {} as StartupOverviewReportOwner;
+const startupSelection = {
+  state: 'resolved',
+  expects: new Set(['workoutHeart']),
+} as const;
+
+/** The first At a Glance under the startup splash, waiting for the workout. */
+function FirstDisplay({ result }: { readonly result?: WorkoutPeriodResult }) {
+  const entry = useContext(StartupInitialEntry);
+  useEffect(() => {
+    entry?.classify('url', 'settled');
+    entry?.classify('reply', 'settled');
+    entry?.classify('reminders', 'settled');
+  }, [entry]);
+  useStartupOverviewSelectionReceipt(startupSelection);
+  useStartupOverviewGroupReceipt('nextVisit', 'verified-empty');
+  useStartupOverviewGroupReceipt('savedVisitQuestions', 'verified-empty');
+  useStartupOverviewGroupReceipt('dailySummary', 'verified-empty');
+  useStartupOverviewGroupReceipt('ordinary', 'ready');
+  return (
+    <OverviewHeartPanel
+      width={304}
+      state="ready"
+      metrics={{ heartRate }}
+      workout={result}
+    />
+  );
+}
+const firstDisplay = (result?: WorkoutPeriodResult) => (
+  <StartupOverviewCanonicalEntry reportOwner={startupOwner}>
+    <FirstDisplay result={result} />
+  </StartupOverviewCanonicalEntry>
+);
+const splash = () => screen.queryByTestId('startup-surface');
+
+test.each([
+  ['a value', workout, '120 BPM'],
+  ['no measurement', { status: 'emptyVisible' }, '– BPM'],
+  [
+    'a failed read',
+    { status: 'unavailable' },
+    t('overview.workoutHeartUnavailable'),
+  ],
+] as const)(
+  'the splash hides on %s without a loading skeleton behind it',
+  async (_name, result, text) => {
+    const view = await render(firstDisplay());
+    // The covered row passed the delay, so its skeleton is already mounted.
+    await act(async () => jest.advanceTimersByTime(400));
+    expect(splash()).toBeVisible();
+    await view.rerender(firstDisplay(result));
+    // Receipts of one commit are collected in a microtask.
+    await act(async () => jest.advanceTimersByTime(0));
+    expect(splash()).toBeNull();
+    expect(workoutRow()).toHaveTextContent(text);
+    expect(panel().queryAllByLabelText(loadingLabel)).toHaveLength(0);
+  },
+);
+
+test('a workout read that never ends shows its failure, and a late value still appears', async () => {
+  const view = await render(firstDisplay());
+  await act(async () => jest.advanceTimersByTime(10_000));
+  expect(splash()).toBeNull();
+  // The row itself reached the shared time-out, never an endless skeleton.
+  expect(workoutRow()).toHaveTextContent('—');
+  await view.rerender(firstDisplay(workout));
+  await act(async () => jest.advanceTimersByTime(500));
+  expect(workoutRow()).toHaveTextContent('120 BPM');
+  expect(splash()).toBeNull();
 });
