@@ -51,8 +51,8 @@ test('independent feature suites have distinct jobs and preserve all registered 
   );
   // Debug shares eight import journeys with Release, while the full graph schedules each case once.
   const uniqueOriginal = [...new Set(original)];
-  assert.equal(original.length, 345);
-  assert.equal(uniqueOriginal.length, 337);
+  assert.equal(original.length, 346);
+  assert.equal(uniqueOriginal.length, 338);
   assert.equal(actual.length, uniqueOriginal.length);
   assert.equal(new Set(actual).size, actual.length);
   assert.deepEqual(actual.slice().sort(), uniqueOriginal.slice().sort());
@@ -111,7 +111,7 @@ test('Questions partitions complete stateful cases into four independently sched
     identifiers.slice().sort(),
     iosTestCohortTasks('questions')[0].identifiers.slice().sort(),
   );
-  assert.equal(new Set(identifiers).size, 22);
+  assert.equal(new Set(identifiers).size, 23);
   assert.ok(
     identifiers.includes(
       'OrotUITests/VisitQuestionConsentUITests/testReviewedQuestionsPersistAcrossRestartAndStayScopedToTheirVisit',

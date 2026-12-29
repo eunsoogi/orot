@@ -49,12 +49,21 @@ export async function prepareUpcomingVisitQuestionContext(input: {
   readonly appointmentId?: string;
   readonly maxEvidenceItems: number;
   readonly signal?: AbortSignal;
+  /** A save asks whether the database may be used before it reads anything. */
+  readonly forSave?: boolean;
   readonly validateGeneratedArtifact?: (
     citation: VisitQuestionEvidenceItem,
     metadata: VisitQuestionEvidenceMetadata,
   ) => Promise<boolean>;
 }) {
   if (input.signal?.aborted) return { status: 'cancelled' as const };
+  if (input.forSave) {
+    // Refused while the phone is locked, so a refused save reads no record.
+    const { openLocalAgentMemoryDatabase } = await loadSecureDatabaseModule();
+    await ensureConversationArtifactSchema(
+      await openLocalAgentMemoryDatabase(),
+    );
+  }
   const [secureDatabase, rag] = await Promise.all([
     loadSecureDatabaseModule(),
     openLocalE5RagService(),

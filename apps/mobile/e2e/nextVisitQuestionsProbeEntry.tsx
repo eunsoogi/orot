@@ -2,7 +2,10 @@ import '../src/agent/polyfills';
 import { AppRegistry, NativeModules } from 'react-native';
 import { name as appName } from '../app.json';
 import { NextVisitQuestionsProbe } from './nextVisitQuestionsProbe';
-import { VisitQuestionPersistenceProbe } from './visitQuestionPersistenceProbe';
+import {
+  VisitQuestionAppSaveProbe,
+  VisitQuestionPersistenceProbe,
+} from './visitQuestionPersistenceProbe';
 
 const settings =
   NativeModules.SettingsManager?.settings ??
@@ -11,6 +14,8 @@ const settings =
 // This isolated fixture uses the real encrypted database only when explicitly selected.
 AppRegistry.registerComponent(appName, () =>
   settings.OROT_VISIT_QUESTION_PERSISTENCE === 'synthetic'
-    ? VisitQuestionPersistenceProbe
+    ? settings.OROT_VISIT_QUESTION_SAVE === 'app'
+      ? VisitQuestionAppSaveProbe
+      : VisitQuestionPersistenceProbe
     : NextVisitQuestionsProbe,
 );
