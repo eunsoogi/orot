@@ -83,6 +83,24 @@ final class DatabaseSetAsideTests: XCTestCase {
         )
     }
 
+    private func expectAfterEveryStart(_ expected: [String: String]) throws {
+        for _ in 1 ... 2 {
+            try startAgain(device)
+            XCTAssertEqual(try files(device), expected)
+        }
+    }
+
+    /// A copy of the container before each move is what an ended app leaves behind.
+    private func containersLeftAtEveryStep() throws -> [URL] {
+        var stopped: [URL] = []
+        XCTAssertTrue(try setAside(willMove: {
+            let copy = self.root.appendingPathComponent("stopped-\(stopped.count)")
+            try FileManager.default.copyItem(at: self.device, to: copy)
+            stopped.append(copy)
+        }))
+        return stopped
+    }
+
     private func unfinishedFolders(_ container: URL) throws -> [String] {
         try FileManager.default.subpathsOfDirectory(atPath: container.path).filter { $0.contains(ICloudBackupRestorePlacement.unfinishedSuffix) }
     }
@@ -106,10 +124,7 @@ final class DatabaseSetAsideTests: XCTestCase {
         }
         try write("Library/orot-secure.db", "new records")
         expected["Library/orot-secure.db"] = "new records"
-        for _ in 1 ... 2 {
-            try startAgain(device)
-            XCTAssertEqual(try files(device), expected)
-        }
+        try expectAfterEveryStart(expected)
     }
 
     func testAKeyThatIsThereOrCannotBeReadMovesNothing() throws {
@@ -126,11 +141,13 @@ final class DatabaseSetAsideTests: XCTestCase {
         XCTAssertNoThrow(try startAgain(device))
     }
 
-    func testAnExistingKeptFolderIsNeverUsedAgain() throws {
-        try write("Support/PreservedBeforeRestore/slot/database/orot-secure.db", "another")
-        let before = try files(device)
-        XCTAssertThrowsError(try setAside())
-        XCTAssertEqual(try files(device), before)
+    func testAnExistingFolderIsNeverUsedAgainOrMixedWithAnotherMove() throws {
+        for taken in ["slot.moving/MealPhotos/older.jpg", "slot/database/orot-secure.db"] {
+            try write("Support/PreservedBeforeRestore/\(taken)", "another")
+            let before = try files(device)
+            XCTAssertThrowsError(try setAside())
+            XCTAssertEqual(try files(device), before)
+        }
     }
 
     func testAFailureAtEveryStepPutsEverythingBack() throws {
@@ -152,13 +169,7 @@ final class DatabaseSetAsideTests: XCTestCase {
     }
 
     func testAnAppThatEndsAtEveryStepStartsAsBefore() throws {
-        var stopped: [URL] = []
-        // A copy of the container before each move is what an ended app leaves behind.
-        XCTAssertTrue(try setAside(willMove: {
-            let copy = self.root.appendingPathComponent("stopped-\(stopped.count)")
-            try FileManager.default.copyItem(at: self.device, to: copy)
-            stopped.append(copy)
-        }))
+        let stopped = try containersLeftAtEveryStep()
         XCTAssertEqual(stopped.count, 9)
         for (index, container) in stopped.enumerated() {
             // Putting back can end in the middle too: each of these starts ends after one move.
@@ -177,13 +188,8 @@ final class DatabaseSetAsideTests: XCTestCase {
     }
 
     func testNothingIsReplacedWhenAnotherDatabaseAppeared() throws {
-        try FileManager.default.createDirectory(
-            at: device.appendingPathComponent("Support/PreservedBeforeRestore/slot.moving"), withIntermediateDirectories: true,
-        )
-        try FileManager.default.moveItem(
-            at: device.appendingPathComponent("Support/MealPhotos"),
-            to: device.appendingPathComponent("Support/PreservedBeforeRestore/slot.moving/MealPhotos"),
-        )
+        try FileManager.default.removeItem(at: device.appendingPathComponent("Support/MealPhotos"))
+        try write("Support/PreservedBeforeRestore/slot.moving/MealPhotos/meal.jpg", "meal")
         try write("Support/PreservedBeforeRestore/slot.moving/database/orot-secure.db", "older")
         var expected = original
         expected["Support/MealPhotos/meal.jpg"] = nil
@@ -195,13 +201,7 @@ final class DatabaseSetAsideTests: XCTestCase {
 
     func testAnInterruptedMoveNeverSplitsTheDatabaseFromItsSidecarsOrLeavesFilesBehind() throws {
         // Each folder was used again after the app ended, at every step of the move.
-        var stopped: [URL] = []
-        XCTAssertTrue(try setAside(willMove: {
-            let copy = self.root.appendingPathComponent("used-\(stopped.count)")
-            try FileManager.default.copyItem(at: self.device, to: copy)
-            stopped.append(copy)
-        }))
-        for container in stopped {
+        for container in try containersLeftAtEveryStep() {
             var expected = original
             for folder in ICloudBackupRestorePlacement.recordFolders {
                 let url = container.appendingPathComponent("Support/\(folder)")
@@ -223,10 +223,7 @@ final class DatabaseSetAsideTests: XCTestCase {
         expected["Support/MealPhotos/other.jpg"] = "other"
         expected["Support/PreservedBeforeRestore/slot/MealPhotos/meal.jpg"] = "kept before"
         expected["Support/PreservedBeforeRestore/slot-2/MealPhotos/meal.jpg"] = "older"
-        for _ in 1 ... 2 {
-            try startAgain(device)
-            XCTAssertEqual(try files(device), expected)
-        }
+        try expectAfterEveryStart(expected)
     }
 
     func testAKeptFolderWithTheSameNameNeverStopsAStart() throws {
@@ -235,19 +232,9 @@ final class DatabaseSetAsideTests: XCTestCase {
         var expected = original
         expected["Support/PreservedBeforeRestore/slot/database/orot-secure.db"] = "kept before"
         expected["Support/PreservedBeforeRestore/slot-2/database/orot-secure.db"] = "interrupted"
-        for _ in 1 ... 2 {
-            try startAgain(device)
-            XCTAssertEqual(try files(device), expected)
-        }
+        try expectAfterEveryStart(expected)
         let slot = device.appendingPathComponent("Support/PreservedBeforeRestore/slot")
         XCTAssertEqual(ICloudBackupRestorePlacement.freeSlot(slot).lastPathComponent, "slot-3")
-    }
-
-    func testTwoMovesAreNeverMixedInOneFolder() throws {
-        try write("Support/PreservedBeforeRestore/slot.moving/MealPhotos/older.jpg", "older")
-        let before = try files(device)
-        XCTAssertThrowsError(try setAside())
-        XCTAssertEqual(try files(device), before)
     }
 
     func testDeletingAllDataRemovesWhatWasKept() throws {

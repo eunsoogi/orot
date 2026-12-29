@@ -333,6 +333,7 @@
 		A11700000000000000000018 /* ICloudBackupRestore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000018 /* ICloudBackupRestore.swift */; };
 		A11700000000000000000019 /* ICloudBackupRestorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000019 /* ICloudBackupRestorer.swift */; };
 		A1170000000000000000001B /* ICloudBackupRestorePlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000001B /* ICloudBackupRestorePlacement.swift */; };
+		A14926000000000000000000 /* ICloudBackupRestoreRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = B14926000000000000000000 /* ICloudBackupRestoreRecovery.swift */; };
 		A1170000000000000000001A /* ICloudBackupModule+Restore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000001A /* ICloudBackupModule+Restore.swift */; };
 		A1170000000000000000000A /* ICloudBackupModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000A /* ICloudBackupModule.m */; };
 		A37000000000000000000001 /* MedicalDocumentTextExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */; };
@@ -1051,6 +1052,7 @@
 		B11700000000000000000018 /* ICloudBackupRestore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRestore.swift; path = OrotMobile/ICloudBackupRestore.swift; sourceTree = "<group>"; };
 		B11700000000000000000019 /* ICloudBackupRestorer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRestorer.swift; path = OrotMobile/ICloudBackupRestorer.swift; sourceTree = "<group>"; };
 		B1170000000000000000001B /* ICloudBackupRestorePlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRestorePlacement.swift; path = OrotMobile/ICloudBackupRestorePlacement.swift; sourceTree = "<group>"; };
+		B14926000000000000000000 /* ICloudBackupRestoreRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRestoreRecovery.swift; path = OrotMobile/ICloudBackupRestoreRecovery.swift; sourceTree = "<group>"; };
 		B1170000000000000000001A /* ICloudBackupModule+Restore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ICloudBackupModule+Restore.swift"; path = "OrotMobile/ICloudBackupModule+Restore.swift"; sourceTree = "<group>"; };
 		B1170000000000000000000A /* ICloudBackupModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ICloudBackupModule.m; path = OrotMobile/ICloudBackupModule.m; sourceTree = "<group>"; };
 		B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentTextExtractor.swift; path = OrotMobile/MedicalDocumentTextExtractor.swift; sourceTree = "<group>"; };
@@ -1597,6 +1599,7 @@
 				B11700000000000000000018 /* ICloudBackupRestore.swift */,
 				B11700000000000000000019 /* ICloudBackupRestorer.swift */,
 				B1170000000000000000001B /* ICloudBackupRestorePlacement.swift */,
+				B14926000000000000000000 /* ICloudBackupRestoreRecovery.swift */,
 				B1170000000000000000001A /* ICloudBackupModule+Restore.swift */,
 				B1170000000000000000000A /* ICloudBackupModule.m */,
 				B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */,
@@ -2716,6 +2719,7 @@
 				A11700000000000000000018 /* ICloudBackupRestore.swift in Sources */,
 				A11700000000000000000019 /* ICloudBackupRestorer.swift in Sources */,
 				A1170000000000000000001B /* ICloudBackupRestorePlacement.swift in Sources */,
+				A14926000000000000000000 /* ICloudBackupRestoreRecovery.swift in Sources */,
 				A1170000000000000000001A /* ICloudBackupModule+Restore.swift in Sources */,
 				A1170000000000000000000A /* ICloudBackupModule.m in Sources */,
 				A37000000000000000000001 /* MedicalDocumentTextExtractor.swift in Sources */,
