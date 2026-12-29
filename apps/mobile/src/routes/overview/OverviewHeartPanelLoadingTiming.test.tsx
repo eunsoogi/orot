@@ -12,6 +12,7 @@ import {
   StartupInitialEntry,
   StartupOverviewCanonicalEntry,
 } from '../../appEntry/StartupOverviewCanonicalEntry';
+import type { StartupOverviewFrame } from '../../appEntry/startupOverviewSettlement';
 import type { StartupOverviewReportOwner } from './StartupOverviewReportPreparation';
 import { useContext, useEffect } from 'react';
 
@@ -144,10 +145,10 @@ test('a display-only section time-out leaves the workout receipt to the read', a
 });
 
 const startupOwner = {} as StartupOverviewReportOwner;
-const startupSelection = {
+const startupSelection: StartupOverviewFrame['selection'] = {
   state: 'resolved',
   expects: new Set(['workoutHeart']),
-} as const;
+};
 
 /** The first At a Glance under the startup splash, waiting for the workout. */
 function FirstDisplay({ result }: { readonly result?: WorkoutPeriodResult }) {
