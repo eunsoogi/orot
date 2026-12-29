@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  areaOf,
-  budgetProblems,
-  countCodeLines,
-  parseBudgets,
-  renderBudgets,
-} from '../code-size.mjs';
+import { areaOf, countCodeLines } from '../code-size.mjs';
 
 test('blank lines and comments do not count in any language', () => {
   const script = '// a\n\nconst a = 1; // b\n/* c\n d\n*/\n{/* e */}\n  /* f */ call();\n';
@@ -32,46 +26,4 @@ test('tests are counted beside the area they belong to', () => {
     ['AGENTS.md', 'repository root'],
   ])
     assert.equal(areaOf(path), area, path);
-});
-
-test('an area fails only when it exceeds its budget or has none', () => {
-  const budgets = new Map([['a', 10]]);
-  assert.deepEqual(budgetProblems(new Map([['a', 10]]), budgets), []);
-  assert.deepEqual(budgetProblems(new Map([['a', 11]]), budgets), [
-    'a: 11 lines exceed the budget of 10 by 1',
-  ]);
-  assert.deepEqual(budgetProblems(new Map([['b', 1]]), budgets), ['b: 1 lines without a budget']);
-});
-
-test('a budget never rises, and a new area needs room elsewhere', () => {
-  const previous = new Map([
-    ['a', 10],
-    ['b', 10],
-  ]);
-  const check = (budgets) => budgetProblems(new Map(), new Map(budgets), previous);
-  assert.deepEqual(check([['a', 9]]), []);
-  assert.deepEqual(
-    check([
-      ['a', 11],
-      ['b', 5],
-    ]),
-    ['a: the budget rose from 10 to 11'],
-  );
-  assert.deepEqual(
-    check([
-      ['a', 10],
-      ['c', 10],
-    ]),
-    [],
-  );
-  assert.deepEqual(check([...previous, ['c', 1]]), ['all areas: the budgets rose from 20 to 21']);
-});
-
-test('the written table reads back', () => {
-  const areas = new Map([
-    ['apps/mobile/src/diet (tests)', 12],
-    ['docs', 3],
-  ]);
-  assert.deepEqual(parseBudgets(renderBudgets(areas, 'Text\n\n| Area | Lines |\n')), areas);
-  assert.throws(() => parseBudgets('| `a` | 1 |\n| `a` | 2 |'), /twice/);
 });

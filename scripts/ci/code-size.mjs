@@ -1,13 +1,26 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { git } from './repository-files.mjs';
+import { parseArgs } from 'node:util';
+import {
+  BASELINE_PATH,
+  CHANGES_FOLDER,
+  neededRows,
+  parseBaseline,
+  parseChange,
+  pullRequestProblems,
+  renderChange,
+  reportLines,
+  total,
+  UNSTATED,
+} from './code-size-budgets.mjs';
+import { checkoutFiles, commitFiles, git } from './repository-files.mjs';
 import { LIST_PATH } from './user-feature-list.mjs';
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-export const BUDGET_PATH = 'docs/code-size-budgets.md';
+// Tests run the command on a temporary repository.
+const ROOT = process.env.CODE_SIZE_ROOT ?? fileURLToPath(new URL('../../', import.meta.url));
 /** Records written by checks. Counting them would forbid any new text or area while code shrinks. */
-const RECORDS = new Set([BUDGET_PATH, LIST_PATH]);
+const RECORDS = new Set([BASELINE_PATH, LIST_PATH]);
 const LOCK_FILE = /(?:^|\/)(?:pnpm-lock\.yaml|Podfile\.lock|Gemfile\.lock|Package\.resolved)$/;
 const TEST_FOLDER =
   /(?:^|\/)(?:tests?|Tests|__tests__|__mocks__|__fixtures__|fixtures|testSupport|test-support|e2e|\w+Tests|OrotTestSupport)\//;
@@ -65,81 +78,115 @@ export function countCodeLines(text, path) {
   return count;
 }
 
-export function measure(root = ROOT) {
+/** Count the given files per area. `files` lists a checkout or a commit. */
+export function measure(files, paths = files.paths) {
   const areas = new Map();
-  for (const path of git(root, 'ls-files', '-z').split('\0').filter(Boolean)) {
-    if (RECORDS.has(path) || LOCK_FILE.test(path)) continue;
-    let bytes;
-    try {
-      bytes = readFileSync(join(root, path));
-    } catch (error) {
-      // An unstaged deletion is still in the index.
-      if (error.code === 'ENOENT') continue;
-      throw error;
-    }
-    if (bytes.includes(0)) continue;
+  for (const path of [...paths].sort()) {
+    if (RECORDS.has(path) || path.startsWith(CHANGES_FOLDER) || LOCK_FILE.test(path)) continue;
+    if (files.symlinks.has(path)) continue;
+    const text = files.readFile(path);
+    if (text.includes('\0')) continue;
     const area = areaOf(path);
-    areas.set(area, (areas.get(area) ?? 0) + countCodeLines(bytes.toString('utf8'), path));
+    areas.set(area, (areas.get(area) ?? 0) + countCodeLines(text, path));
   }
   return new Map([...areas].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-const total = (areas) => [...areas.values()].reduce((sum, lines) => sum + lines, 0);
-
-export function parseBudgets(source) {
-  const rows = [...source.matchAll(/^\| `([^`]+)` \| +(\d+) \|$/gm)];
-  const budgets = new Map(rows.map(([, area, lines]) => [area, Number(lines)]));
-  if (!rows.length || budgets.size !== rows.length)
-    throw new Error(`${BUDGET_PATH} has no budget or lists an area twice`);
-  return budgets;
+/** The sizes and the record of one state, or null without budgets. `draft` is not a record yet. */
+function stateOf(files, areas, draft) {
+  if (!files.paths.has(BASELINE_PATH)) return null;
+  const records = [...files.paths]
+    .filter((path) => path.startsWith(CHANGES_FOLDER) && path !== draft)
+    .sort();
+  return {
+    areas,
+    baseline: parseBaseline(files.readFile(BASELINE_PATH)),
+    changes: records.map((path) => parseChange(path, files.readFile(path))),
+  };
 }
 
-/** Budgets only go down. A new area is allowed when the sum of all budgets does not grow. */
-export function budgetProblems(areas, budgets, previous) {
-  const problems = [];
-  for (const [area, lines] of areas) {
-    if (!budgets.has(area)) problems.push(`${area}: ${lines} lines without a budget`);
-    else if (lines > budgets.get(area))
-      problems.push(
-        `${area}: ${lines} lines exceed the budget of ${budgets.get(area)} by ${lines - budgets.get(area)}`,
-      );
+/** Measure the commit a pull request merges onto by reading only the files that differ. */
+export function compare(root, base) {
+  const commit = git(root, 'merge-base', base, 'HEAD').trim();
+  const [head, old] = [checkoutFiles(root), commitFiles(root, commit)];
+  const differs = git(root, 'diff', '--name-only', '--no-renames', '-z', commit).split('\0');
+  const changed = new Set([...differs, ...[...head.paths].filter((path) => !old.paths.has(path))]);
+  const within = (files) => [...changed].filter((path) => files.paths.has(path));
+  old.load(within(old));
+  const areas = measure(head);
+  const before = new Map(areas);
+  for (const [area, lines] of measure(head, within(head)))
+    before.set(area, before.get(area) - lines);
+  for (const [area, lines] of measure(old, within(old)))
+    before.set(area, (before.get(area) ?? 0) + lines);
+  return { before: stateOf(old, before), after: (draft) => stateOf(head, areas, draft) };
+}
+
+function check(root, base, pull) {
+  if (!base) {
+    const files = checkoutFiles(root);
+    const { areas, changes } = stateOf(files, measure(files));
+    return [[], [`${total(areas)} lines; ${changes.length} records of budget changes are valid.`]];
   }
-  if (!previous) return problems;
-  for (const [area, lines] of budgets)
-    if (previous.has(area) && lines > previous.get(area))
-      problems.push(`${area}: the budget rose from ${previous.get(area)} to ${lines}`);
-  if (total(budgets) > total(previous))
-    problems.push(`all areas: the budgets rose from ${total(previous)} to ${total(budgets)}`);
-  return problems;
+  const { before, after: read } = compare(root, base);
+  const after = read();
+  if (!before) return [[], [`${total(after.areas)} lines; the base has no budgets yet.`]];
+  const { problems, change } = pullRequestProblems(before, after, pull);
+  const notes = [...(change?.rows ?? [])].map(
+    ([area, { lines, reason }]) =>
+      `${area}: ${lines > 0 ? `raised by ${lines}` : `lowered by ${-lines}`}, ${reason}`,
+  );
+  const growth = total(after.areas) - total(before.areas);
+  notes.push(`this pull request changes the total by ${growth} to ${total(after.areas)} lines.`);
+  if (growth < 0 && !change?.stage)
+    notes.push('a pull request of a #4907 stage records it: add "--stage <issue>" to the draft.');
+  if (problems.length)
+    problems.push(`${BASELINE_PATH} explains how to state a reason. Never delete a test for this.`);
+  return [problems, notes];
 }
 
-export function renderBudgets(areas, source) {
-  const rows = [...areas].map(([area, lines]) => `| \`${area}\` | ${lines} |`);
-  const table = ['| Area | Lines |', '| --- | ---: |', ...rows].join('\n');
-  return `${source.slice(0, source.indexOf('| Area |'))}${table}\n`;
+/** Write the rows this pull request needs, keeping the reasons that its record already states. */
+function draft(root, name, { base = 'origin/main', pull, stage }) {
+  const path = `${CHANGES_FOLDER}${name}.md`;
+  if (!/^[a-z][a-z-]+$/.test(name) || !pull)
+    throw new Error('Usage: code-size.mjs draft <feature-name> --pr <number> [--stage <issue>]');
+  const file = join(root, path);
+  const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const reasons = new Map(
+    [...text.matchAll(/^\| `([^`]+)` \| [^|]+ \| ([^|]+) \|$/gm)].map((row) => row.slice(1)),
+  );
+  const { before, after } = compare(root, base);
+  const needed = before ? neededRows(before, after(path), stage) : [];
+  if (!needed.length) return ['no area needs a record.'];
+  const reason = (area, lines) =>
+    reasons.get(area) ?? (lines < 0 ? `#${stage}: lowered to the new size` : `#0: ${UNSTATED}`);
+  const rows = new Map(
+    needed.map(([area, lines]) => [area, { lines, reason: reason(area, lines) }]),
+  );
+  mkdirSync(join(root, CHANGES_FOLDER), { recursive: true });
+  const title = `${name[0].toUpperCase()}${name.slice(1).replaceAll('-', ' ')}`;
+  writeFileSync(file, renderChange(title, { pull, stage, rows }));
+  return [`${path} lists ${rows.size} areas; replace every "#0: ${UNSTATED}" in it.`];
 }
 
-/** The budgets of the base commit, or null before the first budget was merged. */
-function budgetsAt(base) {
-  if (!git(ROOT, 'ls-tree', '--name-only', base, '--', BUDGET_PATH)) return null;
-  return parseBudgets(git(ROOT, 'show', `${base}:${BUDGET_PATH}`));
-}
-
-function main([command, option, base]) {
-  const areas = measure();
-  const path = join(ROOT, BUDGET_PATH);
+function main(argv) {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: { base: { type: 'string' }, pr: { type: 'string' }, stage: { type: 'string' } },
+  });
+  const [command, name = ''] = positionals;
+  const { base, pr: pull, stage } = values;
   if (command === 'report') {
-    for (const [area, lines] of areas) console.log(`${String(lines).padStart(8)}  ${area}`);
-    console.log(`${String(total(areas)).padStart(8)}  all ${areas.size} areas`);
-  } else if (command === 'write') {
-    writeFileSync(path, renderBudgets(areas, readFileSync(path, 'utf8')));
-  } else if (command === 'check' && (!option || (option === '--base' && base))) {
-    const budgets = parseBudgets(readFileSync(path, 'utf8'));
-    const problems = budgetProblems(areas, budgets, base ? budgetsAt(base) : null);
-    for (const problem of problems) console.error(`Code size: ${problem}`);
+    const files = checkoutFiles(ROOT);
+    console.log(reportLines(stateOf(files, measure(files))).join('\n'));
+  } else if (command === 'check') {
+    const [problems, notes] = check(ROOT, base, pull);
+    for (const line of [...problems, ...notes]) console.log(`Code size: ${line}`);
     if (problems.length) process.exitCode = 1;
-    else console.log(`Code size: ${total(areas)} lines; every area is within its budget.`);
-  } else throw new Error('Usage: code-size.mjs report | write | check [--base <commit>]');
+  } else if (command === 'draft') {
+    for (const line of draft(ROOT, name, { base, pull, stage })) console.log(`Code size: ${line}`);
+  } else throw new Error('Usage: code-size.mjs report | check [--base <commit>] | draft <name>');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))

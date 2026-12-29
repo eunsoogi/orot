@@ -1,18 +1,62 @@
 # Code size budgets
 
-Each row is the highest number of code lines an area may hold (#4907, #4908). `CI, release, and quality gate tests` fails a pull request when an area exceeds its budget, when a budget rises, or when an area has no budget.
+Each area of the repository has a budget of code lines (#4907, #4908). `CI, release, and quality gate tests` fails a pull request that adds lines beyond a budget and states no reason.
 
 - **Measure**: lines of tracked text files that hold more than white space or a comment. `Format check` requires the formatted form of every maintained file, so the count is the one after the formatter.
 - **Areas**: each folder of `apps/mobile/src`, the native code in `apps/mobile/ios`, the rest of `apps/mobile`, each package, `scripts`, and every other top-level folder. Tests and test support are counted beside each area as `(tests)`.
-- **Left out**: binary files, dependency lock files, and the two records written by checks, this file and [user-features.md](user-features.md).
-- **Lowering a budget**: after a deletion, run `node scripts/ci/code-size.mjs write` and commit the result. Budgets only go down. A new area is possible when the sum of all budgets does not rise.
+- **Left out**: binary files, dependency lock files, and the records of checks: this file, `docs/code-size-changes/` and [user-features.md](user-features.md).
+- **Budget**: the baseline in the table below plus every recorded change in `docs/code-size-changes/`. The table never changes. Each pull request adds its own file, so two pull requests that raise the same area merge without a conflict, and nobody rewrites a number when `main` moves.
+
+## What a pull request needs
+
+Only the lines that the pull request itself adds count. They are measured against the commit of `main` that it merges onto, so lines that others added to `main` never fail it.
+
+1. Merge the current `main`, commit, and list the rows that are needed. The name describes the feature.
+
+   ```sh
+   node scripts/ci/code-size.mjs draft consent-layout --pr 123
+   ```
+
+   "No area needs a record" means that nothing has to be added.
+2. In `docs/code-size-changes/consent-layout.md`, replace every `#0: say what these lines are` with the issue and what the lines are:
+
+   ```md
+   # Consent layout
+
+   - Pull request: #123
+
+   | Area | Lines | Reason |
+   | --- | ---: | --- |
+   | `apps/mobile/src/diet (tests)` | +40 | #120: regression tests of the consent sheet |
+   ```
+
+3. Commit the file, then run the check:
+
+   ```sh
+   node scripts/ci/code-size.mjs check --base origin/main --pr 123
+   ```
+
+After later commits, run `draft` again. It updates the lines and keeps the reasons.
+
+- A raise larger than the lines that the pull request adds to the area fails.
+- Tests follow the same rule. Never delete or weaken a test to stay within a budget; state the reason instead.
+- The record of a merged pull request stays as it is. A revert also adds its own record.
+
+## Stages of #4907
+
+A pull request of a stage adds `--stage <issue>` to `draft`, which writes `- Stage: #<issue>` into its record. The total of all areas must then go down, the budget of every area that became smaller goes down to its new size, and every area that grows states the code that was moved or merged into it.
+
+## Reading the record
 
 ```sh
 node scripts/ci/code-size.mjs report
-node scripts/ci/code-size.mjs check --base "$(git merge-base origin/main HEAD)"
 ```
 
-The baseline and the commit it was measured on are in [#4908](https://github.com/eunsoogi/orot/issues/4908).
+The report shows every area, the baseline total, the current total, the lines by which budgets were lowered, the lines that stated raises added, and each raise with its area, lines, pull request, issue and reason. "Lines above a budget that no record states" come from pull requests that merged before this rule or with an old check.
+
+## Baseline
+
+The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/issues/4908).
 
 | Area | Lines |
 | --- | ---: |

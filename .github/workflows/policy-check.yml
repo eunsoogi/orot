@@ -89,10 +89,12 @@ jobs:
         run: scripts/ci/run-command.sh install "$RUNNER_TEMP/orot-gate-tests/install.log" -- pnpm install --frozen-lockfile
 
       # Both checks read the whole checkout, so they run for every pull request.
+      # The first parent of the merge checkout is the main commit that the pull request merges onto.
       - name: Check code size budgets
+        shell: bash
         env:
-          BUDGET_BASE: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/ci/code-size.mjs check ${BUDGET_BASE:+--base "$BUDGET_BASE"}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: node scripts/ci/code-size.mjs check ${PULL_REQUEST:+--base HEAD^1 --pr "$PULL_REQUEST"} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Check the list of user-visible features
         run: node scripts/ci/user-features.mjs check-source
