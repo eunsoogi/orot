@@ -1,5 +1,6 @@
 import type { EvidenceBatch, EvidenceCoverage } from '@orot/agent-runtime';
 import {
+  hasOnlyMorePages,
   NO_SUPPORTED_OVERVIEW_VISIT_TOPIC,
   noTopicAfterCompleteRead,
 } from '../completeOverviewVisitContract';
@@ -98,4 +99,18 @@ test('still holds back for a conflict and for a changed record', () => {
   expect(visitSeedMode({ request: 'synthetic', evidence }, seed)).toBe(
     undefined,
   );
+});
+
+// The callers check gaps and failed reads themselves too. These cases hold the
+// shared rule to its own promise if a caller ever stops doing so.
+test.each<[string, Partial<EvidenceCoverage>, boolean]>([
+  ['another page', {}, true],
+  ['a gap', { gaps: ['gap'] }, false],
+  ['a failed read', { unavailable: true }, false],
+  ['a personal record', { sourceKind: 'personal_record' }, false],
+  ['an external search', { sourceKind: 'external_medical' }, false],
+  ['a ranked search', { selectionMethod: 'ranked_retrieval' }, false],
+  ['no stated method', { selectionMethod: undefined }, false],
+])('reads a row with %s by its own limits', (_name, change, expected) => {
+  expect(hasOnlyMorePages({ ...firstPage, ...change })).toBe(expected);
 });

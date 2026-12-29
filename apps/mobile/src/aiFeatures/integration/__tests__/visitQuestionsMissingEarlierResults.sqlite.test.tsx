@@ -70,10 +70,7 @@ describe.each(routes)('Visit Questions on the %s route', model => {
           return page;
         },
       });
-      expect(outcome).toMatchObject({
-        status: 'failure',
-        ...(earlier === 8 ? { kind: 'stale_evidence' } : {}),
-      });
+      expect(outcome).toEqual({ status: 'failure', kind: 'stale_evidence' });
       expect(card).not.toContain(visitQuestionTexts.photo);
     },
   );
