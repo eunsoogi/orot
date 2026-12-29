@@ -37,8 +37,8 @@ function Section({ title, body, note }: SectionCopy & { note?: string }) {
   );
 }
 
-/** Offer recovery before starting fresh. Only a missing database allows
- * a fresh start, and only after explicit confirmation. */
+/** Offer recovery before starting fresh. A missing database or a missing key
+ * allows a fresh start, and only after explicit confirmation. */
 export function StartupStoredDataRecoveryScreen({
   reason,
   code,
@@ -59,7 +59,7 @@ export function StartupStoredDataRecoveryScreen({
   const guidance = keyMissing ? keyMissingSections : deviceRestoreSteps;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const canStartFresh = reason === 'file-missing' && onStartFresh;
+  const canStartFresh = reason !== 'partial' && onStartFresh;
   const [restoreFailed, setRestoreFailed] = useState<string>();
   // Shown only once the check said yes, so the item never appears and goes.
   const [restoreUsable, setRestoreUsable] = useState(!restore?.available);
@@ -129,7 +129,11 @@ export function StartupStoredDataRecoveryScreen({
   const confirmStartFresh = () => {
     presentConfirmation(
       t('storageRecovery.confirm.title'),
-      t('storageRecovery.confirm.body'),
+      t(
+        keyMissing
+          ? 'storageRecovery.confirm.keyMissingBody'
+          : 'storageRecovery.confirm.body',
+      ),
       [
         { text: t('storageRecovery.cancel'), style: 'cancel' },
         {

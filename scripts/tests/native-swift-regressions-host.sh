@@ -38,7 +38,7 @@ done
 for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests WorkoutPeriodRequestTests AppleNativeToolLifecycleTests AppleNativeToolResultHandoffTests AppleNativeDailyStreamTests AppleNativeContextBudgetTests ProcessDiagnosticWitnessTests LiveContinuationAudioAttributionTests MealPhotoLockWaitTests \
   BackupEnvelopeTests BackupKeyRingTests ICloudBackupRecordsTests ICloudBackupOperationResultsTests \
   ICloudBackupTestSupport ICloudBackupEngineTests ICloudBackupRetentionTests ICloudBackupRestoreTests ICloudBackupRestoreRollbackTests \
-  ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests LocalDataFilesTests; do
+  ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests LocalDataFilesTests DatabaseSetAsideTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 # Stamped meal photo copies: the shipping renderer and file store with synthetic images only.

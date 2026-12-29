@@ -1,6 +1,6 @@
 import '../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { contrastRatio } from '../../../test-support/contrastRatio';
 import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import {
@@ -50,8 +50,10 @@ const expected = {
       'Apple 복원 안내 열기',
       '기록을 다시 확인하기 전에는 이전 iPhone과 오롯, 백업을 지우지 마세요.',
       '다시 확인',
+      '복원할 백업이 없다면',
+      '기록 없이 새로 시작',
     ],
-    headers: [0, 2, 4],
+    headers: [0, 2, 4, 10],
   },
   partial: {
     texts: [
@@ -117,6 +119,52 @@ test.each(['key-missing', 'partial', 'file-missing'] as const)(
     expect(onCheckAgain).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('startup-stored-data-check'));
     expect(onCheckAgain).toHaveBeenCalledTimes(1);
+  },
+);
+
+test.each([
+  [
+    'key-missing',
+    '빈 기록으로 새로 시작해요. 이 선택은 취소할 수 없어요. 이 iPhone에 남아 있는 기록 파일이 있다면 지우지 않고 따로 보관해요. 이전 iPhone의 기록은 옮겨지지 않으니, 기록이 필요하다면 이전 iPhone을 지우지 마세요. 나중에 암호화한 컴퓨터 백업으로 이 iPhone을 복원하면 그 백업 시점의 내용으로 바뀌고, 새로 시작한 뒤 남긴 기록은 사라져요.',
+  ],
+  [
+    'file-missing',
+    '빈 기록으로 새로 시작해요. 이 선택은 취소할 수 없어요. 암호 키는 그대로 두어서, 기록이 들어 있는 iCloud 백업으로 iPhone을 복원하면 그 시점의 기록을 다시 열 수 있어요. 대신 새로 시작한 뒤 남긴 기록은 복원하면 사라져요.',
+  ],
+] as const)(
+  'starting fresh from a %s store asks in the system alert with its own text',
+  async (reason, body) => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    alert.mockClear();
+    const onStartFresh = jest.fn(async () => {});
+    await render(
+      <StartupStoredDataRecoveryScreen
+        reason={reason}
+        code="c"
+        onCheckAgain={jest.fn()}
+        onStartFresh={onStartFresh}
+      />,
+    );
+    // VoiceOver reads the button by its title, under its own heading.
+    await fireEvent.press(
+      screen.getByRole('button', { name: '기록 없이 새로 시작' }),
+    );
+    // The system alert is read by VoiceOver and scrolls long text itself.
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      '기록 없이 새로 시작할까요?',
+      body,
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '새로 시작하기',
+          style: 'destructive',
+          onPress: expect.any(Function),
+        },
+      ],
+      { cancelable: false },
+    );
+    expect(onStartFresh).not.toHaveBeenCalled();
   },
 );
 
