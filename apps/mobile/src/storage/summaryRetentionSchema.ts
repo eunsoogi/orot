@@ -1,3 +1,4 @@
+import { setupConversationArtifactSourceSchema } from './conversationArtifactSourceSchema';
 import {
   replaceTriggerDefinition,
   retireTriggerDefinitions,
@@ -29,14 +30,7 @@ export async function setupSummaryRetentionSchema(tx: SqlExecutor) {
     'CREATE TABLE IF NOT EXISTS symptom_summary_sources (summary_id TEXT NOT NULL REFERENCES symptom_summary_runs(id) ON DELETE CASCADE, record_kind TEXT NOT NULL, record_id TEXT NOT NULL, PRIMARY KEY(summary_id, record_kind, record_id))',
   );
   // Generated summary ancestry can include conversations before that catalog opens.
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS conversation_artifact_sources (artifact_id TEXT NOT NULL, record_kind TEXT NOT NULL, record_id TEXT NOT NULL, PRIMARY KEY (artifact_id, record_kind, record_id))',
-  );
-  // Closing a result asks who cites it. Without this, each closed result reads
-  // every link of every saved answer.
-  await tx.execute(
-    'CREATE INDEX IF NOT EXISTS conversation_artifact_source_identity ON conversation_artifact_sources (record_kind, record_id)',
-  );
+  await setupConversationArtifactSourceSchema(tx);
   await tx.execute(
     'CREATE INDEX IF NOT EXISTS symptom_summary_source_identity ON symptom_summary_sources (record_kind, record_id)',
   );
