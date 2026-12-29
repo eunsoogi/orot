@@ -115,7 +115,7 @@ export const dietKo = {
   'diet.menuFind.unsupported':
     '선택한 AI는 사진을 볼 수 없어요. 메뉴를 직접 입력하거나 모델 설정에서 바꿀 수 있어요.',
   'diet.menuFind.consentMissing':
-    '{recipient}로 식단 사진을 보내는 데 아직 동의하지 않았어요. 모델 설정에서 동의하면 메뉴를 찾을 수 있어요.',
+    '{recipient}로 식단 사진을 보내는 데 아직 동의하지 않았어요. 모델 설정에서 메뉴 분류 모델을 선택해 저장하면 동의할 수 있어요.',
   'diet.menuFind.openModelSettings': '모델 설정 열기',
   'diet.menu.aiBadge': 'AI',
   'diet.menu.aiItem': 'AI가 찾은 메뉴, {name}',
@@ -140,7 +140,7 @@ export const dietKo = {
   'settings.dietMenuAuto.onFailed':
     '자동 분석을 켜지 못했어요. 다시 시도해 주세요.',
   'settings.dietMenuAuto.onWithoutConsent':
-    '모델 설정에서 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
+    '모델 설정에서 메뉴 분류 모델을 선택해 저장하고 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
   'settings.dietMenuAuto.unsupported':
     '현재 선택한 AI는 사진을 받을 수 없어요. 모델 설정에서 사진을 지원하는 모델로 바꿀 수 있어요.',
   'diet.review.registered': '이미 등록한 사진 {count}장은 뺐어요.',

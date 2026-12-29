@@ -22,6 +22,10 @@ test.each<[TranslationKey, string]>([
     'ragConversation.file.settingsConsentRequired',
     '설정의 기능별 모델에서 대화 모델을 선택해 저장을 누른 뒤, 외부 전송 동의 화면에서 동의하세요. 또는 첨부 파일을 제거해 주세요.',
   ],
+  [
+    'modelSettings.liveVoiceConsentNotice',
+    '같은 계정과 모델로 음성 대화를 시작할 때 다시 묻지 않아요. 설정 > 개인정보에서 철회할 수 있어요.',
+  ],
 ])('%s names the new place of the consent', (key, text) => {
   expect(t(key as 'settings.privacy')).toBe(text);
 });
@@ -32,13 +36,13 @@ test('the settings summary ends with the new place', () => {
   );
 });
 
-/** Texts that still send a person to the model settings to withdraw, reported to
- * planning because the decision does not name them. The list may only shrink. */
-const reported = [
-  'modelSettings.liveVoiceConsentNotice',
-  'ragConversation.photo.imageSettingsConsent',
-];
-test('no other text says that consent is withdrawn in the model settings', () => {
+test('the consent for conversation photos names the new place', () => {
+  expect(ko['ragConversation.photo.imageSettingsConsent']).toContain(
+    '설정 > 개인정보에서 다음 전송에 대한 동의를 철회할 수 있습니다.',
+  );
+});
+
+test('no text says that consent is withdrawn in the model settings', () => {
   const stale = Object.entries(ko)
     .filter(([, text]) =>
       /(기능별 모델|모델 설정)에서 [^.]*(철회|지울|초기화|동의를 변경)/.test(
@@ -46,5 +50,5 @@ test('no other text says that consent is withdrawn in the model settings', () =>
       ),
     )
     .map(([key]) => key);
-  expect(stale.sort()).toEqual(reported);
+  expect(stale).toEqual([]);
 });

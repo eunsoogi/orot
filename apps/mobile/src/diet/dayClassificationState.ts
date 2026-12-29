@@ -48,7 +48,8 @@ export const cancelledInline: DayInlineOutcome = {
   kind: 'cancelled',
   message: t('diet.day.cancelled'),
 };
-export const unavailableInline: DayInlineOutcome = {
+/** Only the consent of the saved model does not count. */
+export const consentMissingInline: DayInlineOutcome = {
   kind: 'error',
   message: t('diet.day.unavailable'),
   reason: 'unavailable',
@@ -58,7 +59,8 @@ export const dayProblems: Record<string, string> = {
   scanError: t('diet.day.scanError'),
   unselected: t('diet.day.unselected'),
   unsupported: t('diet.day.unsupported'),
-  unavailable: t('diet.day.unavailable'),
+  // The account, the model or its answer, which choosing the model again may not change.
+  unavailable: t('diet.day.modelUnavailable'),
   offline: t('diet.day.offline'),
   auth: t('diet.day.auth'),
   quota: t('diet.day.quota'),

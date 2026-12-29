@@ -89,7 +89,7 @@ export async function mealPhotoSettingsFixture(filename?: string) {
   ];
   const removeFingerprint = installConsentFingerprint();
   const vendor = mealPhotoVendorDouble();
-  const { requests, connect } = vendor;
+  const { requests, receivers, connect } = vendor;
 
   const ports = createDietMenuAnalysisPorts({
     resolveSelected: () => captureMealMenuModel().resolveSelected(),
@@ -188,10 +188,10 @@ export async function mealPhotoSettingsFixture(filename?: string) {
     ports,
     /** Photos of every request that reached the vendor. */
     requests,
+    receivers,
     connect,
     findMenu,
     sortDay,
-    openPanel,
     choosePanel,
     chooseConversation,
     press: (node: Parameters<typeof fireEvent.press>[0]) =>
@@ -215,7 +215,7 @@ export async function mealPhotoSettingsFixture(filename?: string) {
     cancel: () =>
       fireEvent.press(screen.getByTestId('inference-disclosure-cancel')),
     async reset() {
-      requests.length = 0;
+      requests.length = receivers.length = 0;
       for (const store of [
         providerSelectionStore,
         mealMenuClassificationModelStore,

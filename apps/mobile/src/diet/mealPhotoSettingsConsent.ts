@@ -23,14 +23,12 @@ import type {
 import {
   dietClassificationOption,
   loadDietClassificationSelection,
-  resolveDietClassificationPhoto,
 } from './dietClassificationModel';
 import {
   mealMenuAutoAnalysisStore,
   retireWithdrawnMealMenuAutoAnalysis,
 } from './mealMenuAutoAnalysisSetting';
 import {
-  captureMealMenuModel,
   mealMenuClassificationModelStore,
   mealMenuClassificationOption,
 } from './mealMenuClassificationModel';
@@ -40,10 +38,6 @@ import {
   mealMenuRecognitionConsentScope,
   type MealMenuRecognitionTarget,
 } from './mealMenuRecognitionConsent';
-import {
-  recognitionTarget,
-  type SupportedPhotoInput,
-} from './mealMenuRecognitionGate';
 
 /** What one model can receive meal photos for; each use keeps its own consent scope. */
 const uses = {
@@ -184,40 +178,4 @@ export async function reviewMealPhotosForOption(
     option.displayName,
     served,
   );
-}
-
-async function resolveUse(
-  use: MealPhotoUse,
-): Promise<SupportedPhotoInput | null> {
-  const input =
-    use === 'menu'
-      ? await resolveFeaturePhotoInput(
-          await captureMealMenuModel().resolveSelected(),
-        )
-      : await resolveDietClassificationPhoto();
-  return input.status === 'supported' ? input : null;
-}
-
-/**
- * The saved model of one use, when its photos leave the device and its consent does not
- * exist: what `식단 사진 전송 동의하기` opens. `null` when there is nothing to offer.
- */
-export async function offerMealPhotoConsent(
-  use: MealPhotoUse,
-): Promise<MealPhotoReview | null> {
-  const input = await resolveUse(use);
-  if (!input) return null;
-  const target = recognitionTarget(input);
-  const state = await localMealMenuRecognitionConsent(uses[use].scope).state(
-    target,
-  );
-  if (state === 'unreadable') throw new Error('Meal photo consent unreadable');
-  if (state === 'granted') return null;
-  const other = use === 'menu' ? 'day' : 'menu';
-  const otherInput = await resolveUse(other).catch(() => null);
-  const shared =
-    otherInput &&
-    sameSelection(otherInput, input) &&
-    otherInput.recipient === input.recipient;
-  return reviewFor(target, input.modelName, shared ? ['menu', 'day'] : [use]);
 }

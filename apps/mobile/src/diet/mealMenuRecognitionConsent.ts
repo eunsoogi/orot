@@ -94,15 +94,6 @@ export function captureMealMenuConsentValidity(target: Destination = {}) {
   return () => canReuseConsent() && consentRevision() === revision;
 }
 
-const listeners = new Set<() => void>();
-/** Settings sections that offer the consent follow a grant given in another one. */
-export function subscribeMealPhotoConsent(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
 export function createMealMenuRecognitionConsent(options: {
   readonly scope?: PhotoScope;
   readonly receipts: InferenceConsentReceipts;
@@ -168,9 +159,7 @@ export function createMealMenuRecognitionConsent(options: {
         const digest = await digestFor(target);
         if (!digest) return null;
         await options.receipts.save(digest, valid);
-        if (!valid()) return null;
-        for (const listener of [...listeners]) listener();
-        return digest;
+        return valid() ? digest : null;
       } catch {
         return null;
       }
