@@ -24,7 +24,7 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/agent` | 19191 |
 | `apps/mobile/src/agent (tests)` | 28972 |
 | `apps/mobile/src/aiFeatures` | 63724 |
-| `apps/mobile/src/aiFeatures (tests)` | 173548 |
+| `apps/mobile/src/aiFeatures (tests)` | 173763 |
 | `apps/mobile/src/appEntry` | 2409 |
 | `apps/mobile/src/appEntry (tests)` | 2874 |
 | `apps/mobile/src/appointmentReminders` | 2531 |
@@ -98,7 +98,7 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/routes` | 36607 |
 | `apps/mobile/src/routes (tests)` | 87782 |
 | `apps/mobile/src/storage` | 48646 |
-| `apps/mobile/src/storage (tests)` | 73060 |
+| `apps/mobile/src/storage (tests)` | 73127 |
 | `apps/mobile/src/transcription` | 2649 |
 | `apps/mobile/src/transcription (tests)` | 2631 |
 | `apps/mobile/src/treatmentContext` | 2829 |
