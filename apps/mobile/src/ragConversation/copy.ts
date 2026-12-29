@@ -50,6 +50,7 @@ export function getRagConversationFailureCopy(
     apple_model_not_ready: 'provider.apple.modelNotReady',
     provider_internal: 'ragConversation.failureProviderInternal',
     provider_context_limit: 'ragConversation.possibilityContextLimit',
+    selected_health_records_too_large: 'ragConversation.health.tooLarge',
     required_evidence_tool_missing:
       'ragConversation.failureRequiredEvidenceTool',
     provider_response_malformed:

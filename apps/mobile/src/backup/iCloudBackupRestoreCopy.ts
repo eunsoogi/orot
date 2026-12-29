@@ -5,7 +5,7 @@ import { formatBackupTime } from './iCloudBackupDisplay';
 import { formatBackupSize } from './iCloudBackupStatusCopy';
 import type {
   ICloudBackupRestoreFailureCode,
-  ICloudBackupRestoreInstall,
+  ICloudBackupRestoreResult,
   ICloudBackupRestoreNativeModule,
   ICloudBackupRestoreOffer,
 } from './iCloudBackupRestoreNative';
@@ -54,9 +54,10 @@ export function restoreOfferSummary(
   });
 }
 
-/** Notes after a restore about device files that were kept, not replaced. */
+/** Notes after a restore about device files that were kept, not replaced, and about
+ * choices the backup held that the restore left out. */
 export function restoreSuccessNotes(
-  install: ICloudBackupRestoreInstall,
+  install: ICloudBackupRestoreResult,
 ): string[] {
   const notes: string[] = [];
   if (install.movedAsideFiles > 0)
@@ -68,6 +69,7 @@ export function restoreSuccessNotes(
     notes.push(
       t('restore.success.skippedNote', { count: install.skippedFiles }),
     );
+  if (install.consentsRemoved) notes.push(t('restore.success.consentNote'));
   return notes;
 }
 

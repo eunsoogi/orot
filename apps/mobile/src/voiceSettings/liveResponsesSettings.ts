@@ -35,6 +35,7 @@ import {
   liveAudioAuthority as audioAuthority,
   liveResponsesAuthority as authority,
   observeLiveResponsesSettings,
+  pairNeedsConsent,
   type LiveResponsesSettings,
 } from './liveResponsesSettingsState';
 
@@ -67,16 +68,11 @@ export async function loadLiveResponsesSettings(
     if (state.kind === 'revoked') {
       if (!state.current()) return { kind: 'unavailable' };
       if (!pair) return { kind: 'off' };
-      // Retain the negative authority for previously revoked grants, not the tool grant.
-      const current = () => owned() && state.current();
-      return {
-        kind: 'consent-required',
-        backendModel: pair.pair.backendModel,
-        credentialEpoch: pair.pair.credentialEpoch,
-        ...(presentation ? { savedPreferences: pair.preferences } : {}),
-        current,
-        subscribe: observeLiveResponsesSettings(current),
-      };
+      return pairNeedsConsent(
+        pair,
+        presentation,
+        () => owned() && state.current(),
+      );
     }
     if (state.kind === 'unset') {
       if (pair) return { kind: 'unavailable' };
@@ -128,6 +124,10 @@ export async function loadLiveResponsesSettings(
       owned() && state.current() && audioCurrent() && catalog?.() === true;
     if (!current() || !sameBinding(expected, metadata))
       return { kind: 'unavailable' };
+    // A restore on this iPhone leaves the mark but not the grant: settings offer
+    // the review again, as after a withdrawal. A call still gets nothing.
+    if (!grant && pair && presentation)
+      return pairNeedsConsent(pair, presentation, current);
     const permission = await liveResponsesActivePolicy(
       grant,
       expected,

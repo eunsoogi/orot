@@ -15,6 +15,10 @@ export const backupKo = {
     '이 iPhone에서 지운 기록과 사진은 백업에 남을 수 있어요. 새 백업을 만들 때 오래된 백업을 정리하지만 최근 백업 3개는 기간과 상관없이 남아요. 바로 지우려면 백업 목록에서 백업을 삭제해 주세요.',
   'backup.newDeviceRequirement':
     '새 iPhone에서 복원하려면 iCloud 키체인이나 복구 코드가 필요해요.',
+  'backup.move.title': '새 iPhone으로 옮길 때',
+  // '로컬 백업 암호화' is Apple's own label: https://support.apple.com/ko-kr/108353
+  'backup.move.body':
+    "Mac이나 PC에 '로컬 백업 암호화'를 켜고 만든 백업을 사용해 주세요. iCloud 기기 백업으로 옮기면 새 iPhone에서 기록이 열리지 않아요. 가져온 의료 문서와 대화에 보낸 사진의 원본은 기기 백업에 들어가지 않으니 따로 보관해 주세요. 새 iPhone에서 기록을 확인할 때까지 이전 iPhone을 지우지 마세요.",
   'backup.backingUp': '백업 중…',
   'backup.autoBackup': '자동 백업',
   'backup.autoBackupHint':

@@ -12,28 +12,18 @@ import {
   type StoredDataRestore,
 } from './storedDataRestore';
 import { useStoredRecordsSeenLine } from './useStoredRecordsSeenLine';
+import {
+  deviceRestoreSteps,
+  keyMissingSections,
+  storedDataRecoveryCopy as copy,
+  type SectionCopy,
+} from './storedDataRecoveryCopy';
 import { storedDataRecoveryStyles as styles } from './storedDataRecoveryStyles';
 import { presentConfirmation } from '../ui/confirmDialog';
 
 /** Apple's guide to restoring an iPhone from an iCloud backup. */
 export const ICLOUD_RESTORE_GUIDE_URL =
   'https://support.apple.com/ko-kr/guide/iphone/iph1624229a/ios';
-
-type SectionCopy = { title: TranslationKey; body: TranslationKey };
-const copy: Record<StoredDataRecovery, SectionCopy> = {
-  'file-missing': {
-    title: 'storageRecovery.fileMissing.title',
-    body: 'storageRecovery.fileMissing.body',
-  },
-  'key-missing': {
-    title: 'storageRecovery.keyMissing.title',
-    body: 'storageRecovery.keyMissing.body',
-  },
-  partial: {
-    title: 'storageRecovery.partial.title',
-    body: 'storageRecovery.partial.body',
-  },
-};
 
 function Section({ title, body, note }: SectionCopy & { note?: string }) {
   return (
@@ -65,6 +55,8 @@ export function StartupStoredDataRecoveryScreen({
   restore?: StoredDataRestore;
 }) {
   const lastSeen = useStoredRecordsSeenLine();
+  const keyMissing = reason === 'key-missing';
+  const guidance = keyMissing ? keyMissingSections : deviceRestoreSteps;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const canStartFresh = reason === 'file-missing' && onStartFresh;
@@ -191,14 +183,10 @@ export function StartupStoredDataRecoveryScreen({
             ) : null}
           </View>
         ) : null}
+        <Section {...guidance.first} note={keyMissing ? undefined : lastSeen} />
         <Section
-          title="storageRecovery.check.title"
-          body="storageRecovery.check.body"
-          note={lastSeen}
-        />
-        <Section
-          title="storageRecovery.restore.title"
-          body="storageRecovery.restore.body"
+          {...guidance.second}
+          note={keyMissing ? lastSeen : undefined}
         />
         <AppButton
           testID="startup-stored-data-restore-guide"
@@ -213,9 +201,7 @@ export function StartupStoredDataRecoveryScreen({
           </AppText>
         ) : null}
         <View testID="startup-stored-data-warning" style={styles.warningBox}>
-          <AppText style={styles.warning}>
-            {t('storageRecovery.warning')}
-          </AppText>
+          <AppText style={styles.warning}>{t(guidance.warning)}</AppText>
         </View>
         <AppButton
           testID="startup-stored-data-check"

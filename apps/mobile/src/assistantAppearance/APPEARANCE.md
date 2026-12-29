@@ -32,8 +32,12 @@ default by a load.
 When the encrypted records themselves cannot be opened because of their files
 or key (the database file is missing while its key survived, the key is
 missing, or only SQLite sidecars remain), startup shows a stored-records
-screen instead of the settings error. Restoring the iCloud device backup comes
-first: the screen explains the state, how to check the last successful backup
+screen instead of the settings error. When the key is missing, the screen says
+that an iCloud device backup does not carry the key to another iPhone, how to
+move the records with an encrypted computer backup of the old iPhone, and that
+only a backup made on this iPhone may be restored from iCloud; it warns not to
+delete the old iPhone, Orot or the backups. For missing files, restoring the
+iCloud device backup comes first: the screen explains the state, how to check the last successful backup
 in Settings, that a restore erases the iPhone and returns it to the backup
 (with Apple's guide), and warns not to delete Orot or the iCloud backup before
 restoring. It offers Check again. Only for a missing file, and only below that

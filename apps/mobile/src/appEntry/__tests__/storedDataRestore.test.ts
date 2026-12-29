@@ -22,6 +22,7 @@ const installed = {
   movedAsideFiles: 0,
   skippedFiles: 3,
   preserved: false,
+  consentsRemoved: false,
 };
 
 function setup(overrides: Partial<StoredDataRestoreDependencies> = {}) {
@@ -65,6 +66,20 @@ test('restores the newest backup and reports kept and skipped files', async () =
   });
   expect(dependencies.notify).toHaveBeenCalledWith([
     t('restore.success.skippedNote', { count: 3 }),
+  ]);
+});
+
+test('reports that the consents of the backup were left out', async () => {
+  const { restore, dependencies } = setup({
+    restore: jest.fn(async () => ({
+      ...installed,
+      skippedFiles: 0,
+      consentsRemoved: true,
+    })),
+  });
+  await restore.run();
+  expect(dependencies.notify).toHaveBeenCalledWith([
+    t('restore.success.consentNote'),
   ]);
 });
 
