@@ -1,4 +1,7 @@
-import type { ProviderError } from '@orot/model-runtime';
+import {
+  readTerminalGenerationLimit,
+  type ProviderError,
+} from '@orot/model-runtime';
 
 /** A closed cause produced only after the provider reports an explicit offline error. */
 export class PublicSearchOfflineError extends Error {}
@@ -14,7 +17,14 @@ export const publicSearchFailureGaps = {
 /** The provider settled without usable results. The adapter still rejects; only a
  * workflow that treats this search as optional may continue without it. */
 export function isSettledPublicSearchFailure(error: ProviderError): boolean {
-  return error.code === 'internal_error' || error.code === 'malformed_response';
+  // Documented generation terminals, like the previous rejected malformed
+  // response, settled without usable sources. A request-size refusal lacking
+  // that terminal fact remains distinct.
+  return (
+    error.code === 'internal_error' ||
+    error.code === 'malformed_response' ||
+    readTerminalGenerationLimit(error) !== undefined
+  );
 }
 
 /** These explicit failures invalidate only the isolated optional read. Do not

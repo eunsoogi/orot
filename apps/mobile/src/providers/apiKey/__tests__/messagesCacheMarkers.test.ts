@@ -150,6 +150,7 @@ describe('Claude cache markers', () => {
       'Synthetic classification.',
       photos,
       responseFormat,
+      23_456,
     );
     const gemini = geminiGenerateContentWire.photoRequest!(
       syntheticGeminiKey,
