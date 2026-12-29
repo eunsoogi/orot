@@ -64,7 +64,7 @@ extension HealthImportUITests {
 
     /// Prove the general pulse reached Records before checking whether it contributes to the workout chart.
     @MainActor
-    func assertGeneralHeartRateDetail(_ app: XCUIApplication, bpm: Int) {
+    func assertGeneralHeartRateDetail(_ app: XCUIApplication, bpm: Int) throws {
         tap(app, "health-record-filter-heart_rate")
         tap(app, "health-record-open-detail-heart_rate")
         NavigationUITestConditions.route(app, markers: ["health-records-detail-title"])
@@ -72,7 +72,7 @@ extension HealthImportUITests {
         FormUITestConditions.reveal(value, in: app, scrollID: "health-records-detail-scroll", requireHittable: false)
         // Records displays normalized heart rate in BPM, regardless of the HealthKit source unit.
         UITestConditions.value(value, equals: "\(bpm) BPM")
-        tap(app, "navigation-back")
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["health-records-title"])
     }
 

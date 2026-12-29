@@ -101,7 +101,7 @@ test('a stored general pulse never enters the cohort that publishes linked worko
       days,
     }));
     const view = await renderHook(() =>
-      useRecordsWorkoutMonthHeartRate(window),
+      useRecordsWorkoutMonthHeartRate(window, timeZone),
     );
     try {
       await waitFor(() => expect(view.result.current.status).toBe('ready'));

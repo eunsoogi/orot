@@ -77,71 +77,21 @@ public extension HealthKitModule {
     }
 }
 
-/// Only the fixed app-owned cohort is decoded; no native IDs are present in replies.
+/// One accepted request together with the promise that it must settle once.
+/// The decoded fields are read directly from the call.
+@dynamicMemberLookup
 private final class WorkoutPeriodReadCall: @unchecked Sendable {
-    let id: String
-    let from: String
-    let to: String
-    let period: WorkoutPeriodQuantityAccumulator.Window
-    let requestedTimeZone: String?
-    let timeZone: TimeZone?
-    let workouts: [WorkoutPeriodHealthKitProducer.OwnedWorkout]
-    let requireVisiblePeriodMatch: Bool
+    let request: WorkoutPeriodRequest
     let resolve: RCTPromiseResolveBlock
 
     init?(_ raw: NSDictionary, resolve: @escaping RCTPromiseResolveBlock) {
-        guard raw.count == 4 || raw.count == 5, let id = raw["callId"] as? String,
-              id.count <= 64, id.hasPrefix("workout-period-"),
-              let from = raw["fromInclusive"] as? String, let to = raw["toExclusive"] as? String,
-              let input = raw["workouts"] as? [[String: String]], input.count <= 512
-        else { return nil }
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard let start = iso.date(from: from), let end = iso.date(from: to), start < end else { return nil }
-        let strict = raw["workoutCohortPolicy"] as? String == "exact-visible-native-cohort"
-        guard !strict || (raw.count == 5 && end.timeIntervalSince(start) <= 31 * 86400) else { return nil }
-        let requestedTimeZone: String?
-        if raw.count == 5, !strict {
-            guard let chart = raw["recordsMonthChart"] as? [String: String], chart.count == 1,
-                  let identifier = chart["timeZone"], identifier.count <= 64,
-                  identifier.range(of: "^[A-Za-z0-9_+/-]+$", options: .regularExpression) != nil,
-                  Self.isRecordsMonth(from: start, throughExclusive: end)
-            else { return nil }
-            requestedTimeZone = identifier
-        } else {
-            requestedTimeZone = nil
-        }
-        let timeZone = requestedTimeZone.flatMap(TimeZone.init(identifier:))
-        var workouts: [WorkoutPeriodHealthKitProducer.OwnedWorkout] = []
-        for row in input {
-            guard row.count == 4, let rawID = row["id"], let workoutID = UUID(uuidString: rawID),
-                  let rawStart = row["start"], let rawEnd = row["end"],
-                  let workoutStart = iso.date(from: rawStart), let workoutEnd = iso.date(from: rawEnd),
-                  workoutStart < end, start < workoutEnd, workoutStart < workoutEnd,
-                  let source = row["sourceBundle"], !source.isEmpty, source.count <= 256
-            else { return nil }
-            workouts.append(.init(id: workoutID, start: workoutStart, end: workoutEnd, sourceBundle: source))
-        }
-        self.id = id
-        self.from = from
-        self.to = to
-        self.requestedTimeZone = requestedTimeZone
-        self.timeZone = timeZone
-        period = .init(start: start, end: end)
-        self.workouts = workouts
-        requireVisiblePeriodMatch = strict
+        guard let request = WorkoutPeriodRequest(raw) else { return nil }
+        self.request = request
         self.resolve = resolve
     }
 
-    /// Match Records' existing rolling UTC Gregorian month, with no caller-selected wide windows.
-    private static func isRecordsMonth(from start: Date, throughExclusive end: Date) -> Bool {
-        let inclusiveEnd = end.addingTimeInterval(-0.001)
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        guard end.timeIntervalSince(start) <= 31 * 86400 + 0.002,
-              let expectedStart = calendar.date(byAdding: .month, value: -1, to: inclusiveEnd)
-        else { return false }
-        return abs(expectedStart.timeIntervalSince(start)) < 0.0001
+    subscript<Value>(dynamicMember field: KeyPath<WorkoutPeriodRequest, Value>) -> Value {
+        request[keyPath: field]
     }
 }
 

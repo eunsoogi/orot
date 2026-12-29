@@ -9,12 +9,7 @@ enum WorkoutPeriodHealthKitProducer {
     typealias Accumulator = WorkoutPeriodQuantityAccumulator
     private typealias Membership = WorkoutPeriodMembershipDigest
 
-    struct OwnedWorkout: Sendable {
-        let id: UUID
-        let start: Date
-        let end: Date
-        let sourceBundle: String
-    }
+    typealias OwnedWorkout = WorkoutPeriodRequest.OwnedWorkout
 
     struct Witness {
         let stats: Accumulator.Statistics

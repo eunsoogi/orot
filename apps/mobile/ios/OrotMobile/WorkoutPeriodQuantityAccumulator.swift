@@ -185,7 +185,7 @@ struct WorkoutPeriodDailyRollup {
         calendar.timeZone = timeZone
         var cursor = calendar.startOfDay(for: period.start)
         var buckets: [Bucket] = []
-        // An exact UTC month can touch 33 local dates across partial edges and a DST jump.
+        // A Records month touches at most 31 local dates. The bound refuses a much wider period.
         while cursor < period.end {
             guard buckets.count < 33, let interval = calendar.dateInterval(of: .day, for: cursor),
                   interval.end > cursor else { return nil }

@@ -1,0 +1,145 @@
+[
+  {
+    "name": "Seoul",
+    "now": "2026-12-29T10:25:03.120Z",
+    "request": {
+      "fromInclusive": "2026-11-29T15:00:00.000Z",
+      "toExclusive": "2026-12-29T10:25:03.121Z",
+      "recordsMonthChart": {
+        "timeZone": "Asia/Seoul"
+      }
+    }
+  },
+  {
+    "name": "UTC",
+    "now": "2026-12-29T10:25:03.120Z",
+    "request": {
+      "fromInclusive": "2026-11-30T00:00:00.000Z",
+      "toExclusive": "2026-12-29T10:25:03.121Z",
+      "recordsMonthChart": {
+        "timeZone": "UTC"
+      }
+    }
+  },
+  {
+    "name": "New York",
+    "now": "2026-12-29T10:25:03.120Z",
+    "request": {
+      "fromInclusive": "2026-11-30T05:00:00.000Z",
+      "toExclusive": "2026-12-29T10:25:03.121Z",
+      "recordsMonthChart": {
+        "timeZone": "America/New_York"
+      }
+    }
+  },
+  {
+    "name": "London",
+    "now": "2027-01-15T01:00:00.000Z",
+    "request": {
+      "fromInclusive": "2026-12-16T00:00:00.000Z",
+      "toExclusive": "2027-01-15T01:00:00.001Z",
+      "recordsMonthChart": {
+        "timeZone": "Europe/London"
+      }
+    }
+  },
+  {
+    "name": "Seoul at exact local midnight",
+    "now": "2026-12-28T15:00:00.000Z",
+    "request": {
+      "fromInclusive": "2026-11-29T15:00:00.000Z",
+      "toExclusive": "2026-12-28T15:00:00.001Z",
+      "recordsMonthChart": {
+        "timeZone": "Asia/Seoul"
+      }
+    }
+  },
+  {
+    "name": "New York opening on the 23-hour day",
+    "now": "2026-04-07T17:00:00.000Z",
+    "request": {
+      "fromInclusive": "2026-03-08T05:00:00.000Z",
+      "toExclusive": "2026-04-07T17:00:00.001Z",
+      "recordsMonthChart": {
+        "timeZone": "America/New_York"
+      }
+    }
+  },
+  {
+    "name": "New York with the longest autumn month",
+    "now": "2026-12-01T04:59:59.999Z",
+    "request": {
+      "fromInclusive": "2026-10-31T04:00:00.000Z",
+      "toExclusive": "2026-12-01T05:00:00.000Z",
+      "recordsMonthChart": {
+        "timeZone": "America/New_York"
+      }
+    }
+  },
+  {
+    "name": "London across the spring change",
+    "now": "2026-04-15T12:00:00.000Z",
+    "request": {
+      "fromInclusive": "2026-03-16T00:00:00.000Z",
+      "toExclusive": "2026-04-15T12:00:00.001Z",
+      "recordsMonthChart": {
+        "timeZone": "Europe/London"
+      }
+    }
+  },
+  {
+    "name": "London with the longest autumn month",
+    "now": "2026-10-31T23:59:59.999Z",
+    "request": {
+      "fromInclusive": "2026-09-30T23:00:00.000Z",
+      "toExclusive": "2026-11-01T00:00:00.000Z",
+      "recordsMonthChart": {
+        "timeZone": "Europe/London"
+      }
+    }
+  },
+  {
+    "name": "Santiago opening on a day without midnight",
+    "now": "2024-10-07T12:00:00.000Z",
+    "request": {
+      "fromInclusive": "2024-09-08T04:00:00.000Z",
+      "toExclusive": "2024-10-07T12:00:00.001Z",
+      "recordsMonthChart": {
+        "timeZone": "America/Santiago"
+      }
+    }
+  },
+  {
+    "name": "Seoul on January 31",
+    "now": "2027-01-31T03:00:00.000Z",
+    "request": {
+      "fromInclusive": "2026-12-31T15:00:00.000Z",
+      "toExclusive": "2027-01-31T03:00:00.001Z",
+      "recordsMonthChart": {
+        "timeZone": "Asia/Seoul"
+      }
+    }
+  },
+  {
+    "name": "UTC after a short February",
+    "now": "2026-03-31T12:00:00.000Z",
+    "request": {
+      "fromInclusive": "2026-03-01T00:00:00.000Z",
+      "toExclusive": "2026-03-31T12:00:00.001Z",
+      "recordsMonthChart": {
+        "timeZone": "UTC"
+      }
+    }
+  },
+  {
+    "name": "UTC after a leap February",
+    "now": "2028-03-30T12:00:00.000Z",
+    "request": {
+      "fromInclusive": "2028-03-01T00:00:00.000Z",
+      "toExclusive": "2028-03-30T12:00:00.001Z",
+      "recordsMonthChart": {
+        "timeZone": "UTC"
+      }
+    }
+  }
+]

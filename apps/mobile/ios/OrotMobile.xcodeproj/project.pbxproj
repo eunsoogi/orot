@@ -568,6 +568,7 @@
 		E16A00000000000000000002 /* HealthKitBoundary.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000011 /* HealthKitBoundary.swift */; };
 		E16A00000000000000000006 /* HealthKitWorkoutHeartRate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000017 /* HealthKitWorkoutHeartRate.swift */; };
 		E16A00000000000000000030 /* WorkoutPeriodQuantityAccumulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000031 /* WorkoutPeriodQuantityAccumulator.swift */; };
+		E16A00000000000000000036 /* WorkoutPeriodRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000037 /* WorkoutPeriodRequest.swift */; };
 		E16A00000000000000000032 /* WorkoutPeriodHealthKitProducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000033 /* WorkoutPeriodHealthKitProducer.swift */; };
 		4A80738F332E96432C2B4794 /* WorkoutAssociatedParentPair.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1816B72619B465FBD581D834 /* WorkoutAssociatedParentPair.swift */; };
 		E16A00000000000000000034 /* HealthKitWorkoutPeriodBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000035 /* HealthKitWorkoutPeriodBridge.swift */; };
@@ -1257,6 +1258,7 @@
 		E16A00000000000000000011 /* HealthKitBoundary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthKitBoundary.swift; path = OrotMobile/HealthKitBoundary.swift; sourceTree = "<group>"; };
 		E16A00000000000000000017 /* HealthKitWorkoutHeartRate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthKitWorkoutHeartRate.swift; path = OrotMobile/HealthKitWorkoutHeartRate.swift; sourceTree = "<group>"; };
 		E16A00000000000000000031 /* WorkoutPeriodQuantityAccumulator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkoutPeriodQuantityAccumulator.swift; path = OrotMobile/WorkoutPeriodQuantityAccumulator.swift; sourceTree = "<group>"; };
+		E16A00000000000000000037 /* WorkoutPeriodRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkoutPeriodRequest.swift; path = OrotMobile/WorkoutPeriodRequest.swift; sourceTree = "<group>"; };
 		E16A00000000000000000033 /* WorkoutPeriodHealthKitProducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkoutPeriodHealthKitProducer.swift; path = OrotMobile/WorkoutPeriodHealthKitProducer.swift; sourceTree = "<group>"; };
 		1816B72619B465FBD581D834 /* WorkoutAssociatedParentPair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkoutAssociatedParentPair.swift; path = OrotMobile/WorkoutAssociatedParentPair.swift; sourceTree = "<group>"; };
 		E16A00000000000000000035 /* HealthKitWorkoutPeriodBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthKitWorkoutPeriodBridge.swift; path = OrotMobile/HealthKitWorkoutPeriodBridge.swift; sourceTree = "<group>"; };
@@ -1499,6 +1501,7 @@
 				E16A00000000000000000011 /* HealthKitBoundary.swift */,
 				E16A00000000000000000017 /* HealthKitWorkoutHeartRate.swift */,
 				E16A00000000000000000031 /* WorkoutPeriodQuantityAccumulator.swift */,
+				E16A00000000000000000037 /* WorkoutPeriodRequest.swift */,
 				E16A00000000000000000033 /* WorkoutPeriodHealthKitProducer.swift */,
 				1816B72619B465FBD581D834 /* WorkoutAssociatedParentPair.swift */,
 				E16A00000000000000000035 /* HealthKitWorkoutPeriodBridge.swift */,
@@ -2613,6 +2616,7 @@
 				E16A00000000000000000002 /* HealthKitBoundary.swift in Sources */,
 				E16A00000000000000000006 /* HealthKitWorkoutHeartRate.swift in Sources */,
 				E16A00000000000000000030 /* WorkoutPeriodQuantityAccumulator.swift in Sources */,
+				E16A00000000000000000036 /* WorkoutPeriodRequest.swift in Sources */,
 				E16A00000000000000000032 /* WorkoutPeriodHealthKitProducer.swift in Sources */,
 				4A80738F332E96432C2B4794 /* WorkoutAssociatedParentPair.swift in Sources */,
 				E16A00000000000000000034 /* HealthKitWorkoutPeriodBridge.swift in Sources */,
