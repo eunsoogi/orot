@@ -8,3 +8,8 @@ export const AppRuntimeActivation = createContext(true);
 export function useAppRuntimeActive() {
   return useContext(AppRuntimeActivation);
 }
+
+/** Whether the startup splash or its recovery notice covers the mounted scene.
+ * Presentation timing only: unlike `AppRuntimeActivation`, it also ends when
+ * the splash ceiling shows a scene whose reads have not settled. */
+export const StartupSceneCovered = createContext(false);

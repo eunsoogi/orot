@@ -1,6 +1,6 @@
 import { ownOverviewPossibilityShortcut } from '../../aiFeatures/integration/overviewConsultedPossibility';
 import { retryOwnedInitialPossibility } from './retryOwnedInitialPossibility';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { AppState } from 'react-native';
@@ -14,6 +14,18 @@ import {
   selectConversationChoice,
 } from '../../ragConversation/selectConversationChoice';
 import { useOverviewWidgetActionProgress } from './useOverviewWidgetActionProgress';
+import {
+  overviewCreateUndecided,
+  possibilityCreateBlocked,
+  possibilityCreateRecovery,
+} from './possibilityCreateBlocked';
+import { useHeldCreatePress } from './useHeldCreatePress';
+import { t } from '../../i18n';
+
+export {
+  possibilityCreateBlocked,
+  possibilityCreateRecovery,
+} from './possibilityCreateBlocked';
 
 /** Generation remains bound to the exact selected active request owner. */
 export function useOverviewPossibilityGeneration({
@@ -23,6 +35,7 @@ export function useOverviewPossibilityGeneration({
   admitted,
   isCurrent,
   actionsCurrent,
+  presentable = false,
   ownership,
   send,
 }: {
@@ -32,6 +45,8 @@ export function useOverviewPossibilityGeneration({
   admitted: boolean;
   isCurrent: () => boolean;
   actionsCurrent?: () => boolean;
+  /** The route can offer the action, whatever the conversation says. */
+  presentable?: boolean;
   ownership?: NavigationRouteOwnership;
   send?: ConversationScreenProps['onSend'];
 }) {
@@ -183,68 +198,47 @@ export function useOverviewPossibilityGeneration({
   const blocked = canCreate
     ? undefined
     : possibilityCreateBlocked(store, session);
+  const undecided = Boolean(
+    presentable &&
+    send &&
+    !surfaceAvailable &&
+    !exactRetryId &&
+    !generation.busy &&
+    overviewCreateUndecided(store, session),
+  );
+  const [failed, setFailed] = useState(false);
+  const { held, hold } = useHeldCreatePress({
+    store,
+    kind: 'possibilities',
+    subject: undefined,
+    present: presentable && actionsCurrent?.() !== false,
+    ready: canCreate,
+    blocked: Boolean(blocked),
+    start: create,
+    fail: () => setFailed(true),
+  });
   return {
-    canCreate,
-    create,
+    canCreate: canCreate || undecided,
+    create: () => {
+      setFailed(false);
+      if (canCreate) create();
+      else if (undecided) hold();
+    },
     busy: generation.busy,
+    held,
+    /** The press that waited for the conversation ended without a request. */
+    startFailure:
+      failed && !blocked && !generation.busy && !held
+        ? {
+            text: t('overview.artifact.error'),
+            kind: 'generation' as const,
+            dismiss: () => setFailed(false),
+          }
+        : undefined,
     retryRollback: retryRollback ?? retryInitial,
     blocked,
     recover: surfaceAvailable
       ? undefined
       : possibilityCreateRecovery(store, session, blocked, actionsCurrent),
   };
-}
-export type PossibilityCreateBlocked =
-  'model' | 'connection' | 'restore' | 'unsaved' | 'answering' | 'saving';
-
-/** Why the live conversation itself cannot take a new request now, so the
- * widget states it, with the recovery that actually clears it. Unsent drafts
- * never block it. Undefined while a model or history is still loading. */
-export function possibilityCreateBlocked(
-  store: ConversationSessions,
-  session: ConversationSession | undefined,
-): PossibilityCreateBlocked | undefined {
-  if (!session || session.dailyReport) return undefined;
-  if (session.modelSelectionFailed) return 'model';
-  if (session.modelSelectionPending || session.restoring) return undefined;
-  // A lease refresh (also after a restore retry that succeeded) or an
-  // isolated session clears only through a new conversation selection.
-  if (session.leaseRefreshRequired || session.quarantined) return 'connection';
-  if (session.restoreFailed) return 'restore';
-  if (session.retryingSave) return 'saving';
-  if (session.busy || session.preparingSend) return 'answering';
-  if (session.restoreAfterRetry && session.unsavedCount) return 'unsaved';
-  return canSelectConversationChoice(store, session, keepDrafts)
-    ? undefined
-    : 'answering';
-}
-
-export function possibilityCreateRecovery(
-  store: ConversationSessions,
-  session: ConversationSession | undefined,
-  blocked: PossibilityCreateBlocked | undefined,
-  canAct?: () => boolean,
-) {
-  if (!session) return undefined;
-  const owns = () =>
-    AppState.currentState === 'active' &&
-    canAct?.() !== false &&
-    store.getSnapshot().activeId === session.id;
-  if (blocked === 'model' && store.supportsOwnedReportLease)
-    return () => {
-      if (owns()) store.recoverReportSelection(session.id).catch(() => {});
-    };
-  if (blocked === 'connection' || blocked === 'model')
-    return () => {
-      if (owns()) store.synchronizeModel(true).catch(() => {});
-    };
-  if (blocked === 'restore')
-    return () => {
-      if (owns()) store.retryRestore(session.id).catch(() => {});
-    };
-  if (blocked === 'unsaved')
-    return () => {
-      if (owns()) store.retrySave(session.id).catch(() => {});
-    };
-  return undefined;
 }

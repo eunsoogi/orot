@@ -64,6 +64,7 @@ export function createOverviewWorkoutResumption(
       };
       const resumed: OverviewHeartWorkoutSnapshot = {
         workout: shown.workout,
+        answered: shown.answered,
         retire,
         recoveryOwnerCurrent: shown.recoveryOwnerCurrent,
         snapshotCurrent: () =>

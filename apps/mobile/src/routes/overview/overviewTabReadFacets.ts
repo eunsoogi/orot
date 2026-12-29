@@ -1,4 +1,7 @@
-import { workoutMetricReadState } from './overviewHeartReading';
+import {
+  storedWorkoutReadState,
+  workoutMetricReadState,
+} from './overviewHeartReading';
 import type { useOverviewDisplayState } from './useOverviewDisplayState';
 import { loadOverviewCompatibilityProjection } from './useOverviewPendingTabRead';
 
@@ -31,6 +34,7 @@ export function overviewDisplayFacet(
         quantityTruncated: false,
         state: 'loading',
         heart: undefined,
+        workoutAnswer: undefined,
         workoutRecovery: {},
       }
     : snapshot;
@@ -48,13 +52,16 @@ export function overviewDisplayFacet(
     ...(display.heart ? { heart: display.heart } : {}),
     save: display.save,
     ...display.workoutRecovery,
-    workoutRead: workoutMetricReadState(
-      display.heart?.workout,
-      display.workoutRecovery.workoutRetryPending,
-      display.heart?.retryWorkout &&
-        display.heart.recoveryOwnerCurrent?.() !== false
-        ? display.workoutRecovery.workoutRetry
-        : undefined,
+    workoutRead: storedWorkoutReadState(
+      display.workoutAnswer,
+      workoutMetricReadState(
+        display.heart?.workout,
+        display.workoutRecovery.workoutRetryPending,
+        display.heart?.retryWorkout &&
+          display.heart.recoveryOwnerCurrent?.() !== false
+          ? display.workoutRecovery.workoutRetry
+          : undefined,
+      ),
     ),
   };
 }

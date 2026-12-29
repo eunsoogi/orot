@@ -14,7 +14,10 @@ import {
   StartupOverviewSelectedReportPreparation,
   type StartupOverviewReportOwner,
 } from '../routes/overview/StartupOverviewReportPreparation';
-import { AppRuntimeActivation } from './AppRuntimeActivation';
+import {
+  AppRuntimeActivation,
+  StartupSceneCovered,
+} from './AppRuntimeActivation';
 import { collectStartupOverviewReceipts } from './collectStartupOverviewReceipts';
 import { StartupLoadingScreen } from './StartupLoadingScreen';
 import { StartupRecoveryScreen } from './StartupRecoveryScreen';
@@ -160,26 +163,28 @@ export function StartupOverviewCanonicalEntry({
     <StartupInitialEntry.Provider value={actor}>
       <View style={styles.layout}>
         <AppRuntimeActivation.Provider value={active}>
-          <StartupOverviewViewReceipts.Provider value={scope}>
-            <View
-              style={styles.layout}
-              testID="startup-retained-scene"
-              // The mounted scene stays, but touch and assistive tech reach
-              // only the splash or failure notice above it.
-              pointerEvents={splash ? 'none' : 'auto'}
-              accessibilityElementsHidden={hidden}
-              importantForAccessibility={
-                hidden ? 'no-hide-descendants' : 'auto'
-              }
-            >
-              <StartupOverviewSelectedReportPreparation
-                owner={entry === 'overview' ? reportOwner : undefined}
-                attempt={attempt}
+          <StartupSceneCovered.Provider value={hidden}>
+            <StartupOverviewViewReceipts.Provider value={scope}>
+              <View
+                style={styles.layout}
+                testID="startup-retained-scene"
+                // The mounted scene stays, but touch and assistive tech reach
+                // only the splash or failure notice above it.
+                pointerEvents={splash ? 'none' : 'auto'}
+                accessibilityElementsHidden={hidden}
+                importantForAccessibility={
+                  hidden ? 'no-hide-descendants' : 'auto'
+                }
               >
-                {children}
-              </StartupOverviewSelectedReportPreparation>
-            </View>
-          </StartupOverviewViewReceipts.Provider>
+                <StartupOverviewSelectedReportPreparation
+                  owner={entry === 'overview' ? reportOwner : undefined}
+                  attempt={attempt}
+                >
+                  {children}
+                </StartupOverviewSelectedReportPreparation>
+              </View>
+            </StartupOverviewViewReceipts.Provider>
+          </StartupSceneCovered.Provider>
         </AppRuntimeActivation.Provider>
         {failed ? (
           <View style={StyleSheet.absoluteFill}>
