@@ -25,6 +25,7 @@ import { NextVisitQuestionsRoute } from '../NextVisitQuestionsRoute';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 import type { VisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
+import { shownSource } from './shownSource';
 import { createRetainedVisitTurnFixture } from './visitConversationParityFixture';
 
 const cards = ['Conversation', 'Overview'] as const;
@@ -198,24 +199,4 @@ export async function openCitationPlaces(
       clock.mockRestore();
     },
   };
-}
-
-/** What the source screen says about the pressed source. */
-export const shownSource = () =>
-  (['content', 'missing', 'changed', 'retry'] as const).find(part =>
-    screen.queryByTestId(`ai-feature-source-${part}`),
-  ) ?? 'reading';
-
-/** Every line that the open source shows, in order. */
-export function shownLines(
-  node = screen.getByTestId('ai-feature-source-content'),
-) {
-  const lines: string[] = [];
-  const visit = (children: typeof node.children) => {
-    for (const child of children)
-      if (typeof child === 'string') lines.push(child);
-      else visit(child.children);
-  };
-  visit(node.children);
-  return lines;
 }

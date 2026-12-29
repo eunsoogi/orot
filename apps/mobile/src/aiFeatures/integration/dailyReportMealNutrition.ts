@@ -12,11 +12,6 @@ type Meal = {
 
 export const dailyMealNutritionRevisionPrefix = 'meal-nutrition-v1:';
 const datedMealNutritionRevisionPrefix = 'meal-nutrition-v2:';
-export const isDailyMealNutritionRevision = (revision: string) =>
-  revision.startsWith(dailyMealNutritionRevisionPrefix) ||
-  revision.startsWith(datedMealNutritionRevisionPrefix);
-export const dailyMealNutritionRevisionHasDates = (revision: string) =>
-  revision.startsWith(datedMealNutritionRevisionPrefix);
 
 /** Preserve old meal citations; new numerical claims also bind the measured
  * portion totals. None of this revision material enters the model. */
