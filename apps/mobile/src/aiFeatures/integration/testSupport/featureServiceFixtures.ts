@@ -114,7 +114,9 @@ export function selectionStore(
     load: jest.fn(async () => selection),
     save: jest.fn(),
     clear: jest.fn(),
-  };
+    // The production store reports a change of the saved choice this way.
+    liveWitness: () => () => true,
+  } as ProviderSelectionStore;
 }
 
 export function localData(records: readonly PersistedMemoryRecord[]): {

@@ -1,10 +1,12 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
 import { Button, View } from 'react-native';
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import {
   createConsentAuthority,
@@ -19,7 +21,8 @@ import {
 } from '../../storage/unifiedConsentChoices';
 import { mealMenuAutoAnalysisStore } from '../../diet/mealMenuAutoAnalysisSetting';
 import { initialPreferences } from '../liveVoicePreferences';
-import { LiveToolsConsentStatus } from '../LiveToolsConsentStatus';
+import { LiveToolsStatus } from '../LiveToolsStatus';
+import { voicePairCovered } from '../voicePairConsentPart';
 import { useOpenAiVoicePairSave } from '../useOpenAiVoicePairSave';
 import { loadLiveResponsesSettings } from '../liveResponsesSettings';
 import { createLiveConversationToolsSettingsFixture } from './liveConversationToolsSettingsFixture';
@@ -37,20 +40,7 @@ export function createVoicePresentationFixture() {
   return { ...fixture, choices };
 }
 
-export const audioLabel = '음성 대화 동의 필요';
-export const audioBody =
-  '이 음성 모델로 대화하려면 보내는 정보를 확인하고 다시 동의해 주세요.';
-export const toolLabel = '음성 대화 도구 동의 필요';
-export const toolBody =
-  '음성 대화는 지금처럼 쓸 수 있어요.\n통화 중 기록을 찾으려면 보내는 정보를 확인하고 동의해 주세요.';
-
-export function Route({
-  backend,
-  showStatus = true,
-}: {
-  backend: LiveResponsesBackend;
-  showStatus?: boolean;
-}) {
+export function Route({ backend }: { backend: LiveResponsesBackend }) {
   const save = useOpenAiVoicePairSave({
     active: true,
     pair: {
@@ -58,7 +48,6 @@ export function Route({
       backendModel: backend,
       accountRevision: 1,
     },
-    commonTools: true,
     preferences: initialPreferences,
     onSaved: () => {},
     onUnavailable: () => {
@@ -73,51 +62,25 @@ export function Route({
           save.save();
         }}
       />
-      {showStatus ? (
-        <LiveToolsConsentStatus
-          revision={1}
-          reviewDisabled={save.busy}
-          onReview={save.save}
-        />
-      ) : null}
+      <LiveToolsStatus revision={1} />
       {save.disclosureSheet}
     </View>
   );
 }
 
-export async function allow() {
-  const button = await screen.findByTestId('inference-disclosure-allow');
-  await waitFor(() => {
-    expect(
-      screen.queryByTestId('inference-disclosure-overseas-transfer-checkbox') ||
-        button.props.accessibilityState?.disabled === false,
-    ).toBeTruthy();
-  });
-  const checkbox = screen.queryByTestId(
-    'inference-disclosure-overseas-transfer-checkbox',
-  );
-  if (checkbox && !checkbox.props.accessibilityState?.checked)
-    await fireEvent.press(checkbox);
-  await fireEvent.press(button);
+export async function saveAndAgree() {
+  await fireEvent.press(screen.getByText('Save fixture'));
+  await agreeOnDisclosureSheet();
   await waitFor(() => {
     expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull();
   });
 }
 
 export async function mountSaved(backend: LiveResponsesBackend) {
-  const view = await render(<Route backend={backend} showStatus={false} />);
-  await fireEvent.press(screen.getByText('Save fixture'));
-  await allow();
+  const view = await render(<Route backend={backend} />);
+  await saveAndAgree();
   await waitFor(async () =>
     expect((await loadLiveResponsesSettings()).kind).toBe('active'),
-  );
-  await view.rerender(<Route backend={backend} />);
-  await waitFor(() =>
-    expect(
-      screen.queryByTestId('live-tools-consent-status-placeholder', {
-        includeHiddenElements: true,
-      }),
-    ).toBeNull(),
   );
   return view;
 }
@@ -151,12 +114,12 @@ export function mockOtherResetOwners() {
   return jest.mocked(unifiedConsentChoicesStore.choose);
 }
 
-export async function expectAudioNotice() {
-  expect(await screen.findByText(audioLabel)).toBeVisible();
-  expect(screen.getByText(audioBody)).toBeVisible();
-  expect(screen.getByTestId('live-tools-consent-required')).toHaveProp(
-    'accessibilityLabel',
-    `${audioLabel}. ${audioBody}`,
-  );
-  expect(screen.queryByText(toolBody)).toBeNull();
+/** The settings say nothing about a missing consent and offer no button of its own. */
+export async function expectNoConsentNotice() {
+  await act(async () => undefined);
+  expect(screen.queryByTestId('live-tools-status')).toBeNull();
+  expect(screen.queryByText(/동의/)).toBeNull();
 }
+
+export const covered = (backend: LiveResponsesBackend) =>
+  voicePairCovered(backend, new AbortController().signal);

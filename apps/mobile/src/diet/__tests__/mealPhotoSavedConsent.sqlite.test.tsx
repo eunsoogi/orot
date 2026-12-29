@@ -38,10 +38,8 @@ test('an earlier Conversation consent stays valid and never covers meal photos',
   expect(await f.ports.automatic()).toBe(true);
   expect(f.requests).toEqual([]);
 
-  const panel = await f.openPanel('menu', option);
-  await f.press(
-    await screen.findByRole('button', { name: '식단 사진 전송 동의하기' }),
-  );
+  const panel = await f.choosePanel('menu', option);
+  await f.confirm();
   await f.sheet();
   await f.allow();
   await waitFor(async () =>
@@ -53,7 +51,7 @@ test('an earlier Conversation consent stays valid and never covers meal photos',
   await panel.unmount();
 });
 
-test('a saved model without the consent offers it, and sends after it was given', async () => {
+test('a saved model without the consent asks when it is saved again, and sends after it was given', async () => {
   const option = await f.connect('anthropic-api');
   await mealMenuClassificationModelStore.save({
     providerId: option.provider.id,
@@ -62,19 +60,16 @@ test('a saved model without the consent offers it, and sends after it was given'
   await f.addMeal('later');
   expect(await f.findMenu('later', 'registration')).toBe('consent_required');
   expect(f.requests).toEqual([]);
-  const view = await f.openPanel('menu', option);
-  const offer = await screen.findByRole('button', {
-    name: '식단 사진 전송 동의하기',
-  });
-  // Opening the settings shows no consent by itself.
+  const view = await f.choosePanel('menu', option);
+  // Opening the settings and choosing a model show no consent by themselves.
   expect(screen.queryByTestId('inference-disclosure-sheet')).toBeNull();
-  await f.press(offer);
+  await f.confirm();
   expect(await f.shownText()).toContain(
     menuText('Anthropic API', 'Claude Meal'),
   );
   await f.allow();
   await waitFor(() =>
-    expect(screen.queryByText('식단 사진 전송 동의하기')).toBeNull(),
+    expect(screen.queryByTestId('provider-selection-confirm')).toBeNull(),
   );
   expect(await f.findMenu('later', 'registration')).toBe('ready');
   expect(f.requests).toHaveLength(1);

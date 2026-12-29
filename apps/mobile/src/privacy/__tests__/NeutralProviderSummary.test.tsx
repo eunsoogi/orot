@@ -25,7 +25,6 @@ test('neutralizes unselected remote footer and preserves actual recipients acros
   const view = await render(
     <ProviderSelectionFooter
       featureLayout={false}
-      inlineConsent
       message="선택한 AI 없음"
       onCancel={jest.fn()}
       onConfirm={jest.fn()}

@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import {
   act,
   fireEvent,
@@ -11,6 +12,7 @@ import type { createLiveConversationToolsSettingsFixture } from '../../voiceSett
 import type { fixture as liveProtectedFixture } from './liveResponsesProtectedFixture';
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { initialPreferences } from '../../voiceSettings/liveVoicePreferences';
+import { saveEarlierVoicePair } from '../../voiceSettings/testSupport/saveEarlierVoicePair';
 import { useOpenAiVoicePairSave } from '../../voiceSettings/useOpenAiVoicePairSave';
 import { createVoiceSettingsStore } from '../../voiceSettings/createVoiceSettingsStore';
 import {
@@ -31,17 +33,10 @@ const pair = {
   accountRevision: 1,
 } as const;
 
-function SaveVoicePair({
-  commonTools,
-  onSaved,
-}: {
-  commonTools?: true;
-  onSaved: () => void;
-}) {
+function SaveVoicePair({ onSaved }: { onSaved: () => void }) {
   const save = useOpenAiVoicePairSave({
     active: true,
     pair,
-    commonTools,
     preferences: initialPreferences,
     onSaved,
     onUnavailable: () => {
@@ -62,26 +57,12 @@ function SaveVoicePair({
 }
 
 export async function saveIntegratedVoicePair(commonTools: boolean) {
+  if (!commonTools) return saveEarlierVoicePair(pair);
   const saved = jest.fn();
-  const view = await render(
-    <SaveVoicePair
-      commonTools={commonTools ? true : undefined}
-      onSaved={saved}
-    />,
-  );
+  const view = await render(<SaveVoicePair onSaved={saved} />);
   try {
     await fireEvent.press(screen.getByText('Save voice settings'));
-    await fireEvent.press(
-      await screen.findByTestId('inference-disclosure-allow'),
-    );
-    if (!commonTools) {
-      await waitFor(() =>
-        expect(
-          screen.getByTestId('inference-disclosure-recipient'),
-        ).toHaveTextContent(/OpenAI Responses/),
-      );
-      await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
-    }
+    await agreeOnDisclosureSheet();
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
   } finally {
     await view.unmount();

@@ -112,16 +112,16 @@ empty. Adding an entry there cannot exempt a dependency from the scan.
 `policy` entries are documented exceptions that stay. The check allows them only
 for these named files under `agent/execution/`:
 
-| Policy file                         | Decision it holds                                                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `appDataModelAllowlist.ts`          | Which providers may take part in app-data writes and protected local reads, including the answer-memory owner list. |
-| `settingsConsentRecipient.ts`       | The exact consent recipient named for each existing provider.                                                       |
-| `settingsConsentCredential.ts`      | The account credential that owns each existing provider's grants.                                                   |
-| `InferenceDisclosureModalPanel.tsx` | How the consent disclosure presents the provider for the account that owns it.                                      |
-| `directPhotoConsentScope.ts`        | Which provider and model pairs may receive photos under a photo grant.                                              |
-| `prepareJointCalendarReview.ts`     | The credential owner of each party before a joint calendar consent review.                                          |
-| `settingsConsentCatalog.ts`         | The permission scopes each provider would ask for; listing a scope grants nothing.                                  |
-| `useModelSettingsReview.ts`         | The reviewed disclosure and credential owner before a settings consent save.                                        |
+| Policy file                     | Decision it holds                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `appDataModelAllowlist.ts`      | Which providers may take part in app-data writes and protected local reads, including the answer-memory owner list. |
+| `settingsConsentRecipient.ts`   | The exact consent recipient named for each existing provider.                                                       |
+| `settingsConsentCredential.ts`  | The account credential that owns each existing provider's grants.                                                   |
+| `disclosureContent.ts`          | How the consent disclosure presents the provider for the account that owns it.                                      |
+| `directPhotoConsentScope.ts`    | Which provider and model pairs may receive photos under a photo grant.                                              |
+| `prepareJointCalendarReview.ts` | The credential owner of each party before a joint calendar consent review.                                          |
+| `settingsConsentCatalog.ts`     | The permission scopes each provider would ask for; listing a scope grants nothing.                                  |
+| `useModelSettingsReview.ts`     | The reviewed disclosure and credential owner before a settings consent save.                                        |
 
 Wording, consent scope and stored grants do not change. Each consent file fails
 closed for a provider it does not know, and

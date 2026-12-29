@@ -18,6 +18,7 @@ import { SettingsDisplayModeRoute } from './SettingsDisplayModeRoute';
 import { SettingsMemoryRoute } from './SettingsMemoryRoute';
 import { SettingsNotificationsRoute } from './SettingsNotificationsRoute';
 import { SettingsPermissionsAndSyncRoute } from './SettingsPermissionsAndSyncRoute';
+import { SettingsPrivacyConsentRoute } from './SettingsPrivacyConsentRoute';
 import { SettingsPrivacyRoute } from './SettingsPrivacyRoute';
 import { SettingsProviderRoute } from './SettingsProviderRoute';
 import { SettingsSyncStatusRoute } from './SettingsSyncStatusRoute';
@@ -87,13 +88,19 @@ export function SettingsDetailsRoute({
           ownership={actions.ownership}
         />
       );
+    case 'settings-privacy-consent':
+      return (
+        <SettingsPrivacyConsentRoute
+          onOpenPrivacyPolicy={() => actions.push('settings-privacy-policy')}
+        />
+      );
     case 'settings-privacy-policy':
       return <SettingsPrivacyRoute policy />;
     case 'settings-diet':
       return (
         <SettingsDietRoute
           onOpenModelSettings={() => actions.push('settings-provider')}
-          onOpenPrivacyPolicy={() => actions.push('settings-provider')}
+          onOpenPrivacyConsent={() => actions.push('settings-privacy-consent')}
         />
       );
     case 'settings-data-sources':

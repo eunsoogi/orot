@@ -1,10 +1,13 @@
 import { prepareJointCalendarReview } from './prepareJointCalendarReview';
 import { createCalendarDecisionsOption } from '../../providers/calendarDecisions/calendarDecisionsAdapter';
 import type { saveReviewedOpenAiVoicePair } from '../../voiceSettings/saveReviewedOpenAiVoicePair';
+import type { voicePairCovered } from '../../voiceSettings/voicePairConsentPart';
 import type {
   ProviderSelectionOption,
   ProviderSelectionStore,
 } from '../../providers/selection/types';
+import type { RemainingConsentsInput } from './remainingConsents';
+import type { ConsentPart } from './unifiedConsent';
 import type { MealPhotoReview } from '../../diet/mealPhotoSettingsConsent';
 import { createContext, useContext } from 'react';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
@@ -27,8 +30,8 @@ export interface ModelSettingsServices {
     Partial<Pick<typeof voiceSettingsStore, 'loadDisplayModelCatalog'>>;
   readonly voicePair?: {
     readonly runtimeAvailable: boolean;
-    readonly commonTools?: true;
     readonly commit: typeof saveReviewedOpenAiVoicePair;
+    readonly covered?: typeof voicePairCovered;
   };
   readonly calendar: ProviderSelectionStore;
   readonly calendarOption: typeof createCalendarDecisionsOption;
@@ -44,6 +47,11 @@ export interface ModelSettingsServices {
     option: ProviderSelectionOption,
     store: ProviderSelectionStore,
   ) => Promise<MealPhotoReview | null>;
+  /** What the saved models of the other sections still send out, for one consent. */
+  readonly remainingConsents?: (
+    input: RemainingConsentsInput,
+    store?: object,
+  ) => Promise<readonly ConsentPart[]>;
   readonly reuseApproval?: (
     input: Omit<Parameters<typeof alreadyApprovedModelSettings>[0], 'services'>,
     store: ProviderSelectionStore,
@@ -52,11 +60,15 @@ export interface ModelSettingsServices {
 
 const commonVoicePair: NonNullable<ModelSettingsServices['voicePair']> = {
   runtimeAvailable: true,
-  commonTools: true,
   commit: (...args) => {
     const { saveReviewedOpenAiVoicePair: save } =
       require('../../voiceSettings/saveReviewedOpenAiVoicePair') as typeof import('../../voiceSettings/saveReviewedOpenAiVoicePair');
     return save(...args);
+  },
+  covered: (...args) => {
+    const { voicePairCovered: covered } =
+      require('../../voiceSettings/voicePairConsentPart') as typeof import('../../voiceSettings/voicePairConsentPart');
+    return covered(...args);
   },
 };
 
@@ -80,6 +92,20 @@ const productionServices: ModelSettingsServices = {
     const { reviewMealPhotosForOption } =
       require('../../diet/mealPhotoSettingsConsent') as typeof import('../../diet/mealPhotoSettingsConsent');
     return reviewMealPhotosForOption('conversation', option);
+  },
+  remainingConsents: async (input, store) => {
+    const { saving } = input;
+    // Only the stores of the app hold the settings that the other sections saved.
+    const owner =
+      saving === 'conversation'
+        ? providerSelectionStore
+        : saving === 'calendar'
+          ? calendarModelStore
+          : voiceSettingsStore;
+    if (store && store !== owner) return [];
+    const { remainingConsents: read } =
+      require('./remainingConsents') as typeof import('./remainingConsents');
+    return read(input);
   },
   reuseApproval: (input, store) =>
     store ===

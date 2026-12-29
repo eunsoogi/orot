@@ -25,7 +25,7 @@ jest.mock('../../agent/execution/overseasTransferSelection', () =>
 );
 
 const rowText =
-  '국외 이전 동의를 선택하지 않아 보내지 않았어요. 설정의 기능별 모델에 있는 통합 동의에서 선택한 뒤 다시 시도해 주세요.';
+  '국외 이전 동의를 선택하지 않아 보내지 않았어요. 설정 > 개인정보에서 선택한 뒤 다시 시도해 주세요.';
 const consentText =
   '이 요청에 필요한 처리 동의를 확인한 뒤 다시 시도해 주세요.';
 

@@ -2,12 +2,15 @@ import '../../../../test-support/mocks/safeArea';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import * as reactNative from 'react-native';
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../testSupport/consentSheet';
 import InferenceDisclosureSheet from '../InferenceDisclosureSheet';
 import type { SelectedFileTransfer } from '../selectedFileConsentScope';
 import { disclosureFor } from '../modelSettingsDisclosure';
 import type { ProviderSelectionOption } from '../../../providers/selection/types';
 import { APPLE_PCC_PROVIDER_ID } from '../../../providers/selection/privateCloudCompute';
-import { openDisclosureRows } from '../testSupport/openDisclosureRows';
 
 const providers: ReadonlyArray<{
   readonly label: string;
@@ -65,7 +68,7 @@ function optionFor(item: (typeof providers)[number]): ProviderSelectionOption {
 
 describe('Unified consent sheet without toggles', () => {
   test.each(providers)(
-    '$label renders zero toggles, uses "통합 동의", and folds PDF/TXT disclosure into body copy',
+    '$label renders zero toggles, uses "동의", and names the PDF/TXT transfer in the full view',
     async item => {
       const summary = disclosureFor(
         'conversation',
@@ -93,9 +96,9 @@ describe('Unified consent sheet without toggles', () => {
         expect(sheet).toHaveProp('accessibilityViewIsModal', true);
 
         const allow = view.getByTestId('inference-disclosure-allow');
-        expect(allow).toHaveProp('accessibilityLabel', '통합 동의');
+        expect(allow).toHaveProp('accessibilityLabel', '동의');
 
-        await openDisclosureRows();
+        await openDisclosureFullText();
         const scope = view.getByTestId('inference-disclosure-scope');
         expect(scope).not.toHaveTextContent(/사진 전송과는 별도로 허용해요/);
         // Exactly what this model receives, and that it can be sent repeatedly.
@@ -116,7 +119,7 @@ describe('Unified consent sheet without toggles', () => {
           expect(scope).toHaveTextContent(sentence, { exact: false });
         }
 
-        await fireEvent.press(allow);
+        await agreeOnDisclosureSheet();
         expect(onDecision).toHaveBeenCalledWith(true);
 
         onDecision.mockClear();
@@ -154,7 +157,7 @@ describe('Unified consent sheet without toggles', () => {
         <InferenceDisclosureSheet summary={summary} onDecision={jest.fn()} />,
       );
       try {
-        await openDisclosureRows();
+        await openDisclosureFullText();
         const beforeScope = view.getByTestId('inference-disclosure-scope');
         expect(beforeScope).toHaveTextContent(
           /선택한 PDF 또는 UTF-8 TXT 파일 원본과 입력한 질문/,
@@ -176,7 +179,7 @@ describe('Unified consent sheet without toggles', () => {
         );
         expect(view.getByTestId('inference-disclosure-allow')).toHaveProp(
           'accessibilityLabel',
-          '통합 동의',
+          '동의',
         );
         expect(view.queryAllByRole('switch')).toHaveLength(0);
       } finally {

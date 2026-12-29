@@ -24,9 +24,10 @@ test('shipping workflows use unbounded execution while retaining a retrieval pag
     registry: new LocalEvidenceReferenceRegistry(),
     tools: [],
   };
-  const external = createExternalConversationEvidence({
-    search: async () => ({ status: 'empty' }),
-  });
+  const external = createExternalConversationEvidence(
+    { search: async () => ({ status: 'empty' }) },
+    input.consent,
+  );
   expect(executionOptions(input).execution.budget).toEqual({
     ...EVIDENCE_WORKFLOW_BUDGET,
     maxAccumulatedEvidenceItems: null,

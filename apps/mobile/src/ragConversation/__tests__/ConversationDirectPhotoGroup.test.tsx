@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../agent/execution/testSupport/consentSheet';
 import '../testSupport/mockDirectPhotoPorts';
 import '../../../test-support/mocks/conversationExecution';
 import { openSavedWebSettingsFixture } from '../../providers/selection/testSupport/SavedWebSearchRoundTrip.fixture';
@@ -18,7 +22,6 @@ import {
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
-import { openDisclosureRows } from '../../agent/execution/testSupport/openDisclosureRows';
 
 const protectionListeners = new Set<
   (event: ConversationExecutionEvent) => void
@@ -70,14 +73,12 @@ test.each([1, 2])(
       const confirm = selector.getByTestId('provider-selection-confirm');
       await waitFor(() => expect(confirm).toBeEnabled());
       await fireEvent.press(confirm);
-      await selector.findByTestId('inference-disclosure-scope');
-      await openDisclosureRows();
+      await selector.findByTestId('inference-disclosure-recipient');
+      await openDisclosureFullText();
       expect(
         selector.getByTestId('inference-disclosure-scope'),
       ).toHaveTextContent(/선택한 사진 최대 세 장/);
-      await fireEvent.press(
-        await selector.findByTestId('inference-disclosure-allow'),
-      );
+      await agreeOnDisclosureSheet();
       await waitFor(() => expect(settings.commit).toHaveBeenCalledTimes(1));
       await selector.unmount();
 

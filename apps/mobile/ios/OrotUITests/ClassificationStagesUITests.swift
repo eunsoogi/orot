@@ -41,7 +41,7 @@ extension AppointmentConsentUITests {
         ClassificationConsentUITestSupport.openSettingsChoice(app, testCase: self)
         guard ClassificationConsentUITestSupport.assertSettingsControls(app) else { return }
         tap(app, "provider-selection-confirm")
-        tap(app, "inference-disclosure-allow")
+        ExternalConsentUITestConditions.approve(app)
         XCTAssertTrue(node(app, "calendar-current-model").waitForAppearance())
         tap(app, "classification-close-settings")
         assertStageActions(app)
@@ -206,15 +206,15 @@ extension AppointmentConsentUITests {
     }
 }
 
-/// The consent shows its rows on one page, or both edges stay reachable in its own scroll view.
+/// Both edges of the required items stay reachable in the consent's own scroll view.
 extension ClassificationConsentUITestSupport {
     static func assertExternalConsentControls(_ app: XCUIApplication) -> Bool {
         let sheet = UITestConditions.element(app, "inference-disclosure-sheet")
         let scroll = UITestConditions.element(app, "inference-disclosure-content")
-        let scope = UITestConditions.element(app, "inference-disclosure-scope")
-        guard sheet.waitForAppearance(), scope.waitForAppearance(),
-              scroll.exists ? FormUITestConditions.readingEdgesReachable(scope, app: app, page: sheet, scroll: scroll) : app.frame.contains(scope.frame)
-        else { XCTFail("Both shared disclosure row edges must be reachable"); return false }
+        let items = UITestConditions.element(app, "inference-disclosure-items")
+        guard sheet.waitForAppearance(), items.waitForAppearance(),
+              FormUITestConditions.readingEdgesReachable(items, app: app, page: sheet, scroll: scroll)
+        else { XCTFail("Both edges of the required items must be reachable"); return false }
         return true
     }
 

@@ -59,8 +59,11 @@ test('a partial receipt shows scope status and only an explicit Off action', asy
 test('an unreadable neighboring grant offers Privacy navigation without changing any consent', async () => {
   const write = saved(true);
   const open = jest.fn();
-  await render(<SettingsDietRecordSharingSection onOpenPrivacyPolicy={open} />);
+  await render(
+    <SettingsDietRecordSharingSection onOpenPrivacyConsent={open} />,
+  );
   const link = await screen.findByTestId('diet-record-sharing-open-privacy');
+  expect(link).toHaveProp('accessibilityLabel', '개인정보');
   expect(
     screen.queryByTestId('settings-diet-record-sharing-status'),
   ).toBeNull();

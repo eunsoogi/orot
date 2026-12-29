@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../../agent/execution/testSupport/consentSheet';
 import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
 import * as jointCalendarReview from '../../../agent/execution/prepareJointCalendarReview';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -5,7 +9,6 @@ import { setGenericPassword } from 'react-native-keychain';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { providerSelectionStore } from '../keychainSelectionStore';
-import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 test.each([
   { hasCalendar: false, branch: 'same' },
@@ -75,8 +78,8 @@ test.each([
         expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
       );
       await press('provider-selection-confirm');
-      await view.findByTestId('inference-disclosure-scope');
-      await openDisclosureRows();
+      await view.findByTestId('inference-disclosure-recipient');
+      await openDisclosureFullText();
       expect(view.getByTestId('inference-disclosure-scope')).toHaveTextContent(
         /건강 기록[\s\S]+공개 웹검색/,
       );
@@ -100,10 +103,7 @@ test.each([
       expect(await providerSelectionStore.load()).toEqual(priorChoice);
       expect(await reloaded.read('conversation', 'public-web')).toBeNull();
       await press('provider-selection-confirm');
-      await waitFor(() =>
-        expect(view.getByTestId('inference-disclosure-allow')).toBeEnabled(),
-      );
-      await press('inference-disclosure-allow');
+      await agreeOnDisclosureSheet();
       await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
       const saved = await reloaded.read('conversation', 'public-web');
       expect(saved?.permissions[0]?.purpose).toBe('public_web_search');
@@ -221,9 +221,7 @@ test.each(['calendar-selection-changed', 'conversation-unmounted'] as const)(
         expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
       );
       await fireEvent.press(view.getByTestId('provider-selection-confirm'));
-      await fireEvent.press(
-        await view.findByTestId('inference-disclosure-allow'),
-      );
+      await agreeOnDisclosureSheet();
       await persistedLocally;
       expect(await providerSelectionStore.load()).toEqual(selection);
       expect(await reloaded.read('conversation', 'public-web')).not.toBeNull();

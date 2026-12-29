@@ -21,9 +21,9 @@ type Saved = NonNullable<
 
 /** The Diet page edits only the current saved Conversation owner's text-only permission. */
 export function SettingsDietRecordSharingSection({
-  onOpenPrivacyPolicy,
+  onOpenPrivacyConsent,
 }: {
-  readonly onOpenPrivacyPolicy?: () => void;
+  readonly onOpenPrivacyConsent?: () => void;
 } = {}) {
   const focused = useIsFocused();
   const [value, setValue] = useState<Saved | null>(null);
@@ -183,11 +183,11 @@ export function SettingsDietRecordSharingSection({
         error={error}
       />
       {value?.searchFault ? (
-        onOpenPrivacyPolicy ? (
+        onOpenPrivacyConsent ? (
           <AppButton
             variant="neutral"
-            title={t('settings.featureModels')}
-            onPress={onOpenPrivacyPolicy}
+            title={t('settings.privacy')}
+            onPress={onOpenPrivacyConsent}
             testID="diet-record-sharing-open-privacy"
           />
         ) : null
