@@ -29,7 +29,9 @@ export function parseChange(path, source) {
       throw new Error(`${path}: write "| \`area\` | +lines | #issue: reason |", not "${line}"`);
     if (rows.has(area)) throw new Error(`${path}: ${area} is listed twice`);
     if (!REASON.test(reason) || reason.includes(UNSTATED))
-      throw new Error(`${path}: ${area} needs a reason such as "#123: checks of the consent sheet"`);
+      throw new Error(
+        `${path}: ${area} needs a reason such as "#123: checks of the consent sheet"`,
+      );
     rows.set(area, { lines: Number(sign + digits), reason });
   }
   if (!pull || !rows.size) throw new Error(`${path}: name the pull request and at least one area`);
