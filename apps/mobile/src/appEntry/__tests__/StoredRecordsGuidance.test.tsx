@@ -1,7 +1,8 @@
 import '../../../test-support/mocks/hiddenSymbols';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState, Linking } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Linking } from 'react-native';
 import { contrastRatio } from '../../../test-support/contrastRatio';
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import {
   expectTextGrowsUncut,
   renderedTexts,
@@ -21,6 +22,7 @@ jest.mock('react-native-safe-area-context', () =>
   require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0),
 );
 
+const transitions = installDisplayTransitions();
 const lastSeen =
   '이 iPhone에 기록이 있는 것을 마지막으로 확인한 날은 2026년 12월 7일이에요. 이날 이후에 만든 백업은 기록이 사라진 뒤의 것일 수 있어요.';
 const steps = [
@@ -76,7 +78,6 @@ const shown = () => renderedTexts(screen.toJSON() as RenderedNode);
 test.each(['key-missing', 'partial', 'file-missing'] as const)(
   'a %s store shows its guidance in reading order, with headings, and never cuts text',
   async reason => {
-    const observers = jest.spyOn(AppState, 'addEventListener');
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const onCheckAgain = jest.fn();
     await render(
@@ -102,16 +103,12 @@ test.each(['key-missing', 'partial', 'file-missing'] as const)(
       'RCTScrollView',
     );
 
-    for (const phase of ['inactive', 'background', 'inactive', 'active']) {
-      await act(async () => {
-        for (const [event, listener] of observers.mock.calls)
-          if (event === 'change') listener(phase as 'active');
-      });
+    await transitions(() =>
       expect(shown().map(node => node.text)).toEqual([
         ...texts,
         '오류 코드: c',
-      ]);
-    }
+      ]),
+    );
 
     await fireEvent.press(
       screen.getByTestId('startup-stored-data-restore-guide'),

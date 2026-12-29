@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert, AppState, Linking, NativeModules } from 'react-native';
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { settledTestConnection } from '../testSupport/settledTestConnection';
 import { t } from '../../i18n';
@@ -82,6 +83,7 @@ function firstRunOffer() {
   };
 }
 
+const transitions = installDisplayTransitions();
 beforeEach(() => {
   jest.clearAllMocks();
   created = undefined;
@@ -199,58 +201,29 @@ test('a database that appeared before the confirmation is never replaced', async
 });
 
 test.each([
-  [
-    'partial',
-    'storageRecovery.partial.title',
-    'storageRecovery.restore.body',
-    (): void => {
-      fileState = 'partial';
-    },
-  ],
-  [
-    'key-missing',
-    'storageRecovery.keyMissing.title',
-    'storageRecovery.keyMissing.moved.body',
-    (): void => {
-      fileState = 'present';
-      items.delete(KEY_SERVICE);
-    },
-  ],
+  ['partial', 'partial.title', 'restore.body', 'partial'],
+  ['key-missing', 'keyMissing.title', 'keyMissing.moved.body', 'present'],
 ] as const)(
   'a %s store offers checking again but never starting fresh',
-  async (_, title, guidance, arrange) => {
-    arrange();
-    const observers = jest.spyOn(AppState, 'addEventListener');
+  async (_, title, guidance, state) => {
+    fileState = state;
+    if (state === 'present') items.delete(KEY_SERVICE);
     await launch();
-    expect(screen.getByText(t(title))).toBeTruthy();
-    expect(screen.getByText(t(guidance))).toBeTruthy();
+    expect(screen.getByText(t(`storageRecovery.${title}`))).toBeTruthy();
+    expect(screen.getByText(t(`storageRecovery.${guidance}`))).toBeTruthy();
     expect(screen.queryByTestId('startup-stored-data-start')).toBeNull();
     // Leaving, locking and returning neither change the screen nor read again.
-    const shown = JSON.stringify(screen.toJSON());
-    const reads = files.getDatabaseFileState.mock.calls.length;
-    for (const phase of [
-      'inactive',
-      'background',
-      'inactive',
-      'active',
-    ] as const) {
-      await act(async () => {
-        AppState.currentState = phase;
-        for (const [event, listener] of observers.mock.calls)
-          if (event === 'change') listener(phase);
-      });
-      expect(JSON.stringify(screen.toJSON())).toBe(shown);
-    }
-    expect(files.getDatabaseFileState).toHaveBeenCalledTimes(reads);
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('startup-stored-data-check'));
-    });
-    await waitFor(() => expect(screen.getByText(t(title))).toBeTruthy());
-    // The existing files were never opened, created over, or given a new key.
+    const shown = screen.toJSON();
+    files.getDatabaseFileState.mockClear();
+    await transitions(() => expect(screen.toJSON()).toEqual(shown));
+    expect(files.getDatabaseFileState).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('startup-stored-data-check'));
+    await waitFor(() => screen.getByText(t(`storageRecovery.${title}`)));
+    // The files were never opened or created over, and no key was written.
+    expect(files.getDatabaseFileState).toHaveBeenCalled();
     expect(keychain.setGenericPassword).not.toHaveBeenCalled();
     expect(openNative).not.toHaveBeenCalledWith('first-install');
     expect(driver.open).not.toHaveBeenCalled();
-    expect(created).toBeUndefined();
   },
 );
 

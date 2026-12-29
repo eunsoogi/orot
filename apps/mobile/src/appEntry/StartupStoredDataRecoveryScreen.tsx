@@ -12,54 +12,18 @@ import {
   type StoredDataRestore,
 } from './storedDataRestore';
 import { useStoredRecordsSeenLine } from './useStoredRecordsSeenLine';
+import {
+  deviceRestoreSteps,
+  keyMissingSections,
+  storedDataRecoveryCopy as copy,
+  type SectionCopy,
+} from './storedDataRecoveryCopy';
 import { storedDataRecoveryStyles as styles } from './storedDataRecoveryStyles';
 import { presentConfirmation } from '../ui/confirmDialog';
 
 /** Apple's guide to restoring an iPhone from an iCloud backup. */
 export const ICLOUD_RESTORE_GUIDE_URL =
   'https://support.apple.com/ko-kr/guide/iphone/iph1624229a/ios';
-
-type SectionCopy = { title: TranslationKey; body: TranslationKey };
-const copy: Record<StoredDataRecovery, SectionCopy> = {
-  'file-missing': {
-    title: 'storageRecovery.fileMissing.title',
-    body: 'storageRecovery.fileMissing.body',
-  },
-  'key-missing': {
-    title: 'storageRecovery.keyMissing.title',
-    body: 'storageRecovery.keyMissing.body',
-  },
-  partial: {
-    title: 'storageRecovery.partial.title',
-    body: 'storageRecovery.partial.body',
-  },
-};
-
-/** What the person can do, in screen order. A restore of the device backup
- * comes back with the key only on the iPhone that made it, so a missing key
- * first asks about a move from another iPhone. */
-const deviceRestoreSteps = {
-  first: {
-    title: 'storageRecovery.check.title',
-    body: 'storageRecovery.check.body',
-  },
-  second: {
-    title: 'storageRecovery.restore.title',
-    body: 'storageRecovery.restore.body',
-  },
-  warning: 'storageRecovery.warning',
-} as const;
-const keyMissingSections = {
-  first: {
-    title: 'storageRecovery.keyMissing.moved.title',
-    body: 'storageRecovery.keyMissing.moved.body',
-  },
-  second: {
-    title: 'storageRecovery.keyMissing.sameDevice.title',
-    body: 'storageRecovery.keyMissing.sameDevice.body',
-  },
-  warning: 'storageRecovery.keyMissing.warning',
-} as const;
 
 function Section({ title, body, note }: SectionCopy & { note?: string }) {
   return (
