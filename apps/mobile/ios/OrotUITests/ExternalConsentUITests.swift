@@ -119,7 +119,7 @@ enum ExternalConsentUITestConditions {
         let known = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             MainActor.assumeIsolated { button.isEnabled || row.exists }
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [known]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [known], on: [button, row]), .completed, app.debugDescription)
         guard row.exists, !button.isEnabled else { return }
         if scrolls(app) {
             FormUITestConditions.reveal(row, in: app, scrollID: scroll)
@@ -129,7 +129,7 @@ enum ExternalConsentUITestConditions {
         let ticked = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             MainActor.assumeIsolated { button.isEnabled }
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ticked]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ticked], on: [button]), .completed, app.debugDescription)
     }
 
     /// Presses the consent button, after scrolling to it only when the page scrolls.
