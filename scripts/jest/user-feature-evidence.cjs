@@ -104,14 +104,20 @@ const componentName = ({ type }) => {
 };
 
 /**
- * Find the sheet or route that contains a host element by walking up its React parents. A root tab
- * that stays mounted behind another one is hidden from people, so nothing in it is on the screen.
+ * Check whether the element is in a part that is hidden from people, such as a root tab that stays
+ * mounted behind another one. Host elements always carry their latest properties; React parents may not.
  */
+function isHidden(instance) {
+  for (let node = instance; node?.props; node = node.parent)
+    if (node.props.accessibilityElementsHidden === true) return true;
+  return false;
+}
+
+/** Find the sheet or route that contains a host element by walking up its React parents. */
 function screenOf(fiber) {
   let body = false;
   for (let node = fiber; node; node = node.return) {
     const props = node.memoizedProps ?? node.pendingProps;
-    if (props?.accessibilityElementsHidden === true) return { hidden: true };
     let name = componentName(node);
     if (name === 'Modal') {
       // The component that asked for the sheet names it, not the shared modal frames.
@@ -181,8 +187,8 @@ function createRecorder() {
       const items = Array.isArray(props.actions) && props.onAction ? props.actions : null;
       const isText = instance.children.some((child) => typeof child.text === 'string');
       if (!handlers.length && !isText) return;
+      if (isHidden(instance)) return;
       const found = screenOf(instance.unstable_fiber);
-      if (found?.hidden) return;
       const screen = found?.screen;
       // The navigation bar surrounds every route, so only its body proves that a screen has content.
       if (found?.body) screens.add(screen);

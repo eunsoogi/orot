@@ -96,12 +96,18 @@ export function createActionResolver(source) {
       return { start, end, name: `#${start}*${end}` };
     })
     .sort((a, b) => b.start.length + b.end.length - (a.start.length + a.end.length));
+  // A single word is also ordinary text of the source, so it must be written as an identifier there.
+  const isWritten = (id) =>
+    /\W/.test(id)
+      ? literals.has(id)
+      : ['="', ": '"].some((use) => source.includes(`estID${use}${id}`));
   const resolveId = (id) => {
-    if (literals.has(id) || source.includes(`}${id}\``)) return `#${id}`;
+    if (isWritten(id) || source.includes(`}${id}\``)) return `#${id}`;
     // The recorder already drops an ending that holds digits.
     const matches = ({ start, end }) =>
       (id.startsWith(start) && id.endsWith(end)) || (!end && start.slice(0, -1) === id);
-    return templates.find(matches)?.name ?? (source.includes(id) ? `#${id}` : null);
+    // Some code joins the name to a record key with a plus sign.
+    return templates.find(matches)?.name ?? (source.includes(`${id}-' +`) ? `#${id}-*` : null);
   };
   const resolved = new Map();
   return (action) => {

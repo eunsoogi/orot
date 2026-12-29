@@ -20,6 +20,12 @@ module.exports = function createObservedReconciler(host) {
     while (node.parent) node = node.parent;
     return node !== instance && node.tag === 'CONTAINER';
   };
+  const addInside = (instance) => {
+    for (const child of instance.children ?? []) {
+      changed.add(child);
+      addInside(child);
+    }
+  };
   return createReconciler({
     ...host,
     createInstance(...args) {
@@ -33,8 +39,11 @@ module.exports = function createObservedReconciler(host) {
       return instance;
     },
     commitUpdate(instance, ...args) {
+      const wasHidden = instance.props.accessibilityElementsHidden === true;
       host.commitUpdate(instance, ...args);
       changed.add(instance);
+      // Revealing a part shows everything in it, although React updates only the part itself.
+      if (wasHidden && instance.props.accessibilityElementsHidden !== true) addInside(instance);
     },
     commitTextUpdate(instance, ...args) {
       host.commitTextUpdate(instance, ...args);

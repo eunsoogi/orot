@@ -122,10 +122,11 @@ function shown(build) {
   });
   const scene = component('NavigationRouteScene', { route: { name: 'diet' } }, null);
   const body = component('NavigationRouteSceneBody', {}, scene);
-  const host = (type, props, text, parent = body) =>
+  const host = (type, props, text, parent = body, inside = null) =>
     recorder.host({
       type,
       props,
+      parent: inside,
       children: text ? [{ text }] : [],
       unstable_fiber: { type, memoizedProps: props, return: parent },
     });
@@ -175,8 +176,7 @@ test('a text matches with any values, and a long value does not slow the search 
 test('the recorder skips a hidden root tab and names a sheet by the component that opens it', () => {
   const press = { accessibilityRole: 'button', onClick() {} };
   const result = shown(({ host, component, body }) => {
-    const covered = { type: 'View', memoizedProps: { accessibilityElementsHidden: true } };
-    host('View', press, 'Add meal', { ...covered, return: body });
+    host('View', press, 'Add meal', body, { props: { accessibilityElementsHidden: true } });
     const modal = component('Modal', {}, body);
     modal._debugOwner = component('NavigationModal', {}, body);
     modal._debugOwner._debugOwner = component('MealEditor', {}, body);
@@ -188,7 +188,8 @@ test('the recorder skips a hidden root tab and names a sheet by the component th
 });
 
 test('identifiers are named as product code writes them, without record keys', () => {
-  const source = 'testID="meal-save" testID={`meal-row-${id}`} testID={`meal-row-${id}-open`}';
+  const source =
+    'testID="meal-save" testID={`meal-row-${id}`} testID={`meal-row-${id}-open`} tab = "diet"';
   const resolveAction = createActionResolver(source);
   for (const [seen, name] of [
     ['Add', 'Add'],
@@ -199,7 +200,8 @@ test('identifiers are named as product code writes them, without record keys', (
   ])
     assert.equal(resolveAction(`diet › button › ${seen}`), `diet › button › ${name}`);
   // A stand-in that only a test draws is not an action of the app.
-  assert.equal(resolveAction('diet › button › #simulated-chart'), null);
+  for (const standIn of ['#simulated-chart', '#save', '#diet'])
+    assert.equal(resolveAction(`diet › button › ${standIn}`), null);
 });
 
 test('the declared screens include routes, account routes, tabs and sheets', () => {

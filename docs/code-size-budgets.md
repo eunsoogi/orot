@@ -83,8 +83,8 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/nutritionReference` | 1332 |
 | `apps/mobile/src/onboarding` | 2142 |
 | `apps/mobile/src/onboarding (tests)` | 1844 |
-| `apps/mobile/src/providers` | 20899 |
-| `apps/mobile/src/providers (tests)` | 25211 |
+| `apps/mobile/src/providers` | 20998 |
+| `apps/mobile/src/providers (tests)` | 25505 |
 | `apps/mobile/src/rag` | 656 |
 | `apps/mobile/src/rag (tests)` | 1736 |
 | `apps/mobile/src/ragConversation` | 61007 |
@@ -106,7 +106,7 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/voiceConversation` | 7989 |
 | `apps/mobile/src/voiceConversation (tests)` | 15801 |
 | `apps/mobile/src/voiceSettings` | 6093 |
-| `apps/mobile/src/voiceSettings (tests)` | 5610 |
+| `apps/mobile/src/voiceSettings (tests)` | 5630 |
 | `docs` | 6639 |
 | `packages` | 4 |
 | `packages/agent-memory` | 1974 |
@@ -128,7 +128,7 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `packages/storage` | 7257 |
 | `packages/storage (tests)` | 10056 |
 | `repository root` | 656 |
-| `scripts` | 37287 |
-| `scripts (tests)` | 63594 |
+| `scripts` | 37303 |
+| `scripts (tests)` | 63596 |
 | `vendor` | 10329 |
 | `vendor (tests)` | 888 |

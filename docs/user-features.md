@@ -114,7 +114,6 @@ Remove an item only when planning decided to remove the feature, and name that d
 
 | Action | Shown by |
 | --- | --- |
-| `any screen › adjustable › #chart-plot` | `apps/mobile/src/ui/charts/__tests__/ChartTooltipViewport.test.tsx` |
 | `any screen › adjustable › {category} 기록` | `apps/mobile/src/ui/charts/__tests__/DailyHeartRateRanges.test.tsx` |
 | `any screen › adjustable › {date} 기록 없음` | `apps/mobile/src/routes/overview/OverviewBloodPressureAxis.test.tsx` |
 | `any screen › adjustable › {date}, 수축기 평균 {systolic} ({systolicMinimum}–{systolicMaximum}), 이완기 평균 {diastolic} ({diastolicMinimum}–{diastolicMaximum}) mmHg, 측정 {count}회` | `apps/mobile/src/routes/overview/OverviewWidgetChartHold.test.tsx` |
@@ -127,18 +126,13 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `any screen › adjustable › 재생 위치` | `apps/mobile/src/recording/__tests__/RecordingPlaybackSeek.test.tsx` |
 | `any screen › adjustable › 혈압` | `apps/mobile/src/routes/overview/OverviewBloodPressureTile.test.tsx` |
 | `any screen › button › #a` | `apps/mobile/src/navigation/__tests__/NavigationDeletePlace.test.tsx` |
-| `any screen › button › #action` | `apps/mobile/src/layout/__tests__/AppButtonFilledShape.test.tsx` |
-| `any screen › button › #add` | `apps/mobile/src/navigation/__tests__/NavigationWrappedMeasurement.test.tsx` |
+| `any screen › button › #action-*` | `apps/mobile/src/layout/__tests__/AppButtonFilledShape.test.tsx` |
 | `any screen › button › #ai-feature-*` | `apps/mobile/src/aiFeatures/__tests__/featureLocalizationRouting.test.tsx` |
 | `any screen › button › #b` | `apps/mobile/src/navigation/__tests__/NavigationDeletePlace.test.tsx` |
 | `any screen › button › #back` | `apps/mobile/src/navigation/__tests__/NavigationFallbackRailClear.test.tsx` |
 | `any screen › button › #c` | `apps/mobile/src/navigation/__tests__/NavigationDeletePlace.test.tsx` |
-| `any screen › button › #c-save` | `apps/mobile/src/navigation/__tests__/NavigationRootAndCallbackIcons.test.tsx` |
-| `any screen › button › #cancel` | `apps/mobile/src/layout/__tests__/ConfirmActionSheetNeutralRail.test.tsx` |
 | `any screen › button › #chatgpt-account-action` | `apps/mobile/src/providers/selection/__tests__/AccountPresentation.test.tsx` |
-| `any screen › button › #close` | `apps/mobile/src/layout/__tests__/ModalRailDeletePlace.test.tsx` |
-| `any screen › button › #confirm` | `apps/mobile/src/layout/__tests__/ConfirmActionSheetNeutralRail.test.tsx` |
-| `any screen › button › #continue` | `apps/mobile/src/layout/__tests__/AppButtonFilledShape.test.tsx` |
+| `any screen › button › #confirm-*` | `apps/mobile/src/layout/__tests__/ConfirmActionSheetNeutralRail.test.tsx` |
 | `any screen › button › #conversation` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UIModal.test.tsx` |
 | `any screen › button › #conversation-call-delete-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionControls.test.tsx` |
 | `any screen › button › #conversation-call-session-delete-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionControls.test.tsx` |
@@ -146,9 +140,6 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `any screen › button › #conversation-local-file-source` | `apps/mobile/src/ragConversation/__tests__/ConversationSavedFileSource.test.tsx` |
 | `any screen › button › #conversation-session-start-delete-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionIntegration.sqlite.test.tsx` |
 | `any screen › button › #conversation-voice-control` | `apps/mobile/src/ragConversation/__tests__/DisabledGlassActions.test.tsx` |
-| `any screen › button › #delete` | `apps/mobile/src/layout/__tests__/ModalRailDeletePlace.test.tsx` |
-| `any screen › button › #deny` | `apps/mobile/src/navigation/__tests__/NavigationDeletePlace.test.tsx` |
-| `any screen › button › #destination` | `apps/mobile/src/medicalAppointments/__tests__/ClassificationStageInteraction.test.tsx` |
 | `any screen › button › #diet-add` | `apps/mobile/src/navigation/__tests__/NavigationActionBarInsets.test.tsx` |
 | `any screen › button › #diet-date-heading` | `apps/mobile/src/diet/__tests__/DietDateHeaderCentering.test.tsx` |
 | `any screen › button › #diet-export` | `apps/mobile/src/navigation/__tests__/NavigationActionBarInsets.test.tsx` |
@@ -156,23 +147,18 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `any screen › button › #diet-meal-menu-serving-*` | `apps/mobile/src/diet/__tests__/MealMenuItemLayout.test.tsx` |
 | `any screen › button › #diet-meal-party-custom` | `apps/mobile/src/diet/__tests__/MealDetailRoute.test.tsx` |
 | `any screen › button › #disease-conversation-photo-open-*` | `apps/mobile/src/generatedReports/__tests__/ArchivedPossibilityPhotoSource.sqlite.test.tsx` |
-| `any screen › button › #edit` | `apps/mobile/src/layout/__tests__/ModalRailDeletePlace.test.tsx` |
 | `any screen › button › #encounter-probe-cleanup` | `apps/mobile/__tests__/nativeReviewProbeLayout.test.tsx` |
 | `any screen › button › #encounter-probe-close` | `apps/mobile/__tests__/nativeReviewProbeLayout.test.tsx` |
 | `any screen › button › #encounter-probe-readback` | `apps/mobile/__tests__/nativeReviewProbeLayout.test.tsx` |
 | `any screen › button › #encounter-probe-remove-source` | `apps/mobile/__tests__/nativeReviewProbeLayout.test.tsx` |
 | `any screen › button › #encounter-probe-tools` | `apps/mobile/__tests__/nativeReviewProbeLayout.test.tsx` |
-| `any screen › button › #export` | `apps/mobile/src/navigation/__tests__/navigationRailAnchorLayout.test.tsx` |
 | `any screen › button › #external-evidence-search` | `apps/mobile/src/aiFeatures/__tests__/featureLocalizationRouting.test.tsx` |
 | `any screen › button › #first` | `apps/mobile/src/navigation/__tests__/NavigationPageActionDock.test.tsx` |
 | `any screen › button › #gemini-*` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeySelectionChoices.test.tsx` |
 | `any screen › button › #generated-report-back` | `apps/mobile/src/generatedReports/__tests__/GeneratedReportPagination.test.tsx` |
 | `any screen › button › #generated-report-open` | `apps/mobile/src/generatedReports/__tests__/GeneratedReportBrowser.test.tsx` |
 | `any screen › button › #health-pattern-question-*` | `apps/mobile/src/routes/overview/OverviewHealthPatternContent.test.tsx` |
-| `any screen › button › #late` | `apps/mobile/src/navigation/__tests__/NavigationDeletePlace.test.tsx` |
-| `any screen › button › #make` | `apps/mobile/src/routes/overview/OverviewWidgetStatusLine.test.tsx` |
 | `any screen › button › #manual-history-open-date-picker` | `apps/mobile/src/dateSelection/__tests__/DateSelectionRecordCallers.test.tsx` |
-| `any screen › button › #native-action` | `apps/mobile/src/layout/__tests__/GlassIconButton.test.tsx` |
 | `any screen › button › #navigation-back` | `apps/mobile/src/navigation/__tests__/NavigationOverlayMeasurement.test.tsx` |
 | `any screen › button › #navigation-page-action-overflow` | `apps/mobile/src/navigation/__tests__/NavigationMenuReflow.test.tsx` |
 | `any screen › button › #navigation-recording` | `apps/mobile/src/navigation/__tests__/BottomNavigationMenuNative.test.tsx` |
@@ -182,21 +168,17 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `any screen › button › #rag-conversation-composer-details` | `apps/mobile/src/ragConversation/__tests__/ConversationComposerWarningBudget.test.tsx` |
 | `any screen › button › #rag-conversation-message-*` | `apps/mobile/src/ragConversation/__tests__/ConversationWithdrawnDailySources.test.tsx` |
 | `any screen › button › #rag-conversation-send` | `apps/mobile/src/ragConversation/__tests__/ConversationGlassActionFallback.test.tsx` |
-| `any screen › button › #rag-tool-event-*-toggle` | `apps/mobile/src/ragConversation/__tests__/ConversationSparseToolLineage.sqlite.test.tsx` |
+| `any screen › button › #rag-tool-event-*-toggle` | `apps/mobile/src/ragConversation/__tests__/ConversationExternalToolLabels.test.tsx` |
 | `any screen › button › #rag-tool-group-toggle` | `apps/mobile/src/ragConversation/__tests__/ConversationWorkspaceProgress.test.tsx` |
-| `any screen › button › #remove` | `apps/mobile/src/navigation/__tests__/NavigationRightBackAnchor.test.tsx` |
 | `any screen › button › #report` | `apps/mobile/src/layout/__tests__/ReportActionButton.test.tsx` |
-| `any screen › button › #retry` | `apps/mobile/src/navigation/__tests__/NavigationOverflow.test.tsx` |
+| `any screen › button › #retry-*` | `apps/mobile/src/navigation/__tests__/NavigationOverflow.test.tsx` |
 | `any screen › button › #save` | `apps/mobile/src/navigation/__tests__/NavigationOpenRail.test.tsx` |
 | `any screen › button › #saved-research-delete-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionFocusAndGuards.sqlite.test.tsx` |
 | `any screen › button › #saved-research-detail-delete-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionFocusAndGuards.sqlite.test.tsx` |
 | `any screen › button › #saved-research-open-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionFocusAndGuards.sqlite.test.tsx` |
 | `any screen › button › #schedule-date-event-overflow` | `apps/mobile/src/calendar/__tests__/ScheduleMonthGestures.test.tsx` |
-| `any screen › button › #search` | `apps/mobile/src/aiFeatures/integration/__tests__/publicSearchConsentScreen.test.tsx` |
-| `any screen › button › #search-close` | `apps/mobile/src/diet/__tests__/DietFoodSearchBackRail.test.tsx` |
-| `any screen › button › #second` | `apps/mobile/src/navigation/__tests__/NavigationPageActionDock.test.tsx` |
+| `any screen › button › #search-*` | `apps/mobile/src/aiFeatures/integration/__tests__/publicSearchConsentScreen.test.tsx` |
 | `any screen › button › #settings-consent-*` | `apps/mobile/__tests__/settingsConsentUiServices.test.tsx` |
-| `any screen › button › #share` | `apps/mobile/src/navigation/__tests__/NavigationRightBackAnchor.test.tsx` |
 | `any screen › button › #start` | `apps/mobile/src/navigation/__tests__/NavigationDeletePlace.test.tsx` |
 | `any screen › button › #tab-*` | `apps/mobile/src/navigation/__tests__/NavigationMenuReflow.test.tsx` |
 | `any screen › button › #tab-settings` | `apps/mobile/src/navigation/__tests__/NavigationMenuReflow.test.tsx` |
@@ -244,7 +226,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `any screen › button › 기록과 수정 이력 삭제` | `apps/mobile/src/memory/__tests__/HistoryMemoryDeletionAuthority.sqlite.test.tsx` |
 | `any screen › button › 기록으로 저장` | `apps/mobile/src/medicalDocuments/__tests__/MedicalDocumentReviewHeading.test.tsx` |
 | `any screen › button › 기억 공유` | `apps/mobile/src/memory/__tests__/SavedMemoryShareGesture.test.tsx` |
-| `any screen › button › 기억 삭제` | `apps/mobile/src/memory/__tests__/SavedMemoryGestureState.test.tsx` |
+| `any screen › button › 기억 삭제` | `apps/mobile/src/memory/__tests__/SavedBookmarkSwipe.sqlite.test.tsx` |
 | `any screen › button › 기준일 모름` | `apps/mobile/src/dateSelection/__tests__/DateSelectionRecordCallers.test.tsx` |
 | `any screen › button › 나중에 하기` | `apps/mobile/src/onboarding/__tests__/OnboardingHingeColumn.test.tsx` |
 | `any screen › button › 네이티브 인증 창 취소 검사` | `apps/mobile/e2e/__tests__/providerSelectionProbeControls.test.tsx` |
@@ -434,18 +416,12 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `any screen › checkbox › 중요 질문으로 표시` | `apps/mobile/src/nextVisitQuestions/__tests__/shortQuestionList.test.tsx` |
 | `any screen › checkbox › 질문 {number}` | `apps/mobile/src/nextVisitQuestions/__tests__/documentCaveatRender.sqlite.test.tsx` |
 | `any screen › checkbox › 캘린더 일정` | `apps/mobile/src/onboarding/__tests__/RecordSyncProgressFlow.test.tsx` |
-| `any screen › control › #action` | `apps/mobile/src/navigation/__tests__/NavigationScrollEdge.test.tsx` |
-| `any screen › control › #chart-sleep` | `apps/mobile/src/routes/overview/OverviewWidgetRenderedMarkerDrop.test.tsx` |
+| `any screen › control › #action-*` | `apps/mobile/src/navigation/__tests__/NavigationScrollEdge.test.tsx` |
 | `any screen › control › #conversation` | `apps/mobile/src/dateSelection/__tests__/DateSelectionConversationCallers.test.tsx` |
 | `any screen › control › #diet-review-photo-pager-*` | `apps/mobile/src/diet/__tests__/MealReviewResponsiveGrid.test.tsx` |
-| `any screen › control › #materials` | `apps/mobile/src/ragConversation/__tests__/ConversationReferenceDraft.test.tsx` |
 | `any screen › control › #medical-document-photo-open-fullscreen` | `apps/mobile/src/medicalDocuments/__tests__/MedicalDocumentOriginalPhoto.test.tsx` |
 | `any screen › control › #medical-document-source-original-image-loading` | `apps/mobile/src/medicalDocuments/__tests__/MedicalDocumentOriginalPhoto.test.tsx` |
-| `any screen › control › #move` | `apps/mobile/src/layout/__tests__/TitleBlurSurfaceRemeasure.test.tsx` |
-| `any screen › control › #recordings` | `apps/mobile/src/ragConversation/__tests__/ConversationReferenceDraft.test.tsx` |
-| `any screen › control › #row` | `apps/mobile/src/layout/__tests__/NativeMaterialSwipe.test.tsx` |
-| `any screen › control › #select` | `apps/mobile/src/navigation/__tests__/NavigationWindowState.test.tsx` |
-| `any screen › control › #surface` | `apps/mobile/src/routes/overview/OverviewWidgetNativeChild.test.tsx` |
+| `any screen › control › #row-*` | `apps/mobile/src/layout/__tests__/NativeMaterialSwipe.test.tsx` |
 | `any screen › control › {hours}시간` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UICombinedDateTime.integration.test.tsx` |
 | `any screen › control › {value} BPM` | `apps/mobile/src/routes/overview/OverviewWorkoutDisplayProtection.sqlite.test.tsx` |
 | `any screen › control › 연결 관리` | `apps/mobile/src/calendarModelSettings/__tests__/calendarModelSelection.test.tsx` |
@@ -454,7 +430,6 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `any screen › control › 최신 메시지로 이동` | `apps/mobile/src/ragConversation/__tests__/ConversationJumpLatestMotion.test.tsx` |
 | `any screen › field › #draft-*` | `apps/mobile/src/navigation/__tests__/NavigationInlineTransition.test.tsx` |
 | `any screen › field › #external-evidence-query` | `apps/mobile/src/aiFeatures/__tests__/featureLocalizationRouting.test.tsx` |
-| `any screen › field › #input` | `apps/mobile/src/layout/__tests__/PillTextInput.test.tsx` |
 | `any screen › field › #rag-conversation-input` | `apps/mobile/src/aiFeatures/__tests__/featureLocalizationRouting.test.tsx` |
 | `any screen › field › {label} 검색` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UIChoiceChips.integration.test.tsx` |
 | `any screen › field › 메뉴 이름 수정` | `apps/mobile/src/diet/__tests__/MealMenuListRow.test.tsx` |
@@ -473,9 +448,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `any screen › link › 건강 데이터 연결` | `apps/mobile/src/routes/overview/OverviewDailyRecordStates.sqlite.test.tsx` |
 | `any screen › link › 등록한 식사 보기` | `apps/mobile/src/diet/__tests__/MealReviewRoute.test.tsx` |
 | `any screen › link › 제공자에서 크레딧 확인` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `any screen › radio › #another` | `apps/mobile/src/layout/__tests__/CompactSelectOption.test.tsx` |
-| `any screen › radio › #current` | `apps/mobile/src/layout/__tests__/CompactSelectOption.test.tsx` |
-| `any screen › radio › #health-record-medication-option` | `apps/mobile/src/healthkit/__tests__/HealthRecordsMedicationDetailScreen.test.tsx` |
+| `any screen › radio › #health-record-medication-option-*` | `apps/mobile/src/healthkit/__tests__/HealthRecordsMedicationDetailScreen.test.tsx` |
 | `any screen › radio › #voice-model-*` | `apps/mobile/src/voiceConversation/__tests__/voiceConversationCapability.test.tsx` |
 | `any screen › radio › #voice-tool-model-*` | `apps/mobile/src/voiceSettings/__tests__/OpenAiVoiceToolOptions.test.tsx` |
 | `any screen › radio › Apple 시스템 음성` | `apps/mobile/src/voiceSettings/__tests__/VoiceSettingsApiKeyProviders.test.tsx` |
