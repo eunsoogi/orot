@@ -19,9 +19,14 @@ test('settings cards list remaining unsupported features, issuance guides and Ge
   expect(claude.getByTestId('anthropic-api-unsupported')).toHaveTextContent(
     '음성 대화에는 아직 쓸 수 없어요.',
   );
-  expect(claude.getByTestId('anthropic-api-notice')).toHaveTextContent(
-    t('apiKeyCard.organizationKeyGuide'),
-  );
+  expect(
+    claude.getAllByTestId('anthropic-api-notice').map(n => n.props.children),
+  ).toEqual([
+    t('apiKeyCard.existingKeyGuide'),
+    t('apiKeyCard.linkedAccountGuide'),
+    t('apiKeyCard.keyScopeGuide'),
+    t('apiKeyCard.reportedCostGuide'),
+  ]);
   await claude.unmount();
   const gemini = await renderCard('gemini-api');
   expect(gemini.getByTestId('gemini-api-unsupported')).toHaveTextContent(
@@ -30,7 +35,8 @@ test('settings cards list remaining unsupported features, issuance guides and Ge
   expect(
     gemini.getAllByTestId('gemini-api-notice').map(n => n.props.children),
   ).toEqual([
-    t('apiKeyCard.billingProjectKeyGuide'),
+    t('apiKeyCard.billingProjectKeyIssuance'),
+    t('apiKeyCard.billingProjectKeyUsage'),
     t('apiKeyCard.paidRegion'),
     t('apiKeyCard.freeTier'),
   ]);

@@ -173,6 +173,7 @@ extension RootNavigationUITests {
         try verifyAnthropicUsageLayout(app)
         try backToSettings(app)
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings").control.isSelected)
+        verifyAnthropicLargeTextGuidance(app)
     }
 
     /// Keeps a pending provider selection through measured native reflow and the original confirmation return.
