@@ -18,13 +18,13 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | --- | ---: |
 | `.github` | 4302 |
 | `apps/mobile` | 2491 |
-| `apps/mobile (tests)` | 53718 |
-| `apps/mobile/ios` | 50752 |
-| `apps/mobile/ios (tests)` | 39331 |
-| `apps/mobile/src/agent` | 19191 |
+| `apps/mobile (tests)` | 53749 |
+| `apps/mobile/ios` | 50756 |
+| `apps/mobile/ios (tests)` | 39376 |
+| `apps/mobile/src/agent` | 19198 |
 | `apps/mobile/src/agent (tests)` | 28972 |
-| `apps/mobile/src/aiFeatures` | 63724 |
-| `apps/mobile/src/aiFeatures (tests)` | 173763 |
+| `apps/mobile/src/aiFeatures` | 63732 |
+| `apps/mobile/src/aiFeatures (tests)` | 173955 |
 | `apps/mobile/src/appEntry` | 2409 |
 | `apps/mobile/src/appEntry (tests)` | 2874 |
 | `apps/mobile/src/appointmentReminders` | 2531 |
@@ -85,8 +85,8 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/onboarding (tests)` | 1844 |
 | `apps/mobile/src/privacy` | 296 |
 | `apps/mobile/src/privacy (tests)` | 893 |
-| `apps/mobile/src/providers` | 21099 |
-| `apps/mobile/src/providers (tests)` | 25829 |
+| `apps/mobile/src/providers` | 21097 |
+| `apps/mobile/src/providers (tests)` | 25839 |
 | `apps/mobile/src/rag` | 656 |
 | `apps/mobile/src/rag (tests)` | 1736 |
 | `apps/mobile/src/ragConversation` | 61034 |
@@ -96,9 +96,9 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/replyNotifications` | 1077 |
 | `apps/mobile/src/replyNotifications (tests)` | 1798 |
 | `apps/mobile/src/routes` | 36607 |
-| `apps/mobile/src/routes (tests)` | 87782 |
-| `apps/mobile/src/storage` | 48646 |
-| `apps/mobile/src/storage (tests)` | 73127 |
+| `apps/mobile/src/routes (tests)` | 88011 |
+| `apps/mobile/src/storage` | 48693 |
+| `apps/mobile/src/storage (tests)` | 73517 |
 | `apps/mobile/src/transcription` | 2649 |
 | `apps/mobile/src/transcription (tests)` | 2631 |
 | `apps/mobile/src/treatmentContext` | 2829 |
@@ -130,7 +130,7 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `packages/storage` | 7258 |
 | `packages/storage (tests)` | 10056 |
 | `repository root` | 656 |
-| `scripts` | 37303 |
-| `scripts (tests)` | 63596 |
+| `scripts` | 37305 |
+| `scripts (tests)` | 63597 |
 | `vendor` | 10329 |
 | `vendor (tests)` | 888 |

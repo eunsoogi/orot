@@ -3312,8 +3312,8 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `nextVisit.clarification.medicationInformation.rationale` | none |
 | `nextVisit.clarification.preparationRecords.question` | none |
 | `nextVisit.clarification.preparationRecords.rationale` | none |
-| `nextVisit.clarification.symptomReview.question` | none |
-| `nextVisit.clarification.symptomReview.rationale` | none |
+| `nextVisit.clarification.symptomReview.question` | `apps/mobile/src/routes/overview/OverviewVisitSaveAfterReturn.sqlite.test.tsx` |
+| `nextVisit.clarification.symptomReview.rationale` | `apps/mobile/src/routes/overview/OverviewVisitSaveAfterReturn.sqlite.test.tsx` |
 | `nextVisit.clarification.symptomTiming.question` | none |
 | `nextVisit.clarification.symptomTiming.rationale` | none |
 | `nextVisit.clarification.testingPurpose.question` | none |
