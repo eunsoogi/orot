@@ -5,6 +5,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Button, View } from 'react-native';
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import {
   createConsentAuthority,
@@ -86,19 +87,7 @@ export function Route({
 }
 
 export async function allow() {
-  const button = await screen.findByTestId('inference-disclosure-allow');
-  await waitFor(() => {
-    expect(
-      screen.queryByTestId('inference-disclosure-overseas-transfer-checkbox') ||
-        button.props.accessibilityState?.disabled === false,
-    ).toBeTruthy();
-  });
-  const checkbox = screen.queryByTestId(
-    'inference-disclosure-overseas-transfer-checkbox',
-  );
-  if (checkbox && !checkbox.props.accessibilityState?.checked)
-    await fireEvent.press(checkbox);
-  await fireEvent.press(button);
+  await agreeOnDisclosureSheet();
   await waitFor(() => {
     expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull();
   });
