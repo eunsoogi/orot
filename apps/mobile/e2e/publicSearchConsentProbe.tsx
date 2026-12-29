@@ -38,6 +38,7 @@ function createSyntheticSettings(option: ProviderSelectionOption) {
       isCurrent: () => true,
     }),
     readGrant: async () => grant,
+    overseasTransferSelected: async () => true,
   };
   return {
     services,

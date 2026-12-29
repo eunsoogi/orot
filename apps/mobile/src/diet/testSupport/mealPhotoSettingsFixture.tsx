@@ -25,6 +25,10 @@ import {
 } from '../../storage/inferenceConsentStorage';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../../storage/settingsConsentStorage';
+import {
+  createUnifiedConsentChoicesStore,
+  unifiedConsentChoicesStore,
+} from '../../storage/unifiedConsentChoices';
 import { classifyDay, dayModel } from '../classifyDayPhotos';
 import { dietClassificationModelStore } from '../dietClassificationModel';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
@@ -74,6 +78,10 @@ export async function mealPhotoSettingsFixture() {
       createInferenceConsentStorage(meals.database),
     ),
     ...delegate(mealMenuAutoAnalysisStore, meals.setting),
+    ...delegate(
+      unifiedConsentChoicesStore,
+      createUnifiedConsentChoicesStore(meals.database),
+    ),
   ];
   const removeFingerprint = installConsentFingerprint();
   const vendor = mealPhotoVendorDouble();
@@ -212,7 +220,7 @@ export async function mealPhotoSettingsFixture() {
         await apiKeyCredentialStore(apiKeyProviderDescriptor(id)!).removeKey();
       // The first read of each table also creates it.
       await mealMenuAutoAnalysisStore.read();
-      await localMealMenuRecognitionConsent().has({
+      await localMealMenuRecognitionConsent().recorded({
         providerId: 'synthetic',
         modelId: 'synthetic',
         recipient: 'synthetic',

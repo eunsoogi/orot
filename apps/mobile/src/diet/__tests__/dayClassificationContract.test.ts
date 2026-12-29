@@ -44,6 +44,7 @@ async function run(text: string) {
     {
       has: async () => true,
       state: async () => 'granted',
+      recorded: async () => true,
       digestState: async () => 'granted',
       grant: async () => null,
     },

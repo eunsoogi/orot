@@ -93,7 +93,7 @@ export function SettingsDetailsRoute({
       return (
         <SettingsDietRoute
           onOpenModelSettings={() => actions.push('settings-provider')}
-          onOpenPrivacyPolicy={() => actions.push('settings-privacy-policy')}
+          onOpenPrivacyPolicy={() => actions.push('settings-provider')}
         />
       );
     case 'settings-data-sources':

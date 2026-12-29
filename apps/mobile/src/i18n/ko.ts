@@ -18,12 +18,14 @@ import { medicalDocumentSaveErrorsKo } from './medicalDocumentSaveErrors';
 import { chartsKo } from './charts';
 import { assistantAppearanceKo } from './assistantAppearance';
 import { replyNotificationKo } from './replyNotificationKo';
+import { unifiedConsentKo } from './unifiedConsentKo';
 export const ko = {
   ...appointmentActionsKo,
   ...localizedCopyKo,
   ...assistantAppearanceKo,
   ...chartsKo,
   ...replyNotificationKo,
+  ...unifiedConsentKo,
   ...overviewKo,
   ...probeKo,
   ...manualHistoryKo,
@@ -120,7 +122,7 @@ export const ko = {
   'settings.title': '설정',
   'settings.notifications': '알림',
   'settings.memory': '기억',
-  'settings.privacyPolicy': '개인정보 처리 방침',
+  'settings.privacyPolicy': '개인정보 처리방침',
   'settings.informationFor': '{title} 정보',
   'settings.summary': '내 기록과 연결을 관리해요.',
   'settings.provider': 'AI 제공자와 모델',
@@ -138,9 +140,6 @@ export const ko = {
   'settings.permission.speechRecognition': '전사할 때 요청',
   'settings.permission.healthData': '선택한 기록만',
   'settings.permission.calendar': '일정을 가져올 때 요청',
-  'settings.externalTransfer': 'AI 외부전송',
-  'settings.externalTransferSummary':
-    '같은 계정과 AI에서 같은 기능으로 같은 종류와 범위의 정보를 전송할 때에는 한 번만 동의받아요. 동의 내역에는 전송 원문 대신 해시값만 저장해요.',
   'settings.openSystemSettings': 'iOS 설정에서 관리',
   'settings.openSystemSettingsError':
     'iOS 설정을 열지 못했어요. 설정 앱에서 오롯의 권한을 확인해 주세요.',

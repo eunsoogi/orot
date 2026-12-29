@@ -111,11 +111,33 @@ enum ExternalConsentUITestConditions {
         return UITestConditions.wait(for: [ready]) == .completed
     }
 
+    /// Ticks the overseas transfer row, which the sheet shows until the person selected it once.
+    static func selectOverseasTransfer(_ app: XCUIApplication) {
+        let button = UITestConditions.element(app, allow)
+        XCTAssertTrue(button.waitForAppearance(), app.debugDescription)
+        let row = UITestConditions.element(app, "inference-disclosure-overseas-transfer-checkbox")
+        let known = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated { button.isEnabled || row.exists }
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [known]), .completed, app.debugDescription)
+        guard row.exists, !button.isEnabled else { return }
+        if scrolls(app) {
+            FormUITestConditions.reveal(row, in: app, scrollID: scroll)
+        }
+        row.tap()
+        // A second call must read the new state instead of clearing the row again.
+        let ticked = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated { button.isEnabled }
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [ticked]), .completed, app.debugDescription)
+    }
+
     /// Presses the consent button, after scrolling to it only when the page scrolls.
     @discardableResult
     static func approve(_ app: XCUIApplication) -> Bool {
         let button = UITestConditions.element(app, allow)
         XCTAssertTrue(button.waitForAppearance(), app.debugDescription)
+        selectOverseasTransfer(app)
         if scrolls(app) {
             FormUITestConditions.reveal(button, in: app, scrollID: scroll)
         }

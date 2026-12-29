@@ -106,7 +106,7 @@ function reviewFor(
     menu: served.includes('menu'),
     async needed() {
       for (const use of served)
-        if (!(await consentFor(use).has(target))) return true;
+        if (!(await consentFor(use).recorded(target))) return true;
       return false;
     },
     async grant(current) {

@@ -18,6 +18,7 @@ export const keptLocalTables: ReadonlySet<string> = new Set([
   'settings_inference_grants',
   'settings_joint_activation_receipts',
   'settings_voice_pair_selection',
+  'unified_consent_choices',
   'visit_questions_link_memory_enrollment',
 ]);
 

@@ -55,6 +55,8 @@ export function getRagConversationFailureCopy(
     provider_response_malformed:
       'ragConversation.failureProviderResponseMalformed',
     consent_required: 'ragConversation.failureConsentRequired',
+    overseas_transfer_unselected:
+      'ragConversation.failureOverseasTransferUnselected',
     cancelled: 'ragConversation.failureCancelled',
     retrieval_failed: 'ragConversation.failureRetrieval',
     daily_report_retry_current: 'dailyReport.failure.retryCurrent',

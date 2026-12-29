@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { AppRegistry } from 'react-native';
 import { name as appName } from '../app.json';
 import InferenceDisclosureSheet from '../src/agent/execution/InferenceDisclosureSheet';
+import { selectOverseasTransfer } from '../src/agent/execution/overseasTransferSelection';
 import type { SettingsDisclosureSummary } from '../src/agent/execution/settingsDisclosureSummary';
 import {
   tallestConsent,
@@ -23,7 +24,8 @@ export function ExternalConsentProbe({ settings }: { settings: Settings }) {
   if (!build) throw new Error('Unsupported external consent scenario');
   const [summary, setSummary] = useState<SettingsDisclosureSummary>();
   useEffect(() => {
-    build().then(setSummary);
+    // The page is measured as a person sees it who already selected the row.
+    selectOverseasTransfer().then(build).then(setSummary);
   }, [build]);
   return summary ? (
     <InferenceDisclosureSheet
