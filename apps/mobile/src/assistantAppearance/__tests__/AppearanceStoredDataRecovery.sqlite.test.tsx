@@ -202,6 +202,7 @@ test.each([
   [
     'partial',
     'storageRecovery.partial.title',
+    'storageRecovery.restore.body',
     (): void => {
       fileState = 'partial';
     },
@@ -209,6 +210,7 @@ test.each([
   [
     'key-missing',
     'storageRecovery.keyMissing.title',
+    'storageRecovery.keyMissing.moved.body',
     (): void => {
       fileState = 'present';
       items.delete(KEY_SERVICE);
@@ -216,14 +218,39 @@ test.each([
   ],
 ] as const)(
   'a %s store offers checking again but never starting fresh',
-  async (_, title, arrange) => {
+  async (_, title, guidance, arrange) => {
     arrange();
+    const observers = jest.spyOn(AppState, 'addEventListener');
     await launch();
     expect(screen.getByText(t(title))).toBeTruthy();
-    expect(screen.getByText(t('storageRecovery.restore.body'))).toBeTruthy();
+    expect(screen.getByText(t(guidance))).toBeTruthy();
     expect(screen.queryByTestId('startup-stored-data-start')).toBeNull();
-    expect(screen.getByTestId('startup-stored-data-check')).toBeTruthy();
+    // Leaving, locking and returning neither change the screen nor read again.
+    const shown = JSON.stringify(screen.toJSON());
+    const reads = files.getDatabaseFileState.mock.calls.length;
+    for (const phase of [
+      'inactive',
+      'background',
+      'inactive',
+      'active',
+    ] as const) {
+      await act(async () => {
+        AppState.currentState = phase;
+        for (const [event, listener] of observers.mock.calls)
+          if (event === 'change') listener(phase);
+      });
+      expect(JSON.stringify(screen.toJSON())).toBe(shown);
+    }
+    expect(files.getDatabaseFileState).toHaveBeenCalledTimes(reads);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('startup-stored-data-check'));
+    });
+    await waitFor(() => expect(screen.getByText(t(title))).toBeTruthy());
+    // The existing files were never opened, created over, or given a new key.
     expect(keychain.setGenericPassword).not.toHaveBeenCalled();
+    expect(openNative).not.toHaveBeenCalledWith('first-install');
+    expect(driver.open).not.toHaveBeenCalled();
+    expect(created).toBeUndefined();
   },
 );
 

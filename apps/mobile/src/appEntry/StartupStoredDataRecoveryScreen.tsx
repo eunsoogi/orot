@@ -35,6 +35,32 @@ const copy: Record<StoredDataRecovery, SectionCopy> = {
   },
 };
 
+/** What the person can do, in screen order. A restore of the device backup
+ * comes back with the key only on the iPhone that made it, so a missing key
+ * first asks about a move from another iPhone. */
+const deviceRestoreSteps = {
+  first: {
+    title: 'storageRecovery.check.title',
+    body: 'storageRecovery.check.body',
+  },
+  second: {
+    title: 'storageRecovery.restore.title',
+    body: 'storageRecovery.restore.body',
+  },
+  warning: 'storageRecovery.warning',
+} as const;
+const keyMissingSections = {
+  first: {
+    title: 'storageRecovery.keyMissing.moved.title',
+    body: 'storageRecovery.keyMissing.moved.body',
+  },
+  second: {
+    title: 'storageRecovery.keyMissing.sameDevice.title',
+    body: 'storageRecovery.keyMissing.sameDevice.body',
+  },
+  warning: 'storageRecovery.keyMissing.warning',
+} as const;
+
 function Section({ title, body, note }: SectionCopy & { note?: string }) {
   return (
     <View style={styles.section}>
@@ -65,6 +91,8 @@ export function StartupStoredDataRecoveryScreen({
   restore?: StoredDataRestore;
 }) {
   const lastSeen = useStoredRecordsSeenLine();
+  const keyMissing = reason === 'key-missing';
+  const guidance = keyMissing ? keyMissingSections : deviceRestoreSteps;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const canStartFresh = reason === 'file-missing' && onStartFresh;
@@ -191,14 +219,10 @@ export function StartupStoredDataRecoveryScreen({
             ) : null}
           </View>
         ) : null}
+        <Section {...guidance.first} note={keyMissing ? undefined : lastSeen} />
         <Section
-          title="storageRecovery.check.title"
-          body="storageRecovery.check.body"
-          note={lastSeen}
-        />
-        <Section
-          title="storageRecovery.restore.title"
-          body="storageRecovery.restore.body"
+          {...guidance.second}
+          note={keyMissing ? lastSeen : undefined}
         />
         <AppButton
           testID="startup-stored-data-restore-guide"
@@ -213,9 +237,7 @@ export function StartupStoredDataRecoveryScreen({
           </AppText>
         ) : null}
         <View testID="startup-stored-data-warning" style={styles.warningBox}>
-          <AppText style={styles.warning}>
-            {t('storageRecovery.warning')}
-          </AppText>
+          <AppText style={styles.warning}>{t(guidance.warning)}</AppText>
         </View>
         <AppButton
           testID="startup-stored-data-check"

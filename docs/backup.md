@@ -70,7 +70,26 @@ The settings row shows a needs-attention badge (icon and text) for errors that n
 
 ## Device backup
 
-Orot still keeps its files eligible for Apple's iOS device backup: permanent recordings keep complete file protection with `isExcludedFromBackup` set to `false`, and the database key keeps the `kSecAttrAccessibleWhenUnlocked` class. So Orot's data is also included in an iCloud or computer device backup when the user has one, but Orot does not depend on it; the app's own backup above is the supported path. Meal photos and medical documents are covered by the app's backup as well.
+The database, recordings and meal photos are eligible for Apple's iOS device backup: permanent recordings keep complete file protection with `isExcludedFromBackup` set to `false`. Original medical documents and photos sent in a conversation are excluded from every device backup on purpose. Medical documents are covered by the app's own backup above; conversation photos are in no backup. Orot does not depend on the device backup; the app's own backup is the supported path in a build that has it.
+
+The database key uses the `kSecAttrAccessibleWhenUnlocked` class, so whether the records open on **another** iPhone depends on the kind of backup. The answers come from Apple's documentation and the code. None is verified on a device (M1 to M3 in [Real-account verification](#real-account-verification)):
+
+| Device backup                    | Records open on another iPhone                                                                                                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iCloud                           | No. [The key can be restored only to the iPhone it came from](https://support.apple.com/guide/security/security-of-icloud-backup-sec2c21e7f49/web). Not verified on a device. |
+| Computer, encrypted              | Expected yes. [The key migrates with an encrypted backup](https://developer.apple.com/documentation/security/ksecattraccessiblewhenunlocked). Not verified on a device.       |
+| Computer, not encrypted          | No. [The key migrates only if a backup password is set](https://support.apple.com/en-gb/guide/security/sec6483d5760/web). Not verified on a device.                           |
+| Direct iPhone-to-iPhone transfer | Not known. Apple's documentation does not say what happens to the key.                                                                                                        |
+
+To move to a new iPhone, use an encrypted computer backup, or Orot's own iCloud backup in a build that has it:
+
+1. On the old iPhone, open Orot while it is unlocked and check that the records are shown. This start also moves an older device-only key to the class that can migrate.
+2. Keep separate copies of imported medical documents and of photos sent in a conversation.
+3. Connect the old iPhone to a Mac or PC, turn on [**Encrypt local backup**](https://support.apple.com/en-us/108353) (`로컬 백업 암호화`), keep the password, and back up.
+4. Restore that backup to the new iPhone. It replaces what is on the new iPhone.
+5. Keep the old iPhone until the records open on the new one.
+
+In a build without Orot's own backup, **백업과 복구** always shows this advice. When a database arrives without its key, the stored-records screen shows it too, and suggests an iCloud device restore only for a backup made on the same iPhone while its records opened.
 
 ### Database key and partial restore at startup
 
@@ -139,6 +158,11 @@ These items are not yet verified with a real Apple Account and physical iPhone:
 | R4  | Signed out of iCloud, first run starts fresh without asking; the stored-records restore names the cause               |
 | R5  | A restore cut off by airplane mode or by closing the app leaves the iPhone unchanged and can be retried               |
 | R6  | Files already on the iPhone are kept or moved aside, never overwritten                                                |
+| M1  | A computer backup with a password, restored to a second iPhone, opens the records                                     |
+| M2  | What a direct iPhone-to-iPhone transfer does with the database and its key                                            |
+| M3  | An iCloud device backup restored to a second iPhone shows the key-missing screen                                      |
+
+Nobody is assigned to M1 to M3. Until one is recorded, the device backup answers above stay "not verified".
 
 Use a dedicated test iPhone and a test Apple Account with synthetic data only. Do not use a personal account or real health data without explicit authorization.
 
@@ -162,20 +186,23 @@ Mark a check `Pending`, `Not run`, or `Unobservable` when evidence is not availa
 | Last successful backup shown (time and timezone) |        |
 | Counts shown (records, files, files left out)    |        |
 
-| Check                     | Expected observation                                              | Outcome / redacted evidence reference |
-| ------------------------- | ----------------------------------------------------------------- | ------------------------------------- |
-| V1 iCloud storage listing | 오롯 appears with a nonzero size after the first backup           |                                       |
-| V2 Upload                 | Manual backup reaches the success state and the time updates      |                                       |
-| V3 Lock during upload     | Upload finishes after locking once staging is done                |                                       |
-| V4 Daily task             | The last successful backup time moves without opening the app     |                                       |
-| V5 Key sync               | The backup key is readable on a second device on the same account |                                       |
-| V6 Error mapping          | Each created condition shows its documented state and action      |                                       |
-| V7 Notices                | Notices follow the cause, 7-day, and one-per-day limits           |                                       |
-| R1 Restore offer          | First run offers the newest backup and restores it                |                                       |
-| R2 Restored data          | Fixtures open after the restore and after relaunch                |                                       |
-| R3 Key wait               | The restore continues once the backup key arrives                 |                                       |
-| R4 Signed out             | First run starts fresh; stored-records restore names the cause    |                                       |
-| R5 Interrupted restore    | The iPhone is unchanged and a retry succeeds                      |                                       |
-| R6 Existing files         | Device files are kept or moved aside, never overwritten           |                                       |
+| Check                      | Expected observation                                              | Outcome / redacted evidence reference |
+| -------------------------- | ----------------------------------------------------------------- | ------------------------------------- |
+| V1 iCloud storage listing  | 오롯 appears with a nonzero size after the first backup           |                                       |
+| V2 Upload                  | Manual backup reaches the success state and the time updates      |                                       |
+| V3 Lock during upload      | Upload finishes after locking once staging is done                |                                       |
+| V4 Daily task              | The last successful backup time moves without opening the app     |                                       |
+| V5 Key sync                | The backup key is readable on a second device on the same account |                                       |
+| V6 Error mapping           | Each created condition shows its documented state and action      |                                       |
+| V7 Notices                 | Notices follow the cause, 7-day, and one-per-day limits           |                                       |
+| R1 Restore offer           | First run offers the newest backup and restores it                |                                       |
+| R2 Restored data           | Fixtures open after the restore and after relaunch                |                                       |
+| R3 Key wait                | The restore continues once the backup key arrives                 |                                       |
+| R4 Signed out              | First run starts fresh; stored-records restore names the cause    |                                       |
+| R5 Interrupted restore     | The iPhone is unchanged and a retry succeeds                      |                                       |
+| R6 Existing files          | Device files are kept or moved aside, never overwritten           |                                       |
+| M1 Encrypted computer move | The records open on the second iPhone                             |                                       |
+| M2 Direct transfer         | Record what is shown; no expected result is known                 |                                       |
+| M3 iCloud device move      | The key-missing screen is shown and no database is created        |                                       |
 
 Keep this record free of Apple Account identifiers, real health data, audio, and credentials. Save only redacted screenshots.
