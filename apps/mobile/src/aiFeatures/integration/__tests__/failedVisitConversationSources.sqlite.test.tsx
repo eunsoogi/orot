@@ -95,7 +95,8 @@ test.each(
         };
 
         // Test both 1st-read failure (missing bug) and 2nd-check validate failure (changed bug).
-        for (const atCall of [1, 2]) {
+        // A pressed meal is one read, with no check after it.
+        for (const atCall of isPhoto ? [1, 2] : [1]) {
           const restore = failOnce(atCall);
           const view = await render(element);
           await waitFor(() =>
