@@ -1,26 +1,20 @@
 import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
-import { createDailyReportIdentity } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
-import { createConversationSessions } from '../../../ragConversation/conversationSessions';
-import type { ConversationExecutionEvent } from '../../../ragConversation/conversationExecutionLease';
-import { entryIntentSender } from '../../../ragConversation/entryIntentSender';
-import { setConversationEntryForSession } from '../../../ragConversation/useConversationEntryIntent';
-import * as facts from '../dailyReportPreparedFacts';
 import { dailyReportDeviceIdentity } from '../dailyReportFeature';
 import {
   mockDailyDeviceZone,
   observeDailyDispatchSql,
 } from '../testSupport/observeDailyDispatchSql';
 import { createDailyReportService } from '../dailyReportService';
-import { dailyReportConversationFailure } from '../dailyReportConversationFailure';
+import {
+  pauseDailyConversation,
+  warmCheckpoints,
+} from '../testSupport/pauseDailyConversation';
 import {
   prepareReportDatabase,
   reportObservation,
   reportProvider,
-  reportRequest,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
 let mockOwnerCurrent = true;
@@ -60,26 +54,6 @@ test.each([
     mockProtected = true;
     AppState.currentState = 'active';
     const db = openSqliteTestDatabase(':memory:');
-    let receive!: (event: ConversationExecutionEvent) => void;
-    let started!: () => void;
-    const selecting = new Promise<void>(resolve => {
-      started = resolve;
-    });
-    let ready!: () => void;
-    const gate = new Promise<void>(resolve => {
-      ready = resolve;
-    });
-    const realPrepare = facts.prepareDailyReportFacts;
-    const prepared = jest
-      .spyOn(facts, 'prepareDailyReportFacts')
-      .mockImplementationOnce(async (...args) => {
-        const exact = await realPrepare(...args);
-        expect(exact.providerFacts.length).toBeGreaterThan(0);
-        started();
-        await gate;
-        return exact;
-      });
-    const begin = jest.fn(async (_requestId: string) => true);
     const model = reportProvider();
     const generate = jest.spyOn(model, 'generate');
     const holdAuth =
@@ -102,25 +76,6 @@ test.each([
     });
     try {
       await prepareReportDatabase(db.database);
-      const storage = createConversationArtifactStorage(db.database);
-      let sequence = 0;
-      const sessions = createConversationSessions({
-        retention: createConversationSessionRetention({
-          openStorage: async () => storage,
-          createId: () => `synthetic-${++sequence}`,
-          now: () => '2035-01-01T12:00:00.000Z',
-        }),
-        execution: {
-          begin,
-          end: () => {},
-          isActive: async () => true,
-          protectedDataAvailable: async () => true,
-          subscribe: listener => {
-            receive = listener;
-            return () => {};
-          },
-        },
-      });
       let authorized = false;
       const database = observeDailyDispatchSql(db.database, () => {
         if (boundary === 'silent-lock-after-sql' && authorized)
@@ -139,55 +94,17 @@ test.each([
           return selectedReportProvider(model, true);
         },
       });
-      const identity = createDailyReportIdentity('2035-01-01', 'UTC');
-      setConversationEntryForSession(sessions, 1, {
-        intent: 'daily-report',
-        entryKey: 'synthetic-daily',
-        reportRequest: identity,
-      });
-      sessions.setDraft(1, '합성 일일보고서');
-      const pending = sessions.send(
-        1,
-        entryIntentSender(
-          sessions,
-          1,
-          async (_q, _h, signal, observer, entry) => {
-            expect(entry?.reportRequest).toEqual(identity);
-            const output = await service({
-              ...reportRequest(signal),
-              observer,
-            });
-            return output.status === 'failed'
-              ? dailyReportConversationFailure(output.code)
-              : { status: 'answer', answer: 'synthetic result', citations: [] };
-          },
-        ),
+      const { sessions, begin, pending, resume } = await pauseDailyConversation(
+        db.database,
+        service,
       );
-      await Promise.race([
-        selecting,
-        pending.then(() => {
-          throw Error('No prepared data boundary');
-        }),
-      ]);
-      receive({ kind: 'pause-requested', requestId: begin.mock.calls[0]![0] });
-      ready();
-      for (
-        let step = 0;
-        step < 100 && !sessions.getSnapshot().sessions[0]?.continueWorkflow;
-        step += 1
-      )
-        await new Promise(resolve => setTimeout(resolve, 5));
       expect(generate).not.toHaveBeenCalled();
       expect(authorize).not.toHaveBeenCalled();
-      const cont = sessions.getSnapshot().sessions[0]?.continueWorkflow;
+      const cont = resume();
       expect(cont).toBeDefined();
-      expect(
-        (
-          await db.database.execute(
-            'SELECT phase FROM daily_report_warm_checkpoints',
-          )
-        ).rows,
-      ).toEqual([{ phase: 'paused' }]);
+      expect(await warmCheckpoints(db.database)).toMatchObject([
+        { phase: 'paused' },
+      ]);
       if (boundary === 'deletion')
         await createRecordRepository(db.database).delete(
           'health_observation',
@@ -222,25 +139,19 @@ test.each([
         expect(begin).toHaveBeenCalledTimes(2);
         expect(generate.mock.calls.length).toBeGreaterThan(0);
         expect(
-          (
-            await db.database.execute(
-              'SELECT phase FROM daily_report_warm_checkpoints',
-            )
-          ).rows.some(row => row.phase === 'paused'),
+          (await warmCheckpoints(db.database)).some(
+            row => row.phase === 'paused',
+          ),
         ).toBe(false);
       } else {
         expect(generate).not.toHaveBeenCalled();
         if (holdAuth) expect(authorize.mock.calls.length).toBeGreaterThan(0);
         else expect(authorize.mock.calls.length).toBe(0);
-        expect(
-          sessions.getSnapshot().sessions[0]?.continueWorkflow,
-        ).toBeUndefined();
+        expect(resume()).toBeUndefined();
       }
     } finally {
       timezone.mockRestore();
       releaseAuth();
-      prepared.mockRestore();
-      ready();
       db.close();
     }
   },

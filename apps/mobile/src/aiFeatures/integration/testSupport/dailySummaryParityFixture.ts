@@ -30,40 +30,48 @@ import {
 import { encodeDailyGraphResult } from './encodeDailyGraphResult';
 import { materialConceptWord } from '../materialWords';
 
-function cloudConsent(
+/** A saved Settings grant, with or without the wider v3 Daily Summary rows. */
+export function cloudGrant(
+  model: Pick<
+    SettingsConsentGrant['identity'],
+    'providerId' | 'modelId' | 'recipient'
+  >,
+  extended: boolean,
+): SettingsConsentGrant {
+  return {
+    version: 1,
+    catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
+    identity: {
+      ...model,
+      authorityGeneration: 'gen-1',
+      credentialEpoch: 'epoch-1',
+    },
+    permissions: extended
+      ? baseConversationPermissions
+      : baseConversationPermissions.filter(
+          row =>
+            !(
+              row.purpose === 'daily_report' &&
+              row.policyVersion.endsWith('-v3')
+            ),
+        ),
+  };
+}
+
+export function cloudConsent(
   providerId: string,
   modelId: string,
   recipient: string,
   extended: boolean,
   live = () => true,
 ) {
-  const identity = {
-    providerId,
-    modelId,
-    recipient,
-    authorityGeneration: 'gen-1',
-    credentialEpoch: 'epoch-1',
-  };
-  const permissions = extended
-    ? baseConversationPermissions
-    : baseConversationPermissions.filter(
-        row =>
-          !(
-            row.purpose === 'daily_report' && row.policyVersion.endsWith('-v3')
-          ),
-      );
-  const grant: SettingsConsentGrant = {
-    version: 1,
-    catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
-    identity,
-    permissions,
-  };
+  const grant = cloudGrant({ providerId, modelId, recipient }, extended);
   return createSettingsConsentAuthorization({
     catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
     resolveOwner: async () => ({
       slot: 'conversation',
       domain: 'model',
-      identity,
+      identity: grant.identity,
       isCurrent: live,
     }),
     readGrant: async () => grant,
