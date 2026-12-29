@@ -7,6 +7,11 @@ import {
 } from '@orot/model-runtime';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
+import { onDeviceFileSelection } from '../../aiFeatures/integration/testSupport/selectedFileRouteFixture';
+import { runRagConversationTurn } from '../service';
+import { Transcript } from './VerifiedStreamTranscript';
+import { AppleFoundationModelsProvider } from '@orot/provider-apple';
+import { FakeNativeBridge } from '../../../../../packages/provider-apple/__tests__/providerTestSupport';
 import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
@@ -91,6 +96,8 @@ function answerOnce() {
 export async function healthRecordPicker(
   records: readonly HealthObservation[],
   protection: jest.Mock<Promise<boolean>, []>,
+  provider: 'cloud' | 'on-device' = 'cloud',
+  includeHistory = false,
 ) {
   const fixture = await setup(':memory:');
   for (const record of records)
@@ -120,18 +127,67 @@ export async function healthRecordPicker(
     }),
   });
   store.directPhotoDrafts.connect();
-  const fake = publicEvidenceFixture();
+  const remote = publicEvidenceFixture();
+  const fake =
+    provider === 'on-device'
+      ? {
+          ...remote,
+          selected: {
+            ...onDeviceFileSelection,
+            option: {
+              ...onDeviceFileSelection.option,
+              contextWindowTokens: 8192,
+            },
+          },
+        }
+      : remote;
   const model = { recipient: fake.selected.recipient, toolCalling: true };
   const generate = answerOnce();
+  // The held-source guard intentionally refuses plain copies of the Apple
+  // adapter. Inject synthetic native responses into a real fenced instance.
+  const native = new FakeNativeBridge();
+  const nativeAnswer = async (request: LanguageModelRequest) => {
+    const result = await generate(request);
+    if (!result.ok)
+      throw Object.assign(new Error('Synthetic native failure'), {
+        code:
+          result.error.code === 'context_limit'
+            ? 'CONTEXT_LIMIT_EXCEEDED'
+            : 'GENERATION_FAILED',
+      });
+    return result.value;
+  };
+  const providerInstance =
+    provider === 'on-device'
+      ? new AppleFoundationModelsProvider({
+          getAvailability: () => native.getAvailability(),
+          cancel: id => native.cancel(id),
+          generate: nativeAnswer,
+          async *stream(request) {
+            yield { type: 'completed', response: await nativeAnswer(request) };
+          },
+        })
+      : undefined;
   const data = {
     ...materialArchiveData(database).data,
     isCurrentDatabase: () => currentCanonicalEvidenceOwner() === database,
   };
-  const invoke = materialConversationService({ fake, data, generate, model });
+  const ragRunner = jest.fn(runRagConversationTurn);
+  const invoke = materialConversationService({
+    fake,
+    data,
+    generate,
+    model,
+    ragRunner,
+    providerInstance,
+  });
   const send = jest.fn((...args: Parameters<typeof invoke>) => invoke(...args));
   store.setDraft(store.getSnapshot().activeId, '선택한 기록을 설명해 주세요.');
   const ui = (revision: number) => (
-    <PatternComposer store={store} modelRevision={revision} onSend={send} />
+    <>
+      <PatternComposer store={store} modelRevision={revision} onSend={send} />
+      {includeHistory && <Transcript store={store} />}
+    </>
   );
   let view = await render(ui(1));
   return {
@@ -140,6 +196,8 @@ export async function healthRecordPicker(
     store,
     send,
     generate,
+    ragRunner,
+    authorize: fake.authorize,
     model,
     boundary,
     changeModel: (revision: number) => view.rerender(ui(revision)),
