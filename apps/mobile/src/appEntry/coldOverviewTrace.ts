@@ -1,47 +1,15 @@
 import { subscribeToAppStateChanges } from './appForeground';
+import { javaScriptStartedAt } from './javaScriptStart';
 import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import { AppState } from 'react-native';
+import type {
+  ColdOverviewLane as Lane,
+  ColdOverviewOutcome as Outcome,
+  ColdOverviewReceipt,
+  ColdOverviewStage as Stage,
+} from './coldOverviewTraceNames';
 
-type Lane =
-  | 'entry'
-  | 'database'
-  | 'ordinary'
-  | 'recentChanges'
-  | 'deferredSteps'
-  | 'visitQuestions'
-  | 'nextVisit'
-  | 'workoutHeart'
-  | 'savedReports'
-  | 'possibility';
-type Stage =
-  | 'owner'
-  | 'foreground'
-  | 'key'
-  | 'protection'
-  | 'writer'
-  | 'admission'
-  | 'read'
-  | 'projection'
-  | 'publication'
-  | 'commit'
-  | 'reveal';
-type Outcome =
-  | 'started'
-  | 'completed'
-  | 'failed'
-  | 'discarded'
-  | 'unavailable'
-  | 'ready'
-  | 'verified-empty'
-  | 'bypassed';
-type Receipt = Readonly<{
-  lane: Lane;
-  stage: Stage;
-  outcome: Outcome;
-  attempt: number;
-  elapsedMs: number;
-}>;
-type Sink = (receipt: Receipt) => void;
+type Sink = (receipt: ColdOverviewReceipt) => void;
 
 let sink: Sink | undefined;
 let testSink: Sink | undefined;
@@ -50,7 +18,8 @@ let revealed = false;
 let deferredPlans = new WeakSet<object>();
 let deferredResults = new WeakMap<object, number>();
 let hasDeferredPlan = false;
-let preferenceRead = false;
+let bridgeRead = false;
+let awaitFirstDisplay: (() => Promise<unknown>) | undefined;
 let stopPhaseObservation: (() => void) | undefined;
 let attempt = 0;
 let origin: number | undefined;
@@ -59,8 +28,8 @@ let clock = () => performance.now();
 function getSink() {
   if (closed) return;
   if (testSink) return testSink;
-  if (!preferenceRead) {
-    preferenceRead = true;
+  if (!bridgeRead) {
+    bridgeRead = true;
     try {
       const native = readProviderDiagnosticsBridge('coldOverview');
       if (!native) return;
@@ -72,6 +41,9 @@ function getSink() {
           finishColdOverview('discarded');
       });
       stopPhaseObservation = () => phase.remove();
+      // The record counts from the first line of the bundle, not the first mark.
+      origin = javaScriptStartedAt;
+      awaitFirstDisplay = () => native.awaitFirstDisplay!();
       sink = receipt =>
         native.report('cold_overview', receipt.lane, JSON.stringify(receipt));
     } catch {
@@ -154,11 +126,45 @@ export function markColdOverview(
   if (write) emit(write, lane, stage, outcome, traceAttempt);
 }
 
+/** The splash is gone. Once its frame is on the screen, answer through this
+ * thread: native reads from the reply how soon a touch would be answered.
+ * The answer may follow the end of the trace, so it does not use `emit`. */
+function answerFirstDisplay() {
+  const write = getSink();
+  const wait = awaitFirstDisplay;
+  if (!write || testSink || !wait) return;
+  awaitFirstDisplay = undefined;
+  // A failed observation must not reach the revealed scene.
+  Promise.resolve()
+    .then(wait)
+    .then(() =>
+      write({
+        lane: 'entry',
+        stage: 'answer',
+        outcome: 'ready',
+        attempt: 0,
+        elapsedMs:
+          Math.round((clock() - (origin ?? javaScriptStartedAt)) * 100) / 100,
+      }),
+    )
+    .catch(() => {});
+}
+
+/** The ceiling removed the splash before the stored values were in place. */
+export function expireColdOverviewSplash() {
+  if (closed || revealed) return;
+  markColdOverview('entry', 'reveal', 'expired');
+  answerFirstDisplay();
+}
+
 /** A stock initial scene can reveal only once; route/foreground returns are outside this trace. */
 export function finishColdOverview(
   outcome: 'completed' | 'bypassed' | 'discarded',
 ) {
-  if (!revealed) markColdOverview('entry', 'reveal', outcome);
+  if (!revealed && !closed) {
+    markColdOverview('entry', 'reveal', outcome);
+    if (outcome === 'completed') answerFirstDisplay();
+  }
   if (outcome === 'completed' && revealed) return;
   if (outcome === 'completed' && hasDeferredPlan) {
     revealed = true;
