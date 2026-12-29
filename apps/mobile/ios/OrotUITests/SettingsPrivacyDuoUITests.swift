@@ -24,6 +24,7 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         ]
         app.launch()
 
+        try RoutesAppearanceUITestConditions.prepare(app) // A fresh install still shows first-run onboarding.
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
         let privacyEntry = UITestConditions.element(app, "settings-open-permissions-and-sync")
@@ -31,7 +32,7 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         privacyEntry.tap()
         NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
 
-        for title in ["마이크", "음성 인식", "건강 앱", "캘린더"] {
+        for title in ["마이크", "음성 인식", "건강", "캘린더"] {
             XCTAssertTrue(app.staticTexts[title].exists)
         }
         XCTAssertEqual(UITestConditions.element(app, "settings-privacy-permissions").descendants(matching: .switch).count, 0, "Permission rows describe iOS-owned controls")
@@ -52,7 +53,7 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         let featureModels = UITestConditions.element(app, "settings-open-provider")
         UITestConditions.scrollTo(featureModels, in: app)
         featureModels.tap()
-        NavigationUITestConditions.route(app, markers: ["provider-selection-screen"])
+        NavigationUITestConditions.route(app, markers: ["settings-provider-screen"])
 
         let clear = UITestConditions.element(app, "inference-consent-clear")
         UITestConditions.scrollTo(clear, in: app)

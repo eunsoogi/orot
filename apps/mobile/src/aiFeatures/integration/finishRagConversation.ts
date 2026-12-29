@@ -16,7 +16,11 @@ import {
 export async function finishRagConversation(input: {
   outcome: RagConversationOutcome;
   publicSearch: (
-    DefaultPublicSearchResult | Pick<DefaultPublicSearchResult, 'status'>
+    | DefaultPublicSearchResult
+    | {
+        readonly status:
+          DefaultPublicSearchResult['status'] | 'later_unavailable';
+      }
   ) & { readonly keySearchUnavailable?: boolean };
   retention: ReturnType<typeof createConversationRetentionBridge>;
   signal: AbortSignal;

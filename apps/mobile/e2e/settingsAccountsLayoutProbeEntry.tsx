@@ -22,6 +22,10 @@ import type { ApiKeyCredentialStore } from '../src/providers/apiKey/apiKeyCreden
 import { createAppleSelectionOption } from '../src/providers/selection/options';
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import type { ProviderSelectionStore } from '../src/providers/selection/types';
+import {
+  createSyntheticReportingTransport,
+  syntheticWorkspace,
+} from './syntheticCostReporting';
 import { name as appName } from '../app.json';
 
 const fixtureAccount = {
@@ -66,8 +70,8 @@ const serviceDependencies: AiFeatureServiceDependencies = {
 
 const anthropicDescriptor = apiKeyProviderDescriptor('anthropic-api')!;
 
-/** In-memory connected workspace-only fixture for layout and accessibility checks.
- * Never reads or writes Keychain and refuses outbound credential requests. */
+/** In-memory organization-scoped fixture for layout and accessibility checks. It never
+ * reads or writes Keychain, and its placeholder key only reaches the synthetic transport. */
 const syntheticAnthropicStore: ApiKeyCredentialStore = {
   descriptor: anthropicDescriptor,
   status: async () => ({ connected: true }),
@@ -79,10 +83,11 @@ const syntheticAnthropicStore: ApiKeyCredentialStore = {
   },
   consentCredential: async () => ({
     epoch: '0'.repeat(64),
+    anthropicWorkspace: syntheticWorkspace,
     isCurrent: () => true,
     subscribe: () => () => undefined,
   }),
-  requestKey: async () => null,
+  requestKey: async () => 'synthetic-layout-key',
   subscribe: () => () => undefined,
   credentialMutation: {
     capture: () => () => true,
@@ -122,6 +127,7 @@ function AnthropicAccountFixture({
 }: {
   readonly actions: NavigationRouteActions<AppNavigationRoute>;
 }) {
+  const transport = useMemo(createSyntheticReportingTransport, []);
   useNavigationLeaveStateRegistration({
     canLeave: true,
     hasUnsavedChanges: false,
@@ -139,6 +145,7 @@ function AnthropicAccountFixture({
             <PageHeading>{anthropicDescriptor.displayName}</PageHeading>
             <RegistryApiKeyAccountCard
               store={syntheticAnthropicStore}
+              transport={transport}
               active={actions.ownership?.isRouteActive?.() ?? true}
               ownership={actions.ownership}
               hideHeading

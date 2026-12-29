@@ -40,10 +40,17 @@ export const localizedCopyKo = {
   'provider.usage.reportedFreshness': '제공자 집계 갱신: {time}',
   'provider.usage.reportedPartial': '아직 집계되지 않은 시간이 있어요.',
   'provider.usage.reportedCost': '크레딧 적용 전 비용 {value}',
+  'provider.usage.reportedCostNotChecked':
+    '아직 실제 비용을 확인하지 않았어요.',
+  'provider.usage.reportedCostChecking': '실제 비용을 확인하고 있어요.',
+  'provider.usage.reportedCostRefused':
+    '제공자가 비용 조회를 허용하지 않았어요.',
+  'provider.usage.reportedCostNoData':
+    '{start} ~ {end} 기간에는 제공자가 알려 준 비용이 없어요.',
   'provider.usage.reportedCostFailed': '실제 비용을 불러오지 못했어요.',
-  'provider.usage.reportedCostUnavailable':
-    '앱에서 실제 비용을 확인할 수 없어요.',
-  'provider.usage.reportedRefresh': '실제 비용 새로고침',
+  'provider.usage.reportedCostEarlier': '위 비용은 이전에 확인한 값이에요.',
+  'provider.usage.reportedCheck': '실제 비용 확인',
+  'provider.usage.reportedCheckAgain': '실제 비용 다시 확인',
   'provider.usage.fiveHour': '5시간 한도',
   'provider.usage.weekly': '주간 한도',
   'provider.usage.billing': '크레딧 사용량',

@@ -7,6 +7,7 @@ import type {
 } from './conversationSessionTypes';
 import { getRagConversationCopy } from './copy';
 import { t } from '../i18n';
+import { sessionError } from './conversationError';
 
 /** Rebuild displayed turns with freshly validated sources, and keep failures retryable. */
 export function createConversationSessionRestoreState(input: {
@@ -119,7 +120,7 @@ export function createConversationSessionRestoreState(input: {
         // A failed sibling read must not keep restoring private data in the background.
         controller.abort();
         input.update(id, {
-          error: t('ragConversation.history.restoreFailed'),
+          ...sessionError(t('ragConversation.history.restoreFailed')),
           restoreFailed: true,
         });
       }

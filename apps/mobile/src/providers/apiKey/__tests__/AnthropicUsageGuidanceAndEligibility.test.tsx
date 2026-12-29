@@ -211,14 +211,13 @@ test('organization key without analytics access keeps connection usable and repo
       hideHeading
     />,
   );
-  await fireEvent.press(
-    await screen.findByTestId('provider-reported-usage-refresh'),
-  );
-  await waitFor(() =>
-    expect(
-      screen.getByText('앱에서 실제 비용을 확인할 수 없어요.'),
-    ).toBeVisible(),
-  );
+  const check = await screen.findByTestId('provider-reported-usage-refresh');
+  const refused = '제공자가 비용 조회를 허용하지 않았어요.';
+  expect(screen.getByText('아직 실제 비용을 확인하지 않았어요.')).toBeVisible();
+  expect(screen.queryByText(refused)).toBeNull();
+  await fireEvent.press(check);
+  await waitFor(() => expect(screen.getByText(refused)).toBeVisible());
+  expect(screen.queryByText('아직 실제 비용을 확인하지 않았어요.')).toBeNull();
   expect(await store.status()).toEqual({ connected: true });
   expect(screen.getByTestId('provider-usage-official')).toBeVisible();
   expect(screen.getByTestId('provider-usage-official-credits')).toBeVisible();

@@ -11,6 +11,12 @@ export const publicSearchFailureGaps = {
     'Public web search was unavailable; no external evidence was retrieved.',
 } as const;
 
+/** The provider settled without usable results. The adapter still rejects; only a
+ * workflow that treats this search as optional may continue without it. */
+export function isSettledPublicSearchFailure(error: ProviderError): boolean {
+  return error.code === 'internal_error' || error.code === 'malformed_response';
+}
+
 /** These explicit failures invalidate only the isolated optional read. Do not
  * retry, reuse its payload, or recover refusal/configuration/programmer errors. */
 export function permitsPublicSearchFallback(error: ProviderError): boolean {

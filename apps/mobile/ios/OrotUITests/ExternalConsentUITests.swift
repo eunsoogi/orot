@@ -125,6 +125,11 @@ enum ExternalConsentUITestConditions {
             FormUITestConditions.reveal(row, in: app, scrollID: scroll)
         }
         row.tap()
+        // A second call must read the new state instead of clearing the row again.
+        let ticked = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated { button.isEnabled }
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [ticked]), .completed, app.debugDescription)
     }
 
     /// Presses the consent button, after scrolling to it only when the page scrolls.

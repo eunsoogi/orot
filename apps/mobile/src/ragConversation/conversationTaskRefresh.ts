@@ -3,6 +3,7 @@ import type {
   ConversationSessionOptions,
 } from './conversationSessionTypes';
 import { t } from '../i18n';
+import { sessionError } from './conversationError';
 
 /** Refresh only task references after source deletion without replacing an active transcript. */
 export function createConversationTaskRefresh(input: {
@@ -57,7 +58,7 @@ export function createConversationTaskRefresh(input: {
       )
         input.update(id, {
           restoreFailed: true,
-          error: t('ragConversation.history.restoreFailed'),
+          ...sessionError(t('ragConversation.history.restoreFailed')),
         });
     }
   };

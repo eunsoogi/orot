@@ -3,12 +3,20 @@ import { currentFileConversationAnswer } from './currentFileConversationTurn';
 import type { SavedFileTurn } from './conversationFileTurnRetention';
 import type { RagConversationOutcome } from './outcome';
 import { dailyReportFields } from './dailyReportSectionLayout';
-import type { ConversationSession } from './conversationSessionTypes';
+import type {
+  ConversationSession,
+  PendingTurn,
+} from './conversationSessionTypes';
 import type { createConversationTurnActivity } from './conversationTurnActivity';
 import { bindLiveConversationA2UILocalDraft } from './conversationA2UILocalDraftFrames';
 import { answerUsesDeletedHealthEvidence } from './conversationHealthDeletion';
 import { restoreFailedPrompt } from './conversationFailedPrompt';
-import { completionNotice, getRagConversationFailureCopy } from './copy';
+import { getRagConversationFailureCopy } from './copy';
+import {
+  completionNotice,
+  generationError,
+  requestError,
+} from './conversationError';
 import { t } from '../i18n';
 
 /** Attach a validated answer and keep each summary retry bound to its own message. */
@@ -16,7 +24,7 @@ export function conversationCompletedAnswer(input: {
   id: number;
   messageId: number;
   userMessageId: number;
-  restorePromptToComposer: boolean;
+  request: PendingTurn;
   retainedTurnId?: string;
   retainedRequest?: Readonly<{
     toolMessageId: string;
@@ -69,7 +77,8 @@ export function conversationCompletedAnswer(input: {
         prompt.id,
         getRagConversationFailureCopy('stale_evidence'),
         false,
-        input.restorePromptToComposer,
+        input.request.restorePromptToComposer,
+        generationError('stale_evidence', input.request),
       );
     return;
   }
@@ -104,15 +113,17 @@ export function conversationCompletedAnswer(input: {
     const prompt = session.messages.find(
       message => message.id === input.userMessageId,
     );
+    const error = t('ragConversation.conversation.answerSaveFailed');
     restoreFailedPrompt(
       find,
       update,
       id,
       prompt?.content ?? '',
       input.userMessageId,
-      t('ragConversation.conversation.answerSaveFailed'),
+      error,
       false,
-      input.restorePromptToComposer,
+      input.request.restorePromptToComposer,
+      requestError(error, 'save', input.request),
     );
     return;
   }
@@ -128,7 +139,7 @@ export function conversationCompletedAnswer(input: {
     pendingMessage: null,
     // A generated report is retained on its own message, not selected for every later prompt.
     ...(outcome.status === 'answer' && !session.error
-      ? completionNotice(outcome, input.retentionUnavailable)
+      ? completionNotice(outcome, input.request, input.retentionUnavailable)
       : {}),
     messages: [
       ...find(id).messages.map(message => {

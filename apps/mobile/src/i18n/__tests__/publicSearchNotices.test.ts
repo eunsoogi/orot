@@ -18,6 +18,11 @@ test.each([
     'externalMedicalEvidence.publicSearchUnavailableNotice',
     '공개 웹검색을 사용할 수 없어 검색 결과를 반영하지 못했어요.',
   ],
+  [
+    'later_unavailable',
+    'externalMedicalEvidence.publicSearchLaterFailedNotice',
+    '추가 공개 웹검색을 완료하지 못해 그 결과는 반영하지 못했어요.',
+  ],
 ] as const)('maps %s to its own limitation copy', (status, key, expected) => {
   expect(t(key)).toBe(expected);
   expect(publicSearchNotice(status)).toBe(expected);
