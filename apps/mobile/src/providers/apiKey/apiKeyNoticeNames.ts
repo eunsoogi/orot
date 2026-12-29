@@ -16,6 +16,6 @@ export const apiKeyNoticeNames = {
     vendor.selectionNotices.includes('apiKeyProvider.selectionFreeTier'),
   ),
   organizationApis: names(vendor =>
-    vendor.connectionNotices.includes('apiKeyCard.organizationKeyGuide'),
+    vendor.connectionNotices.includes('apiKeyCard.reportedCostGuide'),
   ),
 } as const;

@@ -18,7 +18,7 @@ type Options = { file?: boolean; transaction?: 'immediate' | 'deferred' };
 
 /** Only the owner of a temporary directory removes it. Even an open failure
  * must leave no SQLite file, journal, or WAL behind. */
-async function withDatabasePath<T>(
+export async function withDatabasePath<T>(
   file: boolean,
   run: (filename: string) => Promise<T>,
 ) {
