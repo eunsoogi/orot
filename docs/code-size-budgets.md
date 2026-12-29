@@ -21,10 +21,10 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile (tests)` | 53699 |
 | `apps/mobile/ios` | 50752 |
 | `apps/mobile/ios (tests)` | 39302 |
-| `apps/mobile/src/agent` | 18600 |
+| `apps/mobile/src/agent` | 18684 |
 | `apps/mobile/src/agent (tests)` | 28619 |
-| `apps/mobile/src/aiFeatures` | 63473 |
-| `apps/mobile/src/aiFeatures (tests)` | 171440 |
+| `apps/mobile/src/aiFeatures` | 63674 |
+| `apps/mobile/src/aiFeatures (tests)` | 172566 |
 | `apps/mobile/src/appEntry` | 2409 |
 | `apps/mobile/src/appEntry (tests)` | 2874 |
 | `apps/mobile/src/appointmentReminders` | 2531 |
@@ -56,7 +56,7 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/externalMedicalEvidence (tests)` | 1180 |
 | `apps/mobile/src/generatedReports` | 9486 |
 | `apps/mobile/src/generatedReports (tests)` | 17249 |
-| `apps/mobile/src/healthEvidence` | 16207 |
+| `apps/mobile/src/healthEvidence` | 16209 |
 | `apps/mobile/src/healthEvidence (tests)` | 19239 |
 | `apps/mobile/src/healthkit` | 16175 |
 | `apps/mobile/src/healthkit (tests)` | 25585 |
