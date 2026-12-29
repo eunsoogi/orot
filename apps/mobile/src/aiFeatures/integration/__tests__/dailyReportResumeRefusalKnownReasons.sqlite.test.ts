@@ -1,9 +1,5 @@
 // The paused day comes first: its fixture mocks native modules for the rest.
-import {
-  pausedReportModels,
-  type PausedReport,
-  type PausedReportDay,
-} from '../testSupport/pausedReportDay';
+import { pausedReportModels } from '../testSupport/pausedReportDay';
 import * as refreshes from '../dailyReportSnapshotRefresh';
 import {
   observeReportReads,
@@ -219,16 +215,19 @@ function duringRecordRead(change: () => unknown) {
     });
 }
 
-test('cloud: consent withdrawn during the record read comes before a changed record', async () => {
-  const { error } = await refusal('cloud', {
-    change: (day: PausedReportDay, report: PausedReport) =>
-      duringRecordRead(async () => {
+test.each([false, true])(
+  'cloud: consent withdrawn during the record read comes first, after the claim: %s',
+  async claimed => {
+    const { error } = await refusal('cloud', {
+      claimed,
+      async change(day, report) {
         await changes.recordDeleted(day, report);
-        await changes.consentChanges.withdrawn!(day, report);
-      }),
-  });
-  expect(error).toBe(consent);
-});
+        duringRecordRead(() => changes.consentChanges.withdrawn!(day, report));
+      },
+    });
+    expect(error).toBe(consent);
+  },
+);
 
 test.each(pausedReportModels)(
   '%s: an app that becomes active after the press is still refused',
