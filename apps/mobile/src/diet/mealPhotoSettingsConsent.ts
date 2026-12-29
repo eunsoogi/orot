@@ -66,7 +66,7 @@ export interface MealPhotoReview {
   readonly menu: boolean;
   /** Whether a shown use has no consent yet, so that the consent must be shown. */
   needed(): Promise<boolean>;
-  /** Records every shown use after the one explicit tap; false when one was not stored. */
+  /** Records every shown use after the one explicit tap; false when none was stored. */
   grant(current: () => boolean): Promise<boolean>;
 }
 
@@ -116,9 +116,9 @@ function reviewFor(
         }))
       )
         return false;
-      for (const use of served)
-        if (!(await consentFor(use).grant(target, live))) return false;
-      return true;
+      const [first, ...others] = served;
+      const more = others.map(use => uses[use].scope);
+      return Boolean(await consentFor(first!).grant(target, live, more));
     },
   };
 }

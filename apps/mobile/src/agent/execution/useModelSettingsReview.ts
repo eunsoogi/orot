@@ -16,6 +16,7 @@ import { useSettingsConsentReadServices } from './SettingsConsentReadServices';
 import type { ProviderSelectionStore } from '../../providers/selection/types';
 import { useSettingsDisclosure } from './useSettingsDisclosure';
 import { disclosureFor } from './modelSettingsDisclosure';
+import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 export { disclosureFor } from './modelSettingsDisclosure';
 import { apiKeyCredentialMutation } from '../../providers/apiKey/apiKeyCredentialMutation';
 
@@ -198,8 +199,15 @@ export function useModelSettingsReview(
       if (calendar) await calendar.commit(written);
       else await commit(current, written);
       // The same tap, after the choice it belongs to was saved.
-      if (mealPhotos && !(await mealPhotos.grant(current)))
+      if (mealPhotos && !(await mealPhotos.grant(current))) {
+        // One tap, one result: a part that was stored before does not count either.
+        await Promise.allSettled(
+          (calendar ? [slot, 'calendar' as const] : [slot]).map(each =>
+            settingsConsentAuthority(each).suspend(),
+          ),
+        );
         throw new Error('Meal photo consent was not saved');
+      }
       // The joint writer already settled; a later Calendar-only change must not strand the Conversation picker.
       return current();
     } finally {

@@ -47,10 +47,12 @@ export interface MealMenuRecognitionConsent {
   recorded(target: MealMenuRecognitionTarget): Promise<boolean>;
   /** Whether one earlier receipt still exists (it is gone after a withdrawal). */
   digestState(digest: string): Promise<MealPhotoConsentState>;
-  /** Records the agreement given on the unified consent; returns its receipt digest. */
+  /** Records the agreement given on the unified consent; returns its receipt digest.
+   * More scopes of the same agreement are recorded with it or not at all. */
   grant(
     target: MealMenuRecognitionTarget,
     current?: () => boolean,
+    more?: readonly PhotoScope[],
   ): Promise<string | null>;
 }
 
@@ -106,13 +108,13 @@ export function createMealMenuRecognitionConsent(options: {
   ) => Promise<string | null | undefined>;
 }): MealMenuRecognitionConsent {
   /** `null` while no credential exists that a consent could belong to. */
-  async function digestFor(target: MealMenuRecognitionTarget) {
+  async function digestFor(
+    target: MealMenuRecognitionTarget,
+    scope = options.scope ?? mealMenuRecognitionConsentScope,
+  ) {
     const epoch = await options.credentialEpoch?.(target.providerId);
     if (epoch === null) return null;
-    const key = permissionKey(
-      target,
-      options.scope ?? mealMenuRecognitionConsentScope,
-    );
+    const key = permissionKey(target, scope);
     if (!key) throw new Error('Meal menu permission is not declared.');
     const digest = await options.digest(
       epoch === undefined ? key : `${key}\ncredentialEpoch:${epoch}`,
@@ -151,14 +153,20 @@ export function createMealMenuRecognitionConsent(options: {
       (await read(() => digestFor(target))) === 'granted',
     digestState: async digest =>
       DIGEST.test(digest) ? read(async () => digest) : 'missing',
-    async grant(target, current = () => true) {
+    async grant(target, current = () => true, more = []) {
       const liveConsent = captureMealMenuConsentValidity();
       const valid = () => liveConsent() && current();
       if (staysOnDevice(target) || !valid()) return null;
       try {
         const digest = await digestFor(target);
         if (!digest) return null;
-        await options.receipts.save(digest, valid);
+        const others: string[] = [];
+        for (const scope of more) {
+          const other = await digestFor(target, scope);
+          if (!other) return null;
+          others.push(other);
+        }
+        await options.receipts.save(digest, valid, others);
         return valid() ? digest : null;
       } catch {
         return null;
