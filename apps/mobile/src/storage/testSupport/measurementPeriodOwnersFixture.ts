@@ -80,7 +80,7 @@ export async function savePeriodInEveryOwner(
 }
 
 /** The kinds of saved results that are closed to models. */
-export async function closedPeriodOwners(f: Fixture) {
+export async function closedPeriodOwners(f: Pick<Fixture, 'db'>) {
   const { rows } = await f.db.execute(
     `SELECT report_kind FROM saved_period_record_marks
       WHERE closed = 1 AND report_kind NOT GLOB 'deleted:*' ORDER BY report_kind`,

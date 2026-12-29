@@ -1,15 +1,12 @@
 import '../../../test-support/mocks/deviceKeychain';
-import { createRecordRepository, type SqlDatabase } from '@orot/storage';
+import type { SqlDatabase } from '@orot/storage';
 import {
   join,
   mkdtempSync,
   rmSync,
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetup';
-import { guardedNativeDatabase } from '../protectedReadEpoch';
+import { launchDatabase as launch } from '../testSupport/launchedDatabaseFixture';
 
 const scopeIndexes = `SELECT name, tbl_name, sql FROM sqlite_master
   WHERE type = 'index' AND sql LIKE '%(topic, from_key, to_key)%' ORDER BY name`;
@@ -17,19 +14,6 @@ const kindTriggers = `SELECT name, sql FROM sqlite_master
   WHERE type = 'trigger' AND sql LIKE '%measurement:%' ORDER BY name`;
 const read = async (db: SqlDatabase, query: string) =>
   (await db.execute(query)).rows;
-
-/** Open the synthetic file through the app's own protected startup. */
-async function launch(path: string) {
-  const source = openSqliteTestDatabase(path);
-  const db = guardedNativeDatabase(source.database);
-  await prepareBorrowedDatabase(db);
-  await completeCanonicalLocalStorageSetup(
-    db,
-    createRecordRepository(db),
-    () => true,
-  );
-  return { db, close: source.close };
-}
 
 test('an app update restores every per-kind trigger and all six period indexes', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'orot-measurement-kinds-'));
