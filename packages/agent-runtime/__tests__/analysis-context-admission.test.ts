@@ -1,5 +1,4 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import { DEFAULT_MULTI_AGENT_BUDGET } from '../src/multiAgent/contracts';
 import { callModel } from '../src/multiAgent/modelCall';
 import { makeProvider } from './multiAgent-external-evidence-fixtures';
 import { authorizeModelCall } from '../src/multiAgent/modelAuthorization';
@@ -8,47 +7,7 @@ import {
   fitsAnalysisContext,
 } from '../src/multiAgent/analysisContextBudget';
 
-const initial = {
-  messages: [
-    { role: 'system', content: 'Use only provided facts and cite them.' },
-    { role: 'user', content: 'Summarize the marked entries.' },
-  ],
-  tools: [{ name: 'find_facts', description: 'Find exact facts', inputSchema: { type: 'object' } }],
-  responseFormat: { name: 'summary', schema: { type: 'object' } },
-} satisfies LanguageModelRequest;
-
-function followUp(repetitions: number): LanguageModelRequest {
-  return {
-    ...initial,
-    messages: [
-      ...initial.messages,
-      {
-        role: 'assistant',
-        content: '',
-        toolCalls: [{ id: 'one', name: 'find_facts', arguments: {} }],
-      },
-      {
-        role: 'tool',
-        toolCallId: 'one',
-        result: { source: 'ref-1', summary: '증거 '.repeat(repetitions) },
-      },
-    ],
-  };
-}
-
-const execution = {
-  operationRunId: 'analysis-run',
-  providerId: 'synthetic-provider',
-  modelId: 'synthetic-model',
-  recipient: 'synthetic-recipient',
-  remoteProcessing: true,
-  allowedScope: { sourceKinds: [] },
-  budget: {
-    ...DEFAULT_MULTI_AGENT_BUDGET,
-    executionLimits: 'unbounded',
-    contextProfile: 'analysis_8k',
-  },
-} as const;
+import { initial, followUp, execution } from './analysis-context-admission-fixture';
 
 it('admits sparse and cited mixed input without rewriting the authorized payload', async () => {
   const authorize = jest.fn(async () => 'authorized' as const);
@@ -78,7 +37,13 @@ it('blocks oversized new contracts and accumulated tool output before consent, n
   for (const request of tooLarge) {
     expect(fitsAnalysisContext(request)).toBe(false);
     await expect(
-      authorizeModelCall(request, { ...execution, remoteProcessing: false }, { authorize }, signal),
+      authorizeModelCall(
+        request,
+        { ...execution, remoteProcessing: false },
+        { authorize },
+        signal,
+        8192,
+      ),
     ).resolves.toEqual({
       status: 'budget_exceeded',
     });
@@ -105,7 +70,7 @@ it('does not change ordinary chat, or report overflow instead of prior cancellat
   expect(authorize).toHaveBeenCalledTimes(1);
 });
 
-it('honors a smaller trusted remote capability and retains the local 8k ceiling', async () => {
+it('honors a smaller trusted remote capability and the native planning ceiling', async () => {
   const authorize = jest.fn(async () => 'authorized' as const);
   const signal = new AbortController().signal;
   const request = followUp(500);
@@ -132,7 +97,7 @@ it('checks selected-only remote limits and never admits an invalid output reserv
   expect(authorize).not.toHaveBeenCalled();
 });
 
-it('can defer to positive local native measurement but never on a remote route', async () => {
+it('defers to positive measured context admission regardless of location while still checking remote consent', async () => {
   const authorize = jest.fn(async () => 'authorized' as const);
   const signal = new AbortController().signal;
   const nativeBudget = {
@@ -142,10 +107,22 @@ it('can defer to positive local native measurement but never on a remote route',
   } as const;
   const request = followUp(1000);
   await expect(
-    authorizeModelCall(request, { ...execution, budget: nativeBudget }, { authorize }, signal),
+    authorizeModelCall(
+      request,
+      { ...execution, budget: { ...execution.budget, contextWindowTokens: 4096 } },
+      { authorize },
+      signal,
+    ),
   ).resolves.toEqual({
     status: 'budget_exceeded',
   });
+  expect(authorize).not.toHaveBeenCalled();
+  await expect(
+    authorizeModelCall(request, { ...execution, budget: nativeBudget }, { authorize }, signal),
+  ).resolves.toMatchObject({
+    status: 'authorized',
+  });
+  expect(authorize).toHaveBeenCalledTimes(1);
   await expect(
     authorizeModelCall(
       request,
@@ -156,7 +133,7 @@ it('can defer to positive local native measurement but never on a remote route',
   ).resolves.toMatchObject({
     status: 'authorized',
   });
-  expect(authorize).not.toHaveBeenCalled();
+  expect(authorize).toHaveBeenCalledTimes(1);
 });
 
 it('charges decoded quoted content without counting transport-escaping as model text', async () => {
@@ -248,3 +225,18 @@ it.each([undefined, 32000])(
     }
   },
 );
+
+it('does not invent an 8k dispatch ceiling for a local provider with no declared capacity', async () => {
+  const authorize = jest.fn(async () => 'authorized' as const);
+  const signal = new AbortController().signal;
+  const locallySelected = { ...execution, remoteProcessing: false };
+  const request = followUp(1200);
+  expect(fitsAnalysisContext(request)).toBe(false); // native planning still compacts
+  await expect(
+    authorizeModelCall(request, locallySelected, { authorize }, signal),
+  ).resolves.toMatchObject({ status: 'authorized' });
+  await expect(
+    authorizeModelCall(request, locallySelected, { authorize }, signal, 8192),
+  ).resolves.toEqual({ status: 'budget_exceeded' });
+  expect(authorize).not.toHaveBeenCalled();
+});

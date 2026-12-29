@@ -90,8 +90,8 @@ async function expectContinuation({
                     value: {
                       answerKind: 'grounded',
                       answer: limitedConsultedAnswer,
+                      supportingEvidenceIds: [record.evidenceId],
                     },
-                    citations: [record.evidenceId],
                   }),
                 },
               ],

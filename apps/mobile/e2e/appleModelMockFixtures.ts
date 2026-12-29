@@ -192,6 +192,7 @@ export function appleModelMockScript(
                 confidenceInterval: '',
               },
             ],
+            a2uiFrames: [],
           },
           citations: ['MED:100'],
         });

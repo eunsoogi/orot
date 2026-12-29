@@ -3,11 +3,21 @@ import {
   ManualHistoryEvidenceSchema,
   SourceRecordSchema,
 } from '@orot/domain';
-import type { ManualHistoryRepository, SqlExecutor } from '@orot/storage';
+import {
+  STORAGE_TABLES,
+  type ManualHistoryRepository,
+  type SqlExecutor,
+} from '@orot/storage';
+import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import type { TreatmentContext } from './types';
 import type { ConversationArtifactSource } from '../conversationTools/conversationArtifactSources';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
+
+/** A record that is marked as deleted supports nothing. */
+const payloadOf = (kind: 'source_record' | 'health_observation') =>
+  `SELECT r.payload_json FROM ${STORAGE_TABLES[kind].table} r
+   WHERE r.id = ? AND NOT (${recordMarkedDeleted('r.id', `'${kind}'`)})`;
 
 /** Recheck record type and origin in the same snapshot as retention and freshness. */
 export async function assertTreatmentAttribution(
@@ -18,10 +28,9 @@ export async function assertTreatmentAttribution(
 ): Promise<void> {
   if (context.clinicianPlans.status === 'source_records') {
     for (const plan of context.clinicianPlans.sources) {
-      const rows = await tx.execute(
-        'SELECT payload_json FROM source_records WHERE id = ?',
-        [plan.record.id],
-      );
+      const rows = await tx.execute(payloadOf('source_record'), [
+        plan.record.id,
+      ]);
       const raw = rows.rows[0]?.payload_json;
       let valid = false;
       if (typeof raw === 'string') {
@@ -56,10 +65,9 @@ export async function assertTreatmentAttribution(
           continue;
         for (const record of source.records) {
           if (record.kind === 'health_observation') {
-            const rows = await tx.execute(
-              'SELECT payload_json FROM health_observations WHERE id = ?',
-              [record.id],
-            );
+            const rows = await tx.execute(payloadOf('health_observation'), [
+              record.id,
+            ]);
             const raw = rows.rows[0]?.payload_json;
             if (typeof raw === 'string') {
               try {
@@ -95,10 +103,9 @@ export async function assertTreatmentAttribution(
       if (parsed.success && parsed.data.kind === 'diagnosis_history')
         origin = parsed.data.provenance.origin;
     } else {
-      const rows = await tx.execute(
-        'SELECT payload_json FROM health_observations WHERE id = ?',
-        [condition.record.id],
-      );
+      const rows = await tx.execute(payloadOf('health_observation'), [
+        condition.record.id,
+      ]);
       const raw = rows.rows[0]?.payload_json;
       if (typeof raw === 'string') {
         try {

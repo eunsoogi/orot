@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { createDailyReportRequests } from '../dailyReportRequests';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { fixture } from '../../../agent/execution/testSupport/dailyRecoveryOwnerFixture';
@@ -28,7 +29,7 @@ test.each([
       id: 'openai-api-decisions',
       capabilities: { streaming: false },
       response: {
-        text: '{"indexes":[0]}',
+        text: '{"type":"result","value":{"indexes":[0]}}',
         toolCalls: [],
         finishReason: 'complete',
       },
@@ -66,7 +67,7 @@ test.each([
     try {
       const run = createDailyReportService({
         database: db,
-        consent: { authorize },
+        consent: dailyTestConsent(authorize),
         now: () => '2035-01-01T12:00:00Z',
         createRunId: () => 'actual-producer-run',
         resolveSelected: async () =>

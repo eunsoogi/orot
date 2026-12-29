@@ -16,6 +16,7 @@ import {
   orderedConversationTask,
 } from './freshConversationTask';
 import { splitConversationTurn } from './conversationRequestHistory';
+import { versionUnderSavingGuidance } from './savingGuidanceTask';
 import { withVersionedConversationPrompt } from './possibilityClinicalRelevance';
 import {
   compactEvidenceLookupTask,
@@ -126,8 +127,11 @@ export function guidedLookupTools(
   // The versioned Disease scout has its own closed schema, not a scoped legacy read.
   if (usesClosedPossibilityScout(task.taskVersion))
     return routedDiseaseNumericTools(task.taskVersion, tools);
-  const scoped = scopedConversationVersion(task.taskVersion);
-  const saved = restoreGuidedLookup(scoped?.base ?? task.taskVersion);
+  // Saving guidance changes no lookup contract, including a scoped reader.
+  const version =
+    versionUnderSavingGuidance(task.taskVersion) ?? task.taskVersion;
+  const scoped = scopedConversationVersion(version);
+  const saved = restoreGuidedLookup(scoped?.base ?? version);
   if (!saved) return tools;
   const legacy = historical.includes(saved);
   return tools.map(tool => {

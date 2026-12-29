@@ -1,16 +1,17 @@
 import {
+  createConsentAuthorityState,
   parseConsentAuthorityState as parse,
   type ConsentAuthorityState,
 } from './consentAuthorityState';
-export type { ConsentAuthorityState } from './consentAuthorityState';
+export type { ConsentAuthorityState };
 export interface ConsentAuthorityPersistence {
   read(): Promise<unknown>;
   write(state: ConsentAuthorityState): Promise<void>;
 }
 /** Serializes only this captured authority owner, not all storage or provider work.
- * A durable suspension precedes credential mutation; a durable revocation precedes
- * grant cleanup. Failed writes remain blocked in this process and report failure.
- * If the first durable write fails, restart persistence cannot be promised. */
+ * A durable suspension precedes credential mutation; a durable revocation precedes grant
+ * cleanup. Failed writes remain blocked in this process and report failure. If the first
+ * durable write fails, restart persistence cannot be promised. */
 export function createConsentAuthority(
   persistence: ConsentAuthorityPersistence,
   newGeneration: () => string,
@@ -38,8 +39,7 @@ export function createConsentAuthority(
   const transition = (status: ConsentAuthorityState['status']) =>
     serialized(async () => {
       blocked = true;
-      const next = parse({ version: 1, generation: newGeneration(), status });
-      if (!next) throw new Error('Consent authority identity unavailable');
+      const next = createConsentAuthorityState(newGeneration(), status);
       await persistence.write(next);
       blocked = status !== 'active';
       return next;
@@ -114,9 +114,12 @@ export function createConsentAuthority(
         captured === revision &&
         observedGeneration === generation;
     },
-    /** Explicit settings migration only: absent storage is not a malformed or revoked
-     * authority. A read-only account refresh must never call this boundary. */
-    initializeMissing(stillValid: () => Promise<boolean>) {
+    /** First grant only: absent storage is not a malformed or revoked authority, and a
+     * read-only refresh never calls this. A second owner binds while suspended. */
+    initializeMissing(
+      stillValid: () => Promise<boolean>,
+      bind?: (generation: string) => Promise<boolean>,
+    ) {
       return serialized(async owner => {
         const raw = await persistence.read();
         if (raw !== null) {
@@ -125,15 +128,16 @@ export function createConsentAuthority(
         }
         if (!(await stillValid()) || owner !== revision) return false;
         if ((await persistence.read()) !== null) return false;
-        const active = parse({
-          version: 1,
-          generation: newGeneration(),
-          status: 'active',
-        });
-        if (!active) throw new Error('Consent authority identity unavailable');
+        const active = createConsentAuthorityState(newGeneration(), 'active');
+        const suspended = { ...active, status: 'suspended' } as const;
+        if (bind) {
+          await persistence.write(suspended);
+          if (!(await bind(active.generation)) || owner !== revision)
+            return false;
+        }
         await persistence.write(active);
         if (!(await stillValid()) || owner !== revision) {
-          await persistence.write({ ...active, status: 'suspended' });
+          await persistence.write(suspended);
           return false;
         }
         blocked = false;
@@ -156,12 +160,8 @@ export function createConsentAuthority(
           blocked = owner !== revision || !active;
           throw new Error('Consent authority owner unavailable');
         }
-        const next = parse({
-          version: 1,
-          generation: newGeneration(),
-          status: 'suspended',
-        });
-        if (!next || next.generation === previous?.generation)
+        const next = createConsentAuthorityState(newGeneration(), 'suspended');
+        if (next.generation === previous?.generation)
           throw new Error('Consent authority identity unavailable');
         await persistence.write(next);
         return { prior: active, next };

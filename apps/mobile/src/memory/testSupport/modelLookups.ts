@@ -2,12 +2,16 @@ import { createConversationToolBundle } from '../../conversationTools/conversati
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { openAiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { requireSelectedAi } from '../../aiFeatures/integration/provider';
+import { LOCAL_SEARCH_FAILURE_GAP } from '../../aiFeatures/integration/observeLocalSearchFailures';
 import { createPrivateEvidenceRag } from '../../aiFeatures/integration/privateEvidenceRag';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import {
   apple,
   consent,
 } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
+import { selectedTextProvider } from '../../providers/testSupport/selectedTextProvider';
+import { APPLE_PCC_MODEL_ID } from '../../providers/selection/privateCloudCompute';
+import { applePrivateCloudComputeProvider } from '../../providers/apple';
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 
 /** One model of each kind that the Memory text has to be true for. */
@@ -21,6 +25,13 @@ export const lookupModels = {
     recipient: 'on-device',
     remoteProcessing: false,
   }),
+  'on Private Cloud Compute': requireSelectedAi(
+    selectedTextProvider(
+      applePrivateCloudComputeProvider,
+      true,
+      APPLE_PCC_MODEL_ID,
+    ),
+  ),
   'in the cloud': publicEvidenceFixture().selected,
 };
 
@@ -32,8 +43,6 @@ export type ModelLookup = {
   readonly storedId: string | undefined;
   readonly content: string;
 };
-
-const searchFailure = '로컬 검색을 사용할 수 없어 근거를 찾지 못했어요.';
 
 /** Ask every lookup tool of a real Conversation turn each question, over the
  * app's own local data. No model runs: the result is what one would receive.
@@ -76,7 +85,11 @@ export async function modelLookups(
         maxPayloadBytes: 1_000_000,
       });
       if ('status' in batch) throw new Error(`${tool.id} did not answer.`);
-      if (batch.coverage.some(({ gaps }) => gaps.includes(searchFailure)))
+      if (
+        batch.coverage.some(({ gaps }) =>
+          gaps.includes(LOCAL_SEARCH_FAILURE_GAP),
+        )
+      )
         failed.add(tool.id);
       for (const item of batch.items)
         found.push({

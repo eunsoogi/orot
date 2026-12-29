@@ -18,6 +18,8 @@ export type ConversationPossibilityOriginalInput = Readonly<{
   lease: Readonly<{ id: string; version: number }>;
   current: () => boolean;
   confirmProtected: () => Promise<boolean | null>;
+  /** When true, storage or epoch failures throw so callers can report unavailable instead of missing. */
+  propagateErrors?: boolean;
 }>;
 
 const ownedRow = (
@@ -136,6 +138,11 @@ export async function selectConversationPossibilityOriginal(
     : null;
 }
 
+const interruptedBookmarkRead = () =>
+  new Error('The bookmarked report could not be read as one state.');
+
+/** With `requireReference` the reader belongs to a bookmark: a failed or cut
+ * short read throws there, and only an unavailable original gives null. */
 export function createConversationPossibilityOriginalReader(
   database: SqlDatabase,
   isCurrentDatabase: (owner: SqlDatabase) => boolean = () => false,
@@ -153,8 +160,12 @@ export function createConversationPossibilityOriginalReader(
       confirmProtected,
     } = input;
     const { id: sessionId, version } = input.lease;
+    const throwOnError = Boolean(requireReference || input.propagateErrors);
     const epoch = acquireIndependentReadEpoch(database);
-    if (!epoch) return null;
+    if (!epoch) {
+      if (throwOnError) throw interruptedBookmarkRead();
+      return null;
+    }
     const current = () =>
       callerCurrent() && isCurrentDatabase(database) && epoch.current();
     const selected = async () => {
@@ -191,8 +202,10 @@ export function createConversationPossibilityOriginalReader(
       );
     };
     try {
-      if (!current() || (await confirmProtected()) !== true || !current())
+      if (!current() || (await confirmProtected()) !== true || !current()) {
+        if (input.propagateErrors) throw interruptedBookmarkRead();
         return null;
+      }
       const first = await selected();
       // A saved display reads the committed row once; strict readers compare
       // a second protected selection before reusing the result. Both build
@@ -200,6 +213,7 @@ export function createConversationPossibilityOriginalReader(
       if (!savedDisplay && (!first || (await confirmProtected()) !== true))
         return null;
       const last = savedDisplay || !current() ? first : await selected();
+      if (throwOnError && !epoch.current()) throw interruptedBookmarkRead();
       if (!last?.result || last.raw !== first?.raw || !current()) return null;
       return {
         ...last.result,
@@ -212,7 +226,9 @@ export function createConversationPossibilityOriginalReader(
             }
           : {}),
       };
-    } catch {
+    } catch (error) {
+      // Callers that distinguish failed reads from missing originals rethrow.
+      if (throwOnError) throw error;
       return null;
     } finally {
       epoch.dispose();

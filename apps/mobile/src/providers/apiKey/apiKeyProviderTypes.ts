@@ -11,6 +11,12 @@ import type { ModelCatalogResponseSignals } from '../modelCatalogResponseSignals
 
 /** Vendor API identifiers handled by the shared API-key provider. Each identifier is also
  * the persisted `providerId`, so it must never change once shipped. */
+/** Non-secret provider-attested account route, stored with the same credential epoch. */
+export type AnthropicWorkspaceScope = Readonly<{
+  organizationId: string;
+  workspaceId: string;
+}>;
+
 export type ApiKeyProviderId = 'anthropic-api' | 'gemini-api';
 
 /** One HTTP exchange. Credentials live only in `headers`, never in the URL or body,
@@ -26,6 +32,11 @@ export interface ApiHttpResponse {
   readonly status: number;
   /** Parsed JSON body, or `undefined` when the body was not valid JSON. */
   readonly json: unknown;
+  /** Only the dedicated authenticated Anthropic metadata read may expose these scope IDs. */
+  readonly accountIdentity?: {
+    readonly organizationId?: string;
+    readonly workspaceId?: string;
+  };
   /** Present only for a complete-inventory transport, never ordinary sends. */
   readonly catalogPageSignals?: ModelCatalogResponseSignals;
 }
@@ -74,15 +85,9 @@ export type ApiHttpStreamPacket =
       readonly body: string;
     }
   | { readonly type: 'end' }
-  | { readonly type: 'failure' }
-  /** A watched answer went idle at the transport; sent only for `watchedAnswer`. */
-  | { readonly type: 'stalled' };
+  | { readonly type: 'failure' };
 
 export interface ApiHttpStreamOptions {
-  /** The lookup-answer watchdog guards this reply. The transport then lifts its
-   * idle and total limits so the watchdog decides, and reports its own timeout
-   * as `stalled`. Never part of the request or its identity. */
-  readonly watchedAnswer?: true;
   readonly onTransportDispatch?: () => void;
 }
 
@@ -95,9 +100,6 @@ export type ApiHttpStreamTransport = (
 export interface ApiKeyStreamDecoder {
   /** Returns only answer text deltas. Tool calls are held until the turn is complete. */
   push(json: unknown): readonly string[];
-  /** Classifies one vendor frame that carries model output other than answer
-   * text. Keep-alive and metadata frames return undefined. */
-  progress?(json: unknown): 'reasoning' | 'tool_arguments' | undefined;
   /** Undefined means the connection ended before the vendor's terminal message. */
   finish(
     request: LanguageModelRequest,
@@ -157,6 +159,9 @@ export interface ApiKeyWireFormat {
       json: unknown,
     ): ProviderResult<import('@orot/model-runtime').PublicWebSearchResponse>;
   };
+  /** An exact documented inference refusal, not a connection/catalog diagnosis.
+   * Undefined status means a real error event rather than an HTTP reply. */
+  isContextRefusal?(status: number | undefined, json: unknown): boolean;
   classifyFailure(status: number, json: unknown): ApiConnectionErrorKind;
 }
 

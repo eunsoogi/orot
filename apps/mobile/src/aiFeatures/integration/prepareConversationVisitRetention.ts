@@ -5,6 +5,7 @@ import type { generateConversationVisitQuestions } from './conversationVisitQues
 import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
 import { prepareConversationVisitTarget } from './conversationVisitTarget';
 import { captureConversationVisitCandidates } from './captureConversationVisitCandidates';
+import { visitQuestionGenerationField } from '../../ragConversation/conversationVisitQuestionGeneration';
 import { RetainedSourceInvalidError } from './retainedSourceError';
 
 type Ready = Extract<
@@ -68,6 +69,7 @@ export function prepareConversationVisitRetention(input: {
         source: captured.source,
         candidates: captured.candidates,
       },
+      ...visitQuestionGenerationField(result.review.generationMetadata),
     };
   };
 }

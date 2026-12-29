@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import type { DietRepository } from './dietRepository';
+import { runOnce, type InterruptibleRun } from './interruptibleRun';
 import {
   mealPhotoErrorCode,
   type MealPhotoImportFailure,
@@ -40,6 +41,8 @@ export interface AddPhotoPorts {
   readonly askForAnotherShot: (taken: number) => Promise<boolean>;
   readonly now?: () => Date;
   readonly ready?: () => Promise<boolean>;
+  /** Repeats the duplicate check when a background or lock broke it. */
+  readonly run?: InterruptibleRun;
 }
 
 /** Copy for a failed import or file operation (SPEC 10.1). */
@@ -161,9 +164,19 @@ export async function addMealPhotos(
         failedPositions,
         registered: 0,
       };
-    const { photos, registered } = await ports.repository.withoutRegistered(
-      prepared.photos,
-    );
+    let checked: Awaited<ReturnType<DietRepository['withoutRegistered']>>;
+    try {
+      checked = await (ports.run ?? runOnce)(() =>
+        ports.repository.withoutRegistered(prepared.photos),
+      );
+    } catch (error) {
+      await ports.repository
+        .discardPhotos(prepared.photos.map(photo => photo.id))
+        .catch(() => undefined);
+      if (ports.ready && !(await ports.ready())) return { kind: 'cancelled' };
+      throw error;
+    }
+    const { photos, registered } = checked;
     return {
       kind: 'prepared',
       source,

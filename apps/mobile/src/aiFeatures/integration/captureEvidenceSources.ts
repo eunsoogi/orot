@@ -1,5 +1,5 @@
 import type { CapturePeriodReads } from './conversationPeriodReadLease';
-import { ownsEvidenceRegistryReaders } from './evidenceRegistryReadOwner';
+import { readCaptureRegistrySource } from './evidenceRegistryReadOwner';
 import { stableEvidenceReference } from './stableEvidenceReference';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -9,6 +9,7 @@ import type {
 } from '../../diseaseHypotheses/savedSummaries';
 import { healthContextRevision } from '../../healthEvidence/healthContext/scope';
 import { mealTimeReceipt } from '../../healthEvidence/mealTimeReceipt';
+import { measurementKindsFromReport } from '../../storage/measurementPeriodTopic';
 import { fingerprint } from './evidenceUtils';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { savedManualHistorySource } from './manualHistoryEvidence';
@@ -62,11 +63,12 @@ export async function captureEvidenceSources(
     // The registry still runs its live read/validate sequence and generation fences.
     const read =
       ready ??
-      (await (prepared?.registry === registry &&
-      prepared.periodReads &&
-      ownsEvidenceRegistryReaders(registry)
-        ? registry.readSource(ref, signal, prepared.periodReads)
-        : registry.readSource(ref, signal)));
+      (await readCaptureRegistrySource(
+        registry,
+        ref,
+        signal,
+        prepared?.registry === registry ? prepared.periodReads : undefined,
+      ));
     if (!original || read.status === 'missing' || read.status === 'changed')
       throw new RetainedSourceInvalidError(
         'The cited source changed before saving.',
@@ -87,12 +89,14 @@ export async function captureEvidenceSources(
           'The filtered tool source cannot be retained as a new citation.',
         );
       const { scope, report } = read.document;
+      const measurementKinds = measurementKindsFromReport(scope, report);
       sources.push({
         kind: 'health_context_period',
         reference: original,
         scope,
         revision: healthContextRevision(scope, report),
         deletionGeneration: report.deletionGeneration,
+        ...(measurementKinds !== undefined ? { measurementKinds } : {}),
       });
       mapping.set(key, original);
       continue;

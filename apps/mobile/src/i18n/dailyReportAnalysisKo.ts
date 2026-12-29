@@ -1,17 +1,5 @@
 /** Section titles describe evidence roles, never an overall normal/abnormal verdict. */
 export const dailyReportAnalysisKo = {
-  'dailyReport.link.title': '오늘의 보고서에 연결된 자료를 확인할까요?',
-  'dailyReport.link.titleStep': '연결된 자료 확인 ({current}/{max})',
-  'dailyReport.link.detail':
-    '{source}에서 오늘 기록과 같은 출처를 확인해요. 이 기기에서 이번 보고서에만 연결 여부와 시각을 사용하며, 원문과 허용 기록은 보고서에 저장하지 않아요. 허용하면 선택한 건강 기록과 출처만 저장되고 AI 해석 문구는 보고서에 저장되지 않아요. 건너뛰면 남은 연결 확인을 묻지 않고 바로 보고서를 만들어요. 생성 중 취소하면 허용도 끝나요.',
-  'dailyReport.link.allow': '이번만 허용',
-  'dailyReport.link.deny': '건너뛰기',
-  'dailyReport.link.memory': '검토한 기억',
-  'dailyReport.link.summary': '저장한 AI 요약',
-  'dailyReport.link.conversation': '저장한 대화 답변',
-  'dailyReport.link.research': '저장한 조사 결과',
-  'dailyReport.link.personalSource': '이전 결과에 연결된 개인 기록',
-  'dailyReport.link.memorySource': '이전 결과에 연결된 기억',
   'dailyReport.interpretation.heartDuringWorkout':
     '심박을 측정한 시각({point})은 기록된 운동 구간({start}–{end})에 들어 있어요.',
   'dailyReport.meal.loggedNutrition':
@@ -19,6 +7,7 @@ export const dailyReportAnalysisKo = {
   'dailyReport.meal.majorContribution':
     '이 중 {nutrient} {amount}은 {slot} 기록에서 왔어요.',
   'dailyReport.focus.takeaway': '오늘의 핵심',
+  'dailyReport.focus.pastTakeaway': '이날의 핵심',
   'dailyReport.focus.change': '먼저 살펴볼 신호',
   'dailyReport.focus.similar': '평소와 비슷한 점',
   'dailyReport.focus.gap': '판단하기에 기록이 부족한 점',
@@ -90,8 +79,6 @@ export const dailyReportAnalysisKo = {
     '자료 종류별 용량 한도 안에서 최근 기록과 지표, 출처별 표본을 골랐고, 매우 높은 혈압은 먼저 포함했어요. 빠진 기록이 있으며 하루 전체의 분포나 정상 여부를 뜻하지 않아요.',
 
   'dailyReport.analysis.model': '기록을 종합한 AI 해석과 실천 안내',
-  'dailyReport.analysis.modelActionEvidence':
-    'AI가 바로 앞의 안내를 선택할 때 함께 참고한 기록이에요.',
   'dailyReport.analysis.generated': 'AI 해석: {text}',
   'dailyReport.analysis.modelCaution':
     '아래 해석은 AI가 연결한 내용으로, 인용이 있어도 의학적 정확성이 보장되는 것은 아니에요. 진단이나 약 변경의 근거로 삼지 말고 위의 안전 안내와 원본 기록을 함께 확인해 주세요.',

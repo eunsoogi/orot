@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { toolCallingBundle } from '../../conversationTools/testSupport/toolCallingModel';
 import '../../../test-support/mocks/ownedMemoryDatabase';
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
@@ -16,7 +17,6 @@ import { localData } from '../../aiFeatures/integration/testSupport/featureServi
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
-import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import type { RagConversationObserver } from '../../ragConversation/service';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { entryIntentSender } from '../../ragConversation/entryIntentSender';
@@ -168,7 +168,7 @@ test.each(['live', 'reopened'] as const)(
         if (!operationSignal)
           throw new Error('Missing current composer owner.');
         const signal = operationSignal;
-        const tool = createConversationToolBundle({
+        const tool = toolCallingBundle({
           data,
           registry: f.registry,
           observer: ordinary,

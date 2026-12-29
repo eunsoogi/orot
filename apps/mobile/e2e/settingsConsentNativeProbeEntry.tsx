@@ -14,7 +14,17 @@ import {
   consentFixtureIdentity,
 } from './settingsConsentNativeStore';
 import { createSettingsConsentUiServices } from './settingsConsentUiServices';
+import {
+  productionSettingsConsentReadServices,
+  SettingsConsentReadServicesContext,
+} from '../src/agent/execution/SettingsConsentReadServices';
 import { SettingsConsentNativeProbe } from './SettingsConsentNativeProbe';
+
+// The app's own row is not opened here: the synthetic person selected it.
+const reads = {
+  ...productionSettingsConsentReadServices,
+  overseasTransferSelected: async () => true,
+};
 
 /** No normal App or credential singleton is started by this explicit test-only route. */
 function SettingsConsentNativeEntry({
@@ -92,7 +102,9 @@ function SettingsConsentNativeEntry({
       <SafeAreaView style={styles.root}>
         {queue ? <NativeCanonicalQueueFixtureControls fixture={queue} /> : null}
         {input ? (
-          <SettingsConsentNativeProbe input={input} />
+          <SettingsConsentReadServicesContext.Provider value={reads}>
+            <SettingsConsentNativeProbe input={input} />
+          </SettingsConsentReadServicesContext.Provider>
         ) : (
           <Text testID="settings-consent-native-setup">{status}</Text>
         )}

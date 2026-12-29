@@ -32,8 +32,11 @@ export function healthNumericOperationSchema() {
 
 /** Normalize only an exact tagged operation to the existing domain grammar.
  * Unknown tags/mismatching fields are kept invalid for the original parser,
- * never silently removed. Canonical persisted input remains accepted as-is. */
+ * never silently removed. The new typed reader also canonicalizes an older
+ * compact string accepted by the same parser; archived readers keep their wire. */
 export function normalizeHealthNumericOperation(value: unknown): unknown {
+  if (typeof value === 'string')
+    return parseHealthNumericRequests(value) ?? value;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
   const { operation, ...fields } = value as Record<string, unknown>;
   if (typeof operation !== 'string' || !Object.hasOwn(operations, operation))

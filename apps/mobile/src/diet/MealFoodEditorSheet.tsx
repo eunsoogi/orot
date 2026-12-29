@@ -170,14 +170,15 @@ function MealFoodEditorFields({
       : { style: styles.searchScreen };
   const Frame = panel.kind === 'amount' ? View : DietEditorEdgeScrollView;
   if (panel.kind === 'new' && panel.mealId !== mealId) return null;
+  const failure = error ? (
+    <Text accessibilityRole="alert" style={styles.error}>
+      {error}
+    </Text>
+  ) : null;
 
   return (
     <Frame {...frame}>
-      {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
+      {panel.kind === 'amount' ? null : failure}
       {panel.kind === 'new' ? (
         <MealFoodNewPanel
           key={panel.id}
@@ -219,6 +220,7 @@ function MealFoodEditorFields({
       ) : (
         <MealFoodPortionPanel
           item={panel.item}
+          failure={failure}
           partySize={panel.destination ? null : partySize}
           allowModalSave={Boolean(panel.destination)}
           returnFocusKey={returnFocusKey}

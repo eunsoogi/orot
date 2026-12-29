@@ -6,12 +6,18 @@ type SavedReportKind =
 /** SQL condition: the AI result `id` (an SQL expression) still has its row, in
  * a conversation that is not hidden, and was not rewritten. Any other parent
  * closes the results built on it to new use. A catalog that this database never
- * opened holds no result, and a read never creates it. */
-export async function savedResultInUse(sql: SqlExecutor) {
-  const { rows } = await sql.execute(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('symptom_summary_runs', 'conversation_artifacts', 'research_artifacts', 'conversation_artifact_sessions', 'conversation_invalid_parents')",
-  );
-  const present = new Set(rows.map(row => row.name));
+ * opened holds no result, and a read never creates it. A caller that
+ * already knows the tables of this database passes them. */
+export async function savedResultInUse(
+  sql: SqlExecutor,
+  tables?: ReadonlySet<unknown>,
+) {
+  const { rows } = tables
+    ? { rows: [] }
+    : await sql.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('symptom_summary_runs', 'conversation_artifacts', 'research_artifacts', 'conversation_artifact_sessions', 'conversation_invalid_parents')",
+      );
+  const present = tables ?? new Set(rows.map(row => row.name));
   const shown = (session: string) =>
     present.has('conversation_artifact_sessions')
       ? ` AND NOT EXISTS (SELECT 1 FROM conversation_artifact_sessions s WHERE s.id = ${session} AND s.hidden <> 0)`

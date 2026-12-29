@@ -29,25 +29,24 @@ const scopedBases = new Set([
   ...typedNumericBases,
 ]);
 
-/** Existing six-bit profiles always retain their exact historical instructions. */
+/** Keep the original `79` profiles and the shorter `80` record guidance distinct. */
 export function scopedConversationVersion(version: string) {
-  const match = /^79:([^:]+):([01]{6})(:no-page)?(:typed-operation)?$/u.exec(
-    version,
-  );
-  if (!match || match[0] !== version || !scopedBases.has(match[1]!)) return;
-  const profile = match[2]!;
+  const match =
+    /^(79|80):([^:]+):([01]{6})(:no-page)?(:typed-operation)?$/u.exec(version);
+  if (!match || match[0] !== version || !scopedBases.has(match[2]!)) return;
+  const profile = match[3]!;
   // The fourth bit is the persisted generated-evidence flag.
-  if (match[3] && profile[3] !== '1') return;
+  if (match[4] && profile[3] !== '1') return;
   // The compact typed operation has its own guided identity, not additional permission.
   if (
-    match[4] &&
-    (profile[0] !== '1' || !typedNumericBases.includes(match[1]!))
+    match[5] &&
+    (profile[0] !== '1' || !typedNumericBases.includes(match[2]!))
   )
     return;
   return {
-    base: match[1]!,
+    base: match[2]!,
     profile,
-    ...(match[3] ? { omitGeneratedPagination: true as const } : {}),
-    ...(match[4] ? { typedNumeric: true as const } : {}),
+    ...(match[4] ? { omitGeneratedPagination: true as const } : {}),
+    ...(match[5] ? { typedNumeric: true as const } : {}),
   };
 }

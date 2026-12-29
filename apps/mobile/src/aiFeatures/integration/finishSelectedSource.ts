@@ -9,6 +9,7 @@ export async function finishSelectedSource(
   retention: ReturnType<typeof selectedSourceRetention>['retention'],
   protectedCurrent: () => Promise<boolean>,
   getArchived: ReturnType<typeof selectedSourceRetention>['getArchived'],
+  keepRetained: boolean,
 ) {
   const finished = await finishRagConversation({
     outcome,
@@ -18,6 +19,7 @@ export async function finishSelectedSource(
     continuation: false,
     skipPublicSearchNotice: true,
     reportIsCurrent: protectedCurrent,
+    keepRetained,
   });
   const archived = getArchived();
   return finished.status === 'answer'

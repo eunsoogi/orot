@@ -25,7 +25,7 @@ import {
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
 import { openConversationToolLoadStore } from '../../storage/testSupport/conversationToolLoadFixture';
 import * as handoff from '../dietDayHandoff';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { TodayMealsSection } from '../TodayMealsSection';
 import { createDietRepository } from '../dietRepository';
 import { mealIdsFor } from '../dietRegistration';
@@ -132,7 +132,7 @@ test.each([
       const scene = useRootTabPresentation(actions);
       return (
         <>
-          <DietHomeRoute actions={scene.actions} active={scene.visible} />
+          <DietHomeScreen actions={scene.actions} active={scene.visible} />
           <Interleave />
         </>
       );

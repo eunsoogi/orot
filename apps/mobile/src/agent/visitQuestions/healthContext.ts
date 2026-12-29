@@ -10,11 +10,15 @@ import type { VisitQuestionHealthContextSource } from '@orot/domain';
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { registerHealthContextEvidence } from '../../aiFeatures/integration/healthContextEvidence';
+import { materialValues } from '../../aiFeatures/integration/materialValues';
+import type { CitedSource } from './citedMemory';
+import { currentCitedPeriod } from './citedPeriod';
 import { completeVisitHealthContextFacts } from './healthContextFacts';
 import {
   healthContextRevision,
   parseHealthContextScope,
 } from '../../healthEvidence/healthContext/scope';
+import { measurementKindsFromReport } from '../../storage/measurementPeriodTopic';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import type { VisitQuestionEvidenceMetadata } from './evidence';
 import { visitQuestionCitationKey } from './evidence';
@@ -49,6 +53,7 @@ export function createVisitHealthContext(
     )
       return undefined;
     const item = { ...reference, content };
+    const measurementKinds = measurementKindsFromReport(scope, report);
     metadata.set(visitQuestionCitationKey(item), {
       sourceRecordIds: [],
       sourceRecordRevisions: [],
@@ -57,6 +62,7 @@ export function createVisitHealthContext(
         scope,
         revision: reference.evidenceRevision,
         deletionGeneration: report.deletionGeneration,
+        ...(measurementKinds !== undefined ? { measurementKinds } : {}),
       },
     });
     return {
@@ -78,7 +84,13 @@ export function createVisitHealthContext(
           throw new Error('The health period read was cancelled.');
         const original = registry.resolve(item);
         const current =
-          original && (await capture(original, item.content, request.signal));
+          original &&
+          // The alias step words it for the model; the originals stay typed.
+          (await capture(
+            original,
+            materialValues(item.content),
+            request.signal,
+          ));
         if (!current)
           throw new Error('The health period changed during retrieval.');
         if (!dropConfirmedEmpty || current.hasData) {
@@ -144,6 +156,35 @@ export function createVisitHealthContext(
       return (
         await capture(original, completeVisitHealthContextFacts(scope, report))
       )?.item;
+    },
+    /** The cited period for a save: its own dates, revision and version stay as
+     * generated, and its content is what the same period holds now. */
+    async reloadCited(reference: EvidenceReference): Promise<CitedSource> {
+      const scope = parseHealthContextScope(reference.locator);
+      if (!scope || reference.sourceRevision !== reference.evidenceRevision)
+        return { refused: 'evidence_changed' };
+      const report = await read(scope.window, [scope.topic]);
+      const current = currentCitedPeriod(
+        scope,
+        reference.evidenceRevision,
+        report,
+      );
+      if ('refused' in current) return current;
+      const measurementKinds = measurementKindsFromReport(scope, report);
+      return {
+        item: { ...reference, content: current.content },
+        metadata: {
+          sourceRecordIds: [],
+          sourceRecordRevisions: [],
+          sourceDates: [],
+          healthContextSource: {
+            scope,
+            revision: reference.evidenceRevision,
+            deletionGeneration: report.deletionGeneration,
+            ...(measurementKinds !== undefined ? { measurementKinds } : {}),
+          },
+        },
+      };
     },
     async validate(sourceValue: VisitQuestionHealthContextSource) {
       const report = await read(

@@ -16,8 +16,6 @@ import { healthRecordPeriodTitle } from './healthRecordsLibraryModel';
 import { healthRecordPeriods } from './healthRecordsDetailModel';
 import { healthRecordsDetailStyles as styles } from './HealthRecordsDetailScreen.styles';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
-import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
-import { useNavigationRegisteredRouteHeading } from '../navigation/NavigationRegisteredRouteHeading';
 
 /** Shows period selection and honest loaded counts while the selected period remains paged. */
 export function HealthRecordsDetailHeader({
@@ -65,37 +63,22 @@ export function HealthRecordsDetailHeader({
         ]
       : [],
   );
-  const geometry = useNavigationGeometry();
-  const divided = geometry?.reservedRegions.some(
-    region => region.isActive && region.kind === 'division',
-  );
-  const titleNode = (
-    <PageHeading style={styles.title} testID="health-records-detail-title">
-      {title}
-    </PageHeading>
-  );
-  // Only whole-screen recovery belongs to the route. Pagination keeps its
-  // footer action and the normal title inside the existing list.
-  const hosted = useNavigationRegisteredRouteHeading(titleNode, {
-    enabled: hasSharedNavigation && hasDock && initialFailure && !divided,
-    gap: styles.header.gap,
-  });
   return (
-    <View style={[styles.header, !hosted && styles.unhostedTitleInset]}>
-      {!hosted ? (
-        <View style={styles.topBar}>
-          {titleNode}
-          {hasSharedNavigation ? null : (
-            <AppButton
-              accessibilityLabel={navigationText.back.accessibilityLabel}
-              onPress={onBack}
-              testID="health-records-detail-back"
-              title={navigationText.back.label}
-              variant="secondary"
-            />
-          )}
-        </View>
-      ) : null}
+    <View style={[styles.header, styles.titleInset]}>
+      <View style={styles.topBar}>
+        <PageHeading style={styles.title} testID="health-records-detail-title">
+          {title}
+        </PageHeading>
+        {hasSharedNavigation ? null : (
+          <AppButton
+            accessibilityLabel={navigationText.back.accessibilityLabel}
+            onPress={onBack}
+            testID="health-records-detail-back"
+            title={navigationText.back.label}
+            variant="secondary"
+          />
+        )}
+      </View>
       <Text style={styles.description}>
         {t('healthRecords.detailDescription')}
       </Text>

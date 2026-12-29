@@ -1,8 +1,9 @@
+import { canonicalJson } from './protocol';
 import { executionLimit } from './executionLimits';
 import { revalidateOwnedInitialConsultedRead } from './ownedInitialConsultedRead';
 import { evidenceSearchCapacity } from './evidenceCapacity';
 import { availableEvidenceTools } from './initialEvidenceSearch';
-import { journaledEvidenceSearch } from './journaledEvidenceSearch';
+import { journaledEvidenceSearch, journalsEvidenceSearch } from './journaledEvidenceSearch';
 import { canceled, completeState, emitToolEvent, operationKey, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -19,17 +20,26 @@ type PreparedSearchResult =
       readonly providerStop?: ProviderStopObservation;
     });
 
-/** Closed gap token: no adapter error text or record content reaches the model. */
+/** Closed gap tokens: no adapter error text or record content reaches the model. */
 export const LOCAL_READ_UNAVAILABLE_GAP = 'local_read_unavailable';
+export const EXTERNAL_READ_UNAVAILABLE_GAP = 'external_read_unavailable';
+
+/** Thrown by an external adapter only after its provider settled with an explicit failure.
+ * Unknown dispatch, consent, provenance and storage errors must never use this cause. */
+export class ExternalReadFailedError extends Error {}
 
 function unavailableReadBatch(tool: EvidenceSearchTool, resultLimit: number): EvidenceBatch {
+  const gap =
+    tool.execution === 'external_read_only'
+      ? EXTERNAL_READ_UNAVAILABLE_GAP
+      : LOCAL_READ_UNAVAILABLE_GAP;
   return {
     items: [],
     coverage: [
       {
         sourceKind: tool.sourceKind,
         searchedSourceIds: [],
-        gaps: [LOCAL_READ_UNAVAILABLE_GAP],
+        gaps: [gap],
         truncated: false,
         resultLimit,
         returnedCount: 0,
@@ -38,6 +48,30 @@ function unavailableReadBatch(tool: EvidenceSearchTool, resultLimit: number): Ev
     ],
     conflicts: [],
   };
+}
+
+/** An optional external read may become a closed gap. An initial search runs before local
+ * reads, so only a settled provider failure qualifies there; an unknown outcome also stays
+ * terminal once its dispatch is journaled, because it can neither complete nor replay. */
+function optionalExternalGap<TResult>(
+  context: RuntimeContext<TResult>,
+  state: WorkflowState,
+  tool: EvidenceSearchTool,
+  resultLimit: number,
+  error: unknown,
+): EvidenceBatch | undefined {
+  const allowed = context.options.task.allowOptionalExternalFallback;
+  if (
+    tool.execution !== 'external_read_only' ||
+    !(typeof allowed === 'function' ? allowed(tool.id) : allowed)
+  )
+    return undefined;
+  const loaded = context.currentEvidence.items.length > 0;
+  const permitted =
+    error instanceof ExternalReadFailedError
+      ? loaded || state.initialSearchStatus === 'pending'
+      : loaded && !journalsEvidenceSearch(context, tool);
+  return permitted ? unavailableReadBatch(tool, resultLimit) : undefined;
 }
 
 /** Persist the full declared cost before entering the read-only adapter. A crash
@@ -81,6 +115,10 @@ export async function invokePreparedEvidenceSearch<TResult>(
   state: WorkflowState,
   tool: EvidenceSearchTool,
   store?: BaseStore,
+  authority: { signal: AbortSignal; current(): boolean } = {
+    signal: context.signal,
+    current: () => true,
+  },
 ): Promise<PreparedSearchResult> {
   const pending = state.pendingOperation;
   const input = context.researchInput;
@@ -92,16 +130,18 @@ export async function invokePreparedEvidenceSearch<TResult>(
     description: tool.description,
     sourceKind: tool.sourceKind,
     execution: tool.execution,
-    // The selection/restore path already applied parseInput to this exact owner.
-    // Validate its normalized shape at the private invocation boundary as well.
+    // Revalidate the canonical shape already parsed by this exact owner on selection or restore.
     inputSchema: tool.normalizedInputSchema ?? tool.inputSchema,
     additionalModelCalls: tool.additionalModelCalls,
     // Preserve the domain receiver even when a service implements methods on its prototype.
     parseInput: (value) => tool.parseInput(value),
     search: async (request, runtime) => {
+      if (!authority.current()) return { status: 'consent_required' as const };
       let dispatched: ReturnType<typeof journaledEvidenceSearch>;
       try {
-        dispatched = journaledEvidenceSearch(context, tool, request, runtime);
+        dispatched = journaledEvidenceSearch(context, tool, request, runtime, (error) =>
+          optionalExternalGap(context, state, tool, request.resultLimit, error),
+        );
       } finally {
         // Emit only after entering the domain tool, including a synchronous dispatch error.
         context.activeToolEvent = {
@@ -120,13 +160,16 @@ export async function invokePreparedEvidenceSearch<TResult>(
       try {
         outcome = await dispatched;
       } catch (error) {
-        // A failed local read-only lookup is one missing source, not a failed
-        // turn: report it as an empty, named, non-blocking gap so the responder
-        // can still answer from its other evidence and say what it could not
-        // read. Cancellation, external tools and every permission, consent or
-        // budget status keep their existing stops.
-        if (tool.execution !== 'local_read_only' || request.signal.aborted) throw error;
-        searchedBatch = unavailableReadBatch(tool, request.resultLimit);
+        // A failed local read-only lookup, or a permitted optional external read, is one
+        // missing source rather than a failed turn: report an empty, named, non-blocking
+        // gap so the responder can answer from remaining evidence and state the limitation.
+        // Cancellation, permission, consent and budget stops remain untouched.
+        const gap =
+          tool.execution === 'local_read_only'
+            ? unavailableReadBatch(tool, request.resultLimit)
+            : optionalExternalGap(context, state, tool, request.resultLimit, error);
+        if (!gap || request.signal.aborted) throw error;
+        searchedBatch = gap;
         return searchedBatch;
       }
       if ('status' in outcome && outcome.status === 'paused') {
@@ -134,9 +177,23 @@ export async function invokePreparedEvidenceSearch<TResult>(
         return { status: 'consent_required' };
       }
       if ('status' in outcome) return outcome;
+      if (
+        outcome.readMetadata !== undefined &&
+        (tool.execution !== 'local_read_only' ||
+          !context.pendingNativeToolCallId ||
+          !validReadMetadata(outcome.readMetadata))
+      )
+        return { status: 'consent_required' };
       // Optional undefined fields are absent in JSON. Retain insertion order for
       // existing range/reference comparisons and checkpoint restoration after validation.
-      searchedBatch = JSON.parse(JSON.stringify(outcome)) as EvidenceBatch;
+      searchedBatch = JSON.parse(
+        JSON.stringify(outcome, (key, value) =>
+          // Only a task that stops on progress reads this marker.
+          key === 'noNewFindings' && !context.options.task.nativeEvidenceProgress
+            ? undefined
+            : value,
+        ),
+      ) as EvidenceBatch;
       return searchedBatch;
     },
   };
@@ -150,7 +207,7 @@ export async function invokePreparedEvidenceSearch<TResult>(
     executionLimits: state.budget.executionLimits,
   });
   const standardTool = createLangChainEvidenceTool(invocationTool, {
-    signal: context.signal,
+    signal: authority.signal,
     timedOut: context.timedOut,
     reserveSearch: () =>
       context.options.task.stagedConsultedResult?.initialLocalRead
@@ -165,9 +222,29 @@ export async function invokePreparedEvidenceSearch<TResult>(
   // Plain arguments keep native message conversion at its existing boundary. No graph
   // runnable config enters this private invocation, so query/evidence callbacks stay disabled.
   const result = JSON.parse(await standardTool.invoke(input)) as PreparedSearchResult;
+  if (!authority.current()) return { status: 'consent_required' };
   if (approvalPaused) return { status: 'paused' };
   // Only a successful standard invocation releases the exact JSON data it validated.
   // Its canonical transport ordering must not rewrite the graph's domain representation.
   if (result.status !== 'result') return result;
-  return searchedBatch ? { status: 'result', batch: searchedBatch } : { status: 'invalid_output' };
+  if (!searchedBatch) return { status: 'invalid_output' };
+  const retained = context.options.retainCheckedEvidenceBatch?.(
+    pending.operationKey,
+    searchedBatch,
+  );
+  if (retained && canonicalJson(retained) !== canonicalJson(searchedBatch))
+    return { status: 'invalid_output' };
+  return { status: 'result', batch: retained ?? searchedBatch };
+}
+
+function validReadMetadata(value: unknown): boolean {
+  const valid = (item: unknown): boolean => {
+    if (item === null || typeof item === 'string' || typeof item === 'boolean') return true;
+    if (typeof item === 'number') return Number.isFinite(item);
+    if (Array.isArray(item)) return item.every(valid);
+    if (item && typeof item === 'object' && Object.getPrototypeOf(item) === Object.prototype)
+      return Object.values(item).every(valid);
+    return false;
+  };
+  return !!value && typeof value === 'object' && !Array.isArray(value) && valid(value);
 }

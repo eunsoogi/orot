@@ -13,6 +13,7 @@ import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import { assertRetainedEvidenceCurrent } from './retainedEvidenceFreshness';
 import { validateDailyReportArtifact } from './dailyReportArtifactValidation';
+import { savedBodyTime } from './savedReportBodyAdmission';
 
 /** All admitted summaries and their source revisions must share one database snapshot. */
 export async function revalidateSummaryArtifacts(
@@ -56,7 +57,7 @@ export async function readCurrentRetainedSummary(
   validatePeriod: ReadOnlyPeriodValidation,
 ) {
   const result = await tx.execute(
-    `SELECT r.result_json FROM symptom_summary_runs r WHERE r.id = ? AND ${visibleSummary} AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries invalid WHERE invalid.id = r.id)`,
+    `SELECT r.result_json FROM symptom_summary_runs r WHERE r.id = ? AND (${savedBodyTime('0')}) AND ${visibleSummary} AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries invalid WHERE invalid.id = r.id)`,
     [item.id],
   );
   const saved = decodeSavedSymptomSummary(result.rows[0]?.result_json);

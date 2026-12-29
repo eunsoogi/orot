@@ -26,7 +26,7 @@ import { acceptedGestureFeedback } from '../layout/acceptedGestureFeedback';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 import {
   DietNutritionSummary,
-  dietMacroKeys,
+  dietNutrientKeys,
   dietNutrientPresentation,
 } from './DietNutritionSummary';
 
@@ -86,7 +86,7 @@ export function MealCard({
   const label = [mealCardAccessibilityLabel(stored), selection?.reason];
   if (totals)
     label.push(
-      ([...dietMacroKeys, 'energyKcal', 'sodiumMg'] as const)
+      dietNutrientKeys
         .map(key => {
           const nutrient = dietNutrientPresentation(key, totals[key]);
           const { amount, unit } = nutrient;

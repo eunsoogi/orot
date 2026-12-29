@@ -76,13 +76,13 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         try ManualHistoryUITestSupport.openMemory(app)
         let matches = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
-            "saved-memory-entry-", "이 기억의 저장된 내용을 표시할 수 없어요.",
+            "saved-memory-entry-", "합성 기록을 다음 진료에서 어떻게 확인할까요?",
         ))
         let row = matches.firstMatch
         _ = try XCTUnwrap(FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll"))
         XCTAssertEqual(matches.count, 1)
         XCTAssertTrue(row.isHittable)
-        XCTAssertFalse(row.label.contains("합성 기록을 다음 진료에서 어떻게 확인할까요?"))
+        XCTAssertTrue(row.label.contains("AI가 재사용하지 않아요"))
         let rowIdentifier = row.identifier
         row.tap()
         assertHistoricalOriginal(app)
@@ -127,7 +127,7 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         let row = app.buttons[identifier]
         _ = try XCTUnwrap(FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll"))
         XCTAssertTrue(row.isHittable && row.isEnabled)
-        XCTAssertTrue(row.label.contains("이 기억의 저장된 내용을 표시할 수 없어요."))
+        XCTAssertTrue(row.label.contains("합성 기록을 다음 진료에서 어떻게 확인할까요?"))
         return row
     }
 

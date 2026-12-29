@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { openOpSqliteFileQueue } from '../../../../test-support/opSqliteFileQueueFixture';
 import { createDailyReportService } from '../dailyReportService';
 import { calendarFixture } from '../testSupport/dailyReportCalendarTestFixture';
@@ -66,7 +67,7 @@ test.each(['current', 'no witness', 'replaced'] as const)(
         captureSelectionCurrent: () =>
           mode === 'no witness' ? undefined : () => witnessCurrent,
         resolveSelected,
-        consent: { authorize },
+        consent: dailyTestConsent(authorize),
         calendarReader: async (...args) => {
           calendarStarted = true;
           enteredCalendar.release();
@@ -102,7 +103,7 @@ test.each(['current', 'no witness', 'replaced'] as const)(
       releaseSql.release();
       await stage(providerEntered.wait);
       expect(authorize).toHaveBeenCalledTimes(1);
-      expect(sourceReads).toBe(mode === 'replaced' ? 3 : 2);
+      expect(sourceReads).toBe(mode === 'replaced' ? 4 : 3);
       expect(resolveSelected).toHaveBeenCalledTimes(
         mode === 'replaced' ? 2 : 1,
       );

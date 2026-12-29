@@ -1,3 +1,4 @@
+import { withDailyReportDisplayHeading } from '../aiFeatures/integration/dailyReportDisplayCopy';
 import { SavedHealthPatternMessage } from './SavedHealthPatternMessage';
 import { ArchivedRichTextSurface } from './ArchivedRichTextSurface';
 import { isProtectedArchivedA2UILayout } from './archivedRichTextDisplayBinding';
@@ -49,8 +50,10 @@ export const ConversationMessageText = memo(
     selectable = true,
     onLinkError,
     evidenceOf,
+    dailyTakeawayHeading,
   }: {
     readonly content: string;
+    readonly dailyTakeawayHeading?: string;
     readonly passageEvidence?: {
       readonly passages: readonly LocalClaimPassage[];
       readonly citations: readonly EvidenceReference[];
@@ -116,7 +119,7 @@ export const ConversationMessageText = memo(
     if (report)
       return (
         <ConversationReportText
-          report={report}
+          report={withDailyReportDisplayHeading(report, dailyTakeawayHeading)}
           passageActions={
             report.title === possibilityReportTemplate().title
               ? undefined

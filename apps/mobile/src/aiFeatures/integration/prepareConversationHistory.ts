@@ -4,6 +4,10 @@ import {
 } from './freshConversationDialogue';
 import { discoveryPromptStorage } from './conversationParentReadOwner';
 import { remoteDialogueOwner } from './remoteDialogueGuard';
+import {
+  sessionBlockCost,
+  sessionBlockReader,
+} from '../../carriedSummary/sessionBlock';
 import { conversationHistoryFits } from './conversationHistoryFits';
 import { remoteConversationDialogue } from './remoteConversationDialogue';
 import { loadConversationHistory } from './conversationHistorySources';
@@ -137,6 +141,7 @@ export async function prepareConversationHistory(
           optionalPossibilityLiteratureRequest(
             route?.question,
             route?.entry?.intent,
+            route?.entry?.typedPossibilityReport === true,
           ),
       },
     };
@@ -148,6 +153,16 @@ export async function prepareConversationHistory(
     async forExecution(
       execution: Parameters<typeof remoteConversationDialogue>[3],
     ) {
+      // A photo is asked about without any earlier conversation.
+      const sessionContext = route?.hasPhoto
+        ? undefined
+        : sessionBlockReader({
+            storage: bound,
+            session: input.session,
+            execution: execution.execution,
+            option: selected?.option,
+          });
+      const block = await sessionContext?.();
       if (owner && selected)
         history = await remoteConversationDialogue(
           boundInput,
@@ -155,7 +170,9 @@ export async function prepareConversationHistory(
           selected,
           execution,
           owner,
+          block ? sessionBlockCost(block) : 0,
         );
+      if (sessionContext) history = { ...history, sessionContext };
       return prepare();
     },
     // The opening never sees restored history. Reproof here can still replace

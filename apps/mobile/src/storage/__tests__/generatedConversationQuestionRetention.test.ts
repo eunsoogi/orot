@@ -1,3 +1,4 @@
+import { visitAppointmentRevision } from '../../agent/visitQuestions/visitAppointmentRevision';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
@@ -58,7 +59,7 @@ test('a produced conversation is saved as a question parent and its deletion kee
     const saveInput: Parameters<typeof saveReviewedVisitQuestions>[0] = {
       appointmentId: appointment.id,
       expectedSavedQuestions: [],
-      expectedAppointmentRevision: localEvidenceFingerprint(appointment),
+      expectedAppointmentRevision: visitAppointmentRevision(appointment),
       questions: [{ ...candidate, citations: [citation] }],
       evidence: {
         batch: { items: [citation], coverage: [], conflicts: [] },
@@ -96,10 +97,20 @@ test('a produced conversation is saved as a question parent and its deletion kee
       sourceRevision: 'stale',
       evidenceRevision: 'stale',
     };
-    await expect(
-      saveReviewedVisitQuestions({
+    const kept = (await records.get('visit_question', id))!;
+    expect(
+      await saveReviewedVisitQuestions({
         ...saveInput,
-        questions: [{ ...candidate, citations: [staleCitation] }],
+        expectedSavedQuestions: [
+          { id, revision: localEvidenceFingerprint(kept) },
+        ],
+        questions: [
+          {
+            ...candidate,
+            identity: { id: 'stale-question' },
+            citations: [staleCitation],
+          },
+        ],
         evidence: {
           ...saveInput.evidence,
           metadataByCitation: new Map([
@@ -120,11 +131,11 @@ test('a produced conversation is saved as a question parent and its deletion kee
           ]),
         },
       }),
-    ).rejects.toThrow('The generated conversation changed or was removed.');
-    expect(await records.get('visit_question', id)).toMatchObject({
-      generatedArtifactSources: [{ id: parent.id, revision }],
+    ).toMatchObject({
+      questions: [],
+      refused: [{ id: 'stale-question', reason: 'evidence_changed' }],
     });
-    const kept = await records.get('visit_question', id);
+    expect(await records.get('visit_question', id)).toEqual(kept);
     await conversations.deleteSession('parent-session');
     expect(await records.get('visit_question', id)).toEqual(kept);
   });

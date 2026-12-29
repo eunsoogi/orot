@@ -85,10 +85,12 @@ import XCTest
             UITestConditions.scrollTo(option, in: node(app, "settings-provider-screen"))
             option.tap()
             tap(app, "provider-selection-confirm")
-            if let tapSetup {
+            XCTAssertTrue(node(app, "inference-disclosure-allow").waitForAppearance(), app.debugDescription)
+            ExternalConsentUITestConditions.selectOverseasTransfer(app)
+            if let tapSetup, ExternalConsentUITestConditions.scrolls(app) {
                 try tapSetup(app, "inference-disclosure-allow", "inference-disclosure-content")
             } else {
-                tap(app, "inference-disclosure-allow", scroll: "inference-disclosure-content")
+                ExternalConsentUITestConditions.approve(app)
             }
             // The provider route closes only after the approved model selection settles.
             let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in

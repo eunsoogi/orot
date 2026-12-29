@@ -1,3 +1,4 @@
+import { freshCompactOrdinaryConversationTask } from '../compactOrdinaryConversation';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { isObject } from '../taskHistory';
@@ -6,7 +7,6 @@ import { orderedAdapter, routes } from '../testSupport/orderedEvidenceAdapters';
 import { discarded } from '../testSupport/streamedEvidenceFixture';
 import { restoreConversationTask } from '../conversationTaskVersions';
 import { freshConversationTask } from '../freshConversationTask';
-import { freshCompactOrdinaryConversationTask } from '../compactOrdinaryConversation';
 import { freshGuidedLookup } from '../guidedLookupTask';
 import { conversationWorkflowContext } from '../conversationWorkflowContext';
 
@@ -37,10 +37,7 @@ describe.each(routes)('%s Conversation evidence stream', route => {
       const f = orderedAdapter(route, entryIntent ? 'grounded' : 'kind-only');
       const fresh = { ...f.fresh, entryIntent };
       const task = freshGuidedLookup(fresh);
-      const previous =
-        entryIntent && route === 'Apple Intelligence'
-          ? freshCompactOrdinaryConversationTask
-          : freshConversationTask;
+      const previous = freshConversationTask;
       const input = {
         request: f.question,
         context: {
@@ -53,7 +50,10 @@ describe.each(routes)('%s Conversation evidence stream', route => {
         previous.createMessages(input),
       );
       expect(task.createResultSchema!(input)).toEqual(
-        previous.createResultSchema!(input),
+        (entryIntent && route === 'Apple Intelligence'
+          ? freshCompactOrdinaryConversationTask
+          : previous
+        ).createResultSchema!(input),
       );
       const { journal, records } = operationJournalFixture();
       const onTaskStreamEvent = jest.fn();

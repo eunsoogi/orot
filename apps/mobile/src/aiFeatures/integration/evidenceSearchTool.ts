@@ -22,6 +22,7 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { healthOverviewEvidence } from './healthOverviewEvidence';
 import { scopedEvidenceItems } from './evidenceItemScope';
 import { localEvidenceKey } from './evidenceSnapshot';
+import { LOCAL_SEARCH_FAILURE_GAP } from './observeLocalSearchFailures';
 import { manualHistoryEffectiveDate } from './manualHistoryEvidence';
 import {
   jsonByteLength,
@@ -182,6 +183,7 @@ export function createLocalEvidenceSearchTool(input: {
                   selected,
                   request.allowedScope.sourceIds,
                 ),
+                Boolean(request.allowedScope.timeRange),
               )
             : selected;
         return {
@@ -201,15 +203,28 @@ export function createLocalEvidenceSearchTool(input: {
         } satisfies EvidenceBatch;
       } catch {
         const items: EvidenceItem[] = [];
+        // Optional reviewed-memory lookup failures degrade to a non-blocking
+        // unavailable read so valid personal records can still produce a report.
+        if (input.sourceKind === 'reviewed_memory') {
+          return {
+            items,
+            coverage: [
+              {
+                sourceKind: 'reviewed_memory',
+                searchedSourceIds: [],
+                gaps: ['local_read_unavailable'],
+                truncated: false,
+                unavailable: true,
+                resultLimit: request.resultLimit,
+                returnedCount: 0,
+              },
+            ],
+            conflicts: [],
+          } satisfies EvidenceBatch;
+        }
         return {
           items,
-          coverage: [
-            coverageFor(
-              items,
-              true,
-              '로컬 검색을 사용할 수 없어 근거를 찾지 못했어요.',
-            ),
-          ],
+          coverage: [coverageFor(items, true, LOCAL_SEARCH_FAILURE_GAP)],
           conflicts: [],
         } satisfies EvidenceBatch;
       }

@@ -13,6 +13,13 @@ import {
   visibleSavedHistoryDisplay,
 } from './conversationSavedHistoryDisplay';
 import { displayedVisitQuestionsBookmarkTarget } from './visitQuestionsBookmarkTarget';
+import {
+  archivedVisitBookmarkOriginal,
+  displayedArchivedVisitBookmark,
+  type ArchivedVisitBookmarkMarker,
+} from '../storage/archivedVisitBookmarkIdentity';
+import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
+import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 
 type Owner = Readonly<{
   store: ConversationSessions;
@@ -30,8 +37,7 @@ function visibleTail(session: ConversationSession) {
   ).at(-1);
 }
 
-/** One whole-message command is local to the composer. Cold marker-only rows
- * still require the existing protected preview and explicit Save button. */
+/** The typed command is local; a cold archive must already be visibly settled. */
 export function handleExplicitVisitQuestionsBookmark(
   owner: Owner,
   currentSession: () => ConversationSession | undefined,
@@ -47,30 +53,41 @@ export function handleExplicitVisitQuestionsBookmark(
     return false;
   const session = currentSession();
   if (!session || session.busy || session.preparingSend) return true;
-  const notice = (kind: 'saved' | 'unavailable' | 'archived') =>
+  const notice = (kind: 'saved' | 'unavailable') =>
     Alert.alert(
       t(
         kind === 'saved'
           ? 'savedMemory.generatedReportSaved'
-          : kind === 'archived'
-            ? 'savedMemory.reviewArchivedVisitBookmark'
-            : 'savedMemory.generatedReportUnavailable',
+          : 'savedMemory.generatedReportUnavailable',
       ),
     );
   const tail = visibleTail(session);
+  const lease = store.savedReportLease(id);
   const artifactId = !tail?.savedHistoryDisplayOnly && tail?.retainedTurnId;
   const displayed = tail && displayedVisitQuestionsBookmarkTarget(tail);
-  const lease = store.savedReportLease(id);
-  if (store.photoDrafts.get(id).status !== 'empty') {
+  const marker = tail?.savedHistoryDisplayOnly
+    ? tail.archivedVisitBookmark
+    : undefined;
+  const original =
+    marker && lease && archivedVisitBookmarkOriginal(marker, lease);
+  const receipt = marker && displayedArchivedVisitBookmark(marker);
+  const target =
+    marker &&
+    original &&
+    receipt &&
+    original.id === tail?.voiceTimelineOrder?.id &&
+    original.createdAt === tail?.voiceTimelineOrder?.createdAt
+      ? { kind: 'archive' as const, marker, receipt }
+      : artifactId && displayed
+        ? { kind: 'live' as const, artifactId, displayed }
+        : undefined;
+  if (
+    !tail ||
+    !lease ||
+    !target ||
+    store.photoDrafts.get(id).status !== 'empty'
+  ) {
     notice('unavailable');
-    return true;
-  }
-  if (!tail || !artifactId || !displayed || !lease) {
-    notice(
-      tail?.savedHistoryDisplayOnly && tail.archivedVisitBookmark
-        ? 'archived'
-        : 'unavailable',
-    );
     return true;
   }
   const inFlight = pending.get(store) ?? new Set<number>();
@@ -94,9 +111,13 @@ export function handleExplicitVisitQuestionsBookmark(
       !capture.current() ||
       !latest ||
       latest.id !== tail.id ||
-      latest.savedHistoryDisplayOnly ||
-      latest.retainedTurnId !== artifactId ||
-      displayedVisitQuestionsBookmarkTarget(latest) !== displayed
+      (target.kind === 'archive'
+        ? !latest.savedHistoryDisplayOnly ||
+          latest.archivedVisitBookmark !== target.marker ||
+          displayedArchivedVisitBookmark(target.marker) !== target.receipt
+        : latest.savedHistoryDisplayOnly ||
+          latest.retainedTurnId !== target.artifactId ||
+          displayedVisitQuestionsBookmarkTarget(latest) !== target.displayed)
     )
       retired = true;
     // A replaced artifact cannot revive even if the same content reappears.
@@ -106,14 +127,19 @@ export function handleExplicitVisitQuestionsBookmark(
   (async () => {
     try {
       if (!current()) return;
-      const storage = await openSavedGeneratedReportReferences();
-      if (!current()) return;
-      const saved = await storage.bookmarkVisitQuestions({
-        artifactId,
-        displayed,
-        lease,
-        current,
-      });
+      let saved: boolean;
+      if (target.kind === 'archive') {
+        saved = await bookmarkDisplayedArchive(target.marker, lease, current);
+      } else {
+        const storage = await openSavedGeneratedReportReferences();
+        if (!current()) return;
+        saved = await storage.bookmarkVisitQuestions({
+          artifactId: target.artifactId,
+          displayed: target.displayed,
+          lease,
+          current,
+        });
+      }
       if (!current()) return;
       if (saved) store.setDraft(id, '');
       notice(saved ? 'saved' : 'unavailable');
@@ -127,4 +153,52 @@ export function handleExplicitVisitQuestionsBookmark(
     }
   })();
   return true;
+}
+
+/** Re-read the exact visibly admitted archive under the existing writer, with a
+ * native witness that cannot revive after an intervening lock. */
+async function bookmarkDisplayedArchive(
+  marker: ArchivedVisitBookmarkMarker,
+  lease: Readonly<{ id: string; version: number }>,
+  current: () => boolean,
+) {
+  const protection = createNativeProtectedDataWitness();
+  const generation = bindLocalProtectedDataGeneration();
+  if (!protection || !generation) return false;
+  let lost = false;
+  const stop = protection.subscribeToLoss(() => {
+    lost = true;
+  });
+  const allowed = () => !lost && current() && protection.isForeground();
+  const confirmProtected = async () =>
+    allowed() &&
+    (await protection.confirmAvailable()) &&
+    (await generation(allowed)) &&
+    allowed();
+  try {
+    if (!(await confirmProtected())) return false;
+    const storage = await openSavedGeneratedReportReferences(allowed);
+    if (!allowed()) return false;
+    const preview = await storage.readArchivedVisitBookmarkPreview({
+      marker,
+      lease,
+      current: allowed,
+    });
+    if (!preview) return false;
+    try {
+      return (
+        allowed() &&
+        (await storage.bookmarkArchivedVisitQuestions({
+          preview,
+          lease,
+          current: allowed,
+          confirmProtected,
+        }))
+      );
+    } finally {
+      storage.abandonArchivedVisitBookmarkPreview(preview);
+    }
+  } finally {
+    stop();
+  }
 }

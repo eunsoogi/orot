@@ -13,7 +13,7 @@ import { isObject, priorMessages } from './taskHistory';
 import { ragConversationTask, type GroundedRagAnswer } from './task';
 import {
   freshConversationTask,
-  freshPossibilityMeasuredEvidenceTask,
+  freshPossibilityCompletionTask,
 } from './freshConversationTask';
 import type { RagConversationRunOptions } from './service';
 
@@ -22,7 +22,8 @@ import type { RagConversationRunOptions } from './service';
 // It applies only to dialogue that no route budget admitted: dialogue chosen by
 // the conversation context workflow already fits the on-device history budget,
 // and cutting it again would drop admitted answers while the user-facing
-// omission notice still describes the admitted set.
+// omission notice still describes the admitted set. The ordered layout has a
+// budget for every model, so only older saved requests are still cut here.
 const dialogueBytes = 1536;
 
 function recent<T>(items: readonly T[]): readonly T[] {
@@ -88,6 +89,7 @@ export function compactOrdinaryTask(
     ...base,
     taskVersion,
     createMessages(input) {
+      if (taskVersion.endsWith('-prefix')) return base.createMessages(input);
       return base.createMessages({
         ...input,
         context: compactDialogue(input.context),
@@ -219,7 +221,7 @@ export function conversationTaskForRequest(options: RagConversationRunOptions) {
       (options.authoredCurrentRequest === true &&
         options.typedPossibilityReport === true))
   )
-    return freshPossibilityMeasuredEvidenceTask;
+    return freshPossibilityCompletionTask;
   if (
     (options.entryIntent !== undefined &&
       options.entryIntent !== 'conversation') ||

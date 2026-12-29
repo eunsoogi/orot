@@ -1,6 +1,7 @@
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { render, screen } from '@testing-library/react-native';
-import { DoseEventSchema } from '@orot/domain';
+import * as today from '../dailyReportTodayIdentity';
+import { createDailyReportIdentity, DoseEventSchema } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { parseDailyConversationReport } from '../../../ragConversation/dailyConversationReportTemplate';
@@ -86,6 +87,14 @@ test.each(['taken', 'skipped'] as const)(
           ),
         );
       }
+      const clock = jest
+        .spyOn(today, 'todayIdentity')
+        .mockReturnValue(
+          createDailyReportIdentity(
+            '2035-01-02',
+            saved.context.identity.timeZone,
+          ),
+        );
       const view = await render(
         <DailyReportSavedSection
           saved={saved}
@@ -95,7 +104,7 @@ test.each(['taken', 'skipped'] as const)(
         />,
       );
       try {
-        expect(Boolean(screen.queryByText('오늘의 핵심'))).toBe(
+        expect(Boolean(screen.queryByText('이날의 핵심'))).toBe(
           status === 'skipped',
         );
         expect(screen.queryAllByText(/이전 28일/)).toHaveLength(0);
@@ -103,17 +112,17 @@ test.each(['taken', 'skipped'] as const)(
         expect(screen.queryAllByText(/이전 28일/)).toHaveLength(0);
       } finally {
         await view.unmount();
+        clock.mockRestore();
       }
     });
   },
 );
 
-test('the same selected-provider request bounds prose and leaves urgent override intact', () => {
+test('the same selected-provider request bounds the selection and has no separate urgent wording', () => {
   const routine = buildDailyReportModelRequest({
     facts: [{ text: 'Synthetic evidence' }],
   });
   const urgent = buildDailyReportModelRequest({
-    allowAnalysis: false,
     facts: [{ text: 'Synthetic guidance' }],
   });
   expect(routine.messages[0]).toMatchObject({
@@ -126,9 +135,10 @@ test('the same selected-provider request bounds prose and leaves urgent override
       'Match metric, unit, source and conditions',
     ),
   });
+  expect(urgent.messages[0]).toEqual(routine.messages[0]);
   expect(urgent.messages[0]).toMatchObject({
     role: 'system',
-    content: expect.stringContaining('Safety: use an empty analysis array'),
+    content: expect.not.stringContaining('analysis'),
   });
 });
 

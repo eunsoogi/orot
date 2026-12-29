@@ -117,7 +117,7 @@ test('an injected invalid operation retains the original seed assertion and inde
   );
   expect(snapshot).toMatchObject({
     phase: 'running',
-    status: 'unavailable',
+    status: 'request-failed',
     modelCalls: 0,
     recordCount: 0,
     failure: {
@@ -129,16 +129,16 @@ test('an injected invalid operation retains the original seed assertion and inde
   expect(failure!.message).not.toContain(fixture);
 });
 
-test('scripted provider failure records its actual dispatch without approving or replacing unavailable', async () => {
+test('scripted provider failure records its actual dispatch without approving or replacing the failed request', async () => {
   const failed = controllerFor(false, false, calls =>
     createNativeReviewDiagnostics(sourceId, calls),
   );
   await failed.controller.start(consent);
-  expect(failed.controller.state.status).toBe('unavailable');
+  expect(failed.controller.state.status).toBe('request-failed');
   expect(await failed.service.diagnostics!.snapshot()).toMatchObject({
     recordCount: 0,
     modelCalls: 1,
-    status: 'unavailable',
+    status: 'request-failed',
   });
 });
 
@@ -175,6 +175,6 @@ test('independent row evidence still runs when the ORIGINAL assertion short-circ
   });
   jest.mocked(openLocalStorage).mockResolvedValue(canonical);
   await expect(runEncounterReviewFixture('seed', fixture)).rejects.toThrow(
-    /Extraction must await explicit record approval.*"status":"unavailable","modelCalls":0.*"recordCount":1/,
+    /Extraction must await explicit record approval.*"status":"request-failed","modelCalls":0.*"recordCount":1/,
   );
 });

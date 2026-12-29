@@ -15,7 +15,6 @@ struct DateSelectionSheetControl {
         checkRequests()
         checkActionPlacement()
         checkCompactHeaderFit()
-        checkMenuOwnership()
         checkPages()
         checkEraBoundary()
         print("Date selection sheet host check passed for system locale \(Locale.current.identifier)")
@@ -91,9 +90,11 @@ struct DateSelectionSheetControl {
             precondition(bounds.width - normal.reserved == 311, "Keep the measured side even below the 320pt calendar fit")
             let keyboardAt = { (y: CGFloat) in CGRect(x: keyboardX, y: y, width: 64, height: 700 - y) }
             precondition(resolve(keyboard: keyboardAt(148))?.capacity == .direct, "Exactly two safe targets fit")
-            precondition(resolve(keyboard: keyboardAt(147))?.capacity == .overflow, "One target keeps both actions reachable")
-            precondition(resolve(keyboard: keyboardAt(88))?.capacity == .overflow)
-            precondition(resolve(keyboard: keyboardAt(87))?.capacity == .unavailable, "Do not mount an obscured target")
+            precondition(resolve(keyboard: keyboardAt(147))?.capacity == .paged, "One target keeps both actions reachable")
+            precondition(resolve(keyboard: keyboardAt(88))?.capacity == .paged)
+            precondition(resolve(keyboard: keyboardAt(87))?.capacity == .paged, "A 47pt page keeps direct actions")
+            precondition(resolve(keyboard: keyboardAt(84))?.capacity == .paged, "A 44pt page keeps direct actions")
+            precondition(resolve(keyboard: keyboardAt(83))?.capacity == .unavailable, "Do not mount an obscured target")
             precondition(resolve(keyboard: keyboardAt(20))?.bottom == 660)
             let keyboardAway = CGRect(x: side == "left" ? 64 : 0, y: 88, width: 311, height: 612)
             precondition(resolve(keyboard: keyboardAway)?.capacity == .direct, "Vertical changes away from the rail do not reduce capacity")
@@ -110,32 +111,19 @@ struct DateSelectionSheetControl {
         )?.capacity == .unavailable, "Side ownership does not make a reserved-width obstruction tappable")
     }
 
+    /// The month keeps the line of the buttons while 120 pt are left for its title.
     static func checkCompactHeaderFit() {
-        func fit(_ width: CGFloat, _ title: CGFloat, large: Bool = false) -> DateSelectionCompactActionFit {
-            DateSelectionCompactActionFit.resolve(
-                laneWidth: width, actionsWidth: 112, monthWidth: 96,
-                titleWidth: title, gap: 8, prefersStacked: large,
+        func fit(_ surface: CGFloat, besideTitle: CGFloat = 104) -> DateSelectionHeaderPlacement {
+            DateSelectionHeaderPlacement(
+                surfaceWidth: surface, calendarWidth: min(440, surface - 12), besideTitle: besideTitle, actions: 2,
             )
         }
-        precondition(fit(363, 105) == .inline)
-        precondition(fit(308, 160) == .stacked)
-        precondition(fit(363, 55, large: true) == .stacked)
-        precondition(fit(216, 0) == .stacked && fit(215, 0) == .tooNarrow)
-        precondition(fit(0, 150) == .unmeasured && fit(.infinity, 120) == .unmeasured)
-    }
-
-    static func checkMenuOwnership() {
-        var owner = DateSelectionSheetMenuOwnership()
-        precondition(!owner.isActive)
-        let first = owner.begin()
-        precondition(owner.matches(first))
-        owner.retire()
-        precondition(!owner.matches(first), "A hidden or removed control retires its menu")
-        let replacement = owner.begin()
-        precondition(owner.matches(replacement))
-        precondition(!owner.matches(first), "The same action ID cannot revive an old menu")
-        let refreshed = owner.begin()
-        precondition(owner.matches(refreshed) && !owner.matches(replacement))
+        // 20 pt, two 44 pt buttons and two 8 pt gaps, less the 6 pt outside the calendar.
+        precondition(fit(390).sharesLine && fit(390).room == 118)
+        precondition(fit(354).sharesLine && !fit(353).sharesLine && fit(353).room == 0)
+        precondition(fit(320, besideTitle: 0).sharesLine, "Stacked arrows leave the whole row to the title")
+        precondition(fit(669).room == 9.5, "A calendar in the middle of a wide sheet needs less")
+        precondition(fit(900).sharesLine && fit(900).room == 0)
     }
 
     /// The tag decides every visible and spoken calendar string whatever the process locale is.

@@ -1,3 +1,5 @@
+import { recordFirstResponsePrompt } from '../../agent/execution/recordFirstResponsePrompt';
+import { observedRecordAnswerPolicy } from '../../agent/execution/observedRecordAnswerPolicy';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import { conversationToolDeclarations } from '../../conversationTools/conversationToolDeclarations';
 import { restoreConversationTask } from '../conversationTaskVersions';
@@ -73,7 +75,7 @@ test('loaded saved metadata retains provenance without implying a paged read', (
   expect(legacy.systemPrompt).toContain(pagination.trim());
   expect(scoped.systemPrompt).toContain(provenance);
   expect(scoped.systemPrompt).not.toContain(pagination.trim());
-  expect(scoped.taskVersion).toBe('79:75:000100:no-page');
+  expect(scoped.taskVersion).toBe('80:75:000100:no-page');
   expect(scoped.systemPrompt).toBe(withoutPagination(legacy.systemPrompt));
   expect(restore(scoped.taskVersion).systemPrompt).toBe(scoped.systemPrompt);
   expect(scoped.resultSchema).toBe(freshConversationTask.resultSchema);
@@ -82,7 +84,7 @@ test('loaded saved metadata retains provenance without implying a paged read', (
   expect(
     scopeConversationTask(freshConversationTask, options([]), empty)
       .taskVersion,
-  ).toBe('79:75:000000');
+  ).toBe('80:75:000000');
 });
 
 test.each([
@@ -96,7 +98,7 @@ test.each([
     options(offered),
     saved,
   );
-  expect(scoped.taskVersion).toBe('79:75:000100');
+  expect(scoped.taskVersion).toBe('80:75:000100');
   expect(scoped.systemPrompt).toBe(restore(scoped.taskVersion).systemPrompt);
   expect(scoped.systemPrompt).toContain(pagination.trim());
   expect(guidedLookupTools(scoped, offered)).toBe(offered);
@@ -106,7 +108,7 @@ test.each([
     options(offered, []),
     saved,
   );
-  expect(disallowed.taskVersion).toBe('79:75:000100:no-page');
+  expect(disallowed.taskVersion).toBe('80:75:000100:no-page');
   expect(disallowed.systemPrompt).not.toContain(pagination.trim());
 });
 
@@ -119,7 +121,7 @@ test('unsupported tool, wrong declared source kind and malformed version cannot 
     ]),
     saved,
   );
-  expect(scoped.taskVersion).toBe('79:75:100100:no-page');
+  expect(scoped.taskVersion).toBe('80:75:100100:no-page');
   expect(scoped.systemPrompt).not.toContain(pagination.trim());
   for (const taskVersion of [
     '79:75:000000:no-page',
@@ -170,3 +172,34 @@ test.each([
     );
   },
 );
+
+test('fresh scoped record guidance is compact while the original draft identity stays exact', () => {
+  const old = restore('79:75:100000');
+  const current = restore('80:75:100000');
+  expect(old.systemPrompt).toContain(recordFirstResponsePrompt);
+  expect(old.systemPrompt).toContain(observedRecordAnswerPolicy);
+  expect(current.systemPrompt).not.toContain(recordFirstResponsePrompt);
+  expect(current.systemPrompt).not.toContain(observedRecordAnswerPolicy);
+  expect(current.systemPrompt.length).toBeLessThan(old.systemPrompt.length);
+  for (const obligation of [
+    'observed values, units, scope, actual time and context',
+    'keep provenance in citations',
+    'concrete feasible next step',
+    'omit unsupported conclusions and comparisons without caveats',
+    'missing or unreliable records, shorter device estimates',
+    'Answer explicit limitations with verified facts',
+    'conflicts that change the result, operational failures and urgent safety findings',
+    'material uncertainty and urgent guidance',
+    'missing or failed values are not zero',
+    'No routine limitations section',
+  ])
+    expect(current.systemPrompt).toContain(obligation);
+  expect(current.resultSchema).toBe(old.resultSchema);
+  expect(current.validateResult).toBe(old.validateResult);
+  expect(
+    current.createMessages({ request: 'synthetic', evidence: empty }),
+  ).toEqual(old.createMessages({ request: 'synthetic', evidence: empty }));
+  expect(restore('80:75:000000').systemPrompt).toBe(
+    restore('79:75:000000').systemPrompt,
+  );
+});

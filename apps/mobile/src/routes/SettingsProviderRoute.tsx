@@ -75,13 +75,14 @@ export function SettingsProviderRoute({
       }}
       onOpenAccounts={() => actions.push('settings-accounts')}
       onNavigationStateChange={setState}
-      onSelectionCommitted={async (selection, provider) => {
+      onSelectionCommitted={async (selection, provider, disposition) => {
         // Settings overlays retain the Conversation scene. Re-read its committed
         // pair instead of waiting for a remount or painting this event optimistically.
-        sharedAi?.setState(current => ({
-          ...current,
-          selectedAiRevision: current.selectedAiRevision + 1,
-        }));
+        if (disposition !== 'unchanged')
+          sharedAi?.setState(current => ({
+            ...current,
+            selectedAiRevision: current.selectedAiRevision + 1,
+          }));
         onSelectionCommitted(selection, provider);
         setReturnAfterSelection(true);
       }}

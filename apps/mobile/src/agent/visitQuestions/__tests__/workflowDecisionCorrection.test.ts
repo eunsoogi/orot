@@ -1,9 +1,6 @@
-import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
-import {
-  makeProvider,
-  preparedContext,
-  selectedOption,
-} from '../testSupport/workflowFixtures';
+import { onDeviceReport } from '../testSupport/onDeviceReport';
+import { singleSuggestionOutput } from '../testSupport/responseCorrectionFixtures';
+import { makeProvider, preparedContext } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
 const unsupported = '기록이 정확한지 어떤 방법으로 확인하나요?';
@@ -15,14 +12,12 @@ test.each([false, true])(
   'unsupported verification gets at most one correction, repeated=%s',
   async repeated => {
     const { provider, requests } = makeProvider([
-      suggestionOutput(unsupported),
-      suggestionOutput(repeated ? unsupported : useful),
+      singleSuggestionOutput(unsupported),
+      singleSuggestionOutput(repeated ? unsupported : useful),
     ]);
-    const { selection, option } = selectedOption(provider, 'on-device');
     const result = await runVisitQuestionWorkflow({
       prepared: preparedContext(),
-      selection,
-      providerOptions: [option],
+      ...onDeviceReport(provider),
     });
     expect(result.status).toBe(repeated ? 'rejected_output' : 'ready');
     expect(requests).toHaveLength(2);

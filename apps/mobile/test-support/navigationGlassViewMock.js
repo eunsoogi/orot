@@ -100,7 +100,10 @@ jest.mock('react-native/Libraries/ReactNative/requireNativeComponent', () => {
             pageMetricsRequest,
             onPageMetrics,
           },
-          ...actions.map(action =>
+          ...(props.scrollRailPlan && !props.shortRailMountRequest?.granted
+            ? []
+            : actions
+          ).map(action =>
             React.createElement(
               'View',
               {

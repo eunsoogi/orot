@@ -34,23 +34,27 @@ export function toolPromptMessages(
   available: boolean,
   requiredKind: string | undefined,
   allowed: ReadonlySet<string>,
+  unchanged = false,
 ): readonly LanguageModelMessage[] {
   const required =
     available && requiredKind
       ? `The task needs evidence from ${requiredKind}, which has not been searched. Choose a matching tool and its query before returning the final answer.`
       : undefined;
   const continuation = nativeToolMessagesForRequest(prior);
+  const closed = unchanged
+    ? 'The repeated read adds no current evidence. Answer from the checked evidence, or state that it is insufficient.'
+    : exhausted;
   if (!request.conversationPrefix)
     return [
       ...request.messages,
-      { role: 'system', content: available ? instructions : exhausted },
+      { role: 'system', content: available ? instructions : closed },
       ...(required ? [{ role: 'system' as const, content: required }] : []),
       ...continuation,
     ];
   // System message, then every history block. Guidance follows the history.
   const { hasHistory, historyBlocks } = request.conversationPrefix;
   const boundary = 1 + (hasHistory ? (historyBlocks ?? 1) : 0);
-  const guidance = available ? required : exhausted;
+  const guidance = available ? required : closed;
   return [
     ...request.messages.slice(0, 1),
     ...(allowed.size ? [{ role: 'system' as const, content: instructions }] : []),
@@ -99,4 +103,37 @@ export function hasToolCallIdentity(message: BaseMessage, callId: string): boole
   if (AIMessage.isInstance(message))
     return message.tool_calls?.some((call) => call.id === callId) ?? false;
   return ToolMessage.isInstance(message) && message.tool_call_id === callId;
+}
+
+/** The native owner already consumed these pairs. Keep checked results as
+ * ordinary data for later messages, but never present their old call IDs. */
+export function closeOwnedNativeToolHistory<T>(
+  context: import('./runtimeContext').RuntimeContext<T>,
+  history: NativeToolMessages | undefined,
+): NativeToolMessages {
+  const native = nativeToolMessagesForRequest(history);
+  const calls = new Map<string, string>();
+  const retired = (context.retiredNativeToolCallIds ??= new Set());
+  const inert: LanguageModelMessage[] = [];
+  for (const message of native) {
+    if (message.role === 'assistant' && message.toolCalls?.length) {
+      for (const call of message.toolCalls) {
+        calls.set(call.id, call.name);
+        retired.add(call.id);
+      }
+      continue;
+    }
+    if (message.role === 'tool') {
+      const name = calls.get(message.toolCallId);
+      if (name)
+        inert.push({
+          role: 'user',
+          content: JSON.stringify({ approvedEarlierReceipt: { name, result: message.result } }),
+        });
+      retired.add(message.toolCallId);
+      continue;
+    }
+    inert.push(message);
+  }
+  return toLangChainMessages(inert);
 }

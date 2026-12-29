@@ -1,10 +1,7 @@
 import { runVisitQuestionWorkflow } from '../workflow';
-import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
-import {
-  makeProvider,
-  preparedContext,
-  selectedOption,
-} from '../testSupport/workflowFixtures';
+import { singleSuggestionOutput } from '../testSupport/responseCorrectionFixtures';
+import { onDeviceReport } from '../testSupport/onDeviceReport';
+import { makeProvider, preparedContext } from '../testSupport/workflowFixtures';
 
 const supported = '수면 기록을 바탕으로 진료 전 어떤 변화를 기록하면 좋을까요?';
 const unsupported =
@@ -12,7 +9,7 @@ const unsupported =
 
 async function run(outputs: string[]) {
   const { provider, requests } = makeProvider(outputs);
-  const { selection, option } = selectedOption(provider, 'on-device');
+  const selected = onDeviceReport(provider);
   const prepared = preparedContext();
   const sleepEvidence = {
     ...prepared.initialEvidence,
@@ -28,15 +25,14 @@ async function run(outputs: string[]) {
       },
       reloadPersonalEvidence: async () => sleepEvidence,
     },
-    selection,
-    providerOptions: [option],
+    ...selected,
   });
   return { result, requests };
 }
 
 // Synthetic responses prove prompt delivery and unchanged acceptance, not real-model latency.
 test('delivers exact numeric guidance before the first answer and accepts a supported nonnumeric question', async () => {
-  const { result, requests } = await run([suggestionOutput(supported)]);
+  const { result, requests } = await run([singleSuggestionOutput(supported)]);
   expect(result.status).toBe('ready');
   expect(requests).toHaveLength(1);
   const request = JSON.stringify(requests[0]);
@@ -50,9 +46,9 @@ test('delivers exact numeric guidance before the first answer and accepts a supp
 
 test('still rejects an unsupported value after the single bounded correction', async () => {
   const { result, requests } = await run([
-    suggestionOutput(unsupported),
-    suggestionOutput(unsupported),
-    suggestionOutput(supported),
+    singleSuggestionOutput(unsupported),
+    singleSuggestionOutput(unsupported),
+    singleSuggestionOutput(supported),
   ]);
   expect(result.status).toBe('rejected_output');
   expect(requests).toHaveLength(2);
@@ -61,8 +57,8 @@ test('still rejects an unsupported value after the single bounded correction', a
 
 test('retains the valid one-shot recovery without silently removing an unsupported value', async () => {
   const { result, requests } = await run([
-    suggestionOutput(unsupported),
-    suggestionOutput(supported),
+    singleSuggestionOutput(unsupported),
+    singleSuggestionOutput(supported),
   ]);
   expect(result.status).toBe('ready');
   expect(requests).toHaveLength(2);

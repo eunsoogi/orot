@@ -1,7 +1,4 @@
-import {
-  REMOTE_LOOKUP_ANSWER_WATCHDOG,
-  type LanguageModelCapabilities,
-} from '@orot/model-runtime';
+import type { LanguageModelCapabilities } from '@orot/model-runtime';
 import { anthropicMessagesWire } from './anthropicMessagesWire';
 import { geminiGenerateContentWire } from './geminiGenerateContentWire';
 import { unsupportedApiKeyFeatures } from './apiKeyFeatureSupport';
@@ -12,7 +9,7 @@ import type {
 
 /** General messages remain text-only. Separate photo and public-search
  * ports are opt-in per catalog model. Guided output is never shown in part:
- * only the Conversation early-stop decision reads schema deltas privately.
+ * the runtime reads its schema deltas privately.
  * Results and tools still require terminal validation. */
 const sharedCapabilities: LanguageModelCapabilities = {
   inputTypes: ['text'],
@@ -24,8 +21,6 @@ const sharedCapabilities: LanguageModelCapabilities = {
   orderedConversationPrefix: true,
   toolChoiceNone: true,
   requestControls: ['maxOutputTokens', 'temperature'],
-  // Text, thinking and tool-argument frames are progress; pings are not.
-  lookupAnswerWatchdog: REMOTE_LOOKUP_ANSWER_WATCHDOG,
   providerDefaultReportOutput: true,
 };
 
@@ -64,7 +59,14 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
       anthropicCapabilities,
       anthropicMessagesWire,
     ),
-    connectionNotices: [],
+    // The guide names the "Linked account" and "Scope" settings as this page spells them:
+    // https://platform.claude.com/docs/en/manage-claude/api-keys
+    connectionNotices: [
+      'apiKeyCard.existingKeyGuide',
+      'apiKeyCard.linkedAccountGuide',
+      'apiKeyCard.keyScopeGuide',
+      'apiKeyCard.reportedCostGuide',
+    ],
     selectionNotices: [],
     wire: anthropicMessagesWire,
   },
@@ -93,7 +95,12 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     // Gemini API Additional Terms (https://aistudio.google.com/docs/terms): only Paid
     // Services may serve EEA, Swiss or UK users, and Unpaid Services content may be
     // human-reviewed, so health records need a billing-linked key.
-    connectionNotices: ['apiKeyCard.paidRegion', 'apiKeyCard.freeTier'],
+    connectionNotices: [
+      'apiKeyCard.billingProjectKeyIssuance',
+      'apiKeyCard.billingProjectKeyUsage',
+      'apiKeyCard.paidRegion',
+      'apiKeyCard.freeTier',
+    ],
     selectionNotices: ['apiKeyProvider.selectionFreeTier'],
     wire: geminiGenerateContentWire,
   },

@@ -5,6 +5,7 @@ import {
   readAvailableHealthContextWindow,
   type ResolveHealthContextWindow,
 } from './healthContext/availableWindow';
+import { ensureMemoryOnlyTempStore } from '../storage/memoryOnlyTempStore';
 import type { SqlDatabase } from '@orot/storage';
 import { createManualHistoryRepository } from '@orot/storage';
 import type { ManualHistoryRepository } from '@orot/storage';
@@ -151,13 +152,10 @@ export function createLocalEvidenceData(
   );
   const prepare = () => {
     // SQL ranking may sort private values. Keep temporary query state off plaintext disk.
-    prepared ??= database
-      .execute('PRAGMA temp_store = MEMORY')
-      .then(() => undefined)
-      .catch(error => {
-        prepared = undefined;
-        throw error;
-      });
+    prepared ??= ensureMemoryOnlyTempStore(database).catch(error => {
+      prepared = undefined;
+      throw error;
+    });
     return prepared;
   };
   return {

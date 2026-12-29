@@ -11,10 +11,12 @@ import type {
 } from '@orot/agent-runtime';
 import type { JsonValue } from '@orot/model-runtime';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
+import {
+  EncounterRequestFailed,
+  InvalidEncounterCandidates,
+} from './extractionFailures';
 import { openRecordingReviewData } from '../../conversationTools/recordingReviewData';
 import { prepareRecordingReviewTools } from '../../conversationTools/recordingReviewTools';
-
-export class InvalidEncounterCandidates extends Error {}
 
 export type EncounterModelOptions = Pick<
   MultiAgentWorkflowOptions<EncounterCandidate[]>,
@@ -71,6 +73,7 @@ export function encounterExtractionTask(
   return {
     taskType: 'encounter-extraction',
     taskVersion: '1',
+    nativeEvidenceProgress: 'until_unchanged',
     resultSchema,
     systemPrompt:
       'Extract explicitly stated medication and follow-up plan candidates from the selected consultation transcript. ' +
@@ -136,14 +139,12 @@ export async function extractEncounterCandidates(input: {
     );
   // The shared builder decides the tools, as for every AI feature (#3937).
   // Only the selected recording's transcript can be read; every other read
-  // returns its declined result. Candidates still quote this transcript.
+  // returns its outside-consent result. Candidates still quote this transcript.
   const { localData = openRecordingReviewData, ...workflowModel } = model;
-  const { tools } = prepareRecordingReviewTools({
+  const { tools, declaredResultTools } = prepareRecordingReviewTools({
     feature: 'recording-candidates',
     toolCalling: model.provider.capabilities.toolCalling === true,
-    onDevice: !model.execution.remoteProcessing,
     data: await localData(),
-    scope: model.execution.allowedScope,
     recording: {
       sourceId: transcript.sourceId,
       current: () => !signal.aborted,
@@ -189,6 +190,7 @@ export async function extractEncounterCandidates(input: {
         ],
       },
       tools,
+      declaredResultTools,
       revalidateEvidence: async (_references, currentSignal) =>
         !currentSignal.aborted && input.isCurrent(),
     },
@@ -216,9 +218,20 @@ export async function extractEncounterCandidates(input: {
     } catch {
       /* Evidence must not replace the original extraction failure. */
     }
-    const ExtractionFailure =
-      result.status === 'invalid_output' && rejectedCandidates
-        ? InvalidEncounterCandidates
+    const rejected = result.status === 'invalid_output' && rejectedCandidates;
+    // A transcript, selection or permission that changed is not a failed request.
+    const requestFailed =
+      !rejected &&
+      !['consent_required', 'stale_evidence', 'cancelled'].includes(
+        result.status,
+      ) &&
+      !signal.aborted &&
+      (await input.isCurrent().catch(() => false)) &&
+      !signal.aborted;
+    const ExtractionFailure = rejected
+      ? InvalidEncounterCandidates
+      : requestFailed
+        ? EncounterRequestFailed
         : Error;
     throw new ExtractionFailure(
       'Encounter extraction did not produce validated candidates.',

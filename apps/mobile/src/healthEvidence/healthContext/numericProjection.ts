@@ -1,3 +1,4 @@
+import { namesMaterialSeries } from '../../aiFeatures/integration/materialWords';
 import type {
   HealthContextDay,
   HealthQuantityDay,
@@ -96,8 +97,7 @@ export function computeHealthNumericFacts(
   const threshold = request.threshold;
   const thresholdMatches =
     threshold &&
-    threshold.concept === concept &&
-    threshold.unit === unit &&
+    namesMaterialSeries(threshold, concept, unit) &&
     Number.isFinite(threshold.value);
   const exceeds = (value: number) => {
     if (!threshold) return false;
@@ -237,12 +237,13 @@ export function datedSleepExtrema(report: HealthContextReport) {
           maximum: day.asleepSeconds / 60,
         })),
     );
+  // Each day is one entry, so that the two dates do not read as a period.
+  const entry = (date: string | null, minutes: number | null) =>
+    date === null || minutes === null
+      ? null
+      : { date, minutes: round(minutes) };
   return {
-    minimumRecordedDailyMinutes:
-      minimumSample === null ? null : round(minimumSample),
-    maximumRecordedDailyMinutes:
-      maximumSample === null ? null : round(maximumSample),
-    minimumRecordedDailyDate: minimumSampleDate,
-    maximumRecordedDailyDate: maximumSampleDate,
+    shortestRecordedDay: entry(minimumSampleDate, minimumSample),
+    longestRecordedDay: entry(maximumSampleDate, maximumSample),
   };
 }

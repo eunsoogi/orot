@@ -1,14 +1,20 @@
 import { nativeToolParameterSchema } from '@orot/agent-runtime';
 import { healthContextToolDefinition } from '../../conversationTools/healthContextToolDefinition';
-import { liveStockHealthCatalog } from '../liveStockHealthDescriptor';
+import { createStockLiveToolCatalog } from '../stockLiveToolCatalog';
+import { liveStockHealthDescriptor } from '../liveStockHealthDescriptor';
 
 const tool = healthContextToolDefinition('rag');
+const liveStockHealthCatalog = createStockLiveToolCatalog(
+  'canonical-health-context-v3',
+  [liveStockHealthDescriptor],
+);
 const item = {
   evidenceId: 'fixture-alias',
   evidenceRevision: 'fixture-revision',
   content: 'Synthetic app-projected measurement.',
 };
-const bytes = (items: unknown[]) => JSON.stringify({ tool: tool.id, items });
+const bytes = (items: unknown[]) =>
+  JSON.stringify({ tool: tool.id, items, complete: true, gaps: [] });
 
 test('uses the exact stock declaration, not a new voice-only schema', () => {
   expect(liveStockHealthCatalog.manifest).toEqual({
@@ -49,6 +55,6 @@ test('checks projected result shape without authorizing data, another name or an
       bytes([{ ...item, hidden: 'x' }]),
     ),
   ).toBe(false);
-  const wide = bytes([{ ...item, content: '한'.repeat(3000) }]);
+  const wide = bytes([{ ...item, content: '한'.repeat(11000) }]);
   expect(liveStockHealthCatalog.acceptsResult(tool.id, wide)).toBe(false);
 });

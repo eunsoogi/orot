@@ -1,160 +1,15 @@
-import type {
-  LanguageModelProvider,
-  LanguageModelRequest,
-} from '@orot/model-runtime';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import {
-  HEALTH_PATTERN_CATALOG,
-  healthPatternPlanFor,
-  type HealthPatternPlan,
-} from '../../../healthEvidence/healthContext/healthPatternCatalog';
-import { createPatternRecommendations } from '../healthPatternRecommendations';
-import { healthPatternTimeRange } from '../healthPatternSharedTools';
-import type { AiFeatureLocalData } from '../localData';
-import type { requireSelectedAi } from '../provider';
+  healthPatternLocalDays,
+  healthPatternTimeRange,
+} from '../healthPatternSharedTools';
 import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
+import { suggestionFixture } from '../testSupport/healthPatternSuggestionFixture';
 import {
   modelReply,
   modelToolCall,
-  observedHealthPatternTools,
   wireToolNames,
 } from '../testSupport/healthPatternToolsFixture';
-
-/** Two available catalog plans and a third real plan that uses only their
- * axes. The schema offers the third, but the period has no data for it. */
-function plansSharingAxes() {
-  for (const eligible of HEALTH_PATTERN_CATALOG)
-    for (const novel of HEALTH_PATTERN_CATALOG) {
-      if (novel.id <= eligible.id) continue;
-      const pick = <K extends keyof HealthPatternPlan>(key: K) => [
-        eligible[key],
-        novel[key],
-      ];
-      for (const exposure of pick('exposure'))
-        for (const outcome of pick('outcome'))
-          for (const alignment of pick('alignment'))
-            for (const group of pick('group')) {
-              const ineligible = healthPatternPlanFor(
-                exposure,
-                outcome,
-                alignment,
-                group,
-              );
-              if (
-                ineligible &&
-                ineligible.id !== eligible.id &&
-                ineligible.id !== novel.id &&
-                ineligible.group !== 'observed_nights' &&
-                eligible.group !== 'observed_nights' &&
-                novel.group !== 'observed_nights'
-              )
-                return { eligible, novel, ineligible };
-            }
-    }
-  throw new Error('The catalog has no plan sharing two plans’ axes.');
-}
-
-function suggestionFixture(data: AiFeatureLocalData) {
-  const { eligible, novel, ineligible } = plansSharingAxes();
-  const tuple = (plan: HealthPatternPlan) => ({
-    exposure: plan.exposure,
-    outcome: plan.outcome,
-    alignment: plan.alignment,
-    group: plan.group,
-  });
-  const generate = jest.fn(
-    async (
-      _request: LanguageModelRequest,
-      _options?: Parameters<LanguageModelProvider['generate']>[1],
-    ) =>
-      modelReply({
-        type: 'result',
-        value: {
-          plans: [tuple(ineligible), tuple(novel), tuple(eligible)],
-        },
-        citations: [],
-      }),
-  );
-  generate.mockResolvedValueOnce(
-    modelToolCall(appDataReads.memory, '기억 내용'),
-  );
-  const provider: LanguageModelProvider = {
-    kind: 'language-model',
-    id: 'fixture',
-    displayName: 'fixture',
-    capabilities: {
-      inputTypes: ['text'],
-      streaming: false,
-      structuredOutput: false,
-      toolCalling: true,
-      requestControls: ['maxOutputTokens'],
-    },
-    generate,
-  };
-  const selected: ReturnType<typeof requireSelectedAi> = {
-    status: 'ready',
-    selection: { providerId: provider.id, modelId: 'fixture-model' },
-    option: {
-      provider,
-      modelId: 'fixture-model',
-      displayName: provider.displayName,
-      availability: { status: 'available' },
-      privacyBoundary: 'on-device',
-    },
-    provider,
-    modelId: 'fixture-model',
-    recipient: 'fixture-recipient',
-    remoteProcessing: false,
-    onDeviceSelectionWitness: {
-      isCurrent: () => true,
-      subscribe: () => () => {},
-    },
-  };
-  const observed = observedHealthPatternTools(data);
-  const service = createPatternRecommendations(
-    {
-      async authorize() {
-        return 'authorized';
-      },
-    },
-    async () => selected,
-    observed.source,
-    () => () => true,
-    {
-      readCommittedHealthPatternSummary: async () => ({
-        status: 'unavailable',
-      }),
-      confirmPreparedHealthPatternSummary: async () => true,
-    },
-  );
-  const window = {
-    fromInclusive: '2026-01-01T00:00:00.000Z',
-    toExclusive: '2026-02-01T00:00:00.000Z',
-    timeZone: 'UTC',
-  };
-  const availability = (planId: string, pairs: number) => ({
-    planId,
-    comparablePairs: pairs,
-    selectedReferenceCount: pairs * 2,
-    lowerCount: pairs / 2,
-    upperCount: pairs / 2,
-    coverage: 'comparable' as const,
-  });
-  const recommend = () =>
-    service.recommendHealthPatterns({
-      isCurrent: () => true,
-      signal: new AbortController().signal,
-      summary: {
-        status: 'ready',
-        window,
-        availability: [
-          availability(eligible.id, 8),
-          availability(novel.id, 10),
-        ],
-      },
-    });
-  return { recommend, generate, observed, window, eligible, novel, ineligible };
-}
 
 test('the suggestion step uses a shared read in the selected period and still rejects an ineligible plan', async () => {
   // The second entry is dated after the selected period.
@@ -172,10 +27,97 @@ test('the suggestion step uses a shared read in the selected period and still re
   // The shared memory read returned the synthetic entry from this period.
   expect(f.observed.returned).toEqual([1]);
   expect(f.observed.scopes).not.toHaveLength(0);
-  for (const scope of f.observed.scopes)
+  for (const scope of f.observed.scopes) {
     expect(scope.timeRange).toEqual(healthPatternTimeRange(f.window));
+    expect(scope.localDays).toEqual(healthPatternLocalDays(f.window));
+  }
+  // The days serve only the checks on this device.
+  expect(JSON.stringify(f.generate.mock.calls)).not.toContain('localDays');
   expect(plans.map(plan => plan.id).sort()).toEqual(
     [f.novel.id, f.eligible.id].sort(),
   );
   expect(plans.map(plan => plan.id)).not.toContain(f.ineligible.id);
+});
+
+test('recommendations do not stop after three model calls or request an artificial 384 token maximum', async () => {
+  const local = localData([memoryRecord(1)]);
+  const fixture = suggestionFixture(local.data);
+  fixture.generate.mockReset();
+  for (let index = 0; index < 4; index++)
+    fixture.generate.mockImplementationOnce(async () => {
+      // Every read finds one more note.
+      local.replaceMemoryRecords(
+        Array.from({ length: index + 1 }, (_, note) => memoryRecord(note + 1)),
+      );
+      return modelToolCall(
+        appDataReads.memory,
+        '기억 ' + index,
+        'suggest-read-' + index,
+      );
+    });
+  fixture.generate.mockResolvedValueOnce(
+    modelReply({
+      type: 'result',
+      value: {
+        plans: [
+          {
+            exposure: fixture.novel.exposure,
+            outcome: fixture.novel.outcome,
+            alignment: fixture.novel.alignment,
+            group: fixture.novel.group,
+          },
+        ],
+      },
+      citations: [],
+    }),
+  );
+  const result = await fixture.recommend();
+  expect(fixture.generate).toHaveBeenCalledTimes(5);
+  expect(
+    fixture.generate.mock.calls.every(
+      ([request]) => request.maxOutputTokens !== 384,
+    ),
+  ).toBe(true);
+  expect(result.map(plan => plan.id)).toContain(fixture.novel.id);
+});
+
+test.each([
+  ['the same empty search', [], () => '기억'],
+  [
+    'an empty search with other words each time',
+    [],
+    (n: number) => `기억 ${n}`,
+  ],
+  ['a search that returns the same note', [memoryRecord(1)], () => '기억 내용'],
+  [
+    'another search that returns the same note each time',
+    [memoryRecord(1)],
+    (n: number) => `기억 ${n}`,
+  ],
+])('suggestions stop reading after %s', async (_name, records, query) => {
+  const f = suggestionFixture(localData([...records]).data);
+  let calls = 0;
+  f.generate.mockReset().mockImplementation(async request =>
+    // This model would ask 100 times. Only the shared progress rule ends it.
+    ++calls < 100 && request.tools?.length
+      ? modelToolCall(appDataReads.memory, query(calls), `read-${calls}`)
+      : modelReply({
+          type: 'result',
+          value: {
+            plans: [
+              {
+                exposure: f.novel.exposure,
+                outcome: f.novel.outcome,
+                alignment: f.novel.alignment,
+                group: f.novel.group,
+              },
+            ],
+          },
+          citations: [],
+        }),
+  );
+  const plans = await f.recommend();
+  expect(f.observed.returned).toHaveLength(2);
+  expect(calls).toBe(3);
+  expect(plans.map(plan => plan.id)).toContain(f.novel.id);
 });

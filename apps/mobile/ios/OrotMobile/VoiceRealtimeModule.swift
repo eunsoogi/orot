@@ -39,7 +39,7 @@ final class VoiceRealtimeModule: RCTEventEmitter {
     }
 
     override func supportedEvents() -> [String]! {
-        ["VoiceRealtimeState", "VoiceRealtimeTranscript", "VoiceRealtimeInterrupted", "VoiceRealtimeSystemCall", "VoiceRealtimePaused", "VoiceRealtimeAudioLevel", "VoiceRealtimeToolCall", "VoiceRealtimeToolCancelled", "VoiceRealtimeManagedToolCall", "VoiceRealtimeManagedToolCancelled", "VoiceRealtimeCommonToolsReady", "VoiceRealtimeCommonToolBatch", "VoiceRealtimeCommonToolCancelled"]
+        ["VoiceRealtimeState", "VoiceRealtimeTranscript", "VoiceRealtimeInterrupted", "VoiceRealtimeSystemCall", "VoiceRealtimePaused", "VoiceRealtimeResumed", "VoiceRealtimeAudioLevel", "VoiceRealtimeToolCall", "VoiceRealtimeToolCancelled", "VoiceRealtimeManagedToolCall", "VoiceRealtimeManagedToolCancelled", "VoiceRealtimeCommonToolsReady", "VoiceRealtimeCommonToolBatch", "VoiceRealtimeCommonToolCancelled"]
     }
 
     @objc(openLiveCall:model:apiKey:options:resolver:rejecter:)

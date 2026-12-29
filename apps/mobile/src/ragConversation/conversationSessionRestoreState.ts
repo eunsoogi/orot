@@ -7,11 +7,13 @@ import type {
 } from './conversationSessionTypes';
 import { getRagConversationCopy } from './copy';
 import { t } from '../i18n';
+import { sessionError } from './conversationError';
 
 /** Rebuild displayed turns with freshly validated sources, and keep failures retryable. */
 export function createConversationSessionRestoreState(input: {
   readPlainContextPage?: import('./conversationSessionTypes').ConversationSessionOptions['readPlainContextPage'];
   readPresentation?: import('./conversationSavedHistoryDisplay').ReadSavedHistoryDisplay;
+  readJoined?: import('./joinedHistoryDisplay').ReadJoinedHistory;
   presentationLease?: import('./loadOwnedSavedHistoryDisplay').ReadPresentationLease;
   page?: import('./conversationHistoryPage').ReadConversationHistoryPage;
   find?: (id: number) => ConversationSession | undefined;
@@ -98,7 +100,7 @@ export function createConversationSessionRestoreState(input: {
               ? t('dailyReport.title')
               : '') ||
           getRagConversationCopy().newConversation,
-        error: '',
+        ...(input.find?.(id)?.errorSurface ? {} : { error: '' }),
         restoreFailed: false,
         restoring: false,
       });
@@ -118,7 +120,7 @@ export function createConversationSessionRestoreState(input: {
         // A failed sibling read must not keep restoring private data in the background.
         controller.abort();
         input.update(id, {
-          error: t('ragConversation.history.restoreFailed'),
+          ...sessionError(t('ragConversation.history.restoreFailed')),
           restoreFailed: true,
         });
       }
@@ -200,6 +202,7 @@ export function conversationRestorationForOptions(
     read: options.restoreSession,
     page: options.restoreSessionPage,
     readPresentation: options.readSavedHistoryDisplay,
+    readJoined: options.readJoinedHistory,
     presentationLease: options.retention?.activeLease,
     readPlainContextPage: options.readPlainContextPage,
     find,

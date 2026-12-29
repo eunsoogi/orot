@@ -1,6 +1,6 @@
 import { withCompleteHistoryRecordWindows } from './conversationInstructionBlocks';
 import { acceptPossibilityCreation } from '../conversationTools/possibilityOriginalReceipt';
-import { serializeSourceConversationReport } from './sourceConversationReportTemplate';
+import { serializeSourceConversationReportWithRanges } from './sourceConversationReportTemplate';
 import { renderMixedEvidenceAnswer } from './mixedEvidenceAnswer';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import type {
@@ -77,6 +77,14 @@ export function stripOwnedPossibilitySectionLabel(field: string, body: string) {
     if (body.startsWith(prefix)) return body.slice(prefix.length);
   }
   return body;
+}
+
+/** Keep the model's own label past validation: a partial answer is saved as a
+ * reply, not as a report, whichever way it was requested. */
+function partialPossibility(value: JsonObject) {
+  return value.completion === 'partial'
+    ? { possibilityPartial: true as const }
+    : {};
 }
 
 function serializeReport(value: JsonValue) {
@@ -175,16 +183,28 @@ export function withStructuredPossibilityReport(
         const result = base.validateResult(value, input);
         if (result.status !== 'valid') return result;
         const report = renderMixedEvidenceAnswer(value, input)!;
+        const serialized = serializeSourceConversationReportWithRanges(
+          report.sections,
+          result.value.answer,
+        );
         // Never restore discarded free-text medical claims. Only the already source-validated answer is presented.
+        const next = {
+          ...result.value,
+          answer: serialized.answer,
+          ...partialPossibility(value),
+        };
         return {
           ...result,
-          value: {
-            ...result.value,
-            answer: serializeSourceConversationReport(
-              report.sections,
-              result.value.answer,
-            ),
-          },
+          value:
+            value.completion === 'partial'
+              ? next
+              : acceptPossibilityCreation(
+                  next,
+                  input.context,
+                  input.request,
+                  serialized.answer,
+                  serialized.ranges,
+                ),
         };
       }
       const report = serializeReport(value.answer!);
@@ -197,12 +217,13 @@ export function withStructuredPossibilityReport(
         { ...value, answer: report.answer },
         input,
       );
-      if (
-        value.completion === 'partial' ||
-        result.status !== 'valid' ||
-        result.value.answer !== report.answer
-      )
-        return result;
+      if (result.status !== 'valid') return result;
+      if (value.completion === 'partial')
+        return {
+          ...result,
+          value: { ...result.value, ...partialPossibility(value) },
+        };
+      if (result.value.answer !== report.answer) return result;
       return {
         ...result,
         value: acceptPossibilityCreation(

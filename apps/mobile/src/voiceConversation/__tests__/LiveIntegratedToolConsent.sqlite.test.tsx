@@ -23,7 +23,10 @@ import {
   prepareIntegratedReadReplacement,
   saveIntegratedVoicePair,
 } from '../testSupport/saveIntegratedVoicePair';
-import { assertIntegratedV4Upgrade } from '../testSupport/assertIntegratedV4Upgrade';
+import {
+  assertIntegratedAgreementUpgrade,
+  storeEarlierLiveAgreement,
+} from '../testSupport/assertIntegratedAgreementUpgrade';
 import { canonicalLiveCommonRegistration } from '../createLiveCommonHealthPort';
 import { liveCommonCatalog } from '../liveConversationReadCatalog';
 import { ConversationVoiceEntry } from '../ConversationVoiceEntry';
@@ -61,6 +64,7 @@ test.each([
   'granted',
   'native-catalog-rejected',
   'missing',
+  'earlier-agreement',
   'mismatched',
   'stale',
   'revoked',
@@ -94,13 +98,15 @@ test.each([
     } as unknown as ConversationVoiceProps['store'];
     try {
       await saveIntegratedVoicePair(mode !== 'missing');
-      if (mode === 'granted') await assertIntegratedV4Upgrade(settings);
+      if (mode === 'granted') await assertIntegratedAgreementUpgrade(settings);
+      if (mode === 'earlier-agreement')
+        await storeEarlierLiveAgreement(settings);
       const audio = await settings.store.read('voice', 'model');
       const tools = await settings.store.read('voice-responses', 'model');
       if (!audio || !tools) throw new Error('Expected published voice pair');
       const generation = tools.identity.authorityGeneration;
       const marker =
-        'com.orot.mobile.live-conversation-tools-policy.v5.' + generation;
+        'com.orot.mobile.live-conversation-tools-policy.v6.' + generation;
       if (mode === 'mismatched') {
         const row = settings.keychain.get(marker);
         if (!row) throw new Error('Expected committed common tool marker');
@@ -117,7 +123,10 @@ test.each([
         grantID: generation + '-model',
         credentialEpoch: audio.identity.credentialEpoch,
         voiceGeneration: audio.identity.authorityGeneration,
-        policy: 'common-tools-v5' as const,
+        policy:
+          mode === 'earlier-agreement'
+            ? ('common-tools-v5' as const)
+            : ('common-tools-v6' as const),
       };
       native.readLiveCommonConversationToolsWitness.mockResolvedValue(witness);
       const view = await render(
@@ -154,7 +163,7 @@ test.each([
           native.openLiveCall.mock.calls[0]!;
         expect(model).toBe(liveVoiceModelId);
         expect(commonToolsRegistration?.tools).toEqual(
-          mode === 'missing' || mode === 'mismatched'
+          ['missing', 'earlier-agreement', 'mismatched'].includes(mode)
             ? undefined
             : liveCommonCatalog('common-tools-v4').manifest.tools,
         );

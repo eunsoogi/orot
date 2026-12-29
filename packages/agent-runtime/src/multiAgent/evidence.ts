@@ -7,6 +7,7 @@ import type {
   EvidenceReference,
   MultiAgentBudget,
 } from './contracts';
+import { isWithinPeriod } from './evidencePeriod';
 import { comparePreciseTimestamps, isOrderedTimestampRange } from './timestamps';
 
 // Evidence stays in private invocation memory; checkpoints receive only these references.
@@ -24,6 +25,7 @@ export function projectEvidenceReference(item: EvidenceReference): EvidenceRefer
     evidenceRevision: item.evidenceRevision,
     locator: item.locator,
     effectiveTime: item.effectiveTime,
+    ...(item.effectiveDate === undefined ? {} : { effectiveDate: item.effectiveDate }),
     ...(item.unit === undefined ? {} : { unit: item.unit }),
     reviewState: item.reviewState,
   };
@@ -42,6 +44,7 @@ export function isEvidenceReference(value: unknown): value is EvidenceReference 
     typeof reference.evidenceRevision === 'string' &&
     'locator' in reference &&
     (reference.effectiveTime === null || typeof reference.effectiveTime === 'string') &&
+    (reference.effectiveDate === undefined || typeof reference.effectiveDate === 'string') &&
     (reference.unit === undefined || typeof reference.unit === 'string') &&
     ['reviewed', 'unreviewed', 'unknown'].includes(reference.reviewState ?? '')
   );
@@ -61,6 +64,7 @@ export function sameReference(left: EvidenceReference, right: EvidenceReference)
   return (
     referenceKey(left) === referenceKey(right) &&
     left.effectiveTime === right.effectiveTime &&
+    left.effectiveDate === right.effectiveDate &&
     left.unit === right.unit &&
     left.reviewState === right.reviewState &&
     JSON.stringify(left.locator) === JSON.stringify(right.locator)
@@ -82,14 +86,6 @@ function validTimeRange(fromInclusive: string, toExclusive: string): boolean {
   return isOrderedTimestampRange(fromInclusive, toExclusive);
 }
 
-function isWithinRange(value: string | null, scope: AllowedEvidenceScope): boolean {
-  if (!scope.timeRange) return true;
-  if (value === null) return false;
-  const from = comparePreciseTimestamps(value, scope.timeRange.fromInclusive);
-  const to = comparePreciseTimestamps(value, scope.timeRange.toExclusive);
-  return from !== undefined && to !== undefined && from >= 0 && to < 0;
-}
-
 // Check saved references before callbacks can read or validate sources outside the run's scope.
 export function isEvidenceReferenceWithinScope(
   reference: EvidenceReference,
@@ -97,7 +93,7 @@ export function isEvidenceReferenceWithinScope(
 ): boolean {
   return (
     isSourceAllowed(scope, reference.sourceKind, reference.sourceId) &&
-    isWithinRange(reference.effectiveTime, scope)
+    isWithinPeriod(reference, scope)
   );
 }
 
@@ -118,12 +114,9 @@ export function validateEvidenceBatch(
       !item.evidenceRevision ||
       !item.content.trim() ||
       !isSourceAllowed(scope, item.sourceKind, item.sourceId) ||
-      !isWithinRange(item.effectiveTime, scope)
+      !isWithinPeriod(item, scope)
     ) {
       return 'Evidence did not match the allowed source or time scope.';
-    }
-    if (scope.timeRange && item.effectiveTime === null) {
-      return 'Evidence without an effective time cannot satisfy a bounded time scope.';
     }
     if (seen.has(referenceKey(item))) return 'Evidence contained a duplicate reference.';
     seen.add(referenceKey(item));
@@ -154,7 +147,10 @@ export function validateEvidenceBatch(
         (sourceId) => !isSourceAllowed(scope, coverage.sourceKind, sourceId),
       ) ||
       coverage.gaps.some((gap) => !gap.trim()) ||
-      (coverage.unavailable !== undefined && !isUnavailableReadCoverage(coverage))
+      (coverage.limitations !== undefined &&
+        (!coverage.limitations.length || coverage.limitations.some((limit) => !limit.trim()))) ||
+      (coverage.unavailable !== undefined && !isUnavailableReadCoverage(coverage)) ||
+      (coverage.noNewFindings !== undefined && coverage.noNewFindings !== true)
     ) {
       return 'Evidence coverage metadata was invalid or outside the allowed scope.';
     }
@@ -205,13 +201,16 @@ export function validateEvidenceBatch(
   return undefined;
 }
 
-/** An unavailable read is a named, empty, local-only gap. It cannot carry
- * evidence, a page cursor or a selection claim, and never applies to the
- * consent-bound external source. */
+/** An unavailable read is a named, empty gap. For external_medical it is
+ * allowed only for the closed `external_read_unavailable` fallback gap. */
 export function isUnavailableReadCoverage(coverage: EvidenceCoverage): boolean {
+  const isNamedExternalUnavailable =
+    coverage.sourceKind === 'external_medical' &&
+    coverage.gaps.length === 1 &&
+    coverage.gaps[0] === 'external_read_unavailable';
   return (
     coverage.unavailable === true &&
-    coverage.sourceKind !== 'external_medical' &&
+    (coverage.sourceKind !== 'external_medical' || isNamedExternalUnavailable) &&
     coverage.returnedCount === 0 &&
     coverage.searchedSourceIds.length === 0 &&
     !coverage.truncated &&

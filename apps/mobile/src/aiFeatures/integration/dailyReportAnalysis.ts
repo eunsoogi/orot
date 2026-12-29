@@ -19,22 +19,19 @@ import {
   dailyReportPrimaryChanges,
   type DailyReportHistoricalClaim,
 } from './dailyReportPrimaryChanges';
-import type { ProjectedReportModelClaim } from './dailyReportModelAnalysis';
 import { t } from '../../i18n';
-import { renderTypedDailyReportClaims } from './typedDailyReportInterpretation';
 type Claim = DailyReportOutput['supportedContext'][number];
 
 /** Compose reviewed claims, not new clinical assertions. Safety guidance is always
- * first, independent of model selection. Keep reviewed actions in their own
- * sections. A duplicate AI choice can reference other evidence, but it must
- * never change the reviewed claim's citations. */
+ * first, independent of model selection. Reviewed actions keep their own
+ * sections and exactly the sources that the app assigns to them. */
 export function dailyReportAnalysis(
   values: readonly LocalHealthEvidenceRecord[],
   sources: readonly DailyReportSourceRecord[],
   selected: readonly number[],
   history: readonly DailyReportHistoricalClaim[],
   plans: readonly Claim[],
-  generated: readonly ProjectedReportModelClaim[] = [],
+  heartDuringWorkout: readonly Claim[] = [],
   sleep: readonly (Claim & {
     materialConflict?: true;
     routineObservation?: true;
@@ -58,36 +55,6 @@ export function dailyReportAnalysis(
     text,
     sourceReferences,
   }));
-  const reviewed = new Set([...priority, ...actions].map(item => item.text));
-  const modelSelected = generated.filter(
-    item => item.kind === 'action' && reviewed.has(item.text),
-  );
-  const reviewedSection = (
-    items: readonly Claim[],
-    name: 'priority' | 'actions',
-  ) =>
-    section(items, name).flatMap(claim => {
-      const key = (ref: Claim['sourceReferences'][number]) =>
-        JSON.stringify([ref.source, ref.recordId]);
-      const authority = new Set(claim.sourceReferences.map(key));
-      const extra = new Map(
-        modelSelected
-          .filter(item => item.text === claim.text)
-          .flatMap(item => item.sourceReferences)
-          .map(ref => [key(ref), ref] as const)
-          .filter(([identity]) => !authority.has(identity)),
-      );
-      return extra.size
-        ? [
-            claim,
-            {
-              text: t('dailyReport.analysis.modelActionEvidence'),
-              sourceReferences: [...extra.values()],
-              section: 'model' as const,
-            },
-          ]
-        : [claim];
-    });
   // Count distinct validated workout records already in this snapshot. No
   // step total, historical day, plan, or absence is a workout observation.
   const workouts = new Map<string, Claim['sourceReferences'][number]>();
@@ -162,17 +129,10 @@ export function dailyReportAnalysis(
   const routineObservations = () => sleepFocus('routineObservation');
   return applyDailyReportFocus(
     [
-      ...reviewedSection(priority, 'priority'),
+      ...section(priority, 'priority'),
       ...section([...recorded, ...sleep], 'patterns'),
-      ...section(
-        renderTypedDailyReportClaims(
-          generated,
-          values,
-          calendar?.dataWindow,
-        ).filter(item => item.kind !== 'action' || !reviewed.has(item.text)),
-        'model',
-      ),
-      ...reviewedSection(actions, 'actions'),
+      ...section(heartDuringWorkout, 'model'),
+      ...section(actions, 'actions'),
       ...section(history, 'history'),
       // A reading that a personal-history fact already compares is not
       // repeated as a bare value in the detail sections.

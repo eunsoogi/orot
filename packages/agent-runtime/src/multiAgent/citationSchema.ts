@@ -32,16 +32,33 @@ export function taskCitationSchema(
   };
 }
 
-function hasEmbeddedResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
+/** Keep an optional mirror for exact, explicit codec compatibility, and where an
+ * app-owned source leaves the model to choose among several consulted ones. */
+export function taskCitationWire<TResult>(
+  task: TaskResponderContract<TResult>,
+  ids: readonly string[],
+  derived: boolean,
+): JsonObject {
+  const appOwned = Boolean(task.appOwnedConsultedCitationIds);
+  return derived && !appOwned && !task.acceptPartialEmbeddedCitationMirror
+    ? {}
+    : {
+        citations: taskCitationSchema(
+          ids,
+          task.requireAllEvidenceCitations,
+          task.constrainCitationIds,
+          derived,
+          appOwned,
+        ),
+      };
+}
+
+/** Ordinary results can derive their citations; exhaustive tasks cannot opt in. */
+export function mayDeriveResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
   return Boolean(
     (task.embeddedResultCitationIds || task.appOwnedConsultedCitationIds) &&
     !task.requireAllEvidenceCitations,
   );
-}
-
-/** A completed ordinary task may omit a mirror from its advertised result wire. */
-export function mayDeriveResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
-  return !task.keepResultCitationWire && hasEmbeddedResultCitations(task);
 }
 
 /** Derive only a task-owned result mirror. Existing nested citations permit
@@ -51,7 +68,7 @@ export function embeddedResultCitationDecoder<TResult>(
   task: TaskResponderContract<TResult>,
   input?: TaskResponderInput,
 ) {
-  if (!hasEmbeddedResultCitations(task)) return undefined;
+  if (!mayDeriveResultCitations(task)) return undefined;
   return (value: unknown) => {
     if (
       !value ||

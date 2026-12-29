@@ -143,7 +143,6 @@ test('a restricted scope reads nothing and returns the same gap', async () => {
   try {
     for (const allowedScope of [
       { sourceKinds: ['external_medical' as const] },
-      { sourceKinds: ['personal_record' as const], timeRange: window },
       { sourceKinds: ['personal_record' as const], sourceIds: ['x'] },
     ]) {
       f.reset();
@@ -160,6 +159,26 @@ test('a restricted scope reads nothing and returns the same gap', async () => {
       );
       expect(after.json).toBe(before.json);
     }
+  } finally {
+    f.close();
+  }
+});
+
+test('a period limit is read inside its bounds, shared or one topic at a time', async () => {
+  const f = await fixture();
+  try {
+    const options = {
+      request: {
+        allowedScope: {
+          sourceKinds: ['personal_record' as const],
+          timeRange: window,
+        },
+      },
+    };
+    const before = await call(f.database, {}, { shared: false, ...options });
+    const after = await call(f.database, {}, { shared: true, ...options });
+    expect(after.json).toBe(before.json);
+    expect(JSON.parse(after.json).result.items).toHaveLength(5);
   } finally {
     f.close();
   }

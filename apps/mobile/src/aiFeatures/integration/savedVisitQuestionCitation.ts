@@ -50,15 +50,15 @@ function referenceReviewState(status: string): EvidenceItem['reviewState'] {
 
 /** Hashes linked SourceRecord revisions; transcript lineage is fenced by stale-artifact rows. */
 async function linkedSourceRevision(
-  records: RecordRepository,
+  sources: LocalHealthEvidenceRepository,
   sourceRecordIds: readonly string[],
 ): Promise<string | null> {
   const linkedInputs = await Promise.all(
     sourceRecordIds.map(async id => {
-      const source = await records.sourceRecords.get(id);
+      const source = await sources.readRecord('source_record', id);
       if (source) return { kind: 'source' as const, id, source };
       // Transcript revisions are a separate record kind and use explicit invalidation rows.
-      const transcript = await records.get('transcript_segment', id);
+      const transcript = await sources.readRecord('transcript_segment', id);
       return transcript
         ? { kind: 'transcript' as const, id }
         : { kind: 'missing' as const, id };
@@ -95,12 +95,15 @@ async function readSavedCitation(input: SavedCitationInput) {
   ) {
     throw new SavedVisitQuestionsReadError('stale_artifact');
   }
-  const span = await input.records.evidenceSpans.get(input.spanId);
+  const span = await input.sourceReader.readRecord(
+    'evidence_span',
+    input.spanId,
+  );
   if (!span) throw new SavedVisitQuestionsReadError('missing_citation_source');
   const sourceRecordIds = [...new Set(span.provenance.sourceRecordIds)];
   const [source, sourceRevision] = await Promise.all([
-    input.records.sourceRecords.get(span.sourceRecordId),
-    linkedSourceRevision(input.records, sourceRecordIds),
+    input.sourceReader.readRecord('source_record', span.sourceRecordId),
+    linkedSourceRevision(input.sourceReader, sourceRecordIds),
   ]);
   if (!source || sourceRevision === null)
     throw new SavedVisitQuestionsReadError('missing_citation_source');
@@ -144,9 +147,9 @@ async function readSavedCitation(input: SavedCitationInput) {
       }
       const [currentSpan, currentSource, currentSourceRevision] =
         await Promise.all([
-          input.records.evidenceSpans.get(span.id),
-          input.records.sourceRecords.get(source.id),
-          linkedSourceRevision(input.records, sourceRecordIds),
+          input.sourceReader.readRecord('evidence_span', span.id),
+          input.sourceReader.readRecord('source_record', source.id),
+          linkedSourceRevision(input.sourceReader, sourceRecordIds),
         ]);
       return (
         !signal.aborted &&

@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import type { SqlDatabase } from '@orot/storage';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { appDataReads } from '../../../conversationTools/appDataReads';
@@ -7,6 +8,7 @@ import {
 } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   passThroughRag,
@@ -32,6 +34,8 @@ test('Conversation invokes the shared document reader and validates a real impor
   mockDatabase = f.database;
   try {
     await prepareBorrowedDatabase(f.database);
+    // The app has its deletion marks before any read.
+    await f.database.transaction(installAgentMemorySchema);
     await saveSyntheticDocument(
       f.database,
       document,

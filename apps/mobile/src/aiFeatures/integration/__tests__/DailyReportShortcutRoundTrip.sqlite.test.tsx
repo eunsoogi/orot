@@ -60,7 +60,7 @@ test('real Daily shortcut keeps verified receipt and durable reopen after a tran
       await completion.done;
       mark('final-output');
       return providerSuccess({
-        text: '{"indexes":[0]}',
+        text: '{"type":"result","value":{"indexes":[0]}}',
         toolCalls: [],
         finishReason: 'complete' as const,
       });
@@ -123,7 +123,13 @@ test('real Daily shortcut keeps verified receipt and durable reopen after a tran
 
     expect(await screen.findByText(heading)).toBeVisible();
     expect(screen.queryByText('오늘 기록의 흐름')).toBeNull();
-    expect(proof).toHaveBeenCalledTimes(1);
+    // Same live run: the interrupted post-provider read, exact reproof, and final publication proof.
+    expect(proof).toHaveBeenCalledTimes(3);
+    expect(
+      (
+        await Promise.allSettled(proof.mock.results.map(result => result.value))
+      ).map(result => result.status),
+    ).toEqual(['rejected', 'fulfilled', 'fulfilled']);
 
     await waitFor(async () =>
       expect(await feature.storage().listCompletionIdentities()).toHaveLength(

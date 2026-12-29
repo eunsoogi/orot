@@ -227,14 +227,14 @@ export function createRagConversationService(
       ).finally(opening.finalize(mutation.disposeAnswerMemory));
       return await finish.finishConversationWorkflow({
         outcome: finish.answerMemoryOutcome(outcome, mutation.memorySaved()),
-        priorDialogueOmitted: history.omitted,
+        priorDialogueOmitted: history.noticeOmitted ?? history.omitted,
         observer,
         generated: bundle.generated,
         localRetrievalFailed: bundle.localRetrievalFailed,
         historyIsCurrent,
         evidenceRefusal: searchPlan.continuation?.evidenceRefusal,
         publicSearch: searchPlan.currentSearch,
-        skipPublicSearchNotice: !request || searchPlan.literatureOnly,
+        skipPublicSearchNotice: !request || searchPlan.skipNotice,
         retention,
         signal,
         reportIsCurrent: report?.isCurrent,

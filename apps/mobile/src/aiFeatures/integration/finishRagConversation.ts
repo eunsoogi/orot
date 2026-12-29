@@ -16,7 +16,11 @@ import {
 export async function finishRagConversation(input: {
   outcome: RagConversationOutcome;
   publicSearch: (
-    DefaultPublicSearchResult | Pick<DefaultPublicSearchResult, 'status'>
+    | DefaultPublicSearchResult
+    | {
+        readonly status:
+          DefaultPublicSearchResult['status'] | 'later_unavailable';
+      }
   ) & { readonly keySearchUnavailable?: boolean };
   retention: ReturnType<typeof createConversationRetentionBridge>;
   signal: AbortSignal;
@@ -25,6 +29,8 @@ export async function finishRagConversation(input: {
   /** Tells changed records from records that could not be read. */
   evidenceRefusal?: Pick<EvidenceRefusal, 'cause'>;
   skipPublicSearchNotice?: boolean;
+  /** A saved answer that keeps no source has nothing that can go stale. */
+  keepRetained?: boolean;
 }): Promise<RagConversationOutcome> {
   const annotated =
     input.outcome.status === 'answer' &&
@@ -56,7 +62,11 @@ export async function finishRagConversation(input: {
     : undefined;
   if (input.signal.aborted && !finished.retained)
     return { status: 'failure', kind: 'cancelled' };
-  if (reportCurrent === false && !input.signal.aborted)
+  if (
+    reportCurrent === false &&
+    !input.signal.aborted &&
+    !(input.keepRetained && finished.retained)
+  )
     return {
       status: 'failure',
       kind:

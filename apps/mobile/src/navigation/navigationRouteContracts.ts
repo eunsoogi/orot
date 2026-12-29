@@ -7,6 +7,8 @@ import type { NavigationLeaveGuardOptions } from './navigationLeaveGuard';
 /** An execution guard may expose the same route selection without the OS phase. */
 export type RetainedRouteActionAuthority = (() => boolean) & {
   readonly presentationCurrent?: () => boolean;
+  /** The stored data was cleared or replaced under the screen that shows it. */
+  readonly dataRevoked?: () => boolean;
 };
 
 export interface NavigationRouteOwnership {

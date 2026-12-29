@@ -14,6 +14,7 @@ import {
   listSupersededTranscriptRevisionIds,
   referencesAnySource,
 } from './agentMemoryStorageRecords';
+import { settleRemovedMemorySources } from './agentMemoryWithdrawal';
 import { assertSafeSymptomCompaction } from './agentMemorySymptomQuarantine';
 
 /** Compaction keeps quarantine rows intact and applies the existing source fences atomically. */
@@ -22,6 +23,9 @@ export async function compactAgentMemory(
   records: PersistedMemoryRecord[],
 ): Promise<boolean> {
   await assertSafeSymptomCompaction(transaction, records);
+  // A row left out of `records` is deleted below. Withdraw what outlives its
+  // source first, so that it is retained with the quarantined rows.
+  await settleRemovedMemorySources(transaction);
   const quarantined = await quarantinedMemoryRecords(transaction);
   const removed = await transaction.execute(
     'SELECT source_id FROM agent_memory_removed_sources ORDER BY source_id',
@@ -56,12 +60,9 @@ export async function compactAgentMemory(
       if (!(error instanceof UserStatementSourceUnavailableError)) throw error;
     }
   }
-  return reconcileAgentMemoryRecords(transaction, [
-    ...current,
-    ...quarantined.filter(
-      record =>
-        !referencesAnySource(record, removedIds) &&
-        !referencesAnySource(record, invalidated),
-    ),
-  ]);
+  return reconcileAgentMemoryRecords(
+    transaction,
+    current,
+    new Set(quarantined.map(record => record.id)),
+  );
 }

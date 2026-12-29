@@ -3,6 +3,7 @@ import { createCalendarClassificationCacheTable } from './calendarClassification
 import { createHealthObservationLibraryIndex } from './healthObservationPageFilter';
 import { createHealthMedicationLibraryIndex } from './healthMedicationPages';
 import { STORAGE_TABLES } from './contracts';
+import { createDeletionMarkTables } from './deletionMarks';
 import { hasLegacyTable, migrateLegacyRows } from './legacyRecordMigration';
 import { createMealTables, removeMealPhotoLimit } from './mealMigrations';
 import type { SqlDatabase, SqlExecutor } from './sql';
@@ -155,6 +156,7 @@ export async function runMigrations(
   }
   if (currentVersion === CURRENT_SCHEMA_VERSION) {
     await createVisitPreparationTable(database);
+    await createDeletionMarkTables(database);
     return ensureSourceDeletionCascades(database);
   }
   const migrate = async (transaction: SqlExecutor, startUpgrade: () => void) => {
@@ -205,6 +207,7 @@ export async function runMigrations(
     if (currentVersion < 22) await createMealTables(transaction);
     // Version 23 lets a meal hold any number of photos.
     if (currentVersion < 23) await removeMealPhotoLimit(transaction);
+    await createDeletionMarkTables(transaction);
     await transaction.execute(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`);
   };
   await observeMigrationUpgradeTransaction(database, observeUpgrade, migrate);

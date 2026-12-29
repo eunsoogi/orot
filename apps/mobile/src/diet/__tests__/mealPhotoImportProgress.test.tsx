@@ -9,13 +9,13 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState, DeviceEventEmitter } from 'react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
 import { MealDetailRoute } from '../MealDetailRoute';
 import {
   mealPhotoNative,
   type MealPhotoImportResult,
 } from '../mealPhotoNative';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import {
   DietProviders,
   dietScreenFixture,
@@ -54,7 +54,7 @@ async function startAdd(route: 'home' | 'detail') {
     const meal = await saveExportMeal(fixture, '2026-12-07T03:00:00.000Z', 1);
     fixture.session.update({ openMealId: meal.mealId });
   }
-  const Route = route === 'home' ? DietHomeRoute : MealDetailRoute;
+  const Route = route === 'home' ? DietHomeScreen : MealDetailRoute;
   await render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
       <Route actions={fixture.actions} />

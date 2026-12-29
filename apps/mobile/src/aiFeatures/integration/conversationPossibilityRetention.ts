@@ -4,16 +4,24 @@ import {
   isConversationPhotoSource,
   type ConversationArtifactSource,
 } from '../../conversationTools/conversationArtifactSources';
-import { storePossibilityOriginal } from '../../conversationTools/possibilityOriginalReceipt';
+import {
+  hasPossibilityCreationSeal,
+  storePossibilityOriginal,
+} from '../../conversationTools/possibilityOriginalReceipt';
 import { retainPossibilityConsultedSourceProof } from '../../conversationTools/possibilityConsultedSources';
-import { storeOverviewPossibilityOriginal } from '../../conversationTools/overviewPossibilityOriginal';
+import {
+  allowedOverviewCitationKinds,
+  storeOverviewPossibilityOriginal,
+} from '../../conversationTools/overviewPossibilityOriginal';
+import { isPossibilityReport } from '../../ragConversation/conversationReportPresentation';
 import type { ConversationRetentionCandidate } from '../../ragConversation/conversationRetention';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
 
 type Answer = Extract<RagConversationOutcome, { status: 'answer' }>;
 
-/** Require the fresh structured validator's private seal. Keep every admitted
- * dependency while retaining strict originals only for the all-personal case. */
+/** Decide report status solely from the validator's seal, never from headings.
+ * Strict originals stay all-personal; display-only receipts cover every other
+ * allowed source; unprovable complete reports stay cards without a receipt. */
 export function conversationPossibilityRetention(
   outcome: Answer,
   question: string,
@@ -21,7 +29,6 @@ export function conversationPossibilityRetention(
   citations: readonly EvidenceReference[],
   requested: boolean,
   photoSources?: PossibilityPhotoSources,
-  typed?: true,
 ): Pick<
   ConversationRetentionCandidate,
   | 'possibilityOriginal'
@@ -29,43 +36,61 @@ export function conversationPossibilityRetention(
   | 'possibilityPhotoSources'
   | 'possibilityConversationOnly'
 > {
-  // A current typed request that saved only a reply is not a pre-receipt report.
-  const reply =
-    requested && typed ? { possibilityConversationOnly: true as const } : {};
-  if (
-    !requested ||
-    outcome.completion ||
-    !sources.length ||
-    !citations.length ||
-    citations.some(reference => reference.sourceKind !== 'personal_record')
-  )
-    return reply;
-  if (
-    sources.every(source => source.reference.sourceKind === 'personal_record')
-  ) {
-    const report = storePossibilityOriginal(outcome, question.trim());
-    return report
-      ? retainPossibilityConsultedSourceProof(
-          {
-            possibilityOriginal: report,
-            ...(photoSources && { possibilityPhotoSources: photoSources }),
-          },
-          outcome,
-          citations,
-        )
-      : reply;
+  if (!requested) return {};
+  const trimmed = question.trim();
+  const isReport =
+    !outcome.possibilityPartial && hasPossibilityCreationSeal(outcome, trimmed);
+  if (!isReport) return { possibilityConversationOnly: true as const };
+  if (!sources.length || !citations.length) return {};
+  const allPersonal =
+    sources.every(
+      source => source.reference.sourceKind === 'personal_record',
+    ) &&
+    citations.every(reference => reference.sourceKind === 'personal_record');
+  if (allPersonal) {
+    const strict = storePossibilityOriginal(outcome, trimmed);
+    if (strict)
+      return retainPossibilityConsultedSourceProof(
+        {
+          possibilityOriginal: strict,
+          ...(photoSources && { possibilityPhotoSources: photoSources }),
+        },
+        outcome,
+        citations,
+      );
   }
-  if (sources.some(isConversationPhotoSource)) return reply;
-  // Supplemental lineage is display-only and requires a fresh full result.
-  const report = storePossibilityOriginal(outcome, question.trim(), true);
-  if (!report) return reply;
+  if (
+    sources.some(isConversationPhotoSource) ||
+    citations.some(
+      reference => !allowedOverviewCitationKinds.has(reference.sourceKind),
+    )
+  )
+    return {};
+  // Display-only lineage covers memories, literature, web pages and source-backed
+  // reports, while requiring a fresh full-coverage validator seal.
+  const report = storePossibilityOriginal(outcome, trimmed, true, true);
+  if (!report) return {};
   const original = storeOverviewPossibilityOriginal(report, sources, citations);
-  return original
-    ? {
-        possibilityOverviewOriginal: original,
-        ...(photoSources && { possibilityPhotoSources: photoSources }),
-      }
-    : reply;
+  return {
+    possibilityOverviewOriginal: original,
+    ...(photoSources && { possibilityPhotoSources: photoSources }),
+  };
+}
+
+/** Decide reply form before source capture so a failed capture and retry draw
+ * the exact same card or prose form. */
+export function unsavedPossibilityReply(
+  outcome: Answer,
+  candidate: ConversationRetentionCandidate | undefined,
+  requested = false,
+  question = '',
+): Answer {
+  const isReply = candidate
+    ? candidate.possibilityConversationOnly
+    : requested &&
+      (outcome.possibilityPartial ||
+        !hasPossibilityCreationSeal(outcome, question.trim()));
+  return isReply ? { ...outcome, possibilityUnsavedReply: true } : outcome;
 }
 
 /** Only the transaction's accepted candidate can identify a saved report. */
@@ -79,7 +104,8 @@ export function possibilityCommit(
 > {
   if (candidate.possibilityOriginal)
     return { committedPossibilityOriginal: true };
-  if (candidate.possibilityOverviewOriginal)
+  // The screen reads a complete report without a receipt as well, for display.
+  if (candidate.possibilityOverviewOriginal || isPossibilityReport(candidate))
     return { committedOverviewPossibilityOriginal: true };
   return candidate.possibilityConversationOnly
     ? { possibilityConversationOnly: true }

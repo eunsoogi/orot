@@ -11,7 +11,10 @@ export function conversationPhotoSurface(
   activeId: () => number | false,
 ) {
   const surface = {
-    directPhotoDrafts: createDirectPhotoDraftOwner(activeId),
+    directPhotoDrafts: createDirectPhotoDraftOwner(
+      activeId,
+      Boolean(options.continuousSession),
+    ),
     photoDrafts: createConversationPhotoImport(),
     photoConsent: createConversationPhotoConsentController(),
     photoRetirement: options.photoPreparation?.retirement,

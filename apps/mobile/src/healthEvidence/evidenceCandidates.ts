@@ -1,7 +1,5 @@
-import {
-  defaultHealthObservationCountSql,
-  defaultObservationEvidence,
-} from './defaultObservationEvidence';
+import { defaultHealthObservationCountSql } from './defaultObservationEvidence';
+import { usableSourceEvidence } from './usableSourceEvidence';
 import { visitPeriodEvidenceAvailable } from '../storage/visitPeriodEvidencePolicy';
 import { STORAGE_TABLES } from '@orot/storage';
 import type { RecordKind, SqlDatabase, SqlExecutor } from '@orot/storage';
@@ -19,6 +17,11 @@ import type { LocalHealthEvidenceRecord } from './localEvidenceQueries';
 import { HEALTH_OVERVIEW_KINDS } from './healthOverviewScope';
 import { doseMedicationLink } from './doseMedicationLink';
 import { readMedicalDocumentCoverage } from './medicalDocumentCoverage';
+import {
+  dependencyIds,
+  readUnloadedSources,
+  type UnloadedSources,
+} from './unloadedSources';
 
 export interface LocalEvidenceCandidates {
   /** Catalog describes the whole stored corpus; candidate payloads below are not an enumeration. */
@@ -27,23 +30,11 @@ export interface LocalEvidenceCandidates {
   };
   readonly candidates: readonly LocalHealthEvidenceRecord[];
   readonly dependencies: readonly LocalHealthEvidenceRecord[];
+  /** Absent for readers that do not ask. */
+  readonly unloadedSources?: UnloadedSources;
   readonly hasMoreCandidates: boolean;
   /** Reasons imported documents were limited in this read; absent for other readers. */
   readonly documentNotes?: readonly string[];
-}
-
-function dependencyIds(
-  records: readonly LocalHealthEvidenceRecord[],
-): string[] {
-  const ids = new Set<string>();
-  for (const { kind, record } of records) {
-    for (const id of record.provenance.sourceRecordIds) ids.add(id);
-    if (kind === 'evidence_span' && 'sourceRecordId' in record)
-      ids.add(record.sourceRecordId);
-    if (kind === 'transcript_segment' && 'recordingSourceId' in record)
-      ids.add(record.recordingSourceId);
-  }
-  return [...ids];
 }
 
 /** Reads forward provenance and typed medication links, never all rows linked back to a source. */
@@ -87,7 +78,7 @@ export async function readDependencies(
   const queryFor = (kind: RecordKind, count: number, extraColumns = '') =>
     `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes${extraColumns}
      FROM ${STORAGE_TABLES[kind].table} r
-     WHERE r.id IN (${Array.from({ length: count }, () => '?').join(', ')}) ${defaultObservationEvidence(kind)}`;
+     WHERE r.id IN (${Array.from({ length: count }, () => '?').join(', ')}) ${usableSourceEvidence(kind)}`;
   // One bounded bridge request for the common small dependency set. Separate
   // indexed branches retain every untyped alias and the exact typed dose kind.
   // The large-input path retains the existing payload transfer bound.
@@ -155,6 +146,7 @@ export async function readEvidenceCandidates(
   let hasMoreCandidates = false;
   let dependencies: LocalHealthEvidenceRecord[] = [];
   let documentNotes: readonly string[] = [];
+  let unloadedSources: UnloadedSources | undefined;
   await database.transaction(async transaction => {
     checkHealthEvidenceAbort(signal);
     const counts = await transaction.execute(candidateCatalogCountSql);
@@ -204,6 +196,12 @@ export async function readEvidenceCandidates(
       if (page.incomplete) truncatedKinds.push(kind);
     }
     dependencies = await readDependencies(transaction, candidates, signal);
+    unloadedSources = await readUnloadedSources(
+      database,
+      transaction,
+      candidates,
+      dependencies,
+    );
     const documentCount = counts.rows[0]?.medical_document_count;
     documentNotes = (
       await readMedicalDocumentCoverage(transaction, {
@@ -226,6 +224,7 @@ export async function readEvidenceCandidates(
     },
     candidates,
     dependencies,
+    unloadedSources,
     hasMoreCandidates,
     documentNotes,
   };

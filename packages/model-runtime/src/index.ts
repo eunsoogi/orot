@@ -1,11 +1,9 @@
 export * from './contracts';
-export type { LanguageModelProgressKind } from './execution-options';
+export { canStreamOrderedResult } from './languageModelGuidance';
 export {
-  canStreamOrderedResult,
-  eitherAbortSignal,
-  REMOTE_LOOKUP_ANSWER_WATCHDOG,
-  type LookupAnswerWatchdog,
-} from './languageModelGuidance';
+  carryTerminalGenerationLimit,
+  readTerminalGenerationLimit,
+} from './terminalGenerationLimit';
 export { reportedCacheTokens, tokenCount, type TokenUsage } from './tokenUsage';
 export {
   supportsProviderDefaultReportOutput,
@@ -18,6 +16,11 @@ export {
 export { providerProcessingLocation } from './processing';
 export type { ProviderProcessingLocation } from './processing';
 export { nativeContextTokenCounter } from './contextTokens';
+export {
+  resolveStagedAnalysisCapabilities,
+  supportsStagedAnalysisCapabilities,
+  type StagedAnalysisCapabilities,
+} from './stagedAnalysisCapabilities';
 export type {
   ContextTokenPiece,
   NativeContextTokenCounter,
@@ -47,6 +50,7 @@ export type {
 } from './mediaToolTurn';
 export type {
   ImageInputDestination,
+  ImageInputFailure,
   ImageInputPort,
   ImageInputRequest,
   ImageInputSupport,

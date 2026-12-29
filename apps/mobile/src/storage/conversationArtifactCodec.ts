@@ -13,16 +13,21 @@ import { validHistoricalDialogueParents } from './conversationHistoricalDialogue
 import { validConversationReportTarget } from './conversationReportTarget';
 import { validConversationPhotoArtifactSource } from './conversationPhotoArtifactValidation';
 import {
+  isVisitConversationArtifactSourceKind,
+  validVisitConversationArtifactSource,
+} from './visitConversationArtifactValidation';
+import {
   isGeneratedArtifactSourceKind,
   isSupportedArtifactRecordKind,
   isValidGeneratedArtifactSource,
   isValidHealthContextPeriodSource,
 } from './artifactSourceValidation';
 import { hasConversationCitationReferences } from './conversationCitationMembership';
-import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import { parseHealthSummaryReference } from '../ragConversation/healthSummary';
-import { parseConversationVisitQuestionReference } from '../ragConversation/conversationVisitQuestionReference';
-import { referenceOnly } from '../diseaseHypotheses/resultValidation';
+import {
+  serializeConversationVisitQuestionReference,
+  validateConversationVisitQuestionSources,
+} from '../ragConversation/conversationVisitQuestionSerialization';
 import { hasValidTreatmentContext } from '../treatmentContext/validation';
 import type { ConversationArtifact } from './conversationArtifactTypes';
 export type { ConversationArtifact } from './conversationArtifactTypes';
@@ -147,6 +152,9 @@ export function decodeConversationArtifact(
         if (!isValidGeneratedArtifactSource(source, ref)) return null;
       } else if (source.kind === 'conversation_photo') {
         if (!validConversationPhotoArtifactSource(source, value)) return null;
+      } else if (isVisitConversationArtifactSourceKind(source.kind)) {
+        if (!validVisitConversationArtifactSource(source, ref, value))
+          return null;
       } else if (source.kind === 'health_context_period') {
         if (!isValidHealthContextPeriodSource(source, ref)) return null;
       } else {
@@ -187,39 +195,12 @@ export function decodeConversationArtifact(
     const sources = value.sources as Record<string, unknown>[];
     if (!hasValidTreatmentContext(value)) return null;
     if (value.visitQuestions !== undefined) {
-      const visit = parseConversationVisitQuestionReference(
+      const visit = validateConversationVisitQuestionSources(
         value.visitQuestions,
+        sources,
       );
-      if (
-        !visit ||
-        !sources.some(
-          source =>
-            stableJson(source.reference) === stableJson(visit.source) &&
-            Array.isArray(source.records) &&
-            source.records.some(
-              record =>
-                object(record) &&
-                record.kind === 'appointment' &&
-                record.id === visit.appointmentId,
-            ),
-        )
-      )
-        return null;
-      for (const question of visit.candidates) {
-        for (const reference of [
-          ...question.citations,
-          ...(question.generatedArtifactContext ?? []),
-        ]) {
-          if (
-            !sources.some(
-              source =>
-                stableJson(source.reference) ===
-                stableJson(referenceOnly(reference)),
-            )
-          )
-            return null;
-        }
-      }
+      if (!visit) return null;
+      value.visitQuestions = visit;
     }
     if (
       value.citations !== undefined &&
@@ -235,4 +216,24 @@ export function decodeConversationArtifact(
   } catch {
     return null;
   }
+}
+
+/** Serialize a new artifact using the versioned normalized visitQuestions wire format. */
+export function serializeConversationArtifact(value: unknown): string {
+  if (
+    object(value) &&
+    object(value.visitQuestions) &&
+    value.visitQuestions.version === undefined &&
+    Array.isArray(value.visitQuestions.candidates)
+  ) {
+    return JSON.stringify({
+      ...value,
+      visitQuestions: serializeConversationVisitQuestionReference(
+        value.visitQuestions as unknown as NonNullable<
+          ConversationArtifact['visitQuestions']
+        >,
+      ),
+    });
+  }
+  return JSON.stringify(value);
 }

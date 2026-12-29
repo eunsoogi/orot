@@ -1,3 +1,4 @@
+import { storedQuestionNotes } from '../nextVisitQuestions/storedQuestionNotes';
 import {
   catalogRowOwner,
   isRenewedRecordsRead,
@@ -39,7 +40,7 @@ export async function readSelected(
   historicalDaily?: boolean,
 ): Promise<GeneratedReportDetail | null> {
   const current = () => !signal.aborted && selected?.() !== false;
-  if (!current()) return null;
+  if (!current() || row.kind === 'unavailable_summary') return null;
   if (row.origin === 'conversation') {
     return readConversationReportEvidence(
       database,
@@ -174,6 +175,7 @@ export async function readSelected(
           ...(sourceLinks.length > 0 && { sourceLinks }),
         };
       }),
+      visitQuestionNotes: storedQuestionNotes(saved),
       warning: saved.restorationNotice,
       savedReportCreatedAt: saved.savedQuestionGroupCreatedAt,
     };

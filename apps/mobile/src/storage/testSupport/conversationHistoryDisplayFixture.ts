@@ -9,10 +9,15 @@ export const date = '2026-10-05T00:00:00.000Z';
 /** Whether a summary parent still has a row is removal metadata, so a display
  * may ask for it. Any other use of the table stays in the query. */
 export const withoutSummaryRowCheck = (query: string) =>
-  query.replaceAll(
-    'SELECT 1 FROM symptom_summary_runs kept WHERE kept.id = record_id',
-    '',
-  );
+  query
+    .replaceAll(
+      'SELECT 1 FROM symptom_summary_runs kept WHERE kept.id = record_id',
+      '',
+    )
+    .replaceAll(
+      'SELECT 1 FROM symptom_summary_runs kept WHERE kept.id=pins.value',
+      '',
+    );
 
 export async function setup(
   databasePath?: string,

@@ -21,7 +21,10 @@ import {
   consentRevision,
 } from '../agent/execution/consentRevision';
 import { publicMedicalQueryConsent } from '../agent/execution/publicMedicalQueryConsent';
-import type { LiveCommonPolicy } from '../voiceSettings/liveResponsesSettingsIdentity';
+import {
+  coversLiveSearchResults,
+  type LiveCommonPolicy,
+} from '../voiceSettings/liveResponsesSettingsIdentity';
 
 type SearchDependencies = {
   resolveSelection: typeof resolveSelectedAiProvider;
@@ -53,7 +56,7 @@ export async function prepareLiveConversationSearch(
   callCurrent: () => boolean,
   deps = production,
 ) {
-  if (policy !== 'common-tools-v5' || !callCurrent()) return;
+  if (!coversLiveSearchResults(policy) || !callCurrent()) return;
   try {
     const selectedCurrent = deps.selectionWitness();
     const revision = consentRevision();

@@ -1,17 +1,19 @@
-import { readTerminalGenerationLimit } from '../trustedTerminalGenerationLimit';
+import { readTerminalGenerationLimit } from '@orot/model-runtime';
 import {
-  eitherAbortSignal,
   providerFailure,
   providerSuccess,
   type LanguageModelProvider,
 } from '@orot/model-runtime';
 import {
   ApiConnectionError,
+  ApiContextRefusalError,
+  contextRefusalError,
+  inferenceErrorFor,
   connectionErrorKind,
   providerErrorFor,
 } from './apiKeyHttp';
 import type {
-  ApiConnectionErrorKind,
+  ApiKeyWireFormat,
   ApiHttpStreamTransport,
   ApiKeyStreamWire,
   SelectedApiDocument,
@@ -24,30 +26,16 @@ import { hasNonTextInput, isRecord, malformed } from './wireJson';
 type ApiKeyStreamOptions = {
   readonly descriptor: {
     readonly displayName: string;
-    readonly wire: {
-      readonly classifyFailure: (
-        status: number,
-        json: unknown,
-      ) => ApiConnectionErrorKind;
-    };
+    readonly wire: Pick<
+      ApiKeyWireFormat,
+      'classifyFailure' | 'isContextRefusal'
+    >;
   };
   readonly modelId: string;
   readonly requestKey: () => Promise<string | null>;
   readonly credentialCurrent?: () => boolean;
   readonly streamTransport?: ApiHttpStreamTransport;
 };
-
-/** Output that is not yielded still counts toward the lookup-answer limits. */
-function reportProgress(
-  execution: Parameters<NonNullable<LanguageModelProvider['stream']>>[1],
-  kind: 'text' | 'reasoning' | 'tool_arguments',
-) {
-  try {
-    execution?.onProgress?.(kind);
-  } catch {
-    /* Optional observation cannot fail the stream. */
-  }
-}
 
 /** Uses the selected credential epoch and the same failure categories as generate.
  * An interrupted stream never emits a completed response or an executable tool call. */
@@ -75,19 +63,10 @@ export function streamApiKeyResponse(
       return;
     }
 
-    // The lookup-answer limit ends only this request through its call signal.
-    const linked = eitherAbortSignal(execution?.signal, execution?.callSignal);
-    const signal = linked.signal;
-    // Only a watched reply has a call signal; its transport limits defer to the watchdog.
-    const transportOptions =
-      execution?.callSignal || execution?.onTransportDispatch
-        ? {
-            ...(execution.callSignal && { watchedAnswer: true as const }),
-            ...(execution.onTransportDispatch && {
-              onTransportDispatch: execution.onTransportDispatch,
-            }),
-          }
-        : undefined;
+    const signal = execution?.signal;
+    const transportOptions = execution?.onTransportDispatch && {
+      onTransportDispatch: execution.onTransportDispatch,
+    };
     const current = () => !signal?.aborted && credentialCurrent?.() !== false;
     try {
       if (!current()) throw new ApiConnectionError('cancelled');
@@ -122,15 +101,6 @@ export function streamApiKeyResponse(
       )) {
         if (!current()) throw new ApiConnectionError('cancelled');
         if (packet.type === 'failure') throw new ApiConnectionError('network');
-        if (packet.type === 'stalled') {
-          // Same closed result as the watchdog, so the runtime retries once.
-          yield providerFailure({
-            code: 'response_stalled',
-            message: `${descriptor.displayName} stopped responding.`,
-            retryable: false,
-          });
-          return;
-        }
         if (packet.type === 'httpError') {
           let body: unknown;
           try {
@@ -138,15 +108,25 @@ export function streamApiKeyResponse(
           } catch {
             /* Status alone still classifies the error. */
           }
-          throw new ApiConnectionError(
-            descriptor.wire.classifyFailure(packet.status, body),
+          yield providerFailure(
+            inferenceErrorFor(
+              descriptor.wire,
+              packet.status,
+              body,
+              descriptor.displayName,
+            ),
           );
+          return;
         }
         if (packet.type === 'lines') {
           for (const line of packet.lines) {
             const frame = readFrame(line);
             if (frame === undefined) continue;
             const json = parseStreamJson(frame);
+            if (descriptor.wire.isContextRefusal?.(undefined, json)) {
+              yield providerFailure(contextRefusalError());
+              return;
+            }
             if (isRecord(json) && isRecord(json.error))
               throw new ApiConnectionError(
                 descriptor.wire.classifyFailure(500, json),
@@ -162,10 +142,8 @@ export function streamApiKeyResponse(
               ) {
                 markStarted();
                 yield providerSuccess({ type: 'text_delta', text: delta });
-              } else reportProgress(execution, 'text');
+              }
             }
-            const kind = decoder.progress?.(json);
-            if (kind) reportProgress(execution, kind);
           }
         }
         if (packet.type === 'end') {
@@ -205,9 +183,9 @@ export function streamApiKeyResponse(
       }
       throw new ApiConnectionError('network');
     } catch (error) {
-      yield fail(!current() ? 'cancelled' : connectionErrorKind(error));
-    } finally {
-      linked.release();
+      yield current() && error instanceof ApiContextRefusalError
+        ? providerFailure(contextRefusalError())
+        : fail(!current() ? 'cancelled' : connectionErrorKind(error));
     }
   };
 }

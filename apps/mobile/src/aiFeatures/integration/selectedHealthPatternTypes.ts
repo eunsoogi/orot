@@ -7,6 +7,7 @@ import type { HealthContextWindow } from '../../healthEvidence/healthContext/typ
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { executionOptions } from './featureServiceExecution';
 import type { PatternPresentation } from './healthPatternAnswerTask';
+import type { RagConversationFailureKind } from '../../ragConversation/outcome';
 import { stableJson } from './evidenceUtils';
 
 export type Ready = Parameters<typeof executionOptions>[0]['selected'];
@@ -46,8 +47,9 @@ export interface HealthPatternQuestionOwner {
 }
 export type SelectedHealthPatternOutcome =
   | {
-      status: 'denied' | 'failed' | 'cancelled' | 'non-comparable';
+      status: 'denied' | 'cancelled' | 'non-comparable';
     }
+  | { status: 'failed'; kind: RagConversationFailureKind }
   | { status: 'model-unavailable'; providerErrorCode?: ProviderErrorCode }
   | {
       status: 'ready' | 'no-meaningful-difference';

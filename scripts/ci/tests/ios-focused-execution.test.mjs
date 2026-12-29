@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { focusedReportFolders } from '../ios-focused-results.mjs';
 
 const require = createRequire(import.meta.url);
 const yaml = createRequire(require.resolve('eslint/package.json'))('js-yaml');
@@ -171,6 +172,26 @@ test('focused selection uses its separate workflow and never repeats cases insid
   const completeness = readYaml('.github/workflows/ios-test-completeness.yml').jobs.completeness;
   assert.equal(completeness['runs-on'], 'ubuntu-24.04');
   assert.ok(completeness.steps.every((step) => !step.run?.includes('ios-focused-results.mjs')));
+});
+
+test('focused uploads keep every report folder that the aggregation reads', () => {
+  const { steps } = readYaml('.github/workflows/ios-focused.yml').jobs.execution;
+  const step = steps.find((item) => item.with?.name?.startsWith('ios-focused-execution-'));
+  const upload = (uses) =>
+    readYaml(uses + '/action.yml').runs.steps.find((item) =>
+      item.uses?.startsWith('actions/upload-artifact@'),
+    );
+  // The aggregation downloads the first artifact. The second is all that remains of a stalled host.
+  for (const [saved, directory] of [
+    [step.uses.startsWith('./') ? upload(step.uses) : step, 'artifacts/ios-focus'],
+    [upload('./.github/actions/ios-unfinished-evidence'), '${{ inputs.directory }}'],
+  ]) {
+    const paths = saved.with.path.trim().split('\n');
+    const missing = Object.values(focusedReportFolders).filter(
+      (folder) => !paths.includes(`${directory}/${folder}`),
+    );
+    assert.deepEqual(missing, [], `${directory} upload must name every focusedReportFolders entry`);
+  }
 });
 
 test('candidate result validation preserves a verifier failure before artifact publication', () => {

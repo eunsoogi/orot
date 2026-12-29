@@ -82,7 +82,7 @@ test.each(['opening', 'report'] as const)(
           throw Error('Unrecognized synthetic provider route.');
         receipts.report = options?.onResponseStarted;
         await report.done;
-        return result('{"indexes":[0]}');
+        return result('{"type":"result","value":{"indexes":[0]}}');
       },
     );
     const provider = { ...apple.provider, generate, stream: undefined };

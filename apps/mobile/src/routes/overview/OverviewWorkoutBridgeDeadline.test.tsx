@@ -19,6 +19,7 @@ test.each([
   'bounded',
   'locked',
   'cohort-changed',
+  'cohort-retimed',
   'during-read',
   'bridge-rejection',
   'busy-twice',
@@ -105,6 +106,14 @@ test.each([
       if (mode === 'locked') await act(async () => lane.revoke());
       if (mode === 'cohort-changed')
         await lane.repository.put('health_observation', lane.second);
+      if (mode === 'cohort-retimed')
+        // The same workout ID with an edited end time.
+        await lane.repository.put('health_observation', {
+          ...lane.first,
+          endedAt: new Date(
+            Date.parse(lane.first.endedAt!) + 1000,
+          ).toISOString(),
+        });
       await fireEvent.press(screen.getByTestId(retry));
       if (mode === 'recovered') {
         expect(await screen.findByText('123 BPM')).toBeVisible();

@@ -1,67 +1,105 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
+import type { DailyRecordPresence } from '../../aiFeatures/integration/dailyReportOverviewEligibility';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { subscribeExplicitHealthDataRefresh } from '../../healthkit/explicitHealthDataRefresh';
-import { subscribeRecentSourceSaved } from '../../storage/recentSourceEvents';
+import { pendingPresentationRead } from '../../storage/pendingPresentationRead';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
+import { subscribeDailyRecordChanges } from './subscribeDailyRecordChanges';
+import type { DailyRecordAnswer } from './useDailyAnalysisPress';
 
 type Check = AiFeatureServices['overviewDailyEligibility'];
 
 /** Check only an exact empty saved-head with a live protected owner. Ordinary
- * app/tab activation does not request a check for an already checked day. */
+ * app/tab activation does not request a check for an already checked day; it
+ * only resumes one that leaving the app or a lock interrupted. `ask` answers a
+ * press: with the running check when there is one, else with what is shown. A
+ * card without a check of its own, such as a failed or saved summary, reads
+ * the records once for that press. */
 export function useOverviewDailyEligibility(
   read: OverviewDailyReportState,
   check?: Check,
 ) {
-  const [revision, invalidate] = useReducer((value: number) => value + 1, 0);
+  const [, showNewDay] = useReducer((value: number) => value + 1, 0);
   const [result, setResult] = useState<{
     day: string;
     owner: () => boolean;
-    revision: number;
-    hasRecords: boolean | undefined;
+    records: DailyRecordPresence | undefined;
   }>();
+  const asked = useRef<
+    (() => DailyRecordAnswer | Promise<DailyRecordAnswer>) | undefined
+  >(undefined);
+  const pressRead = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => pressRead.current?.abort(), []);
   const owner = read.status === 'empty' ? read.presentationOwner : undefined;
   const day = owner ? todayIdentity()?.key : undefined;
-  useEffect(() => {
-    if (!check || !day || !owner) return;
-    const sourceSaved = subscribeRecentSourceSaved(invalidate);
-    const healthChanged = subscribeExplicitHealthDataRefresh(invalidate);
-    return () => {
-      sourceSaved();
-      healthChanged();
-    };
-  }, [day, owner, check]);
-
   useEffect(() => {
     const identity = day ? todayIdentity() : null;
     if (!check || !day || !owner?.() || !identity || identity.key !== day)
       return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    Promise.resolve()
-      .then(() =>
-        !signal.aborted && owner() ? check(identity, signal) : undefined,
-      )
-      .then(
-        value => {
-          if (!signal.aborted && owner()) {
-            setResult({
-              day,
-              owner,
-              revision,
-              hasRecords: value,
-            });
-          }
+    let stop: (() => void) | undefined;
+    let running = false;
+    let stale: 'added' | 'changed' | undefined;
+    let known: DailyRecordPresence | undefined;
+    const waiters = new Set<(records: DailyRecordAnswer) => void>();
+    const tell = (records: DailyRecordAnswer) => {
+      for (const waiter of waiters) waiter(records);
+      waiters.clear();
+    };
+    const look = () => {
+      running = true;
+      stale = undefined;
+      stop = pendingPresentationRead(
+        async signal => {
+          const records = await check(identity, signal);
+          if (!signal.aborted) settle(records);
         },
-        () => undefined,
+        () => settle(undefined),
       );
-    return () => controller.abort();
-  }, [day, owner, check, revision]);
+    };
+    const settle = (records: DailyRecordPresence | undefined) => {
+      running = false;
+      if (!owner()) return tell('dropped');
+      // Records added during the check cannot undo a day that has some. After
+      // any other write it is asked again, and the shown answer stays until then.
+      if (stale === 'changed' || (stale && records !== 'today')) return look();
+      known = records;
+      setResult({ day, owner, records });
+      tell(records);
+    };
+    const recheck = (write: 'added' | 'changed') => {
+      // The new day is another card state, which starts its own check.
+      if (todayIdentity()?.key !== day) showNewDay();
+      else if (running) stale = stale === 'changed' ? stale : write;
+      // An import commits many pages; none of them can undo a day with records.
+      else if (write === 'changed' || known !== 'today') look();
+    };
+    const unsubscribe = subscribeDailyRecordChanges(
+      () => recheck('added'),
+      () => recheck('changed'),
+    );
+    look();
+    const ask = () =>
+      running
+        ? new Promise<DailyRecordAnswer>(resolve => waiters.add(resolve))
+        : known;
+    asked.current = ask;
+    return () => {
+      if (asked.current === ask) asked.current = undefined;
+      tell('dropped');
+      unsubscribe();
+      stop?.();
+    };
+  }, [day, owner, check]);
 
-  return owner?.() &&
-    result?.owner === owner &&
-    result.day === day &&
-    result.revision === revision
-    ? result.hasRecords
-    : undefined;
+  const ask = () => {
+    if (asked.current) return asked.current();
+    const identity = todayIdentity();
+    if (!check || !identity) return undefined;
+    pressRead.current?.abort();
+    const controller = new AbortController();
+    pressRead.current = controller;
+    return check(identity, controller.signal);
+  };
+  const shown = owner?.() && result?.owner === owner && result.day === day;
+  return { records: shown ? result.records : undefined, ask };
 }

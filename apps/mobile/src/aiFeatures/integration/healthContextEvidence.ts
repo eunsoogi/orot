@@ -18,7 +18,12 @@ import {
 import { unavailableNumericFacts } from '../../healthEvidence/healthContext/numericRequest';
 import type { HealthNumericRequests } from '../../healthEvidence/healthContext/numericProjection';
 import { compactReportToolFacts } from '../../healthEvidence/healthContext/reportToolProjection';
+import {
+  healthMaterialLimitations,
+  healthMaterialMeaning,
+} from '../../healthEvidence/healthContext/materialMeaning';
 import { fingerprint } from './evidenceUtils';
+import { addReadableMaterial, readableMaterialText } from './materialValues';
 import { isImmutableReportSnapshot } from '../../healthEvidence/healthContext/committedReportScope';
 
 const summaryContent = new WeakMap<
@@ -26,7 +31,8 @@ const summaryContent = new WeakMap<
   { topic: HealthContextScope['topic']; content: string }
 >();
 
-export function healthContextContent(
+/** The typed values of a period, for the checks of this app. */
+export function healthContextValues(
   scope: HealthContextScope,
   report: HealthContextReport,
   detail: HealthContextDetail = 'summary',
@@ -62,7 +68,7 @@ export function healthContextContent(
     );
   }
   const projected = projectHealthContext(report, detail, numeric);
-  const { period, calendarDays, partialDates, limitations } = projected;
+  const { period, calendarDays, partialDates } = projected;
   const facts =
     compactReport && detail === 'summary' && !projected.doseHistory
       ? compactReportToolFacts(scope.topic, projected)
@@ -87,44 +93,17 @@ export function healthContextContent(
         ? { doseHistory: projected.doseHistory }
         : {}),
       // App-authored meanings accompany the tool result; no extra samples or availability claims are inferred.
-      statisticSemantics:
-        scope.topic === 'measurements' || scope.topic === 'activity'
-          ? {
-              sampleCount:
-                'Number of observation samples, never a measured amount.',
-              latest:
-                'One latest measured amount with its occurrence time, never a sample count or period total.',
-              recordedDays:
-                'Calendar days with observations, not the number of samples.',
-              sensorSeries:
-                'Separate measurement sources; do not add overlapping sources into a daily total.',
-            }
-          : scope.topic === 'medications'
-            ? {
-                scheduleStatus:
-                  'registered and not_registered are known Health schedule states; not_available means this source supplies no schedule flag. No registered schedule does not negate recorded medication use or prove no prescription.',
-                doseHistory:
-                  'effectiveAt is the source event time, not necessarily intake: only taken or administered events or observed status taken establish recorded intake. scheduledAt is a scheduled time, not intake. Missing events are unknown. Pages are ordered by event time then internal identity; data changes between pages can shift results.',
-                useEvidence:
-                  'Acknowledge user_confirmed_current_use or recorded_doses_in_period as known evidence. The latter confirms observed doses only in this period, not future adherence. catalog_only and prescription_only describe this source, not the absence of use elsewhere. Missing dates remain unknown, not missed doses.',
-              }
-            : scope.topic === 'sleep'
-              ? {
-                  observedAsleepSeconds:
-                    'Direct total duration of observed asleep intervals in this exact window, already merged across overlapping stages and exclusive of awake/in-bed intervals. No extrapolation.',
-                  meanRecordedDailyMinutes:
-                    'Mean of calendar-day unions of asleep intervals over recorded dates, not a complete-night total.',
-                  stageMinutes:
-                    'Stage totals over the whole period, not daily means.',
-                  completeNightCoverage:
-                    'Calendar-day aggregation establishes neither presence nor absence of complete-night records.',
-                }
-              : undefined,
-      limitations,
+      statisticSemantics: healthMaterialMeaning(scope.topic, projected),
+      limitations: healthMaterialLimitations(scope.topic, projected),
     });
   if (reusable) summaryContent.set(report, { topic: scope.topic, content });
   return content;
 }
+
+/** The same period in the words of the app, as every model reads it. */
+export const healthContextContent = (
+  ...input: Parameters<typeof healthContextValues>
+) => readableMaterialText(healthContextValues(...input));
 
 /** Register a typed computed source: the original period is re-read, never reconstructed from model prose. */
 export function registerHealthContextEvidence(input: {
@@ -137,6 +116,7 @@ export function registerHealthContextEvidence(input: {
   readonly numeric?: HealthNumericRequests;
   readonly original?: EvidenceReference;
   readonly expectedRevision?: string;
+  readonly boundedPeriod?: boolean;
 }) {
   const { scope, report } = input;
   const revision =
@@ -190,7 +170,7 @@ export function registerHealthContextEvidence(input: {
     () => input.read === issuedRead,
     originalRead,
   );
-  const item = input.registry.add({
+  const item = addReadableMaterial(input.registry, {
     openSaved: async signal =>
       signal.aborted
         ? { status: 'unavailable' }
@@ -209,11 +189,11 @@ export function registerHealthContextEvidence(input: {
       evidenceId: id,
       evidenceRevision: revision,
       locator: { ...scope, window: { ...scope.window } },
-      // An aggregate spans a period; import time and a fictitious single event time would be misleading.
-      effectiveTime: null,
+      // An aggregate has no single event time. A period-bound run states only where it starts.
+      effectiveTime: input.boundedPeriod ? scope.window.fromInclusive : null,
       reviewState: 'unknown',
     },
-    content: healthContextContent(
+    content: healthContextValues(
       scope,
       report,
       input.detail,

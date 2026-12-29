@@ -40,14 +40,17 @@ export function createProtectedOverviewStepSource(
   heartReader?: typeof readIsolatedOverview.readHeartRate,
 ) {
   let warm: Promise<void> | undefined;
-  function owner<T>(
+  function owner<T, Kind = never>(
     signal: AbortSignal,
     active: () => boolean,
     projection: (
       asOf: Date,
       signal: AbortSignal,
       publish: (value: T) => void,
+      kind: Kind | undefined,
+      answer: AbortSignal,
     ) => ReturnType<typeof reader>,
+    kind?: Kind,
   ) {
     const native = bindLocalEncounterProtection(conversationExecutionNative());
     if (!native) return;
@@ -72,9 +75,12 @@ export function createProtectedOverviewStepSource(
         await warm;
         if (demand.aborted || !(await protectedDataAvailable())) return;
         let prepared: T | undefined;
-        const status = await projection(asOf, demand, result => {
+        // `signal` is the turn that owns this source. Its reads share one
+        // connection until the answer ends; each still reads again.
+        const publish = (result: T) => {
           prepared = result;
-        });
+        };
+        const status = await projection(asOf, demand, publish, kind, signal);
         return status === 'published' &&
           !demand.aborted &&
           (await protectedDataAvailable())
@@ -87,14 +93,14 @@ export function createProtectedOverviewStepSource(
     signal: AbortSignal,
     active: () => boolean,
     category: Parameters<NonNullable<typeof heartReader>>[3],
+  ) => heartReader && owner(signal, active, heartReader, category);
+  const comparisonOwner = (
+    signal: AbortSignal,
+    active: () => boolean,
+    kind: OverviewComparisonKind,
   ) =>
-    heartReader &&
-    owner(
-      signal,
-      active,
-      (asOf, demand, publish: Parameters<NonNullable<typeof heartReader>>[2]) =>
-        heartReader(asOf, demand, publish, category),
-    );
+    comparisonReader &&
+    owner(signal, active, comparisonReader, overviewComparisonMetrics[kind]);
   return {
     ...overviewHeartRateSources(heartOwner),
     ...(typeof durationReader === 'function'
@@ -177,17 +183,7 @@ export function createProtectedOverviewStepSource(
           ) {
             if (kind === overviewHeartRateComparisonView && !approvedAsOf)
               return;
-            const admitted = owner(
-              signal,
-              active,
-              (asOf, demand, publish: Parameters<typeof comparisonReader>[2]) =>
-                comparisonReader(
-                  asOf,
-                  demand,
-                  publish,
-                  overviewComparisonMetrics[kind],
-                ),
-            );
+            const admitted = comparisonOwner(signal, active, kind);
             return (
               admitted &&
               prepareOverviewStepChangeFact({
@@ -206,17 +202,7 @@ export function createProtectedOverviewStepSource(
             if (!decoded || decoded.kind === overviewHeartRateComparisonView)
               return;
             const { kind } = decoded;
-            const admitted = owner(
-              signal,
-              () => true,
-              (asOf, demand, publish: Parameters<typeof comparisonReader>[2]) =>
-                comparisonReader(
-                  asOf,
-                  demand,
-                  publish,
-                  overviewComparisonMetrics[kind],
-                ),
-            );
+            const admitted = comparisonOwner(signal, () => true, kind);
             return (
               admitted &&
               restoreOverviewStepChangeFact(decoded, { ...admitted, kind })

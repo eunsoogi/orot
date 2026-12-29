@@ -33,6 +33,7 @@ import {
 } from '../testSupport/deletionAwareEvidenceRunnerTestSupport';
 
 jest.mock('@orot/agent-runtime', () => ({
+  ...jest.requireActual('@orot/agent-runtime'),
   runMultiAgentWorkflow: jest.fn(),
 }));
 

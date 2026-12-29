@@ -110,7 +110,7 @@ struct DateSelectionSheetRail: Equatable {
 /// A date modal's measured lateral ownership is independent of space for its actions.
 struct DateSelectionSheetActionPlacement: Equatable {
     enum Capacity: Equatable {
-        case direct, overflow, unavailable
+        case direct, paged, unavailable
     }
 
     let side: DateSelectionSheetRail.Side
@@ -152,52 +152,29 @@ struct DateSelectionSheetActionPlacement: Equatable {
         self.bottom = bottom
         availableHeight = windowFrame.height
         reserved = min(safe.width, max(0, rail.laneWidth - max(0, safeEdge)))
-        capacity = if rail.railRightInset + controlSize > rail.laneWidth + 1 || height < controlSize {
+        capacity = if rail.railRightInset + controlSize > rail.laneWidth + 1 || height < FloatingTopActionGeometry.target {
             .unavailable
         } else if height < contiguousHeight {
-            .overflow
+            .paged
         } else {
             .direct
         }
     }
 }
 
-/// A menu is scoped to one visible control composition, never to its reusable action ID.
-struct DateSelectionSheetMenuOwnership {
-    private var active: UUID?
-    var isActive: Bool {
-        active != nil
-    }
+/// The month is the title of the sheet: it shares the line of Cancel and Done while enough
+/// room is left for it, and otherwise the whole month row starts below them.
+struct DateSelectionHeaderPlacement: Equatable {
+    let sharesLine: Bool
+    /// Width at the trailing edge of the month row that belongs to the buttons.
+    let room: CGFloat
 
-    mutating func begin() -> UUID {
-        let token = UUID()
-        active = token
-        return token
-    }
-
-    mutating func retire() {
-        active = nil
-    }
-
-    func matches(_ token: UUID) -> Bool {
-        token == active
-    }
-}
-
-/** The compact overlay shares the existing calendar header, whose own month
- * controls remain a full-width target group within the non-overlapping lane. */
-enum DateSelectionCompactActionFit: Equatable {
-    case unmeasured, inline, stacked, tooNarrow
-
-    static func resolve(
-        laneWidth: CGFloat, actionsWidth: CGFloat, monthWidth: CGFloat,
-        titleWidth: CGFloat, gap: CGFloat, prefersStacked: Bool,
-    ) -> Self {
-        guard [laneWidth, actionsWidth, monthWidth, titleWidth, gap].allSatisfy(\.isFinite),
-              laneWidth > 0, actionsWidth > 0, monthWidth > 0, titleWidth >= 0, gap >= 0
-        else { return .unmeasured }
-        let headingWidth = laneWidth - actionsWidth - gap
-        guard headingWidth >= monthWidth else { return .tooNarrow }
-        return prefersStacked || headingWidth < monthWidth + gap + titleWidth ? .stacked : .inline
+    /// `besideTitle` is what the month row needs next to its title: its two arrows.
+    init(surfaceWidth: CGFloat, calendarWidth: CGFloat, besideTitle: CGFloat, actions: Int) {
+        let outside = max(0, (surfaceWidth - calendarWidth) / 2)
+        let buttons = FloatingTopActionGeometry.trailing + FloatingTopActionGeometry.run(actions) + FloatingTopActionGeometry.gap
+        let needed = max(0, buttons - outside)
+        sharesLine = calendarWidth - needed - besideTitle >= FloatingTopActionGeometry.titleRoom
+        room = sharesLine ? needed : 0
     }
 }

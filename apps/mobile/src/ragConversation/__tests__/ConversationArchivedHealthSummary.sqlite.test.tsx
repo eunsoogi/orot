@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/unlockedDevice';
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { ResolveArchivedCitationContext } from '../useArchivedCitationOpen';
@@ -75,7 +76,7 @@ test('the archived summary uses the saved canonical card from one owned presenta
     });
     expect(wrongProvider).not.toHaveProperty('healthSummary');
     expect(
-      sql.filter(query => query.includes('FROM symptom_summary_runs r')),
+      sql.filter(query => /(?:FROM|JOIN) symptom_summary_runs r\b/.test(query)),
     ).toHaveLength(1);
     const messages = savedHistoryTranscript(
       [{ row: retained!, questionId: -1, answerId: -2 }],

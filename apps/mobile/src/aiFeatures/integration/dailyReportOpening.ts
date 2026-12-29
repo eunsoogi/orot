@@ -1,4 +1,5 @@
 import { reportConsent } from './dailyReportAuthorizationWait';
+import { dailyReportBaseScope } from './dailyReportConsentRequest';
 import { reportOpening } from './openingObservation';
 import { withConcurrentConversationOpening } from './concurrentConversationOpening';
 import { startContextualConversationOpening } from './contextualConversationOpening';
@@ -17,6 +18,7 @@ export async function generateDailyReportOpening(
   request: DailyReportServiceRequest,
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   includesSystemCalendar: boolean,
+  extendedReadConsent = false,
 ) {
   if (!request.observer?.onTaskStreamEvent || request.signal.aborted) return;
   const opening = startContextualConversationOpening({
@@ -28,16 +30,10 @@ export async function generateDailyReportOpening(
     diagnosticFeature: 'daily_report',
     reportOutput: true,
     allowedScope: { sourceKinds: ['personal_record'] },
-    consentScope: {
-      purpose: 'daily_report',
-      dataCategories: [
-        'health_records',
-        ...(includesSystemCalendar ? ['calendar_plans'] : []),
-      ],
-      policyVersion: includesSystemCalendar
-        ? 'daily-report-calendar-analysis-v2'
-        : 'daily-report-analysis-v2',
-    },
+    consentScope: dailyReportBaseScope(
+      includesSystemCalendar,
+      extendedReadConsent,
+    ),
   });
   try {
     await opening.done;
@@ -53,9 +49,14 @@ export function withDailyReportOpening<T>(
   request: DailyReportServiceRequest,
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   includesSystemCalendar: boolean,
-  run: (consent: DailyReportRunInput['consent']) => Promise<T>,
+  run: (
+    consent: DailyReportRunInput['consent'],
+    awaitOpening: () => Promise<void>,
+  ) => Promise<T>,
+  extendedReadConsent = false,
 ): Promise<T> {
-  if (!request.observer?.onTaskStreamEvent) return run(input.consent);
+  if (!request.observer?.onTaskStreamEvent)
+    return run(input.consent, async () => {});
   return withConcurrentConversationOpening({
     consent: input.consent,
     signal: request.signal,
@@ -65,6 +66,7 @@ export function withDailyReportOpening<T>(
         { ...request, signal },
         selected,
         includesSystemCalendar,
+        extendedReadConsent,
       ),
     run,
     onTimeout: () =>

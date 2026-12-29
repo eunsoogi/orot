@@ -72,7 +72,12 @@ test.each(['foreground', 'host restart'] as const)(
       expect(dailyReminderIntentStore.write).toHaveBeenCalledTimes(1),
     );
     expect(saved.active).toBe(true);
-    expect(controller.getSnapshot().routes).toHaveLength(1);
+    expect(controller.getSnapshot().routes).toHaveLength(2);
+    // The opened Conversation screen registers its own guard in the app.
+    controller.registerLeaveGuard(
+      controller.getSnapshot().currentRoute.key,
+      async () => true,
+    );
     expect(runtime.dailyReportTargets.size).toBe(0);
     if (trigger === 'foreground') {
       await act(async () => {
@@ -91,7 +96,7 @@ test.each(['foreground', 'host restart'] as const)(
     }
     await waitFor(() => expect(saved.active).toBe(false));
     expect(runtime.dailyReportTargets.size).toBe(0);
-    expect(controller.getSnapshot().currentRoute.name).toBe('root');
+    expect(controller.getSnapshot().routes).toHaveLength(2);
     await view.unmount();
     jest.mocked(dailyReminderIntentStore.read).mockClear();
     const restarted = await render(
@@ -105,7 +110,7 @@ test.each(['foreground', 'host restart'] as const)(
     await waitFor(() =>
       expect(dailyReminderIntentStore.read).toHaveBeenCalled(),
     );
-    expect(controller.getSnapshot().currentRoute.name).toBe('root');
+    expect(controller.getSnapshot().routes).toHaveLength(2);
     await restarted.unmount();
     listener.mockRestore();
   },

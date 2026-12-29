@@ -19,7 +19,14 @@ export type ConversationPhotoFailure =
 
 export type ConversationPhotoReply =
   | { readonly status: 'text'; readonly text: string }
-  | { readonly status: 'failed'; readonly reason: ConversationPhotoFailure }
+  | {
+      readonly status: 'failed';
+      readonly reason: ConversationPhotoFailure;
+      /** Preserve exact provider evidence without changing generic feature recovery reasons. */
+      readonly providerErrorCode?: 'context_limit';
+      /** The service replied with this error; absent when no reply arrived. */
+      readonly answered?: true;
+    }
   | { readonly status: 'cancelled' };
 
 export interface ConversationPhotoSendInput {

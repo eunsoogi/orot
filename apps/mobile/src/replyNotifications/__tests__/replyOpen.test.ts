@@ -59,7 +59,6 @@ test('selects the matching existing session without attaching or sending another
   expect(attachExisting).not.toHaveBeenCalled();
   expect(push).toHaveBeenCalledWith('conversation-follow-up');
   expect(replyFocus.get()).toEqual({
-    sessionId: 2,
     messageId: 'answer',
     generation: expect.any(Number),
   });

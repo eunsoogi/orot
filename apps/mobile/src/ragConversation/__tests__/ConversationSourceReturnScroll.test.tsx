@@ -12,10 +12,8 @@ import { ConversationHistory as MockConversationHistory } from '../ConversationH
 import { AiFeatureRoute } from '../../aiFeatures/integration/AiFeatureRoute';
 import type { AiFeatureFlowScreenProps } from '../../aiFeatures/integration/AiFeatureFlowScreenTypes';
 import { openConversationReadingPosition } from '../openConversationReadingPosition';
-import {
-  PersonalSourceSheet,
-  PersonalSourceSheetStatus,
-} from '../../aiFeatures/integration/PersonalSourceSheet';
+import { PersonalSourceSheet } from '../../aiFeatures/integration/PersonalSourceSheet';
+import { PersonalSourceSheetStatus } from '../../aiFeatures/integration/PersonalSourceSheetStatus';
 
 jest.mock('../openConversationReadingPosition');
 

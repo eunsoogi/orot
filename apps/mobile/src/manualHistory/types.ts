@@ -82,6 +82,8 @@ export interface ManualHistoryScreenRepository {
 
 export interface HistoryMemoryDetailProps {
   readonly record: ManualHistoryScreenRecord;
+  /** AI cannot read this note any more; its detail says so. */
+  readonly notReused?: boolean;
   readonly onChanged: (id: string, receipt?: object) => void;
   readonly captureCorrection?: ManualHistoryCorrectionReceiptCapture;
   readonly proveSelected?: ManualHistorySelectedProof;

@@ -6,7 +6,10 @@ import { act, render, screen } from '@testing-library/react-native';
 import { HealthObservationSchema } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
-import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
+import {
+  captureDisplayTransitions,
+  exerciseDisplayTransitions,
+} from '../../../test-support/displayTransitions';
 import { seedRoutesDailyReport } from '../../../e2e/routesDailyReportFixture';
 import { createDailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { createDailyReportStorage } from '../../storage/dailyReportStorage';
@@ -22,7 +25,7 @@ import { SavedMemoryDetail } from '../SavedMemoryDetail';
 
 jest.mock('../openSavedGeneratedReportReferences');
 
-test('a superseded Daily bookmark has identical catalog metadata but cannot retain its old body', async () => {
+test('a superseded Daily bookmark keeps its exact proven body and not the newer report', async () => {
   await withMigratedDatabase(
     async ({ database: sqlite }) => {
       dailyReportDeviceAuthorityFixture();
@@ -113,6 +116,13 @@ test('a superseded Daily bookmark has identical catalog metadata but cannot reta
       );
       try {
         await screen.findByText(originalBody);
+        // Mere lifecycle edges keep the exact already settled body, with no
+        // new catalog request. The later real commit is a different event.
+        await exerciseDisplayTransitions(app, () => {
+          expect(screen.getByText(originalBody)).toBeTruthy();
+          expect(screen.queryByText(revisedBody)).toBeNull();
+          expect(load).toHaveBeenCalledTimes(1);
+        });
         await act(async () => app.move('background'));
         expect(screen.getByText(originalBody)).toBeTruthy();
         await act(async () => {
@@ -137,7 +147,13 @@ test('a superseded Daily bookmark has identical catalog metadata but cannot reta
           ).toEqual({ status: 'saved' });
           expect(
             await archive.readSavedGeneratedReportReference(id, () => true),
-          ).toBeNull();
+          ).toMatchObject({
+            runId: original.runId,
+            revision: original.revision,
+            report: {
+              observations: [expect.objectContaining({ text: originalBody })],
+            },
+          });
           expect(await archive.listSavedGeneratedReportReferences()).toEqual(
             priorCatalog,
           );
@@ -145,10 +161,14 @@ test('a superseded Daily bookmark has identical catalog metadata but cannot reta
           await archive.deleteSession('unrelated-daily-session');
           await Promise.all(admitted);
         });
-        expect(screen.queryByText(originalBody)).toBeNull();
+        // This is a new protected read after an actual commit, not an ordinary
+        // background/return. Its current admission cannot finish until active.
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.queryByText(revisedBody)).toBeNull();
+        expect(load).toHaveBeenCalledTimes(2);
         await act(async () => app.move('active'));
-        expect(await screen.findByRole('alert')).toBeTruthy();
-        expect(screen.queryByText(originalBody)).toBeNull();
+        expect(await screen.findByText(originalBody)).toBeTruthy();
+        expect(screen.queryByRole('alert')).toBeNull();
         expect(screen.queryByText(revisedBody)).toBeNull();
         expect(load).toHaveBeenCalledTimes(2);
       } finally {

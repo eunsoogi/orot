@@ -1,4 +1,5 @@
 import { maximumQuestionCategories } from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
+import { providerFailureKind } from '../../ragConversation/outcome';
 import type {
   HealthPatternComposerTurn,
   PatternComposerOrigin,
@@ -58,7 +59,17 @@ export function capturePatternComposerTurn(input: {
       if (outcome.status === 'denied')
         return { status: 'failure', kind: 'consent_required' };
       if (outcome.status === 'failed')
-        return { status: 'failure', kind: 'retrieval_failed' };
+        return {
+          status: 'failure',
+          kind: outcome.kind ?? 'validation_failed',
+        };
+      if (outcome.status === 'model-unavailable')
+        return {
+          status: 'failure',
+          kind:
+            providerFailureKind(outcome.providerErrorCode) ??
+            'provider_unavailable',
+        };
       if (outcome.status === 'non-comparable') return { status: 'no_evidence' };
       if (
         (outcome.status === 'ready' ||
@@ -71,7 +82,7 @@ export function capturePatternComposerTurn(input: {
           citations: [],
           healthPatternResult: true,
         };
-      return { status: 'failure', kind: 'retrieval_failed' };
+      return { status: 'failure', kind: 'validation_failed' };
     },
   };
 }

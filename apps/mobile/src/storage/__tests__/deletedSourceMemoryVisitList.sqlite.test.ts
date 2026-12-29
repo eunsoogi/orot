@@ -43,7 +43,7 @@ test.each([
   'an AI answer that cites the memory',
   'research that cites the recording',
 ] as const)(
-  'a reviewed list over %s stays for display only after the recording and its memory are deleted',
+  'a reviewed list over %s stays for display only after the recording is deleted',
   cited =>
     withSavedReports(async f => {
       const made = await memoryMadeFromRecord(
@@ -95,7 +95,7 @@ test.each([
       );
       expect(await made.removeRecording()).toMatchObject({
         sourceDeleted: true,
-        memoriesDeleted: 1,
+        memoriesDeleted: 0,
       });
     }, expectReviewedListKept),
 );

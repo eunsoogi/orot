@@ -70,6 +70,7 @@ else console.log('synthetic bounded diagnostic');
       env: {
         ...process.env,
         GITHUB_ACTIONS: 'true',
+        OROT_JOB_STARTED_AT_MS: String(Date.now()),
         PROFILE: definition.profiles[0],
         DEVELOPER_DIR: '/Applications/Xcode_27.2.app/Contents/Developer',
         GITHUB_RUN_ID: '12345',
@@ -147,7 +148,7 @@ test('an unbooted live destination fails before either preparation or task Xcode
     assert.notEqual(value.outcome.status, 0);
     assert.match(
       readFileSync(join(value.root, 'ui-preparation.log'), 'utf8'),
-      /booted owned simulator/,
+      /The Simulator stopped before the test could start: state Shutdown/,
     );
     assert.ok(!value.calls().some((call) => call.name === 'xcodebuild'));
   } finally {

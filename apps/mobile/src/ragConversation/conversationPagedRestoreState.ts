@@ -14,6 +14,7 @@ import type {
 import { conversationRestoredMessages } from './conversationRestoredMessages';
 import { getRagConversationCopy } from './copy';
 import { t } from '../i18n';
+import { sessionError } from './conversationError';
 import { unfinishedCanonical } from './canonicalHistoryRetry';
 export function createConversationPagedRestoreState(
   input: {
@@ -27,6 +28,7 @@ export function createConversationPagedRestoreState(
   const planPlainHistoryForSend = createPlainHistoryPlanner(input, owners);
   const forget = (id: number) => {
     owners.get(id)?.controller?.abort();
+    owners.get(id)?.watch?.abort();
     owners.delete(id);
   };
   const load = (
@@ -131,7 +133,7 @@ export function createConversationPagedRestoreState(
             ? {
                 restoring: false,
                 restoreFailed: false,
-                error: '',
+                ...(session.errorSurface ? {} : { error: '' }),
                 steeringInstructions: [],
                 steeringAvailable: false,
                 dailyReport: undefined,
@@ -154,7 +156,7 @@ export function createConversationPagedRestoreState(
             initial
               ? {
                   restoreFailed: true,
-                  error: t('ragConversation.history.restoreFailed'),
+                  ...sessionError(t('ragConversation.history.restoreFailed')),
                 }
               : { historyLoadFailed: true },
           );

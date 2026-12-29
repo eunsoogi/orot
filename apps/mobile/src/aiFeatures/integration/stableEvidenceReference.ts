@@ -20,6 +20,9 @@ export function stableEvidenceReference(reference: EvidenceReference): string {
     evidenceRevision: reference.evidenceRevision,
     locator: reference.locator,
     effectiveTime: reference.effectiveTime,
+    ...(reference.effectiveDate === undefined
+      ? {}
+      : { effectiveDate: reference.effectiveDate }),
     ...(reference.unit === undefined ? {} : { unit: reference.unit }),
     reviewState: reference.reviewState,
   });

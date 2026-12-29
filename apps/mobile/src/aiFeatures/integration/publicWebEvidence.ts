@@ -1,7 +1,10 @@
 import { isSettingsOnlyExecutionConsent } from '../../agent/execution/settingsOnlyExecutionConsent';
 import { withLiveConsentSignal } from '../../agent/execution/withLiveConsentSignal';
 import { t } from '../../i18n';
-import { isExecutionConsentCurrent } from '@orot/agent-runtime';
+import {
+  ExternalReadFailedError,
+  isExecutionConsentCurrent,
+} from '@orot/agent-runtime';
 import { publicSearchToolDefinitions } from './publicSearchToolDefinitions';
 import {
   publicWebConsentRequest,
@@ -22,15 +25,15 @@ import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 import { jsonByteLength, stableJson } from './evidenceUtils';
 import {
   PUBLIC_WEB_SOURCE_ID,
+  distinctPublicWebSources,
   publicWebSources,
 } from '../../externalMedicalEvidence/publicWebSources';
-import {
-  boundedPublicWebRequest,
-  PublicWebSearchTimeoutError,
-} from './boundedPublicWebRequest';
+import { stoppablePublicWebRequest } from './stoppablePublicWebRequest';
+import { publicWebCoverage } from './publicWebCoverage';
 import { publicWebUnavailableEvidence } from './publicWebUnavailableEvidence';
 import {
   PublicSearchOfflineError,
+  isSettledPublicSearchFailure,
   permitsPublicSearchFallback,
 } from './publicSearchFailure';
 import { reportPublicSearchProviderFailure } from '../../providers/publicSearchDiagnostics';
@@ -62,6 +65,7 @@ export function createPublicWebEvidence(input: {
     'public-web',
     input.restoredReferences,
   );
+  const coverageFor = publicWebCoverage();
   const tool: EvidenceSearchTool = {
     ...publicSearchToolDefinitions[0],
     sourceKind: 'external_medical',
@@ -146,21 +150,12 @@ export function createPublicWebEvidence(input: {
             throw new Error('Public search permission changed.');
           // Reserve before external dispatch so an exhausted restored counter cannot repeat an identity.
           const sequence = references.nextSequence();
-          let result;
-          try {
-            result = await withLiveConsentSignal(consent, outbound, signal =>
-              boundedPublicWebRequest(search, query, signal),
-            );
-          } catch (error) {
-            // Never recover cancellation, unexpected adapter errors, or provenance/storage failures.
-            if (
-              !request.signal.aborted &&
-              input.recoverUnavailable &&
-              error instanceof PublicWebSearchTimeoutError
-            )
-              return publicWebUnavailableEvidence('timeout');
-            throw error;
-          }
+          // Never recover cancellation, unexpected adapter errors, or provenance/storage failures.
+          const result = await withLiveConsentSignal(
+            consent,
+            outbound,
+            signal => stoppablePublicWebRequest(search, query, signal),
+          );
           if (request.signal.aborted)
             throw new Error('Public web search was cancelled.');
           if (!result.ok) reportPublicSearchProviderFailure(result.error.code);
@@ -181,9 +176,11 @@ export function createPublicWebEvidence(input: {
           )
             throw new PublicSearchOfflineError();
           if (!result.ok)
-            throw new Error(
-              'The selected model could not return cited public web evidence.',
-            );
+            throw new (
+              isSettledPublicSearchFailure(result.error)
+                ? ExternalReadFailedError
+                : Error
+            )('The selected model could not return cited public web evidence.');
           const response = result.value;
           if (
             !response.text.trim() ||
@@ -206,10 +203,7 @@ export function createPublicWebEvidence(input: {
               title: t('externalMedicalEvidence.publicSearchSourceTitle'),
               retrievedAt: at,
               revisionBasis: 'retrieval_snapshot',
-              sources: response.citations.map(source => ({
-                title: source.title,
-                url: source.url,
-              })),
+              sources: distinctPublicWebSources(response.citations),
             },
             content: `Provenance: model-generated explanation from a bounded public web search, not original source passages or personal findings.\n${response.text}`,
           };
@@ -218,16 +212,7 @@ export function createPublicWebEvidence(input: {
           const batch: EvidenceBatch = {
             items: [item],
             conflicts: [],
-            coverage: [
-              {
-                sourceKind: 'external_medical',
-                searchedSourceIds: [PUBLIC_WEB_SOURCE_ID],
-                gaps: [],
-                truncated: true,
-                resultLimit: 1,
-                returnedCount: 1,
-              },
-            ],
+            coverage: [coverageFor(response.citations)],
           };
           if (
             request.executionLimits !== 'unbounded' &&

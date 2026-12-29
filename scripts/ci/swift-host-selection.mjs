@@ -16,6 +16,7 @@ const anchors = [
   'scripts/tests/MedicationDoseCursorTests.swift',
   'apps/mobile/ios/OrotMobile/MedicationDoseCursor.swift',
   '.github/actions/ios-host-bootstrap/action.yml',
+  '.github/actions/ios-host-dependencies/action.yml',
   '.github/workflows/unit-test.yml',
   'scripts/ci/run-command.sh',
   '.nvmrc',

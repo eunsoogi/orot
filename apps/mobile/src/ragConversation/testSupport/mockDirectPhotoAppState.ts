@@ -7,6 +7,12 @@ export function mockDirectPhotoAppState() {
   const previousPhase = AppState.currentState;
   AppState.currentState = 'active';
   const phases = new Set<(phase: AppStateStatus) => void>();
+  // The Jest setup of React Native already mocks this function. Restoring the
+  // spy also empties that mock, and the next screen would get no subscription.
+  const listen = jest.mocked(AppState.addEventListener);
+  const nativeListener = jest.isMockFunction(listen)
+    ? listen.getMockImplementation()
+    : undefined;
   const appStateSubscription = jest
     .spyOn(AppState, 'addEventListener')
     .mockImplementation((_type, cb) => {
@@ -57,9 +63,15 @@ export function mockDirectPhotoAppState() {
       for (const listener of [...native])
         listener({ kind: 'protectedData', available: false });
     },
+    regainProtection() {
+      protectedData = true;
+      for (const listener of [...native])
+        listener({ kind: 'protectedData', available: true });
+    },
     restore() {
       AppState.currentState = previousPhase;
       appStateSubscription.mockRestore();
+      if (nativeListener) listen.mockImplementation(nativeListener);
       witness.mockRestore();
     },
   };

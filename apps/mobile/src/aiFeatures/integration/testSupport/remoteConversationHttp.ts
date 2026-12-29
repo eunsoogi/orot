@@ -18,13 +18,31 @@ import {
 } from '../../../providers/apiKey/testSupport/syntheticApiHttp';
 import { KeychainProviderSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import { rememberTextModel } from '../../../providers/selection/savedTextModel';
-import type { PromptSession } from '../../../storage/testSupport/promptCheckpointSessions';
+import {
+  withPromptSessionConnections,
+  type PromptSession,
+} from '../../../storage/testSupport/promptCheckpointSessions';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from './featureServiceFixtures';
 import type { AiFeatureServiceDependencies } from '../featureServiceDependencies';
 
 type Vendor = ApiKeyProviderDescriptor;
 export const summaryText = 'Synthetic condensed earlier dialogue.';
+/** A small window. Its history budget is less than the twenty long turns, and
+ * one summary request with the sixteen oldest still fits into it. */
+export const smallWindow = 4096;
+type Connections = Parameters<typeof withPromptSessionConnections>;
+export const withLongTurns = (
+  exercise: Connections[0],
+  reopen?: Connections[1],
+  openConnection?: Connections[2],
+) =>
+  withPromptSessionConnections(
+    exercise,
+    reopen,
+    openConnection,
+    ' word'.repeat(20),
+  );
 const answer = JSON.stringify({
   type: 'result',
   value: { answerKind: 'conversation', answer: '천만에요!', a2uiFrames: [] },
@@ -154,6 +172,8 @@ export function syntheticConversation(
   replies: readonly (ApiHttpResponse | 'offline')[],
   options: {
     authorize?: ExecutionConsentPort['authorize'];
+    /** The whole port, instead of the double that `authorize` replaces. */
+    consent?: ExecutionConsentPort;
     data?: AiFeatureServiceDependencies['loadLocalData'];
     ragRunner?: AiFeatureServiceDependencies['ragRunner'];
   } = {},
@@ -167,34 +187,31 @@ export function syntheticConversation(
     throw new Error('Unexpected catalog request');
   });
   const selectionStore = new KeychainProviderSelectionStore();
-  const services = createAiFeatureServices(
-    { authorize },
-    {
-      selectedAi: {
-        selectionStore,
-        loadApiKeyOptions: catalog,
-        loadSavedApiKeyOption: (descriptor, selected, store) =>
-          loadSavedApiKeyOption(
-            {
-              ...descriptor,
-              capabilities: { ...descriptor.capabilities, streaming: false },
-            },
-            selected,
-            store,
-            { transport: http.transport },
-          ),
-      },
-      loadLocalData:
-        options.data ??
-        (async () => ({
-          ...localData([]).data,
-          openConversationArtifactStorage: async () => target.storage,
-        })),
-      ragRunner: options.ragRunner,
-      externalQueryConsent: { authorize: async () => 'denied' },
-      externalEvidence: { search: async () => ({ status: 'empty' }) },
+  const services = createAiFeatureServices(options.consent ?? { authorize }, {
+    selectedAi: {
+      selectionStore,
+      loadApiKeyOptions: catalog,
+      loadSavedApiKeyOption: (descriptor, selected, store) =>
+        loadSavedApiKeyOption(
+          {
+            ...descriptor,
+            capabilities: { ...descriptor.capabilities, streaming: false },
+          },
+          selected,
+          store,
+          { transport: http.transport },
+        ),
     },
-  );
+    loadLocalData:
+      options.data ??
+      (async () => ({
+        ...localData([]).data,
+        openConversationArtifactStorage: async () => target.storage,
+      })),
+    ragRunner: options.ragRunner,
+    externalQueryConsent: { authorize: async () => 'denied' },
+    externalEvidence: { search: async () => ({ status: 'empty' }) },
+  });
   return {
     requests: http.requests,
     authorize,

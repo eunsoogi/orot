@@ -1,3 +1,4 @@
+import { visitAppointmentRevision } from '../../../agent/visitQuestions/visitAppointmentRevision';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
@@ -7,7 +8,6 @@ import { preparedContext } from '../../../agent/visitQuestions/testSupport/workf
 import { candidate } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
-import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence';
 
 /** Find one saved publication with the research tool, and save a reviewed visit
  * question that cites it through the production route. */
@@ -93,7 +93,7 @@ export async function saveQuestionOnResearch(database: SqlDatabase) {
             saveReviewedVisitQuestions({
               appointmentId: prepared.appointment.id,
               expectedSavedQuestions: [],
-              expectedAppointmentRevision: localEvidenceFingerprint(
+              expectedAppointmentRevision: visitAppointmentRevision(
                 prepared.appointment,
               ),
               questions,

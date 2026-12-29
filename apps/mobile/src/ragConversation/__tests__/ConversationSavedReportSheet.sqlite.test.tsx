@@ -112,9 +112,7 @@ test.each(['release', 'dismiss', 'replace', 'delete'] as const)(
         route: { isCurrent: current, subscribe: navigation.subscribe },
       });
       const replay = jest.fn(async () => {
-        throw new Error(
-          'Display-only restoration must not replay a saved turn.',
-        );
+        throw new Error('A display-only restore must not replay a turn.');
       });
       const send = jest.fn();
       const openSource = jest.fn();
@@ -137,6 +135,7 @@ test.each(['release', 'dismiss', 'replace', 'delete'] as const)(
         <ConversationSourcePresentationScopes
           owner={owner}
           services={{ dailyReportSources: resolve }}
+          onOpenSource={openSource}
         >
           <ConversationSessionsProvider
             options={{

@@ -1,7 +1,8 @@
 import type { SqlExecutor } from '@orot/storage';
 import type { ConversationModelIdentity } from './continuousConversationStorage';
 
-/** Reuse an existing pointer without repair; proposals also bind one retained active request. */
+/** Reuse an existing pointer without repair; proposals also bind one retained active request.
+ * After the write of an approved save, a stop may already have interrupted that request. */
 export function createConversationWarmLeaseReader(
   database: SqlExecutor,
   ensure: () => Promise<void>,
@@ -11,6 +12,7 @@ export function createConversationWarmLeaseReader(
     lease: { id: string; version: number },
     signal: AbortSignal,
     activeRequestId?: string,
+    afterWrite = false,
   ) => {
     if (signal.aborted) return false;
     await ensure();
@@ -27,7 +29,7 @@ export function createConversationWarmLeaseReader(
              ? ''
              : `AND EXISTS (
            SELECT 1 FROM conversation_requests r WHERE r.id = ? AND r.session_id = s.id
-             AND r.session_version = s.version AND r.status = 'active'
+             AND r.session_version = s.version AND r.status IN ('active'${afterWrite ? ", 'interrupted'" : ''})
          )`
          }`,
       [

@@ -1,3 +1,4 @@
+import { artifactEnvironment } from './ios-run-artifact.mjs';
 import { productionDefaultsContext } from './ios-production-defaults-receipt.mjs';
 import { verifyProductionDefaults } from './ios-production-defaults-policy.mjs';
 import { execFileSync } from 'node:child_process';
@@ -26,10 +27,11 @@ if (command === 'write') {
   // This producer inspects only its own app and completed static guards. The Linux aggregate requires OAuth's separate executor receipt.
   const app = inspectCachedApp('production', getDerivedDataRoot(process.cwd(), 'production'));
   if (app.reason) throw new Error('Production app inspection failed: ' + app.reason);
+  const defaultsProducer = artifactEnvironment(process.env.OROT_IOS_DEFAULTS_ARTIFACT);
   const defaultsEvidence = verifyProductionDefaults(
     JSON.parse(readFileSync(extra[0], 'utf8')),
-    process.env,
-    productionDefaultsContext(),
+    defaultsProducer,
+    productionDefaultsContext(defaultsProducer),
   );
   const receipt = verifyProductionBuildReceipt(
     {
@@ -61,9 +63,13 @@ if (command === 'write') {
     throw new Error('Unexpected OAuth executor receipt for a non-OAuth selection');
 
   const oauthReceipt = oauthPath ? JSON.parse(readFileSync(oauthPath, 'utf8')) : undefined;
-  verifyProductionReceipt(JSON.parse(readFileSync(path, 'utf8')), process.env, {
+  const production = artifactEnvironment(process.env.OROT_IOS_PRODUCTION_ARTIFACT);
+  verifyProductionReceipt(JSON.parse(readFileSync(path, 'utf8')), production, {
     oauthRequired: oauthDecision === 'true',
     oauthReceipt,
+    ...(oauthReceipt && {
+      oauthEnv: artifactEnvironment(process.env.OROT_OAUTH_PRODUCT_ARTIFACT),
+    }),
   });
   console.log(
     oauthDecision === 'true'

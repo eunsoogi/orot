@@ -7,7 +7,11 @@ import {
   executeHealthMetricRead,
   externalHealthMetricReadBudget,
 } from '../../healthkit/executeHealthMetricRead';
-import type { Read, PreviousWorkoutOwner } from './overviewWorkoutReadTypes';
+import type {
+  OverviewWorkoutReadOwner,
+  PreviousWorkoutOwner,
+  Read,
+} from './overviewWorkoutReadTypes';
 import { createRecordRepository } from '@orot/storage';
 import { workoutReadDiagnostics } from '../../healthkit/workoutReadDiagnostics';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -18,7 +22,6 @@ import {
 } from '../../storage/protectedReadEpoch';
 import { overviewWorkoutOwnerLease } from './overviewWorkoutOwnerLease';
 import { awaitOverviewWorkoutStartupPhase } from './awaitOverviewWorkoutStartupPhase';
-import type { OverviewWorkoutReadOwner } from './overviewWorkoutForeground';
 import {
   bindOverviewWorkoutReadScope,
   canReacquireOverviewWorkoutSnapshot,
@@ -98,7 +101,7 @@ export async function readOverviewHeartWorkout(
         ? acquireWorkoutReadEpoch(database)
         : overviewWorkoutOwnerLease(recoveryOwnerCurrent);
       if (!epoch) return unavailable;
-      const target: OverviewWorkoutReadOwner = { abort, epoch };
+      const target: OverviewWorkoutReadOwner = { epoch };
       let retained = false;
       try {
         const eligible = bindOverviewWorkoutReadScope(target, owned, settle);
@@ -108,7 +111,7 @@ export async function readOverviewHeartWorkout(
         let observed: readonly PeriodWorkout[] | undefined;
         let observedChoice: string | null | undefined;
         const { result, nativeUnavailable, transientBridgeFailure } =
-          await readOverviewWorkoutChoicePeriod(undefined, period, {
+          await readOverviewWorkoutChoicePeriod(period, {
             repository,
             signal,
             current: eligible,
@@ -223,7 +226,6 @@ export async function readOverviewHeartWorkout(
             retryWorkout: async () => retry.run(),
           };
         }
-        target.settled = true;
         retained = true;
         signal.addEventListener('abort', () => target.epoch?.dispose(), {
           once: true,

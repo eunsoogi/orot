@@ -9,8 +9,8 @@ case "${1:-}" in
     exit 2
     ;;
 esac
-[[ $# == 1 && "${GITHUB_ACTIONS:-false}" == true ]] || {
-  printf 'Runtime provisioning is restricted to the ephemeral CI runner.\n' >&2
+[[ $# == 1 && "${GITHUB_ACTIONS:-false}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || {
+  printf 'Runtime provisioning is restricted to a GitHub-hosted runner.\n' >&2
   exit 2
 }
 
@@ -37,7 +37,19 @@ runtime_available || status=$?
 if [[ "$status" == 0 ]]; then exit 0; fi
 # Inventory/parse errors are not evidence that an asset is absent.
 [[ "$status" == 2 ]] || exit "$status"
-xcodebuild -downloadPlatform iOS -buildVersion 23C54 -architectureVariant universal
+# Xcode installs this runtime as a cryptex. When macOS cannot mount it that way, it starts on a plain disk image
+# mount, and the later remount shuts down running Simulators. Register its exported image as a disk image instead.
+download="$(mktemp -d "${RUNNER_TEMP:?}/ios-test-runtime.XXXXXX")"
+xcodebuild -downloadPlatform iOS -buildVersion 23C54 -architectureVariant universal -exportPath "$download"
+# The export is one bundle with the image under Restore, or the image itself.
+images=()
+while IFS= read -r image; do images+=("$image"); done < <(find "$download" -name '*.dmg' -type f -size +100M)
+[[ ${#images[@]} == 1 ]] || {
+  printf 'Expected one exported iOS 26.2 disk image; found %s.\n' "${#images[@]}" >&2
+  find "$download" -maxdepth 3 -exec ls -ld {} + >&2
+  exit 1
+}
+node "$(dirname "${BASH_SOURCE[0]}")/ios-test-runtime-disk-image.mjs" "${images[0]}"
 runtime_available || {
   printf 'The pinned iOS 26.2 build 23C54 is unavailable after provisioning.\n' >&2
   exit 1

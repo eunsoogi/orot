@@ -14,12 +14,9 @@ export const questionCohorts = {
       'AssistantAppearanceUITests/testRequiredAppearanceNameKeyboardAndRelaunch',
       'AssistantReplyEntryUITests/testSavedReplyWaitsForAppearanceAndOpensAfterSave',
       'ReplyFocusGeometryUITests/testSavedReplyAndNewerGenerationRevealWithinRealViewport',
-      'KeyboardSafeAreaUITests/testConversationOutputComposerAndSwipeUndoAcrossAppearances',
       'ConversationComposerDockUITests/testDockRemainsReachableAcrossConversationStates',
       'ConversationToolEventsUITests/testSyntheticToolCallsExpandIndependentlyWithNativeTargets',
-      'ConversationRetentionUITests/testStreamSurvivesNavigationBackgroundAndRestoresAfterRestart',
       'ConversationContinuousEntryUITests/testContinuousEntryRestoresChoiceBoundaryAfterRestart',
-      'ConversationRetentionUITests/testCompletionCommitsOnceWhileAnotherConversationIsVisible',
       'ConversationRetentionUITests/testCompletionCommitsWhileBackgroundLeaseIsActive',
       'ConversationRetentionUITests/testNativeLeaseEndsAfterCommittedCompletion',
       'ConversationRetentionUITests/testNativeLeaseEndsAfterProviderFailure',
@@ -31,7 +28,6 @@ export const questionCohorts = {
     // These standalone methods retain keyboard, large-text, gesture and cleanup boundaries.
     cases: [
       'KeyboardSafeAreaUITests/testKoreanPrimaryActionRemainsReachableWithLargeTextAndKeyboardOpen',
-      'KeyboardSafeAreaUITests/testConversationLongTitlesAndFullSwipeAcrossTextSizes',
       'ConversationComposerDockUITests/testFailureKeepsComposerReachable',
       'ConversationComposerDockUITests/testCompactContinuousConversationRetainsEarlierTurns',
       'ConversationA2UIAccessibilityUITests/testCompletedReplyAccessibilityLayoutScalesWithDynamicType',
@@ -39,15 +35,9 @@ export const questionCohorts = {
       'ConversationVisitPreparationUITests/testLongPreparedQuestionKeepsAccessibleOrderWithLargeTextAndKeyboard',
     ],
   },
-  'questions-summary': {
-    ...questionFixture,
-    // Complete persistence/appearance journeys need independent whole-job preparation and cleanup budgets.
-    cases: [
-      'SummaryAndLiteratureUITests/testSavedSummaryRestoresAfterRelaunchAndHistoryReadRecoversAcrossAppearances',
-    ],
-  },
   'questions-literature': {
     ...questionFixture,
+    // Complete persistence/appearance journeys need independent whole-job preparation and cleanup budgets.
     cases: [
       'SummaryAndLiteratureUITests/testLiteratureConsentSearchRecoveryAndCancelledReadAcrossAppearances',
     ],

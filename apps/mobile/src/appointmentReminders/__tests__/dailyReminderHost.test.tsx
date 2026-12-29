@@ -70,8 +70,8 @@ test('the app host hands a cold-start daily tap to the registered destination af
       }),
     }),
   );
-  expect(controller.getSnapshot().currentRoute.name).toBe('root');
-  expect(controller.getSnapshot().routes).toHaveLength(1);
+  const { name } = controller.getSnapshot().currentRoute;
+  expect(name).toBe('conversation-follow-up');
   expect(acknowledgeDailyReminderTarget).toHaveBeenCalledWith('1700000000');
   await view.unmount();
 });
@@ -161,7 +161,7 @@ test('retries an acknowledged durable intent after a busy navigation transition'
       active: false,
     }),
   );
-  expect(controller.getSnapshot().routes).toHaveLength(1);
+  expect(controller.getSnapshot().routes).toHaveLength(2);
   expect(runtime.dailyReportTargets.size).toBe(0);
   await view.unmount();
 });

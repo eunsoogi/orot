@@ -153,7 +153,7 @@ import XCTest
         let owner = LiveResponsesAdmission.Owner(callID: "fixture-call", sessionID: "fixture-session", epoch: UUID())
         let pins = LiveCommonV3SourcePins()
         let task = CommonV3HeldSocketTask()
-        let output = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}]}"#
+        let output = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}],"complete":true,"gaps":[]}"#
         private(set) var socket: RealtimeVoiceSocket!
         private var bridge: LiveResponsesToolBridge?
         private var transport: LiveCanonicalContextV3Transport!

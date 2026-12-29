@@ -40,7 +40,6 @@ test('visit-question source changes select its provider and question suites only
       'questions-review',
       'questions-conversation',
       'questions-accessibility',
-      'questions-summary',
       'questions-literature',
       'provider',
     ]),
@@ -74,7 +73,6 @@ test('native test files map to the cohort that owns their original assertions', 
       'questions-review',
       'questions-conversation',
       'questions-accessibility',
-      'questions-summary',
       'questions-literature',
     ]),
   );
@@ -211,7 +209,6 @@ test('domain E2E helpers are focused while shared test drivers keep the full inv
       'questions-review',
       'questions-conversation',
       'questions-accessibility',
-      'questions-summary',
       'questions-literature',
     ]),
   );

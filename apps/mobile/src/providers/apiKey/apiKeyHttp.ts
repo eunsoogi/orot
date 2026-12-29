@@ -5,6 +5,7 @@ import type {
   ApiHttpRequest,
   ApiHttpResponse,
   ApiHttpTransport,
+  ApiKeyWireFormat,
 } from './apiKeyProviderTypes';
 
 /** Production transport over React Native `fetch`. Redirects are refused because a
@@ -13,8 +14,24 @@ import type {
 async function fetchApiHttp(
   request: ApiHttpRequest,
   signal?: AbortSignal,
-  inspectCatalog = false,
+  inspect?: 'catalog' | 'anthropicAccount' | 'anthropicOrganization',
 ): Promise<ApiHttpResponse> {
+  const modelIdentity = inspect === 'anthropicAccount';
+  const organizationIdentity = inspect === 'anthropicOrganization';
+  const identityRead = modelIdentity || organizationIdentity;
+  if (
+    identityRead &&
+    (request.method !== 'GET' ||
+      request.body !== undefined ||
+      !(modelIdentity
+        ? /^https:\/\/api\.anthropic\.com\/v1\/models\?limit=100(?:&after_id=[^&#]+)?$/.test(
+            request.url,
+          )
+        : /^https:\/\/api\.anthropic\.com\/v1\/organizations\/(?:workspaces|analytics\/(?:usage|cost))\?[^#]+$/.test(
+            request.url,
+          )))
+  )
+    throw new ApiConnectionError('invalid-request');
   let response: Response;
   try {
     const init: RequestInit & { redirect: 'error' } = {
@@ -30,7 +47,10 @@ async function fetchApiHttp(
   }
   // React Native's XHR-based fetch may ignore `redirect: 'error'`; a response that
   // arrived through a redirect is discarded so redirected content is never trusted.
-  if (wasRedirected(request.url, response))
+  if (
+    wasRedirected(request.url, response) ||
+    (identityRead && response.url && response.url !== request.url)
+  )
     throw new ApiConnectionError('network');
   let json: unknown;
   try {
@@ -41,9 +61,18 @@ async function fetchApiHttp(
   return {
     status: response.status,
     json,
-    ...(inspectCatalog && {
+    ...((inspect === 'catalog' || inspect === 'anthropicAccount') && {
       catalogPageSignals: modelCatalogResponseSignals(response.headers),
     }),
+    ...(identityRead &&
+      response.status === 200 && {
+        accountIdentity: {
+          organizationId:
+            response.headers.get('anthropic-organization-id') ?? undefined,
+          workspaceId:
+            response.headers.get('anthropic-workspace-id') ?? undefined,
+        },
+      }),
   };
 }
 
@@ -53,7 +82,20 @@ export const fetchApiHttpTransport: ApiHttpTransport = (request, signal) =>
 export const fetchApiModelCatalogTransport: ApiHttpTransport = (
   request,
   signal,
-) => fetchApiHttp(request, signal, true);
+) => fetchApiHttp(request, signal, 'catalog');
+
+/** Allow-list only documented scoped identity headers on the dedicated metadata read. */
+export const fetchAnthropicAccountIdentityTransport: ApiHttpTransport = (
+  request,
+  signal,
+) => fetchApiHttp(request, signal, 'anthropicAccount');
+
+/** Read-only organization Admin metadata/reporting routes may return organization
+ * identity without a workspace; only these allowlisted routes expose that header. */
+export const fetchAnthropicOrganizationTransport: ApiHttpTransport = (
+  request,
+  signal,
+) => fetchApiHttp(request, signal, 'anthropicOrganization');
 
 const originOf = (url: string) =>
   /^https?:\/\/[^/?#]+/i.exec(url)?.[0].toLowerCase();
@@ -98,6 +140,34 @@ const providerErrors: Readonly<
   malformed: { code: 'malformed_response', retryable: false },
   cancelled: { code: 'provider_unavailable', retryable: false },
 };
+
+/** Only a positively identified, documented inference size refusal uses this error.
+ * It carries no provider text and never claims that a connection is invalid. */
+export class ApiContextRefusalError extends Error {
+  constructor() {
+    super('The selected model refused the inference request size.');
+    this.name = 'ApiContextRefusalError';
+  }
+}
+
+export function contextRefusalError(): ProviderError {
+  return {
+    code: 'context_limit',
+    retryable: false,
+    message: 'The selected model refused the inference request size.',
+  };
+}
+
+export function inferenceErrorFor(
+  wire: Pick<ApiKeyWireFormat, 'classifyFailure' | 'isContextRefusal'>,
+  status: number,
+  json: unknown,
+  displayName: string,
+): ProviderError {
+  return wire.isContextRefusal?.(status, json)
+    ? contextRefusalError()
+    : providerErrorFor(wire.classifyFailure(status, json), displayName);
+}
 
 /** Maps a shared connection state to the runtime error contract with a fixed message. */
 export function providerErrorFor(

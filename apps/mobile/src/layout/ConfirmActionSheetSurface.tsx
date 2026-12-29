@@ -1,10 +1,8 @@
+import { ConfirmActionDock } from './ConfirmActionDock';
 import type { ReactNode } from 'react';
-import {
-  type ColorValue,
-  StyleSheet,
-  useColorScheme,
-  View,
-} from 'react-native';
+import { ModalShortRailCloseEscape } from './ModalShortRailCloseEscape';
+import { useMeasuredModalInlineCloseContent } from './useMeasuredModalShortCloseContent';
+import { type ColorValue, StyleSheet, View } from 'react-native';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -14,11 +12,12 @@ import {
   useModalCompactActionLane,
 } from './MeasuredModalRail';
 import { appColors } from './appColors';
+import { TopActionContentFree } from './useTopActionContentTop';
 import {
-  FloatingModalPageActions,
-  floatingModalActionTarget,
-} from './FloatingModalActionHeader';
-import { appSpacing } from './appSpacing';
+  FloatingTopActionHost,
+  topCloseAction,
+  useTopActionClearance,
+} from './FloatingTopActionHost';
 import {
   useModalCenteredScrollClearance,
   type ModalCenteredScrollMeasurement,
@@ -27,13 +26,7 @@ import {
   CenteredModalActionContent,
   useCenteredModalActionClearance,
 } from './CenteredModalActionContent';
-import { NavigationActionButton } from '../navigation/NavigationActionButton';
-import {
-  NavigationGlassSurface,
-  type NavigationGlassAction,
-} from '../navigation/NavigationGlassSurface';
-import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
-import { modalGlassRailProps } from './usePhotoViewerRail';
+import type { NavigationGlassAction } from '../navigation/NavigationGlassSurface';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 import { useModalRailActions } from './useModalRailActions';
 
@@ -66,7 +59,7 @@ type Props = {
   readonly windowTestID: string;
 } & ConfirmActionSheetConfirmation;
 
-/** Titleless sheets share one measured side rail or a separate top action lane. */
+/** Titleless sheets share one measured side rail or the shared top buttons. */
 export function ConfirmActionSheetSurface(props: Props) {
   return (
     <MeasuredModalGeometry>
@@ -98,19 +91,16 @@ function ConfirmActionSheetBody({
     centeredScroll,
     confirm ? 2 : 1,
   );
-  const protectTop =
-    useTopOverlay && !clearsScroll && (!centeredContent || !centered.fits);
-  const isDark = useColorScheme() === 'dark';
-  const actions: NavigationGlassAction[] = [
-    {
-      id: cancel.id,
-      label: cancel.label,
-      accessibilityLabel: cancel.label,
-      systemImageName: 'xmark',
-      railAnchor: 'top',
-      testID: cancel.testID,
-    },
-  ];
+  const clearance = useTopActionClearance();
+  // Scrolled content starts below the buttons on its own; a centred wheel only
+  // moves when it would otherwise be under them.
+  const contentTop =
+    useTopOverlay && centeredContent && !centered.fits ? clearance : undefined;
+  const cancelAction: NavigationGlassAction = {
+    ...topCloseAction(cancel.id, cancel.testID, cancel.label),
+    railAnchor: 'top',
+  };
+  const actions: NavigationGlassAction[] = [cancelAction];
   if (confirm) {
     actions.push({
       id: confirm.id,
@@ -128,96 +118,95 @@ function ConfirmActionSheetBody({
     if (confirm && id === confirm.id && !confirmDisabled) onConfirm?.();
   };
   const placement = useModalRailActions(rail, actions, activate, windowTestID);
+  const recover = Boolean(
+    (rail || occupiedShort) && !placement.keepsRailAction(cancel.id),
+  );
+  const body = useMeasuredModalInlineCloseContent(recover, windowTestID);
   const dock = (
-    <NavigationGlassSurface
+    <ConfirmActionDock
       key={JSON.stringify([cancel.id, confirm?.id])}
-      clearChrome={Boolean(rail)}
-      actions={placement.actions}
-      isPageDock
-      {...modalGlassRailProps(rail)}
-      onAction={({ nativeEvent }) => placement.activate(nativeEvent.id)}
-      style={rail && [styles.railSurface, { width: rail.controlWidth }]}
-      testID={dockTestID}
-    >
-      <View
-        style={
-          rail
-            ? [
-                styles.fallbackRail,
-                {
-                  paddingTop: rail.top,
-                  ...(rail.side === 'left'
-                    ? { paddingLeft: rail.edge }
-                    : { paddingRight: rail.edge }),
-                },
-              ]
-            : styles.fallbackDock
-        }
-      >
-        {placement.actions.map(action => (
-          <NavigationActionButton
-            key={action.id}
-            accessibilityLabel={action.accessibilityLabel}
-            disabled={Boolean(action.disabled)}
-            isDarkAppearance={isDark}
-            onPress={() => placement.activate(action.id)}
-            primary={action.primary}
-            clearChrome={Boolean(rail)}
-            circular={!rail}
-            rail={Boolean(rail)}
-            symbol={action.systemImageName}
-            testID={action.testID}
-          />
-        ))}
-      </View>
-    </NavigationGlassSurface>
+      rail={rail}
+      placement={placement}
+      dockTestID={dockTestID}
+    />
   );
   return (
     <View
       accessibilityViewIsModal
-      onAccessibilityEscape={onCancel}
+      ref={body.root}
+      onLayout={recover ? body.invalidate : undefined}
+      onAccessibilityEscape={() => {
+        if (placement.canActivate()) onCancel();
+      }}
       style={[
         styles.window,
         { backgroundColor: backgroundColor ?? appColors.background },
       ]}
       testID={windowTestID}
     >
-      <SafeAreaView style={styles.body}>
-        <View
-          style={[
-            styles.body,
-            protectTop && styles.protectedBody,
-            rail?.side === 'left' && {
-              paddingLeft: Math.max(0, rail.laneWidth - insets.left),
-            },
-            rail?.side === 'right' && {
-              paddingRight: Math.max(0, rail.laneWidth - insets.right),
-            },
-          ]}
-          onLayout={centeredContent ? centered.onBodyLayout : undefined}
-          testID={windowTestID + '-body'}
-        >
-          {centeredContent ? (
-            <CenteredModalActionContent
-              onLayout={centered.onContentLayout}
-              testID={windowTestID + '-centered-content'}
-            >
-              {children}
-            </CenteredModalActionContent>
-          ) : (
-            children
-          )}
-        </View>
-        {!rail && !top && !occupiedShort ? dock : null}
-      </SafeAreaView>
-      {useTopOverlay ? (
-        <FloatingModalPageActions
-          actions={actions}
-          onAction={activate}
-          insets={insets}
-          testID={dockTestID + '-top-lane'}
+      <FloatingTopActionHost
+        actions={useTopOverlay ? actions : []}
+        onAction={id => {
+          if (placement.canActivate()) activate(id);
+        }}
+        testID={dockTestID + '-top-lane'}
+      >
+        <SafeAreaView style={styles.body}>
+          <View
+            style={[
+              styles.body,
+              rail?.side === 'left' && {
+                paddingLeft: Math.max(0, rail.laneWidth - insets.left),
+              },
+              rail?.side === 'right' && {
+                paddingRight: Math.max(0, rail.laneWidth - insets.right),
+              },
+            ]}
+            ref={!centeredContent && recover ? body.bind : undefined}
+            collapsable={recover ? false : undefined}
+            onLayout={event => {
+              if (centeredContent) centered.onBodyLayout(event);
+              if (recover) body.invalidate();
+            }}
+            testID={windowTestID + '-body'}
+          >
+            {centeredContent ? (
+              <CenteredModalActionContent
+                contentTop={contentTop}
+                contentRef={recover ? body.bind : undefined}
+                onLayout={event => {
+                  centered.onContentLayout(event);
+                  if (recover) body.invalidate();
+                }}
+                testID={windowTestID + '-centered-content'}
+              >
+                {children}
+              </CenteredModalActionContent>
+            ) : (
+              <TopActionContentFree.Provider value={clearsScroll}>
+                {children}
+              </TopActionContentFree.Provider>
+            )}
+          </View>
+          {!rail && !top && !occupiedShort ? dock : null}
+        </SafeAreaView>
+      </FloatingTopActionHost>
+      {recover && body.clearance && (
+        <ModalShortRailCloseEscape
+          action={cancelAction}
+          ownedSide={rail?.side}
+          ownedAxis={rail?.ownedAxis}
+          actions={rail ? actions : undefined}
+          onAction={id => {
+            if (placement.isRailEscapeCurrent(id)) activate(id);
+          }}
+          onClose={() => {
+            if (placement.isRailEscapeCurrent(cancel.id)) onCancel();
+          }}
+          contentClearance={body.clearance}
+          testID={dockTestID + '-rail-escape'}
         />
-      ) : null}
+      )}
       {rail ? (
         <View
           style={[
@@ -235,15 +224,7 @@ function ConfirmActionSheetBody({
 const styles = StyleSheet.create({
   window: { flex: 1 },
   body: { flex: 1, minWidth: 0 },
-  protectedBody: { paddingTop: floatingModalActionTarget, overflow: 'hidden' },
   rail: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
   left: { left: 0 },
   right: { right: 0 },
-  railSurface: { height: '100%', padding: 0 },
-  fallbackRail: { gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING },
-  fallbackDock: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: appSpacing.md,
-  },
 });

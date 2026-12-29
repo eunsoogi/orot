@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../i18n';
 import '../testSupport/mockDirectPhotoPorts';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
@@ -78,7 +79,8 @@ test('sends exactly the ticked rows after consent and keeps an openable source',
   );
   const wire = JSON.stringify(fixture.generate.mock.calls[0]![0].messages);
   expect(wire).toContain('selected_health_records');
-  expect(wire).toContain(at);
+  expect(wire).toContain(formatDateTime(new Date(at)));
+  expect(wire).not.toContain(at);
   expect(wire).toMatch(/120/u);
   expect(wire).not.toMatch(/4321|chosen-mass|other-mass|reading-systolic/u);
   await idle();

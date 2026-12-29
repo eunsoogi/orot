@@ -63,7 +63,7 @@ export function installProtection(admitExecution = false) {
 }
 
 export function stockSender(
-  f: Fixture,
+  f: Pick<Fixture, 'item' | 'registry'>,
   legacy = false,
   inherited: readonly EvidenceReference[] = [],
 ) {
@@ -223,12 +223,11 @@ export async function openFixture(f: Fixture) {
   };
 }
 
-/** A valid digest does not confer authority to render a non-personal citation. */
+/** Display proof accepts public web citations, while still rejecting generated AI artifacts. */
 export function expectOverviewRejectsNonpersonalCitation(
   value: ConversationArtifact,
 ) {
-  const citations = [webReference];
-  expect(
+  const decode = (citations: ConversationArtifact['citations']) =>
     decodeConversationArtifact(
       JSON.stringify({
         ...value,
@@ -239,6 +238,12 @@ export function expectOverviewRejectsNonpersonalCitation(
           citations,
         ),
       }),
-    ),
-  ).toBeNull();
+    );
+  expect(decode([webReference])).not.toBeNull();
+  const generated = {
+    ...webReference,
+    sourceKind: 'generated_artifact' as const,
+    locator: { type: 'conversation_turn', id: 'generated-1' },
+  };
+  expect(decode([generated])).toBeNull();
 }

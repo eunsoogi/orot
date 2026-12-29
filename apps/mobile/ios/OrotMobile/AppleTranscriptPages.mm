@@ -12,7 +12,7 @@
 namespace {
 orot::apple_transcript::ProtectionEpoch protection;
 using namespace orot::apple_transcript::witness;
-using orot::apple_transcript::pageWidth;
+using namespace orot::apple_transcript;
 } // namespace
 
 void OrotSetAppleTranscriptProtected(BOOL available) { protection.set(available); }
@@ -211,7 +211,8 @@ RCT_EXPORT_METHOD(readPage : (NSDictionary *)claim index : (NSInteger)index reso
 }
 + (BOOL)validateModelReceipt:(NSDictionary *)claim
                         page:(NSInteger)page
-                     consume:(BOOL)consume
+                         use:(NSInteger)use
+                     content:(NSString *)content
               moduleRegistry:(RCTModuleRegistry *)registry
                   projection:(BOOL(NS_NOESCAPE ^)(NSArray<NSData *> *, NSString *))projection {
     if (!mainProtection() || page < 0 || page > NSIntegerMax / pageWidth || !projection)
@@ -222,7 +223,7 @@ RCT_EXPORT_METHOD(readPage : (NSDictionary *)claim index : (NSInteger)index reso
     return [(OrotAppleTranscriptPages *)module
           check:claim
         inspect:^BOOL(OrotAppleTranscriptEntry *entry, sqlite3 *db) {
-          if (!mainProtection() || !entry->permits.modelAllowed(page, consume))
+          if (!mainProtection() || !entry->permits.modelAllowed(page, PageUse(use), utf8(content)))
               return NO;
           NSMutableArray<NSData *> *rows = [NSMutableArray arrayWithCapacity:pageWidth];
           NSString *source = entry->receipt[@"source"];
@@ -235,7 +236,7 @@ RCT_EXPORT_METHOD(readPage : (NSDictionary *)claim index : (NSInteger)index reso
                   }) ||
               !rows.count || !projection(rows, source))
               return NO;
-          return mainProtection() && entry->permits.authorize(page, consume);
+          return mainProtection() && entry->permits.authorize(page, PageUse(use), utf8(content));
         }];
 }
 

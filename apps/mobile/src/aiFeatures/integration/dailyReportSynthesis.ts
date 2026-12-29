@@ -13,7 +13,7 @@ import {
   formatDailyReportMeasurement,
   routineMeasurement,
 } from './dailyReportRoutineMeasurement';
-import { visibleValue } from './evidenceSourceValues';
+import { materialConceptWord } from './materialWords';
 
 type Claim = DailyReportOutput['supportedContext'][number] & {
   /** Display metric name for a routine reading, used to name a missing record. */
@@ -110,7 +110,7 @@ export function dailyReportSynthesis(
             ? t('dailySynthesis.perMinute')
             : record.value.unit,
       at: record.effectiveAt,
-      concept: visibleValue(record.concept, 'concept') ?? record.concept,
+      concept: materialConceptWord(record.concept),
       // Interval totals and cumulative quantities (steps, energy, sleep) are
       // not comparable point readings, even with equal units and provenance.
       pointMeasurement:
@@ -163,7 +163,7 @@ export function dailyReportSynthesis(
               const item = values[index];
               return (
                 item?.kind === 'health_observation' &&
-                visibleValue(item.record.concept, 'concept') === first.concept
+                materialConceptWord(item.record.concept) === first.concept
               );
             }),
           ]),

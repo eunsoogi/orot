@@ -1,48 +1,22 @@
 import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
-import type { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import {
+  addNight,
+  generated,
+  type Fixture,
+} from './testSupport/overviewVisitChangedEvidenceFixture';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { saveVisitQuestionRoute } from '../../aiFeatures/integration/visitQuestionsRouteSave';
-import { installFingerprint } from '../../storage/testSupport/vectorStore';
+import { watchAppSwitches } from './testSupport/overviewAppSwitches';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 import { pressCreateVisitQuestions } from './testSupport/overviewVisitReplyScene';
 import { expectVisitAfterRestart } from './testSupport/overviewVisitRestart';
 import { visitModelKinds } from './testSupport/syntheticVisitReplies';
 import { health, questions, read } from './testSupport/visitReplyScripts';
 
-jest.mock('../../memory/openSavedGeneratedReportReferences');
-jest.mock('../../storage/secureDatabase', () =>
-  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
-    'openLocalStorage',
-  ),
-);
-jest.mock('../../aiFeatures/integration/visitQuestionsContextLoader', () => ({
-  loadVisitQuestionsContext: async () =>
-    require('../../agent/visitQuestions/localContext'),
-}));
-jest.mock('../../agent/visitQuestions/localContext', () => ({
-  prepareUpcomingVisitQuestionContext: jest.fn(),
-}));
-
-type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
-const generated = '수면 중 깨어나는 변화는 다음 진료에서 어떻게 설명할까요?';
 const other = '심박수 기록은 다음 진료에서 어떻게 확인하면 좋을까요?';
-
-const priorState = AppState.currentState;
-beforeAll(installFingerprint);
-beforeEach(() => {
-  AppState.currentState = 'active';
-  jest.useFakeTimers({ now: new Date(now) });
-});
-afterEach(() => {
-  AppState.currentState = priorState;
-  jest.useRealTimers();
-  jest.restoreAllMocks();
-});
 
 /** A heart rate in the period that the reads cover: a second topic, which is
  * evidence of its own question only. */
@@ -147,58 +121,15 @@ describe.each(visitModelKinds)('%s', model => {
   });
 
   test('keeps both questions through app switch, background and lock', async () => {
-    const listeners = new Set<(phase: AppStateStatus) => void>();
-    jest
-      .spyOn(AppState, 'addEventListener')
-      .mockImplementation((event, listener) => {
-        if (event === 'change') listeners.add(listener);
-        return { remove: () => listeners.delete(listener) } as never;
-      });
+    const expectShownThroughout = watchAppSwitches();
     await pressCreateVisitQuestions({
       model,
       savedQuestion: true,
       replies: [read, questions()],
-      // One more night in the period that the saved question cites.
-      beforeCreate: f =>
-        f.records.put('health_observation', {
-          ...f.observation,
-          id: 'added-night',
-          effectiveAt: '2026-10-03T01:10:00Z',
-          endedAt: '2026-10-03T01:20:00Z',
-        }),
+      beforeCreate: addNight,
       async afterCreate({ f, emit }) {
         await visitCard.generated(generated);
-        expect(listeners.size).toBeGreaterThan(0);
-        const shown = [generated, f.question.questionText].map(text =>
-          screen.getByText(text),
-        );
-        const card = JSON.stringify(screen.toJSON());
-        const unchanged = () => {
-          for (const node of shown) {
-            expect(screen.getByText(node.props.children)).toBe(node);
-            expect(node).toBeVisible();
-          }
-          expect(JSON.stringify(screen.toJSON())).toBe(card);
-        };
-        const move = async (phase: AppStateStatus) => {
-          await act(async () => {
-            AppState.currentState = phase;
-            for (const listener of [...listeners]) listener(phase);
-            emit({ kind: phase === 'active' ? 'foreground' : 'phase' });
-          });
-          unchanged();
-        };
-        const lock = async (available: boolean) => {
-          await act(async () => emit({ kind: 'protectedData', available }));
-          unchanged();
-        };
-        await move('inactive');
-        await move('active');
-        await move('inactive');
-        await move('background');
-        await lock(false);
-        await lock(true);
-        await move('active');
+        await expectShownThroughout([generated, f.question.questionText], emit);
       },
     });
   });

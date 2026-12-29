@@ -177,9 +177,12 @@ test.each(arms)(
         expect(text).not.toContain(unusedCopy);
       }
       expect(result).not.toHaveProperty('committedPossibilityOriginal');
-      expect(result).not.toHaveProperty('committedOverviewPossibilityOriginal');
+      // Source-backed reports carry the display-only receipt, never the strict one.
+      expect(result).toHaveProperty('committedOverviewPossibilityOriginal');
       expect(cold.possibilityOriginal).toBeUndefined();
-      expect(cold.possibilityOverviewOriginal).toBeUndefined();
+      expect(cold.possibilityOverviewOriginal).toMatchObject({
+        report: { version: 1 },
+      });
     });
   },
 );

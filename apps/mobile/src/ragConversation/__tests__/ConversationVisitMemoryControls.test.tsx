@@ -4,7 +4,6 @@ import { ConversationVisitQuestionCard } from '../../aiFeatures/integration/Conv
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import { theme } from '../../nextVisitQuestions/testSupport/fixtures';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
-import { GeneratedReportBookmarkContext } from '../GeneratedReportBookmark';
 import type { DisplayMessage } from '../conversationDisplayMessage';
 import type { ConversationSessions } from '../conversationSessions';
 
@@ -39,42 +38,39 @@ test('the real Visit transcript retains question actions but not a Memory bookma
     getSnapshot: () => ({ sessions: [{ id: 1, messages: [message] }] }),
   } as unknown as ConversationSessions;
   await render(
-    // A legacy provider cannot reintroduce its removed action into the transcript.
-    <GeneratedReportBookmarkContext.Provider value={{ sessionId: 1 }}>
-      <ConversationTranscriptMessages
-        messages={[message]}
-        instructions={undefined}
-        replyFocus={undefined}
-        onLayout={() => {}}
-        messageProps={{
-          onOpenSource: jest.fn(),
-          onLinkError: jest.fn(),
-          renderVisitQuestions: displayed => (
-            <ConversationVisitQuestionCard
-              message={displayed}
-              sessionId={1}
-              store={store}
-              operations={{
-                save: jest.fn(),
-                ...({} as Omit<
-                  React.ComponentProps<
-                    typeof ConversationVisitQuestionCard
-                  >['operations'],
-                  'save'
-                >),
-              }}
-              services={{
-                resolveSource: jest.fn(),
-                registerVisitQuestionSource: jest.fn(),
-              }}
-              onOpenSource={jest.fn()}
-              theme={theme}
-              onRegenerate={regenerate}
-            />
-          ),
-        }}
-      />
-    </GeneratedReportBookmarkContext.Provider>,
+    <ConversationTranscriptMessages
+      messages={[message]}
+      instructions={undefined}
+      replyFocus={undefined}
+      onLayout={() => {}}
+      messageProps={{
+        onOpenSource: jest.fn(),
+        onLinkError: jest.fn(),
+        renderVisitQuestions: displayed => (
+          <ConversationVisitQuestionCard
+            message={displayed}
+            sessionId={1}
+            store={store}
+            operations={{
+              save: jest.fn(),
+              ...({} as Omit<
+                React.ComponentProps<
+                  typeof ConversationVisitQuestionCard
+                >['operations'],
+                'save'
+              >),
+            }}
+            services={{
+              resolveSource: jest.fn(),
+              registerVisitQuestionSource: jest.fn(),
+            }}
+            onOpenSource={jest.fn()}
+            theme={theme}
+            onRegenerate={regenerate}
+          />
+        ),
+      }}
+    />,
   );
   expect(screen.getByTestId('inline-visit-save')).toBeTruthy();
   expect(

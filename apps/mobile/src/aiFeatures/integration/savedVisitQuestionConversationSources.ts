@@ -7,13 +7,15 @@ import {
 } from '../../agent/visitQuestions/conversationSources';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
+import { visitMealCitationOpening } from './visitMealCitationOpening';
 
 /**
  * Register the Conversation photos and meals cited by a saved question from
  * their saved labels alone. Showing the saved question reads no photo or
  * meal, so a later deletion leaves the citation visible. Reuse checks the
- * source again, and opening it shows the saved label with the current photo
- * description or meal, or a missing source once it was deleted or hidden.
+ * source again. Pressing a photo shows its saved label and description, and
+ * pressing a meal shows the meal as it is now, also after an edit. Either is
+ * missing once it was deleted or, for a photo, hidden.
  */
 export function savedConversationCitations(
   sources: readonly VisitQuestionConversationSource[] | undefined,
@@ -29,6 +31,7 @@ export function savedConversationCitations(
       reference,
       content,
       readSource: signal => readConversationEvidenceSource(source, signal),
+      ...visitMealCitationOpening(reference.locator),
       async validate(signal) {
         return (
           !signal.aborted && (await visitConversationSources.validate(source))

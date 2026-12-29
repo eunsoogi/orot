@@ -1,7 +1,3 @@
-import type {
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { ReportCalendarReader } from './dailyReportSystemCalendar';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
@@ -34,6 +30,7 @@ export type DailyReportFailureCode =
   | 'provider_output_length'
   | 'budget_exceeded'
   | 'consent_required'
+  | 'overseas_transfer_unselected'
   | 'partial_stream'
   | 'malformed_output'
   | 'persistence_failed'
@@ -57,7 +54,6 @@ export interface DailyReportDeadlineContext {
 
 export interface DailyReportServiceInput {
   readonly database: SqlDatabase;
-  readonly askDailyLink?: typeof import('./dailyLinkConsent').askDailyLink;
   /** Private continuation scoped to the production database and current day. */
   readonly openNativeDailyDocumentOwner?: DailyReportOpenNativeDocumentOwner;
   readonly calendarReader?: ReportCalendarReader;
@@ -76,6 +72,16 @@ export interface DailyReportServiceInput {
   ) => boolean;
 }
 
+/** The end of a paused report's Continue. A refusal is not a stop by the person. */
+export type DailyReportResume =
+  | { readonly status: 'failed'; readonly code: DailyReportFailureCode }
+  | {
+      readonly status: 'resumed';
+      readonly selected: Extract<SelectedAiResolution, { status: 'ready' }>;
+      /** Names the reason when the resumed report is refused later. */
+      readonly refusal: () => Promise<DailyReportFailureCode>;
+    };
+
 /** Prepared dependencies shared by the lookup and generation stages. */
 export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
   readonly links?: import('./dailyLinkSession').DailyLinkAccess;
@@ -85,8 +91,8 @@ export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
     initial: import('../../healthEvidence/healthContext/dailyReportSnapshotResult').DailyReportSnapshotResult,
     calendar: import('../../healthEvidence/healthContext/dailyReportWindow').DailyReportCalendarWindow,
     runId: string,
-  ) => Promise<boolean | Extract<SelectedAiResolution, { status: 'ready' }>>;
-  readonly dispatchAuthority?: import('./dailyReportDispatchAuthority').DailyReportDispatchAuthority;
+    supplement?: import('./dailyReportSupplement').DailyReportSupplement,
+  ) => Promise<true | DailyReportResume>;
   /** New-report Conversation images and meals, bound to their own stores. */
   readonly conversationSupplement?: import('./dailyReportSupplement').DailyReportSupplement;
   readonly data: LocalEvidenceData;
@@ -101,6 +107,8 @@ export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
     typeof import('./dailyReportSnapshotRefresh').createDailyReportSnapshotRefresh
   >;
   readonly storage: ReturnType<typeof createDailyReportStorage>;
+  /** Told once about each report that was newly saved. It never rejects. */
+  readonly onReportSaved?: (runId: string) => Promise<void>;
   readonly deadlineContext: DailyReportDeadlineContext;
   readonly stageRecovery?: ReturnType<
     typeof import('./dailyReportRecoveryBridge').createDailyReportRecoveryBridge
@@ -144,12 +152,6 @@ export interface DailyReportNativeDocumentOwner {
   /** Retained through persistence after the callback has closed. */
   sourceCurrent?(): boolean;
   retire(): void;
-  dispatch(
-    request: LanguageModelRequest,
-    signal: AbortSignal,
-    // The native adapter must run this at its owned handoff, not before availability awaits.
-    reproveAtHandoff: () => Promise<boolean>,
-  ): Promise<LanguageModelResponse>;
 }
 export type DailyReportOpenNativeDocumentOwner = (input: {
   readonly selected: Extract<SelectedAiResolution, { status: 'ready' }>;

@@ -23,6 +23,7 @@ import { nextVisitCopyKo } from './nextVisitCopyKo';
 import { encounterReviewCopyKo } from './encounterReviewCopyKo';
 import { nutritionReferenceKo } from './nutritionReferenceKo';
 import { aiToolCatalogKo } from './aiToolCatalogKo';
+import { deleteAllDataKo } from './deleteAllDataKo';
 import { dietPhotoKo } from './dietPhotoKo';
 import { dietKo } from './dietKo';
 import { dietOnDeviceKo } from './dietOnDeviceKo';
@@ -31,6 +32,27 @@ import { dietNutritionKo } from './dietNutritionKo';
 /** Incremental UI-copy migrations share one catalog entry point. */
 export const localizedCopyKo = {
   'provider.usage.title': '사용량',
+  'provider.usage.reportedTitle': '실제 API 비용',
+  'provider.usage.reportedDefault':
+    '기본 워크스페이스의 Messages API 비용이에요.',
+  'provider.usage.reportedPeriod': '{start} ~ {end}',
+  'provider.usage.reportedObserved': '{time}에 확인',
+  'provider.usage.reportedFreshness': '제공자 집계 갱신: {time}',
+  'provider.usage.reportedPartial': '아직 집계되지 않은 시간이 있어요.',
+  'provider.usage.reportedCost': '크레딧 적용 전 비용 {value}',
+  'provider.usage.reportedCostNotChecked':
+    '아직 실제 비용을 확인하지 않았어요.',
+  'provider.usage.reportedCostAwaitingPeriod':
+    '이번 달 비용은 아직 집계되지 않았어요. {time} 이후에 다시 확인해 주세요.',
+  'provider.usage.reportedCostChecking': '실제 비용을 확인하고 있어요.',
+  'provider.usage.reportedCostRefused':
+    '제공자가 비용 조회를 허용하지 않았어요.',
+  'provider.usage.reportedCostNoData':
+    '{start} ~ {end} 기간에는 제공자가 알려 준 비용이 없어요.',
+  'provider.usage.reportedCostFailed': '실제 비용을 불러오지 못했어요.',
+  'provider.usage.reportedCostEarlier': '위 비용은 이전에 확인한 값이에요.',
+  'provider.usage.reportedCheck': '실제 비용 확인',
+  'provider.usage.reportedCheckAgain': '실제 비용 다시 확인',
   'provider.usage.fiveHour': '5시간 한도',
   'provider.usage.weekly': '주간 한도',
   'provider.usage.billing': '크레딧 사용량',
@@ -50,6 +72,7 @@ export const localizedCopyKo = {
   ...realtimeToolConsentKo,
   ...nutritionReferenceKo,
   ...aiToolCatalogKo,
+  ...deleteAllDataKo,
   ...dietNutritionKo,
   ...calendarDisplayKo,
   ...historyDisplayKo,

@@ -11,8 +11,10 @@ import type { Appointment } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
 import { clarificationQuestions } from '../src/agent/visitQuestions/clarificationQuestions';
 import { localEvidenceFingerprint } from '../src/agent/visitQuestions/evidence';
+import { visitAppointmentRevision } from '../src/agent/visitQuestions/visitAppointmentRevision';
 import { saveReviewedVisitQuestions } from '../src/agent/visitQuestions/persistence';
 import type { VisitQuestionEvidenceItem } from '../src/agent/visitQuestions/taskContract';
+import { saveVisitQuestionRoute } from '../src/aiFeatures/integration/visitQuestionsRouteSave';
 import { loadSavedVisitQuestionState } from '../src/aiFeatures/integration/savedVisitQuestions';
 import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
 import { createLocalHealthEvidenceRepository } from '../src/healthEvidence/localEvidenceRepository';
@@ -64,13 +66,24 @@ const candidates = clarificationQuestions.slice(0, 3).map(item => ({
 }));
 type Props = NextVisitQuestionsScreenProps<VisitQuestionEvidenceItem>;
 
+/** The same screen with the save of the app, which opens the local evidence and
+ * prepares the encrypted database again for each save. */
+export const VisitQuestionAppSaveProbe = () => (
+  <VisitQuestionPersistenceProbe appSave />
+);
+
 /** The model output is synthetic; persistence and restoration use the app's SQLCipher and Keychain adapters. */
-export function VisitQuestionPersistenceProbe() {
+export function VisitQuestionPersistenceProbe({
+  appSave = false,
+}: {
+  readonly appSave?: boolean;
+}) {
   const theme = createNextVisitQuestionsTheme(useColorScheme() === 'dark');
   const [repository, setRepository] = useState<RecordRepository | null>(null);
   const [index, setIndex] = useState(0);
   const [revision, setRevision] = useState(0);
   const [failure, setFailure] = useState(false);
+  const [refusal, setRefusal] = useState('');
   const [processInstance, setProcessInstance] = useState('');
   const [saved, setSaved] = useState<
     SavedQuestionsState<VisitQuestionEvidenceItem>
@@ -131,9 +144,24 @@ export function VisitQuestionPersistenceProbe() {
     expectedSavedQuestions,
   ) => {
     if (!repository) throw new Error('Storage unavailable');
+    if (appSave) {
+      const result = await saveVisitQuestionRoute({
+        appointment,
+        questions,
+        caveats,
+        expectedSavedQuestions,
+        resolveSource: () => undefined,
+      }).catch((error: unknown) => {
+        // The screen shows one text for every cause; the native test names it.
+        setRefusal(`failed save: ${String(error)}`);
+        throw error;
+      });
+      setRevision(value => value + 1);
+      return result;
+    }
     const result = await saveReviewedVisitQuestions({
       appointmentId: appointment.id,
-      expectedAppointmentRevision: localEvidenceFingerprint(appointment),
+      expectedAppointmentRevision: visitAppointmentRevision(appointment),
       questions,
       expectedSavedQuestions,
       evidence: {
@@ -184,6 +212,9 @@ export function VisitQuestionPersistenceProbe() {
             )
           : 'loading'}
       </Text>
+      {refusal ? (
+        <Text testID="visit-persistence-failure">{refusal}</Text>
+      ) : null}
       <Pressable
         testID="visit-persistence-switch"
         accessibilityRole="button"

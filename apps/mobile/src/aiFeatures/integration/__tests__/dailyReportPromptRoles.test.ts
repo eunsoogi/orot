@@ -18,7 +18,7 @@ test('Daily states who renders the facts without priming a particular selection'
       'The app shows values, units, dates, times and sources; do not repeat them.',
     ),
   });
-  expect(system.content).toContain('evidenceIndexes');
+  expect(system.content).not.toContain('evidenceIndexes');
   expect(system.content).not.toContain('Format example');
   expect(system.content).not.toContain('cite each paragraph');
   expect(system.content).not.toContain('Synthetic');

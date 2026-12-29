@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { gate } from '../../../../test-support/deferred';
 import { openOpSqliteFileQueue } from '../../../../test-support/opSqliteFileQueueFixture';
 import { createDailyReportIdentity } from '@orot/domain';
@@ -89,7 +90,7 @@ test.each(['continue', 'stop'] as const)(
           await releaseCalendar.wait;
           return calendar.read(...args);
         },
-        consent: { authorize },
+        consent: dailyTestConsent(authorize),
       });
       pending = run(reportRequest(controller.signal));
       await reached(lookupQueued.wait);

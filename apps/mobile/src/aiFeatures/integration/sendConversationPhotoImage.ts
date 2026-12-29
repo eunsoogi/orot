@@ -2,9 +2,12 @@ import {
   runImageAnalysisWorkflow,
   type EvidenceReference,
 } from '@orot/agent-runtime';
-import { captureDirectPhotoGroup } from '@orot/model-runtime';
+import {
+  captureDirectPhotoGroup,
+  type ImageInputFailure,
+} from '@orot/model-runtime';
 import { conversationPhotoDelivery } from './conversationModelPhotoInput';
-import { sendPhotosThroughModel } from './photoModelSend';
+import { photoContextRefusal, sendPhotosThroughModel } from './photoModelSend';
 import {
   mediaToolAnswer,
   runOfferedMediaTools,
@@ -30,7 +33,14 @@ type Outcome =
       readonly mediaConsentCurrent?: () => boolean;
     }
   | { status: 'refused'; reason?: 'provider' }
-  | { status: 'unsupported' | 'invalid' | 'cancelled' | 'unavailable' };
+  | {
+      status:
+        | 'unsupported'
+        | 'invalid'
+        | 'cancelled'
+        | 'context_limit'
+        | 'unavailable';
+    };
 
 /** Snapshot the ordered photo group and its owner before review. The graph is transient;
  * the composer alone decides whether to retain a completed, still-current reply. */
@@ -142,15 +152,22 @@ export function createConversationPhotoImageSend(input: {
           if (!current()) return { status: 'cancelled' };
           // The photos travel once, in `start`; later rounds carry only tool
           // results. Without tool turns the request stays the plain one.
+          let contextLimited = false;
+          const onFailure = (error: ImageInputFailure) => {
+            if (current() && photoContextRefusal(error)) contextLimited = true;
+          };
           const toolTurn = runOfferedMediaTools(turns, media, {
             text: prompt,
             jpegBase64s,
             signal,
             isCurrent: current,
             beforeNativeStart,
+            onFailure,
           });
           if (toolTurn) {
             const reply = await toolTurn;
+            if (reply.status === 'unavailable' && current() && contextLimited)
+              return { status: 'context_limit' };
             return reply.status === 'answer' ? mediaToolAnswer(reply) : reply;
           }
           // Only the adapter knows the synchronous point after credential lookup
@@ -171,6 +188,8 @@ export function createConversationPhotoImageSend(input: {
           if (reply.status === 'text')
             return { status: 'answer', text: reply.text };
           if (reply.status === 'cancelled') return reply;
+          if (reply.providerErrorCode === 'context_limit')
+            return { status: 'context_limit' };
           return reply.reason === 'refused'
             ? { status: 'refused', reason: 'provider' }
             : { status: 'unavailable' };

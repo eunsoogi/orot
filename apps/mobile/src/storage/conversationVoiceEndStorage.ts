@@ -6,6 +6,11 @@ import {
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { assertConversationNotCancelled } from './conversationArtifactCancellation';
 import type { VoiceEndTaskCard } from './conversationTaskCardCodec';
+import { parseObservedVoiceCaptions } from '../voiceConversation/observedVoiceCaptions';
+import {
+  commitVoiceCallOrigin,
+  setupVoiceCallDeliveries,
+} from './voiceCallDeliveries';
 
 /** Additive protected sidecar: older task decoders must never see this new discriminator. */
 export async function setupConversationVoiceEndMarkers(tx: SqlExecutor) {
@@ -19,6 +24,7 @@ export async function setupConversationVoiceEndMarkers(tx: SqlExecutor) {
     'CREATE TRIGGER IF NOT EXISTS conversation_voice_end_markers_session_removed AFTER DELETE ON conversation_artifact_sessions BEGIN DELETE FROM conversation_voice_end_markers WHERE session_id = OLD.id; END',
   );
   await setupObservedVoiceCaptions(tx);
+  await setupVoiceCallDeliveries(tx);
 }
 
 /** The same transaction checks the live protected session and immutable exact marker. */
@@ -31,6 +37,8 @@ export async function writeConversationVoiceEndMarker(
     signal?: AbortSignal;
     observedVoiceCaptions?: unknown;
     captionWriteCurrent?: () => boolean;
+    /** Every result the call was given, or undefined when that is not known. */
+    voiceDeliveries?: readonly string[];
   },
   task: VoiceEndTaskCard,
   requireSession: (tx: SqlExecutor) => Promise<void>,
@@ -38,6 +46,19 @@ export async function writeConversationVoiceEndMarker(
   let createdAt = input.createdAt;
   let didSaveCaptions = false;
   const captionRevoked = new Error('Voice caption authority changed.');
+  /** In the same transaction, so no call is ever read without its origin. */
+  const saveOrigin = (tx: SqlExecutor, saved: boolean) =>
+    commitVoiceCallOrigin(
+      tx,
+      input.id,
+      saved
+        ? parseObservedVoiceCaptions(
+            input.observedVoiceCaptions,
+            input.id.slice('voice-end:'.length),
+          )
+        : undefined,
+      input.voiceDeliveries,
+    );
   const write = (allowCaptions: boolean) =>
     database.transaction(async tx => {
       assertConversationNotCancelled(input.signal);
@@ -67,6 +88,7 @@ export async function writeConversationVoiceEndMarker(
         input.captionWriteCurrent?.() === true
       ) {
         await writeObservedVoiceCaptions(tx, input, Boolean(existing));
+        if (!existing) await saveOrigin(tx, true);
         // The exact original settings/consent witness must survive the final
         // queued statement. A revoked write rolls back before duration-only retry.
         assertConversationNotCancelled(input.signal);
@@ -75,6 +97,7 @@ export async function writeConversationVoiceEndMarker(
         didSaveCaptions = true;
         return;
       }
+      if (!existing) await saveOrigin(tx, false);
       assertConversationNotCancelled(input.signal);
     });
   try {

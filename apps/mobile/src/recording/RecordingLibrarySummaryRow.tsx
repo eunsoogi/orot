@@ -2,6 +2,7 @@ import { Platform, Pressable, View } from 'react-native';
 import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
+import { isDeletionStopped } from '../storage/stoppedSourceDeletions';
 import { TrailingSwipeAction } from '../layout/TrailingSwipeAction';
 import { materialShareDeleteActions } from '../layout/SwipeActionIconTiles';
 import { recordingLibraryStyles as styles } from './RecordingLibraryPanel.styles';
@@ -23,6 +24,8 @@ interface RecordingLibrarySummaryRowProps {
 }
 
 function reviewLabel(summary: RecordingLibrarySummary): string | undefined {
+  if (isDeletionStopped(summary.source))
+    return t('recording.library.deleteError');
   switch (summary.transcriptReviewState) {
     case 'notTranscribed':
       return t('recording.library.transcriptNotStarted');
@@ -38,6 +41,8 @@ function reviewLabel(summary: RecordingLibrarySummary): string | undefined {
 }
 
 function reviewStyle(summary: RecordingLibrarySummary) {
+  if (isDeletionStopped(summary.source))
+    return [styles.reviewBadge, styles.deletionFailed];
   if (summary.transcriptReviewState === 'reviewed') {
     return [styles.reviewBadge, styles.reviewComplete];
   }
@@ -49,6 +54,7 @@ function reviewStyle(summary: RecordingLibrarySummary) {
 }
 
 function reviewTextStyle(summary: RecordingLibrarySummary) {
+  if (isDeletionStopped(summary.source)) return styles.deletionFailedText;
   if (summary.transcriptReviewState === 'reviewed') {
     return styles.reviewCompleteText;
   }
@@ -67,11 +73,14 @@ export default function RecordingLibrarySummaryRow({
   onOpen,
   onPlay,
   onDelete,
-  onShare,
+  onShare: share,
   revealed,
   onRevealedChange,
 }: RecordingLibrarySummaryRowProps) {
   const { source } = summary;
+  // Its audio stays closed; only a new deletion is offered.
+  const stopped = isDeletionStopped(source);
+  const onShare = stopped ? undefined : share;
   const accessibleSwipe = useRecordingAccessibleSwipe(
     revealed,
     onRevealedChange,
@@ -97,8 +106,10 @@ export default function RecordingLibrarySummaryRow({
       reviewText={reviewTextStyle(summary)}
       disabled={disabled}
       onOpen={onOpen}
-      onPlay={onPlay}
-      hint={t('recording.library.openDetailsHint')}
+      onPlay={stopped ? undefined : onPlay}
+      hint={stopped ? undefined : t('recording.library.openDetailsHint')}
+      // A library that opens recordings in place has nothing to open here.
+      opens={!stopped || materialRow}
       accessibilityActions={{
         accessibilityActions: disabled
           ? undefined

@@ -1,5 +1,3 @@
-import { overviewConsultedHealthDescription } from './overviewConsultedHealthRead';
-import { usesOverviewConsultedResult } from './routedPossibilityExperimentOwners';
 import {
   compactRoutedHealthEvidence,
   shareCanonicalHealthRows,
@@ -29,9 +27,11 @@ import {
   compactRoutedPossibilityPrompt,
   narrowFinalResult,
   narrowDocumentPolicy,
-  compactRoutedPossibilityToolDescriptions,
-  compactNativeCatalogDescriptions,
 } from './routedPossibilityPromptText';
+import {
+  compactPossibilityAnswerTemplate,
+  portablePossibilityCompletionText,
+} from './possibilityCompletionTask';
 import {
   routedPossibilityResponseSchema,
   withOwnedPossibilityPortableReferences,
@@ -51,16 +51,7 @@ import {
   usesStagedRoutedPossibility,
   type RoutedPossibilityTaskVersion,
 } from './routedPossibilityVersions';
-export {
-  freshRoutedPossibilityVersion,
-  routedPossibilityAnalysisBaseVersion,
-  routedPossibilityAnalysisVersion,
-  routedPossibilityTaskVersion,
-  routedPortableResearchVersion,
-  routedStagedNativeVersion,
-  routedStagedNarrowVersion,
-  usesStagedRoutedPossibility,
-} from './routedPossibilityVersions';
+export * from './routedPossibilityVersions';
 export function withRoutedPossibilityAnalysisTask<T>(
   task: TaskResponderContract<T>,
   input: Pick<TaskResponderInput, 'context'>,
@@ -130,28 +121,23 @@ export function withRoutedPossibilityAnalysisTask<T>(
             const items = request.evidence.items;
             if (narrow ? !ownsNarrowFacts(items) : !packedNativeFinal(request))
               return;
+            const doc =
+              ownsDocument && items.some(ownsDocument)
+                ? narrowDocumentPolicy
+                : '';
             return (
               withOwnedPossibilityPortableReferences(
                 usesOwnedSupportingEvidence(version),
                 narrowFinalResult,
               ) +
-              (ownsDocument && items.some(ownsDocument)
-                ? narrowDocumentPolicy
-                : '')
+              portablePossibilityCompletionText(task.taskVersion) +
+              doc
             );
           },
         }
       : {}),
     analysisClinicalVersion: task.taskVersion,
     systemPrompt: compactRoutedPossibilityPrompt,
-    nativeToolDescriptions: staged
-      ? usesOverviewConsultedResult(version)
-        ? {
-            ...compactNativeCatalogDescriptions,
-            ...overviewConsultedHealthDescription,
-          }
-        : compactNativeCatalogDescriptions
-      : compactRoutedPossibilityToolDescriptions,
     createMessages(request: TaskResponderInput, phase?: 'native_scout') {
       const narrowClosed =
         (narrow &&
@@ -233,12 +219,11 @@ export function withRoutedPossibilityAnalysisTask<T>(
             ...retained,
             reportRelevance:
               'Symptoms, trends, clinical findings and actual intake only; no schedules, registrations or archives. Use actual dose time. Without observations ask onset.',
-            ...(!narrowClosed
-              ? {
-                  answerTemplate:
-                    'Report: observations, explanations, evidence, unknowns, nextSteps without headings. Clarification/refusal/prior output: string.',
-                }
-              : {}),
+            ...(!narrowClosed && {
+              answerTemplate: compactPossibilityAnswerTemplate(
+                task.taskVersion,
+              ),
+            }),
           }),
         };
       });

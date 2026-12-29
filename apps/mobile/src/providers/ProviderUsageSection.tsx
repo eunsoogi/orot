@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { appLocaleTag, formatDateTime, formatNumber, t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
@@ -81,11 +81,13 @@ export function ProviderUsageSection({
   currentOwner,
   snapshot,
   invalidatedAt,
+  reportedUsage,
 }: {
   readonly provider: UsageProvider;
   readonly currentOwner?: ProviderUsageOwner;
   readonly snapshot?: ProviderUsageSnapshot;
   readonly invalidatedAt?: number;
+  readonly reportedUsage?: ReactNode;
 }) {
   const [wake, setWake] = useState(0);
   const now = Date.now();
@@ -112,7 +114,7 @@ export function ProviderUsageSection({
       <Text accessibilityRole="header" style={providerSettingsStyles.heading}>
         {t('provider.usage.title')}
       </Text>
-      <View style={providerSettingsStyles.account}>
+      <View style={providerSettingsStyles.account} testID="provider-usage-card">
         {providerUsageMeters(
           provider,
           currentOwner,
@@ -126,7 +128,7 @@ export function ProviderUsageSection({
           return (
             <View
               key={row.key}
-              style={styles.group}
+              style={styles.meter}
               testID={`provider-usage-${row.key}`}
             >
               <Text>{heading}</Text>
@@ -166,19 +168,24 @@ export function ProviderUsageSection({
             </View>
           );
         })}
-        {providerUsageDashboards[provider].map(({ kind, url, brand }) => (
-          <ExternalLink
-            key={kind}
-            url={url}
-            label={
-              kind === 'billing' || kind === 'promotionalCredits'
-                ? t(dashboardLabels[kind], { brand })
-                : t(dashboardLabels[kind])
-            }
-            hint={t('provider.usage.openHint')}
-            testID={dashboardTestIDs[kind]}
-          />
-        ))}
+        {reportedUsage}
+        {/* Group dashboard links with zero extra gap so adjacent 44pt targets keep
+            consistent vertical rhythm without shrinking touch targets. */}
+        <View style={styles.links} testID="provider-usage-links">
+          {providerUsageDashboards[provider].map(({ kind, url, brand }) => (
+            <ExternalLink
+              key={kind}
+              url={url}
+              label={
+                kind === 'billing' || kind === 'promotionalCredits'
+                  ? t(dashboardLabels[kind], { brand })
+                  : t(dashboardLabels[kind])
+              }
+              hint={t('provider.usage.openHint')}
+              testID={dashboardTestIDs[kind]}
+            />
+          ))}
+        </View>
       </View>
     </View>
   );
@@ -186,6 +193,8 @@ export function ProviderUsageSection({
 
 const styles = StyleSheet.create({
   group: { gap: appSpacing.sm },
+  meter: { gap: appSpacing.xs },
+  links: { gap: appSpacing.none },
   track: {
     height: appSpacing.xs,
     backgroundColor: appColors.background,

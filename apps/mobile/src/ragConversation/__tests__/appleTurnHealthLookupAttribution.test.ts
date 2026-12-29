@@ -77,6 +77,7 @@ test('the stock accepted health lookup graph measures its first actual serialize
         value: {
           answerKind: 'grounded',
           answer: '저장된 수면 기록을 확인했어요.',
+          a2uiFrames: [],
         },
         citations: evidenceIds,
       };

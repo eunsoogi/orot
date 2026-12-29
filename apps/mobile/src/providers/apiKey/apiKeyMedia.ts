@@ -2,6 +2,8 @@ import {
   bindImageInputPort,
   captureDirectPhotoGroup,
   providerFailure,
+  readTerminalGenerationLimit,
+  type ImageInputFailure,
   type ImageInputPort,
   type LanguageModelProvider,
   type ProviderError,
@@ -12,6 +14,8 @@ import {
   connectionErrorKind,
   fetchApiHttpTransport,
   providerErrorFor,
+  inferenceErrorFor,
+  contextRefusalError,
 } from './apiKeyHttp';
 import type { ApiKeyProviderOptions } from './apiKeyLanguageModelProvider';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
@@ -55,7 +59,7 @@ export function bindApiPhoto(
     const photos = captureDirectPhotoGroup(jpegBase64s);
     const current = () =>
       !signal.aborted && isCurrent() && options.credentialCurrent?.() !== false;
-    const report = (error: ProviderError) => {
+    const report = (error: ImageInputFailure) => {
       if (!current()) return;
       try {
         onFailure?.(error);
@@ -88,26 +92,33 @@ export function bindApiPhoto(
         return null;
       const response = await transport(request, signal);
       if (!current()) return null;
-      if (response.status < 200 || response.status >= 300) {
-        report(
-          providerErrorFor(
-            descriptor.wire.classifyFailure(response.status, response.json),
+      const reject = (error: ProviderError) => {
+        report({ ...error, answered: true });
+        return null;
+      };
+      if (response.status < 200 || response.status >= 300)
+        return reject(
+          inferenceErrorFor(
+            descriptor.wire,
+            response.status,
+            response.json,
             descriptor.displayName,
           ),
         );
-        return null;
-      }
       const result = descriptor.wire.parseGenerate(response.json, {
         messages: [],
       });
-      if (!result.ok) {
-        report(result.error);
-        return null;
-      }
-      return result.value.finishReason === 'complete' &&
+      if (!result.ok) return reject(result.error);
+      if (readTerminalGenerationLimit(result.value) === 'context_window')
+        return reject(contextRefusalError());
+      const reply =
+        result.value.finishReason === 'complete' &&
         !result.value.toolCalls.length
-        ? result.value.text.trim() || null
-        : null;
+          ? result.value.text.trim()
+          : '';
+      return (
+        reply || reject(providerErrorFor('malformed', descriptor.displayName))
+      );
     } catch (error) {
       report(
         providerErrorFor(connectionErrorKind(error), descriptor.displayName),
@@ -143,16 +154,20 @@ export function apiPublicSearch(
     providerFailure(providerErrorFor(kind, descriptor.displayName));
   return async ({ query }, { signal } = {}) => {
     if (!isControlledPublicWebQuery(query)) return fail('invalid-request');
+    // A credential replacement retires both a pending key lookup and its result,
+    // even when the public query itself contains no private record text.
+    const current = () =>
+      !signal?.aborted && options.credentialCurrent?.() !== false;
     try {
-      if (signal?.aborted) return fail('cancelled');
+      if (!current()) return fail('cancelled');
       const key = await requestKey();
-      if (signal?.aborted) return fail('cancelled');
+      if (!current()) return fail('cancelled');
       if (!key) return fail('invalid-key');
       const response = await transport(
         wire.request(key, modelId, query),
         signal,
       );
-      if (signal?.aborted) return fail('cancelled');
+      if (!current()) return fail('cancelled');
       if (response.status < 200 || response.status >= 300) {
         const kind = descriptor.wire.classifyFailure(
           response.status,
@@ -166,11 +181,18 @@ export function apiPublicSearch(
             retryable: false,
             message: 'Web search is unavailable for this key.',
           });
-        return fail(kind);
+        return providerFailure(
+          inferenceErrorFor(
+            descriptor.wire,
+            response.status,
+            response.json,
+            descriptor.displayName,
+          ),
+        );
       }
       return wire.parse(response.json);
     } catch (error) {
-      return fail(signal?.aborted ? 'cancelled' : connectionErrorKind(error));
+      return fail(!current() ? 'cancelled' : connectionErrorKind(error));
     }
   };
 }

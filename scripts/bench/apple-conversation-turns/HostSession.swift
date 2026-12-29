@@ -25,6 +25,10 @@ final class LanguageModelSession: @unchecked Sendable {
         base.transcript
     }
 
+    var usage: SDKSession.Usage {
+        base.usage
+    }
+
     init(instructions: String) {
         base = SDKSession(instructions: instructions)
         inputs = HostSessionInputs(instructions: instructions, tools: [], route: "plain")

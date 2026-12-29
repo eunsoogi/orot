@@ -19,13 +19,12 @@ test('one explicit selected audio ID is bound only to the admitted send', async 
       store,
       id: 1,
       modelRevision: 4,
-      ordinary: true,
-      routeKey: 'root',
+      enabled: true,
     }),
   );
   expect(mockRead).not.toHaveBeenCalled();
   const provider = onSend();
-  expect(result.current.dispatch(provider)).toBe(false);
+  expect(result.current.intercept(provider)).toBe(false);
   await act(async () => {
     result.current.openPicker();
   });
@@ -45,8 +44,8 @@ test('one explicit selected audio ID is bound only to the admitted send', async 
     },
   );
   await act(async () => {
-    expect(result.current.dispatch(provider)).toBe(true);
-    expect(result.current.dispatch(provider)).toBe(true);
+    expect(result.current.intercept(provider)).toBe(true);
+    expect(result.current.intercept(provider)).toBe(true);
   });
   expect(result.current.selected).toBeNull();
   const scope = provider.mock.calls[0]![3]?.selectedRecordingTranscript;
@@ -62,7 +61,7 @@ test('one explicit selected audio ID is bound only to the admitted send', async 
   expect(scope?.isCurrent()).toBe(true);
   await act(async () => release());
   expect(scope?.isCurrent()).toBe(false);
-  expect(result.current.dispatch(provider)).toBe(false);
+  expect(result.current.intercept(provider)).toBe(false);
 });
 
 test('root away and back in one batch invalidates a held list response', async () => {
@@ -79,8 +78,7 @@ test('root away and back in one batch invalidates a held list response', async (
       store,
       id: 1,
       modelRevision: 4,
-      ordinary: true,
-      routeKey: 'root',
+      enabled: true,
     }),
   );
   await act(async () => {
@@ -106,8 +104,7 @@ test('deleting the selected source revokes a started observer, while unrelated d
       store,
       id: 1,
       modelRevision: 4,
-      ordinary: true,
-      routeKey: 'root',
+      enabled: true,
     }),
   );
   await act(async () => {
@@ -125,7 +122,7 @@ test('deleting the selected source revokes a started observer, while unrelated d
       }),
   );
   await act(async () => {
-    result.current.dispatch(provider);
+    result.current.intercept(provider);
   });
   const sent = provider.mock.calls[0]![3]?.selectedRecordingTranscript;
   await act(async () => notifyLocalSourceDeleted('local', new Set(['decoy'])));
@@ -137,7 +134,7 @@ test('deleting the selected source revokes a started observer, while unrelated d
   await act(async () => release());
 });
 
-test('positive protection is required again before forwarding, and a new model cannot inherit the draft', async () => {
+test('a refused protection check forwards nothing, and the recording waits for the next Send, also after a model change', async () => {
   const { store, selected } = fixture();
   mockRead.mockResolvedValue([selected]);
   const view = await renderHook(
@@ -145,9 +142,8 @@ test('positive protection is required again before forwarding, and a new model c
       useConversationRecordingAttachment({
         store,
         id: 1,
-        ordinary: true,
+        enabled: true,
         modelRevision,
-        routeKey: 'root',
       }),
     { initialProps: { modelRevision: 4 } },
   );
@@ -160,18 +156,21 @@ test('positive protection is required again before forwarding, and a new model c
   const provider = onSend();
   mockProtected.mockResolvedValueOnce(false);
   await act(async () => {
-    view.result.current.dispatch(provider);
+    view.result.current.intercept(provider);
   });
   expect(provider).not.toHaveBeenCalled();
-  expect(view.result.current.selected).toBeNull();
-  await act(async () => {
-    view.result.current.openPicker();
-  });
-  await act(async () => {
-    await view.result.current.pick(selected);
-  });
-  expect(view.result.current.selected?.key).toBe(selected.key);
+  expect(view.result.current.selected).toBe(selected);
   await view.rerender({ modelRevision: 5 });
+  expect(view.result.current.selected).toBe(selected);
+  expect(provider).not.toHaveBeenCalled();
+  // Consent belongs to the request: the new model gets its own check.
+  await act(async () => {
+    expect(view.result.current.intercept(provider)).toBe(true);
+  });
+  expect(provider).toHaveBeenCalledTimes(1);
+  expect(
+    provider.mock.calls[0]![3]?.selectedRecordingTranscript?.sourceId,
+  ).toBe(selected.key);
   expect(view.result.current.selected).toBeNull();
-  expect(view.result.current.dispatch(provider)).toBe(false);
+  expect(view.result.current.intercept(provider)).toBe(false);
 });

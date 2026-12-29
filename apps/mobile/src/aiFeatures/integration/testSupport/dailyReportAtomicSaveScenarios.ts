@@ -1,0 +1,28 @@
+/** Synthetic races at the existing reproof, authority, and transaction boundaries. */
+export type DailyReportAtomicSaveScenario =
+  | 'equivalent'
+  | 'unavailable first proof'
+  | 'unavailable proof with deletion'
+  | 'included edit'
+  | 'unrelated deletion'
+  | 'repeated drift'
+  | 'repeated drift calendar'
+  | 'new included during reproof'
+  | 'competing head'
+  | 'stop'
+  | 'read error'
+  | 'remote equivalent'
+  | `remote revoke during ${'local proof' | 'atomic save'}`
+  | 'remote'
+  | 'refused'
+  | 'unchanged calendar'
+  | 'calendar drift'
+  | 'head during reproof'
+  | 'edit during reproof'
+  | 'delete during reproof'
+  | 'second save error'
+  | 'selection during reproof'
+  | 'selection during save'
+  | 'no selection witness'
+  | 'selection after commit'
+  | 'stop after commit';

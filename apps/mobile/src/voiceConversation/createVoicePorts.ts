@@ -5,7 +5,8 @@ import type { nativeVoiceConversation } from './nativeVoiceConversation';
 type NativeVoice = NonNullable<ReturnType<typeof nativeVoiceConversation>>;
 export interface VoiceConversationDependencies {
   readonly native: NativeVoice;
-  /** Revalidates current session, selection, explicit consent and photo state at the point of use. */
+  /** Revalidates the call at the point of use. False means only that the permission is
+   * missing; a lost session, selection or model rejects, so it never reads as consent. */
   readonly authorize: (
     identity: VoiceIdentity,
     signal: AbortSignal,
@@ -37,11 +38,13 @@ export function createVoicePorts(
     async authorize(identity, signal) {
       const allowed = await deps.authorize(identity, signal);
       if (
-        !allowed ||
-        signal.aborted ||
-        !deps.isCurrent(identity) ||
-        deps.photoPending(identity.sessionId)
-      ) {
+        allowed &&
+        (signal.aborted ||
+          !deps.isCurrent(identity) ||
+          deps.photoPending(identity.sessionId))
+      )
+        throw new Error('Voice turn changed');
+      if (!allowed) {
         return {
           type: 'authorized',
           identity,
@@ -92,14 +95,13 @@ export function createVoicePorts(
         throw new Error('Voice capture is unavailable');
       const result = await capture.result;
       if (!result.ok) throw new Error('Voice capture failed');
+      if (!deps.isCurrent(identity)) throw new Error('Voice turn changed');
       return {
         type: 'transcript',
         identity,
         text: result.text,
-        currentProviderId: deps.isCurrent(identity) ? identity.providerId : '',
-        consentProviderId: deps.isCurrent(identity)
-          ? identity.providerId
-          : null,
+        currentProviderId: identity.providerId,
+        consentProviderId: identity.providerId,
         photoPending: deps.photoPending(identity.sessionId),
       };
     },

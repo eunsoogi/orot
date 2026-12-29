@@ -5,6 +5,7 @@ import {
 } from '@orot/storage';
 import { currentEvidenceCondition } from '../healthEvidence/evidenceCandidateScope';
 import type { SavedRecordSummarySource } from '../diseaseHypotheses/savedSummaries';
+import { recordMarkedDeleted } from './typedDeletionMarkers';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 
 type Reference = SavedRecordSummarySource['records'][number];
@@ -109,11 +110,15 @@ export async function readRetainedRecordRows(
       kind === 'transcript_segment'
         ? `, NOT (${currentEvidenceCondition(kind)}) AS superseded`
         : '';
+    // A record that is marked as deleted is missing, not superseded.
+    const unmarked = memory
+      ? ''
+      : ` AND NOT (${recordMarkedDeleted('r.id', `'${kind}'`)})`;
     const result = await tx.execute(
       `SELECT r.id, r.${column} AS source_json,
         EXISTS (SELECT 1 FROM transcript_artifact_staleness s
           WHERE s.artifact_kind = ? AND s.artifact_id = r.id) AS stale${latest}
-       FROM ${table} r WHERE r.id IN (SELECT value FROM json_each(?))`,
+       FROM ${table} r WHERE r.id IN (SELECT value FROM json_each(?))${unmarked}`,
       [kind, JSON.stringify(missing)],
     );
     for (const row of result.rows) {

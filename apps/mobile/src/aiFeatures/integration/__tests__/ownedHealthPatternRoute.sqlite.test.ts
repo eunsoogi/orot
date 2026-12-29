@@ -1,21 +1,20 @@
+import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
 import { syntheticHealthPatternTools } from '../testSupport/healthPatternToolsFixture';
 import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { AppState } from 'react-native';
+import { t } from '../../../i18n';
 import {
   InMemoryFakeLanguageModelProvider,
   providerSuccess,
 } from '@orot/model-runtime';
-import { createRecordRepository } from '@orot/storage';
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
-import {
-  prepareReportDatabase,
-  reportObservation,
-} from '../testSupport/dailyReportFailureStageFixtures';
+import { expectLockedPatternPress } from '../testSupport/expectLockedPatternPress';
+import { seedSelectedPatternObservations } from '../testSupport/selectedHealthPatternTurnFixture';
 import { createOwnedHealthPatternRoute } from '../ownedHealthPatternRoute';
 import { bindCanonicalEvidenceOwner } from '../../../storage/canonicalEvidenceOwner';
 for (const failure of [
@@ -45,25 +44,7 @@ for (const failure of [
       );
       let sessions: ReturnType<typeof createConversationSessions> | undefined;
       try {
-        await prepareReportDatabase(f.database);
-        const repository = createRecordRepository(f.database);
-        for (let idx = 1; idx <= 8; idx++) {
-          const at = '2035-01-0' + idx + 'T12:00:00Z';
-          for (const [kind, concept, unit, amount] of [
-            ['weight', 'body_mass', 'kg', 65 + idx],
-            ['systolic', 'blood pressure systolic', 'mmHg', 100 + idx * 8],
-            ['diastolic', 'blood pressure diastolic', 'mmHg', 60 + idx],
-          ] as const)
-            await repository.put('health_observation', {
-              ...reportObservation,
-              id: kind + '-' + idx,
-              concept,
-              value: { kind: 'quantity', unit, amount },
-              effectiveAt: at,
-              recordedAt: at,
-              ingestedAt: at,
-            });
-        }
+        const repository = await seedSelectedPatternObservations(f.database, 8);
         const storage = createConversationArtifactStorage(f.database);
         const sessionId = 'pattern-owned';
         await storage.createSession(
@@ -129,13 +110,7 @@ for (const failure of [
               },
             }),
             selection: model,
-            option: {
-              provider,
-              modelId: model.modelId,
-              displayName: 'Synthetic',
-              privacyBoundary: 'on-device',
-              availability: { status: 'available' },
-            },
+            option: selectedTextProvider(provider, false, model.modelId).option,
           }),
           consent: { authorize: async () => 'authorized' },
           tools: syntheticHealthPatternTools(),
@@ -196,9 +171,17 @@ for (const failure of [
           return;
         }
         if (failure !== 'none') {
-          expect(result).toEqual({
-            status: failure === 'source-removed' ? 'failed' : 'cancelled',
-          });
+          expect(result).toEqual(
+            failure === 'source-removed'
+              ? { status: 'failed', kind: 'stale_evidence' }
+              : { status: 'cancelled' },
+          );
+          if (failure === 'source-removed')
+            expect(
+              JSON.stringify(
+                sessions.getSnapshot().sessions.find(row => row.id === id),
+              ),
+            ).toContain(t('ragConversation.failureStaleEvidence'));
           expect(generate).toHaveBeenCalledTimes(1);
           expect(await storage.listCompletionIdentities()).toEqual([]);
           return;
@@ -215,6 +198,17 @@ for (const failure of [
         );
         expect(source.status).toBe('available');
         expect(evidenceReads).toBeGreaterThan(0);
+        await expectLockedPatternPress(
+          f.hooks,
+          index => (generation = generation.replace(/^./u, String(index))),
+          () =>
+            owned.readSource(
+              result,
+              result.references[0]!,
+              () => true,
+              controller.signal,
+            ),
+        );
         const completions = await storage.listCompletionIdentities();
         expect(completions).toHaveLength(1);
         const [stored] = completions;

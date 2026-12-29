@@ -17,7 +17,7 @@ struct MedicalDocumentViewerActionLayout: Equatable {
           verticalSafe: CGRect, keyboard: CGRect?, target: CGFloat)
     {
         let axis = mounted.intersection(bounds)
-        guard !receipt.isEmpty, target.isFinite, target >= 44, axis.width >= target, axis.height >= target,
+        guard !receipt.isEmpty, target.isFinite, target >= FloatingTopActionGeometry.target, axis.width >= FloatingTopActionGeometry.target, axis.height > 0,
               side == .left ? axis.maxX <= bounds.midX : axis.minX >= bounds.midX
         else { return nil }
         let top = max(axis.minY, verticalSafe.minY)
@@ -25,12 +25,11 @@ struct MedicalDocumentViewerActionLayout: Equatable {
         if let keyboard, axis.intersects(keyboard) {
             bottom = min(bottom, keyboard.minY)
         }
-        guard bottom - top >= target else { return nil }
-        self.target = target
+        self.target = min(axis.width, target)
         self.receipt = receipt
         self.side = side
-        lane = CGRect(x: axis.midX - target / 2, y: top, width: target, height: bottom - top)
-        guard body(in: safe).width >= 2 * target else { return nil }
+        lane = CGRect(x: axis.midX - self.target / 2, y: top, width: self.target, height: max(0, bottom - top))
+        guard body(in: safe).width > 0 else { return nil }
     }
 
     func body(in safe: CGRect) -> CGRect {

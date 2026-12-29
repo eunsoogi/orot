@@ -46,7 +46,10 @@ export async function withConcurrentConversationOpening<T>(input: {
   consent: ExecutionConsentPort;
   signal: AbortSignal;
   open: (consent: ExecutionConsentPort, signal: AbortSignal) => Promise<void>;
-  run: (consent: ExecutionConsentPort) => Promise<T>;
+  run: (
+    consent: ExecutionConsentPort,
+    awaitOpening: () => Promise<void>,
+  ) => Promise<T>;
   openingTimeoutMs?: number;
   onTimeout?: () => void;
 }): Promise<T> {
@@ -76,8 +79,9 @@ export async function withConcurrentConversationOpening<T>(input: {
     .catch(() => undefined)
     .finally(() => deadline.dispose());
   try {
-    const result = await input.run(consent);
-    await Promise.race([opening, stopped]);
+    const awaitOpening = () => Promise.race([opening, stopped]);
+    const result = await input.run(consent, awaitOpening);
+    await awaitOpening();
     return result;
   } finally {
     deadline.dispose();

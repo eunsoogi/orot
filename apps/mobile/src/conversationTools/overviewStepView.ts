@@ -1,4 +1,5 @@
 import { parseArtifactView, artifactViewCoverage } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import {
   isOverviewComparisonKind,
   overviewComparisonMetrics,
@@ -22,6 +23,7 @@ import {
 } from '../aiFeatures/integration/overviewStepChangeEvidence';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
+import { openAnswerRecords } from '../aiFeatures/integration/openAnswerSource';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import { registerOverviewStepEvidence } from '../aiFeatures/integration/overviewStepEvidence';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
@@ -49,6 +51,7 @@ export function withOverviewStepView(
   const bodyMass = data.readOverviewBodyMassSource;
   const sleep = data.readOverviewSleepEpisodeSource;
   const duration = data.readOverviewWorkoutDurationSource;
+  const open = openAnswerRecords(data);
   const { properties } = base.inputSchema;
   if (
     base.id !== 'local-personal-records' ||
@@ -81,25 +84,12 @@ export function withOverviewStepView(
   );
   return {
     ...base,
-    description:
-      base.description +
-      ' Use view=overview_steps for the latest daily sum shown by the currently selected Steps widget. It is not pooled across sensors and unavailable does not mean zero.' +
-      (comparison
-        ? ' Use view=overview_steps_comparison for selected Steps Recent Changes and view=overview_body_mass_comparison for selected Body Mass Recent Changes, view=overview_workout_duration_comparison for selected Workouts Recent Changes, view=overview_sleep_comparison for selected Sleep Recent Changes, and view=overview_blood_pressure_comparison for selected Blood Pressure Recent Changes (systolic and diastolic separately, in mmHg). Each compares recorded-day averages across two complete weeks.'
-        : '') +
-      (sleep
-        ? ' Use view=overview_sleep_episode for the current configured Sleep widget’s source-verified latest episode headline. No fallback chart or stage history.'
-        : '') +
-      (duration
-        ? ' Use view=overview_workout_duration for the latest configured Workouts headline, the selected sensor’s complete admitted local-day duration. No generic workout history or fallback.'
-        : ''),
     inputSchema: {
       ...base.inputSchema,
       properties: {
         ...properties,
-        view: {
-          ...baseView,
-          enum: [
+        view: viewParameter(
+          [
             ...baseView.enum,
             view,
             ...(comparison ? generalComparisons : []),
@@ -107,7 +97,18 @@ export function withOverviewStepView(
             ...(sleep ? [sleepView] : []),
             ...(duration ? [durationView] : []),
           ],
-        },
+          'Use view=overview_steps for the latest daily sum shown by the currently selected Steps widget. It is not pooled across sensors and unavailable does not mean zero.' +
+            (comparison
+              ? ' Use view=overview_steps_comparison for selected Steps Recent Changes and view=overview_body_mass_comparison for selected Body Mass Recent Changes, view=overview_workout_duration_comparison for selected Workouts Recent Changes, view=overview_sleep_comparison for selected Sleep Recent Changes, and view=overview_blood_pressure_comparison for selected Blood Pressure Recent Changes (systolic and diastolic separately, in mmHg). Each compares recorded-day averages across two complete weeks.'
+              : '') +
+            (sleep
+              ? ' Use view=overview_sleep_episode for the current configured Sleep widget’s source-verified latest episode headline. No fallback chart or stage history.'
+              : '') +
+            (duration
+              ? ' Use view=overview_workout_duration for the latest configured Workouts headline, the selected sensor’s complete admitted local-day duration. No generic workout history or fallback.'
+              : ''),
+          baseView,
+        ),
       },
     },
     parseInput,
@@ -127,11 +128,13 @@ export function withOverviewStepView(
         request.input.view !== view
       )
         return base.search(request);
-      const current = () =>
-        !request.signal.aborted &&
+      // Sources bind to the turn, not to the model run: saving the answer reads
+      // them again after the graph has finished and aborted the run's signal.
+      const ownerCurrent = () =>
         !owner.signal.aborted &&
         owner.operationRunId === request.operationRunId &&
         modelCurrent();
+      const current = () => ownerCurrent() && !request.signal.aborted;
       const batch = (items: EvidenceBatch['items']): EvidenceBatch =>
         artifactViewCoverage(
           items,
@@ -162,53 +165,57 @@ export function withOverviewStepView(
       )
         return batch([]);
       if (readingDuration) {
-        const result = await duration?.(request.signal, current);
+        const result = await duration?.(owner.signal, ownerCurrent);
         return result &&
           current() &&
           jsonByteLength(overviewWorkoutDurationContent(result)) <=
             request.maxPayloadBytes - 1024
-          ? batch([registerOverviewWorkoutDurationEvidence(registry, result)])
+          ? batch([
+              registerOverviewWorkoutDurationEvidence(registry, result, open),
+            ])
           : batch([]);
       }
       if (readingSleep) {
-        const result = await sleep?.(request.signal, current);
+        const result = await sleep?.(owner.signal, ownerCurrent);
         return result &&
           current() &&
           jsonByteLength(overviewSleepEpisodeContent(result)) <=
             request.maxPayloadBytes - 1024
-          ? batch([registerOverviewSleepEpisodeEvidence(registry, result)])
+          ? batch([
+              registerOverviewSleepEpisodeEvidence(registry, result, open),
+            ])
           : batch([]);
       }
       if (readingBodyMass) {
-        const result = await bodyMass?.(request.signal, current);
+        const result = await bodyMass?.(owner.signal, ownerCurrent);
         return result &&
           current() &&
           jsonByteLength(overviewBodyMassContent(result)) <=
             request.maxPayloadBytes - 1024
-          ? batch([registerOverviewBodyMassEvidence(registry, result)])
+          ? batch([registerOverviewBodyMassEvidence(registry, result, open)])
           : batch([]);
       }
       if (comparing) {
         const result = await comparison?.(
-          request.signal,
-          current,
+          owner.signal,
+          ownerCurrent,
           selectedView,
         );
         return result &&
           current() &&
           jsonByteLength(overviewStepChangeContent(result)) <=
             request.maxPayloadBytes - 1024
-          ? batch([registerOverviewStepChangeEvidence(registry, result)])
+          ? batch([registerOverviewStepChangeEvidence(registry, result, open)])
           : batch([]);
       }
-      const result = await source(request.signal, current);
+      const result = await source(owner.signal, ownerCurrent);
       if (
         !result ||
         !current() ||
         jsonByteLength(result.content) > request.maxPayloadBytes - 1024
       )
         return batch([]);
-      return batch([registerOverviewStepEvidence(registry, result)]);
+      return batch([registerOverviewStepEvidence(registry, result, open)]);
     },
   };
 }

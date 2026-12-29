@@ -15,7 +15,16 @@ export async function readAutomaticSpeechAfterRestart(sourceId: unknown) {
   const reused = await service.transcribe(sourceId);
   if (!loaded)
     throw new Error('Speech restart did not load its saved recording');
-  return { ...persisted, loaded, reused };
+  // Omit non-serializable read-ownership callbacks when bridging the persisted view to XCTest JSON.
+  return {
+    ...persisted,
+    loaded: {
+      source: loaded.source,
+      segments: loaded.segments,
+      staleArtifacts: loaded.staleArtifacts,
+    },
+    reused,
+  };
 }
 
 export async function cleanupAutomaticSpeechAfterRestart(sourceId: unknown) {

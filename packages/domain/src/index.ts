@@ -192,10 +192,7 @@ export {
   validDailyReportHistoricalContext,
 } from './dailyReportBaseline';
 
-export {
-  DailyReportModelResponseSchema,
-  type DailyReportModelAnalysis,
-} from './dailyReportModelAnalysis';
+export { DailyReportModelResponseSchema } from './dailyReportModelAnalysis';
 
 export { VisitQuestionGenerationSchema } from './visitQuestionGeneration';
 export type { VisitQuestionGeneration, VisitQuestionCaveat } from './visitQuestionGeneration';

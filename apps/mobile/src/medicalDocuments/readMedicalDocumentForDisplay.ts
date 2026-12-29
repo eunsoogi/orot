@@ -4,6 +4,10 @@ import {
   type RecordRepository,
 } from '@orot/storage';
 import { readableRecordOwner } from '../storage/readableRecordList';
+import {
+  isDeletionStopped,
+  noteStoppedDeletions,
+} from '../storage/stoppedSourceDeletions';
 import type {
   MedicalDocumentSourceRecord,
   SavedMedicalDocument,
@@ -77,6 +81,11 @@ export async function readMedicalDocumentForDisplay(
   )
     return null;
   if (selected && source.id !== sourceId) return null;
+  // The library offers only a new deletion of such a document, not its text.
+  const waiting = { ...source, evidenceSpans: [] };
+  await noteStoppedDeletions(records, [waiting]);
+  if (!owns()) return null;
+  if (isDeletionStopped(waiting)) return waiting;
   const evidenceSpans =
     await records.evidenceSpans.listForSourceRecord(sourceId);
   if (!owns()) return null;
@@ -141,6 +150,8 @@ export async function readMedicalDocumentCatalog(
         right.id.localeCompare(left.id),
     );
   }
+  requireCurrent();
+  await noteStoppedDeletions(repository, rows);
   requireCurrent();
   if (check)
     for (const row of rows) {

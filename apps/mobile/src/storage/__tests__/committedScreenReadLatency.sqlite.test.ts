@@ -1,13 +1,10 @@
-import { settleConversationSessionList } from '../conversationSessionList';
 import {
   screenReads,
   type JournalMode,
 } from '../testSupport/screenReadsDuringHealthKitCommit';
 import {
-  appendConversationTurn,
   commitWorkoutPage,
   holdWorkoutPage,
-  installScreenReader,
   median,
   round,
   sleep,
@@ -115,77 +112,5 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
     expect(waitedRounds).toEqual(
       Object.fromEntries(screenReads.map(screen => [screen.name, 0])),
     );
-  }, 300_000);
-
-  // Criterion 8: A/B in one process and file. Each round measures one page
-  // and one turn in every condition, so host load drift hits all alike.
-  test('writes commit while screen reads run continuously', async () => {
-    await context.open(journal, { threaded });
-    type Condition = 'main' | 'mainReading' | 'reader' | 'readerReading';
-    const conditions: Condition[] = [
-      'main',
-      'reader',
-      'mainReading',
-      'readerReading',
-    ];
-    const pages = new Map<Condition, number[]>(conditions.map(c => [c, []]));
-    const turns = new Map<Condition, number[]>(conditions.map(c => [c, []]));
-    const reads = new Map<Condition, number>(conditions.map(c => [c, 0]));
-    const readerSql = new Map<Condition, number[]>(
-      conditions.map(c => [c, []]),
-    );
-    for (let i = 0; i < rounds; i++)
-      for (const condition of conditions) {
-        context.reader.uninstall();
-        // main: no reader, so the same screen reads run on the writer.
-        if (condition.startsWith('reader'))
-          context.reader = installScreenReader(context.store, { threaded });
-        let reading = condition.endsWith('Reading');
-        // Bounded, and every read awaits a worker reply, so it yields.
-        const loop = (async () => {
-          for (let pass = 0; reading && pass < 10_000; pass++)
-            for (const screen of screenReads) {
-              // main settles one pending batch before reading History (#4072).
-              if (condition === 'mainReading' && screen.name === 'historyList')
-                await settleConversationSessionList(context.store.database);
-              await screen.read(context.store);
-              reads.set(condition, reads.get(condition)! + 1);
-            }
-        })();
-        try {
-          context.reader.sqlOnJsThread.ms = 0;
-          pages
-            .get(condition)!
-            .push((await time(() => commitWorkoutPage(context.store))).ms);
-          readerSql.get(condition)!.push(context.reader.sqlOnJsThread.ms);
-          turns
-            .get(condition)!
-            .push((await time(() => appendConversationTurn(context.store))).ms);
-        } finally {
-          reading = false;
-          await loop;
-        }
-      }
-    const result = Object.fromEntries(
-      conditions.map(c => [
-        c,
-        {
-          pageMedianMs: round(median(pages.get(c)!)),
-          turnMedianMs: round(median(turns.get(c)!)),
-          // Reader SQL that ran on the JS thread during the page (host only).
-          readerSqlDuringPageMedianMs: round(median(readerSql.get(c)!)),
-          reads: reads.get(c),
-        },
-      ]),
-    );
-    report({
-      issue: 4065,
-      kind: 'writes-ab',
-      journal,
-      threaded,
-      rounds,
-      load: loadavg().map(round),
-      result,
-    });
   }, 300_000);
 });

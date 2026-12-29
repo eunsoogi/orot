@@ -7,6 +7,7 @@ import { PageHeading } from '../layout/PageHeading';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { settingsPageStyles } from '../layout/settingsPagePresentation';
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { readExternalChatGPTConnection } from '../providers/selection/externalAccountConnection';
@@ -170,11 +171,15 @@ export function SettingsAccountsRoute({
 
 export function SettingsApiAccountRoute({
   route,
+  active = true,
+  ownership,
 }: {
   readonly route: Exclude<
     SettingsAccountDetailRoute,
     'settings-account-chatgpt'
   >;
+  readonly active?: boolean;
+  readonly ownership?: NavigationRouteOwnership;
 }) {
   useAccountPageNavigation();
   const id = route.slice('settings-account-'.length);
@@ -188,6 +193,8 @@ export function SettingsApiAccountRoute({
       ) : descriptor ? (
         <RegistryApiKeyAccountCard
           store={apiKeyCredentialStore(descriptor)}
+          active={active}
+          ownership={ownership}
           hideHeading
         />
       ) : null}

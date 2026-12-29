@@ -206,9 +206,6 @@ export async function invalidateHistoricalMemoryFixture(
       break;
     case 'orphan source identity':
       // A synthetically orphaned import must not supply a legitimate receipt.
-      await file.db.execute(
-        'DROP TRIGGER visit_question_period_question_deleted',
-      );
       await file.db.execute('DELETE FROM visit_questions WHERE id=?', [
         file.question.id,
       ]);

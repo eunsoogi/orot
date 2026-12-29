@@ -15,13 +15,14 @@ import type { createResearchInputTracker } from './researchInputTracker';
 import type { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
 import { overviewStepChangeLocator } from './overviewStepChangeEvidence';
 import { captureConversationSources } from './captureConversationSources';
+import { namingReadMemories, readMemories } from './readMemories';
+import { captureTurnOrigin, type TurnOrigin } from './savedTurnOrigin';
 import { overviewSummaryView } from '../../conversationTools/overviewSummaryReceipt';
 
 /** Bump when the allowlisted task/tool factory semantics change; no stored functions or grants. */
 export const COLD_RAG_FACTORY_VERSION = coldRagFactoryVersions.legacy;
 
-/** Capture current local provenance before storage's epoch/claim fence, without external dispatch. */
-export async function captureColdRagConversationState(input: {
+type ColdRagConversationInput = {
   registry: LocalEvidenceReferenceRegistry;
   tracker: ReturnType<typeof createResearchInputTracker>;
   external: ReturnType<typeof conversationExternalEvidence>;
@@ -33,8 +34,23 @@ export async function captureColdRagConversationState(input: {
   options: MultiAgentWorkflowOptions<unknown>;
   artifactPaging?: import('./artifactPagingSnapshot').ArtifactPagingSnapshot;
   researchPaging?: import('./researchPagingState').ResearchPagingSnapshot;
+  /** Who asked, because it decides the tools and the saves. */
+  origin?: TurnOrigin;
   signal: AbortSignal;
-}): Promise<JsonObject> {
+};
+
+/** Capture current local provenance before storage's epoch/claim fence, without external dispatch. */
+export const captureColdRagConversationState = (
+  input: ColdRagConversationInput,
+) =>
+  namingReadMemories(
+    () => readMemories(input.registry.snapshot().entries, input.batches),
+    () => captureState(input),
+  );
+
+async function captureState(
+  input: ColdRagConversationInput,
+): Promise<JsonObject> {
   // Earlier Conversation photos were read under a live image lease that a cold
   // restore cannot prove again, so their observations are never written here.
   if (conversationPhotoContextLines(input.options.context))
@@ -101,6 +117,7 @@ export async function captureColdRagConversationState(input: {
   return JSON.parse(
     JSON.stringify({
       factoryVersion: coldRagFactoryVersion(input.options),
+      origin: captureTurnOrigin(input.origin),
       invocation: {
         request: input.options.request,
         actions: coldActionContracts(input.options.actions),

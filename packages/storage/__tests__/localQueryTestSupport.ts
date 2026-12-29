@@ -13,6 +13,13 @@ const provenance = (source: string, origin: 'imported' | 'user_reported' = 'impo
   source: { system: source, sourceIdentifier: 'com.example.synthetic' },
 });
 
+/** Interpret chart fixtures as civil time in the host zone, not UTC. Keep sub-millisecond
+ * fixture digits that Date's ISO conversion cannot represent, for exact query-boundary tests. */
+export function localHealthChartTimestamp(value: string): string {
+  const subMilliseconds = value.split('.')[1]?.slice(3) ?? '';
+  return new Date(value).toISOString().replace(/Z$/, subMilliseconds + 'Z');
+}
+
 /** Synthetic rows keep source event time distinct from the app's local ingest time. */
 export function healthObservation(
   id: string,

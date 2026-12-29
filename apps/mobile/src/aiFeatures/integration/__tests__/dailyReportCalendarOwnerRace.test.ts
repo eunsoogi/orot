@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 jest.mock('../../../agent/execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (text: string) =>
     require('node:crypto').createHash('sha256').update(text).digest('hex'),
@@ -30,25 +31,24 @@ test.each(['scope', 'cancel', 'grant', 'post-send scope'] as const)(
       let decisions = 0;
       let current = true;
       let injected = 0;
+      const consent = dailyTestConsent(async () => {
+        decisions++;
+        if (decisions === 1)
+          await createRecordRepository(f.database).put('health_observation', {
+            ...reportObservation,
+            value: { kind: 'quantity', amount: 99, unit: 'count/min' },
+          });
+        return 'authorized';
+      });
       const run = createDailyReportService({
         database: f.database,
         now: () => '2035-01-01T12:00:00Z',
         createRunId: () => 'calendar-owner-race',
         resolveSelected: async () => selectedReportProvider(provider, true),
         consent: {
-          authorize: async () => {
-            decisions++;
-            if (decisions === 1)
-              await createRecordRepository(f.database).put(
-                'health_observation',
-                {
-                  ...reportObservation,
-                  value: { kind: 'quantity', amount: 99, unit: 'count/min' },
-                },
-              );
-            return 'authorized';
-          },
-          isAuthorizationCurrent: () => current,
+          ...consent,
+          isAuthorizationCurrent: approvedRequest =>
+            current && consent.isAuthorizationCurrent(approvedRequest),
         },
         calendarReader: async (...args) => {
           const snapshot = await calendar.read(...args);

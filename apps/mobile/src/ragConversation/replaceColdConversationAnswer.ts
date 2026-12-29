@@ -1,7 +1,11 @@
 import type { ConversationCheckpointPauseReason } from './conversationCheckpointInterruption';
-import { getRagConversationFailureCopy } from './copy';
+import { completionNotice, generationError } from './conversationError';
+import { possibilityReplyField } from './conversationReportPresentation';
 import type { DisplayMessage } from './ConversationMessage';
-import type { ConversationSession } from './conversationSessionTypes';
+import type {
+  ConversationSession,
+  PendingTurn,
+} from './conversationSessionTypes';
 import {
   conversationEvidenceRejectsDraft,
   type RagConversationOutcome,
@@ -20,6 +24,8 @@ export function replaceColdConversationAnswer(input: {
   owner: ColdConversationSourceOwner;
   outcome: Extract<RagConversationOutcome, { status: 'answer' }>;
   committed: boolean;
+  requestCreatedAt: string;
+  request?: Pick<PendingTurn, 'requestIntent'>;
 }) {
   const { session, outcome, owner } = input;
   const matches = session.messages.filter(
@@ -43,8 +49,11 @@ export function replaceColdConversationAnswer(input: {
       ))
   )
     return undefined;
+  // A resumed report or reply is announced like one that was never interrupted.
+  const createdAt = input.committed ? input.requestCreatedAt : undefined;
   return {
     pendingMessage: null,
+    ...completionNotice(outcome, input.request),
     messages: session.messages.map(message =>
       message === original
         ? {
@@ -59,6 +68,15 @@ export function replaceColdConversationAnswer(input: {
             visitQuestions: outcome.visitQuestions,
             sourceOwner: Object.freeze({ ...owner }),
             retainedTurnId: input.committed ? input.requestId : undefined,
+            ...possibilityReplyField(outcome),
+            ...(createdAt && outcome.committedPossibilityOriginal
+              ? {
+                  committedPossibilityOriginal: true as const,
+                  committedPossibilityCreatedAt: createdAt,
+                }
+              : createdAt && outcome.committedOverviewPossibilityOriginal
+                ? { committedOverviewPossibilityCreatedAt: createdAt }
+                : {}),
             coldResume: undefined,
             incomplete: undefined,
             interruptionReason: undefined,
@@ -114,9 +132,11 @@ export function withoutColdRecovery(
 /** Terminal cold outcomes cannot offer the already-claimed execution again. */
 export function coldOutcomeFailure(
   outcome: Exclude<RagConversationOutcome, { status: 'answer' }>,
+  request: Pick<PendingTurn, 'requestIntent'>,
 ) {
-  return getRagConversationFailureCopy(
+  return generationError(
     outcome.status === 'failure' ? outcome.kind : 'unavailable',
+    request,
   );
 }
 

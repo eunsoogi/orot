@@ -1,3 +1,4 @@
+import { mealMenuAutoAnalysisStore } from '../../diet/mealMenuAutoAnalysisSetting';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   createSettingsConsentStorage,
@@ -6,6 +7,7 @@ import {
 } from '../settingsConsentStorage';
 import { settingsConsentRepository } from '../settingsConsentRepository';
 import { settingsConsentAuthority } from '../settingsConsentAuthority';
+import { unifiedConsentChoicesStore } from '../unifiedConsentChoices';
 import {
   inferenceConsentReceipts,
   resetInferenceConsentReceipts,
@@ -81,7 +83,15 @@ async function fixture() {
   const legacyClear = jest
     .spyOn(inferenceConsentReceipts, 'clear')
     .mockResolvedValue();
+  const analysisSwitch = jest
+    .spyOn(mealMenuAutoAnalysisStore, 'write')
+    .mockResolvedValue();
+  const choose = jest
+    .spyOn(unifiedConsentChoicesStore, 'choose')
+    .mockResolvedValue();
   return {
+    analysisSwitch,
+    choose,
     connection,
     grants,
     create,
@@ -111,18 +121,34 @@ test('SQL cleanup failure cannot resurrect grants after a recreated authority ow
     expect(await f.grants.read('conversation')).not.toBeNull();
     for (const slot of settingsConsentSlots)
       expect(await f.create(slot).current()).toBeNull();
-    expect(f.legacyClear).not.toHaveBeenCalled();
+    // The other steps were still tried.
+    expect(f.legacyClear).toHaveBeenCalledTimes(1);
+    expect(f.analysisSwitch).toHaveBeenCalledTimes(1);
     await resetInferenceConsentReceipts();
     expect(canReuseConsent()).toBe(true);
     for (const slot of settingsConsentSlots)
       expect(await f.grants.read(slot)).toBeNull();
-    expect(f.legacyClear).toHaveBeenCalledTimes(1);
+    expect(f.legacyClear).toHaveBeenCalledTimes(2);
+    // The registration analysis is off before its receipts are gone.
+    expect(f.analysisSwitch.mock.calls).toEqual([[false], [false]]);
+    // Withdrawal unselects overseas transfer and keeps the policy confirmation.
+    expect(f.choose.mock.calls).toEqual([
+      [{ overseasTransfer: false }],
+      [{ overseasTransfer: false }],
+    ]);
+    // The row is unselected before anything is deleted, so no failure can skip it.
+    expect(f.choose.mock.invocationCallOrder[0]).toBeLessThan(
+      f.analysisSwitch.mock.invocationCallOrder[0]!,
+    );
+    expect(f.analysisSwitch.mock.invocationCallOrder[0]).toBeLessThan(
+      f.legacyClear.mock.invocationCallOrder[0]!,
+    );
   } finally {
     f.connection.close();
   }
 });
 
-test('first durable tombstone failure reports failure and blocks this process, without claiming restart revocation', async () => {
+test('a durable tombstone failure is reported, blocks this process and still deletes every grant', async () => {
   const f = await fixture();
   try {
     f.fail();
@@ -134,15 +160,16 @@ test('first durable tombstone failure reports failure and blocks this process, w
     for (const slot of settingsConsentSlots) {
       expect(await f.owners.get(slot)!.current()).toBeNull();
       expect(await f.create(slot).current()).not.toBeNull();
-      expect(await f.grants.read(slot)).not.toBeNull();
+      expect(await f.grants.read(slot)).toBeNull();
     }
-    expect(f.legacyClear).not.toHaveBeenCalled();
+    expect(f.choose).toHaveBeenCalledWith({ overseasTransfer: false });
+    expect(f.legacyClear).toHaveBeenCalledTimes(1);
   } finally {
     f.connection.close();
   }
 });
 
-test('a synchronous owner failure still starts the other revocations and skips cleanup', async () => {
+test('a synchronous owner failure still starts the other revocations and the cleanup', async () => {
   const f = await fixture();
   try {
     const conversation = f.owners.get('conversation')!;
@@ -168,9 +195,9 @@ test('a synchronous owner failure still starts the other revocations and skips c
     expect(canReuseConsent()).toBe(false);
     expect(await conversation.current()).toBeNull();
     expect(await voiceResponses.current()).toBeNull();
-    expect(await f.grants.read('voice-responses')).not.toBeNull();
-    expect(cleanup).not.toHaveBeenCalled();
-    expect(f.legacyClear).not.toHaveBeenCalled();
+    expect(await f.grants.read('voice-responses')).toBeNull();
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(f.legacyClear).toHaveBeenCalledTimes(1);
   } finally {
     f.connection.close();
   }

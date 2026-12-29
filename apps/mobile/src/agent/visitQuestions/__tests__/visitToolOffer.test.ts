@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../../../aiFeatures/integration/testSupport/streamFromComplete';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
@@ -25,7 +26,7 @@ test('AC1: never offers any visit-question- tool ID and matches shared builder o
     ).tool,
   };
   const generatedTools = passiveVisitGeneratedTools();
-  const expectedIds = [
+  const reads: string[] = [
     appDataReads.health,
     appDataReads.personal,
     appDataReads.memory,
@@ -36,37 +37,28 @@ test('AC1: never offers any visit-question- tool ID and matches shared builder o
     appDataReads.personalSource,
     appDataReads.memorySource,
   ];
-  const contains = [
-    'health-context-source',
-    'summary-catalog',
-    'conversation-catalog',
-    'research-catalog',
-    'artifact-catalog',
-  ] as const;
-  for (const onDevice of [true, false]) {
-    const visitOffer = offerConversationTools({
-      feature: 'visit-questions',
-      model: { onDevice, toolCalling: true },
-      searchConsent: [],
-      contains,
-    });
-    const convOffer = offerConversationTools({
-      feature: 'conversation',
-      model: { onDevice, toolCalling: true },
-      searchConsent: [],
-      contains,
-    });
-    expect(visitOffer.offered).toEqual(convOffer.offered);
-    expect(visitOffer.offered).toEqual(expectedIds);
-    for (const id of [
-      conversationToolIds.web,
-      conversationToolIds.literature,
-    ]) {
-      expect(visitOffer.offers(id)).toBe(false);
-      expect(visitOffer.excluded).toContainEqual(
-        expect.objectContaining({ id, precondition: 'search-consent' }),
-      );
-    }
+  const visitOffer = offerConversationTools({
+    feature: 'visit-questions',
+    model: { toolCalling: true },
+    searchConsent: [],
+  });
+  const convOffer = offerConversationTools({
+    feature: 'conversation',
+    model: { toolCalling: true },
+    searchConsent: [],
+  });
+  expect(visitOffer.offered).toEqual(convOffer.offered);
+  // The reads a visit binds come first; every other tool answers its result.
+  const expectedIds = [
+    ...reads,
+    ...visitOffer.offered.filter(id => !reads.includes(id)),
+  ];
+  expect(expectedIds).toContain(conversationToolIds.visitQuestions);
+  for (const id of [conversationToolIds.web, conversationToolIds.literature]) {
+    expect(visitOffer.offers(id)).toBe(false);
+    expect(visitOffer.excluded).toContainEqual(
+      expect.objectContaining({ id, precondition: 'search-consent' }),
+    );
   }
   const clarify =
     '{"type":"result","value":{"status":"needs_clarification","message":"어떤 내용을 준비할까요?"},"citations":[]}';
@@ -76,6 +68,7 @@ test('AC1: never offers any visit-question- tool ID and matches shared builder o
     appleRequests.push(request);
     return { text: clarify, toolCalls: [], finishReason: 'complete' as const };
   });
+  streamFromComplete(appleBridge);
   const apple = selectedOption(
     new AppleFoundationModelsProvider(appleBridge),
     'on-device',

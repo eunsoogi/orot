@@ -8,6 +8,7 @@ import {
   type MultiAgentExecutionIdentity,
 } from '@orot/agent-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
+import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
 import type { LiveCommonConversationPort } from './liveCommonConversationRun';
@@ -16,6 +17,7 @@ import type { liveCommonCatalog } from './liveConversationReadCatalog';
 import { canonicalLiveHealthPayload } from './canonicalLiveHealthPayload';
 import { canonicalLiveReadPayload } from './canonicalLiveReadPayload';
 import { healthContextToolDefinition } from '../conversationTools/healthContextToolDefinition';
+import { recordCallDelivery } from './liveCallDeliveries';
 import { stageLiveResponsesResult } from './stageLiveResponsesResult';
 
 type Native = NonNullable<ReturnType<typeof nativeLiveCommonConversation>>;
@@ -23,6 +25,7 @@ export type CommonHealthSource = Readonly<{
   call: LiveToolCall;
   data: AiFeatureLocalData;
   batch: EvidenceBatch;
+  registry: LocalEvidenceReferenceRegistry;
   revalidateEvidence(
     references: readonly EvidenceReference[],
     signal: AbortSignal,
@@ -102,8 +105,21 @@ async function prepare({
   return {
     remoteCurrent,
     async settle(queuedCurrent) {
+      if (!(await protectedDataAvailable()) || !remoteCurrent()) return;
+      // Written before the proof is borrowed, because any write ends a proof.
+      const sent = new Set(payload.items.map(item => item.evidenceId));
+      const delivery = await recordCallDelivery({
+        ...source,
+        references: source.batch.items.filter(item =>
+          sent.has(item.evidenceId),
+        ),
+        signal,
+      });
       const proof = source.data.borrowLiveHealthProof?.();
-      if (!proof) return;
+      if (!proof) {
+        await delivery.settled();
+        return;
+      }
       const stop = new AbortController();
       const abort = () => stop.abort();
       signal.addEventListener('abort', abort, { once: true });
@@ -147,6 +163,7 @@ async function prepare({
               // continuation send callback, not after provider/audio output.
               const nativeHandoff =
                 startLiveCommonHealthTiming('native_handoff');
+              delivery.giving();
               delivered = await native.settle(call, bytes);
               if (delivered && !stop.signal.aborted) nativeHandoff();
             }
@@ -158,6 +175,7 @@ async function prepare({
       } finally {
         revoke();
         signal.removeEventListener('abort', abort);
+        await delivery.settled();
       }
       return delivered;
     },

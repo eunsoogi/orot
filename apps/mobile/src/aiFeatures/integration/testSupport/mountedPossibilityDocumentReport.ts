@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import type { StagedMedicalDocument } from '../../../medicalDocuments/medicalDocumentNativeBridge';

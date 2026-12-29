@@ -41,7 +41,7 @@ test('maintained literature cases and Jest entries retain their separate impact'
     [path, ...jest, 'docs/ios-validation.md'],
     selection,
   );
-  assert.deepEqual(impacts[0].cohorts, ['questions-summary', 'questions-literature']);
+  assert.deepEqual(impacts[0].cohorts, ['questions-literature']);
   assert.deepEqual(
     impacts.slice(1).map((item) => item.reason),
     ['jest-only', 'jest-only'],

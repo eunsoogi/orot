@@ -18,11 +18,7 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
         let history = app.buttons["conversation-composer-history"]
         XCTAssertTrue(UITestConditions.exists(history) && history.isEnabled && history.isHittable)
         history.tap()
-        NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
-        let session = UITestConditions.element(app, "conversation-history-session-2")
-        XCTAssertTrue(UITestConditions.exists(session) && session.isHittable)
-        session.tap()
-        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        NavigationUITestConditions.route(app, markers: ["conversation-read-only-transcript"])
 
         let transcript = UITestConditions.element(app, "rag-conversation-history")
         let recentAnswer = app.staticTexts["Recent saved answer"]

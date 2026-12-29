@@ -1,3 +1,5 @@
+import { resumeHealthImports } from './healthImportRetirement';
+
 interface SelectionRevision {
   stamp: object;
   readonly pending: Set<Promise<void>>;
@@ -26,6 +28,7 @@ export async function commitAutoSyncSelection(
   revision.pending.add(operation);
   try {
     await operation;
+    resumeHealthImports();
   } finally {
     revision.pending.delete(operation);
     revision.stamp = {};

@@ -1,9 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { Alert, AppState } from 'react-native';
+import { waitFor } from '@testing-library/react-native';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import {
   first,
   replacedDay,
@@ -14,78 +11,32 @@ import {
   leaveUnverified,
   rewriteRun,
 } from '../../storage/testSupport/unavailableSummaries';
-import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
-import { createGeneratedReportReader } from '../readers';
+import { withRecordsScreen } from '../testSupport/recordsScreen';
 import { generatedReportCopy as copy } from '../text';
 
-/** Records over the saved database, with the device unlocked. */
-async function withRecords(
+/** Records over the versions of one day, after the database was reopened. */
+const withRecords = (
   prepare: (
     database: Parameters<typeof replacedDay>[0],
   ) => Promise<unknown> | void,
   run: (
-    ui: Awaited<ReturnType<typeof render>>,
+    ui: Parameters<Parameters<typeof withRecordsScreen>[1]>[0],
     confirm: (id: string) => Promise<void>,
     runs: () => ReturnType<typeof savedRuns>,
   ) => Promise<void>,
-) {
-  await withReopenableDatabase(async f => {
+) =>
+  withReopenableDatabase(async f => {
     await replacedDay(f.database);
     await prepare(f.database);
     f.reopen();
-    const database = guardedNativeDatabase(f.database);
-    const phase = AppState.currentState;
-    AppState.currentState = 'active';
-    jest.mocked(conversationExecutionNative).mockReturnValue({
-      bridgeAvailable: true,
-      currentPhase: () => 'active',
-      begin: async () => false,
-      end: () => {},
-      isActive: async () => false,
-      protectedDataAvailable: async () => true,
-      subscribe: () => () => {},
-    });
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    const reader = createGeneratedReportReader(
-      database,
-      undefined,
-      owner => owner === database,
-    );
-    const ui = await render(
-      <GeneratedReportBrowser
-        destination
-        ownership={{ isCurrent: () => true, subscribe: () => () => {} }}
-        open={async () => reader}
-      />,
-    );
-    try {
-      await run(
+    await withRecordsScreen(f.database, (ui, confirm) =>
+      run(
         ui,
-        async id => {
-          const row = await ui.findByTestId(`generated-report-summary:${id}`);
-          await fireEvent(row, 'accessibilityAction', {
-            nativeEvent: { actionName: 'remove-catalog-material' },
-          });
-          await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-          expect(alert.mock.calls[0]?.slice(0, 2)).toEqual([
-            copy.catalogRemove,
-            copy.catalogRemoveConfirmation,
-          ]);
-          await act(async () => {
-            alert.mock.calls[0]?.[2]
-              ?.find(button => button.style === 'destructive')
-              ?.onPress?.();
-          });
-        },
+        id => confirm(`summary:${id}`),
         () => savedRuns(f.database),
-      );
-    } finally {
-      await ui.unmount();
-      alert.mockRestore();
-      AppState.currentState = phase;
-    }
+      ),
+    );
   });
-}
 
 test('Records deletes a closed older version of a day whose current version is gone', () =>
   withRecords(

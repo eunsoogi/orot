@@ -1,3 +1,4 @@
+import { readableMoment } from '../readableHealthMaterial';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createRecordRepository } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
@@ -19,7 +20,7 @@ import {
 export function prepareGeneratedVisitProductionProvider(
   database: SqlDatabase,
   guided: boolean,
-  sixth?: 'ready' | 'needs_read' | 'unsolicited_tool' | 'selected_health',
+  sixth?: (typeof generatedVisitModes)[number][4],
 ) {
   const health = createHealthContextTool(
     createHealthContextReader(database),
@@ -29,7 +30,9 @@ export function prepareGeneratedVisitProductionProvider(
   const healthRead = jest.fn(health.search);
   const prepared = {
     ...preparedContext(),
-    ...(sixth ? { healthContextTool: { ...health, search: healthRead } } : {}),
+    ...(sixth && sixth !== 'refused'
+      ? { healthContextTool: { ...health, search: healthRead } }
+      : {}),
   };
   const alias = createVisitQuestionEvidenceAliases(
     prepared.evidence.batch,
@@ -177,25 +180,39 @@ export function expectChosenHealthRead(
   expect(requests[2]?.tools?.map(tool => tool.name)).toEqual([
     'local-health-context',
   ]);
-  expect(requests.map(request => request.maxOutputTokens)).toEqual([
-    1024, 1024, 1024, 1024, 1024,
-  ]);
-  expect(JSON.stringify(requests[4]?.messages)).toContain('count/min');
+  expect(requests.map(request => request.maxOutputTokens)).toEqual(
+    Array(5).fill(undefined),
+  );
+  expect(JSON.stringify(requests[4]?.messages)).toContain('회/분');
   expect(JSON.stringify(requests[4]?.messages)).toContain(
-    '2026-10-01T01:00:00Z',
+    readableMoment('2026-10-01T01:00:00Z', 'UTC'),
   );
 }
 
+/** A synthetic 4,096 window that holds the shared tool list, but not the list
+ * beside a finished read, so the run ends through its bounded decision steps. */
+export const smallOnDevice = {
+  window: 4096,
+  tokens: (request: LanguageModelRequest) =>
+    request.tools?.length &&
+    request.messages.some(message => message.role === 'tool')
+      ? 4200
+      : 3000,
+};
+/** A declared window with room for the list and one bounded continuation. */
+const window = 11_200;
+
 export const generatedVisitModes = [
-  ['selected-context-remote', 4096, false, true, 'selected_health'],
+  ['on-device', 4096, false, true, 'selected_health'],
   ['on-device', undefined, false, true, undefined],
+  ['on-device', undefined, true, true, undefined],
   ['selected-context-remote', undefined, false, true, undefined],
-  ['selected-context-remote', 8192, false, true, undefined],
-  ['on-device', 4096, false, true, undefined],
-  ['selected-context-remote', 4096, false, true, undefined],
-  ['selected-context-remote', 4096, true, true, undefined],
-  ['selected-context-remote', 4096, false, false, undefined],
-  ['selected-context-remote', 4096, false, true, 'ready'],
-  ['selected-context-remote', 4096, false, true, 'needs_read'],
-  ['selected-context-remote', 4096, false, true, 'unsolicited_tool'],
+  ['selected-context-remote', 32_768, false, true, undefined],
+  ['selected-context-remote', window, false, true, undefined],
+  ['selected-context-remote', window, true, true, undefined],
+  ['selected-context-remote', window, false, false, undefined],
+  ['selected-context-remote', 2048, false, true, 'refused'],
+  ['on-device', 4096, false, true, 'ready'],
+  ['on-device', 4096, false, true, 'needs_read'],
+  ['on-device', 4096, false, true, 'unsolicited_tool'],
 ] as const;

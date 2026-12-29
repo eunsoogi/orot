@@ -1,5 +1,6 @@
 import { retiredFileConversationTurn } from './currentFileConversationTurn';
 import { getRagConversationFailureCopy } from './copy';
+import { generationError } from './conversationError';
 import {
   conversationEvidenceRejectsDraft,
   type RagConversationFailureKind,
@@ -18,7 +19,6 @@ export function conversationFailureReporter(
   retain: (id: number, activity: string) => void,
   id: number,
 ) {
-  const draftRevision = find(id).draftEditRevision ?? 0;
   return (
     failure:
       | RagConversationFailureKind
@@ -29,26 +29,12 @@ export function conversationFailureReporter(
   ) => {
     const kind = typeof failure === 'string' ? failure : failure.kind;
     const failureCopy = getRagConversationFailureCopy(kind);
+    const failed = generationError(kind, request);
     if (request.localFileDraft)
       return update(id, {
         ...retiredFileConversationTurn(find(id), request),
-        error: failureCopy,
+        ...(request.localFileDraft.ended?.() ? { error: '' } : failed),
       });
-    if (kind === 'provider_answer_stalled') {
-      // Discard the whole pending row, including its tools and any reviewed opening.
-      return restoreFailedPrompt(
-        find,
-        update,
-        id,
-        request.question,
-        request.userMessageId,
-        failureCopy,
-        false,
-        request.restorePromptToComposer &&
-          (find(id).draftEditRevision ?? 0) === draftRevision,
-        request.inputOrigin,
-      );
-    }
     if (interruptedVisit) {
       const { messages } = find(id);
       const response = interruptedVisit.at(-1);
@@ -67,7 +53,7 @@ export function conversationFailureReporter(
         update(id, {
           pendingMessage: null,
           messages: [...earlier, question, response],
-          error: failureCopy,
+          ...failed,
         });
         return;
       }
@@ -125,6 +111,7 @@ export function conversationFailureReporter(
       failureCopy,
       false,
       request.restorePromptToComposer,
+      failed,
     );
   };
 }
@@ -180,21 +167,11 @@ export function restoreFailedPrompt(
   error?: string,
   idle = false,
   restorePromptToComposer = true,
-  retryOrigin?: 'composer' | 'shortcut',
+  owner?: Pick<ConversationSession, 'errorKind' | 'errorIntent'>,
 ) {
   const session = find(id);
-  const hasDifferentDraft = retryOrigin
-    ? session.draft.length > 0
-    : session.draft.trim().length > 0 && session.draft.trim() !== question;
-  const lookupRetry = retryOrigin
-    ? {
-        origin: retryOrigin,
-        restoredDraftRevision:
-          restorePromptToComposer && !hasDifferentDraft
-            ? (session.draftEditRevision ?? 0)
-            : undefined,
-      }
-    : undefined;
+  const hasDifferentDraft =
+    session.draft.trim().length > 0 && session.draft.trim() !== question;
   update(id, {
     pendingMessage: null,
     ...(restorePromptToComposer
@@ -206,12 +183,10 @@ export function restoreFailedPrompt(
             ...message,
             failed: true,
             deliveryPending: false,
-            ...(lookupRetry && { lookupRetry }),
           }
         : message,
     ),
-    ...(error === undefined ? {} : { error }),
-    ...(retryOrigin ? { errorSurface: 'lookupRetry' } : {}),
+    ...(error === undefined ? {} : { ...owner, error }),
     ...(idle ? { busy: false } : {}),
   });
 }

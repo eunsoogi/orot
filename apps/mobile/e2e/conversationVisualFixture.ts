@@ -83,6 +83,11 @@ const visualSessionRetention: NonNullable<
       retainDelivery() {},
       discardOpening() {},
       async startRequest() {},
+      // This visual-only fixture never owns a durable typed request.
+      markReturnedTypedRequest() {},
+      async retireReturnedTypedRequest() {
+        return false;
+      },
       async interruptRequest() {},
       async invalidatePreview() {
         return 0;

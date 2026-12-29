@@ -26,7 +26,7 @@ export const coreTests = [
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testLiveOutputRequiresCurrentUnexpiredStartupAndPreservesPrimaryFrameOrder',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testReleaseFailureRetainsOwnershipForRetry',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testOldCaptureFailureCannotStopNewCall',
-  'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testMuteReleasesAudioAndResumesSameServerConversation',
+  'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testMuteClosesOnlyTheMicrophoneAndResumesSameServerConversation',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testSystemActivationGatesCaptureAndLateActivationCannotRestartStoppedCall',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testBackgroundRequiresSystemActivationAndProtectedDataLossAlwaysStops',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testStaleActiveNotificationCannotOpenOrRetirePendingLiveCall',
@@ -59,6 +59,7 @@ export const coreTests = [
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testOwnedBatchUsesExactNetworklessSocketFIFO',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testV3LiveToolSettingsRequiresExactProtectedPairedWitness',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testV4LiveToolSettingsRequiresExactProtectedPairedWitness',
+  'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testV6LiveToolSettingsRequiresExactProtectedPairedWitness',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testCommonV3ProductionAdmissionPinsOwnedTerminalProjection',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testCanonicalV3OwnsStockStartupAndRechecksExactSourceOnSocket',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testCommonV3TwoOwnedTurnsWaitForExactSameSocketWriteReceipts',
@@ -164,6 +165,9 @@ export const coreTests = [
   'OrotIntegrationTests/NavigationSelectionGlassTests/testCurrentVisibleRailDispatchesWithoutPresenterReceiptAndCoveredOrRemovedRailDoesNot',
   'OrotIntegrationTests/NavigationRailFrameIntegrationTests/testNativeRailFramesUseWindowSideSpaceAndClearExpandedIndicators',
   'OrotIntegrationTests/NavigationRailFrameIntegrationTests/testFullHeightRailClipsOnePixelWithoutAdmittingContractedRoot',
+  'OrotIntegrationTests/NavigationRailFrameIntegrationTests/testShortRailUsesEachEntireDirectButtonInTheOwnedWindowClip',
+  'OrotIntegrationTests/NavigationRailFrameIntegrationTests/testShortRailReportsActualPortalFitBeforeItCanReplaceTheEscape',
+  'OrotIntegrationTests/NavigationRailFrameIntegrationTests/testNativeSheetActionsKeepOriginalOrderAtEachCompleteShortTarget',
   'OrotIntegrationTests/NavigationViewportFrameIntegrationTests/testGeometryPayloadSeparatesActualWindowFromContractedSensor',
   'OrotIntegrationTests/NavigationViewportFrameIntegrationTests/testBottomActionMetricsGrowWithAccessibilityText',
   'OrotIntegrationTests/NavigationViewportFrameIntegrationTests/testConstrainedAccessibilityActionKeepsFullLabelAndIncreasesHeight',
@@ -191,5 +195,7 @@ export const coreTests = [
   // Real frames and speech of the page actions, on the production pages with synthetic data.
   'OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnAnOrdinaryIPhone',
   'OrotUITests/PageActionDeletePlaceUITests/testVoiceOverReadsPageActionsInOrderAndKeepsFocusOnDelete',
+  // The external transfer consent fits on one page with every group it can name.
+  'OrotUITests/ExternalConsentUITests/testTallestConsentFitsOnePageOnAnOrdinaryIPhone',
   'OrotUITests/FormScrollGeometryUITests/testFormGestureBoundaries',
 ];

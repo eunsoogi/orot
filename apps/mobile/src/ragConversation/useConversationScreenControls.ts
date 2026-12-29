@@ -27,6 +27,11 @@ export function useConversationScreenControls(
     (status: string) => setVoiceMessage({ sessionId: id, status }),
     [id],
   );
+  // A changed model can replace the shown conversation right after the entry.
+  // The old one must not take the focus that the new one has to reach.
+  const settled = () =>
+    !store.getSnapshot().sessions.find(session => session.id === id)
+      ?.modelSelectionPending;
   return {
     quickChoices: onSend
       ? immediateConversationChoices(
@@ -53,7 +58,7 @@ export function useConversationScreenControls(
       voiceSelection && onSend && voiceMessage.sessionId === id
         ? voiceMessage.status
         : '',
-    focus: useReplyFocusForSession(id, isEntryCurrent),
+    focus: useReplyFocusForSession(id, isEntryCurrent, settled),
     trailingAction:
       voiceSelection && onSend
         ? createElement(ConversationVoiceEntry, {

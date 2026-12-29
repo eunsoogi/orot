@@ -8,7 +8,9 @@ import { conversationExecutionNative } from '../../../ragConversation/conversati
 import { protectedExecutionMock } from '../../../../test-support/conversationExecutionNativeMock';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from './featureServiceFixtures';
+import { localData, memoryRecord } from './featureServiceFixtures';
+import { syntheticAbstract } from '../../../ragConversation/testSupport/syntheticLiteraturePublication';
+import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import type { AiFeatureLocalData } from '../localData';
 import {
   isCurrentLocalAgentMemoryDatabase,
@@ -26,6 +28,8 @@ interface PossibilityReportFixtureOptions {
   readonly mixedDefault?: boolean | 'opaque-source';
   readonly mount?: Parameters<typeof createMountedShortcutRoundTrip>[1];
   readonly protectedMemoryOwner?: true;
+  /** Also offer one reviewed memory and one synthetic publication. */
+  readonly memoryAndLiterature?: true;
 }
 
 /** Mount the caller's real run over one synthetic archive. Dedicated analysis
@@ -88,8 +92,13 @@ export async function mountPossibilityReportFeature(
       jest
         .mocked(isCurrentLocalAgentMemoryDatabase)
         .mockImplementation(candidate => candidate === owner);
+      const memories = options.memoryAndLiterature ? [memoryRecord(1)] : [];
+      const archive = new SqlCipherAgentMemoryStorage(database);
+      if (memories.length && !(await archive.listRecords()).length)
+        for (const memory of memories) await archive.append(memory);
+      const local = localData(memories).data;
       const data: AiFeatureLocalData = {
-        ...localData([]).data,
+        ...local,
         readHealthContext: createHealthContextReader(database),
         ...(mixedDefault && {
           resolveHealthContextWindow: (signal?: AbortSignal) =>
@@ -102,7 +111,7 @@ export async function mountPossibilityReportFeature(
         }),
 
         repository: {
-          ...localData([]).data.repository,
+          ...local.repository,
           readRecord: repository.get.bind(repository),
         },
         openConversationArtifactStorage: async () =>
@@ -111,7 +120,21 @@ export async function mountPossibilityReportFeature(
       const dependencies = {
         ragRunner,
         loadLocalData: async () => data,
-        externalQueryConsent: { authorize: async () => 'denied' as const },
+        externalQueryConsent: {
+          authorize: async () =>
+            options.memoryAndLiterature
+              ? ('authorized' as const)
+              : ('denied' as const),
+          isAuthorizationCurrent: () => true,
+        },
+        ...(options.memoryAndLiterature && {
+          externalEvidence: {
+            search: async () => ({
+              status: 'available' as const,
+              publications: [syntheticAbstract],
+            }),
+          },
+        }),
       };
       return {
         services: createAiFeatureServices(consent, dependencies),

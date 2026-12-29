@@ -2,7 +2,8 @@ import { registeredReadBoundary } from './liveRegisteredReadBoundary';
 import type { prepareLiveConversationSearch } from './liveConversationSearch';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import { recordingChoiceByRequest } from '../conversationTools/savedRecordingTranscriptTool';
-import { prepareOwnedConversationReadSelection } from '../conversationTools/ownedConversationReadSelection';
+import { answerArgumentsNotRun, readsArguments } from './liveArgumentsNotRun';
+import { liveReadSelection } from './liveReadSelection';
 import { bindOwnedLiveConversationInvocation } from './ownedLiveConversationInvocation';
 import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
@@ -15,7 +16,11 @@ import {
   ownedLiveTurnCatalog,
   permitsRegisteredLiveTool,
 } from './ownedLiveConversationDeclarations';
-import { liveCommonCatalog } from './liveConversationReadCatalog';
+import {
+  liveCommonCatalog,
+  liveReadOutsideConsent,
+} from './liveConversationReadCatalog';
+import { liveOutsideConsentTurn } from './liveOutsideConsentTurn';
 import { liveCommonCallOwner } from './liveCommonCallOwner';
 import { isLiveSaveTool } from './liveSaveCatalog';
 import { liveSaveTurn } from './liveSaveTurn';
@@ -81,51 +86,44 @@ export function createLiveCommonHealthPort(input: {
         callId,
         registration,
         catalog.acceptsArguments,
-        batch => {
+        (batch, refused) => {
           const call = batch.calls[0];
           const nativeRetirement = call && owner.observe(call);
           if (!call || !nativeRetirement) return;
           const boundary = registeredReadBoundary();
           retained = undefined;
+          const notRun = () =>
+            answerArgumentsNotRun({ call, registration, native, owns });
           const connect = async () => {
             if (!owns(call)) return;
             // Prove protected ownership before opening local data.
             const ownerReproof = startLiveCommonHealthTiming('owner_reproof');
             if (!(await input.protectedDataAvailable()) || !owns(call)) return;
             ownerReproof();
+            const scope = execution(call);
+            const turn = {
+              ...{ batch, call, registration, native, nativeRetirement, owns },
+              workflow: { execution: scope, provider, consent },
+            };
+            const admit = (own?: Parameters<typeof accept>[0]) =>
+              own && accept(own);
+            if (liveReadOutsideConsent(registration.policy, call.name))
+              return admit(liveOutsideConsentTurn(turn));
             const dataOpen = startLiveCommonHealthTiming('data_open');
             const data = await input.openData();
             if (!owns(call)) return;
             dataOpen();
-            const scope = execution(call);
-            if (isLiveSaveTool(call.name)) {
-              const save = liveSaveTurn({
-                batch,
-                call,
-                data,
-                registration,
-                native,
-                nativeRetirement,
-                spoken: input.spoken,
-                owns,
-                workflow: { execution: scope, provider, consent },
-              });
-              if (save) accept(save);
-              return;
-            }
-            const declaration = registration.tools.find(
-              candidate => candidate.name === call.name,
-            );
-            const selection =
-              declaration &&
-              prepareOwnedConversationReadSelection({
-                declaration,
-                operationRunId: scope.operationRunId,
-                allowedScope: scope.allowedScope,
-                admittedArguments: call.args,
-                current: () => owns(call),
-                protectedDataAvailable: input.protectedDataAvailable,
-              });
+            if (isLiveSaveTool(call.name))
+              return admit(
+                liveSaveTurn({ ...turn, data, spoken: input.spoken }),
+              );
+            const selection = liveReadSelection({
+              call,
+              registration,
+              scope,
+              owns,
+              protectedDataAvailable: input.protectedDataAvailable,
+            });
             if (!selection) return;
             let evidenceRead: (() => void) | undefined;
             const invocation: ReturnType<
@@ -135,7 +133,6 @@ export function createLiveCommonHealthPort(input: {
               registry,
               recordingChoice: recordingChoice(call.delegationId),
               search: input.search,
-              registration: registration.tools,
               current: () => owns(call),
               ...selection,
               // Whole registered catalog; beforeRead admits only call.name.
@@ -165,6 +162,7 @@ export function createLiveCommonHealthPort(input: {
                     call,
                     data,
                     batch: result,
+                    registry,
                     revalidateEvidence: invocation.revalidateEvidence,
                   };
                   evidenceRead?.();
@@ -181,6 +179,7 @@ export function createLiveCommonHealthPort(input: {
               !owns(call)
             )
               return;
+            if (!readsArguments(invocation.tools, call)) return notRun();
             const turnCatalog = ownedLiveTurnCatalog(registration.tools);
             accept({
               owner: batch.owner,
@@ -200,18 +199,16 @@ export function createLiveCommonHealthPort(input: {
               },
               permitsExternalRead: tool => isSearch(tool.id),
               workflow: {
-                execution: scope,
+                ...turn.workflow,
                 initialEvidence: { items: [], coverage: [], conflicts: [] },
-                provider,
                 task: ragConversationTask,
                 // This tool is context-free; no finalized transcript is inferred.
                 request: '',
-                consent,
                 ...invocation,
               },
             });
           };
-          connect().catch(() => undefined);
+          (refused ? notRun() : connect()).catch(() => undefined);
         },
         id => {
           if (owner.call()?.challengeId === id) owner.clear();
@@ -223,7 +220,10 @@ export function createLiveCommonHealthPort(input: {
       };
     },
     prepareSettlement(result, signal) {
-      if (result.status === 'stored_save')
+      if (
+        result.status === 'stored_save' ||
+        result.status === 'outside_consent'
+      )
         return prepareLiveSaveSettlement({
           call: owner.call(),
           result,

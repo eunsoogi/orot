@@ -38,19 +38,18 @@ export function recordsWorkoutDatabaseOwner(database: SqlDatabase) {
 }
 
 /** Retry cannot introduce new authority. The visible month remains on its
- * original database, time zone and complete protected SQL cohort. */
+ * original database and complete protected SQL cohort; its window and time
+ * zone are fixed for as long as the reader is mounted. */
 export type RecordsWorkoutRetryOwner = Readonly<{
   database: SqlDatabase;
-  timeZone: string;
   cohortWitness: string;
 }>;
 
 export function createRecordsWorkoutRetryOwner(
   database: SqlDatabase,
-  timeZone: string,
   cohort: readonly PeriodWorkout[],
 ): RecordsWorkoutRetryOwner {
-  return { database, timeZone, cohortWitness: JSON.stringify(cohort) };
+  return { database, cohortWitness: JSON.stringify(cohort) };
 }
 
 /** The protected query emits the exact membership fields in stable order.

@@ -25,19 +25,15 @@ export async function installPreviousVisitDeletionTriggers(sql: SqlExecutor) {
     await sql.execute(`CREATE TRIGGER ${cascade} BEFORE DELETE ON source_records BEGIN
       INSERT OR IGNORE INTO source_deletion_tombstones (source_id) SELECT id FROM ${table} WHERE ${dependent};
       DELETE FROM ${table} WHERE ${dependent}; END`);
-  }
-  const removed = removedRecordReferencePredicate(
-    'visit_question_record',
-    'NEW.payload_json',
-    'NEW.id',
-  );
-  for (const [name, event] of [
-    ['insert', 'INSERT'],
-    ['update', 'UPDATE OF id, payload_json'],
-  ]) {
-    const guard = `visit_question_records_reject_removed_reference_${name}`;
-    await sql.execute(`DROP TRIGGER ${guard}`);
-    await sql.execute(`CREATE TRIGGER ${guard} BEFORE ${event} ON visit_question_records WHEN ${removed}
-      BEGIN SELECT RAISE(ABORT, 'Deleted evidence cannot be reinserted.'); END`);
+    const removed = removedRecordReferencePredicate(kind, 'NEW.payload_json', 'NEW.id');
+    for (const [name, event] of [
+      ['insert', 'INSERT'],
+      ['update', 'UPDATE OF id, payload_json'],
+    ]) {
+      const guard = `${table}_reject_removed_reference_${name}`;
+      await sql.execute(`DROP TRIGGER ${guard}`);
+      await sql.execute(`CREATE TRIGGER ${guard} BEFORE ${event} ON ${table} WHEN ${removed}
+        BEGIN SELECT RAISE(ABORT, 'Deleted evidence cannot be reinserted.'); END`);
+    }
   }
 }

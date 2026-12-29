@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unlockedDevice';
 import '../testSupport/mockReportReader';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -77,6 +78,7 @@ test.each(modes)(
         ownerIdentity: {},
         active: 0,
         mutation: 0,
+        recordMutation: 0,
         workoutMutation: 0,
         pendingWorkoutMetadata: 0,
         pending: 0,

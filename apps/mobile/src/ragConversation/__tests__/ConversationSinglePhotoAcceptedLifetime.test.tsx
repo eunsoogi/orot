@@ -152,7 +152,11 @@ test.each([
       await act(() => updatePhase('active'));
       if (mode !== 'switcher while mounted')
         view = await render(fixture.renderView());
-      if (mode === 'remounted pending' || mode === 'switcher while mounted') {
+      if (
+        mode === 'remounted pending' ||
+        mode === 'switcher while mounted' ||
+        mode === 'locked'
+      ) {
         expect(screen.getAllByText(/전송 중/u)).toHaveLength(1);
         expect(
           screen.getAllByTestId('conversation-sent-photo-image'),
@@ -163,7 +167,8 @@ test.each([
       if (
         mode === 'completed in background' ||
         mode === 'remounted pending' ||
-        mode === 'switcher while mounted'
+        mode === 'switcher while mounted' ||
+        mode === 'locked'
       ) {
         expect(await screen.findByText('합성 이미지 설명')).toBeTruthy();
         expect(fixture.cancel).not.toHaveBeenCalled();

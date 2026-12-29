@@ -2,6 +2,7 @@ import { View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
 import { t } from '../i18n';
+import { conversationDeletionCopy } from '../i18n/conversationDeletionKo';
 import { MedicalDocumentImportAction } from '../medicalDocuments/MedicalDocumentImportAction';
 import { RecordsMaterialLauncher } from './RecordsMaterialLauncher';
 import { styles } from './recordsRouteEntryStyles';
@@ -9,6 +10,7 @@ import { styles } from './recordsRouteEntryStyles';
 interface RecordsRouteEntriesProps {
   readonly materialsActive?: boolean;
   readonly onOpenGeneratedReports?: () => void;
+  readonly onOpenSavedResearch?: () => void;
   readonly onOpenImportedMedicalDocuments?: () => void;
   readonly onOpenSavedRecordings: () => void;
   readonly onOpenSchedule?: () => void;
@@ -35,6 +37,7 @@ export function RecordsHeading() {
 export function RecordsRouteEntries({
   materialsActive = true,
   onOpenGeneratedReports,
+  onOpenSavedResearch,
   onOpenImportedMedicalDocuments,
   onOpenManualHistory,
   onOpenSavedRecordings,
@@ -96,6 +99,15 @@ export function RecordsRouteEntries({
       onPress: onOpenGeneratedReports,
       disabled: !materialsActive,
       testID: 'records-open-generated-reports',
+    },
+    {
+      icon: 'magnifyingglass',
+      // eslint-disable-next-line orot-design/no-raw-color-literals -- Launcher tile tint behind a white symbol (at least 3:1 non-text contrast); the tile title carries meaning.
+      iconBackground: '#5b6fa6',
+      title: conversationDeletionCopy.researchSectionTitle(),
+      onPress: onOpenSavedResearch,
+      disabled: !materialsActive,
+      testID: 'records-open-saved-research',
     },
     {
       icon: 'doc.text',

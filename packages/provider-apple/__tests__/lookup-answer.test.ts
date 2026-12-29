@@ -1,5 +1,5 @@
 import { AppleFoundationModelsProvider, type AppleNativeStreamPacket } from '../src';
-import { deferred, FakeNativeBridge, response } from './providerTestSupport';
+import { FakeNativeBridge, response } from './providerTestSupport';
 
 const request = { messages: [{ role: 'user' as const, content: 'Synthetic.' }] };
 const completed: AppleNativeStreamPacket = { type: 'completed', response };
@@ -8,9 +8,8 @@ const snapshot = (text: string): AppleNativeStreamPacket => ({ type: 'snapshot',
 
 function run(
   stream: () => AsyncGenerator<AppleNativeStreamPacket>,
-  watch = true,
+  lookupAnswer = true,
   cloud = false,
-  onProgress?: (kind: 'text' | 'reasoning' | 'tool_arguments') => void,
 ) {
   const bridge = new FakeNativeBridge();
   bridge.stream = stream;
@@ -23,8 +22,7 @@ function run(
   const result = (async () => {
     for await (const event of provider.stream(request, {
       signal: controller.signal,
-      ...(watch ? { watchLookupAnswer: true as const } : {}),
-      ...(onProgress ? { onProgress } : {}),
+      ...(lookupAnswer ? { lookupAnswer: true as const } : {}),
     }))
       observed.push(event);
     return observed;
@@ -42,61 +40,42 @@ afterEach(() => {
 test.each([
   [true, false, ['fresh', expect.any(Function)]],
   // Both routes supply the one-shot cancellation callback, but only the
-  // watched local lookup receives a fresh-session marker.
+  // answer after a local lookup receives a fresh-session marker.
   [true, true, [undefined, expect.any(Function)]],
   [false, true, [undefined, expect.any(Function)]],
   [false, false, [undefined, expect.any(Function)]],
 ] as const)(
-  'selects the live local handoff only for watched replies (%s, cloud %s)',
-  async (watch, cloud, marker) => {
+  'selects the live local handoff only for the answer after a lookup (%s, cloud %s)',
+  async (lookupAnswer, cloud, marker) => {
     const stream = jest.fn(async function* () {
       yield completed;
     });
-    const { result } = run(stream, watch, cloud);
+    const { result } = run(stream, lookupAnswer, cloud);
     await result;
     const args = stream.mock.calls[0] as unknown[];
     expect(args.slice(3)).toEqual(marker);
   },
 );
 
-test('watched snapshots stay private and only new nonempty text reports progress', async () => {
-  const gate = deferred<void>();
-  const onProgress = jest.fn();
-  const { result, observed, bridge } = run(
-    async function* () {
-      yield snapshot('never show this');
-      yield snapshot('never show this');
-      yield snapshot('');
-      yield snapshot('last output');
-      await gate.promise;
-      yield completed;
-    },
-    true,
-    false,
-    onProgress,
-  );
-  await jest.advanceTimersByTimeAsync(1);
-  expect(onProgress.mock.calls).toEqual([['text'], ['text']]);
-  expect(observed).toEqual([]);
-  gate.resolve();
-  expect(await result).toEqual([{ ok: true, value: { type: 'completed', response } }]);
-  expect(JSON.stringify(observed)).not.toContain('never show this');
-  expect(bridge.cancelled).toEqual([]);
-});
-
-test('the adapter has no timer of its own: the shared runtime owns the limits', async () => {
-  const { result, observed, bridge, controller } = run(async function* () {
-    yield snapshot('');
-    await new Promise<void>(() => {});
-  });
-  await jest.advanceTimersByTimeAsync(600_000);
-  expect(observed).toEqual([]);
-  expect(bridge.cancelled).toEqual([]);
-  expect(jest.getTimerCount()).toBe(0);
-  controller.abort();
-  await expect(result).rejects.toMatchObject({ name: 'AbortError' });
-  expect(bridge.cancelled).toHaveLength(1);
-});
+test.each([false, true])(
+  'ten silent minutes do not end a private answer (cloud %s)',
+  async (cloud) => {
+    const { result, observed, bridge } = run(
+      async function* () {
+        yield snapshot('never show this');
+        await delay(600_000);
+        yield completed;
+      },
+      true,
+      cloud,
+    );
+    await jest.advanceTimersByTimeAsync(599_999);
+    expect(observed).toEqual([]);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(await result).toEqual([{ ok: true, value: { type: 'completed', response } }]);
+    expect(bridge.cancelled).toEqual([]);
+  },
+);
 
 test('Stop interrupts a blocked iterator immediately and cancels just once', async () => {
   const { result, controller, bridge } = run(async function* () {
@@ -109,21 +88,6 @@ test('Stop interrupts a blocked iterator immediately and cancels just once', asy
   await jest.advanceTimersByTimeAsync(60_000);
   expect(bridge.cancelled).toHaveLength(1);
   expect(jest.getTimerCount()).toBe(0);
-});
-
-test('a watched cloud reply is private too, without the local fresh session', async () => {
-  const onProgress = jest.fn();
-  const { result } = run(
-    async function* () {
-      yield snapshot('private');
-      yield completed;
-    },
-    true,
-    true,
-    onProgress,
-  );
-  expect(await result).toEqual([{ ok: true, value: { type: 'completed', response } }]);
-  expect(onProgress).toHaveBeenCalledWith('text');
 });
 
 test('an ordinary stream is unchanged', async () => {
@@ -143,3 +107,15 @@ test('an ordinary stream is unchanged', async () => {
   });
   expect(bridge.cancelled).toEqual([]);
 });
+
+test.each([true, false])(
+  'a reply that native already ended with an error is not cancelled again (after a lookup %s)',
+  async (lookupAnswer) => {
+    const { result, bridge } = run(async function* () {
+      yield snapshot('partial');
+      yield { type: 'error', code: 'REFUSED', message: 'Synthetic refusal.' };
+    }, lookupAnswer);
+    expect((await result).at(-1)).toMatchObject({ ok: false });
+    expect(bridge.cancelled).toEqual([]);
+  },
+);

@@ -81,7 +81,7 @@ extension RealtimeVoiceLifecycleTests {
         XCTAssertNotNil(registry.configuration(for: admission))
         XCTAssertNotNil(factory.acknowledge(owner))
         bridge = LiveResponsesToolBridge(admission: admission, registry: registry, discard: {})
-        let output = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}]}"#
+        let output = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}],"complete":true,"gaps":[]}"#
         let queued = expectation(description: "ticketed exact output and continuation")
         var wire: [[String: Any]] = []
         var currentWire: (() -> Bool)?

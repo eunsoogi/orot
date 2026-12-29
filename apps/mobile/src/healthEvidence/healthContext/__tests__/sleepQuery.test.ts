@@ -2,7 +2,7 @@ import { createRecordRepository, runMigrations } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { readHealthSleepContext } from '../sleepQuery';
-import { healthContextContent } from '../../../aiFeatures/integration/healthContextEvidence';
+import { healthContextValues } from '../../../aiFeatures/integration/healthContextEvidence';
 import { createHealthContextReader } from '../reader';
 import { healthSleepAwakeConflict } from '../observationSemantics';
 import { healthContextDays } from '../window';
@@ -112,7 +112,7 @@ test('stock scoped evidence emits recorded union once, and never invents an empt
     const read = async () => {
       const report = await readContext(window, ['sleep']);
       return JSON.parse(
-        healthContextContent(scope, report).slice('health_context: '.length),
+        healthContextValues(scope, report).slice('health_context: '.length),
       );
     };
     const put = (id: string, from: string, to: string, text: string) =>

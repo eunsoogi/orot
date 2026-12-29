@@ -26,7 +26,7 @@ import XCTest
                 startupCurrent: { $0 == id }, owns: { [weak call] in call?.ownsManagedV3($0) == true },
                 ownsRequest: { [weak call] in call?.managedResponses?.ownsCompleted($0) == true }, sourceTicketCurrent: pins.matches,
             ))
-            let output = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}]}"#
+            let output = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}],"complete":true,"gaps":[]}"#
             var requested: [String] = [], cancelled: [String] = []
             let admission = transport.bridge(pins: pins) { event, body in
                 if event == "VoiceRealtimeCommonToolBatch", let item = (body["calls"] as? [[String: String]])?.first,
@@ -70,7 +70,8 @@ import XCTest
             let previousStarts = audio.starts, previousStops = audio.stops
             try call.pause(id)
             XCTAssertEqual(phase, "stopped")
-            XCTAssertEqual(audio.stops, previousStops + 1)
+            XCTAssertEqual(audio.stops, previousStops)
+            XCTAssertEqual(audio.inputMutes, [true])
             XCTAssertEqual(cancelled, [old])
             XCTAssertFalse(pins.claim(id, old, output))
             XCTAssertEqual(call.id, id)
@@ -94,17 +95,18 @@ import XCTest
             await task.drainMain()
             await deliver([["type": "session.input_audio.unmuted", "client_event_id": "foreign"]])
             await deliver(commonV3DelegationEvents("early", offset: 7))
-            XCTAssertFalse(call.ready)
+            XCTAssertTrue(call.paused)
             XCTAssertEqual(phase, "stopped")
-            XCTAssertEqual(audio.starts, previousStarts)
+            XCTAssertEqual(audio.inputMutes, [true])
             XCTAssertEqual(requested, [old])
 
             try task.push(["type": "session.input_audio.unmuted", "client_event_id": XCTUnwrap(call.liveUnmuteID)])
             await fulfillment(of: [resumed], timeout: 1)
-            // Only the matched receipt restarts audio and publishes listening for this call.
-            XCTAssertTrue(call.ready)
+            // Only the matched receipt opens the microphone and publishes listening for this call.
+            XCTAssertFalse(call.paused)
             XCTAssertEqual(phase, "listening")
-            XCTAssertEqual(audio.starts, previousStarts + 1)
+            XCTAssertEqual(audio.starts, previousStarts)
+            XCTAssertEqual(audio.inputMutes, [true, false])
             XCTAssertTrue(call.ownsManagedV3(owner))
             // The cancelled read and the calls that arrived while muted each get one short answer.
             for answered in ["function-first", "function-muted", "function-early"] {

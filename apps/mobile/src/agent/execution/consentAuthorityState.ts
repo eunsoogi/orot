@@ -23,3 +23,13 @@ export function parseConsentAuthorityState(
     status: row.status as ConsentAuthorityState['status'],
   };
 }
+
+/** A generated identity that does not parse must never be stored. */
+export function createConsentAuthorityState(
+  generation: string,
+  status: ConsentAuthorityState['status'],
+): ConsentAuthorityState {
+  const state = parseConsentAuthorityState({ version: 1, generation, status });
+  if (!state) throw new Error('Consent authority identity unavailable');
+  return state;
+}

@@ -10,7 +10,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
 import {
@@ -48,7 +48,7 @@ async function mount() {
   );
   const view = await render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
   await waitFor(() =>
@@ -104,7 +104,7 @@ test('selection survives the native responder release of its originating long pr
 test('a selected card keeps its title/footer flow independent of its decorative selection checkbox', async () => {
   const { fixture, id, view } = await mount();
   try {
-    const title = () => screen.getByTestId('diet-home-title-row');
+    const title = () => screen.getByTestId('diet-title');
     const beforeHeader = StyleSheet.flatten(title().props.style);
     const beforeCard = StyleSheet.flatten(card(id).props.style);
     await fireEvent(card(id), 'accessibilityAction', {

@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { toolCallingBundle } from '../../conversationTools/testSupport/toolCallingModel';
 import { createDailyReportIdentity } from '@orot/domain';
 import {
   act,
@@ -15,7 +16,6 @@ import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
-import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { captureOverviewDailyReportProtection } from '../../ragConversation/conversationToolProtection';
@@ -83,7 +83,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         view: 'overview_daily_report',
       };
       const tool = (live: boolean) =>
-        createConversationToolBundle({
+        toolCallingBundle({
           data: f.data,
           registry: f.registry,
           observer: { inputOrigin: 'composer' },
@@ -139,7 +139,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         let finishedProviderCalls = 0;
         f.generate.mockImplementation(async (...args) => {
           const answer = await original.apply(f.model, args);
-          // This real mounted request spends one call on intent, then one on report output.
+          // This real mounted request makes one opening reply, then one report call.
           armed ||= ++finishedProviderCalls === 2;
           return answer;
         });

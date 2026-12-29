@@ -114,9 +114,8 @@ export function ApiKeyAccountCard({
           </View>
         ) : null}
       </View>
-      {account.connected && !account.pending && !account.readFailed
-        ? connectedDetails
-        : null}
+      {/* A pending key action is not a change of the stored account. */}
+      {account.connected && !account.readFailed ? connectedDetails : null}
       <ApiKeyCardNotes provider={provider} testID={provider.id} />
     </View>
   );

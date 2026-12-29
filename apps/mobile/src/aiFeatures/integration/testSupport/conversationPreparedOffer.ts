@@ -1,9 +1,12 @@
+import { idsOfSharedTools } from '../../../conversationTools/testSupport/sharedDescriptions';
 import { withNativeTools } from '../../../../../../packages/agent-runtime/src/multiAgent/nativeTools';
-import { initialState } from '../../../../../../packages/agent-runtime/src/multiAgent/workflowSupport';
 import {
-  freshGuidedLookup,
-  guidedReadOptions,
-} from '../../../ragConversation/guidedLookupTask';
+  buildTaskRequest,
+  responderResearchAvailability,
+} from '../../../../../../packages/agent-runtime/src/multiAgent/requests';
+import { initialState } from '../../../../../../packages/agent-runtime/src/multiAgent/workflowSupport';
+import { bindCurrentConversationTask } from '../../../ragConversation/currentConversationTask';
+import { guidedReadOptions } from '../../../ragConversation/guidedLookupTask';
 import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { conversationExternalEvidence } from '../../../conversationTools/conversationExternalEvidence';
@@ -29,6 +32,8 @@ export type TextOfferInput = (typeof textRequests)[string] &
   Pick<Input, 'standingAuthoredNote' | 'remoteMemory'> & {
     withoutToolCalling?: boolean;
     syntheticProviderId?: string;
+    /** The entry the request came through. Conversation when absent. */
+    entryIntent?: 'possibilities';
     readers?: Partial<
       Pick<
         ReturnType<typeof textData>,
@@ -160,30 +165,54 @@ export async function prepareTextOffer(request: TextOfferInput) {
       },
     );
     const actions = 'actions' in prepared ? (prepared.actions ?? []) : [];
-    const task = freshGuidedLookup({
-      workflow: prepared,
-      question,
-      entryIntent: 'conversation',
-      authoredCurrentRequest: observer.inputOrigin === 'composer',
-      photoEvidence,
-      previousMessages: [],
-      rag: { search: noIO },
-      loadCurrentEvidence: noIO,
-    });
+    const declared = prepared.declaredResultTools ?? [];
+    const initialEvidence = {
+      items: photoEvidence ?? [],
+      coverage: [],
+      conflicts: [],
+    };
+    const task = bindCurrentConversationTask(
+      {
+        workflow: prepared,
+        question,
+        entryIntent: request.entryIntent ?? 'conversation',
+        authoredCurrentRequest: observer.inputOrigin === 'composer',
+        photoEvidence,
+        previousMessages: [],
+        rag: { search: noIO },
+        loadCurrentEvidence: noIO,
+      },
+      initialEvidence,
+    );
     const options = {
       ...prepared,
       ...guidedReadOptions(task, prepared),
       task,
       request: question,
       context: { previousConversation: [] },
-      initialEvidence: {
-        items: photoEvidence ?? [],
-        coverage: [],
-        conflicts: [],
-      },
+      initialEvidence,
     };
     // Use the production serializer before any tool runs. A provider without
     // native calls receives no native declarations, even with a guided catalog.
+    const state = initialState(options);
+    const built = await buildTaskRequest(
+      options.provider,
+      task,
+      {
+        request: question,
+        context: options.context,
+        evidence: options.initialEvidence,
+        research: responderResearchAvailability(
+          options.execution,
+          options.tools,
+          state,
+          false,
+          options.provider.capabilities.toolCalling,
+        ),
+      },
+      state.budget,
+    );
+    if (built.status !== 'ready') throw new Error('No first request was built');
     const first = withNativeTools(
       {
         options,
@@ -191,15 +220,22 @@ export async function prepareTextOffer(request: TextOfferInput) {
         timedOut: () => false,
         currentEvidence: options.initialEvidence,
       },
-      initialState(options),
-      { messages: [] },
+      state,
+      built.request,
     );
     return {
+      firstRequest: first,
       nativeHealthSchema: first.tools?.find(
         tool => tool.name === conversationToolIds.health,
       )?.inputSchema,
-      nativeIds: first.tools?.map(tool => tool.name) ?? [],
-      ids: [...options.tools, ...actions].map(tool => tool.id),
+      nativeIds: idsOfSharedTools(first.tools ?? []),
+      ids: idsOfSharedTools([...options.tools, ...actions, ...declared]),
+      /** What the request has something to act on, reads first. */
+      bound: [...options.tools, ...actions].map(tool => tool.id),
+      /** What every other listed tool answers without running anything. */
+      results: Object.fromEntries(
+        declared.map(({ id: tool, result }) => [tool, result]),
+      ),
       actions: actions.map(tool => tool.id),
       offer: mutation.toolOffer,
       photoBound: 'photoInput' in prepared,

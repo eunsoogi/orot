@@ -4,15 +4,13 @@ import {
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT as control,
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING as spacing,
 } from '../navigationRootLayout';
+import { topActionFrames } from '../../layout/testSupport/topActionFrames';
 import { splitRailAnchors } from '../navigationRailAnchorLayout';
 import type { NavigationGlassAction } from '../NavigationGlassSurface';
 
 export type PageActionPositions = Readonly<Record<string, number>>;
 
 const step = control + spacing;
-/** NavigationTopChrome: 44pt targets, 8pt gaps and padding. */
-const headerTarget = 44;
-const headerGap = 8;
 /** The row has 8pt margins; NavigationGlassView adds 2pt inside a page dock. */
 const rowInset = 8 + 2;
 
@@ -24,7 +22,7 @@ const rowInset = 8 + 2;
  */
 export function pageActionPositions(windowWidth: number): PageActionPositions {
   const top = screen.queryByTestId('navigation-top-chrome');
-  if (top) return headerPositions(top);
+  if (top) return headerPositions(windowWidth);
   const dock = screen.queryByTestId('navigation-page-action-surface');
   if (!dock) return {};
   const actions = dock.props.actions as readonly NavigationGlassAction[];
@@ -56,16 +54,12 @@ export function pageActionPositions(windowWidth: number): PageActionPositions {
   ]);
 }
 
-function headerPositions(top: ReturnType<typeof screen.getByTestId>) {
-  const rows = top.children.filter(row => typeof row !== 'string');
-  // One row keeps the same distance from the top; a second would move Delete down.
-  expect(rows).toHaveLength(1);
-  expect(rows[0]).toHaveStyle({ justifyContent: 'flex-end', gap: headerGap });
-  const items = rows[0]!.children.filter(item => typeof item !== 'string');
+function headerPositions(windowWidth: number) {
+  const frames = topActionFrames('navigation-floating-actions', windowWidth);
   return Object.fromEntries(
-    items.map((item, index) => [
-      item.props.testID,
-      headerGap + (items.length - 1 - index) * (headerTarget + headerGap),
+    Object.entries(frames).map(([id, [x = 0, , width = 0]]) => [
+      id,
+      windowWidth - x - width,
     ]),
   );
 }

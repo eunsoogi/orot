@@ -80,7 +80,7 @@ export async function openReportCalendarCandidate(
 /** Revalidate a live Calendar snapshot under the single status classification
  * shared by post-commit checks and strict lookups. */
 export async function revalidateReportCalendarSnapshot(
-  snapshot: CalendarRangeSnapshot,
+  snapshot: Pick<CalendarRangeSnapshot, 'revalidate' | 'isCurrent'>,
   signal?: AbortSignal,
 ): Promise<DailyReportCalendarCheckStatus> {
   let withdrawn = false;

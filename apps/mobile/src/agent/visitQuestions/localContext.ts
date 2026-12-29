@@ -10,6 +10,10 @@ import {
 } from '../../memory/localAgentMemory';
 import type { LocalE5EmbeddingProvider } from '../../rag/localE5EmbeddingProvider';
 import { localMemoryProvider } from '../../memory/localMemoryProvider';
+import { providerVisibleAgentMemory } from '../../memory/providerVisibleMemory';
+import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
+import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
+import { notifyCommittedAgentMemoryVisibility } from '../../storage/agentMemoryVisibilityEvents';
 import { openLocalE5RagService } from '../../rag/localE5RagService';
 import { openLocalRecordQueryService } from '../localRecordQuery';
 import { prepareVisitQuestionContext } from './evidenceService';
@@ -30,6 +34,7 @@ import {
 import { runVisitQuestionWorkflow } from './workflow';
 import { createBoundedVisitQuestionChunkBuilder } from './boundedEvidenceChunks';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
+import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import type { VisitQuestionEvidenceItem } from './taskContract';
 import type { VisitQuestionEvidenceMetadata } from './evidence';
 
@@ -44,12 +49,21 @@ export async function prepareUpcomingVisitQuestionContext(input: {
   readonly appointmentId?: string;
   readonly maxEvidenceItems: number;
   readonly signal?: AbortSignal;
+  /** A save asks whether the database may be used before it reads anything. */
+  readonly forSave?: boolean;
   readonly validateGeneratedArtifact?: (
     citation: VisitQuestionEvidenceItem,
     metadata: VisitQuestionEvidenceMetadata,
   ) => Promise<boolean>;
 }) {
   if (input.signal?.aborted) return { status: 'cancelled' as const };
+  if (input.forSave) {
+    // Refused while the phone is locked, so a refused save reads no record.
+    const { openLocalAgentMemoryDatabase } = await loadSecureDatabaseModule();
+    await ensureConversationArtifactSchema(
+      await openLocalAgentMemoryDatabase(),
+    );
+  }
   const [secureDatabase, rag] = await Promise.all([
     loadSecureDatabaseModule(),
     openLocalE5RagService(),
@@ -82,7 +96,19 @@ export async function prepareUpcomingVisitQuestionContext(input: {
     ...input,
     queryService,
     store: memoryStore,
-    repository,
+    repository: {
+      ...repository,
+      get: createLocalHealthEvidenceRepository(localDatabase).readRecord,
+    },
+    ...(memory
+      ? {
+          memory: {
+            getById: providerVisibleAgentMemory(memory).getById,
+            listRecords: new SqlCipherAgentMemoryStorage(localDatabase)
+              .listRecords,
+          },
+        }
+      : {}),
     rag,
     readHealthContext: localData.readHealthContext,
     resolveHealthContextWindow: localData.resolveHealthContextWindow,
@@ -97,13 +123,15 @@ export async function prepareUpcomingVisitQuestionContext(input: {
   if (prepared.status !== 'ready') return prepared;
   return {
     ...prepared,
-    saveReviewedQuestions(
+    async saveReviewedQuestions(
       questions: readonly VisitQuestionCandidate[],
       expectedSavedQuestions: readonly SavedQuestionRevision[],
       generationCaveats?: readonly VisitQuestionCaveat[],
       generationQuestionIds?: readonly string[],
       generationNotices?: readonly string[],
     ) {
+      // The memory step reads the catalog of saved answers in the save itself.
+      await ensureConversationArtifactSchema(localDatabase);
       return saveReviewedVisitQuestions({
         appointmentId: prepared.appointment.id,
         expectedAppointmentRevision: prepared.appointmentRevision,
@@ -115,6 +143,8 @@ export async function prepareUpcomingVisitQuestionContext(input: {
         evidence: prepared.evidence,
         repository,
         memory,
+        onMemoryRetired: () =>
+          notifyCommittedAgentMemoryVisibility(localDatabase),
         now: new Date().toISOString(),
         revalidateEvidence: prepared.revalidateEvidence,
       });

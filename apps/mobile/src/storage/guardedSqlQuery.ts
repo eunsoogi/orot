@@ -9,6 +9,7 @@ import {
 } from './protectedReadLease';
 import { commitAfterScreenReads } from './screenReadCommitGate';
 import type { GuardedTransactionScope } from './guardedRecordTransaction';
+import { writesOnlySearchIndex } from './searchIndexStatement';
 
 export type GuardedQueryDependencies = {
   track<R>(
@@ -16,6 +17,8 @@ export type GuardedQueryDependencies = {
     trace?: GuardedMutationBoundary,
     metadataOnly?: boolean,
     owner?: GuardedTransactionScope,
+    possibleAggregateReceipt?: boolean,
+    searchIndexOnly?: boolean,
   ): R;
   query(
     sql: string,
@@ -39,6 +42,8 @@ export function createGuardedSqlQuery(
       undefined,
       false,
       owner,
+      false,
+      writesOnlySearchIndex(sql),
     );
   };
 }

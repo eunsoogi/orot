@@ -213,6 +213,7 @@ function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
             store={store}
             visible={isEntryCurrent}
             theme={createNextVisitQuestionsTheme(colorScheme === 'dark')}
+            onRegenerate={onRegenerate}
           />
         ) : (
           <ConversationVisitQuestionCard
@@ -233,6 +234,7 @@ function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
     <ConversationSourcePresentationScopes
       owner={isEntryCurrent}
       services={services}
+      onOpenSource={onOpenSource}
     >
       <ConversationComposerFocusScope
         enabled={

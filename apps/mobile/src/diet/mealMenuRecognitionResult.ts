@@ -34,7 +34,12 @@ export async function completeMealMenuReply(
   text: string,
   current: () => boolean,
   now: () => string,
-  sent: { readonly ids: readonly string[]; readonly startedAt: string },
+  sent: {
+    readonly ids: readonly string[];
+    readonly startedAt: string;
+    /** False while more photos of the meal follow, so its state stays running. */
+    readonly last: boolean;
+  },
 ) {
   const { resolveCatalog } = input;
   const parsed = parseMealMenuRecognitionReply(text);
@@ -49,6 +54,7 @@ export async function completeMealMenuReply(
   const authority = {
     current,
     includePersonal: Boolean(resolveCatalog),
+    more: !sent.last,
     source: {
       startedAt: sent.startedAt,
       photos: meal.photos.filter(photo => sent.ids.includes(photo.id)),

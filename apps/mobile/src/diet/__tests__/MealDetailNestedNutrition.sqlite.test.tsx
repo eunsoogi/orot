@@ -15,6 +15,7 @@ const formForReopen = () =>
   within(screen.getByTestId('diet-food-nutrition-form'));
 
 import { changeUnit } from '../testSupport/mealFoodUnitTestSupport';
+import { expectNutritionRows } from '../testSupport/nutritionRows';
 import {
   cases,
   item,
@@ -92,10 +93,7 @@ test.each([['compact', null, null] as const, ...cases])(
       expect(
         form.getByLabelText(t('diet.food.amountSection')),
       ).toHaveDisplayValue('100');
-      expect(form.getByTestId('diet-food-snapshot-macro-strip')).toHaveProp(
-        'horizontal',
-        true,
-      );
+      expectNutritionRows('diet-food-snapshot-macro', true);
       await fireEvent.changeText(form.getByLabelText('열량 (kcal)'), '12');
       if (side && base) {
         const { width, height } = base.windowBounds;

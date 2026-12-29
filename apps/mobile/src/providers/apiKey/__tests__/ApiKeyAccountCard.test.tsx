@@ -19,6 +19,7 @@ const account = (
   connected: false,
   busy: false,
   pending: false,
+  isPending: () => false,
   readFailed: false,
   error: null,
   connect: jest.fn(async () => null),
@@ -112,7 +113,7 @@ it('opens the official key creation page for each provider', () => {
   ]);
 });
 
-it('shows 2, 3 and 5 disclosure lines for OpenAI, Claude and Gemini', async () => {
+it('shows 4, 7 and 7 disclosure lines for OpenAI, Claude and Gemini', async () => {
   const lines = async (provider: ApiKeyCardProvider) => {
     const view = await renderAccount(provider);
     const kind = new RegExp(
@@ -127,11 +128,23 @@ it('shows 2, 3 and 5 disclosure lines for OpenAI, Claude and Gemini', async () =
   ];
   const kinds = (nodes: HostNode[]) =>
     nodes.map(node => String(node.props.testID).split('-').pop());
-  expect(kinds(openai)).toEqual(['recipient', 'billing']);
-  expect(kinds(claude)).toEqual(['recipient', 'unsupported', 'billing']);
+  expect(kinds(openai)).toEqual(['recipient', 'notice', 'notice', 'billing']);
+  expect(openai[1]).toHaveTextContent(t('apiKeyCard.openAIKeyIssuance'));
+  expect(kinds(claude)).toEqual([
+    'recipient',
+    'unsupported',
+    'notice',
+    'notice',
+    'notice',
+    'notice',
+    'billing',
+  ]);
+  expect(claude[2]).toHaveTextContent(t('apiKeyCard.existingKeyGuide'));
   expect(kinds(google)).toEqual([
     'recipient',
     'unsupported',
+    'notice',
+    'notice',
     'notice',
     'notice',
     'billing',
@@ -149,14 +162,17 @@ it('shows 2, 3 and 5 disclosure lines for OpenAI, Claude and Gemini', async () =
   expect(google[0]).toHaveTextContent(
     '모델을 고르면 그 기능에 필요한 내용이 Google Cloud API로 전송돼요. 보내기 전에 동의를 받아요.',
   );
-  expect(google[4]).toHaveTextContent(
+  expect(google[6]).toHaveTextContent(
     'Gemini 구독과 별개로 Google에서 API 사용료가 청구될 수 있어요.',
   );
   // Gemini notices follow the registry order; the free-tier line is Gemini-only.
   expect(google[2]).toHaveTextContent(
+    t('apiKeyCard.billingProjectKeyIssuance'),
+  );
+  expect(google[4]).toHaveTextContent(
     '유럽경제지역, 스위스, 영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
   );
-  expect(google[3]).toHaveTextContent(
+  expect(google[5]).toHaveTextContent(
     '무료 등급 키로 보낸 내용은 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. 건강 기록에는 결제 계정이 연결된 키를 써 주세요.',
   );
 });

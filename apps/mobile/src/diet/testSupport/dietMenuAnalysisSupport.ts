@@ -30,18 +30,19 @@ export function fakeDietMenuAnalysis(
   };
   return {
     check: jest.fn(async (_trigger: MealMenuRecognitionTrigger) => gate),
-    agree: jest.fn(async (_input: SupportedPhotoInput) => true),
-    decline: jest.fn(async () => undefined),
     run: jest.fn(async (_input: DietMenuAnalysisRunInput) => run),
     automatic: jest.fn(async () => options.automatic ?? false),
+    setAutomatic: jest.fn(async (_on: boolean) => undefined),
     subscribeModel: jest.fn((_listener: () => void) => () => undefined),
   };
 }
 
-/** A gate that passed, for the given status, with the shared fake model. */
-export function passedGate(
-  status: 'ready' | 'consent_required' = 'ready',
-): Extract<MealMenuRecognitionGate, { status: 'ready' | 'consent_required' }> {
+/** A gate that found the shared fake model, with its consent unless a test says so. */
+export function passedGate<
+  Status extends 'ready' | 'consent_required' = 'ready',
+>(
+  status: Status = 'ready' as Status,
+): { readonly status: Status; readonly input: SupportedPhotoInput } {
   const { input } = fakePhotoInput(() => ({
     status: 'failed',
     reason: 'unavailable',

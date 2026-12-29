@@ -4,6 +4,8 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { QuestionCardEditDetails } from './QuestionCardEditDetails';
+import { QuestionProblemLines } from './QuestionProblemLines';
+import { SavedQuestionMark } from './SavedQuestionMark';
 import { QuestionPriorityControl } from './QuestionPriorityControl';
 import { nextVisitQuestionsCopy as copy } from './copy';
 import type {
@@ -19,11 +21,15 @@ type QuestionEdit<T extends NextVisitEvidenceReference> = Partial<
 >;
 interface QuestionCardProps<TReference extends NextVisitEvidenceReference> {
   readonly question: NextVisitQuestion<TReference>;
+  /** What the person has to know or change about this question. */
+  readonly problems?: readonly string[];
   readonly selectionControl?: ReactNode;
   readonly priorityInDetails?: boolean;
   readonly compact?: boolean;
   readonly presentation?: 'overview-widget' | 'visit-day';
   readonly readOnlyArchive?: boolean;
+  /** Marks a question of a read-only card that is stored in Records. */
+  readonly saved?: boolean;
   readonly savedQuestionTestID?: string;
   readonly index: number;
   readonly count: number;
@@ -38,11 +44,13 @@ interface QuestionCardProps<TReference extends NextVisitEvidenceReference> {
 /** Keeps evidence read-only while the person edits the question and its wording. */
 export function QuestionCard<TReference extends NextVisitEvidenceReference>({
   question,
+  problems = [],
   selectionControl,
   priorityInDetails = false,
   compact = false,
   presentation,
   readOnlyArchive = false,
+  saved = false,
   savedQuestionTestID,
   index,
   count,
@@ -127,6 +135,9 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
             />
           ) : null}
         </View>
+        {archived && saved ? (
+          <SavedQuestionMark index={index} theme={theme} />
+        ) : null}
         {question.rationale && (archived || (compact && !detailsOpen)) ? (
           <Text
             style={[
@@ -152,6 +163,7 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
             onRemove={onRemove}
           />
         ) : null}
+        <QuestionProblemLines lines={problems} index={index} theme={theme} />
         {!archived &&
         (!priorityInDetails || detailsOpen) &&
         (question.kind === 'clarification' || question.legacySource) ? (

@@ -1,17 +1,17 @@
 import { coldNativeReportAdmission } from './coldNativeReportOutput';
 import { guidedLookupTools } from '../../ragConversation/guidedLookupTask';
-import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibilityTask';
-import { optionalPossibilityLiteratureRequest } from '../../ragConversation/literatureIntent';
+import { restoreColdPossibilityOptions } from './restoreColdRoutedPossibilityTask';
+import { optionalPossibilityLiteratureForContext } from '../../ragConversation/literatureIntent';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { bindScopedConversationTask } from '../../ragConversation/scopedConversationTask';
+import * as dialogue from './coldPromptDialogue';
 import {
   coldSelectedModelIdentity as modelIdentity,
-  createColdPromptDialogueGuard,
   coldReportSelection as coldPick,
-} from './coldPromptDialogue';
-import { restoreConversationRequestBudget as restoreBudget } from './restoreConversationRequestBudget';
+} from './coldSelectedModelIdentity';
 import { coldArtifactPaging } from './artifactPagingSnapshot';
 import { restoreColdConversationActions } from './restoreColdConversationActions';
+import { coldToolPolicy } from './coldToolPolicy';
 import { restoreColdPhotoExecution } from './restoreColdPhotoExecution';
 import { readColdConversationSearch } from './coldConversationSearch';
 import { budgetAfterPublicSearch } from './defaultPublicSearch';
@@ -42,13 +42,11 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     restoreColdRagInvocation(input);
   const { select, selected } = await coldPick(input, routedAnalysis);
   const data = await deps.loadLocalData();
-  const dialogueCurrent = await createColdPromptDialogueGuard(
+  const lease = dialogue.coldSessionLease(d);
+  const dialogueCurrent = await dialogue.createColdPromptDialogueGuard(
     saved.completion,
     data,
-    {
-      id: d.manifest.sessionId,
-      version: d.manifest.sessionVersion,
-    },
+    lease,
     { selected, context: original.context },
   );
   const registry = await restoreColdConversationRegistry({
@@ -58,10 +56,8 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     data,
     signal,
   });
-  const scope = {
-    sessionId: d.manifest.sessionId,
-    operationRunId: d.manifest.operationRunId,
-  };
+  const { sessionId, operationRunId } = d.manifest;
+  const scope = { sessionId, operationRunId };
   const receipt = registry.toolReferences.restoreScope(
     saved.scope as unknown as ToolReferenceScopeSnapshot,
     scope,
@@ -87,10 +83,10 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     researchInputs: tracker,
     optionalReportLiterature:
       !photo &&
-      original.context?.explicitPossibilityChoice === true &&
-      optionalPossibilityLiteratureRequest(
+      requestsRoutedPossibilityReport({ context: original.context }) &&
+      optionalPossibilityLiteratureForContext(
         original.request,
-        original.context.intent,
+        original.context,
       ),
     restored: saved.external as unknown as SelectedExternalEvidenceSnapshot,
   });
@@ -101,9 +97,9 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     observer: input.observer,
     researchInputs: tracker,
     externalTools: external.tools,
+    selected,
     artifactPaging: coldArtifactPaging(d, input.observer),
-    publicSearchSucceeded: !publicSearch || publicSearch.status === 'success',
-    literatureOnly: publicSearch?.literatureOnly,
+    ...coldToolPolicy(input, publicSearch),
     researchPaging:
       'researchPaging' in saved
         ? {
@@ -128,13 +124,18 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
         ...photo,
       })
     : base;
+  const saves = await restoreColdConversationActions({
+    ...{ ...input, data, registry, selected, dialogueCurrent },
+    ...{ baseExecution: execution, readFacts: bundle.readFacts },
+    literatureOnly: publicSearch?.literatureOnly,
+  });
   const aliases = registry.snapshot().entries.map(value => value.alias);
   const historyIsCurrent = async () =>
     !signal.aborted &&
     ((await dialogueCurrent?.(signal)) ?? true) &&
     (!aliases.length || (await registry.revalidateEvidence(aliases, signal)));
   let options: Runtime.MultiAgentWorkflowOptions<GroundedRagAnswer> = {
-    ...guardHistory(execution, historyIsCurrent, true),
+    ...guardHistory(saves.execution, historyIsCurrent, true),
     tools: guidedLookupTools(task, execution.tools, true),
     ...(publicSearch
       ? {
@@ -148,14 +149,6 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
           },
         }
       : {}),
-    actions: await restoreColdConversationActions({
-      descriptor: d,
-      observer: input.observer,
-      data,
-      registry,
-      signal,
-      dialogueCurrent,
-    }),
     request: original.request,
     context: original.context as JsonObject,
     initialEvidence: original.initialEvidence as Runtime.EvidenceBatch,
@@ -176,24 +169,24 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
         deps.deletionRevalidationStorage,
       ),
   };
-  const routed = routedAnalysis
-    ? restoreColdRoutedPossibilityTask(
-        options,
-        original.context,
-        selected.option,
-        routedAnalysis,
-        registry,
-      )
-    : undefined;
-  options =
-    routed?.options ?? restoreBudget(options, d.exactInput, selected.option);
+  const restored = restoreColdPossibilityOptions(options, original, {
+    exactInput: d.exactInput,
+    option: selected.option,
+    routedAnalysis,
+    registry,
+  });
+  options = await dialogue.withColdSessionBlock(restored.options, {
+    data,
+    lease,
+    option: selected.option,
+  });
   await validateColdRagBatches(
     saved.evidenceBatches as unknown as Runtime.EvidenceBatch[],
     options,
     external,
     signal,
     registry,
-    routed?.recover,
+    restored.recover,
   );
   const expectedSelection = modelIdentity(selected, options.execution.budget);
   const admitNativeReport = coldNativeReportAdmission(
@@ -208,6 +201,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     throw new Error('Cold invocation no longer matches current policy.');
   return {
     options,
+    saves,
     admitNativeReport,
     submittedInput: photo?.submitted,
     publicSearch,
@@ -242,6 +236,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
         ),
         artifactPaging: bundle.generated.artifactPagingSnapshot?.(),
         options,
+        origin: input.observer,
         signal,
       })),
       ...(publicSearch ? { publicSearch: { ...publicSearch } } : {}),

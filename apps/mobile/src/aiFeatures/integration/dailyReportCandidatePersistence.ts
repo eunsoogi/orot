@@ -1,6 +1,6 @@
+import type { LiveResultAuthority } from '@orot/agent-runtime';
 import type { SqlExecutor } from '@orot/storage';
 import { withDailyReportHistoricalDisplay } from './dailyReportHistoricalDispatch';
-import type { DailyReportDispatchAuthority } from './dailyReportDispatchAuthority';
 import type { DailyReportContext } from '@orot/domain';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
 import { validateDailyReportCompletion } from '../../storage/dailyReportValidation';
@@ -20,9 +20,11 @@ type SaveProof = NonNullable<
   ReturnType<NonNullable<DailyReportRunInput['prepareSnapshotRefresh']>>
 >;
 type LocalReproof = {
-  dispatchAuthority?: DailyReportDispatchAuthority;
+  /** Valid only during the shared graph terminal publication callback. */
+  dispatchWitness: LiveResultAuthority;
   refresh?: SaveProof;
   current(): boolean;
+  additionalCurrent?: (tx: SqlExecutor) => Promise<boolean>;
   calendarCurrent?: (signal: AbortSignal) => Promise<boolean>;
   selected: Extract<SelectedAiResolution, { status: 'ready' }>;
 };
@@ -109,31 +111,28 @@ export async function persistDailyReportCandidate(
       return await input.storage.save(
         withDailyReportHistoricalDisplay(input, value),
         saveSignal,
-        options,
+        proof.additionalCurrent
+          ? { ...options, additionalCurrent: proof.additionalCurrent }
+          : options,
       );
     } catch {
       return saveSignal.aborted ? { status: 'cancelled' } : { status: 'error' };
     }
   };
-  const owner = proof.selected.remoteProcessing
-    ? proof.dispatchAuthority?.witness
-    : proof.selected.option.privacyBoundary === 'on-device'
-      ? proof.selected.onDeviceSelectionWitness
-      : undefined;
-  const current = () => proof.current() && owner?.isCurrent() !== false;
+  const owner = proof.dispatchWitness;
+  const current = () => proof.current() && owner.isCurrent();
+  const canRefresh = () =>
+    owner.isCurrent() &&
+    (proof.selected.remoteProcessing ||
+      proof.selected.onDeviceSelectionWitness?.isCurrent() === true);
   let saved = await save(candidate, signal, {
     current,
-    ...(!input.links?.consulted && proof.refresh && owner?.isCurrent() === true
+    ...(proof.refresh && canRefresh()
       ? { mutationReproof: true as const }
       : {}),
   });
   let reproved = false;
-  if (
-    saved.status === 'stale' &&
-    saved.mutationOnly &&
-    owner &&
-    !input.links?.consulted
-  ) {
+  if (saved.status === 'stale' && saved.mutationOnly && canRefresh()) {
     const retry = new AbortController();
     const abort = () => retry.abort();
     const checkSelection = () => {
@@ -192,12 +191,7 @@ export async function persistDailyReportCandidate(
       'persistence',
       signal.aborted || saved.status === 'cancelled' ? 'cancelled' : 'failed',
     );
-  if (
-    saved.status === 'error' &&
-    !signal.aborted &&
-    !reproved &&
-    !input.links?.consulted
-  ) {
+  if (saved.status === 'error' && !signal.aborted && !reproved && current()) {
     // Metadata is discovered later by an explicit local-save UI. Failure here
     // never claims recoverability or hides the original persistence error.
     try {

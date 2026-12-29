@@ -12,6 +12,7 @@ import {
   scopedCitationRequirement,
 } from './conversationInstructionBlocks';
 import type { RagConversationRunOptions } from './service';
+import { takesSavingGuidance, withSavingGuidance } from './savingGuidanceTask';
 import type { GroundedRagAnswer } from './task';
 import { isObject } from './taskHistory';
 
@@ -112,16 +113,17 @@ export function bindCurrentConversationTask(
   options: RagConversationRunOptions,
   initialEvidence: EvidenceBatch,
 ): Task {
-  // Explicit routed analysis retains its dedicated report contract; every
-  // other fresh conversation uses the common scoped prompt and tool profile.
-  // Apply the live selected-source owner to either task, not a separate route.
-  const task =
+  // Routed analysis retains its report contract; ordinary fresh conversation
+  // shares scoped instructions. Apply the existing save guidance and selected
+  // source owner to that chosen task without changing either one's authority.
+  const bound =
     options.entryIntent === 'possibilities'
       ? bindPossibilityClinicalRelevance(
           freshGuidedLookup(options),
           options.resolveLocalEvidenceIdentity,
         )
       : freshScopedConversationTask(options, initialEvidence);
+  const task = takesSavingGuidance(options) ? withSavingGuidance(bound) : bound;
   return options.selectedSource
     ? selectedSourceTask(task, options.resolveLocalEvidenceIdentity)
     : task;

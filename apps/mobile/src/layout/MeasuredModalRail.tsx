@@ -27,7 +27,14 @@ import {
 } from '../navigation/navigationDuoGeometry';
 import { NavigationWindowActionAttachment } from '../navigation/NavigationWindowActionAttachment';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
-import { ModalGlassCloseAction } from './ModalGlassCloseAction';
+import {
+  ModalGlassCloseAction,
+  ModalGlassCloseSurface,
+} from './ModalGlassCloseAction';
+import {
+  useMeasuredModalRailDismissal,
+  type MeasuredModalDismissal,
+} from './useMeasuredModalRailDismissal';
 import { useMeasuredFullscreenActionLane } from './useMeasuredFullscreenActionLane';
 import { admitContainedModalClose } from './measuredModalCompactAdmission';
 import {
@@ -86,6 +93,7 @@ export function useMeasuredModalClosePlacement(
   gutter: number,
   close = idleClose,
   owner: CompactModalOwner = false,
+  target?: MeasuredModalDismissal,
 ) {
   const rail = useRetainedMeasuredModalRail(useSafeAreaInsets(), true);
   const { occupiedShort } = useModalCompactActionLane();
@@ -96,15 +104,28 @@ export function useMeasuredModalClosePlacement(
     owner,
   );
 
+  const dismissal = useMeasuredModalRailDismissal(
+    rail,
+    close,
+    occupiedShort,
+    target,
+  );
   const content: ViewStyle | undefined = rail && {
     [rail.side === 'left' ? 'paddingLeft' : 'paddingRight']:
       rail.laneWidth + gutter,
   };
   return {
-    rail: rail && { rail, content },
+    rail: rail && {
+      rail,
+      content,
+      control: target ? dismissal.control : undefined,
+    },
     showCompactClose: compact.show,
     activateCompactClose: compact.activate,
     occupiedShort,
+    recoverClose: dismissal.recoverClose,
+    activateRailEscape: dismissal.activateRailEscape,
+    activateAccessibilityEscape: dismissal.activateAccessibilityEscape,
   };
 }
 
@@ -164,7 +185,7 @@ export function useOwnedModalCompactClose(
 /** The visible measured rail, unlike the ordinary phone header, dispatches
  * through the native same-window owner. It never adds a second Close button. */
 export function MeasuredModalCloseButton({
-  measurement: { rail },
+  measurement: { rail, control },
   close,
   label,
   testID,
@@ -173,9 +194,9 @@ export function MeasuredModalCloseButton({
   measurement: NonNullable<
     ReturnType<typeof useMeasuredModalClosePlacement>['rail']
   >;
-  close: () => void;
-  label: string;
-  testID: string;
+  close?: () => void;
+  label?: string;
+  testID?: string;
   disabled?: boolean;
 }) {
   return (
@@ -183,14 +204,18 @@ export function MeasuredModalCloseButton({
       pointerEvents="box-none"
       style={[styles.closeRail, styles[rail.side]]}
     >
-      <ModalGlassCloseAction
-        actionId="page:measured-modal-close"
-        close={close}
-        disabled={disabled}
-        closeAccessibilityLabel={label}
-        testID={testID}
-        rail={rail}
-      />
+      {control ? (
+        <ModalGlassCloseSurface control={control} />
+      ) : close && label && testID ? (
+        <ModalGlassCloseAction
+          actionId="page:measured-modal-close"
+          close={close}
+          disabled={disabled}
+          closeAccessibilityLabel={label}
+          testID={testID}
+          rail={rail}
+        />
+      ) : null}
     </View>
   );
 }

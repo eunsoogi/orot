@@ -13,7 +13,6 @@ import {
   NO_SUPPORTED_OVERVIEW_VISIT_TOPIC,
 } from './completeOverviewVisitContract';
 import { withVisitReadFailure } from './overviewVisitReadFailure';
-import { withInlineVisitFormRecovery } from './visitEmbeddedResultCitations';
 
 const retryReason =
   'Overview Visit requires record-backed clinician questions.';
@@ -32,110 +31,45 @@ type VisitRecoveryInput = Readonly<{
   prepared?: { readonly overviewHealthContextTool?: EvidenceSearchTool };
 }>;
 
-/** Explicit false is the app-owned composer review. Standalone, Overview,
- * and legacy guided/PCC jobs keep their existing terminal contract. */
+/** Every model shares the same Overview Visit recovery and result policy. */
 export function createOverviewVisitRecovery(
   input: VisitRecoveryInput,
-  remote: boolean,
   provider?: LanguageModelProvider,
 ) {
-  const selected = selectVisitRecovery(input, remote, provider);
-  const recovery =
-    input.directOverview === true ? withVisitReadFailure(selected) : selected;
-  if (
-    input.directOverview !== false ||
-    (remote && provider?.capabilities.nativeVisitToolGuidance)
-  )
-    return recovery;
-  return {
-    ...recovery,
-    task: (task: ReturnType<typeof visitQuestionPromptFor>) =>
-      withInlineVisitFormRecovery(recovery.task(task)),
-  };
+  const recovery = selectVisitRecovery(input, provider);
+  return input.directOverview === true
+    ? withVisitReadFailure(recovery)
+    : recovery;
 }
 
-type LegacyRecovery = ReturnType<typeof createLegacyOverviewVisitRecovery>;
-
-/** Direct remote uses the existing approval and exact legacy result policy. */
 function selectVisitRecovery(
   input: VisitRecoveryInput,
-  remote: boolean,
   provider?: LanguageModelProvider,
 ) {
   const enabled = input.directOverview === true;
-  if (remote) {
-    const recovery = createLegacyOverviewVisitRecovery(enabled, false);
-    if (!provider || !supportsProviderDefaultReportOutput(provider))
-      return recovery;
-    return {
-      ...recovery,
-      task: (task: ReturnType<typeof visitQuestionPromptFor>) => ({
-        ...recovery.task(task),
-        providerDefaultReportOutput: true as const,
-      }),
-    };
-  }
-  if (enabled && input.prepared?.overviewHealthContextTool === undefined)
-    return createLegacyOverviewVisitRecovery(true, true);
-  const local = createLocalOverviewVisitRecovery(enabled);
+  const hasCanonicalHealthTool =
+    input.prepared?.overviewHealthContextTool !== undefined;
+  const recovery = createSharedOverviewVisitRecovery(
+    enabled,
+    hasCanonicalHealthTool,
+  );
+  if (!provider || !supportsProviderDefaultReportOutput(provider))
+    return recovery;
   return {
-    ...local,
-    observe: (next: (event: ConversationToolEvent) => void) => next,
-    empty: (_result: Parameters<LegacyRecovery['empty']>[0]) => undefined,
+    ...recovery,
+    task: (task: ReturnType<typeof visitQuestionPromptFor>) => ({
+      ...recovery.task(task),
+      providerDefaultReportOutput: true as const,
+    }),
   };
 }
 
-/** One existing workflow recovery, with its original evidence and budgets.
- * Never interpret a provider question as proof that records are absent. */
-function createLocalOverviewVisitRecovery(enabled: boolean) {
-  return {
-    task(task: ReturnType<typeof visitQuestionPromptFor>) {
-      if (!enabled) return task;
-      return {
-        ...task,
-        // The shared runtime admits only the already scoped tools and still
-        // distinguishes read failure from a completed empty search.
-        requiredToolEvidenceKinds: ['personal_record'] as const,
-        validateResult(...args: Parameters<typeof task.validateResult>) {
-          const result = task.validateResult(...args);
-          if (result.status !== 'valid') return result;
-          const { items, conflicts, coverage } = args[1].evidence;
-          const citedQuestion =
-            result.value.status === 'suggestions' &&
-            result.value.questions.some(
-              question =>
-                question.kind === 'confirmed_fact' &&
-                question.citations.some(
-                  citation =>
-                    citation.sourceKind === 'personal_record' ||
-                    citation.sourceKind === 'reviewed_memory',
-                ),
-            );
-          // A batch-wide conflict stays with the stock safe clarification
-          // policy; never turn it into factual output or a lack of records.
-          if (conflicts.length) return result;
-          if (
-            citedQuestion &&
-            (coverage.some(
-              row => row.sourceKind === 'personal_record' && !row.unavailable,
-            ) ||
-              items.some(item => item.sourceKind === 'personal_record'))
-          )
-            return result;
-          return { status: 'invalid', reason: retryReason } as const;
-        },
-        correctsResultOverIncompleteEvidence: true as const,
-        correctionInstructionForInvalidResult: correctionFor(task),
-      };
-    },
-  };
-}
-
-/** One existing workflow recovery, with its original evidence and budgets.
- * Never interpret a provider question as proof that records are absent. */
-function createLegacyOverviewVisitRecovery(
+/** One shared workflow recovery for all models, with its original evidence and
+ * budgets. Never interpret a provider question as proof that records are absent,
+ * and accept valid uncited clarification suggestions identically across models. */
+function createSharedOverviewVisitRecovery(
   enabled: boolean,
-  localRankedFallback: boolean,
+  hasCanonicalHealthTool: boolean,
 ) {
   let admittedEmptyClarification: string | undefined;
   let readFailed = false;
@@ -150,7 +84,7 @@ function createLegacyOverviewVisitRecovery(
         )
           readFailed = true;
         if (
-          localRankedFallback &&
+          !hasCanonicalHealthTool &&
           event.status === 'completed' &&
           event.toolName === 'local-personal-records' &&
           event.inputSummary.sourceKind === 'personal_record' &&
@@ -166,11 +100,14 @@ function createLegacyOverviewVisitRecovery(
       readonly message?: string;
       readonly value?: { readonly status: string; readonly message?: string };
     }) {
+      // When the canonical health period tool is present, directOverviewVisitEvidence
+      // certifies an empty 30-day period directly instead of accepting a ranked read.
       if (
         enabled &&
+        !hasCanonicalHealthTool &&
         admittedEmptyClarification &&
         !readFailed &&
-        (!localRankedFallback || rankedEmptyCompleted) &&
+        rankedEmptyCompleted &&
         ((result.status === 'result' &&
           result.value?.status === 'needs_clarification' &&
           result.value.message === admittedEmptyClarification) ||

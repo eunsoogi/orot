@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from './dietHomeScreen';
 import { mealIdsFor } from '../dietRegistration';
 import { DietProviders, type dietScreenFixture } from './dietScreenSupport';
 import { preparedPhoto } from './dietTestSupport';
@@ -27,7 +27,7 @@ export function dietHomeFixture(
     const fixture = current();
     return render(
       <DietProviders repository={fixture.repository} session={fixture.session}>
-        <DietHomeRoute actions={fixture.actions} />
+        <DietHomeScreen actions={fixture.actions} />
       </DietProviders>,
     );
   }

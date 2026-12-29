@@ -13,6 +13,9 @@ export type ResolveConversationToolSource = (
   scope: ToolCallScope & { readonly durableMessageId?: string },
 ) => Promise<EvidenceReference | undefined>;
 
+/** The device protects its data, so a press on a personal source read nothing. */
+export class ToolSourceLockedError extends Error {}
+
 export type PreparedPersonalSource = {
   readonly reference: EvidenceReference;
   readonly read: (

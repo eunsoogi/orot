@@ -1,5 +1,6 @@
 import { SavedReportDetail } from '../../layout/SavedReportDetail';
 import { useMemo, type ReactNode } from 'react';
+import { DailyNoRecordsNotice } from './DailyNoRecordsNotice';
 import { ModalShortRailCloseEscape } from '../../layout/ModalShortRailCloseEscape';
 import {
   useMeasuredModalShortCloseContent,
@@ -17,8 +18,10 @@ import { t } from '../../i18n';
 import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
-import { FloatingModalActionHeader } from '../../layout/FloatingModalActionHeader';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  FloatingTopActionHost,
+  topCloseAction,
+} from '../../layout/FloatingTopActionHost';
 import { ReportActionButton } from '../../layout/ReportActionButton';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
 import { NavigationModal } from '../../navigation/NavigationModal';
@@ -135,10 +138,24 @@ function OverviewDailyReportModalFrame({
   readonly presentation: RailPreservingFullscreenPresentation;
   readonly children: (measure?: ModalShortCloseScrollMeasure) => ReactNode;
 }) {
-  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
-    useMeasuredModalClosePlacement(0, onClose, presentation);
+  const {
+    rail,
+    showCompactClose,
+    recoverClose,
+    activateCompactClose,
+    activateRailEscape,
+    activateAccessibilityEscape,
+  } = useMeasuredModalClosePlacement(0, onClose, presentation, {
+    testID: 'daily-report-detail-close',
+    label: t('dailyReport.overview.closeDetails'),
+    allowEscape: true,
+  });
   const label = t('dailyReport.overview.closeDetails');
-  const recoverClose = !rail && occupiedShort;
+  const closeAction = topCloseAction(
+    'page:daily-report-detail-close',
+    'daily-report-detail-close',
+    label,
+  );
   const measure = useMeasuredModalShortCloseContent(recoverClose, reading);
   return (
     <View
@@ -146,40 +163,27 @@ function OverviewDailyReportModalFrame({
       accessibilityViewIsModal
       ref={measure.root}
       onLayout={recoverClose ? measure.invalidate : undefined}
-      onAccessibilityEscape={onClose}
+      onAccessibilityEscape={activateAccessibilityEscape}
     >
-      {showCompactClose ? (
-        <SafeAreaView edges={['top', 'left', 'right']}>
-          <FloatingModalActionHeader
-            label={label}
-            onPress={activateCompactClose}
-          />
-        </SafeAreaView>
-      ) : null}
-      <View style={[styles.window, rail?.content]}>
-        {children(recoverClose ? measure : undefined)}
-      </View>
+      <FloatingTopActionHost
+        actions={showCompactClose ? [closeAction] : []}
+        onAction={activateCompactClose}
+      >
+        <View style={[styles.window, rail?.content]}>
+          {children(recoverClose ? measure : undefined)}
+        </View>
+      </FloatingTopActionHost>
       {recoverClose && measure.clearance && (
         <ModalShortRailCloseEscape
-          action={{
-            id: 'page:daily-report-detail-close',
-            label,
-            accessibilityLabel: label,
-            testID: 'daily-report-detail-close',
-          }}
-          onClose={onClose}
+          action={closeAction}
+          onClose={activateRailEscape}
+          ownedSide={rail?.rail.side}
+          ownedAxis={rail?.rail.ownedAxis}
           testID="daily-report-detail-close-escape"
           contentClearance={measure.clearance}
         />
       )}
-      {rail && (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={onClose}
-          label={label}
-          testID="daily-report-detail-close"
-        />
-      )}
+      {rail && <MeasuredModalCloseButton measurement={rail} />}
     </View>
   );
 }
@@ -198,12 +202,14 @@ export function OverviewDailyReportContent({
   savedSources,
   sourceTimeZone,
   sources,
+  refused = 0,
   onRegenerate,
 }: {
   readonly report: ConversationReport;
   readonly savedSources?: SavedDailySources['savedSources'];
   readonly sourceTimeZone?: string;
   readonly sources?: ReactNode;
+  readonly refused?: number;
   readonly onRegenerate?: () => void;
 }) {
   return (
@@ -215,6 +221,7 @@ export function OverviewDailyReportContent({
         showSourceMetadata={!sources}
       />
       {sources}
+      <DailyNoRecordsNotice refused={refused} />
       {onRegenerate ? (
         <ReportActionButton
           label={t('dailyReport.overview.regenerate')}

@@ -1,4 +1,7 @@
-import { liveResponsesSearchResultPermission } from '../voiceSettings/liveResponsesSettingsIdentity';
+import {
+  coversLiveSearchResults,
+  liveResponsesSearchResultPermission,
+} from '../voiceSettings/liveResponsesSettingsIdentity';
 import { publicSearchToolDefinitions } from '../aiFeatures/integration/publicSearchToolDefinitions';
 import { searchGatedLiveConversationTools } from './liveConversationToolPolicy';
 import type { LiveToolCall } from '@orot/agent-runtime';
@@ -27,16 +30,18 @@ export function liveCommonProvider(
   };
 }
 
-/** The exact consent scope of the registration's version. v3 stays the
- * health-only record scope; v4 adds reviewed memory and generated results,
- * which its local-artifacts-v1 transfer row covers. */
+/** The exact consent scope of the registration's version. Every version lists
+ * the same reads, so the local graph names every kind they return. What leaves
+ * the device stays with the version: v3 sends health records only, and v4 adds
+ * reviewed memory and generated results, which its local-artifacts-v1 transfer
+ * row covers. */
 export function liveCommonExecution(
   registration: LiveCommonRegistration,
   forResult = false,
 ) {
   const hasReads = registration.policy !== 'common-tools-v3';
   const hasSearch =
-    registration.policy === 'common-tools-v5' &&
+    coversLiveSearchResults(registration.policy) &&
     registration.tools.some(tool =>
       searchGatedLiveConversationTools.some(id => id === tool.name),
     );
@@ -54,7 +59,7 @@ export function liveCommonExecution(
             'generated_artifact',
             'external_medical',
           ] as const)
-        : hasReads
+        : hasReads || !forResult
           ? ([
               'personal_record',
               'reviewed_memory',

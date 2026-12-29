@@ -53,12 +53,14 @@ test('deletion during a mixed dependency read prevents the parent prose from esc
   const f = await fixture();
   try {
     const restored = await restoreColdConversationRegistry(f.input);
-    const read = f.discovery.read.bind(f.discovery);
-    jest.spyOn(f.discovery, 'read').mockImplementation(async (id, signal) => {
-      const value = await read(id, signal);
-      await f.storage.deleteSession('synthetic-session');
-      return value;
-    });
+    const read = f.discovery.readForModel.bind(f.discovery);
+    jest
+      .spyOn(f.discovery, 'readForModel')
+      .mockImplementation(async (id, signal) => {
+        const value = await read(id, signal);
+        await f.storage.deleteSession('synthetic-session');
+        return value;
+      });
     expect(
       (await restored.readSource(f.alias, f.input.signal)).status,
     ).not.toBe('available');
@@ -85,7 +87,9 @@ test.each(['legacy', 'treatment', 'photo', 'citation'] as const)(
                   ...saved,
                   citations: [{ ...f.child.reference, evidenceId: 'missing' }],
                 };
-      jest.spyOn(f.storage, 'read').mockResolvedValue(value as typeof saved);
+      jest
+        .spyOn(f.storage, 'readForModel')
+        .mockResolvedValue(value as typeof saved);
       expect(
         await readColdGeneratedSnapshot(f.conversation, f.data, f.input.signal),
       ).toBeNull();

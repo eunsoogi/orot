@@ -1,5 +1,6 @@
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
+import { canonicalHealthNumericInput } from '../../../conversationTools/healthContextToolInput';
 import { guidedConversationPeriod } from '../../../conversationTools/guidedHealthPeriod';
 import {
   healthContextFixture,
@@ -7,6 +8,7 @@ import {
   signal,
 } from '../testSupport/healthContextPersistenceFixture';
 import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
+import { materialValues } from '../materialValues';
 
 test('the tagged operation reads actual SQLite facts and retains the same source and permission boundaries', async () => {
   const f = await healthContextFixture(
@@ -54,7 +56,8 @@ test('the tagged operation reads actual SQLite facts and retains the same source
         'diff:2026-10-01,2026-10-03,2026-10-03,2026-10-05;count:body_mass,kg,gt,73',
     });
     expect(input).toBeDefined();
-    expect(input).toEqual(compact);
+    expect(compact).toHaveProperty('numeric', expect.any(String));
+    expect(input).toEqual(canonicalHealthNumericInput(compact));
     const request = {
       input: input!,
       operationRunId: 'synthetic',
@@ -71,7 +74,12 @@ test('the tagged operation reads actual SQLite facts and retains the same source
     expect(result.items).toHaveLength(1);
     expect(result.items[0]?.content).toBe(old.items[0]?.content);
     expect(
-      JSON.parse(result.items[0]!.content.replace(/^health_context: /u, '')),
+      JSON.parse(
+        materialValues(result.items[0]!.content).replace(
+          /^health_context: /u,
+          '',
+        ),
+      ),
     ).toMatchObject({
       quantities: expect.arrayContaining([
         expect.objectContaining({

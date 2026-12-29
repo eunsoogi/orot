@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../testSupport/streamFromComplete';
 import { createDailyReportIdentity } from '@orot/domain';
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
@@ -41,7 +42,7 @@ const terminal = (indexes: readonly number[]): LanguageModelResponse => ({
   text: '',
   finishReason: 'complete',
   toolCalls: [],
-  structuredOutput: { indexes: [...indexes] },
+  structuredOutput: { type: 'result', value: { indexes: [...indexes] } },
 });
 
 test.each(custodyCases)(
@@ -64,7 +65,7 @@ test.each(custodyCases)(
         nativeContextAdmission: true,
         contextWindowTokens: 8192,
       });
-      const stream = jest.spyOn(bridge, 'stream');
+      const stream = streamFromComplete(bridge);
       const stageNames: string[] = [];
       let active = priorId;
       const indexes = { health: -1, first: -1, second: -1, parent: -1 };
@@ -82,7 +83,7 @@ test.each(custodyCases)(
           expect(wire.prompt).not.toContain(secondPreview);
           expect(wire.prompt).not.toContain(secondPage);
           if (active === priorId || stageNames.length === 1) {
-            expect(stage).toBe('DailyReportResult');
+            expect(stage).toBe('task_response');
             expect(wire.nativeToolCalls).toEqual([]);
             expect(wire.nativeToolResults).toEqual([]);
             expect(wire.toolNames).toContain(documentTool);
@@ -125,7 +126,7 @@ test.each(custodyCases)(
             return dailyQuoteRangeReply(request, quote, terminal([]));
           }
           expect(stageNames).toHaveLength(3);
-          expect(stage).toBe('DailyReportResult');
+          expect(stage).toBe('task_response');
           expect(wire.nativeToolCalls).toEqual([]);
           expect(wire.nativeToolResults).toEqual([]);
           expect(wire.prompt).not.toContain(prefix);
@@ -171,21 +172,19 @@ test.each(custodyCases)(
       active = revisionId;
       stageNames.length = 0;
       generate.mockClear();
+      stream.mockClear();
       const revised = await run({
         kind: 'revise',
         expectedRunId: original.runId,
       });
       expect(stageNames).toEqual(
         quoted
-          ? [
-              'DailyReportResult',
-              'DailyDocumentQuoteRanges',
-              'DailyReportResult',
-            ]
-          : ['DailyReportResult'],
+          ? ['task_response', 'DailyDocumentQuoteRanges', 'task_response']
+          : ['task_response'],
       );
       expect(generate).toHaveBeenCalledTimes(stageNames.length);
-      expect(stream).not.toHaveBeenCalled();
+      // Every native send is the private stream with the same Daily owner.
+      expect(stream).toHaveBeenCalledTimes(generate.mock.calls.length);
       expect(authorize).not.toHaveBeenCalled();
       connection.reopen();
       const reopened = await createDailyReportStorage(

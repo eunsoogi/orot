@@ -7,6 +7,7 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { createOrdinaryConversationMemoryEnrollmentStore } from '../../storage/ordinaryConversationMemoryEnrollment';
 import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
 import { createConversationOrdinaryMemoryOwner } from '../conversationOrdinaryMemoryOwner';
+import type { ConversationSession } from '../conversationSessionTypes';
 
 function deferred<T>() {
   let settle: (value: T) => void = () => {};
@@ -38,7 +39,8 @@ const sessionVersion = 0;
 const dispositions = [
   'next',
   'overlap',
-  'saturation',
+  'three',
+  'one-refused',
   'no-proposal',
   'no-grant',
   'cancel-all',
@@ -65,44 +67,46 @@ test.each(dispositions)(
       );
       if (!receipt) throw new Error('Synthetic consent could not be seeded.');
       function hold() {
-        return {
-          held: deferred<void>(),
-          entered: deferred<void>(),
-          settled: deferred<boolean>(),
-        };
+        return { held: deferred<void>(), entered: deferred<void>() };
       }
       const jobs = new Map<string, ReturnType<typeof hold>>();
+      const saves: string[] = [];
+      const session: Partial<ConversationSession> = {};
+      const nextTurn = () =>
+        new Promise<void>(resolve => {
+          setImmediate(resolve);
+        });
       let captureEnabled = true;
-      const owner = createConversationOrdinaryMemoryOwner({
-        capture: async scope =>
-          captureEnabled && scope === 'reply-preferences'
-            ? {
-                database,
-                generation: receipt.generation,
-                deviceEpoch,
-                scope,
-                isCurrent: () => true,
-              }
-            : undefined,
-        async save(capture, original, current) {
-          const slot = jobs.get(original.requestId);
-          if (!slot) throw new Error('Unexpected held settlement.');
-          slot.entered.settle(undefined);
-          await slot.held.wait;
-          try {
+      const port: Parameters<typeof createConversationOrdinaryMemoryOwner>[0] =
+        {
+          capture: async scope =>
+            captureEnabled && scope === 'reply-preferences'
+              ? {
+                  database,
+                  generation: receipt.generation,
+                  deviceEpoch,
+                  scope,
+                  isCurrent: () => true,
+                }
+              : undefined,
+          async save(capture, original, current) {
+            const slot = jobs.get(original.requestId);
+            if (!slot) throw new Error('Unexpected held settlement.');
+            slot.entered.settle(undefined);
+            await slot.held.wait;
             const saved = await saveOrdinaryConversationMemoryNote(
               capture,
               original,
               true,
               current,
             );
-            slot.settled.settle(saved);
+            if (saved) saves.push(original.requestId);
             return saved;
-          } catch (error) {
-            slot.settled.settle(false);
-            throw error;
-          }
-        },
+          },
+        };
+      const owner = createConversationOrdinaryMemoryOwner(port, {
+        find: () => session as ConversationSession,
+        update: (_id, change) => Object.assign(session, change),
       });
       const signal = new AbortController().signal;
       async function show(
@@ -159,13 +163,16 @@ test.each(dispositions)(
         const slot = hold();
         jobs.set(id, slot);
         memory.show();
-        await slot.entered.wait;
+        // A later memory is written only after the earlier ones have settled.
+        if (jobs.size === 1) await slot.entered.wait;
+        else await nextTurn();
       }
       await show(answers[0]);
       if (
         [
           'overlap',
-          'saturation',
+          'three',
+          'one-refused',
           'cancel-all',
           'revoke-all',
           'no-proposal',
@@ -173,7 +180,7 @@ test.each(dispositions)(
         ].includes(mode)
       )
         await show(answers[1]);
-      if (mode === 'saturation') await show(answers[2]);
+      if (mode === 'three' || mode === 'one-refused') await show(answers[2]);
       if (mode === 'no-proposal' || mode === 'no-grant')
         await show(answers[2], mode);
       if (mode === 'next' || mode === 'typed-entry')
@@ -186,25 +193,31 @@ test.each(dispositions)(
       if (mode === 'cancel-all') owner.discard(1);
       if (mode === 'revoke-all')
         await enrollment.replace(await enrollment.read(), null, () => true);
-      if (mode === 'retired-source')
+      if (mode === 'retired-source' || mode === 'one-refused')
         await database.execute(
           'DELETE FROM conversation_artifacts WHERE id=?',
-          [answers[0][0]],
+          [answers[mode === 'one-refused' ? 1 : 0][0]],
         );
       const written =
         mode === 'next'
           ? ['first']
           : ['overlap', 'no-proposal', 'no-grant'].includes(mode)
             ? ['first', 'second']
-            : mode === 'saturation'
-              ? ['second', 'third']
-              : [];
-      // Wake the newer response first, then prove each saved note still matches
-      // its own immutable source and date rather than the latest draft.
-      for (const [id, slot] of [...jobs].reverse()) {
+            : mode === 'three'
+              ? ['first', 'second', 'third']
+              : mode === 'one-refused'
+                ? ['first', 'third']
+                : [];
+      // Wake the newer response first, then prove that the notes are saved in
+      // the order of the answers and that each matches its own source and date.
+      for (const slot of [...jobs.values()].reverse()) {
         slot.held.settle(undefined);
-        expect(await slot.settled.wait).toBe(written.includes(id));
+        await nextTurn();
       }
+      for (let turn = 0; turn < 60 && session.memoryHeld; turn += 1)
+        await nextTurn();
+      expect(session.memoryHeld).toBe(false);
+      expect(saves).toEqual(written);
       for (const [id, question, recordedAt] of answers) {
         const note = await readManualHistoryEntry(
           database,

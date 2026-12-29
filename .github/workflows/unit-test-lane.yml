@@ -10,6 +10,13 @@ on:
         description: Plan artifact whose selected tests replace this lane's shard.
         required: false
         type: string
+      deletion_sweep:
+        # Only 'short-' lets the sweeps skip database calls shown to be equal, and only '-reuse' lets
+        # them reuse the finding of a file with equal content. Any other value does everything.
+        description: Both choices of select-deletion-sweep.mjs, joined by a hyphen.
+        required: false
+        type: string
+        default: full-repeat
     outputs:
       results:
         description: Artifact that holds this lane's results.
@@ -93,6 +100,9 @@ jobs:
           UNIT_LANE: ${{ inputs.mobile_plan != '' && 'mobile-selected' || inputs.lane }}
           # Collect lightweight per-test line and translation-key maps only on trusted main runs.
           OROT_MOBILE_TEST_MAP_COLLECT: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && '1' || '0' }}
+          OROT_FULL_DELETION_SWEEP: ${{ startsWith(inputs.deletion_sweep, 'short-') && '0' || '1' }}
+          # Also tests what the shorter sweep relies on.
+          OROT_CHECK_EQUAL_FILES: ${{ endsWith(inputs.deletion_sweep, '-reuse') && '0' || '1' }}
         run: scripts/ci/run-test-suite.sh "$UNIT_LANE" artifacts/unit
 
       - name: Save transformed test code

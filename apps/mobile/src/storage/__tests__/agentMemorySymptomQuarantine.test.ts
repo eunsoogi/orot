@@ -68,9 +68,13 @@ test('quarantines ambiguous approved memory without deleting it and keeps typed 
       (await database.execute('SELECT id FROM agent_memory_records')).rows,
     ).toHaveLength(3);
     await storage.markSourceRemoved('recording');
+    // The person reviewed the mixed memory, so it stays without its recording.
     expect(
       (await database.execute('SELECT id FROM agent_memory_records')).rows,
-    ).toHaveLength(2);
+    ).toHaveLength(3);
+    expect(
+      (await memory.recall('Synthetic')).map(hit => hit.memoryKey),
+    ).toEqual(['other']);
     await expect(
       memory.remember({
         ...common,
@@ -83,7 +87,7 @@ test('quarantines ambiguous approved memory without deleting it and keeps typed 
     );
     expect(
       (await database.execute('SELECT id FROM agent_memory_records')).rows,
-    ).toHaveLength(2);
+    ).toHaveLength(3);
     await memory.close();
     memory = undefined;
     first.close();
@@ -100,8 +104,8 @@ test('quarantines ambiguous approved memory without deleting it and keeps typed 
     expect(
       (await reopened.database.execute('SELECT id FROM agent_memory_records'))
         .rows,
-    ).toHaveLength(2);
-    await expect(memory.forgetAll()).resolves.toBe(2);
+    ).toHaveLength(3);
+    await expect(memory.forgetAll()).resolves.toBe(3);
     expect(
       (await reopened.database.execute('SELECT id FROM agent_memory_records'))
         .rows,

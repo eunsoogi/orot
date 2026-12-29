@@ -88,7 +88,7 @@ export async function prepareConversationMutation(
         archivedAnswerMemoryTarget: bindPreparedAnswerArchive(
           target,
           owner,
-          guard.isCurrent,
+          guard,
         ),
       },
     });
@@ -128,19 +128,20 @@ async function protectedColdPossibilityObserver(
   const { selected } = input;
   const owner = conversationSaveOwner(selected, observer);
   const expected = observer.expectedConversationModel;
-  const current = () =>
-    !signal.aborted &&
-    candidate.current() &&
-    owner?.current() === true &&
+  const sameTarget = () =>
+    candidate.sameTarget() &&
     (!expected ||
       (expected.providerId === selected.selection.providerId &&
         expected.modelId === selected.selection.modelId &&
         expected.isCurrent?.() !== false));
+  const current = () =>
+    !signal.aborted && owner?.current() === true && sameTarget();
   const protectedCandidate = {
     ...candidate,
     current,
+    sameTarget,
     confirmProtected: async () =>
-      current() && (await candidate.confirmProtected()) && current(),
+      sameTarget() && (await candidate.confirmProtected()) && sameTarget(),
   };
   try {
     const lease = observer.retentionSession;

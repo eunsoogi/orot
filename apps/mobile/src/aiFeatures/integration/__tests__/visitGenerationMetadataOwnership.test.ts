@@ -50,7 +50,7 @@ test('cold-restored candidates cannot borrow another saved question generation c
   )!;
   expect(selection.caveats).toEqual(['conflicting_records']);
   expect(selection.generationMetadata).toBeUndefined();
-  const context = preparedContext([original]);
+  const context = preparedContext(original);
   await saveVisitQuestionRoute(
     { appointment, ...selection, resolveSource: () => original },
     async () =>
@@ -89,7 +89,7 @@ test('a live generation binds its own caveats only to its newly generated candid
     questionIds: ['new-candidate'],
     caveats: ['incomplete_coverage'],
   });
-  const context = preparedContext([original]);
+  const context = preparedContext(original);
   await saveVisitQuestionRoute(
     { appointment, ...selection, resolveSource: () => original },
     async () =>

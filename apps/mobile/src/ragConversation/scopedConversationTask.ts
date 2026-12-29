@@ -65,6 +65,12 @@ function scopeBase(version: string) {
     : (restoreGuidedLookup(version) ?? restorePrefixedLookup(version));
 }
 
+// The two stock record directions overlap on unsupported comparisons, record
+// completeness and provenance. Preserve every distinct instruction once for
+// the fresh identity; the earlier 79 profile keeps its original exact text.
+const compactRecordGuidance =
+  'Lead with records most relevant to the question or day. State observed values, units, scope, actual time and context; keep provenance in citations. Explain why observations matter and offer a concrete feasible next step when helpful. State each finding once; omit unsupported conclusions and comparisons without caveats. Do not speculate about missing or unreliable records, shorter device estimates, source/device differences or measurement circumstances. Answer explicit limitations with verified facts; point evidence requests to verified citations without comparing sources or doubting records. Report only conflicts that change the result, operational failures and urgent safety findings; put material uncertainty and urgent guidance with the relevant finding. A checked-empty result describes records, not absence of activity; missing or failed values are not zero. No routine limitations section.';
+
 function scopedTask(
   base: Task,
   scope: ConversationInstructionScope,
@@ -80,6 +86,14 @@ function scopedTask(
   if (!scope.record) {
     prompt = prompt
       .replace(recordFirstResponsePrompt, '')
+      .replace(observedRecordAnswerPolicy, '');
+  } else if (
+    version.startsWith('80:') &&
+    prompt.includes(recordFirstResponsePrompt) &&
+    prompt.includes(observedRecordAnswerPolicy)
+  ) {
+    prompt = prompt
+      .replace(recordFirstResponsePrompt, compactRecordGuidance)
       .replace(observedRecordAnswerPolicy, '');
   }
   const task: Task = {
@@ -128,7 +142,7 @@ export function scopeConversationTask(
 ): Task {
   const { execution, tools } = options.workflow;
   if (
-    !scopedConversationVersion(`79:${task.taskVersion}:000000`) ||
+    !scopedConversationVersion(`80:${task.taskVersion}:000000`) ||
     !execution?.allowedScope ||
     !Array.isArray(tools) ||
     !scopeBase(task.taskVersion)
@@ -182,7 +196,7 @@ export function scopeConversationTask(
     );
   // Freeze the new tool contract for fresh turns without changing any stored
   // compact-string declaration or prompt. It is shared across providers.
-  const legacyVersion = `79:${task.taskVersion}:${profile}${omitGeneratedPagination ? ':no-page' : ''}`;
+  const legacyVersion = `80:${task.taskVersion}:${profile}${omitGeneratedPagination ? ':no-page' : ''}`;
   const numericVersion = legacyVersion + ':typed-operation';
   const version =
     scopedConversationVersion(numericVersion) &&

@@ -3,6 +3,12 @@ import type { createConversationArtifactStorage } from '../../storage/conversati
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { ConversationCaptureOwner } from './evidenceCaptureBatch';
+import {
+  readOwnedCaptureRows,
+  refuseCapturePreparation,
+  type CaptureFinalStatus,
+} from './captureFinalStatus';
+import { ownsConversationStrictReaders } from '../../storage/conversationStrictReadOwner';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { createConversationPageHydration } from './conversationPageHydration';
 import { fingerprint } from './evidenceUtils';
@@ -41,6 +47,17 @@ export function createConversationCaptureOwner(input: {
   registry: LocalEvidenceReferenceRegistry;
   boundCaptureOwner?: ConversationCaptureOwner;
 }): ConversationCaptureOwner {
+  const originalReadMany = input.storage.readMany;
+  const originalReadAncestry = input.storage.readManyWithAncestry;
+  const originalSessionVersion = input.storage.activeSessionVersion;
+  const owned = () =>
+    ownsConversationStrictReaders(input.storage) &&
+    input.storage.readMany === originalReadMany &&
+    input.storage.readManyWithAncestry === originalReadAncestry &&
+    input.storage.activeSessionVersion === originalSessionVersion;
+  // Legacy custom readers can still positively prove a source, but cannot
+  // classify their own exceptions as a retryable stock database failure.
+  const current = () => true;
   return {
     registry: input.registry,
     async prepare(requests, signal, reads) {
@@ -56,11 +73,29 @@ export function createConversationCaptureOwner(input: {
             return false;
         return !signal.aborted;
       };
-      if (!(await sessionsCurrent()))
-        throw new Error('Conversation session changed.');
-      const snapshots = await (
-        reads?.forStorage(input.storage) ?? input.storage
-      ).readManyWithAncestry(requests.map(item => item.id));
+      const sessionStatus = async (): Promise<CaptureFinalStatus> => {
+        const result = await readOwnedCaptureRows(
+          signal,
+          current,
+          owned,
+          sessionsCurrent,
+        );
+        return result.status === 'current'
+          ? result.rows
+            ? 'current'
+            : 'changed'
+          : result.status;
+      };
+      const before = await sessionStatus();
+      if (before !== 'current')
+        return refuseCapturePreparation(requests.length, before);
+      const reader = reads?.forStorage(input.storage) ?? input.storage;
+      const snapshot = await readOwnedCaptureRows(signal, current, owned, () =>
+        reader.readManyWithAncestry(requests.map(item => item.id)),
+      );
+      if (snapshot.status !== 'current')
+        return refuseCapturePreparation(requests.length, snapshot.status);
+      const snapshots = snapshot.rows;
 
       const results: EvidenceSourceReadResult[] = [];
       // If any native-owned ancestor occurs, avoid inferring its freshness from a DB snapshot.
@@ -128,17 +163,25 @@ export function createConversationCaptureOwner(input: {
         results,
         strict: strict ? requests.map((_, index) => index) : undefined,
         finish: async () => {
-          if (signal.aborted || !(await sessionsCurrent())) return false;
-          const latest = await (
-            reads?.forStorage(input.storage) ?? input.storage
-          ).readMany(requests.map(item => item.id));
-          return (
-            !signal.aborted &&
-            latest.every((row, index) =>
-              Boolean(row && fingerprint(row) === requests[index]!.revision),
-            ) &&
-            (await sessionsCurrent())
+          const finalBefore = await sessionStatus();
+          if (finalBefore !== 'current') return finalBefore;
+          const finalReader = reads?.forStorage(input.storage) ?? input.storage;
+          const latest = await readOwnedCaptureRows(
+            signal,
+            current,
+            owned,
+            () => finalReader.readMany(requests.map(item => item.id)),
           );
+          if (latest.status !== 'current') return latest.status;
+          if (signal.aborted) return 'cancelled';
+          if (
+            latest.rows.length !== requests.length ||
+            !latest.rows.every((row, index) =>
+              Boolean(row && fingerprint(row) === requests[index]!.revision),
+            )
+          )
+            return 'changed';
+          return sessionStatus();
         },
       };
     },

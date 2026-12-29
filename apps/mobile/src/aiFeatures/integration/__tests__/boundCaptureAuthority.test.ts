@@ -8,31 +8,37 @@ import {
   canBindBoundCapture,
 } from '../boundCaptureAuthority';
 import { fingerprint } from '../evidenceUtils';
+import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 
 /** Exact factory readers, dynamic callback gates and final native checks are independent. */
 async function fixture() {
   const f = await diverseHistoryProfileFixture(1, false);
   const registry = f.input.registry;
-  const saved = (await f.storage.read('turn-0'))!;
+  let live = true;
+  const storage = createConversationArtifactStorage(f.database, () => live);
+  const saved = (await storage.read('turn-0'))!;
   let changed = false;
+  let transient = false;
   const inner = registry.add({
     reference: { ...saved.citations![0]!, sourceKind: 'personal_record' },
     content: '',
     validate: async () => !changed,
     readSource: async () =>
-      changed
-        ? { status: 'changed' }
-        : {
-            status: 'available',
-            document: { sourceKind: 'personal_record', records: [] },
-          },
+      transient
+        ? { status: 'unavailable' }
+        : changed
+          ? { status: 'changed' }
+          : {
+              status: 'available',
+              document: { sourceKind: 'personal_record', records: [] },
+            },
   });
   const owner = createBoundConversationCaptureOwner({
-    storage: f.storage,
+    storage,
     registry,
   });
   const discovery = { read: async () => null };
-  registerBoundCaptureAuthority(owner, discovery, f.storage, registry);
+  registerBoundCaptureAuthority(owner, discovery, storage, registry);
   const request = {
     id: inner.sourceId,
     revision: inner.sourceRevision,
@@ -44,6 +50,7 @@ async function fixture() {
   };
   return {
     ...f,
+    storage,
     registry,
     saved,
     owner,
@@ -51,6 +58,12 @@ async function fixture() {
     request,
     change: () => {
       changed = true;
+    },
+    unavailable: () => {
+      transient = true;
+    },
+    retire: () => {
+      live = false;
     },
   };
 }
@@ -66,6 +79,11 @@ test.each([
   'hide',
   'generation',
   'abort',
+  'inner-unavailable',
+  'inner-unavailable-hide',
+  'outer-unavailable',
+  'owner-retired',
+  'inner-unavailable-owner-retired',
 ] as const)(
   'bound authority fails closed after %s changes during other source await',
   async mutation => {
@@ -100,9 +118,29 @@ test.each([
         await f.database.execute(
           'UPDATE conversation_artifact_generation SET generation=generation+1',
         );
-      else controller.abort();
-      await expect(prepared.finish()).resolves.toBe(false);
+      else if (mutation === 'abort') controller.abort();
+      else if (mutation === 'outer-unavailable')
+        jest
+          .spyOn(f.database, 'transaction')
+          .mockRejectedValueOnce(new Error('synthetic outer SQL failure'));
+      else if (mutation === 'owner-retired') f.retire();
+      else {
+        f.unavailable();
+        if (mutation === 'inner-unavailable-hide')
+          await f.database.execute(
+            "UPDATE conversation_artifact_sessions SET hidden=1 WHERE id='session'",
+          );
+        if (mutation === 'inner-unavailable-owner-retired') f.retire();
+      }
+      await expect(prepared.finish()).resolves.toBe(
+        mutation === 'abort'
+          ? 'cancelled'
+          : mutation === 'outer-unavailable' || mutation === 'inner-unavailable'
+            ? 'unavailable'
+            : 'changed',
+      );
     } finally {
+      jest.restoreAllMocks();
       f.close();
     }
   },
@@ -141,3 +179,34 @@ test('custom readers and another binding storage cannot borrow factory authority
     f.close();
   }
 });
+
+test.each(['retired', 'replaced', 'hidden', 'unavailable'] as const)(
+  'initial bound parent refuses %s without inventing a retryable source',
+  async mode => {
+    const f = await fixture();
+    try {
+      if (mode === 'retired') f.retire();
+      else if (mode === 'replaced') {
+        const original = f.storage.readMany.bind(f.storage);
+        f.storage.readMany = (...args) => original(...args);
+      } else if (mode === 'hidden')
+        await f.database.execute(
+          "UPDATE conversation_artifact_sessions SET hidden=1 WHERE id='session'",
+        );
+      else
+        jest
+          .spyOn(f.database, 'transaction')
+          .mockRejectedValueOnce(new Error('synthetic initial SQL failure'));
+      const prepared = await f.owner.prepare(
+        [f.request],
+        new AbortController().signal,
+      );
+      const expected = mode === 'unavailable' ? 'unavailable' : 'changed';
+      expect(prepared.results[0]?.status).toBe(expected);
+      await expect(prepared.finish()).resolves.toBe(expected);
+    } finally {
+      jest.restoreAllMocks();
+      f.close();
+    }
+  },
+);

@@ -56,13 +56,19 @@ function dataFor(days: readonly RecordsWorkoutDay[]): ChartData {
 /** Separate from workout duration and individual workout readouts. */
 export function HealthRecordsWorkoutMonthHeartRate({
   window,
+  timeZone,
   refreshRevision,
 }: {
   readonly window: HealthObservationMonthWindow;
+  readonly timeZone: string;
   readonly refreshRevision?: number;
 }) {
   const [width, setWidth] = useState(0);
-  const state = useRecordsWorkoutMonthHeartRate(window, refreshRevision);
+  const state = useRecordsWorkoutMonthHeartRate(
+    window,
+    timeZone,
+    refreshRevision,
+  );
   const available =
     state.status === 'ready' ||
     state.status === 'refreshing' ||

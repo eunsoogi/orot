@@ -19,8 +19,29 @@ export type ConversationPhotoArtifactSource = {
   readonly requestId: string;
   readonly sectionId: string;
 };
+/** Visit Questions citations to a recorded meal (full content revision) or a
+ * sent Conversation photo observation (attachment identity only, never raw image bytes). */
+export type VisitMealArtifactSource = {
+  readonly kind: 'visit_meal_record';
+  readonly reference: EvidenceReference;
+  readonly id: string;
+  readonly revision: string;
+  readonly occurredAt: string;
+};
+export type VisitPhotoArtifactSource = {
+  readonly kind: 'visit_conversation_photo';
+  readonly reference: EvidenceReference;
+  readonly replyId: string;
+  readonly position: 1 | 2 | 3;
+  readonly occurredAt: string;
+  readonly revision: 'sent-jpeg-v1';
+};
+export type VisitConversationArtifactSource =
+  VisitMealArtifactSource | VisitPhotoArtifactSource;
 export type ConversationArtifactSource =
-  SavedSummarySource | ConversationPhotoArtifactSource;
+  | SavedSummarySource
+  | ConversationPhotoArtifactSource
+  | VisitConversationArtifactSource;
 
 export function isConversationPhotoSource(
   source: ConversationArtifactSource,
@@ -28,15 +49,32 @@ export function isConversationPhotoSource(
   return 'kind' in source && source.kind === 'conversation_photo';
 }
 
-/** Consumers without photo ownership must refuse the entire input, never drop its dependency. */
+export function isVisitConversationSource(
+  source: ConversationArtifactSource,
+): source is VisitConversationArtifactSource {
+  return (
+    'kind' in source &&
+    (source.kind === 'visit_meal_record' ||
+      source.kind === 'visit_conversation_photo')
+  );
+}
+
+/** A photo or a recorded meal, which only its own reader may open. Its text
+ * must not reach a search, a report input or another feature. */
+export function isPhotoOrMealSource(
+  source: ConversationArtifactSource,
+): source is ConversationPhotoArtifactSource | VisitConversationArtifactSource {
+  return isConversationPhotoSource(source) || isVisitConversationSource(source);
+}
+
+/** Consumers without photo or Visit conversation-evidence ownership must refuse the entire input. */
 export function requireNonPhotoSources(
   sources: readonly ConversationArtifactSource[],
 ): readonly SavedSummarySource[] {
-  if (sources.some(isConversationPhotoSource))
+  if (sources.some(isPhotoOrMealSource))
     throw new Error('Conversation photo source is unsupported.');
   return sources.filter(
-    (source): source is SavedSummarySource =>
-      !isConversationPhotoSource(source),
+    (source): source is SavedSummarySource => !isPhotoOrMealSource(source),
   );
 }
 
@@ -54,10 +92,12 @@ export function isOriginalConversationSource(
   | SavedGeneratedConversationSource
   | SavedGeneratedResearchSource
   | ConversationPhotoArtifactSource
+  | VisitConversationArtifactSource
 > {
   return (
     !isGeneratedSummarySource(source) &&
     !isConversationPhotoSource(source) &&
+    !isVisitConversationSource(source) &&
     !isGeneratedConversationSource(source) &&
     !isGeneratedResearchSource(source)
   );

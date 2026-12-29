@@ -1,3 +1,4 @@
+import { materialValues } from '../../aiFeatures/integration/materialValues';
 import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import type { EvidenceChunk } from '@orot/rag';
 import { createRecordRepository } from '@orot/storage';
@@ -80,7 +81,7 @@ test.each([false, true])(
         expect(item('medications').content).toContain(
           '"useEvidence":"catalog_only"',
         );
-        expect(item('measurements').content).toContain('"latest":{"amount":72');
+        expect(item('measurements').content).toContain('"latest":[72,');
         const citations = [
           item('measurements'),
           item('symptoms'),
@@ -109,7 +110,7 @@ test.each([false, true])(
         ).toBeUndefined();
         const measured = item('measurements');
         const projection = JSON.parse(
-          measured.content.slice('health_context: '.length),
+          materialValues(measured.content).slice('health_context: '.length),
         );
         const mixed = (unit: string, occurredAt: string) => ({
           ...measured,
@@ -224,13 +225,13 @@ test('fresh routed disease analysis uses the new version without changing prior 
     entryIntent: 'possibilities',
     explicitPossibilityChoice: true,
   });
-  expect(choice.taskVersion).toBe('78');
+  expect(choice.taskVersion).toBe('78-completion');
   expect(restoreConversationTask(choice)).toBe(choice);
   const prior = restoreConversationTask({
     taskType: choice.taskType,
-    taskVersion: '77',
+    taskVersion: '78',
   });
-  expect(prior?.taskVersion).toBe('77');
+  expect(prior?.taskVersion).toBe('78');
   expect(prior?.systemPrompt).toBe(choice.systemPrompt);
   expect(
     conversationTaskForRequest({

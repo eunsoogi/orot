@@ -1,6 +1,5 @@
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { prepareDailyReportFacts } from './dailyReportPreparedFacts';
-import type { ReportModelAnalysis } from './dailyReportModelAnalysis';
 import { stableJson } from './evidenceUtils';
 import type { prepareReportCalendar } from './dailyReportSystemCalendar';
 import type { DailyReportSupplement } from './dailyReportSupplement';
@@ -129,17 +128,8 @@ export function dailyReportRemoteFacts(
 /** Return provider-local aliases to the unchanged presentation snapshot only
  * after the ordinary Daily validator has checked the compact provider array. */
 export function remapDailyReportSelection(
-  result: { indexes: number[]; analysis: ReportModelAnalysis[] },
+  result: { indexes: number[] },
   map: readonly number[],
 ) {
-  return {
-    indexes: result.indexes.map(index => map[index]!),
-    analysis: result.analysis.map(item => ({
-      ...item,
-      evidenceIndexes: item.evidenceIndexes.map(index => map[index]!),
-      ...(item.kind === 'action'
-        ? { guidanceIndex: map[item.guidanceIndex]! }
-        : {}),
-    })),
-  };
+  return { indexes: result.indexes.map(index => map[index]!) };
 }

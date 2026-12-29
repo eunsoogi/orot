@@ -8,8 +8,11 @@ import {
   lookup,
   malformedCorrection,
 } from '../testSupport/portableRevisionReplies';
+import { visitQuestionToolOffer } from '../visitToolOffer';
 import { workflowOptions } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
+const listed = visitQuestionToolOffer(true).offered.length;
+const contextWindow = 10_850;
 test.each([
   'ready',
   'bad-decision',
@@ -40,7 +43,7 @@ test.each([
         capabilities: {
           ...provider.capabilities,
           ...(mode === 'known-small-context'
-            ? { contextWindowTokens: 6100 }
+            ? { contextWindowTokens: 8_750 }
             : {}),
           toolCalling: true,
           nativeVisitToolGuidance: true,
@@ -53,7 +56,7 @@ test.each([
           requests.push(request);
           if (requests.length === 1) {
             expect(request.toolChoice).toBe('required');
-            expect(request.tools).toHaveLength(4);
+            expect(request.tools).toHaveLength(listed);
             expect(request.responseFormat).toBeUndefined();
             expect(
               request.messages.some(
@@ -68,7 +71,7 @@ test.each([
           if (
             request.responseFormat?.name === 'revision_finalization_decision'
           ) {
-            expect(request.tools).toHaveLength(4);
+            expect(request.tools).toHaveLength(listed);
             expect(
               request.messages.some(
                 message =>
@@ -86,7 +89,7 @@ test.each([
               (mode === 'next-lookup' || mode === 'next-lookup-fits') &&
               requests.length === 2
             )
-              // The callback ID alone must exceed the 8K continuation budget,
+              // The callback ID alone must exceed the continuation budget,
               // regardless of changes to the surrounding guided schema.
               return lookup(
                 mode === 'next-lookup'
@@ -97,16 +100,17 @@ test.each([
             return complete({ decision: 'ready_to_finalize' });
           }
           expect(request.tools).toBeUndefined();
-          expect(
-            request.messages.some(message => message.role === 'tool'),
-          ).toBe(false);
+          if (mode !== 'known-small-context')
+            expect(
+              request.messages.some(message => message.role === 'tool'),
+            ).toBe(false);
           if (mode === 'unoffered-final-tool')
             return lookup('unoffered', 'sleep');
           if (
             (requests.length === 3 && mode.startsWith('correction')) ||
             mode === 'repeated-malformed'
           ) {
-            return malformedCorrection(mode);
+            return malformedCorrection(mode, contextWindow);
           }
           if (requests.length === 4 && mode.startsWith('correction'))
             expect(
@@ -114,25 +118,20 @@ test.each([
                 message =>
                   message.role === 'user' &&
                   typeof message.content === 'string' &&
-                  message.content.includes('citations as an array'),
+                  message.content.includes('not an outer citations field'),
               ),
             ).toBe(true);
           if (requests.length === 4) expectFittingCorrection(mode, request);
-          const raw = request.messages.find(
-            message =>
-              message.role === 'user' &&
-              typeof message.content === 'string' &&
-              message.content.includes('Available evidence:'),
-          );
-          if (raw?.role !== 'user' || typeof raw.content !== 'string')
-            throw Error('Missing current evidence');
-          const ev = JSON.parse(
-            raw.content
-              .split('\n')
-              .find(line => line.startsWith('Available evidence: '))!
-              .slice('Available evidence: '.length),
-          );
-          const eid = ev[0].evidenceId;
+          const line = request.messages
+            .flatMap(m =>
+              m.role === 'user' && typeof m.content === 'string'
+                ? m.content.split('\n')
+                : [],
+            )
+            .find(r => /^(Available evidence|Evidence \[)/u.test(r));
+          if (!line) throw Error('Missing current evidence');
+          const [first] = JSON.parse(line.slice(line.indexOf('[')));
+          const eid = Array.isArray(first) ? first[0] : first.evidenceId;
           return complete({
             type: 'result',
             value: {
@@ -178,7 +177,8 @@ test.each([
       providerOptions: [
         {
           ...selected.option,
-          contextWindowTokens: mode === 'known-small-context' ? 6100 : 8192,
+          contextWindowTokens:
+            mode === 'known-small-context' ? 8_750 : contextWindow,
         },
       ],
       observer: { onToolEvent: event => events.push(event) },
@@ -225,8 +225,11 @@ test.each([
       expect(result.status).toBe('rejected_output');
       expect(events.filter(e => e.status === 'completed')).toHaveLength(1);
     } else if (mode === 'known-small-context') {
-      expect(requests).toHaveLength(1);
-      expect(result.status).toBe('budget_exceeded');
+      // With the shared tool list, the overflowing decision step closes reads
+      // and finalizes from already-checked evidence instead of exceeding budget.
+      expect(requests).toHaveLength(2);
+      expect(requests[1]?.tools).toBeUndefined();
+      expect(result.status).toBe('ready');
     } else {
       expect(requests).toHaveLength(2);
       expect(result.status).toBe(

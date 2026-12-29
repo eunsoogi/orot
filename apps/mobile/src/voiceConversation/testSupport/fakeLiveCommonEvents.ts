@@ -12,12 +12,13 @@ export function emitFakeLiveCommonBatch(
     name: 'local-health-context',
     args: '{"topics":["measurements"],"days":7}',
   },
+  question = challengeId,
 ) {
   const owner = {
     callId,
     sessionId,
     socketEpoch: 'native-socket',
-    delegationId: 'delegation-' + challengeId,
+    delegationId: 'delegation-' + question,
     responseId: 'response-' + challengeId,
   };
   DeviceEventEmitter.emit('VoiceRealtimeCommonToolBatch', {
@@ -63,17 +64,20 @@ export function emitFakeLiveSpeech(callId: string) {
   DeviceEventEmitter.emit('VoiceRealtimeState', { callId, phase: 'speaking' });
 }
 
-/** One live caption line. Native sends these only while the app is in front. */
+/** One live caption line. Native sends these only while the app is in front. The
+ * lines of the time away follow on the return, or when the call ends, and are marked. */
 export function emitFakeLiveCaption(
   callId: string,
   role: 'user' | 'assistant',
   text: string,
+  late?: { readonly itemId: string },
 ) {
   DeviceEventEmitter.emit('VoiceRealtimeTranscript', {
     callId,
     itemId: role + '-line',
     role,
     text,
+    ...(late ? { ...late, whileAway: true } : {}),
   });
 }
 

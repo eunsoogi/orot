@@ -1,6 +1,6 @@
 import Foundation
 
-/// The saves: v4 and v5 only, one closed outcome. A save of a stored original
+/// The saves: listed for every consent version, one closed outcome. A save of a stored original
 /// carries one opaque target; a save of the user's words carries only those.
 @MainActor
 extension LiveNativeToolRegistryHostRegression {
@@ -25,7 +25,7 @@ extension LiveNativeToolRegistryHostRegression {
             let call: [String: Any] = ["type": "function_call", "name": name, "call_id": "fc_save",
                                        "arguments": arguments]
             precondition(registry.request(call, owner: owner, delegationID: "d1", responseID: "r1")?.name == name, "save request")
-            precondition(v3.request(call, owner: owner, delegationID: "d1", responseID: "r1") == nil, "v3 has no save")
+            precondition(v3.request(call, owner: owner, delegationID: "d1", responseID: "r1")?.name == name, "v3 lists the save")
             var content = call
             content["arguments"] = arguments.dropLast() + ",\"content\":\"model text\"}"
             precondition(registry.request(content, owner: owner, delegationID: "d1", responseID: "r1") == nil,
@@ -44,7 +44,7 @@ extension LiveNativeToolRegistryHostRegression {
                 precondition(!LiveCommonToolCatalog.validResult(name, refused), "other save result")
             }
         }
-        let long = "{\"userMessage\":\"\(String(repeating: "\u{AC00}", count: 1400))\"}"
+        let long = "{\"userMessage\":\"\(String(repeating: "\u{AC00}", count: 6000))\"}"
         precondition(!v4.boundedArguments("save-past-health-history", long), "a statement stays bounded")
         print("save catalog: the user's words and stored originals")
     }

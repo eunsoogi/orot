@@ -33,6 +33,7 @@ import type {
   ApiKeyCredentialStore,
   ApiKeyConsentCredential,
 } from './apiKeyCredentialStore';
+import { scopedApiKeyDescriptor } from './anthropicWorkspaceScope';
 import { createApiKeyLanguageModelProvider } from './apiKeyLanguageModelProvider';
 
 export type ApiKeyCatalogState =
@@ -140,7 +141,10 @@ export function apiKeyOption(
   transport?: ApiHttpTransport,
 ): ProviderSelectionOption {
   const provider = createApiKeyLanguageModelProvider({
-    descriptor,
+    descriptor: scopedApiKeyDescriptor(
+      descriptor,
+      credential.anthropicWorkspace?.workspaceId,
+    ),
     modelId: model.id,
     catalogModel: model,
     modelDisplayName: model.displayName,

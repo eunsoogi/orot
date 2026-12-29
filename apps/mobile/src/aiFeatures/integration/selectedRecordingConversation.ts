@@ -136,21 +136,24 @@ async function runSelectedRecordingConversation(
   if ('read' in attachment)
     verifyParent = () =>
       selectedMaterialCurrent(data, attachment, protectedCurrent, signal);
-  const { tool, evidence } = await selectedSourceTools(
-    attachment,
-    data,
-    registry,
-    protectedCurrent,
-    signal,
-    health,
-  );
+  const { tools, declaredResultTools, sourceKind, evidence } =
+    await selectedSourceTools({
+      attachment,
+      selected,
+      data,
+      registry,
+      protectedCurrent,
+      signal,
+      prepared: health,
+    });
   const options = executionOptions({
     consentPurpose: 'record_conversation',
     selected,
     consent: input.consent,
     operationRunId: input.createOperationRunId?.() ?? operationRunId(),
     registry,
-    tools: [tool],
+    tools,
+    declaredResultTools,
   });
   const { retention, getArchived } = selectedSourceRetention(
     input,
@@ -178,11 +181,12 @@ async function runSelectedRecordingConversation(
         : {}),
       onValidatedEvidence: references =>
         retention.onValidatedEvidence(references),
+      contextWindowTokens: selected.option?.contextWindowTokens,
       workflow: {
         ...options,
         execution: {
           ...options.execution,
-          allowedScope: { sourceKinds: [tool.sourceKind] },
+          allowedScope: { sourceKinds: [sourceKind] },
         },
       },
     },
@@ -206,6 +210,7 @@ async function runSelectedRecordingConversation(
     retention,
     protectedCurrent,
     getArchived,
+    Boolean(file),
   );
   if (
     file &&

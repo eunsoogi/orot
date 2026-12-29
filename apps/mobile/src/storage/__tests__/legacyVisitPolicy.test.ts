@@ -4,7 +4,7 @@ import {
   readVisitPeriodPolicy,
   markCurrentVisitPeriod,
 } from '../legacyVisitPeriodQuarantine';
-import { assertHealthPeriodCurrent } from '../healthPeriodDependencies';
+import { assertHealthPeriodCurrent } from '../testSupport/healthPeriodCurrent';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';

@@ -143,10 +143,9 @@ export function HealthRecordsDetailScreen({
   });
   const recordsPanel = (
     <HealthRecordsDetailScrollLane>
-      {({ menu, edge, navigationInset, scroll }) => (
+      {({ menu, edge, navigationInset }) => (
         <FlatList
           {...edge.indicatorProps}
-          {...scroll}
           data={rows}
           keyExtractor={row =>
             row.kind === 'blood_pressure' ? row.reading.id : row.observation.id

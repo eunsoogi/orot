@@ -1,4 +1,5 @@
 import { restoreScopedConversationTask } from './scopedConversationTask';
+import { restoreUnderSavingGuidance } from './savingGuidanceTask';
 import { restoreGuidedLookup, restorePrefixedLookup } from './guidedLookupTask';
 import {
   orderedCompactEvidenceLookupTask,
@@ -10,6 +11,7 @@ import {
 } from './compactOrdinaryConversation';
 import {
   freshConversationTask,
+  freshPossibilityCompletionTask,
   freshPossibilityEvidenceProseTask,
   freshPossibilityMeasuredEvidenceTask,
 } from './freshConversationTask';
@@ -55,32 +57,33 @@ export function restoreConversationTask(
   exactInput?: string,
 ): typeof ragConversationTask | undefined {
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
-  if (identity.taskVersion.startsWith('79:'))
+  // Restore the exact outer saving-guidance identity before decoding a scoped
+  // profile. The suffix does not change its evidence or lookup contract.
+  const noted = restoreUnderSavingGuidance(identity.taskVersion, taskVersion =>
+    restoreConversationTask({ ...identity, taskVersion }, exactInput),
+  );
+  if (noted) return noted;
+  if (/^(79|80):/u.test(identity.taskVersion))
     return restoreScopedConversationTask(identity.taskVersion);
   const guided =
     restorePrefixedLookup(identity.taskVersion) ??
     restoreGuidedLookup(identity.taskVersion);
   if (guided) return guided;
   if (identity.taskVersion === currentTask.taskVersion) return currentTask;
-  // Restore the exact ordering instruction and lookup contract used at send.
-  if (identity.taskVersion === orderedEvidenceLookupTask.taskVersion)
-    return orderedEvidenceLookupTask;
-  if (identity.taskVersion === orderedCompactEvidenceLookupTask.taskVersion)
-    return orderedCompactEvidenceLookupTask;
-  if (identity.taskVersion === ordinaryEvidenceLookupTask.taskVersion)
-    return ordinaryEvidenceLookupTask;
-  if (identity.taskVersion === compactEvidenceLookupTask.taskVersion)
-    return compactEvidenceLookupTask;
-  if (identity.taskVersion === freshPossibilityMeasuredEvidenceTask.taskVersion)
-    return freshPossibilityMeasuredEvidenceTask;
-  if (identity.taskVersion === freshPossibilityEvidenceProseTask.taskVersion)
-    return freshPossibilityEvidenceProseTask;
-  if (identity.taskVersion === freshConversationTask.taskVersion)
-    return freshConversationTask;
-  if (identity.taskVersion === compactOrdinaryConversationTask.taskVersion)
-    return compactOrdinaryConversationTask;
-  if (identity.taskVersion === freshCompactOrdinaryConversationTask.taskVersion)
-    return freshCompactOrdinaryConversationTask;
+  const freshTasks = [
+    orderedEvidenceLookupTask,
+    orderedCompactEvidenceLookupTask,
+    ordinaryEvidenceLookupTask,
+    compactEvidenceLookupTask,
+    freshPossibilityCompletionTask,
+    freshPossibilityMeasuredEvidenceTask,
+    freshPossibilityEvidenceProseTask,
+    freshConversationTask,
+    compactOrdinaryConversationTask,
+    freshCompactOrdinaryConversationTask,
+  ];
+  const matched = freshTasks.find(t => t.taskVersion === identity.taskVersion);
+  if (matched) return matched;
   if (identity.taskVersion === conversationTaskSavedLayouts.v72.taskVersion)
     return conversationTaskSavedLayouts.v72;
   if (identity.taskVersion === conversationTaskSavedLayouts.v71.taskVersion)

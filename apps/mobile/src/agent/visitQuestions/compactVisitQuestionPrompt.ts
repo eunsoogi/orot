@@ -1,4 +1,10 @@
 export { analysisWorkflowBudget as visitTaskBudget } from '../evidenceWorkflowBudget';
+import {
+  readableCoverage,
+  readableSourceTime,
+  readableVisitContext,
+} from '../../aiFeatures/integration/readablePromptRows';
+import { visitPromptRow } from './visitPromptRow';
 import { compactVisitEvidence } from './compactVisitEvidenceProjection';
 import { ANALYSIS_CONTEXT_TOKENS } from '@orot/agent-runtime';
 import type {
@@ -42,7 +48,7 @@ function visitMessages(
         input.evidence.items.map(item => [
           item.evidenceId,
           item.sourceKind,
-          item.effectiveTime,
+          readableSourceTime(item.effectiveTime),
           item.reviewState,
           item.content,
         ]),
@@ -64,29 +70,13 @@ function visitMessages(
         input.request,
         legacy
           ? 'Appointment and user context: ' +
-            JSON.stringify(input.context ?? null)
+            JSON.stringify(readableVisitContext(input.context))
           : input.context == null
             ? ''
-            : 'Visit ' + JSON.stringify(input.context),
+            : 'Visit ' + JSON.stringify(readableVisitContext(input.context)),
         legacy
           ? 'Available evidence: ' +
-            JSON.stringify(
-              input.evidence.items.map(
-                ({
-                  evidenceId,
-                  sourceKind,
-                  effectiveTime,
-                  reviewState,
-                  content,
-                }) => ({
-                  evidenceId,
-                  sourceKind,
-                  effectiveTime,
-                  reviewState,
-                  content,
-                }),
-              ),
-            )
+            JSON.stringify(input.evidence.items.map(visitPromptRow))
           : input.evidence.items.length
             ? 'Evidence [id,kind,time,review,text] ' + compact
             : '',
@@ -98,7 +88,7 @@ function visitMessages(
             JSON.stringify(keys) +
             ' ' +
             JSON.stringify(
-              input.evidence.coverage.map(row =>
+              readableCoverage(input.evidence.coverage).map(row =>
                 keys.map(
                   key => (row as unknown as Record<string, unknown>)[key],
                 ),
@@ -122,28 +112,6 @@ function visitMessages(
     },
   ];
 }
-const sharedDescriptions = Object.freeze({
-  'local-personal-records': 'Search in-scope personal records.',
-  'local-reviewed-memory':
-    'Search memory. Preserve review state. History is not diagnosis.',
-  'local-medical-documents':
-    'Read imported reports. Cite title and confirmed exam date, never import time. Keep undated excerpts out of trends.',
-  'local-generated-artifacts': 'Search prior app analyses, not verified facts.',
-  'local-conversation-artifacts':
-    'Search saved AI chats as historical interpretations, not verified facts. Use cursor for older results.',
-  'local-research-artifacts': 'Search saved public research.',
-  'artifact-personal-source':
-    'Open the linked original personal record or source excerpt using the saved opaque reference.',
-  'artifact-reviewed-memory-source':
-    'Open the linked original memory using the opaque reference; preserve review state.',
-} as const);
-
-const descriptions = Object.freeze({
-  'local-health-context':
-    'Read imported health (all without a period). Narrow by local days or an ISO [start,end) in IANA zone. Keep step sensors separate. Workout heart-rate overlap marks timing, not exercise, rest or cause. No new HealthKit read.',
-  ...sharedDescriptions,
-} as const);
-
 export function withCompactVisitQuestionPrompt(
   task: TaskResponderContract<VisitQuestionTaskResult>,
   budget: MultiAgentBudget,
@@ -169,7 +137,6 @@ export function withCompactVisitQuestionPrompt(
     ...bounded,
     taskVersion: '3',
     systemPrompt: writingPolicy,
-    nativeToolDescriptions: descriptions,
     compactPortableResultInstructions: legacyResult,
     allowInitialPortableFinalization: true,
     portableFinalEmbedsCitationIds: true,
@@ -198,7 +165,6 @@ function packOriginalVisitQuestionTask(
   return {
     ...task,
     ...originalVisitPrompts,
-    nativeToolDescriptions: sharedDescriptions,
     // On broad artifact runs the portable encoding avoids duplicating schema
     // metadata beside the full tool catalog. Result validation stays shared.
     ...(!guidedTransport && {

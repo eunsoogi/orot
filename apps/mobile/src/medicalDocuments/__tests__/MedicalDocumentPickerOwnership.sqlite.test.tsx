@@ -3,11 +3,9 @@ import '../../../test-support/mocks/navigationLeaveRegistration';
 import { act, renderHook } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
-import type { AgentMemoryService } from '@orot/agent-memory';
 import { deferred } from '../../../test-support/deferred';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { removeAllLocalDataWithMemory } from '../../memory/removeAllLocalDataWithMemory';
-import { createLocalE5RagService } from '../../rag/localE5RagService';
 import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
@@ -21,10 +19,6 @@ import {
   type StagedMedicalDocument,
 } from '../medicalDocumentNativeBridge';
 import { useMedicalDocumentImport } from '../useMedicalDocumentImport';
-
-jest.mock('../../rag/localE5RagService', () => ({
-  createLocalE5RagService: jest.fn(),
-}));
 
 const sources = ['files', 'photos'] as const;
 const scenarios = [
@@ -81,11 +75,6 @@ test.each(cases)(
               });
           }),
           reconcileMedicalDocumentFiles: jest.fn().mockResolvedValue(undefined),
-          stageMedicalDocumentDeletion: jest.fn().mockResolvedValue(undefined),
-          restoreMedicalDocumentDeletion: jest
-            .fn()
-            .mockResolvedValue(undefined),
-          commitMedicalDocumentDeletion: jest.fn().mockResolvedValue(undefined),
         };
         NativeModules.MedicalDocumentImportModule = {
           ...files,
@@ -95,25 +84,12 @@ test.each(cases)(
         const deletionPrepared = deferred();
         jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
         jest.mocked(openLocalStorage).mockResolvedValue(repository);
-        jest.mocked(createLocalE5RagService).mockReturnValue({
-          prepare: jest.fn().mockResolvedValue(undefined),
-          clear: jest.fn().mockResolvedValue(undefined),
-        } as never);
-        const clear = () =>
-          removeAllLocalDataWithMemory(
-            {
-              forgetAll: jest.fn().mockResolvedValue(0),
-            } as unknown as AgentMemoryService,
-            {
-              audioDeletion: {
-                // This callback is reached after the real clear advances its clock.
-                reconcile: async () => deletionPrepared.resolve(),
-                stage: jest.fn().mockResolvedValue(undefined),
-                restore: jest.fn().mockResolvedValue(undefined),
-                commit: jest.fn().mockResolvedValue(undefined),
-              },
-            },
-          );
+        // Reached after the real clear advanced its clock and committed.
+        const removeFiles = jest.fn(async () => {
+          deletionPrepared.resolve();
+          return [];
+        });
+        const clear = () => removeAllLocalDataWithMemory({ removeFiles });
         let unmount: (() => Promise<unknown> | void) | undefined;
         try {
           const service = createMedicalDocumentImportService({
@@ -157,9 +133,7 @@ test.each(cases)(
               await clear();
               await save();
             });
-            expect(files.commitMedicalDocumentDeletion).toHaveBeenCalledWith(
-              document.id,
-            );
+            expect(removeFiles).toHaveBeenCalledWith('all');
           }
           if (scenario === 'settled rolled-back clear') {
             const failure = new Error('synthetic rollback');
@@ -169,9 +143,7 @@ test.each(cases)(
             await act(async () => {
               await expect(clear()).rejects.toBe(failure);
             });
-            expect(files.restoreMedicalDocumentDeletion).toHaveBeenCalledWith(
-              document.id,
-            );
+            expect(removeFiles).not.toHaveBeenCalled();
           }
           if (scenario === 'unrelated deletion retains a draft') {
             await act(async () =>

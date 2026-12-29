@@ -1,5 +1,6 @@
 import type { LocalEmbeddingWrite } from '@orot/rag';
 import { STORAGE_TABLES } from '@orot/storage';
+import { assertUnclearedRecordReferences } from '../localDataClear/clearedRecordFence';
 import type { SqlExecutor } from '@orot/storage';
 import {
   deletedSymptomIds,
@@ -7,6 +8,7 @@ import {
 } from './agentMemorySymptomQuarantine';
 
 import { EMBEDDING_MODELS_TABLE } from './ragEmbeddingModel';
+import { withoutExistingPastHistory } from './ragPastHistoryIdentity';
 import {
   createEmbeddingSchemaIfAbsent,
   embeddingSchema,
@@ -104,6 +106,7 @@ export async function assertRagEvidenceNotRemoved(
   const sourceRecordIds = [
     ...new Set(entries.flatMap(entry => entry.sourceRecordIds)),
   ];
+  await assertUnclearedRecordReferences(executor, sourceRecordIds);
   const removedSource = await executor.execute(
     `SELECT source_record_id FROM ${REMOVED_SOURCES_TABLE} WHERE source_record_id IN (SELECT value FROM json_each(?)) LIMIT 1`,
     [JSON.stringify(sourceRecordIds)],
@@ -161,9 +164,11 @@ export async function findRemovedRagEvidence(
     if (typeof row.source_record_id === 'string')
       removedSourceIds.add(row.source_record_id);
   }
-  for (const row of missingRecords.rows) {
-    if (typeof row.record_id === 'string') removedSourceIds.add(row.record_id);
-  }
+  const missingIds = missingRecords.rows.flatMap(row =>
+    typeof row.record_id === 'string' ? [row.record_id] : [],
+  );
+  for (const id of await withoutExistingPastHistory(executor, missingIds))
+    removedSourceIds.add(id);
   return {
     sourceRecordIds: [...removedSourceIds],
     chunkIds: removedChunks.rows.flatMap(row =>

@@ -10,19 +10,34 @@ import { referencesFromBatch, validateEvidenceBatch } from './evidence';
 import { observeUntilAbort } from './operationObservation';
 import type { RuntimeContext } from './runtimeContext';
 
+/** An external read whose dispatch intent is durable cannot be abandoned without a completed result. */
+export function journalsEvidenceSearch<TResult>(
+  context: RuntimeContext<TResult>,
+  tool: EvidenceSearchTool,
+): boolean {
+  return Boolean(
+    tool.execution === 'external_read_only' &&
+    context.options.operationJournal?.loadPrepared &&
+    tool.prepareAuthorizedSearch &&
+    context.options.checkpointer &&
+    context.pause,
+  );
+}
+
 /** Query approval is separate from a durable dispatch intent; only the former may safely pause. */
 export async function journaledEvidenceSearch<TResult>(
   context: RuntimeContext<TResult>,
   tool: EvidenceSearchTool,
   request: EvidenceSearchRequest,
   runtime?: EvidenceSearchRuntime,
+  /** A closed gap for an explicit provider failure; it is journaled like any other result. */
+  settledFailure?: (error: unknown) => EvidenceBatch | undefined,
 ): Promise<EvidenceSearchOutcome | { readonly status: 'paused' }> {
   const journal = context.options.operationJournal;
   if (
-    tool.execution !== 'external_read_only' ||
-    !journal?.loadPrepared ||
+    !journalsEvidenceSearch(context, tool) ||
+    !journal ||
     !tool.prepareAuthorizedSearch ||
-    !context.options.checkpointer ||
     !context.pause
   ) {
     return tool.search(request, runtime);
@@ -42,6 +57,7 @@ export async function journaledEvidenceSearch<TResult>(
     if (
       (request.executionLimits !== 'unbounded' &&
         utf8ByteLength(saved.result) > request.maxPayloadBytes) ||
+      batch.readMetadata !== undefined ||
       validateEvidenceBatch(batch, request.allowedScope, context.options.execution.budget) ||
       !(await context.options.revalidateEvidence(referencesFromBatch(batch), context.signal))
     ) {
@@ -85,12 +101,17 @@ export async function journaledEvidenceSearch<TResult>(
     }
     const claim = await journal.begin({ ...identity, revision: saved.revision });
     if (claim.status !== 'claimed') throw new Error('External dispatch ownership was invalidated.');
-    const result = await observed.value.dispatch();
+    const result = await observed.value.dispatch().catch((error: unknown) => {
+      const gap = request.signal.aborted ? undefined : settledFailure?.(error);
+      if (!gap) throw error;
+      return gap;
+    });
     if (!('status' in result)) {
       const raw = JSON.stringify(result);
       if (
         (request.executionLimits !== 'unbounded' &&
           utf8ByteLength(raw) > request.maxPayloadBytes) ||
+        result.readMetadata !== undefined ||
         validateEvidenceBatch(result, request.allowedScope, context.options.execution.budget) ||
         !(await journal.complete({ ...identity, claim: claim.claim, result: raw }))
       ) {

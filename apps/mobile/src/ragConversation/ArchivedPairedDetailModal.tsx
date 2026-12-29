@@ -2,7 +2,11 @@ import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
-import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
+import {
+  FloatingTopActionHost,
+  topCloseAction,
+  useTopActionClearance,
+} from '../layout/FloatingTopActionHost';
 import {
   MeasuredModalCloseButton,
   MeasuredModalGeometry,
@@ -46,69 +50,75 @@ function ArchivedPairedDetailBody({
   readonly fullWindow: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
-    useMeasuredModalClosePlacement(0, close, fullWindow);
+  const {
+    rail,
+    showCompactClose,
+    recoverClose,
+    activateCompactClose,
+    activateRailEscape,
+    activateAccessibilityEscape,
+  } = useMeasuredModalClosePlacement(0, close, fullWindow, {
+    testID: 'saved-paired-details-close',
+    label: t('savedMemory.close'),
+    allowEscape: fullWindow,
+  });
+  const clearance = useTopActionClearance();
   const label = t('savedMemory.close');
+  const closeAction = topCloseAction(
+    'page:archive-close',
+    'saved-paired-details-close',
+    label,
+  );
   // Only the active full-window archive can recover Close. The same reader,
   // lease and scroll body stay mounted; this cannot admit archived content.
-  const recoverClose = fullWindow && !rail && occupiedShort;
   const content = useMeasuredModalShortCloseContent(recoverClose, body);
   return (
     <View
       accessibilityViewIsModal
       ref={content.root}
       onLayout={recoverClose ? content.invalidate : undefined}
-      onAccessibilityEscape={close}
-      style={(fullWindow || rail) && styles.window}
+      onAccessibilityEscape={activateAccessibilityEscape}
+      style={styles.window}
     >
-      <View
-        style={[
-          (fullWindow || rail) && styles.window,
-          fullWindow && {
-            paddingTop: insets.top,
-            paddingBottom: insets.bottom,
-          },
-          rail?.content,
-        ]}
+      <FloatingTopActionHost
+        actions={showCompactClose ? [closeAction] : []}
+        onAction={activateCompactClose}
       >
-        {showCompactClose && (
-          <FloatingModalActionHeader
-            includeSideInsets
-            label={label}
-            onPress={activateCompactClose}
-          />
-        )}
-        <ScrollView
-          ref={content.scroll}
-          onLayout={recoverClose ? content.invalidate : undefined}
-          onContentSizeChange={recoverClose ? content.invalidate : undefined}
-          onScroll={recoverClose ? content.onScroll : undefined}
-          bounces={recoverClose ? false : undefined}
+        <View
+          style={[
+            styles.window,
+            fullWindow && {
+              paddingTop: insets.top,
+              paddingBottom: insets.bottom,
+            },
+            rail?.content,
+          ]}
         >
-          <ConversationA2UISurface root={body} />
-        </ScrollView>
-      </View>
+          <ScrollView
+            ref={content.scroll}
+            onLayout={recoverClose ? content.invalidate : undefined}
+            onContentSizeChange={recoverClose ? content.invalidate : undefined}
+            onScroll={recoverClose ? content.onScroll : undefined}
+            bounces={recoverClose ? false : undefined}
+            contentContainerStyle={
+              showCompactClose && { paddingTop: clearance }
+            }
+          >
+            <ConversationA2UISurface root={body} />
+          </ScrollView>
+        </View>
+      </FloatingTopActionHost>
       {recoverClose && content.clearance && (
         <ModalShortRailCloseEscape
-          action={{
-            id: 'page:archive-close',
-            label: label,
-            accessibilityLabel: label,
-            testID: 'saved-paired-details-close',
-          }}
-          onClose={close}
+          action={closeAction}
+          onClose={activateRailEscape}
+          ownedSide={rail?.rail.side}
+          ownedAxis={rail?.rail.ownedAxis}
           testID="saved-paired-details-close-escape"
           contentClearance={content.clearance}
         />
       )}
-      {rail && (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={close}
-          label={label}
-          testID="saved-paired-details-close"
-        />
-      )}
+      {rail && <MeasuredModalCloseButton measurement={rail} />}
     </View>
   );
 }

@@ -13,6 +13,7 @@ import { SectionGlassSelector } from '../../layout/SectionGlassSelector';
 import { appTypography } from '../../layout/appTypography';
 import { reportReadingLayout } from '../../layout/reportReadingLayout';
 import { t } from '../../i18n';
+import { getRagConversationFailureCopy } from '../../ragConversation/copy';
 import { ConversationSources } from '../../ragConversation/ConversationSources';
 import { ConversationHealthPatternCapture } from '../../ragConversation/ConversationComposerFocus';
 import { capturePatternComposerTurn } from './patternComposerRouteOffer';
@@ -181,7 +182,9 @@ export function OverviewHealthPatternContent({
             <Text accessibilityLiveRegion="polite">
               {(notice.status === 'model-unavailable'
                 ? reportModelSelectionFailure(notice.providerErrorCode)
-                : undefined) ?? t(messages[notice.status])}
+                : notice.status === 'failed' && notice.kind
+                  ? getRagConversationFailureCopy(notice.kind)
+                  : undefined) ?? t(messages[notice.status])}
             </Text>
           ) : null}
         </View>

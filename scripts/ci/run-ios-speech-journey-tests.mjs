@@ -5,7 +5,7 @@ import {
 } from './lib/iosTestRunner.mjs';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { verifyIosTestSimulator } from './ios-test-simulator.mjs';
+import { requireBootedIosTestSimulator } from './ios-simulator-stop.mjs';
 import {
   executeSpeechJourneyPhases,
   readSpeechJourneyAttachment,
@@ -22,8 +22,7 @@ const observations = [];
 const started = Date.now();
 let phase = 0;
 const results = await executeSpeechJourneyPhases(async (identifier, baseline) => {
-  if (verifyIosTestSimulator(owner, 'speech').state !== 'Booted')
-    throw new Error('Speech journey requires its booted owned destination');
+  requireBootedIosTestSimulator(owner, 'speech', directory);
   const name = String(++phase).padStart(2, '0');
   const attachments = runIosRecordedPhase({
     directory,

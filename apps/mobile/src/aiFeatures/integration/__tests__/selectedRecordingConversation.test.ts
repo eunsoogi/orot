@@ -7,6 +7,7 @@ import { ragConversationTask } from '../../../ragConversation/task';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { createRagConversationService } from '../ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { apple } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import {
   chosen,
@@ -51,6 +52,13 @@ it.each([
     let n = 0;
     const generate = jest.fn(async (_r: LanguageModelRequest) => {
       n += 1;
+      // Refused the other records, the model ends the turn without an answer.
+      if (n > 2)
+        return providerSuccess({
+          text: '',
+          toolCalls: [],
+          finishReason: 'complete' as const,
+        });
       return providerSuccess({
         text: '',
         toolCalls: [
@@ -77,6 +85,7 @@ it.each([
       }),
       selectedAi: async () => ({
         ...fake.selected,
+        option: apple,
         provider: {
           ...fake.selected.provider,
           generate,
@@ -113,9 +122,12 @@ it.each([
       selection: 'saved_recording_transcript',
       sourceIds: [chosen],
     });
-    if (mode === 'generic-fallback')
-      expect(generate.mock.calls.length).toBeGreaterThanOrEqual(2);
-    else expect(generate).toHaveBeenCalledTimes(1);
+    if (mode === 'generic-fallback') {
+      expect(generate.mock.calls.length).toBeGreaterThanOrEqual(3);
+      expect(JSON.stringify(generate.mock.calls[2]![0])).toContain(
+        'outside_consent',
+      );
+    } else expect(generate).toHaveBeenCalledTimes(1);
     expect(journal).not.toHaveBeenCalled();
     expect(outer).not.toHaveBeenCalled();
     expect(fake.search).not.toHaveBeenCalled();
@@ -126,9 +138,19 @@ it.each([
     expect(options.continuation).toBeUndefined();
     expect(options.previousMessages).toEqual([]);
     expect(options.suppressA2UIPresentation).toBe(true);
+    // The window that the model declares sets how long the answer may be.
+    expect(options.contextWindowTokens).toBe(4096);
     expect(options.workflow.tools.map(tool => tool.id)).toEqual([
       'local-saved-recording-transcript',
     ]);
+    // The other shared tools are listed, but none can read, save or search.
+    expect(options.workflow.declaredResultTools).toHaveLength(18);
+    expect(options.workflow.declaredResultTools).toContainEqual(
+      expect.objectContaining({
+        id: 'local-personal-records',
+        result: { status: 'outside_consent' },
+      }),
+    );
     expect(JSON.stringify(generate.mock.calls)).not.toMatch(
       /foreign|SYNTHETIC_UNRELATED_HISTORY|selected revision|a2ui|suppressA2UIPresentation/,
     );

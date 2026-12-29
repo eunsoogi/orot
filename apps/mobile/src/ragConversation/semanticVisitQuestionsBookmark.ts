@@ -16,6 +16,8 @@ export type BoundVisitQuestionsBookmark = Readonly<{
   displayed: string;
   lease: Readonly<{ id: string; version: number }>;
   current: () => boolean;
+  /** The displayed questions are still the same, even after the request stopped. */
+  sameTarget: () => boolean;
   protection: () => VisitQuestionsProtection;
   captureLinkAdmission: () => Promise<
     | import('../storage/visitQuestionsLinkBookmark').CapturedVisitQuestionsLinkAdmission
@@ -76,15 +78,16 @@ export function prepareSemanticVisitQuestionsBookmark(
       const stopNative = native?.subscribe(event => {
         if (event.kind === 'protectedData' && !event.available) locks += 1;
       });
-      const current = () => !signal.aborted && !disposed && stillVisible();
+      const sameTarget = () => !disposed && stillVisible();
       const bookmark: BoundVisitQuestionsBookmark = {
         ...visit,
         lease,
-        current,
+        current: () => !signal.aborted && sameTarget(),
+        sameTarget,
         captureLinkAdmission: () => admissionPromise,
         protection() {
           const started = locks;
-          const intact = () => current() && locks === started;
+          const intact = () => sameTarget() && locks === started;
           // The native generation changes with every lock, so it is bound per step.
           const generationCheck = bindLocalProtectedDataGeneration();
           return {

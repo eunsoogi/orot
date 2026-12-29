@@ -8,8 +8,8 @@ import {
   createConversationActivity,
   activityNotifier,
 } from './conversationActivity';
-import { createConversationTurnActivity } from './conversationTurnActivity';
-import { requestIdentityObserver } from './conversationRequestIdentity';
+import * as turnActivity from './conversationTurnActivity';
+import * as continued from './coldTurnObserver';
 import {
   replaceColdConversationAnswer,
   withoutColdRecovery,
@@ -17,8 +17,7 @@ import {
   coldPausedMessages,
 } from './replaceColdConversationAnswer';
 import { ownsOutcome } from './conversationOutcomeOwnership';
-import { getRagConversationFailureCopy } from './copy';
-type Activity = ReturnType<typeof createConversationTurnActivity>;
+import { generationError } from './conversationError';
 /** An explicit button adopts the existing request. No send, new identity, or automatic retry is allowed. */
 export function createConversationColdRequest(
   input: ConversationColdRequestInput,
@@ -26,23 +25,14 @@ export function createConversationColdRequest(
   return async (id: number, requestId: string) => {
     const { cold, retention } = input;
     const session = input.find(id);
-    const matches = session?.messages.filter(
-      value => value.role === 'assistant' && value.toolMessageId === requestId,
-    );
-    const bubble = matches?.[0];
+    const bubble = continued.continuableBubble(session, requestId);
     if (
       !cold ||
       !retention?.adoptTurn ||
       !retention.releaseAdoptedTurn ||
       !session ||
-      session.busy ||
-      session.restoring ||
-      session.restoreFailed ||
-      session.quarantined ||
-      input.controllers.has(id) ||
-      matches?.length !== 1 ||
-      !bubble?.incomplete ||
-      !bubble.coldResume
+      !bubble ||
+      input.controllers.has(id)
     )
       return;
     const user = session.messages[session.messages.indexOf(bubble) - 1];
@@ -58,6 +48,7 @@ export function createConversationColdRequest(
     const request: PendingTurn = {
       question: user.content,
       userMessageId: user.id,
+      requestIntent: continued.continuedIntent(user.content),
       restorePromptToComposer: false,
       saving: false,
       committed: false,
@@ -69,9 +60,7 @@ export function createConversationColdRequest(
           .stop(identity)
           .catch(() => {
             if (input.controllers.get(id) === controller)
-              input.update(id, {
-                error: getRagConversationFailureCopy('unavailable'),
-              });
+              input.update(id, generationError('unavailable', request));
           })
           .finally(() => {
             request.coldStopping = false;
@@ -84,12 +73,10 @@ export function createConversationColdRequest(
     const current = () =>
       input.controllers.get(id) === controller &&
       !controller.signal.aborted &&
-      !!input.find(id) &&
-      !input.find(id).restoring &&
-      !input.find(id).restoreFailed &&
-      !input.find(id).quarantined;
+      continued.isReadable(input.find(id));
     let turn: Turn | undefined;
-    let activity: Activity | undefined;
+    let activity: turnActivity.ConversationTurnActivity | undefined;
+    let memory: ReturnType<typeof continued.coldTurnObserver>['memory'];
     let paused = false;
     const snapshot = createConversationActivity(id, bubble.id, user.id);
     // A protected-storage wait must acknowledge Stop before its durable fence settles.
@@ -99,12 +86,12 @@ export function createConversationColdRequest(
     try {
       const recovery = await cold.inspect(identity, controller.signal);
       if (!recovery || !current()) throw new Error('Cold owner changed.');
-      turn = await retention.adoptTurn(id, requestId, controller.signal, {
-        captureToolSources: (event, sessionId) =>
-          cold.captureToolSources(event, sessionId, requestId),
-        onToolEventStored: (event, sessionId) =>
-          cold.onToolEventStored(event, sessionId, requestId),
-      });
+      turn = await retention.adoptTurn(
+        id,
+        requestId,
+        controller.signal,
+        continued.coldToolAdapters(cold, requestId),
+      );
       if (!current()) return;
       await input.lifetime.resume(id, controller, turn, recovery.attempt + 1);
       if (!current()) return;
@@ -132,7 +119,8 @@ export function createConversationColdRequest(
           sourceOwner,
         },
       });
-      activity = createConversationTurnActivity({
+      activity = turnActivity.createConversationTurnActivity({
+        request,
         id,
         responseId: bubble.id,
         find: input.find,
@@ -144,15 +132,25 @@ export function createConversationColdRequest(
         activityChanged: activityNotifier(current, input.update, id, snapshot),
       });
       input.activities.set(id, activity);
-      const result = await cold.resume(identity, controller.signal, {
-        ...input.saveRecovery.observer(id, turn, request, current),
-        ...input.lifetime.executionObserver(controller),
-        ...requestIdentityObserver(retention, turn, id),
-        ...activity.observer,
-        onSteeringReady: store => input.steering?.bind(id, store, current),
-        conversationScope: input.conversationScope(id),
-        confirmPhotoResume: input.confirmPhotoResume,
-      });
+      const own = continued.coldTurnObserver(
+        { ...input, cold },
+        {
+          id,
+          identity,
+          controller,
+          turn,
+          request,
+          current,
+          activity,
+          recovery,
+        },
+      );
+      memory = own.memory;
+      const result = await cold.resume(
+        identity,
+        controller.signal,
+        own.observer,
+      );
       if (
         !ownsOutcome(
           current(),
@@ -177,13 +175,19 @@ export function createConversationColdRequest(
           owner: result.sourceOwner,
           outcome: result.outcome,
           committed: request.committed,
+          request,
+          requestCreatedAt: turn.requestCreatedAt,
         });
         if (change) input.update(id, change);
         input.lifetime.answered(controller, request.committed);
+        if (request.committed) {
+          memory?.show();
+          memory = undefined;
+        }
       } else {
         input.lifetime.outcome(controller, result.outcome);
         input.update(id, {
-          error: coldOutcomeFailure(result.outcome),
+          ...coldOutcomeFailure(result.outcome, request),
           messages: withoutColdRecovery(latest, bubble.id, result.outcome),
         });
       }
@@ -195,8 +199,9 @@ export function createConversationColdRequest(
         const changed = await cold.sourcesChanged(identity).catch(() => false);
         if (current())
           input.update(id, {
-            error: getRagConversationFailureCopy(
+            ...generationError(
               changed ? 'stale_evidence' : 'unavailable',
+              request,
             ),
             ...(!eligible
               ? {
@@ -206,6 +211,7 @@ export function createConversationColdRequest(
           });
       }
     } finally {
+      memory?.discard();
       input.steering?.finish(id, current, paused || !request.committed);
       activity?.finish(
         paused ? 'interrupted' : input.lifetime.failureStatus(controller),

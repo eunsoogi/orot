@@ -1,3 +1,7 @@
+import {
+  questionCopies,
+  type CopyChoice,
+} from '../storage/visitQuestionCopies';
 import { protectedDatabaseOwnerIdentity } from '../storage/protectedReadEpoch';
 import {
   isCatalogDeletionSelection,
@@ -63,22 +67,30 @@ export function protectedConversationCatalogRemoval(
           )
         : await prepareOtherCatalogRemoval(database, row, authority, capture);
     if (!run || !owner()) return;
-    return async () => {
-      const deleted = await run();
-      // Observers may retire this prompt. Publish only after SQLite commits.
-      if (deleted)
-        notifyLocalSourceDeleted(
-          'local',
-          undefined,
-          details && {
-            ...details,
-            databaseOwner: protectedDatabaseOwnerIdentity(database),
-            catalogRemoval: true,
-            removedCatalogArtifactId:
-              row.origin === 'conversation' ? row.id : undefined,
-          },
-        );
-      return deleted;
-    };
+    const notice =
+      row.origin === 'visit'
+        ? await questionCopies(database, { appointment: row.id })
+        : undefined;
+    if (!owner()) return;
+    return Object.assign(
+      async (choice?: CopyChoice) => {
+        const deleted = await run(choice);
+        // Observers may retire this prompt. Publish only after SQLite commits.
+        if (deleted)
+          notifyLocalSourceDeleted(
+            'local',
+            undefined,
+            details && {
+              ...details,
+              databaseOwner: protectedDatabaseOwnerIdentity(database),
+              catalogRemoval: true,
+              removedCatalogArtifactId:
+                row.origin === 'conversation' ? row.id : undefined,
+            },
+          );
+        return deleted;
+      },
+      { notice },
+    );
   };
 }

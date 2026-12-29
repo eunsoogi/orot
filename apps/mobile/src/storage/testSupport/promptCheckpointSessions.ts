@@ -7,6 +7,10 @@ import {
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
+import {
+  setupConversationActiveModel,
+  type ConversationModelIdentity,
+} from '../continuousConversationStorage';
 import { promptPrefixWitness } from '../conversationPromptSession';
 import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -28,7 +32,26 @@ export async function withPromptCheckpointFile(
   }
 }
 
-export async function sessionFixture(databasePath?: string) {
+/** Make a stored conversation the one that the app uses with this model. */
+export const selectForModel = (
+  database: SqlDatabase,
+  sessionId: string,
+  { providerId, modelId }: ConversationModelIdentity,
+) =>
+  database.transaction(async tx => {
+    await setupConversationActiveModel(tx);
+    await tx.execute(
+      `INSERT INTO conversation_active_model (singleton, provider_id, model_id, session_id, generation, created_at)
+        SELECT 1, ?, ?, ?, generation, ? FROM conversation_artifact_generation`,
+      [providerId, modelId, sessionId, createdAt],
+    );
+  });
+
+export async function sessionFixture(
+  databasePath?: string,
+  /** Follows every answer, for turns of some length. */
+  padding = '',
+) {
   const fixture = await healthContextFixture(undefined, databasePath);
   const storage = createConversationArtifactStorage(fixture.database);
   const session = { id: 'synthetic-session', version: 0 };
@@ -54,7 +77,7 @@ export async function sessionFixture(databasePath?: string) {
       providerId: apple.provider.id,
       modelId: apple.modelId,
       status,
-      answer: `Synthetic answer ${id}`,
+      answer: `Synthetic answer ${id}${padding}`,
       sources: [],
     });
   };
@@ -79,9 +102,10 @@ export async function withPromptSessionConnections(
   ) => ReturnType<
     typeof createHealthEvidenceTestDatabase
   > = createHealthEvidenceTestDatabase,
+  padding?: string,
 ) {
   await withPromptCheckpointFile(async path => {
-    const first = await sessionFixture(path);
+    const first = await sessionFixture(path, padding);
     const second = openConnection(path);
     const { session } = first;
     try {

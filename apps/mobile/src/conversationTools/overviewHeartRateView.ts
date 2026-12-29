@@ -1,6 +1,7 @@
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
 import { artifactViewCoverage } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import { appDataReads } from './appDataReads';
 import type { ConversationToolPreparationOwner } from './conversationToolContext';
 import {
@@ -10,6 +11,7 @@ import {
 } from './healthContextHeartRate';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
+import { openAnswerRecords } from '../aiFeatures/integration/openAnswerSource';
 import { admitOverviewHeartRateComparison } from '../aiFeatures/integration/overviewHeartRateComparisonRead';
 import { prepareOverviewHeartRateRegistration } from '../aiFeatures/integration/overviewHeartRateEvidence';
 import { overviewHeartRateComparisonView } from '../aiFeatures/integration/overviewStepChangeFact';
@@ -52,19 +54,22 @@ async function prepareView(
       proof.fact.toExclusive !== requested.toExclusive
     )
       return;
-    const register = await prepareWorkoutHeartRateEvidence(proof);
+    const register = await prepareWorkoutHeartRateEvidence(
+      proof,
+      openAnswerRecords(data),
+    );
     return register && (await proof.confirmProtection()) ? register : undefined;
   }
   if (view === dailyMean)
     return prepareOverviewHeartRateRegistration(
-      data.readOverviewHeartRateSource,
+      data,
       period,
       owner.signal,
       owner.current,
     );
   const comparison = await admitOverviewHeartRateComparison(
     period,
-    data.readOverviewStepChangeSource,
+    data,
     owner.current,
   );
   return comparison?.read(owner.signal);
@@ -121,12 +126,15 @@ export function withOverviewHeartRateView(
   };
   return {
     ...base,
-    description:
-      base.description +
-      ' With window.heartRate, view=overview_heart_rate reads the configured Overview daily mean inside the window, the only source of workout heart rate. view=overview_heart_rate_comparison with ordinary_average reads its Recent Changes; the window must span both weeks through the start of tomorrow.',
     inputSchema: {
       ...base.inputSchema,
-      properties: { ...properties, view: { type: 'string', enum: views } },
+      properties: {
+        ...properties,
+        view: viewParameter(
+          views,
+          'With window.heartRate, view=overview_heart_rate reads the configured Overview daily mean inside the window, the only source of workout heart rate. view=overview_heart_rate_comparison with ordinary_average reads its Recent Changes; the window must span both weeks through the start of tomorrow.',
+        ),
+      },
     },
     parseInput,
     async search(request) {

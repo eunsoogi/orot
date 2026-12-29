@@ -1,3 +1,4 @@
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import { prepareVisitQuestionContext } from '../evidenceService';
 import { runVisitQuestionWorkflow } from '../workflow';
 import {
@@ -8,7 +9,6 @@ import {
 import {
   makeProvider,
   preparedContext,
-  selectedOption,
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 
@@ -59,13 +59,11 @@ test('passes the actual edited conversation request into visit question generati
   const { provider, requests } = makeProvider(
     successfulOutputs(prepared.initialEvidence, prepared.supplementalEvidence),
   );
-  const { selection, option } = selectedOption(provider, 'on-device');
   const request =
     '다음 진료에서 약 복용 시간에 관해 물어볼 질문을 준비해 주세요.';
   await runVisitQuestionWorkflow({
     prepared,
-    selection,
-    providerOptions: [option],
+    ...onDeviceReport(provider),
     request,
   });
   expect(JSON.stringify(requests)).toContain(request);

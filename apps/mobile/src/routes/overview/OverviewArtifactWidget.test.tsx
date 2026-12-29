@@ -11,7 +11,6 @@ import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { overviewArtifactCopy } from './overviewArtifactCopy';
 import { InlineVisitQuestionCard } from '../../nextVisitQuestions/InlineVisitQuestionCard';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
-import { appRadii } from '../../layout/appRadii';
 import {
   questions,
   theme,
@@ -119,7 +118,7 @@ test('the existing inline Visit editor selects, edits and saves without invoking
     width: '100%',
   });
   expect(within(body).getByTestId('inline-visit-save')).toHaveStyle({
-    borderRadius: appRadii.full,
+    borderRadius: 24,
   });
   expect(within(body).getByTestId('next-visit-question-details-0')).toHaveStyle(
     {
@@ -143,13 +142,13 @@ test('the existing inline Visit editor selects, edits and saves without invoking
   await fireEvent.press(screen.getByTestId('inline-visit-select-0'));
   await fireEvent.changeText(
     screen.getByTestId('next-visit-question-text-0'),
-    '합성 질문을 수정했어요.',
+    '합성 질문을 수정했나요?',
   );
   await fireEvent.press(screen.getByTestId('inline-visit-save'));
   expect(save).toHaveBeenCalledWith(
     expect.objectContaining({
       questions: [
-        expect.objectContaining({ questionText: '합성 질문을 수정했어요.' }),
+        expect.objectContaining({ questionText: '합성 질문을 수정했나요?' }),
       ],
     }),
   );

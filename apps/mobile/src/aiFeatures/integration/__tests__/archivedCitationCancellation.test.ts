@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/unlockedDevice';
+import { waitFor } from '@testing-library/react-native';
 import { createArchivedCitationService } from '../archivedCitationService';
 import type { AiFeatureLocalData } from '../localData';
 
@@ -43,10 +45,9 @@ test.each(['local data', 'protected database'] as const)(
       0,
       controller.signal,
     );
-    if (stage === 'protected database') {
-      await Promise.resolve();
-      expect(opening).toHaveBeenCalledTimes(1);
-    }
+    // The device is asked first, so the held step starts a little later.
+    const held = stage === 'local data' ? load : opening;
+    await waitFor(() => expect(held).toHaveBeenCalledTimes(1));
     controller.abort();
     local.release(data);
     db.release(storage);

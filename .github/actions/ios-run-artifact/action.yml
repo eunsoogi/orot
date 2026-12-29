@@ -1,0 +1,27 @@
+name: Download an artifact of this run
+description: Read one artifact that this attempt or an earlier attempt of the same run made. Needs Node.js.
+inputs:
+  name:
+    description: Full artifact name from the producer job's output.
+    required: true
+  path:
+    description: Destination directory.
+    required: true
+runs:
+  using: composite
+  steps:
+    # An empty name would make the download action fetch every artifact of the run.
+    - name: Require an artifact of this run
+      shell: bash
+      env: { ARTIFACT: '${{ inputs.name }}' }
+      run: node scripts/ci/ios-run-artifact.mjs "$ARTIFACT"
+    - id: download
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+    - name: Explain the missing artifact
+      if: always() && steps.download.outcome == 'failure'
+      shell: bash
+      env: { ARTIFACT: '${{ inputs.name }}' }
+      run: echo "::error::Artifact $ARTIFACT is missing or expired. Rerun all jobs of this run to make it again."

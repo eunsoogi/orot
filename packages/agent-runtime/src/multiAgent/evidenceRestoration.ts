@@ -4,8 +4,15 @@ import type { EvidenceBatch, EvidenceReference } from './evidenceContracts';
 import type { MultiAgentWorkflowOptions } from './contracts';
 import { observeUntilAbort } from './operationObservation';
 import { referencesFromBatch, sameReference, validateEvidenceBatch } from './evidence';
+import { combineCheckedEvidencePages } from './checkedEvidencePages';
 
 export interface EvidenceRestoration {
+  /** Retain exact checked observations from the common read boundary, including
+   * coverage the runtime owns when an adapter never returned a batch. */
+  readonly retainCheckedEvidenceBatch?: (
+    operationKey: string,
+    batch: EvidenceBatch,
+  ) => EvidenceBatch;
   readonly restoreEvidence?: (
     references: readonly EvidenceReference[],
     signal: AbortSignal,
@@ -48,11 +55,14 @@ export async function restoreOrderedEvidenceBatches<T>(
     )
   )
     return undefined;
-  const combined = {
-    items: batches.flatMap((batch) => batch.items),
-    coverage: batches.flatMap((batch) => batch.coverage),
-    conflicts: batches.flatMap((batch) => batch.conflicts),
-  };
+  const combined = options.task?.nativeEvidenceProgress
+    ? combineCheckedEvidencePages(batches)
+    : {
+        items: batches.flatMap((batch) => batch.items),
+        coverage: batches.flatMap((batch) => batch.coverage),
+        conflicts: batches.flatMap((batch) => batch.conflicts),
+      };
+  if (!combined) return undefined;
   // Coverage was validated above in its original batch. This second check enforces global item invariants only.
   if (
     validateEvidenceBatch(

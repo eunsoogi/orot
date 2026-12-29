@@ -97,5 +97,14 @@ test('never guesses native capacity; charges synthetic evidence and typed reply 
         selected,
       ).execution,
     ),
+  ).toBe(8192);
+  expect(
+    nativeAnalysisWindow(
+      routedPossibilityBudget(
+        { ...original, execution: { ...execution, remoteProcessing: true } },
+        explicit,
+        { contextWindowTokens: 8192 },
+      ).execution,
+    ),
   ).toBeUndefined();
 });

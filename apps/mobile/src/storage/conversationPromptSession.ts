@@ -7,6 +7,10 @@ import {
   promptRouteGeneration,
 } from './conversationPromptRoute';
 import {
+  coversAnotherSession,
+  releasePromptSlot,
+} from './conversationPromptSessionRange';
+import {
   MAX_PROMPT_CHECKPOINT_PAYLOAD_BYTES,
   MAX_PROMPT_CHECKPOINT_ROUTE_KEY_LENGTH,
   parsePromptPrefixEntries,
@@ -71,16 +75,23 @@ export function createConversationPromptCheckpoints(
 
   return {
     ...createPromptRouteStorage(database, ready, isCurrent),
-    /** Every eligible turn of the active session, oldest first, with no page
-     * limit. Null when cancelled or when the owner is not current. */
+    /** Every eligible turn of the newest session, or of the one `requestId`
+     * was asked in, oldest first, with no page limit. Null when cancelled or
+     * when the owner is not current. */
     async readEligiblePromptSession(
       sessionId: string,
       version: number,
       signal: AbortSignal,
+      requestId?: string,
     ) {
       if (signal.aborted || !(await ready())) return null;
       if (signal.aborted) return null;
-      const turns = await readEligiblePromptTurns(database, sessionId, version);
+      const turns = await readEligiblePromptTurns(
+        database,
+        sessionId,
+        version,
+        requestId,
+      );
       return signal.aborted || !isCurrent() ? null : turns;
     },
 
@@ -117,6 +128,7 @@ export function createConversationPromptCheckpoints(
             return;
           }
           if (signal.aborted) return;
+          if (plan && !plan.previous) await releasePromptSlot(tx, input);
           const { sql, args } = promptCheckpointWrite(input, plan);
           const written = await tx.execute(sql, args);
           // A lost same-route comparison leaves the winner intact. The graph
@@ -147,19 +159,26 @@ export function createConversationPromptCheckpoints(
     },
 
     /** Return the route's checkpoint with the exact uncompressed tail, or the
-     * whole eligible session. A mismatched checkpoint is removed, not reused. */
+     * whole eligible session. A mismatched checkpoint is removed, not reused.
+     * One of another session is left for a request that still needs it. */
     async readPromptCheckpoint(
       sessionId: string,
       version: number,
       routeKey: string,
       signal: AbortSignal,
+      requestId?: string,
     ): Promise<PromptCheckpointRead> {
       if (signal.aborted) return { status: 'cancelled' };
       if (!(await ready())) return { status: 'owner_changed' };
       let result: PromptCheckpointRead = { status: 'cancelled' };
       await database.transaction(async tx => {
         if (signal.aborted) return;
-        const turns = await readEligiblePromptTurns(tx, sessionId, version);
+        const turns = await readEligiblePromptTurns(
+          tx,
+          sessionId,
+          version,
+          requestId,
+        );
         if (!turns || !isCurrent()) {
           result = { status: 'owner_changed' };
           return;
@@ -174,6 +193,10 @@ export function createConversationPromptCheckpoints(
           return;
         }
         const entries = parsePromptPrefixEntries(row.covered_json);
+        if (await coversAnotherSession(tx, sessionId, entries, requestId)) {
+          result = { status: 'absent', turns };
+          return;
+        }
         if (
           row.session_version !== version ||
           !entries ||

@@ -46,3 +46,17 @@ export async function readEncounterApprovalReceipt(
     throw new Error('Encounter approval receipt is unavailable.');
   }
 }
+
+/** Whether any attempt of one recording was saved. An attempt is its session key
+ * and a hexadecimal nonce, so the key range reads the primary key only. */
+export async function hasSavedEncounterReview(
+  sql: SqlExecutor,
+  sessionKey: string,
+): Promise<boolean> {
+  const first = encounterApprovalReceiptKey(sessionKey + ':');
+  const { rows } = await sql.execute(
+    'SELECT 1 FROM healthkit_sync_checkpoints WHERE checkpoint_key >= ? AND checkpoint_key < ? LIMIT 1',
+    [first, first + 'g'],
+  );
+  return rows.length > 0;
+}

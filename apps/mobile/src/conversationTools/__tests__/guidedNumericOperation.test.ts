@@ -3,7 +3,10 @@ import { scopedConversationVersion } from '../../ragConversation/scopedConversat
 import { openAiResponsesTextWire } from '../../providers/openAiResponses/openAiResponsesTextWire';
 import { compileNativeToolSchema } from '../../providers/apple/schema';
 import { guidedConversationPeriod } from '../guidedHealthPeriod';
-import { parseHealthContextToolInput } from '../healthContextTool';
+import {
+  canonicalHealthNumericInput,
+  parseHealthContextToolInput,
+} from '../healthContextToolInput';
 import { healthContextToolDefinition } from '../healthContextToolDefinition';
 import { healthNumericOperationSchema } from '../../healthEvidence/healthContext/numericOperation';
 import { healthNumericObjectToolSchema } from '../../healthEvidence/healthContext/numericRequest';
@@ -63,7 +66,11 @@ test('ordinary reads omit computation, and old valid compact inputs stay valid',
   expect(typed.parseInput(read)).toEqual(legacy.parseInput(read));
   expect(typed.parseInput(read)).not.toHaveProperty('numeric');
   const compact = { ...read, numeric: 'count:body_mass,kg,gt,80' };
-  expect(typed.parseInput(compact)).toEqual(legacy.parseInput(compact));
+  const archived = legacy.parseInput(compact);
+  expect(archived).toHaveProperty('numeric', compact.numeric);
+  expect(typed.parseInput(compact)).toEqual(
+    canonicalHealthNumericInput(archived),
+  );
   expect(typed.parseInput(compact)).toHaveProperty(
     'numeric.threshold',
     threshold,

@@ -228,8 +228,9 @@ extension RealtimeVoiceCall {
         managedBackgroundOwner = (owner, token, captureEpoch)
     }
 
+    /// Whether this call may go on while the app is not in front. Mute keeps the proof.
     func canContinueAcknowledgedManagedCall() -> Bool {
-        guard systemCallActive, systemCallOwner != nil, ready, !audioStarting, !paused,
+        guard systemCallActive, systemCallOwner != nil, ready, !audioStarting,
               let proof = managedBackgroundOwner, token == proof.audio, captureEpoch == proof.capture,
               id == proof.owner.callID, liveSessionID == proof.owner.sessionID, liveSocketEpoch == proof.owner.epoch,
               liveIsCurrent()
@@ -237,8 +238,9 @@ extension RealtimeVoiceCall {
         return UIApplication.shared.isProtectedDataAvailable
     }
 
+    /// Whether tools may run. While away, a muted call keeps its connection but no tools.
     func managedExecutionAllowed() -> Bool {
-        foreground() || canContinueAcknowledgedManagedCall()
+        foreground() || (!paused && canContinueAcknowledgedManagedCall())
     }
 }
 

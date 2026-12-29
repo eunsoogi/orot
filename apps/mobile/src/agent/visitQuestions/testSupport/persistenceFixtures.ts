@@ -1,3 +1,4 @@
+import { visitAppointmentRevision } from '../visitAppointmentRevision';
 import type { AgentMemoryService } from '@orot/agent-memory';
 import {
   localEvidenceFingerprint,
@@ -196,7 +197,7 @@ export function input(
   >[];
   return {
     appointmentId: appointment.id,
-    expectedAppointmentRevision: localEvidenceFingerprint(
+    expectedAppointmentRevision: visitAppointmentRevision(
       options.currentAppointment ?? appointment,
     ),
     expectedSavedQuestions: saved

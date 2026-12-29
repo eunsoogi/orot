@@ -41,4 +41,8 @@ export interface DailyReportRouteProps {
     target: NonNullable<ConversationEntryContext['dailyReport']>,
   ) => Promise<void>;
   readonly taskRevision?: number;
+  /** Whether the one-time v3 scope upgrade sheet may open before generating.
+   * Summaries requested inside Conversation must pass false. */
+  readonly scopeUpgradeEnabled?: boolean;
+  readonly scopeUpgradeServices?: import('../../agent/execution/dailyReportScopeUpgrade').DailyReportScopeUpgradeServices;
 }

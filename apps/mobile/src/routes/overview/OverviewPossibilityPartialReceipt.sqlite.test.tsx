@@ -76,10 +76,10 @@ test.each(['personal only', 'additional lineage'] as const)(
         expect(
           artifact?.sources.map(value => value.reference.sourceKind),
         ).toContain('external_medical');
-        await screen.findByText(
-          '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.',
-        );
-        expect(screen.queryByText(answer.observations)).toBeNull();
+        // Without a receipt it is a report for display only, shown at once as
+        // it is after a restart.
+        expect(artifact?.possibilityConversationOnly).toBeUndefined();
+        expect(await screen.findByText(answer.observations)).toBeVisible();
       }
     } finally {
       jest.mocked(runtime.runMultiAgentWorkflow).mockReset();

@@ -13,6 +13,10 @@ import { visitQuestionMemorySnapshot } from '../agent/visitQuestions/visitQuesti
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { reviewedMemoryRevision } from './agentMemoryPeriodAttestation';
 import { memoryContentChangedPredicate } from './memoryContentChange';
+import {
+  questionsLeftOutOfMemory,
+  visitReviewMemoryKey,
+} from './visitReviewMemory';
 
 type VisitReviewWitness = {
   readonly appointmentId: string;
@@ -92,7 +96,7 @@ export async function attestNonPeriodVisitMemory(
     !memory ||
     memory.kind !== 'reviewed_interaction' ||
     memory.provenance.reviewState !== 'human_reviewed' ||
-    memory.memoryKey !== `visit-question-review:${witness.appointmentId}` ||
+    memory.memoryKey !== visitReviewMemoryKey(witness.appointmentId) ||
     !refs?.length ||
     refs.some(ref => ref.kind !== 'visit_question') ||
     memoryPayload(
@@ -123,7 +127,7 @@ export async function attestNonPeriodVisitMemory(
        WHERE json_extract(payload_json, '$.appointmentId')=? LIMIT 6`,
     [witness.appointmentId],
   );
-  const reviewed = rows
+  const stored = rows
     .map(row => {
       const value = VisitQuestionCreateSchema.safeParse(
         JSON.parse(String(row.payload_json)),
@@ -139,6 +143,17 @@ export async function attestNonPeriodVisitMemory(
       return value.data;
     })
     .sort((a, b) => a.position - b.position);
+  // The memory holds the whole review. Only a question that no memory may hold
+  // can be missing from it, and that is decided here again, not by the caller.
+  const leftOut = await questionsLeftOutOfMemory(
+    tx,
+    stored,
+    new Set(stored.map(question => question.id)),
+  );
+  const held = new Set(witness.parents.map(parent => parent.id));
+  const reviewed = stored.filter(
+    question => held.has(question.id) || !leftOut.has(question.id),
+  );
   if (
     !supported(reviewed) ||
     JSON.stringify(parentVersions(reviewed)) !== JSON.stringify(witness.parents)

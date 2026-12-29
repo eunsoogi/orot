@@ -25,8 +25,9 @@ import {
   type ParentSnapshot,
 } from './restoreConversationParentSource';
 import { restoreResearchSource } from './restoreResearchSource';
-import { rebindConversationVisitCandidates } from './rebindConversationVisitCandidates';
+import { restoredVisitQuestions } from './rebindConversationVisitCandidates';
 import { registerConversationPhotoEvidence } from './conversationPhotoEvidence';
+import { restoreVisitConversationSources } from './restoreVisitConversationSources';
 import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 type ParentHydration = (
   id: string,
@@ -137,6 +138,13 @@ async function hydrate(
       restored.mapping.set(stableJson(source.reference), referenceOnly(item));
     }
   }
+  const visitOk = await restoreVisitConversationSources(
+    saved.sources,
+    input.registry,
+    restored.mapping,
+    input.signal,
+  );
+  if (!visitOk) return null;
   let inheritedSourceUnknown = restored.archivedWorkout;
   for (const source of saved.sources) {
     if (
@@ -209,10 +217,8 @@ async function hydrate(
   );
   const citations = saved.citations.map(ref => bySource.get(stableJson(ref)));
   if (citations.some(ref => !ref)) return null;
-  const visitCandidates = saved.visitQuestions
-    ? rebindConversationVisitCandidates(saved.visitQuestions, bySource)
-    : undefined;
-  if (saved.visitQuestions && !visitCandidates) return null;
+  const visitQuestions = restoredVisitQuestions(saved, bySource);
+  if (visitQuestions === null) return null;
   return {
     id: saved.id,
     sessionId: saved.sessionId,
@@ -228,14 +234,7 @@ async function hydrate(
       ? { initialResponse: saved.initialResponse }
       : {}),
     ...(saved.healthSummary ? { healthSummary: saved.healthSummary } : {}),
-    ...(saved.visitQuestions
-      ? {
-          visitQuestions: {
-            appointmentId: saved.visitQuestions.appointmentId,
-            candidates: visitCandidates!,
-          },
-        }
-      : {}),
+    ...(visitQuestions ? { visitQuestions } : {}),
     revision,
     sources: bound,
     citations: citations as NonNullable<(typeof citations)[number]>[],

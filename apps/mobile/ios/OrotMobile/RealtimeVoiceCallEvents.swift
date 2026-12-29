@@ -15,12 +15,13 @@ extension RealtimeVoiceCall {
         outputRenderStartedAt = nil
         continuationAudioAttribution.retire()
         (audio as? RealtimeVoiceDisplayMeterPort)?.displayLevel = { [weak self] direction, level in
-            guard let self, id == callID, captureEpoch == epoch, ready, !paused, liveIsCurrent(),
+            guard let self, id == callID, captureEpoch == epoch, ready, liveIsCurrent(),
                   level.isFinite, (0 ... 1).contains(level)
             else { return }
             if direction == .output, level > 0 {
                 observeRenderedOutput()
             }
+            guard !paused else { return }
             emit("VoiceRealtimeAudioLevel", [
                 "callId": callID,
                 "direction": direction == .input ? "input" : "output",
@@ -34,12 +35,23 @@ extension RealtimeVoiceCall {
         if type == "session.input_transcript.delta" || type == "session.output_transcript.delta",
            let call = id, let session = liveSessionID, let epoch = liveSocketEpoch
         {
-            // Saving follows only the exact call. Mute and app switches limit the live display alone.
+            // Saving follows only the exact call. A mute silences the person, and words of the assistant
+            // that are heard also show, in their order. Words from outside the app wait for the return.
             let owner = LiveObservedCaptionBuffer.Owner(call: call, session: session, epoch: epoch)
             observedCaptions.append(event, owner: owner)
-            if ready, !paused, token != nil, foreground(), liveIsCurrent(), let line = observedCaptions.displayEvent(event, owner: owner) {
-                emit("VoiceRealtimeTranscript", line)
+            if ready, token != nil, liveIsCurrent(), let line = observedCaptions.displayEvent(event, owner: owner) {
+                if foreground() {
+                    showCaptionsFromAway()
+                    emit("VoiceRealtimeTranscript", line)
+                } else {
+                    observedCaptions.holdUntilReturn(line)
+                }
             }
+        }
+        // A muted call writes no audio, and those writes are what notices a lost proof of ownership.
+        if paused, managedResponsesTransport, !mayKeepConnection() {
+            fail(.liveTransportFailed)
+            return
         }
         switch type {
         case "session.started":
@@ -65,13 +77,9 @@ extension RealtimeVoiceCall {
         case "session.closed":
             fail(.liveServerClosed)
         case "session.input_audio.unmuted":
-            guard paused, let unmuteID = liveUnmuteID, liveIsCurrent(),
-                  event["client_event_id"] as? String == unmuteID else { return }
-            liveUnmuteID = nil
-            paused = false
-            beginAudio()
+            receiveUnmuted(event)
         case "session.output_audio.delta":
-            guard ready, !paused, liveIsCurrent(), let encoded = event["delta"] as? String,
+            guard ready, liveIsCurrent(), let encoded = event["delta"] as? String,
                   let data = Data(base64Encoded: encoded), !data.isEmpty, data.count.isMultiple(of: 2)
             else { return }
             let start = audio.isDrained ? outputRenderClock() : nil
@@ -81,7 +89,10 @@ extension RealtimeVoiceCall {
                     outputRenderStartedAt = start
                 }
                 continuationAudioAttribution.observeAudioDelta(event, captureEpoch: captureEpoch)
-                state("speaking")
+                // A muted call still speaks, but it stays muted on the screen.
+                if !paused {
+                    state("speaking")
+                }
             } catch { fail(.liveOutputFailed) }
         default:
             // Caption collection remains independent of the managed response lease.
@@ -91,6 +102,14 @@ extension RealtimeVoiceCall {
 }
 
 extension RealtimeVoiceCall {
+    /// Complete the screen with the lines that were spoken while the app was away, once and in order.
+    /// Runs on the return and before the app hears that the call ended, so nothing has to run while away.
+    func showCaptionsFromAway() {
+        for line in observedCaptions.takeHeld() {
+            emit("VoiceRealtimeTranscript", line)
+        }
+    }
+
     /// Retire the local permit only. The current Live wire has no response cancellation command.
     func retireManagedResponses() {
         managedBackgroundOwner = nil
@@ -127,17 +146,6 @@ extension RealtimeVoiceCall {
                 ticket?.retire()
             }
         }
-    }
-}
-
-extension RealtimeVoiceCall {
-    /// Results need live audio. The one exception is the rest of a result that had begun to leave
-    /// when the call was muted; stopping there would make its delivery unknown.
-    func mayWriteManagedResult() -> Bool {
-        if ready, !paused, token != nil, managedExecutionAllowed() {
-            return true
-        }
-        return managedResponses?.finishesMutedWrite == true && foreground()
     }
 }
 

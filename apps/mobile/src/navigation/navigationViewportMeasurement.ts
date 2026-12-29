@@ -47,21 +47,8 @@ export function useNavigationViewportMeasurement(
   return { viewportBounds, measureViewport };
 }
 
-export function navigationContentRegionStyle(
-  consumed: EdgeInsets | null,
-  clearance: number,
-) {
-  // A measured top overlay owns this exact edge. Prevent a scrolled or
-  // transformed route child from painting or receiving touches beneath it.
-  const clip = clearance > 0 ? { overflow: 'hidden' as const } : {};
-  return consumed
-    ? {
-        ...clip,
-        position: 'absolute' as const,
-        ...consumed,
-        top: consumed.top + clearance,
-      }
-    : { ...clip, marginTop: clearance };
+export function navigationContentRegionStyle(consumed: EdgeInsets | null) {
+  return consumed ? { position: 'absolute' as const, ...consumed } : undefined;
 }
 
 /** Compute content and scroll edges once from the same viewport and overlay frames. */

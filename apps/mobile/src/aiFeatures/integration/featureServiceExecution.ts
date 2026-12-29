@@ -1,4 +1,5 @@
-import { bindScopedAppReads } from './scopedAppReads';
+import { bindScopedAppReadsWithResults } from './scopedAppReads';
+import type { DeclaredResultTool } from '../../conversationTools/declaredToolResults';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type { createExternalConversationEvidence } from './externalConversationEvidence';
 import {
@@ -7,6 +8,7 @@ import {
 } from '../../agent/evidenceWorkflowBudget';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import type {
+  EvidenceLocalDays,
   EvidenceReference,
   EvidenceSearchTool,
   MultiAgentWorkflowOptions,
@@ -15,6 +17,7 @@ import type { AiFeatureLocalData } from './localData';
 import { createLocalEvidenceSearchTool } from './evidenceSearchTool';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { LocalEvidenceSnapshot } from './evidenceSnapshot';
+import { privateEvidenceRagForTurn } from './privateEvidenceRag';
 import { requireSelectedAi } from './provider';
 import { withNativeHealthDayMinimum } from '../../conversationTools/healthContextToolDefinition';
 import { bindHealthContextTool } from './bindHealthContextTool';
@@ -35,6 +38,8 @@ export function toolsFor(
   healthOverview = false,
   feature: 'disease' | 'rag' = 'disease',
 ) {
+  // Every feature that offers these lookups gets the private index from here.
+  const rag = privateEvidenceRagForTurn(data.rag, registry);
   const healthContext = bindHealthContextTool(data, registry, feature);
   return [
     ...(healthContext ? [healthContext] : []),
@@ -46,9 +51,9 @@ export function toolsFor(
       registry,
       allowHealthOverview: healthOverview,
       observeRankedSearch: feature === 'rag',
-      rag: data.rag,
+      rag,
       prepareChunks: (chunks, signal) =>
-        indexChangedFeatureEvidence(data, { chunks }, signal),
+        indexChangedFeatureEvidence(rag, { chunks }, signal),
       async loadSnapshot(query, request) {
         const scope = request.allowedScope;
         const next = await loadFeatureEvidenceSnapshot(
@@ -64,6 +69,7 @@ export function toolsFor(
               ? { sourceIds: registry.localSourceIds(scope.sourceIds) }
               : {}),
             ...(scope.timeRange ? { timeRange: scope.timeRange } : {}),
+            ...(scope.localDays ? { localDays: scope.localDays } : {}),
           },
           // Ordinary raw search never sends reviewed-memory items. Keep the
           // cross-store identifier scan, but materialize only its own sources.
@@ -80,9 +86,9 @@ export function toolsFor(
       sourceKind: 'reviewed_memory',
       maxResults: localResultLimit,
       snapshot,
-      rag: data.rag,
+      rag,
       prepareChunks: (chunks, signal) =>
-        indexChangedFeatureEvidence(data, { chunks }, signal),
+        indexChangedFeatureEvidence(rag, { chunks }, signal),
       async loadSnapshot(_query, request) {
         const next = await loadFeatureMemorySnapshot(
           data,
@@ -106,6 +112,8 @@ export function executionOptions(input: {
   readonly consent: MultiAgentWorkflowOptions['consent'];
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly tools: readonly EvidenceSearchTool[];
+  /** The other offered tools, each with the result it declares. */
+  readonly declaredResultTools?: readonly DeclaredResultTool[];
   readonly external?: Pick<
     ReturnType<typeof createExternalConversationEvidence>,
     'validates'
@@ -119,6 +127,8 @@ export function executionOptions(input: {
     readonly fromInclusive: string;
     readonly toExclusive: string;
   };
+  /** The days of that range, for records that have a date and no time. */
+  readonly localDays?: EvidenceLocalDays;
 }) {
   const generatedArtifacts = input.tools.some(
     tool => tool.sourceKind === 'generated_artifact',
@@ -144,6 +154,7 @@ export function executionOptions(input: {
           ...(input.external ? (['external_medical'] as const) : []),
         ],
         ...(input.timeRange ? { timeRange: input.timeRange } : {}),
+        ...(input.localDays ? { localDays: input.localDays } : {}),
       },
       // Both local and literature tools need time for retrieval plus a cited answer.
       budget:
@@ -158,10 +169,11 @@ export function executionOptions(input: {
       input.selected.provider.capabilities.nativeToolIntegerMinimum === true
         ? input.tools.map(withNativeHealthDayMinimum)
         : input.tools,
+    declaredResultTools: input.declaredResultTools,
     consent: input.consent,
     revalidateEvidence: bindFeatureEvidenceRevalidation(input),
   };
-  return { ...options, tools: bindScopedAppReads(options) };
+  return { ...options, ...bindScopedAppReadsWithResults(options) };
 }
 
 /** Reprove source ownership with the same registry and external validator. */

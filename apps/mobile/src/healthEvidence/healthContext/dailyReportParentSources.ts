@@ -1,5 +1,6 @@
 import { RecordIdSchema } from '@orot/domain';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
+import { everyRecordMarkedDeleted } from '../../storage/typedDeletionMarkers';
 
 export type DailyParentClass = 'opaque' | 'audio' | 'restricted' | 'removed';
 export type DailyParentClassification = readonly [
@@ -8,9 +9,6 @@ export type DailyParentClassification = readonly [
 ];
 
 const MAX_DAILY_PARENT_REFERENCES = 4096;
-// This storage migration's table is identity-only; it intentionally does not
-// retain a deleted source's kind or payload.
-const SOURCE_DELETION_MARKERS = 'source_deletion_tombstones';
 
 // An ID can name another canonical record outside the day's snapshot. Do
 // not confuse that record (which may be derived) or a transcript family
@@ -55,20 +53,19 @@ export async function classifyDailyParentSources(
   }
   if (!unique.size) return [];
   const ids = [...unique].sort();
-  // LEFT JOIN keeps one result per requested ID; all three joins use primary
+  // LEFT JOIN keeps one result per requested ID; both joins use primary
   // keys; the closed canonical table checks are indexed EXISTS expressions.
-  // Tombstones or ambiguity always take priority over a coincident audio row.
+  // A deletion mark or ambiguity always take priority over a coincident audio row.
   const { rows } = await tx.execute(
     `SELECT requested.value AS id,
       CASE
-        WHEN removed.source_id IS NOT NULL THEN 'removed'
+        WHEN ${everyRecordMarkedDeleted('requested.value')} THEN 'removed'
         WHEN span.id IS NOT NULL OR ${knownParentExists} THEN 'restricted'
         WHEN json_extract(source.payload_json, '$.sourceKind') = 'audio_recording' THEN 'audio'
         WHEN source.id IS NOT NULL THEN 'restricted'
         ELSE 'opaque'
       END AS classification
     FROM json_each(?) AS requested
-    LEFT JOIN ${SOURCE_DELETION_MARKERS} AS removed ON removed.source_id = requested.value
     LEFT JOIN ${STORAGE_TABLES.source_record.table} AS source ON source.id = requested.value
     LEFT JOIN ${STORAGE_TABLES.evidence_span.table} AS span ON span.id = requested.value`,
     [JSON.stringify(ids)],

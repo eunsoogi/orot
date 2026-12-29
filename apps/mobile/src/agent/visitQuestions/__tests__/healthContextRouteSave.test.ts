@@ -54,11 +54,18 @@ async function routeFixture(detail: 'weekly' | 'daily') {
     ]),
   ).toBe(true);
   expect(hasUnsupportedDateOrValue(questionText, [item])).toBe(false);
-  const save = (text = questionText) =>
+  const save = (text = questionText, id = f.question.identity.id) =>
     saveVisitQuestionRoute(
       {
         appointment: f.prepared.appointment,
-        questions: [{ ...f.question, questionText: text, citations: [item] }],
+        questions: [
+          {
+            ...f.question,
+            identity: { id },
+            questionText: text,
+            citations: [item],
+          },
+        ],
         caveats: [],
         expectedSavedQuestions: [],
         resolveSource: () => item,
@@ -94,20 +101,34 @@ test.each(['weekly', 'daily'] as const)(
   },
 );
 
-test('rejects fabricated period values and changed originals without replacing a saved list', async () => {
+test('rejects fabricated period values and changed originals of a new question without replacing a saved list', async () => {
   const f = await routeFixture('weekly');
   try {
     await f.saveRoute();
     const previous = await f.records.list('visit_question');
-    await expect(
-      f.saveRoute('주 평균 심박수 77회/분을 어떻게 확인할까요?'),
-    ).rejects.toThrow('does not support');
+    const refused = {
+      questions: [],
+      refused: [{ id: 'new-question', reason: 'unsupported_value' }],
+    };
+    expect(
+      await f.saveRoute(
+        '주 평균 심박수 77회/분을 어떻게 확인할까요?',
+        'new-question',
+      ),
+    ).toMatchObject(refused);
     expect(await f.records.list('visit_question')).toEqual(previous);
+    // The quoted weekly mean moves with this row, so its value is gone.
     await f.records.put('health_observation', {
-      ...f.observation,
-      value: { kind: 'quantity', amount: 81, unit: 'count/min' },
+      ...healthObservation(
+        'synthetic-period-1',
+        'heart_rate',
+        '2026-09-12T01:00:00Z',
+      ),
+      value: { kind: 'quantity', amount: 130, unit: 'count/min' },
     });
-    await expect(f.saveRoute()).rejects.toThrow('changed');
+    expect(await f.saveRoute(f.questionText, 'new-question')).toMatchObject(
+      refused,
+    );
     expect(await f.records.list('visit_question')).toEqual(previous);
   } finally {
     f.close();

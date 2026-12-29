@@ -1,14 +1,15 @@
 import type { MealNutritionTotals } from '@orot/domain';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
+import { readingValueStyles } from '../layout/readingValueStyles';
 import {
-  dietMacroKeys,
   dietCompactNutrientNotes,
+  dietNutrientKeys,
   dietNutrientPresentation,
 } from './dietNutrientPresentation';
 
@@ -21,48 +22,31 @@ const labels = {
   sodiumMg: 'diet.nutrition.sodiumMg',
 } as const;
 
-/** Today, saved meals, and menu items use the same cells with caller-selected metrics. */
+/** Today, saved meals, menu items and the food form share these cells: calories
+ * alone on the first row, the five other values on a second row that wraps. */
 export function DietMacroTotals({
   totals,
   testIDPrefix,
   describeMissing = false,
-  showEnergy = false,
-  showSodium = false,
   noteDetail = 'full',
-  compact = false,
   renderEditValue,
 }: {
   readonly totals: MealNutritionTotals | null;
   readonly testIDPrefix: string;
   readonly describeMissing?: boolean;
-  readonly showEnergy?: boolean;
-  readonly showSodium?: boolean;
   readonly noteDetail?: 'full' | 'compact';
-  readonly compact?: boolean;
   /** Forms may keep the same metric geometry without parsing display totals. */
   readonly renderEditValue?: (
     key: keyof typeof labels,
     unit: string,
   ) => ReactNode;
 }) {
-  const keys: (keyof typeof labels)[] = [...dietMacroKeys];
-  if (showEnergy) keys.push('energyKcal');
-  if (showSodium) keys.push('sodiumMg');
-  const singleRow = showEnergy || showSodium;
-  const rowStyle = [styles.nutrients, compact && styles.compactNutrients];
-  const cells = keys.map(key => {
+  const [energy, ...others] = dietNutrientKeys.map(key => {
+    const headline = key === 'energyKcal';
     const nutrient = dietNutrientPresentation(key, totals?.[key]);
     const notes = dietCompactNutrientNotes(nutrient);
     return (
-      <View
-        key={key}
-        style={[
-          styles.nutrient,
-          compact && styles.compactCell,
-          singleRow ? styles.singleRowCell : styles.wrappedCell,
-        ]}
-        testID={`${testIDPrefix}-${key}`}
-      >
+      <View key={key} style={styles.nutrient} testID={`${testIDPrefix}-${key}`}>
         {renderEditValue ? (
           renderEditValue(key, nutrient.unit)
         ) : (
@@ -70,7 +54,7 @@ export function DietMacroTotals({
             <AppText style={styles.label}>{t(labels[key])}</AppText>
             <AppText
               style={
-                compact ? appTypography.subheadStrong : appTypography.title3
+                headline ? readingValueStyles.number : appTypography.title3
               }
               accessibilityLabel={
                 describeMissing && nutrient.amount === null
@@ -80,8 +64,14 @@ export function DietMacroTotals({
                     : undefined
               }
             >
-              {nutrient.amount ?? '-'}{' '}
-              <AppText style={styles.label}>{nutrient.unit}</AppText>
+              {nutrient.amount ?? '-'}
+              {headline ? null : ' '}
+              <AppText
+                style={headline ? readingValueStyles.unit : styles.label}
+              >
+                {/* A widget draws the space before a unit in the unit's size. */}
+                {headline ? ` ${nutrient.unit}` : nutrient.unit}
+              </AppText>
             </AppText>
             {notes.map(note => (
               <AppText
@@ -104,46 +94,26 @@ export function DietMacroTotals({
     );
   });
 
-  // Keep all selected metrics on one row without shrinking the established
-  // cells. Narrow or large-text configurations can scroll the same row.
-  return singleRow ? (
-    <ScrollView
-      horizontal
-      alwaysBounceHorizontal={false}
-      keyboardShouldPersistTaps={renderEditValue ? 'handled' : undefined}
-      style={styles.scroll}
-      contentContainerStyle={[...rowStyle, styles.singleRow]}
-      testID={`${testIDPrefix}-strip`}
-    >
-      {cells}
-    </ScrollView>
-  ) : (
-    <View style={rowStyle}>{cells}</View>
+  // A row never scrolls sideways or shrinks its text: on a narrow screen or
+  // with large text the second row continues on a further line instead.
+  return (
+    <View style={styles.totals}>
+      <View style={styles.row}>{energy}</View>
+      <View style={styles.row}>{others}</View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  nutrients: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: appSpacing.sm,
-  },
+  totals: { flexGrow: 1, flexShrink: 1, minWidth: 0, gap: appSpacing.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
   nutrient: {
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
+    maxWidth: '100%',
     gap: appSpacing.xs,
   },
-  scroll: { flexGrow: 0, minWidth: 0 },
-  singleRow: { flexWrap: 'nowrap', flexShrink: 0 },
-  singleRowCell: { flexShrink: 0 },
-  wrappedCell: { maxWidth: '100%' },
-  compactNutrients: { justifyContent: 'flex-start', columnGap: appSpacing.md },
-  compactCell: { flexGrow: 0, gap: appSpacing.micro },
   label: { ...appTypography.subhead, color: appColors.secondary },
   note: { ...appTypography.micro, color: appColors.secondary },
 });

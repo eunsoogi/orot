@@ -10,11 +10,15 @@ const { tmpdir } = require('node:os') as { tmpdir(): string };
 
 type Connection = { database: SqlDatabase; close(): unknown };
 type Fixture = { database: SqlDatabase; filename: string };
+export type ReopenableFixture = Fixture & {
+  disconnect(): void;
+  reopen(): void;
+};
 type Options = { file?: boolean; transaction?: 'immediate' | 'deferred' };
 
 /** Only the owner of a temporary directory removes it. Even an open failure
  * must leave no SQLite file, journal, or WAL behind. */
-async function withDatabasePath<T>(
+export async function withDatabasePath<T>(
   file: boolean,
   run: (filename: string) => Promise<T>,
 ) {
@@ -44,9 +48,7 @@ export function withMigratedDatabase<T>(
 /** Reopen the same file without migrating again. Consumers can retain the
  * old handle to prove that a restarted reader observes committed data. */
 export function withReopenableDatabase<T>(
-  runFixture: (
-    fixture: Fixture & { disconnect(): void; reopen(): void },
-  ) => Promise<T>,
+  runFixture: (fixture: ReopenableFixture) => Promise<T>,
 ) {
   return withDatabasePath(true, async filename => {
     let current: ReturnType<typeof openSqliteTestDatabase> | undefined;

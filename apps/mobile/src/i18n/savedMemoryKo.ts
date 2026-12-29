@@ -11,13 +11,7 @@ export const savedMemoryKo = {
     '이 대화에서 저장할 답변이나 결과를 찾지 못했어요. 원본을 열고 다시 요청해 주세요.',
   'savedMemory.pickGeneratedReport':
     '보관할 원본 일일 보고서의 기억에 보관하기 버튼을 눌러 주세요.',
-  'savedMemory.bookmarkDailyReport': `원본 ${generatedMaterialTitles.daily_report}을 기억에 보관하기`,
-  'savedMemory.reviewArchivedVisitBookmark':
-    '만든 진료 질문 보기 버튼을 눌러 원본을 확인하고 기억에 보관해 주세요.',
-  'savedMemory.previewArchivedVisitQuestions': '만든 진료 질문 보기',
-  'savedMemory.bookmarkVisitQuestions': `원본 ${generatedMaterialTitles.visit_questions}을 기억에 보관하기`,
   'savedMemory.generatedReportVisitQuestions': `AI가 만든 ${generatedMaterialTitles.visit_questions}`,
-  'savedMemory.bookmarkHealthSummary': `원본 ${generatedMaterialTitles.health_summary}을 기억에 보관하기`,
   'savedMemory.bookmarkDiseasePossibilities': `원본 ${generatedMaterialTitles.possibilities}을 기억에 보관하기`,
   'savedMemory.generatedReportDiseasePossibilities': `AI가 만든 ${generatedMaterialTitles.possibilities}`,
   'savedMemory.generatedReportHealthSummary': `AI가 만든 ${generatedMaterialTitles.health_summary}`,
@@ -37,6 +31,7 @@ export const savedMemoryKo = {
     '이 기억의 저장된 내용을 표시할 수 없어요. 사용할 수 없는 기억은 AI가 재사용하지 않아요.',
   'savedMemory.historicalSnapshot':
     '지금 확인할 수 없는 출처가 있어 저장된 내용만 표시해요. AI는 이 기억을 재사용하지 않아요.',
+  'savedMemory.notReused': 'AI가 재사용하지 않아요',
   'savedMemory.reviewAgain':
     '원래 진료 질문이나 조사 화면에서 최신 근거로 다시 검토해 새 기억을 저장해 주세요. 이 화면에서는 AI 요청을 보내지 않아요.',
   'savedMemory.contentTitle': '기억 내용',
@@ -64,7 +59,7 @@ export const savedMemoryKo = {
   'savedMemory.openMemory': '저장된 기억 보기',
   'savedMemory.refresh': '새로고침',
   'savedMemory.privacy':
-    "이 화면을 열어도 AI에 전송되지 않아요. AI는 답변할 때 과거 건강 기록, '사용자가 직접 말한 내용'으로 표시된 기억, 검토한 진료 질문, 저장된 보고서, 이전 대화를 찾아 읽을 수 있어요. 외부 AI를 쓰면 읽은 내용이 동의한 범위에서 전송돼요.",
+    '이 화면을 열 때는 기억을 이 기기에서만 불러와요. AI가 기억을 읽는 범위는 모델 설정의 전송 동의를 따라요.',
   'savedMemory.loading': '기억을 불러오는 중이에요.',
   'savedMemory.failed': '기억을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
   'savedMemory.invalidated': '기록이 변경되어 기억을 다시 불러와야 해요.',

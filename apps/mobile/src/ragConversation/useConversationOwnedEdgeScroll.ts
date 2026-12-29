@@ -4,7 +4,6 @@ import { ConversationTranscriptTrailingLane } from './ConversationWorkspaceConte
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
 import { CONVERSATION_SECTION_GAP, styles } from './ConversationScreen.styles';
-import { styles as historyStyles } from './ConversationHistoryLayout.styles';
 import {
   useFloatingComposerInset,
   useFloatingComposerPassiveTop,
@@ -89,14 +88,6 @@ export function useTranscriptEdgeScroll(
   });
 }
 
-/** History's route keeps the same native ScrollView across a preview pane reflow. */
-export function useHistoryPageEdgeScroll() {
-  return useConversationOwnedEdgeScroll({
-    content: historyStyles.pageContent,
-    testID: 'conversation-history-screen',
-  });
-}
-
 /** A fixed reading gap belongs only to a restored choice group that actually ends the transcript. */
 function hasRestoredChoiceTail(history?: ConversationHistoryProps) {
   return Boolean(
@@ -113,6 +104,7 @@ function hasRestoredChoiceTail(history?: ConversationHistoryProps) {
     ) &&
     (history.messages.length ||
       history.savedHistoryDisplay?.length ||
+      history.joinedHistory?.length ||
       history.voiceEndCards?.length),
   );
 }

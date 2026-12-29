@@ -6,14 +6,17 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { ConversationHistoryContent } from '../../ragConversation/ConversationHistoryScreen';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
+import {
+  expectNoBand,
+  shellTopFrames,
+} from '../../layout/testSupport/topActionFrames';
 import { RouteLoadError } from '../../routes/RouteLoadError';
 import { NavigationGlassFallbackSurface } from '../NavigationGlassFallbackSurface';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { createNavigationController } from '../navigationController';
+import { useNavigationRouteActions } from '../useNavigationRouteActions';
 import { openGeometry } from '../testSupport/navigationOpenGeometry';
 import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 
@@ -29,67 +32,59 @@ const region = () => screen.getByTestId('navigation-content-region');
 const top = () => screen.getByTestId('navigation-top-chrome');
 const upper = () => StyleSheet.flatten(region().props.style);
 
-test('registered History + stays outside its own actual scroll clip while creating a conversation', async () => {
-  const store = createConversationSessions();
-  const controller = createNavigationController('conversation-history');
-  try {
-    await render(
-      <SafeAreaInsetsContext.Provider
-        value={{ top: 59, bottom: 34, left: 0, right: 0 }}
-      >
-        <NavigationRouteAdapter
-          controller={controller}
-          compactChrome
-          surface={NavigationGlassFallbackSurface}
-        >
-          {() => (
-            <ConversationHistoryContent store={store} onBack={jest.fn()} />
-          )}
-        </NavigationRouteAdapter>
-      </SafeAreaInsetsContext.Provider>,
-    );
-    const page = await screen.findByTestId('conversation-history-page');
-    expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
-    await fireEvent(
-      screen.getByTestId('navigation-window-geometry-sensor', {
-        includeHiddenElements: true,
-      }),
-      'geometryChange',
-      { nativeEvent: ordinaryGeometry },
-    );
-    expect(upper()).toMatchObject({
-      overflow: 'hidden',
-      top: expect.any(Number),
-    });
-    expect(
-      within(region()).queryByTestId('conversation-history-new'),
-    ).toBeNull();
-    expect(within(top()).getByTestId('conversation-history-new')).toHaveStyle({
-      width: 44,
-      height: 44,
-    });
-    const before = upper();
-    const saved = store.getSnapshot().sessions.length;
-    const active = store.getSnapshot().activeId;
-    await fireEvent.scroll(page, {
-      nativeEvent: { contentOffset: { x: 0, y: 220 } },
-    });
-    expect(upper()).toEqual(before);
-    expect(screen.getAllByTestId('conversation-history-new')).toHaveLength(1);
-    await fireEvent.press(
-      within(top()).getByTestId('conversation-history-new'),
-    );
-    expect(store.getSnapshot().sessions).toHaveLength(saved + 1);
-    await fireEvent(
-      within(page).getByTestId('conversation-history-list'),
-      'selectSession',
-      { nativeEvent: { id: active } },
-    );
-    expect(store.getSnapshot().activeId).toBe(active);
-    expect(screen.queryByTestId('navigation-tab-settings')).toBeNull();
-  } finally {
-    store.dispose();
+test('a registered page action floats over the scroll view its page owns', async () => {
+  const onAdd = jest.fn();
+  function OwnScrollPage() {
+    useNavigationRouteActions([
+      {
+        id: 'add',
+        label: 'Add',
+        accessibilityLabel: 'Add',
+        testID: 'own-scroll-add',
+        systemImageName: 'plus',
+        onPress: onAdd,
+      },
+    ]);
+    return <ScrollView testID="own-scroll-page" />;
   }
+  const controller = createNavigationController('own-scroll');
+  await render(
+    <SafeAreaInsetsContext.Provider
+      value={{ top: 59, bottom: 34, left: 0, right: 0 }}
+    >
+      <NavigationRouteAdapter
+        controller={controller}
+        compactChrome
+        surface={NavigationGlassFallbackSurface}
+      >
+        {() => <OwnScrollPage />}
+      </NavigationRouteAdapter>
+    </SafeAreaInsetsContext.Provider>,
+  );
+  const page = await screen.findByTestId('own-scroll-page');
+  expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
+  await fireEvent(
+    screen.getByTestId('navigation-window-geometry-sensor', {
+      includeHiddenElements: true,
+    }),
+    'geometryChange',
+    { nativeEvent: ordinaryGeometry },
+  );
+  expectNoBand(59);
+  expect(within(region()).queryByTestId('own-scroll-add')).toBeNull();
+  expect(within(top()).getByTestId('own-scroll-add')).toHaveStyle({
+    width: 44,
+    height: 44,
+  });
+  const before = upper();
+  await fireEvent.scroll(page, {
+    nativeEvent: { contentOffset: { x: 0, y: 220 } },
+  });
+  expect(upper()).toEqual(before);
+  expect(screen.getAllByTestId('own-scroll-add')).toHaveLength(1);
+  await fireEvent.press(within(top()).getByTestId('own-scroll-add'));
+  expect(onAdd).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId('navigation-tab-settings')).toBeNull();
 });
 
 test.each([
@@ -106,7 +101,7 @@ test.each([
   ['left', leftSplitGeometry],
   ['right', openGeometry],
 ] as const)(
-  'actual feature recovery only clips content for a migrated top action: %s',
+  'a feature that failed to load keeps its height beside a top action: %s',
   async (mode, geometry) => {
     const retry = jest.fn();
     const controller = createNavigationController<'feature' | 'other'>(
@@ -155,7 +150,15 @@ test.each([
     await screen.findByTestId('route-load-error-content');
     if (mode !== 'left' && mode !== 'right') {
       // An explicit native top system bar on wide Duo also confirms no sidebar.
-      expect(upper()).toMatchObject({ overflow: 'hidden' });
+      // The system's own bar, 42 pt high here, is above the page.
+      expectNoBand(
+        mode === 'duo wide without a sidebar'
+          ? 42
+          : geometry.safeAreaInsets.top,
+      );
+      expect(
+        Object.values(shellTopFrames(geometry.windowBounds.width)),
+      ).toHaveLength(1);
       expect(within(region()).queryByTestId('route-load-retry')).toBeNull();
       expect(within(top()).getByTestId('route-load-retry')).toBeVisible();
     } else {

@@ -1,3 +1,4 @@
+import { periodPolicies } from './storedPeriodPolicies';
 import { assertPeriodNotRemoved } from './conversationPeriodRemoval';
 import type { SqlExecutor } from '@orot/storage';
 import {
@@ -11,23 +12,18 @@ import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
 
 const table = 'summary_period_policy';
 
+export const summaryPeriodPolicies = (tx: SqlExecutor, ids: string[]) =>
+  periodPolicies(tx, table, 'summary_id', ids);
+
 /** A private, non-destructive fence: never insert legacy failures into invalid-summary
  * tables whose triggers delete descendants. Only a newly generated identity can recover. */
 export async function legacySummaryPeriodAvailable(
   tx: SqlExecutor,
   summary: SavedSymptomSummary,
+  policies = summaryPeriodPolicies(tx, [summary.id]),
 ): Promise<boolean> {
-  const exists = await tx.execute(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
-    [table],
-  );
-  if (exists.rows.length) {
-    const policy = await tx.execute(
-      `SELECT status FROM ${table} WHERE summary_id = ?`,
-      [summary.id],
-    );
-    if (policy.rows.length) return policy.rows[0]?.status === 'current';
-  }
+  const policy = await policies(summary.id);
+  if (policy !== undefined) return policy === 'current';
   for (const source of summary.sources) {
     if (
       !isPeriodSummarySource(source) ||

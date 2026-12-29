@@ -57,7 +57,6 @@ it('forwards exactly one authorized handoff before headers or visible output', a
   const release = deferred<void>();
   const worker = create(async function* (_request, _signal, options) {
     trace.push('start');
-    expect(options?.watchedAnswer).toBe(true);
     options?.onTransportDispatch?.();
     entered.resolve();
     await release.promise;
@@ -68,7 +67,6 @@ it('forwards exactly one authorized handoff before headers or visible output', a
     yield { type: 'end' };
   });
   const pending = worker.generate(streamRequest, {
-    callSignal: new AbortController().signal,
     nativeHandoffFence: async () => {
       requested.resolve();
       await allow.promise;

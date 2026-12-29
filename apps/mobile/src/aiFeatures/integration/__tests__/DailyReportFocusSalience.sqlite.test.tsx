@@ -22,6 +22,7 @@ import {
   measurement,
   weightMeasurements,
 } from '../testSupport/dailyReportSalienceFixtures';
+import { materialConceptWord } from '../materialWords';
 
 const pulseEndpoints = /첫 기록은.+마지막 기록은/;
 
@@ -103,10 +104,11 @@ test.each([
       expect(reopened.report).toEqual(completed.report);
       expect(generate).toHaveBeenCalledTimes(1);
       const modelInput = JSON.stringify(generate.mock.calls[0]?.[0]);
-      expect(modelInput).toContain('heart_rate');
-      expect(modelInput).toContain('count/min');
-      if (todayWeight !== undefined) expect(modelInput).toContain('body_mass');
-      if (missed) expect(modelInput).toContain('skipped');
+      expect(modelInput).toContain(materialConceptWord('heart_rate'));
+      expect(modelInput).toContain('회/분');
+      if (todayWeight !== undefined)
+        expect(modelInput).toContain(materialConceptWord('body_mass'));
+      if (missed) expect(modelInput).toContain('건너뜀');
 
       const focus = reopened.report.supportedContext.filter(item => item.focus);
       const text = conversationDailyReportText(reopened);

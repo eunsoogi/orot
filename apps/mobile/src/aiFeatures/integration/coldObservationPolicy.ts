@@ -14,6 +14,11 @@ import {
   registerCanonicalMedicationPromptEvidence,
   registerCanonicalSensorPromptEvidence,
 } from './canonicalMedicationSensorPromptEvidence';
+import { isEarlierMaterialForm } from './materialValues';
+import {
+  recoverPeriodValues,
+  recoverRecordValues,
+} from './recoverMaterialValues';
 import { presentEvidenceSource } from './evidenceSourcePresentation';
 
 export type RecoveredPeriodObserver = (
@@ -40,20 +45,30 @@ export async function validateColdObservationPolicy(
     if (signal.aborted) throw new Error('Cold sensor validation cancelled.');
     if (source.status !== 'available')
       throw new Error('Cold source is unavailable.');
-    if (source.document.sourceKind === 'health_context_period')
-      recoveredPeriod?.(item, source.document);
-    if (source.document.sourceKind !== 'personal_record') continue;
-    registerCanonicalDocumentPromptEvidence(
-      registry,
-      item,
-      source.document.records,
-    );
-    for (const row of source.document.records)
+    const { document } = source;
+    // A later read of this run would add a second form of the same material.
+    // Sensor rows have their own exact comparison below.
+    if (
+      isEarlierMaterialForm(item.content) &&
+      !(
+        document.sourceKind === 'personal_record' &&
+        document.records.some(isBulkSensorObservation)
+      )
+    )
+      throw new Error('The saved health material has an earlier form.');
+    if (document.sourceKind === 'health_context_period') {
+      recoveredPeriod?.(item, document);
+      recoverPeriodValues(item, document, registry);
+    }
+    if (document.sourceKind !== 'personal_record') continue;
+    recoverRecordValues(item, document.records, registry);
+    registerCanonicalDocumentPromptEvidence(registry, item, document.records);
+    for (const row of document.records)
       if (row.kind === 'medication_definition')
         registerCanonicalMedicationPromptEvidence(registry, item, row);
     // Original-source views can include linked sensor rows even when the chosen
     // primary record is narrative. Inspect the complete local document first.
-    if (!source.document.records.some(isBulkSensorObservation)) continue;
+    if (!document.records.some(isBulkSensorObservation)) continue;
     const original = registry.resolve(item);
     const locator = original?.locator as
       { references?: { evidenceId: string }[] } | undefined;
@@ -61,21 +76,19 @@ export async function validateColdObservationPolicy(
       locator?.references?.map(reference => reference.evidenceId) ??
         (original ? [original.evidenceId] : []),
     );
-    const selected = source.document.records.filter(record =>
+    const selected = document.records.filter(record =>
       memberIds.has(record.record.id),
     );
     // Source documents also contain local provenance dependencies. They are not
     // extra members of the provider-visible statistic.
     const records =
-      locator?.references && selected.length
-        ? selected
-        : source.document.records;
+      locator?.references && selected.length ? selected : document.records;
     const summaries = summarizeProviderObservations(records).map(
       group => group.content,
     );
     // Group ordinals are turn-local presentation labels, not measurements. A
     // restored member group can be numbered differently when read in isolation.
-    // Retain only its protected numeric ordinal after checking the fixed label prefix.
+    // Retain only its protected numeric ordinal.
     if (
       item.content.startsWith('sensor_period_summary: ') &&
       summaries.length === 1
@@ -85,16 +98,16 @@ export async function validateColdObservationPolicy(
           item.content.slice('sensor_period_summary: '.length),
         );
         const label = saved.sourceLabel;
-        const prefix = summaries[0]!.sourceLabel.replace(/group_\d+$/, '');
-        const expected = registry.redactText(prefix);
-        if (
-          typeof label === 'string' &&
-          label.startsWith(expected) &&
-          /^group_[1-9]\d*$/.test(label.slice(expected.length))
-        )
+        const ordinal =
+          typeof label === 'string' && /group_[1-9]\d*$/.exec(label)?.[0];
+        // The exact comparison below proves the words before the ordinal.
+        if (ordinal)
           summaries[0] = {
             ...summaries[0]!,
-            sourceLabel: prefix + label.slice(expected.length),
+            sourceLabel: summaries[0]!.sourceLabel.replace(
+              /group_\d+$/,
+              ordinal,
+            ),
           };
       } catch {
         /* Invalid protected content remains ineligible below. */
@@ -143,7 +156,7 @@ export async function validateColdObservationPolicy(
     safe.add(
       providerJsonContent(registry, {
         source: presentEvidenceSource({
-          ...source.document,
+          ...document,
           records: records.filter(row => !isBulkSensorObservation(row)),
         }),
         sensorSummaries: summaries,

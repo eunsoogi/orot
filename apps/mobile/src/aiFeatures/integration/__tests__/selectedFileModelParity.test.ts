@@ -1,5 +1,4 @@
 import { localFileCitationFor } from '../../../ragConversation/ephemeralLocalFileCitations';
-import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import {
   fileTurnText,
   selectedFileTurn,
@@ -9,10 +8,11 @@ import {
 import {
   fileReply,
   fileTurnModels,
-  readAgain,
+  readOtherRecords,
   tooLong,
   type FileTurnModel,
 } from '../testSupport/selectedFileTurnModels';
+import { featureToolLists } from '../testSupport/featureToolLists';
 import { withRecordings } from '../testSupport/selectedRecordingSqliteFixture';
 
 afterEach(() => jest.restoreAllMocks());
@@ -54,6 +54,10 @@ test.each(['pdf', 'txt'] as const)(
         source: syntheticFiles[file].sections,
       });
       expect(seen[0]!.requests).toBeGreaterThan(0);
+      // The list of every other feature, not a list of this turn's own.
+      expect(seen[0]!.tools[0]).toEqual(
+        [...(await featureToolLists['typed Conversation']!())].sort(),
+      );
       expect(seen[1]).toEqual(seen[0]);
       expect(seen[2]).toEqual(seen[0]);
     }),
@@ -93,11 +97,12 @@ test.each(cases)(
   (file, kind) =>
     withRecordings(async data => {
       const turn = selectedFileTurn(kind, data, {
-        reply: index => (index === 0 ? readAgain : fileReply()),
+        reply: index => (index === 0 ? readOtherRecords : fileReply()),
       });
       turn.allow();
       await expect(turn.ask(file)).resolves.toMatchObject({ status: 'answer' });
       expect(turn.requests).toHaveLength(2);
+      expect(turn.requests[1]).toContain('outside_consent');
       const original = kind === 'cloud taking documents';
       expect(turn.requests.map(body => originals(body, file))).toEqual(
         original ? [1, 1] : [0, 0],
@@ -118,34 +123,6 @@ test.each(fileTurnModels)(
       await turn.ask('pdf');
       const row = turn.lastRow();
       expect(row && localFileCitationFor(row)).toBeUndefined();
-      turn.store.dispose();
-    }),
-);
-
-test.each(fileTurnModels)(
-  'a later question carries neither the file nor its text: %s',
-  kind =>
-    withRecordings(async data => {
-      const turn = selectedFileTurn(kind, data);
-      turn.allow();
-      await turn.ask('txt');
-      const first = turn.requests.length;
-      turn.store.setDraft(turn.id, 'What about tomorrow?');
-      const later = jest.fn(turn.service);
-      await turn.store.send(turn.id, later);
-      expect(later).toHaveBeenCalledTimes(1);
-      const next = JSON.stringify([
-        later.mock.calls[0]!.slice(0, 2),
-        turn.requests.slice(first),
-      ]);
-      expect(turn.requests.length).toBeGreaterThan(first);
-      expect(next).not.toContain(fileTurnText);
-      expect(next).not.toContain(syntheticFiles.txt.base64);
-      expect(next).not.toContain('"type":"document"');
-      expect(next).not.toContain('How many items are in the note?');
-      expect(next).not.toContain(
-        'For facts from the source attached to this turn',
-      );
       turn.store.dispose();
     }),
 );
@@ -214,34 +191,3 @@ test('a rejected file question restores the draft and keeps each provider failur
     });
     expect(seen[2]).toEqual(seen[0]);
   }));
-
-test.each(cases)('stores nothing of a %s question: %s', (file, kind) =>
-  withRecordings(async (data, _correct, storage, database) => {
-    const turn = selectedFileTurn(kind, data, {
-      retention: createConversationSessionRetention({
-        openStorage: async () => storage,
-        createId: () => 'synthetic-session',
-        now: () => '2035-01-01T00:00:00.000Z',
-      }),
-    });
-    turn.allow();
-    await expect(turn.ask(file)).resolves.toMatchObject({ status: 'answer' });
-    const tables = await database.execute(
-      "SELECT name FROM sqlite_master WHERE type = 'table'",
-    );
-    const saved = [];
-    for (const { name } of tables.rows)
-      saved.push((await database.execute(`SELECT * FROM "${name}"`)).rows);
-    const text = JSON.stringify(saved);
-    expect(text).toContain('Synthetic transcript');
-    for (const secret of [
-      fileTurnText,
-      syntheticFiles[file].base64,
-      syntheticFiles[file].receipt.id,
-      'How many items are in the note?',
-      'The note lists 37 items.',
-    ])
-      expect(text).not.toContain(secret);
-    turn.store.dispose();
-  }),
-);

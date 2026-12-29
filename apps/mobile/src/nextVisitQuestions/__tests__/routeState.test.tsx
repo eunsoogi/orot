@@ -172,7 +172,7 @@ test('marks edited saved questions dirty, preserves that state after save failur
   });
   await fireEvent.changeText(
     screen.getByTestId('next-visit-question-text-0'),
-    '수정 전 저장 질문은 아직 보존되어 있습니다.',
+    '수정 전 저장 질문은 아직 보존되어 있나요?',
   );
   expect(latestState()).toMatchObject({
     hasUnsavedChanges: true,

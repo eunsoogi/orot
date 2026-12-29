@@ -75,13 +75,38 @@ export const liveResponsesCommonToolsV5Permissions: readonly SettingsConsentPerm
     liveResponsesSearchResultPermission,
   ];
 
-export const currentLiveConversationToolsVersion = 'v5';
+// Since V6 the agreement text also names appointments, visit records and
+// answers received at a visit. This row marks the agreement to that text; the
+// reads themselves stay under the record_conversation rows above.
+export const liveResponsesVisitRecordsPermission: SettingsConsentPermission = {
+  purpose: 'record_conversation',
+  policyVersion: 'live-visit-records-v1',
+  dataCategories: ['health_records'],
+  sourceKinds: ['personal_record'],
+};
 
-/** Common Live tool policies, oldest first. Each newer one widens the last. */
+/** The rows that newer agreements added, for the catalog of known rows. */
+export const liveResponsesAddedPermissions = [
+  liveResponsesSearchResultPermission,
+  liveResponsesVisitRecordsPermission,
+] as const;
+
+export const liveResponsesCommonToolsV6Permissions: readonly SettingsConsentPermission[] =
+  [
+    ...liveResponsesCommonToolsV5Permissions,
+    liveResponsesVisitRecordsPermission,
+  ];
+
+export const currentLiveConversationToolsVersion = 'v6';
+
+/** Common Live tool policies, oldest first. Each newer one widens the last.
+ * A stored older one is still recognised, so that the person can be asked
+ * again, but no call sends anything under it. */
 export const liveCommonPolicies = [
   'common-tools-v3',
   'common-tools-v4',
   'common-tools-v5',
+  'common-tools-v6',
 ] as const;
 export type LiveCommonPolicy = (typeof liveCommonPolicies)[number];
 
@@ -98,11 +123,17 @@ export function isLiveCommonPolicy(value: unknown): value is LiveCommonPolicy {
   return (liveCommonPolicies as readonly unknown[]).includes(value);
 }
 
+/** Policies whose grant covers the results of a public search. */
+export const coversLiveSearchResults = (policy: LiveCommonPolicy) =>
+  policy === 'common-tools-v5' || policy === 'common-tools-v6';
+
 /** No older or partial receipt can authorize the shared catalog. */
 export function liveResponsesPermissionVersion(
   permissions: readonly SettingsConsentPermission[],
 ) {
   const exact = JSON.stringify(permissions);
+  if (exact === JSON.stringify(liveResponsesCommonToolsV6Permissions))
+    return 'common-tools-v6';
   if (exact === JSON.stringify(liveResponsesCommonToolsV5Permissions))
     return 'common-tools-v5';
   if (exact === JSON.stringify(liveResponsesCommonToolsV4Permissions))
@@ -114,3 +145,8 @@ export function liveResponsesPermissionVersion(
   if (exact === JSON.stringify(liveResponsesPermissions))
     return 'interactive-v1';
 }
+
+/** Only these versions still carry the retired heart-rate aggregate rule. */
+export const hasLiveAggregateRule = (
+  version: ReturnType<typeof liveResponsesPermissionVersion>,
+) => version === 'headless-v2' || version === 'common-tools-v3';

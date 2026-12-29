@@ -1,5 +1,6 @@
 import { localQueryTimestampKey } from '@orot/storage';
 import type { AiFeatureLocalData } from './localData';
+import { openAnswerRecords } from './openAnswerSource';
 import type { HealthContextHeartRatePeriod } from '../../conversationTools/healthContextHeartRate';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import {
@@ -38,11 +39,12 @@ export const restoreOverviewHeartRateEvidence = evidence.restore;
 
 /** The requested window must contain the complete displayed civil day. */
 export async function prepareOverviewHeartRateRegistration(
-  read: AiFeatureLocalData['readOverviewHeartRateSource'],
+  data: AiFeatureLocalData,
   scope: HealthContextHeartRatePeriod,
   signal: AbortSignal,
   current: () => boolean,
 ) {
+  const read = data.readOverviewHeartRateSource;
   if (!read || scope.category === 'workout_heart_rate') return;
   const prepared = await read(signal, current, scope.category);
   if (
@@ -54,5 +56,9 @@ export async function prepareOverviewHeartRateRegistration(
   )
     return;
   return (registry: LocalEvidenceReferenceRegistry) =>
-    registerOverviewHeartRateEvidence(registry, prepared);
+    registerOverviewHeartRateEvidence(
+      registry,
+      prepared,
+      openAnswerRecords(data),
+    );
 }

@@ -81,7 +81,7 @@
             let finish: ([String: Any]) -> Void
             let transport = ComposedCanonicalFixtureTransport()
             let id = "canonical-open-" + UUID().uuidString
-            let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"synthetic","evidenceRevision":"one","content":"fixture"}]}"#
+            let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"synthetic","evidenceRevision":"one","content":"fixture"}],"complete":true,"gaps":[]}"#
             var challenges = 0
             var completed = false
             private(set) var protectedBlocked = false
@@ -185,7 +185,7 @@
                     }
                     guard scenario != "open-mismatch", let response = delegation["responses"] as? [String: Any],
                           let tools = response["tools"] as? [[String: Any]],
-                          tools.compactMap({ $0["name"] as? String }) == [RealtimeVoiceCanonicalHealthAdmission.name]
+                          tools.compactMap({ $0["name"] as? String }) == LiveCommonToolCatalog.v3.names
                     else { complete(false); return }
                     transport.delegate()
                 }, rejecter: { [weak self] code, _, _ in
@@ -207,11 +207,10 @@
                 challenges += 1
                 let denying = scenario == "open-reject-transfer"
                 if !denying {
-                    var entry = LiveCanonicalContextV3Transport.stock
-                    entry["canonicalId"] = RealtimeVoiceCanonicalHealthAdmission.name
+                    let entries = LiveCommonToolCatalog.v3.descriptors.map { $0.merging(["canonicalId": $0["name"] as Any]) { $1 } }
                     guard let session = tool["sessionId"] as? String, let delegation = tool["delegationId"] as? String,
                           let response = tool["responseId"] as? String, let function = tool["toolCallId"] as? String,
-                          let bytes = try? JSONSerialization.data(withJSONObject: [entry]),
+                          let bytes = try? JSONSerialization.data(withJSONObject: entries),
                           module.attestLiveCommonConversationTurn(id, sessionId: session, delegationId: delegation,
                                                                   responseId: response, challengeId: challenge, toolCallId: function,
                                                                   catalog: String(decoding: bytes, as: UTF8.self)).boolValue,

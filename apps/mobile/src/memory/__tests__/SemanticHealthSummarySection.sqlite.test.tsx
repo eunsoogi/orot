@@ -12,7 +12,7 @@ import {
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { installReceiptFixturePlatform } from '../../aiFeatures/integration/testSupport/conversationReceiptFixturePlatform';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import { activeSessionExecution } from '../../ragConversation/testSupport/continuousSessionFixture';
+import { departingApp } from '../../ragConversation/testSupport/departingApp';
 import {
   setup,
   date,
@@ -43,32 +43,32 @@ test.each(healthSummarySectionCasesOnEveryModel)(
     AppState.currentState = 'active';
     const restore = installReceiptFixturePlatform(() => {});
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const os = departingApp();
     let available = true;
     let view:
       Awaited<ReturnType<typeof mountHealthSummaryConversation>> | undefined;
     jest.mocked(conversationExecutionNative).mockReturnValue({
-      ...activeSessionExecution(),
+      ...os.execution,
       protectedDataAvailable: async () => available,
     });
-    const run = jest.fn(
-      async (
-        ..._args: Parameters<
-          ReturnType<
-            typeof createConversationSummaryIntegration
-          >['sendRagMessage']
-        >
-      ) => ({
-        status: 'answer' as const,
-        answer: 'Ordinary synthetic reply',
-        citations: [],
-      }),
-    );
+    type Send = ReturnType<
+      typeof createConversationSummaryIntegration
+    >['sendRagMessage'];
+    const run = jest.fn(async (..._args: Parameters<Send>) => ({
+      status: 'answer' as const,
+      answer: 'Ordinary synthetic reply',
+      citations: [],
+    }));
     const { wait, release } = gate();
     const bridge = jest.spyOn(BaseChatModel.prototype, 'invoke');
     const generate = healthSummarySectionModel(
       fixture,
       () => {
         available = false;
+        setTimeout(() => {
+          available = true;
+          os.unlock();
+        }, 20);
       },
       wait,
     );

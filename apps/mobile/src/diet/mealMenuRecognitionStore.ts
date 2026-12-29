@@ -30,10 +30,11 @@ type MealMenuPhotoScope = {
 
 type MealMenuRecognitionCompletion = MealMenuAutoFill | 'source_retired' | null;
 
-export type MealMenuRecognitionFailure = Extract<
-  MealMenuRecognition,
-  { status: 'failed' }
->['reason'];
+/** Reasons a search can end with. `timeout` is only read: earlier versions stored it. */
+export type MealMenuRecognitionFailure = Exclude<
+  Extract<MealMenuRecognition, { status: 'failed' }>['reason'],
+  'timeout'
+>;
 
 /**
  * Writes of the AI menu lookup. It uses the existing `menu_recognition_json` column
@@ -68,6 +69,8 @@ export interface MealMenuRecognitionStore {
       readonly evidence?: MealMenuExample;
       readonly source?: MealMenuPhotoScope;
       readonly includePersonal?: boolean;
+      /** More requests of this meal follow: save the names, keep it running. */
+      readonly more?: boolean;
       readonly fallback?: {
         readonly names: readonly string[];
         readonly catalog?: ReadonlyMap<string, MealMenuItem>;
@@ -192,10 +195,11 @@ export function createMealMenuRecognitionStore(
           // The local read can outlast consent or the selected model. Roll back
           // both the menu and lookup status if that authority retires mid-write.
           if (input?.current() === false) throw retired;
-          await setMealMenuRecognition(tx, mealId, {
-            status: 'complete',
-            finishedAt: now,
-          });
+          if (!input?.more)
+            await setMealMenuRecognition(tx, mealId, {
+              status: 'complete',
+              finishedAt: now,
+            });
           if (input?.current() === false) throw retired;
           result = fill;
         })

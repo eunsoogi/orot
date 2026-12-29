@@ -4,6 +4,10 @@ import {
   OverviewAnalysisProgress,
   type AnalysisProgress,
 } from './useOverviewWidgetActionProgress';
+import {
+  OverviewInlineErrorContext,
+  type InlineErrorOwner,
+} from './overviewInlineErrorOwnership';
 import { t } from '../../i18n';
 import { pendingOverviewDirectPhoto } from '../../ragConversation/overviewLiveConversationTurn';
 import { AppText } from '../../layout/AppText';
@@ -44,6 +48,7 @@ export function OverviewConversationSurface({
   profileVisualLift,
   mayShowReply = false,
   onDismissFinal,
+  onDismissError,
 }: {
   readonly session: ConversationSession;
   readonly composer: ReactNode;
@@ -51,6 +56,7 @@ export function OverviewConversationSurface({
   readonly profileVisualLift?: number;
   readonly mayShowReply?: boolean;
   readonly onDismissFinal?: (messageId: number) => void;
+  readonly onDismissError?: () => void;
 }) {
   const { fontScale } = useWindowDimensions();
   const routeFrame = useNavigationContentFrame();
@@ -110,10 +116,12 @@ export function OverviewConversationSurface({
   // Preserve the docked composer and its spoken profile status during photo work.
   const showProfileStatusText = !compactPendingComposer;
   const [analysis, setAnalysis] = useState<AnalysisProgress>();
+  const [inlineErrorOwner, setInlineErrorOwner] = useState<InlineErrorOwner>();
   const reply = overviewProfileReply(
     session,
     mayShowReply,
     analysis?.owner === session.id ? analysis.kind : undefined,
+    inlineErrorOwner?.owner === session.id ? inlineErrorOwner.kind : undefined,
   );
   const appearance = useAssistantAppearance();
   const bodyViewport =
@@ -132,7 +140,9 @@ export function OverviewConversationSurface({
   const dismiss =
     reply?.type === 'final' && onDismissFinal
       ? () => onDismissFinal(reply.messageId)
-      : undefined;
+      : reply?.type === 'error' && onDismissError
+        ? onDismissError
+        : undefined;
   const overflowing =
     bodyViewport !== undefined &&
     measured?.replyKey === replyKey &&
@@ -193,7 +203,6 @@ export function OverviewConversationSurface({
         }
       >
         <OverviewConversationScroll
-          canHostHeading={!reply && !pendingPhoto}
           ownsBottom={Boolean(composer) && (docked || (dockHeight ?? 0) > 0)}
         >
           {fallbackAlert && reply ? (
@@ -210,7 +219,9 @@ export function OverviewConversationSurface({
             />
           ) : null}
           <OverviewAnalysisProgress.Provider value={setAnalysis}>
-            {children}
+            <OverviewInlineErrorContext.Provider value={setInlineErrorOwner}>
+              {children}
+            </OverviewInlineErrorContext.Provider>
           </OverviewAnalysisProgress.Provider>
         </OverviewConversationScroll>
       </FloatingComposerSurface>

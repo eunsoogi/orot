@@ -102,7 +102,12 @@ export function scriptedTransport(
       );
       const answer = {
         type: 'result',
-        value: { answerKind: finalKind(), answer: '합성 답변이에요.' },
+        value: {
+          // Keep the benchmark's rejected-kind witness and the current app schema.
+          answerKind: finalKind(),
+          answer: '합성 답변이에요.',
+          a2uiFrames: [],
+        },
         citations: [],
       };
       const preview = '합성 첫 답변이에요.';

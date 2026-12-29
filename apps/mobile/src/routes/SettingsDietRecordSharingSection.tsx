@@ -7,6 +7,7 @@ import {
   subscribeSavedMealRecordSettings,
 } from '../agent/execution/savedMealRecordSettings';
 import { conversationTransmissionCopy } from '../agent/execution/conversationTransmissionDisclosure';
+import { disclosedInformation } from '../agent/execution/settingsDisclosureSummary';
 import { useSettingsDisclosure } from '../agent/execution/useSettingsDisclosure';
 import { apiKeySelectionNotices } from '../providers/apiKey/ApiKeyVendorNotices';
 import { AppButton } from '../layout/AppButton';
@@ -121,7 +122,7 @@ export function SettingsDietRecordSharingSection({
               ...value.selected,
               recipient: value.recipient,
               subtitle: t('medicalAppointments.inferenceDisclosure.title'),
-              information: copy,
+              ...disclosedInformation([{ kind: 'meal-records', text: copy }]),
               notice: conversationTransmissionCopy('conversation').notice,
               vendorNotices: apiKeySelectionNotices(value.selected.providerId),
             },
@@ -185,7 +186,7 @@ export function SettingsDietRecordSharingSection({
         onOpenPrivacyPolicy ? (
           <AppButton
             variant="neutral"
-            title={t('settings.privacyPolicy')}
+            title={t('settings.featureModels')}
             onPress={onOpenPrivacyPolicy}
             testID="diet-record-sharing-open-privacy"
           />

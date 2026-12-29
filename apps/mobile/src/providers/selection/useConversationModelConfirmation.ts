@@ -128,12 +128,12 @@ export function useConversationModelConfirmation({
         : undefined;
       const saveLocal =
         previous !== undefined && localWitness?.()
-          ? async (isCurrent: () => boolean) => {
+          ? async (isCurrent: () => boolean): Promise<true | 'unchanged'> => {
               if (!isCurrent() || !localWitness())
                 throw new Error('Settings save cancelled');
               // In particular, do not suspend an already saved matching
               // grant when its approval probe could not re-confirm it.
-              if (sameSelection(previous, selection)) return;
+              if (sameSelection(previous, selection)) return 'unchanged';
               await saveConsent(
                 candidate,
                 undefined,
@@ -144,6 +144,7 @@ export function useConversationModelConfirmation({
                   witness: localWitness,
                 },
               );
+              return true;
             }
           : undefined;
       const saved = await consent.review(
@@ -197,7 +198,9 @@ export function useConversationModelConfirmation({
       );
       setSaving(false);
       // Loading a saved choice never routes a provider; only explicit confirmation does.
-      onSelectionCommitted?.(selection, pendingResolution.provider);
+      if (saved === 'unchanged')
+        onSelectionCommitted?.(selection, pendingResolution.provider, saved);
+      else onSelectionCommitted?.(selection, pendingResolution.provider);
     } catch {
       setSaveError(true);
     } finally {

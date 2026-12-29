@@ -1,10 +1,11 @@
 import { parseDailyReportSections } from '../ragConversation/dailyReportSectionLayout';
 import { parseConversationMessageDelivery } from '../ragConversation/conversationMessageDelivery';
+import { parseConversationAttachedFile } from '../ragConversation/conversationAttachedFile';
 import type { DisplayMessage } from '../ragConversation/conversationDisplayMessage';
 
 export type ArchivedConversationPresentationMetadata = Pick<
   DisplayMessage,
-  'delivery' | 'initialResponse' | 'answerCreatedAt'
+  'delivery' | 'initialResponse' | 'answerCreatedAt' | 'attachedFile'
 >;
 
 /** Carry already persisted display metadata. No evidence, inference or backfill. */
@@ -12,6 +13,7 @@ export function archivedConversationPresentationMetadata(
   value: Record<string, unknown>,
 ): ArchivedConversationPresentationMetadata {
   const delivery = parseConversationMessageDelivery(value.delivery);
+  const attachedFile = parseConversationAttachedFile(value.attachedFile);
   const at = value.answerCreatedAt;
   const answerCreatedAt =
     typeof at === 'string' &&
@@ -37,19 +39,23 @@ export function archivedConversationPresentationMetadata(
     ...(delivery && { delivery }),
     ...(answerCreatedAt && { answerCreatedAt }),
     ...(initialResponse && { initialResponse }),
+    ...(attachedFile && { attachedFile }),
   };
 }
 
-/** A display projection carries only original observations, never a reconstructed time. */
+/** A display projection carries only original observations, never a reconstructed
+ * time, and the name of a file that is no longer there. */
 export function conversationTimestampMetadata(value: {
   delivery?: DisplayMessage['delivery'];
   answerCreatedAt?: string;
+  attachedFile?: DisplayMessage['attachedFile'];
 }) {
   return {
     ...(value.delivery ? { delivery: value.delivery } : {}),
     ...(value.answerCreatedAt
       ? { answerCreatedAt: value.answerCreatedAt }
       : {}),
+    ...(value.attachedFile ? { attachedFile: value.attachedFile } : {}),
   };
 }
 
@@ -69,6 +75,7 @@ export function conversationArtifactTimestampMetadata(value: {
   createdAt: string;
   delivery?: DisplayMessage['delivery'];
   answerCreatedAt?: string;
+  attachedFile?: DisplayMessage['attachedFile'];
 }) {
   return {
     createdAt: value.createdAt,
@@ -89,4 +96,7 @@ export function sanitizeConversationDisplayMetadata(
   const delivery = parseConversationMessageDelivery(value.delivery);
   delete value.delivery;
   if (delivery) value.delivery = delivery;
+  const attachedFile = parseConversationAttachedFile(value.attachedFile);
+  delete value.attachedFile;
+  if (attachedFile) value.attachedFile = attachedFile;
 }

@@ -60,7 +60,7 @@ final class LiveVoiceStatusSpeechUITests: OrotFailFastTestCase {
         let end = window.buttons.matching(identifier: endID).element
         XCTAssertEqual(name.label, "합성 도우미")
         XCTAssertEqual(status.label, "듣고 있어요. 잠시 멈추면 답변을 준비해요.")
-        XCTAssertEqual(mute.label, "마이크 끄기")
+        XCTAssertEqual(mute.label, "음소거")
         XCTAssertEqual(end.label, "음성 대화 종료")
         // The name is a speech positive control. Each forward step must be the next actual stop.
         try voiceOver.assertSpeech(from: name, expected: name.label, forbiddenTerms: [], phase: "live-assistant", testCase: self)

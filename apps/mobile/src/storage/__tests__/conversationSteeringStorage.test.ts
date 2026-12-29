@@ -119,7 +119,15 @@ test('identical enqueue retries are idempotent; changed text and stale ownership
     await f.connection.database.execute(
       "UPDATE conversation_artifact_sessions SET version=version+1 WHERE id='session'",
     );
-    expect(await f.steering.enqueue('b', 'Late instruction')).toBe(false);
+    // A fresh identity must reach the owner guard, not the duplicate-text check.
+    expect(await f.steering.enqueue('c', 'Late instruction')).toBe(false);
+    expect(
+      (
+        await f.connection.database.execute(
+          "SELECT id FROM conversation_steering WHERE id='c'",
+        )
+      ).rows,
+    ).toEqual([]);
     expect(await f.steering.bind('model-1:call-1', request)).toBeUndefined();
   } finally {
     f.connection.close();

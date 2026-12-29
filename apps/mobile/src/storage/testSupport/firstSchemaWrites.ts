@@ -186,8 +186,7 @@ export const firstWrites: [
   ],
   [
     'a menu analysis choice',
-    database =>
-      createMealMenuAutoAnalysisStore(database).write({ state: 'off' }),
+    database => createMealMenuAutoAnalysisStore(database).write(false),
   ],
   [
     'a reply notification',

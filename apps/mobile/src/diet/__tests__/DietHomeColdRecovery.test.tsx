@@ -3,7 +3,7 @@ import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealPrompts';
 import { dietHomeFixture } from '../testSupport/dietHomeFixture';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { DietNotice } from '../DietNotice';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
@@ -120,7 +120,7 @@ test('never publishes the prior repository day into a new recovery or load failu
   try {
     await view.rerender(
       <DietProviders repository={other.repository} session={other.session}>
-        <DietHomeRoute actions={other.actions} />
+        <DietHomeScreen actions={other.actions} />
       </DietProviders>,
     );
     await waitFor(() =>
@@ -157,7 +157,7 @@ test('duplicate-photo notices and their links retire when the repository changes
   try {
     await view.rerender(
       <DietProviders repository={other.repository} session={other.session}>
-        <DietHomeRoute actions={other.actions} />
+        <DietHomeScreen actions={other.actions} />
       </DietProviders>,
     );
     await screen.findByTestId('diet-empty');

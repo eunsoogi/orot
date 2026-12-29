@@ -15,7 +15,7 @@ import { legacySummaryPeriodAvailable } from './legacySummaryPeriodQuarantine';
  * instead of relying on that catalog having already installed policy rows. */
 export async function directMemoryParentsAvailable(
   tx: SqlExecutor,
-  record: PersistedMemoryRecord,
+  record: Pick<PersistedMemoryRecord, 'meta'>,
 ) {
   const ids = (record.meta.provenance as { sourceIds?: unknown } | undefined)
     ?.sourceIds;

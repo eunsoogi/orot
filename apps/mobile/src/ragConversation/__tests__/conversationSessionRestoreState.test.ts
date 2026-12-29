@@ -73,6 +73,29 @@ test('restores the possibilities intent with the validated conversation', async 
   );
 });
 
+test('restores an old partial answer in order and without its partial label', async () => {
+  const update = jest.fn();
+  const state = createConversationSessionRestoreState({
+    update,
+    read: async () => [
+      {
+        question: 'question',
+        answer: 'answer',
+        citations: [],
+        completion: 'partial' as const,
+      },
+    ],
+  });
+  await state.start(1, 'durable');
+  const { messages } = update.mock.calls.at(-1)![1];
+  expect(messages).toMatchObject([
+    { role: 'user', content: 'question' },
+    { role: 'assistant', content: 'answer' },
+  ]);
+  for (const message of messages)
+    expect(message).not.toHaveProperty('completion');
+});
+
 test.each([
   ['empty', []],
   [

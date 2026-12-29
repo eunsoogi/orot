@@ -1,5 +1,4 @@
 import { t } from '../i18n';
-import { useNavigationActionPlacement } from '../navigation/useNavigationActionPlacement';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import {
@@ -22,21 +21,19 @@ export function dietUndoNavigationAction(
   };
 }
 
-/** Both observed Duo edges use the common dock, including its More and bottom fallbacks. */
+/** The shell places these actions: on a side rail, or on the top line beside Settings. */
 export function useDietHomeSidebar({
   addBusy,
   onAdd,
   pendingUndo,
   onUndo,
   exportRail,
-  floatingHomeActions = false,
 }: {
   addBusy: boolean;
   onAdd: () => void;
   pendingUndo: boolean;
   onUndo: () => void;
   exportRail: DietHomeExportRail;
-  floatingHomeActions?: boolean;
 }) {
   const add: NavigationRouteAction = {
     id: 'diet-add',
@@ -61,24 +58,7 @@ export function useDietHomeSidebar({
   const actions = exportRail.selecting
     ? [...exports, ...(pendingUndo ? [lateUndo] : [])]
     : [...(pendingUndo ? [undo] : []), add, ...exports];
-  // Diet's root actions must remain at the top on wide no-rail layouts too.
-  const admitted = useNavigationActionPlacement('all') === 'contextual';
-  const hasDock = useNavigationRouteActions(
-    actions,
-    // A verified bottom viewport can own this group's shared floating title lane.
-    admitted && !floatingHomeActions,
-  );
-  const headerSelection = exportRail.selecting && !hasDock ? exports : [];
-  return {
-    hasDock,
-    // Without a dock, a published undo opens a strip above the page. During
-    // selection that would push Close, Share and Delete in the header down.
-    undoBarPublishes: !hasDock && !exportRail.selecting,
-    showsHeaderAdd: !exportRail.selecting && !hasDock,
-    showsHeaderExport: !exportRail.selecting && !hasDock,
-    showsSelectionActions: headerSelection.length > 0,
-    exportActions: headerSelection,
-  };
+  useNavigationRouteActions(actions);
 }
 
 /** "내보내기" for one meal, wherever it shows. */

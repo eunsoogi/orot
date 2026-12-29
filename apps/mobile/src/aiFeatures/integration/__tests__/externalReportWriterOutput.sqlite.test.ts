@@ -1,5 +1,6 @@
 import { createDailyReportIdentity } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { visitQuestionToolOffer } from '../../../agent/visitQuestions/visitToolOffer';
 import { runVisitQuestionWorkflow } from '../../../agent/visitQuestions/workflow';
 import {
   preparedContext,
@@ -24,12 +25,15 @@ import {
   reportObservation,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 
 jest.mock('../../../storage/secureDatabase', () =>
   require('../../../../test-support/secureDatabaseMock').sourcePresenceMock(),
 );
 afterEach(() => jest.restoreAllMocks());
 
+const listed = visitQuestionToolOffer(true).offered.length;
 const unitText = '확인된 관찰을 다음 대화에서 살펴볼 수 있어요. ';
 
 describe.each(externalReportVendors)('%s stock external writer', vendor => {
@@ -37,7 +41,7 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
     const connection = openSqliteTestDatabase(':memory:');
     try {
       await prepareReportDatabase(connection.database);
-      const content = JSON.stringify({
+      const content = encodeDailyGraphResult({
         indexes: [0],
         analysis: Array.from({ length: 4 }, () => ({
           kind: 'interpretation',
@@ -62,7 +66,7 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
           ...selection,
           option: { ...selection.option, contextWindowTokens: selectedWindow },
         }),
-        consent: { authorize: outbound.authorize },
+        consent: dailyTestConsent(outbound.authorize),
       });
       const result = await run(reportRequest());
       expect(observations).toEqual([expectedDefaultReportWire(vendor)]);
@@ -146,8 +150,7 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
           {
             ...option,
             modelId,
-            contextWindowTokens:
-              vendor === 'anthropic-api' ? syntheticClaudeMaximum : 64_000,
+            contextWindowTokens: 64_000,
           },
         ],
         recipient: 'synthetic-selected-owner',
@@ -160,10 +163,10 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
         authorized: outbound.authorized,
         phases: [
           {
-            offered: 3,
+            offered: listed,
             ...(phase === 'required' && { required: true as const }),
           },
-          { offered: 3 },
+          { offered: listed },
           ...(closedCorrection ? [{ offered: 0 }] : []),
         ],
       });

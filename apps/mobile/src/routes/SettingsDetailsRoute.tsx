@@ -11,6 +11,7 @@ import {
 } from './SettingsAccountsRoute';
 import { SettingsChatGPTAccountRoute } from './SettingsChatGPTAccountRoute';
 import { SettingsAiToolsRoute } from './SettingsAiToolsRoute';
+import { SettingsDeleteDataRoute } from './SettingsDeleteDataRoute';
 import { SettingsDataSourcesRoute } from './SettingsDataSourcesRoute';
 import { SettingsDietRoute } from './SettingsDietRoute';
 import { SettingsDisplayModeRoute } from './SettingsDisplayModeRoute';
@@ -71,7 +72,13 @@ export function SettingsDetailsRoute({
         />
       );
     case 'settings-account-openai-api':
-      return <SettingsApiAccountRoute route={route} />;
+      return (
+        <SettingsApiAccountRoute
+          route={route}
+          active={active}
+          ownership={actions.ownership}
+        />
+      );
     case 'settings-health-data': // Older route callers use the combined destination.
     case 'settings-privacy':
       return (
@@ -85,14 +92,16 @@ export function SettingsDetailsRoute({
     case 'settings-diet':
       return (
         <SettingsDietRoute
-          onOpenMenuAnalysis={() => actions.push('diet-menu-analysis')}
-          onOpenPrivacyPolicy={() => actions.push('settings-privacy-policy')}
+          onOpenModelSettings={() => actions.push('settings-provider')}
+          onOpenPrivacyPolicy={() => actions.push('settings-provider')}
         />
       );
     case 'settings-data-sources':
       return <SettingsDataSourcesRoute />;
     case 'settings-ai-tools':
       return <SettingsAiToolsRoute />;
+    case 'settings-delete-data':
+      return <SettingsDeleteDataRoute />;
     case 'settings-display-mode':
       return <SettingsDisplayModeRoute />;
     case 'settings-notifications':
@@ -105,7 +114,11 @@ export function SettingsDetailsRoute({
       return <SettingsBackupRoute />;
     default:
       return isRegistryApiKeyAccountRoute(route) ? (
-        <SettingsApiAccountRoute route={route} />
+        <SettingsApiAccountRoute
+          route={route}
+          active={active}
+          ownership={actions.ownership}
+        />
       ) : null;
   }
 }

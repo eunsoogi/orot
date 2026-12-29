@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+import type { GeneratedReportRow } from './types';
 import { generatedMaterialTitles } from '../i18n/generatedMaterialTitles';
 
 /** Korean presentation copy for the saved-output browser, separate from stored content. */
@@ -11,6 +13,8 @@ export const generatedReportCopy = {
   description:
     '저장한 결과를 확인해요. 목록에서는 보고서 내용을 미리 표시하지 않아요.',
   ...generatedMaterialTitles,
+  unavailable_summary: t('settings.aiTools.group.saved'),
+  unavailableMaterial: '현재 열 수 없는 자료예요.',
   loading: '저장한 결과를 확인하고 있어요.',
   empty: '저장된 자료가 없어요.',
   failed: '저장한 결과를 불러오지 못했어요.',
@@ -37,3 +41,9 @@ export const generatedReportCopy = {
   coverage:
     '생성 당시 저장된 결과예요. 현재 진단이나 새 분석이 아니며, 원본 출처 확인이 필요한 내용이 포함될 수 있어요.',
 } as const;
+
+export function unavailableReportCopy(kind?: GeneratedReportRow['kind']) {
+  return kind === 'unavailable_summary'
+    ? generatedReportCopy.unavailableMaterial
+    : generatedReportCopy.unavailable;
+}

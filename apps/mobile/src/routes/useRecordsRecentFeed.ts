@@ -4,7 +4,10 @@ import { subscribeRecentMaterialChanges } from '../storage/agentMemoryVisibility
 import type { RecordsRecentSourcesProps } from './RecordsRecentSources';
 import { useRecentVisibleMerge } from './useRecentVisibleMerge';
 import { groupRecentRecords } from './RecordsRecentTimeline';
-import { loadRecentSourceMaterial } from './recentSourceReader';
+import {
+  loadRecentRecordsMedia,
+  useRecentStoppedDeletions,
+} from './recentStoppedDeletions';
 import { bindRecentRecordOpen } from './openRecentRecord';
 import { useRecentRecordEntries } from './useRecentRecordEntries';
 import { useRecentSavedMaterial } from './useRecentSavedMaterial';
@@ -46,7 +49,7 @@ export function useRecordsRecentFeed(props: RecordsRecentSourcesProps) {
   const media = useRecentSavedMaterial(
     active,
     ownership,
-    loadRecentSourceMaterial,
+    loadRecentRecordsMedia,
     true,
     pagedAudio || pagedDocuments,
     tabAuthority,
@@ -56,6 +59,7 @@ export function useRecordsRecentFeed(props: RecordsRecentSourcesProps) {
     undefined,
     true,
   );
+  useRecentStoppedDeletions(media.rows);
   const records = useRecentRecordEntries(props, media.rows, reports.rows);
   const streams = [
     ...(onOpenReport ? [reports] : []),

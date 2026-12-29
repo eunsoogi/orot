@@ -3,7 +3,7 @@ import type { SqlExecutor } from '@orot/storage';
 import { dailyReportSupplementSources } from '../aiFeatures/integration/dailyReportSupplement';
 import {
   dailyReportHistoricalBodies,
-  historicalDailyBodyVisible,
+  historicalDailyBodyAdmitted,
 } from './dailyReportHistoricalBodyQuery';
 import { decodeSavedDailyReport } from './dailyReportSavedDecode';
 import type { DailyReportLineage } from './dailyReportStorageTypes';
@@ -116,7 +116,7 @@ export async function readHistoricalDailyBody(
     await tx.execute(
       `SELECT r.result_json, d.identity_key, d.revision
       FROM symptom_summary_runs r JOIN daily_report_revisions d ON d.run_id=r.id
-      WHERE r.id=? AND r.created_at=? AND (${historicalDailyBodyVisible})`,
+      WHERE r.id=? AND r.created_at=? AND (${historicalDailyBodyAdmitted()})`,
       [identity.id, identity.createdAt],
     )
   ).rows[0];

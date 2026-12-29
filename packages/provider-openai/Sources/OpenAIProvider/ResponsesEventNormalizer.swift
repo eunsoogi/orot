@@ -74,11 +74,7 @@ struct ResponsesEventNormalizer {
             }
             call.arguments.append(delta)
             functionCallsByItemID[itemID] = call
-            return delta.isEmpty ? nil : .progress(.toolArguments)
-        case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
-            // Reasoning is never shown or retained here. It only proves the reply is alive.
-            guard let delta = object["delta"] as? String else { return nil }
-            return delta.isEmpty ? nil : .progress(.reasoning)
+            return nil
         case "response.function_call_arguments.done":
             guard let itemID = object["item_id"] as? String,
                   let arguments = object["arguments"] as? String,

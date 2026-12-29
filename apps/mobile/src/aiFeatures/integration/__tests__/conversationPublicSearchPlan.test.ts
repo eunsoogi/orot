@@ -88,3 +88,17 @@ test('two startup contributions never run an ambiguous lookup', async () => {
   expect(f.search).not.toHaveBeenCalled();
   expect(f.prepareAuthorizedSearch).not.toHaveBeenCalled();
 });
+
+test('a later failure replaces the notice of a preflight search that succeeded', async () => {
+  const f = input();
+  f.search.mockResolvedValue({
+    items: [{ evidenceId: 'web' }],
+    coverage: [],
+    conflicts: [],
+  } as never);
+  const plan = await conversationPublicSearchPlan(f.value);
+  plan.onInitialSearchStatus(undefined);
+  expect(plan.currentSearch.status).toBe('success');
+  plan.onInitialSearchStatus('later_unavailable');
+  expect(plan.currentSearch).toEqual({ status: 'later_unavailable' });
+});

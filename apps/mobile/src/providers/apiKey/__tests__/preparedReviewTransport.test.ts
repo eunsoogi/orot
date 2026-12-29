@@ -60,7 +60,6 @@ test('distinguishes adapter handoff from visible model output', async () => {
     requestKey: () => key.promise,
     transport,
     async *streamTransport(_request, _signal, options) {
-      expect(options?.watchedAnswer).toBe(true);
       options?.onTransportDispatch?.();
       handoff.resolve();
       await headers.promise;
@@ -84,7 +83,6 @@ test('distinguishes adapter handoff from visible model output', async () => {
   const stream = adapter.stream!(
     { messages: [{ role: 'user', content: 'Synthetic question' }] },
     {
-      callSignal: new AbortController().signal,
       onTransportDispatch: () => trace.push('handoff'),
       onResponseStarted: () => trace.push('first output'),
     },

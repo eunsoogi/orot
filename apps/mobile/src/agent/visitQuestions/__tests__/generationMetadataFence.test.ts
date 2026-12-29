@@ -42,9 +42,15 @@ test('a source changed while hashing is rejected by the original transaction fen
       return createHash('sha256').update(text).digest('hex');
     }),
   };
-  await expect(
-    saveReviewedVisitQuestions({ ...input(store), generationCaveats: [] }),
-  ).rejects.toThrow(/changed|current/);
+  expect(
+    await saveReviewedVisitQuestions({
+      ...input(store),
+      generationCaveats: [],
+    }),
+  ).toMatchObject({
+    questions: [],
+    refused: [{ reason: 'evidence_changed' }],
+  });
   expect(store.list('visit_question')).toEqual([]);
   expect(changed).toBe(true);
 });

@@ -1,4 +1,4 @@
-import { conversationPreviousDisplayOption } from './conversationPreviousDisplayOption';
+import { conversationJoinedHistoryOption } from './conversationJoinedHistoryOption';
 import { conversationHistoryPageOption } from './conversationHistoryPageOption';
 import { conversationSavedHistoryDisplayOption } from './conversationSavedHistoryDisplayOption';
 import { restoreConversationSessionTurns } from './restoreConversationSessionTurns';
@@ -30,6 +30,12 @@ export function createConversationSessionOptions(
     openStorage,
     discardConfirmedConversationPhoto,
   );
+  const continuous = continuousSessionOption(
+    input.selectText ?? input.selectedAi,
+    openStorage,
+    input.captureSelectionWitness,
+    input.selectRetainedSession,
+  );
   return {
     ...photo,
     retryConfirmedPhotoCleanup,
@@ -47,19 +53,17 @@ export function createConversationSessionOptions(
         consent: input.consent,
       }),
     }),
-    readPreviousDisplay: conversationPreviousDisplayOption(openStorage),
+    readJoinedHistory: conversationJoinedHistoryOption(openStorage),
     readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(openStorage),
     readPlainContextPage: async (...args) =>
       (await openStorage()).readPlainContextPage(...args),
     restoreSessionPage: conversationHistoryPageOption(input, openStorage),
-    ...continuousSessionOption(
-      input.selectText ?? input.selectedAi,
-      openStorage,
-      input.captureSelectionWitness,
-      input.selectRetainedSession,
-    ),
+    ...continuous,
     restoreSteering: restoreConversationSteering(openStorage),
-    coldResume: input.coldResume,
+    coldResume: input.coldResume && {
+      ...input.coldResume,
+      selectionUnchanged: continuous.selectionUnchanged,
+    },
     execution: conversationExecutionNative() ?? undefined,
     listSessions: async cursor => (await openStorage()).listSessions(cursor),
     readSessionTitles: async sessions =>

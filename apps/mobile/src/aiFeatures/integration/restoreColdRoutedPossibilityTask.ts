@@ -2,10 +2,12 @@ import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import type { JsonValue } from '@orot/model-runtime';
 import { withCanonicalHealthPromptWitness } from '../../providers/canonicalHealthPromptWitness';
 import {
-  withRoutedPossibilityAnalysisTask,
   routedPossibilityTaskVersion,
   usesStagedRoutedPossibility,
 } from '../../ragConversation/compactRoutedPossibilityPrompt';
+import { withRoutedPossibilityReportTask } from '../../ragConversation/routedPossibilityReportTask';
+import { withOptionalEvidenceRecovery } from '../../ragConversation/optionalEvidenceRecovery';
+import { restoreConversationRequestBudget } from './restoreConversationRequestBudget';
 import type { GroundedRagAnswer } from '../../ragConversation/task';
 import {
   routedPossibilityBudget,
@@ -18,7 +20,7 @@ import { ownsCanonicalMedicationSensorPromptEvidence } from './canonicalMedicati
 import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
 
 /** Reconstruct the same recorded task, with a fresh projection witness only for staged profiles. */
-export function restoreColdRoutedPossibilityTask(
+function restoreRoutedTask(
   options: MultiAgentWorkflowOptions<GroundedRagAnswer>,
   context: JsonValue,
   selected: AnalysisBudgetOption,
@@ -29,7 +31,7 @@ export function restoreColdRoutedPossibilityTask(
     ? coldStagedHealthPromptWitness(registry)
     : undefined;
   const budgeted = routedPossibilityBudget(options, context, selected);
-  const task = withRoutedPossibilityAnalysisTask(
+  const task = withRoutedPossibilityReportTask(
     budgeted.task,
     { context },
     budgeted.execution.budget,
@@ -54,5 +56,37 @@ export function restoreColdRoutedPossibilityTask(
       ),
     },
     recover: recoveredStage?.recover,
+  };
+}
+
+/** Every continued turn gets its recorded budget and the live recovery rules,
+ * whether or not its report used a routed profile. */
+export function restoreColdPossibilityOptions(
+  options: MultiAgentWorkflowOptions<GroundedRagAnswer>,
+  turn: { readonly request: string; readonly context: JsonValue },
+  saved: {
+    readonly exactInput: string;
+    readonly option: AnalysisBudgetOption;
+    readonly routedAnalysis?: Parameters<typeof restoreRoutedTask>[3];
+    readonly registry: LocalEvidenceReferenceRegistry;
+  },
+) {
+  const { option, routedAnalysis, registry } = saved;
+  const restored = routedAnalysis
+    ? restoreRoutedTask(options, turn.context, option, routedAnalysis, registry)
+    : {
+        options: restoreConversationRequestBudget(
+          options,
+          saved.exactInput,
+          option,
+        ),
+        recover: undefined,
+      };
+  return {
+    options: {
+      ...restored.options,
+      task: withOptionalEvidenceRecovery(restored.options.task, turn),
+    },
+    recover: restored.recover,
   };
 }

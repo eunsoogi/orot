@@ -31,6 +31,33 @@ export function isStagedToolCallbackDrained<T>(context: RuntimeContext<T>, state
   );
 }
 
+/** A compact final after an unchanged observation may retire only the
+ * staged required read that this invocation already admitted and settled. */
+export function hasMatchedPendingStagedToolCallback<T>(
+  context: RuntimeContext<T>,
+  state: WorkflowState,
+) {
+  const callback = pending.get(context);
+  return callback !== undefined && matchesStagedToolCallback(context, state, callback);
+}
+
+function matchesStagedToolCallback<T>(
+  context: RuntimeContext<T>,
+  state: WorkflowState,
+  callback: Callback,
+) {
+  const last = context.nativeToolMessages?.at(-1);
+  return Boolean(
+    context.options.task.retireStagedNativeCallback === true &&
+    !context.pendingNativeToolCallId &&
+    state.toolCalls === callback.toolCalls + 1 &&
+    state.selectedToolId === callback.toolId &&
+    last &&
+    ToolMessage.isInstance(last) &&
+    last.tool_call_id === callback.callId,
+  );
+}
+
 /** An ephemeral original response can own a producer; reconstructed provider
  * output can never claim one. Only a successfully admitted read arms it. */
 export function rememberStagedToolCallback<T>(
@@ -81,16 +108,7 @@ export async function drainStagedToolCallback<T>(
       canceled(context, 'not_started');
       return false;
     }
-    const last = context.nativeToolMessages?.at(-1);
-    if (
-      state.toolCalls !== callback.toolCalls + 1 ||
-      state.selectedToolId !== callback.toolId ||
-      context.pendingNativeToolCallId ||
-      !last ||
-      !ToolMessage.isInstance(last) ||
-      last.tool_call_id !== callback.callId
-    )
-      return failed();
+    if (!matchesStagedToolCallback(context, state, callback)) return failed();
     const referenceKey = () => canonicalJson(referencesFromBatch(context.currentEvidence));
     const references = referenceKey();
     if (!(await revalidateCurrentEvidence(context, 'not_started'))) return false;

@@ -1,4 +1,5 @@
 import { STORAGE_TABLES } from '@orot/storage';
+import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
 import type { SqlExecutor } from '@orot/storage';
 import type { EvidenceSpanDocumentContext } from '@orot/rag';
 import { decodeHealthEvidenceRecord } from './localEvidenceQueries';
@@ -14,7 +15,7 @@ export async function readMedicalDocumentContext(
   const row = (
     await transaction.execute(
       `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes
-       FROM ${STORAGE_TABLES.source_record.table} r WHERE r.id = ?`,
+       FROM ${STORAGE_TABLES.source_record.table} r WHERE r.id = ? AND NOT (${recordMarkedDeleted('r.id', "'source_record'")})`,
       [sourceRecordId],
     )
   ).rows[0];

@@ -1,5 +1,6 @@
 import type { SqlDatabase, SqlValue } from '@orot/storage';
 import { openSynchronousSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { reuseStatements } from '../../../test-support/reusedSqliteStatements';
 
 type SqlFunction = (...values: SqlValue[]) => SqlValue;
 type Registrar = {
@@ -45,8 +46,9 @@ export function countRowEvaluations(filename: string) {
         return run(...values);
       },
     );
+  const prepare = reuseStatements(handle);
   const execute: SqlDatabase['execute'] = async (query, parameters = []) => {
-    const statement = handle.prepare(query);
+    const statement = prepare(query);
     return /^\s*(SELECT|PRAGMA|EXPLAIN)\b/iu.test(query)
       ? { rows: statement.all(...parameters) }
       : {

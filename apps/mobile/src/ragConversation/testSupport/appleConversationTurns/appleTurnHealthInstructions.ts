@@ -25,7 +25,18 @@ export function healthContextOnlyBenchmarkRunner(
         'The benchmark did not receive one canonical health-context declaration.',
       );
     return run(
-      { ...options, workflow: { ...options.workflow, tools } },
+      {
+        ...options,
+        workflow: {
+          ...options.workflow,
+          tools,
+          // The paired singleton cohort includes neither actions nor the
+          // declarations for unavailable stock tools (newer app versions).
+          actions: [],
+          declaredResultTools: [],
+          toolOrder: [appDataReads.health],
+        },
+      },
       invocation,
     );
   };

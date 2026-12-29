@@ -1,9 +1,11 @@
 import { installCheckpointSchema, type SqlExecutor } from '@orot/storage';
+import { setupDailyReportScopeDeclines } from '../agent/execution/dailyReportScopeDeclineStore';
 import { setupAssistantAppearance } from '../assistantAppearance/appearanceSchema';
 import { setupMealMenuAutoAnalysis } from '../diet/mealMenuAutoAnalysisSetting';
 import { setupReplyNotificationClaims } from '../replyNotifications/replyNotificationLedger';
 import { setupMemoryPeriodAttestation } from './agentMemoryPeriodAttestation';
 import { setupCalendarAccessRecord } from './calendarAccessRecord';
+import { setupCarriedSummary } from './carriedSummarySchema';
 import { setupConversationActiveModel } from './continuousConversationStorage';
 import { setupConversationActionReceipts } from './conversationActionReceipt';
 import { setupConversationActionRecoveryClaims } from './conversationActionRecoveryClaimSchema';
@@ -19,12 +21,12 @@ import { setupConversationReadingPositionSchema } from './conversationReadingPos
 import { installConversationSteering } from './conversationSteeringSchema';
 import { installConversationWorkflowCheckpointGuards } from './conversationWorkflowCheckpointGuards';
 import { setupConversationWorkflowResume } from './conversationWorkflowResumeSchema';
+import { closeResultsOverCorrectedTranscripts } from './correctedTranscriptResults';
 import { setupDailyReportPending } from './dailyReportPendingSchema';
 import { setupDailyReportWarmCheckpoints } from './dailyReportPreDispatchCheckpoint';
 import { setupDeletedGeneratedVisitQuestions } from './deletePreparedVisitQuestions';
 import { setupHeardCallAnswers } from './heardCallAnswerStore';
 import { setupInferenceConsentReceipts } from './inferenceConsentStorage';
-import { setupLegacySymptomPending } from './legacySymptomPendingSchema';
 import { setupNonPeriodVisitMemoryAttestation } from './nonPeriodVisitMemoryAttestation';
 import { setupMemoryEnrollments } from './ordinaryConversationMemoryEnrollment';
 import { setupAuthoredVisitAnswerCapture } from './preserveAuthoredVisitAnswers';
@@ -33,12 +35,15 @@ import {
   installRagEmbeddingTables,
 } from './ragEmbeddingDeletionStorage';
 import { prepareVectorRevisions } from './ragVectorStoreRevision';
+import { completeSavedMemorySources } from './savedMemorySourceSetup';
 import { setupSavedConversationPossibilities } from './savedConversationPossibilityReference';
 import { setupSavedVisitQuestionReferences } from './savedVisitQuestionReferences';
 import { setupSettingsConsentGrants } from './settingsConsentCommitReceipt';
 import { voicePairSelectionSchema } from './settingsVoicePairSelection';
 import { setupSummaryWindowLinks } from './summaryWindowLink';
 import { setupUserStatementMemoryGuards } from './userStatementMemoryGuards';
+import { setupRetiredMemoryRecovery } from './retiredMemoryRecovery';
+import { setupUnifiedConsentChoices } from './unifiedConsentChoices';
 import { ensureStatementMemoryJobs } from './userStatementMemoryJobs';
 
 /** Schema whose owners would otherwise create it with their first write.
@@ -47,7 +52,9 @@ import { ensureStatementMemoryJobs } from './userStatementMemoryJobs';
  * moves, so a first write must not be what creates a table. Each owner keeps
  * its own idempotent setup for databases opened without this startup; add a
  * new owner's setup here as well. This installs definitions only: no record,
- * request, consent or resume row is read or written.
+ * request, consent or resume row is read or written. The exceptions are
+ * two first installations: setupRetiredMemoryRecovery marks requests to empty,
+ * and closeResultsOverCorrectedTranscripts closes earlier results.
  *
  * Run it last in the startup schema transaction. Several triggers are only
  * installed on tables that already exist, and later entries watch tables of
@@ -61,8 +68,9 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     setupCalendarAccessRecord,
     setupInferenceConsentReceipts,
     setupSettingsConsentGrants,
+    setupUnifiedConsentChoices,
+    setupDailyReportScopeDeclines,
     setupMemoryEnrollments,
-    setupLegacySymptomPending,
     // Saved memory and the search cache.
     setupMemoryPeriodAttestation,
     setupNonPeriodVisitMemoryAttestation,
@@ -98,6 +106,13 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     installConversationColdResume,
     setupConversationActionRecovery,
     setupConversationActionRecoveryClaims,
+    setupRetiredMemoryRecovery,
+    // Watches conversations, daily reports, recaps and visits.
+    setupCarriedSummary,
+    // Once. Needs the current triggers of every saved result and of the summary.
+    closeResultsOverCorrectedTranscripts,
+    // Closes the results that cite a memory, so their triggers come first.
+    completeSavedMemorySources,
   ])
     await setup(tx);
   await tx.execute(voicePairSelectionSchema);

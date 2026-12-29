@@ -86,6 +86,7 @@ export async function readSavedDailyDetail(
   return {
     ...(state.source && selected() && { savedDailySource: state.source }),
     paragraphs: [],
+    dailyReportIdentity: state.result.context.identity,
     dailyReport: dailyReportPresentation({
       status: 'saved',
       ...state.result,

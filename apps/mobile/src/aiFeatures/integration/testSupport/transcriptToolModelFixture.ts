@@ -16,6 +16,10 @@ export async function runTranscriptToolFlow(input: {
   createServices: typeof createAiFeatureServices;
   query: JsonObject;
   overrides?: AiFeatureServiceDependencies;
+  /** Selects an external model instead of the on-device one. */
+  remote?: true;
+  /** The person did not agree, so no request may reach the provider. */
+  denied?: true;
 }) {
   const requests: LanguageModelRequest[] = [];
   let transcriptReadAt = -1;
@@ -69,6 +73,7 @@ export async function runTranscriptToolFlow(input: {
   };
   const provider: LanguageModelProvider = {
     ...apple.provider,
+    ...(input.remote && { id: 'synthetic-external-ai' }),
     capabilities: {
       ...apple.provider.capabilities,
       streaming: false,
@@ -77,21 +82,31 @@ export async function runTranscriptToolFlow(input: {
     },
     generate,
   };
-  const services = input.createServices(consent, {
+  const port = input.denied
+    ? { authorize: async () => 'renewal_required' as const }
+    : consent;
+  const services = input.createServices(port, {
     ...input.overrides,
     selectedAi: {
       selectionStore: selectionStore({
         providerId: provider.id,
         modelId: apple.modelId,
       }),
-      loadAppleOption: async () => ({ ...apple, provider }),
+      loadAppleOption: async () => ({
+        ...apple,
+        provider,
+        ...(input.remote && {
+          privacyBoundary: 'selected-context-remote' as const,
+          contextWindowTokens: 128_000,
+        }),
+      }),
     },
   });
   const outcome = await services.sendRagMessage(
     'Synthetic question about my transcript records',
     [],
   );
-  if (transcriptReadAt < 0) {
+  if (transcriptReadAt < 0 && !input.denied) {
     expect({
       dispatched: false,
       providerRequests: requests.length,

@@ -234,7 +234,10 @@ final class LiveResponsesToolBridge {
                 guard progress == currentIndex else { return }
                 progress += 1
                 cancel = nil
-                guard let result, !result.isEmpty, result.utf8.count <= 8192 else { retire(); return }
+                guard let result, !result.isEmpty, result.utf8.count <= LiveCommonToolCatalog.resultLimit else { retire(); return }
+                if result == LiveCommonToolCatalog.argumentsNotRun, !mayCorrectArguments() {
+                    return
+                }
                 runBatch(results + [(request, result)], current: current, send: send)
             }
         }

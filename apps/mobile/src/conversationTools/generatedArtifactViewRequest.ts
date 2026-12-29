@@ -22,11 +22,13 @@ export function bindGeneratedArtifactViewRequest(
 ) {
   return (request: ViewRequest) => {
     if (request.input.view !== view) return undefined;
+    // The source binds to the turn: saving the answer reads it again after the
+    // model run has ended and aborted the signal of the request.
+    const ownerCurrent = () =>
+      input.current() && request.operationRunId === input.operationRunId;
     return {
-      current: () =>
-        !request.signal.aborted &&
-        input.current() &&
-        request.operationRunId === input.operationRunId,
+      ownerCurrent,
+      current: () => ownerCurrent() && !request.signal.aborted,
       batch: generatedArtifactViewBatch(request, emptyGap),
     };
   };

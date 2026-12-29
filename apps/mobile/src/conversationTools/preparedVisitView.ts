@@ -3,6 +3,7 @@ import {
   completeConversationArtifactView,
   rejectsGeneratedArtifactViewScope,
 } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import { bindGeneratedArtifactViewRequest } from './generatedArtifactViewRequest';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { readPreparedVisitToolSource } from './preparedVisitToolSource';
@@ -12,7 +13,7 @@ const view = 'prepared_visit_questions';
 
 export function withPreparedVisitView(
   base: EvidenceSearchTool,
-  input: Omit<Parameters<typeof readPreparedVisitToolSource>[0], 'signal'> & {
+  input: Parameters<typeof readPreparedVisitToolSource>[0] & {
     readonly operationRunId: string;
   },
   read = readPreparedVisitToolSource,
@@ -28,22 +29,22 @@ export function withPreparedVisitView(
   );
   return {
     ...base,
-    description:
-      base.description +
-      ' Use view=prepared_visit_questions for the exact current generated At a Glance visit card. A local saved preview is not a generated card.',
     inputSchema: {
       ...base.inputSchema,
       properties: {
         query: { type: 'string', minLength: 1, maxLength: 240 },
         cursor: { type: 'string', maxLength: 64 },
-        view: { type: 'string', enum: [view] },
+        view: viewParameter(
+          [view],
+          'Use view=prepared_visit_questions for the exact current generated At a Glance visit card. A local saved preview is not a generated card.',
+        ),
       },
     },
     parseInput,
     async search(request) {
       const owned = bindRequest(request);
       if (!owned) return base.search(request);
-      const { current, batch } = owned;
+      const { current, ownerCurrent, batch } = owned;
       if (
         !current() ||
         !parseInput(request.input) ||
@@ -60,8 +61,7 @@ export function withPreparedVisitView(
       // even though the model can still answer from its other evidence.
       const selected = await read({
         ...input,
-        current,
-        signal: request.signal,
+        current: ownerCurrent,
       }).catch(() => undefined);
       if (
         !selected ||
@@ -72,7 +72,6 @@ export function withPreparedVisitView(
       )
         return batch([]);
       const { prepared, detail, discovery } = selected;
-      const { metadata } = detail;
       // Content is admitted only after its stored identifiers are registered for
       // redaction; an incomplete scan withholds the card instead of failing.
       const identifiers = await input.data
@@ -86,7 +85,7 @@ export function withPreparedVisitView(
         confirm: () => prepared.revalidate(request.signal),
         batch,
         registry: () => input.registry,
-        metadata,
+        detail,
         view,
         prepared,
         discovery,

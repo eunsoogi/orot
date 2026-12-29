@@ -18,6 +18,7 @@ import { resolveSettingsConsentOwner } from '../../../agent/execution/settingsCo
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { providerSelectionStore } from '../keychainSelectionStore';
+import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
   'only a reviewed Settings action can grant image access: %s',
@@ -114,6 +115,7 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
           return;
         }
         const details = await view.findByTestId('inference-disclosure-scope');
+        await openDisclosureRows();
         expect(details).toHaveTextContent(
           /선택한 사진 최대 세 장과 입력한 질문만[\s\S]+다른 대화나 건강 기록을 자동으로 첨부하지 않습니다/,
         );

@@ -1,4 +1,6 @@
 import { attachReadableRecordList } from './readableRecordList';
+import { resumeLocalDataClear } from '../localDataClear/resumeLocalDataClear';
+import { finishStoppedDeletions } from '../memory/finishStoppedDeletions';
 import { beginColdOverviewSpan } from '../appEntry/coldOverviewTrace';
 import { bindAppointmentRepositoryOwner } from './appointmentRepositoryOwner';
 import { startStartupMigrationObservation } from './startupMigrationProgress';
@@ -46,11 +48,10 @@ bindCanonicalEvidenceOwner(() =>
     : undefined,
 );
 export function openLocalStorage(): Promise<RecordRepository> {
-  if (!isSQLCipher()) {
+  if (!isSQLCipher())
     return Promise.reject(
       new Error('The native SQLite build does not include SQLCipher.'),
     );
-  }
   if (!opening) {
     const timing = beginColdOverviewSpan('database', 'owner');
     const openTrace = beginDatabaseTrace('open');
@@ -120,12 +121,16 @@ export function openLocalStorage(): Promise<RecordRepository> {
         registerStop: retainRemovalCleanup,
       });
     })()
-      .then(records => {
+      .then(async records => {
+        if (database) {
+          await resumeLocalDataClear(agentMemoryDatabaseFacade(database));
+          attachReadableRecordList(records, database);
+        }
         timing?.('completed');
         openTrace?.('settled');
-        if (database) attachReadableRecordList(records, database);
         currentRepository = records;
         noteStorageOpenOutcome(undefined);
+        finishStoppedDeletions(records); // Never awaited: the start goes on.
         return records;
       })
       .catch(async error => {
@@ -139,15 +144,11 @@ export function openLocalStorage(): Promise<RecordRepository> {
         currentRepository = null;
         // No screen reader stays open on a retired writer's file.
         await closeScreenReader().catch(() => undefined);
-        if (retireOpenedDatabase) {
-          try {
-            await retireOpenedDatabase();
-          } catch {
-            // Report successor refusal without replacing the original failure.
-            noteCanonicalRetirementUnconfirmed();
-            throw error;
-          }
-        }
+        // Report successor refusal without replacing the original failure.
+        await retireOpenedDatabase?.().catch(() => {
+          noteCanonicalRetirementUnconfirmed();
+          throw error;
+        });
         opening = null;
         throw error;
       })
@@ -196,9 +197,8 @@ export async function openLocalAppointmentRepository(): Promise<AppointmentRepos
     () => isCurrentLocalRecordRepository(records),
   );
 }
-export async function hasDatabaseKey(): Promise<boolean> {
-  return (await keyStore.getSecret()) !== null;
-}
+export const hasDatabaseKey = async (): Promise<boolean> =>
+  (await keyStore.getSecret()) !== null;
 export async function prepareDatabaseForBackup(): Promise<void> {
   await openLocalStorage();
   await migrateDatabaseKeyForBackup();

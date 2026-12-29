@@ -34,6 +34,7 @@ export function conversationRestoredMessages(
               role: 'user' as const,
               content: turn.question,
               delivery: turn.delivery,
+              ...(turn.attachedFile ? { attachedFile: turn.attachedFile } : {}),
               ...(turn.submittedInput
                 ? { submittedInput: turn.submittedInput }
                 : {}),
@@ -63,6 +64,7 @@ export function conversationRestoredMessages(
           : {}),
         initialResponse: turn.initialResponse,
         citations: turn.citations,
+        ...(turn.attachedFile ? { attachedFile: turn.attachedFile } : {}),
         ...(turn.savedCitationSourceCount
           ? { savedCitationSourceCount: turn.savedCitationSourceCount }
           : {}),

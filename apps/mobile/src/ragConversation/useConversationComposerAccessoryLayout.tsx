@@ -13,6 +13,8 @@ import {
   type RefObject,
 } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
+import { useTopActionContentTop } from '../layout/useTopActionContentTop';
 import { t } from '../i18n';
 import { ComposerInlineAction } from './ComposerInlineAction';
 import { ConversationReferencePickerSheet } from './ConversationReferencePickerSheet';
@@ -25,7 +27,6 @@ const detailsTargetHeight = 44;
  * The measured cap also governs the first layout while text has not wrapped yet. */
 export function useConversationComposerAccessoryLayout({
   warning,
-  retry,
   fieldBudget,
   trayHeight,
   photo,
@@ -35,7 +36,6 @@ export function useConversationComposerAccessoryLayout({
   isCurrent,
 }: {
   readonly warning: string;
-  readonly retry: boolean;
   readonly fieldBudget?: number;
   readonly trayHeight: number;
   readonly photo?: ComposerPhotoAccessoryInput;
@@ -49,12 +49,10 @@ export function useConversationComposerAccessoryLayout({
   const budget = Math.max(minimum, fieldBudget ?? Infinity);
   const room = budget - minimum;
   const notice = composerPhotoAccessory(photo);
-  const active =
-    Boolean(warning || retry || notice.label) && Number.isFinite(room);
+  const active = Boolean(warning || notice.label) && Number.isFinite(room);
   const detailsOnly = active && room < detailsTargetHeight;
   const owner = JSON.stringify([
     warning,
-    retry,
     notice.status,
     notice.unavailable,
     notice.cleanup,
@@ -163,9 +161,7 @@ export function useConversationComposerAccessoryLayout({
             windowTestID="rag-conversation-composer-details"
           >
             {viewer}
-            <ScrollView keyboardShouldPersistTaps="handled">
-              {content}
-            </ScrollView>
+            <ComposerDetailsScroll>{content}</ComposerDetailsScroll>
           </ConversationReferencePickerSheet>
         );
       if (detailsOnly) return null;
@@ -205,6 +201,23 @@ export function useConversationComposerAccessoryLayout({
       );
     },
   };
+}
+
+/** Its first row starts below the buttons of the sheet and scrolls under them. */
+function ComposerDetailsScroll({ children }: { readonly children: ReactNode }) {
+  const contentTop = useTopActionContentTop();
+  return (
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={
+        contentTop !== undefined && {
+          paddingTop: contentTop - pageHeadingStyles.inset.paddingTop,
+        }
+      }
+    >
+      {children}
+    </ScrollView>
+  );
 }
 
 const accessoryStyles = StyleSheet.create({ boundedLane: { flexGrow: 0 } });

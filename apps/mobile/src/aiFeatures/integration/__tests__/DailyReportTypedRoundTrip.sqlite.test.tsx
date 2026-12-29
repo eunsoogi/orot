@@ -80,7 +80,7 @@ test('typed Daily request renders its report and preserves it after durable reop
       await completion.done;
       mark('final-output');
       return providerSuccess({
-        text: '{"indexes":[0]}',
+        text: '{"type":"result","value":{"indexes":[0]}}',
         toolCalls: [],
         finishReason: 'complete' as const,
       });

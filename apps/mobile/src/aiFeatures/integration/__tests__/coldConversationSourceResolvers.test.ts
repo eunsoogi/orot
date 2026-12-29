@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import { deferred } from '../../../../test-support/deferred';
 import { waitFor } from '@testing-library/react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';

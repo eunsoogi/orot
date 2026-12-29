@@ -1,3 +1,4 @@
+import { resolveStagedAnalysisCapabilities } from '@orot/model-runtime';
 import type { EvidenceBatch } from './contracts';
 import { evidenceSearchCapacity } from './evidenceCapacity';
 import { executionLimit } from './executionLimits';
@@ -31,12 +32,16 @@ export function beginOwnedInitialConsultedRead<T>(
     stop(context, 'The approved local report read is unavailable.', 'unavailable');
     return state;
   };
+  const capabilities = resolveStagedAnalysisCapabilities(
+    options.provider,
+    budget.contextWindowTokens,
+  );
   if (
     !task.stagedNativeAnalysis ||
     !task.retireStagedNativeCallback ||
-    !options.provider.capabilities.toolCalling ||
+    !capabilities.toolCalling ||
+    capabilities.declaredWindowTokens !== 8192 ||
     !task.stagedConsultedResult?.provesFinalAfterRead ||
-    execution.remoteProcessing !== false ||
     budget.contextProfile !== 'analysis_8k' ||
     budget.contextWindowTokens !== 8192 ||
     budget.nativeContextAdmission !== true ||

@@ -1,9 +1,14 @@
-import type { EvidenceItem } from '@orot/agent-runtime';
+import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
+import type { ConversationArtifactSource } from '../../conversationTools/conversationArtifactSources';
 import type { NextVisitQuestion } from '../../nextVisitQuestions/types';
 import type { AiFeatureServices } from './featureServices';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { captureConversationSources } from './captureConversationSources';
+import {
+  captureVisitConversationEvidenceSource,
+  isVisitConversationEvidenceReference,
+} from './visitConversationArtifactSource';
 import { stableJson } from './evidenceUtils';
 
 /** Capture candidate sources with the validator from the same generation and keep their durable identities. */
@@ -35,18 +40,45 @@ export async function captureConversationVisitCandidates(input: {
               ),
         );
     }
+  // Visit meal and sent-photo citations stay scoped to Visit Questions retention
+  // so non-Visit callers of captureEvidenceSources keep refusing conversation_evidence.
+  const regularAliases: EvidenceItem[] = [];
+  const visitConversationAliases: EvidenceItem[] = [];
+  for (const alias of aliases.values()) {
+    if (isVisitConversationEvidenceReference(alias, input.registry))
+      visitConversationAliases.push(alias);
+    else regularAliases.push(alias);
+  }
   const captured = await captureConversationSources(
-    [input.target, ...aliases.values()],
+    [input.target, ...regularAliases],
     input.registry,
     input.signal,
   );
-  const source = captured.mapping.get(JSON.stringify(input.target));
+  const mapping = new Map<string, EvidenceReference>(captured.mapping);
+  const sources: ConversationArtifactSource[] = [...captured.sources];
+  const seenSources = new Set(sources.map(source => stableJson(source)));
+  for (const alias of visitConversationAliases) {
+    const key = JSON.stringify(alias);
+    if (mapping.has(key)) continue;
+    const retained = await captureVisitConversationEvidenceSource(
+      alias,
+      input.registry,
+      input.signal,
+    );
+    mapping.set(key, retained.original);
+    const sourceKey = stableJson(retained.source);
+    if (!seenSources.has(sourceKey)) {
+      seenSources.add(sourceKey);
+      sources.push(retained.source);
+    }
+  }
+  const source = mapping.get(JSON.stringify(input.target));
   if (!source) throw new Error('The visit source cannot be retained.');
   const durable = (
     reference: VisitQuestionEvidenceItem,
   ): VisitQuestionEvidenceItem => {
     const alias = aliases.get(stableJson(reference));
-    const original = alias && captured.mapping.get(JSON.stringify(alias));
+    const original = alias && mapping.get(JSON.stringify(alias));
     if (!original) throw new Error('A question source cannot be retained.');
     return { ...original, content: reference.content };
   };
@@ -64,5 +96,5 @@ export async function captureConversationVisitCandidates(input: {
         }
       : {}),
   }));
-  return { source, candidates, sources: captured.sources };
+  return { source, candidates, sources };
 }

@@ -1,6 +1,7 @@
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 
-const LOCAL_SEARCH_FAILURE_GAP =
+/** The gap a ranked local search reports when it could not run. */
+export const LOCAL_SEARCH_FAILURE_GAP =
   '로컬 검색을 사용할 수 없어 근거를 찾지 못했어요.';
 
 /** Track local read failures without retaining exceptions or treating cancellation as failure. */

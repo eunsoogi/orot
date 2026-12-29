@@ -82,16 +82,15 @@ export function fitsAnalysisContext(
   return window !== undefined && fitsAnalysisWindow(request, window);
 }
 
-/** The compact report contract is shared; the local SDK ceiling is not a
- * capability of a remote model. Use only selection/adapter limits actually
- * declared for that request. Without either, the remote adapter is authoritative. */
+/** Native planning is distinct from dispatch. Apply only the exact selected
+ * model/adapter limits, whether local or remote. With no declared capacity,
+ * the adapter decides real overflow. */
 export function fitsRoutedAnalysisContext(
   request: LanguageModelRequest,
-  remoteProcessing: boolean,
+  _remoteProcessing: boolean,
   adapterWindow?: number,
   selectedWindow?: number,
 ): boolean {
-  if (!remoteProcessing) return fitsAnalysisContext(request, adapterWindow, selectedWindow);
   if (analysisOutputReserve(request) === undefined) return false;
   const windows = [adapterWindow, selectedWindow].filter(
     (window): window is number => window !== undefined,
@@ -160,14 +159,13 @@ export class AnalysisContextBudgetError extends Error {
   }
 }
 
-/** Only use SDK admission for the same validated local analysis execution. */
+/** Use measured context admission for any validated analysis execution that declares it. */
 export function nativeAnalysisWindow(
   execution: MultiAgentExecutionIdentity,
   providerWindowTokens = ANALYSIS_CONTEXT_TOKENS,
 ): number | undefined {
   const { contextWindowTokens, contextProfile, nativeContextAdmission } = execution.budget;
   if (
-    execution.remoteProcessing ||
     contextProfile !== 'analysis_8k' ||
     nativeContextAdmission !== true ||
     contextWindowTokens === undefined

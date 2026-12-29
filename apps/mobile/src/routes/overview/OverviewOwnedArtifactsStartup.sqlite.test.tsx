@@ -148,7 +148,7 @@ test.each(['empty', 'saved', 'retired'] as const)(
           await screen.findByTestId('overview-artifact-daily-report-body');
         } else {
           await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
-          await expect(check.mock.results[0]?.value).resolves.toBe(false);
+          await expect(check.mock.results[0]?.value).resolves.toBe('none');
           await screen.findByText(
             '분석하려면 앱에 저장된 건강 기록이 필요해요.',
           );

@@ -52,10 +52,11 @@ test('sends only the fixed instruction and the first three clean photos, then fi
   await agree(photo);
   const result = await run(photo, ['meal-1']);
 
-  expect(f.photoSource.cleanPhotos).toHaveBeenCalledWith(
-    photos.slice(0, 3).map(p => p.id),
-  );
-  expect(photo.send).toHaveBeenCalledTimes(1);
+  expect(f.photoSource.cleanPhotos.mock.calls).toEqual([
+    [photos.slice(0, 3).map(p => p.id)],
+    [photos.slice(3).map(p => p.id)],
+  ]);
+  expect(photo.send).toHaveBeenCalledTimes(2);
   const call = photo.send.mock.calls[0]![0];
   expect(Object.keys(call).sort()).toEqual([
     'isCurrent',
@@ -89,7 +90,8 @@ test('sends only the fixed instruction and the first three clean photos, then fi
         added: 2,
         overflow: 0,
         photoCount: 5,
-        sentCount: 3,
+        sentCount: 5,
+        usedCount: 5,
       },
     ],
   });

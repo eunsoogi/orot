@@ -149,14 +149,13 @@ export function createActionNodes<TResult>(context: RuntimeContext<TResult>) {
         });
         if (tool.completion === 'host_sidecar') return finishLocalSidecar(context, batch);
         if (terminal && confirmTerminal && terminalInput !== undefined) {
-          if (context.signal.aborted || approvalSignal.aborted) {
-            canceled(context);
-            return completeState();
-          }
           if (batch.items.length || batch.coverage.length || batch.conflicts.length) {
             stop(context, 'A terminal local action cannot export evidence.', 'invalid_output');
             return completeState();
           }
+          // After execute() returns, the entry may already be committed even if
+          // a stop or expiry arrived right after the write. Let confirmTerminal
+          // prove the stored entry before treating cancellation as unwritten.
           const result = await confirmTerminal({
             operationRunId,
             operationKey: operationKeyValue,
@@ -165,19 +164,19 @@ export function createActionNodes<TResult>(context: RuntimeContext<TResult>) {
             input: JSON.parse(terminalInput),
             signal: approvalSignal,
           });
+          if (result) {
+            finishToolEvent(context, 'completed', []);
+            context.researchInput = undefined;
+            context.pendingNativeToolCallId = undefined;
+            context.outcome = { status: 'result', value: result.value, citations: [] };
+            return { ...completeState(), committedAction: result.committed !== false };
+          }
           if (context.signal.aborted || approvalSignal.aborted) {
             canceled(context);
             return completeState();
           }
-          if (!result) {
-            stop(context, 'The terminal local action receipt is unavailable.', 'unavailable');
-            return completeState();
-          }
-          finishToolEvent(context, 'completed', []);
-          context.researchInput = undefined;
-          context.pendingNativeToolCallId = undefined;
-          context.outcome = { status: 'result', value: result.value, citations: [] };
-          return { ...completeState(), committedAction: result.committed !== false };
+          stop(context, 'The terminal local action receipt is unavailable.', 'unavailable');
+          return completeState();
         }
         // The transaction's successful result is truthful even if cancellation arrives afterward.
         finishToolEvent(context, 'completed', batch.items);

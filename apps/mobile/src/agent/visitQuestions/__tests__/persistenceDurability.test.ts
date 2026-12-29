@@ -34,7 +34,7 @@ const { tmpdir } = require('node:os') as TestOs;
 const { join } = require('node:path') as TestPath;
 
 describe('reviewed visit-question durability', () => {
-  it('preserves a legacy row while rejecting a transcript invalidation that arrives before save', async () => {
+  it('keeps the stored sources of an edited legacy row, also after its transcript was corrected', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'orot-visit-legacy-'));
     const path = join(directory, 'records.sqlite');
     const opened = openSqliteTestDatabase(path);
@@ -84,6 +84,7 @@ describe('reviewed visit-question durability', () => {
       );
       const second = {
         ...question,
+        questionText: '이전 질문을 고쳐서 확인할까요?',
         identity: {
           id: current.id,
           expectedRevision: localEvidenceFingerprint(current),
@@ -93,17 +94,18 @@ describe('reviewed visit-question durability', () => {
           revision: localEvidenceFingerprint(current),
         },
       };
-      await expect(
-        saveReviewedVisitQuestions({
-          ...input(repository(), { questions: [second] }),
-          expectedSavedQuestions: [
-            { id: current.id, revision: localEvidenceFingerprint(current) },
-          ],
-          repository: records,
-        }),
-      ).rejects.toThrow(/stale transcript evidence/i);
+      const again = await saveReviewedVisitQuestions({
+        ...input(repository(), { questions: [second] }),
+        expectedSavedQuestions: [
+          { id: current.id, revision: localEvidenceFingerprint(current) },
+        ],
+        repository: records,
+      });
+      expect(again.questions).toEqual([
+        { ...current, questionText: second.questionText },
+      ]);
       await expect(records.get('visit_question', current.id)).resolves.toEqual(
-        current,
+        again.questions[0],
       );
     } finally {
       opened.close();

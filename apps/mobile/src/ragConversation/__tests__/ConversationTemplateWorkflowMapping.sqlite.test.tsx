@@ -29,6 +29,7 @@ import {
 } from '../../providers/apple/nativeBridge';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { APPLE_PCC_MODEL_ID } from '../../providers/selection/privateCloudCompute';
+import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 
 const mockDaily = jest.fn(async () => ({
   status: 'answer' as const,
@@ -116,12 +117,7 @@ test.each([
       citations: [],
       visitQuestions: {
         appointment,
-        review: {
-          ownerKey: 'synthetic',
-          items: [],
-          caveats: [],
-          expectedSavedQuestions: [],
-        },
+        review: createInlineVisitReview('synthetic', [], [], []),
         validateSource: async () => true,
       },
     }));

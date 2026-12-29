@@ -1,3 +1,4 @@
+import { duringLocalActivity } from '../localDataClear/localDataClearActivity';
 import { open } from '@op-engineering/op-sqlite';
 import {
   optionalICloudBackupModule,
@@ -143,7 +144,9 @@ export function runICloudBackup(
   options: ICloudBackupRunOptions,
   dependencies: ICloudBackupRunDependencies = defaultDependencies(),
 ): Promise<ICloudBackupRunResult> {
-  inFlight ??= backUp(options, dependencies)
+  inFlight ??= duringLocalActivity('backup', () =>
+    backUp(options, dependencies),
+  )
     .catch((error: unknown): ICloudBackupRunResult => ({
       status: 'failed',
       code: failureCode(error),

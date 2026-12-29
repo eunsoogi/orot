@@ -74,6 +74,8 @@ export function createVisitQuestionsLinkBookmark({
     current: () => boolean;
     admission: CapturedVisitQuestionsLinkAdmission;
     confirmProtected: () => Promise<boolean>;
+    /** Keeps the proof of the stored link when an error follows the commit. */
+    onCommitted?: (receipt: VisitQuestionsLinkWriteReceipt) => void;
   }): Promise<VisitQuestionsLinkWriteReceipt | undefined> {
     const live = () =>
       isCurrentDatabase(database) &&
@@ -88,84 +90,9 @@ export function createVisitQuestionsLinkBookmark({
     await ensure();
     if (!live()) return undefined;
 
-    let committed: { revision: string } | undefined;
-    try {
-      await database.transaction(async tx => {
-        if (ownedTransactionReadEpoch(tx) === undefined || !live()) return;
-        const enrollment = await readExistingMemoryEnrollment(
-          tx,
-          'visit-questions-link',
-        );
-        if (
-          enrollment.generation !== input.admission.generation ||
-          !matchesOrdinaryConversationMemoryEnrollment(
-            enrollment,
-            input.admission.deviceEpoch,
-          ) ||
-          !live()
-        )
-          return;
-        const row = (
-          await tx.execute(
-            `SELECT a.result_json, a.session_id, a.created_at FROM conversation_artifacts a ${originalSql} AND a.id = ? AND s.id = ? AND s.version = ?`,
-            [input.artifactId, input.lease.id, input.lease.version],
-          )
-        ).rows[0];
-        const result = await resolve(tx, row, input.artifactId, live, false);
-        if (!result || result.target !== input.displayed || !live()) return;
-
-        await setupTables(tx);
-        await tx.execute(
-          'INSERT INTO saved_visit_question_refs VALUES (?, ?, ?) ON CONFLICT(artifact_id) DO NOTHING',
-          [input.artifactId, result.revision, new Date().toISOString()],
-        );
-        const sealEpoch = ownedTransactionReadEpoch(tx);
-        if (sealEpoch === undefined || !live())
-          throw new RetainedSourceInvalidError(
-            'The visit link write lost canonical ownership.',
-          );
-        const pinRow = (
-          await tx.execute(
-            `SELECT b.revision, a.result_json, a.session_id, a.created_at ${catalogSql} AND a.id = ? AND s.id = ? AND s.version = ?`,
-            [input.artifactId, input.lease.id, input.lease.version],
-          )
-        ).rows[0];
-        const recheckedEnrollment = await readExistingMemoryEnrollment(
-          tx,
-          'visit-questions-link',
-        );
-        const rechecked = await resolve(
-          tx,
-          pinRow,
-          input.artifactId,
-          live,
-          false,
-        );
-        if (
-          pinRow?.revision !== result.revision ||
-          rechecked?.revision !== result.revision ||
-          rechecked.target !== input.displayed ||
-          recheckedEnrollment.generation !== input.admission.generation ||
-          !matchesOrdinaryConversationMemoryEnrollment(
-            recheckedEnrollment,
-            input.admission.deviceEpoch,
-          ) ||
-          ownedTransactionReadEpoch(tx) !== sealEpoch ||
-          !live()
-        )
-          throw new RetainedSourceInvalidError(
-            'The displayed visit report moved before saving.',
-          );
-        tx.commit();
-        committed = { revision: result.revision };
-      });
-    } catch (error) {
-      if (error instanceof RetainedSourceInvalidError) return undefined;
-      throw error;
-    }
-    if (!committed) return undefined;
-    const expectedRevision = committed.revision;
-    return {
+    const receipt = (
+      expectedRevision: string,
+    ): VisitQuestionsLinkWriteReceipt => ({
       artifactId: input.artifactId,
       revision: expectedRevision,
       enrollmentGeneration: input.admission.generation,
@@ -234,6 +161,83 @@ export function createVisitQuestionsLinkBookmark({
           readEpoch.dispose();
         }
       },
-    };
+    });
+    let committed: VisitQuestionsLinkWriteReceipt | undefined;
+    try {
+      await database.transaction(async tx => {
+        if (ownedTransactionReadEpoch(tx) === undefined || !live()) return;
+        const enrollment = await readExistingMemoryEnrollment(
+          tx,
+          'visit-questions-link',
+        );
+        if (
+          enrollment.generation !== input.admission.generation ||
+          !matchesOrdinaryConversationMemoryEnrollment(
+            enrollment,
+            input.admission.deviceEpoch,
+          ) ||
+          !live()
+        )
+          return;
+        const row = (
+          await tx.execute(
+            `SELECT a.result_json, a.session_id, a.created_at FROM conversation_artifacts a ${originalSql} AND a.id = ? AND s.id = ? AND s.version = ?`,
+            [input.artifactId, input.lease.id, input.lease.version],
+          )
+        ).rows[0];
+        const result = await resolve(tx, row, input.artifactId, live, false);
+        if (!result || result.target !== input.displayed || !live()) return;
+
+        await setupTables(tx);
+        await tx.execute(
+          'INSERT INTO saved_visit_question_refs VALUES (?, ?, ?) ON CONFLICT(artifact_id) DO NOTHING',
+          [input.artifactId, result.revision, new Date().toISOString()],
+        );
+        const sealEpoch = ownedTransactionReadEpoch(tx);
+        if (sealEpoch === undefined || !live())
+          throw new RetainedSourceInvalidError(
+            'The visit link write lost canonical ownership.',
+          );
+        const pinRow = (
+          await tx.execute(
+            `SELECT b.revision, a.result_json, a.session_id, a.created_at ${catalogSql} AND a.id = ? AND s.id = ? AND s.version = ?`,
+            [input.artifactId, input.lease.id, input.lease.version],
+          )
+        ).rows[0];
+        const recheckedEnrollment = await readExistingMemoryEnrollment(
+          tx,
+          'visit-questions-link',
+        );
+        const rechecked = await resolve(
+          tx,
+          pinRow,
+          input.artifactId,
+          live,
+          false,
+        );
+        if (
+          pinRow?.revision !== result.revision ||
+          rechecked?.revision !== result.revision ||
+          rechecked.target !== input.displayed ||
+          recheckedEnrollment.generation !== input.admission.generation ||
+          !matchesOrdinaryConversationMemoryEnrollment(
+            recheckedEnrollment,
+            input.admission.deviceEpoch,
+          ) ||
+          ownedTransactionReadEpoch(tx) !== sealEpoch ||
+          !live()
+        )
+          throw new RetainedSourceInvalidError(
+            'The displayed visit report moved before saving.',
+          );
+        tx.commit();
+        committed = receipt(result.revision);
+        input.onCommitted?.(committed);
+      });
+    } catch (error) {
+      if (error instanceof RetainedSourceInvalidError) return undefined;
+      throw error;
+    }
+    return committed;
   };
 }

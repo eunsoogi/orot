@@ -194,32 +194,18 @@ public extension AppleFoundationModelsModule {
                                    page: Int, resolver resolve: @escaping RCTPromiseResolveBlock,
                                    rejecter reject: @escaping RCTPromiseRejectBlock)
         {
-            guard payload["modelRoute"] == nil, payload["profile"] == nil,
-                  payload["dailyOwner"] == nil, payload["dailyProtection"] == nil,
-                  let mode = payload["mode"] as? String, ["structured", "mixed"].contains(mode),
-                  let owner = try? JSONSerialization.data(withJSONObject: [receipt, page], options: [.sortedKeys]), let prompt = payload["prompt"] as? String
+            guard let owner = try? JSONSerialization.data(withJSONObject: [receipt, page], options: [.sortedKeys]),
+                  let turn = AppleTranscriptPageTurn(payload as? [String: Any] ?? [:])
             else {
                 rejectApplePromise(reject, appleFoundationModelsFailure("INVALID_REQUEST", "Invalid protected page request.", nil))
                 return
             }
-            let results = payload["nativeToolResults"] as? [[String: Any]] ?? []
-            let calls = payload["nativeToolCalls"] as? [[String: Any]] ?? []
-            guard results.count == calls.count, calls.count <= 1,
-                  calls.isEmpty || (mode == "mixed" && calls.first?["name"] as? String == "local-saved-recording-transcript")
-            else {
-                rejectApplePromise(reject, appleFoundationModelsFailure("INVALID_REQUEST", "Invalid page continuation.", nil))
-                return
-            }
-            let turn = NSMutableDictionary(dictionary: payload as? [String: Any] ?? [:])
-            if let output = results.first?["result"], let bytes = try? JSONSerialization.data(withJSONObject: output) {
-                turn["prompt"] = prompt + "\nTool result: " + String(decoding: bytes, as: UTF8.self)
-            }
-            generateBound(turn, requestId: requestId, resolve: resolve, reject: reject, pageOwner: owner) { [weak self] consume in
+            generateBound(turn.payload as NSDictionary, requestId: requestId, resolve: resolve, reject: reject, pageOwner: owner) { [weak self] sending in
                 guard let registry = self?.moduleRegistry else { return false }
                 return OrotAppleTranscriptPages.validateModelReceipt(
-                    receipt, page: page, consume: consume && results.isEmpty, moduleRegistry: registry,
+                    receipt, page: page, use: (sending ? turn.use : .check).rawValue, content: turn.content, moduleRegistry: registry,
                 ) { rows, source in
-                    AppleTranscriptPageProjection.matches(prompt: prompt, rows: rows, source: source, results: results)
+                    AppleTranscriptPageProjection.matches(prompt: turn.prompt, rows: rows, source: source, results: turn.results)
                 }
             }
         }

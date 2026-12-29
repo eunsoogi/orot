@@ -1,3 +1,4 @@
+import { conversationToolDescriptions } from '../../conversationTools/conversationToolDeclarations';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import {
   pagedArtifactQuerySchema,
@@ -12,6 +13,7 @@ import type { EvidenceItem, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { registerArtifactSource } from './artifactLineage';
+import { isVisitConversationEvidenceReference } from './visitConversationArtifactSource';
 import { parseConversationArtifactInput } from './conversationArtifactInput';
 import {
   conversationArtifactExcerpt,
@@ -39,8 +41,7 @@ export function createConversationArtifactTool(
     id: appDataReads.conversation,
     sourceKind: 'generated_artifact',
     execution: 'local_read_only',
-    description:
-      'Search previous saved AI conversations. Their answers are historical generated interpretations, not verified medical facts. Use the continuation token for older results.',
+    description: conversationToolDescriptions[appDataReads.conversation],
     inputSchema: pagedArtifactQuerySchema(),
     parseInput: parseConversationArtifactInput,
     async search(request) {
@@ -65,11 +66,16 @@ export function createConversationArtifactTool(
       )
         throw new Error('The conversation artifact cursor is invalid.');
       const discovery = await data.conversationArtifactDiscovery(registry);
+      // The continuation of a list on the screen reads nothing for a model.
+      const read = options.referenceOnly
+        ? discovery.read
+        : discovery.readForModel;
       const page = await discovery.search({
         query,
         cursor: continuation?.cursor,
         limit: request.resultLimit,
         signal: request.signal,
+        ...(options.referenceOnly ? {} : { forModel: true }),
       });
       const items: EvidenceItem[] = [];
       const parents: { id: string; revision: string }[] = [];
@@ -78,7 +84,7 @@ export function createConversationArtifactTool(
       let lastCursor: string | undefined;
       let resumeCursor: string | undefined;
       for (const [index, metadata] of page.items.entries()) {
-        const detail = await discovery.read(metadata.id, request.signal);
+        const detail = await read(metadata.id, request.signal);
         if (!detail || detail.metadata.revision !== metadata.revision) {
           omitted++;
           continue;
@@ -88,18 +94,23 @@ export function createConversationArtifactTool(
           continue;
         }
         const sourceStatus = detail.sourceStatus;
+        // The meal permission and the photo reader belong to Visit Questions.
+        // A found answer must not hand its meals or photos to a source tool.
+        const disclosed = detail.sources.filter(
+          source => !isVisitConversationEvidenceReference(source, registry),
+        );
         const body = options.referenceOnly
           ? compactConversationArtifactExcerpt(metadata, sourceStatus)
           : conversationArtifactExcerpt(
               metadata,
               detail.content,
-              detail.sources,
+              disclosed,
               sourceStatus,
               request.executionLimits === 'unbounded',
             );
         for (const id of await data.findIdentifiers(body, request.signal))
           registry.registerSensitiveIdentifier(id);
-        const latest = await discovery.read(metadata.id, request.signal);
+        const latest = await read(metadata.id, request.signal);
         if (
           !latest ||
           latest.metadata.revision !== metadata.revision ||
@@ -124,7 +135,8 @@ export function createConversationArtifactTool(
           reference: pagedArtifactReference(metadata, () => null, 'unreviewed'),
           readSource,
           validate: async (signal: AbortSignal) =>
-            (await readSource(signal)).status === 'available',
+            (await readSource(signal)).status === 'available' &&
+            (await read(metadata.id, signal)) !== null,
         };
         let item = registry.add({ ...base, content: body });
         let full = !options.referenceOnly;
@@ -146,7 +158,7 @@ export function createConversationArtifactTool(
         lastCursor = page.itemCursors[index];
         if (full)
           registrations.push(() => {
-            for (const source of detail.sources)
+            for (const source of disclosed)
               if (source.sourceKind !== 'external_medical')
                 registerArtifactSource(
                   registry,

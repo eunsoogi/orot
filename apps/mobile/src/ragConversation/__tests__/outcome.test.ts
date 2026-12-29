@@ -31,7 +31,6 @@ test.each([
   ['internal_error', 'provider_internal'],
   ['context_limit', 'provider_context_limit'],
   ['report_context_limit', 'provider_context_limit'],
-  ['response_stalled', 'provider_answer_stalled'],
   ['malformed_response', 'provider_response_malformed'],
   ['provider_unavailable', 'provider_unavailable'],
 ] as const)(
@@ -109,8 +108,11 @@ test('keeps an identified internal failure distinct from an overlapping local lo
     failure({ ...base, providerErrorCode: 'internal_error' }),
   );
   if (internal.status !== 'failure') throw new Error('Unexpected outcome');
-  expect(getRagConversationFailureCopy(internal.kind)).toBe(
+  expect(getRagConversationFailureCopy(internal.kind)).not.toBe(
     getRagConversationFailureCopy('unavailable'),
+  );
+  expect(getRagConversationFailureCopy(internal.kind)).toBe(
+    getRagConversationFailureCopy('provider_internal'),
   );
   expect(conversationFallbackOutcome(internal, false, true)).toBeUndefined();
   expect(

@@ -4,7 +4,7 @@ import '../testSupport/mockMealSessionDate';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo } from 'react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealIdsFor } from '../dietRegistration';
 import { DIET_UNDO_MS, startMealUndo } from '../dietUndo';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -71,7 +71,7 @@ async function homeOnStack() {
   const home = (onTop: boolean) => (
     <DietProviders repository={fixture.repository} session={fixture.session}>
       <FakeStackScreen onTop={onTop}>
-        <DietHomeRoute actions={fixture.actions} />
+        <DietHomeScreen actions={fixture.actions} />
       </FakeStackScreen>
     </DietProviders>
   );

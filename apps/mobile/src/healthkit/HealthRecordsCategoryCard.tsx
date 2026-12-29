@@ -32,6 +32,8 @@ interface HealthRecordsCategoryCardProps {
   readonly hasMore?: boolean;
   /** Start of the loaded month, so rows on screen outlive a new day or timezone. */
   readonly monthStart?: string;
+  /** Timezone whose midnight is `monthStart`; the native workout read checks both together. */
+  readonly monthTimeZone?: string;
   readonly monthChart?: HealthRecordsMonthChartInput;
   readonly workoutMonthSelected?: boolean;
   readonly loadState: 'loading' | 'ready' | 'failed';
@@ -48,6 +50,7 @@ export function HealthRecordsCategoryCard({
   onOpenDetail,
   monthChart,
   monthStart,
+  monthTimeZone,
   workoutMonthSelected = false,
 }: HealthRecordsCategoryCardProps) {
   const title = healthRecordCategoryTitle(category);
@@ -120,7 +123,10 @@ export function HealthRecordsCategoryCard({
                 loadState={loadState}
               />
             ) : null}
-            {category === 'workouts' && workoutMonthSelected && monthChart ? (
+            {category === 'workouts' &&
+            workoutMonthSelected &&
+            monthChart &&
+            monthTimeZone ? (
               <HealthRecordsWorkoutMonthHeartRate
                 key={
                   monthChart.window.fromInclusive +
@@ -128,6 +134,7 @@ export function HealthRecordsCategoryCard({
                   monthChart.window.toInclusive
                 }
                 window={monthChart.window}
+                timeZone={monthTimeZone}
                 refreshRevision={monthChart.refreshRevision}
               />
             ) : null}

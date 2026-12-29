@@ -1,4 +1,5 @@
 import { parseArtifactView, artifactViewBatch } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
@@ -29,14 +30,14 @@ export function withNextAppointmentView(
   );
   return {
     ...base,
-    description:
-      base.description +
-      ' Use view=next_appointment to request the currently selected next appointment from At a Glance. Unavailable does not mean no appointment exists.',
     inputSchema: {
       ...querySchema,
       properties: {
         query: { type: 'string', minLength: 1, maxLength: 1000 },
-        view: { type: 'string', enum: ['health_overview', view] },
+        view: viewParameter(
+          ['health_overview', view],
+          'Use view=next_appointment to request the currently selected next appointment from At a Glance. Unavailable does not mean no appointment exists.',
+        ),
       },
     },
     parseInput,
@@ -44,13 +45,15 @@ export function withNextAppointmentView(
       if (request.input.view !== view) return base.search(request);
       if (!parseInput(request.input))
         throw new Error('The local evidence query is invalid.');
-      const current = () =>
+      // The source binds to the turn, not to the model run: saving the answer
+      // reads it again after the graph has finished and aborted the run's signal.
+      const ownerCurrent = () =>
         !owner.signal.aborted &&
-        !request.signal.aborted &&
         owner.operationRunId === request.operationRunId &&
         modelCurrent() &&
         (displayed === undefined || displayed?.current() === true) &&
         source.current();
+      const current = () => ownerCurrent() && !request.signal.aborted;
       const batch = (
         items: EvidenceBatch['items'],
         gaps: string[],
@@ -81,9 +84,9 @@ export function withNextAppointmentView(
         registry,
         repository: source,
         displayed,
-        signal: request.signal,
+        signal: owner.signal,
         owner: {
-          current,
+          current: ownerCurrent,
           protectedDataAvailable: protection,
         },
       });

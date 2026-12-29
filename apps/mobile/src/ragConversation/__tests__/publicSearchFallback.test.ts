@@ -36,7 +36,7 @@ function input(): TaskResponderInput {
         {
           sourceKind: 'external_medical',
           searchedSourceIds: ['public-web'],
-          gaps: [publicSearchFailureGaps.timeout],
+          gaps: [publicSearchFailureGaps.offline],
           truncated: true,
           resultLimit: 1,
           returnedCount: 0,
@@ -122,4 +122,68 @@ test('accepts an explicitly ranked local sample, but not a real local coverage g
     },
   };
   expect(acceptsLocalPublicSearchFallback(value, missing)).toBe(false);
+});
+
+/** An earlier web search returned one result; a later one failed. */
+function withUsedWeb() {
+  const current = JSON.parse(JSON.stringify(input()));
+  const { items, coverage } = current.evidence;
+  items.push({
+    ...items[0],
+    sourceKind: 'external_medical',
+    sourceId: 'public-web',
+    evidenceId: 'web-result-1',
+  });
+  coverage.splice(1, 0, {
+    sourceKind: 'external_medical',
+    searchedSourceIds: ['public-web'],
+    gaps: [],
+    truncated: true,
+    resultLimit: 1,
+    returnedCount: 1,
+  });
+  return current;
+}
+
+test('a web result that an earlier search returned stays usable beside a failed one', () => {
+  expect(acceptsLocalPublicSearchFallback(value, withUsedWeb())).toBe(true);
+});
+
+test.each<[string, (current: ReturnType<typeof withUsedWeb>) => void]>([
+  ['a web result without its search', c => c.evidence.coverage.splice(1, 1)],
+  [
+    'more web results than the searches returned',
+    c => c.evidence.items.push({ ...c.evidence.items[1], evidenceId: 'web-2' }),
+  ],
+  [
+    'a gap in the search that returned the result',
+    c => (c.evidence.coverage[1].gaps = ['partial page']),
+  ],
+  [
+    'a result of the failed search',
+    c => {
+      c.evidence.coverage.splice(1, 1);
+      c.evidence.coverage[1].returnedCount = 1;
+    },
+  ],
+  [
+    'a search that also covered another source',
+    c => c.evidence.coverage[1].searchedSourceIds.push('europe-pmc'),
+  ],
+  [
+    'an external result that is not from the web search',
+    c => (c.evidence.items[1].sourceId = 'europe-pmc'),
+  ],
+  ['a conflict', c => c.evidence.conflicts.push('conflict')],
+  [
+    'a gap in personal records',
+    c => (c.evidence.coverage[0].gaps = ['missing records']),
+  ],
+  ['no personal record', c => c.evidence.items.shift()],
+  ['a web request', c => (c.request = '웹에서 수면 자료를 찾아 줘')],
+  ['a literature request', c => (c.request = '수면 관련 논문을 설명해 줘')],
+])('a used web result does not excuse %s', (_name, change) => {
+  const current = withUsedWeb();
+  change(current);
+  expect(acceptsLocalPublicSearchFallback(value, current)).toBe(false);
 });

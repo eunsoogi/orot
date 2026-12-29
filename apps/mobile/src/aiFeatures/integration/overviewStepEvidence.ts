@@ -1,6 +1,10 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import {
+  answerFigureReaders,
+  type OpenAnswerRecords,
+} from './openAnswerSource';
 import { fingerprint, stableJson } from './evidenceUtils';
 import type { prepareOverviewStepFact } from './overviewStepFact';
 import {
@@ -34,8 +38,9 @@ export function overviewStepDependencies(prepared: Prepared) {
   }));
 }
 
-export function validOverviewStepSource(source: SavedRecordSummarySource) {
-  const { reference, records } = source;
+/** The receipt and every field of the reference that carries it agree. Whether
+ * its records are still current is decided by the registry's own check. */
+export function validOverviewStepReference(reference: EvidenceReference) {
   const receipt = decodeRetainedOverviewStepFact(reference.locator);
   const id = receipt && 'overview-steps:' + receipt.revision;
   return Boolean(
@@ -47,11 +52,18 @@ export function validOverviewStepSource(source: SavedRecordSummarySource) {
     reference.evidenceRevision === receipt.revision &&
     reference.reviewState === 'unknown' &&
     reference.effectiveTime === null &&
-    reference.unit === 'count' &&
+    reference.unit === 'count',
+  );
+}
+
+export function validOverviewStepSource(source: SavedRecordSummarySource) {
+  const { reference, records } = source;
+  return (
+    validOverviewStepReference(reference) &&
     records.length > 0 &&
     records.length <= 4096 &&
     records.every(record => record.kind === 'health_observation') &&
-    new Set(records.map(record => record.id)).size === records.length,
+    new Set(records.map(record => record.id)).size === records.length
   );
 }
 
@@ -60,6 +72,7 @@ export function validOverviewStepSource(source: SavedRecordSummarySource) {
 export function registerOverviewStepEvidence(
   registry: LocalEvidenceReferenceRegistry,
   prepared: Prepared,
+  open?: OpenAnswerRecords,
   original?: EvidenceReference,
 ) {
   const { retained } = prepared;
@@ -77,18 +90,7 @@ export function registerOverviewStepEvidence(
       reviewState: 'unknown',
     },
     content: prepared.content,
-    validate: prepared.revalidate,
-    async readSource(signal) {
-      return (await prepared.revalidate(signal))
-        ? {
-            status: 'available',
-            document: {
-              sourceKind: 'personal_record',
-              records: prepared.observations,
-            },
-          }
-        : { status: 'changed' };
-    },
+    ...answerFigureReaders(prepared.observations, prepared.revalidate, open),
   });
 }
 
@@ -110,7 +112,12 @@ export async function restoreOverviewStepEvidence(
         stableJson(source.records)
     )
       return;
-    return registerOverviewStepEvidence(registry, prepared, source.reference);
+    return registerOverviewStepEvidence(
+      registry,
+      prepared,
+      undefined,
+      source.reference,
+    );
   } catch {
     // Missing owner or stale source stays unavailable.
   }

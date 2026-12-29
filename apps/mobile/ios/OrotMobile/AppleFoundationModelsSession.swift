@@ -107,7 +107,8 @@ import Foundation
                     let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
                     let session = LanguageModelSession(model: model, instructions: instructions)
                     let options = GenerationOptions(temperature: request["temperature"] as? Double, maximumResponseTokens: request["maxOutputTokens"] as? Int)
-                    let text = try await session.respond(to: prompt, options: options).content
+                    let reply = try await session.respond(to: prompt, options: options)
+                    let text = try AppleFoundationModelsCodec.completeText(reply.content, of: reply.rawContent)
                 #endif
                 return ["text": text, "toolCalls": [], "finishReason": "complete"]
             }
@@ -130,8 +131,9 @@ import Foundation
             }
             // Construct the real SDK schema even in tests; malformed guided requests must not bypass codec validation.
             let schema = try raw.map { try GenerationSchema(root: AppleFoundationModelsCodec.schema($0), dependencies: []) }
-            let text: String
+            let text: String, count: Int?
             #if OROT_TESTS && targetEnvironment(simulator)
+                count = nil
                 if let admission {
                     text = try await respondProtected(admission) {
                         try await AppleFoundationModelsMock.shared.respond(request)
@@ -145,18 +147,19 @@ import Foundation
                 let options = GenerationOptions(temperature: request["temperature"] as? Double, maximumResponseTokens: request["maxOutputTokens"] as? Int)
                 if let admission, let schema {
                     text = try await respondProtected(admission) {
-                        try await session.respond(to: prompt, schema: schema, options: options).content.jsonString
+                        try await AppleFoundationModelsCodec.completeText(session.respond(to: prompt, schema: schema, options: options).content)
                     }
                 } else if let schema {
-                    text = try await session.respond(to: prompt, schema: schema, options: options).content.jsonString
+                    text = try await AppleFoundationModelsCodec.completeText(session.respond(to: prompt, schema: schema, options: options).content)
                 } else {
-                    text = try await session.respond(to: prompt, options: options).content
+                    let reply = try await session.respond(to: prompt, options: options)
+                    text = try AppleFoundationModelsCodec.completeText(reply.content, of: reply.rawContent)
                 }
+                count = AppleFoundationModelsCodec.outputTokens(session)
             #endif
-            if schema != nil {
-                return try AppleFoundationModelsCodec.normalize(text, request, requestId: requestId)
-            }
-            return ["text": text, "toolCalls": [], "finishReason": "complete"]
+            let reply = try schema == nil ? ["text": text, "toolCalls": [], "finishReason": "complete"]
+                : AppleFoundationModelsCodec.normalize(text, request, requestId: requestId)
+            return AppleFoundationModelsCodec.counted(reply, from: 0, to: count)
         }
 
         /// Prepare the session first, then consume the one-shot native permit
@@ -190,7 +193,7 @@ import Foundation
             }
             #if !(OROT_TESTS && targetEnvironment(simulator))
                 if usesNativeTools(request) {
-                    return try await AppleNativeToolRegistry.shared.run(request, requestId: requestId) { generation in
+                    return try await AppleNativeToolRegistry.shared.run(request, requestId: requestId, protectionEpoch: { OrotAppleProtectionEpoch() }) { generation in
                         try await AppleNativeToolSession.respond(request, generation: generation, snapshot: snapshot)
                     }
                 }
@@ -200,40 +203,38 @@ import Foundation
                 throw appleFoundationModelsFailure("INVALID_REQUEST", "Guided streaming needs a schema.", nil)
             }
             let schema = try raw.map { try GenerationSchema(root: AppleFoundationModelsCodec.schema($0), dependencies: []) }
-            let finalText: String?
+            let finalText: String?, count: Int?
             #if OROT_TESTS && targetEnvironment(simulator)
-                finalText = try await AppleFoundationModelsMock.shared.stream(request, snapshot: snapshot)
+                (finalText, count) = try await (AppleFoundationModelsMock.shared.stream(request, snapshot: snapshot), nil)
             #else
                 try await AppleNativeToolTrace.requireAnalysisFit(request, prompt: prompt, instructions: instructions, schema: schema)
                 let session = try session(request, instructions: instructions)
                 let options = GenerationOptions(temperature: request["temperature"] as? Double, maximumResponseTokens: request["maxOutputTokens"] as? Int)
-                var latest: String?
+                var last: GeneratedContent?, latest = ""
                 if let schema {
                     for try await value in session.streamResponse(to: prompt, schema: schema, options: options) {
-                        let current = value.rawContent.jsonString
-                        latest = current
-                        if Task.isCancelled || !snapshot(current) {
+                        (last, latest) = (value.rawContent, value.rawContent.jsonString)
+                        if Task.isCancelled || !snapshot(latest) {
                             return nil
                         }
                     }
                 } else {
                     for try await value in session.streamResponse(to: prompt, options: options) {
-                        let current = value.content
-                        latest = current
-                        if Task.isCancelled || !snapshot(current) {
+                        (last, latest) = (value.rawContent, value.content)
+                        if Task.isCancelled || !snapshot(latest) {
                             return nil
                         }
                     }
                 }
-                finalText = latest
+                finalText = try last.map { try AppleFoundationModelsCodec.completeText(latest, of: $0) }
+                count = AppleFoundationModelsCodec.outputTokens(session)
             #endif
             guard let finalText else {
                 throw appleFoundationModelsFailure("GENERATION_FAILED", "Apple Foundation Models ended its stream without a final response.", nil)
             }
-            if schema != nil {
-                return try AppleFoundationModelsCodec.normalize(finalText, request, requestId: requestId)
-            }
-            return ["text": finalText, "toolCalls": [], "finishReason": "complete"]
+            let reply = try schema == nil ? ["text": finalText, "toolCalls": [], "finishReason": "complete"]
+                : AppleFoundationModelsCodec.normalize(finalText, request, requestId: requestId)
+            return AppleFoundationModelsCodec.counted(reply, from: 0, to: count)
         }
 
         private static func usesNativeTools(_ request: [String: Any]) -> Bool {

@@ -73,7 +73,7 @@ export async function commitSleepPage(
         return pageDeleted;
       },
       undefined,
-      recovery?.active ? () => recovery.assertOwner() : undefined,
+      recovery?.requireCommitOwner,
       undefined,
       records?.identity,
     ),

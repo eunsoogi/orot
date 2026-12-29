@@ -157,4 +157,8 @@ extension RealtimeVoiceLifecycleTests {
     func testV4LiveToolSettingsRequiresExactProtectedPairedWitness() throws {
         try assertLiveToolSettingsRequiresExactProtectedPairedWitness("v4")
     }
+
+    func testV6LiveToolSettingsRequiresExactProtectedPairedWitness() throws {
+        try assertLiveToolSettingsRequiresExactProtectedPairedWitness("v6")
+    }
 }

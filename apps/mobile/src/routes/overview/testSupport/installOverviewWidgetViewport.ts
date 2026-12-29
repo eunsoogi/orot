@@ -23,6 +23,7 @@ export function installOverviewWidgetViewport(width: number) {
     });
   const edge = jest.fn();
   const release = jest.fn();
+  const paint = jest.fn();
   const scroll = jest
     .spyOn(routeScroll, 'useNavigationRouteScrollPosition')
     .mockReturnValue({
@@ -35,7 +36,7 @@ export function installOverviewWidgetViewport(width: number) {
         content,
       }),
       readOffset: () => position.offset,
-      beginDragScroll: () => ({ edge, release }),
+      beginDragScroll: () => ({ edge, release, paint }),
     } as unknown as ReturnType<
       typeof routeScroll.useNavigationRouteScrollPosition
     >);
@@ -46,6 +47,7 @@ export function installOverviewWidgetViewport(width: number) {
   return {
     edge,
     release,
+    paint,
     tick,
     position,
     get frame() {

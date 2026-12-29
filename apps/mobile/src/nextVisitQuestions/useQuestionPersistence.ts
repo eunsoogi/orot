@@ -1,8 +1,13 @@
+import { reviewedBaseline } from '../storage/visitQuestionCopies';
+import { showSkipped } from './QuestionCopyPrompt';
 import { usePreparedQuestionRemovalConfirmation } from './usePreparedQuestionRemovalConfirmation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { nextVisitQuestionsCopy as copy } from './copy';
-import { copyQuestions, isValidReview } from './questionReview';
+import { announceSaveNotice } from './visitSaveNotice';
+import { t } from '../i18n';
+import { copyQuestions } from './questionReview';
+import type { RefusedVisitQuestion } from '../agent/visitQuestions/saveRefusal';
 import type { CommittedContextKeys } from './useCommittedContextKeys';
 import type {
   AppointmentViewState,
@@ -21,6 +26,9 @@ interface QuestionPersistenceInputs<
   readonly appointmentKey: string;
   readonly contextKeys: MutableRefObject<CommittedContextKeys>;
   readonly draftQuestions: readonly NextVisitQuestion<TReference>[];
+  readonly isReviewValid: boolean;
+  readonly isEdited: (id: string) => boolean;
+  readonly markRefused: (refused: readonly RefusedVisitQuestion[]) => void;
   readonly caveats: readonly EvidenceCaveat[];
   /** App-written photo and meal lines shown with this review. */
   readonly localNotices: readonly string[];
@@ -46,6 +54,9 @@ export function useQuestionPersistence<
     appointmentKey,
     contextKeys,
     draftQuestions,
+    isReviewValid,
+    isEdited,
+    markRefused,
     caveats,
     localNotices,
     savedBaseline,
@@ -56,7 +67,8 @@ export function useQuestionPersistence<
   } = inputs;
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const operationId = useRef(0);
-  const confirmRemoval = usePreparedQuestionRemovalConfirmation(draftQuestions);
+  const { confirmRemoval, sheet } =
+    usePreparedQuestionRemovalConfirmation(draftQuestions);
   const invalidate = useCallback(() => {
     operationId.current += 1;
   }, []);
@@ -69,7 +81,7 @@ export function useQuestionPersistence<
   const save = useCallback(async () => {
     if (
       appointment.status !== 'ready' ||
-      !isValidReview(draftQuestions) ||
+      !isReviewValid ||
       !savedBaseline.current
     ) {
       setSaveMessage(copy.review.empty);
@@ -79,8 +91,9 @@ export function useQuestionPersistence<
     const saveVisitRevision = contextKeys.current.appointmentRevision;
     const baseline = savedBaseline.current;
     const beforeConfirmation = operationId.current;
+    const choice = await confirmRemoval(baseline, draftQuestions);
     if (
-      !(await confirmRemoval(baseline, draftQuestions)) ||
+      !choice ||
       operationId.current !== beforeConfirmation ||
       contextKeys.current.appointment !== saveAppointmentKey ||
       contextKeys.current.appointmentRevision !== saveVisitRevision ||
@@ -100,7 +113,7 @@ export function useQuestionPersistence<
         appointment.appointment,
         copyQuestions(draftQuestions),
         [...caveats],
-        baseline,
+        reviewedBaseline(baseline, choice),
       ] as const;
       const questionIds = draftQuestions.flatMap(question =>
         question.identity &&
@@ -108,22 +121,50 @@ export function useQuestionPersistence<
           ? [question.identity.id]
           : [],
       );
+      const editedIds = questionIds.filter(id => isEdited(id));
       // Editing persisted questions cannot recertify their old caveats as a new generation.
       const result = questionIds.length
         ? await onSaveReviewedQuestions(...args, {
             questionIds,
             caveats: [...caveats],
+            ...(editedIds.length ? { editedIds } : {}),
             ...(localNotices.length ? { localNotices: [...localNotices] } : {}),
           })
         : await onSaveReviewedQuestions(...args);
+      showSkipped(choice);
       if (!isCurrentSave()) return;
-      setSavedOverride({
-        // Context keys include visit edits; persisted/displayed ownership still uses the stable ID.
-        appointmentId: appointment.appointment.id,
-        questions: copyQuestions(result.questions),
-        caveats: [...result.caveats],
-        localNotices: [...(result.localNotices ?? localNotices)],
-      });
+      const refused = result.refused ?? [];
+      if (result.questions.length || !refused.length)
+        setSavedOverride({
+          // Context keys include visit edits; persisted/displayed ownership still uses the stable ID.
+          appointmentId: appointment.appointment.id,
+          questions: copyQuestions(result.questions),
+          caveats: [...result.caveats],
+          localNotices: [...(result.localNotices ?? [])],
+        });
+      if (refused.length) {
+        const stored = new Map(
+          result.questions.map(question => [question.identity!.id, question]),
+        );
+        // Another save starts from the rows that are stored now.
+        if (stored.size)
+          savedBaseline.current = [...stored].map(([id, { identity }]) => ({
+            ...{ id, revision: identity!.expectedRevision! },
+          }));
+        setDraftQuestions(
+          draftQuestions.map(
+            question => stored.get(question.identity!.id) ?? question,
+          ),
+        );
+        markRefused(refused);
+        setPhase('reviewing');
+        setSaveMessage(
+          announceSaveNotice(
+            t('visitQuestions.save.refusedCount', { count: refused.length }),
+          ),
+        );
+        return;
+      }
       setDraftQuestions([]);
       setPhase('saved');
       setSaveMessage(
@@ -134,7 +175,7 @@ export function useQuestionPersistence<
     } catch {
       if (!isCurrentSave()) return;
       setPhase('reviewing');
-      setSaveMessage(copy.review.saveError);
+      setSaveMessage(announceSaveNotice(copy.review.saveError));
     }
   }, [
     appointment,
@@ -145,11 +186,14 @@ export function useQuestionPersistence<
     contextKeys,
     confirmRemoval,
     draftQuestions,
+    isEdited,
+    isReviewValid,
+    markRefused,
     onSaveReviewedQuestions,
     setDraftQuestions,
     setPhase,
     setSavedOverride,
   ]);
 
-  return { save, saveMessage, clearMessage, invalidate };
+  return { sheet, save, saveMessage, clearMessage, invalidate };
 }

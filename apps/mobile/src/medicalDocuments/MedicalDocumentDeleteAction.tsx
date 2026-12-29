@@ -1,20 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { useNavigationPrimaryAction } from '../navigation/useNavigationPrimaryAction';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
+import { appColors } from '../layout/appColors';
+import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
 import { deleteMedicalDocument } from './medicalDocumentDeletion';
 import { presentConfirmation } from '../ui/confirmDialog';
 
 /** Confirmation precedes local deletion; a synchronous claim prevents duplicate callbacks. */
 export function MedicalDocumentDeleteAction({
   sourceId,
+  stopped = false,
   onDeleted,
   onCommitted,
   onBusyChange,
 }: {
   readonly sourceId: string;
+  /** An earlier deletion did not finish. */
+  readonly stopped?: boolean;
   readonly onDeleted: () => void;
   readonly onCommitted?: () => void;
   readonly onBusyChange: (busy: boolean) => void;
@@ -98,11 +103,18 @@ export function MedicalDocumentDeleteAction({
           onPress={confirm}
         />
       )}
-      {error ? (
-        <AppText accessibilityRole="alert">
+      {error || (stopped && !busy) ? (
+        <AppText accessibilityRole="alert" style={styles.failure}>
           {t('medicalDocument.delete.failed')}
         </AppText>
       ) : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  failure: {
+    color: appColors.danger,
+    paddingHorizontal: pageHeadingHorizontalInset,
+  },
+});

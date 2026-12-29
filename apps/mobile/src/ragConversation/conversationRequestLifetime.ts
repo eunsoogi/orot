@@ -8,6 +8,7 @@ import {
 import { bindContinuedTextOwner } from './continuedTextOwner';
 import { registerConversationPause } from './conversationDeferredPause';
 import { keepConversationDecisionOpen } from './conversationOpenDecision';
+import { beginApprovedConversationSave } from './conversationApprovedSaveLease';
 import { adoptConversationLifetimeLease } from './conversationLifetimeLeaseAdoption';
 import { takeWarmExecution } from './conversationWarmExecutionHandoff';
 import {
@@ -132,7 +133,6 @@ export function createConversationRequestLifetime(input: {
           input.execution,
         ),
         onApprovalWait: (waiting: boolean, kind?: 'checkpoint-only') => {
-          // The runtime still owns its pause signal and journal; no person is waiting here.
           if (kind === 'checkpoint-only') return;
           const entry = owners.get(controller);
           if (
@@ -142,11 +142,10 @@ export function createConversationRequestLifetime(input: {
           )
             return;
           entry.resumableApproval = waiting;
-          if (waiting) {
-            entry.waitingForDecision = true;
-            revokeContinuedConversationWork(entry, input.execution);
-            requiresConversationDecisionAbort(entry, input.execution);
-          } else entry.waitingForDecision = false;
+          entry.waitingForDecision = waiting;
+          if (!waiting) return;
+          revokeContinuedConversationWork(entry, input.execution);
+          requiresConversationDecisionAbort(entry, input.execution);
         },
         onWorkflowPauseController: (requestPause: () => void) =>
           registerConversationPause(
@@ -156,6 +155,8 @@ export function createConversationRequestLifetime(input: {
           ),
         onDecisionKeptOpen: () =>
           keepConversationDecisionOpen(owners.get(controller), entries, input),
+        onApprovedSave: () =>
+          beginApprovedConversationSave(owners.get(controller), entries, input),
         onWorkflowPaused: async (
           reason: ConversationCheckpointPauseReason = 'background-paused',
         ) =>
@@ -196,7 +197,6 @@ export function createConversationRequestLifetime(input: {
           outcome.status === 'failure' ? outcome.kind : 'unavailable',
         );
     },
-    /** Only observed workflow milestones advance the system UI. */
     answered(controller: AbortController, committed: boolean) {
       const entry = owners.get(controller);
       if (

@@ -14,6 +14,8 @@ import Svg, { Path } from 'react-native-svg';
 import { t } from '../../i18n';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
+import { appSpacing } from '../../layout/appSpacing';
+import { appTypography } from '../../layout/appTypography';
 import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
 
 const replyGlassViewName = 'OverviewReplyGlassView';
@@ -58,34 +60,58 @@ export function OverviewFloatingProfileReply({
 }) {
   const Glass = floatingMaterial ? getReplyGlass() : null;
   const Body = onDismiss ? Pressable : View;
+  const dismissibleError = Boolean(error && onDismiss);
   const body = (
     <Body
       testID="conversation-message-body"
       style={[
         styles.body,
+        dismissibleError && styles.errorDismissBody,
         floatingMaterial && (Glass ? styles.unpaintedBody : styles.opaqueBody),
       ]}
       {...(onDismiss
-        ? {
-            onPress: onDismiss,
-            accessibilityRole: 'button' as const,
-            accessibilityLabel: text,
-            accessibilityHint: t('ragConversation.dismissFloatingReply'),
-          }
+        ? dismissibleError
+          ? {
+              onPress: onDismiss,
+              // Keep the inner alert text and explicit close button independently accessible.
+              accessible: false,
+            }
+          : {
+              onPress: onDismiss,
+              accessibilityRole: 'button' as const,
+              accessibilityLabel: text,
+              accessibilityHint: t('ragConversation.dismissFloatingReply'),
+            }
         : {})}
     >
       <AppText
-        accessible={onDismiss ? false : undefined}
-        accessibilityLabel={onDismiss ? undefined : text}
+        accessible={onDismiss && !error ? false : undefined}
+        accessibilityLabel={onDismiss && !error ? undefined : text}
         accessibilityRole={error ? 'alert' : undefined}
         style={[
           conversationStyles.messageText,
           error && conversationStyles.error,
+          dismissibleError && styles.errorDismissText,
         ]}
         testID={error ? 'rag-conversation-error' : 'overview-assistant-reply'}
       >
         {text}
       </AppText>
+      {dismissibleError ? (
+        <Pressable
+          onPress={onDismiss}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('ragConversation.dismissError')}
+          accessibilityHint={t('ragConversation.dismissFloatingReply')}
+          style={styles.dismissButton}
+          testID="overview-floating-error-dismiss"
+        >
+          <AppText style={styles.dismissLabel}>
+            {t('ragConversation.closeNotice')}
+          </AppText>
+        </Pressable>
+      ) : null}
     </Body>
   );
   // A citation is a separate control, never part of the reply-dismiss hit target.
@@ -174,6 +200,23 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.primarySoft,
     borderColor: appColors.primaryText,
     borderWidth: 1,
+  },
+  errorDismissBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appSpacing.sm,
+  },
+  errorDismissText: { flex: 1 },
+  dismissButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: appSpacing.xs,
+  },
+  dismissLabel: {
+    ...appTypography.subheadStrong,
+    color: appColors.primaryText,
   },
   // Preserve the 1pt layout inset without painting a second body or seam over native glass.
   unpaintedBody: { backgroundColor: 'transparent', borderColor: 'transparent' },

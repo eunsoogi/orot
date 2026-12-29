@@ -1,8 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
-import { AppState } from 'react-native';
-import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
-import { installFingerprint } from '../../storage/testSupport/vectorStore';
+import { installOverviewVisitReplyLifecycle } from './testSupport/overviewVisitReplyLifecycle';
 import {
   pressCreateVisitQuestions,
   type VisitRecordState,
@@ -12,15 +10,16 @@ import {
   type SyntheticVisitReply,
 } from './testSupport/syntheticVisitReplies';
 import {
-  questions,
   clarify,
+  correctedDate,
   goal,
   health,
-  search,
-  read,
-  window,
   impossibleDate,
-  correctedDate,
+  questions,
+  read,
+  refused,
+  search,
+  window,
 } from './testSupport/visitReplyScripts';
 
 jest.mock('../../aiFeatures/integration/visitQuestionsContextLoader', () => ({
@@ -37,17 +36,7 @@ const unread =
   '건강 기록을 읽지 못해 진료 질문을 만들지 못했어요. 잠시 후 다시 시도해 주세요.';
 const noTopic = '이번 기록에서 진료 때 물어볼 만한 질문을 찾지 못했어요.';
 
-const priorState = AppState.currentState;
-beforeAll(installFingerprint);
-beforeEach(() => {
-  AppState.currentState = 'active';
-  jest.useFakeTimers({ now: new Date(now) });
-});
-afterEach(() => {
-  AppState.currentState = priorState;
-  jest.useRealTimers();
-  jest.restoreAllMocks();
-});
+installOverviewVisitReplyLifecycle();
 
 const recovered: readonly [
   string,
@@ -77,6 +66,21 @@ const recovered: readonly [
   ['a goal question over a record gap', 'gap', [read, goal, questions()]],
   ['a goal question over full records', 'complete', [read, goal, questions()]],
   [
+    'a read beside a refused tool',
+    'gap',
+    [{ calls: [health(), refused] }, questions()],
+  ],
+  [
+    'a refused tool beside a read',
+    'complete',
+    [{ calls: [refused, health()] }, questions()],
+  ],
+  [
+    'a refused tool before the read',
+    'gap',
+    [{ calls: [refused] }, read, questions()],
+  ],
+  [
     'a read with an impossible date',
     'gap',
     [impossibleDate, correctedDate, questions()],
@@ -90,6 +94,23 @@ const recovered: readonly [
     'an evidence ID outside the records',
     'complete',
     [read, questions('evidence-99'), questions()],
+  ],
+  // Each reply fails for a new reason, so each earns its own correction.
+  [
+    'an unknown evidence ID and then a goal question over a record gap',
+    'gap',
+    [read, questions('evidence-99'), goal, questions()],
+  ],
+  [
+    'a second refused read after a completed one',
+    'gap',
+    [
+      impossibleDate,
+      correctedDate,
+      { calls: [health({ topics: ['everything'] })] },
+      read,
+      questions(),
+    ],
   ],
 ];
 

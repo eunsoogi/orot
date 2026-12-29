@@ -6,6 +6,8 @@ import { AppButton } from '../layout/AppButton';
 import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
+import { apiKeyRecipientDisplayName } from '../providers/apiKey/apiKeyProviderRegistry';
+import { DietNotice } from './DietNotice';
 import { DietMenuRecognitionNotice } from './DietMenuRecognitionNotice';
 import { DietNutritionSummary } from './DietNutritionSummary';
 import type { DietRouteActions } from './dietRouteActions';
@@ -142,9 +144,27 @@ export function MealDetailContent({
                   disabled: !canFindPhotoMenu,
                   state: menuFind.state,
                   onFind: findMenu,
-                  onSettings: () => actions.push('settings-provider'),
+                  onSettings: menuFind.openModelSettings,
                 }}
               />
+              {menuFind.consentRecipient ? (
+                <DietNotice
+                  action={{
+                    title: t('diet.menuFind.openModelSettings'),
+                    onPress: menuFind.openModelSettings,
+                    testID: 'diet-menu-consent-open-settings',
+                  }}
+                  notice={{
+                    message: t('diet.menuFind.consentMissing', {
+                      recipient: apiKeyRecipientDisplayName(
+                        menuFind.consentRecipient,
+                      ),
+                    }),
+                  }}
+                  focusKey="consent-missing"
+                  testID="diet-menu-consent-missing"
+                />
+              ) : null}
               <DietMenuRecognitionNotice
                 actions={actions}
                 onRetry={findMenu}

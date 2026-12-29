@@ -36,6 +36,18 @@ export function stableJson(value: unknown): string {
     .join(',')}}`;
 }
 
+/** Read the text of `stableJson` back. An absent value is written there as the
+ * bare word `undefined`, which plain JSON cannot read. */
+export function parseStableJson(text: string): unknown {
+  const absent = '\u0000absent';
+  return JSON.parse(
+    text.replace(/"(?:[^"\\]|\\.)*"|undefined/gu, part =>
+      part === 'undefined' ? JSON.stringify(absent) : part,
+    ),
+    (_, value) => (value === absent ? undefined : value),
+  );
+}
+
 /* eslint-disable no-bitwise -- Local fingerprints detect changed snapshots without exporting source data. */
 export function fingerprint(value: unknown): string {
   return fingerprintText(stableJson(value));

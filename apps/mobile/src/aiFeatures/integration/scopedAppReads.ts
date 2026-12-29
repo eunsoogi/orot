@@ -1,8 +1,13 @@
-import type {
-  EvidenceSearchRequest,
-  EvidenceSearchTool,
-  MultiAgentWorkflowOptions,
+import {
+  isWithinLocalDays,
+  type EvidenceSearchRequest,
+  type EvidenceSearchTool,
+  type MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
+import {
+  readOutsideConsent,
+  type DeclaredResultTool,
+} from '../../conversationTools/declaredToolResults';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import { conversationSettingsPermissions } from '../../agent/execution/conversationSettingsPermissions';
 import { scopedEvidenceItems } from './evidenceItemScope';
@@ -48,6 +53,19 @@ function withinTimeRange(
     Number.isFinite(allowedTo) &&
     from >= allowedFrom &&
     to <= allowedTo
+  );
+}
+
+/** A request may leave the days out. It may never name a day the execution did not. */
+function withinLocalDays(
+  { localDays }: EvidenceSearchRequest['allowedScope'],
+  allowed: EvidenceSearchRequest['allowedScope'],
+) {
+  return (
+    !localDays ||
+    !allowed.timeRange ||
+    (isWithinLocalDays(localDays.first, allowed.localDays) &&
+      isWithinLocalDays(localDays.last, allowed.localDays))
   );
 }
 
@@ -160,6 +178,7 @@ export function bindScopedAppReads(
             request.allowedScope.timeRange,
             execution.allowedScope.timeRange,
           ) &&
+          withinLocalDays(request.allowedScope, execution.allowedScope) &&
           tool.id === name &&
           tool.search === search &&
           admitted(owner, tool, kind, needsParent);
@@ -192,4 +211,24 @@ export function bindScopedAppReads(
     };
     return [bound];
   });
+}
+
+/** The same reads, and the ones this request's consent does not cover: those
+ * stay listed and answer that they are outside consent. */
+export function bindScopedAppReadsWithResults(
+  owner: Owner & {
+    readonly declaredResultTools?: readonly DeclaredResultTool[];
+  },
+) {
+  const tools = bindScopedAppReads(owner);
+  const bound = new Set(tools.map(tool => tool.id));
+  return {
+    tools,
+    declaredResultTools: [
+      ...(owner.declaredResultTools ?? []),
+      ...owner.tools
+        .filter(tool => !bound.has(tool.id))
+        .flatMap(tool => readOutsideConsent(tool) ?? []),
+    ],
+  };
 }

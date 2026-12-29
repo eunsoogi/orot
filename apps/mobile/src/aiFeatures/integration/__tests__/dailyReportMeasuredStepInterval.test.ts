@@ -143,11 +143,7 @@ test.each([
       ]);
     }
     const facts = dailyReportSensorFacts(values, sources);
-    const selected = parseReportModelResponse(
-      { indexes: [0], analysis: [] },
-      facts.facts,
-      true,
-    );
+    const selected = parseReportModelResponse({ indexes: [0] }, facts.facts);
     if (!selected) throw new Error('Invalid synthetic model selection.');
     const claims = dailyReportMainClaims(
       dailyReportAnalysis(

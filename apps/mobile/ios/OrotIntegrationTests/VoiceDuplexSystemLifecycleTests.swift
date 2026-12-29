@@ -44,7 +44,7 @@ final class VoiceDuplexSystemLifecycleTests: OrotFailFastTestCase {
             if muted {
                 f.system.muted?()
             } else {
-                f.system.ended?()
+                f.system.ended?(.action)
             }
             XCTAssertFalse(call.isActive)
             XCTAssertFalse(call.systemCallActive)
@@ -203,9 +203,9 @@ final class VoiceDuplexSystemLifecycleTests: OrotFailFastTestCase {
     private final class SystemCall: VoiceSystemCallPort {
         var starts = 0, ends = 0
         var started: (() -> Void)?
-        var prepare: (() throws -> Void)?, activated: (() -> Void)?, ended: (() -> Void)?, muted: (() -> Void)?
+        var prepare: (() throws -> Void)?, activated: (() -> Void)?, ended: ((VoiceSystemCallEnd) -> Void)?, muted: (() -> Void)?
         func start(owner _: UUID, prepare: @escaping () throws -> Void, activated: @escaping () -> Void,
-                   ended: @escaping () -> Void, muted: @escaping () -> Void) throws
+                   ended: @escaping (VoiceSystemCallEnd) -> Void, muted: @escaping () -> Void) throws
         {
             starts += 1; self.prepare = prepare; self.activated = activated; self.ended = ended; self.muted = muted
             started?()

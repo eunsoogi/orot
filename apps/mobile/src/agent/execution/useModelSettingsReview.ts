@@ -5,12 +5,14 @@ import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
 import { disclosedFileTransfer } from './selectedFileConsentScope';
 import { canReuseConsent, consentRevision } from './consentRevision';
+import { overseasTransferSelected } from './overseasTransferSelection';
 import { useEffect, useRef } from 'react';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
 import { apiCredentialMutation } from '../../voiceSettings/voiceConsentIdentity';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 import type { SettingsSearchChoices } from './settingsSearchGrants';
 import { useModelSettingsServices } from './ModelSettingsServices';
+import { useSettingsConsentReadServices } from './SettingsConsentReadServices';
 import type { ProviderSelectionStore } from '../../providers/selection/types';
 import { useSettingsDisclosure } from './useSettingsDisclosure';
 import { disclosureFor } from './modelSettingsDisclosure';
@@ -27,8 +29,11 @@ export function useModelSettingsReview(
   store: ProviderSelectionStore,
   settingsPhotoReview = false,
 ) {
-  const { reuseApproval, prepareJointCalendarReview } =
+  const { reuseApproval, prepareJointCalendarReview, reviewMealPhotos } =
     useModelSettingsServices();
+  const transferSelected =
+    useSettingsConsentReadServices().overseasTransferSelected ??
+    overseasTransferSelected;
   const { reviewDisclosure, disclosureSheet, cancelDisclosure } =
     useSettingsDisclosure();
   const latest = useRef({ owner, key });
@@ -52,9 +57,11 @@ export function useModelSettingsReview(
     // Only the canonical Conversation save includes selected-file transfer in the unified sheet.
     offered: Pick<ReviewedModelInputs, 'mealGeneration'> & {
       readonly reviewSelectedFile?: boolean;
-      readonly saveLocal?: (current: () => boolean) => Promise<void>;
+      readonly saveLocal?: (
+        current: () => boolean,
+      ) => Promise<true | 'unchanged'>;
     } = {},
-  ) => {
+  ): Promise<boolean | 'unchanged'> => {
     if (
       pending.current ||
       latest.current.owner !== owner ||
@@ -117,6 +124,10 @@ export function useModelSettingsReview(
           ? offered.mealGeneration
           : undefined;
       const mealRecords = mealGeneration !== undefined;
+      const mealPhotos = settings
+        ? ((await reviewMealPhotos?.(option, store)) ?? null)
+        : null;
+      if (!current()) return false;
       const disclosure =
         enabled &&
         disclosureFor(
@@ -126,8 +137,9 @@ export function useModelSettingsReview(
           calendar ?? undefined,
           photoDisclosed,
           reviewed,
+          mealPhotos,
         );
-      if (
+      const approved =
         disclosure &&
         (await reuseApproval?.(
           {
@@ -142,9 +154,12 @@ export function useModelSettingsReview(
           },
           store,
         )) &&
-        (!calendar || (await calendar.alreadyApproved()))
-      )
-        return current() && (!calendar || calendar.isCurrent());
+        (!calendar || (await calendar.alreadyApproved())) &&
+        !(await mealPhotos?.needed());
+      const unchanged = () =>
+        current() && (!calendar || calendar.isCurrent()) ? 'unchanged' : false;
+      if (approved && (await transferSelected().catch(() => false)))
+        return unchanged();
       const saveLocal =
         slot === 'conversation' &&
         !calendar &&
@@ -168,9 +183,11 @@ export function useModelSettingsReview(
         return false;
       if (decision === 'keep-local') {
         if (!saveLocal) return false;
-        await saveLocal(current);
-        return current();
+        const saved = await saveLocal(current);
+        return current() ? saved : false;
       }
+      // The sheet only asked for the overseas transfer row; the grants stay as they are.
+      if (approved) return unchanged();
       const written = disclosure
         ? {
             ...reviewed,
@@ -180,6 +197,9 @@ export function useModelSettingsReview(
         : {};
       if (calendar) await calendar.commit(written);
       else await commit(current, written);
+      // The same tap, after the choice it belongs to was saved.
+      if (mealPhotos && !(await mealPhotos.grant(current)))
+        throw new Error('Meal photo consent was not saved');
       // The joint writer already settled; a later Calendar-only change must not strand the Conversation picker.
       return current();
     } finally {

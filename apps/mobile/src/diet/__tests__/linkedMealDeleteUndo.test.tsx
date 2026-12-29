@@ -18,7 +18,7 @@ import {
   useNavigationPrimaryActionHost,
   type NavigationRouteAction,
 } from '../../navigation/useNavigationPrimaryAction';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { formatMealClock } from '../dietFormat';
 import { mealIdsFor } from '../dietRegistration';
 import { FakeStackScreen } from '../testSupport/fakeStackScreen';
@@ -107,7 +107,7 @@ function Stack() {
                 value={active ? primary.host : null}
               >
                 {index === 0 ? (
-                  <DietHomeRoute actions={actions} />
+                  <DietHomeScreen actions={actions} />
                 ) : (
                   <MealDetailRoute actions={actions} />
                 )}

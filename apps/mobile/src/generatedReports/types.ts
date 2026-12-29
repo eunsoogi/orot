@@ -10,7 +10,7 @@ export interface GeneratedReportRow {
   readonly key: string;
   readonly id: string;
   readonly origin: 'summary' | 'conversation' | 'visit';
-  readonly kind: GeneratedReportKind;
+  readonly kind: GeneratedReportKind | 'unavailable_summary';
   readonly createdAt: string;
   readonly unavailable: boolean;
   /** Protected catalog revision only; never contains generated or source text. */
@@ -29,8 +29,12 @@ export interface GeneratedReportDetail {
   readonly savedReportCreatedAt?: string;
   readonly healthPattern?: import('../storage/savedHealthPattern').SavedHealthPattern;
   readonly visitQuestions?: readonly GeneratedVisitQuestion[];
+  /** Caveats and notices stored with the saved questions; display text only. */
+  readonly visitQuestionNotes?: import('../nextVisitQuestions/storedQuestionNotes').StoredQuestionNotes;
   readonly analysis?: import('../diseaseHypotheses/types').DiseaseHypothesisAnalysis;
   /** Only from the exact validated standalone Daily Report; not an archive link target. */
+  /** Exact saved day, for relative display labels only. */
+  readonly dailyReportIdentity?: import('@orot/domain').DailyReportIdentity;
   readonly dailyReport?: import('../ragConversation/conversationReportTemplate').ConversationReport;
   /** Saved display metadata only; confers no source opening or read authority. */
   readonly savedDailySources?: import('./SavedDailyReportBody').SavedDailySources;
@@ -142,7 +146,14 @@ export interface GeneratedReportReader {
     row: GeneratedReportRow,
     signal: AbortSignal,
     current: () => boolean,
-  ) => Promise<(() => Promise<boolean>) | undefined>;
+  ) => Promise<
+    | (((
+        choice?: import('../storage/visitQuestionCopies').CopyChoice,
+      ) => Promise<boolean>) & {
+        notice?: import('../storage/visitQuestionCopies').QuestionCopies;
+      })
+    | undefined
+  >;
   list(
     before?: {
       createdAt: string;

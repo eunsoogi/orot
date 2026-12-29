@@ -7,6 +7,7 @@ import type { SelectedFileTransfer } from '../selectedFileConsentScope';
 import { disclosureFor } from '../modelSettingsDisclosure';
 import type { ProviderSelectionOption } from '../../../providers/selection/types';
 import { APPLE_PCC_PROVIDER_ID } from '../../../providers/selection/privateCloudCompute';
+import { openDisclosureRows } from '../testSupport/openDisclosureRows';
 
 const providers: ReadonlyArray<{
   readonly label: string;
@@ -94,6 +95,7 @@ describe('Unified consent sheet without toggles', () => {
         const allow = view.getByTestId('inference-disclosure-allow');
         expect(allow).toHaveProp('accessibilityLabel', '통합 동의');
 
+        await openDisclosureRows();
         const scope = view.getByTestId('inference-disclosure-scope');
         expect(scope).not.toHaveTextContent(/사진 전송과는 별도로 허용해요/);
         // Exactly what this model receives, and that it can be sent repeatedly.
@@ -152,6 +154,7 @@ describe('Unified consent sheet without toggles', () => {
         <InferenceDisclosureSheet summary={summary} onDecision={jest.fn()} />,
       );
       try {
+        await openDisclosureRows();
         const beforeScope = view.getByTestId('inference-disclosure-scope');
         expect(beforeScope).toHaveTextContent(
           /선택한 PDF 또는 UTF-8 TXT 파일 원본과 입력한 질문/,

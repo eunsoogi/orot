@@ -1,4 +1,8 @@
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
+import {
+  unavailableNumericFacts,
+  parseHealthNumericRequests,
+} from '../../healthEvidence/healthContext/numericRequest';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
@@ -10,6 +14,8 @@ import {
   DAILY_NO_MATCH_REASON,
   dailyOutOfWindowResult,
   isHealthRequestInDailyWindow,
+  dailyRequestedHealthWindow,
+  dailyFactWindowRelation,
   projectDailyRead,
   queryMentionsOutOfWindowDate,
   type DailyRead,
@@ -30,21 +36,6 @@ function recordTopic(value: LocalHealthEvidenceRecord): HealthContextTopic {
       return 'activity';
   }
   return 'measurements';
-}
-
-function recordInSubWindow(
-  snapshot: DailyReportSnapshotResult,
-  members: readonly number[],
-  window?: { fromInclusive?: string; toExclusive?: string },
-): boolean {
-  if (!window?.fromInclusive || !window.toExclusive) return true;
-  const from = Date.parse(window.fromInclusive);
-  const to = Date.parse(window.toExclusive);
-  return members.some(position => {
-    const receipt = snapshot.sourceSnapshot.records[position];
-    const start = Date.parse(receipt?.occurrence.startInclusive ?? '');
-    return Number.isFinite(start) && start >= from && start < to;
-  });
 }
 
 const GENERAL_QUERY =
@@ -95,8 +86,8 @@ export interface DailyReadExecutionContext {
   readonly facts: readonly ReportModelFact[];
   readonly data: Pick<LocalEvidenceData, 'findIdentifiers'>;
   readonly signal: AbortSignal;
-  /** Maps canonical prepared fact indexes to remote-safe indexes when remote. */
-  readonly remoteIndexMap?: ReadonlyMap<number, number>;
+  /** Maps canonical prepared fact indexes to the ordinals the model was shown. */
+  readonly ordinals: ReadonlyMap<number, number>;
 }
 
 /** Shared projection loop for window-bound same-day health and personal reads. */
@@ -108,14 +99,12 @@ async function collectProjectedDailyReads(
     members: readonly number[],
     initialText: string,
   ) => boolean,
-): Promise<{ result: JsonValue; reads: DailyRead[] }> {
+): Promise<{ result: JsonObject; reads: DailyRead[] }> {
   const items: JsonValue[] = [];
   const reads: DailyRead[] = [];
   for (const read of ctx.admitted.values()) {
     if (read.name !== toolName) continue;
-    const exposedIndex = ctx.remoteIndexMap
-      ? ctx.remoteIndexMap.get(read.index)
-      : read.index;
+    const exposedIndex = ctx.ordinals.get(read.index);
     if (
       exposedIndex === undefined ||
       ctx.facts[exposedIndex]?.role !== 'evidence'
@@ -158,15 +147,32 @@ export async function executeDailyScopedRead(
     const topics = new Set(
       (parsed.topics as readonly HealthContextTopic[] | undefined) ?? [],
     );
-    const window = parsed.window as
-      { fromInclusive?: string; toExclusive?: string } | undefined;
-    return collectProjectedDailyReads(
+    const window = dailyRequestedHealthWindow(ctx.day, parsed)?.effective;
+    const checked = await collectProjectedDailyReads(
       ctx,
       appDataReads.health,
       (first, members) =>
         (!topics.size || topics.has(recordTopic(first))) &&
-        recordInSubWindow(ctx.fresh, members, window),
+        (!window ||
+          dailyFactWindowRelation(ctx.fresh, members, window).overlaps),
     );
+    // This same-day snapshot exposes exact admitted facts, not completed-day
+    // numeric series. Report the existing typed limitation instead of silently
+    // pretending an ordinary fact answers a comparison or threshold count.
+    const requested = parseHealthNumericRequests(parsed.numeric);
+    const missing = unavailableNumericFacts(requested, {}).numericUnavailable;
+    return missing
+      ? {
+          ...checked,
+          result: {
+            ...checked.result,
+            numericUnavailable: {
+              ...(missing.comparison ? { comparison: missing.comparison } : {}),
+              ...(missing.threshold ? { threshold: missing.threshold } : {}),
+            },
+          },
+        }
+      : checked;
   }
   const query = String(parsed.query ?? '');
   if (queryMentionsOutOfWindowDate(ctx.day, query))
