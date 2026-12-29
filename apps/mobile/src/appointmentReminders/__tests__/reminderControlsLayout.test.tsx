@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet, View } from 'react-native';
-import { appRadii } from '../../layout/appRadii';
 import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { appColors } from '../../layout/appColors';
 import { appointment } from '../../nextVisitQuestions/testSupport/fixtures';
@@ -110,7 +109,7 @@ it('reflows the reminder preview within its measured width and system text scale
       expect(StyleSheet.flatten(button.props.style)).toMatchObject({
         backgroundColor: appColors.surface,
         borderWidth: 0,
-        borderRadius: appRadii.full,
+        borderRadius: 22,
         minHeight: 44,
         minWidth: 44,
       });
