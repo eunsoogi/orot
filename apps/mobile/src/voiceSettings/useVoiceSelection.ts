@@ -9,7 +9,6 @@ import {
 } from './voiceSettingsStore';
 import { useModelSettingsServices } from '../agent/execution/ModelSettingsServices';
 import type { useVoiceCatalog } from './useVoiceCatalog';
-import type { SettleVoiceSave } from './useVoiceSaveConsent';
 
 /** Owns a draft independently from saved choice; saving never starts audio; explicit external selection includes settings consent. */
 export function useVoiceSelection(catalog: ReturnType<typeof useVoiceCatalog>) {
@@ -68,10 +67,7 @@ export function useVoiceSelection(catalog: ReturnType<typeof useVoiceCatalog>) {
       owner.current += 1;
     };
   }, [voiceSettingsStore]);
-  const save = async (
-    settle: SettleVoiceSave = write => write(),
-    isCurrentDraft: () => boolean = () => true,
-  ) => {
+  const save = async (isCurrentDraft: () => boolean = () => true) => {
     if (
       locked.current ||
       failedLoad ||
@@ -86,7 +82,7 @@ export function useVoiceSelection(catalog: ReturnType<typeof useVoiceCatalog>) {
     setSaving(true);
     setMessage('');
     try {
-      await settle(() => saveConsent(mode, model, current));
+      await saveConsent(mode, model, current);
       if (!current()) return false;
       setPairAwaitingActivation(false);
       setSaved({ mode, model });

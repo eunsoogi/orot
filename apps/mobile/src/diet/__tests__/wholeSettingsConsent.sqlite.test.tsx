@@ -82,6 +82,14 @@ test('one save asks for every missing consent on one sheet, and no other save as
   await view.unmount();
   // One tap, and still a record of its own for every model and scope.
   expect(await f.stored()).toEqual(everything);
+  // A choice stored for this version still counts: new words in a notice ask nobody.
+  expect(
+    (
+      await f.database.execute(
+        'SELECT notice_version, overseas_transfer FROM unified_consent_choices',
+      )
+    ).rows,
+  ).toEqual([{ notice_version: '2026-12-29-draft-3', overseas_transfer: 1 }]);
 
   const day = await f.choosePanel('diet', claude);
   await f.confirm();
@@ -143,27 +151,35 @@ test('a model saved after the sheet opened is not part of what was agreed to', a
   expect(await calendarModelStore.loadStrict()).toMatchObject({
     modelId: gemini.modelId,
   });
-  expect(await f.stored()).toEqual(nothing);
+  expect(await f.stored()).toEqual({ ...everything, calendar: null });
   await view.unmount();
 });
 
-test('one part that cannot be stored leaves none, and the next save asks for all of them', async () => {
+test('a part that cannot be stored sends nothing, and the next save asks only for it', async () => {
   const { view } = await openMenuSave();
-  await f.refuseGrant('calendar');
+  await f.database.execute(
+    `CREATE TRIGGER refuse_calendar BEFORE INSERT ON settings_inference_grants
+     WHEN NEW.slot = 'calendar'
+     BEGIN SELECT RAISE(ABORT, 'disk full'); END`,
+  );
   await f.allow();
   expect(await screen.findByRole('alert')).toBeTruthy();
-  await f.acceptGrants();
-  expect(await f.stored()).toEqual(nothing);
+  await f.database.execute('DROP TRIGGER refuse_calendar');
+  expect(await f.stored()).toEqual({ ...everything, calendar: null });
+  // The overseas choice comes last, so the stored ones do not count yet.
   expect(await unifiedConsentChoicesStore.read()).toMatchObject({
     overseasTransfer: false,
   });
-  // Also with the overseas choice from the privacy settings nothing goes out.
-  await unifiedConsentChoicesStore.choose({ overseasTransfer: true });
   expect(await f.sortDay()).toEqual([]);
   expect(f.requests).toEqual([]);
+  // Selected in the privacy settings, it leaves one consent missing.
+  await unifiedConsentChoicesStore.choose({ overseasTransfer: true });
   await f.confirm();
   await f.sheet();
-  expect(new Set(namedRecipients()).size).toBe(5);
+  expect(namedRecipients()).toEqual(['Anthropic API']);
+  expect(screen.getByTestId('inference-disclosure-scope')).toHaveTextContent(
+    /^.*캘린더 일정 제목과 시간을 전송합니다\.$/,
+  );
   await f.allow();
   await saved();
   expect(await f.stored()).toEqual(everything);

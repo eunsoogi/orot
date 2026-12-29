@@ -1,4 +1,3 @@
-import '../../../test-support/mocks/settingsSaveUndo';
 jest.mock('../voiceSettingsStore', () => ({
   voiceSettingsStore: {
     load: jest.fn(),
@@ -11,3 +10,4 @@ jest.mock('../voiceSettingsStore', () => ({
     subscribe: jest.fn(() => () => {}),
   },
 }));
+export {};

@@ -6,7 +6,6 @@ import {
   type RestorableLiveResponsesSettings,
 } from './liveResponsesSettingsState';
 import { liveModel } from './liveVoicePreferences';
-import type { SettleVoiceSave } from './useVoiceSaveConsent';
 import { voiceSettingsStore } from './voiceSettingsStore';
 
 function preferencesGrantGeneration(saved: RestorableLiveResponsesSettings) {
@@ -43,7 +42,7 @@ export function useCommittedVoicePreferenceSave(
   return {
     busy,
     error,
-    async save(settle: SettleVoiceSave = write => write()): Promise<boolean> {
+    async save(): Promise<boolean> {
       const candidate = latest.current;
       if (!candidate || action.current) return false;
       const token = {};
@@ -78,13 +77,11 @@ export function useCommittedVoicePreferenceSave(
             JSON.stringify(saved.savedPreferences)
         )
           throw new Error('Voice preference draft no longer current');
-        await settle(() =>
-          voiceSettingsStore.saveCommittedVoicePairPreferences(
-            paired,
-            revision,
-            draft.preferences,
-            current,
-          ),
+        await voiceSettingsStore.saveCommittedVoicePairPreferences(
+          paired,
+          revision,
+          draft.preferences,
+          current,
         );
         if (!current()) return false;
         done.current(candidate);

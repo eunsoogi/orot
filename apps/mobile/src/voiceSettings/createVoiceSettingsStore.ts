@@ -63,25 +63,24 @@ export function createVoiceSettingsStore(input: {
       throw new Error('Unavailable');
     return value.apiKey;
   }
-  const { readEffective, readDisplayed, ...paired } =
-    createVoicePairSettingsAdapter({
-      read,
-      write,
-      enqueue,
-      settle: () => saving.catch(() => undefined),
-      readSelection: input.readVoicePairSelection,
-      readPairActive: input.readVoicePairActive,
-      readToolsOff: input.readVoicePairToolsOff,
-      currentRevision: () => accountRevision,
-      beginMutation: () => input.beginSettingsMutation(false),
-    });
+  const paired = createVoicePairSettingsAdapter({
+    read,
+    write,
+    enqueue,
+    settle: () => saving.catch(() => undefined),
+    readSelection: input.readVoicePairSelection,
+    readPairActive: input.readVoicePairActive,
+    readToolsOff: input.readVoicePairToolsOff,
+    currentRevision: () => accountRevision,
+    beginMutation: () => input.beginSettingsMutation(false),
+  });
   const readAfterSettings = async () => {
     await saving.catch(() => undefined);
-    return readEffective();
+    return paired.readEffective();
   };
 
   async function loadVoicePairPresentation() {
-    const value = await readDisplayed();
+    const value = await paired.readDisplayed();
     const settings: VoiceSettings = {
       mode: value.mode,
       model: value.model,
@@ -94,7 +93,12 @@ export function createVoiceSettingsStore(input: {
   const consentIdentity = createVoiceConsentIdentity({ read, enqueue, write });
   const store = {
     ...consentIdentity,
-    ...paired,
+    stageVoicePair: paired.stageVoicePair,
+    loadCommittedVoicePair: paired.loadCommittedVoicePair,
+    saveCommittedVoicePairPreferences: paired.saveCommittedVoicePairPreferences,
+    legacyVoiceRollbackEpoch: paired.legacyVoiceRollbackEpoch,
+    activateVoicePair: paired.activateVoicePair,
+    captureVoicePairPublication: paired.captureVoicePairPublication,
     loadVoicePairPresentation,
     async load(): Promise<VoiceSettings> {
       const { settings, pairPresentationCurrent } =

@@ -10,7 +10,6 @@ import {
   commitSettingsConsentRows,
   setupSettingsConsentGrants,
 } from './settingsConsentCommitReceipt';
-import { captureSettingsConsentRows } from './settingsConsentSnapshot';
 import type { SqlDatabase } from '@orot/storage';
 import {
   parseSettingsConsentGrant,
@@ -230,11 +229,6 @@ export function createSettingsConsentStorage(database: SqlDatabase) {
       return result.status === 'present' ? result.grant : null;
     },
     readReviewGrant,
-    /** The way back to these rows for a save that fails later. */
-    async capture() {
-      await ensure();
-      return captureSettingsConsentRows(database);
-    },
     async clear() {
       await ensure();
       await database.transaction(async tx => {

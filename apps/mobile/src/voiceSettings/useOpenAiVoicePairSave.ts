@@ -107,9 +107,11 @@ export function useOpenAiVoicePairSave(input: {
             return !refused;
           },
           commit: async value => {
-            await consents?.store(current, async () => {
-              presented = await commit({ ...value, preferences });
+            presented = await commit({
+              ...value,
+              preferences,
             });
+            await consents?.grant(current);
           },
         });
         if (saved && current()) {

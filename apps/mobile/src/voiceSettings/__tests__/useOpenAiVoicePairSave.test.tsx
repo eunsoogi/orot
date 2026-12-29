@@ -1,4 +1,3 @@
-import '../../../test-support/mocks/settingsSaveUndo';
 import { act, renderHook } from '@testing-library/react-native';
 import { initialPreferences, liveModel } from '../liveVoicePreferences';
 import { useOpenAiVoicePairSave } from '../useOpenAiVoicePairSave';

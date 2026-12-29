@@ -176,37 +176,6 @@ export function createVoicePairSettingsAdapter(input: {
         if (!fresh()) throw new Error('Voice pair owner changed');
       });
     },
-    /** Reads the saved voice and model, so that a save that fails later can put them
-     * back. The account is never written back: another key ends this way back. */
-    async captureRecord() {
-      await input.settle();
-      const { apiKey, credentialEpoch, ...before } = await input.read();
-      const revision = input.currentRevision();
-      return async () => {
-        const finishMutation = input.beginMutation();
-        try {
-          await input.enqueue(async () => {
-            const now = await input.read();
-            if (
-              now.apiKey !== apiKey ||
-              (credentialEpoch && now.credentialEpoch !== credentialEpoch) ||
-              revision !== input.currentRevision()
-            )
-              throw new Error('Voice pair owner changed');
-            // An identity that the key got meanwhile stays; it allows nothing.
-            const restored = {
-              ...before,
-              apiKey,
-              credentialEpoch: now.credentialEpoch,
-            };
-            if (JSON.stringify(restored) !== JSON.stringify(now))
-              await input.write(restored);
-          });
-        } finally {
-          finishMutation();
-        }
-      };
-    },
     /** Both reviewed targets remain invisible to the app until its commit receipt. */
     async stageVoicePair(
       candidate: VoicePairDeviceCandidate,

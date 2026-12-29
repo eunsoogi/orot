@@ -12,6 +12,7 @@ import type { ProviderSelectionOption } from '../../providers/selection/types';
 import type { SettingsSearchChoices } from './settingsSearchGrants';
 import { useModelSettingsServices } from './ModelSettingsServices';
 import type { ProviderSelectionStore } from '../../providers/selection/types';
+import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { useUnifiedConsent } from './useUnifiedConsent';
 import type { JointCalendarReview } from './prepareJointCalendarReview';
 import { disclosureFor } from './modelSettingsDisclosure';
@@ -78,10 +79,6 @@ export function useModelSettingsReview(
       offered.reviewSelectedFile && enabled && slot === 'conversation'
         ? disclosedFileTransfer(option)
         : undefined;
-    const selection = {
-      providerId: option.provider.id,
-      modelId: option.modelId,
-    };
     const revision = consentRevision();
     const controller = new AbortController();
     pending.current = controller;
@@ -159,7 +156,20 @@ export function useModelSettingsReview(
       const isCurrent = () => current() && (!calendar || calendar.isCurrent());
       if (!isCurrent()) return false;
       const summary = disclosureWith(calendar);
-      const photoParts = (await mealPhotos?.parts()) ?? [];
+      const photoParts = ((await mealPhotos?.parts()) ?? []).map(part => ({
+        ...part,
+        grant: (live: () => boolean) =>
+          part.grant(live).catch(async (error: unknown) => {
+            // One tap, one result: the model stored with these photos does not count either.
+            if (!approved)
+              await Promise.allSettled(
+                (calendar ? [slot, 'calendar' as const] : [slot]).map(each =>
+                  settingsConsentAuthority(each).suspend(),
+                ),
+              );
+            throw error;
+          }),
+      }));
       const answer = enabled
         ? await ask({
             own: [
@@ -180,21 +190,19 @@ export function useModelSettingsReview(
             sends:
               disclosureFor(slot, option, undefined, undefined, false) !== null,
             saving: slot,
-            choice: selection,
-            confirmed: settings ? selection : undefined,
+            confirmed: settings
+              ? { providerId: option.provider.id, modelId: option.modelId }
+              : undefined,
             calendarJoined: calendar !== undefined,
             signal: controller.signal,
             isCurrent,
             store,
           })
-        : {
-            agreed: true,
-            store: async (_: unknown, write?: () => Promise<void>) => write?.(),
-          };
+        : { agreed: true, grant: async () => undefined };
       if (!answer || !isCurrent()) return false;
       if (approved) {
         // The grants of this choice stay as they are.
-        await answer.store(current);
+        await answer.grant(current);
         return isCurrent() ? 'unchanged' : false;
       }
       if (!answer.agreed) {
@@ -206,9 +214,10 @@ export function useModelSettingsReview(
       const written = summary
         ? { ...reviewed, mealRecords, mealGeneration }
         : {};
-      await answer.store(current, () =>
-        calendar ? calendar.commit(written) : commit(current, written),
-      );
+      if (calendar) await calendar.commit(written);
+      else await commit(current, written);
+      // The same tap, after the choice it belongs to was saved.
+      await answer.grant(current);
       // The joint writer already settled; a later Calendar-only change must not strand the Conversation picker.
       return current();
     } finally {

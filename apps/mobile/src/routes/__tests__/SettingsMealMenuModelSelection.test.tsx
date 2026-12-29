@@ -5,7 +5,6 @@ import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenSymbols';
 import '../../../test-support/mocks/safeArea';
-import '../../../test-support/mocks/settingsSaveUndo';
 import { allowMealPhotos } from '../../diet/testSupport/mealPhotoReceiptsPerTest';
 import {
   act,

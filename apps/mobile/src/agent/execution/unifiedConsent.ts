@@ -92,8 +92,14 @@ export function unifiedConsent(
     summary: joinDisclosures(
       (overseasSelected ? missing : ordered).map(({ summary }) => summary),
     ),
+    /** A part that fails sends nothing. The others were agreed to on the same sheet. */
     async grant(current: () => boolean) {
-      for (const part of missing) await part.grant(current);
+      let failed = false;
+      for (const part of missing)
+        await part.grant(current).catch(() => {
+          failed = true;
+        });
+      if (failed) throw new Error('A consent was not saved');
     },
   };
 }

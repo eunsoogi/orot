@@ -7,7 +7,7 @@ import {
   parseTextModel,
 } from './savedSelectionRecord';
 import { parseTitle } from './savedSelectionTitle';
-import { selectionOwner, serializeSelectionWrite } from './selectionWriteOwner';
+import { createCredentialMutationOwner } from '../../agent/execution/credentialMutation';
 import {
   ACCESSIBLE,
   getGenericPassword,
@@ -22,6 +22,31 @@ import type {
 } from './types';
 const KEYCHAIN_SERVICE = 'com.orot.mobile.provider-selection.v1';
 const KEYCHAIN_ACCOUNT = 'provider-selection';
+const owners = new Map<
+  string,
+  ReturnType<typeof createCredentialMutationOwner>
+>();
+function selectionOwner(service: string) {
+  let owner = owners.get(service);
+  if (!owner) {
+    owner = createCredentialMutationOwner();
+    owners.set(service, owner);
+  }
+  return owner;
+}
+const selectionWrites = new Map<string, Promise<unknown>>();
+/** Same-service writers must settle in request order; unrelated slots stay independent. */
+function serializeSelectionWrite<T>(service: string, write: () => Promise<T>) {
+  const next = (selectionWrites.get(service) ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(write)
+    .finally(() => {
+      if (selectionWrites.get(service) === next)
+        selectionWrites.delete(service);
+    });
+  selectionWrites.set(service, next);
+  return next;
+}
 export class KeychainProviderSelectionStore implements ProviderSelectionStore {
   /** Each feature owns its selection; credentials are never stored in this item. */
   constructor(private readonly service = KEYCHAIN_SERVICE) {}
@@ -169,29 +194,6 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
       // Normal clear is idempotent even if there is no previous native value.
       await resetGenericPassword({ service: this.service });
     });
-  }
-
-  /** Reads this exact record, so that a save that fails later can put it back. The newer
-   * choice of another writer is never replaced. */
-  async captureRecord() {
-    const { service } = this;
-    const before = await getGenericPassword({ service });
-    return (replaced: ProviderSelection) =>
-      this.mutate(async () => {
-        const { selection } = await this.inspect();
-        if (!sameSelection(selection, replaced)) return;
-        if (before === false) return this.write(null);
-        const restored = await setGenericPassword(
-          KEYCHAIN_ACCOUNT,
-          before.password,
-          {
-            service,
-            accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-          },
-        );
-        if (restored === false)
-          throw new Error('The provider selection could not be restored.');
-      });
   }
 
   /** Stage a specifically reviewed replacement, including a true first-time

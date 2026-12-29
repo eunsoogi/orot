@@ -139,8 +139,8 @@ export function FeatureDietModelPanel({
     try {
       const captured = store.liveWitness();
       if (!captured) throw new Error('Feature photo model selection changing');
-      const storeSettings = await confirm(pending, current);
-      if (!storeSettings) return;
+      const grant = await confirm(pending, current);
+      if (!grant) return;
       const expected = await store.loadStrict();
       const target = {
         providerId: pending.provider.id,
@@ -151,17 +151,16 @@ export function FeatureDietModelPanel({
         pending,
         current,
       );
-      await storeSettings(canWrite, async () => {
-        const committed = await store.replaceOwned(
-          expected,
-          target,
-          captured,
-          canWrite,
-        );
-        if (!canWrite() || !committed?.())
-          throw new Error('Feature photo model selection changed');
-      });
+      const committed = await store.replaceOwned(
+        expected,
+        target,
+        captured,
+        canWrite,
+      );
+      if (!canWrite() || !committed?.())
+        throw new Error('Feature photo model selection changed');
       setSaved(target);
+      await grant(canWrite);
       setPending(null);
     } catch {
       if (mounted.current && stamp === epoch.current) setSaveError(true);

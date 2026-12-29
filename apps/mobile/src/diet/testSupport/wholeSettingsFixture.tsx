@@ -52,19 +52,18 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => {
   };
 });
 
-type ToolModel = 'gpt-6-sol' | 'gpt-6-luna';
-const voiceCatalog = [liveVoiceModelId, 'gpt-6-sol', 'gpt-6-luna'];
+const toolModel = 'gpt-6-sol';
+const voiceCatalog = [liveVoiceModelId, toolModel];
 
 function VoiceSave(props: {
   readonly revision: number;
-  readonly toolModel: ToolModel;
   readonly saved: () => void;
 }) {
   const save = useOpenAiVoicePairSave({
     active: true,
     pair: {
       speechModel: liveVoiceModelId,
-      backendModel: props.toolModel,
+      backendModel: toolModel,
       accountRevision: props.revision,
     },
     preferences: initialPreferences,
@@ -104,12 +103,10 @@ export async function wholeSettingsFixture() {
     }));
 
   /** Presses the save of the voice section; `saved` reports it. */
-  async function pressVoiceSave(toolModel: ToolModel = 'gpt-6-sol') {
+  async function pressVoiceSave() {
     const { revision } = await voiceSettingsStore.accountStatus();
     const saved = jest.fn();
-    const view = await render(
-      <VoiceSave revision={revision} saved={saved} toolModel={toolModel} />,
-    );
+    const view = await render(<VoiceSave revision={revision} saved={saved} />);
     await fireEvent.press(screen.getByText('Save voice'));
     return { view, saved };
   }
@@ -134,14 +131,6 @@ export async function wholeSettingsFixture() {
     ...f,
     pressVoiceSave,
     withoutConsents,
-    /** The database refuses the consent of one slot until `acceptGrants`. */
-    refuseGrant: (slot: 'conversation' | 'calendar') =>
-      f.database.execute(
-        `CREATE TRIGGER refuse_grant BEFORE INSERT ON settings_inference_grants
-         WHEN NEW.slot = '${slot}'
-         BEGIN SELECT RAISE(ABORT, 'disk full'); END`,
-      ),
-    acceptGrants: () => f.database.execute('DROP TRIGGER refuse_grant'),
     /** The recipient of the stored consent of each saved model. */
     async stored() {
       const slots = [
