@@ -165,35 +165,32 @@ export function useOverviewDailyReportArtifact(
       session &&
       canSelectConversationChoice(store, session, overviewChoiceOptions),
     );
-  const { busy, create, refused, scopeUpgradeSheet } = useOverviewDailyAnalysis(
-    {
-      store,
-      session,
-      send: services.sendRagMessage,
-      todayKey,
-      canCreate,
-      canAct,
-      ask,
-      saved: savedSummaryKey(read),
-      refusalRead: dailyRefusalRead(
-        read.status === 'saved' || read.status === 'unavailable'
-          ? read
-          : undefined,
-        services.overviewDailyEligibility,
-        ownerValid,
-      ),
-      // Every card but a failed one shows why nothing starts.
-      explained: read.status !== 'error' && read.status !== 'loading',
-      failedDate,
-      refresh,
-      settled: () => {
-        if (!canAccess()) return;
-        abort();
-        refresh();
-      },
-      scopeUpgradeServices: services.dailyReportScopeUpgrade,
+  const { busy, create, refused } = useOverviewDailyAnalysis({
+    store,
+    session,
+    send: services.sendRagMessage,
+    todayKey,
+    canCreate,
+    canAct,
+    ask,
+    saved: savedSummaryKey(read),
+    refusalRead: dailyRefusalRead(
+      read.status === 'saved' || read.status === 'unavailable'
+        ? read
+        : undefined,
+      services.overviewDailyEligibility,
+      ownerValid,
+    ),
+    // Every card but a failed one shows why nothing starts.
+    explained: read.status !== 'error' && read.status !== 'loading',
+    failedDate,
+    refresh,
+    settled: () => {
+      if (!canAccess()) return;
+      abort();
+      refresh();
     },
-  );
+  });
   if (!canAccess() && !(active && canPresent())) return undefined;
   const allowedBody =
     (read.status === 'saved' || read.status === 'unavailable') &&
@@ -231,7 +228,6 @@ export function useOverviewDailyReportArtifact(
             : undefined
         }
       />
-      {scopeUpgradeSheet}
     </>
   );
 }

@@ -25,7 +25,7 @@ interface DisclosureRecipient {
 /** What a consent sheet says, for a settings decision and for one request alike. */
 export interface DisclosureContent {
   readonly itemTitle: string;
-  /** The consent only adds to a stored one, so its full text starts with what is new. */
+  /** Something is new since the stored consent, so the full text starts with it. */
   readonly addition: boolean;
   readonly subtitle?: string;
   readonly recipients: readonly DisclosureRecipient[];
@@ -97,19 +97,31 @@ export function summaryContent(
   summary: SettingsDisclosureSummary,
 ): DisclosureContent {
   const { models } = summary;
+  const all = models ?? [summary];
+  /** The rows of only the texts that the stored consent did or did not name yet. */
+  const rows = (isNew: boolean) =>
+    all.flatMap(model => {
+      const paragraphs = model.paragraphs.filter(
+        ({ kind }) => (model.added?.includes(kind) ?? false) === isNew,
+      );
+      return (models ? targetedGroups : groupDisclosure)({
+        ...model,
+        paragraphs,
+      });
+    });
   return {
-    itemTitle:
-      summary.additionTitle ??
-      itemTitle(summary.paragraphs.every(({ kind }) => kind === 'medical')),
-    addition: summary.additionTitle !== undefined,
+    itemTitle: itemTitle(
+      summary.paragraphs.every(({ kind }) => kind === 'medical'),
+    ),
+    addition: all.some(({ added }) => added?.length),
     // The page title already says this one.
     subtitle:
       summary.subtitle === t('medicalAppointments.inferenceDisclosure.title')
         ? undefined
         : summary.subtitle,
-    recipients: jointRecipients(models ?? [summary]),
+    recipients: jointRecipients(all),
     vendorNotices: summary.vendorNotices,
-    groups: models?.flatMap(targetedGroups) ?? groupDisclosure(summary),
+    groups: [...rows(true), ...rows(false)],
     notices: summary.notice.split('\n'),
   };
 }

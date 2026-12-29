@@ -13,6 +13,8 @@ import { createContext, useContext } from 'react';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
+import { readMealRecordGrant } from './mealRecordGrant';
+import type { DisclosureKind } from './settingsDisclosureSummary';
 import { alreadyApprovedModelSettings } from './alreadyApprovedModelSettings';
 import { productionSettingsConsentReadServices } from './SettingsConsentReadServices';
 import { saveModelSettingsConsent } from './saveModelSettingsConsent';
@@ -56,6 +58,12 @@ export interface ModelSettingsServices {
     input: Omit<Parameters<typeof alreadyApprovedModelSettings>[0], 'services'>,
     store: ProviderSelectionStore,
   ) => Promise<boolean>;
+  /** What this consent adds to the one already stored for the same Conversation model. */
+  readonly addedToStoredConsent?: (
+    option: ProviderSelectionOption,
+    signal: AbortSignal,
+    store: ProviderSelectionStore,
+  ) => Promise<readonly DisclosureKind[]>;
 }
 
 const commonVoicePair: NonNullable<ModelSettingsServices['voicePair']> = {
@@ -115,6 +123,16 @@ const productionServices: ModelSettingsServices = {
           services: productionSettingsConsentReadServices,
         })
       : Promise.resolve(false),
+  addedToStoredConsent: async (option, signal, store) =>
+    store === providerSelectionStore
+      ? ((
+          await readMealRecordGrant(
+            productionSettingsConsentReadServices,
+            { providerId: option.provider.id, modelId: option.modelId },
+            signal,
+          )
+        )?.lacks ?? [])
+      : [],
 };
 export const ModelSettingsServicesContext = createContext(productionServices);
 export function useModelSettingsServices() {

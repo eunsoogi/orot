@@ -1,15 +1,15 @@
-import { createConsentAuthority } from '../consentAuthority';
-import { commitSettingsConsent } from '../commitSettingsConsent';
-import { commitJointExistingModelConsent } from '../jointExistingModelConsent';
+import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../../providers/selection/options';
+import {
+  isMealRecordSharingOn,
+  mealRecordSharingWitness,
+  settleMealRecordSharing,
+  subscribeMealRecordSharing,
+  writeMealRecordSharing,
+} from '../mealRecordSharing';
 import { mealRecordPermissions } from '../conversationSettingsPermissions';
 import { savedMealRecordSettingsFixture } from '../testSupport/savedMealRecordSettingsFixture';
 
-jest.mock('../SettingsConsentReadServices', () => ({
-  productionSettingsConsentReadServices: {},
-}));
-jest.mock('../../../providers/selection/keychainSelectionStore', () => ({
-  providerSelectionStore: {},
-}));
 jest.mock('../../../storage/settingsConsentAuthority', () => ({
   settingsConsentAuthority: jest.fn(),
 }));
@@ -20,186 +20,133 @@ jest.mock('../settingsConsentCredential', () => ({
   settingsConsentCredential: jest.fn(),
 }));
 
-test('existing saved owner: explicit meal update preserves exact other scopes and revokes prior witness', async () => {
-  const f = await savedMealRecordSettingsFixture();
-  try {
-    const before = await f.read();
-    expect(before?.enabled).toBe(false);
-    expect(await before?.write(true, () => false)).toBe(false);
-    expect(await f.repository.read('conversation')).toEqual(f.old);
-    expect(await before?.write(true, () => true)).toBe(true);
-    expect(before?.isCurrent()).toBe(false);
-    const saved = await f.repository.read('conversation');
-    expect(saved?.permissions).toEqual([
-      ...f.old.permissions,
-      ...mealRecordPermissions,
-    ]);
-    const newIdentity = saved!.identity;
-    expect({
-      ...newIdentity,
-      authorityGeneration: f.old.identity.authorityGeneration,
-    }).toEqual(f.old.identity);
-    for (const row of f.search)
-      expect(await f.repository.read('conversation', row.domain)).toEqual({
-        ...row.grant,
-        identity: {
-          ...row.grant.identity,
-          authorityGeneration: newIdentity.authorityGeneration,
-        },
-      });
-    const enabled = await f.read();
-    expect(enabled?.enabled).toBe(true);
-    expect(await enabled?.write(false, () => true)).toBe(true);
-    expect(enabled?.isCurrent()).toBe(false);
-    expect((await f.repository.read('conversation'))?.permissions).toEqual(
-      f.old.permissions,
-    );
-  } finally {
-    f.close();
-  }
+type Fixture = Awaited<ReturnType<typeof savedMealRecordSettingsFixture>>;
+const every = mealRecordPermissions.length;
+let f: Fixture;
+const open = async (earlierMealRows?: number) => {
+  f = await savedMealRecordSettingsFixture(earlierMealRows);
+};
+afterEach(() => {
+  f.close();
+  jest.restoreAllMocks();
+});
+/** Presses the switch; the control must be usable. */
+async function toggle(on: boolean) {
+  const shown = await f.read();
+  if (shown?.kind !== 'switch') throw new Error('The switch is not usable');
+  await shown.write(on);
+}
+
+test.each([
+  ['no meal rows', 0, false],
+  ['one meal row', 1, true],
+  ['every meal row', every, true],
+])(
+  'a database of the earlier app with %s keeps its switch, also under a new consent',
+  async (_name, rows, on) => {
+    await open(rows);
+    const before = await f.stored();
+    expect(await isMealRecordSharingOn()).toBe(on);
+    expect(await f.stored()).toEqual(before);
+    await settleMealRecordSharing();
+    await f.consent();
+    expect(await isMealRecordSharingOn()).toBe(on);
+    expect(await f.read()).toMatchObject({ kind: 'switch', on });
+  },
+);
+
+test('a carried value that a new consent would replace is settled only once', async () => {
+  await open(every);
+  await settleMealRecordSharing();
+  expect(await f.sharing()).toEqual([{ singleton: 1, carried_from: null }]);
 });
 
-test.each(['selection', 'credential', 'authority'] as const)(
-  'a retired %s cannot commit to a refreshed or replaced owner',
-  async change => {
-    const f = await savedMealRecordSettingsFixture();
-    try {
-      const before = await f.read();
-      expect(before?.enabled).toBe(false);
-      if (change === 'selection') f.replace();
-      else if (change === 'credential') f.rotate();
-      else await f.authority.revoke();
-      expect(await before?.write(true, () => true)).toBe(false);
-      expect(await f.read()).toBeNull();
-      expect(await f.repository.read('conversation')).toEqual(f.old);
-    } finally {
-      f.close();
-    }
+const noLongerCounts: [string, () => unknown][] = [
+  ['withdrawn', () => f.authority.revoke()],
+  ['suspended', () => f.authority.suspend()],
+  ['given for another account', () => f.rotateCredential()],
+];
+test.each(noLongerCounts)(
+  'a switch of an earlier consent that was %s is off, and a new consent leaves it off',
+  async (_name, change) => {
+    await open(every);
+    await change();
+    expect(await isMealRecordSharingOn()).toBe(false);
+    await settleMealRecordSharing();
+    await f.consent();
+    expect(await f.read()).toMatchObject({ kind: 'switch', on: false });
   },
 );
 
-test('standard and joint model saves cannot reissue a stale Diet permission', async () => {
-  const f = await savedMealRecordSettingsFixture();
-  try {
-    const before = await f.read();
-    await before?.write(true, () => true);
-    const allowed = (await f.repository.read('conversation'))!;
-    const enabled = await f.read();
-    await enabled?.write(false, () => true);
-    const off = await f.repository.read('conversation');
-    const expectedGeneration = allowed.identity.authorityGeneration;
-    const retained = (authorityGeneration: string) => ({
-      ...allowed,
-      identity: { ...allowed.identity, authorityGeneration },
-    });
-    let selectionSaved = false;
-    const standard = await commitSettingsConsent({
-      slot: 'conversation',
-      expectedGeneration,
-      authority: f.authority,
-      grants: f.repository,
-      makeGrant: retained,
-      saveSelection: async () => {
-        selectionSaved = true;
-      },
-      isSelectionCurrent: async () => true,
-      isPreviousSelectionCurrent: async () => true,
-      isCredentialCurrent: async () => true,
-      isRequestCurrent: () => true,
-      signal: new AbortController().signal,
-    }).then(
-      () => false,
-      () => true,
-    );
-    expect(standard).toBe(true);
-    expect(selectionSaved).toBe(false);
-    const calendar = createConsentAuthority(
-      {
-        read: async () => null,
-        write: async () => {
-          throw new Error('must not write Calendar');
-        },
-      },
-      () => 'a'.repeat(64),
-    );
-    const joint = await commitJointExistingModelConsent(
-      [
-        {
-          slot: 'conversation',
-          expectedGeneration,
-          authority: f.authority,
-          ownerCurrent: () => true,
-          grants: generation => [
-            { domain: 'model', grant: retained(generation) },
-          ],
-        },
-        {
-          slot: 'calendar',
-          authority: calendar,
-          ownerCurrent: () => true,
-          grants: () => [],
-        },
-      ],
-      f.repository,
-      () => true,
-    ).then(
-      () => false,
-      () => true,
-    );
-    expect(joint).toBe(true);
-    expect(await f.repository.read('conversation')).toEqual(off);
-  } finally {
-    f.close();
-  }
+test('the switch stores only on or off, and stops carried work at once', async () => {
+  await open();
+  await f.consent();
+  const before = await f.stored();
+  const generation = (await f.authority.current())?.generation;
+  expect(await mealRecordSharingWitness()).toBeNull();
+  await toggle(true);
+  const witness = await mealRecordSharingWitness();
+  expect(witness?.()).toBe(true);
+
+  const seen: (boolean | undefined)[] = [];
+  const stop = subscribeMealRecordSharing(() => seen.push(witness?.()));
+  await toggle(false);
+  stop();
+  expect(seen).toEqual([false]);
+  expect(await mealRecordSharingWitness()).toBeNull();
+  expect(await f.stored()).toEqual(before);
+  expect((await f.authority.current())?.generation).toBe(generation);
 });
 
-test.each([1, 3])(
-  'partial grant of %s rows can revoke but not expand',
-  async count => {
-    const f = await savedMealRecordSettingsFixture({ initialMealRows: count });
-    try {
-      const value = await f.read();
-      expect(value?.enabled).toBe(false);
-      expect(value?.partial).toBe(true);
-      expect(value?.canChange(true)).toBe(false);
-      expect(value?.canChange(false)).toBe(true);
-      expect(await value?.write(true, () => true)).toBe(false);
-      expect(await f.repository.read('conversation')).toEqual(f.old);
-      expect(await value?.write(false, () => true)).toBe(true);
-      expect(value?.isCurrent()).toBe(false);
-      expect((await f.repository.read('conversation'))?.permissions).toEqual(
-        f.permissions,
-      );
-    } finally {
-      f.close();
-    }
+const withoutConsent: [string, () => unknown][] = [
+  ...noLongerCounts,
+  ['given for another model', () => f.choose({ modelId: 'alternate' })],
+  ['without meal records', () => f.consent(0)],
+  ['kept back by the overseas row', () => f.selectOverseas(false)],
+];
+test.each(withoutConsent)(
+  'a consent that is %s leaves the switch without a choice',
+  async (_name, change) => {
+    await open();
+    await f.consent();
+    const shown = await f.read();
+    await change();
+    const before = await f.stored();
+    expect((await f.read())?.kind).toBe('needs-consent');
+    expect(await f.stored()).toEqual(before);
+    // A press on a control drawn before the change stores nothing either.
+    if (shown?.kind === 'switch' && !shown.isCurrent())
+      await expect(shown.write(true)).rejects.toThrow();
+    expect(await f.sharing()).toEqual([]);
   },
 );
 
-test.each(['reported', 'throws'] as const)(
-  'unrelated search read failure (%s) informs fallback and never mutates consent',
-  async unreadableSearch => {
-    const f = await savedMealRecordSettingsFixture({
-      initialMealRows: 1,
-      unreadableSearch,
-    });
-    try {
-      const value = await f.read();
-      expect(value?.partial).toBe(true);
-      expect(value?.searchFault).toBe(true);
-      expect(value?.canChange(true)).toBe(false);
-      expect(value?.canChange(false)).toBe(false);
-      expect(await value?.write(true, () => true)).toBe(false);
-      expect(await value?.write(false, () => true)).toBe(false);
-      expect(await f.repository.read('conversation')).toEqual(f.old);
-      expect(await f.repository.read('conversation', 'public-web')).toEqual(
-        f.search[0]?.grant,
-      );
-      expect((await f.authority.current())?.generation).toBe(
-        f.old.identity.authorityGeneration,
-      );
-    } finally {
-      f.close();
-    }
-  },
-);
+test('only a proven on-device model needs no transfer; a lock or a failed read is unknown', async () => {
+  await open();
+  f.choose({
+    providerId: APPLE_PROVIDER_ID,
+    modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
+  });
+  const shown = await f.read();
+  expect(shown).toMatchObject({ kind: 'no-transfer' });
+  expect(shown?.isCurrent()).toBe(true);
+  f.choose({ providerId: APPLE_PCC_PROVIDER_ID, modelId: 'fixture' });
+  expect(shown?.isCurrent()).toBe(false);
+  expect((await f.read())?.kind).not.toBe('no-transfer');
+  f.lock();
+  expect(await f.read()).toBeNull();
+});
+
+test('a failed read refuses sending, the control and a consent save', async () => {
+  await open(every);
+  await writeMealRecordSharing(true);
+  const { mealRecordSharingStore } = jest.requireMock<
+    typeof import('../../../storage/mealRecordSharingStorage')
+  >('../../../storage/mealRecordSharingStorage');
+  jest
+    .mocked(mealRecordSharingStore.read)
+    .mockRejectedValue(new Error('Synthetic lock'));
+  expect(await mealRecordSharingWitness()).toBeNull();
+  await expect(f.read()).rejects.toThrow('Synthetic lock');
+  await expect(settleMealRecordSharing()).rejects.toThrow('Synthetic lock');
+});

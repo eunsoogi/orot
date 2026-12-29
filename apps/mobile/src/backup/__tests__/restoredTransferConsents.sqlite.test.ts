@@ -33,6 +33,7 @@ const consentTables = [
   'settings_inference_grants',
   'settings_joint_activation_receipts',
   'meal_menu_auto_analysis',
+  'meal_record_sharing',
 ];
 const digest = 'd'.repeat(64);
 /** One row for each consent or standing instruction the tables can hold. */
@@ -49,6 +50,7 @@ const everyConsent = [
   ),
   "INSERT INTO settings_joint_activation_receipts VALUES ('voice-model-active')",
   `INSERT INTO meal_menu_auto_analysis VALUES (1, 'on', '${digest}')`,
+  'INSERT INTO meal_record_sharing VALUES (1, NULL)',
 ];
 
 async function edit<T>(
@@ -109,6 +111,7 @@ test('a restore removes every stored transfer consent and leaves every other tab
       meal_menu_auto_analysis: [
         { singleton: 1, state: 'off', granted_digest: null },
       ],
+      meal_record_sharing: [],
     });
     expect(Object.keys(before).length).toBeGreaterThan(consentTables.length);
     expect(report.consentsRemoved).toBe(true);

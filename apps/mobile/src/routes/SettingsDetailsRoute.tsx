@@ -100,7 +100,6 @@ export function SettingsDetailsRoute({
       return (
         <SettingsDietRoute
           onOpenModelSettings={() => actions.push('settings-provider')}
-          onOpenPrivacyConsent={() => actions.push('settings-privacy-consent')}
         />
       );
     case 'settings-data-sources':

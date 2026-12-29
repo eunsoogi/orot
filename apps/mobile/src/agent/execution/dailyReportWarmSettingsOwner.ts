@@ -4,6 +4,7 @@ import { providerSelectionStore } from '../../providers/selection/keychainSelect
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { canReuseConsent, consentRevision } from './consentRevision';
+import { mealRecordSharingWitness } from './mealRecordSharing';
 import { overseasTransferSelected } from './overseasTransferSelection';
 import { settingsConsentCredential } from './settingsConsentCredential';
 import { settingsConsentRecipient } from './settingsConsentRecipient';
@@ -74,11 +75,20 @@ async function readTransferConsent(owner: ModelOwner) {
   if (!isCurrent()) return null;
   const repository = await settingsConsentRepository();
   const identity = { ...owner.identity, authorityGeneration: state.generation };
-  const readSaved = async () =>
-    savedReportConsent(
+  const readSaved = async () => {
+    const consent = savedReportConsent(
       await repository.read('conversation', 'model'),
       identity,
     );
+    return (
+      consent && {
+        ...consent,
+        // Meal records go along only while their switch is on as well.
+        coversMeals:
+          consent.coversMeals && (await mealRecordSharingWitness()) !== null,
+      }
+    );
+  };
   const saved = await readSaved();
   const overseasRowSelected = await overseasTransferSelected();
   if (!isCurrent() || !saved) return null;

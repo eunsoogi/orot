@@ -46,6 +46,7 @@ export function joinDisclosures(
       known
         ? {
             ...known,
+            added: [...(known.added ?? []), ...(summary.added ?? [])],
             ...disclosedInformation([
               ...known.paragraphs,
               ...summary.paragraphs,

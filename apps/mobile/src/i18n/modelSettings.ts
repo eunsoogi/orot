@@ -36,6 +36,9 @@ export const modelSettingsKo = {
   'modelSettings.consentMealRecords': `${mealRecords} 이 권한으로는 식단 사진이나 대화 사진을 보내지 않아요.`,
   // Beside the consent for meal photos below, which these records do not rule out.
   'modelSettings.consentMealRecordsBesidePhotos': mealRecords,
+  // Closes both texts above on the consent of a Conversation model.
+  'modelSettings.consentMealRecordsSwitch':
+    '식단 설정에서 식단 기록 공유를 켰을 때만 보내요.',
   'modelSettings.consentMealMenuPhotos':
     '식사를 등록할 때와 식사 화면에서 메뉴 찾기를 누를 때, 그 식사의 사진 전부를 {recipient}의 {model}로 보내 메뉴 이름을 찾아요. 사진에 보이는 사람, 장소, 글자도 함께 전송돼요. 위치 정보는 지우고 보내요. 시각, 인원, 건강 기록, 다른 대화는 보내지 않아요. 사진이 많으면 여러 번 나눠 분석하며, 선택한 모델에 따라 이용료가 늘 수 있어요. 등록할 때 자동으로 보내는 것은 식단 설정에서 끌 수 있어요.',
   'modelSettings.consentDayPhotos':
@@ -46,10 +49,6 @@ export const modelSettingsKo = {
     '대화와 보고서 생성에 필요한 질문, 선택한 건강 기록, 검토한 기억, 이전 대화, 생성 결과, 진료 예약과 질문, 녹음 전사문, 사진에서 읽은 텍스트, 일정 계획 및 검색 결과를 전송합니다. 사진 보관함에서 원본을 다시 가져오지 않습니다.',
   'modelSettings.consentDailySummaryData':
     '하루 요약을 만들 때 가져온 진료 문서의 제목, 날짜, 본문에서 읽은 텍스트도 {recipient}의 {model}로 전송합니다. 그날 기록과 연결된 검토한 기억, 저장한 AI 요약, 저장한 대화 답변, 저장한 조사 결과는 내용 없이 연결 여부와 시각만 전송합니다.',
-  'modelSettings.dailySummaryUpgradeTitle': '하루 요약에 쓰는 자료 추가 동의',
-  'modelSettings.dailySummaryUpgradeNote':
-    '동의하지 않아도 하루 요약은 지금 범위로 만들어요. 나중에 모델 설정에서 동의할 수 있어요.',
-  'modelSettings.dailySummaryUpgradeDecline': '동의 없이 요약하기',
   'modelSettings.consentCalendarData':
     '일정의 진료 관련성을 분류하기 위해 캘린더 일정 제목과 시간을 전송합니다.',
   'modelSettings.liveVoiceModelTab': '음성 모델',
@@ -149,17 +148,9 @@ export const modelSettingsKo = {
   'modelSettings.canonicalLiveHealth': '대화와 같은 건강 기록 도구',
   'modelSettings.canonicalLiveHealthOn': '사용',
   'modelSettings.canonicalLiveHealthOff': '사용 안 함',
-  'modelSettings.canonicalLiveHealthConsentTitle':
-    'Live에서 건강 기록 도구 사용',
-  'modelSettings.canonicalLiveHealthConsentScope':
-    '이 설정을 켜면 Live가 대화 탭과 같은 건강 기록 도구를 요청할 수 있어요. 요청할 때마다 기록 조회와 결과 전송을 따로 확인해요.',
-  'modelSettings.canonicalLiveHealthConsentNotice':
-    '전송을 승인하면 보여드린 건강 기록 결과만 선택한 OpenAI 도구 모델에 보내요. 이 설정만으로 기록을 조회하거나 전송하지 않아요.',
   'modelSettings.canonicalLiveHealthSaveError':
     '건강 기록 도구 설정을 저장하지 못했어요.',
   'modelSettings.currentSelection': '현재 선택:',
-  'modelSettings.voiceConsent':
-    '통화를 시작할 때 마이크 사용과 OpenAI로의 음성 전송에 별도로 동의해야 합니다. 설정 저장만으로 키를 확인하거나 음성을 전송하지 않습니다.',
   'modelSettings.voiceUnavailable':
     '이 빌드에는 Realtime 통화 기능이 없어 설정만 저장할 수 있습니다. 통화를 시작할 수 없으며, 기기 내 처리로 자동 전환하지 않습니다.',
   'modelSettings.disconnectApi': 'OpenAI API 연결 해제',
@@ -199,8 +190,6 @@ export const modelSettingsKo = {
     'OpenAI Realtime API 음성 입출력. 네트워크와 별도 API 계정이 필요합니다.',
   'modelSettings.subscriptionNotice':
     '이 계정에서 조회한 대화 모델입니다. OpenAI API 연결과 별개이며 구독에 API 사용 요금이나 크레딧이 포함되지는 않습니다.',
-  'modelSettings.localVoiceNotice':
-    '기기 내 처리: 음성 인식과 읽어주기는 기기에서 실행합니다. 인식된 텍스트는 선택한 대화 AI에 기존 동의 절차로 전달될 수 있습니다.',
   'modelSettings.staleModels':
     '이 API 계정의 이전 조회 목록입니다. 최신 목록이 아니므로 새로고침 후 선택해 주세요.',
   'modelSettings.listPrivacy':

@@ -7,10 +7,6 @@ test.each<[TranslationKey, string]>([
     '국외 이전 동의를 선택하지 않아 보내지 않았어요. 설정 > 개인정보에서 선택한 뒤 다시 시도해 주세요.',
   ],
   [
-    'settings.dietRecordSharing.searchUnavailable',
-    '식단 기록 공유만 변경할 수 없어요. 설정 > 개인정보에서 기존 전송 동의를 직접 철회할 수 있어요.',
-  ],
-  [
     'modelSettings.liveResponsesConsentNotice',
     '기존 OpenAI API 계정을 사용하며 음성 통화와 별도로 API 사용료가 발생할 수 있어요. 모든 외부 전송 동의는 설정 > 개인정보에서 한 번에 철회할 수 있어요.',
   ],

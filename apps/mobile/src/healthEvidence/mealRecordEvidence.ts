@@ -9,6 +9,7 @@ import {
 } from '@orot/storage';
 import { isOnDeviceAnalysisSelection } from '../agent/execution/appDataModelAllowlist';
 import { mealRecordPermissionFor } from '../agent/execution/conversationSettingsPermissions';
+import { mealRecordSharingWitness } from '../agent/execution/mealRecordSharing';
 import { readMealRecordGrant } from '../agent/execution/mealRecordGrant';
 import type { SettingsConsentReadServices } from '../agent/execution/SettingsConsentReadServices';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
@@ -94,14 +95,20 @@ export async function prepareMealRecordReader(input: {
   const grant = remoteProcessing
     ? await readMealRecordGrant(services, selected.selection, signal)
     : null;
+  // The consent names them, and the switch in the diet settings lets them go along.
+  const shared =
+    grant && (await (services.mealRecordSharing ?? mealRecordSharingWitness)());
   const isCurrent = () =>
     matches() &&
     (remoteProcessing
-      ? grant?.recipient === recipient && grant.isCurrent()
+      ? grant?.recipient === recipient &&
+        grant.isCurrent() &&
+        shared?.() !== false
       : isOnDeviceAnalysisSelection(selected) && local?.isCurrent() === true);
   if (!matches() || (!remoteProcessing && !isCurrent())) return undefined;
   const permitted =
-    !remoteProcessing || grant?.permissions.includes(permission) === true;
+    !remoteProcessing ||
+    (shared !== null && grant?.permissions.includes(permission) === true);
   const read = async (
     tx: SqlExecutor,
     period: LocalQueryWindow & { readonly knownAt?: string },

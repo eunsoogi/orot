@@ -8,6 +8,10 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
+import {
+  isMealRecordSharingOn,
+  writeMealRecordSharing,
+} from '../../agent/execution/mealRecordSharing';
 import { agreeToMealPhotos } from '../../diet/testSupport/agreeToMealPhotos';
 import { useNavigationLeaveStateRegistration } from '../../navigation';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
@@ -94,6 +98,7 @@ test.each([overseas, 'inference-consent-clear'])(
   '%s withdraws the consent given on a sheet, and nothing is sent afterwards',
   async control => {
     await agreeToMealPhotos(f);
+    await writeMealRecordSharing(true);
     const meal = `withdrawn-${control}`;
     await f.addMeal(meal);
     const { view } = await open();
@@ -108,6 +113,7 @@ test.each([overseas, 'inference-consent-clear'])(
       overseasTransfer: false,
     });
     expect(await f.grants.read('conversation')).toBeNull();
+    expect(await isMealRecordSharingOn()).toBe(false);
     await f.sortDay();
     expect(await f.findMenu(meal, 'manual')).toBe('consent_required');
     expect(f.requests).toHaveLength(1);

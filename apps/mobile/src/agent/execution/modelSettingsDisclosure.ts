@@ -10,6 +10,7 @@ import type { MealPhotoReview } from '../../diet/mealPhotoSettingsConsent';
 import {
   disclosedInformation,
   disclosedModelName,
+  type DisclosureKind,
   type DisclosureParagraph,
   type SettingsDisclosureSummary,
 } from './settingsDisclosureSummary';
@@ -22,8 +23,10 @@ export function disclosureFor(
   search: SettingsSearchChoices | undefined,
   calendar: JointCalendarReview | undefined,
   photoDisclosed: boolean,
-  { mealRecords, analysisPhotos, selectedFile }: ReviewedModelInputs = {},
+  { analysisPhotos, selectedFile }: ReviewedModelInputs = {},
   mealPhotos?: Pick<MealPhotoReview, 'paragraphs' | 'menu'> | null,
+  /** What a consent stored for the same model does not name yet. */
+  added?: readonly DisclosureKind[],
 ): SettingsDisclosureSummary | null {
   const remote = option.privacyBoundary === 'selected-context-remote';
   const recipient = remote
@@ -47,14 +50,17 @@ export function disclosureFor(
           },
         ]
     : [];
-  if (remote && slot === 'conversation' && mealRecords)
+  if (remote && slot === 'conversation')
     copy.push({
       kind: 'meal-records',
-      text: t(
-        mealPhotos?.menu
-          ? 'modelSettings.consentMealRecordsBesidePhotos'
-          : 'modelSettings.consentMealRecords',
-      ),
+      text: [
+        t(
+          mealPhotos?.menu
+            ? 'modelSettings.consentMealRecordsBesidePhotos'
+            : 'modelSettings.consentMealRecords',
+        ),
+        t('modelSettings.consentMealRecordsSwitch'),
+      ].join(' '),
     });
   if (analysisPhotos && slot === 'conversation' && remote)
     copy.push({
@@ -108,6 +114,7 @@ export function disclosureFor(
     providerId: remote ? option.provider.id : 'europe-pmc',
     modelId: remote ? option.modelId : 'public-medical-search',
     recipient,
+    ...(added?.length && { added }),
     subtitle: calendar
       ? t(
           jointWeb || search?.medical

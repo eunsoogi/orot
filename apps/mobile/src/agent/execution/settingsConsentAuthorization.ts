@@ -12,6 +12,10 @@ import {
   refuseForOverseasRow,
   reportOverseasRowRefusals,
 } from './overseasTransferRefusal';
+import {
+  mealRecordSharingWitness,
+  subscribeMealRecordSharing,
+} from './mealRecordSharing';
 import { overseasTransferSelected } from './overseasTransferSelection';
 import {
   sameSettingsIdentity,
@@ -99,8 +103,15 @@ export function createSettingsConsentAuthorization(input: {
   ) => Promise<SettingsConsentGrant | null>;
   /** Only for an isolated fixture. */
   readonly overseasTransferSelected?: () => Promise<boolean>;
+  /** Only for an isolated fixture. */
+  readonly mealRecordSharing?: typeof mealRecordSharingWitness;
 }): ExecutionConsentPort {
   const selected = input.overseasTransferSelected ?? overseasTransferSelected;
+  /** Meal records also need their switch, whatever the consent names. */
+  const mealsShared = (request: ScopeCheckInput) =>
+    request.consentScope?.dataCategories.includes('meal_records')
+      ? (input.mealRecordSharing ?? mealRecordSharingWitness)()
+      : Promise.resolve(() => true);
   const witnesses = new WeakMap<OutboundProcessingRequest, () => boolean>();
   const subscriptions = new WeakMap<
     OutboundProcessingRequest,
@@ -156,9 +167,11 @@ export function createSettingsConsentAuthorization(input: {
         if (slot === 'voice-responses-health-context')
           return 'renewal_required';
         const rowSelected = await selected();
+        const shared = await mealsShared(request);
         const grant = await input.readGrant(slot, captured.domain);
         if (
           !grant ||
+          !shared ||
           input.catalogVersion !== SETTINGS_CONSENT_CATALOG_VERSION ||
           !inCatalog(grant, slot, captured) ||
           !current() ||
@@ -176,14 +189,16 @@ export function createSettingsConsentAuthorization(input: {
           !sameOwner(captured, after) ||
           !after ||
           !captured.isCurrent() ||
-          !after.isCurrent()
+          !after.isCurrent() ||
+          !shared()
         )
           return 'renewal_required';
         // Last, so that the row is known to be the only thing that is missing.
         if (!rowSelected) return refuseForOverseasRow(request);
         witnesses.set(
           request,
-          () => current() && captured.isCurrent() && after.isCurrent(),
+          () =>
+            current() && captured.isCurrent() && after.isCurrent() && shared(),
         );
         permissions.set(
           request,
@@ -197,9 +212,11 @@ export function createSettingsConsentAuthorization(input: {
           };
           const a = captured.subscribeInvalidation?.(check) ?? (() => {});
           const b = after.subscribeInvalidation?.(check) ?? (() => {});
+          const c = subscribeMealRecordSharing(check);
           return () => {
             a();
             b();
+            c();
           };
         });
         return 'authorized';
@@ -225,7 +242,7 @@ export function createSettingsConsentAuthorization(input: {
       if (!owner || !current() || !owner.isCurrent()) return false;
       const slot = owner.slot;
       if (slot === 'voice-responses-health-context') return false;
-      if (!(await selected())) return false;
+      if (!(await selected()) || !(await mealsShared(request))) return false;
       const grant = await input.readGrant(slot, owner.domain);
       return Boolean(
         grant &&

@@ -10,7 +10,6 @@ import {
 import { dailyReportOverviewDisplay } from '../../aiFeatures/integration/dailyReportDisplayCopy';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
-import { useDailyReportScopeUpgrade } from '../../aiFeatures/integration/useDailyReportScopeUpgrade';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { overviewChoiceOptions } from '../../ragConversation/selectConversationChoice';
 import { startOwnedConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
@@ -49,10 +48,7 @@ export function OverviewDailyReportNativeBody({
   >;
   readonly services: Pick<
     AiFeatureServices,
-    | 'dailyReportSources'
-    | 'dailyReportScopeUpgrade'
-    | 'overviewDailyEligibility'
-    | 'sendRagMessage'
+    'dailyReportSources' | 'overviewDailyEligibility' | 'sendRagMessage'
   >;
 }) {
   // The shell already admitted this publication. Route and phase changes renew
@@ -145,29 +141,10 @@ export function OverviewDailyReportNativeBody({
       .then(next => next && !attempt.signal.aborted && update.adopt(next))
       .then(finish, finish);
   };
-  const latestRegenerateRef = useRef(regenerate);
-  latestRegenerateRef.current = regenerate;
-  const scopeUpgrade = useDailyReportScopeUpgrade(
-    saved?.context.identity.key,
-    true,
-    services.dailyReportScopeUpgrade,
-  );
   const { report } = dailyReportOverviewDisplay(saved ?? undefined);
   const subtitle = useDailyReportDetailSubtitle(saved?.report.generatedAt);
   const onRegenerate =
-    busy || !saved
-      ? undefined
-      : () =>
-          press(canAct, () => {
-            // Invoke the latest render's regenerate so a renewed actionStamp
-            // after AppState transitions is used when the sheet settles.
-            scopeUpgrade.requestBeforeGenerate(
-              saved.context.identity.key,
-              () => {
-                latestRegenerateRef.current();
-              },
-            );
-          });
+    busy || !saved ? undefined : () => press(canAct, regenerate);
   const sourceLinks = saved ? (
     <DailyReportSourceLinks
       sourceAvailable={dailyReportSourceAvailability(saved.report)}
@@ -210,7 +187,6 @@ export function OverviewDailyReportNativeBody({
           />
         </>
       ) : null}
-      {scopeUpgrade.sheet}
     </OverviewReportDetail>
   );
 }

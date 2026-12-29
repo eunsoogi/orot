@@ -20,7 +20,7 @@ type Selection = {
   readonly remoteProcessing: boolean;
 };
 
-/** Stop waiting on a stale decision even if an external confirmation surface never resolves. */
+/** Stop waiting once the request is stopped, even if the approval never resolves. */
 async function waitForPhotoDecision<T>(
   signal: AbortSignal,
   work: () => Promise<T>,
@@ -98,7 +98,7 @@ function containsPhotoEvidence(
   });
 }
 
-/** A photo-specific decision never substitutes for the runtime's normal remote-payload consent. */
+/** The checks of the photo never substitute for the runtime's normal remote-payload consent. */
 export async function authorizeConversationPhoto(input: {
   readonly identity: PhotoRequestIdentity;
   readonly document: Pick<
@@ -116,16 +116,9 @@ export async function authorizeConversationPhoto(input: {
   readonly request: OutboundProcessingRequest;
   /** Revalidates file, source, request and each alias-to-section mapping against their real owners. */
   readonly isCurrent: () => Promise<boolean>;
-  /** Present an explicit decision for this provider and close the prompt when its signal aborts. */
-  readonly confirm: (
-    details: {
-      readonly providerName: string;
-      readonly modelId: string;
-      readonly recipient: string;
-      readonly remoteProcessing: boolean;
-    },
-    signal: AbortSignal,
-  ) => Promise<boolean>;
+  /** The stored consent for an external model, then the ownership of the photo. It asks
+   * nothing: attaching the photo is the decision to use it. */
+  readonly approve: () => Promise<boolean>;
 }): Promise<'authorized' | 'consent_required' | 'unavailable' | 'cancelled'> {
   const { document, stagingGeneration, selected, request } = input;
   const valid = () =>
@@ -204,19 +197,7 @@ export async function authorizeConversationPhoto(input: {
     )
       return 'unavailable';
     const before = snapshot();
-    if (
-      !(await waitForPhotoDecision(request.signal, () =>
-        input.confirm(
-          Object.freeze({
-            providerName: selected.provider.displayName,
-            modelId: selected.modelId,
-            recipient: selected.recipient,
-            remoteProcessing: selected.remoteProcessing,
-          }),
-          request.signal,
-        ),
-      ))
-    )
+    if (!(await waitForPhotoDecision(request.signal, input.approve)))
       return request.signal.aborted ? 'cancelled' : 'consent_required';
     if (request.signal.aborted) return 'cancelled';
     if (

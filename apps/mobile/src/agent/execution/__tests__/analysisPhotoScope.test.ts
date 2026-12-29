@@ -30,7 +30,6 @@ const previous: SettingsConsentGrant = {
   identity,
   permissions: settingsPermissionsForFeature('conversation', providerId, {
     directPhoto: true,
-    mealRecords: true,
   }),
 };
 
@@ -43,7 +42,6 @@ test('an unchanged legacy Settings owner can reopen without granting image analy
     slot: 'conversation',
     option,
     photoDisclosed: true,
-    mealRecords: true,
     isCurrent,
     signal,
     services: {

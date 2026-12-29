@@ -3,7 +3,6 @@ import { Alert, Keyboard } from 'react-native';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { t } from '../i18n';
 import type { ConversationScreenProps } from './ConversationScreenProps';
-import { confirmSelectedSource } from './confirmSelectedSource';
 import type { ComposerDocument } from './composerDocuments';
 import {
   createHealthRecordBrowser,
@@ -138,7 +137,7 @@ export function useHealthRecordPicker(scope: ComposerDocumentScope) {
     document: ComposerDocument<'health'>,
     onSend: ConversationScreenProps['onSend'],
   ) => {
-    const { pin, label } = document;
+    const { pin } = document;
     await held.send(document, onSend, {
       ready: async () => {
         const witness = await pin.hold();
@@ -152,7 +151,6 @@ export function useHealthRecordPicker(scope: ComposerDocumentScope) {
           signal,
           isCurrent,
           holdRevision: pin.hold,
-          confirm: confirmSelectedSource.bind(null, label),
         },
       }),
     });

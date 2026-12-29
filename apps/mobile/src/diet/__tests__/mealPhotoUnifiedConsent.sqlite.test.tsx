@@ -4,6 +4,7 @@ import { disclosureFor } from '../../agent/execution/modelSettingsDisclosure';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { dietClassificationModelStore } from '../dietClassificationModel';
 import { mealMenuClassificationModelStore } from '../mealMenuClassificationModel';
+import { t } from '../../i18n';
 import { reviewMealPhotosForOption } from '../mealPhotoSettingsConsent';
 import { dayText, menuText } from '../testSupport/mealPhotoConsentTexts';
 
@@ -163,11 +164,13 @@ test('beside the menu text the meal records do not rule meal photos out', async 
       undefined,
       undefined,
       false,
-      { mealRecords: true },
+      undefined,
       mealPhotos,
     )!.information;
   expect(text(review)).toContain(mealRecords);
   expect(text(review)).toContain(menuText('Anthropic API', 'Claude Meal'));
   expect(text(review)).not.toContain(noMealPhotos);
-  expect(text(null)).toContain(`${mealRecords} ${noMealPhotos}`);
+  expect(text(null)).toContain(
+    `${mealRecords} ${noMealPhotos} ${t('modelSettings.consentMealRecordsSwitch')}`,
+  );
 });

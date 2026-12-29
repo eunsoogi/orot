@@ -143,23 +143,16 @@ export type RagConversationObserver = Pick<
     read(): Promise<
       (SelectedMaterialIdentity & { content: string }) | undefined
     >;
-    confirm(
-      recipient: import('../aiFeatures/integration/recordingSelectionRecipient').RecordingRecipient,
-      signal: AbortSignal,
-    ): Promise<boolean>;
   };
   /** Exactly the rows a person ticked in the picker, each pinned to its content. */
   readonly selectedHealthRecords?: Pick<
     NonNullable<RagConversationObserver['selectedMaterial']>,
-    'signal' | 'isCurrent' | 'holdRevision' | 'confirm'
+    'signal' | 'isCurrent' | 'holdRevision'
   > & {
     readonly records: readonly import('../healthEvidence/selectedHealthRecords').SelectedHealthRecord[];
   };
   readonly selectedLocalFile?: import('./conversationFileTurnTypes').SelectedConversationFile;
   readonly selectedRecordingTranscript?: {
-    readonly confirm?: NonNullable<
-      RagConversationObserver['selectedMaterial']
-    >['confirm'];
     /** Live picker selection only. Recheck at each protected provider handoff. */
     readonly holdRevision?: import('../aiFeatures/integration/recordingRevisionHold').HoldRecordingRevision;
     readonly sourceId: string;
@@ -168,25 +161,15 @@ export type RagConversationObserver = Pick<
   };
   readonly conversationScope?: string;
   readonly retentionSession?: { readonly id: string; readonly version: number };
-  /** The checkpoint and explicit photo consent are owned by this specific turn. */
-  /** Fresh decision surface for a protected cold photo; no saved grant is accepted. */
-  readonly confirmPhotoResume?: NonNullable<
-    RagConversationObserver['photoInput']
-  >['confirm'];
+  /** The checkpoint of the photo is owned by this specific turn. */
   readonly photoInput?: {
     readonly submitted: import('./conversationSubmittedInput').ConversationSubmittedInput;
     readonly stagingGeneration: number;
     readonly previewData?: string;
     readonly settleUnsent?: () => Promise<void>;
-    readonly confirm: (
-      details: {
-        readonly providerName: string;
-        readonly modelId: string;
-        readonly recipient: string;
-        readonly remoteProcessing: boolean;
-      },
-      signal: AbortSignal,
-    ) => Promise<boolean>;
+    /** Right before the model reads the text: the turn takes the photo over for good, or
+     * returns it to the draft when it was stopped. Absent for a resumed turn. */
+    readonly admit?: (signal: AbortSignal) => Promise<boolean>;
   };
   /** Durable request identity, distinct from a transient UI response number. */
   readonly retentionRequestId?: string;

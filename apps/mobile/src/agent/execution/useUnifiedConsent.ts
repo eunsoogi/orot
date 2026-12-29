@@ -17,7 +17,7 @@ export function useUnifiedConsent() {
     useSettingsConsentReadServices().overseasTransferSelected ??
     overseasTransferSelected;
   const { reviewDisclosure, cancelDisclosure, disclosureSheet } =
-    useSettingsDisclosure(true);
+    useSettingsDisclosure();
   return {
     cancelDisclosure,
     disclosureSheet,

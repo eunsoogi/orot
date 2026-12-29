@@ -27,6 +27,10 @@ import {
   createInferenceConsentStorage,
   inferenceConsentReceipts,
 } from '../../storage/inferenceConsentStorage';
+import {
+  createMealRecordSharingStore,
+  mealRecordSharingStore,
+} from '../../storage/mealRecordSharingStorage';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../../storage/settingsConsentStorage';
 import {
@@ -85,6 +89,10 @@ export async function mealPhotoSettingsFixture(filename?: string) {
     ...delegate(
       unifiedConsentChoicesStore,
       createUnifiedConsentChoicesStore(meals.database),
+    ),
+    ...delegate(
+      mealRecordSharingStore,
+      createMealRecordSharingStore(meals.database),
     ),
   ];
   const removeFingerprint = installConsentFingerprint();
@@ -227,6 +235,7 @@ export async function mealPhotoSettingsFixture(filename?: string) {
         await apiKeyCredentialStore(apiKeyProviderDescriptor(id)!).removeKey();
       // The first read of each table also creates it.
       await mealMenuAutoAnalysisStore.read();
+      await mealRecordSharingStore.read();
       await localMealMenuRecognitionConsent().recorded({
         providerId: 'synthetic',
         modelId: 'synthetic',
@@ -235,6 +244,7 @@ export async function mealPhotoSettingsFixture(filename?: string) {
       for (const table of [
         'inference_consent_receipts',
         'meal_menu_auto_analysis',
+        'meal_record_sharing',
       ])
         await meals.database.transaction(async tx => {
           await tx.execute(`DELETE FROM ${table}`);
