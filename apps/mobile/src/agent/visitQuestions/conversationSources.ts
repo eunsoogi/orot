@@ -4,6 +4,8 @@ import type { VisitQuestionConversationSource } from '@orot/domain';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { mealModelFact } from '../../healthEvidence/mealRecordEvidence';
 import { openConversationPhotoReview } from '../../storage/conversationPhotoReview';
+import { readBetweenWrites } from '../../storage/readBetweenWrites';
+import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
 import {
   conversationSourceItem,
   type MealFact,
@@ -24,15 +26,25 @@ type PhotoSource = Extract<
   { kind: 'conversation_photo' }
 >;
 
-async function reviewPhoto(source: PhotoSource, ownsRequest: () => boolean) {
+async function reviewPhoto(
+  source: PhotoSource,
+  signal = new AbortController().signal,
+) {
   if (!Number.isFinite(Date.parse(source.occurredAt))) return;
   const match = /^([^#]+)#([1-3])$/u.exec(source.id);
   if (!match || source.revision !== 'sent-jpeg-v1') return;
   const [, reply, position] = match;
   const photoIndex = Number(position) - 1;
-  const review = await openConversationPhotoReview(
-    { ...instant(source.occurredAt), timeZone: 'UTC' },
-    ownsRequest,
+  // The app may store something else meanwhile, such as the record of a tool
+  // call of this run. That ends the read but says nothing about the photo.
+  const review = await readBetweenWrites(
+    await openLocalConversationArchiveDatabase(),
+    signal,
+    () =>
+      openConversationPhotoReview(
+        { ...instant(source.occurredAt), timeZone: 'UTC' },
+        () => !signal.aborted,
+      ),
   );
   // Without the inventory nothing is known about the photo.
   if (!review?.owned()) throw new Error('The sent photos could not be read.');
@@ -55,7 +67,7 @@ async function current(
 ): Promise<MealFact | null | undefined> {
   if (!Number.isFinite(Date.parse(source.occurredAt))) return undefined;
   if (source.kind === 'conversation_photo')
-    return (await reviewPhoto(source, () => true)) ? null : undefined;
+    return (await reviewPhoto(source)) ? null : undefined;
   const { openLocalAgentMemoryDatabase } =
     require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
   const database = await openLocalAgentMemoryDatabase();
@@ -87,7 +99,7 @@ export async function readConversationEvidenceSource(
   if (source.kind === 'conversation_photo') {
     let held: Awaited<ReturnType<typeof reviewPhoto>>;
     try {
-      held = await reviewPhoto(source, () => !signal.aborted);
+      held = await reviewPhoto(source, signal);
     } catch {
       // A failed archive or inventory read says nothing about whether the photo still exists.
       return { status: 'unavailable' };
@@ -159,7 +171,7 @@ export const visitConversationSources: VisitConversationSourcePort = {
   async exists(source) {
     // A sent photo cannot be edited; it can only be deleted or hidden.
     if (source.kind === 'conversation_photo')
-      return Boolean(await reviewPhoto(source, () => true));
+      return Boolean(await reviewPhoto(source));
     const { openLocalAgentMemoryDatabase } =
       require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
     const { rows } = await (

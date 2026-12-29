@@ -17,7 +17,11 @@ import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { readResearchArtifact } from './researchArtifactCodec';
 import { assertSymptomPeriodAvailable } from './symptomSummaryQuarantine';
-import { requireNonPhotoSources } from '../conversationTools/conversationArtifactSources';
+import {
+  isVisitConversationSource,
+  requireNonPhotoSources,
+} from '../conversationTools/conversationArtifactSources';
+import { assertVisitConversationSourceCurrent } from './visitConversationArtifactFreshness';
 import {
   assertSelectedPatternAttachment,
   isSelectedPatternLocator,
@@ -146,9 +150,15 @@ async function assertGeneratedConversationCurrent(
       throw new RetainedSourceInvalidError(
         'The generated conversation changed or was removed.',
       );
+    // A Visit Questions answer may rest on a meal or a sent photo. Each must
+    // still be the cited one, as when the answer itself is read again.
+    for (const cited of parent.sources.filter(isVisitConversationSource))
+      await assertVisitConversationSourceCurrent(tx, cited);
     await assertRetainedEvidenceCurrent(
       tx,
-      requireNonPhotoSources(parent.sources),
+      requireNonPhotoSources(
+        parent.sources.filter(cited => !isVisitConversationSource(cited)),
+      ),
       manualHistory,
       false,
       ancestry,
