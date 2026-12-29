@@ -75,6 +75,12 @@ async function readDailyMeals(
   }
 }
 
+const endedWithReason = (value: unknown) =>
+  typeof value === 'object' &&
+  value !== null &&
+  'status' in value &&
+  value.status === 'failed';
+
 /**
  * Run a new daily report with the day's eligible Conversation images and
  * recorded meals. No extra consent prompt is shown. When images cannot be
@@ -144,6 +150,7 @@ export async function runDailyReportWithSupplement<T>(input: {
       return value;
     },
     publish: () => true,
+    endedWithReason,
   });
   if (outcome) return outcome.value;
   // The image step retired before generation: continue without images.
