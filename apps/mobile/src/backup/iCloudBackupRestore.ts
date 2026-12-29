@@ -9,7 +9,7 @@ import {
   installRestore,
   prepareRestore,
   restoreFailureCode,
-  type ICloudBackupRestoreInstall,
+  type ICloudBackupRestoreResult,
   type ICloudBackupRestoreNativeModule,
 } from './iCloudBackupRestoreNative';
 import { forgetDerivedDatabaseKeys } from '../storage/derivedDatabaseKeys';
@@ -56,7 +56,8 @@ export function assertSupportedRestoreSchema(schemaVersion: number) {
  * 2. settle the device database key;
  * 3. download and check the snapshot in a private restore folder; a newer
  *    snapshot is refused from its manifest before the payload is downloaded;
- * 4. import the database there under the device key and check it;
+ * 4. import the database there under the device key, without the transfer
+ *    consents of the backup, and check it;
  * 5. native code places files without overwriting, then the database.
  * A failure before step 5 removes the restore folder and leaves the device
  * as it was, and so does a cancel, which is honoured until step 5 starts.
@@ -66,7 +67,7 @@ export async function restoreICloudBackup(
   snapshotID: string,
   options: ICloudBackupRestoreOptions,
   dependencies?: ICloudBackupRestoreDependencies,
-): Promise<ICloudBackupRestoreInstall> {
+): Promise<ICloudBackupRestoreResult> {
   try {
     return await duringLocalActivity('backup', async () =>
       restore(
@@ -86,7 +87,7 @@ async function restore(
   snapshotID: string,
   { allowsCellularAccess, onStage, cancelled }: ICloudBackupRestoreOptions,
   dependencies: ICloudBackupRestoreDependencies,
-): Promise<ICloudBackupRestoreInstall> {
+): Promise<ICloudBackupRestoreResult> {
   const { native } = dependencies;
   const stopIfCancelled = () => {
     if (cancelled?.()) throw new ICloudBackupRestoreError('cancelled');
@@ -110,6 +111,7 @@ async function restore(
     stopIfCancelled();
     throw error;
   });
+  let consentsRemoved: boolean;
   try {
     stopIfCancelled();
     onStage?.('verify');
@@ -118,7 +120,7 @@ async function restore(
     if (prepared.schemaVersion > dependencies.currentSchemaVersion)
       throw new ICloudBackupRestoreError('newerSchema');
     try {
-      await importDatabaseSnapshot(
+      consentsRemoved = await importDatabaseSnapshot(
         {
           directory: prepared.directory,
           snapshotName: prepared.snapshotName,
@@ -145,9 +147,10 @@ async function restore(
   forgetDerivedDatabaseKeys();
   try {
     // No screen reader stays open on, or reopens, a file being placed.
-    return await suspendScreenReads(() =>
+    const install = await suspendScreenReads(() =>
       installRestore(native, prepared.token),
     );
+    return { ...install, consentsRemoved };
   } finally {
     forgetDerivedDatabaseKeys();
   }

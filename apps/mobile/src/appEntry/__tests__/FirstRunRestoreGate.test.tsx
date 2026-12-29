@@ -150,6 +150,7 @@ test('a restore that stopped partway says what stayed and the retry continues', 
       movedAsideFiles: 0,
       skippedFiles: 0,
       preserved: true,
+      consentsRemoved: false,
     });
   const { dependencies } = setup({ restore });
   await renderGate(dependencies);

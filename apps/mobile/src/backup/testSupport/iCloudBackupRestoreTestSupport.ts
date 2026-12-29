@@ -20,10 +20,16 @@ export const installed = {
   movedAsideFiles: 1,
   skippedFiles: 0,
   preserved: true,
+  consentsRemoved: false,
 };
 
 function fakeDatabase(version = 22, log: string[] = []): SqlDatabase {
   return {
+    // An empty database holds no consent; only the order of the step matters here.
+    transaction: jest.fn(async (work: (tx: object) => Promise<void>) => {
+      log.push('remove consents');
+      await work({ execute: async () => ({ rows: [], rowsAffected: 0 }) });
+    }),
     execute: jest.fn(async (sql: string) => {
       log.push(sql);
       if (sql.endsWith('user_version'))

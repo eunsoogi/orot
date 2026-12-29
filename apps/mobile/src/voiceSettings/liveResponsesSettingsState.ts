@@ -4,6 +4,7 @@ import {
   consentRevision,
 } from '../agent/execution/consentRevision';
 import { settingsConsentAuthority } from '../storage/settingsConsentAuthority';
+import type { SettingsVoicePairSelection } from '../storage/settingsVoicePairSelection';
 import type { NativeLiveResponsesGrant } from './liveResponsesSettingsBinding';
 import type {
   LiveCommonPolicy,
@@ -69,6 +70,25 @@ export function observeLiveResponsesSettings(current: () => boolean) {
     ];
     if (!current()) listener();
     return () => stops.forEach(stop => stop());
+  };
+}
+
+/** The saved pair without its tool grant: shown for a new review, never as a grant. */
+export function pairNeedsConsent(
+  saved: {
+    readonly pair: SettingsVoicePairSelection;
+    readonly preferences: Preferences;
+  },
+  presentation: boolean,
+  current: () => boolean,
+): LiveResponsesSettings {
+  return {
+    kind: 'consent-required',
+    backendModel: saved.pair.backendModel,
+    credentialEpoch: saved.pair.credentialEpoch,
+    ...(presentation ? { savedPreferences: saved.preferences } : {}),
+    current,
+    subscribe: observeLiveResponsesSettings(current),
   };
 }
 
