@@ -151,13 +151,6 @@ main에서 실패가 나오면 그 검사만 이후 모든 pull request에서 �
 
 ### 줄이지 않는 검사
 
-| 검사                                                             | 이유                                                            |
-| ---------------------------------------------------------------- | --------------------------------------------------------------- |
-| Maintained file inventory, Source LOC policy, Duplication report | 저장소 전체의 분류, 줄 수와 중복을 보장합니다.                  |
-| Lint / Shell                                                     | ShellCheck가 함께 지정된 `source` 대상까지 읽습니다.            |
-| Lint / YAML                                                      | actionlint가 호출된 workflow와 로컬 action의 입력을 대조합니다. |
-| Lint / Ruby, JSON, XML, Properties                               | 파일이 적어 작업 시간이 대부분 도구 준비에 쓰입니다.            |
-
 ESLint는 파일마다 독립적인 규칙만 사용합니다. import, 타입이나 다른 파일을 읽는 규칙을 추가하려면 영향받는 의존 파일까지 범위를 넓히거나 해당 표면을 전체 실행으로 되돌려야 합니다. [affected.test.mjs](../scripts/quality/tests/affected.test.mjs)는 검토하지 않은 플러그인과 타입 기반 규칙을 거부합니다.
 
 ### 정책 테스트 입력
