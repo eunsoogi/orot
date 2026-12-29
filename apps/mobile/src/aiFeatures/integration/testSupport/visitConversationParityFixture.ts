@@ -128,7 +128,10 @@ export function createVisitTestRegistry(
   return { registry, register };
 }
 
-export async function createRetainedVisitTurnFixture(kind: 'meal' | 'photo') {
+export async function createRetainedVisitTurnFixture(
+  kind: 'meal' | 'photo',
+  model = { providerId: 'synthetic', modelId: 'synthetic-model' },
+) {
   const fx = await setupVisitConversationFixture(1, 'visit-session');
   const cited = kind === 'meal' ? fx.mealItems[0]! : fx.photoItem;
   const { registry, register } = createVisitTestRegistry(fx.data);
@@ -148,8 +151,7 @@ export async function createRetainedVisitTurnFixture(kind: 'meal' | 'photo') {
     sessionId: 'visit-session',
     createdAt: visitTurnCreatedAt,
     status: 'complete' as const,
-    providerId: 'synthetic',
-    modelId: 'synthetic-model',
+    ...model,
     question: '진료 질문을 준비해 주세요',
     answer: '준비했어요',
     sources: captured.sources,
