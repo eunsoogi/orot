@@ -54,10 +54,11 @@ export function HealthRecordsDetailScreen({
   const [revision, setRevision] = useState(0);
   const generation = useRef(0);
   const pending = useRef(false);
-  const shownSource = useRef<{
-    loadObservations: HealthObservationPageLoader;
-    category: HealthObservationCategory;
-  }>(undefined);
+  const shownSource = useRef<object>(undefined);
+  const source = useMemo(
+    () => ({ loadObservations, category: selection.category }),
+    [loadObservations, selection.category],
+  );
   const now = useRef(new Date().toISOString()).current;
   // Later pages keep the period start of the first one, even after travel.
   const [timeZone] = useState(deviceTimeZone);
@@ -142,21 +143,16 @@ export function HealthRecordsDetailScreen({
     // A period change keeps the loaded rows that also belong to the new period,
     // so the list does not blank or lose its position while the page is read.
     // Rows of another category or source never stay.
-    const shown = shownSource.current;
-    shownSource.current = { loadObservations, category: selection.category };
-    if (
-      shown?.loadObservations === loadObservations &&
-      shown.category === selection.category
-    )
-      restart();
+    if (shownSource.current === source) restart();
     else reset();
+    shownSource.current = source;
     return () => {
       // Reject reads from the previous period before its rows can enter this list.
       generation.current += 1;
       unsubscribeClear();
       unsubscribeDeletion();
     };
-  }, [reload, loadObservations, selection.category]);
+  }, [reload, source]);
 
   // Kept rows are only a part of the period until its own page arrives.
   const refreshing =
