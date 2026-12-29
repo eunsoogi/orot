@@ -13,6 +13,7 @@ import {
   StyleSheet,
   type AppStateStatus,
 } from 'react-native';
+import { t } from '../../i18n';
 import { overseasTransferNotice, privacyPolicyNotice } from '../privacyNotices';
 import { SettingsPrivacyRoute } from '../../routes/SettingsPrivacyRoute';
 
@@ -95,6 +96,23 @@ describe('Privacy notices and neutral summary', () => {
       '기기에 저장했다는 이유만으로 운영자가 해당 내용을 열람하는 것은 아닙니다.',
     );
     expect(serialized).not.toContain('오롯 측에서 열람하지 않습니다');
+    // The minimum age is a paragraph of its own in the first section.
+    expect(privacyPolicyNotice.sections[0]).toMatchObject({
+      heading: '1. 적용 범위',
+      paragraphs: expect.arrayContaining([
+        '오롯은 만 14세 이상만 이용할 수 있습니다. 만 14세 미만 아동은 이용 대상이 아니며, 법정대리인 동의 절차를 두지 않습니다.',
+      ]),
+    });
+    expect(
+      overseasTransferNotice.sections.find(({ heading }) =>
+        heading.startsWith('3.'),
+      )?.paragraphs?.[1],
+    ).toBe(
+      '동의에 근거하는 이전은 정보를 보내기 전 외부 전송 동의 화면에서 실제 받는 곳, 사용할 모델, 전송 범위를 확인할 수 있습니다. 선택한 서비스의 최신 약관과 개인정보 처리방침도 함께 확인해 주세요.',
+    );
+    expect(t('settings.externalTransferPrivacy')).toBe(
+      '기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않아요. 외부 AI를 사용하면 질문과 동의한 범위의 기록·첨부 자료가 선택한 AI 서비스로 전송돼요. 받는 곳과 범위는 보내기 전 외부 전송 동의 화면에서 확인하고, 동의는 기능별 모델의 통합 동의에서 철회하거나 초기화할 수 있어요.',
+    );
   });
 
   test('supports large Dynamic Type, accessible links, and preserves display across AppState return', async () => {

@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { Alert, AppState, StyleSheet, type AppStateStatus } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -51,6 +52,16 @@ const stored = () => unifiedConsentChoicesStore.read();
 
 test('both rows start unselected, and opening or closing a full text selects nothing', async () => {
   await open();
+  // Only a consent sheet marks the overseas row as required.
+  expect(
+    within(box(overseas)).getByText('개인정보 국외 이전 동의'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/\((선택|필수)\)|승인할 수 있어요/)).toBeNull();
+  expect(
+    screen.getByText(
+      '개인정보 처리방침 확인과 국외 이전 동의는 아래에서 각각 선택하고 철회할 수 있어요. 전문을 열거나 닫아도 선택 상태는 바뀌지 않아요.',
+    ),
+  ).toBeTruthy();
   for (const [row, document] of [
     [policy, 'privacy'],
     [overseas, 'overseas'],

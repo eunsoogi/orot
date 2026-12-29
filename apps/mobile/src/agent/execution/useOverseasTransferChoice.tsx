@@ -16,6 +16,8 @@ export interface OverseasTransferChoice {
   /** Absent once the person selected it. */
   readonly row: ReactNode;
   readonly approvable: boolean;
+  /** Why approval waits, while the row is shown and not ticked. */
+  readonly note?: string;
   readonly approve: (decide: () => void) => Promise<void>;
 }
 
@@ -81,7 +83,7 @@ export function useOverseasTransferChoice(): OverseasTransferChoice {
             setChecked(value => !value);
           }}
           subtitle={t('unifiedConsent.overseasTransferSubtitle')}
-          title={t('unifiedConsent.overseasTransferTitle')}
+          title={t('unifiedConsent.overseasTransferSheetTitle')}
         />
         {unsaved ? (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -94,5 +96,13 @@ export function useOverseasTransferChoice(): OverseasTransferChoice {
         />
       </View>
     ) : null;
-  return { row, approvable: stored === true || checked, approve };
+  return {
+    row,
+    approvable: stored === true || checked,
+    note:
+      stored === false && !checked
+        ? t('unifiedConsent.overseasTransferNeeded')
+        : undefined,
+    approve,
+  };
 }

@@ -58,6 +58,24 @@ test('one selection covers every feature and leaves each stored consent as it wa
   expect(await storedGrants()).toEqual(before);
 });
 
+test('a row selected for the previous draft sends nothing under the current notice, and keeps the consents', async () => {
+  const path = paths['remote model']!;
+  await storeGrant(path);
+  selection.openNotice('2026-12-29-draft-2');
+  await unifiedConsentChoicesStore.choose({ privacyPolicy: true });
+  await selection.choose(true);
+  expect(await requestsFor(path)).toBeGreaterThan(0);
+  const before = await storedGrants();
+
+  selection.openNotice();
+  expect(await unifiedConsentChoicesStore.read()).toEqual({
+    privacyPolicy: false,
+    overseasTransfer: false,
+  });
+  expect(await requestsFor(path)).toBe(0);
+  expect(await storedGrants()).toEqual(before);
+});
+
 test('another notice version stops sending until the row is selected again, and keeps the consents', async () => {
   const path = paths['remote model']!;
   await storeGrant(path);

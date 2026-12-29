@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { AppState, StyleSheet, type AppStateStatus } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -39,6 +40,14 @@ afterEach(() => {
 const box = () => screen.getByTestId(`${row}-checkbox`);
 const checked = () => box().props.accessibilityState?.checked;
 const allow = () => screen.getByTestId('inference-disclosure-allow');
+const needed = '국외 이전 동의를 선택해야 승인할 수 있어요.';
+/** The line at the approve button and the hint of that button say the same. */
+function expectWaiting(waiting: boolean) {
+  const footer = within(screen.getByTestId('inference-disclosure-decision'));
+  expect(footer.queryAllByText(needed)).toHaveLength(waiting ? 1 : 0);
+  expect(allow().props.accessibilityHint).toBe(waiting ? needed : undefined);
+  expect(allow().props.accessibilityState?.disabled).toBe(waiting);
+}
 const stored = async () =>
   (await unifiedConsentChoicesStore.read()).overseasTransfer;
 async function open() {
@@ -56,6 +65,11 @@ test('the sheet offers the unselected row, and approval waits for it', async () 
   const { onDecision, view } = await open();
   await waitFor(() => expect(checked()).toBe(false));
   expect(box().props.accessibilityRole).toBe('checkbox');
+  expect(
+    within(box()).getByText('(필수) 개인정보 국외 이전 동의'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/\(선택\)/)).toBeNull();
+  expectWaiting(true);
   expect(screen.queryAllByRole('switch')).toHaveLength(0);
   const detail = screen.getByTestId(`${row}-detail`);
   for (const target of [box(), detail])
@@ -78,6 +92,10 @@ test('the sheet offers the unselected row, and approval waits for it', async () 
 
   await fireEvent.press(box());
   expect(checked()).toBe(true);
+  expectWaiting(false);
+  await fireEvent.press(box());
+  expectWaiting(true);
+  await fireEvent.press(box());
   expect(await stored()).toBe(false);
   await fireEvent.press(allow());
   await waitFor(() => expect(onDecision).toHaveBeenCalledWith(true));
@@ -89,6 +107,7 @@ test('the sheet offers the unselected row, and approval waits for it', async () 
   const next = await open();
   await waitFor(() => expect(allow()).toBeEnabled());
   expect(screen.queryByTestId(row)).toBeNull();
+  expectWaiting(false);
   await fireEvent.press(allow());
   expect(next.onDecision).toHaveBeenCalledWith(true);
   expect(choose).toHaveBeenCalledTimes(1);

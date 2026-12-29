@@ -8,8 +8,13 @@ import type {
 } from '@orot/agent-runtime';
 import { consentSnapshot } from './consentSnapshot';
 import { canReuseConsent, consentRevision } from './consentRevision';
+import {
+  refuseForOverseasRow,
+  reportOverseasRowRefusals,
+} from './overseasTransferRefusal';
 import { overseasTransferSelected } from './overseasTransferSelection';
 import {
+  sameSettingsIdentity,
   settingsGrantCoversRequest,
   type SettingsConsentGrant,
   type SettingsConsentIdentity,
@@ -67,11 +72,16 @@ const sameOwner = (a: SettingsConsentOwner, b: SettingsConsentOwner | null) =>
   b !== null &&
   a.slot === b.slot &&
   a.domain === b.domain &&
-  a.identity.providerId === b.identity.providerId &&
-  a.identity.modelId === b.identity.modelId &&
-  a.identity.recipient === b.identity.recipient &&
-  a.identity.authorityGeneration === b.identity.authorityGeneration &&
-  a.identity.credentialEpoch === b.identity.credentialEpoch;
+  sameSettingsIdentity(a.identity, b.identity);
+
+const inCatalog = (
+  grant: SettingsConsentGrant,
+  slot: Parameters<typeof isCatalogDomainPermission>[0],
+  { domain, identity }: SettingsConsentOwner,
+) =>
+  grant.permissions.every(permission =>
+    isCatalogDomainPermission(slot, domain, permission, identity.providerId),
+  );
 
 /** No prompt or cached execution verdict: each remote call rechecks its settings owner,
  * durable permission and exact payload. Source/deletion validation remains upstream.
@@ -145,19 +155,12 @@ export function createSettingsConsentAuthorization(input: {
         // The dedicated Live companion cannot authorize a generic model request.
         if (slot === 'voice-responses-health-context')
           return 'renewal_required';
-        if (!(await selected())) return 'renewal_required';
+        const rowSelected = await selected();
         const grant = await input.readGrant(slot, captured.domain);
         if (
           !grant ||
           input.catalogVersion !== SETTINGS_CONSENT_CATALOG_VERSION ||
-          !grant.permissions.every(permission =>
-            isCatalogDomainPermission(
-              slot,
-              captured.domain,
-              permission,
-              captured.identity.providerId,
-            ),
-          ) ||
+          !inCatalog(grant, slot, captured) ||
           !current() ||
           !settingsGrantCoversRequest(
             grant,
@@ -176,6 +179,8 @@ export function createSettingsConsentAuthorization(input: {
           !after.isCurrent()
         )
           return 'renewal_required';
+        // Last, so that the row is known to be the only thing that is missing.
+        if (!rowSelected) return refuseForOverseasRow(request);
         witnesses.set(
           request,
           () => current() && captured.isCurrent() && after.isCurrent(),
@@ -225,14 +230,7 @@ export function createSettingsConsentAuthorization(input: {
       return Boolean(
         grant &&
         input.catalogVersion === SETTINGS_CONSENT_CATALOG_VERSION &&
-        grant.permissions.every(permission =>
-          isCatalogDomainPermission(
-            slot,
-            owner.domain,
-            permission,
-            owner.identity.providerId,
-          ),
-        ) &&
+        inCatalog(grant, slot, owner) &&
         current() &&
         owner.isCurrent() &&
         settingsGrantCoversRequest(
@@ -246,5 +244,5 @@ export function createSettingsConsentAuthorization(input: {
       return false;
     }
   });
-  return port;
+  return reportOverseasRowRefusals(port);
 }

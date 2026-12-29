@@ -232,10 +232,9 @@ export default function InferenceDisclosureModalPanel({
               {overseas.row}
             </View>
             <InferenceDisclosureFooter
-              complete={complete && overseas.approvable}
-              settings={summary !== undefined}
-              approveLabel={summary?.approveLabel}
-              cancelLabel={summary?.cancelLabel}
+              complete={complete}
+              overseas={overseas}
+              summary={summary}
               onDecision={onDecision}
               localSaveAction={localSaveAction}
               columnWidth={fit.columnWidth}
