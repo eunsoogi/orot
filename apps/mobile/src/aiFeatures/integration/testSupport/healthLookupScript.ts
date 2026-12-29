@@ -12,6 +12,8 @@ export const lookupAnswer = '합성 기록을 확인했어요.';
 export type Lookup = {
   readonly topic: HealthContextTopic;
   readonly heartRate?: HealthContextHeartRateCategory;
+  /** One medication by its name. */
+  readonly medicationName?: string;
 };
 
 /** The same text for two runs of one case: no random name and no time of now. */
@@ -24,12 +26,23 @@ export const withoutRunNames = (text: string) =>
     );
 
 /** A model that asks for one lookup and answers every later request. It cites
- * a lookup result that the request contains. */
-export function lookupScript(lookup: Lookup) {
+ * a lookup result that the request contains, if it cites at all. */
+export function lookupScript(first: Lookup) {
+  let lookup = first;
+  let cites = true;
   let looked = false;
   let before = () => {};
   return {
     looked: () => looked,
+    /** The next question makes the model look something up again. */
+    lookUpAgain(next: Lookup) {
+      lookup = next;
+      looked = false;
+      before = () => {};
+    },
+    answerWithoutCitation() {
+      cites = false;
+    },
     beforeLookup(run: () => void) {
       before = run;
     },
@@ -47,12 +60,22 @@ export function lookupScript(lookup: Lookup) {
               fixedDates: {
                 ...measurementPeriodWindow,
                 ...(lookup.heartRate ? { heartRate: lookup.heartRate } : {}),
+                ...(lookup.medicationName
+                  ? {
+                      doseHistory: {
+                        medicationName: lookup.medicationName,
+                        page: 0,
+                        pageSize: 20,
+                      },
+                    }
+                  : {}),
               },
             },
           },
         } as ToolCall;
       }
-      const cited = body.match(/\\*"evidenceId\\*":\\*"(e\d+)\\*"/u)?.[1];
+      const cited =
+        cites && body.match(/\\*"evidenceId\\*":\\*"(e\d+)\\*"/u)?.[1];
       return JSON.stringify({
         type: 'result',
         value: {

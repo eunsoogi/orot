@@ -102,7 +102,8 @@ export async function setupConversationToolGuards(tx: SqlExecutor) {
   // A record added to a period erases no call: a request that stopped after a
   // lookup must still find it to continue. When the lookup would have read the
   // new record, the evidence checks of Continue and of restoring the turn refuse
-  // the saved result. A correction stored as a new row still erases, through
+  // the saved result, and readers of saved calls pass over it
+  // (hasOutdatedToolPeriod). A correction stored as a new row still erases, through
   // its superseded entry (above) or its staleness row (below).
   await retireTriggerDefinitions(
     tx,

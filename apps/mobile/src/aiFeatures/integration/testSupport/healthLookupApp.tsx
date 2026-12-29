@@ -143,6 +143,7 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
     },
     launch,
     count,
+    model: script,
     bodies,
     /** The model requests after a point, without the names of this one run. */
     sentSince: (from: number) => bodies.slice(from).map(withoutRunNames),
