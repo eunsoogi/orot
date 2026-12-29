@@ -26,7 +26,7 @@ extension SavedDocumentNavigationUITests {
             let frame = app.frame
             return frame.width > frame.height && scroll.exists && scroll.frame.width > portraitWidth
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [rotated]), .completed, "Gallery did not reflow in landscape.")
+        XCTAssertEqual(UITestConditions.wait(for: [rotated], on: [scroll]), .completed, "Gallery did not reflow in landscape.")
         let photos = scroll.buttons.matching(NSPredicate(format: "label == %@", photoLabel))
         let photo = photos.element
         XCTAssertTrue(photo.waitForAppearance() && photo.isHittable, app.debugDescription)
@@ -74,7 +74,7 @@ extension SavedDocumentNavigationUITests {
         let openedOrRejected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             photos.exists || status.exists
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [openedOrRejected]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [openedOrRejected], on: [photos, status]), .completed)
         _ = try XCTUnwrap(photos.exists ? photos : nil, "Photo picker did not open: \(UITestConditions.text(status))")
         try MedicalDocumentPhotoSelectionUITestConditions.selectLeadingPhotoAndAwaitReview(app, testCase: self)
         let text = UITestConditions.element(app, "medical-document-review-text-0")
@@ -95,7 +95,7 @@ extension SavedDocumentNavigationUITests {
             else { return false }
             return GalleryPhotoPixels.matches(image)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [rendered]), .completed, "The synthetic photo did not paint inside its Gallery tile.")
+        XCTAssertEqual(UITestConditions.wait(for: [rendered], on: [photo, scroll]), .completed, "The synthetic photo did not paint inside its Gallery tile.")
     }
 }
 

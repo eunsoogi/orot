@@ -41,7 +41,7 @@ final class ConversationVisitRetryUITests: OrotFailFastTestCase {
         let backgrounded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended || app.state == .notRunning
         }, object: nil)
-        guard UITestConditions.wait(for: [backgrounded]) == .completed, app.state != .notRunning else {
+        guard UITestConditions.wait(for: [backgrounded], on: [app]) == .completed, app.state != .notRunning else {
             XCTFail("The original Visit Questions app process did not reach background")
             return
         }

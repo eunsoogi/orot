@@ -181,6 +181,7 @@ export function useOverviewPossibilityArtifact(inputs: T.Inputs) {
       session === live,
     isCurrent,
     actionsCurrent: access.canActForCurrentRender,
+    presentable: isCurrent() && access.canPresentAction(),
     ownership,
     send,
   });
@@ -215,6 +216,7 @@ export function useOverviewPossibilityArtifact(inputs: T.Inputs) {
   return {
     ...visible,
     ...inline,
+    startFailure: generation.startFailure,
     withdrawal:
       visible.state === 'empty' && sameKey && admitted && canPresent()
         ? withdrawal.reason(sessionId, isCurrentDatabase)
@@ -223,7 +225,8 @@ export function useOverviewPossibilityArtifact(inputs: T.Inputs) {
     settledWithoutArchiveLease: !leaseId,
     refreshing: visible.state === 'ready' && kept,
     canAct,
-    actionBusy: admitted && !modelUnready && generation.busy,
+    actionBusy:
+      generation.held || (admitted && !modelUnready && generation.busy),
     settledForHandoff:
       visible.state !== 'loading' &&
       sameKey &&

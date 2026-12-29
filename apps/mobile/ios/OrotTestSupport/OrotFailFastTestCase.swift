@@ -108,6 +108,9 @@ private final class OrotTestInvocationState: @unchecked Sendable {
 /// Compiled into test targets only. Each xcodebuild invocation owns a fresh namespace in its runner sandbox.
 /// This cannot intercept bootstrap failures before setup, or coordinate different test-target sandboxes.
 class OrotFailFastTestCase: XCTestCase {
+    /// The case whose body runs now. A wait that reaches its limit ends this case at that failure.
+    @MainActor private(set) weak static var running: OrotFailFastTestCase?
+
     @MainActor
     func requestHostFixtureBoundary(_ stage: String) async throws {
         _ = try XCTUnwrap(ProcessInfo.processInfo.environment["OROT_IOS_FIXTURE_SESSION"])
@@ -120,6 +123,7 @@ class OrotFailFastTestCase: XCTestCase {
     /// Host reset may launch and stop the app. Keep XCTest's main run loop free to consume those lifecycle events.
     override final func setUp() async throws {
         try await super.setUp()
+        await MainActor.run { Self.running = self }
         let caseName = name
         try await Task.detached {
             try OrotTestInvocationState.shared.enter(caseName)
@@ -137,8 +141,14 @@ class OrotFailFastTestCase: XCTestCase {
         @MainActor
         private func observeFixtureAppStopped() async throws {
             let application = XCUIApplication(bundleIdentifier: "com.orot.mobile")
+            let started = ContinuousClock.now
             while application.state != .notRunning {
-                // Observation pacing yields lifecycle delivery; it is neither a deadline nor a launch retry.
+                let waited = started.duration(to: .now)
+                guard waited < OrotTestWaitLimit.standard else {
+                    throw NSError(domain: "OrotFixtureSession", code: 4, userInfo: [NSLocalizedDescriptionKey:
+                            "com.orot.mobile did not stop within \(waited) after the host reset; state \(application.state.rawValue)"])
+                }
+                // Observation pacing yields lifecycle delivery; it is not a launch retry.
                 try await Task.sleep(nanoseconds: 50_000_000)
             }
             print("OROT_FIXTURE_APP_STOPPED \(name)")

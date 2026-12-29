@@ -35,7 +35,7 @@ final class AppointmentReminderJourneyUITests: OrotFailFastTestCase {
                 return false
             } catch { observationError = error; return true }
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [settled], on: [marker]), .completed)
         if let observationError {
             throw observationError
         }

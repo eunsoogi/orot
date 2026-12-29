@@ -98,7 +98,7 @@ test('committed stock presenters report only exact sampled selection and visible
     await scene.rerender(draw(true));
     expect(selection).toHaveBeenLastCalledWith({
       state: 'resolved',
-      expects: new Set(['workoutHeart', 'possibility']),
+      expects: new Set(['possibility']),
     });
     expect(record).toHaveBeenCalledWith('nextVisit', 'verified-empty');
     expect(record).toHaveBeenCalledWith('ordinary', 'verified-empty');

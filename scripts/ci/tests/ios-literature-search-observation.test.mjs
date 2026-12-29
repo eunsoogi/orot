@@ -83,7 +83,7 @@ test('the current settings gate approves the explicit Europe PMC disclosure befo
   assert.match(approve, /guard canApprove else \{ return \}/);
   assert.match(
     approve,
-    /XCTAssertEqual\(UITestConditions\.wait\(for: \[dismissal\]\), \.completed\)/,
+    /XCTAssertEqual\(UITestConditions\.wait\(for: \[dismissal\], on: \[sheet\]\), \.completed\)/,
   );
   assert.equal(approve.match(/allow\.tap\(\)/g)?.length, 1);
   assert.equal(approve.match(/"synthetic-literature-search-count"\)\), "0"\)/g)?.length, 2);
