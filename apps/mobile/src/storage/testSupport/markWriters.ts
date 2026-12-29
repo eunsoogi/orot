@@ -79,7 +79,10 @@ export const markWriters: Readonly<Record<string, readonly Writer[]>> = {
   ],
   conversation_deleted_artifacts: [
     {
-      files: ['conversationParentMutationTriggers.ts'],
+      files: [
+        'conversationParentMutationTriggers.ts',
+        'singleAnswerDeletion.ts',
+      ],
       kinds: [...conversation, answer],
       ids: 'a deleted message, also one with a photo, and answers built on it',
     },
@@ -88,6 +91,7 @@ export const markWriters: Readonly<Record<string, readonly Writer[]>> = {
     {
       files: [
         ...['conversationArtifactSchema.ts', 'conversationArtifactStorage.ts'],
+        'conversationSessionDeletion.ts',
         'hideOwnedConversationSession.ts',
       ],
       kinds: notesToo,
@@ -113,6 +117,7 @@ export const markWriters: Readonly<Record<string, readonly Writer[]>> = {
       files: [
         'conversationParentMutationTriggers.ts',
         'conversationPromptCheckpointSchema.ts',
+        'voiceCallDeletion.ts',
       ],
       kinds: messages,
       ids: 'a deleted or rewritten answer, or a part of a deleted voice call',
@@ -130,6 +135,7 @@ export const markWriters: Readonly<Record<string, readonly Writer[]>> = {
       files: [
         ...[
           'conversationRequestSources.ts',
+          'conversationSessionDeletion.ts',
           'conversationSessionVisibility.ts',
         ],
         'removedAttachmentArtifact.ts',

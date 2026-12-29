@@ -16,6 +16,15 @@ export function isPublicWebReference(
   );
 }
 
+/** Every provider may cite one page many times. Keep each page once and never cut
+ * the list: the explanation can refer to any page that the provider returned. */
+export function distinctPublicWebSources(
+  citations: readonly PublicWebSource[],
+) {
+  const links = new Map(citations.map(({ url, title }) => [url, title]));
+  return Array.from(links, ([url, title]) => ({ title, url }));
+}
+
 /** Validate persisted references again before handing a URL to the operating system. */
 export function publicWebSources(
   reference: Pick<EvidenceReference, 'sourceKind' | 'sourceId' | 'locator'>,
@@ -28,8 +37,7 @@ export function publicWebSources(
   if (
     value.kind !== 'public_web_search' ||
     !Array.isArray(value.sources) ||
-    !value.sources.length ||
-    value.sources.length > 8
+    !value.sources.length
   )
     return undefined;
   const sources: PublicWebSource[] = [];

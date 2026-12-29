@@ -44,6 +44,7 @@ export type {
 } from './encounter/contracts';
 export { replyOutputLimit } from './multiAgent/replyOutputLimit';
 export { isMultiAgentWorkflowRunnable, runMultiAgentWorkflow } from './multiAgent/workflow';
+export { ExternalReadFailedError } from './multiAgent/prepareEvidenceSearch';
 export { observeUntilAbort } from './multiAgent/operationObservation';
 export { callModel } from './multiAgent/modelCall';
 export { deferEvidenceAdapter } from './multiAgent/modelCallFreshness';
@@ -121,6 +122,7 @@ export {
   type ConversationToolStatus,
   type ToolSourceReference,
 } from './multiAgent/toolEvents';
+export { declaredResultTurn, type DeclaredResultTurn } from './multiAgent/declaredResultTurn';
 export type {
   LocalAppointmentQueryResult,
   LocalMemoryHit,

@@ -1,5 +1,6 @@
 import type { ConversationHistoryRemoveOwner } from './conversationHistoryRemoveOwner';
 import { t } from '../i18n';
+import { removalError } from './conversationError';
 import { quarantineConversation } from './conversationEmptySession';
 import {
   removeConversation,
@@ -124,8 +125,7 @@ export function createConversationSessionRemoval(input: {
           }
           input.update(id, {
             busy: false,
-            error: t('ragConversation.conversation.deleteFailed'),
-            deletionError: t('ragConversation.conversation.deleteFailed'),
+            ...removalError('deleteFailed'),
           });
         }
         return;
@@ -155,8 +155,7 @@ export function createConversationSessionRemoval(input: {
       }
       input.update(id, {
         busy: false,
-        error: t('ragConversation.conversation.deleteFailed'),
-        deletionError: t('ragConversation.conversation.deleteFailed'),
+        ...removalError('deleteFailed'),
       });
     } finally {
       if (input.lifecycle() === started) {
@@ -187,8 +186,7 @@ export function createConversationSessionRemoval(input: {
     } catch {
       if (input.lifecycle() !== started) return;
       input.update(input.snapshot().activeId, {
-        error: t('ragConversation.conversation.restoreFailed'),
-        deletionError: t('ragConversation.conversation.restoreFailed'),
+        ...removalError('restoreFailed'),
       });
     } finally {
       if (input.lifecycle() === started) deleting = false;

@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import { GeneratedReportBrowser } from '../generatedReports/GeneratedReportBrowser';
 import { GeneratedReportDetailDestination } from '../generatedReports/GeneratedReportDetailDestination';
+import { SavedResearchBrowser } from '../generatedReports/SavedResearchBrowser';
+import { createSavedResearchBrowserPort } from '../generatedReports/savedResearchPort';
 import type {
   GeneratedReportCitationSelection,
   GeneratedReportRow,
@@ -44,6 +46,7 @@ export function RecordsMaterialDestination({
   const position = useNavigationRouteScrollPosition();
   const covered = useRef(false);
   const awaitingRestore = useRef(false);
+  const researchPort = useMemo(() => createSavedResearchBrowserPort(), []);
   useLayoutEffect(() => {
     if (!awaitingRestore.current) return;
     if (!active) covered.current = true;
@@ -53,6 +56,8 @@ export function RecordsMaterialDestination({
       position?.restore();
     }
   }, [active, position]);
+  if (actions.route.name === 'saved-research')
+    return <SavedResearchBrowser port={researchPort} active={active} />;
   if (actions.route.name === 'manual-history')
     return (
       <SavedMemoryBrowser

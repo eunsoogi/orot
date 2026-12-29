@@ -5,6 +5,8 @@ export type Outcome =
   | 'workflow_search_unavailable'
   | 'workflow_exception'
   | 'workflow_action_unknown'
+  | 'workflow_staged_callback_drain_failed'
+  | 'workflow_initial_read_unavailable'
   | 'workflow_unavailable_other'
   | 'history_discovery_unavailable'
   | 'history_page_unavailable'

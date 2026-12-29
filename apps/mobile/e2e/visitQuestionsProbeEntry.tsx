@@ -17,6 +17,7 @@ import { formatNumber, t } from '../src/i18n';
 import { VisitQuestionReview } from '../src/agent/visitQuestions/VisitQuestionReview';
 import type { VisitQuestionCandidate } from '../src/agent/visitQuestions/taskContract';
 import { runVisitQuestionWorkflow } from '../src/agent/visitQuestions/workflow';
+import { onDeviceReport } from '../src/agent/visitQuestions/testSupport/onDeviceReport';
 import type {
   ProviderSelection,
   ProviderSelectionOption,
@@ -111,14 +112,9 @@ function VisitQuestionsProbeEntry() {
     setMessage('');
     try {
       const providerMetrics = createVisitQuestionsProbeMetrics();
-      const { selection, option } = providerOption(
-        createSyntheticProvider(providerMetrics),
-        'on-device',
-      );
       const result = await runVisitQuestionWorkflow({
         prepared: createPreparedContext(),
-        selection,
-        providerOptions: [option],
+        ...onDeviceReport(createSyntheticProvider(providerMetrics)),
       });
       if (result.status !== 'ready') {
         throw new Error(

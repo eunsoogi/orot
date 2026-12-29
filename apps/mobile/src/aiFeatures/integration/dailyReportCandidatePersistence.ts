@@ -191,13 +191,7 @@ export async function persistDailyReportCandidate(
       'persistence',
       signal.aborted || saved.status === 'cancelled' ? 'cancelled' : 'failed',
     );
-  if (
-    saved.status === 'error' &&
-    !signal.aborted &&
-    !reproved &&
-    current() &&
-    !input.links?.consulted
-  ) {
+  if (saved.status === 'error' && !signal.aborted && !reproved && current()) {
     // Metadata is discovered later by an explicit local-save UI. Failure here
     // never claims recoverability or hides the original persistence error.
     try {

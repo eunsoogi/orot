@@ -10,7 +10,6 @@ import AppointmentCard from '../AppointmentCard';
 import AppointmentsScreen from '../AppointmentsScreen';
 import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { appColors } from '../../layout/appColors';
-import { appRadii } from '../../layout/appRadii';
 import {
   AppointmentReminderProvider,
   createAppointmentReminderRuntime,
@@ -58,7 +57,7 @@ test('pairs reminders and separates the destructive action while keeping edit in
   expect(edit.props.accessibilityRole).toBe('button');
   expect(StyleSheet.flatten(edit.props.style)).toMatchObject({
     backgroundColor: appColors.surface,
-    borderRadius: appRadii.full,
+    borderRadius: 22,
     borderWidth: 0,
     minHeight: 44,
     minWidth: 44,
@@ -116,7 +115,7 @@ test('pairs reminders and separates the destructive action while keeping edit in
   expect(StyleSheet.flatten(cancel.props.style)).toMatchObject({
     backgroundColor: appColors.dangerSurface,
     borderColor: appColors.danger,
-    borderRadius: appRadii.full,
+    borderRadius: 22,
     borderWidth: 1,
     minHeight: 44,
     minWidth: 44,

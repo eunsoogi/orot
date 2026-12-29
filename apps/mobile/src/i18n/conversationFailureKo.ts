@@ -12,6 +12,14 @@ export const conversationFailureKo = {
     '선택한 AI 서비스가 이 요청에 답하지 않았어요. 질문을 바꿔 다시 시도해 주세요.',
   'ragConversation.failureProviderUnavailable':
     '선택한 AI 서비스를 사용할 수 없어요. 계정이나 연결 상태를 확인한 뒤 다시 시도해 주세요.',
+  'ragConversation.failureProviderInternal':
+    'AI 서비스에서 일시적인 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
+  'ragConversation.possibilityPhotoUnavailable':
+    '이전 대화 사진은 확인하지 못해 나머지 기록을 바탕으로 정리했어요.',
+  'ragConversation.dismissError': '오류 안내 닫기',
+  'ragConversation.closeNotice': '닫기',
+  'ragConversation.possibilityNewRequestFailedNotice':
+    '새 분석 요청을 완료하지 못했어요. 이전 보고서는 그대로 유지됩니다.',
   'ragConversation.failureRequiredEvidenceTool':
     '답변에 필요한 자료를 확인하지 못했어요. 질문을 다시 보내 주세요.',
   'ragConversation.failureOutputLength':
@@ -20,6 +28,8 @@ export const conversationFailureKo = {
     '앱이 AI 답변 형식을 해석하지 못했어요. 다시 시도해 주세요.',
   'ragConversation.failureConsentRequired':
     '이 요청에 필요한 처리 동의를 확인한 뒤 다시 시도해 주세요.',
+  'ragConversation.failureOverseasTransferUnselected':
+    '국외 이전 동의를 선택하지 않아 보내지 않았어요. 설정의 기능별 모델에 있는 통합 동의에서 선택한 뒤 다시 시도해 주세요.',
   'ragConversation.failureCancelled':
     '답변 생성을 중지했어요. 초안을 다시 보내면 이어서 시도할 수 있어요.',
   'ragConversation.failureRetrieval':

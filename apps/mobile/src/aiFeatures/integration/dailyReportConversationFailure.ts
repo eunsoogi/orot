@@ -25,6 +25,7 @@ export function dailyReportConversationFailure(
     case 'provider_rate_limited':
     case 'provider_response_malformed':
     case 'provider_catalog_refresh_required':
+    case 'overseas_transfer_unselected':
       return { status: 'failure', kind: code };
     case 'provider_unavailable':
     case 'timeout':

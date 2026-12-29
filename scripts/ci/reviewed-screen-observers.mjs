@@ -71,6 +71,9 @@ export const reviewedScreenObservers = {
   'src/routes/useOverviewPreparationData.ts': 'pending',
   'src/routes/useSettingsSyncDisplayOwner.ts': 'lock phase',
   'src/storage/pendingPresentationRead.ts': 'lock phase',
+  // Read the app phase from startup, and end only the preparation that is running when protected
+  // data is lost. Changes no view.
+  'src/storage/publishedRetentionAdmission.ts': 'app app lock',
   // Close the kept At a Glance connection of a running answer. Nothing displayed changes.
   'src/storage/overviewAnswerReads.ts': 'lock lock',
   // Resume only the eligibility read nominated by an actual committed record
@@ -204,7 +207,7 @@ export const reviewedScreenObservers = {
   'src/routes/MedicalDocumentDetailRoute.tsx': 'phase',
   'src/routes/RecentRecordingMetadataRefresh.tsx': 'phase',
   // Retain the published report; gate new opens, publication, source and regenerate actions.
-  'src/routes/overview/OverviewDailyReportNativeBody.tsx': 'phase scene',
+  'src/routes/overview/useOverviewDailyDetailActionStamp.ts': 'phase scene',
   'src/routes/overview/dailyReportSceneAdmission.ts': 'bridge execution',
   'src/routes/overview/dailyShellRegistration.ts': 'phase',
   'src/routes/overview/overviewDailyPublication.ts': 'scene',

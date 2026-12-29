@@ -88,7 +88,10 @@ export function createApiKeyCredentialStore(
     const finish = mutation.begin();
     return serialize(async () => {
       if (apiKey === null) {
-        await resetGenericPassword({ service });
+        const removed = await resetGenericPassword({ service });
+        // A false acknowledgement is not proof of absence. The stored state wins.
+        if (!removed && (await read()))
+          throw new Error('API credential could not be removed');
         return;
       }
       const value: StoredApiKey = {

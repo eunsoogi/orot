@@ -6,18 +6,6 @@ import { useDietMenuAnalysis } from '../diet/dietMenuAnalysisPorts';
 import type { MealMenuRecognitionGate } from '../diet/mealMenuRecognitionGate';
 import { SettingsMemoryControl } from './SettingsMemoryControl';
 
-function statusText(on: boolean, gate: MealMenuRecognitionGate | null) {
-  if (!on) return t('settings.dietMenuAuto.off');
-  if (gate?.status === 'consent_required')
-    return t('settings.dietMenuAuto.onWithoutConsent');
-  return gate?.status === 'ready'
-    ? t('settings.dietMenuAuto.on', {
-        provider: gate.input.providerName,
-        model: gate.input.modelName,
-      })
-    : undefined;
-}
-
 /**
  * "식사를 등록할 때 메뉴 자동 분석" (DESIGN_SPEC 7, SPEC 6.2): a plain preference. Changing
  * it asks for no consent; without one the section points to the model settings.
@@ -81,6 +69,8 @@ export function SettingsDietMenuAutoAnalysisSection({
     }
   };
 
+  // The native switch conveys the settled preference; only actionable consent and write errors need inline copy.
+  const needsConsent = on && gate?.status === 'consent_required';
   return (
     <>
       <SettingsMemoryControl
@@ -90,12 +80,17 @@ export function SettingsDietMenuAutoAnalysisSection({
         value={on}
         disabled={changing || on === undefined}
         error={Boolean(error)}
-        status={error ?? (on === undefined ? undefined : statusText(on, gate))}
+        status={
+          error ??
+          (needsConsent
+            ? t('settings.dietMenuAuto.onWithoutConsent')
+            : undefined)
+        }
         onValueChange={next => {
           change(next).catch(() => undefined);
         }}
       />
-      {on && gate?.status === 'consent_required' ? (
+      {needsConsent ? (
         <AppButton
           variant="neutral"
           title={t('diet.menuFind.openModelSettings')}

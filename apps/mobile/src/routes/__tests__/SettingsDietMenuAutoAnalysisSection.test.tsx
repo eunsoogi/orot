@@ -37,20 +37,18 @@ const status = () => screen.queryByTestId('settings-diet-menu-auto-status');
 const openModel = () =>
   screen.queryByRole('button', { name: '모델 설정 열기' });
 
-test('on with a consent names the model; switching off and on asks nothing', async () => {
+test('settled on and off have no duplicate status or model text; changing the switch asks nothing', async () => {
   const { ports, onOpenModelSettings } = await renderSection(passedGate());
-  await waitFor(() =>
-    expect(status()).toHaveTextContent(
-      '켜짐. 등록할 때 Synthetic provider(Synthetic model)로 자동 분석해요.',
-    ),
-  );
+  await waitFor(() => expect(toggle()).toHaveProp('value', true));
+  expect(status()).toBeNull();
+  expect(screen.queryByText(/Synthetic provider|Synthetic model/)).toBeNull();
   expect(openModel()).toBeNull();
   await fireEvent(toggle(), 'valueChange', false);
-  expect(status()).toHaveTextContent(
-    '꺼짐. 꺼져 있어도 식사 화면에서 직접 찾을 수 있어요.',
-  );
+  expect(toggle()).toHaveProp('value', false);
+  expect(status()).toBeNull();
   await fireEvent(toggle(), 'valueChange', true);
   expect(toggle()).toHaveProp('value', true);
+  expect(status()).toBeNull();
   expect(ports.setAutomatic.mock.calls).toEqual([[false], [true]]);
   expect(onOpenModelSettings).not.toHaveBeenCalled();
 });
@@ -61,7 +59,7 @@ test('on without a consent points to the model settings', async () => {
   );
   await waitFor(() =>
     expect(status()).toHaveTextContent(
-      '켜짐. 모델 설정에서 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
+      '모델 설정에서 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
     ),
   );
   await fireEvent.press(openModel()!);
@@ -87,18 +85,19 @@ test.each(['unselected', 'unsupported', 'unavailable'] as const)(
 
 test('a failed read keeps what is shown and never shows off', async () => {
   const { ports } = await renderSection(passedGate());
-  await waitFor(() => expect(status()).toBeVisible());
-  const shown = status()!.props.children;
+  await waitFor(() => expect(toggle()).toHaveProp('value', true));
+  expect(status()).toBeNull();
   ports.automatic.mockRejectedValue(new Error('locked'));
   ports.check.mockRejectedValue(new Error('locked'));
   await act(async () => ports.subscribeModel.mock.calls[0]![0]());
   expect(toggle()).toHaveProp('value', true);
-  expect(status()!.props.children).toBe(shown);
+  expect(status()).toBeNull();
 });
 
 test('a model change shows the new state without passing through another one', async () => {
   const { ports } = await renderSection(passedGate());
-  await waitFor(() => expect(status()).toHaveTextContent(/Synthetic model/));
+  await waitFor(() => expect(toggle()).toHaveProp('value', true));
+  expect(status()).toBeNull();
   ports.check.mockResolvedValue(passedGate('consent_required'));
   await act(async () => ports.subscribeModel.mock.calls[0]![0]());
   await waitFor(() => expect(openModel()).toBeVisible());
@@ -107,7 +106,8 @@ test('a model change shows the new state without passing through another one', a
 
 test('a choice that was not stored goes back with the reason', async () => {
   const { ports } = await renderSection(passedGate());
-  await waitFor(() => expect(status()).toBeVisible());
+  await waitFor(() => expect(toggle()).toHaveProp('value', true));
+  expect(status()).toBeNull();
   ports.setAutomatic.mockRejectedValue(new Error('synthetic'));
   await fireEvent(toggle(), 'valueChange', false);
   expect(toggle()).toHaveProp('value', true);

@@ -141,6 +141,7 @@ export async function prepareConversationHistory(
           optionalPossibilityLiteratureRequest(
             route?.question,
             route?.entry?.intent,
+            route?.entry?.typedPossibilityReport === true,
           ),
       },
     };

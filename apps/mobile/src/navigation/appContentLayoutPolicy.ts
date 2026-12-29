@@ -96,6 +96,7 @@ export function appRouteIsScrollable(
       'manual-history',
       'generated-reports',
       'generated-report-detail',
+      'saved-research',
       'diet-meal',
       'diet-review',
     ].includes(route.name) ||

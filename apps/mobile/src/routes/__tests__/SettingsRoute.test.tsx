@@ -84,7 +84,7 @@ test('groups assistant and general controls and preserves each Settings destinat
       .getAllByRole('button')
       .slice(-2)
       .map(row => row.props.accessibilityLabel),
-  ).toEqual(['권한 및 동기화', '개인정보 처리 방침']);
+  ).toEqual(['권한 및 동기화', '개인정보 처리방침']);
   const dividers = destinations.getAllByTestId('settings-row-divider', {
     includeHiddenElements: true,
   });
@@ -118,7 +118,7 @@ test('groups assistant and general controls and preserves each Settings destinat
     ),
   ).toBeNull();
   expect(screen.getByText('권한 및 동기화')).toBeTruthy();
-  expect(screen.getByText('개인정보 처리 방침')).toBeTruthy();
+  expect(screen.getByText('개인정보 처리방침')).toBeTruthy();
   expect(
     StyleSheet.flatten(screen.getByTestId('settings-app-info-icon').props.style)
       ?.backgroundColor,

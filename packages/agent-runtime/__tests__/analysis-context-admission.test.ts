@@ -97,7 +97,7 @@ it('checks selected-only remote limits and never admits an invalid output reserv
   expect(authorize).not.toHaveBeenCalled();
 });
 
-it('can defer to positive local native measurement but never on a remote route', async () => {
+it('defers to positive measured context admission regardless of location while still checking remote consent', async () => {
   const authorize = jest.fn(async () => 'authorized' as const);
   const signal = new AbortController().signal;
   const nativeBudget = {
@@ -107,10 +107,22 @@ it('can defer to positive local native measurement but never on a remote route',
   } as const;
   const request = followUp(1000);
   await expect(
-    authorizeModelCall(request, { ...execution, budget: nativeBudget }, { authorize }, signal),
+    authorizeModelCall(
+      request,
+      { ...execution, budget: { ...execution.budget, contextWindowTokens: 4096 } },
+      { authorize },
+      signal,
+    ),
   ).resolves.toEqual({
     status: 'budget_exceeded',
   });
+  expect(authorize).not.toHaveBeenCalled();
+  await expect(
+    authorizeModelCall(request, { ...execution, budget: nativeBudget }, { authorize }, signal),
+  ).resolves.toMatchObject({
+    status: 'authorized',
+  });
+  expect(authorize).toHaveBeenCalledTimes(1);
   await expect(
     authorizeModelCall(
       request,
@@ -121,7 +133,7 @@ it('can defer to positive local native measurement but never on a remote route',
   ).resolves.toMatchObject({
     status: 'authorized',
   });
-  expect(authorize).not.toHaveBeenCalled();
+  expect(authorize).toHaveBeenCalledTimes(1);
 });
 
 it('charges decoded quoted content without counting transport-escaping as model text', async () => {

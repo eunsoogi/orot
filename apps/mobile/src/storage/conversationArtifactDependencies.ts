@@ -9,6 +9,7 @@ import {
   isGeneratedConversationSource,
   isGeneratedResearchSource,
   isConversationPhotoSource,
+  isVisitConversationSource,
 } from '../conversationTools/conversationArtifactSources';
 
 /** Logical tombstones fence retained results even before a physical record is removed. */
@@ -19,6 +20,22 @@ export async function assertConversationSourcesNotRemoved(
   const identities: [string, string | null][] = [];
   for (const source of value.sources) {
     if (isConversationPhotoSource(source)) continue;
+    if (isVisitConversationSource(source)) {
+      if (source.kind === 'visit_meal_record') {
+        identities.push(
+          [source.id, 'meal_record'],
+          [source.id, 'visit_meal_record'],
+          [source.reference.sourceId, null],
+        );
+      } else {
+        identities.push(
+          [source.replyId, 'conversation_photo'],
+          [`${source.replyId}#${source.position}`, 'conversation_photo'],
+          [source.reference.sourceId, null],
+        );
+      }
+      continue;
+    }
     if (
       isGeneratedSummarySource(source) ||
       isGeneratedConversationSource(source) ||

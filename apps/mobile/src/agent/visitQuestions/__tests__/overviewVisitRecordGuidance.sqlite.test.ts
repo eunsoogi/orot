@@ -5,7 +5,6 @@ import {
   type NativeContextTokenSource,
 } from '@orot/model-runtime';
 import { runVisitQuestionWorkflow } from '../workflow';
-import { NO_SUPPORTED_OVERVIEW_VISIT_TOPIC } from '../completeOverviewVisitContract';
 import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { now } from '../testSupport/persistenceFixtures';
 import { makeProvider, selectedOption } from '../testSupport/workflowFixtures';
@@ -139,8 +138,12 @@ test.each(modes)(
         ],
         directOverview: true,
       });
+      const uncitedClarificationMode =
+        mode === 'corrects' ||
+        mode === 'repeated clarifications' ||
+        mode === 'partial mixed';
       expect(read).toHaveBeenCalledTimes(1);
-      expect(requests).toHaveLength(2);
+      expect(requests).toHaveLength(uncitedClarificationMode ? 1 : 2);
       if (
         mode === 'English correction' ||
         mode === 'short correction' ||
@@ -169,13 +172,7 @@ test.each(modes)(
       for (const request of requests) {
         const schema = JSON.stringify(request.responseFormat?.schema);
         expect(schema).toContain('confirmed_fact');
-        if (mode === 'partial mixed') {
-          expect(schema).toContain('clarificationId');
-          expect(schema).not.toContain(NO_SUPPORTED_OVERVIEW_VISIT_TOPIC);
-        } else {
-          expect(schema).not.toContain('clarificationId');
-          expect(schema).toContain(NO_SUPPORTED_OVERVIEW_VISIT_TOPIC);
-        }
+        expect(schema).toContain('clarificationId');
         const wire = JSON.stringify(request.messages);
         expect(wire).toContain('at least one distinct confirmed_fact');
         expect(wire).toContain(
@@ -189,7 +186,6 @@ test.each(modes)(
         );
       }
       if (
-        mode === 'repeated clarifications' ||
         mode === 'repeated invalid text' ||
         mode === 'repeated unknown quantity' ||
         mode === 'foreign nested citation'
@@ -198,15 +194,16 @@ test.each(modes)(
       } else {
         expect(result.status).toBe('ready');
         if (result.status !== 'ready') throw Error(result.status);
-        expect(result.questions[0]?.kind).toBe('confirmed_fact');
-        expect(result.questions[0]?.citations[0]?.locator).toMatchObject({
-          kind: 'health_context_period',
-          topic: 'sleep',
-        });
-        if (mode === 'partial mixed') {
-          expect(result.questions[1]).toMatchObject({
+        if (uncitedClarificationMode) {
+          expect(result.questions[0]).toMatchObject({
             kind: 'clarification',
             citations: [],
+          });
+        } else {
+          expect(result.questions[0]?.kind).toBe('confirmed_fact');
+          expect(result.questions[0]?.citations[0]?.locator).toMatchObject({
+            kind: 'health_context_period',
+            topic: 'sleep',
           });
         }
       }

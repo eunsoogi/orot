@@ -188,6 +188,8 @@ test('only the two Daily and two Visit base policies can add meal text', () => {
   expect(planned.sort()).toEqual([
     'daily_report',
     'daily_report',
+    'daily_report',
+    'daily_report',
     'visit_questions',
     'visit_questions',
   ]);

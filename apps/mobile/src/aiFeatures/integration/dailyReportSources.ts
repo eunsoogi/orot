@@ -108,20 +108,27 @@ export function createDailyReportSourceResolver(input: {
         ? dailyReportSupplementDisplayRows(after.context, after.report)
         : [];
     const reload = async (readSignal: AbortSignal) => {
-      if (readSignal.aborted || !owner()) return [];
+      if (readSignal.aborted || !owner())
+        throw new Error('Daily report source read interrupted.');
       const current = await input.report.lookup(
         identity,
         readSignal,
         'saved-source',
       );
-      return current.status === 'saved' &&
-        current.runId === runId &&
-        current.revision === revision &&
-        current.presentationOwner?.() === true &&
-        owner() &&
-        !readSignal.aborted
+      const status = lookupStatus(current, target);
+      if (
+        readSignal.aborted ||
+        !owner() ||
+        status === 'unavailable' ||
+        (current.status === 'saved' && current.presentationOwner?.() !== true)
+      )
+        throw new Error('Daily report lookup failed.');
+      // The list of links tells a replaced report from a removed one the same
+      // way. Neither lends its rows to a link of this report.
+      if (status === 'stale') return 'changed';
+      return current.status === 'saved'
         ? dailyReportSupplementDisplayRows(current.context, current.report)
-        : [];
+        : 'missing';
     };
     const open = (row: (typeof rows)[number], readSignal: AbortSignal) =>
       openDailySupplementRow(row, readSignal, owner, reload);
@@ -141,6 +148,9 @@ export function createDailyReportSourceResolver(input: {
     for (const [index, row] of (presentation ? rows : []).entries()) {
       if (signal.aborted) return { status: 'unavailable' as const };
       const original = await inspectDailySupplementRow(row, signal);
+      // Do not silently omit a supplemental link when its storage read failed.
+      if (original.status === 'unavailable')
+        return { status: 'unavailable' as const };
       if (original.status === 'available')
         availableRows.push({ index: sources.length + index, label: row.text });
     }

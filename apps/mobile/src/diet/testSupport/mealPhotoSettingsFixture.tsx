@@ -25,6 +25,10 @@ import {
 } from '../../storage/inferenceConsentStorage';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../../storage/settingsConsentStorage';
+import {
+  createUnifiedConsentChoicesStore,
+  unifiedConsentChoicesStore,
+} from '../../storage/unifiedConsentChoices';
 import { classifyDay, dayModel } from '../classifyDayPhotos';
 import { dietClassificationModelStore } from '../dietClassificationModel';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
@@ -61,10 +65,11 @@ function delegate<T extends object>(target: T, real: T) {
   ) as jest.SpyInstance[];
 }
 
-/** The production stores, consents and model settings over one in-memory database and
- * Keychain. The vendors' HTTP is a double that records every photo it receives. */
-export async function mealPhotoSettingsFixture() {
-  const meals = await lookupFixture();
+/** The production stores, consents and model settings over one Keychain and one
+ * database, in memory unless a file is named. The vendors' HTTP is a double that records
+ * every photo it receives. */
+export async function mealPhotoSettingsFixture(filename?: string) {
+  const meals = await lookupFixture(filename);
   // The app opens its encrypted database for each of these stores.
   const grants = createSettingsConsentStorage(meals.database);
   jest.mocked(settingsConsentRepository).mockResolvedValue(grants);
@@ -74,6 +79,10 @@ export async function mealPhotoSettingsFixture() {
       createInferenceConsentStorage(meals.database),
     ),
     ...delegate(mealMenuAutoAnalysisStore, meals.setting),
+    ...delegate(
+      unifiedConsentChoicesStore,
+      createUnifiedConsentChoicesStore(meals.database),
+    ),
   ];
   const removeFingerprint = installConsentFingerprint();
   const vendor = mealPhotoVendorDouble();
@@ -212,7 +221,7 @@ export async function mealPhotoSettingsFixture() {
         await apiKeyCredentialStore(apiKeyProviderDescriptor(id)!).removeKey();
       // The first read of each table also creates it.
       await mealMenuAutoAnalysisStore.read();
-      await localMealMenuRecognitionConsent().has({
+      await localMealMenuRecognitionConsent().recorded({
         providerId: 'synthetic',
         modelId: 'synthetic',
         recipient: 'synthetic',

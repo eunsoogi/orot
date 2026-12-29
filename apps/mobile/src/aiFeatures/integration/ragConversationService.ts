@@ -234,7 +234,7 @@ export function createRagConversationService(
         historyIsCurrent,
         evidenceRefusal: searchPlan.continuation?.evidenceRefusal,
         publicSearch: searchPlan.currentSearch,
-        skipPublicSearchNotice: !request || searchPlan.literatureOnly,
+        skipPublicSearchNotice: !request || searchPlan.skipNotice,
         retention,
         signal,
         reportIsCurrent: report?.isCurrent,

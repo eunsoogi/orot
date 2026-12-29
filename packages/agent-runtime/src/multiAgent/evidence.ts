@@ -147,6 +147,8 @@ export function validateEvidenceBatch(
         (sourceId) => !isSourceAllowed(scope, coverage.sourceKind, sourceId),
       ) ||
       coverage.gaps.some((gap) => !gap.trim()) ||
+      (coverage.limitations !== undefined &&
+        (!coverage.limitations.length || coverage.limitations.some((limit) => !limit.trim()))) ||
       (coverage.unavailable !== undefined && !isUnavailableReadCoverage(coverage)) ||
       (coverage.noNewFindings !== undefined && coverage.noNewFindings !== true)
     ) {
@@ -199,13 +201,16 @@ export function validateEvidenceBatch(
   return undefined;
 }
 
-/** An unavailable read is a named, empty, local-only gap. It cannot carry
- * evidence, a page cursor or a selection claim, and never applies to the
- * consent-bound external source. */
+/** An unavailable read is a named, empty gap. For external_medical it is
+ * allowed only for the closed `external_read_unavailable` fallback gap. */
 export function isUnavailableReadCoverage(coverage: EvidenceCoverage): boolean {
+  const isNamedExternalUnavailable =
+    coverage.sourceKind === 'external_medical' &&
+    coverage.gaps.length === 1 &&
+    coverage.gaps[0] === 'external_read_unavailable';
   return (
     coverage.unavailable === true &&
-    coverage.sourceKind !== 'external_medical' &&
+    (coverage.sourceKind !== 'external_medical' || isNamedExternalUnavailable) &&
     coverage.returnedCount === 0 &&
     coverage.searchedSourceIds.length === 0 &&
     !coverage.truncated &&

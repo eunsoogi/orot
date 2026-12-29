@@ -25,6 +25,7 @@ import { createDailyReportFeature } from './dailyReportFeature';
 import { createDailyReportSourceRouting } from './dailyReportSources';
 import { createHealthPatternFeatures } from './healthPatternFeatures';
 import { createHealthPatternToolSource } from './healthPatternSharedTools';
+import { nameOverseasRowRefusal } from './nameOverseasRowRefusal';
 import type { AiFeatureServices } from './featureServiceTypes';
 export type { AiFeatureServiceDependencies, AiFeatureServices };
 /** Connects selected AI, durable conversation sessions and revalidated local citations to feature screens. */
@@ -98,6 +99,25 @@ export function createAiFeatureServices(
     privateLocalData,
     registry,
   });
+  const refusal = nameOverseasRowRefusal(consent);
+  const conversation = createConversationSummaryIntegration({
+    consent,
+    dependencies,
+    loadData: privateLocalData,
+    ordinaryMemory: !dependencies.loadLocalData,
+    selectedAi,
+    selectText: conversationDependencies.selectedAi,
+    selectRetainedSession: selectReportSession(selectedAi),
+    registry,
+    sendRagMessage,
+    dailyReport,
+    dailyReportSources,
+    coldResume: {
+      ...coldResume,
+      resume: refusal.resume(coldResume.resume),
+    },
+    loadSavedVisitQuestions: visitQuestions.loadSavedVisitQuestions,
+  });
   return {
     overviewDailyEligibility: readCurrentDailyOverviewEligibility,
     dailyReport,
@@ -108,21 +128,8 @@ export function createAiFeatureServices(
       createHealthPatternToolSource(privateLocalData),
     ),
     ...createArchivedCitationRouting(privateLocalData, coldResume),
-    ...createConversationSummaryIntegration({
-      consent,
-      dependencies,
-      loadData: privateLocalData,
-      ordinaryMemory: !dependencies.loadLocalData,
-      selectedAi,
-      selectText: conversationDependencies.selectedAi,
-      selectRetainedSession: selectReportSession(selectedAi),
-      registry,
-      sendRagMessage,
-      dailyReport,
-      dailyReportSources,
-      coldResume,
-      loadSavedVisitQuestions: visitQuestions.loadSavedVisitQuestions,
-    }),
+    ...conversation,
+    sendRagMessage: refusal.send(conversation.sendRagMessage),
     ...visitQuestions,
     async conversationArtifacts() {
       const data = await privateLocalData();

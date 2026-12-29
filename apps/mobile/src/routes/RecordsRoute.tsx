@@ -21,6 +21,7 @@ import { recordsRouteStyles as styles } from './recordsRouteStyles';
 export interface RecordsRouteProps {
   readonly memoryActive?: boolean;
   readonly onOpenGeneratedReports?: () => void;
+  readonly onOpenSavedResearch?: () => void;
   readonly onOpenImportedMedicalDocuments?: () => void;
   readonly onOpenDocumentDetail?: (
     sourceId: string,
@@ -55,6 +56,7 @@ export function RecordsRoute({
   ownership,
   recordsTabAuthority,
   onOpenGeneratedReports,
+  onOpenSavedResearch,
   onOpenImportedMedicalDocuments,
   memoryActive = true,
   onOpenSchedule,
@@ -182,6 +184,7 @@ export function RecordsRoute({
             <RecordsRouteEntries
               materialsActive={memoryActive}
               onOpenGeneratedReports={onOpenGeneratedReports}
+              onOpenSavedResearch={onOpenSavedResearch}
               onOpenImportedMedicalDocuments={onOpenImportedMedicalDocuments}
               onOpenSavedRecordings={onOpenSavedRecordings}
               onOpenSchedule={onOpenSchedule}

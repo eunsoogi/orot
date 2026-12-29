@@ -172,6 +172,8 @@ export function syntheticConversation(
   replies: readonly (ApiHttpResponse | 'offline')[],
   options: {
     authorize?: ExecutionConsentPort['authorize'];
+    /** The whole port, instead of the double that `authorize` replaces. */
+    consent?: ExecutionConsentPort;
     data?: AiFeatureServiceDependencies['loadLocalData'];
     ragRunner?: AiFeatureServiceDependencies['ragRunner'];
   } = {},
@@ -185,34 +187,31 @@ export function syntheticConversation(
     throw new Error('Unexpected catalog request');
   });
   const selectionStore = new KeychainProviderSelectionStore();
-  const services = createAiFeatureServices(
-    { authorize },
-    {
-      selectedAi: {
-        selectionStore,
-        loadApiKeyOptions: catalog,
-        loadSavedApiKeyOption: (descriptor, selected, store) =>
-          loadSavedApiKeyOption(
-            {
-              ...descriptor,
-              capabilities: { ...descriptor.capabilities, streaming: false },
-            },
-            selected,
-            store,
-            { transport: http.transport },
-          ),
-      },
-      loadLocalData:
-        options.data ??
-        (async () => ({
-          ...localData([]).data,
-          openConversationArtifactStorage: async () => target.storage,
-        })),
-      ragRunner: options.ragRunner,
-      externalQueryConsent: { authorize: async () => 'denied' },
-      externalEvidence: { search: async () => ({ status: 'empty' }) },
+  const services = createAiFeatureServices(options.consent ?? { authorize }, {
+    selectedAi: {
+      selectionStore,
+      loadApiKeyOptions: catalog,
+      loadSavedApiKeyOption: (descriptor, selected, store) =>
+        loadSavedApiKeyOption(
+          {
+            ...descriptor,
+            capabilities: { ...descriptor.capabilities, streaming: false },
+          },
+          selected,
+          store,
+          { transport: http.transport },
+        ),
     },
-  );
+    loadLocalData:
+      options.data ??
+      (async () => ({
+        ...localData([]).data,
+        openConversationArtifactStorage: async () => target.storage,
+      })),
+    ragRunner: options.ragRunner,
+    externalQueryConsent: { authorize: async () => 'denied' },
+    externalEvidence: { search: async () => ({ status: 'empty' }) },
+  });
   return {
     requests: http.requests,
     authorize,

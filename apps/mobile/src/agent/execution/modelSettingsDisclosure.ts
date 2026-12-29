@@ -37,11 +37,15 @@ export function disclosureFor(
     model: option.displayName,
   };
   const copy: DisclosureParagraph[] = remote
-    ? [
-        slot === 'calendar'
-          ? { kind: 'calendar', text: t('modelSettings.consentCalendarData') }
-          : conversationTransmissionCopy('conversation').paragraph,
-      ]
+    ? slot === 'calendar'
+      ? [{ kind: 'calendar', text: t('modelSettings.consentCalendarData') }]
+      : [
+          conversationTransmissionCopy('conversation').paragraph,
+          {
+            kind: 'daily-summary',
+            text: t('modelSettings.consentDailySummaryData', displayTarget),
+          },
+        ]
     : [];
   if (remote && slot === 'conversation' && mealRecords)
     copy.push({

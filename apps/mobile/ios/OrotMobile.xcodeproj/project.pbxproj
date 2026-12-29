@@ -542,6 +542,7 @@
 		E137A8BCA000000000000002 /* LiteratureActionReveal.swift in Sources */ = {isa = PBXBuildFile; fileRef = E137A8BCA000000000000004 /* LiteratureActionReveal.swift */; };
 		E137A8BCA000000000000005 /* LiteratureConsentUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E137A8BCA000000000000006 /* LiteratureConsentUITestConditions.swift */; };
 		BE13CE7E8348A6F82963409C /* VisitQuestionConsentUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7D00D8E5A4B04FAD68B60A7 /* VisitQuestionConsentUITests.swift */; };
+		D88D2A90B55BE49755068C8B /* VisitQuestionReturnUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B573D0AEAA1215FFB9AEB77 /* VisitQuestionReturnUITests.swift */; };
 		DA117E000000000000000001 /* DailyReportEntryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA117E000000000000000002 /* DailyReportEntryUITests.swift */; };
 		DA117E000000000000000003 /* DailyReportLoadingUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA117E000000000000000004 /* DailyReportLoadingUITests.swift */; };
 		BFE2E63FDD5B34C5C8D0BDB9 /* TestHostConnectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F69C9C65A939AE1485CBAFD /* TestHostConnectionTests.swift */; };
@@ -570,6 +571,7 @@
 		E16A00000000000000000002 /* HealthKitBoundary.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000011 /* HealthKitBoundary.swift */; };
 		E16A00000000000000000006 /* HealthKitWorkoutHeartRate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000017 /* HealthKitWorkoutHeartRate.swift */; };
 		E16A00000000000000000030 /* WorkoutPeriodQuantityAccumulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000031 /* WorkoutPeriodQuantityAccumulator.swift */; };
+		E16A00000000000000000036 /* WorkoutPeriodRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000037 /* WorkoutPeriodRequest.swift */; };
 		E16A00000000000000000032 /* WorkoutPeriodHealthKitProducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000033 /* WorkoutPeriodHealthKitProducer.swift */; };
 		4A80738F332E96432C2B4794 /* WorkoutAssociatedParentPair.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1816B72619B465FBD581D834 /* WorkoutAssociatedParentPair.swift */; };
 		E16A00000000000000000034 /* HealthKitWorkoutPeriodBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000035 /* HealthKitWorkoutPeriodBridge.swift */; };
@@ -926,6 +928,7 @@
 		A62450000000000000000002 /* HealthIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthIntegrationTests.swift; sourceTree = "<group>"; };
 		9D3E41F8E2704EAE9F673B12 /* NativeMedicationQueryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeMedicationQueryTests.swift; sourceTree = "<group>"; };
 		A7D00D8E5A4B04FAD68B60A7 /* VisitQuestionConsentUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VisitQuestionConsentUITests.swift; sourceTree = "<group>"; };
+		4B573D0AEAA1215FFB9AEB77 /* VisitQuestionReturnUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VisitQuestionReturnUITests.swift; sourceTree = "<group>"; };
 		DA117E000000000000000002 /* DailyReportEntryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyReportEntryUITests.swift; sourceTree = "<group>"; };
 		DA117E000000000000000004 /* DailyReportLoadingUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyReportLoadingUITests.swift; sourceTree = "<group>"; };
 		A804856FDBE326F89B7A06E2 /* HealthImportUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportUITests.swift; sourceTree = "<group>"; };
@@ -1261,6 +1264,7 @@
 		E16A00000000000000000011 /* HealthKitBoundary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthKitBoundary.swift; path = OrotMobile/HealthKitBoundary.swift; sourceTree = "<group>"; };
 		E16A00000000000000000017 /* HealthKitWorkoutHeartRate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthKitWorkoutHeartRate.swift; path = OrotMobile/HealthKitWorkoutHeartRate.swift; sourceTree = "<group>"; };
 		E16A00000000000000000031 /* WorkoutPeriodQuantityAccumulator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkoutPeriodQuantityAccumulator.swift; path = OrotMobile/WorkoutPeriodQuantityAccumulator.swift; sourceTree = "<group>"; };
+		E16A00000000000000000037 /* WorkoutPeriodRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkoutPeriodRequest.swift; path = OrotMobile/WorkoutPeriodRequest.swift; sourceTree = "<group>"; };
 		E16A00000000000000000033 /* WorkoutPeriodHealthKitProducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkoutPeriodHealthKitProducer.swift; path = OrotMobile/WorkoutPeriodHealthKitProducer.swift; sourceTree = "<group>"; };
 		1816B72619B465FBD581D834 /* WorkoutAssociatedParentPair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkoutAssociatedParentPair.swift; path = OrotMobile/WorkoutAssociatedParentPair.swift; sourceTree = "<group>"; };
 		E16A00000000000000000035 /* HealthKitWorkoutPeriodBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthKitWorkoutPeriodBridge.swift; path = OrotMobile/HealthKitWorkoutPeriodBridge.swift; sourceTree = "<group>"; };
@@ -1505,6 +1509,7 @@
 				E16A00000000000000000011 /* HealthKitBoundary.swift */,
 				E16A00000000000000000017 /* HealthKitWorkoutHeartRate.swift */,
 				E16A00000000000000000031 /* WorkoutPeriodQuantityAccumulator.swift */,
+				E16A00000000000000000037 /* WorkoutPeriodRequest.swift */,
 				E16A00000000000000000033 /* WorkoutPeriodHealthKitProducer.swift */,
 				1816B72619B465FBD581D834 /* WorkoutAssociatedParentPair.swift */,
 				E16A00000000000000000035 /* HealthKitWorkoutPeriodBridge.swift */,
@@ -2079,6 +2084,7 @@
 				B8A130BD6D51CFCE98120002 /* ClassificationReaderGeometryUITests.swift */,
 				B8A130BD6D51CFCE98120102 /* ClassificationResultScrollingUITestConditions.swift */,
 				A7D00D8E5A4B04FAD68B60A7 /* VisitQuestionConsentUITests.swift */,
+				4B573D0AEAA1215FFB9AEB77 /* VisitQuestionReturnUITests.swift */,
 				DA117E000000000000000002 /* DailyReportEntryUITests.swift */,
 				DA117E000000000000000004 /* DailyReportLoadingUITests.swift */,
 				9D1F2599E8536B0460BD0C9B /* DebugUITestConditions.swift */,
@@ -2350,7 +2356,7 @@
 				"$(SRCROOT)/../src/healthEvidence/healthContext/types.ts",
 				"$(SRCROOT)/../src/healthEvidence/healthContext/numericRequest.ts",
 				"$(SRCROOT)/../../../packages/agent-runtime/src/multiAgent/guidedSchema.ts",
-				"$(SRCROOT)/../src/voiceConversation/liveConversationReadDeclarations.ts",
+				"$(SRCROOT)/../src/conversationTools/conversationReadDeclarations.ts",
 				"$(SRCROOT)/../src/conversationTools/generatedSaveDeclarations.ts",
 				"$(SRCROOT)/../src/conversationTools/statementSaveDeclarations.ts",
 				"$(SRCROOT)/../src/agent/execution/publicWebQuery.ts",
@@ -2621,6 +2627,7 @@
 				E16A00000000000000000002 /* HealthKitBoundary.swift in Sources */,
 				E16A00000000000000000006 /* HealthKitWorkoutHeartRate.swift in Sources */,
 				E16A00000000000000000030 /* WorkoutPeriodQuantityAccumulator.swift in Sources */,
+				E16A00000000000000000036 /* WorkoutPeriodRequest.swift in Sources */,
 				E16A00000000000000000032 /* WorkoutPeriodHealthKitProducer.swift in Sources */,
 				4A80738F332E96432C2B4794 /* WorkoutAssociatedParentPair.swift in Sources */,
 				E16A00000000000000000034 /* HealthKitWorkoutPeriodBridge.swift in Sources */,
@@ -2949,6 +2956,7 @@
 				B8A130BD6D51CFCE98120001 /* ClassificationReaderGeometryUITests.swift in Sources */,
 				B8A130BD6D51CFCE98120101 /* ClassificationResultScrollingUITestConditions.swift in Sources */,
 				BE13CE7E8348A6F82963409C /* VisitQuestionConsentUITests.swift in Sources */,
+				D88D2A90B55BE49755068C8B /* VisitQuestionReturnUITests.swift in Sources */,
 				DA117E000000000000000001 /* DailyReportEntryUITests.swift in Sources */,
 				DA117E000000000000000003 /* DailyReportLoadingUITests.swift in Sources */,
 				2594B796D49220F636D98934 /* DebugUITestConditions.swift in Sources */,

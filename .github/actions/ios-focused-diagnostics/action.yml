@@ -1,0 +1,33 @@
+name: Preserve focused integration diagnostics
+description: Upload the evidence of one focused execution, including each report folder that the aggregation reads.
+inputs:
+  name:
+    description: Full artifact name from the execution job's output.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Upload focused execution diagnostics
+      if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: ${{ inputs.name }}
+        # The aggregation fails on a missing report, so keep every folder of `focusedReportFolders` in
+        # ios-focused-results.mjs here. Name each one: the parent also holds the built products.
+        path: |
+          artifacts/ios-focus/*.log
+          artifacts/ios-focus/*.json
+          artifacts/ios-focus/*.jsonl
+          artifacts/ios-focus/*.png
+          artifacts/ios-focus/*.xcresult
+          artifacts/ios-focus/attachments
+          artifacts/ios-focus/fixtures
+          artifacts/ios-focus/backup
+          artifacts/ios-focus/local-model
+          artifacts/ios-focus/speech-journey
+          artifacts/ios-focus/fixture-isolation
+          artifacts/ios-focus/recording-persistence
+          artifacts/ios-focus/state-persistence
+          artifacts/ios-focus/encounter-review-persistence
+          artifacts/ios-focus/product-artifact/manifest.json
+        retention-days: 7

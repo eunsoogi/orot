@@ -37,6 +37,7 @@ export function dailyReportFailureMessage(
     case 'budget_exceeded':
       return t('dailyReport.failure.contextBudget');
     case 'consent_required':
+    case 'overseas_transfer_unselected':
       return t('dailyReport.failure.consent');
     case 'malformed_output':
       return t('dailyReport.failure.validation');

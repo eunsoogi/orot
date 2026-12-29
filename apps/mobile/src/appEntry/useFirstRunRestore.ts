@@ -14,7 +14,7 @@ import {
   hasRestoreKey,
   restoreFailureCode,
   type ICloudBackupRestoreFailureCode,
-  type ICloudBackupRestoreInstall,
+  type ICloudBackupRestoreResult,
   type ICloudBackupRestoreOffer,
 } from '../backup/iCloudBackupRestoreNative';
 import {
@@ -51,7 +51,7 @@ export interface FirstRunRestoreGateDependencies extends FirstRunRestoreDependen
   restore(
     snapshotID: string,
     options: ICloudBackupRestoreOptions,
-  ): Promise<ICloudBackupRestoreInstall>;
+  ): Promise<ICloudBackupRestoreResult>;
 }
 
 /** How often the key-waiting step looks for the backup key again. */

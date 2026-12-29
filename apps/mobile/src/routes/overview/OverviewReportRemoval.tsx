@@ -131,7 +131,7 @@ function Removal({
   ownership: NavigationRouteOwnership;
   current: () => boolean;
 }) {
-  useGeneratedReportDetailRemoval({
+  return useGeneratedReportDetailRemoval({
     row,
     ownership,
     current,
@@ -144,5 +144,4 @@ function Removal({
       return true;
     },
   });
-  return null;
 }

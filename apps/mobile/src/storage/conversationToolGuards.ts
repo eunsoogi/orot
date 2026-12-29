@@ -8,11 +8,16 @@ import {
   memoryContentChangedPredicate,
 } from './memoryContentChange';
 import { onlyClosingEarlierResults } from './reviewedMemoryDeletion';
+import {
+  healthPeriodTriggerNames,
+  retireTriggerDefinitions,
+} from './triggerDefinition';
 import { markerMatchesArtifactSource } from './typedDeletionMarkers';
 import {
   indexedMarkerPeriodTables,
   markerPeriodContributorMatches,
 } from './markerPeriodContributors';
+import { setupVisitConversationToolGuards } from './visitConversationToolGuards';
 
 /** Tool-only turns need the same source invalidation as retained conversation artifacts. */
 export async function setupConversationToolGuards(tx: SqlExecutor) {
@@ -79,8 +84,10 @@ export async function setupConversationToolGuards(tx: SqlExecutor) {
   );
   const markerMatch = (marker: string) =>
     `conversation_tool_dependencies.record_id = NEW.source_id AND conversation_tool_dependencies.record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(marker, 'NEW.source_id', 'conversation_tool_dependencies', 'identity')}`;
-  await tx.execute(
-    `CREATE TRIGGER IF NOT EXISTS tool_marker_source_deletion_tombstones AFTER INSERT ON source_deletion_tombstones BEGIN DELETE FROM conversation_tool_events WHERE EXISTS (SELECT 1 FROM conversation_tool_dependencies WHERE session_id = conversation_tool_events.session_id AND run_id = conversation_tool_events.run_id AND call_id = conversation_tool_events.call_id AND ${markerMatch('source_deletion_tombstones')}); END`,
+  // Replaced so upgraded databases pick up typed visit-source marker normalization.
+  await replaceHealthPeriodTrigger(
+    tx,
+    `CREATE TRIGGER tool_marker_source_deletion_tombstones AFTER INSERT ON source_deletion_tombstones BEGIN DELETE FROM conversation_tool_events WHERE EXISTS (SELECT 1 FROM conversation_tool_dependencies WHERE session_id = conversation_tool_events.session_id AND run_id = conversation_tool_events.run_id AND call_id = conversation_tool_events.call_id AND ${markerMatch('source_deletion_tombstones')}); END`,
   );
   // Recording cascades can insert a fence for every affected typed identity. Find
   // matching calls by exact record ID, retaining the same wildcard/alias rules.
@@ -92,26 +99,29 @@ export async function setupConversationToolGuards(tx: SqlExecutor) {
         WHERE ${markerMatch('agent_memory_removed_sources')}
       ); END`,
   );
+  // A record added to a period erases no call: a request that stopped after a
+  // lookup must still find it to continue. When the lookup would have read the
+  // new record, the evidence checks of Continue and of restoring the turn refuse
+  // the saved result, and readers of saved calls pass over it
+  // (hasOutdatedToolPeriod). A correction stored as a new row still erases, through
+  // its superseded entry (above) or its staleness row (below).
+  await retireTriggerDefinitions(
+    tx,
+    healthPeriodTriggerNames('tool_period_', ['_insert']),
+  );
   const indexedPeriodTables = await indexedMarkerPeriodTables(tx);
   for (const [table, guard] of Object.entries(healthPeriodDeletionGuards())) {
     const next = guard.replaceAll('OLD.', 'NEW.');
     const changed = `OLD.id IS NOT NEW.id OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')}`;
     const update = `((${changed}) AND ((${guard}) OR (${next}))) OR ((${guard}) AND NOT coalesce((${next}), 0))`;
     for (const [event, condition] of [
-      ['INSERT', next],
       ['DELETE', guard],
       ['UPDATE', update],
-    ] as const) {
-      // Skip per-row tool period scans on inserts when no tool periods exist.
-      const whenClause =
-        event === 'INSERT'
-          ? ' WHEN EXISTS (SELECT 1 FROM conversation_tool_periods LIMIT 1)'
-          : '';
+    ] as const)
       await replaceHealthPeriodTrigger(
         tx,
-        `CREATE TRIGGER IF NOT EXISTS tool_period_${table}_${event.toLowerCase()} AFTER ${event} ON ${table}${whenClause} BEGIN ${erase('conversation_tool_periods', condition)} END`,
+        `CREATE TRIGGER IF NOT EXISTS tool_period_${table}_${event.toLowerCase()} AFTER ${event} ON ${table} BEGIN ${erase('conversation_tool_periods', condition)} END`,
       );
-    }
     const kinds: Record<string, string> = {
       health_observations: 'health_observation',
       medication_definitions: 'medication_definition',
@@ -180,6 +190,7 @@ export async function setupConversationToolGuards(tx: SqlExecutor) {
   await tx.execute(
     `CREATE TRIGGER IF NOT EXISTS tool_summary_changed AFTER UPDATE ON symptom_summary_runs WHEN OLD.result_json IS NOT NEW.result_json OR OLD.id IS NOT NEW.id BEGIN ${erase('conversation_tool_dependencies', "p.record_kind = 'generated_summary' AND p.record_id = OLD.id")} END`,
   );
+  await setupVisitConversationToolGuards(tx);
 }
 
 /** Reorient the existing covering index atomically, without maintaining a second copy.

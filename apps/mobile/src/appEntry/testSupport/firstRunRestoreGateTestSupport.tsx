@@ -19,6 +19,7 @@ export const installResult = {
   movedAsideFiles: 2,
   skippedFiles: 0,
   preserved: true,
+  consentsRemoved: false,
 };
 
 /** A first run without a database that finds `offer` over Wi-Fi. */

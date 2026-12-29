@@ -1,3 +1,4 @@
+import { resolveStagedAnalysisCapabilities } from '@orot/model-runtime';
 import { reportOutputLengthProvider } from '../providers/reportOutputLengthProvider';
 import { guidedReadOptions } from './guidedLookupTask';
 import {
@@ -6,10 +7,12 @@ import {
   routedStagedNarrowVersion,
 } from './compactRoutedPossibilityPrompt';
 import { withRoutedPossibilityReportTask } from './routedPossibilityReportTask';
+import { withOptionalEvidenceRecovery } from './optionalEvidenceRecovery';
 import { usesClosedPossibilityScout } from './routedPossibilityVersions';
 import { bindCurrentConversationTask } from './currentConversationTask';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
+import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import { conversationRunFailure } from './conversationRunFailure';
 import { conversationInitialEvidence } from './conversationInitialEvidence';
 import { runContinuableConversationWorkflow } from './conversationWorkflowContinuation';
@@ -50,7 +53,7 @@ export type { RagConversationObserver } from './conversationObserver';
 export interface RagConversationRunOptions {
   readonly continuation?: ConversationWorkflowContinuation;
   readonly onInitialSearchStatus?: (
-    status: import('@orot/agent-runtime').MultiAgentCheckpointState['initialSearchStatus'],
+    status: import('./unreadSourceNotice').WebSearchStatus,
   ) => void;
   readonly question: string;
   readonly entryIntent?: ConversationIntent;
@@ -139,23 +142,25 @@ export async function runRagConversationTurn(
     providerDiagnostic('rag', 'workflow', 'started');
     const { context, lookupAnswer, scope } = liveTurnContext(options);
     const possibilityAttempt =
-      options.entryIntent === 'possibilities' && !validPhoto
+      !validPhoto && requestsRoutedPossibilityReport({ context })
         ? armPossibilityAttempt(context, question)
         : undefined;
     const { execution, provider, actions } = options.workflow;
-    const reportRemote = !!possibilityAttempt && execution.remoteProcessing;
+    const reportAttempt = Boolean(possibilityAttempt);
     const analysisBudget =
       options.entryIntent === 'possibilities' ? execution.budget : undefined;
     const selectedWindow = analysisBudget?.contextWindowTokens;
+    const capabilities = resolveStagedAnalysisCapabilities(
+      provider,
+      selectedWindow,
+    );
     const stagedVersion =
       !validPhoto &&
       !!options.proveCanonicalHealthPromptEvidence &&
       analysisBudget?.contextProfile === 'analysis_8k' &&
       selectedWindow !== undefined &&
-      !execution.remoteProcessing &&
-      provider.capabilities.toolCalling &&
-      (provider.capabilities.contextWindowTokens ?? Infinity) >=
-        selectedWindow &&
+      capabilities.toolCalling &&
+      capabilities.declaredWindowTokens === selectedWindow &&
       !actions?.length
         ? selectedWindow === 4096
           ? routedStagedNarrowVersion
@@ -170,23 +175,24 @@ export async function runRagConversationTurn(
         ? options.documentRangeRecovery
         : undefined;
     const reportTask = analysisBudget
-      ? withRoutedPossibilityReportTask(
-          conversationTask,
-          { context },
-          analysisBudget,
-          freshRoutedPossibilityVersion(stagedVersion, options, true),
-          stagedVersion
-            ? options.proveCanonicalHealthPromptEvidence
-            : undefined,
-          options.proveCanonicalDocumentPromptEvidence,
-          options.proveCanonicalMedicationSensorPromptEvidence,
-          options.resolveLocalEvidenceIdentity,
+      ? withOptionalEvidenceRecovery(
+          withRoutedPossibilityReportTask(
+            conversationTask,
+            { context },
+            analysisBudget,
+            freshRoutedPossibilityVersion(stagedVersion, options, true),
+            stagedVersion && options.proveCanonicalHealthPromptEvidence,
+            options.proveCanonicalDocumentPromptEvidence,
+            options.proveCanonicalMedicationSensorPromptEvidence,
+            options.resolveLocalEvidenceIdentity,
+          ),
+          { request: question, context },
         )
       : conversationTask;
     const result = await runContinuableConversationWorkflow(
       {
         ...options.workflow,
-        provider: reportOutputLengthProvider(provider, reportRemote, scope),
+        provider: reportOutputLengthProvider(provider, reportAttempt, scope),
         lookupAnswer,
         ...conversationReplyRules(context, options.contextWindowTokens),
         ...(recovery

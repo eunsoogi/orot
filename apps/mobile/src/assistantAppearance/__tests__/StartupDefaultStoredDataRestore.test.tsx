@@ -130,6 +130,8 @@ test('default restore verifies the staged copy without opening it for writing or
           ? [{ user_version: CURRENT_SCHEMA_VERSION }]
           : [],
     })),
+    transaction: async (work: (tx: object) => Promise<void>) =>
+      work({ execute: async () => ({ rows: [] }) }),
     closeAsync: jest.fn(async () => undefined),
   };
   const checked = {

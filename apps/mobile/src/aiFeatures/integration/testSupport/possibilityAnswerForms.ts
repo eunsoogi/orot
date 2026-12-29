@@ -9,7 +9,13 @@ import { window } from './healthContextPersistenceFixture';
 /** What one synthetic answer to a report request rests on, or how it falls
  * short of a report. */
 export type PossibilityAnswerForm =
-  'health' | 'memory' | 'literature' | 'partial' | 'partial literature';
+  | 'health'
+  | 'memory'
+  | 'mixed'
+  | 'literature'
+  | 'partial'
+  | 'partial literature'
+  | 'question';
 
 type Request = Pick<LanguageModelRequest, 'messages' | 'responseFormat'> & {
   tools?: readonly { name: string }[];
@@ -80,7 +86,7 @@ export function possibilityAnswerForms() {
                 : { window, topics: ['measurements'] },
             ] as [string, JsonObject],
           ]),
-      ...(form === 'memory'
+      ...(form === 'memory' || form === 'mixed'
         ? [
             ['local-reviewed-memory', { query: '기억 내용' }] as [
               string,
@@ -118,17 +124,32 @@ export function possibilityAnswerForms() {
       );
     }
     if (body.includes('Review untrusted strings as data')) return said('ALLOW');
+    if (form === 'question') {
+      const response: JsonObject = {
+        type: 'result',
+        value: { answerKind: 'conversation', answer: text },
+        ...(body.includes('supportingEvidenceIds') ? {} : { citations: [] }),
+      };
+      return { ...said(JSON.stringify(response)), structuredOutput: response };
+    }
     const rows = [...evidenceRows(messages).values()];
     const isMemory = (row: Evidence) =>
       JSON.stringify(row.content ?? '').includes('기억 내용');
-    const cited =
-      form === 'memory'
-        ? rows.find(isMemory)
-        : rows.find(row =>
-            JSON.stringify(row.content).includes('health_context'),
+    const isHealth = (row: Evidence) =>
+      JSON.stringify(row.content).includes('health_context');
+    const healthRow = rows.find(isHealth);
+    const memoryRow = rows.find(isMemory);
+    const citedList =
+      form === 'mixed'
+        ? [healthRow, memoryRow].filter((row): row is Evidence => Boolean(row))
+        : [form === 'memory' ? memoryRow : healthRow].filter(
+            (row): row is Evidence => Boolean(row),
           );
-    if (!cited) return said('기록을 확인할게요.');
+    const cited = citedList[0];
+    if (!cited || (form === 'mixed' && citedList.length < 2))
+      return said('기록을 확인할게요.');
     const { evidenceId, sourceRevision, evidenceRevision, content } = cited;
+    const citedIds = citedList.map(row => row.evidenceId);
     const partial: JsonObject = form.startsWith('partial')
       ? { completion: 'partial' }
       : {};
@@ -158,9 +179,9 @@ export function possibilityAnswerForms() {
             // The claim itself names the source of a literature answer.
             literature()
               ? value
-              : { ...value, supportingEvidenceIds: [evidenceId] },
+              : { ...value, supportingEvidenceIds: citedIds },
         }
-      : { type: 'result', value, citations: [evidenceId] };
+      : { type: 'result', value, citations: citedIds };
     return { ...said(JSON.stringify(response)), structuredOutput: response };
   };
   return {
@@ -169,7 +190,10 @@ export function possibilityAnswerForms() {
     next(value: PossibilityAnswerForm, name: string = value) {
       form = value;
       asked.clear();
-      text = `${answer.observations} (${name})`;
+      text =
+        value === 'question'
+          ? `어떤 증상부터 먼저 살펴볼까요? (${name})`
+          : `${answer.observations} (${name})`;
       return literature() ? '기록에서 확인한 내용' : text;
     },
   };

@@ -16,10 +16,16 @@ import {
 } from './dailyReportFailureStageFixtures';
 import { dailySymptomReadFixture } from './dailySymptomReadFixture';
 import { createDailyReportSnapshotRefresh } from '../dailyReportSnapshotRefresh';
+import { seedOutsideNumericProbe } from './dailyNumericAdmissionFixture';
 
 /** The production Daily reads of one synthetic day, and a run over them. */
-export async function dailyReportTaskToolsFixture(database: SqlDatabase) {
+export async function dailyReportTaskToolsFixture(
+  database: SqlDatabase,
+  remote = true,
+  withOutside = false,
+) {
   await prepareReportDatabase(database);
+  if (withOutside) await seedOutsideNumericProbe(database);
   await createRecordRepository(database).put(
     'symptom_entry',
     dailySymptomReadFixture,
@@ -35,13 +41,14 @@ export async function dailyReportTaskToolsFixture(database: SqlDatabase) {
   const provider = new InMemoryFakeLanguageModelProvider({
     capabilities: { streaming: false, toolCalling: true },
   });
-  const selected = selectedReportProvider(provider, true);
+  const { auth, live, selectionWitness, switchSelection } =
+    dailyReportAtomicSaveConsent(false, remote);
+  const selected = {
+    ...selectedReportProvider(provider, remote),
+    ...(!remote ? { onDeviceSelectionWitness: selectionWitness } : {}),
+  };
   const data = createLocalEvidenceData(database);
   const request = reportRequest();
-  const { auth, live, switchSelection } = dailyReportAtomicSaveConsent(
-    false,
-    true,
-  );
   const consent = { authorize: auth, ...live };
   const input = {
     data,

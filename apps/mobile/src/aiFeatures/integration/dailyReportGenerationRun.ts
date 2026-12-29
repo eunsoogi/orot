@@ -1,4 +1,6 @@
 import type { LiveResultAuthority } from '@orot/agent-runtime';
+import { continueDailyReport } from './dailyReportContinue';
+import { hasDailyReportExtendedConsent } from './dailyReportConsentRequest';
 import { dailyReportLiveCommit } from './dailyReportLiveCommit';
 import { persistDailyReportCandidate } from './dailyReportCandidatePersistence';
 import { selectDailyReportProvider } from './dailyReportProviderSelection';
@@ -83,20 +85,16 @@ export async function generateDailyReportWithCalendar(
       external?.binding,
     );
     const runId = input.createRunId();
-    const gate = !external && input.pauseBeforeOpening;
-    if (gate) {
-      const resumed = await gate(
-        request,
-        selected,
-        snapshot,
-        calendar.context,
-        runId,
-      );
-      // An observation may only accompany the model that received the image.
-      if (!resumed || (resumed !== true && input.conversationSupplement))
-        return fail('cancelled');
-      if (resumed !== true) selected = resumed;
-    }
+    const resumed = await continueDailyReport(
+      external ? {} : input,
+      request,
+      selected,
+      snapshot,
+      calendar.context,
+      runId,
+    );
+    if (resumed.status === 'failed') return fail(resumed.code);
+    selected = resumed.selected;
     return {
       status: 'prepared' as const,
       selected,
@@ -104,6 +102,7 @@ export async function generateDailyReportWithCalendar(
       prepared,
       original,
       runId,
+      failure: resumed.failure,
     };
   };
   type Prepared = Extract<
@@ -199,11 +198,23 @@ export async function generateDailyReportWithCalendar(
   if (ready.status !== 'prepared') return ready;
   const { selected, snapshot, prepared, runId } = ready;
   if (request.signal.aborted) return fail('cancelled');
+  const includesSystemCalendar = !!external?.facts.length;
+  const extendedReadConsent = await hasDailyReportExtendedConsent(
+    input.consent,
+    selected,
+    runId,
+    {
+      includesSystemCalendar,
+      includesMeals: input.conversationSupplement?.includesMeals === true,
+    },
+    request.signal,
+  );
+  if (request.signal.aborted) return fail('cancelled');
   const result = await openingFor(
     input,
     request,
     selected,
-    !!external?.facts.length,
+    includesSystemCalendar,
     (consent, awaitOpening) =>
       selectCurrentDailyReportFacts(
         { ...input, consent },
@@ -221,8 +232,12 @@ export async function generateDailyReportWithCalendar(
           if (!authority.isCurrent()) return fail('consent_required');
           return publish(ready, selection, authority);
         },
+        extendedReadConsent,
       ),
+    extendedReadConsent,
   );
   input.deadlineContext.stage = 'workflow';
-  return result.status === 'failed' ? fail(result.code) : result;
+  return result.status === 'failed'
+    ? fail(await ready.failure(result.code))
+    : result;
 }

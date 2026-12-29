@@ -12,11 +12,14 @@ import {
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import { AppButtonListContent } from './AppButtonListContent';
 import { AppButtonProgress } from './AppButtonProgress';
+import {
+  appButtonSizeGeometry,
+  filledButtonGeometry,
+} from './appButtonGeometry';
 import { appColors } from './appColors';
 import { appRadii } from './appRadii';
 import { appSpacing } from './appSpacing';
 import { appFontSizes, appLineHeights } from './appTypography';
-
 export type AppButtonVariant =
   | 'primary'
   | 'secondary'
@@ -25,8 +28,7 @@ export type AppButtonVariant =
   | 'text'
   | 'destructive'
   | 'cancel';
-
-export type AppButtonSize = 'regular' | 'compact';
+export type AppButtonSize = keyof typeof appButtonSizeGeometry;
 interface AppButtonProps extends ButtonProps {
   /** Selects the action surface and semantic emphasis. */
   readonly variant?: AppButtonVariant;
@@ -98,7 +100,7 @@ export function AppButton({
   const accessibleName =
     accessibilityLabel ?? [title, summary].filter(Boolean).join(', ');
   // Resolve the actual paint with the same precedence as the rendered frame.
-  const frame = StyleSheet.flatten([
+  const frame: ViewStyle | null | undefined = StyleSheet.flatten([
     styles.button,
     variantStyles[variant],
     size === 'compact' && styles.compact,
@@ -106,8 +108,10 @@ export function AppButton({
     color ? { backgroundColor: color } : null,
     isDisabled && styles.disabled,
   ]);
-  const fill = (frame as ViewStyle | undefined)?.backgroundColor;
-  const hasFill = Boolean(fill) && fill !== 'transparent';
+  const filledShape =
+    frame?.backgroundColor && frame.backgroundColor !== 'transparent'
+      ? filledButtonGeometry(size, frame)
+      : undefined;
   return (
     <Pressable
       accessibilityRole={accessibilityRole}
@@ -124,7 +128,7 @@ export function AppButton({
       disabled={isDisabled}
       onPress={onPress}
       ref={ref}
-      style={[frame, hasFill && { borderRadius: appRadii.full }]}
+      style={[frame, filledShape]}
       testID={testID}
     >
       {isBusy ? (
@@ -172,7 +176,7 @@ const labelColors = {
 const styles = StyleSheet.create({
   button: {
     borderRadius: appRadii.control,
-    minHeight: 48,
+    ...appButtonSizeGeometry.regular,
     // Short labels still need a usable hit area in both dimensions.
     minWidth: 44,
     alignItems: 'center',
@@ -180,14 +184,10 @@ const styles = StyleSheet.create({
     // Keep progress beside its label without adding a nested layout surface.
     flexDirection: 'row',
     gap: appSpacing.sm,
-    paddingHorizontal: appSpacing.lg,
-    paddingVertical: appSpacing.md,
   },
   compact: {
     borderRadius: appRadii.md,
-    minHeight: 44,
-    paddingHorizontal: appSpacing.md,
-    paddingVertical: appSpacing.sm,
+    ...appButtonSizeGeometry.compact,
   },
   primary: { backgroundColor: appColors.primaryAction },
   label: {

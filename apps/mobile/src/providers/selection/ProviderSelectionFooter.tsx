@@ -172,7 +172,7 @@ export function ProviderSelectionFooter({
       ) : (
         <>
           {remotePrivacy ? (
-            <Text>{providerSelectionText.remotePrivacy}</Text>
+            <Text>{t('settings.externalTransferPrivacy')}</Text>
           ) : null}
           {showSummary ? (
             <ProviderSelectionCurrentSummary message={message} />

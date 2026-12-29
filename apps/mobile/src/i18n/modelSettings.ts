@@ -51,6 +51,13 @@ export const modelSettingsKo = {
     '하루 요약, 진료 질문, 질환 가능성을 새로 만들 때 해당 기간에 대화로 보낸 사진 중 필요한 사진을 {recipient}의 {model}로 자동 전송합니다. 이미지 입력을 지원할 때만 대화에 보냈던 사진을 그대로 사용하며, 당시 질문과 답변은 함께 보내지 않습니다. 사진에 보이는 건강 정보도 전송될 수 있습니다.',
   'modelSettings.consentConversationData':
     '대화와 보고서 생성에 필요한 질문, 선택한 건강 기록, 검토한 기억, 이전 대화, 생성 결과, 진료 예약과 질문, 녹음 전사문, 사진에서 읽은 텍스트, 일정 계획 및 검색 결과를 전송합니다. 사진 보관함에서 원본을 다시 가져오지 않습니다.',
+  'modelSettings.consentDailySummaryData':
+    '하루 요약을 만들 때 가져온 진료 문서의 제목, 날짜, 본문에서 읽은 텍스트도 {recipient}의 {model}로 전송합니다. 그날 기록과 연결된 검토한 기억, 저장한 AI 요약, 저장한 대화 답변, 저장한 조사 결과는 내용 없이 연결 여부와 시각만 전송합니다.',
+  'modelSettings.dailySummaryUpgradeTitle': '하루 요약에 쓰는 자료 추가 동의',
+  'modelSettings.dailySummaryUpgradeNote':
+    '동의하지 않아도 하루 요약은 지금 범위로 만들어요. 나중에 모델 설정에서 동의할 수 있어요.',
+  'modelSettings.dailySummaryUpgradeApprove': '동의하고 요약하기',
+  'modelSettings.dailySummaryUpgradeDecline': '동의 없이 요약하기',
   'modelSettings.consentCalendarData':
     '일정의 진료 관련성을 분류하기 위해 캘린더 일정 제목과 시간을 전송합니다.',
   'modelSettings.consentVoiceData':
@@ -67,6 +74,11 @@ export const modelSettingsKo = {
   'modelSettings.saveToolModel': '저장',
   'modelSettings.liveResponsesCatalogEmpty':
     '이 계정에서 사용할 수 있는 도구 호출 모델이 없어요.',
+  'modelSettings.liveVoiceConsentUnavailable':
+    '음성 대화 동의 상태를 확인하지 못했어요. 설정을 닫았다가 다시 열어 주세요.',
+  'modelSettings.liveVoiceConsentRequiredLabel': '음성 대화 동의 필요',
+  'modelSettings.liveVoiceConsentRequired':
+    '이 음성 모델로 대화하려면 보내는 정보를 확인하고 다시 동의해 주세요.',
   'modelSettings.liveToolsConsentRequiredLabel': '음성 대화 도구 동의 필요',
   'modelSettings.liveToolsConsentRequired':
     '음성 대화는 지금처럼 쓸 수 있어요.\n통화 중 기록을 찾으려면 보내는 정보를 확인하고 동의해 주세요.',
@@ -80,7 +92,7 @@ export const modelSettingsKo = {
   'modelSettings.liveResponsesSelectVoice':
     '도구 호출 모델을 사용하려면 먼저 OpenAI API 음성 모델을 적용해 주세요.',
   'modelSettings.liveResponsesUnavailable':
-    '음성 대화 도구 설정을 확인하지 못했어요. 음성 대화는 도구 없이 쓸 수 있어요. 설정을 닫았다가 다시 열어 주세요.',
+    '음성 대화 도구 설정을 확인하지 못했어요. 설정을 닫았다가 다시 열어 주세요.',
   'modelSettings.liveConversationAudioTransmission':
     '{recipient}의 {model}에는 음성 대화 중 말한 소리와 이 통화의 대화만 보냅니다.',
   'modelSettings.liveConversationToolsTransmission':
@@ -88,7 +100,7 @@ export const modelSettingsKo = {
   'modelSettings.liveResponsesConsentTitle':
     '음성 대화에 OpenAI Responses를 사용할까요?',
   'modelSettings.liveResponsesConsentNotice':
-    '기존 OpenAI API 계정을 사용하며 음성 통화와 별도로 API 사용료가 발생할 수 있어요. 모든 외부 전송 동의는 설정의 개인정보 보호에서 한 번에 지울 수 있어요.',
+    '기존 OpenAI API 계정을 사용하며 음성 통화와 별도로 API 사용료가 발생할 수 있어요. 모든 외부 전송 동의는 기능별 모델의 통합 동의에서 한 번에 지울 수 있어요.',
   'modelSettings.liveVoiceUnselected': '선택',
   'modelSettings.voiceChooseSpeechToSave': '저장할 음성 모델을 선택해 주세요.',
   'modelSettings.voiceChooseToolToSave':

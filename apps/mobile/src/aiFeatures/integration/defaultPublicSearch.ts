@@ -35,8 +35,15 @@ export function budgetAfterPublicSearch(
 
 /** Display and persisted-answer copy only; status codes and query selection stay language-independent. */
 export function publicSearchNotice(
-  status: 'empty' | 'unavailable' | 'consent_required' | 'cancelled',
+  status:
+    | 'empty'
+    | 'unavailable'
+    | 'later_unavailable'
+    | 'consent_required'
+    | 'cancelled',
 ): string {
+  if (status === 'later_unavailable')
+    return t('externalMedicalEvidence.publicSearchLaterFailedNotice');
   return status === 'empty'
     ? t('externalMedicalEvidence.publicSearchEmptyNotice')
     : status === 'consent_required'

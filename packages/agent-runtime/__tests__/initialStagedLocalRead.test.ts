@@ -13,6 +13,8 @@ import type { WorkflowState } from '../src/multiAgent/state';
 
 test.each([
   'remote',
+  'no-tools',
+  'smaller-window',
   'narrow',
   'retired',
   'empty',
@@ -57,7 +59,12 @@ test.each([
   const context = {
     options: {
       ...(mode === 'journal' && { journalVerifiedModelDecisions: true }),
-      provider: { capabilities: { toolCalling: true } },
+      provider: {
+        capabilities: {
+          toolCalling: mode !== 'no-tools',
+          ...(mode === 'smaller-window' && { contextWindowTokens: 4096 }),
+        },
+      },
       task: {
         prepareStagedInitialLocalRead: true,
         proveStagedRepeatedRead: () => (mode === 'empty' ? undefined : 'witness'),
@@ -108,14 +115,17 @@ test.each([
     currentEvidence: { items: [], coverage: [], conflicts: [] },
   } as unknown as RuntimeContext<unknown>;
   const opened = await prepareInitialStagedLocalRead(context, state);
+  const admitted = mode === 'positive' || mode === 'remote';
   expect(search).toHaveBeenCalledTimes(
-    ['remote', 'narrow', 'zero-tool', 'zero-model', 'journal'].includes(mode) ? 0 : 1,
+    ['no-tools', 'smaller-window', 'narrow', 'zero-tool', 'zero-model', 'journal'].includes(mode)
+      ? 0
+      : 1,
   );
   expect(foreign).not.toHaveBeenCalled();
   expect(context.nativeToolMessages).toBeUndefined();
   expect(context.pendingNativeToolCallId).toBeUndefined();
-  expect(hasPreparedInitialStagedLocalRead(context)).toBe(mode === 'positive');
-  if (mode !== 'positive') {
+  expect(hasPreparedInitialStagedLocalRead(context)).toBe(admitted);
+  if (!admitted) {
     expect(opened).toBe(state);
     expect(context.currentEvidence.coverage).toEqual([]);
     return;

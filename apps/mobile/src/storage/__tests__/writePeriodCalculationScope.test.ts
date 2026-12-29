@@ -7,7 +7,10 @@ import { withWritePeriodCalculations } from '../writePeriodCalculationScope';
 import { assertSummaryPeriodCurrent } from '../symptomSummaryPeriods';
 import { registerHealthContextEvidence } from '../../aiFeatures/integration/healthContextEvidence';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
-import { isConversationPhotoSource } from '../../conversationTools/conversationArtifactSources';
+import {
+  isConversationPhotoSource,
+  isVisitConversationSource,
+} from '../../conversationTools/conversationArtifactSources';
 import type { ReadOnlyPeriodValidation } from '../readOnlyPeriodValidation';
 
 test('same calculation still checks each revision and root generation requirement', async () => {
@@ -55,7 +58,9 @@ test('distinct window/topic/cutoff calculations preserve strict results and inva
       sources.push(
         captured.sources.find(
           (source): source is typeof original =>
-            !isConversationPhotoSource(source) && isPeriodSummarySource(source),
+            !isConversationPhotoSource(source) &&
+            !isVisitConversationSource(source) &&
+            isPeriodSummarySource(source),
         )!,
       );
     }

@@ -13,6 +13,9 @@ export const deletionMarks = [
   'agent_memory_removed_sources',
 ] as const;
 
+const normalizedArtifactSourceKind = (column: string) =>
+  `CASE ${column} WHEN 'visit_meal_record' THEN 'meal_record' WHEN 'visit_conversation_photo' THEN 'conversation_photo' ELSE ${column} END`;
+
 /** Resolve aliases through records in the same artifact; unknown aliases remain conservative. */
 export function markerMatchesArtifactSource(
   table: string,
@@ -21,7 +24,9 @@ export function markerMatchesArtifactSource(
   identityKind: string,
 ) {
   const sameRecord = `s.artifact_id = ${sourceTable}.artifact_id AND s.record_id = ${sourceTable}.record_id AND s.record_kind != '${identityKind}'`;
-  return `((${sourceTable}.record_kind != '${identityKind}' AND ${markerMatchesKind(table, id, `${sourceTable}.record_kind`)}) OR (${sourceTable}.record_kind = '${identityKind}' AND (NOT EXISTS (SELECT 1 FROM ${sourceTable} s WHERE ${sameRecord}) OR EXISTS (SELECT 1 FROM ${sourceTable} s WHERE ${sameRecord} AND ${markerMatchesKind(table, id, 's.record_kind')}))))`;
+  const sourceKind = normalizedArtifactSourceKind(`${sourceTable}.record_kind`);
+  const siblingKind = normalizedArtifactSourceKind('s.record_kind');
+  return `((${sourceTable}.record_kind != '${identityKind}' AND ${markerMatchesKind(table, id, sourceKind)}) OR (${sourceTable}.record_kind = '${identityKind}' AND (NOT EXISTS (SELECT 1 FROM ${sourceTable} s WHERE ${sameRecord}) OR EXISTS (SELECT 1 FROM ${sourceTable} s WHERE ${sameRecord} AND ${markerMatchesKind(table, id, siblingKind)}))))`;
 }
 
 export async function ensureTypedDeletionMarkers(tx: SqlExecutor) {

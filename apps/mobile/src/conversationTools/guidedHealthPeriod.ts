@@ -1,6 +1,5 @@
 import type { JsonObject } from '@orot/model-runtime';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
-import { healthContextToolDescription } from './healthContextToolDefinition';
 import { healthArgumentCorrection } from './healthArgumentCorrection';
 import { appDataReads } from './appDataReads';
 
@@ -87,12 +86,6 @@ export function guidedConversationPeriod(
   return {
     ...tool,
     nativeToolIntegerMinimum: true,
-    description: healthContextToolDescription(
-      'rag',
-      'duration',
-      record(window.properties) &&
-        Object.hasOwn(window.properties, 'heartRate'),
-    ),
     nativeArgumentCorrection: rejected =>
       healthArgumentCorrection(rejected, unpack(rejected), tool),
     nativeToolInputSchema: {

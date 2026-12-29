@@ -108,8 +108,11 @@ test('keeps an identified internal failure distinct from an overlapping local lo
     failure({ ...base, providerErrorCode: 'internal_error' }),
   );
   if (internal.status !== 'failure') throw new Error('Unexpected outcome');
-  expect(getRagConversationFailureCopy(internal.kind)).toBe(
+  expect(getRagConversationFailureCopy(internal.kind)).not.toBe(
     getRagConversationFailureCopy('unavailable'),
+  );
+  expect(getRagConversationFailureCopy(internal.kind)).toBe(
+    getRagConversationFailureCopy('provider_internal'),
   );
   expect(conversationFallbackOutcome(internal, false, true)).toBeUndefined();
   expect(

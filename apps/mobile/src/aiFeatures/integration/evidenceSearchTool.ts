@@ -203,6 +203,25 @@ export function createLocalEvidenceSearchTool(input: {
         } satisfies EvidenceBatch;
       } catch {
         const items: EvidenceItem[] = [];
+        // Optional reviewed-memory lookup failures degrade to a non-blocking
+        // unavailable read so valid personal records can still produce a report.
+        if (input.sourceKind === 'reviewed_memory') {
+          return {
+            items,
+            coverage: [
+              {
+                sourceKind: 'reviewed_memory',
+                searchedSourceIds: [],
+                gaps: ['local_read_unavailable'],
+                truncated: false,
+                unavailable: true,
+                resultLimit: request.resultLimit,
+                returnedCount: 0,
+              },
+            ],
+            conflicts: [],
+          } satisfies EvidenceBatch;
+        }
         return {
           items,
           coverage: [coverageFor(items, true, LOCAL_SEARCH_FAILURE_GAP)],

@@ -83,7 +83,12 @@ function appleModel(
   const cancel = jest.fn(calls.cancel);
   const provider = new AppleFoundationModelsProvider(
     {
-      getAvailability: async () => ({ status: 'available' }),
+      getAvailability: async () => ({
+        status: 'available',
+        ...(route === 'on-device'
+          ? { contextWindowTokens: 8192, nativeContextAdmission: true }
+          : {}),
+      }),
       async generate(request, requestId, _window, session) {
         const call = calls.begin(request, requestId, session === 'repeat');
         const response = answer(request);

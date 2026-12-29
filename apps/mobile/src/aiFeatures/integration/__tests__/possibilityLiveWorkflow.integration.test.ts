@@ -24,6 +24,10 @@ test.each([
   'grounded',
   'grounded-denied',
   'grounded-changed',
+  'grounded-internal_error',
+  'grounded-malformed_response',
+  'grounded-unexpected',
+  'grounded-unoffered',
   'unexpected',
   'cancelled',
 ] as const)(
@@ -61,7 +65,21 @@ test.each([
           retryable: true,
         }),
       );
-      if (mode === 'unexpected')
+      if (
+        mode === 'grounded-internal_error' ||
+        mode === 'grounded-malformed_response'
+      )
+        f.search.mockResolvedValue(
+          providerFailure({
+            code:
+              mode === 'grounded-internal_error'
+                ? 'internal_error'
+                : 'malformed_response',
+            message: 'synthetic',
+            retryable: false,
+          }),
+        );
+      if (mode.endsWith('unexpected'))
         f.search.mockRejectedValue(new Error('synthetic unknown dispatch'));
       if (mode === 'cancelled')
         f.search.mockImplementation(async () => {
@@ -106,6 +124,14 @@ test.each([
         );
       }
       if (grounded) mockGroundedPossibilityGeneration(generate);
+      if (mode === 'grounded-unoffered')
+        generate.mockResolvedValueOnce(
+          providerSuccess({
+            text: '',
+            finishReason: 'tool_calls' as const,
+            toolCalls: [{ id: 'other', name: 'unoffered-tool', arguments: {} }],
+          }),
+        );
       // A remote ChatGPT choice must not inherit the legacy on-device 4K
       // option from the shared synthetic public-search fixture.
       const [chatGPT] = createChatGPTSelectionOptions('synthetic', [
@@ -179,7 +205,7 @@ test.each([
             mode === 'grounded-denied' ? 'consent_required' : 'stale_evidence',
         });
         expect(generate).toHaveBeenCalledTimes(3);
-      } else if (grounded) {
+      } else if (grounded && mode !== 'grounded-unexpected') {
         expect(result).toMatchObject({
           status: 'answer',
           // The reviewed memory and the note saved from conversation.
@@ -187,7 +213,9 @@ test.each([
             expect.objectContaining({ sourceKind: 'reviewed_memory' }),
           ),
         });
-        expect(generate).toHaveBeenCalledTimes(4);
+        expect(generate).toHaveBeenCalledTimes(
+          mode === 'grounded-unoffered' ? 5 : 4,
+        );
         transportFixture.assertScoped(
           generate.mock.calls,
           f.authorize.mock.calls,
@@ -199,9 +227,12 @@ test.each([
         expect(await artifacts.read(identity.requestId)).toBeNull();
         expect(generate).toHaveBeenCalledTimes(4);
       } else if (mode === 'unavailable') {
-        expect(result).toEqual({
-          status: 'failure',
-          kind: 'validation_failed',
+        expect(result).toMatchObject({
+          status: 'answer',
+          answer: expect.stringContaining(
+            '어떤 증상이 있었는지 알려주시겠어요?',
+          ),
+          citations: [],
         });
         expect(generate).toHaveBeenCalledTimes(3);
       } else {

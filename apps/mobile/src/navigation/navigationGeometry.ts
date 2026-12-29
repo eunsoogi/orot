@@ -127,6 +127,12 @@ function subtractFrame(
   ].filter(rect => rect.width > 0 && rect.height > 0);
 }
 
+/** Shared physical frame partition for route-owned decoration and occlusion. */
+export {
+  intersect as intersectNavigationFrames,
+  subtractFrame as subtractNavigationFrame,
+};
+
 /** Intersect native bounds, safe edges and UIKit regions, whose frames already include margins. */
 export function createNavigationGeometrySnapshot(
   payload: NavigationGeometryPayload,

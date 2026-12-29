@@ -27,6 +27,7 @@ import { installAuthoredMemoryRetirement } from './authoredMemoryRetirementSchem
 import { eraseEarlierRetiredAgentMemories } from './agentMemoryTextErasure';
 import { enrollCanonicalRetentionSchema } from './canonicalRetentionSchema';
 import { initializeMemoryOnlyTempStore } from './memoryOnlyTempStore';
+import type { RetentionAdmission } from './publishedRetentionAdmission';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { createSymptomSummaryStorage } from './symptomSummaryStorage';
 import { installRecentVisitStampIndex } from './recentVisitStampSchema';
@@ -66,6 +67,7 @@ export async function completeCanonicalLocalStorageSetup(
     facade: SqlDatabase,
     cookie: () => number | undefined,
   ) => void,
+  readmitRetention?: () => Promise<RetentionAdmission | undefined>,
 ): Promise<RecordRepository> {
   if (!isRecordRepositoryForDatabase(repository, database)) {
     throw new Error('The migrated repository belongs to a different owner.');
@@ -130,14 +132,17 @@ export async function completeCanonicalLocalStorageSetup(
           ? cookie =>
               registerDailyRead(agentMemoryDatabaseFacade(database), cookie)
           : undefined,
-        async tx => {
-          assertCurrent();
+        // Also runs long after the startup, so it follows the admission of
+        // each preparation instead of the opening check of this setup.
+        async (tx, assertAdmitted) => {
+          assertAdmitted();
           await installRecentSummaryIndex(tx);
-          assertCurrent();
+          assertAdmitted();
           await setupRecentCatalogMutationReceipt(tx);
-          assertCurrent();
+          assertAdmitted();
           await installFirstWriteSchema(tx);
         },
+        readmitRetention,
       );
       await summary.prepareRetentionGuards();
       assertCurrent();

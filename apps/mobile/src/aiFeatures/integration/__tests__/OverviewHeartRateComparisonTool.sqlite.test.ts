@@ -1,4 +1,5 @@
 import { comparisonReceipt } from '../testSupport/comparisonReceipt';
+import { toolCallingModel } from '../../../conversationTools/testSupport/toolCallingModel';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { loadOverviewMetrics } from '../../../routes/overview/metricLoader';
 import { readSelectedOverviewStepChange } from '../../../routes/overview/selectedOverviewStepChange';
@@ -65,6 +66,7 @@ test.each([
       const signal = new AbortController().signal;
       const owner = { operationRunId: 'ordinary-heart-comparison', signal };
       const bundle = createConversationToolBundle({
+        selected: toolCallingModel,
         data,
         registry,
         preparationOwner: owner,

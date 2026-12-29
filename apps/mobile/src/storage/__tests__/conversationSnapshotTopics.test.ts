@@ -99,7 +99,6 @@ async function setup(topic: HealthContextTopic) {
   const revision = healthContextRevision(scope, report);
   const original = f.saved.sources[0]!;
   const source = {
-    ...original,
     kind: 'health_context_period' as const,
     scope,
     revision,

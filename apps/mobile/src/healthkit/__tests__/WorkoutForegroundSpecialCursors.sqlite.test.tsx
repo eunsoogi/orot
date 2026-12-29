@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { deviceTimeZone } from '../../i18n/civilTime';
 import { HealthRecordsWorkoutMonthHeartRate } from '../HealthRecordsWorkoutMonthHeartRate';
 import { healthKitAutoSyncStatusCheckpointKey } from '../autoSyncCheckpoint';
 import { runPreviouslyRequestedHealthKit } from '../autoSync';
@@ -34,6 +35,7 @@ test.each(cases)(
         });
       const view = await render(
         <HealthRecordsWorkoutMonthHeartRate
+          timeZone={deviceTimeZone()}
           window={{
             fromInclusive: new Date(to - 30 * 86400_000).toISOString(),
             toInclusive: new Date(to).toISOString(),

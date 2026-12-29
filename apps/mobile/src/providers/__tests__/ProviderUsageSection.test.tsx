@@ -1,7 +1,9 @@
+import { StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { ProviderUsageSection } from '../ProviderUsageSection';
 import { createProviderUsageOwner } from '../providerUsage';
 import { providerUsageDashboards } from '../apiKey/providerUsageDashboards';
+import { appSpacing } from '../../layout/appSpacing';
 import { formatDateTime } from '../../i18n';
 
 test('without an admitted meter, connected details preserve both unknown rows and a provider link', async () => {
@@ -151,4 +153,26 @@ test('expires the cached reading on the clock without remounting or fetching', a
   } finally {
     jest.useRealTimers();
   }
+});
+
+test('groups dashboard links with compact vertical rhythm while preserving 44pt targets', async () => {
+  await render(<ProviderUsageSection provider="anthropic-api" />);
+  const card = StyleSheet.flatten(
+    screen.getByTestId('provider-usage-card').props.style,
+  );
+  const links = StyleSheet.flatten(
+    screen.getByTestId('provider-usage-links').props.style,
+  );
+  const usageLink = StyleSheet.flatten(
+    screen.getByTestId('provider-usage-official').props.style,
+  );
+  const creditsLink = StyleSheet.flatten(
+    screen.getByTestId('provider-usage-official-credits').props.style,
+  );
+  expect(card.paddingHorizontal).toBe(appSpacing.lg);
+  expect(card.paddingTop).toBe(appSpacing.lg);
+  expect(card.paddingBottom).toBe(appSpacing.xs);
+  expect(links.gap).toBe(appSpacing.none);
+  expect(usageLink.minHeight).toBeGreaterThanOrEqual(44);
+  expect(creditsLink.minHeight).toBeGreaterThanOrEqual(44);
 });

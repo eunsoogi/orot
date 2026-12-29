@@ -234,6 +234,7 @@ export function NextVisitQuestionsScreenView<
           ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
+      {controller.sheet}
       <SourceEvidenceSheet
         onClose={controller.closeSource}
         reference={controller.sourceReference}
