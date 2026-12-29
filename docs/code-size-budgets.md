@@ -18,23 +18,23 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | --- | ---: |
 | `.github` | 4302 |
 | `apps/mobile` | 2491 |
-| `apps/mobile (tests)` | 53749 |
+| `apps/mobile (tests)` | 53799 |
 | `apps/mobile/ios` | 50773 |
 | `apps/mobile/ios (tests)` | 39376 |
 | `apps/mobile/src/agent` | 19198 |
 | `apps/mobile/src/agent (tests)` | 28972 |
-| `apps/mobile/src/aiFeatures` | 63732 |
-| `apps/mobile/src/aiFeatures (tests)` | 173955 |
-| `apps/mobile/src/appEntry` | 2409 |
-| `apps/mobile/src/appEntry (tests)` | 2874 |
+| `apps/mobile/src/aiFeatures` | 63727 |
+| `apps/mobile/src/aiFeatures (tests)` | 173984 |
+| `apps/mobile/src/appEntry` | 2435 |
+| `apps/mobile/src/appEntry (tests)` | 3052 |
 | `apps/mobile/src/appointmentReminders` | 2531 |
 | `apps/mobile/src/appointmentReminders (tests)` | 5256 |
 | `apps/mobile/src/appointments` | 1291 |
 | `apps/mobile/src/appointments (tests)` | 1116 |
-| `apps/mobile/src/assistantAppearance` | 1786 |
+| `apps/mobile/src/assistantAppearance` | 1790 |
 | `apps/mobile/src/assistantAppearance (tests)` | 2859 |
-| `apps/mobile/src/backup` | 2028 |
-| `apps/mobile/src/backup (tests)` | 2184 |
+| `apps/mobile/src/backup` | 2040 |
+| `apps/mobile/src/backup (tests)` | 2441 |
 | `apps/mobile/src/calendar` | 6929 |
 | `apps/mobile/src/calendar (tests)` | 6029 |
 | `apps/mobile/src/calendarModelSettings` | 1224 |
@@ -46,8 +46,8 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/dailyReminders` | 240 |
 | `apps/mobile/src/dateSelection` | 128 |
 | `apps/mobile/src/dateSelection (tests)` | 625 |
-| `apps/mobile/src/diet` | 19688 |
-| `apps/mobile/src/diet (tests)` | 31808 |
+| `apps/mobile/src/diet` | 19743 |
+| `apps/mobile/src/diet (tests)` | 32245 |
 | `apps/mobile/src/diseaseHypotheses` | 1302 |
 | `apps/mobile/src/diseaseHypotheses (tests)` | 835 |
 | `apps/mobile/src/encounterReview` | 4228 |
@@ -60,10 +60,10 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/healthEvidence (tests)` | 19239 |
 | `apps/mobile/src/healthkit` | 16177 |
 | `apps/mobile/src/healthkit (tests)` | 25665 |
-| `apps/mobile/src/i18n` | 6429 |
+| `apps/mobile/src/i18n` | 6448 |
 | `apps/mobile/src/i18n (tests)` | 678 |
 | `apps/mobile/src/layout` | 7183 |
-| `apps/mobile/src/layout (tests)` | 7692 |
+| `apps/mobile/src/layout (tests)` | 7678 |
 | `apps/mobile/src/localDataClear` | 493 |
 | `apps/mobile/src/localDataClear (tests)` | 1926 |
 | `apps/mobile/src/manualHistory` | 1325 |
@@ -89,15 +89,15 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/providers (tests)` | 25839 |
 | `apps/mobile/src/rag` | 656 |
 | `apps/mobile/src/rag (tests)` | 1736 |
-| `apps/mobile/src/ragConversation` | 61034 |
-| `apps/mobile/src/ragConversation (tests)` | 112971 |
+| `apps/mobile/src/ragConversation` | 61039 |
+| `apps/mobile/src/ragConversation (tests)` | 113145 |
 | `apps/mobile/src/recording` | 7291 |
 | `apps/mobile/src/recording (tests)` | 10386 |
 | `apps/mobile/src/replyNotifications` | 1077 |
 | `apps/mobile/src/replyNotifications (tests)` | 1798 |
-| `apps/mobile/src/routes` | 36607 |
-| `apps/mobile/src/routes (tests)` | 88011 |
-| `apps/mobile/src/storage` | 48693 |
+| `apps/mobile/src/routes` | 36622 |
+| `apps/mobile/src/routes (tests)` | 88086 |
+| `apps/mobile/src/storage` | 48722 |
 | `apps/mobile/src/storage (tests)` | 73517 |
 | `apps/mobile/src/transcription` | 2649 |
 | `apps/mobile/src/transcription (tests)` | 2631 |
@@ -107,9 +107,9 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/ui (tests)` | 2525 |
 | `apps/mobile/src/voiceConversation` | 7989 |
 | `apps/mobile/src/voiceConversation (tests)` | 15897 |
-| `apps/mobile/src/voiceSettings` | 6093 |
-| `apps/mobile/src/voiceSettings (tests)` | 5630 |
-| `docs` | 6656 |
+| `apps/mobile/src/voiceSettings` | 6250 |
+| `apps/mobile/src/voiceSettings (tests)` | 6097 |
+| `docs` | 6677 |
 | `packages` | 4 |
 | `packages/agent-memory` | 1974 |
 | `packages/agent-memory (tests)` | 1284 |
@@ -124,7 +124,7 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `packages/provider-apple` | 785 |
 | `packages/provider-apple (tests)` | 903 |
 | `packages/provider-openai` | 7129 |
-| `packages/provider-openai (tests)` | 6763 |
+| `packages/provider-openai (tests)` | 6778 |
 | `packages/rag` | 1371 |
 | `packages/rag (tests)` | 2030 |
 | `packages/storage` | 7258 |
