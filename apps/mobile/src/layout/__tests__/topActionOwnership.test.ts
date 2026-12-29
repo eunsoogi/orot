@@ -199,6 +199,18 @@ export const NewScreen = () => <GlassIconButton symbolName="plus" />;`,
       "<Pressable onPress={add} style={{ position: 'absolute', top: 60 }} />",
     ),
   },
+  'a top button added beside the passive route drag decoration': {
+    source: inAllowed(
+      'navigation/NavigationRouteScrollView.tsx',
+      "<Pressable onPress={add} style={{ position: 'absolute', top: 60 }} />",
+    ),
+  },
+  'a top button added beside the passive lifted widget background': {
+    source: inAllowed(
+      'routes/overview/OverviewMetricTiles.tsx',
+      "<Pressable onPress={add} style={{ position: 'absolute', top: 60 }} />",
+    ),
+  },
   'a pinned header on a screen that is not the Schedule': {
     source: {
       [screen]: `export const NewScreen = () => <View style={styles.header}><Title /></View>;
