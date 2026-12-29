@@ -19,9 +19,13 @@ function freshTrace(module: Record<string, unknown>) {
     });
   return { trace, receipts };
 }
+afterEach(() => jest.restoreAllMocks());
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
 test('a start is recorded without any setting and counts from the first JavaScript line', async () => {
+  // Jest's clock has whole milliseconds, so a fast machine could measure none.
+  let now = 0;
+  jest.spyOn(performance, 'now').mockImplementation(() => (now += 5));
   let show!: () => void;
   const { trace, receipts } = freshTrace({
     awaitFirstDisplay: () => new Promise<void>(resolve => (show = resolve)),
