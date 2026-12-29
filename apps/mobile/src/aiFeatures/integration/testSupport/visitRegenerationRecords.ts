@@ -20,11 +20,23 @@ export const earlierResultCount = 25;
 export const earlierResultWord = '합성';
 export const earlierResult = (index: number) => `이전 정리 ${index}번`;
 
+/** How much of each kind to store. Everything by default. */
+export type VisitRecordAmounts = {
+  readonly earlier?: number;
+  readonly meals?: number;
+  readonly photo?: boolean;
+};
+
 export async function seedVisitRegenerationRecords(
   database: SqlDatabase,
   storage: ReturnType<typeof createConversationArtifactStorage>,
+  {
+    earlier = earlierResultCount,
+    meals = visitRegenerationMeals.length,
+    photo: sendsPhoto = true,
+  }: VisitRecordAmounts = {},
 ) {
-  for (let i = 0; i < earlierResultCount; i++) {
+  for (let i = 0; i < earlier; i++) {
     const sessionId = `earlier-${i}`;
     await storage.createSession(sessionId, await storage.currentGeneration());
     await storage.append({
@@ -42,7 +54,7 @@ export async function seedVisitRegenerationRecords(
       citations: [],
     });
   }
-  for (const [i, name] of visitRegenerationMeals.entries()) {
+  for (const [i, name] of visitRegenerationMeals.slice(0, meals).entries()) {
     const id = `meal-${i}`;
     const photos = [
       photo(id, 0, hash('abc'[i]!), {
@@ -52,6 +64,7 @@ export async function seedVisitRegenerationRecords(
     const meal = { ...mealWith(id, photos), menuItems: [food({ name })] };
     await insertMeal(database, meal, photos);
   }
+  if (!sendsPhoto) return;
   const { id, session, submittedAt } = visitRegenerationPhoto;
   await storage.createSession(session, await storage.currentGeneration());
   const sent = {

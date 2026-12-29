@@ -22,6 +22,15 @@ export function isNoSupportedOverviewVisitTopic(value: JsonValue) {
   );
 }
 
+/** Says only that a list of earlier AI results has another page. What was read
+ * is whole, and a result that could not be included is reported as a gap. The
+ * rows of earlier pages stay in the evidence after the last page was read. */
+export const hasOnlyMorePages = (row: EvidenceCoverage) =>
+  row.sourceKind === 'generated_artifact' &&
+  row.selectionMethod === 'paged_retrieval' &&
+  !row.unavailable &&
+  !row.gaps.length;
+
 /** Accepts the fixed no-topic answer from every model, only after a complete
  * read that returned personal records. A gap or conflict never supports it. */
 export function noTopicAfterCompleteRead(
@@ -39,7 +48,9 @@ export function noTopicAfterCompleteRead(
       row =>
         row.gaps.length > 0 ||
         row.unavailable ||
-        (row.truncated && row.selectionMethod !== 'ranked_retrieval'),
+        (row.truncated &&
+          row.selectionMethod !== 'ranked_retrieval' &&
+          !hasOnlyMorePages(row)),
     )
   )
     return undefined;
@@ -107,8 +118,7 @@ const sameWindow = (left: Window, right: Window) =>
 const completeCoverage = (row: EvidenceCoverage) =>
   !row.unavailable &&
   !row.gaps.length &&
-  !row.truncated &&
-  row.nextCursor === undefined &&
+  ((!row.truncated && row.nextCursor === undefined) || hasOnlyMorePages(row)) &&
   sameWindow(row.requestedTimeRange, row.coveredTimeRange);
 
 /** The app-owned prefetch already validated the bounded period and owner. Its
