@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import { removeTransferConsents } from '../storage/removeTransferConsents';
 import { verifyDatabaseSnapshot } from './iCloudBackupDatabaseExport';
 
 const SNAPSHOT_ALIAS = 'orot_icloud_restore_snapshot';
@@ -42,11 +43,15 @@ async function readUserVersion(
  * and no file outside the restore folder is written. `sqlcipher_export` does
  * not copy `user_version`, so it is set explicitly and then checked, together
  * with the cipher pages and SQLite's own check, by opening the new file again.
+ *
+ * A withdrawn consent must not come back with the records, so the new file loses the
+ * transfer consents of the backup here, before it can be placed. A failure rejects,
+ * and the caller discards the folder. Returns whether the backup held any.
  */
 export async function importDatabaseSnapshot(
   target: ICloudBackupRestoreImportTarget,
   driver: ICloudBackupRestoreDatabaseDriver,
-): Promise<void> {
+): Promise<boolean> {
   if (!HEX_KEY.test(target.snapshotKey) || !HEX_KEY.test(target.databaseKey))
     throw new Error('A restore key is invalid.');
   const directory = target.directory.replace(/\/+$/, '');
@@ -56,6 +61,7 @@ export async function importDatabaseSnapshot(
     target.restoredName,
     target.databaseKey,
   );
+  let consentsRemoved = false;
   try {
     await restored.execute(
       `ATTACH DATABASE ${sqlString(snapshot)} AS ${SNAPSHOT_ALIAS} KEY ${sqlString(target.snapshotKey)}`,
@@ -71,6 +77,9 @@ export async function importDatabaseSnapshot(
     } finally {
       await restored.execute(`DETACH DATABASE ${SNAPSHOT_ALIAS}`);
     }
+    await restored.transaction(async tx => {
+      consentsRemoved = await removeTransferConsents(tx);
+    });
   } finally {
     await restored.closeAsync?.();
   }
@@ -78,4 +87,5 @@ export async function importDatabaseSnapshot(
     driver.openExisting(directory, target.restoredName, target.databaseKey),
     target.schemaVersion,
   );
+  return consentsRemoved;
 }

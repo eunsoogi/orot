@@ -223,8 +223,8 @@ export const storedGrants = () =>
     names.map(name => grants.read(paths[name]!.slot, paths[name]!.domain)),
   );
 
-export function openTransferPaths() {
-  selection = storedOverseasSelection();
+export function openTransferPaths(filename?: string) {
+  selection = storedOverseasSelection(filename);
   grants = createSettingsConsentStorage(selection.database);
   globalThis.fetch = network as unknown as typeof fetch;
   return selection;

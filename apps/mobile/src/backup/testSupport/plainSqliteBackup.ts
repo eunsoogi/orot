@@ -5,7 +5,12 @@
 import type { SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { exportDatabaseSnapshot } from '../iCloudBackupDatabaseExport';
-import { importDatabaseSnapshot } from '../iCloudBackupRestoreDatabase';
+import { restoreICloudBackup } from '../iCloudBackupRestore';
+
+const fs = require('node:fs') as {
+  renameSync(from: string, to: string): void;
+  rmSync(path: string, options: { force: true }): void;
+};
 
 function withoutCipher(filename: string): SqlDatabase {
   const connection = openSqliteTestDatabase(filename);
@@ -35,34 +40,60 @@ function withoutCipher(filename: string): SqlDatabase {
   };
 }
 
-/** Take the database file through the backup export and the restore import.
- * Returns the restored file, in the same directory. */
-export async function backUpAndRestore(filename: string) {
+const snapshotName = 'snapshot.sqlite';
+const restoredName = 'restored.sqlite';
+
+/** Take the database file through the backup export and the app's restore. Only the
+ * download and the last file move are doubles. `wrap` sees the file being restored.
+ * Returns the placed file, in the same directory, and what the restore reports. */
+export async function restoreFromBackup(
+  filename: string,
+  wrap: (restored: SqlDatabase) => SqlDatabase = database => database,
+) {
   const directory = filename.slice(0, filename.lastIndexOf('/'));
   const source = withoutCipher(filename);
-  const snapshotKey = 'a'.repeat(64);
+  const key = 'a'.repeat(64);
+  const token = 'synthetic';
+  const placed = `${directory}/placed.sqlite`;
   try {
     const schemaVersion = await exportDatabaseSnapshot(work => work(source), {
       directory,
-      name: 'snapshot.sqlite',
-      key: snapshotKey,
+      name: snapshotName,
+      key,
     });
-    await importDatabaseSnapshot(
+    const prepared = { token, directory, snapshotName, restoredName, key };
+    const discard = async () => {
+      fs.rmSync(`${directory}/${restoredName}`, { force: true });
+      fs.rmSync(`${directory}/${snapshotName}`, { force: true });
+    };
+    const report = await restoreICloudBackup(
+      token,
+      { allowsCellularAccess: false },
       {
-        directory,
-        snapshotName: 'snapshot.sqlite',
-        snapshotKey,
-        restoredName: 'restored.sqlite',
-        databaseKey: 'b'.repeat(64),
-        schemaVersion,
-      },
-      {
-        create: (folder, name) => withoutCipher(`${folder}/${name}`),
-        openExisting: (folder, name) => withoutCipher(`${folder}/${name}`),
+        native: {
+          restoreOffers: async () => [],
+          hasRestoreKey: async () => true,
+          prepareRestore: async () => ({ ...prepared, schemaVersion }),
+          installRestore: async () => {
+            fs.renameSync(`${directory}/${restoredName}`, placed);
+            await discard();
+          },
+          discardRestore: discard,
+        },
+        databaseFileState: async () => 'missing',
+        databaseKey: async () => 'b'.repeat(64),
+        driver: {
+          create: (folder, name) => wrap(withoutCipher(`${folder}/${name}`)),
+          openExisting: (folder, name) => withoutCipher(`${folder}/${name}`),
+        },
+        currentSchemaVersion: schemaVersion,
       },
     );
+    return { placed, report };
   } finally {
     await source.closeAsync?.();
   }
-  return `${directory}/restored.sqlite`;
 }
+
+export const backUpAndRestore = async (filename: string) =>
+  (await restoreFromBackup(filename)).placed;
