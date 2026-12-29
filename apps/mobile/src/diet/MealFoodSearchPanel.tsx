@@ -68,6 +68,13 @@ export function MealFoodSearchPanel({
     answer.attempt === attempt
       ? answer
       : undefined;
+  // Another filter of the same words keeps the last list in place until its own
+  // answer arrives, instead of emptying the page for the length of the read.
+  const shown =
+    current ??
+    (nonEmpty && answer?.query === query && answer.results?.length
+      ? answer
+      : undefined);
   useEffect(() => {
     if (!nonEmpty) return;
     // Cancel superseded keyword reads before they can start more catalog probes.
@@ -185,10 +192,10 @@ export function MealFoodSearchPanel({
           </View>
         </View>
       ) : null}
-      {nonEmpty && current === undefined ? (
+      {nonEmpty && shown === undefined ? (
         <Text style={styles.secondary}>{t('diet.food.searching')}</Text>
       ) : null}
-      {current?.results === null ? (
+      {shown?.results === null ? (
         <>
           <Text accessibilityRole="alert" style={styles.error}>
             {t('diet.food.searchFailed')}
@@ -201,10 +208,10 @@ export function MealFoodSearchPanel({
           />
         </>
       ) : null}
-      {current?.results?.length === 0 ? (
+      {shown?.results?.length === 0 ? (
         <Text style={styles.secondary}>{t('diet.food.empty')}</Text>
       ) : null}
-      {current?.results?.map(result => {
+      {shown?.results?.map(result => {
         const key =
           result.kind === 'public'
             ? `${result.food.kind}-${result.food.code}`

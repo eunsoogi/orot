@@ -28,6 +28,7 @@ export function useHealthRecordsMedicationDetailData(
   const [revision, setRevision] = useState(0);
   const generation = useRef(0);
   const pending = useRef(false);
+  const shownSource = useRef<HealthRecordsMedicationLoader>(undefined);
   const [cursor, setCursor] = useState<HealthObservationCursor | null>(null);
   const now = useRef(new Date().toISOString()).current;
   // Later pages keep the period start of the first one, even after travel.
@@ -83,7 +84,10 @@ export function useHealthRecordsMedicationDetailData(
         setCursor(next.nextCursor ?? null);
         setLoadState('ready');
       } catch {
-        if (request === generation.current) setLoadState('failed');
+        if (request !== generation.current) return;
+        // A failed new period must not keep the previous period's doses.
+        if (!after) setData(emptyHealthRecordsMedicationData);
+        setLoadState('failed');
       } finally {
         if (request === generation.current) {
           pending.current = false;
@@ -95,17 +99,25 @@ export function useHealthRecordsMedicationDetailData(
   );
 
   useEffect(() => {
-    const reset = () => {
-      // An invalidated page must not keep doses visible if the next read fails.
+    const restart = () => {
       generation.current += 1;
       pending.current = false;
-      setData(emptyHealthRecordsMedicationData);
       setCursor(null);
       reload();
     };
+    const reset = () => {
+      // An invalidated page must not keep doses visible if the next read fails.
+      setData(emptyHealthRecordsMedicationData);
+      restart();
+    };
     const unsubscribeClear = subscribeLocalDataClear(reset);
     const unsubscribeDeletion = subscribeLocalSourceDeletion(reset);
-    reset();
+    // A period change keeps the doses that also belong to the new period until
+    // its own page arrives; another source starts empty.
+    const sameSource = shownSource.current === loadMedicationData;
+    shownSource.current = loadMedicationData;
+    if (sameSource) restart();
+    else reset();
     return () => {
       // Ignore pages returned after this period's route has left the screen.
       generation.current += 1;
@@ -113,7 +125,7 @@ export function useHealthRecordsMedicationDetailData(
       unsubscribeClear();
       unsubscribeDeletion();
     };
-  }, [reload]);
+  }, [reload, loadMedicationData]);
 
   return { cursor, data, loadState, now, reload, revision, rows };
 }
