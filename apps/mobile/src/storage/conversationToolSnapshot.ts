@@ -17,6 +17,7 @@ import {
 } from './conversationToolLineage';
 import { legacyToolPeriodAvailable } from './legacyToolPeriodQuarantine';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
+import { hasOutdatedToolPeriod } from './outdatedToolPeriod';
 import type { StoredConversationToolTurn } from './conversationToolEventStorage';
 
 const canceledSourceProof = Symbol();
@@ -133,6 +134,11 @@ export function conversationToolSnapshotReader(
         try {
           await assertToolLineage(tx, database, lineage, false, validatePeriod);
         } catch (error) {
+          if (
+            error instanceof RetainedSourceInvalidError &&
+            (await hasOutdatedToolPeriod(tx, lineage.sources))
+          )
+            continue;
           if (strictSources || !(error instanceof RetainedSourceInvalidError))
             throw error;
           unavailable.push({
