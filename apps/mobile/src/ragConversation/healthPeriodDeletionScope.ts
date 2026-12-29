@@ -1,4 +1,10 @@
 import { localQueryTimestampKey } from '@orot/storage';
+import {
+  EMPTY_MEASUREMENTS_TOPIC,
+  MEASUREMENT_TOPIC_PREFIX,
+  normalizeMeasurementConcept,
+  sqliteLower,
+} from '../storage/measurementPeriodTopic';
 
 import type {
   RemovedRecord,
@@ -81,7 +87,7 @@ function observationTouches(
   )
     return false;
   const raw = row.concept;
-  const concept = raw?.toLowerCase();
+  const concept = raw === undefined ? undefined : sqliteLower(raw);
   const end = key(row.endedAt);
   const numeric = row.numeric === true;
   const measurement = kind === 'measurement';
@@ -89,6 +95,7 @@ function observationTouches(
     concept !== undefined &&
     ['step_count', 'workout_duration'].includes(concept);
   const overlaps = less(time, to) && less(from, end);
+  if (topic === EMPTY_MEASUREMENTS_TOPIC) return false;
   if (topic === 'measurements')
     return (
       (measurement &&
@@ -98,6 +105,21 @@ function observationTouches(
         point(time)) ||
       (raw === 'workout_duration' && overlaps && less(time, end))
     );
+  if (typeof topic === 'string' && topic.startsWith(MEASUREMENT_TOPIC_PREFIX)) {
+    const kindTopic = topic.slice(MEASUREMENT_TOPIC_PREFIX.length);
+    return (
+      (measurement &&
+        numeric &&
+        concept !== undefined &&
+        !activity &&
+        normalizeMeasurementConcept(concept) === kindTopic &&
+        point(time)) ||
+      (kindTopic === 'heart_rate' &&
+        raw === 'workout_duration' &&
+        overlaps &&
+        less(time, end))
+    );
+  }
   if (topic === 'activity')
     return (
       (measurement || concept === 'workout_duration') &&

@@ -39,6 +39,9 @@ export async function setupVoiceCallDeliveries(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_voice_delivery_periods (artifact_id TEXT NOT NULL, topic TEXT NOT NULL, from_key TEXT NOT NULL, to_key TEXT NOT NULL, data_available_through_key TEXT, PRIMARY KEY (artifact_id, topic, from_key, to_key)) WITHOUT ROWID',
   );
+  await tx.execute(
+    'CREATE INDEX IF NOT EXISTS conversation_voice_delivery_periods_scope ON conversation_voice_delivery_periods (topic, from_key, to_key)',
+  );
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER conversation_voice_origin_removed AFTER DELETE ON conversation_voice_end_markers BEGIN
@@ -90,8 +93,14 @@ export function createVoiceDeliveryStorage(
            SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?)`,
           [id, JSON.stringify(records)],
         );
-        for (const scope of periods)
-          await appendConversationPeriod(tx, id, scope, PERIODS);
+        for (const { scope, measurementKinds } of periods)
+          await appendConversationPeriod(
+            tx,
+            id,
+            scope,
+            PERIODS,
+            measurementKinds,
+          );
       });
       return id;
     },
