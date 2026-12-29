@@ -77,20 +77,25 @@ export async function openDailySupplementRow(
   row: Row,
   signal: AbortSignal,
   owned: () => boolean,
-  recheck: (signal: AbortSignal) => Promise<readonly Row[]>,
+  /** The rows of the exact report, or what became of that report. */
+  recheck: (
+    signal: AbortSignal,
+  ) => Promise<readonly Row[] | 'changed' | 'missing'>,
 ): Promise<EvidenceSourceReadResult> {
-  // Distinguish lookup/ownership failures from a confirmed report revision without this row.
+  // Distinguish lookup/ownership failures from a replaced report, a removed
+  // one, and a confirmed report revision without this row.
   const check = async (
     active: AbortSignal,
-  ): Promise<'admitted' | 'missing' | 'unavailable'> => {
+  ): Promise<'admitted' | 'changed' | 'missing' | 'unavailable'> => {
     if (active.aborted || !owned()) return 'unavailable';
-    let rows: readonly Row[];
+    let rows: Awaited<ReturnType<typeof recheck>>;
     try {
       rows = await recheck(active);
     } catch {
       return 'unavailable';
     }
     if (active.aborted || !owned()) return 'unavailable';
+    if (typeof rows === 'string') return rows;
     return rows.some(candidate => stableJson(candidate) === stableJson(row))
       ? 'admitted'
       : 'missing';
