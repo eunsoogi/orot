@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { t } from '../i18n';
 import { useFeatureModelCommit } from '../providers/selection/FeatureModelCommitSurface';
 import type { FeatureSectionState } from '../providers/selection/FeatureSectionState';
-import { useVoiceSaveConsent } from './useVoiceSaveConsent';
+import { useVoiceSaveConsent, type VoiceSave } from './useVoiceSaveConsent';
 import { useVoiceSettingsRouteSave } from './useVoiceSettingsRouteSave';
 import type { useVoiceSelection } from './useVoiceSelection';
 import type { useOpenAiVoicePairSave } from './useOpenAiVoicePairSave';
@@ -41,7 +41,7 @@ export function useVoiceSettingsSavePresentation({
     ReturnType<typeof useOpenAiVoicePairSave>,
     'save' | 'busy' | 'disclosureSheet'
   >;
-  preferenceSave?: () => Promise<boolean>;
+  preferenceSave?: VoiceSave;
 }) {
   const saveLabel = t('modelSettings.confirmVoice');
   const consent = useVoiceSaveConsent(active);
@@ -49,7 +49,7 @@ export function useVoiceSettingsSavePresentation({
     if (saveDisabled) return;
     if (preferenceSave) consent.save(true, preferenceSave);
     else if (apiDraft) pairedSave.save();
-    else consent.save(false, () => selection.save());
+    else consent.save(false, settle => selection.save(settle));
   };
   const featureCommit = useFeatureModelCommit(
     featureSection && active

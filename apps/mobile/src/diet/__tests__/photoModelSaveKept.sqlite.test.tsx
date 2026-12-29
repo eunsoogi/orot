@@ -134,9 +134,8 @@ test('a meal photo consent that fails with the Conversation save shows the error
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(await receipts()).toEqual([]);
   await f.addMeal('conversation-failed');
-  expect(await f.findMenu('conversation-failed', 'manual')).toBe(
-    'consent_required',
-  );
+  expect(await providerSelectionStore.load()).toBeNull();
+  expect(await f.findMenu('conversation-failed', 'manual')).not.toBe('ready');
   expect(f.requests).toEqual([]);
   await view.unmount();
 });

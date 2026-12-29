@@ -1,4 +1,3 @@
-import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { t } from '../../i18n';
 import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
 import {
@@ -7,7 +6,6 @@ import {
   groupDisclosure,
   type DisclosureGroup,
 } from './disclosureGroups';
-import { inferenceConsentCopy } from './inferenceConsentCopy';
 import {
   disclosedModelName,
   type SettingsDisclosureSummary,
@@ -15,14 +13,12 @@ import {
 
 interface DisclosureRecipient {
   readonly name: string;
-  /** The service identifier that a request shows beside its recipient. */
-  readonly detail?: string;
   /** Absent for a search service, which runs no model. */
   readonly model?: string;
   readonly parts: readonly string[];
 }
 
-/** What a consent sheet says, for a settings decision and for one request alike. */
+/** What a consent sheet says. */
 export interface DisclosureContent {
   readonly itemTitle: string;
   /** The consent only adds to a stored one, so its full text starts with what is new. */
@@ -31,7 +27,6 @@ export interface DisclosureContent {
   readonly recipients: readonly DisclosureRecipient[];
   readonly vendorNotices?: readonly string[];
   readonly groups: readonly DisclosureGroup[];
-  readonly contentHint?: string;
   readonly notices: readonly string[];
 }
 
@@ -111,47 +106,5 @@ export function summaryContent(
     vendorNotices: summary.vendorNotices,
     groups: models?.flatMap(targetedGroups) ?? groupDisclosure(summary),
     notices: summary.notice.split('\n'),
-  };
-}
-
-export function requestContent(
-  request: OutboundProcessingRequest,
-  calendar: boolean,
-  remember: boolean,
-): DisclosureContent {
-  const { providerId, modelId } = request;
-  const copy = inferenceConsentCopy(request);
-  const account = providerId.startsWith('chatgpt-plan:');
-  return {
-    itemTitle: itemTitle(copy.publicSearch),
-    addition: false,
-    subtitle: copy.subtitle,
-    recipients: [
-      {
-        name: account
-          ? t('medicalAppointments.inferenceDisclosure.account')
-          : apiKeyRecipientDisplayName(copy.recipient),
-        ...(!copy.publicSearch && {
-          detail: account ? undefined : providerId,
-          model: disclosedModelName(modelId),
-        }),
-        parts: copy.groups.map(({ title }) => title),
-      },
-    ],
-    groups: copy.groups,
-    contentHint: t(
-      calendar
-        ? 'medicalAppointments.inferenceDisclosure.calendarPurpose'
-        : 'medicalAppointments.inferenceDisclosure.reviewHint',
-    ),
-    notices: remember
-      ? [
-          t('medicalAppointments.inferenceDisclosure.remember'),
-          t('medicalAppointments.inferenceDisclosure.changes'),
-        ]
-      : [
-          t('medicalAppointments.inferenceDisclosure.oneTime'),
-          t('medicalAppointments.inferenceDisclosure.unavailable'),
-        ],
   };
 }

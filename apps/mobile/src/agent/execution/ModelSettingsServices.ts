@@ -3,11 +3,12 @@ import { createCalendarDecisionsOption } from '../../providers/calendarDecisions
 import type { saveReviewedOpenAiVoicePair } from '../../voiceSettings/saveReviewedOpenAiVoicePair';
 import type { voicePairCovered } from '../../voiceSettings/voicePairConsentPart';
 import type {
+  ProviderSelection,
   ProviderSelectionOption,
   ProviderSelectionStore,
 } from '../../providers/selection/types';
 import type { RemainingConsentsInput } from './remainingConsents';
-import type { ConsentPart } from './unifiedConsent';
+import type { ConsentPart, ModelSettingsSection } from './unifiedConsent';
 import type { MealPhotoReview } from '../../diet/mealPhotoSettingsConsent';
 import { createContext, useContext } from 'react';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
@@ -52,6 +53,12 @@ export interface ModelSettingsServices {
     input: RemainingConsentsInput,
     store?: object,
   ) => Promise<readonly ConsentPart[]>;
+  /** The way back to the settings and consents from before a save that fails. */
+  readonly captureSave?: (
+    saving: ModelSettingsSection | null,
+    choice: ProviderSelection | undefined,
+    store?: object,
+  ) => Promise<(() => Promise<void>) | undefined>;
   readonly reuseApproval?: (
     input: Omit<Parameters<typeof alreadyApprovedModelSettings>[0], 'services'>,
     store: ProviderSelectionStore,
@@ -71,6 +78,16 @@ const commonVoicePair: NonNullable<ModelSettingsServices['voicePair']> = {
     return covered(...args);
   },
 };
+
+/** Only the stores of the app hold the settings that the other sections saved. */
+const ownsSettings = (saving: ModelSettingsSection | null, store?: object) =>
+  !store ||
+  store ===
+    (saving === 'conversation'
+      ? providerSelectionStore
+      : saving === 'calendar'
+        ? calendarModelStore
+        : voiceSettingsStore);
 
 // A scoped synthetic native host can still provide isolated stores/capabilities.
 const productionServices: ModelSettingsServices = {
@@ -94,18 +111,16 @@ const productionServices: ModelSettingsServices = {
     return reviewMealPhotosForOption('conversation', option);
   },
   remainingConsents: async (input, store) => {
-    const { saving } = input;
-    // Only the stores of the app hold the settings that the other sections saved.
-    const owner =
-      saving === 'conversation'
-        ? providerSelectionStore
-        : saving === 'calendar'
-          ? calendarModelStore
-          : voiceSettingsStore;
-    if (store && store !== owner) return [];
+    if (!ownsSettings(input.saving, store)) return [];
     const { remainingConsents: read } =
       require('./remainingConsents') as typeof import('./remainingConsents');
     return read(input);
+  },
+  captureSave: async (saving, choice, store) => {
+    if (!ownsSettings(saving, store)) return undefined;
+    const { captureSettingsSave } =
+      require('./settingsSaveUndo') as typeof import('./settingsSaveUndo');
+    return captureSettingsSave(saving, choice);
   },
   reuseApproval: (input, store) =>
     store ===

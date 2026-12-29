@@ -23,6 +23,7 @@ jest.mock('../voiceSettingsStore', () => ({
     stageVoicePair: jest.fn(),
     activateVoicePair: jest.fn(),
     captureVoicePairPublication: jest.fn(),
+    captureRecord: async () => async () => undefined,
   },
 }));
 jest.mock('react-native-keychain', () =>

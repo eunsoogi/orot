@@ -30,5 +30,4 @@ export async function expectLiveSettingsDisclosure(view: RenderResult) {
   expect(
     await view.findByTestId('inference-disclosure-recipient'),
   ).toHaveTextContent('OpenAI Responses (Live), OpenAI Live API');
-  expect(view.queryByTestId('inference-disclosure-preview')).toBeNull();
 }

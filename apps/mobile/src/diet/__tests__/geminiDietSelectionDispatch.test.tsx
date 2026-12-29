@@ -1,5 +1,6 @@
 import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import '../../../test-support/mocks/safeArea';
+import '../../../test-support/mocks/settingsSaveUndo';
 import { providerProcessingLocation } from '@orot/model-runtime';
 import { loadCatalogDietDecisionsOption } from '../../providers/apiKey/closedDecisions/dietPhotoAdapter';
 import '../../../test-support/mocks/focusedRoute';

@@ -37,10 +37,15 @@ export function createLiveConversationToolsSettingsFixture() {
     );
   };
   const audio = owner(),
-    responses = owner();
+    responses = owner(),
+    conversation = owner(),
+    calendar = owner();
   jest.mocked(settingsConsentAuthority).mockImplementation(slot => {
     if (slot === 'voice') return audio;
     if (slot === 'voice-responses') return responses;
+    // A voice save reads these two and leaves them as they are.
+    if (slot === 'conversation') return conversation;
+    if (slot === 'calendar') return calendar;
     throw new Error('Unexpected authority');
   });
   let revision = 1;

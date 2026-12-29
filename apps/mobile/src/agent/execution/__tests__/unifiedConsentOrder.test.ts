@@ -43,7 +43,7 @@ test('what is new comes first, then the order of the sections', () => {
   expect(named(parts, true)).toEqual(['calendar', 'menu']);
 });
 
-test('one part that cannot be stored stops none of the others, and is reported', async () => {
+test('a part that cannot be stored stops the ones after it, and is reported', async () => {
   const stored: string[] = [];
   const keep = (name: string) => async () => {
     stored.push(name);
@@ -60,5 +60,5 @@ test('one part that cannot be stored stops none of the others, and is reported',
     true,
   );
   await expect(consent.grant(() => true)).rejects.toThrow();
-  expect(stored).toEqual(['conversation', 'voice']);
+  expect(stored).toEqual(['conversation']);
 });

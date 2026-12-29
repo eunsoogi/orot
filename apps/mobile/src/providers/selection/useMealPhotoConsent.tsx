@@ -1,5 +1,8 @@
 import { useEffect } from 'react';
-import { useUnifiedConsent } from '../../agent/execution/useUnifiedConsent';
+import {
+  useUnifiedConsent,
+  type SettingsStore,
+} from '../../agent/execution/useUnifiedConsent';
 import {
   reviewMealPhotosForOption,
   type MealPhotoUse,
@@ -15,23 +18,25 @@ export function useMealPhotoConsent(use: MealPhotoUse, focused: boolean) {
 
   /**
    * Shows the consent before a choice is saved. Resolves `null` when it was cancelled,
-   * otherwise the grant to record once the choice was saved; it throws when it was not.
+   * otherwise what stores the choice with the consents; it throws when one was not.
    */
   const confirm = async (
     option: ProviderSelectionOption,
     isCurrent: () => boolean,
-  ): Promise<((current: () => boolean) => Promise<void>) | null> => {
+  ): Promise<SettingsStore | null> => {
     const own =
       (await (await reviewMealPhotosForOption(use, option))?.parts()) ?? [];
+    const choice = { providerId: option.provider.id, modelId: option.modelId };
     const answer = await ask({
       own,
       sends: own.length > 0,
       saving: use,
-      confirmed: { providerId: option.provider.id, modelId: option.modelId },
+      choice,
+      confirmed: choice,
       signal: new AbortController().signal,
       isCurrent,
     });
-    return answer && answer.grant;
+    return answer && answer.store;
   };
   return { confirm, disclosureSheet };
 }

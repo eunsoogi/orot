@@ -3,6 +3,7 @@ import {
   openDisclosureFullText,
 } from '../src/agent/execution/testSupport/consentSheet';
 import '../test-support/mocks/safeArea';
+import '../test-support/mocks/settingsSaveUndo';
 import {
   act,
   fireEvent,

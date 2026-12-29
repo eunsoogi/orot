@@ -1,6 +1,5 @@
 import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import {
   apiKeyNoticeLine,
   ApiKeyVendorNotices,
@@ -23,18 +22,11 @@ import { PrivacyNoticeModal } from '../../privacy/PrivacyNoticeModal';
 import type { DisclosureContent } from './disclosureContent';
 import { InferenceDisclosureFullText } from './InferenceDisclosureFullText';
 import { InferenceDisclosureItems } from './InferenceDisclosureItems';
-import {
-  InferenceDisclosurePreview,
-  previewMessage,
-} from './InferenceDisclosurePreview';
 import { disclosureStyles as styles } from './InferenceDisclosureStyles';
 import type { DisclosureItems } from './useDisclosureItems';
 
 interface InferenceDisclosureModalPanelProps {
   readonly content: DisclosureContent;
-  readonly request?: OutboundProcessingRequest;
-  /** False for a consent that covers only the request shown here. */
-  readonly remember: boolean;
   readonly choice: DisclosureItems;
   readonly onApprove: () => void;
   readonly onCancel: () => void;
@@ -46,8 +38,6 @@ interface InferenceDisclosureModalPanelProps {
 /** The one layout of every external transfer consent, in one scrolling column. */
 export default function InferenceDisclosureModalPanel({
   content,
-  request,
-  remember,
   choice,
   onApprove,
   onCancel,
@@ -72,15 +62,7 @@ export default function InferenceDisclosureModalPanel({
   const railGap = rail
     ? Math.max(rail.rail.laneWidth - insets[rail.rail.side], 0)
     : 0;
-  const complete =
-    !request ||
-    request.payload.messages.every(message => previewMessage(message).complete);
   const { reading, unsaved } = choice.ticks;
-  const error = !complete
-    ? t('medicalAppointments.inferenceDisclosure.blockedAttachment')
-    : unsaved
-      ? t('unifiedConsent.choiceUnsaved')
-      : undefined;
   const closeFullText = () => choice.open();
 
   return (
@@ -136,9 +118,6 @@ export default function InferenceDisclosureModalPanel({
                 )}
                 testID="inference-disclosure-vendor-line"
               />
-              {request && !remember ? (
-                <InferenceDisclosurePreview request={request} />
-              ) : null}
               <InferenceDisclosureItems
                 choice={choice}
                 stacked={stacked}
@@ -151,15 +130,11 @@ export default function InferenceDisclosureModalPanel({
                 style={styles.caption}
                 testID="inference-disclosure-caption"
               >
-                {t(
-                  remember
-                    ? 'inferenceDisclosure.withdraw'
-                    : 'medicalAppointments.inferenceDisclosure.oneTime',
-                )}
+                {t('inferenceDisclosure.withdraw')}
               </Text>
-              {error ? (
+              {unsaved ? (
                 <Text accessibilityRole="alert" style={styles.error}>
-                  {error}
+                  {t('unifiedConsent.choiceUnsaved')}
                 </Text>
               ) : null}
               <View
@@ -172,7 +147,7 @@ export default function InferenceDisclosureModalPanel({
                       ? undefined
                       : t('inferenceDisclosure.requiredHint')
                   }
-                  disabled={!complete || !choice.ready}
+                  disabled={!choice.ready}
                   onPress={onApprove}
                   testID="inference-disclosure-allow"
                   title={t('inferenceDisclosure.agree')}
@@ -198,7 +173,6 @@ export default function InferenceDisclosureModalPanel({
         >
           <InferenceDisclosureFullText
             content={content}
-            request={request}
             title={content.itemTitle}
           />
         </FullTextModal>

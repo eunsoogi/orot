@@ -206,7 +206,10 @@ test('cancel, the VoiceOver escape and the system dismissal each deny once', asy
   const decide = await show(windows['regular iPhone']);
   await fireEvent.press(screen.getByTestId(id('cancel')));
   await fireEvent(screen.getByTestId(id('sheet')), 'accessibilityEscape');
-  await fireEvent(screen.getByTestId(id('modal')), 'requestClose');
+  const modal = screen.getByTestId(id('modal'));
+  expect(modal.props.presentationStyle).toBe('fullScreen');
+  expect(modal.props.allowSwipeDismissal).toBeUndefined();
+  await fireEvent(modal, 'requestClose');
   expect(decide.mock.calls).toEqual([[false], [false], [false]]);
 });
 
