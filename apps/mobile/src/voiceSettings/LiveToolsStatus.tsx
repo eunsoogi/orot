@@ -32,8 +32,10 @@ export function LiveToolsStatus({ revision }: { readonly revision: number }) {
       )
       .then(failed => {
         if (!active) return;
-        if (owner()) stop = observeLiveResponsesSettings(owner)(refresh);
-        setUnavailable(failed);
+        stop = observeLiveResponsesSettings(() => true)(refresh, refresh);
+        // A read that met a running write says nothing. It is read again after it.
+        if (owner()) setUnavailable(failed);
+        else if (captureLiveResponsesOwner()()) refresh();
       });
     return () => {
       active = false;
