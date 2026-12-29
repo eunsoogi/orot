@@ -186,7 +186,7 @@ export function SettingsDietRecordSharingSection({
         onOpenPrivacyPolicy ? (
           <AppButton
             variant="neutral"
-            title={t('settings.privacyPolicy')}
+            title={t('settings.featureModels')}
             onPress={onOpenPrivacyPolicy}
             testID="diet-record-sharing-open-privacy"
           />

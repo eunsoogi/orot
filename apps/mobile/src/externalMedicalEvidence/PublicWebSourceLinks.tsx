@@ -16,6 +16,7 @@ export function PublicWebSourceLinks({
   onLinkError,
   disabled = false,
   wrapTitle = false,
+  visibleCount,
 }: {
   readonly reference: EvidenceReference;
   readonly linkStyle?: StyleProp<ViewStyle>;
@@ -25,6 +26,8 @@ export function PublicWebSourceLinks({
   /** Show the whole page title over several lines (a report's wrapped
    * sources) instead of a one-line title shortened to 22 characters. */
   readonly wrapTitle?: boolean;
+  /** Presentation-only budget supplied by the shared citation row. */
+  readonly visibleCount?: number;
 }) {
   const sources = publicWebSources(reference);
   if (!sources)
@@ -44,7 +47,7 @@ export function PublicWebSourceLinks({
     );
   return (
     <>
-      {sources.map((source, index) => (
+      {sources.slice(0, visibleCount).map((source, index) => (
         <Pressable
           key={`${source.url}:${index}`}
           accessibilityRole="link"

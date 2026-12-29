@@ -23,6 +23,7 @@ export type RefusalCase = {
 export const resumeTexts = {
   stale: t('ragConversation.failureStaleEvidence'),
   consent: t('ragConversation.failureConsentRequired'),
+  overseasRow: t('ragConversation.failureOverseasTransferUnselected'),
   general: t('ragConversation.unavailable'),
   readFailed: t('ragConversation.failureRetrieval'),
   stopped: t('ragConversation.progressCancelled'),

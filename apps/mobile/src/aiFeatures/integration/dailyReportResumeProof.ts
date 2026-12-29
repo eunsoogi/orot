@@ -97,7 +97,7 @@ export function dailyReportResumeProof(input: {
         record => record.source === 'conversation_image',
       ) === true,
   };
-  const settingsChanged = () => {
+  const settingsLost = () => {
     const { paused, renewed } = settings;
     if (!paused) return false;
     if (!paused.isCurrent()) return true;
@@ -106,14 +106,21 @@ export function dailyReportResumeProof(input: {
       !sameDailyReportSettings(paused, renewed, uses) || !renewed?.isCurrent()
     );
   };
-  const settingsReason = async () =>
-    (await dailyReportWarmConsentChanged(
+  // The overseas transfer row is part of the consent. Nothing is sent while it is
+  // unselected, so the resume ends here and not after a read of the records.
+  const settingsChanged = () =>
+    settingsLost() || settings.renewed?.overseasRowSelected === false;
+  const settingsReason = async () => {
+    // Everything else still holds, so only the row is missing.
+    if (!settingsLost()) return 'overseas_transfer_unselected' as const;
+    return (await dailyReportWarmConsentChanged(
       input.selected,
       settings.paused!,
       uses,
     ))
       ? ('consent_required' as const)
       : ('error' as const);
+  };
 
   async function firstReason(
     known?: Sources,

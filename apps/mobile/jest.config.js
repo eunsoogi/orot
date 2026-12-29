@@ -41,6 +41,7 @@ module.exports = {
     path.resolve(__dirname, 'test-support/assistantAppearanceFixture.js'),
     path.resolve(__dirname, 'test-support/localDietRepositoryMock.js'),
     path.resolve(__dirname, 'test-support/recordingReviewDataMock.js'),
+    path.resolve(__dirname, 'test-support/overseasTransferSelectedMock.js'),
   ],
   transform: {
     '^.+\\.[jt]sx?$': fastTransformer,

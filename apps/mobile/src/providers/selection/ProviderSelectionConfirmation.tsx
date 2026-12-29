@@ -86,11 +86,19 @@ export default function ProviderSelectionConfirmation({
               ? providerSelectionText.onDevicePrivacy
               : option.provider.id === APPLE_PCC_PROVIDER_ID
                 ? t('provider.pcc.privacy')
-                : option.recipient
-                  ? t('apiKeyProvider.selectionPrivacy', {
-                      recipient: apiKeyRecipientDisplayName(option.recipient),
-                    })
-                  : providerSelectionText.remotePrivacy}
+                : (() => {
+                    const resolvedRecipient =
+                      option.recipient ??
+                      settingsConsentRecipient(option.provider.id);
+                    if (option.provider.id.startsWith('chatgpt-plan:'))
+                      return providerSelectionText.remotePrivacy;
+                    if (resolvedRecipient)
+                      return t('apiKeyProvider.selectionPrivacy', {
+                        recipient:
+                          apiKeyRecipientDisplayName(resolvedRecipient),
+                      });
+                    return t('settings.externalTransferPrivacy');
+                  })()}
           </Text>
         </View>
       ) : null}

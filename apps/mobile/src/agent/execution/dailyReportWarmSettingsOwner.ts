@@ -4,6 +4,7 @@ import { providerSelectionStore } from '../../providers/selection/keychainSelect
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { canReuseConsent, consentRevision } from './consentRevision';
+import { overseasTransferSelected } from './overseasTransferSelection';
 import { settingsConsentCredential } from './settingsConsentCredential';
 import { settingsConsentRecipient } from './settingsConsentRecipient';
 import type { SettingsConsentIdentity } from './settingsConsentGrant';
@@ -79,9 +80,11 @@ async function readTransferConsent(owner: ModelOwner) {
       identity,
     );
   const saved = await readSaved();
+  const overseasRowSelected = await overseasTransferSelected();
   if (!isCurrent() || !saved) return null;
   return {
     ...saved,
+    overseasRowSelected,
     isCurrent,
     model: owner,
     /** The stored grant can change without a Settings save, so read it again. */
@@ -95,6 +98,8 @@ async function readTransferConsent(owner: ModelOwner) {
 export interface DailyReportWarmSettingsOwner extends DailyReportSettings {
   readonly isCurrent: () => boolean;
   readonly model: ModelOwner;
+  /** Absent when nothing leaves the device. */
+  readonly overseasRowSelected?: boolean;
   readonly consentUnchanged?: (uses: DailyReportGrantUses) => Promise<boolean>;
 }
 
