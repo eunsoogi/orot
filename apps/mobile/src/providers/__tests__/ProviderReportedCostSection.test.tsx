@@ -58,7 +58,11 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 function recordsFor(owner: ProviderUsageOwner) {
-  const reported = settleReportedCost(undefined, report(owner, costReading));
+  const reported = settleReportedCost(
+    owner,
+    undefined,
+    report(owner, costReading),
+  );
   const refused = report(owner, {
     kind: 'cost',
     status: 'unavailable',
@@ -72,12 +76,12 @@ function recordsFor(owner: ProviderUsageOwner) {
   return [
     undefined,
     reported,
-    settleReportedCost(undefined, refused),
-    settleReportedCost(undefined, empty),
-    settleReportedCost(undefined, undefined),
-    settleReportedCost(reported, refused),
-    settleReportedCost(reported, empty),
-    settleReportedCost(reported, undefined),
+    settleReportedCost(owner, undefined, refused),
+    settleReportedCost(owner, undefined, empty),
+    settleReportedCost(owner, undefined, undefined),
+    settleReportedCost(owner, reported, refused),
+    settleReportedCost(owner, reported, empty),
+    settleReportedCost(owner, reported, undefined),
   ] satisfies (ReportedCostRecord | undefined)[];
 }
 
@@ -162,13 +166,27 @@ test('only a failed check is an error, and only a settled one marks the cost as 
     }
 });
 
-test('a cost from another owner is never shown and reads as not checked', () => {
-  const [, reported] = recordsFor(createProviderUsageOwner('anthropic-api'));
-  expect(
-    reportedCostView({
-      owner: createProviderUsageOwner('anthropic-api'),
-      record: reported,
-      checking: false,
-    }),
-  ).toEqual({ state: 'not_checked', checkedBefore: false, cost: undefined });
+test('no settled result or earlier cost from another owner can be shown', () => {
+  const owner = createProviderUsageOwner('anthropic-api');
+  const foreign = createProviderUsageOwner('anthropic-api');
+  for (const record of recordsFor(owner)) {
+    expect(
+      reportedCostView({ owner: foreign, record, checking: false }),
+    ).toEqual({
+      state: 'not_checked',
+      checkedBefore: false,
+      cost: undefined,
+    });
+  }
+});
+
+test('a retired provider receipt cannot become a new historical cost', () => {
+  const owner = createProviderUsageOwner('anthropic-api');
+  const value = { ...report(owner, costReading), isCurrent: () => false };
+  const record = settleReportedCost(owner, undefined, value);
+  expect(reportedCostView({ owner, record, checking: false })).toEqual({
+    state: 'failed',
+    checkedBefore: true,
+    cost: undefined,
+  });
 });

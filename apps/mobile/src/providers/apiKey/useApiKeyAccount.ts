@@ -30,6 +30,8 @@ export interface ApiKeyAccountState {
   readonly busy: boolean;
   /** A connect or disconnect action is running. */
   readonly pending: boolean;
+  /** Synchronous action guard, including before React publishes the pending state. */
+  isPending(): boolean;
   readonly readFailed: boolean;
   /** One line telling the user what to do next, or null. */
   readonly error: string | null;
@@ -97,9 +99,19 @@ export function useApiKeyAccountState(
       try {
         const result = await work(action);
         if (!alive.current) return null;
-        // A failed action keeps the previous connection state.
+        // A rejected pre-write action keeps the previous connection state.
         if (result.status !== 'failed')
           setConnected(result.status === 'connected');
+        else if (result.kind === 'storage') {
+          // A failed native write is not proof that the previous item still exists.
+          try {
+            const observed = await adapter.status();
+            if (alive.current) setConnected(observed.connected);
+          } catch {
+            if (alive.current) setReadFailed(true);
+          }
+        }
+        if (!alive.current) return null;
         if (action?.current() === false) return null;
         setError(apiKeyConnectionError(result));
         return result;
@@ -112,13 +124,14 @@ export function useApiKeyAccountState(
         }
       }
     },
-    [routeActions],
+    [adapter, routeActions],
   );
 
   return {
     connected,
     busy,
     pending,
+    isPending: () => locked.current,
     readFailed,
     error,
     connect: key => run(action => adapter.connect(key, action)),

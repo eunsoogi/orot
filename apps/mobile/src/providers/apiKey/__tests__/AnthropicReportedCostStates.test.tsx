@@ -173,3 +173,21 @@ test('app transitions keep the not checked and checking states without a new rea
   await release(identityReply);
   await waitFor(() => expect(panelTexts()).toEqual(reportedLines));
 });
+
+test('an external failed write restores the historical display only after reading the same persisted owner', async () => {
+  const transport = makeTransport();
+  const store = await openPanel(transport);
+  const before = await store.consentCredential();
+  await fireEvent.press(action());
+  await waitFor(() => expect(panelTexts()).toEqual(reportedLines));
+  mockKeychain.module.setGenericPassword.mockRejectedValueOnce(
+    new Error('synthetic storage failure'),
+  );
+  await act(async () => {
+    await expect(store.saveKey('synthetic-next')).rejects.toThrow();
+  });
+  await waitFor(() => expect(panelTexts()).toEqual(reportedLines));
+  expect(before?.isCurrent()).toBe(false);
+  expect((await store.consentCredential())?.epoch).toBe(before?.epoch);
+  expect(transport).toHaveBeenCalledTimes(3);
+});
