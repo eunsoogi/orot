@@ -3740,6 +3740,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `provider.usage.reportedCheck` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
 | `provider.usage.reportedCheckAgain` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
 | `provider.usage.reportedCost` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
+| `provider.usage.reportedCostAwaitingPeriod` | `apps/mobile/src/providers/apiKey/__tests__/ReportedCostMonthStart.test.tsx` |
 | `provider.usage.reportedCostChecking` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
 | `provider.usage.reportedCostEarlier` | `apps/mobile/src/providers/__tests__/ProviderReportedCostSection.test.tsx` |
 | `provider.usage.reportedCostFailed` | `apps/mobile/src/providers/__tests__/ProviderReportedCostSection.test.tsx` |

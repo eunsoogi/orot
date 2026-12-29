@@ -60,7 +60,7 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/healthEvidence (tests)` | 19239 |
 | `apps/mobile/src/healthkit` | 16175 |
 | `apps/mobile/src/healthkit (tests)` | 25585 |
-| `apps/mobile/src/i18n` | 6427 |
+| `apps/mobile/src/i18n` | 6429 |
 | `apps/mobile/src/i18n (tests)` | 678 |
 | `apps/mobile/src/layout` | 7183 |
 | `apps/mobile/src/layout (tests)` | 7692 |
@@ -85,8 +85,8 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/onboarding (tests)` | 1844 |
 | `apps/mobile/src/privacy` | 296 |
 | `apps/mobile/src/privacy (tests)` | 893 |
-| `apps/mobile/src/providers` | 21055 |
-| `apps/mobile/src/providers (tests)` | 25651 |
+| `apps/mobile/src/providers` | 21099 |
+| `apps/mobile/src/providers (tests)` | 25829 |
 | `apps/mobile/src/rag` | 656 |
 | `apps/mobile/src/rag (tests)` | 1736 |
 | `apps/mobile/src/ragConversation` | 61034 |
