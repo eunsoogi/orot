@@ -1,4 +1,10 @@
 import { formatDateTime } from '../../i18n';
+import { providerFailure } from '@orot/model-runtime';
+import {
+  expectRefusedHealthAttachment,
+  expectSmallerHealthAttachmentAnswered,
+  expectProviderContextRefusal,
+} from '../testSupport/expectRefusedHealthAttachment';
 import '../testSupport/mockDirectPhotoPorts';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
@@ -183,26 +189,62 @@ test('a recipient change during consent stops the request', async () => {
   expect(fixture.generate).not.toHaveBeenCalled();
 });
 
-test('an oversized choice is refused before consent, never shortened', async () => {
-  const note = '합성 기록 '.repeat(2_000);
-  await fixture.repository.put('health_observation', {
-    ...healthObservation('long-note', 'synthetic note', at),
-    value: { kind: 'text', text: note },
-  });
-  await fixture.open();
-  await fireEvent.press(
-    await screen.findByTestId(
-      'health-record-choice-health_observation:long-note',
-    ),
-  );
-  await fixture.attach();
-  await screen.findByTestId('conversation-health-selection');
-  await fixture.pressSend();
-  await idle();
-  expect(alert.mock.calls).toEqual([
-    [expect.stringMatching(/보낼 수 있는 크기를 넘어/u)],
-  ]);
-  expect(fixture.boundary.confirm).not.toHaveBeenCalled();
-  expect(fixture.generate).not.toHaveBeenCalled();
-  expect(screen.getByTestId('conversation-health-selection')).toBeVisible();
-});
+test.each(['cloud', 'on-device'] as const)(
+  'an oversized %s choice gets only the input notice and retains its exact draft',
+  async provider => {
+    await fixture.dispose();
+    fixture = await healthRecordPicker(records, mockProtection, provider, true);
+    const note = '합성 기록 😀 '.repeat(2_000);
+    await fixture.repository.put('health_observation', {
+      ...healthObservation('long-note', 'synthetic note', at),
+      value: { kind: 'text', text: note },
+    });
+    await fixture.open();
+    await fireEvent.press(
+      await screen.findByTestId(
+        'health-record-choice-health_observation:long-note',
+      ),
+    );
+    await fixture.attach();
+    await screen.findByTestId('conversation-health-selection');
+    const documents = fixture.store.directPhotoDrafts.documents;
+    const pinned = documents.find('health');
+    expect(pinned).toBeDefined();
+    const originalRecords = pinned!.pin.records;
+    const originalDraft = fixture.store.getSnapshot().sessions[0]!.draft;
+    await fixture.pressSend();
+    await idle();
+    expectRefusedHealthAttachment(
+      fixture,
+      alert,
+      pinned!,
+      originalRecords,
+      originalDraft,
+    );
+    // A smaller selected record can still be sent without a second size notice.
+    await fireEvent.press(screen.getByTestId('conversation-health-remove'));
+    await attachMass();
+    await fixture.pressSend();
+    await idle();
+    await expectSmallerHealthAttachmentAnswered(fixture, alert);
+  },
+);
+
+test.each(['cloud', 'on-device'] as const)(
+  'an under-limit attachment refused by the %s model retains its actual provider context notice',
+  async provider => {
+    await fixture.dispose();
+    fixture = await healthRecordPicker(records, mockProtection, provider, true);
+    await attachMass();
+    fixture.generate.mockResolvedValueOnce(
+      providerFailure({
+        code: 'context_limit',
+        message: 'Synthetic private provider detail',
+        retryable: false,
+      }),
+    );
+    await fixture.pressSend();
+    await idle();
+    expectProviderContextRefusal(fixture, alert);
+  },
+);

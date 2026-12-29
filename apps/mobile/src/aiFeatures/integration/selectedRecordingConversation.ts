@@ -1,8 +1,5 @@
 import { attachLocalFileCitation } from '../../ragConversation/ephemeralLocalFileCitations';
-import {
-  oversizedHealthRecords,
-  unsupportedSelectedSource,
-} from '../../ragConversation/confirmSelectedSource';
+import { unsupportedSelectedSource } from '../../ragConversation/confirmSelectedSource';
 import { selectedSourceRetention } from './selectedSourceRetention';
 import { selectedMaterialCurrent } from './selectedMaterialTool';
 import {
@@ -112,10 +109,9 @@ async function runSelectedRecordingConversation(
         protectedCurrent,
         signal,
       );
-      if (!selectedHealthRecordsFit(health)) {
-        oversizedHealthRecords();
-        return { status: 'unavailable' };
-      }
+      if (!selectedHealthRecordsFit(health))
+        // The current composer owns the existing size notice and draft recovery.
+        return { status: 'failure', kind: 'selected_health_records_too_large' };
     }
     observer.onExecutionState?.('decision');
     if (
