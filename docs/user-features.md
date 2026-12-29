@@ -840,7 +840,6 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `settings-privacy › checkbox › 체중` | `apps/mobile/src/routes/__tests__/HealthDataIntegrationRouteAdaptive.test.tsx` |
 | `settings-privacy › checkbox › 혈압` | `apps/mobile/src/routes/__tests__/HealthDataIntegrationRouteAdaptive.test.tsx` |
 | `settings-privacy › switch › 자동 백업` | `apps/mobile/src/routes/__tests__/SettingsBackupRouteAdaptive.test.tsx` |
-| `settings-privacy-policy › button › 외부 전송 동의 내역 지우기` | `apps/mobile/src/routes/__tests__/SettingsDietRoute.sqlite.test.tsx` |
 | `settings-privacy-policy › link › #privacy-notice-link-*` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
 | `settings-provider › button › {provider} 모델 새로고침` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-provider › button › 개인정보 국외 이전 안내 전문 보기` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
