@@ -6,8 +6,8 @@ import {
 
 /** The overseas row in a real table, unselected at first. A test that uses it also
  * replaces the shared "already selected" setup with the actual selection module. */
-export function storedOverseasSelection() {
-  const connection = openSqliteTestDatabase(':memory:');
+export function storedOverseasSelection(filename = ':memory:') {
+  const connection = openSqliteTestDatabase(filename);
   const openNotice = (version?: string) => {
     const store = createUnifiedConsentChoicesStore(
       connection.database,

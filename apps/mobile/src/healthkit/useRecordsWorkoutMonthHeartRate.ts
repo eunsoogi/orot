@@ -30,10 +30,13 @@ import {
   recordsWorkoutDatabaseOwner,
 } from './recordsWorkoutMonthScope';
 import { readWorkoutPeriodHeartRate } from './workoutPeriodNativeRead';
-import { deviceTimeZone } from '../i18n/civilTime';
 const trace = workoutTrace.workoutReadDiagnostics('records');
+/** `timeZone` is the one that opened the window, not the device's current one.
+ * Native accepts only a month that starts at that zone's midnight, so a read
+ * after travel keeps the days that are already on screen. */
 export function useRecordsWorkoutMonthHeartRate(
   { fromInclusive, toInclusive }: HealthObservationMonthWindow,
+  timeZone: string,
   refreshRevision = 0,
 ): State {
   const [state, setState] = useState<State>({ status: 'unavailable' });
@@ -66,11 +69,6 @@ export function useRecordsWorkoutMonthHeartRate(
       const commitOwner = commits.take();
       const period = recordsWorkoutPeriodForWindow(fromInclusive, toInclusive);
       if (!period) return;
-      const timeZone = deviceTimeZone();
-      if (!timeZone || (expected && expected.timeZone !== timeZone)) {
-        setState({ status: 'unavailable' });
-        return trace.report('route', 'failed');
-      }
       const { controller: abort, current: currentRequest } = lane.begin(
         () => mounted && !locked && !cleared,
       );
@@ -82,8 +80,7 @@ export function useRecordsWorkoutMonthHeartRate(
         owns() &&
         currentRequest() &&
         commits.mayDispatch(commitOwner) &&
-        (!expected || AppState.currentState === 'active') &&
-        deviceTimeZone() === timeZone;
+        (!expected || AppState.currentState === 'active');
       setState(refreshHealthMetricRead);
       let next: State = { status: 'unavailable' };
       let retryEpoch: ReturnType<typeof acquireWorkoutReadEpoch>;
@@ -163,11 +160,7 @@ export function useRecordsWorkoutMonthHeartRate(
               value.status === 'unavailable' &&
               cohort.length
             ) {
-              const offer = createRecordsWorkoutRetryOwner(
-                database,
-                timeZone,
-                cohort,
-              );
+              const offer = createRecordsWorkoutRetryOwner(database, cohort);
               const retry = singleHealthMetricRetry(
                 currentRequest,
                 () => !active && AppState.currentState === 'active',
@@ -244,6 +237,6 @@ export function useRecordsWorkoutMonthHeartRate(
       unsubscribe?.();
       stopSource();
     };
-  }, [fromInclusive, toInclusive, refreshRevision]);
+  }, [fromInclusive, toInclusive, timeZone, refreshRevision]);
   return state;
 }

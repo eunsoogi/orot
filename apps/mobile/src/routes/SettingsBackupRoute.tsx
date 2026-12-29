@@ -109,7 +109,9 @@ export function SettingsBackupSection({
           <Text style={styles.hint}>{t('backup.autoBackupHint')}</Text>
         </View>
       ) : null}
-      {unavailableInBuild ? null : (
+      {unavailableInBuild ? (
+        <MoveToNewDeviceNotice />
+      ) : (
         <View style={styles.notes} testID="settings-backup-notes">
           <Text style={styles.note}>{t('backup.scope')}</Text>
           <Text style={styles.note}>{t('backup.deletedRetention')}</Text>
@@ -117,6 +119,22 @@ export function SettingsBackupSection({
         </View>
       )}
     </>
+  );
+}
+
+/** Without Orot's own backup only an encrypted computer backup moves the
+ * records with their key, so this stays on the page and has no dismissal. */
+function MoveToNewDeviceNotice() {
+  return (
+    <View
+      style={[styles.card, styles.padded]}
+      testID="settings-backup-move-notice"
+    >
+      <Text accessibilityRole="header" style={settingsSubsectionStyles.heading}>
+        {t('backup.move.title')}
+      </Text>
+      <Text style={styles.body}>{t('backup.move.body')}</Text>
+    </View>
   );
 }
 

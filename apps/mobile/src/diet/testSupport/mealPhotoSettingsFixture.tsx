@@ -65,10 +65,11 @@ function delegate<T extends object>(target: T, real: T) {
   ) as jest.SpyInstance[];
 }
 
-/** The production stores, consents and model settings over one in-memory database and
- * Keychain. The vendors' HTTP is a double that records every photo it receives. */
-export async function mealPhotoSettingsFixture() {
-  const meals = await lookupFixture();
+/** The production stores, consents and model settings over one Keychain and one
+ * database, in memory unless a file is named. The vendors' HTTP is a double that records
+ * every photo it receives. */
+export async function mealPhotoSettingsFixture(filename?: string) {
+  const meals = await lookupFixture(filename);
   // The app opens its encrypted database for each of these stores.
   const grants = createSettingsConsentStorage(meals.database);
   jest.mocked(settingsConsentRepository).mockResolvedValue(grants);

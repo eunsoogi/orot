@@ -7,7 +7,7 @@ import {
   ICloudBackupRestoreError,
   readRestoreOffers,
   restoreFailureCode,
-  type ICloudBackupRestoreInstall,
+  type ICloudBackupRestoreResult,
   type ICloudBackupRestoreNativeModule,
 } from '../backup/iCloudBackupRestoreNative';
 import {
@@ -54,7 +54,7 @@ export interface StoredDataRestoreDependencies {
   restore(
     snapshotID: string,
     options: ICloudBackupRestoreOptions,
-  ): Promise<ICloudBackupRestoreInstall>;
+  ): Promise<ICloudBackupRestoreResult>;
   notify(notes: string[]): Promise<void>;
 }
 

@@ -42,6 +42,12 @@ export interface ICloudBackupRestoreInstall {
   preserved: boolean;
 }
 
+export interface ICloudBackupRestoreResult extends ICloudBackupRestoreInstall {
+  /** Whether a transfer consent or the automatic menu analysis of the backup was
+   * left out, so the person has to choose it again. */
+  consentsRemoved: boolean;
+}
+
 export interface ICloudBackupTransferOptions {
   userInitiated: boolean;
   allowsCellularAccess: boolean;
