@@ -11,7 +11,10 @@ import {
   createMealMenuRecognitionConsent,
   dayPhotoScope,
 } from '../mealMenuRecognitionConsent';
+import { classificationPrompt } from '../dayPhotoReply';
 import type { DayPhoto } from '../mealPhotoNative';
+import { MEAL_MENU_RECOGNITION_PROMPT } from '../mealMenuRecognitionResponse';
+import { conversationImageInstruction } from '../../healthEvidence/conversationImageObservations';
 import {
   memoryReceipts,
   sha256,
@@ -117,4 +120,14 @@ describe.each(Object.entries(routes))('%s', (_, route) => {
     expect(outcome.reason).toBe('invalidResponse');
     expect([...outcome.results]).toEqual([['d', 'food']]);
   });
+});
+
+test('only the day classification meets the ChatGPT Plan condition for a JSON object', () => {
+  const asksForObject = /JSON (?:객체|object)/iu;
+  expect(classificationPrompt(3)).toMatch(asksForObject);
+  for (const prompt of [
+    MEAL_MENU_RECOGNITION_PROMPT,
+    conversationImageInstruction('possibilities'),
+  ])
+    expect(prompt).not.toMatch(asksForObject);
 });

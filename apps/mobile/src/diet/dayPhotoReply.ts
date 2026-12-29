@@ -42,21 +42,63 @@ const REPLY_LIMIT = 4096;
  */
 function answerBlock(reply: string): string | null {
   const found =
-    /^[ \t]*(?:```[a-z]*\s*([[{][\s\S]*[\]}])\s*```|([[{][\s\S]*[\]}]))[ \t]*$/imu.exec(
+    /^[ \t]*(?:```[ \t]*[a-z]*\s*([[{"][\s\S]*[\]}"])\s*```|([[{"][\s\S]*[\]}"]))[ \t]*$/imu.exec(
       reply,
     );
   if (!found) return null;
   const around =
     reply.slice(0, found.index) + reply.slice(found.index + found[0].length);
-  const block = found[1] ?? found[2] ?? '';
-  if (
-    /[[\]{}`]|food|other|unsure/iu.test(around) ||
-    // JSON.parse would silently keep the last of two answers under one key.
-    block.split('"decisions"').length > 2
-  )
-    return null;
-  return block;
+  if (/[[\]{}`]|food|other|unsure/iu.test(around)) return null;
+  return found[1] ?? found[2] ?? null;
 }
+
+const PHOTO_KEY = /^(?:photo|image|사진)[ _-]?([1-9])$/iu;
+const NUMBER_KEY = /^(?:photo|image|index|number|사진|번호)$/iu;
+
+/** The photo number and judgment of an entry such as `{"photo":1,"decision":"food"}`. */
+function numberedEntry(value: unknown): [number, unknown] | null {
+  if (!value || typeof value !== 'object') return null;
+  const entries = Object.entries(value);
+  const number = entries.find(([key]) => NUMBER_KEY.test(key))?.[1];
+  const decision = entries.find(([key]) => key === 'decision');
+  return entries.length === 2 && typeof number === 'number' && decision
+    ? [number, decision[1]]
+    : null;
+}
+
+/**
+ * The judgments of a parsed answer in input order: the requested list, one value, or
+ * judgments numbered from 1 without a gap or repeat. Any other numbering, such as one
+ * that starts at 0, does not say which photo it means.
+ */
+function listed(parsed: unknown): unknown[] | null {
+  if (typeof parsed === 'string') return [parsed];
+  if (!parsed || typeof parsed !== 'object') return null;
+  if (!Array.isArray(parsed)) {
+    const entries = Object.entries(parsed);
+    if (entries.length === 1 && /^decisions?$/u.test(entries[0]![0]))
+      return listed(entries[0]![1]);
+    return inOrder(
+      entries.map(([key, value]) => {
+        const number = PHOTO_KEY.exec(key)?.[1];
+        return number ? [Number(number), value] : null;
+      }),
+    );
+  }
+  return parsed.some(value => typeof value === 'object')
+    ? inOrder(parsed.map(numberedEntry))
+    : parsed;
+}
+
+function inOrder(entries: ([number, unknown] | null)[]): unknown[] | null {
+  const byNumber = new Map(entries.flatMap(entry => (entry ? [entry] : [])));
+  const numbers = entries.map((_, index) => index + 1);
+  return numbers.every(number => byNumber.has(number))
+    ? numbers.map(number => byNumber.get(number))
+    : null;
+}
+
+const compactLength = (json: string) => json.replace(/\s/gu, '').length;
 
 /** One judgment per photo in input order, or `null` when the reply has no single meaning. */
 export function decisions(text: string, count: number): Verdict[] | null {
@@ -64,16 +106,13 @@ export function decisions(text: string, count: number): Verdict[] | null {
   if (!block) return null;
   try {
     const parsed: unknown = JSON.parse(block);
-    // All providers use this feature-level contract. A legacy bare array has
-    // identical ordering and cardinality and needs no model repair request.
-    const answer =
-      parsed &&
-      typeof parsed === 'object' &&
-      Object.keys(parsed).length === 1 &&
-      'decisions' in parsed
-        ? parsed.decisions
-        : parsed;
-    if (!Array.isArray(answer) || answer.length !== count) return null;
+    // JSON.parse silently keeps the last value of a repeated key, so a shorter
+    // copy means that the reply held two answers for the same place.
+    if (compactLength(JSON.stringify(parsed)) !== compactLength(block))
+      return null;
+    // Every model answers under this feature-level contract, without a repair request.
+    const answer = listed(parsed);
+    if (answer?.length !== count) return null;
     const labels = answer.map(value =>
       dayVerdicts.find(
         label =>
