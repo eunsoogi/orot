@@ -2,6 +2,7 @@ import { useCallback, useRef, type ComponentRef, type RefObject } from 'react';
 import type { ScrollView } from 'react-native';
 import { createRouteDragScroll } from './createRouteDragScroll';
 import type { RouteScrollViewport } from './navigationRouteScrollViewport';
+import type { RouteDragDecoration } from './RouteDragDecoration';
 
 /** Each owner releases only its own pan lock. Imperative scrolling remains available. */
 export function useRouteScrollSuspension(
@@ -9,6 +10,7 @@ export function useRouteScrollSuspension(
   setScrollEnabled: (enabled: boolean) => void,
   readViewport: () => RouteScrollViewport | null,
   mounted: RefObject<boolean>,
+  paintDecoration: (payload?: RouteDragDecoration) => void,
 ) {
   const scrollHolds = useRef(new Set<symbol>());
   const suspendScroll = useCallback(() => {
@@ -36,7 +38,14 @@ export function useRouteScrollSuspension(
       release() {
         if (dragOwner.current !== owner) return;
         dragOwner.current = undefined;
-        if (mounted.current) resume();
+        if (mounted.current) {
+          paintDecoration();
+          resume();
+        }
+      },
+      paint(payload: RouteDragDecoration) {
+        if (mounted.current && dragOwner.current === owner)
+          paintDecoration(payload);
       },
       edge: createRouteDragScroll(
         () => mounted.current && dragOwner.current === owner,
@@ -44,6 +53,6 @@ export function useRouteScrollSuspension(
         y => scrollViewRef.current?.scrollTo({ x: 0, y, animated: false }),
       ),
     };
-  }, [mounted, readViewport, scrollViewRef, suspendScroll]);
+  }, [mounted, readViewport, scrollViewRef, suspendScroll, paintDecoration]);
   return { suspendScroll, beginDragScroll };
 }

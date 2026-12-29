@@ -53,20 +53,21 @@ export function createDailyReportService(
                 scope,
               ),
             pauseBeforeOpening: input.isWarmDayCurrent
-              ? (turn, selected, initial, calendar, runId) =>
+              ? (turn, selected, initial, calendar, runId, supplement) =>
                   dailyReportWarmPause({
                     request: turn,
                     selected,
                     initial,
                     checkpoint: identity =>
                       createDailyReportWarmCheckpoint(input.database, identity),
-                    reproof: () =>
+                    supplement,
+                    inspect: () =>
                       createDailyReportSnapshotRefresh(
                         input.database,
                         initial,
                         calendar,
                         turn.scope,
-                      )(turn.signal),
+                      ).inspect(turn.signal),
                     dayCurrent: () =>
                       input.isWarmDayCurrent?.(calendar.identity) === true,
                     fingerprint: fingerprint({

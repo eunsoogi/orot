@@ -19,6 +19,7 @@ const account = (
   connected: false,
   busy: false,
   pending: false,
+  isPending: () => false,
   readFailed: false,
   error: null,
   connect: jest.fn(async () => null),

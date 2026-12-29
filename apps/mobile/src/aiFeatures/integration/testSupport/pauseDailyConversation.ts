@@ -12,12 +12,23 @@ import { dailyReportConversationFailure } from '../dailyReportConversationFailur
 import { reportRequest } from './dailyReportFailureStageFixtures';
 
 type Service = ReturnType<typeof createDailyReportService>;
+type Sessions = ReturnType<typeof createConversationSessions>;
+type Execution = NonNullable<
+  NonNullable<Parameters<typeof createConversationSessions>[0]>['execution']
+>;
 
 /** Runs a Daily Summary from a retained Conversation and pauses it after its
  * facts are prepared, before any model call. */
 export async function pauseDailyConversation(
   database: SqlDatabase,
   service: Service,
+  options: {
+    readonly execution?: Partial<Execution>;
+    /** The Daily Summary button sends a fixed prompt instead of a draft. */
+    readonly shortcut?: boolean;
+    readonly beforeStart?: (sessions: Sessions) => unknown;
+    readonly beforePause?: () => unknown;
+  } = {},
 ) {
   let receive!: (event: ConversationExecutionEvent) => void;
   let started!: () => void;
@@ -56,26 +67,36 @@ export async function pauseDailyConversation(
         receive = listener;
         return () => {};
       },
+      ...options.execution,
     },
   });
   const identity = createDailyReportIdentity('2035-01-01', 'UTC');
-  setConversationEntryForSession(sessions, 1, {
-    intent: 'daily-report',
-    entryKey: 'synthetic-daily',
-    reportRequest: identity,
-  });
-  sessions.setDraft(1, '합성 일일보고서');
   let output: Awaited<ReturnType<Service>> | undefined;
-  const pending = sessions.send(
-    1,
-    entryIntentSender(sessions, 1, async (_q, _h, signal, observer, entry) => {
-      expect(entry?.reportRequest).toEqual(identity);
-      output = await service({ ...reportRequest(signal), observer });
-      return output.status === 'failed'
-        ? dailyReportConversationFailure(output.code)
-        : { status: 'answer', answer: 'synthetic result', citations: [] };
-    }),
-  );
+  const ask = () => {
+    output = undefined;
+    setConversationEntryForSession(sessions, 1, {
+      intent: 'daily-report',
+      entryKey: 'synthetic-daily',
+      reportRequest: identity,
+    });
+    const send = entryIntentSender(
+      sessions,
+      1,
+      async (_q, _h, signal, observer, entry) => {
+        expect(entry?.reportRequest).toEqual(identity);
+        output = await service({ ...reportRequest(signal), observer });
+        return output.status === 'failed'
+          ? dailyReportConversationFailure(output.code)
+          : { status: 'answer', answer: 'synthetic result', citations: [] };
+      },
+    );
+    if (options.shortcut)
+      return sessions.sendPrompt(1, '합성 일일보고서', send);
+    sessions.setDraft(1, '합성 일일보고서');
+    return sessions.send(1, send);
+  };
+  await options.beforeStart?.(sessions);
+  const pending = Promise.resolve(ask());
   try {
     await Promise.race([
       selecting,
@@ -83,12 +104,21 @@ export async function pauseDailyConversation(
         throw Error('No prepared data boundary');
       }),
     ]);
-    receive({ kind: 'pause-requested', requestId: begin.mock.calls[0]![0] });
+    await options.beforePause?.();
+    receive({ kind: 'pause-requested', requestId: begin.mock.lastCall![0] });
     ready();
     const resume = () => sessions.getSnapshot().sessions[0]?.continueWorkflow;
     for (let step = 0; step < 100 && !resume(); step += 1)
       await new Promise(resolve => setTimeout(resolve, 5));
-    return { sessions, begin, pending, resume, output: () => output };
+    return {
+      sessions,
+      begin,
+      pending,
+      resume,
+      ask,
+      emit: (event: ConversationExecutionEvent) => receive(event),
+      output: () => output,
+    };
   } finally {
     ready();
     prepared.mockRestore();
