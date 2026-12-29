@@ -159,9 +159,7 @@ export function FeatureModelSettingsSections({
         title={t('unifiedConsent.sectionTitle')}
         testID="feature-model-section-unified-consent"
       >
-        <UnifiedConsentManagementSection
-          onClearingChange={trackConsentClearing}
-        />
+        {null}
       </FeatureModelGroup>
     </View>
   );
