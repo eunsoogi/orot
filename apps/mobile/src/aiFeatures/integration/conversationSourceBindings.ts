@@ -5,6 +5,7 @@ import type { createConversationArtifactStorage } from '../../storage/conversati
 import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { fingerprint } from './evidenceUtils';
+import { visitMealCitationOpening } from './visitMealCitationOpening';
 
 /** Every reopened local citation remains bound to the saved parent and its current sources. */
 export function bindConversationSources(input: {
@@ -61,6 +62,9 @@ export function bindConversationSources(input: {
                 }
               : undefined,
           readSource,
+          // An edit of a cited meal closes the saved parent, which the strict
+          // read above needs. A press opens the meal itself instead.
+          ...visitMealCitationOpening(original.locator),
           validate: async signal =>
             (await readSource(signal)).status === 'available',
         }),
