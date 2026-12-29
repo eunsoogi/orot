@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
-import { appSpacing } from '../../layout/appSpacing';
+import { appButtonSizeGeometry } from '../../layout/appButtonGeometry';
+import * as sharedButton from '../../layout/AppButton';
 import { ProviderReportedCostSection } from '../ProviderReportedCostSection';
 import {
   reportedCostView,
@@ -112,14 +113,20 @@ async function lines(
   expect(frame.minHeight).toBeGreaterThanOrEqual(44);
   expect(frame.minWidth).toBeGreaterThanOrEqual(44);
   expect(frame.height).toBeUndefined();
-  // Keeps a wrapped large-text label inside the rounded ends of the action.
-  expect(frame.paddingHorizontal).toBe(appSpacing.xxxl);
+  // Use the shared filled-button shape for both idle and busy states. A
+  // screen-specific inset would narrow the area available to the full label.
+  expect(frame).toMatchObject({
+    ...appButtonSizeGeometry.regular,
+    borderRadius: appButtonSizeGeometry.regular.minHeight / 2,
+  });
   const result = nodes.map(node => String(node.props.children));
   await view.unmount();
   return result;
 }
 
 test('every provider shows the same wording and order for the same state', async () => {
+  // Observe the actual shared component without replacing its rendering.
+  const appButton = jest.spyOn(sharedButton, 'AppButton');
   const collect = async (provider: UsageProvider) => {
     const owner = createProviderUsageOwner(provider);
     const all: string[][] = [];
@@ -130,6 +137,11 @@ test('every provider shows the same wording and order for the same state', async
   };
   const first = await collect('anthropic-api');
   expect(await collect('openai-api')).toEqual(first);
+  const refreshActions = appButton.mock.calls
+    .map(([props]) => props)
+    .filter(props => props.testID === 'provider-reported-usage-refresh');
+  expect(refreshActions.length).toBeGreaterThanOrEqual(first.length * 2);
+  for (const props of refreshActions) expect(props).not.toHaveProperty('style');
   // Without an earlier cost, the settled states and the two open states all differ.
   const distinct = [0, 1, 2, 4, 6, 8].map(index => first[index]!.join('\n'));
   expect(new Set(distinct).size).toBe(6);
