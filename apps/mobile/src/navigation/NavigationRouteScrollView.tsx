@@ -28,13 +28,13 @@ import {
   type RouteScrollViewport,
 } from './navigationRouteScrollViewport';
 
-import type { createRouteDragScroll } from './createRouteDragScroll';
+import { useRouteDragDecoration } from './RouteDragDecoration';
 import { useRouteScrollSuspension } from './useRouteScrollSuspension';
 
 interface NavigationRouteScrollPosition {
-  readonly beginDragScroll: () =>
-    | { release: () => void; edge: ReturnType<typeof createRouteDragScroll> }
-    | undefined;
+  readonly beginDragScroll: ReturnType<
+    typeof useRouteScrollSuspension
+  >['beginDragScroll'];
   readonly readOffset: () => number;
   readonly preserve: () => void;
   readonly restore: () => void;
@@ -148,11 +148,13 @@ export function NavigationRouteScrollView({
         : null,
     [],
   );
+  const decoration = useRouteDragDecoration();
   const { suspendScroll, beginDragScroll } = useRouteScrollSuspension(
     scrollViewRef,
     setScrollEnabled,
     readViewport,
     mounted,
+    decoration.paint,
   );
   const position = useMemo(
     () => ({
@@ -204,6 +206,7 @@ export function NavigationRouteScrollView({
       <NavigationRouteRefreshContext.Provider
         value={pullToRefresh ? refresh.register : null}
       >
+        {decoration.surface}
         <TitleScrollView
           ref={scrollViewRef}
           automaticallyAdjustKeyboardInsets
