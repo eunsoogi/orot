@@ -28,31 +28,39 @@ beforeEach(async () => {
 });
 afterAll(() => f.end());
 
+// Two services of different companies: the gate answers the same for both.
 test.each(mealPhotoVendors)(
-  'stored photo consents send nothing while the overseas row is unselected: %s',
+  'a stored menu photo consent sends nothing while the overseas row is unselected: %s',
   async vendor => {
     await agreeToMealPhotos(f, vendor);
-    await f.addMeal(`gated-${vendor}`);
+    const meal = 'gated-' + vendor;
+    await f.addMeal(meal);
     const conversation = await f.grants.read('conversation');
     expect(conversation).not.toBeNull();
 
     await choose(false);
     for (const trigger of ['registration', 'manual'] as const)
-      expect(await f.findMenu(`gated-${vendor}`, trigger)).toBe(
-        'consent_required',
-      );
-    expect(await f.sortDay()).toEqual([]);
+      expect(await f.findMenu(meal, trigger)).toBe('consent_required');
     expect(f.requests).toEqual([]);
     // The registration switch is not a withdrawal and stays as it was.
     expect(await f.ports.automatic()).toBe(true);
     expect(await f.grants.read('conversation')).toEqual(conversation);
 
     await choose(true);
-    expect(await f.findMenu(`gated-${vendor}`, 'registration')).toBe('ready');
-    expect(await f.sortDay()).toHaveLength(1);
-    expect(f.requests).toHaveLength(2);
+    expect(await f.findMenu(meal, 'registration')).toBe('ready');
+    expect(f.requests).toHaveLength(1);
   },
 );
+
+test('a stored day photo consent sends nothing while the overseas row is unselected', async () => {
+  await agreeToMealPhotos(f);
+  await choose(false);
+  expect(await f.sortDay()).toEqual([]);
+  expect(f.requests).toEqual([]);
+  await choose(true);
+  expect(await f.sortDay()).toHaveLength(1);
+  expect(f.requests).toHaveLength(1);
+});
 
 test('the row without a photo consent sends nothing', async () => {
   const option = await f.connect('anthropic-api');
