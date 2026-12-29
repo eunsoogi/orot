@@ -2,46 +2,73 @@ export const BASELINE_PATH = 'docs/code-size-budgets.md';
 /** Each pull request adds its own file here, so two of them never edit the same lines. */
 export const CHANGES_FOLDER = 'docs/code-size-changes/';
 export const UNSTATED = 'say what these lines are';
-const REASON = /^#\d+: \S/;
+const NUMBER = '#[1-9]\\d*';
+const FACT = new RegExp(`^- (Pull request|Stage): (${NUMBER})$`);
+const REASON = new RegExp(`^${NUMBER}: \\S`);
+const ROW = /^\| *`([^`]+)` *\| *([+-]0*[1-9]\d*|removed|none) *\| *(.*?) *\|$/;
+const HEADER = /^\| *Area *\| *Lines *\| *Reason *\|$|^\|(?: *:?-+:? *\|){3}$/;
 
+/** Only these files are records; any other file in the folder counts as documentation. */
+export const isRecord = (path) =>
+  path.startsWith(CHANGES_FOLDER) && /^[a-z0-9-]+\.md$/.test(path.slice(CHANGES_FOLDER.length));
+
+const signed = (lines) => (lines > 0 ? `+${lines}` : String(lines));
 export const total = (areas) => [...areas.values()].reduce((sum, lines) => sum + lines, 0);
 
 /** The first measured size of every area. The table never changes after it is merged. */
 export function parseBaseline(source) {
-  const rows = [...source.matchAll(/^\| `([^`]+)` \| +(\d+) \|$/gm)];
-  const baseline = new Map(rows.map(([, area, lines]) => [area, Number(lines)]));
-  if (!rows.length || baseline.size !== rows.length)
-    throw new Error(`${BASELINE_PATH} has no area or lists one twice`);
+  const rows = source.split('\n').filter((line) => line.startsWith('| `'));
+  const baseline = new Map();
+  for (const line of rows) {
+    const [, area, lines] = /^\| `([^`]+)` \| +(\d+) \|$/.exec(line) ?? [];
+    if (!area || baseline.has(area))
+      throw new Error(
+        `${BASELINE_PATH}: cannot read this row, or its area is listed twice: ${line}`,
+      );
+    baseline.set(area, Number(lines));
+  }
+  if (!rows.length) throw new Error(`${BASELINE_PATH} has no area`);
   return baseline;
 }
 
-/** Read the budget changes of one pull request: signed lines per area, each with its reason. */
-export function parseChange(path, source) {
-  const pull = /^- Pull request: #(\d+)$/m.exec(source)?.[1];
-  const stage = /^- Stage: #(\d+)$/m.exec(source)?.[1] ?? null;
-  if (/^- Stage:/m.test(source) && !stage) throw new Error(`${path}: write "- Stage: #<issue>"`);
-  const table = source.split('\n').filter((line) => line.startsWith('|'));
-  const rows = new Map();
-  for (const line of table.slice(2)) {
-    const [, area, sign, digits, reason] =
-      /^\| `([^`]+)` \| ([+-])(\d+) \| ([^|]+) \|$/.exec(line) ?? [];
-    if (!area || !Number(digits))
-      throw new Error(`${path}: write "| \`area\` | +lines | #issue: reason |", not "${line}"`);
-    if (rows.has(area)) throw new Error(`${path}: ${area} is listed twice`);
-    if (!REASON.test(reason) || reason.includes(UNSTATED))
+/**
+ * Read the record of one pull request: signed lines per area, and each item that it removes from the
+ * list of user-visible features or leaves without a test. Records are not counted as code, so they
+ * hold nothing else.
+ */
+export function parseChange(path, text) {
+  const facts = {};
+  const [rows, items] = [new Map(), new Map()];
+  for (const [index, raw] of text.split('\n').entries()) {
+    const line = raw.trim();
+    const [, fact, number] = FACT.exec(line) ?? [];
+    const [, name, change, reason] = ROW.exec(line) ?? [];
+    if (fact && !facts[fact]) facts[fact] = number.slice(1);
+    else if (name) {
+      if (rows.has(name) || items.has(name)) throw new Error(`${path}: ${name} is listed twice`);
+      if (!REASON.test(reason) || reason.includes(UNSTATED))
+        throw new Error(
+          `${path}: ${name} needs a reason such as "#123: checks of the consent sheet"`,
+        );
+      if (Number(change)) rows.set(name, { lines: Number(change), reason });
+      else items.set(name, { change, reason });
+    } else if (line && !HEADER.test(line) && !(index === 0 && line.startsWith('# ')))
       throw new Error(
-        `${path}: ${area} needs a reason such as "#123: checks of the consent sheet"`,
+        `${path}: line ${index + 1} is not a title, "- Pull request: #123", "- Stage: #123" or a row ` +
+          `such as "| \`docs\` | +5 | #123: reason |": ${line}`,
       );
-    rows.set(area, { lines: Number(sign + digits), reason });
   }
-  if (!pull || !rows.size) throw new Error(`${path}: name the pull request and at least one area`);
-  return { path, pull, stage, rows };
+  const { 'Pull request': pull, Stage: stage = null } = facts;
+  if (!pull || !(rows.size + items.size))
+    throw new Error(`${path}: name the pull request and at least one area or item`);
+  return { path, text, pull, stage, rows, items };
 }
 
-export function renderChange(title, { pull, stage, rows }) {
-  const lines = [...rows].map(
-    ([area, row]) => `| \`${area}\` | ${row.lines > 0 ? '+' : ''}${row.lines} | ${row.reason} |`,
-  );
+export function renderChange(title, { pull, stage, rows, items }) {
+  const lines = [
+    ...[...rows].map(([area, row]) => [area, signed(row.lines), row.reason]),
+    ...[...items].map(([item, { change, reason }]) => [item, change, reason]),
+  ].map(([name, change, reason]) => `| \`${name}\` | ${change} | ${reason} |`);
   const facts = [`- Pull request: #${pull}`, ...(stage ? [`- Stage: #${stage}`] : [])];
   const table = ['| Area | Lines | Reason |', '| --- | ---: | --- |', ...lines];
   return `# ${title}\n\n${facts.join('\n')}\n\n${table.join('\n')}\n`;
@@ -91,7 +118,7 @@ export function pullRequestProblems(before, after, pull) {
     if (!kept.has(path)) problems.push(`${path}: a merged record stays; add your own file`);
   const own = after.changes.filter((change) => {
     const merged = known.get(change.path);
-    if (merged && (!same(merged.rows, change.rows) || merged.pull !== change.pull))
+    if (merged && merged.text !== change.text)
       problems.push(`${change.path}: a merged record stays as it is; add your own file`);
     return !merged;
   });
@@ -100,29 +127,33 @@ export function pullRequestProblems(before, after, pull) {
   if (change && pull && change.pull !== String(pull))
     problems.push(`${change.path}: names #${change.pull}, but this is pull request #${pull}`);
 
+  const needed = new Map(neededRows(before, after, change?.stage));
   for (const { area, size, budget, growth, beyond } of movements(before, after)) {
     const stated = change?.rows.get(area)?.lines ?? 0;
-    const grown = Math.max(growth, 0);
-    if (stated > grown)
-      problems.push(`${area}: raised by ${stated}, but this pull request adds ${grown} lines`);
-    else if (growth > 0 && beyond > Math.max(stated, 0))
-      problems.push(
-        `${area}: this pull request adds ${growth} lines, ${beyond} beyond the budget of ${budget}, ` +
-          `with ${stated > 0 ? `a reason for only ${stated}` : 'no stated reason'}`,
-      );
-    else if (change?.stage && growth > 0 && stated <= 0)
-      problems.push(`${area}: a stage states the moved code of every area that grows (+${growth})`);
-    if (stated < 0 && growth >= 0) problems.push(`${area}: lowered, but the area did not shrink`);
-    // Lines that others added since may leave the size above the lowered budget; that is no failure.
-    if (change?.stage && growth < 0 && budget + stated > size && budget > size)
-      problems.push(`${area}: lower the budget of ${budget} to the new size ${size}`);
-    if (budget + stated < 0) problems.push(`${area}: lowered below zero`);
+    const need = needed.get(area) ?? 0;
+    // Outside a stage, lowering the budget of an area that shrank is a choice.
+    const isChoice = !change?.stage && stated < 0 && growth < 0 && budget + stated >= size;
+    if (stated === need || isChoice) continue;
+    const facts = `this pull request changes it by ${signed(growth)} to ${size}, ${Math.max(beyond, 0)} beyond the budget of ${budget}`;
+    if (need > 0 && !stated) problems.push(`${area}: ${facts}, with no stated reason`);
+    else problems.push(`${area}: states ${signed(stated)}, but needs ${signed(need)}: ${facts}`);
   }
   for (const area of change?.rows.keys() ?? [])
     if (!before.areas.has(area) && !after.areas.has(area)) problems.push(`${area}: no such area`);
   if (change?.stage && total(after.areas) >= total(before.areas))
     problems.push(`a stage lowers the total, now ${total(before.areas)} to ${total(after.areas)}`);
   return { problems, change };
+}
+
+/** Require a reason for each item that leaves the list or loses its test. */
+export function itemProblems(edits, change) {
+  return [...edits].flatMap(([item, edit]) => {
+    if (change?.stage && edit === 'none') return [`${item}: a stage keeps a test that shows it`];
+    const stated = change?.items.get(item)?.change;
+    if (stated === edit) return [];
+    const text = edit === 'none' ? 'no longer names a test' : 'was removed from the list';
+    return [`${item}: ${text}, with no stated reason`];
+  });
 }
 
 /** The size report: the areas, the four totals of the record, and every stated raise. */

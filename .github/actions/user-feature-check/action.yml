@@ -7,7 +7,8 @@ runs:
       uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
       with:
         node-version-file: .nvmrc
-    # Reruns of failed jobs keep the records of the lanes that passed in an earlier attempt.
+    # Reruns of failed jobs keep the records of the lanes that passed in an earlier attempt. The
+    # command reads only the last attempt of each lane.
     - name: Download what the mobile tests showed
       uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
@@ -15,12 +16,16 @@ runs:
         path: artifacts/user-features
     - name: Compare with the list
       shell: bash
-      run: node scripts/ci/user-features.mjs check-run artifacts/user-features artifacts/user-features.md
-    - name: Publish the updated list
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+      run: node scripts/ci/user-features.mjs check-run artifacts/user-features artifacts/user-feature-result ${BASE:+--base "$BASE"} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+    # A later run reads from main's result which items were already lost there.
+    - name: Publish the updated list and the lost items
       if: ${{ always() }}
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
         name: ci-user-features-${{ github.run_id }}-${{ github.run_attempt }}
-        path: artifacts/user-features.md
+        path: artifacts/user-feature-result/
         if-no-files-found: ignore
         retention-days: 14

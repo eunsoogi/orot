@@ -1,14 +1,52 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { areaOf, countCodeLines } from '../code-size.mjs';
+import { areaOf, countCodeLines, measure } from '../code-size.mjs';
 
 test('blank lines and comments do not count in any language', () => {
-  const script = '// a\n\nconst a = 1; // b\n/* c\n d\n*/\n{/* e */}\n  /* f */ call();\n';
-  assert.equal(countCodeLines(script, 'a.tsx'), 2);
+  const script =
+    '// a\n\nconst a = 1; // b\n/* c\n d\n*/\nconst b = <a>\n{/* e */}\n</a>;\n  /* f */ call();\n';
+  assert.equal(countCodeLines(script, 'a.tsx'), 4);
   assert.equal(countCodeLines('# a\n\nrun: b # c\n', 'a.yml'), 1);
   assert.equal(countCodeLines('<!-- a\nb -->\n<c/>\n', 'a.plist'), 1);
   assert.equal(countCodeLines('# Heading\n\nText\n', 'a.md'), 2);
   assert.equal(countCodeLines('{\n  "a": "// b"\n}\n', 'a.json'), 3);
+});
+
+test('a comment mark inside a text or sample hides nothing after it', () => {
+  const after = 'one();\ntwo();\n';
+  assert.equal(countCodeLines(`const a = \`\n/*\`;\n${after}`, 'a.ts'), 4);
+  assert.equal(countCodeLines(`const a = /[/*]/;\nconst b = '/*';\n${after}`, 'a.mjs'), 4);
+  assert.equal(countCodeLines(`let a = "/*"\nlet b = \"\"\"\n/*\n\"\"\"\n${after}`, 'a.swift'), 6);
+  assert.equal(countCodeLines(`\`\`\`html\n<!-- a\n\`\`\`\n${after}`, 'a.md'), 5);
+  // A mark that is never closed is no comment either.
+  assert.equal(countCodeLines(`Text\n<!-- a\n${after}`, 'a.md'), 4);
+  // A comment that starts behind code leaves only the code.
+  for (const path of ['a.ts', 'a.swift'])
+    assert.equal(countCodeLines('const x = 1; /* a\nb\n*/\n', path), 1, path);
+});
+
+test('only the named lock files, binaries and rows of the two tables are left out', () => {
+  const text = 'a\nb\n';
+  const files = {
+    'pnpm-lock.yaml': text,
+    'packages/meal/src/pnpm-lock.yaml': text,
+    'packages/meal/src/a.png': text,
+    'packages/meal/src/nul.ts': '// \0\nconst a = 1;\n',
+    'docs/user-features.md': `| \`diet\` | none |\n${text}`,
+    'docs/code-size-budgets.md': `| \`docs\` | 2 |\n${text}`,
+    'docs/code-size-changes/meal.md': text,
+    'docs/code-size-changes/meal.mjs': text,
+    'docs/code-size-changes/old/meal.md': text,
+  };
+  const paths = new Set(Object.keys(files));
+  const areas = measure({ paths, symlinks: new Set(), readFile: (path) => files[path] });
+  assert.deepEqual(
+    [...areas],
+    [
+      ['docs', 8],
+      ['packages/meal', 3],
+    ],
+  );
 });
 
 test('tests are counted beside the area they belong to', () => {

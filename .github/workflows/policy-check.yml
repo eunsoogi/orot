@@ -97,7 +97,9 @@ jobs:
         run: node scripts/ci/code-size.mjs check ${PULL_REQUEST:+--base HEAD^1 --pr "$PULL_REQUEST"} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Check the list of user-visible features
-        run: node scripts/ci/user-features.mjs check-source
+        shell: bash
+        env: { BASE: "${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}" }
+        run: node scripts/ci/user-features.mjs check-source ${BASE:+--base "$BASE"} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Run CI, release, and quality gate tests
         env:

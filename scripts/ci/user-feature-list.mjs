@@ -105,6 +105,21 @@ export function sourceProblems(list, source, exists) {
 const placedActions = (actions) =>
   new Set(actions.filter((item) => item !== anywhere(item)).map(anywhere));
 
+/** The items that a change of the list drops, as `removed`, or leaves without a test, as `none`. */
+export function listEdits(before, after) {
+  const edits = new Map();
+  if (!before || !after) return edits;
+  const placed = placedActions([...after.actions.keys()]);
+  for (const { kind } of TABLES)
+    for (const [item, test] of before[kind]) {
+      const isListed = after[kind].has(item);
+      if (!isListed && !(kind === 'actions' && placed.has(item)))
+        edits.set(`${kind}: ${item}`, 'removed');
+      else if (isListed && test && !after[kind].get(item)) edits.set(`${kind}: ${item}`, 'none');
+    }
+  return edits;
+}
+
 /**
  * Compare the list with a test run. A selected run leaves out unaffected tests, so an item is lost
  * only when its own test ran and neither that test nor any other test of the run showed it.

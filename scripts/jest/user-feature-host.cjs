@@ -57,7 +57,7 @@ module.exports = function createObservedReconciler(host) {
         // A later commit may still attach an element of an interrupted or suspended render.
         if (!attached(instance)) changed.add(instance);
         else if (typeof instance.text === 'string') {
-          globalThis.__OROT_USER_FEATURES__?.text(instance.text);
+          globalThis.__OROT_USER_FEATURES__?.text(instance.text, instance.parent);
           // A button is named by its text, which sits up to three elements below it.
           let owner = instance.parent;
           for (let level = 0; level < 3 && owner.unstable_fiber; level += 1, owner = owner.parent)

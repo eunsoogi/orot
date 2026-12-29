@@ -4,13 +4,15 @@ Every screen of the app, the actions a person can take on it, and every text key
 
 - **Screens**: the routes of `appNavigationRoute.ts`, the root tabs of `rootTabs.ts` as `root <tab>`, and each component that opens a modal as `sheet <component>`.
 - **Actions**: `<screen> › <kind> › <name>`. The name is the catalog text that a person reads or hears, or `#<testID>` when the label holds only personal data; `*` stands for a record key. `any screen` marks an action that tests show only as a separate part, without the route or sheet around it.
-- **Texts**: the keys of `apps/mobile/src/i18n`. A text counts as shown when a test puts it on the screen or in an accessibility label. System alerts, notifications and text drawn by native code are not visible to these tests, so `none` does not mean that a text is unused. Two keys with the same words count together.
+- **Texts**: the keys of `apps/mobile/src/i18n`. A text counts as shown when a test puts it on the screen or in an accessibility label. A part that the test keeps hidden from people (`accessibilityElementsHidden`) does not count. System alerts, notifications and text drawn by native code are not visible to these tests, so `none` does not mean that a text is unused. Two keys with the same words count together.
 
 ## How it is checked
 
 - `CI, release, and quality gate tests` compares the screens and keys with the source and requires every named test to exist.
 - `Unit and component tests` records what each mobile test shows and fails when the named test ran and no test of that run shows the item. A selected run skips unaffected tests, so items of skipped tests keep their last result.
-- The run prints actions that are not listed yet and texts that a test now shows. The artifact `ci-user-features-<run_id>-<run_attempt>` holds the list with these changes.
+- A pull request fails only for a mismatch that it creates. One that `main` already has is a warning that names the commit it came from. Runs on `main`, and pull requests of a #4907 stage, fail for every mismatch.
+- What `main` lost comes from the newest finished `Unit Test` run on `main` that the pull request contains.
+- The run prints actions that are not listed yet and texts that a test now shows. The artifact `ci-user-features-<run_id>-<run_attempt>` holds the list with these changes and the lost items.
 
 ## How to update it
 
@@ -21,7 +23,7 @@ OROT_USER_FEATURE_DIR="$PWD/.cache/user-features" pnpm --filter @orot/mobile tes
 node scripts/ci/user-features.mjs update .cache/user-features
 ```
 
-Remove an item only when planning decided to remove the feature, and name that decision in the pull request.
+Remove an item, or change its test to `none`, only when an issue decided it. State the issue and the reason in the pull request's record; [code-size-budgets.md](code-size-budgets.md) shows how.
 
 ## Screens
 
@@ -3571,7 +3573,6 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `overview.widget.blocked.connection` | `apps/mobile/src/routes/overview/OverviewPossibilityOwnedHideRetirement.sqlite.test.tsx` |
 | `overview.widget.blocked.model` | `apps/mobile/src/routes/overview/OverviewPossibilitySelectionFailure.test.tsx` |
 | `overview.widget.blocked.restore` | `apps/mobile/src/routes/overview/OverviewPossibilityReadAndRequestFailure.test.tsx` |
-| `overview.widget.blocked.restoring` | `apps/mobile/src/aiFeatures/integration/__tests__/coldOverviewReportLeaseMounted.sqlite.test.tsx` |
 | `overview.widget.blocked.saving` | `apps/mobile/src/routes/overview/OverviewPossibilityRetryRouteRetirement.sqlite.test.tsx` |
 | `overview.widget.blocked.unsaved` | none |
 | `overview.widget.daily.create` | `apps/mobile/src/routes/overview/OverviewWidgetStatusLine.test.tsx` |

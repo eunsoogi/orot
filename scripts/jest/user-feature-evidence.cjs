@@ -173,12 +173,14 @@ function createRecorder() {
         },
       });
     },
-    text(value) {
-      strings.add(value);
+    /** Record one committed text with the host element that holds it. */
+    text(value, parent) {
+      if (!isHidden(parent)) strings.add(value);
     },
     /** Record one committed host element. */
     host(instance) {
       const { type, props } = instance;
+      if (isHidden(instance)) return;
       collectStrings(props, (value) => strings.add(value));
       const handlers = Object.keys(props).filter(
         (key) => ACTION_HANDLER.test(key) && typeof props[key] === 'function',
@@ -187,7 +189,6 @@ function createRecorder() {
       const items = Array.isArray(props.actions) && props.onAction ? props.actions : null;
       const isText = instance.children.some((child) => typeof child.text === 'string');
       if (!handlers.length && !isText) return;
-      if (isHidden(instance)) return;
       const found = screenOf(instance.unstable_fiber);
       const screen = found?.screen;
       // The navigation bar surrounds every route, so only its body proves that a screen has content.

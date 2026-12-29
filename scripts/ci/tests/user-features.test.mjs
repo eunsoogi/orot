@@ -112,6 +112,7 @@ function shown(build) {
   const ko = recorder.catalog({
     'a.add': 'Add meal',
     'a.count': '{count} meals',
+    'a.hidden': 'Hidden text',
     'a.min': 'min',
     'a.unused': 'Unused text',
   });
@@ -151,9 +152,13 @@ test('the recorder names actions by catalog text and never by personal data', ()
 });
 
 test('the recorder counts a text only when it is looked up and drawn', () => {
-  const result = shown(({ ko, recorder }) => {
+  const result = shown(({ ko, recorder, host, body }) => {
     recorder.text(ko['a.add']);
     recorder.text('minutes');
+    // A part that the test keeps hidden shows neither its texts nor its labels.
+    const hidden = { props: { accessibilityElementsHidden: true } };
+    recorder.text(ko['a.hidden'], { props: {}, parent: hidden });
+    host('View', { accessibilityLabel: ko['a.hidden'] }, null, body, hidden);
     void [ko['a.min'], ko['a.unused']];
   });
   assert.deepEqual(result.texts, ['a.add']);

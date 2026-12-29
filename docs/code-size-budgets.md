@@ -4,7 +4,7 @@ Each area of the repository has a budget of code lines (#4907, #4908). `CI, rele
 
 - **Measure**: lines of tracked text files that hold more than white space or a comment. `Format check` requires the formatted form of every maintained file, so the count is the one after the formatter.
 - **Areas**: each folder of `apps/mobile/src`, the native code in `apps/mobile/ios`, the rest of `apps/mobile`, each package, `scripts`, and every other top-level folder. Tests and test support are counted beside each area as `(tests)`.
-- **Left out**: binary files, dependency lock files, and the records of checks: this file, `docs/code-size-changes/` and [user-features.md](user-features.md).
+- **Left out**: images and models, the dependency lock files by their exact paths, the record files directly in `docs/code-size-changes/`, and the rows of the tables in this file and in [user-features.md](user-features.md). The other text of both files counts.
 - **Budget**: the baseline in the table below plus every recorded change in `docs/code-size-changes/`. The table never changes. Each pull request adds its own file, so two pull requests that raise the same area merge without a conflict, and nobody rewrites a number when `main` moves.
 
 ## What a pull request needs
@@ -17,7 +17,7 @@ Only the lines that the pull request itself adds count. They are measured agains
    node scripts/ci/code-size.mjs draft consent-layout --pr 123
    ```
 
-   "No area needs a record" means that nothing has to be added.
+   "No area or item needs a record" means that nothing has to be added. When one reason covers every row, add `--reason "#120: regression tests of the consent sheet"`.
 2. In `docs/code-size-changes/consent-layout.md`, replace every `#0: say what these lines are` with the issue and what the lines are:
 
    ```md
@@ -28,6 +28,7 @@ Only the lines that the pull request itself adds count. They are measured agains
    | Area | Lines | Reason |
    | --- | ---: | --- |
    | `apps/mobile/src/diet (tests)` | +40 | #120: regression tests of the consent sheet |
+   | `texts: diet.consent.old` | removed | #120: the notice names each item instead |
    ```
 
 3. Commit the file, then run the check:
@@ -38,13 +39,16 @@ Only the lines that the pull request itself adds count. They are measured agains
 
 After later commits, run `draft` again. It updates the lines and keeps the reasons.
 
-- A raise larger than the lines that the pull request adds to the area fails.
+- A raise states exactly the lines beyond the budget, which are never more than the pull request adds. An area below its budget needs none.
+- A budget is lowered to the new size of the area at most. When `main` moves an area meanwhile, `draft` writes the current number.
+- An item of [user-features.md](user-features.md) that leaves the list is `removed`, and one that no longer names a test is `none`. The reason for `none` says why no test can show the item. For a changed wording, the old action is `removed` and the new one is listed.
+- A record holds nothing besides its title, the two facts and the rows, because it is not counted.
 - Tests follow the same rule. Never delete or weaken a test to stay within a budget; state the reason instead.
 - The record of a merged pull request stays as it is. A revert also adds its own record.
 
 ## Stages of #4907
 
-A pull request of a stage adds `--stage <issue>` to `draft`, which writes `- Stage: #<issue>` into its record. The total of all areas must then go down, the budget of every area that became smaller goes down to its new size, and every area that grows states the code that was moved or merged into it.
+A pull request of a stage adds `--stage <issue>` to `draft`, which writes `- Stage: #<issue>` into its record. The total of all areas must then go down, the budget of every area that became smaller goes down to its new size, and every area that grows states all of its new lines as code that was moved or merged into it. No item of the feature list changes from a test to `none`.
 
 ## Reading the record
 
@@ -60,16 +64,16 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 
 | Area | Lines |
 | --- | ---: |
-| `.github` | 4303 |
+| `.github` | 4309 |
 | `apps/mobile` | 2491 |
-| `apps/mobile (tests)` | 53799 |
-| `apps/mobile/ios` | 50773 |
-| `apps/mobile/ios (tests)` | 39376 |
+| `apps/mobile (tests)` | 54001 |
+| `apps/mobile/ios` | 50787 |
+| `apps/mobile/ios (tests)` | 39502 |
 | `apps/mobile/src/agent` | 19198 |
 | `apps/mobile/src/agent (tests)` | 28972 |
 | `apps/mobile/src/aiFeatures` | 63727 |
-| `apps/mobile/src/aiFeatures (tests)` | 173984 |
-| `apps/mobile/src/appEntry` | 2435 |
+| `apps/mobile/src/aiFeatures (tests)` | 174002 |
+| `apps/mobile/src/appEntry` | 2441 |
 | `apps/mobile/src/appEntry (tests)` | 3052 |
 | `apps/mobile/src/appointmentReminders` | 2531 |
 | `apps/mobile/src/appointmentReminders (tests)` | 5256 |
@@ -104,7 +108,7 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `apps/mobile/src/healthEvidence (tests)` | 19239 |
 | `apps/mobile/src/healthkit` | 16177 |
 | `apps/mobile/src/healthkit (tests)` | 25665 |
-| `apps/mobile/src/i18n` | 6448 |
+| `apps/mobile/src/i18n` | 6446 |
 | `apps/mobile/src/i18n (tests)` | 678 |
 | `apps/mobile/src/layout` | 7183 |
 | `apps/mobile/src/layout (tests)` | 7678 |
@@ -139,8 +143,8 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `apps/mobile/src/recording (tests)` | 10386 |
 | `apps/mobile/src/replyNotifications` | 1077 |
 | `apps/mobile/src/replyNotifications (tests)` | 1798 |
-| `apps/mobile/src/routes` | 36622 |
-| `apps/mobile/src/routes (tests)` | 88086 |
+| `apps/mobile/src/routes` | 37177 |
+| `apps/mobile/src/routes (tests)` | 88751 |
 | `apps/mobile/src/storage` | 48722 |
 | `apps/mobile/src/storage (tests)` | 73517 |
 | `apps/mobile/src/transcription` | 2649 |
@@ -153,7 +157,7 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `apps/mobile/src/voiceConversation (tests)` | 15897 |
 | `apps/mobile/src/voiceSettings` | 6250 |
 | `apps/mobile/src/voiceSettings (tests)` | 6097 |
-| `docs` | 6678 |
+| `docs` | 6752 |
 | `packages` | 4 |
 | `packages/agent-memory` | 1974 |
 | `packages/agent-memory (tests)` | 1284 |
@@ -174,7 +178,7 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `packages/storage` | 7258 |
 | `packages/storage (tests)` | 10056 |
 | `repository root` | 656 |
-| `scripts` | 37486 |
-| `scripts (tests)` | 63943 |
+| `scripts` | 37678 |
+| `scripts (tests)` | 64369 |
 | `vendor` | 10329 |
-| `vendor (tests)` | 888 |
+| `vendor (tests)` | 874 |
