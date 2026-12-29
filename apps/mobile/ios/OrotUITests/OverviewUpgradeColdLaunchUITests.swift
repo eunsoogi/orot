@@ -102,7 +102,7 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
         let dashboardReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             optionalSync.isHittable || overview.isHittable
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [dashboardReady]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [dashboardReady], on: [optionalSync, overview]), .completed)
         // Optional sync can appear on the seeded installation. Leave it off
         // through the user-facing Later control; never approve permissions.
         if optionalSync.isHittable {

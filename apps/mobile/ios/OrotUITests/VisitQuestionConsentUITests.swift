@@ -38,7 +38,7 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             status.exists && status.label != previous
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [settled], on: [status]), .completed)
         XCTAssertEqual(status.label, expected)
     }
 
@@ -54,7 +54,7 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         let metrics = node(app, "visit-question-probe-metrics")
         let failure = node(app, "visit-question-probe-failure")
         let finished = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in metrics.exists || failure.exists }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [finished]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [finished], on: [metrics, failure]), .completed, app.debugDescription)
         XCTAssertTrue(metrics.exists, failure.exists ? UITestConditions.text(failure) : app.debugDescription)
         // Provider counts and opaque aliases are checked at the workflow boundary; this run retains native citation and OCR evidence.
         // Fixture semantic IDs identify the original questions, not whichever card now occupies an ordinal.
@@ -77,7 +77,7 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             priority.isSelected
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [priority]), .completed, app.debugDescription)
         try assertRenderedPriority(priority, in: app)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "synthetic-cited-questions-explicit-priority"
@@ -117,7 +117,7 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
             let value = UITestConditions.text(snapshot)
             return value.hasPrefix("[\"") && value != "[]"
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [savedIDs]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [savedIDs], on: [snapshot]), .completed, app.debugDescription)
         let originalIDs = UITestConditions.text(snapshot)
         let originalProcess = UITestConditions.text(node(app, "visit-persistence-process"))
         XCTAssertFalse(originalProcess.isEmpty)

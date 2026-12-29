@@ -7,9 +7,18 @@ enum UIObservationHost {
     static var time: TimeInterval = 0
     static var failures: [String] = []
     static var expectationObjects = 0
+    static var evidence = 0
+    static var endedCases = 0
+    static var waitLines: [String] = []
+    /// XCTest ends the case inside XCTFail, so only what was written before the failure reaches a hosted log.
+    static var waitLinesAtFailure: [String] = []
 
     static func reset() {
         time = 0
+        evidence = 0
+        endedCases = 0
+        waitLines = []
+        waitLinesAtFailure = []
         failures = []
         expectationObjects = 0
     }
@@ -21,6 +30,38 @@ struct ProcessInfo {
     static let processInfo = ProcessInfo()
     var systemUptime: TimeInterval {
         UIObservationHost.time
+    }
+}
+
+/// Durations of the shipped waits follow the virtual clock too, so a limit of minutes needs no real time.
+@MainActor
+enum ContinuousClock {
+    @MainActor
+    struct Instant {
+        let time: TimeInterval
+        static var now: Instant {
+            Instant(time: UIObservationHost.time)
+        }
+
+        func duration(to end: Instant) -> Duration {
+            .seconds(end.time - time)
+        }
+    }
+
+    static var now: Instant {
+        .now
+    }
+}
+
+/// Counts the evidence of a wait that reached its limit; the real one needs a device screen.
+@MainActor
+enum UITestWaitEvidence {
+    static func keep() {
+        UIObservationHost.evidence += 1
+    }
+
+    static func endCaseOnFailure() {
+        UIObservationHost.endedCases += 1
     }
 }
 
@@ -75,6 +116,11 @@ class XCUIElement {
 
     var isHittable: Bool {
         true
+    }
+
+    /// XCTest names an element without a read.
+    var description: String {
+        "\"awaited-element\" Any"
     }
 
     var debugDescription: String {
@@ -164,10 +210,18 @@ func XCTAssertEqual<T: Equatable>(_ actual: T, _ expected: T, _ message: @autocl
 }
 
 @MainActor
-func XCTAssertTrue(_ actual: Bool, _ message: @autoclosure () -> String = "") {
+func XCTAssertTrue(
+    _ actual: Bool, _ message: @autoclosure () -> String = "", file _: StaticString = #filePath, line _: UInt = #line,
+) {
     if !actual {
         UIObservationHost.failures.append(message())
     }
+}
+
+@MainActor
+func XCTFail(_ message: String, file _: StaticString = #filePath, line _: UInt = #line) {
+    UIObservationHost.waitLinesAtFailure = UIObservationHost.waitLines
+    UIObservationHost.failures.append(message)
 }
 
 /// Advances only the host regression clock; this is scheduling, never a successful condition.
@@ -178,6 +232,17 @@ enum RunLoop {
     struct Loop {
         func run(until _: Date) {
             UIObservationHost.time += 1
+            // No wait may run for an hour. Without this end, a wait without a limit would hang this regression.
+            guard UIObservationHost.time < 3600 else {
+                FileHandle.standardError.write(Data("a wait did not end within one virtual hour\n".utf8))
+                exit(1)
+            }
         }
     }
+}
+
+/// Keeps the lines that the shipped waits write.
+@MainActor
+func print(_ line: String) {
+    UIObservationHost.waitLines.append(line)
 }

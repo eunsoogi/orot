@@ -50,7 +50,7 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         let navigationReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             settingsTab.exists || backAction.exists
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [navigationReady]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [navigationReady], on: [settingsTab, backAction]), .completed, app.debugDescription)
         for _ in 0 ..< 3 where !settingsTab.exists {
             XCTAssertTrue(backAction.exists && backAction.isHittable, app.debugDescription)
             try NavigationUITestConditions.tapNavigation(app, "navigation-back")
@@ -80,7 +80,7 @@ final class DailyReminderDeliveryUITests: XCTestCase {
             let state = app.state
             return mode == "cold" ? state == .notRunning : state == .runningBackground || state == .runningBackgroundSuspended
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [background]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [background], on: [app]), .completed)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let banner = ReminderJourneyObservation.deliveredBanner(
             in: springboard,
@@ -92,7 +92,7 @@ final class DailyReminderDeliveryUITests: XCTestCase {
             banner.container.exists && banner.container.isHittable && notification.exists &&
                 notification.label == "오늘의 기록을 확인해 보세요." && notification.isHittable
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [delivered]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [delivered], on: [banner.container, notification]), .completed)
         guard notification.exists, notification.isHittable else { return }
         let title = banner.title
         // The content-title node is scoped to the delivered banner, separate from the app icon name.
@@ -121,10 +121,10 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         let suspended = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [suspended]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [suspended], on: [app]), .completed, app.debugDescription)
         app.activate()
         let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [returned]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [returned], on: [app]), .completed, app.debugDescription)
         XCTAssertTrue(UITestConditions.exists(reportDate), app.debugDescription)
         XCTAssertEqual(UITestConditions.text(reportDate), displayedIdentity)
         try assertOverviewRoot(app)
@@ -149,7 +149,7 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         XCTAssertTrue(toggle.exists && toggle.isHittable, toggle.debugDescription)
         // Settings disables the switch until both saved preference and scheduler reads settle.
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in toggle.isEnabled }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, toggle.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [toggle]), .completed, toggle.debugDescription)
         let toggleValue = try XCTUnwrap(toggle.value as? String)
         guard toggleValue == "0" || toggleValue == "1" else {
             throw NSError(domain: "DailyReminderSetup", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unknown reminder switch value: \(toggleValue)"])
@@ -218,7 +218,7 @@ final class DailyReminderDeliveryUITests: XCTestCase {
             let text = status.exists ? UITestConditions.text(status) : ""
             return prompt.exists || text.contains(successText) || failed(text)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [settled], on: [status, prompt]), .completed)
         if prompt.exists {
             let promptText = prompt.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
             XCTAssertTrue(promptText.contains("알림") || promptText.localizedCaseInsensitiveContains("notification"), prompt.debugDescription)
@@ -232,7 +232,7 @@ final class DailyReminderDeliveryUITests: XCTestCase {
             let text = UITestConditions.text(status)
             return text.contains(successText) || failed(text)
         }, object: nil)
-        let result = UITestConditions.wait(for: [scheduled])
+        let result = UITestConditions.wait(for: [scheduled], on: [status])
         XCTContext.runActivity(named: DailyReminderHistoryRetryObservation.scheduleOutcome(status.exists ? UITestConditions.text(status) : "", successText: successText)) { _ in }
         XCTAssertEqual(result, .completed, status.debugDescription)
         XCTAssertTrue(UITestConditions.text(status).contains(successText), status.debugDescription)

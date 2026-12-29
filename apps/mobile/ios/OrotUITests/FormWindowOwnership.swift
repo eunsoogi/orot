@@ -146,7 +146,7 @@ extension AppointmentConsentUITests {
         let fresh = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             marker.exists && UITestConditions.text(marker) != previous
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [fresh]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [fresh], on: [marker]), .completed)
         let owner = try FormWindowOwnership.resolveStage(app, observed: beforeFrame, required: scopedIDs)
         let sawConfirmationViewport = try confirmationViewportProjected(in: owner)
         let value = UITestConditions.text(scoped(owner, markerID))
