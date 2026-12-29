@@ -108,16 +108,6 @@ function DietEditorSheetStage({
     glassClose && !hideHeader,
     activeCommitId ?? editRail,
   );
-  const { compact, escape } = useDietEditorDismissal({
-    glass: glassClose,
-    hidden: hideHeader,
-    rail,
-    preserving: preservingRail,
-    back: glassBack,
-    close: onCancel,
-    disabled: cancelDisabled,
-    id: cancelTestID,
-  });
   const { host, actions } = useNavigationPrimaryActionHost(
     'diet-food-editor-modal',
   );
@@ -126,6 +116,17 @@ function DietEditorSheetStage({
     ? actions.filter(action => action.id === activeCommitId)
     : actions;
   const railActions = editRail && rail ? visibleActions : undefined;
+  const { compact, escape, control } = useDietEditorDismissal({
+    glass: glassClose,
+    hidden: hideHeader,
+    rail,
+    railActions,
+    preserving: preservingRail,
+    back: glassBack || Boolean(rail && editRail === 'portion'),
+    close: onCancel,
+    disabled: cancelDisabled,
+    id: cancelTestID,
+  });
   // Only an absent modal snapshot may borrow the presenter's phone placement.
   const confirmedPhone =
     !presenterDuo &&
@@ -153,16 +154,7 @@ function DietEditorSheetStage({
     ? dietEditorScrollInsets(frame?.width ?? 0, insets, maxWidth, rail)
     : undefined;
 
-  const close = glassClose ? (
-    <DietFoodSearchClose
-      back={glassBack || Boolean(rail && editRail === 'portion')}
-      railActions={railActions}
-      close={onCancel}
-      disabled={cancelDisabled}
-      testID={cancelTestID}
-      rail={rail}
-    />
-  ) : null;
+  const close = glassClose ? <DietFoodSearchClose control={control} /> : null;
   const stacked =
     fontScale >= 1.5 || Math.min(width, maxWidth, measuredWidth ?? width) < 380;
   return (

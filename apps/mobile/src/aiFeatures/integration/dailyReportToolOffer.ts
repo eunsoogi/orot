@@ -1,6 +1,9 @@
+import { conversationToolDescriptions } from '../../conversationTools/conversationToolDeclarations';
 import { nativeToolParameterSchema } from '@orot/agent-runtime';
 import type { JsonObject, ToolDefinition } from '@orot/model-runtime';
 import { appDataReads } from '../../conversationTools/appDataReads';
+import type { DeclaredResultTool } from '../../conversationTools/declaredToolResults';
+import { unboundToolResults } from '../../conversationTools/offeredToolCompletion';
 import {
   offerConversationTools,
   type ConversationToolRequest,
@@ -17,64 +20,62 @@ import {
 import { parseConversationArtifactInput } from './conversationArtifactInput';
 import { pagedArtifactQuerySchema } from './pagedArtifactPresentation';
 
-/** Reads covered by existing Daily Summary remote consent (`daily-report-analysis-v2`
+/** Reads covered by the older Daily Summary consent (`daily-report-analysis-v2`
  * and its calendar/meal variants). Imported medical documents, reviewed memory,
- * saved artifacts, and external search are outside that remote grant. */
+ * saved artifacts, and external search are outside that grant. */
 export const DAILY_REMOTE_READ_CONSENT = Object.freeze([
   appDataReads.health,
   appDataReads.personal,
 ] as const);
 
-/** On-device reads available without an interactive link-consent session. */
-export const DAILY_ON_DEVICE_BASE_READ_CONSENT = Object.freeze([
+/** All same-day reads covered when no transfer consent is required or when the
+ * wider v3 Daily Summary consent is active. */
+export const DAILY_ALL_READ_CONSENT = Object.freeze([
   appDataReads.health,
   appDataReads.personal,
+  appDataReads.memory,
   appDataReads.documents,
+  appDataReads.generated,
+  appDataReads.conversation,
+  appDataReads.research,
+  appDataReads.personalSource,
+  appDataReads.memorySource,
 ] as const);
 
 export interface DailyReportToolOfferInput {
   readonly toolCalling: boolean;
-  readonly remoteProcessing: boolean;
-  readonly hasLinks?: boolean;
+  /** Whether the active consent covers the five wider Daily Summary read kinds
+   * (always true when data stays on the device, or with a v3 remote grant). */
+  readonly extendedReadConsent: boolean;
   readonly boundScope?: string;
   readonly nativeToolIntegerMinimum?: boolean;
 }
 
 /**
- * Describes a Daily Summary generation request as facts for the shared
- * `#3938` tool builder. Daily Summary has no finalized user statement, so save
- * actions are excluded by `finalized-user-request`. No existing consent covers
- * Daily Summary plus a search recipient, so `searchConsent` is empty.
+ * Describes a Daily Summary generation request for the shared `#3938` tool
+ * builder. No existing consent covers Daily Summary plus a search recipient,
+ * so `searchConsent` is empty. Every read and save is offered; what the
+ * report's consent covers, and that it has nothing to save, is answered at
+ * the call.
  */
 export function describeDailyReportToolRequest(
   input: DailyReportToolOfferInput,
 ): ConversationToolRequest {
-  const withLinks = Boolean(input.hasLinks);
   return {
     feature: 'daily-summary',
-    model: {
-      toolCalling: input.toolCalling,
-      onDevice: !input.remoteProcessing,
-    },
+    model: { toolCalling: input.toolCalling },
     searchConsent: [],
-    readConsent: input.remoteProcessing
-      ? DAILY_REMOTE_READ_CONSENT
-      : withLinks
-        ? undefined
-        : DAILY_ON_DEVICE_BASE_READ_CONSENT,
-    contains: [
-      'health-context-source',
-      ...(withLinks
-        ? ([
-            'summary-catalog',
-            'conversation-catalog',
-            'research-catalog',
-            'artifact-catalog',
-          ] as const)
-        : []),
-    ],
     ...(input.boundScope ? { boundScope: input.boundScope } : {}),
   };
+}
+
+/** Whether this report's consent covers a read. Decided strictly by consent
+ * coverage, never by where the model runs. */
+function dailyReadCovered(input: DailyReportToolOfferInput, id: string) {
+  const covered: readonly string[] = input.extendedReadConsent
+    ? DAILY_ALL_READ_CONSENT
+    : DAILY_REMOTE_READ_CONSENT;
+  return covered.includes(id);
 }
 
 function artifactSourceSchema(): JsonObject {
@@ -130,7 +131,16 @@ export function parseDailyReportToolCall(
   }
 }
 
-type NamedDefinition = ToolDefinition & { readonly id: string };
+/** The declared result of each offered tool that this report cannot run. */
+export type DailyDeclaredResults = ReadonlyMap<
+  string,
+  DeclaredResultTool['result']
+>;
+
+type NamedDefinition = ToolDefinition & {
+  readonly id: string;
+  readonly description: string;
+};
 
 /** Build the Daily Summary tool list exclusively through `offerConversationTools`
  * using the shared IDs and shared input schemas (zero Daily-only `{ index }` tools). */
@@ -140,6 +150,7 @@ export function offerDailyReportTools(input: DailyReportToolOfferInput) {
     return {
       offer,
       definitions: [] as readonly ToolDefinition[],
+      declaredResults: new Map() as DailyDeclaredResults,
     };
   const healthBase = healthContextToolDefinition('disease', false);
   const health = input.nativeToolIntegerMinimum
@@ -155,73 +166,82 @@ export function offerDailyReportTools(input: DailyReportToolOfferInput) {
     {
       id: appDataReads.health,
       name: appDataReads.health,
-      description: `${health.description} For Daily, omit both days and window to use the prepared day, or give just one. Overlap returns each whole fact, not a narrower total.`,
+      description: conversationToolDescriptions[appDataReads.health],
       inputSchema: health.inputSchema,
     },
     {
       id: appDataReads.personal,
       name: appDataReads.personal,
-      description: personal.description,
+      description: conversationToolDescriptions[appDataReads.personal],
       inputSchema: personal.inputSchema,
     },
     {
       id: appDataReads.memory,
       name: appDataReads.memory,
-      description: memory.description,
+      description: conversationToolDescriptions[appDataReads.memory],
       inputSchema: memory.inputSchema,
     },
     {
       id: appDataReads.documents,
       name: appDataReads.documents,
-      description:
-        'Browse imported medical documents by topic or title. Only confirmed exam dates establish timing. Keep undated excerpts separate from trends.',
+      description: conversationToolDescriptions[appDataReads.documents],
       inputSchema: personal.inputSchema,
     },
     {
       id: appDataReads.generated,
       name: appDataReads.generated,
-      description:
-        'Find previously saved AI summaries, daily reports, or disease possibilities. These are historical generated interpretations, not verified medical facts.',
+      description: conversationToolDescriptions[appDataReads.generated],
       inputSchema: pagedArtifactQuerySchema(),
     },
     {
       id: appDataReads.conversation,
       name: appDataReads.conversation,
-      description:
-        'Find previously saved conversation answers for the report day. These are historical AI answers, not independent clinical facts.',
+      description: conversationToolDescriptions[appDataReads.conversation],
       inputSchema: pagedArtifactQuerySchema(),
     },
     {
       id: appDataReads.research,
       name: appDataReads.research,
-      description:
-        'Find previously saved local research records for the report day. No live web or literature search is performed.',
+      description: conversationToolDescriptions[appDataReads.research],
       inputSchema: pagedArtifactQuerySchema(),
     },
     {
       id: appDataReads.personalSource,
       name: appDataReads.personalSource,
-      description:
-        'Follow a source evidenceId disclosed by a saved AI result. The original source is revalidated before it is returned.',
+      description: conversationToolDescriptions[appDataReads.personalSource],
       inputSchema: artifactSourceSchema(),
     },
     {
       id: appDataReads.memorySource,
       name: appDataReads.memorySource,
-      description:
-        'Follow a source evidenceId disclosed by a saved AI result. The original reviewed memory is revalidated before it is returned.',
+      description: conversationToolDescriptions[appDataReads.memorySource],
       inputSchema: artifactSourceSchema(),
     },
   ];
+  const declared = unboundToolResults(
+    offer,
+    candidates.filter(({ id }) => dailyReadCovered(input, id)),
+    {
+      outsideConsent: id => !dailyReadCovered(input, id),
+      definitions: candidates,
+    },
+  );
+  const listed = [
+    ...candidates,
+    ...declared.filter(({ id }) => !candidates.some(tool => tool.id === id)),
+  ];
   const definitions: ToolDefinition[] = offer
-    .select(candidates)
-    .map(({ id, name, description, inputSchema }) => ({
-      name,
+    .select(listed)
+    .map(({ id, description, inputSchema }) => ({
+      name: id,
       description,
       inputSchema: nativeToolParameterSchema(
         inputSchema,
         Boolean(input.nativeToolIntegerMinimum && id === appDataReads.health),
       ),
     }));
-  return { offer, definitions };
+  const declaredResults: DailyDeclaredResults = new Map(
+    declared.map(({ id, result }) => [id, result] as const),
+  );
+  return { offer, definitions, declaredResults };
 }

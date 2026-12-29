@@ -22,6 +22,15 @@ export function isNoSupportedOverviewVisitTopic(value: JsonValue) {
   );
 }
 
+/** Says only that a list of earlier AI results has another page. What was read
+ * is whole, and a result that could not be included is reported as a gap. The
+ * rows of earlier pages stay in the evidence after the last page was read. */
+export const hasOnlyMorePages = (row: EvidenceCoverage) =>
+  row.sourceKind === 'generated_artifact' &&
+  row.selectionMethod === 'paged_retrieval' &&
+  !row.unavailable &&
+  !row.gaps.length;
+
 /** Accepts the fixed no-topic answer from every model, only after a complete
  * read that returned personal records. A gap or conflict never supports it. */
 export function noTopicAfterCompleteRead(
@@ -39,7 +48,9 @@ export function noTopicAfterCompleteRead(
       row =>
         row.gaps.length > 0 ||
         row.unavailable ||
-        (row.truncated && row.selectionMethod !== 'ranked_retrieval'),
+        (row.truncated &&
+          row.selectionMethod !== 'ranked_retrieval' &&
+          !hasOnlyMorePages(row)),
     )
   )
     return undefined;
@@ -107,8 +118,7 @@ const sameWindow = (left: Window, right: Window) =>
 const completeCoverage = (row: EvidenceCoverage) =>
   !row.unavailable &&
   !row.gaps.length &&
-  !row.truncated &&
-  row.nextCursor === undefined &&
+  ((!row.truncated && row.nextCursor === undefined) || hasOnlyMorePages(row)) &&
   sameWindow(row.requestedTimeRange, row.coveredTimeRange);
 
 /** The app-owned prefetch already validated the bounded period and owner. Its
@@ -150,21 +160,11 @@ export function hasCompleteOverviewVisitCoverage(
   );
 }
 
-const emptyAgenda: JsonObject = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['status', 'message'],
-  properties: {
-    status: { const: 'needs_clarification' },
-    message: { const: NO_SUPPORTED_OVERVIEW_VISIT_TOPIC },
-  },
-};
-
-/** Keep existing clinical question fields and partial-coverage choices.
- * Only complete source-backed Overview has the exact no-topic alternative. */
+/** Keep existing clinical question fields, valid clarification suggestions, and
+ * needs_clarification choices so every adapter routes recovery identically. */
 export function groundedOverviewVisitSchema(
   schema: JsonObject,
-  mixed: boolean,
+  _mixed: boolean,
   questionText: string,
   rationale: string,
 ): JsonObject {
@@ -186,7 +186,6 @@ export function groundedOverviewVisitSchema(
     ...confirmed,
     properties: {
       ...questionFields,
-      ...(mixed ? {} : { kind: { const: 'confirmed_fact' } }),
       questionText: {
         ...(asQuestionObject(questionFields.questionText) as JsonObject),
         description: questionText,
@@ -203,12 +202,11 @@ export function groundedOverviewVisitSchema(
       ...fields,
       questions: {
         ...questions,
-        items:
-          mixed && Array.isArray(items.oneOf)
-            ? { ...items, oneOf: [described, ...items.oneOf.slice(1)] }
-            : described,
+        items: Array.isArray(items.oneOf)
+          ? { ...items, oneOf: [described, ...items.oneOf.slice(1)] }
+          : described,
       },
     },
   };
-  return mixed ? grounded : { oneOf: [grounded, emptyAgenda] };
+  return { ...schema, oneOf: [grounded, ...choices.slice(1)] };
 }

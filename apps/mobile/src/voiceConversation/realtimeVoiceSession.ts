@@ -131,8 +131,9 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
         input.transcript(event);
       }
     }),
-    input.native.onInterrupted(id => {
-      if (id === call) stop('provider');
+    input.native.onInterrupted((id, _, ending) => {
+      const ended = ending === 'system_end_action' && state.phase !== 'error';
+      if (id === call) stop(ended ? undefined : 'provider');
     }),
   ];
   const start = (enableTools = false) => {

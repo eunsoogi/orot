@@ -1,3 +1,4 @@
+import type { ReturnedInputModel } from './conversationReturnedInput';
 import type {
   ConversationSession,
   ConversationSnapshot,
@@ -33,6 +34,7 @@ export type ContinuousConversationStore = {
   cancel(id: number): void;
   /** Says that a typed question came back because its request did not leave. */
   returnUnsent?(id: number): boolean;
+  prepareReturnUnsent?(id: number, target?: ReturnedInputModel): void;
   remove(
     ...args: Parameters<
       ReturnType<
@@ -89,16 +91,21 @@ export function activeRestoringConversation(
 export function conversationHandover(
   store: Pick<
     ContinuousConversationStore,
-    'getSnapshot' | 'cancel' | 'returnUnsent'
+    'getSnapshot' | 'cancel' | 'returnUnsent' | 'prepareReturnUnsent'
   >,
   update: (id: number, change: Partial<ConversationSession>) => void,
 ) {
   let leaving = false;
   return {
     leaving: () => leaving,
-    leave(id: number, origin?: 'send' | 'report') {
+    leave(id: number, origin?: 'send' | 'report', target?: ReturnedInputModel) {
       const session = store.getSnapshot().sessions.find(item => item.id === id);
       leaving = true;
+      if (session?.busy)
+        store.prepareReturnUnsent?.(
+          id,
+          origin === 'report' ? undefined : target,
+        );
       try {
         store.cancel(id);
       } finally {

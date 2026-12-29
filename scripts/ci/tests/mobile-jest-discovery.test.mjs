@@ -6,6 +6,10 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { MOBILE_SHARD_COUNT } from '../mobile-selection-plan.mjs';
 
+const require = createRequire(import.meta.url);
+const sequencerPath = require.resolve('../../jest/shard-sequencer.cjs');
+const ShardSequencer = require(sequencerPath);
+const { FIXED_SHARDS } = ShardSequencer;
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const SHARDS = Array.from({ length: MOBILE_SHARD_COUNT }, (_, index) => index + 1);
 const mobileRoot = path.join(repositoryRoot, 'apps/mobile');
@@ -54,13 +58,24 @@ function partitionProblems(shards, expected) {
   return [...runs].filter(([, count]) => count !== 1).map(([suite]) => suite);
 }
 
-/** Load the sequencer that Jest itself uses for --shard; pnpm keeps it below Jest's own packages. */
-function loadJestSequencer() {
-  let load = createRequire(path.join(mobileRoot, 'package.json'));
-  for (const name of ['jest', '@jest/core', 'jest-config'])
-    load = createRequire(load.resolve(`${name}/package.json`));
-  return load('@jest/test-sequencer').default;
+/** Split the suites as the five jobs do, with a list of fixed shards that a case may replace. */
+function split(suites, fixedShards = FIXED_SHARDS) {
+  const tests = suites.map((suite) => ({
+    path: path.join(mobileRoot, suite),
+    context: { config: { rootDir: mobileRoot } },
+  }));
+  return SHARDS.map((shardIndex) => {
+    const sequencer = Object.assign(new ShardSequencer(), { fixedShards });
+    return sequencer
+      .shard(tests, { shardIndex, shardCount: MOBILE_SHARD_COUNT })
+      .map((entry) => path.relative(mobileRoot, entry.path))
+      .sort();
+  });
 }
+
+const shardOf = (shards, suite) => shards.findIndex((shard) => shard.includes(suite)) + 1;
+const missingEntries = (suites, fixedShards) =>
+  Object.keys(fixedShards).filter((suite) => !suites.includes(suite));
 
 test('default mobile Jest discovery includes every suite and excludes fixture entries', () => {
   // Compare the real package script with raw Jest discovery so a new test file cannot be hidden by its default route.
@@ -101,34 +116,64 @@ test('the mobile CI shards partition the default Jest inventory without omission
   const command = ['--filter', '@orot/mobile', 'test:unit', '--listTests'];
   const all = listJestSuites(command);
   const shards = SHARDS.map((id) =>
-    listJestSuites([...command, `--shard=${id}/${MOBILE_SHARD_COUNT}`]),
+    listJestSuites([
+      ...command,
+      `--shard=${id}/${MOBILE_SHARD_COUNT}`,
+      `--testSequencer=${sequencerPath}`,
+    ]),
   );
   assert.ok(shards.every((shard) => shard.length > 0));
   assert.deepEqual(partitionProblems(shards, all), []);
+  const suites = all.map((suite) => path.relative(mobileRoot, suite));
+  // An old entry silently gives up its place, and several of them can make one shard too long.
+  assert.deepEqual(
+    missingEntries(suites, FIXED_SHARDS),
+    [],
+    'Correct or remove these entries of scripts/jest/shard-sequencer.cjs',
+  );
+  // A rerun of one job splits again from the same files, and must select what the first run did.
+  assert.deepEqual(
+    shards.map((shard) => shard.map((suite) => path.relative(mobileRoot, suite))),
+    split([...suites].reverse()),
+  );
+  for (const [suite, shard] of Object.entries(FIXED_SHARDS))
+    assert.equal(shardOf(split(suites), suite), shard, suite);
   // The same check must notice a suite that one shard lost and one that two shards ran.
   const [suite] = shards[0];
   assert.deepEqual(partitionProblems([shards[0].slice(1), ...shards.slice(1)], all), [suite]);
   assert.deepEqual(partitionProblems([...shards, [suite]], all), [suite]);
 });
 
-test('new and renamed suites also run in exactly one shard', () => {
-  const Sequencer = loadJestSequencer();
-  const suites = Array.from({ length: 50 }, (_, index) => `src/existing${index}.test.ts`);
-  const added = [...suites, 'src/added.test.ts', '__tests__/added.test.tsx'];
-  const renamed = [...suites.slice(1), 'src/renamed.test.ts'];
-  for (const discovered of [suites, added, renamed]) {
-    const tests = discovered.map((suite) => ({
-      path: path.join(mobileRoot, suite),
-      context: { config: { rootDir: mobileRoot } },
-    }));
-    const split = (order) =>
-      SHARDS.map((shardIndex) =>
-        new Sequencer()
-          .shard(order, { shardIndex, shardCount: MOBILE_SHARD_COUNT })
-          .map((entry) => path.relative(mobileRoot, entry.path)),
-      );
-    assert.deepEqual(partitionProblems(split(tests), discovered), []);
+test('new, renamed, deleted and wrongly listed suites run in exactly one shard', () => {
+  const others = Array.from({ length: 50 }, (_, index) => `src/existing${index}.test.ts`);
+  const [listed, ...rest] = Object.keys(FIXED_SHARDS);
+  const suites = [...others, listed, ...rest];
+  const cases = {
+    unchanged: suites,
+    added: [...suites, 'src/added.test.ts', '__tests__/added.test.tsx'],
+    renamed: [...others.slice(1), 'src/renamed.test.ts', listed, ...rest],
+    'listed file renamed': [...others, 'src/renamedLong.test.ts', ...rest],
+    'listed file deleted': [...others, ...rest],
+    'no listed file': others,
+  };
+  for (const [name, discovered] of Object.entries(cases)) {
+    assert.deepEqual(partitionProblems(split(discovered), discovered), [], name);
     // Each job discovers files on its own, so the order of discovery must not matter.
-    assert.deepEqual(split([...tests].reverse()), split(tests));
+    assert.deepEqual(split([...discovered].reverse()), split(discovered), name);
   }
+  // A shard that does not exist must not lose the file.
+  for (const shard of [0, MOBILE_SHARD_COUNT + 1, 1.5, '2', null])
+    assert.deepEqual(partitionProblems(split(suites, { [listed]: shard }), suites), []);
+  // Only listed files leave the shard that Jest gives them.
+  const plain = split(suites, {});
+  for (const suite of others)
+    assert.equal(shardOf(split(suites), suite), shardOf(plain, suite), suite);
+});
+
+test('an entry for a file that does not exist is reported until it is corrected', () => {
+  const suites = ['src/kept.test.ts', 'src/renamed.test.ts'];
+  assert.deepEqual(missingEntries(suites, { 'src/kept.test.ts': 1, 'src/old.test.ts': 2 }), [
+    'src/old.test.ts',
+  ]);
+  assert.deepEqual(missingEntries(suites, { 'src/kept.test.ts': 1, 'src/renamed.test.ts': 2 }), []);
 });

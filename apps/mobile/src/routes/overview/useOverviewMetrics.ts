@@ -175,13 +175,11 @@ export function useOverviewMetrics() {
             () => reborrowScope(selectionCurrent),
           ),
         );
-        // A current read with no isolated reader continues through the existing
-        // compatibility projection. An abandoned executor must not start that read.
         if (!current()) return;
         if (result === 'published') return await finish();
         if (result === 'discarded' && canKeepPaint()) return fail();
         if (result === 'discarded' || discardRetries > 0)
-          return retries.discard(discardRetries);
+          return await retries.discard(discardRetries);
         if (!mayPublish()) return;
         publish(await compatibility(heartRead.now, controller.signal));
         await finish();
@@ -207,7 +205,10 @@ export function useOverviewMetrics() {
       current,
       deferredRead,
       load,
-      () => discardOrdinaryChart(workoutChart.discard()),
+      async () => {
+        const pending = await workoutChart.discard(controller, heartReceipt);
+        if (current()) discardOrdinaryChart(pending);
+      },
       fail,
     );
     Promise.resolve().then(() => load(resumeAttempt));
@@ -238,6 +239,7 @@ export function useOverviewMetrics() {
     setState,
     selectionGeneration,
     hasSnapshot,
+    heartReceipt,
     publishWorkout,
     retireWorkout,
     discardOrdinaryChart,

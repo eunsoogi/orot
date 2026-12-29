@@ -1,8 +1,5 @@
-import {
-  makeProvider,
-  preparedContext,
-  selectedOption,
-} from '../testSupport/workflowFixtures';
+import { onDeviceReport } from '../testSupport/onDeviceReport';
+import { makeProvider, preparedContext } from '../testSupport/workflowFixtures';
 import { t } from '../../../i18n';
 import { runVisitQuestionWorkflow } from '../workflow';
 
@@ -30,11 +27,9 @@ async function runClarification(message: string, prepared = preparedContext()) {
       citations: [],
     }),
   ]);
-  const { selection, option } = selectedOption(provider, 'on-device');
   return runVisitQuestionWorkflow({
     prepared,
-    selection,
-    providerOptions: [option],
+    ...onDeviceReport(provider),
   });
 }
 
@@ -72,11 +67,9 @@ describe('visit-question clarification workflow', () => {
         citations: ['unknown-evidence'],
       }),
     ]);
-    const { selection, option } = selectedOption(provider, 'on-device');
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...onDeviceReport(provider),
     });
     expect(result.status).toBe('rejected_output');
   });

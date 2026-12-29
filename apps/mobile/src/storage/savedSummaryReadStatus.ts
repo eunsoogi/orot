@@ -1,6 +1,6 @@
 import type { SqlExecutor } from '@orot/storage';
 import type { SavedSummaryReadStatus } from '../diseaseHypotheses/savedSummaries';
-import { reportSourceEdited } from './savedReportSourceEdits';
+import { standaloneBodyAdmitted } from './savedReportBodyAdmission';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
 import { visibleSummary } from './symptomSummaryQuarantine';
 
@@ -21,7 +21,7 @@ export async function readSavedSummaryStatus(
      FROM symptom_summary_runs r LEFT JOIN summary_period_policy policy ON policy.summary_id = r.id
      WHERE r.id = ?1 AND ${
        display
-         ? `(NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries closed WHERE closed.id = r.id) OR ${reportSourceEdited('generated_summary', 'r.id')})`
+         ? `(${standaloneBodyAdmitted})`
          : `(policy.status = 'quarantined' OR (${visibleSummary}))`
      }`,
     [id, Number(display)],

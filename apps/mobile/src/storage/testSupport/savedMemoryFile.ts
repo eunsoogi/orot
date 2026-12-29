@@ -70,9 +70,9 @@ export async function withSavedMemory<T>(
 }
 
 /** Everything a database file holds: the rows of every table by its name, the
- * tables among them that hold the text, and the schema, because the triggers
- * decide what the next statement does. A file without the text needs no further
- * check, so its schema, which is long, is not read. */
+ * tables among them that hold the text, and the schema with its version, because
+ * the triggers decide what the next statement does. A file without the text needs
+ * no further check, so its schema, which is long, is not read. */
 export interface StoredContent {
   rows: Record<string, unknown[]>;
   withText: string[];
@@ -96,7 +96,8 @@ export async function committedContent(
     const schema = await tx.execute(
       'SELECT json_group_array(json_array(type, name, sql)) AS text FROM sqlite_master',
     );
-    content.schema = String(schema.rows[0]?.text);
+    const version = await tx.execute('PRAGMA user_version');
+    content.schema = `${version.rows[0]?.user_version} ${schema.rows[0]?.text}`;
   });
   return content;
 }

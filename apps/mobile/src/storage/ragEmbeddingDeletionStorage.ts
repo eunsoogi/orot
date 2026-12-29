@@ -1,5 +1,6 @@
 import type { LocalEmbeddingWrite } from '@orot/rag';
 import { STORAGE_TABLES } from '@orot/storage';
+import { assertUnclearedRecordReferences } from '../localDataClear/clearedRecordFence';
 import type { SqlExecutor } from '@orot/storage';
 import {
   deletedSymptomIds,
@@ -105,6 +106,7 @@ export async function assertRagEvidenceNotRemoved(
   const sourceRecordIds = [
     ...new Set(entries.flatMap(entry => entry.sourceRecordIds)),
   ];
+  await assertUnclearedRecordReferences(executor, sourceRecordIds);
   const removedSource = await executor.execute(
     `SELECT source_record_id FROM ${REMOVED_SOURCES_TABLE} WHERE source_record_id IN (SELECT value FROM json_each(?)) LIMIT 1`,
     [JSON.stringify(sourceRecordIds)],

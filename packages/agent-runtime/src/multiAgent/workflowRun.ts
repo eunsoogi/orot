@@ -48,7 +48,6 @@ export async function runMultiAgentWorkflowUnlocked<TResult = JsonValue>(
   if (
     options.task.retireStagedNativeCallback &&
     (invocation.resumeFrom ||
-      options.execution.remoteProcessing ||
       options.initialSearch ||
       options.initialEvidence.items.some((item) => item.sourceKind === 'external_medical'))
   ) {

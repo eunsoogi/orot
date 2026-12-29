@@ -1,8 +1,5 @@
 import { t } from '../i18n';
-import type {
-  RagConversationFailureKind,
-  RagConversationOutcome,
-} from './outcome';
+import type { RagConversationFailureKind } from './outcome';
 
 /** Resolves UI copy for the current render and localizes the citation label around its ID. */
 export function getRagConversationCopy() {
@@ -51,13 +48,16 @@ export function getRagConversationFailureCopy(
     provider_refused: 'ragConversation.failureProviderRefused',
     provider_unavailable: 'ragConversation.failureProviderUnavailable',
     apple_model_not_ready: 'provider.apple.modelNotReady',
-    provider_internal: 'ragConversation.unavailable',
+    provider_internal: 'ragConversation.failureProviderInternal',
     provider_context_limit: 'ragConversation.possibilityContextLimit',
+    selected_health_records_too_large: 'ragConversation.health.tooLarge',
     required_evidence_tool_missing:
       'ragConversation.failureRequiredEvidenceTool',
     provider_response_malformed:
       'ragConversation.failureProviderResponseMalformed',
     consent_required: 'ragConversation.failureConsentRequired',
+    overseas_transfer_unselected:
+      'ragConversation.failureOverseasTransferUnselected',
     cancelled: 'ragConversation.failureCancelled',
     retrieval_failed: 'ragConversation.failureRetrieval',
     daily_report_retry_current: 'dailyReport.failure.retryCurrent',
@@ -76,18 +76,4 @@ export function getRagConversationFailureCopy(
     unavailable: 'ragConversation.unavailable',
   } as const satisfies Record<RagConversationFailureKind, string>;
   return t(keyByKind[kind]);
-}
-
-/** Tell the user what the save actually produced without discarding a valid reply. */
-export function completionNotice(
-  outcome: Extract<RagConversationOutcome, { status: 'answer' }>,
-  retentionUnavailable?: boolean,
-) {
-  if (outcome.possibilityConversationOnly)
-    return { error: t('ragConversation.failurePossibilityConversationOnly') };
-  return retentionUnavailable &&
-    !outcome.committedAnswerMemory &&
-    !outcome.alreadySavedAnswerMemory
-    ? { error: t('ragConversation.conversation.answerSaveSourceUnavailable') }
-    : {};
 }

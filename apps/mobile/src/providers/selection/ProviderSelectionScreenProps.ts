@@ -30,6 +30,7 @@ export interface ProviderSelectionScreenProps {
   readonly onSelectionCommitted?: (
     selection: ProviderSelection,
     provider: ProviderSelectionOption['provider'],
+    disposition?: 'unchanged',
   ) => void;
   readonly onNavigationStateChange?: (
     state: ProviderSelectionScreenNavigationState,

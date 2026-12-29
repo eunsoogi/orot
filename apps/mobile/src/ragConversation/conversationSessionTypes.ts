@@ -157,6 +157,10 @@ export type PendingTurn = {
   readonly restorePromptToComposer: boolean;
   saving: boolean;
   committed: boolean;
+  /** True once generation produced an answer and ownership transferred to retention. */
+  answered?: boolean;
+  /** Request surface intent used to isolate errors across overview surfaces. */
+  readonly requestIntent?: 'possibilities' | 'conversation';
   readonly liveFinalResponseId?: number;
   readonly coldResponseId?: number;
   coldStopping?: boolean;
@@ -202,6 +206,10 @@ export interface ConversationSession {
   readonly leaseRefreshRequired?: boolean;
   readonly error: string;
   readonly errorSurface?: 'composerPreflight';
+  /** What failed, so that a surface never describes another kind of failure. */
+  readonly errorKind?: import('./conversationError').ConversationErrorKind;
+  /** The request intent that owns the error; without one no report surface claims it. */
+  readonly errorIntent?: PendingTurn['requestIntent'];
   readonly unsavedCount?: number;
   readonly unsavedOverviewPossibilityTurnId?: string;
   readonly retryingSave?: boolean;

@@ -1,3 +1,4 @@
+import { conversationToolDescriptions } from './conversationToolDeclarations';
 import { appDataReads } from './appDataReads';
 import { parseConversationArtifactInput } from '../aiFeatures/integration/conversationArtifactInput';
 import {
@@ -56,8 +57,7 @@ export function createSummaryArtifactTool(
     id: appDataReads.generated,
     sourceKind: 'generated_artifact',
     execution: 'local_read_only',
-    description:
-      'Find previously saved AI summaries, daily reports, or disease possibilities. These are historical generated interpretations, not verified medical facts. Use the returned continuation token to inspect older pages.',
+    description: conversationToolDescriptions[appDataReads.generated],
     inputSchema: pagedArtifactQuerySchema(),
     parseInput: parseConversationArtifactInput,
     async search(request) {
@@ -105,6 +105,9 @@ export function createSummaryArtifactTool(
       for (const metadata of usable) {
         const detail = await read(metadata.id, request.signal);
         if (!detail || detail.metadata.revision !== metadata.revision) {
+          // It passed the check of the page before: a record that was marked as
+          // deleted since then refuses the page below.
+          if (!detail) parents.push(metadata);
           omitted += 1;
           continue;
         }

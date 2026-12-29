@@ -50,8 +50,18 @@ function ConversationA2UIModalBody({
   readonly fullWindow: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
-    useMeasuredModalClosePlacement(appSpacing.xl, close, fullWindow);
+  const {
+    rail,
+    showCompactClose,
+    recoverClose,
+    activateCompactClose,
+    activateRailEscape,
+    activateAccessibilityEscape,
+  } = useMeasuredModalClosePlacement(appSpacing.xl, close, fullWindow, {
+    testID: 'conversation-a2ui-close-modal',
+    label: t('savedMemory.close'),
+    allowEscape: fullWindow,
+  });
   const clearance = useTopActionClearance();
   const label = t('savedMemory.close');
   const closeAction = topCloseAction(
@@ -59,14 +69,13 @@ function ConversationA2UIModalBody({
     'conversation-a2ui-close-modal',
     label,
   );
-  const recoverClose = fullWindow && !rail && occupiedShort;
   const body = useMeasuredModalShortCloseContent(recoverClose, panel);
   return (
     <View
       accessibilityViewIsModal
       ref={body.root}
       onLayout={recoverClose ? body.invalidate : undefined}
-      onAccessibilityEscape={close}
+      onAccessibilityEscape={activateAccessibilityEscape}
       style={styles.window}
     >
       <FloatingTopActionHost
@@ -112,19 +121,14 @@ function ConversationA2UIModalBody({
       {recoverClose && body.clearance && (
         <ModalShortRailCloseEscape
           action={closeAction}
-          onClose={close}
+          onClose={activateRailEscape}
+          ownedSide={rail?.rail.side}
+          ownedAxis={rail?.rail.ownedAxis}
           testID="conversation-a2ui-close-escape"
           contentClearance={body.clearance}
         />
       )}
-      {rail && (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={close}
-          label={label}
-          testID="conversation-a2ui-close-modal"
-        />
-      )}
+      {rail && <MeasuredModalCloseButton measurement={rail} />}
     </View>
   );
 }

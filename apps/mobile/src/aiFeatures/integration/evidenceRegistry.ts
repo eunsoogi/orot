@@ -207,7 +207,7 @@ export class LocalEvidenceReferenceRegistry {
   async readSource(
     reference: EvidenceReference,
     signal: AbortSignal,
-    scope?: CapturePeriodReads | 'saved-source',
+    scope?: CapturePeriodReads | 'saved-source' | 'capture-source',
   ): Promise<EvidenceSourceReadResult> {
     return readRegistrySource(
       this,

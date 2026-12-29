@@ -254,9 +254,9 @@ Checks that stay complete are the inventory, Source LOC, duplication, `Lint / Sh
 
 ## Selected mobile tests and same-PR reuse (#4278)
 
-Selection and reuse are implemented but inactive. Every pull request still runs all three mobile shards, so there is no measured speedup to report. The conditions for activation are in [development.md](development.md#선택된-모바일-테스트).
+The tracked qualification record activates selection; reuse stays off. No selected pull request run has been measured yet, so there is no speedup to report. The conditions are in [development.md](development.md#선택된-모바일-테스트).
 
-**Evidence.** Only comparisons that record the current selector version count. The selector changed in #4358, so the count restarted: at 2026-12-22 09:55 UTC it was 0 of 200. The earlier sample stays excluded. Its first selector had missed three failures.
+**Evidence.** Only comparisons that record the current selector version count. The selector changed in #4358, so the count restarted: at 2026-12-22 09:55 UTC it was 0 of 200. The earlier sample stays excluded. Its first selector had missed three failures. By 2026-12-29 the current selector had [538 completed comparisons](https://github.com/eunsoogi/orot/issues/4276#issuecomment-8174140111) with no missed failure. It selected fewer tests in 22 of them (4.1%).
 
 **Expected saving.** #4358 recalculated 86 earlier pull request runs with the current selector. 81 of them need the complete suite and five select 2.9% to 7.0% of it, so 94.5% of all test files would still run. Before setup and planning cost, that limits the average saving to about 5.5% of mobile test time. Most pull requests would see no difference. Reuse has no estimate, because no run has proposed it.
 
@@ -297,7 +297,7 @@ Three rounds in run [51301469372](https://github.com/eunsoogi/orot/actions/runs/
 
 **Workers.** With every core in use, `screenReadCommitLock.sqlite.test.ts` failed in one of 46 earlier shard runs. The case that requires a save within 120 ms failed, and two later cases reached the 15 second limit. The log did not keep the first assertion message, so contention is the likely cause, not a proven one. The test did not fail in 300 earlier shard runs at 75%, 13 of which failed for other tests. It also passed in all three rounds with five shards, but three rounds cannot rule out so rare a failure. Such a failure blocks a pull request until a rerun, so one core stays free for a gain of 0.4 to 0.6 minutes. The option can be measured again once such tests no longer depend on a free core.
 
-**Recorded durations.** Assigning files by the times of an earlier run ended later than Jest's own path split in two of three rounds. Over every combination of the measured machines, the slowest shard changes from a median of 7.20 to 7.15 minutes. The speed of the machines decides the wait more than the split. Jest's path split therefore stays, and no duration record has to be kept.
+**Recorded durations.** Assigning files by the times of an earlier run ended later than Jest's own path split in two of three rounds. Over every combination of the measured machines, the slowest shard changes from a median of 7.20 to 7.15 minutes. The speed of the machines decides the wait more than the split. Jest's path split therefore stays, and no duration record has to be kept. Since #4788, the longest files have [fixed shards](#fixed-shards-for-the-longest-files-4788).
 
 **Cache.** One shard's entry is about 41 MB compressed. Restoring took at most 3 seconds and saving about 2. The daily `main` run saves five entries, about 205 MB a day. The repository already held 10.6 to 10.9 GB, mostly iOS compile caches of about 360 MB each. GitHub evicts the least recently used entries first. Pull requests never save an entry. In a sample of 48 test files with one worker on a developer's Mac, the cache cut the fixed cost of loading and transforming from 57 to 20 seconds (#4484). That sample overstates the gain of a full shard, whose files share modules.
 
@@ -319,6 +319,54 @@ A change of the lockfile, a patch or the Jest and Babel setup starts a new key. 
 | Cache per shard, 75% workers | median 0.929 (0.879 to 0.973, 9 pairs) | 9.4 to 8.7 min, 3 rounds |
 
 Runs: [51254261996](https://github.com/eunsoogi/orot/actions/runs/51254261996) for the first three rows, [51265037272](https://github.com/eunsoogi/orot/actions/runs/51265037272) for recorded durations, [51275329950](https://github.com/eunsoogi/orot/actions/runs/51275329950) for a cache per shard with 100% workers and [51284933725](https://github.com/eunsoogi/orot/actions/runs/51284933725) for the last row. No option reached 2 minutes with three shards at 75% workers, which is why the number of shards changed.
+
+## Fixed shards for the longest files (#4788)
+
+The 20 longest mobile test files run in fixed shards. Every other file keeps the shard that Jest gives it. In hosted pull request runs with every deletion position, the slowest shard took a median of 26.5 minutes before the change (31 runs) and 25.6 after it (91 runs), although all shards together grew from 98.4 to 106.5 minutes. Runs over 32 minutes fell from 8 of 31 to 1 of 91. The three daily runs since the change took 27.8 to 30.2 minutes, below the limit of 35.
+
+**Why now.** #4468 rejected recorded durations when the longest file took 97 seconds and the split alone cost the slowest shard 0.7 minutes over the average. On 2026-12-26, 25 files took more than 120 seconds, the longest 386, and the split cost 7.1 minutes.
+
+### Measured after the change
+
+**Sample.** `Unit Test` runs created from 2026-12-26T08:48Z to 2026-12-29T08:24Z whose `main` contains #4778, read from GitHub's job records and shard logs. The change was merged in #4805 at 2026-12-26T16:53:54Z. The logs show which split a run used and how its deletion sweeps ran. The [report on #4788](https://github.com/eunsoogi/orot/issues/4788#issuecomment-8182396405) lists every run number. Each run counts once, with its first attempt and all five complete shards. Values are job times, setup included, in minutes: median, and the range in brackets.
+
+| Runs                             | Split          | Runs |       Slowest shard | Slowest / average |   Five shards together |
+| -------------------------------- | -------------- | ---: | ------------------: | ----------------: | ---------------------: |
+| Pull requests, every position    | Jest's split   |   31 | 26.5 (20.9 to 34.3) |              1.37 |   98.4 (89.2 to 112.7) |
+| Pull requests, every position    | 20 fixed files |   91 | 25.6 (20.9 to 34.6) |              1.20 |  106.5 (91.8 to 125.5) |
+| Pull requests, shorter           | 20 fixed files |   20 | 24.3 (18.1 to 28.2) |              1.23 |   96.9 (78.5 to 111.8) |
+| `main` pushes, shorter           | Jest's split   |    4 | 28.0 (21.9 to 30.8) |              1.33 |  103.1 (96.2 to 116.8) |
+| `main` pushes, shorter           | 20 fixed files |   54 | 27.5 (22.4 to 31.9) |              1.25 |  108.2 (94.3 to 125.2) |
+| Daily `main` runs, both switches | 20 fixed files |    3 | 28.1 (27.8 to 30.2) |              1.21 | 114.8 (111.8 to 138.3) |
+
+**Daily runs.** [52005288099](https://github.com/eunsoogi/orot/actions/runs/52005288099) took 27.8 minutes, [52172407602](https://github.com/eunsoogi/orot/actions/runs/52172407602) 28.1 and [52420158433](https://github.com/eunsoogi/orot/actions/runs/52420158433) 30.2. No daily run had both switches and Jest's split. The only earlier run of that kind is pull request run [51959847447](https://github.com/eunsoogi/orot/actions/runs/51959847447) of #4781, with 34.0 minutes and 112.7 together. The daily run before the change, [51852836724](https://github.com/eunsoogi/orot/actions/runs/51852836724), took 20.2 and 83.2 but had neither the switches nor about 100 of the later test files, so it does not compare.
+
+**Growth of the tests.** The two groups with every position ran a median of 4,706 and 4,828 test files. To separate the split from that growth, the replay below was turned around: it puts the 20 files of the 91 later runs back into Jest's shards. Calculated, not measured, their slowest shard has a median of 27.2 minutes instead of 25.6, and 77 of the 91 runs end later. For the three daily runs it gives 33.7, 25.1 and 35.9 minutes, so the fixed shards helped two of them and cost the second one 3.0 minutes.
+
+**Runs at the limit.** With Jest's split, 7 of 20 `main` pushes with every position stopped at 35 minutes in `mobile-2`. After the change, one of 55 complete or stopped pushes did, [52355264223](https://github.com/eunsoogi/orot/actions/runs/52355264223), where setting up Node.js took 10 minutes. Pushes also changed to the shorter sweeps on that day, so this drop is not the effect of the split alone. The longest shard since the change, 34.6 minutes in [52441676283](https://github.com/eunsoogi/orot/actions/runs/52441676283), ran on a machine about 1.5 times slower than usual.
+
+**Left out.** Runs with a failed test, runs replaced by a newer push, runs without shards, and the runs of #4781, #4805 and #4925, which changed the measured tests or the split themselves. Both runs of #4925 used both switches and recorded extra data in every test: one took 30.3 minutes and [52465580588](https://github.com/eunsoogi/orot/actions/runs/52465580588) stopped at 35 in three shards. No run with [selected tests](#selected-mobile-tests-and-same-pr-reuse-4278) was in the period.
+
+**Limits of the measurement.** The runs before the change are from seven hours of one day, and several runs can belong to one pull request. Three daily runs do not prove that the daily run always stays under 35 minutes, because the tests still grow and the machines differ.
+
+### Calculated before the change
+
+In a replay on 25 hosted runs, the slowest shard of a run with every deletion position falls from a median of 27.9 to 25.3 minutes and from at most 34.3 to 29.0.
+
+**Method.** The list of the replay uses only times of earlier runs, and later runs are measured with it. Each shard keeps its measured job time, plus a third of the file time that moves in or out, because three workers share it. Moved time is corrected for the speed of the machine. _Shorter_ and _both switches_ apply the measured ratios of #4781 to its 16 files.
+
+| Deletion sweeps                    | Split          | Slowest shard, median |  Longest | Runs over 35 min |
+| ---------------------------------- | -------------- | --------------------: | -------: | ---------------: |
+| Shorter                            | Jest's split   |              24.3 min | 29.5 min |          0 of 25 |
+| Shorter                            | 20 fixed files |              23.4 min | 27.1 min |          0 of 25 |
+| Every position                     | Jest's split   |              27.9 min | 34.3 min |          0 of 25 |
+| Every position                     | 20 fixed files |              25.3 min | 29.0 min |          0 of 25 |
+| Both switches, as in the daily run | Jest's split   |              30.7 min | 37.9 min |          8 of 25 |
+| Both switches, as in the daily run | 20 fixed files |              28.5 min | 33.0 min |          0 of 25 |
+
+**Limits of the replay.** The daily run also transforms all code again. If that costs 12% more, 5 of the 25 runs still pass 35 minutes. All 25 runs are from one day. The slowest machine of a run takes a median of 1.54 times as long as its fastest, and no split can know which shard gets it.
+
+**Rejected.** Assigning every file by the times of an earlier run gains up to 1.8 minutes more in the median. It needs a new record of file times and a hand-over between runs, and the times of `main` pushes are wrong for the daily run.
 
 ## Hosted times against the goals (#4484)
 

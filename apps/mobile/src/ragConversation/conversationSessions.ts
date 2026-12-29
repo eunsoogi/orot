@@ -6,8 +6,9 @@ import { continuousConversationPolicy } from './continuousConversationPolicy';
 import { conversationRecoveryActions } from './conversationRecoveryActions';
 import { createConversationSessionRequests } from './conversationSessionRequests';
 import { conversationDispatch } from './conversationDispatch';
-import { carryUnsentText } from './unsentComposer';
-import { conversationLiveDisplayActions } from './conversationLiveDisplayActions';
+import { createReturnedInputSettlements } from './conversationReturnedInput';
+import { carryUnsentText as carry } from './unsentComposer';
+import { conversationLiveDisplayActions as liveDisplay } from './conversationLiveDisplayActions';
 import type * as S from './conversationSessionTypes';
 import { refreshConversationSources } from './conversationSourceRefresh';
 import { createConversationListeners } from './conversationListeners';
@@ -36,6 +37,7 @@ export function createConversationSessions(
   let bindSender: S.BindConversationSender = sender => sender;
   let beforeSend: Parameters<typeof conversationDispatch>[0]['beforeSend'];
   const files = createConversationLoadedFiles();
+  const returns = createReturnedInputSettlements();
   let snapshot = initialConversationSnapshot(empty());
   const listeners = createConversationListeners();
   let disposed = false;
@@ -51,7 +53,7 @@ export function createConversationSessions(
       epoch.selection++;
       possibilityRollback?.retireSession?.(snapshot.activeId).catch(() => {});
     }
-    snapshot = files.keep(carryUnsentText(options, snapshot, next));
+    snapshot = files.keep(carry(options, snapshot, next, returns.carry));
     if (opened && !disposed) listed?.open(next.activeId);
     photoSurface.directPhotoDrafts.revalidate();
     listeners.emit();
@@ -118,6 +120,7 @@ export function createConversationSessions(
   });
   const dispatch = conversationDispatch({
     options,
+    settlements: returns,
     bindSender: (...args) => bindSender(...args),
     beforeSend: options.continuousSession
       ? (...args) => beforeSend!(...args)
@@ -166,14 +169,11 @@ export function createConversationSessions(
       update,
     ),
     selectionEpoch,
-    ...conversationLiveDisplayActions(activeSessionId, find, update),
-    setEntryPrompt: (id: number, entryPrompt?: string) =>
-      update(id, { entryPrompt }),
+    ...liveDisplay(activeSessionId, find, update, returns.clear),
     prepareEntry: taskState.prepareEntry,
     saveTaskCard: taskState.save,
     captureVoiceEnd: taskState.captureVoiceEnd,
     forgetTaskCard: taskState.forgetTaskCard,
-    setError: (id: number, error: string) => update(id, { error }),
     reportTaskOwner: taskState.reportTaskOwner,
     selectDailyReport: taskState.selectDailyReport,
     updateVisitQuestionReview: createConversationVisitReviewUpdater(

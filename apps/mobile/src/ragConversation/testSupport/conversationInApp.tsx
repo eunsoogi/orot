@@ -40,6 +40,8 @@ export async function conversationInApp(
     >;
     /** The setting that keeps reply preferences without asking. */
     readonly automatic: boolean;
+    /** Optional actual file backing for a cold-database reopen. */
+    readonly databasePath?: string;
     /** The setting that keeps routines without asking. */
     readonly routines?: true;
     readonly execution: (display: Display) => ConversationExecutionAdapter;
@@ -59,7 +61,7 @@ export async function conversationInApp(
   jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(selection);
   let credentialCurrent = true;
   const option = selectedModelOption(providerId, () => credentialCurrent);
-  const f = await setup(selection);
+  const f = await setup(selection, input.databasePath);
   serializeTransactions(f.database);
   const model = rememberingModel({
     ...input.model,

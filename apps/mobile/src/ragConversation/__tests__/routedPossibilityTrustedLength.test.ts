@@ -226,25 +226,24 @@ test.each([
         revalidateEvidence: async () => true,
       },
     });
-    expect(sends).toBe(['length', 'explicit-context'].includes(mode) ? 3 : 2);
+    expect(sends).toBe(mode === 'length' ? 3 : 2);
     expect(authorize).toHaveBeenCalledTimes(sends);
     expect(read).toHaveBeenCalledTimes(1);
-    if (mode === 'complete' || mode === 'complete-with-echo')
+    const failureKind: Record<string, string> = {
+      length: 'provider_output_length',
+      refusal: 'provider_refused',
+      'explicit-context': 'provider_context_limit',
+    };
+    if (['complete', 'complete-with-echo', 'partial-echo'].includes(mode))
       expect(result).toMatchObject({
         status: 'answer',
         citations: [expect.objectContaining({ evidenceId: record.evidenceId })],
+        ...(mode === 'partial-echo' && { possibilityPartial: true }),
       });
     else
       expect(result).toEqual({
         status: 'failure',
-        kind:
-          mode === 'length'
-            ? 'provider_output_length'
-            : mode === 'refusal'
-              ? 'provider_refused'
-              : mode === 'explicit-context'
-                ? 'provider_context_limit'
-                : 'provider_response_malformed',
+        kind: failureKind[mode] ?? 'provider_response_malformed',
       });
   },
 );

@@ -18,8 +18,11 @@ export interface EncounterPageWire {
 export function encounterPageWire(
   request: LanguageModelRequest,
 ): EncounterPageWire | undefined {
-  if (!request.tools?.length) return protectedEncounterPageWire(request);
   const { messages, tools } = request;
+  // The final step after a tool result lists no tool and keeps its policy.
+  const closing = !tools?.length;
+  if (closing && messages.length !== 7)
+    return protectedEncounterPageWire(request);
   const policy = messages[4];
   if (
     Object.keys(request).some(k => k !== 'messages' && k !== 'tools') ||
@@ -34,7 +37,9 @@ export function encounterPageWire(
   if (result && result.role !== 'tool') return;
   return Object.freeze({
     ...page,
-    tools: JSON.stringify(tools.map(tool => JSON.stringify(tool))),
+    ...(!closing && {
+      tools: JSON.stringify(tools.map(tool => JSON.stringify(tool))),
+    }),
     policy: policy.content,
     ...(result?.role === 'tool'
       ? {

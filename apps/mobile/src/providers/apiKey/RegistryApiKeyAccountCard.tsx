@@ -45,6 +45,7 @@ export function RegistryApiKeyAccountCard({
                   store={store}
                   transport={transport}
                   routeActions={routeActions}
+                  accountAction={account}
                 />
               ) : undefined
             }

@@ -9,12 +9,8 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';
-import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
-import { createResearchArtifactDiscovery } from '../../aiFeatures/integration/researchArtifactDiscovery';
-import { createSummaryArtifactDiscovery } from '../../aiFeatures/integration/summaryArtifactDiscovery';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
-import type { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { firstDisplayablePossibility } from '../../generatedReports/firstDisplayablePossibility';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
 import { selectPossibilityCandidates } from '../../generatedReports/selectPossibilityCandidates';
@@ -25,6 +21,7 @@ import { createConversationArtifactStorage } from '../conversationArtifactStorag
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
+import { savedResultDiscoveries } from './savedResultDiscoveries';
 import { setup } from './conversationHistoryDisplayFixture';
 
 export const savedAnswer = 'First\nSecond\nThird\nFourth\nFifth';
@@ -160,32 +157,16 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
   const summaries = createSymptomSummaryStorage(database);
   const research = createResearchArtifactStorage(database);
   const data: AiFeatureLocalData = {
-    openConversationArtifactStorage: async () => storage,
     repository: createLocalHealthEvidenceRepository(database),
     loadMemoryRecords: () =>
       new SqlCipherAgentMemoryStorage(database).listRecords(),
     // A changed source also queues its search index for a rebuild.
     loadStaleArtifacts: async () => [{ kind: 'health_observation' }],
-    conversationArtifactDiscovery: async (
-      registry: LocalEvidenceReferenceRegistry,
-    ) =>
-      createConversationArtifactDiscovery({
-        database,
-        storage,
-        registry,
-        data,
-      }),
-    researchArtifactDiscovery: async () =>
-      createResearchArtifactDiscovery(research),
-    summaryArtifactDiscovery: async (
-      registry: LocalEvidenceReferenceRegistry,
-    ) =>
-      createSummaryArtifactDiscovery({
-        database,
-        storage: summaries,
-        registry,
-        data,
-      }),
+    ...savedResultDiscoveries(
+      database,
+      { storage, summaries, research },
+      () => data,
+    ),
   } as unknown as AiFeatureLocalData;
   const archive = createArchivedCitationService(async () => data);
   return {

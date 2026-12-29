@@ -170,8 +170,10 @@ extension RootNavigationUITests {
         _ = try verifyAdaptivePanels(app, prefix: "settings-accounts-panels", navigationID: "navigation-back")
         tap(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-external-provider-list"])
+        try verifyAnthropicUsageLayout(app)
         try backToSettings(app)
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings").control.isSelected)
+        verifyAnthropicLargeTextGuidance(app)
     }
 
     /// Keeps a pending provider selection through measured native reflow and the original confirmation return.
@@ -199,7 +201,7 @@ extension RootNavigationUITests {
         XCTAssertTrue(option.isSelected, "A pending provider choice must survive native reflow")
         _ = try verifyAdaptivePanels(app, prefix: "settings-provider-panels", navigationID: "navigation-back")
         tap(app, "provider-selection-confirm")
-        tap(app, "inference-disclosure-allow")
+        ExternalConsentUITestConditions.approve(app)
         NavigationUITestConditions.route(app, markers: ["settings-title"])
         XCTAssertTrue(app.staticTexts["Synthetic settings model (ChatGPT plan)"].exists)
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings").control.isSelected)

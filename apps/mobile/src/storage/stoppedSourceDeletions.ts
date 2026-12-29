@@ -1,5 +1,6 @@
 import type { RecordRepository, SqlExecutor } from '@orot/storage';
 import { readableRecordOwner } from './readableRecordList';
+import { confirmedLegacySymptomSelect } from './legacySymptomPendingSchema';
 
 export type StoppedSourceDeletion = {
   readonly id: string;
@@ -8,15 +9,21 @@ export type StoppedSourceDeletion = {
 
 /** Deletions that this process is running now. Between its two commits such a
  * record looks like a stopped one. */
+export type DeletionRecordKind = 'source_record' | 'symptom_entry';
+export const deletionRecordKey = (id: string, kind: DeletionRecordKind) =>
+  JSON.stringify([kind, id]);
 const running = new Map<string, number>();
-export const isDeletingSource = (id: string) => running.has(id);
+export const isDeletingSource = (
+  id: string,
+  kind: DeletionRecordKind = 'source_record',
+) => running.has(deletionRecordKey(id, kind));
 const listeners = new Set<() => void>();
 const waitingRows = new WeakSet<object>();
 
 // Only a deletion of this document or recording writes the kind
 // `source_record`. A mark without a kind, or with `*`, can name a record that
 // nobody deleted, so it never counts. Neither does an ID with a deletion record.
-const stoppedDeletions = `SELECT s.id AS id,
+const stoppedSourceSelect = `SELECT s.id AS id,
     json_extract(s.payload_json, '$.sourceKind') AS source_kind
   FROM typed_deletion_markers m
   CROSS JOIN source_records s ON s.id = m.source_id
@@ -29,8 +36,7 @@ const stoppedDeletions = `SELECT s.id AS id,
     AND NOT EXISTS (SELECT 1 FROM typed_deletion_markers unknown
       WHERE unknown.marker_table = m.marker_table
         AND unknown.source_id = m.source_id AND unknown.kind = '*')
-    AND NOT EXISTS (SELECT 1 FROM source_deletion_tombstones t WHERE t.source_id = m.source_id)
-  ORDER BY s.id`;
+    AND NOT EXISTS (SELECT 1 FROM source_deletion_tombstones t WHERE t.source_id = m.source_id)`;
 
 /** Documents and recordings whose deletion committed its marks and then
  * stopped, so that their rows are still stored. One query. */
@@ -38,10 +44,33 @@ export async function readStoppedSourceDeletions(
   sql: SqlExecutor,
   id: string | null = null,
 ): Promise<StoppedSourceDeletion[]> {
-  const { rows } = await sql.execute(stoppedDeletions, [id]);
+  const { rows } = await sql.execute(`${stoppedSourceSelect} ORDER BY id`, [
+    id,
+  ]);
   return rows.map(row => ({
     id: String(row.id),
     sourceKind: row.source_kind as StoppedSourceDeletion['sourceKind'],
+  }));
+}
+
+export type StoppedLegacySymptomDeletion = {
+  readonly id: string;
+  readonly sourceKind: 'symptom_entry';
+};
+
+/** The canonical startup checks both independent intent families in one query.
+ * Other source readers retain the source-only query and never see symptoms. */
+export async function readStoppedDeletions(
+  sql: SqlExecutor,
+): Promise<(StoppedSourceDeletion | StoppedLegacySymptomDeletion)[]> {
+  const { rows } = await sql.execute(
+    `${stoppedSourceSelect} UNION ALL ${confirmedLegacySymptomSelect} ORDER BY id`,
+    [null],
+  );
+  return rows.map(row => ({
+    id: String(row.id),
+    sourceKind: row.source_kind as
+      StoppedSourceDeletion['sourceKind'] | 'symptom_entry',
   }));
 }
 
@@ -95,15 +124,18 @@ export async function whileDeletingSource<T>(
   id: string,
   work: () => Promise<T>,
   removed: () => boolean,
+  kind: DeletionRecordKind = 'source_record',
 ): Promise<T> {
-  running.set(id, (running.get(id) ?? 0) + 1);
+  const key = deletionRecordKey(id, kind);
+  running.set(key, (running.get(key) ?? 0) + 1);
   try {
     return await work();
   } finally {
-    const left = running.get(id)! - 1;
-    if (left) running.set(id, left);
-    else running.delete(id);
-    if (!removed())
+    const left = running.get(key)! - 1;
+    if (left) running.set(key, left);
+    else running.delete(key);
+    // Document and recording lists use these source-record failure notices.
+    if (kind === 'source_record' && !removed())
       for (const listener of listeners) {
         try {
           listener();

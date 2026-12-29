@@ -155,6 +155,8 @@ describe.each([
     'the text returns with a notice, and the next Send makes one request (screen knows: %s)',
     async known => {
       const model = await accountScreen();
+      const prior = (await f.stored(f.current)).conversation_requests;
+      if (step !== 'startRequest') jest.spyOn(f.storage, 'startRequest');
       const real = f.storage[step].bind(f.storage) as (
         ...args: unknown[]
       ) => Promise<never>;
@@ -168,14 +170,38 @@ describe.each([
       await pressSend();
       await waitFor(() => expect(arrived).toBe(arrival));
       expect(input().props.value).toBe('');
+      const originalId = jest.mocked(f.storage.startRequest).mock.calls[0]?.[0]
+        .id;
+      expect(originalId).toBeTruthy();
       model.change('second');
       if (known) await f.synchronize();
       await act(async () => proceed());
       await waitFor(() => expect(f.activeId()).not.toBe(f.current));
       await saysNotSent();
-      expect(await f.questions(f.current)).toContain(typed);
+      const original = async () =>
+        (await f.stored(f.current)).conversation_requests.find(
+          row => row.id === originalId,
+        );
+      await waitFor(async () =>
+        expect(await original()).toMatchObject({
+          id: originalId,
+          status: 'cancelled',
+          question: '',
+        }),
+      );
+      const cancelled = await original();
+      expect(await f.questions(f.current)).not.toContain(typed);
       await pressSend();
       await sendsOnce();
+      expect(await original()).toEqual(cancelled);
+      expect(
+        (await f.stored(f.activeId())).conversation_requests.filter(
+          row => row.question === typed,
+        ),
+      ).toEqual([expect.objectContaining({ status: 'completed' })]);
+      const after = (await f.stored(f.current)).conversation_requests;
+      for (const row of prior)
+        expect(after.find(value => value.id === row.id)).toEqual(row);
       expect(f.send.mock.calls[0]![3]?.expectedConversationModel).toMatchObject(
         { modelId: 'second' },
       );

@@ -1,5 +1,7 @@
 import { retiredFileConversationTurn } from './currentFileConversationTurn';
 import { getRagConversationFailureCopy } from './copy';
+import { generationError } from './conversationError';
+import { oversizedHealthRecords } from './confirmSelectedSource';
 import {
   conversationEvidenceRejectsDraft,
   type RagConversationFailureKind,
@@ -28,10 +30,11 @@ export function conversationFailureReporter(
   ) => {
     const kind = typeof failure === 'string' ? failure : failure.kind;
     const failureCopy = getRagConversationFailureCopy(kind);
+    const failed = generationError(kind, request);
     if (request.localFileDraft)
       return update(id, {
         ...retiredFileConversationTurn(find(id), request),
-        error: request.localFileDraft.ended?.() ? '' : failureCopy,
+        ...(request.localFileDraft.ended?.() ? { error: '' } : failed),
       });
     if (interruptedVisit) {
       const { messages } = find(id);
@@ -51,7 +54,7 @@ export function conversationFailureReporter(
         update(id, {
           pendingMessage: null,
           messages: [...earlier, question, response],
-          error: failureCopy,
+          ...failed,
         });
         return;
       }
@@ -100,16 +103,22 @@ export function conversationFailureReporter(
           ],
         });
     } else retain(id, partialCopy ?? failureCopy);
+    // The size check refused the input before any model was called. Restore
+    // the draft as for other failures, but the current owner presents only the
+    // existing size notice; an unrelated session error is not overwritten.
+    const alertOnly = kind === 'selected_health_records_too_large';
     restoreFailedPrompt(
       find,
       update,
       id,
       request.question,
       request.userMessageId,
-      failureCopy,
+      alertOnly ? undefined : failureCopy,
       false,
       request.restorePromptToComposer,
+      failed,
     );
+    if (alertOnly) oversizedHealthRecords();
   };
 }
 
@@ -164,6 +173,7 @@ export function restoreFailedPrompt(
   error?: string,
   idle = false,
   restorePromptToComposer = true,
+  owner?: Pick<ConversationSession, 'errorKind' | 'errorIntent'>,
 ) {
   const session = find(id);
   const hasDifferentDraft =
@@ -182,7 +192,7 @@ export function restoreFailedPrompt(
           }
         : message,
     ),
-    ...(error === undefined ? {} : { error }),
+    ...(error === undefined ? {} : { ...owner, error }),
     ...(idle ? { busy: false } : {}),
   });
 }

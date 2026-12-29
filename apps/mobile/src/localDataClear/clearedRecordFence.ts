@@ -1,6 +1,7 @@
 import type { SqlExecutor } from '@orot/storage';
 
 const fence = 'cleared_local_records';
+const refusal = 'The record belongs to deleted local data.';
 
 /** Tables a slow operation may still write to after a clear, and the column
  * that holds the record. Health samples, medication data and appointments are
@@ -65,11 +66,30 @@ export async function fenceClearedRecords(
        BEFORE INSERT ON main.${table}
        WHEN EXISTS (SELECT 1 FROM ${fence} WHERE id = NEW.id)
          OR EXISTS (SELECT 1 FROM json_tree(NEW.${column}) AS part JOIN ${fence} ON ${fence}.id = part.atom)
-       BEGIN SELECT RAISE(ABORT, 'The record belongs to deleted local data.'); END`,
+       BEGIN SELECT RAISE(ABORT, '${refusal}'); END`,
     );
   }
   await transaction.execute(
     `INSERT OR IGNORE INTO temp.${fence} (id) SELECT value FROM json_each(?)`,
     [JSON.stringify(unsavedIds)],
   );
+}
+
+/** The search index stores referenced IDs in a composite map, not JSON records.
+ * Check the same connection-local fence inside its write transaction, even
+ * when the index schema did not exist yet at the time of the clear. */
+export async function assertUnclearedRecordReferences(
+  transaction: SqlExecutor,
+  ids: readonly string[],
+) {
+  const present = await transaction.execute(
+    "SELECT 1 FROM sqlite_temp_master WHERE type = 'table' AND name = ?",
+    [fence],
+  );
+  if (!present.rows.length) return;
+  const blocked = await transaction.execute(
+    `SELECT 1 FROM temp.${fence} WHERE id IN (SELECT value FROM json_each(?)) LIMIT 1`,
+    [JSON.stringify(ids)],
+  );
+  if (blocked.rows.length) throw new Error(refusal);
 }

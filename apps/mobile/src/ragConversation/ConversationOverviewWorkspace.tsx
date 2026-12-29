@@ -18,10 +18,12 @@ export function ConversationOverviewWorkspace({
   photoOwnerKey,
   routeKey,
   dismissOverviewPlainFinal,
+  dismissError,
 }: Omit<ComponentProps<typeof ConversationWorkspace>, 'isEntryCurrent'> & {
   isEntryCurrent?: (() => boolean) & { routeOwnsDraft?: () => boolean };
   overviewContent?: ReactNode;
   dismissOverviewPlainFinal?: (sessionId: number, messageId: number) => void;
+  dismissError?: (sessionId: number) => void;
 }) {
   const { ref, measure, profileVisualLift } =
     useConversationWorkspaceBounds(routeKey);
@@ -53,6 +55,10 @@ export function ConversationOverviewWorkspace({
           onDismissFinal={messageId => {
             if (ownsPresentation() && isEntryCurrent?.() !== false)
               dismissOverviewPlainFinal?.(session.id, messageId);
+          }}
+          onDismissError={() => {
+            if (ownsPresentation() && isEntryCurrent?.() !== false)
+              dismissError?.(session.id);
           }}
         >
           <NavigationLeaveStateRegistrationProvider

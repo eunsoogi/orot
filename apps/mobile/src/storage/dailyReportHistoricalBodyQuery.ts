@@ -1,5 +1,9 @@
 import { reportSourceEdited } from './savedReportSourceEdits';
 import { summaryCatalogRevisions } from './summaryCatalogRevisions';
+import {
+  savedBodyTime,
+  savedBodyDisplayTime,
+} from './savedReportBodyAdmission';
 
 export const dailyReportHistoricalBodies = 'daily_report_historical_bodies';
 
@@ -20,3 +24,8 @@ export const historicalDailyBodyVisible = `(${reportSourceEdited('generated_summ
   WHERE b.run_id=r.id AND b.identity_key=d.identity_key AND b.revision=d.revision
     AND EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id=b.run_id)
 )`;
+
+/** Compose the shared admission when a read executes: the legacy period
+ * owner is also loaded by startup storage and may still be initializing. */
+export const historicalDailyBodyAdmitted = () =>
+  `(${savedBodyDisplayTime(savedBodyTime('1'), '1')}) AND (${historicalDailyBodyVisible})`;

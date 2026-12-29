@@ -10,6 +10,7 @@ import { stageMountedPairedDetails } from './archivedPairedDetailsOwner';
 import { dailyReportFields } from '../ragConversation/dailyReportSectionLayout';
 import {
   archivedVisitRevision,
+  storedVisitId,
   type ArchivedVisitBookmarkIdentity,
 } from './archivedVisitBookmarkIdentity';
 import { recoverArchiveLayout } from './conversationArchiveA2UI';
@@ -44,6 +45,7 @@ export type ConversationHistoryPresentation = {
       PossibilityReportPresentation & {
         readonly status: 'complete' | 'partial';
         readonly answer: string;
+        readonly historyUnavailable?: true;
         readonly directPhoto?: true;
         readonly archivedA2UIPresentation?: import('../ragConversation/conversationA2UI').ConversationA2UINode;
         readonly healthPattern?: ConversationArtifact['healthPattern'];
@@ -205,7 +207,7 @@ export function decodeOwnedArchiveRow(
     !value.dailyReport &&
     !value.treatmentContext &&
     !value.submittedInput
-      ? archivedVisitRevision(row.result_json)
+      ? archivedVisitRevision(row.result_json, row.visit_result_digest)
       : undefined;
   return {
     value,
@@ -217,6 +219,7 @@ export function decodeOwnedArchiveRow(
               sessionId,
               createdAt: row.created_at,
               revision: visitRevision,
+              ...storedVisitId(value.visitQuestions),
             },
           }
         : {}),

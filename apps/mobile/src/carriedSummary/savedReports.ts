@@ -4,12 +4,10 @@ import { dailyReportModelStatements } from '../aiFeatures/integration/dailyRepor
 import { parseConversationVisitQuestionReference } from '../ragConversation/conversationVisitQuestionReference';
 import { carriedRevision } from '../storage/carriedSummaryRevision';
 import type { CarriedSummarySource } from '../storage/carriedSummaryStore';
-import { readRestingOnMarked } from '../storage/carriedSummaryMarkedRecords';
 import { readCarriedVisit } from '../storage/carriedSummarySourceCheck';
 import type { CarriedTurn } from '../storage/carriedSummaryTurns';
 import { createDailyReportStorage } from '../storage/dailyReportStorage';
 import { readReportClosedToModels } from '../storage/reportClosedToModels';
-import { summaryNode } from '../storage/savedResultLine';
 import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
 import { carriedTurnReportKind } from './carriedTurnReportKind';
 import type { CarriedReportEntry } from './summaryRequest';
@@ -51,7 +49,7 @@ export async function loadTurnReport(
   const source: CarriedSummarySource = {
     kind: 'turn',
     id: turn.id,
-    revision: '',
+    revision: carriedRevision.turn(turn.visitQuestions),
     sessionId: turn.sessionId,
   };
   const base = {
@@ -128,11 +126,6 @@ export async function loadDailyReport(
   if (saved.status === 'error') return 'later';
   if (saved.status !== 'saved' || saved.runId !== runId) return;
   if (await readReportClosedToModels(database, 'generated_summary', runId))
-    return;
-  if (
-    (await readRestingOnMarked(database, 'SELECT ?', [summaryNode + runId]))
-      .length
-  )
     return;
   const claims = dailyReportModelStatements(saved.report);
   return claims.length

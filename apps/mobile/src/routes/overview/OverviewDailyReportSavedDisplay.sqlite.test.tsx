@@ -83,10 +83,8 @@ test('a saved daily report reopens with no source lookup or check', async () => 
       expect(fixture.services.sendRagMessage).toHaveBeenCalledTimes(1);
       await reopened.unmount();
     });
-    // A change marker set after saving is not shown: still the saved body.
-    await fixture.database.execute(
-      'INSERT OR IGNORE INTO conversation_invalid_summaries SELECT active_run_id FROM daily_report_heads WHERE active_run_id IS NOT NULL',
-    );
+    // An actual source invalidation retains its positive display receipt.
+    await fixture.reportStorage.invalidate(saved.runId);
     await withoutSavedReportChecks(async () => {
       const marked = await render(dashboard());
       expect(await screen.findByTestId(body)).toBeVisible();

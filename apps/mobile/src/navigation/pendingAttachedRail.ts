@@ -68,7 +68,13 @@ export function pendingAttachedRail(
 }
 
 /** UIKit uses these UUIDs only to identify mounted geometry observations. */
-export function isAttachedRailReceipt(value: unknown): boolean {
+export function isAttachedRailReceipt(
+  value: unknown,
+  paged?: unknown,
+): boolean {
+  // A native pager proof can only accompany a real attached receipt.
+  if (paged !== undefined && (paged !== true || value === undefined))
+    return false;
   return (
     value === undefined ||
     (typeof value === 'string' &&

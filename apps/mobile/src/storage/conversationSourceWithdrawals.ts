@@ -7,6 +7,7 @@ import {
 import { closeCitingVoiceDeliveries } from './periodRecordMarks';
 import { onlyMarkingMemory } from './reviewedMemoryDeletion';
 import { completeSummaries } from './summaryDeletionPolicy';
+import { recordMarkedDeleted } from './typedDeletionMarkers';
 import {
   recordReportSourceEdits,
   reportSourceEdited,
@@ -42,7 +43,7 @@ export const savedAnswer = (
 /** A committed ordinary chat answer. Answers that carry a saved report
  * (Disease Possibility original, visit questions) and uncommitted rows such
  * as task cards keep their existing whole-row removal on deletion. */
-const chatAnswer = (id: string) =>
+export const chatAnswer = (id: string) =>
   savedAnswer(
     id,
     ` AND NOT coalesce(CASE WHEN json_valid(wa.result_json) THEN
@@ -85,7 +86,19 @@ export const removeUncommittedAnswers = (select: string) =>
  * them, keep their text and links and are closed to new use. An ordinary chat
  * answer still withdraws the citation, and uncommitted rows are still
  * removed. What a voice call was given from the source closes with it. */
-export function retainCitingReports(where: string, alias = 's') {
+export const retainCitingReports = (where: string, alias = 's') =>
+  [
+    ...citingReportStatements(where, alias),
+    alias === edges
+      ? closeCitingVoiceDeliveries(
+          where.replaceAll(edges, 'conversation_voice_delivery_sources'),
+          '',
+        )
+      : closeCitingVoiceDeliveries(where, 's'),
+  ].join('\n      ');
+
+/** The same as single statements, without the voice calls. */
+export function citingReportStatements(where: string, alias = 's') {
   const from = `${edges}${alias === edges ? '' : ` ${alias}`}`;
   const lineage = `WITH RECURSIVE wd(kind, id, chat) AS (
       SELECT 'generated_conversation', ${alias}.artifact_id, ${chatAnswer(`${alias}.artifact_id`)} FROM ${from} WHERE (${where})
@@ -94,19 +107,22 @@ export function retainCitingReports(where: string, alias = 's') {
   // Follow-up answers built only on chat answers stay usable, as on deletion.
   const conversations = `${lineage} SELECT id FROM wd WHERE kind = 'generated_conversation' AND chat = 0`;
   const summaries = `${lineage} SELECT id FROM wd WHERE kind = 'generated_summary'`;
-  return `${removeUncommittedAnswers(conversations)}
-      ${withdrawEdges(from, where, alias, ` AND NOT ${reportAnswer(`${alias}.artifact_id`)}`)}
-      ${recordReportSourceEdits('generated_conversation', `SELECT ${alias}.artifact_id AS id FROM ${from} WHERE (${where}) AND ${reportAnswer(`${alias}.artifact_id`)} AND ${chatAnswer(`${alias}.artifact_id`)}`, false)}
-      ${recordReportSourceEdits('generated_conversation', conversations)}
-      ${markEditedSummaries(summaries)}
-      ${
-        alias === edges
-          ? closeCitingVoiceDeliveries(
-              where.replaceAll(edges, 'conversation_voice_delivery_sources'),
-              '',
-            )
-          : closeCitingVoiceDeliveries(where, 's')
-      }`;
+  return [
+    removeUncommittedAnswers(conversations),
+    withdrawEdges(
+      from,
+      where,
+      alias,
+      ` AND NOT ${reportAnswer(`${alias}.artifact_id`)}`,
+    ),
+    recordReportSourceEdits(
+      'generated_conversation',
+      `SELECT ${alias}.artifact_id AS id FROM ${from} WHERE (${where}) AND ${reportAnswer(`${alias}.artifact_id`)} AND ${chatAnswer(`${alias}.artifact_id`)}`,
+      false,
+    ),
+    recordReportSourceEdits('generated_conversation', conversations),
+    ...closeSummaryStatements(summaries),
+  ];
 }
 
 /** Trigger statements for a saved result that is deleted. Everything committed
@@ -158,6 +174,13 @@ export async function setupMarkedSummaryAnswers(tx: SqlExecutor) {
   );
 }
 
+/** SQL condition on a citation `s`: the rows above are written for it once the
+ * deletion of the record is finished. A deletion can stop after its first step,
+ * and the answer then already shows what it shows afterwards. */
+const withdrawnByMark = `s.record_kind NOT IN ('', 'identity', 'reviewed_memory', 'generated_summary', 'generated_conversation', 'generated_research')
+      AND (${recordMarkedDeleted('s.record_id', 's.record_kind')})
+      AND ${chatAnswer('s.artifact_id')} AND NOT ${reportAnswer('s.artifact_id')}`;
+
 /** Display-only: withdrawn record IDs per saved answer, in one read. */
 export async function readWithdrawnSourceIds(
   tx: SqlExecutor,
@@ -167,7 +190,9 @@ export async function readWithdrawnSourceIds(
   if (!ids.length) return withdrawn;
   const { rows } = await tx.execute(
     `SELECT artifact_id, record_id FROM conversation_artifact_withdrawn_sources
-     WHERE artifact_id IN (SELECT value FROM json_each(?))`,
+     WHERE artifact_id IN (SELECT value FROM json_each(?1))
+     UNION SELECT s.artifact_id, s.record_id FROM ${edges} s
+     WHERE s.artifact_id IN (SELECT value FROM json_each(?1)) AND ${withdrawnByMark}`,
     [JSON.stringify(ids)],
   );
   for (const row of rows) {

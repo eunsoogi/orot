@@ -66,8 +66,6 @@ describe.each(kinds)('%s', (...kind) => {
       'an output limit that only the mark names',
       [ended('provider_unavailable', 'generation_length')],
     ],
-    ['a window that filled after some text', [part, windowFull]],
-    ['a window that the provider names as the end', [ended('context_limit', 'context_window')]],
   ])('is asked for once more after %s', async (_, first) => {
     const { result, requests, executions } = await run([first, good], kind);
     expect(result).toMatchObject({ status: 'result', value: 'valid' });
@@ -101,6 +99,15 @@ describe.each(kinds)('%s', (...kind) => {
       expect(more.result.status).not.toBe('result');
       expect(more.requests).toHaveLength(3);
     }
+  });
+
+  test.each<[string, Reply]>([
+    ['a window that filled after some text', [part, windowFull]],
+    ['a window that the provider names as the end', [ended('context_limit', 'context_window')]],
+  ])('does not repeat a context refusal after %s', async (_, first) => {
+    const { result, requests } = await run([first, good], kind);
+    expect(result).toMatchObject({ status: 'unavailable', providerErrorCode: 'context_limit' });
+    expect(requests).toHaveLength(1);
   });
 
   test.each<[string, Reply]>([

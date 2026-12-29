@@ -23,7 +23,7 @@ it('keeps the default primary action accessible and leaves its callback intact',
   });
   expect(StyleSheet.flatten(button.props.style)).toMatchObject({
     backgroundColor: appColors.primaryAction,
-    borderRadius: appRadii.full,
+    borderRadius: 24,
     minHeight: 48,
     minWidth: 44,
   });

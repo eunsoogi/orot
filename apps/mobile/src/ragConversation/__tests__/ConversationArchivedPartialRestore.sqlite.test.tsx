@@ -30,6 +30,14 @@ test('real retained partial paints its body, while a request interrupted during 
       sources: [],
       citations: [],
     });
+    // The completed partial write retains its body; a later explicit Stop also records its reason.
+    await storage.interruptRequest(
+      partial.id,
+      sessionId,
+      0,
+      'interrupted',
+      'user-stopped',
+    );
     const interrupted = {
       id: 'waiting-retention',
       sessionId,
@@ -94,6 +102,7 @@ test('real retained partial paints its body, while a request interrupted during 
     expect(ui.getByText('Original partial question')).toBeTruthy();
     expect(ui.getAllByText('Synthetic approved opening')).toHaveLength(1);
     expect(ui.getByText('Committed partial body')).toBeTruthy();
+    expect(ui.getAllByText('답변 생성을 중지했어요.')).toHaveLength(1);
     expect(ui.getByText('Original interrupted question')).toBeTruthy();
     expect(ui.queryByText(/이전 요청의 결과를 확인하지 못했어요/)).toBeNull();
     expect(ui.getAllByTestId(/^conversation-reading-row-/)).toHaveLength(5);
@@ -105,6 +114,7 @@ test('real retained partial paints its body, while a request interrupted during 
           'Original partial question',
           'Synthetic approved opening',
           'Committed partial body',
+          '답변 생성을 중지했어요.',
           'Original interrupted question',
         ];
         return labels.filter(label => within(row).queryByText(label) !== null);
@@ -113,7 +123,11 @@ test('real retained partial paints its body, while a request interrupted during 
       ['Synthetic saved question 0'],
       ['Synthetic saved answer 0'],
       ['Original partial question'],
-      ['Synthetic approved opening', 'Committed partial body'],
+      [
+        'Synthetic approved opening',
+        'Committed partial body',
+        '답변 생성을 중지했어요.',
+      ],
       ['Original interrupted question'],
     ]);
     expect(ui.queryByText('Raw streaming draft must stay private')).toBeNull();

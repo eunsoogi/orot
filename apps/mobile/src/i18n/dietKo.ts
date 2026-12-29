@@ -88,7 +88,9 @@ export const dietKo = {
   'diet.analysis.sending': '{provider}로 사진을 보내 메뉴를 찾고 있어요',
   'diet.analysis.counter': '식사 {total}개 중 {current}개',
   'diet.analysis.progressLabel': '메뉴 찾는 중',
+  'diet.analysis.completedLabel': '메뉴 찾기 완료',
   'diet.analysis.skip': '건너뛰기',
+  'diet.analysis.returnToDiet': '식단으로 돌아가기',
   'diet.menuResult.found':
     'AI가 사진에서 메뉴 {count}개를 찾아 넣었어요. 맞는지 확인해 주세요.',
   'diet.menuResult.manualFound': '새로 찾은 메뉴 {count}개를 넣었어요.',
@@ -125,7 +127,7 @@ export const dietKo = {
     '일부 분석에 식단 기록 공유가 켜져 있어요.',
   'settings.dietRecordSharing.turnOff': '식단 기록 공유 끄기',
   'settings.dietRecordSharing.searchUnavailable':
-    '식단 기록 공유만 변경할 수 없어요. 개인정보 처리방침에서 기존 전송 동의를 직접 철회할 수 있어요.',
+    '식단 기록 공유만 변경할 수 없어요. 기능별 모델의 통합 동의에서 기존 전송 동의를 직접 철회할 수 있어요.',
   'settings.dietRecordSharing.saveFailed':
     '식단 기록 공유 설정을 저장하지 못했어요. 다시 시도해 주세요.',
   'settings.dietMenuAuto.title': '식사를 등록할 때 메뉴 자동 분석',
@@ -137,12 +139,8 @@ export const dietKo = {
     '자동 분석을 끄지 못했어요. 설정에서 다시 확인해 주세요.',
   'settings.dietMenuAuto.onFailed':
     '자동 분석을 켜지 못했어요. 다시 시도해 주세요.',
-  'settings.dietMenuAuto.on':
-    '켜짐. 등록할 때 {provider}({model})로 자동 분석해요.',
   'settings.dietMenuAuto.onWithoutConsent':
-    '켜짐. 모델 설정에서 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
-  'settings.dietMenuAuto.off':
-    '꺼짐. 꺼져 있어도 식사 화면에서 직접 찾을 수 있어요.',
+    '모델 설정에서 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
   'settings.dietMenuAuto.unsupported':
     '현재 선택한 AI는 사진을 받을 수 없어요. 모델 설정에서 사진을 지원하는 모델로 바꿀 수 있어요.',
   'diet.review.registered': '이미 등록한 사진 {count}장은 뺐어요.',

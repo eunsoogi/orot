@@ -73,6 +73,8 @@ export function createSettingsConsentPersistenceFixture(input: {
   ): Parameters<typeof createSettingsConsentAuthorization>[0] => {
     return {
       catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
+      // The isolated stores hold grants only; the person selected the row.
+      overseasTransferSelected: async () => true,
       readGrant: (selectedSlot, domain) => grants.read(selectedSlot, domain),
       async resolveOwner() {
         const authority = await owners[slot].current();

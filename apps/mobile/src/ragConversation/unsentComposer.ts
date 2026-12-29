@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { conversationSessionErrorState } from './conversationSessionErrorState';
 import type {
+  ConversationSession,
   ConversationSessionOptions,
   ConversationSessions,
   ConversationSnapshot,
@@ -25,6 +26,7 @@ export function carryUnsentText(
   options: Pick<ConversationSessionOptions, 'continuousSession'>,
   previous: ConversationSnapshot,
   next: ConversationSnapshot,
+  onCarry?: (from: ConversationSession, to: ConversationSession) => void,
 ): ConversationSnapshot {
   if (!options.continuousSession) return next;
   const from = next.sessions.find(item => item.id === previous.activeId);
@@ -36,6 +38,7 @@ export function carryUnsentText(
       ? messageNotSent()
       : undefined;
   if (!from.draft && !notice) return next;
+  onCarry?.(from, to);
   const { editDraft, update } = conversationSessionErrorState;
   return update(
     update(next, from.id, {

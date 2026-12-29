@@ -118,6 +118,14 @@ test.each<[string, (rows: Saved) => void]>([
   );
 });
 
+test('bytes are not the text that they spell', () => {
+  const stored = (value: unknown) =>
+    comparableContent({ rows: { entries: [{ value }] }, schema });
+  const bytes = stored(new Uint8Array([65, 66, 67]));
+  for (const text of ['ABC', 'bytes:ABC', '{"bytes":"ABC"}'])
+    expect(stored(text)).not.toBe(bytes);
+});
+
 test('another trigger makes the content different', () => {
   expect(
     comparableContent({ rows: savedRows(), schema: `${schema} AFTER UPDATE` }),

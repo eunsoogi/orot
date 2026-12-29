@@ -1,5 +1,9 @@
 /** Full-session prompt turns and exact prefix witnesses. Shared by the
  * checkpoint store; holds no write path. */
+import {
+  CLOSED_PROMPT_TURNS_SQL,
+  closedPromptTurns,
+} from './closedPromptTurns';
 import type { SqlExecutor, SqlResult } from '@orot/storage';
 import {
   fingerprintText,
@@ -14,8 +18,6 @@ import {
 import {
   PROTECTED_PROMPT_CALLS_SQL as calls,
   PROTECTED_PROMPT_DOCUMENT_SQL as document,
-  CLOSED_PROMPT_TURNS_SQL,
-  closedPromptTurns,
   PROTECTED_PROMPT_ELIGIBLE_SQL as eligible,
   PROTECTED_PROMPT_OWNER_SQL as owner,
 } from './protectedPromptHistory';
@@ -183,7 +185,7 @@ export async function readEligiblePromptTurns(
   version: number,
   requestId?: string,
 ): Promise<EligiblePromptTurn[] | null> {
-  const closed = await closedPromptTurns(executor, sessionId);
+  const { closed } = await closedPromptTurns(executor, sessionId);
   const { rows } = await executor.execute(
     `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}, asked(id) AS (SELECT ?)
       SELECT o.id AS owner_id, a.id, a.created_at,

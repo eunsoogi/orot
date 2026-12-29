@@ -1,4 +1,3 @@
-import { askDailyLink } from './dailyLinkConsent';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
 import { isSettingsOnlyExecutionConsent } from '../../agent/execution/useInferenceConsent';
@@ -69,7 +68,8 @@ export function createDailyReportFeature(
           if (!owner.current()) return { status: 'error' as const };
           return result.status === 'saved' ||
             result.status === 'missing' ||
-            result.status === 'deleted'
+            result.status === 'deleted' ||
+            result.status === 'stale'
             ? { ...result, presentationOwner: owner.current }
             : result;
         }
@@ -99,7 +99,7 @@ export function createDailyReportFeature(
         return { status: 'error' as const };
       }
     },
-    run: (identity, mode, signal, observer, interactive) => {
+    run: (identity, mode, signal, observer) => {
       // Share cancellation and stage diagnostics from storage opening through generation.
       // Interactive reports have no app-imposed wall-clock deadline.
       const deadlineContext = createDailyReportDeadlineContext('report_read');
@@ -145,7 +145,6 @@ export function createDailyReportFeature(
             const run = createDailyReportService(
               {
                 database: db,
-                askDailyLink: interactive ? askDailyLink : undefined,
                 openNativeDailyDocumentOwner: dailyDocumentOwner(
                   day =>
                     databaseCurrent?.() === true &&

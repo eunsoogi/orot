@@ -65,6 +65,13 @@ export function carriedSummaryTriggers(
         'conversation_invalid_parents',
         turn('NEW.id'),
       ],
+      // The deletion of some questions leaves no mark on the answer.
+      [
+        'turn_changed',
+        'UPDATE',
+        'conversation_artifacts',
+        `OLD.result_json IS NOT NEW.result_json AND ${turn('OLD.id')}`,
+      ],
       [
         'turn_withdrawn',
         'INSERT',

@@ -7,10 +7,10 @@ import { currentReviewedOpeningSql } from './conversationReviewedOpeningStorage'
 export type { ConversationHistoryPresentation } from './conversationArchivePresentationRow';
 import {
   archivedHealthSummaryOwner,
-  readArchivedHealthSummaryPresentation,
   selectArchivedHealthSummaryCitation,
   type ArchivedHealthSummaryOwner,
 } from './archivedHealthSummaryPresentation';
+import { createSavedReportArchiveAdmission } from './savedReportArchiveAdmission';
 import { assertArchivedCitationOpens } from './archivedCitationFence';
 import { selectArchivedCitation } from './selectArchivedCitation';
 import { createProtectedPromptHistory } from './protectedPromptHistory';
@@ -65,10 +65,11 @@ function createOwnedArchiveReader<T>(
       if (!ids.length) return;
       const selected = JSON.stringify([...new Set(ids)]);
       const { rows } = await tx.execute(
-        `SELECT a.id, a.created_at, a.result_json, r.id AS request_id,
+        `SELECT a.id, a.created_at, a.result_json, d.digest AS visit_result_digest, r.id AS request_id,
           r.question AS checkpoint_question, r.status AS checkpoint_status,
           r.interruption_reason, c.request_id AS completion_id, NULL AS local_outcome_json, ${currentReviewedOpeningSql}
          FROM json_each(?) ids CROSS JOIN conversation_artifacts a ON a.id = ids.value
+         LEFT JOIN conversation_visit_result_digests d ON d.artifact_id = a.id
          LEFT JOIN conversation_requests r ON r.id = a.id
          LEFT JOIN conversation_completions c ON c.request_id = a.id
          WHERE a.session_id = ?
@@ -90,7 +91,7 @@ function createOwnedArchiveReader<T>(
            )
          )
          UNION ALL
-         SELECT r.id, r.created_at, NULL, r.id, r.question, r.status,
+         SELECT r.id, r.created_at, NULL, NULL, r.id, r.question, r.status,
            r.interruption_reason, NULL, r.local_outcome_json, ${currentReviewedOpeningSql}
          FROM json_each(?) ids CROSS JOIN conversation_requests r ON r.id = ids.value
          WHERE r.session_id = ? AND r.session_version = ? AND (r.status = 'interrupted' OR (r.status = 'completed' AND r.input_json IS NULL AND r.local_outcome_json IS NOT NULL))
@@ -107,14 +108,9 @@ function createOwnedArchiveReader<T>(
       );
       const pending = new Map<string, T>();
       const savedIds: string[] = [];
-      const summaryRows = new Map<
-        string,
-        {
-          value: Record<string, unknown>;
-          row: Row;
-          owner: ArchivedHealthSummaryOwner;
-        }
-      >();
+      const reportRows = readSavedSummaryCards
+        ? createSavedReportArchiveAdmission()
+        : undefined;
       for (const row of rows) {
         const decoded = archiveRow.decodeOwnedArchiveRow(row, sessionId);
         if (!decoded) continue;
@@ -127,34 +123,19 @@ function createOwnedArchiveReader<T>(
         }
         if (value.healthSummary)
           await applyVerifiedWindow(tx, id, sessionId, version, value);
-        const owner = readSavedSummaryCards
-          ? archivedHealthSummaryOwner(id, value)
-          : undefined;
-        if (owner) summaryRows.set(id, { value, row: presentation, owner });
+        reportRows?.add(
+          id,
+          value,
+          presentation,
+          row.request_id === id && row.completion_id === id,
+        );
         savedIds.push(id);
         const valueForRoute = project(id, value, presentation);
         if (valueForRoute !== null) pending.set(id, valueForRoute);
       }
       for (const id of await suppressExplicitlyRemovedHistory(tx, savedIds))
         pending.delete(id);
-      if (summaryRows.size) {
-        const summaries = await readArchivedHealthSummaryPresentation(
-          tx,
-          [...summaryRows.values()]
-            .filter(item => pending.has(item.row.id))
-            .map(item => item.owner),
-          database,
-        );
-        for (const [id, healthSummary] of summaries) {
-          const item = summaryRows.get(id);
-          if (!item || item.row.status !== 'complete') continue;
-          const enriched = project(id, item.value, {
-            ...item.row,
-            healthSummary,
-          });
-          if (enriched !== null) pending.set(id, enriched);
-        }
-      }
+      await reportRows?.reconcile(tx, pending, project, database);
       const schema = Number(lease.rows[0].steering ?? 0);
       await decorate?.(tx, sessionId, version, pending, schema);
       if (readSavedSummaryCards)
@@ -186,7 +167,9 @@ export function createConversationProjectionReaders(
     true,
     async (tx, sessionId, version, rows, schema) => {
       await withdrawArchivedEvidence(tx, rows);
-      const complete = [...rows].filter(([, row]) => row.status === 'complete');
+      const complete = [...rows].filter(
+        ([, row]) => row.status === 'complete' && !row.historyUnavailable,
+      );
       const receipts =
         await steeringHistory.readConversationSteeringHistoryMany(
           tx,

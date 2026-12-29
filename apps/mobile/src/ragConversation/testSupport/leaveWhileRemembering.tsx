@@ -53,6 +53,7 @@ export async function leaveWhileRemembering(
     /** The model marks the statement in its answer instead of calling a tool. */
     readonly marksInAnswer?: true;
     readonly options?: InApp['options'];
+    readonly databasePath?: string;
     /** The setting that keeps the person's routines is on too. */
     readonly routines?: true;
     /** The model writes its answer only after `release`. */
@@ -70,6 +71,7 @@ export async function leaveWhileRemembering(
   let writes = 0;
   const f = await conversationInApp(providerId, {
     automatic: true,
+    databasePath: input.databasePath,
     options: input.options,
     routines: input.routines,
     systemCall: true,

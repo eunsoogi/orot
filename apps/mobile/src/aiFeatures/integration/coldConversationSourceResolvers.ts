@@ -8,6 +8,7 @@ import type {
 } from './evidenceRegistry';
 import { readForDisplay } from './openAnswerSource';
 import type { ToolCallScope } from './toolReferenceIndex';
+import { resolvePressedToolSource } from './verifiedBoundToolRead';
 
 export interface ColdConversationSourceOwner {
   readonly sessionId: string;
@@ -153,7 +154,7 @@ export function createColdConversationSourceResolvers() {
         !call.callId
       )
         return undefined;
-      return guarded(owner, signal, async entry => {
+      const resolve = async (entry: Registration) => {
         const valid = entry.toolSourceIsCurrent;
         if (!valid || !(await valid(source, call, signal)) || signal.aborted)
           return undefined;
@@ -166,7 +167,10 @@ export function createColdConversationSourceResolvers() {
         return result && !signal.aborted && (await valid(source, call, signal))
           ? result
           : undefined;
-      });
+      };
+      return resolvePressedToolSource(source, signal, () =>
+        guarded(owner, signal, resolve),
+      );
     },
   };
 }

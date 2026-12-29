@@ -23,7 +23,7 @@ case "$lane" in
   mobile-[1-5])
     is_mobile_shard=true
     raw_jest_json="$artifact_dir/jest-raw.json"
-    command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/5" --json "--outputFile=$PWD/$raw_jest_json")
+    command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/5" "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json")
     expected_runs=1
     ;;
   mobile-selected)
@@ -56,6 +56,8 @@ scripts/ci/run-command.sh unit "$log_path" -- "${command[@]}"
 command_status=$?
 
 if [[ "$is_mobile_shard" == true ]]; then
+  # Needs the times of the files, which the sanitized result leaves out.
+  node scripts/ci/warn-long-mobile-tests.mjs "$raw_jest_json" || true
   # Sanitize Jest JSON immediately and delete the raw file so no sensitive test output is uploaded.
   node scripts/ci/run-mobile-shadow-pilot.mjs sanitize "$raw_jest_json" "$artifact_dir/jest-sanitized.json" || true
   # Earlier passes are comparable only on the same Node.js and runner image.

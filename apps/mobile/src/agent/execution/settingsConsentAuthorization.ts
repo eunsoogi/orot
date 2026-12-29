@@ -9,6 +9,12 @@ import type {
 import { consentSnapshot } from './consentSnapshot';
 import { canReuseConsent, consentRevision } from './consentRevision';
 import {
+  refuseForOverseasRow,
+  reportOverseasRowRefusals,
+} from './overseasTransferRefusal';
+import { overseasTransferSelected } from './overseasTransferSelection';
+import {
+  sameSettingsIdentity,
   settingsGrantCoversRequest,
   type SettingsConsentGrant,
   type SettingsConsentIdentity,
@@ -34,19 +40,54 @@ const permissions = new WeakMap<OutboundProcessingRequest, () => boolean>();
 export const settingsPermissionWitness = (request: OutboundProcessingRequest) =>
   permissions.get(request);
 
+type ScopeCheckInput = Pick<
+  OutboundProcessingRequest,
+  | 'operationRunId'
+  | 'providerId'
+  | 'modelId'
+  | 'recipient'
+  | 'remoteProcessing'
+  | 'consentScope'
+  | 'allowedScope'
+  | 'signal'
+>;
+const scopeCheckers = new WeakMap<
+  ExecutionConsentPort,
+  (request: ScopeCheckInput) => Promise<boolean>
+>();
+
+/** Read-only check of whether the saved consent grant covers a given scope
+ * without dispatching a request or opening any prompt. For local models,
+ * nothing leaves the device so no transfer consent is needed. */
+export async function supportsSettingsConsentScope(
+  port: ExecutionConsentPort,
+  request: ScopeCheckInput,
+): Promise<boolean> {
+  if (!request.remoteProcessing) return !request.signal.aborted;
+  const check = scopeCheckers.get(port);
+  return check ? check(request) : false;
+}
+
 const sameOwner = (a: SettingsConsentOwner, b: SettingsConsentOwner | null) =>
   b !== null &&
   a.slot === b.slot &&
   a.domain === b.domain &&
-  a.identity.providerId === b.identity.providerId &&
-  a.identity.modelId === b.identity.modelId &&
-  a.identity.recipient === b.identity.recipient &&
-  a.identity.authorityGeneration === b.identity.authorityGeneration &&
-  a.identity.credentialEpoch === b.identity.credentialEpoch;
+  sameSettingsIdentity(a.identity, b.identity);
+
+const inCatalog = (
+  grant: SettingsConsentGrant,
+  slot: Parameters<typeof isCatalogDomainPermission>[0],
+  { domain, identity }: SettingsConsentOwner,
+) =>
+  grant.permissions.every(permission =>
+    isCatalogDomainPermission(slot, domain, permission, identity.providerId),
+  );
 
 /** No prompt or cached execution verdict: each remote call rechecks its settings owner,
  * durable permission and exact payload. Source/deletion validation remains upstream.
- * The resolver must return null for pending/suspended/legacy or unavailable accounts. */
+ * The resolver must return null for pending/suspended/legacy or unavailable accounts.
+ * A grant counts only while the overseas transfer row is selected. Unselecting it
+ * resets the consent, so the revision retires every earlier answer. */
 export function createSettingsConsentAuthorization(input: {
   readonly catalogVersion: string;
   readonly resolveOwner: (
@@ -56,13 +97,16 @@ export function createSettingsConsentAuthorization(input: {
     slot: SettingsConsentSlot,
     domain: SettingsConsentDomain,
   ) => Promise<SettingsConsentGrant | null>;
+  /** Only for an isolated fixture. */
+  readonly overseasTransferSelected?: () => Promise<boolean>;
 }): ExecutionConsentPort {
+  const selected = input.overseasTransferSelected ?? overseasTransferSelected;
   const witnesses = new WeakMap<OutboundProcessingRequest, () => boolean>();
   const subscriptions = new WeakMap<
     OutboundProcessingRequest,
     (listener: () => void) => () => void
   >();
-  return {
+  const port: ExecutionConsentPort = {
     subscribeAuthorizationInvalidation(request, listener) {
       if (!request.remoteProcessing) return () => {};
       const subscribe = subscriptions.get(request);
@@ -111,18 +155,12 @@ export function createSettingsConsentAuthorization(input: {
         // The dedicated Live companion cannot authorize a generic model request.
         if (slot === 'voice-responses-health-context')
           return 'renewal_required';
+        const rowSelected = await selected();
         const grant = await input.readGrant(slot, captured.domain);
         if (
           !grant ||
           input.catalogVersion !== SETTINGS_CONSENT_CATALOG_VERSION ||
-          !grant.permissions.every(permission =>
-            isCatalogDomainPermission(
-              slot,
-              captured.domain,
-              permission,
-              captured.identity.providerId,
-            ),
-          ) ||
+          !inCatalog(grant, slot, captured) ||
           !current() ||
           !settingsGrantCoversRequest(
             grant,
@@ -141,6 +179,8 @@ export function createSettingsConsentAuthorization(input: {
           !after.isCurrent()
         )
           return 'renewal_required';
+        // Last, so that the row is known to be the only thing that is missing.
+        if (!rowSelected) return refuseForOverseasRow(request);
         witnesses.set(
           request,
           () => current() && captured.isCurrent() && after.isCurrent(),
@@ -169,4 +209,40 @@ export function createSettingsConsentAuthorization(input: {
       }
     },
   };
+  scopeCheckers.set(port, async request => {
+    const revision = consentRevision();
+    const current = () =>
+      !request.signal.aborted &&
+      canReuseConsent() &&
+      consentRevision() === revision;
+    if (!current()) return false;
+    try {
+      const probe: OutboundProcessingRequest = {
+        ...request,
+        payload: { messages: [] },
+      };
+      const owner = await input.resolveOwner(probe);
+      if (!owner || !current() || !owner.isCurrent()) return false;
+      const slot = owner.slot;
+      if (slot === 'voice-responses-health-context') return false;
+      if (!(await selected())) return false;
+      const grant = await input.readGrant(slot, owner.domain);
+      return Boolean(
+        grant &&
+        input.catalogVersion === SETTINGS_CONSENT_CATALOG_VERSION &&
+        inCatalog(grant, slot, owner) &&
+        current() &&
+        owner.isCurrent() &&
+        settingsGrantCoversRequest(
+          grant,
+          owner.identity,
+          input.catalogVersion,
+          probe,
+        ),
+      );
+    } catch {
+      return false;
+    }
+  });
+  return reportOverseasRowRefusals(port);
 }

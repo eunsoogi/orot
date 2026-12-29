@@ -31,32 +31,33 @@ import {
   InferenceDisclosurePreview,
   previewMessage,
 } from './InferenceDisclosurePreview';
-import { disclosureStyles as styles } from './InferenceDisclosureStyles';
+import { disclosureStyles } from './InferenceDisclosureStyles';
+import type { OverseasTransferChoice } from './useOverseasTransferChoice';
 import { useDisclosureFit, useOpenDisclosures } from './useDisclosureFit';
 
+const styles = disclosureStyles;
 interface InferenceDisclosureModalPanelProps {
   readonly request?: OutboundProcessingRequest;
   readonly onDecision: (approved: boolean) => void;
+  readonly onDismiss?: () => void;
   readonly canRemember: boolean;
   readonly calendar: boolean;
   readonly summary?: SettingsDisclosureSummary;
   readonly localSaveAction?: ReactNode;
-  /** How the full window was opened; it decides who owns the rail's close button. */
+  readonly overseas: OverseasTransferChoice;
   readonly presentation?: RailPreservingFullscreenPresentation;
 }
 
-/**
- * Lays out the consent on one page of the full window. `SafeAreaLayout` is the only
- * scroll owner and scrolls only while the page does not fit, with its indicator at the
- * outer edge past the rail.
- */
+/** Lays out the consent on one page of the full window. */
 export default function InferenceDisclosureModalPanel({
   request,
   onDecision,
+  onDismiss,
   canRemember,
   calendar,
   summary,
   localSaveAction,
+  overseas,
   presentation,
 }: InferenceDisclosureModalPanelProps) {
   const realtimeResult =
@@ -66,17 +67,23 @@ export default function InferenceDisclosureModalPanel({
   const fit = useDisclosureFit();
   const { fold, set } = useOpenDisclosures(fit.overflow);
   const preview = fold('preview');
-  // Leaving in any way other than the consent button is the same denied decision.
-  const deny = () => onDecision(false);
+  const close = () => (onDismiss ? onDismiss() : onDecision(false));
   const insets = useSafeAreaInsets();
-  const { rail } = useMeasuredModalClosePlacement(0, deny, presentation);
+  const { rail, activateAccessibilityEscape } = useMeasuredModalClosePlacement(
+    0,
+    close,
+    presentation,
+    {
+      testID: 'inference-disclosure-close',
+      label: navigationText.close.accessibilityLabel,
+      allowEscape: false,
+    },
+  );
   // The safe area already keeps the column off its own inset; add only what the
   // measured rail needs beyond it, so the scroll view itself still reaches the edge.
   const railGap = rail
     ? Math.max(rail.rail.laneWidth - insets[rail.rail.side], 0)
     : 0;
-  // Unclassified web queries need an immediate exact review; they never inherit
-  // the app-controlled topic permission or create a reusable approval receipt.
   useEffect(
     () =>
       set(
@@ -95,17 +102,13 @@ export default function InferenceDisclosureModalPanel({
   const { providerId, modelId } = summary ?? request!;
   const chatGPT = providerId.startsWith('chatgpt-plan:');
   const copy = summary
-    ? {
-        ...summary,
-        publicSearch: false,
-        groups: groupDisclosure(summary),
-      }
+    ? { ...summary, publicSearch: false, groups: groupDisclosure(summary) }
     : inferenceConsentCopy(request!);
 
   return (
     <View
       accessibilityViewIsModal
-      onAccessibilityEscape={deny}
+      onAccessibilityEscape={activateAccessibilityEscape}
       onLayout={fit.onWindowLayout}
       style={styles.window}
       testID="inference-disclosure-sheet"
@@ -135,9 +138,12 @@ export default function InferenceDisclosureModalPanel({
             >
               <View>
                 <Text accessibilityRole="header" style={styles.title}>
-                  {t('medicalAppointments.inferenceDisclosure.title')}
+                  {summary?.title ??
+                    t('medicalAppointments.inferenceDisclosure.title')}
                 </Text>
-                <Text style={styles.subtitle}>{copy.subtitle}</Text>
+                {copy.subtitle ? (
+                  <Text style={styles.subtitle}>{copy.subtitle}</Text>
+                ) : null}
               </View>
               <View style={[styles.card, styles.facts]}>
                 <View style={styles.fact}>
@@ -223,10 +229,12 @@ export default function InferenceDisclosureModalPanel({
                   )}
                 </Text>
               ) : null}
+              {overseas.row}
             </View>
             <InferenceDisclosureFooter
               complete={complete}
-              settings={summary !== undefined}
+              overseas={overseas}
+              summary={summary}
               onDecision={onDecision}
               localSaveAction={localSaveAction}
               columnWidth={fit.columnWidth}
@@ -235,14 +243,7 @@ export default function InferenceDisclosureModalPanel({
           </View>
         </View>
       </SafeAreaLayout>
-      {rail ? (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={deny}
-          label={navigationText.close.accessibilityLabel}
-          testID="inference-disclosure-close"
-        />
-      ) : null}
+      {rail ? <MeasuredModalCloseButton measurement={rail} /> : null}
     </View>
   );
 }

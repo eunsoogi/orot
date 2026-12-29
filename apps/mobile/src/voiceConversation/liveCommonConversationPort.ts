@@ -1,17 +1,12 @@
-import type {
-  LiveMutation,
-  runLiveConversationTurn,
-} from './runLiveConversationTurn';
+import type { LiveMutation } from './runLiveConversationTurn';
+import type { LiveOutsideConsent } from './liveOutsideConsentTurn';
 import type { LiveSave } from './runLiveSave';
-import type { LiveStoredSaveResult } from './runLiveStoredSave';
+import type { SettlementResult } from './liveTurnResult';
 import type { OwnedLiveGraphToolOptions } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from '../ragConversation/task';
 import type { LiveCommonPolicy } from '../voiceSettings/liveResponsesSettingsIdentity';
 
 type Graph = OwnedLiveGraphToolOptions<GroundedRagAnswer>;
-type Result =
-  | NonNullable<Awaited<ReturnType<typeof runLiveConversationTurn>>>
-  | LiveStoredSaveResult;
 export type LiveCommonTurn = Pick<
   Graph,
   | 'workflow'
@@ -23,16 +18,11 @@ export type LiveCommonTurn = Pick<
 > & {
   readonly mutation?: LiveMutation;
   readonly save?: LiveSave;
+  readonly outsideConsent?: LiveOutsideConsent;
   readonly queuedCurrent?: () => boolean;
   readonly nativeRetirement?: AbortSignal;
   readonly blockedRead?: () => string | undefined;
 };
-
-type SettlementResult = Result extends infer Owned
-  ? Owned extends { call: infer Receipt }
-    ? Omit<Owned, 'call'> & { readonly call: Omit<Receipt, 'args'> }
-    : never
-  : never;
 
 /** Exposed only by the future exact verified native and new Settings pair.
  * This is not inferred from old v2 health support or enablement flags. */

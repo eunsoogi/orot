@@ -1,4 +1,5 @@
 import { replaceTriggerDefinition } from './triggerDefinition';
+import { transcriptCorrection } from './citedSourceChanges';
 import { retainCitingReports } from './conversationSourceWithdrawals';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import { onReviewedMemoryDeletion } from './reviewedMemoryDeletion';
@@ -7,6 +8,7 @@ import {
   jsonValueChangedPredicate,
   memoryContentChangedPredicate,
 } from './memoryContentChange';
+import { setupVisitConversationRecordGuards } from './visitConversationRecordGuards';
 
 /** Attest observed in-place quantity corrections for committed reports. Any
  * other edit, and the deletion of a cited record by the person or by Apple
@@ -36,6 +38,7 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
     WHEN OLD.id IS NOT NEW.id OR OLD.effective_at IS NOT NEW.effective_at BEGIN
     ${retainCitingReports(citedMeal)} END`,
   );
+  await setupVisitConversationRecordGuards(tx);
   for (const [kind, { table }] of Object.entries(STORAGE_TABLES)) {
     const cited = `s.record_kind = '${kind}' AND s.record_id = OLD.id`;
     // A deleted cited row keeps the saved report, like an edited one. An
@@ -86,6 +89,20 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
     `CREATE TRIGGER conversation_source_removed_manual_history AFTER DELETE ON manual_history_entries BEGIN
     ${retainCitingReports("s.record_kind = 'manual_history' AND s.record_id = OLD.id")} END`,
   );
+  // A corrected transcript sentence keeps its row, and so does what was made
+  // from it, so no trigger above sees the correction.
+  const corrected = transcriptCorrection('s.');
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER conversation_transcript_corrected AFTER ${corrected.event} WHEN ${corrected.when} BEGIN
+    ${retainCitingReports(corrected.cited)} END`,
+  );
+  for (const event of ['INSERT', 'UPDATE'])
+    await replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER conversation_source_stale_${event.toLowerCase()} AFTER ${event} ON transcript_artifact_staleness BEGIN
+      ${retainCitingReports('s.record_kind = NEW.artifact_kind AND s.record_id = NEW.artifact_id')} END`,
+    );
   const citedMemory = (id: string) =>
     retainCitingReports(
       `s.record_kind = 'reviewed_memory' AND s.record_id = ${id}`,

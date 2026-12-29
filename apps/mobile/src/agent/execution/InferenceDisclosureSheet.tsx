@@ -9,9 +9,12 @@ import {
 } from '../../layout/MeasuredModalRail';
 import { useRailPreservingFullscreenPresentation } from '../../layout/useRailPreservingModal';
 import InferenceDisclosureModalPanel from './InferenceDisclosureModalPanel';
+import { useOverseasTransferChoice } from './useOverseasTransferChoice';
 
 type InferenceDisclosureSheetProps = {
   readonly onDecision: (approved: boolean) => void;
+  /** Optional dismiss handler when closing without choosing an action is distinct from declining. */
+  readonly onDismiss?: () => void;
   readonly canRemember?: boolean;
 } & (
   | {
@@ -66,6 +69,7 @@ function isCalendarRequest(request: OutboundProcessingRequest): boolean {
 export default function InferenceDisclosureSheet({
   request,
   onDecision,
+  onDismiss,
   canRemember = true,
   summary,
   onSaveLocal,
@@ -73,6 +77,7 @@ export default function InferenceDisclosureSheet({
   const presentation = useRailPreservingFullscreenPresentation(
     Boolean(request || summary),
   );
+  const overseas = useOverseasTransferChoice();
   if (!request && !summary) return null;
   const calendar =
     !!request &&
@@ -86,13 +91,19 @@ export default function InferenceDisclosureSheet({
       // gesture are the same denied decision as Cancel, never an implicit approval.
       presentationStyle={presentation.style}
       supportedOrientations={fullWindowOrientations}
-      onRequestClose={() => onDecision(false)}
+      onRequestClose={() => (onDismiss ? onDismiss() : onDecision(false))}
       visible
     >
       <MeasuredModalGeometry>
         <InferenceDisclosureModalPanel
           request={request ?? undefined}
-          onDecision={onDecision}
+          onDecision={approved =>
+            approved
+              ? overseas.approve(() => onDecision(true))
+              : onDecision(false)
+          }
+          overseas={overseas}
+          onDismiss={onDismiss}
           canRemember={canRemember}
           calendar={calendar}
           summary={summary}

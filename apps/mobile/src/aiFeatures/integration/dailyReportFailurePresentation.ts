@@ -1,3 +1,4 @@
+import { dailyReportStaleCopy } from './dailyReportDisplayCopy';
 import { t } from '../../i18n';
 import type { DailyReportFailureCode } from './dailyReportTypes';
 
@@ -5,6 +6,7 @@ import type { DailyReportFailureCode } from './dailyReportTypes';
 export function dailyReportFailureMessage(
   code: DailyReportFailureCode,
   hasSavedReport: boolean,
+  hasTodaySelector = false,
 ) {
   switch (code) {
     case 'source_read_failed':
@@ -35,6 +37,7 @@ export function dailyReportFailureMessage(
     case 'budget_exceeded':
       return t('dailyReport.failure.contextBudget');
     case 'consent_required':
+    case 'overseas_transfer_unselected':
       return t('dailyReport.failure.consent');
     case 'malformed_output':
       return t('dailyReport.failure.validation');
@@ -47,7 +50,7 @@ export function dailyReportFailureMessage(
     case 'cancelled':
       return t('dailyReport.cancelled');
     case 'source_stale':
-      return t('dailyReport.stale');
+      return t(dailyReportStaleCopy(hasTodaySelector));
     case 'source_unconfirmed_after_dispatch':
       return t('dailyReport.failure.retryCurrent');
     case 'source_revision_changed':

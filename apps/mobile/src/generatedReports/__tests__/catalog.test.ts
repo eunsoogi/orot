@@ -2,7 +2,7 @@ import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests_
 import { listGeneratedReports } from '../catalog';
 
 /** A restored legacy store may precede optional daily/policy schema installation. */
-test('legacy summaries remain metadata-only, malformed JSON is not a report, tied dates paginate without loss', async () => {
+test('legacy summaries remain metadata-only, damaged body has no type, tied dates paginate without loss', async () => {
   const f = openSqliteTestDatabase(':memory:');
   try {
     await f.database.execute(
@@ -56,8 +56,18 @@ test('legacy summaries remain metadata-only, malformed JSON is not a report, tie
       key: last.key,
     });
     expect(first).toHaveLength(20);
-    expect(second).toHaveLength(5);
-    expect(new Set([...first, ...second].map(r => r.key)).size).toBe(25);
+    expect(second).toHaveLength(6);
+    expect(new Set([...first, ...second].map(r => r.key)).size).toBe(26);
+    expect(first[0]).toMatchObject({
+      key: 'summary:bad',
+      id: 'bad',
+      origin: 'summary',
+      kind: 'unavailable_summary',
+      unavailable: true,
+      createdAt: date,
+    });
+    expect(first[1]?.id).toBe('024');
+    expect([...first, ...second].map(r => r.id)).not.toContain('broken-date');
     expect([...first, ...second].every(r => r.unavailable)).toBe(true);
     expect(second.at(-1)?.kind).toBe('health_summary');
     expect(JSON.stringify(first)).not.toContain('hypotheses');

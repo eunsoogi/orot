@@ -1,6 +1,9 @@
 import { createColdResearchSourceReader } from './coldResearchSourceReader';
 import type { ConversationArtifactSource } from '../../conversationTools/conversationArtifactSources';
-import { isConversationPhotoSource } from '../../conversationTools/conversationArtifactSources';
+import {
+  isConversationPhotoSource,
+  isVisitConversationSource,
+} from '../../conversationTools/conversationArtifactSources';
 import { restoreColdPhotoEvidence } from './restoreColdPhotoEvidence';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { EvidenceRegistrySnapshot } from './evidenceRegistrySnapshot';
@@ -87,7 +90,8 @@ export async function restoreColdConversationRegistry(input: {
   });
   for (const source of sources) {
     check();
-    if (isConversationPhotoSource(source)) continue;
+    if (isConversationPhotoSource(source) || isVisitConversationSource(source))
+      continue;
     if (
       'kind' in source &&
       (source.kind === 'generated_research' ||

@@ -8,6 +8,7 @@ import {
   textContent,
   usageFrom,
 } from '../apiKey/wireJson';
+import { responsesStreamFailure } from './openAiResponsesFailure';
 import { incompleteResponsesFailure } from './openAiResponsesTerminal';
 import {
   createFinishedResponsesItems,
@@ -118,7 +119,8 @@ export const openAiResponsesTextWire: ApiKeyStreamWire = {
     return {
       push(raw) {
         if (!isRecord(raw) || typeof raw.type !== 'string' || done) throw bad();
-        if (raw.type === 'error' || raw.type === 'response.failed') throw bad();
+        if (raw.type === 'error' || raw.type === 'response.failed')
+          throw responsesStreamFailure(raw, id);
         if (
           raw.type === 'response.created' ||
           raw.type === 'response.completed' ||

@@ -16,9 +16,10 @@ export {
 import { openSavedVisitRecordsPeriod } from './readSavedVisitRecordsPeriod';
 import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenceSourceDocument';
+import { readForDisplay } from '../aiFeatures/integration/openAnswerSource';
 import { loadSavedVisitQuestionState } from '../aiFeatures/integration/savedVisitQuestions';
 import { registerSavedSpanCitation } from '../aiFeatures/integration/savedVisitQuestionCitation';
-import { mealModelFact } from '../healthEvidence/mealRecordEvidence';
+import { currentMealCitation } from '../aiFeatures/integration/visitMealCitationOpening';
 import { currentCanonicalEvidenceOwner } from '../storage/canonicalEvidenceOwner';
 import type { SavedVisitSourceTarget } from './types';
 import type { ConversationVisibilityChange } from '../storage/conversationVisibilityEvents';
@@ -179,7 +180,8 @@ export function createSavedVisitRecordsSource(
       reference,
       ownerCurrent: current,
       unrelatedNotice,
-      async read(reading: AbortSignal): Promise<EvidenceSourceReadResult> {
+      // The device can be locked after the source was found.
+      read: readForDisplay(async reading => {
         if (!(await exact(records, database, reading))) return unavailable;
         if (meal && meal.kind === 'meal_record') {
           return records.transaction<EvidenceSourceReadResult>(
@@ -188,14 +190,7 @@ export function createSavedVisitRecordsSource(
               const facts = await readMealCitationFacts(tx, meal.id);
               if (reading.aborted || !current()) return unavailable;
               return facts
-                ? {
-                    status: 'available',
-                    document: {
-                      sourceKind: 'conversation_evidence',
-                      source: { ...meal, occurredAt: facts.occurredAt },
-                      meal: mealModelFact(facts),
-                    },
-                  }
+                ? currentMealCitation(meal, facts)
                 : { status: 'missing' };
             },
           );
@@ -222,7 +217,7 @@ export function createSavedVisitRecordsSource(
           (await exact(records, database, reading))
           ? document
           : unavailable;
-      },
+      }),
     };
   };
 }

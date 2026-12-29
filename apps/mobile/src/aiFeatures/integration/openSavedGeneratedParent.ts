@@ -4,7 +4,11 @@ import { removedResult } from '../../storage/closedToModelUse';
 import { decodeSavedDailyReport } from '../../storage/dailyReportSavedDecode';
 import { readOnce } from '../../storage/readOnce';
 import { savedReportAccessWithdrawn } from '../../storage/savedReportDisplayAccess';
-import { reportSourceEdited } from '../../storage/savedReportSourceEdits';
+import {
+  activeDailyBodyAdmission,
+  standaloneBodyAdmitted,
+} from '../../storage/savedReportBodyAdmission';
+import { historicalDailyBodyAdmitted } from '../../storage/dailyReportHistoricalBodyQuery';
 import { decodeSavedSymptomSummary } from '../../storage/symptomSummaryStorageCodec';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { fingerprint } from './evidenceUtils';
@@ -103,8 +107,9 @@ export async function openSavedSummaryParent(
       (
         await tx.execute(
           `SELECT r.result_json, d.identity_key,
-             EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id)
-               AND NOT ${reportSourceEdited('generated_summary', 'r.id')} AS closed
+             CASE WHEN d.run_id IS NULL THEN ${standaloneBodyAdmitted}
+               WHEN EXISTS (SELECT 1 FROM daily_report_heads h WHERE h.active_run_id=d.run_id AND h.deleted=0 AND h.identity_key=d.identity_key AND h.revision=d.revision) THEN ${activeDailyBodyAdmission()}
+               ELSE (${historicalDailyBodyAdmitted()}) END AS body_admitted
            FROM symptom_summary_runs r
            LEFT JOIN daily_report_revisions d ON d.run_id = r.id
            WHERE r.id = ? AND NOT (${removedResult('generated_summary', 'r.id')})
@@ -115,7 +120,7 @@ export async function openSavedSummaryParent(
   );
   if (typeof row?.result_json !== 'string') return missing;
   // Rewritten, or closed for a reason that nothing recorded.
-  if (row.closed) return unavailable;
+  if (row.body_admitted !== 1) return unavailable;
   const saved =
     row.identity_key == null
       ? standalone(row.result_json)

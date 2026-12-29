@@ -169,9 +169,12 @@ it('uses shared accessibility names and the OpenAI disclosures', async () => {
   );
   expect(view.getAllByTestId('provider-account-help')).toEqual([help]);
   expect(view.queryByTestId(`${id}-unsupported`)).toBeNull();
-  expect(view.getByTestId(`${id}-notice`)).toHaveTextContent(
+  expect(
+    view.getAllByTestId(`${id}-notice`).map(line => line.props.children),
+  ).toEqual([
     t('apiKeyCard.openAIKeyIssuance'),
-  );
+    t('apiKeyCard.openAIKeyUsage'),
+  ]);
   expect(view.getAllByPlaceholderText(t('apiKeyCard.placeholder'))).toEqual([
     view.getByTestId(`${id}-key`),
   ]);
@@ -180,4 +183,25 @@ it('uses shared accessibility names and the OpenAI disclosures', async () => {
   await fireEvent.press(view.getByTestId(`${id}-key-page`));
   expect(open).toHaveBeenLastCalledWith('https://platform.openai.com/api-keys');
   open.mockRestore();
+});
+
+it('retains the connected usage panel through a refused replacement', async () => {
+  const view = await render(<OpenAIApiKeyAccountCard hideHeading />);
+  await waitFor(() => expect(view.getByTestId(`${id}-edit`)).toBeEnabled());
+  const section = view.getByTestId('provider-usage-section');
+  let reject!: () => void;
+  jest.mocked(voiceSettingsStore.setAccountKey).mockImplementationOnce(
+    () =>
+      new Promise<void>((_, fail) => {
+        reject = () => fail(new Error('synthetic rejected replacement'));
+      }),
+  );
+  await fireEvent.press(view.getByTestId(`${id}-edit`));
+  await fireEvent.changeText(view.getByTestId(`${id}-key`), 'synthetic-new');
+  await fireEvent.press(view.getByTestId(`${id}-connect`));
+  expect(view.getByTestId('provider-usage-section')).toBe(section);
+  expect(view.getByTestId(`${id}-connect`)).toBeDisabled();
+  reject();
+  await waitFor(() => expect(view.getByTestId(`${id}-error`)).toBeVisible());
+  expect(view.getByTestId('provider-usage-section')).toBe(section);
 });

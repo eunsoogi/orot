@@ -30,11 +30,8 @@ function savedStep(replies: Parameters<typeof limitedWorkflow>[0], extra: object
 const status = (records: ReturnType<typeof savedStep>['records'], call: number) =>
   records.get(`model:call-${call}`)?.state.status;
 
-test.each([
-  ['a cut reply', endless('first')],
-  ['a window that filled during the reply', [delta('{"type":'), windowFull]],
-])('%s closes its record, and the second request asks for consent again', async (_, first) => {
-  const step = savedStep([first, finished('valid')]);
+test('a cut output reply closes its record, and the second request asks for consent again', async () => {
+  const step = savedStep([endless('first'), finished('valid')]);
   expect(await step.send()).toMatchObject({ status: 'response' });
   expect([status(step.records, 1), status(step.records, 2)]).toEqual(['completed', 'completed']);
   expect(step.authorize).toHaveBeenCalledTimes(2);
@@ -42,6 +39,20 @@ test.each([
   // The cause is kept, the partial text is not.
   expect(JSON.stringify(saved)).toContain('cutReply');
   expect(JSON.stringify(saved)).not.toMatch(/first|\{\\"type/u);
+});
+
+test('a context refusal during a reply closes its record without a second dispatch, including reopen', async () => {
+  const step = savedStep([[delta('{"type":'), windowFull], finished('valid')]);
+  const outcome = { status: 'unavailable', errorCode: 'context_limit' };
+  expect(await step.send()).toMatchObject(outcome);
+  expect(status(step.records, 1)).toBe('completed');
+  expect(status(step.records, 2)).toBeUndefined();
+  const saved = step.records.get('model:call-1')!.state;
+  expect(JSON.stringify(saved)).toContain('cutReply');
+  expect(JSON.stringify(saved)).not.toMatch(/\{\\"type/u);
+  expect(await step.send()).toMatchObject(outcome);
+  expect(step.requests).toHaveLength(1);
+  expect(step.authorize).toHaveBeenCalledTimes(1);
 });
 
 test.each([{}, { journalVerifiedModelDecisions: true }])(

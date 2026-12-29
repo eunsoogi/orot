@@ -1,7 +1,7 @@
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import {
   makeProvider,
   preparedContext,
-  selectedOption,
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
@@ -31,11 +31,9 @@ test('keeps exact source-linked questions without a rewrite when visit coverage 
     prepared.supplementalEvidence,
   );
   const { provider, requests } = makeProvider(outputs);
-  const { selection, option } = selectedOption(provider, 'on-device');
   const result = await runVisitQuestionWorkflow({
     prepared: preparedWithGap,
-    selection,
-    providerOptions: [option],
+    ...onDeviceReport(provider),
   });
   expect(result.status).toBe('ready');
   if (result.status !== 'ready') throw new Error('Expected questions');

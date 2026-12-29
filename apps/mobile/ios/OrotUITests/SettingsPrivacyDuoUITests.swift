@@ -24,6 +24,7 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         ]
         app.launch()
 
+        try RoutesAppearanceUITestConditions.prepare(app) // A fresh install still shows first-run onboarding.
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
         let privacyEntry = UITestConditions.element(app, "settings-open-permissions-and-sync")
@@ -31,7 +32,7 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         privacyEntry.tap()
         NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
 
-        for title in ["마이크", "음성 인식", "건강 앱", "캘린더"] {
+        for title in ["마이크", "음성 인식", "건강", "캘린더"] {
             XCTAssertTrue(app.staticTexts[title].exists)
         }
         XCTAssertEqual(UITestConditions.element(app, "settings-privacy-permissions").descendants(matching: .switch).count, 0, "Permission rows describe iOS-owned controls")
@@ -42,6 +43,17 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         policy.tap()
         NavigationUITestConditions.route(app, markers: ["settings-privacy-policy-title"])
         try verifyPrivacyPanels(app)
+        XCTAssertFalse(
+            UITestConditions.element(app, "inference-consent-clear").exists,
+            "Privacy policy screen must stay read-only",
+        )
+
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        NavigationUITestConditions.route(app, markers: ["settings-title"])
+        let featureModels = UITestConditions.element(app, "settings-open-provider")
+        UITestConditions.scrollTo(featureModels, in: app)
+        featureModels.tap()
+        NavigationUITestConditions.route(app, markers: ["settings-provider-screen"])
 
         let clear = UITestConditions.element(app, "inference-consent-clear")
         UITestConditions.scrollTo(clear, in: app)
@@ -52,12 +64,11 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         let confirmation = app.alerts["외부 전송 동의 내역을 지울까요?"]
         XCTAssertTrue(UITestConditions.exists(confirmation), app.debugDescription)
         XCTAssertTrue(confirmation.staticTexts[
-            "저장된 동의 내역을 지우고 진행 중인 자동 승인을 무효화해요. 진료 기록이나 다른 앱 자료는 삭제되지 않아요. 다음 전송 때 다시 확인해요.",
+            "저장된 동의 내역을 지우고 진행 중인 자동 승인을 무효화해요. 진료 기록이나 다른 앱 자료는 삭제되지 않아요. 다음 외부 전송 전에 모델 설정에서 다시 동의해 주세요.",
         ].exists)
 
         XCUIDevice.shared.orientation = .landscapeLeft
         waitForWindowWidthChange(app, from: initialWidth)
-        try verifyPrivacyPanels(app)
         XCTAssertTrue(confirmation.exists, "The explicit choice must remain open during reflow")
         confirmation.buttons["취소"].tap()
         XCTAssertTrue(clear.exists && clear.isEnabled)
@@ -80,7 +91,6 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         let landscapeWidth = app.windows.firstMatch.frame.width
         XCUIDevice.shared.orientation = .portrait
         waitForWindowWidthChange(app, from: landscapeWidth)
-        try verifyPrivacyPanels(app)
         XCTAssertTrue(cleared.exists, "The completed receipt state must survive reflow")
     }
 
@@ -107,8 +117,8 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
             primaryFrame.maxY <= secondaryFrame.minY + 1
         XCTAssertTrue(stacked, "Policy and consent sections must share one vertical page")
 
-        let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings")
-        XCTAssertTrue(navigation.control.isSelected)
+        // A page below Settings shows Back in the rail instead of the root tabs.
+        let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-back")
         XCTAssertGreaterThan(navigation.toolbar.frame.height, navigation.toolbar.frame.width)
         XCTAssertLessThanOrEqual(
             max(primaryFrame.maxX, secondaryFrame.maxX),

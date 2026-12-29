@@ -25,6 +25,8 @@ import type {
 import { reviewProblems } from './questionProblems';
 import { SaveHint } from './SaveHint';
 import { storedSaveNotice } from './visitSaveNotice';
+import { reviewedBaseline } from '../storage/visitQuestionCopies';
+import { showSkipped } from './QuestionCopyPrompt';
 import { usePreparedQuestionRemovalConfirmation } from './usePreparedQuestionRemovalConfirmation';
 import { VisitQuestionCandidateCard } from './VisitQuestionCandidateCard';
 import { VisitQuestionTemplate } from './VisitQuestionTemplate';
@@ -45,7 +47,9 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
 }: {
   readonly state: InlineVisitReview<T>;
   readonly onChange: (state: InlineVisitReview<T>) => void;
-  readonly onSave: (selection: InlineVisitSelection<T>) => Promise<void>;
+  readonly onSave: (
+    selection: InlineVisitSelection<T>,
+  ) => Promise<boolean | void>;
   readonly onOpenSource: (reference: T) => void;
   readonly theme: NextVisitQuestionsTheme;
   readonly isSaving: boolean;
@@ -60,7 +64,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   readonly presentation?: 'overview-widget';
 }) {
   const pending = useRef<string | null>(null);
-  const confirmRemoval = usePreparedQuestionRemovalConfirmation(
+  const { confirmRemoval, sheet } = usePreparedQuestionRemovalConfirmation(
     controlsDisabled || isSaving ? null : state,
   );
   const selection = inlineReviewSelection(state);
@@ -81,6 +85,13 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   const message =
     saveMessage ??
     (lastSave && !isSaving ? storedSaveNotice(lastSave) : undefined);
+  const refusal =
+    !saveMessage && !isSaving && state.lastRefusedCount
+      ? t('visitQuestions.save.refusedCount', { count: state.lastRefusedCount })
+      : undefined;
+  const messages = [refusal, message].filter((line): line is string =>
+    Boolean(line),
+  );
   const succeeded = !saveMessage && lastSave === 'saved';
   const submit = async () => {
     if (
@@ -93,14 +104,19 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
     const ownerKey = state.ownerKey;
     pending.current = ownerKey;
     try {
-      if (
-        !(await confirmRemoval(
+      const choice = await confirmRemoval(
+        selection.expectedSavedQuestions,
+        selection.questions,
+      );
+      if (!choice) return;
+      const saved = await onSave({
+        ...selection,
+        expectedSavedQuestions: reviewedBaseline(
           selection.expectedSavedQuestions,
-          selection.questions,
-        ))
-      )
-        return;
-      await onSave(selection);
+          choice,
+        ),
+      });
+      if (saved !== false) showSkipped(choice);
     } catch {
       /* The owning session presents the failure. */
     } finally {
@@ -109,6 +125,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   };
   return (
     <VisitQuestionTemplate theme={theme}>
+      {sheet}
       {state.items.map((item, index) => {
         const id = item.question.identity!.id;
         return (
@@ -161,17 +178,22 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           {restorationNotice}
         </AppText>
       ) : null}
-      {message ? (
+      {messages.map((line, index) => (
         <AppText
-          testID="inline-visit-save-message"
+          key={line}
+          testID={
+            index
+              ? 'inline-visit-save-message-followup'
+              : 'inline-visit-save-message'
+          }
           accessibilityRole={succeeded ? 'text' : 'alert'}
           style={{
             color: succeeded ? theme.colors.textMuted : theme.colors.danger,
           }}
         >
-          {message}
+          {line}
         </AppText>
-      ) : null}
+      ))}
       <SaveHint shown={problems.blocked} theme={theme} />
       <AppButton
         title={

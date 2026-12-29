@@ -2,6 +2,7 @@ import { settingsConsentSlots } from './settingsConsentStorage';
 import { settingsConsentAuthority } from './settingsConsentAuthority';
 import { settingsConsentRepository } from './settingsConsentRepository';
 import { mealMenuAutoAnalysisStore } from '../diet/mealMenuAutoAnalysisSetting';
+import { unifiedConsentChoicesStore } from './unifiedConsentChoices';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
 import {
@@ -87,20 +88,36 @@ export const inferenceConsentReceipts: InferenceConsentReceipts = {
   clear: async () => (await load()).clear(),
 };
 
-/** Disable reuse before asynchronous deletion, including every active in-memory registry. */
+/**
+ * Disable reuse before asynchronous deletion, including every active in-memory registry.
+ * A failed step never holds back the others, because the stop in memory ends with this
+ * process. The first failure is reported after all of them were tried.
+ */
 export async function resetInferenceConsentReceipts() {
   beginConsentReset();
-  // Durable tombstones precede either SQL cleanup. Failed cleanup cannot revive grants.
-  // Start each revocation synchronously, but collect even a synchronous owner
-  // failure as a rejection so every other queued write stays observed.
-  await Promise.all(
-    settingsConsentSlots.map(async slot =>
-      settingsConsentAuthority(slot).revoke(),
+  const failures: unknown[] = [];
+  // Each step starts synchronously; even a synchronous owner failure is collected.
+  const attempt = async (step: () => Promise<unknown>) => {
+    try {
+      await step();
+    } catch (error) {
+      failures.push(error);
+    }
+  };
+  // The unselected row and the tombstones precede the cleanup. Either one alone keeps
+  // a grant or receipt that could not be deleted from sending after a relaunch.
+  await Promise.all([
+    attempt(() =>
+      unifiedConsentChoicesStore.choose({ overseasTransfer: false }),
     ),
-  );
-  await (await settingsConsentRepository()).clear();
+    ...settingsConsentSlots.map(slot =>
+      attempt(() => settingsConsentAuthority(slot).revoke()),
+    ),
+  ]);
+  await attempt(async () => (await settingsConsentRepository()).clear());
   // Off before its receipts go: a consent given later never restarts sending by itself.
-  await mealMenuAutoAnalysisStore.write(false);
-  await inferenceConsentReceipts.clear();
+  await attempt(() => mealMenuAutoAnalysisStore.write(false));
+  await attempt(() => inferenceConsentReceipts.clear());
+  if (failures.length) throw failures[0];
   finishConsentReset();
 }

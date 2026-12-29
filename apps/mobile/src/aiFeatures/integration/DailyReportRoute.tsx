@@ -20,50 +20,63 @@ import { DailyReportSavedSection } from './DailyReportSavedSection';
 import { DailyReportResultRecovery } from './DailyReportResultRecovery';
 import { DailyReportSelectToday } from './DailyReportSelectToday';
 import { useReportTaskPersistence } from './useReportTaskPersistence';
+import { useDailyReportScopeUpgrade } from './useDailyReportScopeUpgrade';
 
-export function DailyReportRoute({
-  feature,
-  claimRequestedStart,
-  initialIdentity,
-  initialOperation,
-  reminder,
-  providerSelection,
-  onBack,
-  onSelectToday,
-  onChat,
-  resolveSources,
-  onOpenSource,
-  navigationRouteKey,
-  onNavigationStateChange,
-  ownsOperation = true,
-  inline = false,
-  showTodaySelection = true,
-  expectedReport,
-  onTaskIdentity,
-  onTaskResult,
-  taskRevision,
-}: DailyReportRouteProps) {
+const LookupRetryNotice = ({ onRetry }: { readonly onRetry: () => void }) => (
+  <>
+    <AppText accessibilityRole="alert">{t('dailyReport.lookupError')}</AppText>
+    <AppButton
+      title={t('dailyReport.retry')}
+      variant="secondary"
+      onPress={onRetry}
+    />
+  </>
+);
+
+export function DailyReportRoute(props: DailyReportRouteProps) {
+  const {
+    feature,
+    initialIdentity,
+    reminder,
+    onSelectToday,
+    navigationRouteKey,
+    ownsOperation = true,
+    inline = false,
+    showTodaySelection = true,
+    expectedReport,
+    onTaskResult,
+  } = props;
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const navigationInset = useNavigationContentInset();
-  const initialDate = initialIdentity?.localDate;
-  const initialZone = initialIdentity?.timeZone;
   const today = todayIdentity();
   const [identity, setIdentity] = useState(initialIdentity ?? today);
-  const taskPersistence = useReportTaskPersistence(identity, onTaskIdentity);
+  const taskPersistence = useReportTaskPersistence(
+    identity,
+    props.onTaskIdentity,
+  );
   const [chosenToday, setChosenToday] = useState(
     !initialIdentity || initialIdentity.key === today?.key,
   );
   const state = useDailyReportRoute(
     feature,
     identity,
-    identity?.key === initialIdentity?.key ? initialOperation : undefined,
+    identity?.key === initialIdentity?.key ? props.initialOperation : undefined,
     ownsOperation,
     onTaskResult,
   );
+  const scopeUpgrade = useDailyReportScopeUpgrade(
+    identity?.key,
+    props.scopeUpgradeEnabled ?? !inline,
+    props.scopeUpgradeServices,
+  );
+  const onGenerate = () => {
+    if (identity)
+      scopeUpgrade.requestBeforeGenerate(identity.key, state.generate);
+  };
   const resultPersistence = useRetainExistingReport(
     state.lookup,
     expectedReport,
-    taskRevision,
+    props.taskRevision,
     onTaskResult,
   );
   useAiFeatureScreenNavigationState(
@@ -74,19 +87,21 @@ export function DailyReportRoute({
       hasOngoingOperation: state.busy || recoveryBusy,
     },
     0,
-    onNavigationStateChange,
+    props.onNavigationStateChange,
   );
   useEffect(() => {
     const current = todayIdentity();
-    const next =
-      initialDate && initialZone
-        ? createDailyReportIdentity(initialDate, initialZone)
-        : current;
+    const next = initialIdentity
+      ? createDailyReportIdentity(
+          initialIdentity.localDate,
+          initialIdentity.timeZone,
+        )
+      : current;
     setIdentity(previous => (previous?.key === next?.key ? previous : next));
-    setChosenToday(!initialDate || next?.key === current?.key);
-    // Identity keys encode the date and zone; equivalent objects must not release an active operation.
-  }, [initialDate, initialZone]);
+    setChosenToday(!initialIdentity || next?.key === current?.key);
+  }, [initialIdentity?.localDate, initialIdentity?.timeZone, initialIdentity]);
   const isToday = identity?.key === today?.key;
+  const hasTodaySelector = showTodaySelection && (!chosenToday || !isToday);
   const canGenerate = Boolean(
     isToday &&
     chosenToday &&
@@ -98,17 +113,15 @@ export function DailyReportRoute({
     !state.resultSaveFailed,
   );
   useEffect(() => {
-    // Repeated taps during a run are consumed, never queued as a later retry.
-    if (!claimRequestedStart || (!canGenerate && !state.busy)) return;
+    if (!props.claimRequestedStart || (!canGenerate && !state.busy)) return;
     if (
-      claimRequestedStart() &&
+      props.claimRequestedStart() &&
       !state.busy &&
       state.lookup?.status !== 'saved'
     )
       state.generate();
-  }, [claimRequestedStart, canGenerate, state]);
-  const lookup = state.lookup;
-  // A restored conversation points to one exact revision; a reminder points to its day.
+  }, [props, canGenerate, state]);
+  const { lookup, failure } = state;
   const revisionChanged = Boolean(
     expectedReport &&
     !reminder &&
@@ -117,18 +130,20 @@ export function DailyReportRoute({
       lookup.revision !== expectedReport.revision),
   );
   const saved = lookup?.status === 'saved' && !revisionChanged ? lookup : null;
-  // An invalidated or unreadable report has a known state distinct from a missing day.
-  const lookupNotice = dailyReportLookupNotice(
-    lookup,
-    revisionChanged,
-    isToday,
-  );
+  const notice = dailyReportLookupNotice(lookup, isToday, hasTodaySelector);
   const regenerate = saved || revisionChanged || lookup?.status === 'stale';
   const generateTitle = regenerate
     ? 'dailyReport.regenerate'
     : inline && reminder
       ? null
       : 'dailyReport.generate';
+  const persistenceFailed =
+    taskPersistence.status === 'failed' ||
+    resultPersistence.status === 'failed';
+  const readFailed =
+    lookup?.status === 'error' ||
+    state.preview?.status === 'error' ||
+    failure === 'report_read_failed';
   const content = (
     <>
       {!navigationRouteKey && !inline ? (
@@ -136,66 +151,45 @@ export function DailyReportRoute({
           title={t('dailyReport.back')}
           accessibilityLabel={t('dailyReport.backAccessibility')}
           variant="text"
-          onPress={onBack}
+          onPress={props.onBack}
         />
       ) : null}
       <DailyReportHeading identity={identity} />
       {reminder && !chosenToday ? (
         <AppText>{t('dailyReport.reminderZone')}</AppText>
       ) : null}
-      {providerSelection}
+      {props.providerSelection}
       <AppText>{t('dailyReport.consent')}</AppText>
       {state.loading ? <AppText>{t('dailyReport.preparing')}</AppText> : null}
-      {taskPersistence.status === 'failed' ||
-      resultPersistence.status === 'failed' ? (
-        <>
-          <AppText accessibilityRole="alert">
-            {t('dailyReport.lookupError')}
-          </AppText>
-          <AppButton
-            title={t('dailyReport.retry')}
-            variant="secondary"
-            onPress={
-              taskPersistence.status === 'failed'
-                ? taskPersistence.retry
-                : resultPersistence.retry
-            }
-          />
-        </>
+      {persistenceFailed ? (
+        <LookupRetryNotice
+          onRetry={
+            taskPersistence.status === 'failed'
+              ? taskPersistence.retry
+              : resultPersistence.retry
+          }
+        />
       ) : null}
       <DailyReportPreview preview={state.preview} />
       {saved ? (
         <DailyReportSavedSection
           saved={saved}
           feature={feature}
-          resolveSources={resolveSources}
-          onOpenSource={onOpenSource}
-          onChat={onChat}
+          resolveSources={props.resolveSources}
+          onOpenSource={props.onOpenSource}
+          onChat={props.onChat}
           onStale={state.refresh}
         />
       ) : null}
-      {lookupNotice ? <AppText>{t(lookupNotice)}</AppText> : null}
+      {notice ? <AppText>{t(notice)}</AppText> : null}
       <DailyReportResultRecovery
         state={state}
         identity={identity}
         revisionChanged={revisionChanged}
         enabled={Boolean(onTaskResult)}
       />
-      {state.lookup?.status === 'error' ||
-      state.preview?.status === 'error' ||
-      state.failure === 'report_read_failed' ? (
-        <>
-          <AppText accessibilityRole="alert">
-            {t('dailyReport.lookupError')}
-          </AppText>
-          <AppButton
-            title={t('dailyReport.retry')}
-            variant="secondary"
-            onPress={state.retry}
-          />
-        </>
-      ) : null}
-      {showTodaySelection && (!chosenToday || !isToday) ? (
+      {readFailed ? <LookupRetryNotice onRetry={state.retry} /> : null}
+      {hasTodaySelector ? (
         <DailyReportSelectToday
           persist={onSelectToday}
           onSelected={selected => {
@@ -214,16 +208,16 @@ export function DailyReportRoute({
           />
         </>
       ) : null}
-      {state.failure && state.failure !== 'report_read_failed' ? (
+      {failure && failure !== 'report_read_failed' ? (
         <AppText accessibilityRole="alert">
-          {dailyReportFailureMessage(state.failure, Boolean(saved))}
+          {dailyReportFailureMessage(failure, !!saved, hasTodaySelector)}
         </AppText>
       ) : null}
       <DailyReportLocalRecovery
         feature={feature}
         identity={identity}
         busy={state.busy}
-        revision={state.failure}
+        revision={failure}
         onBusy={setRecoveryBusy}
         onSaved={runId => {
           state.refresh();
@@ -231,8 +225,9 @@ export function DailyReportRoute({
         }}
       />
       {generateTitle && canGenerate && !state.busy && !recoveryBusy ? (
-        <AppButton title={t(generateTitle)} onPress={state.generate} />
+        <AppButton title={t(generateTitle)} onPress={onGenerate} />
       ) : null}
+      {scopeUpgrade.sheet}
     </>
   );
   return inline ? (

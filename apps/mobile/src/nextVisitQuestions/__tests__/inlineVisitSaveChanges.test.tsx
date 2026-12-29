@@ -25,6 +25,7 @@ import type { NextVisitEvidenceReference } from '../types';
 type Review = InlineVisitReview<NextVisitEvidenceReference>;
 
 const [first, second] = questions;
+const emptyNotes = { caveats: [], localNotices: [] };
 /** Two stored questions and one new candidate that is not selected. */
 const review = (): Review =>
   createInlineVisitReview(
@@ -89,7 +90,12 @@ test.each<[string, (state: Review) => Review, boolean, number]>([
 });
 
 test('every change by the person ends the report of the last save', () => {
-  const saved = inlineReviewCommitted(review(), 'owner', [first!, second!]);
+  const saved = inlineReviewCommitted(
+    review(),
+    'owner',
+    [first!, second!],
+    emptyNotes,
+  );
   expect(saved.lastSave).toBe('saved');
   for (const change of [
     inlineReviewToggle(saved, 'new'),
@@ -146,7 +152,7 @@ test.each([
   async (_mode, isDark) => {
     const modeTheme = createNextVisitQuestionsTheme(isDark);
     await showCard(
-      inlineReviewCommitted(review(), 'owner', [first!, second!]),
+      inlineReviewCommitted(review(), 'owner', [first!, second!], emptyNotes),
       modeTheme,
     );
     const mark = within(

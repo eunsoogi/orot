@@ -2,8 +2,21 @@ import {
   matchesCurrentLocalFileDraft,
   type LocalFileDraftSnapshot,
 } from './currentFileConversationTurn';
+import {
+  bindReturnedInput,
+  suppressAutomaticComposerRestore,
+  type ReturnedInput,
+} from './conversationReturnedInput';
+import {
+  createConversationActivity,
+  type ConversationActivityTracker,
+} from './conversationActivity';
+import { bindRequestCancel } from './conversationRequestIdentity';
+import type { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import { confirmedQuickChoiceId } from './conversationQuickChoicePreview';
+import { t } from '../i18n';
 import { getRagConversationCopy } from './copy';
+import { requestError } from './conversationError';
 import { conversationQuestionTitle } from './conversationQuestionTitle';
 import { captureMessageInstant } from './conversationMessageTimestamp';
 import type {
@@ -49,13 +62,25 @@ export function prepareConversationRequest(
   );
   const userMessageId = confirmedChoice ?? nextId();
   const responseId = nextId();
+  const requestIntent =
+    explicitQuestion !== undefined &&
+    !localFileDraft &&
+    (question === t('conversationIntent.possibilities') ||
+      session.entryIntent === 'possibilities')
+      ? ('possibilities' as const)
+      : ('conversation' as const);
   const request: PendingTurn = {
     question,
     userMessageId,
+    requestIntent,
     ...(localFileDraft ? { localFileDraft } : {}),
     liveFinalResponseId: responseId,
     inputOrigin: prompt === undefined ? 'composer' : 'shortcut',
-    restorePromptToComposer,
+    get restorePromptToComposer() {
+      return (
+        restorePromptToComposer && !suppressAutomaticComposerRestore(request)
+      );
+    },
     saving: false,
     committed: false,
   };
@@ -98,7 +123,13 @@ export function prepareConversationRequest(
       },
     ],
     busy: true,
-    error: session.unsavedCount ? copy.unsavedAnswersRemain() : '',
+    ...(session.unsavedCount
+      ? requestError(copy.unsavedAnswersRemain(), 'save', {
+          requestIntent: session.unsavedOverviewPossibilityTurnId
+            ? 'possibilities'
+            : 'conversation',
+        })
+      : { error: '' }),
     // Loading is status, not a fabricated assistant reply. Only reviewed provider text
     // may populate the ephemeral first response when the model selects a tool.
     pendingMessage: {
@@ -114,4 +145,51 @@ export function prepareConversationRequest(
   const memoryMode =
     confirmedChoice === undefined ? authored : ('quick-choice' as const);
   return { request, responseId, change, copy, memoryMode };
+}
+
+/** The optimistic request and its controller are attached together before publishing activity. */
+export function beginConversationRequestOwner(
+  owner: {
+    controllers: Map<number, AbortController>;
+    pendingTurns: Map<number, PendingTurn>;
+    snapshots: Map<number, ConversationActivityTracker>;
+    find: (id: number) => ConversationSession;
+    update: (id: number, changes: Partial<ConversationSession>) => void;
+    ordinaryMemory: ReturnType<typeof createConversationOrdinaryMemoryOwner>;
+  },
+  input: {
+    id: number;
+    start: NonNullable<ReturnType<typeof prepareConversationRequest>>;
+    onOwner?: (cancel: () => boolean) => void;
+    cancel: (id: number) => void;
+    returnedInput?: ReturnedInput;
+  },
+) {
+  const { id, start, onOwner, cancel, returnedInput } = input;
+  const { request, responseId, change, memoryMode } = start;
+  const { question, userMessageId } = request;
+  const { controllers, pendingTurns, snapshots, ordinaryMemory, find, update } =
+    owner;
+  const currentFile = Boolean(request.localFileDraft);
+  const controller = new AbortController();
+  const { signal } = controller;
+  const snapshot = createConversationActivity(id, responseId, userMessageId);
+  snapshots.set(id, snapshot);
+  controllers.set(id, controller);
+  pendingTurns.set(id, request);
+  const memory = currentFile
+    ? undefined
+    : ordinaryMemory.begin(id, question, signal, memoryMode);
+  onOwner?.(bindRequestCancel(controllers, id, controller, cancel));
+  const current = () => controllers.get(id) === controller && !signal.aborted;
+  bindReturnedInput(
+    returnedInput,
+    request,
+    current,
+    controller,
+    () => find(id),
+    patch => update(id, patch),
+  );
+  update(id, { ...change, requestActivity: snapshot.getSnapshot() });
+  return { controller, snapshot, memory, current };
 }

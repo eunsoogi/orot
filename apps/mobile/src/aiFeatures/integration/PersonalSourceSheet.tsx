@@ -15,7 +15,8 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { ModalGlassCloseAction } from '../../layout/ModalGlassCloseAction';
+import { ModalGlassCloseSurface } from '../../layout/ModalGlassCloseAction';
+import { useMeasuredModalRailDismissal } from '../../layout/useMeasuredModalRailDismissal';
 import { PageHeading } from '../../layout/PageHeading';
 import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
 import { useRetainedMeasuredModalRail } from '../../layout/useRetainedMeasuredModalRail';
@@ -99,7 +100,19 @@ function PersonalSourceSheetBody({
     fullWindow,
     !visible,
   );
-  const recoverClose = visible && fullWindow && !rail && occupiedShort;
+  const dismissal = useMeasuredModalRailDismissal(
+    rail,
+    dismiss,
+    occupiedShort,
+    {
+      actionId: 'page:close-personal-source',
+      testID: 'conversation-personal-source-close',
+      label: navigationText.close.accessibilityLabel,
+      allowEscape: fullWindow,
+      disabled: !visible,
+    },
+  );
+  const recoverClose = dismissal.recoverClose;
   const body = usePersonalSourceModalClearance(recoverClose, children);
   const label = navigationText.close.accessibilityLabel;
   const closeAction = topCloseAction(
@@ -112,21 +125,14 @@ function PersonalSourceSheetBody({
       {title}
     </PageHeading>
   );
-  const close = (
-    <ModalGlassCloseAction
-      actionId="page:close-personal-source"
-      close={dismiss}
-      rail={rail}
-      testID="conversation-personal-source-close"
-    />
-  );
+  const close = <ModalGlassCloseSurface control={dismissal.control} />;
   return (
     <View
       style={styles.window}
       accessibilityViewIsModal
       ref={body.root}
       onLayout={recoverClose ? body.invalidate : undefined}
-      onAccessibilityEscape={dismiss}
+      onAccessibilityEscape={dismissal.activateAccessibilityEscape}
     >
       {rail ? (
         <View
@@ -181,7 +187,9 @@ function PersonalSourceSheetBody({
       {recoverClose && body.clearance && (
         <ModalShortRailCloseEscape
           action={closeAction}
-          onClose={dismiss}
+          onClose={dismissal.activateRailEscape}
+          ownedSide={rail?.side}
+          ownedAxis={rail?.ownedAxis}
           testID="conversation-personal-source-close-escape"
           contentClearance={body.clearance}
         />

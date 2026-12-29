@@ -56,6 +56,9 @@ export interface EvidenceCoverage {
    * so the failure is not hidden.
    */
   readonly unavailable?: true;
+  /** App-owned limits of a usable read, such as rows left out as unsafe. They
+   * never block an answer, but the model and the user are both told. */
+  readonly limitations?: readonly string[];
   /**
    * The reader compared this result with its earlier reads in the same run and found
    * nothing new, although the item is a new receipt. Examples are the same statistics

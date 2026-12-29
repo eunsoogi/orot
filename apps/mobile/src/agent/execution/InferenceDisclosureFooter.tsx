@@ -6,23 +6,29 @@ import {
 } from 'react-native';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
+import { AppText as Text } from '../../layout/AppText';
 import {
   disclosureStyles as styles,
   sideBySideMinWidth,
 } from './InferenceDisclosureStyles';
+import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
+import type { OverseasTransferChoice } from './useOverseasTransferChoice';
 
 /** The decision. Two buttons share a line at the ordinary text size; larger text, a
- * narrow column and the third button stack them, with the consent first. */
+ * narrow column and the third button stack them, with the consent first. While the
+ * overseas transfer row is not ticked, one line says why the consent waits. */
 export function InferenceDisclosureFooter({
   complete,
-  settings,
+  overseas,
+  summary,
   onDecision,
   localSaveAction,
   columnWidth,
   onLayout,
 }: {
   readonly complete: boolean;
-  readonly settings: boolean;
+  readonly overseas: OverseasTransferChoice;
+  readonly summary?: SettingsDisclosureSummary;
   readonly onDecision: (approved: boolean) => void;
   readonly localSaveAction?: ReactNode;
   /** Zero until the page is measured. */
@@ -37,15 +43,19 @@ export function InferenceDisclosureFooter({
   const action = sideBySide ? styles.footerAction : undefined;
   const allow = (
     <AppButton
-      disabled={!complete}
+      accessibilityHint={overseas.note}
+      disabled={!complete || !overseas.approvable}
       onPress={() => onDecision(true)}
       style={action}
       testID="inference-disclosure-allow"
-      title={t(
-        settings
-          ? 'medicalAppointments.inferenceDisclosure.settingsAgree'
-          : 'medicalAppointments.inferenceDisclosure.allow',
-      )}
+      title={
+        summary?.approveLabel ??
+        t(
+          summary
+            ? 'medicalAppointments.inferenceDisclosure.settingsAgree'
+            : 'medicalAppointments.inferenceDisclosure.allow',
+        )
+      }
     />
   );
   const cancel = (
@@ -53,19 +63,31 @@ export function InferenceDisclosureFooter({
       onPress={() => onDecision(false)}
       style={action}
       testID="inference-disclosure-cancel"
-      title={t('medicalAppointments.inferenceDisclosure.cancel')}
+      title={
+        summary?.cancelLabel ??
+        t('medicalAppointments.inferenceDisclosure.cancel')
+      }
       variant="neutral"
     />
   );
   return (
-    <View
-      onLayout={onLayout}
-      style={[styles.footer, sideBySide && styles.footerRow]}
-      testID="inference-disclosure-footer"
-    >
-      {sideBySide ? cancel : allow}
-      {localSaveAction}
-      {sideBySide ? allow : cancel}
+    <View onLayout={onLayout} testID="inference-disclosure-decision">
+      {overseas.note ? (
+        <Text
+          style={styles.footerNote}
+          testID="inference-disclosure-overseas-transfer-needed"
+        >
+          {overseas.note}
+        </Text>
+      ) : null}
+      <View
+        style={[styles.footer, sideBySide && styles.footerRow]}
+        testID="inference-disclosure-footer"
+      >
+        {sideBySide ? cancel : allow}
+        {localSaveAction}
+        {sideBySide ? allow : cancel}
+      </View>
     </View>
   );
 }

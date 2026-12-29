@@ -5,6 +5,7 @@ import type {
   ApiHttpRequest,
   ApiHttpResponse,
   ApiHttpTransport,
+  ApiKeyWireFormat,
 } from './apiKeyProviderTypes';
 
 /** Production transport over React Native `fetch`. Redirects are refused because a
@@ -139,6 +140,34 @@ const providerErrors: Readonly<
   malformed: { code: 'malformed_response', retryable: false },
   cancelled: { code: 'provider_unavailable', retryable: false },
 };
+
+/** Only a positively identified, documented inference size refusal uses this error.
+ * It carries no provider text and never claims that a connection is invalid. */
+export class ApiContextRefusalError extends Error {
+  constructor() {
+    super('The selected model refused the inference request size.');
+    this.name = 'ApiContextRefusalError';
+  }
+}
+
+export function contextRefusalError(): ProviderError {
+  return {
+    code: 'context_limit',
+    retryable: false,
+    message: 'The selected model refused the inference request size.',
+  };
+}
+
+export function inferenceErrorFor(
+  wire: Pick<ApiKeyWireFormat, 'classifyFailure' | 'isContextRefusal'>,
+  status: number,
+  json: unknown,
+  displayName: string,
+): ProviderError {
+  return wire.isContextRefusal?.(status, json)
+    ? contextRefusalError()
+    : providerErrorFor(wire.classifyFailure(status, json), displayName);
+}
 
 /** Maps a shared connection state to the runtime error contract with a fixed message. */
 export function providerErrorFor(

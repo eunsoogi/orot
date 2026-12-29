@@ -2,6 +2,7 @@ import '../../../test-support/mocks/conversationExecution';
 import type { SqlDatabase } from '@orot/storage';
 import { answerFromMemory } from '../testSupport/answerFromMemory';
 import { secret, type State } from '../testSupport/deletedMemoryText';
+import { timeLimit } from '../testSupport/deletionPositions';
 import { shownText, watched } from '../testSupport/endedRequestText';
 import { textLeftByDeletionAt } from '../testSupport/lateMemoryWrites';
 
@@ -50,5 +51,5 @@ test.each<State>(['built on a deleted record', 'built on an existing record'])(
     expect(swept.deletions).toBeGreaterThan(50);
     expect(times).toBeGreaterThan(40);
   },
-  240_000,
+  timeLimit(240_000),
 );

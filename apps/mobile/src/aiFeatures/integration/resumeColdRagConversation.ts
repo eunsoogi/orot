@@ -18,6 +18,7 @@ import { createConversationRetentionBridge } from './conversationRetentionBridge
 import { createEvidenceRefusal } from './evidenceRefusal';
 import { runColdConversationWorkflow } from '../../ragConversation/runColdConversationWorkflow';
 import { conversationWorkflowOutcome } from '../../ragConversation/conversationWorkflowOutcome';
+import { webSearchStatus } from '../../ragConversation/unreadSourceNotice';
 import { conversationRunInvocation } from './conversationRunOptions';
 import {
   answerMemoryOutcome,
@@ -185,11 +186,13 @@ export async function resumeColdRagConversation(input: {
         ),
         attempt: descriptor.attempt + 1,
       };
+    const searchStatus = webSearchStatus(result);
     const outcome = await conversationWorkflowOutcome(
       result,
       {
         workflow: factory.options,
         explicitPossibilityChoice,
+        resumed: true,
         resolveLocalEvidenceIdentity: reference =>
           factory.registry.resolve(reference),
         readHistoricalArtifact: (reference, current) =>
@@ -220,9 +223,8 @@ export async function resumeColdRagConversation(input: {
         : undefined,
       publicSearch: {
         status:
-          result.checkpoint.initialSearchStatus &&
-          result.checkpoint.initialSearchStatus !== 'pending'
-            ? result.checkpoint.initialSearchStatus
+          searchStatus && searchStatus !== 'pending'
+            ? searchStatus
             : (factory.publicSearch?.status ?? 'unavailable'),
       },
       skipPublicSearchNotice:

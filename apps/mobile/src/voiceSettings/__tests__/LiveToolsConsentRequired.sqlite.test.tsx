@@ -11,6 +11,7 @@ import { assertPendingReviewStatus } from '../testSupport/liveConsentStatusAsser
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { useOpenAiVoicePairSave } from '../useOpenAiVoicePairSave';
 import { loadLiveResponsesSettings } from '../liveResponsesSettings';
+import { removeTransferConsents } from '../../storage/removeTransferConsents';
 import { initialPreferences } from '../liveVoicePreferences';
 import type { OpenAiVoicePair } from '../reviewOpenAiVoicePair';
 import { LiveToolsConsentStatus } from '../LiveToolsConsentStatus';
@@ -157,6 +158,32 @@ test('a previous tool revocation survives remount and keeps the authorized audio
     expect(
       await loadLiveResponsesSettings(undefined, 'tool-reproof'),
     ).not.toHaveProperty('nativeGrant');
+    expect(await f.store.read('voice')).not.toBeNull();
+  } finally {
+    f.db.close();
+  }
+});
+
+test('after a restore removed the call consents, the review gives them again', async () => {
+  const f = createLiveConversationToolsSettingsFixture();
+  const loaded = () =>
+    loadLiveResponsesSettings(undefined, 'settings-presentation');
+  try {
+    await render(<Route commonTools />);
+    await saveThrough(1);
+    // The Keychain marks of this iPhone stay active; only the rows are gone.
+    await f.db.database.transaction(async tx => {
+      await removeTransferConsents(tx);
+    });
+    expect(await f.responses.current()).not.toBeNull();
+    expect(await f.store.read('voice')).toBeNull();
+    await expect(loaded()).resolves.toMatchObject({
+      kind: 'consent-required',
+      backendModel: 'gpt-6-sol',
+      savedPreferences: initialPreferences,
+    });
+    await saveThrough(1);
+    expect((await loaded()).kind).toBe('active');
     expect(await f.store.read('voice')).not.toBeNull();
   } finally {
     f.db.close();

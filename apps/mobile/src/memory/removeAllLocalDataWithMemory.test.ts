@@ -128,6 +128,7 @@ test('says exactly which tables and progress rows a clear keeps', () => {
     'settings_inference_grants',
     'settings_joint_activation_receipts',
     'settings_voice_pair_selection',
+    'unified_consent_choices',
     'visit_questions_link_memory_enrollment',
   ]);
   expect(keptLocalCheckpoints).toEqual([

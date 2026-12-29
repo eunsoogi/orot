@@ -1,6 +1,6 @@
 import { explicitConversationLiteratureRoute } from './explicitConversationLiteratureRoute';
 import type { ConversationIntent } from './conversationIntent';
-import type { MultiAgentCheckpointState } from '@orot/agent-runtime';
+import type { WebSearchStatus } from '../../ragConversation/unreadSourceNotice';
 import type { ConversationWorkflowContinuation } from '../../ragConversation/conversationWorkflowContinuation';
 import type { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
 import type { DefaultPublicSearchResult } from './defaultPublicSearch';
@@ -45,7 +45,7 @@ export async function conversationPublicSearchPlan(input: {
               signal: input.signal,
             })
           : { status: 'unavailable' };
-  let status = eager.status;
+  let status: typeof eager.status | 'later_unavailable' = eager.status;
   return {
     continuation: input.continuation,
     operationRunId: input.runId,
@@ -88,11 +88,26 @@ export async function conversationPublicSearchPlan(input: {
           : {}),
       };
     },
+    /** Omit the unavailable web notice when Possibility never attempted web search. */
+    get skipNotice() {
+      return (
+        literatureOnly ||
+        (input.entryIntent === 'possibilities' &&
+          !deferred &&
+          !tool &&
+          status === 'unavailable' &&
+          !input.external.keySearchUnavailable)
+      );
+    },
     // This display-only status never authorizes a query or substitutes for its retained evidence.
-    onInitialSearchStatus(
-      value: MultiAgentCheckpointState['initialSearchStatus'],
-    ) {
-      if (deferred && value && value !== 'pending') status = value;
+    onInitialSearchStatus(value: WebSearchStatus) {
+      // After a preflight search only a later failure can change what is shown.
+      if (
+        value &&
+        value !== 'pending' &&
+        (deferred || value === 'unavailable' || value === 'later_unavailable')
+      )
+        status = value;
     },
   };
 }

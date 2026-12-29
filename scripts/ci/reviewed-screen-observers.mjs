@@ -71,7 +71,17 @@ export const reviewedScreenObservers = {
   'src/routes/useOverviewPreparationData.ts': 'pending',
   'src/routes/useSettingsSyncDisplayOwner.ts': 'lock phase',
   'src/storage/pendingPresentationRead.ts': 'lock phase',
+  // Read the app phase from startup, and end only the preparation that is running when protected
+  // data is lost. Changes no view.
+  'src/storage/publishedRetentionAdmission.ts': 'app app lock',
+  // Close the kept At a Glance connection of a running answer. Nothing displayed changes.
+  'src/storage/overviewAnswerReads.ts': 'lock lock',
+  // Resume only the eligibility read nominated by an actual committed record
+  // change; keep the saved report and refusal text through phase/lock changes.
+  'src/routes/overview/useDailyAnalysisPress.ts': 'pending',
   'src/routes/overview/useHealthPatternReadLifetime.ts': 'pending',
+  // Resume only the accepted Visit's unfinished final evidence read; keep checked Home cards displayed.
+  'src/routes/overview/overviewVisitSettlement.ts': 'pending',
   // Check the actual database, appointment or source owner. Never revoke for a lock.
   'src/aiFeatures/integration/useDailyReportConversationSourcePanel.ts': 'phase',
   'src/aiFeatures/integration/useSavedVisitQuestionsRead.ts': 'phase',
@@ -145,9 +155,9 @@ export const reviewedScreenObservers = {
   // Keep retained route data separate from gesture eligibility and real owner changes.
   'src/navigation/retainedAccessState.ts': 'phase',
   'src/navigation/useRetainedRouteDataAccess.ts': 'retained',
-  // Resume only a mounted detail read whose current admission failed, once the live owner returns.
-  // Keep a settled body or still-pending read unchanged; do not renew retired actions.
-  'src/memory/useRetryUnsettledMemoryRead.ts': 'phase',
+  // Read again only what a mounted detail or report card could not read: after an unlock or a
+  // return. Keep a settled body or still-pending read unchanged; do not renew retired actions.
+  'src/storage/unreadDisplay.ts': 'lock lock phase',
   // Retire only a queued scroll frame. On return, check the retained page and focus again.
   'src/memory/SavedMemoryBrowser.tsx': 'phase',
   'src/routes/OverviewPreparedVisits.tsx': 'phase',
@@ -158,6 +168,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/conversationWarmExecutionHandoff.ts': 'execution',
   'src/ragConversation/reportBookmarkOwnership.ts': 'phase',
   'src/ragConversation/semanticVisitQuestionsBookmark.ts': 'execution',
+  // Retire only the in-flight typed archived Visit bookmark; retain rendered history and draft.
+  'src/ragConversation/explicitVisitQuestionsBookmark.ts': 'lock',
   // Hold an unsavable decision until the app returns. Its question stays shown and is asked once.
   // Wait for the return and the unlock, and hold back a local write until then. Changes no view.
   'src/ragConversation/conversationAppReturn.ts': 'execution execution',
@@ -195,7 +207,7 @@ export const reviewedScreenObservers = {
   'src/routes/MedicalDocumentDetailRoute.tsx': 'phase',
   'src/routes/RecentRecordingMetadataRefresh.tsx': 'phase',
   // Retain the published report; gate new opens, publication, source and regenerate actions.
-  'src/routes/overview/OverviewDailyReportNativeBody.tsx': 'phase scene',
+  'src/routes/overview/useOverviewDailyDetailActionStamp.ts': 'phase scene',
   'src/routes/overview/dailyReportSceneAdmission.ts': 'bridge execution',
   'src/routes/overview/dailyShellRegistration.ts': 'phase',
   'src/routes/overview/overviewDailyPublication.ts': 'scene',

@@ -13,7 +13,6 @@ import {
   type HostInstance,
 } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { t } from '../../i18n';
 import { loadEmptyHealthRecordsMedicationData } from '../../healthkit/healthRecordsMedicationLibrary';
 import { HealthRecordsRoute } from '../../routes/HealthRecordsRoute';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
@@ -137,15 +136,14 @@ test('the reachable Health Records screen has one current owner across a short r
     expect(screen.queryByTestId(hostedID)).toBeNull();
     expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
     expect(screen.getAllByTestId(listID)).toHaveLength(1);
-    const more = within(screen.getByTestId(escapeID)).getByTestId(toolbarMore);
-    expect(screen.getAllByTestId(toolbarMore)).toHaveLength(1);
-    expect(more).toHaveStyle({ width: 44, height: 44 });
-    await fireEvent.press(more);
-    const [options, staleChoice] = sheet.mock.calls[0]!;
-    const importLabel = t('healthRecords.openHealthDataSettings');
-    expect(options.options.filter(label => label === importLabel)).toHaveLength(
-      1,
-    );
+    const escape = within(screen.getByTestId(escapeID));
+    expect(escape.getByTestId('navigation-unfit-rail-actions')).toBeVisible();
+    expect(screen.queryByTestId(toolbarMore)).toBeNull();
+    const direct = escape.getByTestId(importID);
+    expect(screen.getAllByTestId(importID)).toHaveLength(1);
+    expect(direct).toHaveStyle({ width: 44, height: 44 });
+    const staleAction = direct.props.onGlassIconPress ?? direct.props.onPress;
+    expect(sheet).not.toHaveBeenCalled();
     await inset(30);
     expect(screen.queryByTestId(escapeID)).toBeNull();
     expect(screen.queryByTestId(hostedID)).toBeNull();
@@ -154,7 +152,7 @@ test('the reachable Health Records screen has one current owner across a short r
       'layoutMode',
       'right',
     );
-    await act(() => staleChoice(options.options.indexOf(importLabel)));
+    await act(() => staleAction());
     expect(controller.getSnapshot().currentRoute.name).toBe('health-records');
 
     await changeGeometry({ windowDetached: windowID });

@@ -1,3 +1,4 @@
+import { onDeviceContextWindow } from '../../../providers/testSupport/selectedTextProvider';
 import { syntheticHealthPatternTools } from './healthPatternToolsFixture';
 import {
   InMemoryFakeLanguageModelProvider,
@@ -41,6 +42,7 @@ export function selectedPatternServiceFixture(
     toolCalling?: boolean;
     tools?: HealthPatternToolSource;
     window?: typeof januaryWindow;
+    contextWindowTokens?: number;
   } = {},
 ) {
   const window = options.window ?? januaryWindow;
@@ -90,6 +92,15 @@ export function selectedPatternServiceFixture(
           ? ('selected-context-remote' as const)
           : ('on-device' as const),
         availability: { status: 'available' as const },
+        // The on-device SDK counts its own requests, as in the app.
+        ...(remoteProcessing
+          ? {}
+          : {
+              ...onDeviceContextWindow,
+              ...(options.contextWindowTokens !== undefined
+                ? { contextWindowTokens: options.contextWindowTokens }
+                : {}),
+            }),
       },
     };
   });

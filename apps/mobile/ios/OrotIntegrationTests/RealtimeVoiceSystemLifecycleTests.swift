@@ -183,7 +183,7 @@ extension RealtimeVoiceLifecycleTests {
         XCTAssertNotNil(staleActivation)
         let writes = socket.sent.count
         // CallKit rejection/reset can arrive before the graph attaches any player.
-        system.ended?()
+        system.ended?(.failure)
         XCTAssertTrue(interrupted)
         XCTAssertNil(call.id)
         XCTAssertNil(call.token)
@@ -230,9 +230,9 @@ extension RealtimeVoiceLifecycleTests {
         var prepare: (() throws -> Void)?
         var activated: (() -> Void)?
         var muted: (() -> Void)?
-        var ended: (() -> Void)?
+        var ended: ((VoiceSystemCallEnd) -> Void)?
         func start(owner _: UUID, prepare: @escaping () throws -> Void, activated: @escaping () -> Void,
-                   ended: @escaping () -> Void, muted: @escaping () -> Void) throws
+                   ended: @escaping (VoiceSystemCallEnd) -> Void, muted: @escaping () -> Void) throws
         {
             starts += 1; self.prepare = prepare; self.activated = activated; self.muted = muted; self.ended = ended
         }

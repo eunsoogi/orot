@@ -1,28 +1,12 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
+import { contrastRatio } from '../../../test-support/contrastRatio';
 import { AppPill, appPillTones } from '../AppPill';
 import { TitleBadgeLine } from '../TitleBadgeLine';
 import { appColorPalettes, appColors } from '../appColors';
 import { appRadii } from '../appRadii';
 import { appSpacing } from '../appSpacing';
 import { appFontSizes } from '../appTypography';
-
-/** WCAG relative luminance contrast of two `#rrggbb` colors. */
-function contrastRatio(foreground: string, background: string): number {
-  const luminance = (color: string) => {
-    const [r, g, b] = [1, 3, 5].map(index => {
-      const channel = parseInt(color.slice(index, index + 2), 16) / 255;
-      return channel <= 0.03928
-        ? channel / 12.92
-        : ((channel + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-  };
-  const [high, low] = [luminance(foreground), luminance(background)].sort(
-    (a, b) => b - a,
-  );
-  return (high! + 0.05) / (low! + 0.05);
-}
 
 test('both pill tones keep small text at 4.5:1 or more in light and dark', () => {
   // The tones name the tokens; the ratios are computed from their hex values.

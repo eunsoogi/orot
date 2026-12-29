@@ -1,11 +1,13 @@
-import { reportSourceEdited } from '../../storage/savedReportSourceEdits';
+import {
+  generatedSourceReads,
+  type GeneratedSourceReads,
+} from './generatedSourceReads';
 import { resultsRestOnDeletedRecord } from '../../storage/restsOnDeletedRecord';
 import { legacySummaryPeriodAvailable } from '../../storage/legacySummaryPeriodQuarantine';
 import type { SqlExecutor, ManualHistoryRepository } from '@orot/storage';
 import { validateDailyReportArtifact } from '../../storage/dailyReportArtifactValidation';
 import { decodeSavedSymptomSummary } from '../../storage/symptomSummaryStorageCodec';
 import { decodeConversationArtifact } from '../../storage/conversationArtifactCodec';
-import { readResearchArtifact } from '../../storage/researchArtifactCodec';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { VisitQuestionEvidenceMetadata } from './evidence';
 import { VisitQuestionRefusedError } from './saveRefusal';
@@ -18,33 +20,14 @@ export class GeneratedVisitSourceInvalidError extends VisitQuestionRefusedError 
   }
 }
 
-const summaryDeleted = async (sql: SqlExecutor, id: string) =>
-  !(
-    await sql.execute(
-      'SELECT id FROM symptom_summary_runs WHERE id = ? LIMIT 1',
-      [id],
-    )
-  ).rows.length;
-
-/** A conversation that is hidden or wiped is gone for the person as well. */
-const conversationDeleted = async (sql: SqlExecutor, id: string) =>
-  !(
-    await sql.execute(
-      `SELECT a.id FROM conversation_artifacts a
-       JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
-       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
-       WHERE a.id = ?
-       AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)`,
-      [id],
-    )
-  ).rows.length;
-
-/** Recheck the exact generated parent inside the reviewed-question write transaction. */
+/** Recheck the exact generated parent inside the reviewed-question write transaction.
+ * A check of several parents passes one `reads` for all of them. */
 export async function assertGeneratedVisitQuestionSource(
   item: VisitQuestionEvidenceItem,
   metadata: VisitQuestionEvidenceMetadata,
   sql?: SqlExecutor,
   manualHistory?: ManualHistoryRepository,
+  sharedReads?: GeneratedSourceReads,
 ): Promise<void> {
   const source = metadata.generatedArtifactSource;
   const locator =
@@ -71,8 +54,9 @@ export async function assertGeneratedVisitQuestionSource(
     throw new GeneratedVisitSourceInvalidError(
       'The generated artifact parent is incomplete or invalid.',
     );
+  const reads = sharedReads ?? generatedSourceReads(sql, [source]);
   if (source.kind === 'generated_research') {
-    const saved = await readResearchArtifact(sql, source.id);
+    const saved = await reads.research(source.id);
     const type =
       saved?.source.kind === 'publication'
         ? 'research_publication'
@@ -102,25 +86,18 @@ export async function assertGeneratedVisitQuestionSource(
       if (!daily || daily.fingerprint !== source.revision)
         throw new GeneratedVisitSourceInvalidError(
           'The daily report changed or was removed.',
-          await summaryDeleted(sql, source.id),
+          !(await reads.summary(source.id)).length,
         );
       return;
     }
-    const invalid = await sql.execute(
-      'SELECT id FROM conversation_invalid_summaries WHERE id = ? LIMIT 1',
-      [source.id],
-    );
-    const result = await sql.execute(
-      'SELECT result_json FROM symptom_summary_runs WHERE id = ? LIMIT 1',
-      [source.id],
-    );
-    const saved = decodeSavedSymptomSummary(result.rows[0]?.result_json);
+    const [row] = await reads.summary(source.id);
+    const saved = decodeSavedSymptomSummary(row?.result_json);
     const type =
       saved?.analysis.presentation === 'symptom_summary'
         ? 'symptom_summary'
         : 'disease_possibilities';
     if (
-      invalid.rows.length ||
+      row?.invalid ||
       !saved ||
       saved.inputLineage !== 'complete' ||
       type !== source.type ||
@@ -128,26 +105,15 @@ export async function assertGeneratedVisitQuestionSource(
     )
       throw new GeneratedVisitSourceInvalidError(
         'The generated summary changed or was removed.',
-        !result.rows.length,
+        !row,
       );
-    if (!(await legacySummaryPeriodAvailable(sql, saved)))
+    if (!(await legacySummaryPeriodAvailable(sql, saved, reads.summaryPolicy)))
       throw new GeneratedVisitSourceInvalidError(
         'The legacy summary must be regenerated.',
       );
     return;
   }
-  const result = await sql.execute(
-    `SELECT a.result_json, a.id, a.session_id, a.created_at
-       FROM conversation_artifacts a
-       JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
-       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
-       WHERE a.id = ?
-       AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id = a.id)
-       AND NOT ${reportSourceEdited('generated_conversation', 'a.id', true)}
-       AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)`,
-    [source.id],
-  );
-  const row = result.rows[0];
+  const [row] = await reads.conversation(source.id);
   const saved = decodeConversationArtifact(row?.result_json);
   if (
     !saved ||
@@ -159,7 +125,7 @@ export async function assertGeneratedVisitQuestionSource(
   )
     throw new GeneratedVisitSourceInvalidError(
       'The generated conversation changed or was removed.',
-      await conversationDeleted(sql, source.id),
+      !(await reads.keptConversation(source.id)).length,
     );
   return;
 }

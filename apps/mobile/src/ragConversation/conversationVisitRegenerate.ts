@@ -2,6 +2,7 @@ import type { ConversationSessions } from './conversationSessions';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type { DisplayMessage } from './ConversationMessage';
 import { visitPreparationSender } from './conversationVisitDispatch';
+import { newestStoredVisitTurn } from './storedVisitCard';
 import { t } from '../i18n';
 
 /** Start a separate turn without replacing a composer draft or an existing review. */
@@ -15,6 +16,24 @@ export function regenerateVisitQuestions(input: {
   const current = store
     .getSnapshot()
     .sessions.find(item => item.id === sessionId);
+  // A stored card has no live message to restart from. Its stored turn names
+  // the question and the visit; the draft of the composer stays as it is.
+  if (message.savedHistoryDisplayOnly && message.archivedVisitBookmark) {
+    const turn = newestStoredVisitTurn(current, message.archivedVisitBookmark);
+    if (!prepare || !turn || current?.busy || current?.preparingSend) return;
+    store
+      .sendPrompt(
+        sessionId,
+        turn.question,
+        visitPreparationSender(store, sessionId, prepare, {
+          intent: 'visit-questions',
+          entryKey: `stored-visit:${turn.id}`,
+          appointmentId: turn.appointmentId,
+        }),
+      )
+      .catch(() => {});
+    return;
+  }
   const index =
     current?.messages.findIndex(item => item.id === message.id) ?? -1;
   const question = current?.messages

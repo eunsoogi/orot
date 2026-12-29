@@ -1,6 +1,7 @@
 import { isRecordKind } from '@orot/storage';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import { artifactInputObject as isPlainRecord } from './conversationArtifactInput';
+import { isValidMeasurementKinds } from './measurementPeriodTopic';
 
 export type GeneratedArtifactSourceKind =
   'generated_summary' | 'generated_conversation' | 'generated_research';
@@ -59,7 +60,8 @@ export function isValidHealthContextPeriodSource(
     ref.sourceRevision === source.revision &&
     ref.evidenceRevision === source.revision &&
     Number.isSafeInteger(source.deletionGeneration) &&
-    Number(source.deletionGeneration) >= 0
+    Number(source.deletionGeneration) >= 0 &&
+    isValidMeasurementKinds(source.measurementKinds, scope!.topic)
   );
 }
 

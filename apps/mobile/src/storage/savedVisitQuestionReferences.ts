@@ -15,6 +15,7 @@ import { visitQuestionsBookmarkTarget } from '../ragConversation/visitQuestionsB
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
+import { setupRewrittenVisitBookmarks } from './savedVisitQuestionRevisions';
 import { withWritePeriodCalculations } from './writePeriodCalculationScope';
 
 type Current = () => boolean;
@@ -28,11 +29,7 @@ export async function setupSavedVisitQuestionReferences(tx: SqlExecutor) {
     AFTER DELETE ON conversation_artifacts BEGIN
       DELETE FROM saved_visit_question_refs WHERE artifact_id = OLD.id;
     END`);
-  await tx.execute(`CREATE TRIGGER IF NOT EXISTS saved_visit_question_changed
-    AFTER UPDATE OF result_json ON conversation_artifacts
-    WHEN NEW.result_json IS NOT OLD.result_json BEGIN
-      DELETE FROM saved_visit_question_refs WHERE artifact_id = OLD.id;
-    END`);
+  await setupRewrittenVisitBookmarks(tx);
   await setupVisitQuestionLinkGuards(tx);
 }
 

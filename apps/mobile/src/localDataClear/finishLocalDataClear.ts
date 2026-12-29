@@ -1,7 +1,11 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { getNativeRecordingModule } from '../recording/recordingNativeModule';
 import { exclusiveDatabaseSection } from '../storage/exclusiveDatabaseSection';
-import { readUnfinishedClear, writeUnfinishedClear } from './clearMarker';
+import {
+  readUnfinishedClear,
+  writeUnfinishedClear,
+  type UnfinishedClear,
+} from './clearMarker';
 
 /** Removes the person's files and returns the paths that could not be removed. */
 export type RemoveLocalDataFiles = (
@@ -30,8 +34,9 @@ async function compact(sql: SqlExecutor) {
  * Opening the database calls it before any screen or model can read, so an
  * app that closed in between ends in the same state.
  *
- * Rejects only while the marker still says `all`. Nothing may be saved then,
- * because the next attempt would delete it.
+ * Once the marker is durably narrowed from `all`, a failed marker update
+ * leaves the earlier work owed rather than blocking the database. Until then
+ * nothing may be saved, because the next attempt would delete it.
  */
 export async function finishLocalDataClear(
   database: SqlDatabase,
@@ -39,6 +44,25 @@ export async function finishLocalDataClear(
 ): Promise<boolean> {
   const unfinished = await readUnfinishedClear(database);
   if (!unfinished) return false;
+  let allPending = unfinished.files === 'all';
+  // Never admit new records against an on-disk 'all' marker. A write may
+  // have committed even when its answer is lost; prove the narrowing if needed.
+  const remember = async (next: UnfinishedClear | undefined) => {
+    try {
+      await writeUnfinishedClear(database, next);
+      allPending = next?.files === 'all';
+      return true;
+    } catch (error) {
+      if (allPending) {
+        const durable = await readUnfinishedClear(database).catch(
+          () => unfinished,
+        );
+        if (durable?.files === 'all') throw error;
+        allPending = false;
+      }
+      return false;
+    }
+  };
   let { files } = unfinished;
   let compacted = !unfinished.compact;
   let { notices } = unfinished;
@@ -63,7 +87,7 @@ export async function finishLocalDataClear(
   }
   if (!compacted) {
     // Written before the rewrite, which also drops the paths removed here.
-    await writeUnfinishedClear(database, { files, compact: true, notices });
+    if (!(await remember({ files, compact: true, notices }))) return true;
     try {
       const section = exclusiveDatabaseSection(database);
       await (section ? section(compact) : compact(database));
@@ -73,9 +97,8 @@ export async function finishLocalDataClear(
     }
   }
   const left = files.length || notices.length || !compacted;
-  await writeUnfinishedClear(
-    database,
+  const recorded = await remember(
     left ? { files, compact: !compacted, notices } : undefined,
   );
-  return Boolean(left);
+  return Boolean(left) || !recorded;
 }

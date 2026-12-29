@@ -30,6 +30,12 @@ export function conversationPhotoFailure(
   }
 }
 
+/** A positively typed context refusal is distinct evidence, not a new generic
+ * photo recovery category. An offline result keeps its existing precedence. */
+export function photoContextRefusal(error: ProviderError | undefined): boolean {
+  return error?.code === 'context_limit' && error.connectivity !== 'offline';
+}
+
 /**
  * Sends a feature's photos through the shared LangChain image model, whatever the
  * adapter behind `port`. The photos travel as standard multimodal content blocks
@@ -81,6 +87,9 @@ export async function sendPhotosThroughModel(
   return {
     status: 'failed',
     reason: conversationPhotoFailure(failure),
+    ...(photoContextRefusal(failure)
+      ? { providerErrorCode: 'context_limit' as const }
+      : {}),
     ...(failure?.answered ? { answered: true as const } : {}),
   };
 }

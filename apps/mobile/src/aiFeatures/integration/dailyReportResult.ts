@@ -1,4 +1,5 @@
 import type { DailyReportContext } from '@orot/domain';
+import type { SqlExecutor } from '@orot/storage';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { prepareReportCalendar } from './dailyReportSystemCalendar';
@@ -25,6 +26,7 @@ export type DailyReportSelectedFacts = {
   refresh?: ReturnType<typeof createDailyReportSnapshotRefresh>;
   proven: DailyReportSnapshotResult;
   currentOwner(): boolean;
+  additionalCurrent?: (tx: SqlExecutor) => Promise<boolean>;
 };
 
 /** Keep the dispatched records and coverage. Only the generation and revision

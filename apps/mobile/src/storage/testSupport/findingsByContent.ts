@@ -41,21 +41,33 @@ const varying = {
   'time of a checkpoint': [['langgraph_checkpoints', 'checkpoint']],
 } as const;
 
-const varyingForm =
+export const varyingForm =
   /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g;
 const checkpointTime = /"ts":"([^"]+)"/;
 
-/** Bytes as text. Some tables keep a checkpoint as bytes, others as their
- * hexadecimal digits. */
-const readable = (rows: unknown) =>
-  JSON.stringify(rows, (_key, value) =>
-    ArrayBuffer.isView(value)
-      ? `bytes:${Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString('latin1')}`
-      : value,
-  ).replace(
+/** Values as text, in which bytes stay apart from the text that they spell. */
+export const asText = (value: unknown) =>
+  JSON.stringify(value, (_key, part) =>
+    ArrayBuffer.isView(part)
+      ? {
+          bytes: Buffer.from(
+            part.buffer,
+            part.byteOffset,
+            part.byteLength,
+          ).toString('latin1'),
+        }
+      : part,
+  );
+/** Some tables keep a checkpoint as the hexadecimal digits of its bytes. */
+export const withoutDigits = (text: string) =>
+  text.replace(
     /(?:[0-9A-F]{2}){20,}/g,
     digits => `digits:${Buffer.from(digits, 'hex').toString('latin1')}`,
   );
+const readable = (rows: unknown) => withoutDigits(asText(rows));
+
+export const digest = (text: string) =>
+  createHash('sha256').update(text).digest('hex');
 
 /** The whole content of a database file, equal for two files that differ only
  * in the values above. */
@@ -103,9 +115,7 @@ export function findingsByContent() {
   const found = new Map<string, string[]>();
   const keys = new WeakMap<StoredContent, string>();
   const keyOf = (content: StoredContent) => {
-    const key =
-      keys.get(content) ??
-      createHash('sha256').update(comparableContent(content)).digest('hex');
+    const key = keys.get(content) ?? digest(comparableContent(content));
     keys.set(content, key);
     return key;
   };

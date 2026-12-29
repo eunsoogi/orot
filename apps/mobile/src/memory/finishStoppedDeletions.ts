@@ -7,7 +7,10 @@ import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData
 import { readableRecordOwner } from '../storage/readableRecordList';
 import {
   isDeletingSource,
-  readStoppedSourceDeletions,
+  readStoppedDeletions,
+  deletionRecordKey,
+  type DeletionRecordKind,
+  type StoppedLegacySymptomDeletion,
   type StoppedSourceDeletion,
 } from '../storage/stoppedSourceDeletions';
 
@@ -17,7 +20,7 @@ export interface StoppedDeletionPorts {
   /** Runs the existing deletion. `verify` throws once access is lost, also
    * inside the transaction that removes the rows. */
   readonly remove: (
-    stopped: StoppedSourceDeletion,
+    stopped: StoppedSourceDeletion | StoppedLegacySymptomDeletion,
     records: RecordRepository,
     verify: () => void,
   ) => Promise<unknown>;
@@ -59,14 +62,19 @@ export function createStoppedDeletionFinisher(ports: StoppedDeletionPorts) {
       const records = opened ?? (await ports.open());
       const database = readableRecordOwner(records);
       if (!database) return;
-      for (const item of await readStoppedSourceDeletions(database)) {
+      if (busy() || !(await available())) return;
+      for (const item of await readStoppedDeletions(database)) {
         if (busy() || !(await available())) return;
-        if (isDeletingSource(item.id)) continue;
+        const kind: DeletionRecordKind =
+          item.sourceKind === 'symptom_entry'
+            ? 'symptom_entry'
+            : 'source_record';
+        if (isDeletingSource(item.id, kind)) continue;
         try {
-          await ports.remove(item, records, () => {
+          const removed = await ports.remove(item, records, () => {
             if (lost) throw new Error('Protected data is unavailable.');
           });
-          finished.add(item.id);
+          if (removed !== false) finished.add(deletionRecordKey(item.id, kind));
         } catch {
           // One item that cannot be removed must not keep the others.
           await available();
@@ -106,9 +114,16 @@ export function createStoppedDeletionFinisher(ports: StoppedDeletionPorts) {
     /** The running attempt, if any. It never rejects. */
     running: () => running,
     /** Whether this process finished the deletion of this item. */
-    finished: (id: string) => finished.has(id),
-    isStored: async (id: string) =>
-      (await (await ports.open()).sourceRecords.get(id)) !== null,
+    finished: (id: string, kind: DeletionRecordKind) =>
+      finished.has(deletionRecordKey(id, kind)),
+    isStored: async (id: string, kind: DeletionRecordKind) => {
+      const records = await ports.open();
+      return (
+        (await (kind === 'symptom_entry'
+          ? records.get('symptom_entry', id)
+          : records.sourceRecords.get(id))) !== null
+      );
+    },
   };
 }
 
@@ -123,14 +138,19 @@ const finisher = createStoppedDeletionFinisher({
       require('../storage/secureDatabase') as typeof import('../storage/secureDatabase')
     ).openLocalStorage(),
   protection: createNativeProtectedDataWitness,
-  remove: ({ id, sourceKind }, records, verify) =>
-    sourceKind === 'audio_recording'
+  remove: ({ id, sourceKind }, records, verify) => {
+    if (sourceKind === 'symptom_entry')
+      return (
+        require('../routes/legacySymptomDeletion') as typeof import('../routes/legacySymptomDeletion')
+      ).finishStoppedLegacySymptom(id, records, verify);
+    return sourceKind === 'audio_recording'
       ? (
           require('../recording/recordingLibraryService') as typeof import('../recording/recordingLibraryService')
         ).recordingLibraryService.finishStoppedDeletion(id, records, verify)
       : (
           require('../medicalDocuments/medicalDocumentDeletion') as typeof import('../medicalDocuments/medicalDocumentDeletion')
-        ).finishStoppedMedicalDocument(id, records, verify),
+        ).finishStoppedMedicalDocument(id, records, verify);
+  },
 });
 
 export const finishStoppedDeletions = finisher.finish;
@@ -144,10 +164,13 @@ export function afterStoppedDeletions<T>(
   id: string,
   removed: T,
   remove: () => Promise<T>,
+  kind: DeletionRecordKind = 'source_record',
 ): Promise<T> {
   const start = () =>
-    finisher.finished(id)
-      ? finisher.isStored(id).then(stored => (stored ? remove() : removed))
+    finisher.finished(id, kind)
+      ? finisher
+          .isStored(id, kind)
+          .then(stored => (stored ? remove() : removed))
       : remove();
   return finisher.running()?.then(start) ?? start();
 }

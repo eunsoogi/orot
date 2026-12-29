@@ -5,7 +5,8 @@ export function fullScreenGestureForRoute(route: string | undefined) {
   if (
     route === 'saved-recordings' ||
     route === 'manual-history' ||
-    route === 'generated-reports'
+    route === 'generated-reports' ||
+    route === 'saved-research'
   )
     return false;
   return undefined;

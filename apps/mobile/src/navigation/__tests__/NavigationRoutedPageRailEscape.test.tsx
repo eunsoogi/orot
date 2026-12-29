@@ -90,20 +90,16 @@ test('a routed page keeps its one Add action reachable through the narrow rail e
     const escape = screen.getByTestId(escapeID);
     expect(screen.getByTestId(railID)).toHaveProp('layoutMode', 'right');
     expect(screen.queryByTestId(topID)).toBeNull();
-    expect(screen.queryByTestId('one-action-add')).toBeNull();
     expect(screen.getByTestId('one-action-page')).toBeVisible();
-    const trigger = within(escape).getByTestId(moreID);
+    expect(screen.queryByTestId(moreID)).toBeNull();
+    const trigger = within(escape).getByTestId('one-action-add');
     await fireEvent.press(trigger);
-    const [menuOptions, choose] = menu.mock.calls[0]!;
-    expect(menuOptions.options.filter(label => label === 'Add')).toHaveLength(
-      1,
-    );
-    await act(() => choose(menuOptions.options.indexOf('Add')));
     expect(onAdd).toHaveBeenCalledTimes(1);
     const latePress = trigger.props.onGlassIconPress as () => void;
     await view.unmount();
     await act(() => latePress());
-    expect(menu).toHaveBeenCalledTimes(1);
+    expect(menu).not.toHaveBeenCalled();
+    expect(onAdd).toHaveBeenCalledTimes(1);
   } finally {
     await act(() => {
       Dimensions.set({ window: originalWindow, screen: originalScreen });

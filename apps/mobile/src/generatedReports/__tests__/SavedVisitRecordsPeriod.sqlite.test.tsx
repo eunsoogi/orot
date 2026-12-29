@@ -5,6 +5,7 @@ import { markCurrentVisitPeriod } from '../../storage/legacyVisitPeriodQuarantin
 import { openFinalSaveSqlite } from '../../storage/testSupport/finalSaveSqlite';
 import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import { isCurrentLocalRecordRepository } from '../../storage/secureDatabase';
+import '../../../test-support/mocks/unlockedDevice';
 import '../testSupport/mockReportReader';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -48,9 +49,7 @@ test.each([
       .mocked(isCurrentLocalRecordRepository)
       .mockImplementation(candidate => candidate === records && owned);
     const openData = jest.fn(async () => {
-      throw new Error(
-        'A saved period needs no provider or new feature session',
-      );
+      throw new Error('A saved period needs no provider or new session');
     });
     const reader = createGeneratedReportReader(
       database,

@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { NavigationActionBar } from '../NavigationActionBar';
+import {
+  NavigationActionBar,
+  type NavigationSurface,
+} from '../NavigationActionBar';
 import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
 import { NavigationTopChrome } from '../NavigationTopChrome';
 import { NavigationViewport } from '../NavigationViewport';
@@ -48,7 +51,10 @@ export function keyboardBelow(payload: NavigationGeometryPayload, top: number) {
 }
 
 /** Drives production viewport/toolbar components with geometry-only native bridge inputs. */
-export async function mountRailActions(withTabs = true) {
+export async function mountRailActions(
+  withTabs = true,
+  surface?: NavigationSurface,
+) {
   const controller = createNavigationController<'root'>('root');
   const onAdd = jest.fn();
   const onSave = jest.fn();
@@ -128,6 +134,7 @@ export async function mountRailActions(withTabs = true) {
               <NavigationActionBar
                 controller={controller}
                 pageActions={actions}
+                surface={surface}
                 rootTabs={
                   withTabs
                     ? createNavigationRootTabs('diet', onSelect)
@@ -156,6 +163,7 @@ export async function mountRailActions(withTabs = true) {
       }),
     resizeForKeyboard: (height: number) =>
       rendered.rerender(renderWindow(height)),
+    unmount: rendered.unmount,
     onAdd,
     onSave,
     onDelete,

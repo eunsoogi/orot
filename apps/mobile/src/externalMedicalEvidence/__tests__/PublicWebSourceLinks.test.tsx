@@ -3,8 +3,11 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { Appearance, Linking } from 'react-native';
+import { appColors } from '../../layout/appColors';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { appRadii } from '../../layout/appRadii';
 import { ConversationSources } from '../../ragConversation/ConversationSources';
 import { EvidenceLinks } from '../../diseaseHypotheses/DiseaseEvidenceLinks';
@@ -107,3 +110,60 @@ test('reports an operating-system link failure without relabelling the source as
   await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
   expect(screen.queryByText(/Europe PMC/u)).toBeNull();
 });
+
+test.each([false, true])(
+  'mixed source rows count pages in existing order when wrap=%s',
+  async wrap => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const local = jest.fn();
+    const later = { ...reference, evidenceId: 'synthetic-later' };
+    const props = {
+      references: [reference, webReference, later],
+      onOpenSource: local,
+      onLinkError: jest.fn(),
+      testIDPrefix: 'mixed',
+      wrap,
+    };
+    const view = await render(<ConversationSources {...props} />);
+    const row = within(screen.getByTestId('rag-conversation-sources'));
+    const first = row.getByTestId('mixed-citation-0');
+    expect(first).toBeTruthy();
+    expect(row.getAllByRole('link')).toHaveLength(1);
+    expect(row.getAllByRole('link')[0]!.props.accessibilityLabel).toBe(
+      `웹 출처 열기 ${publicResponse.citations[0]!.title}`,
+    );
+    expect(row.queryByTestId('mixed-citation-2')).toBeNull();
+    const more = row.getByRole('button', { name: '근거 2개 더 보기' });
+    expect(more).toHaveStyle({
+      backgroundColor: appColors.surface,
+      minHeight: 44,
+      borderRadius: appRadii.xxl,
+      maxWidth: wrap ? '100%' : 210,
+    });
+    await view.rerender(<ConversationSources {...props} controlsDisabled />);
+    await fireEvent.press(
+      row.getByRole('button', { name: '근거 2개 더 보기' }),
+    );
+    expect(row.getAllByRole('link')).toHaveLength(1);
+    await view.rerender(<ConversationSources {...props} />);
+    await fireEvent.press(
+      row.getByRole('button', { name: '근거 2개 더 보기' }),
+    );
+    expect(row.queryByRole('button', { name: '근거 2개 더 보기' })).toBeNull();
+    const links = row.getAllByRole('link');
+    expect(links.map(link => link.props.accessibilityLabel)).toEqual(
+      publicResponse.citations.map(source => `웹 출처 열기 ${source.title}`),
+    );
+    for (const link of links) await fireEvent.press(link);
+    expect(open.mock.calls.map(([url]) => url)).toEqual(
+      publicResponse.citations.map(source => source.url),
+    );
+    await fireEvent.press(row.getByTestId('mixed-citation-0'));
+    await fireEvent.press(row.getByTestId('mixed-citation-2'));
+    expect(local.mock.calls.map(([source]) => source)).toEqual([
+      reference,
+      later,
+    ]);
+    await view.unmount();
+  },
+);

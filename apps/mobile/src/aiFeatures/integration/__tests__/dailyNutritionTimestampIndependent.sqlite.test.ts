@@ -109,14 +109,28 @@ test('only nutrition known at the fixed Daily cutoff contributes and real ingest
       inspectDailySupplementRow({ record: namesOnly, text }, ctrl),
     ).resolves.toMatchObject({ status: 'available' });
 
+    // A storage read failure must report unavailable (not missing) and recover afterward.
+    const secure =
+      require('../../../storage/secureDatabase') as typeof import('../../../storage/secureDatabase');
+    jest
+      .mocked(secure.openLocalAgentMemoryDatabase)
+      .mockRejectedValueOnce(new Error('SQLITE_BUSY'));
+    await expect(
+      inspectDailySupplementRow({ record, text }, ctrl),
+    ).resolves.toEqual({ status: 'unavailable' });
+    await expect(
+      inspectDailySupplementRow({ record, text }, ctrl),
+    ).resolves.toMatchObject({ status: 'available' });
+
     // Revision time alone changes the proof of the point-in-time local total.
+    // The person still opens the meal, and a new report is still refused.
     await f.archive.execute(
       "UPDATE meal_entries SET payload_json=json_set(payload_json,'$.updatedAt',?) WHERE id='timely'",
       [at(15)],
     );
     await expect(
       inspectDailySupplementRow({ record, text }, ctrl),
-    ).resolves.toMatchObject({ status: 'missing' });
+    ).resolves.toMatchObject({ status: 'available' });
     await expect(result?.reprove()).resolves.toBe(false);
     await expect(
       inspectDailySupplementRow({ record: namesOnly, text }, ctrl),

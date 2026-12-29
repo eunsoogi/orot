@@ -14,6 +14,10 @@ import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes } from '../layout/appTypography';
 import { presentConfirmation } from '../ui/confirmDialog';
+import {
+  afterStoppedDeletions,
+  settleStoppedDeletions,
+} from '../memory/finishStoppedDeletions';
 
 export interface LegacySymptomStore {
   list(): Promise<SymptomEntry[]>;
@@ -24,16 +28,27 @@ export interface LegacySymptomStore {
 async function openLegacySymptomStore(): Promise<LegacySymptomStore> {
   const { openLocalStorage } = await import('../storage/secureDatabase');
   const records = await openLocalStorage();
-  return createLegacySymptomStore(records, async id => {
-    const [{ openLocalAgentMemoryDatabase }, { createLocalE5RagService }] =
-      await Promise.all([
-        import('../storage/secureDatabase'),
-        import('../rag/localE5RagService'),
-      ]);
-    const rag = createLocalE5RagService(await openLocalAgentMemoryDatabase());
-    await rag.prepare();
-    return removeLegacySymptom(records, rag, id);
-  });
+  // Read the initial list after the already-started durable recovery settles.
+  await settleStoppedDeletions();
+  return createLegacySymptomStore(records, id =>
+    afterStoppedDeletions(
+      id,
+      true,
+      async () => {
+        const [{ openLocalAgentMemoryDatabase }, { createLocalE5RagService }] =
+          await Promise.all([
+            import('../storage/secureDatabase'),
+            import('../rag/localE5RagService'),
+          ]);
+        const rag = createLocalE5RagService(
+          await openLocalAgentMemoryDatabase(),
+        );
+        await rag.prepare();
+        return removeLegacySymptom(records, rag, id);
+      },
+      'symptom_entry',
+    ),
+  );
 }
 
 /** Uses the same deletion boundary as all other personal records. */

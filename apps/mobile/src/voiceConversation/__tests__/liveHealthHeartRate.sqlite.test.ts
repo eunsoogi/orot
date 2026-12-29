@@ -5,7 +5,7 @@ import { fixture as protectedFixture } from '../testSupport/liveResponsesProtect
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { bindOwnedLiveConversationInvocation } from '../ownedLiveConversationInvocation';
 import { canonicalLiveHealthPayload } from '../canonicalLiveHealthPayload';
-import { liveStockHealthCatalog } from '../liveStockHealthDescriptor';
+import { liveCommonCatalog } from '../liveConversationReadCatalog';
 
 const owner = {
   callId: 'call',
@@ -38,20 +38,29 @@ test.each(['registered', 'not-permitted'] as const)(
       const didRead = jest.fn();
       // The stock Live descriptor admits the same arguments.
       expect(
-        liveStockHealthCatalog.acceptsArguments('local-health-context', args),
+        liveCommonCatalog('common-tools-v3').acceptsArguments(
+          'local-health-context',
+          args,
+        ),
       ).toBe(true);
       const invocation = bindOwnedLiveConversationInvocation({
         data,
         registry,
         current,
-        // A call without the Live read grant has no tool to run.
+        // Without the Live read grant the tool stays listed and reads nothing.
         permits: tool =>
           phase === 'registered' && tool.id === 'local-health-context',
         beforeRead: async () => true,
         didRead,
       });
       if (phase === 'not-permitted') {
-        expect(invocation?.tools ?? []).toEqual([]);
+        const health = invocation?.tools.find(
+          tool => tool.id === 'local-health-context',
+        );
+        const { signal } = new AbortController();
+        await expect(
+          health?.search({ signal } as Parameters<typeof health.search>[0]),
+        ).resolves.toEqual({ status: 'consent_required' });
         expect(local.read).not.toHaveBeenCalled();
         return;
       }
@@ -72,7 +81,13 @@ test.each(['registered', 'not-permitted'] as const)(
           initialEvidence: { items: [], coverage: [], conflicts: [] },
           execution: {
             ...chat.options.workflow.execution,
-            allowedScope: { sourceKinds: ['personal_record'] },
+            allowedScope: {
+              sourceKinds: [
+                'personal_record',
+                'reviewed_memory',
+                'generated_artifact',
+              ],
+            },
           },
           provider: {
             ...chat.options.workflow.provider,

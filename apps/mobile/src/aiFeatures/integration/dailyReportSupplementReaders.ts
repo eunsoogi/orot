@@ -1,16 +1,10 @@
-import { readMealPeriod } from '@orot/storage';
-import { mealModelFact } from '../../healthEvidence/mealRecordEvidence';
-import {
-  dailyMealRevision,
-  dailyMealNutritionRevisionHasDates,
-  isDailyMealNutritionRevision,
-} from './dailyReportMealNutrition';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { VisitQuestionConversationSource } from '@orot/domain';
 import { readConversationEvidenceSource } from '../../agent/visitQuestions/conversationSources';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import type { dailyReportSupplementDisplayRows } from './dailyReportSupplementDisplay';
 import { stableJson } from './evidenceUtils';
+import { openKeptMeal } from './visitMealCitationOpening';
 
 type Row = ReturnType<typeof dailyReportSupplementDisplayRows>[number];
 type Reader = (signal: AbortSignal) => Promise<EvidenceSourceReadResult>;
@@ -60,55 +54,22 @@ function descriptor({ record, text }: Row): VisitQuestionConversationSource {
   };
 }
 
-/** Open a new numerical claim only from the exact meal and nutrient snapshot.
- * Legacy names-only descriptors retain the shared Conversation reader. */
+/** Read the source of a row for the person. The list of links and a press use
+ * this same read, so a listed link opens. A meal opens as it is now, whatever
+ * was edited since the report; the saved text of the row stays its link name.
+ * No model, tool, new report or memory reads through here. */
 export async function inspectDailySupplementRow(
   row: Row,
   signal: AbortSignal,
 ): Promise<EvidenceSourceReadResult> {
   const source = descriptor(row);
-  if (
-    source.kind !== 'meal_record' ||
-    !isDailyMealNutritionRevision(source.revision)
-  )
+  if (source.kind !== 'meal_record')
     return readConversationEvidenceSource(source, signal);
-  if (signal.aborted) return { status: 'unavailable' };
   try {
-    const instant = Date.parse(source.occurredAt);
-    if (!Number.isFinite(instant)) return { status: 'missing' };
-    const { openLocalAgentMemoryDatabase } =
-      require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
-    const database = await openLocalAgentMemoryDatabase();
-    if (signal.aborted) return { status: 'unavailable' };
-    const { records } = await readMealPeriod(
-      database,
-      {
-        fromInclusive: new Date(instant).toISOString(),
-        toExclusive: new Date(instant + 1).toISOString(),
-        limit: 20,
-      },
-      true,
-    );
-    if (signal.aborted) return { status: 'unavailable' };
-    const record = records.find(item => item.id === source.id);
-    if (!record?.nutrition) return { status: 'missing' };
-    const dates = dailyMealNutritionRevisionHasDates(source.revision)
-      ? record.localDates
-      : undefined;
-    if (dailyMealNutritionRevisionHasDates(source.revision) && !dates)
-      return { status: 'missing' };
-    const meal = mealModelFact(record);
-    if (
-      dailyMealRevision(meal, record.occurredAt, record.nutrition, dates) !==
-      source.revision
-    )
-      return { status: 'missing' };
-    return {
-      status: 'available',
-      document: { sourceKind: 'conversation_evidence', source, meal },
-    };
+    return await openKeptMeal(source, signal);
   } catch {
-    return signal.aborted ? { status: 'unavailable' } : { status: 'missing' };
+    // A failed read is unavailable; only a meal that is not kept is missing.
+    return { status: 'unavailable' };
   }
 }
 
@@ -116,19 +77,35 @@ export async function openDailySupplementRow(
   row: Row,
   signal: AbortSignal,
   owned: () => boolean,
-  recheck: (signal: AbortSignal) => Promise<readonly Row[]>,
+  /** The rows of the exact report, or what became of that report. */
+  recheck: (
+    signal: AbortSignal,
+  ) => Promise<readonly Row[] | 'changed' | 'missing'>,
 ): Promise<EvidenceSourceReadResult> {
-  const admitted = async (active: AbortSignal) =>
-    !active.aborted &&
-    owned() &&
-    (await recheck(active)).some(
-      candidate => stableJson(candidate) === stableJson(row),
-    ) &&
-    !active.aborted &&
-    owned();
-  if (!(await admitted(signal))) return { status: 'missing' };
+  // Distinguish lookup/ownership failures from a replaced report, a removed
+  // one, and a confirmed report revision without this row.
+  const check = async (
+    active: AbortSignal,
+  ): Promise<'admitted' | 'changed' | 'missing' | 'unavailable'> => {
+    if (active.aborted || !owned()) return 'unavailable';
+    let rows: Awaited<ReturnType<typeof recheck>>;
+    try {
+      rows = await recheck(active);
+    } catch {
+      return 'unavailable';
+    }
+    if (active.aborted || !owned()) return 'unavailable';
+    if (typeof rows === 'string') return rows;
+    return rows.some(candidate => stableJson(candidate) === stableJson(row))
+      ? 'admitted'
+      : 'missing';
+  };
+  const before = await check(signal);
+  if (before !== 'admitted') return { status: before };
   const result = await inspectDailySupplementRow(row, signal);
-  if (!(await admitted(signal))) return { status: 'missing' };
+  if (result.status === 'unavailable') return result;
+  const after = await check(signal);
+  if (after !== 'admitted') return { status: after };
   if (
     result.status !== 'available' ||
     result.document.sourceKind !== 'conversation_evidence'
@@ -146,9 +123,11 @@ export async function openDailySupplementRow(
           ...photo,
           current,
           async read(imageSignal) {
-            if (!(await admitted(imageSignal)) || !current()) return;
+            if ((await check(imageSignal)) !== 'admitted' || !current()) return;
             const image = await photo.read(imageSignal);
-            return image && current() && (await admitted(imageSignal))
+            return image &&
+              current() &&
+              (await check(imageSignal)) === 'admitted'
               ? image
               : undefined;
           },

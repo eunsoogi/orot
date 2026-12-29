@@ -128,7 +128,7 @@ export function continuousConversationPolicy<
           if (plan.work) await plan.work;
           if (!current()) return;
           interrupted = undefined;
-          if (existing.id !== activeId) leave(activeId, origin);
+          if (existing.id !== activeId) leave(activeId, origin, target.model);
           nav?.adopt(existing.id);
           store.select(existing.id);
           update(activeId, {
@@ -141,7 +141,7 @@ export function continuousConversationPolicy<
           return;
         }
         interrupted = undefined;
-        leave(activeId, origin);
+        leave(activeId, origin, target.model);
         await archive.attach();
         if (current()) update(activeId, settled);
       } catch {

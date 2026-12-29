@@ -16,7 +16,8 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { restoreConversationArtifact } from './restoreConversationArtifact';
 import { restoreConversationSessionPage } from './conversationSessionRestoration';
 import { fingerprint } from './evidenceUtils';
-import { modelReader } from './modelReader';
+import { closedToReader, modelReader } from './modelReader';
+import { answerClosed } from '../../storage/rewrittenAnswer';
 import { conversationSearchText } from './conversationSearchText';
 import {
   treatmentArtifactPredicate,
@@ -152,7 +153,10 @@ export function createConversationArtifactDiscovery(input: {
       cursor: next,
       limit,
       signal,
-    }: Parameters<ArtifactDiscovery<Metadata, Content>['search']>[0]) {
+      forModel,
+    }: Parameters<ArtifactDiscovery<Metadata, Content>['search']>[0] & {
+      readonly forModel?: boolean;
+    }) {
       if (
         !Number.isSafeInteger(limit) ||
         limit < 1 ||
@@ -166,10 +170,11 @@ export function createConversationArtifactDiscovery(input: {
       const before = cursor(next);
       await input.storage.currentGeneration();
       const result = await input.database.execute(
-        `SELECT a.rowid AS scan_key, a.id FROM conversation_artifacts a JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0 WHERE s.id NOT LIKE ? AND NOT (${treatmentArtifactPredicate}) AND (? IS NULL OR a.rowid < ?) ORDER BY a.rowid DESC LIMIT ?`,
+        `SELECT a.rowid AS scan_key, a.id FROM conversation_artifacts a JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0 WHERE s.id NOT LIKE ? AND NOT (${treatmentArtifactPredicate}) AND NOT ${answerClosed('a')} AND (? IS NULL OR a.rowid < ?) ORDER BY a.rowid DESC LIMIT ?`,
         [`${treatmentSessionPrefix}%`, before, before, limit + 1],
       );
       const rows = result.rows.slice(0, limit);
+      const closed = await closedToReader(input.database, rows, forModel);
       const items: Metadata[] = [];
       const itemCursors: string[] = [];
       let unavailableCount = 0;
@@ -182,6 +187,7 @@ export function createConversationArtifactDiscovery(input: {
           row.scan_key < 1
         )
           throw new Error('Invalid conversation identity.');
+        if (closed.has(row.id)) continue;
         const saved = await input.storage.read(row.id);
         if (!saved || saved.citations === undefined) {
           unavailableCount += 1;

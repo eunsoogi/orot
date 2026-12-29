@@ -118,9 +118,9 @@ final class VoiceDuplexCallCoordinator {
                     systemCallActive = true
                     emit("VoiceCallSystemCall", ["callId": id, "active": true])
                     begin(id, language: language)
-                }, ended: { [weak self] in
+                }, ended: { [weak self] ending in
                     guard let self, identifier == id, systemCallOwner == owner else { return }
-                    systemInterrupted()
+                    systemInterrupted(ending)
                 }, muted: { [weak self] in
                     guard let self, identifier == id, systemCallOwner == owner else { return }
                     systemInterrupted()
@@ -242,9 +242,9 @@ final class VoiceDuplexCallCoordinator {
         systemInterrupted()
     }
 
-    func systemInterrupted() {
+    func systemInterrupted(_ ending: VoiceSystemCallEnd = .failure) {
         guard let id = identifier else { return }
-        emit("VoiceCallInterrupted", ["callId": id])
+        emit("VoiceCallInterrupted", ending == .action ? ["callId": id, "reason": ending.rawValue] : ["callId": id])
         try? stop(id)
     }
 }

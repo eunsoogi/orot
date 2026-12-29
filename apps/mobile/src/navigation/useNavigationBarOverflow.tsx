@@ -9,6 +9,8 @@ import { useNavigationContentFrame } from './navigationContentFrame';
 import { navigationDirectCommitPlan } from './navigationDirectCommitPlan';
 import { navigationKeyboardRailActions } from './navigationKeyboardRailActions';
 import type { navigationRailPresentation } from './navigationRailPresentation';
+import { measuredRailActionDescriptors } from './navigationActionDescriptor';
+import { settleNavigationRequest } from './nativeNavigationActions';
 import { useBottomActionMenu } from './useBottomActionMenu';
 import type { useBottomNavigationRow } from './useBottomNavigationRow';
 
@@ -26,6 +28,9 @@ export function useNavigationBarOverflow({
   keyboardHeight,
   disabled,
   onNavigation,
+  physicalShort,
+  allowRailEscape = true,
+  isRailEscapeCurrent,
 }: Pick<
   MenuBindings,
   'routeKey' | 'navigation' | 'pages' | 'disabled' | 'onNavigation'
@@ -36,9 +41,12 @@ export function useNavigationBarOverflow({
   managedBottom: boolean;
   chromeCommit?: ReturnType<typeof navigationDirectCommitPlan> | null;
   keyboardHeight: number;
+  physicalShort: boolean;
+  allowRailEscape?: boolean;
+  isRailEscapeCurrent?: () => boolean;
 }) {
-  const { geometry, readingWindowID, attachedWindowID } =
-    useNavigationWindowObservation();
+  const observation = useNavigationWindowObservation();
+  const { geometry, readingWindowID, attachedWindowID } = observation;
   const { epoch, isCurrent } = useContext(NavigationWindowActionAttachment);
   const frame = useNavigationContentFrame();
   const { rightLayout, keyboardSuspended, pageDock, height, bottomInset } =
@@ -52,11 +60,12 @@ export function useNavigationBarOverflow({
   );
   const physical = rightLayout?.physicalRail === true;
   const side = rightLayout?.railSide ?? 'right';
-  const unfit = physical && keyboardSuspended && compact.actions.length === 0;
+  const unfit = physical && physicalShort && allowRailEscape;
   // A vanished rail target retires its menu. Only a current attached, settled
   // window may place the escape; stale geometry is never dispatch authority.
   const slot =
     unfit &&
+    allowRailEscape &&
     frame?.side === side &&
     geometry &&
     !geometry.hingeObservationPending &&
@@ -73,7 +82,8 @@ export function useNavigationBarOverflow({
     // rail exposes its same decisions in the measured escape when feasible.
     ownedOverflow: physical,
   });
-  const commit = chromeCommit?.save ? chromeCommit : nativeCommit;
+  const commit =
+    !physicalShort && chromeCommit?.save ? chromeCommit : nativeCommit;
   const readyPages = pages.filter(commit.includes);
   const overflowPages = row.overflowPages.filter(commit.includes);
   const hasOverflow = row.overflowNavigation.length + overflowPages.length > 0;
@@ -84,9 +94,16 @@ export function useNavigationBarOverflow({
     : rightLayout
       ? 'rail'
       : 'bottom';
-  const hasEscape = Boolean(
-    slot && (compact.overflow.length || readyPages.length),
+  const escapeActions = measuredRailActionDescriptors(
+    navigation,
+    readyPages,
+    disabled,
   );
+  const hasEscape = Boolean(slot && escapeActions.length);
+  const currentEscape = () =>
+    isCurrent(epoch) &&
+    observation.isReadingCurrent(geometry) &&
+    (isRailEscapeCurrent?.() ?? true);
   const showMore = useBottomActionMenu({
     routeKey,
     presentationKey: JSON.stringify([
@@ -95,7 +112,8 @@ export function useNavigationBarOverflow({
       owner,
       rightLayout ? side : null,
     ]),
-    isPresentationCurrent: () => isCurrent(epoch),
+    isPresentationCurrent: () =>
+      isCurrent(epoch) && (owner !== 'escape' || currentEscape()),
     navigation,
     pages: readyPages,
     overflowNavigationIds: keyboardSuspended
@@ -111,8 +129,22 @@ export function useNavigationBarOverflow({
     slot && hasEscape ? (
       <NavigationUnfitRailEscape
         slot={slot}
-        disabled={disabled}
-        onPress={showMore}
+        actions={escapeActions}
+        owner={JSON.stringify([routeKey, contentKey, epoch, side])}
+        isCurrent={currentEscape}
+        onAction={id => {
+          const action = readyPages.find(page => `page:${page.id}` === id);
+          if (action) {
+            if (!disabled && !action.disabled && !action.busy)
+              settleNavigationRequest(Promise.resolve(action.onPress()));
+          } else {
+            const item = navigation.find(candidate => candidate.id === id);
+            if (item && !disabled && !item.disabled && !item.busy)
+              onNavigation({ nativeEvent: { id } } as Parameters<
+                typeof onNavigation
+              >[0]);
+          }
+        }}
       />
     ) : unfit ? null : undefined;
   return { compact, commit, escape, hasOverflow, showMore };

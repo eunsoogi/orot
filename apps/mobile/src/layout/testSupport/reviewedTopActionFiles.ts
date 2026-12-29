@@ -16,9 +16,13 @@ export const otherGlassButtons: Record<string, readonly [number, string]> = {
     1,
     'Save and Cancel above the bottom dock',
   ],
-  'navigation/NavigationUnfitRailEscape.tsx': [
+  'navigation/MeasuredEscapeActions.tsx': [
     1,
-    'More beside content when a side rail is too short',
+    'Original direct actions in the single measured safe slot beside an unfit rail',
+  ],
+  'navigation/NavigationGlassFallbackSurface.tsx': [
+    1,
+    'Original direct actions inside the positively measured physical rail clip',
   ],
   'providers/selection/FeatureModelSelectorRow.tsx': [
     0,
@@ -49,7 +53,6 @@ export const otherOverlays: Record<string, readonly [string[], string]> = {
     ['selectionIndicator'],
     'the line beside a selected result',
   ],
-  'layout/ConfirmActionSheetSurface.tsx': [['rail'], 'the side rail'],
   'layout/FloatingTopActionRow.tsx': [['row'], 'the shared row itself'],
   'layout/FullScreenPhotoViewer.tsx': [['controlsSide'], 'the side rail'],
   'layout/ModalShortRailCloseEscape.tsx': [
@@ -72,9 +75,17 @@ export const otherOverlays: Record<string, readonly [string[], string]> = {
     ['sideList'],
     'the list beside the circles',
   ],
+  'navigation/NavigationGlassFallbackSurface.tsx': [
+    ['measuredClip'],
+    'Only the positively measured physical rail clip, never the top row',
+  ],
   'navigation/NavigationPageActionButtons.tsx': [
     ['railActions'],
     'the side rail',
+  ],
+  'navigation/NavigationRouteScrollView.tsx': [
+    ['paint'],
+    'noninteractive paint beyond the native scroll clip during a widget drag',
   ],
   'ragConversation/ConversationAttachmentChooserModal.tsx': [
     ['card'],
@@ -97,8 +108,8 @@ export const otherOverlays: Record<string, readonly [string[], string]> = {
     'the line where a dragged tile lands',
   ],
   'routes/overview/OverviewMetricTiles.tsx': [
-    ['placed', 'slot'],
-    'a tile in its place',
+    ['liftedSurface', 'placed', 'slot'],
+    'the noninteractive lifted background and the tile in its place',
   ],
 };
 
@@ -203,7 +214,7 @@ export const nativeButtons: Record<string, readonly string[]> = {
     'FloatingTopActionRow',
     'NavigationGlassSurfaceView',
   ],
-  'OrotMobile/MedicalDocumentViewerActionChrome.swift': ['GlassIconButton'],
+  'OrotMobile/MedicalDocumentViewerRailPresentation.swift': ['GlassIconButton'],
   // Holds the viewer; its bar is always hidden.
   'OrotMobile/MedicalDocumentRetainedViewer.swift': ['UINavigationController'],
   'Navigation/FloatingTopActionRow.swift': ['GlassIconButton'],

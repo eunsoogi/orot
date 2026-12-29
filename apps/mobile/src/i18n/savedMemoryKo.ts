@@ -11,10 +11,6 @@ export const savedMemoryKo = {
     '이 대화에서 저장할 답변이나 결과를 찾지 못했어요. 원본을 열고 다시 요청해 주세요.',
   'savedMemory.pickGeneratedReport':
     '보관할 원본 일일 보고서의 기억에 보관하기 버튼을 눌러 주세요.',
-  'savedMemory.reviewArchivedVisitBookmark':
-    '만든 진료 질문 보기 버튼을 눌러 원본을 확인하고 기억에 보관해 주세요.',
-  'savedMemory.previewArchivedVisitQuestions': '만든 진료 질문 보기',
-  'savedMemory.bookmarkVisitQuestions': `원본 ${generatedMaterialTitles.visit_questions}을 기억에 보관하기`,
   'savedMemory.generatedReportVisitQuestions': `AI가 만든 ${generatedMaterialTitles.visit_questions}`,
   'savedMemory.bookmarkDiseasePossibilities': `원본 ${generatedMaterialTitles.possibilities}을 기억에 보관하기`,
   'savedMemory.generatedReportDiseasePossibilities': `AI가 만든 ${generatedMaterialTitles.possibilities}`,
@@ -63,7 +59,7 @@ export const savedMemoryKo = {
   'savedMemory.openMemory': '저장된 기억 보기',
   'savedMemory.refresh': '새로고침',
   'savedMemory.privacy':
-    "이 화면을 열어도 AI에 전송되지 않아요. AI는 답변할 때 과거 건강 기록, '사용자가 직접 말한 내용'으로 표시된 기억, 대화에서 저장한 메모, 검토한 진료 질문, 저장된 보고서, 이전 대화를 찾아 읽을 수 있어요. 외부 AI를 쓰면 읽은 내용이 동의한 범위에서 전송돼요.",
+    '이 화면을 열 때는 기억을 이 기기에서만 불러와요. AI가 기억을 읽는 범위는 모델 설정의 전송 동의를 따라요.',
   'savedMemory.loading': '기억을 불러오는 중이에요.',
   'savedMemory.failed': '기억을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
   'savedMemory.invalidated': '기록이 변경되어 기억을 다시 불러와야 해요.',

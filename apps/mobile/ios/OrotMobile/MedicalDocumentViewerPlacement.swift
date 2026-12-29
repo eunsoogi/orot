@@ -11,9 +11,13 @@ struct MedicalDocumentViewerPlacement: Equatable {
     var title: CGRect?
 
     /// Beside a side rail the document keeps a lane of its own.
-    init(lane: CGRect) {
+    init(lane: CGRect, titleHeight: CGFloat = 0) {
         frame = lane
         page = lane.size
+        if titleHeight > 0 {
+            title = CGRect(x: 0, y: 0, width: lane.width, height: titleHeight)
+            insets.top = titleHeight + FloatingTopActionGeometry.gap
+        }
     }
 
     /// Without a rail the document fills the window under the floating buttons. The title

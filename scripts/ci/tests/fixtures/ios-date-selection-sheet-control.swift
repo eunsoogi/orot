@@ -15,7 +15,6 @@ struct DateSelectionSheetControl {
         checkRequests()
         checkActionPlacement()
         checkCompactHeaderFit()
-        checkMenuOwnership()
         checkPages()
         checkEraBoundary()
         print("Date selection sheet host check passed for system locale \(Locale.current.identifier)")
@@ -91,9 +90,11 @@ struct DateSelectionSheetControl {
             precondition(bounds.width - normal.reserved == 311, "Keep the measured side even below the 320pt calendar fit")
             let keyboardAt = { (y: CGFloat) in CGRect(x: keyboardX, y: y, width: 64, height: 700 - y) }
             precondition(resolve(keyboard: keyboardAt(148))?.capacity == .direct, "Exactly two safe targets fit")
-            precondition(resolve(keyboard: keyboardAt(147))?.capacity == .overflow, "One target keeps both actions reachable")
-            precondition(resolve(keyboard: keyboardAt(88))?.capacity == .overflow)
-            precondition(resolve(keyboard: keyboardAt(87))?.capacity == .unavailable, "Do not mount an obscured target")
+            precondition(resolve(keyboard: keyboardAt(147))?.capacity == .paged, "One target keeps both actions reachable")
+            precondition(resolve(keyboard: keyboardAt(88))?.capacity == .paged)
+            precondition(resolve(keyboard: keyboardAt(87))?.capacity == .paged, "A 47pt page keeps direct actions")
+            precondition(resolve(keyboard: keyboardAt(84))?.capacity == .paged, "A 44pt page keeps direct actions")
+            precondition(resolve(keyboard: keyboardAt(83))?.capacity == .unavailable, "Do not mount an obscured target")
             precondition(resolve(keyboard: keyboardAt(20))?.bottom == 660)
             let keyboardAway = CGRect(x: side == "left" ? 64 : 0, y: 88, width: 311, height: 612)
             precondition(resolve(keyboard: keyboardAway)?.capacity == .direct, "Vertical changes away from the rail do not reduce capacity")
@@ -123,20 +124,6 @@ struct DateSelectionSheetControl {
         precondition(fit(320, besideTitle: 0).sharesLine, "Stacked arrows leave the whole row to the title")
         precondition(fit(669).room == 9.5, "A calendar in the middle of a wide sheet needs less")
         precondition(fit(900).sharesLine && fit(900).room == 0)
-    }
-
-    static func checkMenuOwnership() {
-        var owner = DateSelectionSheetMenuOwnership()
-        precondition(!owner.isActive)
-        let first = owner.begin()
-        precondition(owner.matches(first))
-        owner.retire()
-        precondition(!owner.matches(first), "A hidden or removed control retires its menu")
-        let replacement = owner.begin()
-        precondition(owner.matches(replacement))
-        precondition(!owner.matches(first), "The same action ID cannot revive an old menu")
-        let refreshed = owner.begin()
-        precondition(owner.matches(refreshed) && !owner.matches(replacement))
     }
 
     /// The tag decides every visible and spoken calendar string whatever the process locale is.

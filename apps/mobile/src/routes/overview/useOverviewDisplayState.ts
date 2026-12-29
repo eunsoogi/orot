@@ -5,6 +5,7 @@ import {
 import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
+import type { DiscardedWorkoutChart } from './overviewWorkoutChartDiscard';
 import { unavailableOverviewWorkout } from './readOverviewHeartWorkout';
 import {
   appendDefaultOverviewArtifacts,
@@ -169,15 +170,14 @@ export function useOverviewDisplayState(
     setHeart(retiredWorkout);
   }, []);
   const clearSnapshot = useCallback(
-    (abort = true, keepWorkoutReceipt = false) => {
+    (abort = true, keepWorkoutReceipt: boolean | 'paint' = false) => {
       hasSnapshot.current = false;
       if (abort) activeRead.current?.abort();
-      // An inconclusive re-admission may withdraw all paint without retiring the same receipt.
       if (!keepWorkoutReceipt) {
         heartReceipt.current?.retire();
         heartReceipt.current = undefined;
       }
-      setHeart(undefined);
+      if (keepWorkoutReceipt !== 'paint') setHeart(undefined);
       setChart({ metrics: {} });
       setStepRequest(undefined);
       setUnconfirmedSteps(false);
@@ -188,17 +188,18 @@ export function useOverviewDisplayState(
     [activeRead],
   );
   const discardOrdinaryChart = useCallback(
-    (pending?: OverviewHeartWorkoutSnapshot) => {
+    (pending?: DiscardedWorkoutChart) => {
       const receipt = heartReceipt.current;
-      // An available result is hidden until independently re-proved. The
-      // existing explicit native refusal can retain its own later recovery.
-      const park = pending !== undefined && receipt === pending;
+      // An unrelated ordinary discard cannot erase an independently current workout.
+      const park = pending !== undefined && receipt === pending.snapshot;
+      const keepPaint =
+        park && pending.keepPaint && receipt.snapshotCurrent?.() === true;
       const refusal =
         receipt?.workout.status === 'unavailable' &&
         receipt.retryWorkout !== undefined &&
         receipt.recoveryOwnerCurrent?.() === true;
-      clearSnapshot(false, park || refusal);
-      if (park) heartReceipt.current = undefined;
+      clearSnapshot(false, keepPaint ? 'paint' : park || refusal);
+      if (park && !keepPaint) heartReceipt.current = undefined;
       if (refusal) setHeart(receipt);
     },
     [clearSnapshot],

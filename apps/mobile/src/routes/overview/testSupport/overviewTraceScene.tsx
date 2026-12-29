@@ -6,25 +6,18 @@ import {
   createRecordRepository,
   type SqlDatabase,
 } from '@orot/storage';
-import {
-  AppointmentReminderProvider,
-  createAppointmentReminderRuntime,
-} from '../../../appointmentReminders/AppointmentReminderContext';
-import {
-  OverviewOwnedArtifacts,
-  OverviewVisitArtifactBoundary,
-} from '../OverviewOwnedArtifacts';
+import { createAppointmentReminderRuntime } from '../../../appointmentReminders/AppointmentReminderContext';
+import { OverviewVisitArtifactBoundary } from '../OverviewOwnedArtifacts';
 import type { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../../aiFeatures/integration/savedVisitQuestions';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
-import { createAiFeatureServices } from '../../../aiFeatures/integration/featureServices';
-import { consent } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { noteOverviewSchemaVersion } from '../../../storage/overviewReadTrace';
 import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
 import { aliasProtectedReadEpoch } from '../../../storage/protectedReadEpoch';
 import { attachReadableRecordList } from '../../../storage/readableRecordList';
 import { observeSharedDatabase } from '../../../storage/sharedDatabaseDiagnostics';
+import { savedVisitOverviewScene } from './savedVisitOverviewScene';
 
 /** The shared database as the app opens it (diagnostics follow the sink
  * flag): a failed statement is tagged, and the startup records the version
@@ -87,17 +80,11 @@ export function renderOverviewVisitCard(
       readHealthContext: f.read,
       registry: new LocalEvidenceReferenceRegistry(),
     });
-  const ownership = { isCurrent: () => true, subscribe: () => () => {} };
   return render(
-    <AppointmentReminderProvider runtime={runtime}>
-      <OverviewOwnedArtifacts
-        isCurrent={() => true}
-        retainedPresentation={() => true}
-        ownership={ownership}
-        services={createAiFeatureServices(consent, {})}
-        onOpenSource={jest.fn()}
-        prepare={undefined}
-      >
+    savedVisitOverviewScene(
+      runtime,
+      undefined,
+      <>
         <Text>Overview</Text>
         <OverviewVisitArtifactBoundary
           appointment={{ ...f.prepared.appointment }}
@@ -105,8 +92,8 @@ export function renderOverviewVisitCard(
           loadSaved={loadSaved}
           render={visit => <>{visit}</>}
         />
-      </OverviewOwnedArtifacts>
-    </AppointmentReminderProvider>,
+      </>,
+    ),
   );
 }
 

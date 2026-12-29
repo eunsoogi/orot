@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unlockedDevice';
 import '../testSupport/mockReportReader';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';

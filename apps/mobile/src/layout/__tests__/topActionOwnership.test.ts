@@ -116,7 +116,7 @@ const reviewed = <Value>(entries: Record<string, readonly [Value, string]>) =>
 /** The glass of the side rail; its owners are the two modal surfaces that share
  * the measured side rail, and Close beside it. */
 const railOwners = [
-  'layout/ConfirmActionSheetSurface.tsx',
+  'layout/ConfirmActionDock.tsx',
   'layout/FullScreenPhotoViewer.tsx',
   'layout/ModalGlassCloseAction.tsx',
 ];
@@ -187,9 +187,27 @@ export const NewScreen = () => <GlassIconButton symbolName="plus" />;`,
       '<GlassIconButton onPress={add} symbolName="plus" />',
     ),
   },
+  'a glass button added to the measured rail fallback': {
+    source: inAllowed(
+      'navigation/NavigationGlassFallbackSurface.tsx',
+      '<GlassIconButton onPress={add} symbolName="plus" />',
+    ),
+  },
   'a plain button added in a file of the allowed list': {
     source: inAllowed(
       'voiceSettings/LiveVoiceCatalogSelect.tsx',
+      "<Pressable onPress={add} style={{ position: 'absolute', top: 60 }} />",
+    ),
+  },
+  'a top button added beside the passive route drag decoration': {
+    source: inAllowed(
+      'navigation/NavigationRouteScrollView.tsx',
+      "<Pressable onPress={add} style={{ position: 'absolute', top: 60 }} />",
+    ),
+  },
+  'a top button added beside the passive lifted widget background': {
+    source: inAllowed(
+      'routes/overview/OverviewMetricTiles.tsx',
       "<Pressable onPress={add} style={{ position: 'absolute', top: 60 }} />",
     ),
   },

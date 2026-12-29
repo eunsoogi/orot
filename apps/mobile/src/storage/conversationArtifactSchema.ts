@@ -1,3 +1,4 @@
+import { setupConversationArtifactSourceSchema } from './conversationArtifactSourceSchema';
 import { setupConversationTimelineIndexes } from './conversationTimelineQuery';
 import { setupReportDocumentNotices } from './reportDocumentNotices';
 import {
@@ -19,7 +20,7 @@ import { setupSavedGeneratedReportReferences } from './savedGeneratedReportRefer
 import { type SqlExecutor } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../healthEvidence/healthContext/generation';
 import { healthPeriodDeletionGuards } from './healthPeriodDependencies';
-import { ensureConversationPeriodCutoff } from './conversationPeriodCutoff';
+import { setupConversationPeriods } from './conversationPeriodCutoff';
 import { setupConversationPeriodGuards } from './conversationPeriodGuards';
 import { setupPeriodRecordMarks } from './periodRecordMarks';
 import {
@@ -44,6 +45,7 @@ import { setupDirectPhotoReplies } from './conversationDirectPhotoReplies';
 import { setupConversationPreviewSchema } from './conversationPreviewSchema';
 import { setupConversationSessionStarts } from './conversationSessionStarts';
 import { setupConversationPromptCheckpoints } from './conversationPromptCheckpointSchema';
+import { setupConversationVisitResultDigests } from './conversationVisitDigest';
 
 /** Install dependency cleanup in the same encrypted store as records and retained output. */
 export async function setupConversationArtifactSchema(tx: SqlExecutor) {
@@ -108,9 +110,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TRIGGER IF NOT EXISTS conversation_tool_artifact_removed AFTER DELETE ON conversation_artifacts BEGIN DELETE FROM conversation_tool_events WHERE session_id = OLD.session_id AND message_id = OLD.id; END',
   );
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS conversation_artifact_sources (artifact_id TEXT NOT NULL, record_kind TEXT NOT NULL, record_id TEXT NOT NULL, PRIMARY KEY (artifact_id, record_kind, record_id))',
-  );
+  await setupConversationArtifactSourceSchema(tx);
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_invalid_parents (id TEXT PRIMARY KEY NOT NULL)',
   );
@@ -161,10 +161,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     `CREATE TRIGGER conversation_summary_changed AFTER UPDATE ON symptom_summary_runs WHEN OLD.result_json IS NOT NEW.result_json OR OLD.id IS NOT NEW.id BEGIN
     DELETE FROM conversation_artifacts WHERE id IN (${generatedConversationDescendants('generated_summary')}); END`,
   );
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS conversation_artifact_periods (artifact_id TEXT NOT NULL, topic TEXT NOT NULL, from_key TEXT NOT NULL, to_key TEXT NOT NULL, PRIMARY KEY (artifact_id, topic, from_key, to_key))',
-  );
-  await ensureConversationPeriodCutoff(tx);
+  await setupConversationPeriods(tx);
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',
   );
@@ -242,5 +239,6 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await setupConversationSessionStarts(tx);
   // Derived prompt checkpoints depend on the owner, request, and withdrawal tables above.
   await setupConversationPromptCheckpoints(tx);
+  await setupConversationVisitResultDigests(tx);
   await setupConversationDerivedIndexes(tx);
 }

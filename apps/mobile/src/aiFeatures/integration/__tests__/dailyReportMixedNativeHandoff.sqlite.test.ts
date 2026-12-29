@@ -1,3 +1,4 @@
+import { dailyOfferedTools } from '../testSupport/dailyOfferedReads';
 import { streamFromComplete } from '../testSupport/streamFromComplete';
 import { createRecordRepository } from '@orot/storage';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
@@ -113,11 +114,9 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
           case 1: {
             expect(wire.nativeToolResults).toEqual([]);
             expect(wire.nativeToolCalls).toEqual([]);
-            expect(wire.toolNames).toEqual([
-              ordinaryTool,
-              'local-personal-records',
-              documentTool,
-            ]);
+            expect([...wire.toolNames].sort()).toEqual(
+              [...dailyOfferedTools].sort(),
+            );
             expect(wire.prompt).not.toContain(quote);
             expect(wire.prompt).not.toContain(reportObservation.id);
             ({ observationIndex, documentIndex } = openingDailyMixedIndexes(

@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import { answerFromMemory } from '../testSupport/answerFromMemory';
 import { states, type State } from '../testSupport/deletedMemoryText';
+import { timeLimit } from '../testSupport/deletionPositions';
 import { textLeftByDeletionAt } from '../testSupport/lateMemoryWrites';
 
 const every = Object.keys(states) as State[];
@@ -16,5 +17,5 @@ test.each(every)(
     expect(swept).toMatchObject({ outcome: 'paused', left: [], written: [] });
     expect(swept.deletions).toBeGreaterThan(50);
   },
-  240_000,
+  timeLimit(240_000),
 );

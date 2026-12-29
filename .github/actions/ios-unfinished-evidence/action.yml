@@ -28,6 +28,13 @@ runs:
           ${{ inputs.directory }}/*.xcresult
           ${{ inputs.directory }}/results
           ${{ inputs.directory }}/fixtures
+          ${{ inputs.directory }}/backup
+          ${{ inputs.directory }}/local-model
+          ${{ inputs.directory }}/speech-journey
+          ${{ inputs.directory }}/fixture-isolation
+          ${{ inputs.directory }}/recording-persistence
+          ${{ inputs.directory }}/state-persistence
+          ${{ inputs.directory }}/encounter-review-persistence
           ${{ inputs.directory }}/ui-preparation
         if-no-files-found: warn
         retention-days: 7

@@ -19,6 +19,7 @@ import {
 } from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import { appleFoundationModelsProvider } from '../../../providers/apple';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../../providers/selection/options';
+import type { dispatchConversationFileSend } from '../../../ragConversation/dispatchConversationFileSend';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import type { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { apple } from './featureServiceFixtures';
@@ -42,10 +43,10 @@ export const fileReply = (
     citations,
   });
 
-/** The model reads the attached file again before it answers. */
-export const readAgain: ToolCall = {
+/** The model first asks for other records, which this turn does not cover. */
+export const readOtherRecords: ToolCall = {
   id: 'call-1',
-  name: 'attached-local-document',
+  name: 'local-personal-records',
   arguments: { query: 'items' },
 };
 
@@ -62,6 +63,8 @@ export type FileTurnHooks = {
   registry?: LocalEvidenceReferenceRegistry;
   /** Observes the workflow of the turn. */
   ragRunner?: typeof runRagConversationTurn;
+  /** Use the real selected-recipient/consent owner for mounted Settings tests. */
+  filePorts?: Parameters<typeof dispatchConversationFileSend>[0]['ports'];
   /** The saved Daily Reports, for a conversation that has some. */
   overviewDailyReport?: OverviewDailyReportLookup;
 };

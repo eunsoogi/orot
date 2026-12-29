@@ -59,9 +59,8 @@ export function overviewVisitPrefetch(
   buildTools: (
     tool: EvidenceSearchTool | undefined,
   ) => readonly EvidenceSearchTool[],
-  remote: boolean,
 ): DirectOverviewPrefetch | undefined {
-  if (!input.directOverview || remote) return undefined;
+  if (!input.directOverview) return undefined;
   const original = input.generatedTools;
   const snapshot = [...(original ?? [])];
   const prefetch = {

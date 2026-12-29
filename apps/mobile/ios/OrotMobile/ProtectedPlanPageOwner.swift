@@ -35,6 +35,10 @@ final class ProtectedPlanPageOwner {
             var tools: Data?
             var policy: Data?
             var continuation: Data?
+            /// The final step after a tool result lists no tool.
+            var isClosing: Bool {
+                tools == nil && continuation != nil
+            }
         }
 
         let operation: Data
@@ -157,8 +161,8 @@ final class ProtectedPlanPageOwner {
         var exchange: [ChatGPTResponsesMessage] = []
         if let data = binding.roles.continuation {
             guard let call, let read = try? JSONDecoder().decode(SelectedEncounterPageWire.Read.self, from: data),
-                  read.id.utf8.elementsEqual(call.id.utf8), call.name == "local-saved-recording-transcript" else { throw Denied.stale }
-            let output = try JSONSerialization.data(withJSONObject: ["excerpts": read.output.excerpts])
+                  read.id.utf8.elementsEqual(call.id.utf8), let result = read.output.object(for: call.name) else { throw Denied.stale }
+            let output = try JSONSerialization.data(withJSONObject: result)
             exchange = [.functionCall(callID: call.id, name: call.name, argumentsJSON: call.argumentsJSON),
                         .functionCallOutput(callID: call.id, output: String(decoding: output, as: UTF8.self))]
         }

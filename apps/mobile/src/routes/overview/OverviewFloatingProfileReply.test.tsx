@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform, StyleSheet, UIManager } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { OverviewFloatingProfileReply } from './OverviewFloatingProfileReply';
@@ -50,3 +50,21 @@ test.each([false, undefined])(
     }
   },
 );
+
+test('a dismissible floating error bubble preserves alert semantics alongside an accessible close control', async () => {
+  const onDismiss = jest.fn();
+  await render(
+    <OverviewFloatingProfileReply
+      text="Synthetic floating error"
+      error
+      onDismiss={onDismiss}
+    />,
+  );
+  const alert = screen.getByTestId('rag-conversation-error');
+  expect(alert.props.accessibilityRole).toBe('alert');
+  expect(alert.props.accessible).not.toBe(false);
+  const dismiss = screen.getByTestId('overview-floating-error-dismiss');
+  expect(dismiss.props.accessibilityRole).toBe('button');
+  await fireEvent.press(dismiss);
+  expect(onDismiss).toHaveBeenCalledTimes(1);
+});

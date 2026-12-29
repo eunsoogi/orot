@@ -11,6 +11,7 @@ export type { OverviewDailyReportOwner } from './overviewDailyPublication';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import { useOverviewDailyAnalysis } from './useOverviewDailyAnalysis';
+import { dailyRefusalRead } from './useDailyAnalysisPress';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
   savedSummaryKey,
@@ -164,58 +165,73 @@ export function useOverviewDailyReportArtifact(
       session &&
       canSelectConversationChoice(store, session, overviewChoiceOptions),
     );
-  const { busy, create, refused } = useOverviewDailyAnalysis({
-    store,
-    session,
-    send: services.sendRagMessage,
-    todayKey,
-    canCreate,
-    canAct,
-    ask,
-    saved: savedSummaryKey(read),
-    // Every card but a failed one shows why nothing starts.
-    explained: read.status === 'empty' || read.status === 'saved',
-    failedDate,
-    refresh,
-    settled: () => {
-      if (!canAccess()) return;
-      abort();
-      refresh();
+  const { busy, create, refused, scopeUpgradeSheet } = useOverviewDailyAnalysis(
+    {
+      store,
+      session,
+      send: services.sendRagMessage,
+      todayKey,
+      canCreate,
+      canAct,
+      ask,
+      saved: savedSummaryKey(read),
+      refusalRead: dailyRefusalRead(
+        read.status === 'saved' || read.status === 'unavailable'
+          ? read
+          : undefined,
+        services.overviewDailyEligibility,
+        ownerValid,
+      ),
+      // Every card but a failed one shows why nothing starts.
+      explained: read.status !== 'error' && read.status !== 'loading',
+      failedDate,
+      refresh,
+      settled: () => {
+        if (!canAccess()) return;
+        abort();
+        refresh();
+      },
+      scopeUpgradeServices: services.dailyReportScopeUpgrade,
     },
-  });
+  );
   if (!canAccess() && !(active && canPresent())) return undefined;
   const allowedBody =
-    read.status === 'saved' && read.value.context.identity.key === todayKey;
+    (read.status === 'saved' || read.status === 'unavailable') &&
+    read.value.context.identity.key === todayKey;
   return (
-    <OverviewRetainedDailyWidget
-      read={
-        read.presentationOwner?.() === false
-          ? { status: 'loading' }
-          : read.status === 'saved' && !allowedBody
-            ? { status: 'error' }
-            : read
-      }
-      busy={busy}
-      disabled={!canCreate}
-      blocked={
-        canCreate ? undefined : overviewWidgetBlocked(store, session, canAct)
-      }
-      onCreate={create}
-      refused={refused}
-      openDetail={input.openDetail}
-      dailyReportSources={dailyReportSources}
-      localRecords={localRecords}
-      onOpenSource={onOpenSource}
-      canAct={canAct}
-      invalidate={invalidate}
-      onRetry={
-        read.status === 'loading' ||
-        (read.status === 'error' && readFailed.current)
-          ? () => {
-              if (canAct()) invalidate();
-            }
-          : undefined
-      }
-    />
+    <>
+      <OverviewRetainedDailyWidget
+        read={
+          read.presentationOwner?.() === false
+            ? { status: 'loading' }
+            : (read.status === 'saved' || read.status === 'unavailable') &&
+                !allowedBody
+              ? { status: 'error' }
+              : read
+        }
+        busy={busy}
+        disabled={!canCreate}
+        blocked={
+          canCreate ? undefined : overviewWidgetBlocked(store, session, canAct)
+        }
+        onCreate={create}
+        refused={refused}
+        openDetail={input.openDetail}
+        dailyReportSources={dailyReportSources}
+        localRecords={localRecords}
+        onOpenSource={onOpenSource}
+        canAct={canAct}
+        invalidate={invalidate}
+        onRetry={
+          read.status === 'loading' ||
+          (read.status === 'error' && readFailed.current)
+            ? () => {
+                if (canAct()) invalidate();
+              }
+            : undefined
+        }
+      />
+      {scopeUpgradeSheet}
+    </>
   );
 }

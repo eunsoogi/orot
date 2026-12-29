@@ -1,4 +1,5 @@
 import {
+  ToolSourceLockedError,
   tryOpenPersonalSource,
   toolSourceScope,
   PersonalToolSourceRoute,
@@ -27,6 +28,7 @@ import {
   sourceKindLabel,
   withoutSourceKey,
 } from './ConversationToolEventPresentation';
+import { ToolSourceError, type ToolSourceErrors } from './ToolSourceError';
 export type { ResolveConversationToolSource } from './personalToolSourceRoute';
 /** Resolve persisted references at the user's action boundary before opening any source. */
 export function ConversationToolEventSources({
@@ -50,7 +52,7 @@ export function ConversationToolEventSources({
 }) {
   const openPersonal = useContext(PersonalToolSourceRoute);
   const [resolving, setResolving] = useState<ReadonlySet<string>>(new Set());
-  const [errors, setErrors] = useState<ReadonlySet<string>>(new Set());
+  const [errors, setErrors] = useState<ToolSourceErrors>({});
   const [sheet, setSheet] = useState<PublicToolSourceSheetState | null>(null);
   const publicOperation = useRef<AbortController | null>(null);
   const close = () => {
@@ -126,7 +128,7 @@ export function ConversationToolEventSources({
     }
     activeControllers.current.set(key, controller);
     setResolving(current => new Set(current).add(key));
-    setErrors(current => withoutSourceKey(current, key));
+    setErrors(current => ({ ...current, [key]: undefined }));
     const { signal } = controller;
     try {
       // Let the empty public sheet commit before synchronous source validation.
@@ -155,7 +157,7 @@ export function ConversationToolEventSources({
         timing?.mark('source_open_local_admission');
         onOpenSource(verified);
       }
-    } catch {
+    } catch (error) {
       if (!controller.signal.aborted) {
         if (external)
           setSheet(current => ({
@@ -164,8 +166,9 @@ export function ConversationToolEventSources({
             timing: current?.timing,
           }));
         else {
-          setErrors(current => new Set(current).add(key));
-          onLinkError();
+          setErrors(current => ({ ...current, [key]: error }));
+          // The row already says that the press can be repeated.
+          if (!(error instanceof ToolSourceLockedError)) onLinkError();
         }
       }
     } finally {
@@ -216,11 +219,7 @@ export function ConversationToolEventSources({
                   {sourceKindLabel(source.sourceKind, event.toolName)}
                 </Text>
               )}
-              {errors.has(key) ? (
-                <Text accessibilityRole="alert" style={styles.error}>
-                  {t('ragConversation.tool.sourceUnavailable')}
-                </Text>
-              ) : null}
+              <ToolSourceError error={errors[key]} />
             </View>
           );
         })
