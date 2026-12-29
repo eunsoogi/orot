@@ -101,7 +101,7 @@ export function FeatureModelSettingsSections({
       // A choice that is not saved yet stays, and so does the question before leaving it.
       onState({
         hasPendingSelection: unsaved.current,
-        isSavingSelection: clearing,
+        isSavingSelection: false,
       });
     },
     [onState],

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { overseasTransferSelected } from '../../agent/execution/overseasTransferSelection';
 import { useSettingsDisclosure } from '../../agent/execution/useSettingsDisclosure';
 import { dietClassificationModelStore } from '../../diet/dietClassificationModel';
 import { subscribeMealMenuSelection } from '../../diet/mealMenuClassificationModel';
@@ -78,10 +77,7 @@ export function useMealPhotoConsent({
   ): Promise<((current: () => boolean) => Promise<void>) | null> => {
     const review = await reviewMealPhotosForOption(use, option);
     if (!review) return async () => undefined;
-    if (
-      !(await review.needed()) &&
-      (await overseasTransferSelected().catch(() => false))
-    )
+    if (!(await review.needed()))
       return async () => undefined;
     if (!current() || !(await confirmDisclosure(review.summary)) || !current())
       return null;

@@ -150,7 +150,9 @@ export function createMealMenuRecognitionConsent(options: {
     staysOnDevice(target)
       ? 'granted'
       : read(async () =>
-          (await overseasTransferSelected()) ? digestFor(target) : null,
+          target.providerId === 'gemini-api' ||
+          (await overseasTransferSelected())
+            ? digestFor(target) : null,
         );
   return {
     state,
