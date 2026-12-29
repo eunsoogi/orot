@@ -29,10 +29,12 @@ const scopedBases = new Set([
   ...typedNumericBases,
 ]);
 
-/** Keep the original `79` profiles and the shorter `80` record guidance distinct. */
+/** Keep previous scoped profiles exact; `81` aligns fresh question, read and result guidance. */
 export function scopedConversationVersion(version: string) {
   const match =
-    /^(79|80):([^:]+):([01]{6})(:no-page)?(:typed-operation)?$/u.exec(version);
+    /^(79|80|81):([^:]+):([01]{6})(:no-page)?(:typed-operation)?$/u.exec(
+      version,
+    );
   if (!match || match[0] !== version || !scopedBases.has(match[2]!)) return;
   const profile = match[3]!;
   // The fourth bit is the persisted generated-evidence flag.

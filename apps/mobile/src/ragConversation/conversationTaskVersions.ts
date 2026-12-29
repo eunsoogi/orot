@@ -63,7 +63,7 @@ export function restoreConversationTask(
     restoreConversationTask({ ...identity, taskVersion }, exactInput),
   );
   if (noted) return noted;
-  if (/^(79|80):/u.test(identity.taskVersion))
+  if (/^(79|80|81):/u.test(identity.taskVersion))
     return restoreScopedConversationTask(identity.taskVersion);
   const guided =
     restorePrefixedLookup(identity.taskVersion) ??

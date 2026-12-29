@@ -75,16 +75,25 @@ test('loaded saved metadata retains provenance without implying a paged read', (
   expect(legacy.systemPrompt).toContain(pagination.trim());
   expect(scoped.systemPrompt).toContain(provenance);
   expect(scoped.systemPrompt).not.toContain(pagination.trim());
-  expect(scoped.taskVersion).toBe('80:75:000100:no-page');
-  expect(scoped.systemPrompt).toBe(withoutPagination(legacy.systemPrompt));
+  expect(scoped.taskVersion).toBe('81:75:000100:no-page');
+  expect(restore('80:75:000100:no-page').systemPrompt).toBe(
+    withoutPagination(legacy.systemPrompt),
+  );
+  expect(scoped.systemPrompt).toContain('Reply naturally with empty citations');
   expect(restore(scoped.taskVersion).systemPrompt).toBe(scoped.systemPrompt);
-  expect(scoped.resultSchema).toBe(freshConversationTask.resultSchema);
+  expect(restore('80:75:000100:no-page').resultSchema).toBe(
+    freshConversationTask.resultSchema,
+  );
+  expect(scoped.resultSchema).toHaveProperty(
+    'properties.answerKind.description',
+    expect.stringContaining('empty top-level citations'),
+  );
   expect(scoped.validateResult).toBe(freshConversationTask.validateResult);
   expect(guidedLookupTools(scoped, [])).toEqual([]);
   expect(
     scopeConversationTask(freshConversationTask, options([]), empty)
       .taskVersion,
-  ).toBe('80:75:000000');
+  ).toBe('81:75:000000');
 });
 
 test.each([
@@ -98,7 +107,7 @@ test.each([
     options(offered),
     saved,
   );
-  expect(scoped.taskVersion).toBe('80:75:000100');
+  expect(scoped.taskVersion).toBe('81:75:000100');
   expect(scoped.systemPrompt).toBe(restore(scoped.taskVersion).systemPrompt);
   expect(scoped.systemPrompt).toContain(pagination.trim());
   expect(guidedLookupTools(scoped, offered)).toBe(offered);
@@ -108,7 +117,7 @@ test.each([
     options(offered, []),
     saved,
   );
-  expect(disallowed.taskVersion).toBe('80:75:000100:no-page');
+  expect(disallowed.taskVersion).toBe('81:75:000100:no-page');
   expect(disallowed.systemPrompt).not.toContain(pagination.trim());
 });
 
@@ -121,7 +130,7 @@ test('unsupported tool, wrong declared source kind and malformed version cannot 
     ]),
     saved,
   );
-  expect(scoped.taskVersion).toBe('80:75:100100:no-page');
+  expect(scoped.taskVersion).toBe('81:75:100100:no-page');
   expect(scoped.systemPrompt).not.toContain(pagination.trim());
   for (const taskVersion of [
     '79:75:000000:no-page',

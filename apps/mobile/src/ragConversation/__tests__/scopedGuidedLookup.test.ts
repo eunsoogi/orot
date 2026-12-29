@@ -81,7 +81,7 @@ test.each([false, true])(
     const stock = freshGuidedLookup(request);
     const scoped = scopeConversationTask(stock, request, evidence);
     expect(scoped.taskVersion).toBe(
-      '80:' + stock.taskVersion + ':100000:typed-operation',
+      '81:' + stock.taskVersion + ':100000:typed-operation',
     );
     expect(scoped.systemPrompt).toContain('mode:"duration"');
     expect(scoped.systemPrompt).not.toContain('For Europe PMC');
@@ -96,7 +96,7 @@ test.each([false, true])(
     const stockReader = guidedLookupTools(stock, request.workflow.tools)[0]!;
     const legacy = restoreConversationTask({
       ...scoped,
-      taskVersion: '80:' + stock.taskVersion + ':100000',
+      taskVersion: '81:' + stock.taskVersion + ':100000',
     })!;
     expect(legacy.systemPrompt).toBe(scoped.systemPrompt);
     expectScopedTool(
@@ -136,7 +136,7 @@ test('a remote request receives the scope but uses the same guided contract', ()
   const stock = freshGuidedLookup(request);
   const scoped = scopeConversationTask(stock, request, evidence);
   expect(scoped.taskVersion).toBe(
-    '80:' + stock.taskVersion + ':100000:typed-operation',
+    '81:' + stock.taskVersion + ':100000:typed-operation',
   );
   expectScopedTool(
     guidedReadOptions(scoped, request.workflow).tools[0],
@@ -170,7 +170,7 @@ test.each([
     const scoped = scopeConversationTask(stock, request, evidence);
     const restored = restoreConversationTask(scoped)!;
     expect(scoped.taskVersion).toBe(
-      '80:' + version + (guided ? ':100000:typed-operation' : ':000000'),
+      '81:' + version + (guided ? ':100000:typed-operation' : ':000000'),
     );
     expect(restored.systemPrompt).toBe(scoped.systemPrompt);
     expect(restored.requiresEvidenceFromStream).toBe(
@@ -233,7 +233,7 @@ test.each([
     if (!base) throw Error('Missing an exact shipped base');
     const scoped = scopeConversationTask(base, options(undefined), evidence);
     const numeric = baseVersion.includes('p1') ? ':typed-operation' : '';
-    expect(scoped.taskVersion).toBe(`80:${baseVersion}:100000${numeric}`);
+    expect(scoped.taskVersion).toBe(`81:${baseVersion}:100000${numeric}`);
     const reopened = restore(scoped.taskVersion);
     const turn = { request: '어제 몇 걸음 걸었어?', evidence };
     expect(reopened?.systemPrompt).toBe(scoped.systemPrompt);

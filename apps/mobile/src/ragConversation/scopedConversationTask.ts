@@ -25,6 +25,10 @@ import {
   scopedGuidedLookupPrompt,
 } from './guidedLookupTask';
 import { scopedConversationVersion } from './scopedConversationVersion';
+import {
+  alignScopedConversationGuidance,
+  alignedScopedResultSchema,
+} from './scopedConversationGuidance';
 import { freshConversationTask } from './freshConversationTask';
 import type { RagConversationRunOptions } from './service';
 import { isObject } from './taskHistory';
@@ -88,7 +92,7 @@ function scopedTask(
       .replace(recordFirstResponsePrompt, '')
       .replace(observedRecordAnswerPolicy, '');
   } else if (
-    version.startsWith('80:') &&
+    !version.startsWith('79:') &&
     prompt.includes(recordFirstResponsePrompt) &&
     prompt.includes(observedRecordAnswerPolicy)
   ) {
@@ -96,10 +100,21 @@ function scopedTask(
       .replace(recordFirstResponsePrompt, compactRecordGuidance)
       .replace(observedRecordAnswerPolicy, '');
   }
+  const aligned = version.startsWith('81:');
   const task: Task = {
     ...base,
     taskVersion: version,
-    systemPrompt: prompt.trim(),
+    systemPrompt: (aligned
+      ? alignScopedConversationGuidance(prompt)
+      : prompt
+    ).trim(),
+    ...(aligned && {
+      resultSchema: alignedScopedResultSchema(base.resultSchema),
+      createResultSchema: (input, jsonPrompt) =>
+        alignedScopedResultSchema(
+          base.createResultSchema?.(input, jsonPrompt) ?? base.resultSchema,
+        ),
+    }),
     createMessages(input) {
       return base.createMessages(input).map(message => {
         if (message.role !== 'user' || typeof message.content !== 'string')
@@ -142,7 +157,7 @@ export function scopeConversationTask(
 ): Task {
   const { execution, tools } = options.workflow;
   if (
-    !scopedConversationVersion(`80:${task.taskVersion}:000000`) ||
+    !scopedConversationVersion(`81:${task.taskVersion}:000000`) ||
     !execution?.allowedScope ||
     !Array.isArray(tools) ||
     !scopeBase(task.taskVersion)
@@ -196,7 +211,7 @@ export function scopeConversationTask(
     );
   // Freeze the new tool contract for fresh turns without changing any stored
   // compact-string declaration or prompt. It is shared across providers.
-  const legacyVersion = `80:${task.taskVersion}:${profile}${omitGeneratedPagination ? ':no-page' : ''}`;
+  const legacyVersion = `81:${task.taskVersion}:${profile}${omitGeneratedPagination ? ':no-page' : ''}`;
   const numericVersion = legacyVersion + ':typed-operation';
   const version =
     scopedConversationVersion(numericVersion) &&

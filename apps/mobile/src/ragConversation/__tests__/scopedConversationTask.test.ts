@@ -69,7 +69,7 @@ test('a conversation with the health tool keeps relevant safety and sends requir
   const scopedCitation =
     'For grounded or prior_output answers, cite exact current evidence IDs in the top-level citations field.';
   expect(base.systemPrompt).toContain(originalCitation);
-  expect(task.systemPrompt).toContain('Reply naturally without citations');
+  expect(task.systemPrompt).toContain('Reply naturally with empty citations');
   expect(task.systemPrompt.split(scopedCitation)).toHaveLength(2);
   expect(task.systemPrompt).not.toContain(originalCitation);
   for (const unrelated of [
@@ -82,11 +82,10 @@ test('a conversation with the health tool keeps relevant safety and sends requir
     expect(task.systemPrompt).not.toContain(unrelated);
   const old = JSON.parse(oldUser.content);
   const { answerRequirements, temporalRequirements, ...rest } = old;
-  expect(task.systemPrompt.split(answerRequirements)).toHaveLength(2);
+  expect(answerRequirements).toContain('Answer directly in Korean');
+  expect(task.systemPrompt).toContain('Answer directly in Korean');
   expect(task.systemPrompt.split(temporalRequirements)).toHaveLength(2);
   expect(JSON.parse(newUser.content)).toEqual(rest);
-  expect(task.resultSchema).toBe(base.resultSchema);
-  expect(task.createResultSchema).toBe(base.createResultSchema);
   expect(task.validateResult).toBe(base.validateResult);
   expect(task.isEvidenceIndependentResult).toBe(
     base.isEvidenceIndependentResult,

@@ -59,6 +59,8 @@ test.each([
   '79:88-ordered-p1-prefix:100000:typed-operation-notes',
   '80:86p1:100000-notes',
   '80:88-ordered-p1-prefix:100000:typed-operation-notes',
+  '81:86p1:100000-notes',
+  '81:88-ordered-p1-prefix:100000:typed-operation-notes',
 ])(
   'restores the saved period contract v%s without a new model call or read',
   async taskVersion => {
