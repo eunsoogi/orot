@@ -71,6 +71,9 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
     !present.has('research_artifact_periods')
   )
     return;
+  await tx.execute(
+    'CREATE INDEX IF NOT EXISTS research_artifact_periods_scope ON research_artifact_periods (topic, from_key, to_key)',
+  );
   if (present.has('agent_memory_records'))
     await onReviewedMemoryDeletion(
       tx,

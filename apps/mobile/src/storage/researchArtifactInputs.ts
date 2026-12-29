@@ -20,6 +20,7 @@ import { reportSourceEdited } from './savedReportSourceEdits';
 import { assertRetainedEvidenceCurrent } from './retainedEvidenceFreshness';
 import { setupResearchInputGuards } from './researchInputGuards';
 import { setupPeriodRecordMarks } from './periodRecordMarks';
+import { persistedPeriodTopics } from './measurementPeriodTopic';
 import {
   decodeResearchArtifact,
   readResearchArtifact,
@@ -147,6 +148,9 @@ export async function setupResearchInputs(tx: SqlExecutor) {
     'CREATE TABLE IF NOT EXISTS research_artifact_periods (artifact_id INTEGER NOT NULL, topic TEXT NOT NULL, from_key TEXT NOT NULL, to_key TEXT NOT NULL, PRIMARY KEY (artifact_id, topic, from_key, to_key))',
   );
   await tx.execute(
+    'CREATE INDEX IF NOT EXISTS research_artifact_periods_scope ON research_artifact_periods (topic, from_key, to_key)',
+  );
+  await tx.execute(
     'CREATE INDEX IF NOT EXISTS research_artifact_source_lookup ON research_artifact_sources (record_kind, record_id)',
   );
   await tx.execute(
@@ -207,15 +211,16 @@ async function indexResearchInputs(
 ) {
   for (const source of sources) {
     if (isPeriodSummarySource(source)) {
-      await tx.execute(
-        'INSERT OR IGNORE INTO research_artifact_periods VALUES (?, ?, ?, ?)',
-        [
-          id,
-          source.scope.topic,
-          localQueryTimestampKey(source.scope.window.fromInclusive),
-          localQueryTimestampKey(source.scope.window.toExclusive),
-        ],
-      );
+      const from = localQueryTimestampKey(source.scope.window.fromInclusive);
+      const to = localQueryTimestampKey(source.scope.window.toExclusive);
+      for (const topic of persistedPeriodTopics(
+        source.scope,
+        source.measurementKinds,
+      ))
+        await tx.execute(
+          'INSERT OR IGNORE INTO research_artifact_periods VALUES (?, ?, ?, ?)',
+          [id, topic, from, to],
+        );
     } else if ('kind' in source) {
       await tx.execute(
         'INSERT OR IGNORE INTO research_artifact_sources VALUES (?, ?, ?)',

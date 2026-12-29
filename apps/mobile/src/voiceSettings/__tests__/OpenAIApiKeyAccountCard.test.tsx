@@ -169,9 +169,12 @@ it('uses shared accessibility names and the OpenAI disclosures', async () => {
   );
   expect(view.getAllByTestId('provider-account-help')).toEqual([help]);
   expect(view.queryByTestId(`${id}-unsupported`)).toBeNull();
-  expect(view.getByTestId(`${id}-notice`)).toHaveTextContent(
+  expect(
+    view.getAllByTestId(`${id}-notice`).map(line => line.props.children),
+  ).toEqual([
     t('apiKeyCard.openAIKeyIssuance'),
-  );
+    t('apiKeyCard.openAIKeyUsage'),
+  ]);
   expect(view.getAllByPlaceholderText(t('apiKeyCard.placeholder'))).toEqual([
     view.getByTestId(`${id}-key`),
   ]);

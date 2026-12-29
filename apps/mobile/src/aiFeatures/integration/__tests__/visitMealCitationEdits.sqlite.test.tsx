@@ -6,11 +6,11 @@ import {
   citationPathNames,
   citationPaths,
   openCitationPlaces,
-  shownLines,
-  shownSource,
   type CitationPath,
 } from '../testSupport/visitCitationPlaces';
+import { shownLines, shownSource } from '../testSupport/shownSource';
 import {
+  addMealsAtSameInstant,
   editMeal,
   mealDeletions,
   mealEditNames,
@@ -66,6 +66,22 @@ test.each(each(Object.keys(mealDeletions)))(
     try {
       await mealDeletions[deletion]!(app.database);
       expect(await pressedOn(app, path)).toEqual(onEvery(path, ['missing']));
+    } finally {
+      app.close();
+    }
+  },
+);
+
+test.each(citationPathNames)(
+  'a meal cited by a %s opens beside another meal of the same instant',
+  async path => {
+    const app = await openCitationPlaces('meal');
+    try {
+      await addMealsAtSameInstant(app.database, 1);
+      await editMeal(app.database, 'nutrition only');
+      expect(await pressedOn(app, path)).toEqual(
+        onEvery(path, ['content', ...mealEdits['nutrition only'].lines]),
+      );
     } finally {
       app.close();
     }

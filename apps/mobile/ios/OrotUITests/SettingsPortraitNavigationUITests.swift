@@ -11,6 +11,19 @@ extension RootNavigationUITests {
         NavigationUITestConditions.route(app, markers: ["settings-external-provider-list"])
     }
 
+    /// Relaunches the synthetic account at the largest text size and rereads the same guidance lines.
+    @MainActor
+    func verifyAnthropicLargeTextGuidance(_ app: XCUIApplication) {
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        NavigationUITestConditions.route(app, markers: ["settings-title"])
+        tap(app, "settings-open-accounts")
+        tap(app, "settings-external-provider-anthropic-api")
+        NavigationUITestConditions.route(app, markers: ["settings-api-account-screen"])
+        let screen = UITestConditions.element(app, "settings-api-account-screen")
+        verifyAnthropicKeyGuidance(app, screen: screen, stage: "anthropic-usage-large-text")
+    }
+
     /// Checks compact and Duo spacing of the connected Anthropic usage card and Korean scope guidance.
     @MainActor
     private func verifyAnthropicUsageCard(_ app: XCUIApplication, stage: String) {
@@ -18,7 +31,6 @@ extension RootNavigationUITests {
         let card = UITestConditions.element(app, "provider-usage-card")
         let usageLink = UITestConditions.element(app, "provider-usage-official")
         let creditsLink = UITestConditions.element(app, "provider-usage-official-credits")
-        let notice = UITestConditions.element(app, "anthropic-api-notice")
         XCTAssertTrue(card.waitForAppearance(), app.debugDescription)
         XCTAssertTrue(usageLink.waitForAppearance(), app.debugDescription)
         XCTAssertTrue(creditsLink.waitForAppearance(), app.debugDescription)
@@ -40,20 +52,56 @@ extension RootNavigationUITests {
         XCTAssertEqual(creditsLink.frame.minY - usageLink.frame.maxY, 0, accuracy: 2)
         XCTAssertLessThanOrEqual(card.frame.maxY - creditsLink.frame.maxY, 12)
 
-        if notice.frame.height > screen.frame.height {
-            // Accessibility XXXL guidance is taller than the viewport, so scroll until
-            // part of it shows instead of requiring the full text block to fit at once.
-            for _ in 0 ..< 4 where !notice.frame.intersects(screen.frame) {
-                screen.swipeUp()
+        verifyAnthropicKeyGuidance(app, screen: screen, stage: stage)
+    }
+
+    /// Each guidance line is its own text element, in visual order and inside the page width.
+    @MainActor
+    private func verifyAnthropicKeyGuidance(_ app: XCUIApplication, screen: XCUIElement, stage: String) {
+        let notices = app.staticTexts.matching(identifier: "anthropic-api-notice")
+        XCTAssertEqual(notices.count, 4, app.debugDescription)
+        let labels = notices.allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(labels.map { $0.contains("Linked account") }, [false, true, false, false], "\(labels)")
+        XCTAssertEqual(labels.map { $0.contains("Scope") }, [false, false, true, false], "\(labels)")
+        for index in labels.indices {
+            let notice = notices.element(boundBy: index)
+            if notice.frame.height > screen.frame.height / 2 {
+                // Accessibility XXXL guidance can be taller than the visible area, so scroll until
+                // part of it shows instead of requiring the full text block to fit at once.
+                for _ in 0 ..< 12 where !notice.frame.intersects(screen.frame) {
+                    screen.swipeUp()
+                }
+                XCTAssertTrue(notice.frame.intersects(screen.frame), app.debugDescription)
+            } else {
+                FormUITestConditions.reveal(notice, in: app, scroll: screen, windowResolver: {
+                    self.guidanceWindow(app, screen: screen, label: labels[index])
+                })
             }
-            XCTAssertTrue(notice.frame.intersects(screen.frame), app.debugDescription)
-        } else {
-            FormUITestConditions.reveal(notice, in: app, scroll: screen)
-            XCTAssertTrue(notice.exists, app.debugDescription)
+            let frame = notice.frame
+            XCTAssertGreaterThanOrEqual(frame.minX, screen.frame.minX)
+            XCTAssertLessThanOrEqual(frame.maxX, screen.frame.maxX)
+            if index > 0 {
+                // Both frames are read at one scroll position; lines must not overlap.
+                XCTAssertGreaterThanOrEqual(frame.minY, notices.element(boundBy: index - 1).frame.maxY)
+            }
+            XCTAssertFalse(notice.label.contains("Organization으로 선택"), notice.label)
+            capture(app, stage + "-guidance-\(index + 1)")
         }
-        XCTAssertGreaterThan(notice.frame.height, 44, "Long Korean guidance must wrap")
-        XCTAssertFalse(notice.label.contains("Organization으로 선택"), notice.label)
-        capture(app, stage + "-guidance")
+    }
+
+    /// Guidance lines share one identifier, so an identifier alone cannot tell which line a window owns.
+    /// The page must have one owning window, and exactly one line with this text must exist, inside that window.
+    @MainActor
+    private func guidanceWindow(_ app: XCUIApplication, screen: XCUIElement, label: String) -> XCUIElement? {
+        guard let window = FormWindowOwnership.resolve(app, scroll: screen, target: screen) else { return nil }
+        let line = NSPredicate(format: "identifier == %@ AND label == %@", "anthropic-api-notice", label)
+        let total = app.descendants(matching: .any).matching(line).count
+        let owned = window.descendants(matching: .any).matching(line).count
+        guard total == 1, owned == 1 else {
+            XCTFail("Guidance line ownership unavailable: total=\(total), owned=\(owned), label=\(label)")
+            return nil
+        }
+        return window
     }
 
     @MainActor
