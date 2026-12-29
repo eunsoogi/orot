@@ -8,7 +8,10 @@ import {
   type ToolCall,
 } from '@orot/model-runtime';
 import type { OverviewDailyReportLookup } from '../../../conversationTools/overviewDailyReportView';
-import { createApiKeyLanguageModelProvider } from '../../../providers/apiKey/apiKeyLanguageModelProvider';
+import {
+  createApiKeyLanguageModelProvider,
+  type ApiKeyProviderOptions,
+} from '../../../providers/apiKey/apiKeyLanguageModelProvider';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import type { ApiHttpRequest } from '../../../providers/apiKey/apiKeyProviderTypes';
 import {
@@ -54,6 +57,12 @@ export const tooLong = Symbol('context limit');
 type Reply = string | ToolCall | typeof tooLong;
 
 export type FileTurnHooks = {
+  /** A legacy cached model may have no declared output maximum. */
+  readonly missingDeclaredOutputMaximum?: boolean;
+  readonly metadataOwner?: Pick<
+    ApiKeyProviderOptions,
+    'requestKey' | 'credentialCurrent' | 'resolveDeclaredOutputMaximum'
+  >;
   /** Runs as each model request arrives. The model replies once it is done. */
   onRequest?: (index: number) => void | Promise<void>;
   /** Answer text, a tool call that makes the workflow ask again, or a request
@@ -108,9 +117,13 @@ export function syntheticFileModel(kind: FileTurnModel, hooks: FileTurnHooks) {
         id: modelId,
         displayName: 'Synthetic',
         directPhoto: true,
+        ...(!hooks.missingDeclaredOutputMaximum && {
+          reportOutputMaximum: 23_456,
+        }),
       },
       modelDisplayName: 'Synthetic',
       requestKey: async () => 'synthetic-key',
+      ...hooks.metadataOwner,
       transport: async request => {
         const reply = await received(request);
         return reply === tooLong

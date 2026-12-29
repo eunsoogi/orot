@@ -32,6 +32,11 @@ describe.each(
     createApiKeyLanguageModelProvider({
       descriptor,
       modelId: 'synthetic-model',
+      catalogModel: {
+        id: 'synthetic-model',
+        displayName: 'Synthetic Model',
+        reportOutputMaximum: 23456,
+      },
       modelDisplayName: 'Synthetic Model',
       requestKey,
       transport: http.transport,
@@ -168,3 +173,36 @@ describe.each(
     expect(http.requests).toHaveLength(0);
   });
 });
+
+test.each([
+  undefined,
+  { id: 'other-model', displayName: 'Other', reportOutputMaximum: 23456 },
+])(
+  'Claude rejects missing selected maximum %p before sending a request',
+  async catalogModel => {
+    const http = syntheticApiHttp();
+    const streamTransport = jest.fn(async function* () {
+      yield { type: 'end' as const };
+    });
+    const provider = createApiKeyLanguageModelProvider({
+      descriptor: apiKeyProviders.find(item => item.id === 'anthropic-api')!,
+      modelId: 'synthetic-model',
+      modelDisplayName: 'Synthetic Model',
+      catalogModel,
+      requestKey: async () => key,
+      transport: http.transport,
+      streamTransport,
+    });
+    const failure = {
+      ok: false,
+      error: { code: 'provider_catalog_refresh_required' },
+    };
+    expect(await provider.generate(question)).toMatchObject(failure);
+    const events = [];
+    for await (const event of provider.stream!(question)) events.push(event);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject(failure);
+    expect(http.requests).toHaveLength(0);
+    expect(streamTransport).not.toHaveBeenCalled();
+  },
+);

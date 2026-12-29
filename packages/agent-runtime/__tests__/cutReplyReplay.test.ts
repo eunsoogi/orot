@@ -1,14 +1,14 @@
 import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
 import type { RuntimeContext } from '../src/multiAgent/runtimeContext';
-import { delta, endless, finished, limitedWorkflow, windowFull } from './replyOutputLimitFixture';
+import { delta, providerCut, finished, replyWorkflow, windowFull } from './replyOutputLimitFixture';
 import { operationJournalFixture } from './workflow-operation-journal-fixture';
 
 const request = { messages: [{ role: 'user' as const, content: 'Synthetic input.' }] };
 
 /** One model step of a saved answer. `restart` opens the app again before its checkpoint. */
-function savedStep(replies: Parameters<typeof limitedWorkflow>[0], extra: object = {}) {
+function savedStep(replies: Parameters<typeof replyWorkflow>[0], extra: object = {}) {
   const { journal, records } = operationJournalFixture();
-  const workflow = limitedWorkflow(replies);
+  const workflow = replyWorkflow(replies);
   const authorize = jest.fn(async () => 'authorized' as const);
   const options = {
     ...workflow.options,
@@ -31,7 +31,7 @@ const status = (records: ReturnType<typeof savedStep>['records'], call: number) 
   records.get(`model:call-${call}`)?.state.status;
 
 test('a cut output reply closes its record, and the second request asks for consent again', async () => {
-  const step = savedStep([endless('first'), finished('valid')]);
+  const step = savedStep([providerCut('first'), finished('valid')]);
   expect(await step.send()).toMatchObject({ status: 'response' });
   expect([status(step.records, 1), status(step.records, 2)]).toEqual(['completed', 'completed']);
   expect(step.authorize).toHaveBeenCalledTimes(2);
@@ -58,7 +58,7 @@ test('a context refusal during a reply closes its record without a second dispat
 test.each([{}, { journalVerifiedModelDecisions: true }])(
   'an answer opened again reuses both saved replies %j',
   async (extra) => {
-    const step = savedStep([endless('first'), endless('second')], extra);
+    const step = savedStep([providerCut('first'), providerCut('second')], extra);
     const outcome = await step.send();
     expect(outcome).toMatchObject({ status: 'unavailable', errorCode: 'output_length_limit' });
     expect(await step.send()).toMatchObject({
@@ -70,7 +70,7 @@ test.each([{}, { journalVerifiedModelDecisions: true }])(
 );
 
 test('an answer closed after its cut reply sends only the second request', async () => {
-  const step = savedStep([endless('first'), finished('valid')]);
+  const step = savedStep([providerCut('first'), finished('valid')]);
   const closed = step.open();
   // The app ended before the second request was sent.
   closed.extraReplyRequestUsed = true;
@@ -85,11 +85,11 @@ test('an auxiliary check of a preview has no reply limit', async () => {
   const context = step.open();
   context.modelCallPurpose = 'preview_review';
   await step.send(context);
-  expect(step.executions[0]).not.toHaveProperty('replyOutputLimit');
+  expect(step.executions[0]).not.toHaveProperty('conversationReply');
 });
 
 test('Stop during the first reply sends nothing more', async () => {
-  const step = savedStep([endless('first'), finished('valid')]);
+  const step = savedStep([providerCut('first'), finished('valid')]);
   const control = new AbortController();
   const context = { ...step.open(), signal: control.signal };
   const work = step.send(context as never);

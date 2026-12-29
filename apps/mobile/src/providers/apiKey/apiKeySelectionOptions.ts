@@ -35,6 +35,7 @@ import type {
 } from './apiKeyCredentialStore';
 import { scopedApiKeyDescriptor } from './anthropicWorkspaceScope';
 import { createApiKeyLanguageModelProvider } from './apiKeyLanguageModelProvider';
+import { bindSelectedModelOutputMaximum } from './selectedModelMetadataAdapter';
 
 export type ApiKeyCatalogState =
   | { readonly status: 'ready' }
@@ -154,6 +155,13 @@ export function apiKeyOption(
       return credential.isCurrent() ? key : null;
     },
     credentialCurrent: () => credential.isCurrent(),
+    resolveDeclaredOutputMaximum: bindSelectedModelOutputMaximum(
+      descriptor,
+      store,
+      credential,
+      model.id,
+      transport,
+    ),
     transport,
   });
   owners.set(provider, credential);

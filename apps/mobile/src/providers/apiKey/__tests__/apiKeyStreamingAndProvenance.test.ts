@@ -38,6 +38,11 @@ describe.each(streamCases)('streaming rollout matrix for $id', ({ id }) => {
     const provider = createApiKeyLanguageModelProvider({
       descriptor,
       modelId: 'synthetic-model',
+      catalogModel: {
+        id: 'synthetic-model',
+        displayName: 'Synthetic Model',
+        reportOutputMaximum: 23456,
+      },
       modelDisplayName: 'Synthetic Model',
       requestKey: async () => streamKey,
       streamTransport: async function* () {
@@ -98,6 +103,11 @@ describe.each(streamCases)('streaming rollout matrix for $id', ({ id }) => {
     const provider = createApiKeyLanguageModelProvider({
       descriptor,
       modelId: 'synthetic-model',
+      catalogModel: {
+        id: 'synthetic-model',
+        displayName: 'Synthetic Model',
+        reportOutputMaximum: 23456,
+      },
       modelDisplayName: 'Synthetic Model',
       requestKey: async () => streamKey,
       streamTransport: async function* () {

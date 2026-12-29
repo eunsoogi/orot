@@ -9,15 +9,15 @@ const report = { intent: 'possibilities', explicitPossibilityChoice: true };
 const typedReport = { ...question, typedPossibilityReport: true };
 
 test.each([
-  ['a question about an analysis', question, apple, 512],
-  ['a question without a declared window', question, undefined, 4096],
+  ['a question about an analysis', question, apple, true],
+  ['a question without a declared window', question, undefined, true],
   ['a report', report, apple, undefined],
   ['a report without a declared window', report, undefined, undefined],
   ['a report asked for in writing', typedReport, apple, undefined],
   ['a written report without a window', typedReport, undefined, undefined],
 ])(
-  '%s that continues has the limit it started with',
-  async (_, context, selected, limit) => {
+  '%s that continues retains its original reply lifecycle',
+  async (_, context, selected, ordinary) => {
     const { options } = await coldRagFactoryFixture();
     const paused = { ...options, context };
     const exactInput = continuationInput(
@@ -29,7 +29,9 @@ test.each([
       selected,
     );
     expect(continuationInput(restored)).toBe(exactInput);
-    expect(restored.replyOutputLimit).toBe(limit);
-    expect(restored.reportReply).toBe(limit === undefined ? true : undefined);
+    expect(restored.conversationReply).toBe(ordinary);
+    expect(restored.reportReply).toBe(
+      ordinary === undefined ? true : undefined,
+    );
   },
 );

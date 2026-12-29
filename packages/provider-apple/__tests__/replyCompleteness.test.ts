@@ -9,7 +9,7 @@ import {
   type AppleNativeResponse,
   type AppleNativeStreamPacket,
 } from '../src';
-import { appleReplyWasCut } from '../src/replyCompleteness';
+import { appleReply } from '../src/replyCompleteness';
 import { FakeNativeBridge } from './providerTestSupport';
 
 const LIMIT = 1024;
@@ -70,37 +70,36 @@ describe('whether the SDK cut a reply', () => {
     ['no citations, below the limit', withoutCitations, 357, false],
     // Before 27.0 the SDK reports no count.
     ['every field, no count', complete, undefined, false],
-    ['no citations, no count', withoutCitations, undefined, true],
-    ['no answer, no count', { ...complete, value: { answerKind: 'grounded' } }, undefined, true],
-    ['no kind, no count', { ...complete, value: { answer: 'Synth' } }, undefined, true],
+    ['no citations, no count', withoutCitations, undefined, false],
+    ['no answer, no count', { ...complete, value: { answerKind: 'grounded' } }, undefined, false],
+    ['no kind, no count', { ...complete, value: { answer: 'Synth' } }, undefined, false],
     ['no layout, no count', complete, undefined, false],
     ['another kind of reply, no count', { type: 'request_evidence', need: 'x' }, undefined, false],
   ])('%s', (_, output, count, cut) => {
-    expect(appleReplyWasCut(sent, reply(output, count))).toBe(cut);
+    expect(appleReply(sent, reply(output, count)).finishReason).toBe(
+      cut ? 'length_limit' : 'complete',
+    );
   });
 
-  // A model with a window of 4,096 tokens gets a limit of 512.
-  test.each([
-    [642, false],
-    [767, false],
-    [768, true],
-  ])('%s delivered characters without a count at a limit of 512 tokens', (length, cut) => {
-    const text = '가'.repeat(length);
-    const short = { ...sent, maxOutputTokens: 512 };
-    expect(appleReplyWasCut(short, { ...reply(complete), text })).toBe(cut);
-    // The SDK's own count decides wherever there is one.
-    expect(appleReplyWasCut(short, { ...reply(complete, 511), text })).toBe(false);
-  });
+  test.each([642, 767, 768, 5000])(
+    '%s delivered characters without a measured count do not establish a cutoff',
+    (length) => {
+      const text = '가'.repeat(length);
+      const short = { ...sent, maxOutputTokens: 512 };
+      expect(appleReply(short, { ...reply(complete), text }).finishReason).toBe('complete');
+      expect(appleReply(short, { ...reply(complete, 511), text }).finishReason).toBe('complete');
+    },
+  );
 
   test('a request without a limit has nothing to reach', () => {
-    expect(appleReplyWasCut(request, reply(withoutCitations, 5000))).toBe(false);
+    expect(appleReply(request, reply(withoutCitations, 5000)).finishReason).toBe('complete');
   });
 });
 
 describe.each(['on-device', 'private-cloud-compute'] as const)('%s', (route) => {
   async function send(
     native: AppleNativeResponse,
-    options: { replyOutputLimit?: number; repeated?: true },
+    options: { conversationReply?: true; repeated?: true },
     initial = request,
   ) {
     const bridge = new FakeNativeBridge();
@@ -132,9 +131,11 @@ describe.each(['on-device', 'private-cloud-compute'] as const)('%s', (route) => 
   }
 
   test('sends the limit and marks a cut reply on both paths', async () => {
-    const { calls, responses } = await send(reply(complete, LIMIT + 4), {
-      replyOutputLimit: LIMIT,
-    });
+    const { calls, responses } = await send(
+      reply(complete, LIMIT + 4),
+      { conversationReply: true },
+      sent,
+    );
     for (const [wire] of calls) expect(wire).toMatchObject({ maxOutputTokens: LIMIT });
     for (const response of responses) {
       expect(response).toMatchObject({ finishReason: 'length_limit' });
@@ -145,22 +146,22 @@ describe.each(['on-device', 'private-cloud-compute'] as const)('%s', (route) => 
   test('keeps a smaller limit of the caller', async () => {
     const { calls } = await send(
       reply(complete, 10),
-      { replyOutputLimit: LIMIT },
+      { conversationReply: true },
       { ...request, maxOutputTokens: 100 },
     );
     for (const [wire] of calls) expect(wire).toMatchObject({ maxOutputTokens: 100 });
   });
 
   test('a report without a reply limit keeps its request and response', async () => {
-    const { calls, responses } = await send(reply(complete, 5000), {}, sent);
-    for (const [wire] of calls) expect(wire).toBe(sent);
+    const { calls, responses } = await send(reply(complete, 5000), {}, request);
+    for (const [wire] of calls) expect(wire).toBe(request);
     for (const response of responses)
       expect(response).toEqual({ ...reply(complete), finishReason: 'complete' });
   });
 
   test('asks native for a repeat only when the reply is sent again', async () => {
-    const first = await send(reply(complete, 10), { replyOutputLimit: LIMIT });
-    const again = await send(reply(complete, 10), { replyOutputLimit: LIMIT, repeated: true });
+    const first = await send(reply(complete, 10), { conversationReply: true });
+    const again = await send(reply(complete, 10), { conversationReply: true, repeated: true });
     for (const args of first.calls) expect(args).not.toContain('repeat');
     for (const args of again.calls) expect(args[3]).toBe('repeat');
   });
