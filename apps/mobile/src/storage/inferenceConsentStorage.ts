@@ -88,36 +88,22 @@ export const inferenceConsentReceipts: InferenceConsentReceipts = {
   clear: async () => (await load()).clear(),
 };
 
-/**
- * Disable reuse before asynchronous deletion, including every active in-memory registry.
- * A failed step never holds back the others, because the stop in memory ends with this
- * process. The first failure is reported after all of them were tried.
- */
+/** Disable reuse before asynchronous deletion, including every active in-memory registry. */
 export async function resetInferenceConsentReceipts() {
   beginConsentReset();
-  const failures: unknown[] = [];
-  // Each step starts synchronously; even a synchronous owner failure is collected.
-  const attempt = async (step: () => Promise<unknown>) => {
-    try {
-      await step();
-    } catch (error) {
-      failures.push(error);
-    }
-  };
-  // The unselected row and the tombstones precede the cleanup. Either one alone keeps
-  // a grant or receipt that could not be deleted from sending after a relaunch.
-  await Promise.all([
-    attempt(() =>
-      unifiedConsentChoicesStore.choose({ overseasTransfer: false }),
+  // Durable tombstones precede either SQL cleanup. Failed cleanup cannot revive grants.
+  // Start each revocation synchronously, but collect even a synchronous owner
+  // failure as a rejection so every other queued write stays observed.
+  await Promise.all(
+    settingsConsentSlots.map(async slot =>
+      settingsConsentAuthority(slot).revoke(),
     ),
-    ...settingsConsentSlots.map(slot =>
-      attempt(() => settingsConsentAuthority(slot).revoke()),
-    ),
-  ]);
-  await attempt(async () => (await settingsConsentRepository()).clear());
+  );
+  await (await settingsConsentRepository()).clear();
   // Off before its receipts go: a consent given later never restarts sending by itself.
-  await attempt(() => mealMenuAutoAnalysisStore.write(false));
-  await attempt(() => inferenceConsentReceipts.clear());
-  if (failures.length) throw failures[0];
+  await mealMenuAutoAnalysisStore.write(false);
+  await inferenceConsentReceipts.clear();
+  // Last, so that a display choice that cannot be saved never keeps a consent.
+  await unifiedConsentChoicesStore.choose({ overseasTransfer: false });
   finishConsentReset();
 }

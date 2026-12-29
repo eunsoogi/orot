@@ -3,7 +3,6 @@ import { View } from 'react-native';
 import { settingsSubsectionStyles } from '../../routes/SettingsSubsection';
 import {
   useCallback,
-  useRef,
   useState,
   type ComponentProps,
   type ReactNode,
@@ -47,11 +46,13 @@ export function FeatureModelSettingsSections({
   const [menuBusy, setMenuBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [consentClearing, setConsentClearing] = useState(false);
-  const choosing =
-    conversationLocked || calendarBusy || dietBusy || menuBusy || voiceBusy;
-  const locked = choosing || consentClearing;
-  const unsaved = useRef(choosing);
-  unsaved.current = choosing;
+  const locked =
+    conversationLocked ||
+    calendarBusy ||
+    dietBusy ||
+    menuBusy ||
+    voiceBusy ||
+    consentClearing;
   const section = (id: Section): FeatureSectionState => ({
     active: id === active,
     disabled: id !== active && locked,
@@ -98,11 +99,7 @@ export function FeatureModelSettingsSections({
     (clearing: boolean) => {
       setConsentClearing(clearing);
       // Clearing external transfer consent blocks leaving until durable revocation completes.
-      // A choice that is not saved yet stays, and so does the question before leaving it.
-      onState({
-        hasPendingSelection: unsaved.current,
-        isSavingSelection: clearing,
-      });
+      onState({ hasPendingSelection: false, isSavingSelection: clearing });
     },
     [onState],
   );

@@ -1,39 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   noUnifiedConsentChoices,
-  subscribeUnifiedConsentChoices,
   unifiedConsentChoicesStore,
   type UnifiedConsentChoices,
 } from '../../storage/unifiedConsentChoices';
 
 type Status = 'loading' | 'ready' | 'unreadable' | 'unsaved';
 
-/** The saved selections. They follow a choice saved elsewhere, such as on a consent
- * sheet over the same page; what is shown stays until the new state was read. A failed
- * save returns its row to the stored state. */
+/** The saved selections. A failed save returns its row to the stored state. */
 export function useUnifiedConsentChoices() {
   const [choices, setChoices] = useState(noUnifiedConsentChoices);
   const [status, setStatus] = useState<Status>('loading');
   useEffect(() => {
-    let latest = 0;
-    const read = () => {
-      const version = ++latest;
-      unifiedConsentChoicesStore.read().then(
-        saved => {
-          if (version !== latest) return;
-          setChoices(saved);
-          setStatus('ready');
-        },
-        () => {
-          if (version === latest) setStatus('unreadable');
-        },
-      );
-    };
-    read();
-    const stop = subscribeUnifiedConsentChoices(read);
+    let live = true;
+    unifiedConsentChoicesStore.read().then(
+      saved => {
+        if (!live) return;
+        setChoices(saved);
+        setStatus('ready');
+      },
+      () => {
+        if (live) setStatus('unreadable');
+      },
+    );
     return () => {
-      latest = -1;
-      stop();
+      live = false;
     };
   }, []);
   const choose = useCallback(
