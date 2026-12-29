@@ -30,6 +30,7 @@ export type DailyReportFailureCode =
   | 'provider_output_length'
   | 'budget_exceeded'
   | 'consent_required'
+  | 'overseas_transfer_unselected'
   | 'partial_stream'
   | 'malformed_output'
   | 'persistence_failed'
