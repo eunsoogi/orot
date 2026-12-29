@@ -13,6 +13,7 @@ import type { EvidenceItem, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { registerArtifactSource } from './artifactLineage';
+import { isVisitConversationEvidenceReference } from './visitConversationArtifactSource';
 import { parseConversationArtifactInput } from './conversationArtifactInput';
 import {
   conversationArtifactExcerpt,
@@ -93,12 +94,17 @@ export function createConversationArtifactTool(
           continue;
         }
         const sourceStatus = detail.sourceStatus;
+        // The meal permission and the photo reader belong to Visit Questions.
+        // A found answer must not hand its meals or photos to a source tool.
+        const disclosed = detail.sources.filter(
+          source => !isVisitConversationEvidenceReference(source, registry),
+        );
         const body = options.referenceOnly
           ? compactConversationArtifactExcerpt(metadata, sourceStatus)
           : conversationArtifactExcerpt(
               metadata,
               detail.content,
-              detail.sources,
+              disclosed,
               sourceStatus,
               request.executionLimits === 'unbounded',
             );
@@ -152,7 +158,7 @@ export function createConversationArtifactTool(
         lastCursor = page.itemCursors[index];
         if (full)
           registrations.push(() => {
-            for (const source of detail.sources)
+            for (const source of disclosed)
               if (source.sourceKind !== 'external_medical')
                 registerArtifactSource(
                   registry,
