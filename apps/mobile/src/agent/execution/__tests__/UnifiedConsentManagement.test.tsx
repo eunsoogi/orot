@@ -180,3 +180,35 @@ test('a choice that cannot be saved or read is never shown as selected', async (
   expect(state(overseas)).toMatchObject({ checked: false, disabled: true });
   expect(screen.getByTestId('inference-consent-clear')).toBeTruthy();
 });
+
+test('a choice saved elsewhere on the page reaches the row without blanking it', async () => {
+  await open();
+  await fireEvent.press(box(policy));
+  const saved = await stored();
+  let deliver!: () => void;
+  jest.mocked(unifiedConsentChoicesStore.read).mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        deliver = () => resolve({ ...saved, overseasTransfer: true });
+      }),
+  );
+  await act(() =>
+    unifiedConsentChoicesStore.choose({ overseasTransfer: true }),
+  );
+  // What is shown stays until the new state was read.
+  expect(state(policy)).toMatchObject({ checked: true, disabled: false });
+  expect(state(overseas)).toMatchObject({ checked: false, disabled: false });
+  await act(async () => deliver());
+  expect(state(policy)?.checked).toBe(true);
+  expect(state(overseas)).toMatchObject({ checked: true, disabled: false });
+
+  // A state that cannot be read again is not shown as if it were known.
+  jest
+    .mocked(unifiedConsentChoicesStore.read)
+    .mockRejectedValueOnce(new Error('Synthetic read failure'));
+  await act(() =>
+    unifiedConsentChoicesStore.choose({ overseasTransfer: false }),
+  );
+  expect(screen.getByTestId('unified-consent-choice-error')).toBeTruthy();
+  expect(state(overseas)?.disabled).toBe(true);
+});

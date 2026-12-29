@@ -10,6 +10,7 @@ import {
   type MealPhotoReview,
   type MealPhotoUse,
 } from '../../diet/mealPhotoSettingsConsent';
+import { subscribeUnifiedConsentChoices } from '../../storage/unifiedConsentChoices';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
 import { subscribePhotoModelCredentials } from '../photoCredentials';
@@ -54,6 +55,8 @@ export function useMealPhotoConsent({
     check();
     const stops = [
       subscribeMealPhotoConsent(check),
+      // The overseas row on the same page also decides whether photos may be sent.
+      subscribeUnifiedConsentChoices(check),
       subscribePhotoModelCredentials(check),
       use === 'menu'
         ? subscribeMealMenuSelection(check)

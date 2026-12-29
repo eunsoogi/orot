@@ -21,6 +21,15 @@ export interface UnifiedConsentChoicesStore {
   choose(choice: Partial<UnifiedConsentChoices>): Promise<void>;
 }
 
+const listeners = new Set<() => void>();
+/** Runs after every saved choice, so each surface that shows one can read it again. */
+export function subscribeUnifiedConsentChoices(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /** Installed at startup; no row means that nothing was selected. */
 export async function setupUnifiedConsentChoices(tx: SqlExecutor) {
   await tx.execute(
@@ -82,6 +91,7 @@ export function createUnifiedConsentChoicesStore(
           [version, next.privacyPolicy ? 1 : 0, next.overseasTransfer ? 1 : 0],
         );
       });
+      for (const listener of [...listeners]) listener();
     },
   };
 }
