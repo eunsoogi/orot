@@ -1,8 +1,14 @@
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
+import { executeHealthMetricRead } from '../../healthkit/executeHealthMetricRead';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 
-/** An ordinary retry can hide an available workout without retiring its exact
- * producer. A selected chart may reuse the in-memory receipt if its owner
- * and data epoch are still current. */
+export type DiscardedWorkoutChart = {
+  snapshot: OverviewHeartWorkoutSnapshot;
+  keepPaint: boolean;
+};
+
+/** An ordinary retry parks the exact workout producer separately. A selected
+ * chart may reuse its receipt only while the selection, owner and epoch remain current. */
 export function bindWorkoutChartDiscard(input: {
   current: () => boolean;
   publish: (snapshot: OverviewHeartWorkoutSnapshot) => void;
@@ -25,12 +31,40 @@ export function bindWorkoutChartDiscard(input: {
     }
   }
   return {
-    discard() {
+    async discard(
+      owner: AbortController,
+      shown: { readonly current: OverviewHeartWorkoutSnapshot | undefined },
+    ): Promise<DiscardedWorkoutChart | undefined> {
       chartCurrent = undefined;
       discarded = true;
-      return settled?.workout.status === 'available' && settled.snapshotCurrent
-        ? settled
-        : undefined;
+      const snapshot = settled;
+      if (
+        !input.current() ||
+        snapshot?.workout.status !== 'available' ||
+        !snapshot.snapshotCurrent
+      )
+        return;
+      // A chart discard can mean OS protection refusal as well as unrelated SQL contention.
+      // Only re-admit the already painted receipt; a denied or unknown check parks it.
+      const available =
+        snapshot === shown.current &&
+        snapshot.snapshotCurrent() &&
+        (await executeHealthMetricRead(owner, async () => {
+          try {
+            const native = conversationExecutionNative();
+            return (
+              native?.bridgeAvailable &&
+              (await native.protectedDataAvailable()) === true
+            );
+          } catch {
+            return false;
+          }
+        }));
+      if (!input.current()) return;
+      return {
+        snapshot,
+        keepPaint: available === true && snapshot.snapshotCurrent(),
+      };
     },
     ordinaryPublished(selected: boolean) {
       chartCurrent = selected;
