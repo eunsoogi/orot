@@ -5,6 +5,10 @@ import {
   type DisclosureParagraph,
   type SettingsDisclosureSummary,
 } from '../agent/execution/settingsDisclosureSummary';
+import type {
+  ConsentPart,
+  ModelSettingsSection,
+} from '../agent/execution/unifiedConsent';
 import { resolveFeaturePhotoInput } from '../aiFeatures/integration/featurePhotoInput';
 import { t } from '../i18n';
 import { apiKeyRecipientDisplayName } from '../providers/apiKey/apiKeyProviderRegistry';
@@ -23,12 +27,14 @@ import type {
 import {
   dietClassificationOption,
   loadDietClassificationSelection,
+  resolveDietClassificationPhoto,
 } from './dietClassificationModel';
 import {
   mealMenuAutoAnalysisStore,
   retireWithdrawnMealMenuAutoAnalysis,
 } from './mealMenuAutoAnalysisSetting';
 import {
+  captureMealMenuModel,
   mealMenuClassificationModelStore,
   mealMenuClassificationOption,
 } from './mealMenuClassificationModel';
@@ -36,6 +42,7 @@ import {
   dayPhotoScope,
   localMealMenuRecognitionConsent,
   mealMenuRecognitionConsentScope,
+  staysOnDevice,
   type MealMenuRecognitionTarget,
 } from './mealMenuRecognitionConsent';
 
@@ -64,8 +71,8 @@ export interface MealPhotoReview {
   readonly paragraphs: readonly DisclosureParagraph[];
   /** Whether the menu text is part of it. */
   readonly menu: boolean;
-  /** Whether a shown use has no consent yet, so that the consent must be shown. */
-  needed(): Promise<boolean>;
+  /** The uses with a consent and the uses without one, for the one consent of a save. */
+  parts(): Promise<readonly ConsentPart[]>;
   /** Records every shown use after the one explicit tap; false when none was stored. */
   grant(current: () => boolean): Promise<boolean>;
 }
@@ -98,10 +105,27 @@ function reviewFor(
       vendorNotices: apiKeySelectionNotices(target.providerId),
     },
     menu: served.includes('menu'),
-    async needed() {
-      for (const use of served)
-        if (!(await consentFor(use).recorded(target))) return true;
-      return false;
+    async parts() {
+      const recorded = await Promise.all(
+        served.map(use => consentFor(use).recorded(target)),
+      );
+      return [false, true].flatMap(covered => {
+        const sent = served.filter((_, index) => recorded[index] === covered);
+        const part = reviewFor(target, modelName, sent);
+        return part
+          ? [
+              {
+                section: sent.includes('day') ? 'day' : 'menu',
+                summary: part.summary,
+                missing: !covered,
+                async grant(current: () => boolean) {
+                  if (!(await part.grant(current)))
+                    throw new Error('Meal photo consent was not saved');
+                },
+              },
+            ]
+          : [];
+      });
     },
     async grant(current) {
       const live = () => current() && accountCurrent();
@@ -125,8 +149,8 @@ function reviewFor(
 
 /** The models in effect once `confirmed` is saved for its feature. */
 async function modelsAfter(
-  feature: 'conversation' | MealPhotoUse,
-  confirmed: ProviderSelection,
+  feature: ModelSettingsSection | null,
+  confirmed: ProviderSelection | null,
 ): Promise<Record<MealPhotoUse, ProviderSelection | null>> {
   const menu = async () =>
     feature === 'menu'
@@ -178,4 +202,32 @@ export async function reviewMealPhotosForOption(
     option.displayName,
     served,
   );
+}
+
+/** The photo consents of the menu and day models that a save leaves as they are. */
+export async function reviewOtherMealPhotos(
+  saving: ModelSettingsSection | null,
+  confirmed: ProviderSelection | null,
+): Promise<readonly ConsentPart[]> {
+  const models = await modelsAfter(saving, confirmed);
+  const kept = (['menu', 'day'] as const).filter(
+    use =>
+      models[use] !== null &&
+      // The model being saved names the photos it receives itself.
+      !(confirmed && sameSelection(models[use], confirmed)),
+  );
+  const parts = await Promise.all(
+    kept.map(async use => {
+      const photo = await (
+        use === 'day'
+          ? resolveDietClassificationPhoto()
+          : captureMealMenuModel()
+              .resolveSelected()
+              .then(resolveFeaturePhotoInput)
+      ).catch(() => null);
+      if (photo?.status !== 'supported' || staysOnDevice(photo)) return [];
+      return (await reviewFor(photo, photo.modelName, [use])?.parts()) ?? [];
+    }),
+  );
+  return parts.flat();
 }

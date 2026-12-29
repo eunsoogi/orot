@@ -92,9 +92,8 @@ describe('AI feature guarded navigation', () => {
       expect(screen.getByTestId('provider-option-0')).toBeTruthy(),
     );
     await fireEvent.press(screen.getByTestId('provider-option-0'));
-    const saveAction = fireEvent.press(
-      screen.getByTestId('provider-selection-confirm'),
-    );
+    await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
+    await fireEvent.press(await screen.findByText('동의 없이 저장'));
     await waitFor(() => expect(selectionStore.save).toHaveBeenCalledTimes(1));
 
     await fireEvent.press(screen.getByTestId('navigation-back'));
@@ -106,7 +105,6 @@ describe('AI feature guarded navigation', () => {
     await act(async () => {
       finishSave?.();
     });
-    await saveAction;
     await waitFor(() =>
       expect(screen.queryByTestId('provider-selection-screen')).toBeNull(),
     );

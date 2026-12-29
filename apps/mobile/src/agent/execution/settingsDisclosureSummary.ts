@@ -4,7 +4,6 @@ export type DisclosureKind =
   | 'daily-summary'
   | 'call-audio'
   | 'call-tools'
-  | 'call-only'
   | 'meal-records'
   | 'sent-photos'
   | 'report-photos'
@@ -54,6 +53,8 @@ export interface SettingsDisclosureSummary {
   readonly notice: string;
   /** Vendor-term caution texts from the API-key registry, shown before the notice. */
   readonly vendorNotices?: readonly string[];
+  /** The consents of several models on one sheet; each keeps its recipient and texts. */
+  readonly models?: readonly SettingsDisclosureSummary[];
   /** Says what happens without the consent, when that is not a plain cancel. */
   readonly cancelLabel?: string;
 }

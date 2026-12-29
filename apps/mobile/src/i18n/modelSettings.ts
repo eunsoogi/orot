@@ -27,17 +27,11 @@ export const modelSettingsKo = {
     '일정 분류는 {recipient}의 {model}로 처리합니다. 진료 관련성을 분류하기 위해 캘린더 일정 제목과 시간만 전송합니다. 일정 분류를 시작할 때마다 다시 묻지 않습니다.',
   'modelSettings.consentJointWeb':
     '{recipient}의 공개 웹검색에는 앱이 정한 일반 공개 주제의 검색어만 보냅니다. 이 검색 요청에는 건강 기록, 대화 원문, 개인 식별정보를 보내지 않습니다.',
-  'modelSettings.consentWeb':
-    '{recipient}에 공개 웹 검색용으로 검토된 검색어를 보내는 데 별도로 계속 동의합니다.',
-  'modelSettings.consentMedical':
-    'Europe PMC에 의학 문헌 검색어를 보내는 데 별도로 계속 동의합니다. 건강 기록 원문이나 대화 전체는 보내지 않습니다.',
   'modelSettings.consentJointMedical':
     'Europe PMC에는 의학 문헌 검색어만 전송합니다. 건강 기록 원문이나 대화 전체를 검색 요청에 첨부하지 않습니다.',
   'modelSettings.consentJointConversationMedicalTitle':
     '대화 모델 및 외부 검색 동의',
-  'modelSettings.consentMedicalTitle': '의학 문헌 검색 동의',
-  'modelSettings.saveWithoutNewSearchConsent': '새 검색 동의 없이 저장',
-  'modelSettings.consentRecipient': '전송받는 곳: {recipient}',
+  'modelSettings.saveWithoutConsent': '동의 없이 저장',
   'modelSettings.consentMealRecordsTitle': '식단 기록 공유',
   'modelSettings.consentMealRecords': `${mealRecords} 이 권한으로는 식단 사진이나 대화 사진을 보내지 않아요.`,
   // Beside the consent for meal photos below, which these records do not rule out.
@@ -58,13 +52,6 @@ export const modelSettingsKo = {
   'modelSettings.dailySummaryUpgradeDecline': '동의 없이 요약하기',
   'modelSettings.consentCalendarData':
     '일정의 진료 관련성을 분류하기 위해 캘린더 일정 제목과 시간을 전송합니다.',
-  'modelSettings.consentVoiceData':
-    '선택한 음성 모델로 통화할 때 건강정보를 포함해 말한 실시간 음성과 대화 내용, 요청한 대화 AI의 답변을 전송합니다. 원본 기록, 사진, 이전 채팅은 직접 보내지 않습니다. 도구 호출 모델에 동의하면 그 모델이 기록에서 찾은 결과를 이 통화에서 말할 수 있습니다. 별도 API 사용료가 발생할 수 있습니다. 통화 내용은 임시 표시되며 검증된 의료기록으로 자동 저장되지 않습니다. 시스템 통화가 연결되면 다른 앱을 사용하는 동안에도 계속되며 종료하거나 마이크를 끌 때까지 답변 중에도 듣습니다. 마이크 접근과 기록 변경 등 별도 행동 승인은 유지됩니다.',
-  'modelSettings.liveVoiceConsentTitle': 'OpenAI Live 음성 대화에 동의할까요?',
-  'modelSettings.liveVoiceConsentScope':
-    '통화 중 말한 음성과 이 통화의 대화만 전송해요.',
-  'modelSettings.liveVoiceConsentNotice':
-    '같은 계정과 모델로 음성 대화를 시작할 때 다시 묻지 않아요. 설정 > 개인정보에서 철회할 수 있어요.',
   'modelSettings.liveVoiceModelTab': '음성 모델',
   'modelSettings.liveResponsesTitle': '도구 호출 모델',
   'modelSettings.liveResponsesDescription':
@@ -72,19 +59,6 @@ export const modelSettingsKo = {
   'modelSettings.saveToolModel': '저장',
   'modelSettings.liveResponsesCatalogEmpty':
     '이 계정에서 사용할 수 있는 도구 호출 모델이 없어요.',
-  'modelSettings.liveVoiceConsentUnavailable':
-    '음성 대화 동의 상태를 확인하지 못했어요. 설정을 닫았다가 다시 열어 주세요.',
-  'modelSettings.liveVoiceConsentRequiredLabel': '음성 대화 동의 필요',
-  'modelSettings.liveVoiceConsentRequired':
-    '이 음성 모델로 대화하려면 보내는 정보를 확인하고 다시 동의해 주세요.',
-  'modelSettings.liveToolsConsentRequiredLabel': '음성 대화 도구 동의 필요',
-  'modelSettings.liveToolsConsentRequired':
-    '음성 대화는 지금처럼 쓸 수 있어요.\n통화 중 기록을 찾으려면 보내는 정보를 확인하고 동의해 주세요.',
-  'modelSettings.liveToolsReviewAction': '보내는 정보 확인',
-  'modelSettings.liveToolsReviewRefreshRequired':
-    '모델을 새로고침한 뒤 보내는 정보를 확인할 수 있어요.',
-  'modelSettings.liveToolsReviewHint':
-    '두 번 탭하면 보내는 정보를 보고 동의할 수 있어요.',
   'modelSettings.voicePairReviewDeclined':
     '동의하지 않아 저장하지 않았어요. 지금 쓰는 음성 설정은 그대로예요.',
   'modelSettings.liveResponsesSelectVoice':

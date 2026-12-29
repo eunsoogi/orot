@@ -123,7 +123,7 @@ describe('InferenceDisclosureSheet', () => {
       />,
     );
     expect(screen.getByText('Europe PMC')).toBeTruthy();
-    expect(screen.getByText('의학 문헌 검색 동의')).toBeTruthy();
+    expect(screen.getByText('외부 검색 전송 동의')).toBeTruthy();
     expect(screen.queryByText('synthetic search terms')).toBeNull();
     await openDisclosureFullText();
     expect(screen.getByText('증상, 약, 검사에 관한 검색어')).toBeTruthy();

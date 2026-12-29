@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
@@ -41,7 +40,6 @@ interface InferenceDisclosureModalPanelProps {
   readonly onCancel: () => void;
   readonly onClose: () => void;
   readonly cancelLabel?: string;
-  readonly localSaveAction?: ReactNode;
   readonly presentation?: RailPreservingFullscreenPresentation;
 }
 
@@ -55,7 +53,6 @@ export default function InferenceDisclosureModalPanel({
   onCancel,
   onClose,
   cancelLabel,
-  localSaveAction,
   presentation,
 }: InferenceDisclosureModalPanelProps) {
   const insets = useSafeAreaInsets();
@@ -180,7 +177,6 @@ export default function InferenceDisclosureModalPanel({
                   testID="inference-disclosure-allow"
                   title={t('inferenceDisclosure.agree')}
                 />
-                {localSaveAction}
                 <AppButton
                   onPress={onCancel}
                   testID="inference-disclosure-cancel"

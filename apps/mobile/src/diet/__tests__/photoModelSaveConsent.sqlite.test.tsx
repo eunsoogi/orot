@@ -28,7 +28,7 @@ jest.mock('../../agent/execution/overseasTransferSelection', () =>
   jest.requireActual('../../agent/execution/overseasTransferSelection'),
 );
 
-/** One save asks once, only for what the model being saved receives. */
+/** One save asks once, for everything that the saved models still lack. */
 const sheet = 'inference-disclosure-sheet';
 const overseas = 'inference-disclosure-overseas-transfer-checkbox';
 let f: Awaited<ReturnType<typeof mealPhotoSettingsFixture>>;
@@ -57,7 +57,7 @@ const noOldControls = () => {
   expect(screen.queryByText('통합 동의')).toBeNull();
 };
 
-test('models on the device: each save asks nothing and sends nothing', async () => {
+test('models on the device: a save asks only for the literature search and can do without it', async () => {
   await saveModelsAs(
     appleOption,
     providerSelectionStore,
@@ -71,8 +71,15 @@ test('models on the device: each save asks nothing and sends nothing', async () 
   for (const feature of ['calendar', 'diet', 'menu'] as const) {
     await chooseModel(feature, appleOption, 'Apple');
     await f.press(await screen.findByTestId(saveModels));
+    await f.sheet();
+    expect(namedRecipients()).toEqual(['Europe PMC']);
+    await f.press(screen.getByText('동의 없이 저장'));
     await saved();
   }
+  expect(await f.grants.read('conversation', 'medical-search')).toBeNull();
+  expect(await unifiedConsentChoicesStore.read()).toMatchObject({
+    overseasTransfer: false,
+  });
   expect(await receipts()).toEqual([]);
   expect(f.requests).toEqual([]);
   await view.unmount();
@@ -104,7 +111,7 @@ test('Conversation on the device, menus outside: choosing the checked model agai
   expect(await f.shownText()).toContain(
     menuText('Anthropic API', 'Claude Meal'),
   );
-  expect(namedRecipients()).toEqual(['Anthropic API']);
+  expect(namedRecipients()).toEqual(['Anthropic API', 'Europe PMC']);
   expect(screen.getByTestId(overseas)).toBeTruthy();
   expect(f.requests).toEqual([]);
   await f.allow();
@@ -152,30 +159,32 @@ test('menus follow the Conversation model: its one consent covers the meal photo
   await page.unmount();
 });
 
-test('two services: each save asks once and names only its own recipient', async () => {
+test('two services: one save asks for both, and the other section asks nothing more', async () => {
   const claude = await f.connect('anthropic-api');
   const gemini = await f.connect('gemini-api');
   await saveModelsAs(gemini, mealMenuClassificationModelStore);
   const conversation = await f.chooseConversation(claude);
   await f.confirm();
-  expect(await f.shownText()).not.toContain('그 식사의 사진 전부를');
-  expect(namedRecipients()).toEqual(['Anthropic API', 'Europe PMC']);
+  expect(await f.shownText()).toContain(
+    menuText('Google Cloud API', 'Gemini Meal'),
+  );
+  expect(namedRecipients()).toEqual([
+    'Anthropic API',
+    'Europe PMC',
+    'Google Cloud API',
+  ]);
   await f.allow();
   await waitFor(() => expect(conversation.saved).toHaveBeenCalledTimes(1));
   await settle();
   expect(screen.queryByTestId(sheet)).toBeNull();
   await conversation.view.unmount();
   await f.addMeal('two');
-  expect(await f.findMenu('two', 'manual')).toBe('consent_required');
+  expect(await f.findMenu('two', 'manual')).toBe('ready');
 
   const menu = await f.choosePanel('menu', gemini);
   await f.confirm();
-  await f.sheet();
-  expect(namedRecipients()).toEqual(['Google Cloud API']);
-  await f.allow();
   await saved();
   await menu.unmount();
-  expect(await f.findMenu('two', 'manual')).toBe('ready');
   expect(f.receivers).toEqual(['gemini-api']);
 });
 

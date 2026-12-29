@@ -1,6 +1,4 @@
 import { apiKeyRecipientDisplayName } from '../apiKey/apiKeyProviderRegistry';
-import type { ReactNode } from 'react';
-import { ModelSettingsConsentDisclosure } from '../../agent/execution/ModelSettingsConsentDisclosure';
 import { settingsConsentRecipient } from '../../agent/execution/settingsConsentRecipient';
 import { t } from '../../i18n';
 import { APPLE_PCC_PROVIDER_ID } from './privateCloudCompute';
@@ -28,9 +26,8 @@ interface ProviderSelectionConfirmationProps {
   readonly onCancel: () => void;
   readonly allowInlineCancel?: boolean;
   readonly hasActionDock?: boolean;
-  readonly consentChoices?: ReactNode;
-  readonly consentSlot?: 'conversation' | 'calendar';
-  readonly inlineConsent?: boolean;
+  /** Says on the page where a remote model runs. The consent is only on the sheet. */
+  readonly describeTransfer?: boolean;
   readonly hideHelperCopy?: boolean;
   readonly summaryAbove?: boolean;
   readonly retainLocalPrivacy?: boolean;
@@ -45,20 +42,12 @@ export default function ProviderSelectionConfirmation({
   onCancel,
   hasActionDock = false,
   allowInlineCancel = true,
-  consentSlot = 'conversation',
-  inlineConsent = true,
+  describeTransfer = true,
   hideHelperCopy = false,
   summaryAbove = false,
   retainLocalPrivacy = false,
-  consentChoices,
 }: ProviderSelectionConfirmationProps) {
-  if (
-    hideHelperCopy &&
-    summaryAbove &&
-    hasActionDock &&
-    !blockedMessage &&
-    !consentChoices
-  )
+  if (hideHelperCopy && summaryAbove && hasActionDock && !blockedMessage)
     return null;
   const local = option.privacyBoundary === 'on-device';
   const summary = (
@@ -75,7 +64,7 @@ export default function ProviderSelectionConfirmation({
         </Text>
       ) : null}
       {!hideHelperCopy &&
-      (local ? !summaryAbove || retainLocalPrivacy : inlineConsent) ? (
+      (local ? !summaryAbove || retainLocalPrivacy : describeTransfer) ? (
         <View style={styles.privacy}>
           <AppSymbol name="checkmark.shield.fill" />
           <Text
@@ -102,22 +91,12 @@ export default function ProviderSelectionConfirmation({
           </Text>
         </View>
       ) : null}
-      {!hideHelperCopy && inlineConsent && !local ? (
+      {!hideHelperCopy && describeTransfer && !local ? (
         <ApiKeyVendorNotices
           notices={apiKeySelectionNotices(option.provider.id)}
           testID="provider-selection-vendor-notice"
         />
       ) : null}
-      {!hideHelperCopy &&
-      inlineConsent &&
-      !local &&
-      settingsConsentRecipient(option.provider.id) ? (
-        <ModelSettingsConsentDisclosure
-          slot={consentSlot}
-          recipient={settingsConsentRecipient(option.provider.id)!}
-        />
-      ) : null}
-      {consentChoices}
       {!hideHelperCopy && option.billingEntity ? (
         <Text style={styles.usageCost} testID="provider-selection-usage-cost">
           {t('apiKeyProvider.usageCost', {

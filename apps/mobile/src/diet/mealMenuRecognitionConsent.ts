@@ -86,7 +86,7 @@ const DIGEST = /^[a-f0-9]{64}$/;
 
 type Destination = Pick<MealMenuRecognitionTarget, 'destination'>;
 /** No transfer consent exists for photos that never leave this device. */
-const staysOnDevice = (target: Destination) =>
+export const staysOnDevice = (target: Destination) =>
   target.destination === 'on-device';
 
 /** A cleared receipt stays invalid for work started before the reset. */

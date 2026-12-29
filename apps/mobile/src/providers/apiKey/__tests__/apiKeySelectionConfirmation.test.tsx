@@ -81,7 +81,7 @@ async function confirmationFor(descriptor: (typeof apiKeyProviders)[number]) {
   return confirmation(options[0]!);
 }
 
-it('shows the free-tier caution box before consent and cost, only for Gemini', async () => {
+it('shows the free-tier caution box before the cost, only for Gemini', async () => {
   const geminiView = await confirmationFor(gemini!);
   const boxes = geminiView.getAllByTestId('provider-selection-vendor-notice');
   expect(boxes).toHaveLength(1);
@@ -97,21 +97,15 @@ it('shows the free-tier caution box before consent and cost, only for Gemini', a
     geminiView.getByTestId('provider-selection-confirm').props
       .accessibilityState?.disabled,
   ).toBeFalsy();
-  // Right after the transfer notice, before the consent scope, cost and confirm.
+  // Right after the transfer notice, before the cost and confirm.
   const tree = JSON.stringify(geminiView.toJSON());
   const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
   expect(at('provider-selection-confirmation-privacy')).toBeGreaterThan(-1);
   expect(at('provider-selection-vendor-notice')).toBeGreaterThan(
     at('provider-selection-confirmation-privacy'),
   );
-  expect(
-    geminiView.getByTestId('model-settings-transmission-disclosure'),
-  ).toBeTruthy();
-  expect(at('model-settings-transmission-disclosure')).toBeGreaterThan(
-    at('provider-selection-vendor-notice'),
-  );
   expect(at('provider-selection-usage-cost')).toBeGreaterThan(
-    at('model-settings-transmission-disclosure'),
+    at('provider-selection-vendor-notice'),
   );
   await geminiView.unmount();
 

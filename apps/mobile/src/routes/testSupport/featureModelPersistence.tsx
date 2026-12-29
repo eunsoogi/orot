@@ -34,7 +34,6 @@ export function FeatureModelPersistenceHarness({
         ...services,
         voicePair: {
           runtimeAvailable: true,
-          commonTools: true,
           commit: saveReviewedOpenAiVoicePair,
         },
       }}
@@ -80,8 +79,10 @@ export async function saveFeatureModel(voice = false) {
 export async function reviewFeatureModel(allow: boolean) {
   if (allow) await agreeOnDisclosureSheet();
   else
-    await fireEvent.press(
-      await screen.findByTestId('inference-disclosure-cancel'),
+    // Closing saves nothing for every model; the second button can still save the choice.
+    await fireEvent(
+      await screen.findByTestId('inference-disclosure-modal'),
+      'requestClose',
     );
   await waitFor(() =>
     expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull(),

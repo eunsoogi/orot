@@ -2,6 +2,7 @@ import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { t } from '../../i18n';
 import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
 import {
+  disclosureGroupOf,
   disclosurePartName,
   groupDisclosure,
   type DisclosureGroup,
@@ -42,12 +43,10 @@ const itemTitle = (literatureOnly: boolean) =>
   );
 
 /** Every recipient with its model and the parts that go there, the chosen AI first. */
-function summaryRecipients({
-  recipient,
-  modelId,
-  paragraphs,
-}: SettingsDisclosureSummary): readonly DisclosureRecipient[] {
-  const rows = new Map<string, DisclosureRecipient>();
+function summaryRecipients(
+  { recipient, modelId, paragraphs }: SettingsDisclosureSummary,
+  rows = new Map<string, DisclosureRecipient>(),
+): readonly DisclosureRecipient[] {
   const own = {
     recipient: apiKeyRecipientDisplayName(recipient),
     model: disclosedModelName(modelId),
@@ -74,9 +73,30 @@ function summaryRecipients({
   return [...rows.values()];
 }
 
+/** The rows of one model. Beside another model each row also says where it goes. */
+function targetedGroups(summary: SettingsDisclosureSummary) {
+  return groupDisclosure(summary).map(group => {
+    const paragraphs = summary.paragraphs.filter(
+      ({ kind }) => disclosureGroupOf(kind) === group.id,
+    );
+    const targets = summaryRecipients({ ...summary, paragraphs }).map(
+      ({ name, model }) => (model ? `${name} ${model}` : name),
+    );
+    return { ...group, title: `${group.title} · ${targets.join(', ')}` };
+  });
+}
+
+/** Every recipient of every model, one row for each recipient and model. */
+function jointRecipients(models: readonly SettingsDisclosureSummary[]) {
+  const rows = new Map<string, DisclosureRecipient>();
+  for (const model of models) summaryRecipients(model, rows);
+  return [...rows.values()];
+}
+
 export function summaryContent(
   summary: SettingsDisclosureSummary,
 ): DisclosureContent {
+  const { models } = summary;
   return {
     itemTitle:
       summary.additionTitle ??
@@ -87,9 +107,9 @@ export function summaryContent(
       summary.subtitle === t('medicalAppointments.inferenceDisclosure.title')
         ? undefined
         : summary.subtitle,
-    recipients: summaryRecipients(summary),
+    recipients: jointRecipients(models ?? [summary]),
     vendorNotices: summary.vendorNotices,
-    groups: groupDisclosure(summary),
+    groups: models?.flatMap(targetedGroups) ?? groupDisclosure(summary),
     notices: summary.notice.split('\n'),
   };
 }

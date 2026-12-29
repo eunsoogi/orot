@@ -3,7 +3,7 @@ export const unifiedConsentKo = {
   'inferenceDisclosure.all': '전체 동의',
   'inferenceDisclosure.required': '필수',
   'inferenceDisclosure.transferItem': '외부 AI 전송 동의',
-  'inferenceDisclosure.literatureItem': '의학 문헌 검색 동의',
+  'inferenceDisclosure.literatureItem': '외부 검색 전송 동의',
   'inferenceDisclosure.viewAll': '전체 보기',
   'inferenceDisclosure.viewAllLabel': '{item} 전체 보기',
   'inferenceDisclosure.withdraw':

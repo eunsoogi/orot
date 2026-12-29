@@ -25,6 +25,7 @@ import {
 import { initialPreferences } from '../liveVoicePreferences';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 import type { OpenAiVoicePair } from '../reviewOpenAiVoicePair';
+import { saveEarlierVoicePair } from '../testSupport/saveEarlierVoicePair';
 import { createLiveConversationToolsSettingsFixture } from '../testSupport/liveConversationToolsSettingsFixture';
 
 const pair: OpenAiVoicePair = {
@@ -32,17 +33,10 @@ const pair: OpenAiVoicePair = {
   backendModel: 'gpt-6-sol',
   accountRevision: 1,
 };
-function Route({
-  onSaved,
-  commonTools,
-}: {
-  onSaved: () => void;
-  commonTools?: true;
-}) {
+function Route({ onSaved }: { onSaved: () => void }) {
   const save = useOpenAiVoicePairSave({
     active: true,
     pair,
-    commonTools,
     preferences: initialPreferences,
     onSaved,
     onUnavailable: () => {
@@ -82,7 +76,7 @@ test('unified Settings review is one decision with one actual protected pair pub
   const f = createLiveConversationToolsSettingsFixture();
   const saved = jest.fn();
   try {
-    await render(<Route onSaved={saved} commonTools />);
+    await render(<Route onSaved={saved} />);
     const press = async () => {
       await fireEvent.press(screen.getByText('Save fixture'));
     };
@@ -163,23 +157,10 @@ test('unified Settings review is one decision with one actual protected pair pub
     f.db.close();
   }
 });
-test('legacy pair choice remains audio/heart only and does not retroactively cover common tools', async () => {
+test('an earlier voice consent does not come to cover the tools of a call', async () => {
   const f = createLiveConversationToolsSettingsFixture();
-  const saved = jest.fn();
   try {
-    await render(<Route onSaved={saved} />);
-    await fireEvent.press(screen.getByText('Save fixture'));
-    expect(
-      await screen.findByTestId('inference-disclosure-recipient'),
-    ).toHaveTextContent(/OpenAI Live/);
-    await agreeOnDisclosureSheet();
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('inference-disclosure-recipient'),
-      ).toHaveTextContent(/OpenAI Responses/),
-    );
-    await agreeOnDisclosureSheet();
-    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    await saveEarlierVoicePair(pair);
     const active = await loadLiveResponsesSettings();
     const grant = await f.store.read('voice-responses');
     expect(grant && liveResponsesPermissionVersion(grant.permissions)).toBe(
@@ -203,7 +184,7 @@ test('failed pair staging retires only its newly minted common marker', async ()
     .mocked(voiceSettingsStore.stageVoicePair)
     .mockRejectedValueOnce(new Error('synthetic stage failure'));
   try {
-    await render(<Route onSaved={saved} commonTools />);
+    await render(<Route onSaved={saved} />);
     await fireEvent.press(screen.getByText('Save fixture'));
     await agreeOnDisclosureSheet();
     expect(

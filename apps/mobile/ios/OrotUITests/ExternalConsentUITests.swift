@@ -26,7 +26,7 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         assertOnePage(app, "all-groups", item: "외부 AI 전송 동의", inspect)
         assertOnePage(app, "all-groups-with-vendor", item: "외부 AI 전송 동의", vendor: true, inspect)
         assertOnePage(app, "voice-tools", item: "외부 AI 전송 동의", inspect)
-        assertOnePage(app, "literature", item: "의학 문헌 검색 동의", inspect)
+        assertOnePage(app, "literature", item: "외부 검색 전송 동의", inspect)
         assertLargestTextStaysReachable(app)
     }
 

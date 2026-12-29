@@ -1,11 +1,6 @@
 import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockLiveToolConsent';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { render, waitFor } from '@testing-library/react-native';
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { removeTransferConsents } from '../../storage/removeTransferConsents';
 import { readSettingsVoicePairSelection } from '../../storage/settingsVoicePairSelection';
@@ -16,8 +11,9 @@ import { voiceSettingsStore } from '../voiceSettingsStore';
 import {
   Route,
   mountSaved,
-  allow,
-  expectAudioNotice,
+  covered,
+  saveAndAgree,
+  expectNoConsentNotice,
   createVoicePresentationFixture,
 } from '../testSupport/liveVoiceConsentPresentationFixture';
 jest.mock('../../agent/execution/overseasTransferSelection', () =>
@@ -25,7 +21,7 @@ jest.mock('../../agent/execution/overseasTransferSelection', () =>
 );
 afterEach(() => jest.restoreAllMocks());
 test.each(['gpt-6-sol', 'gpt-6-luna'] as const)(
-  'actual same-device restoration removes consents and review renews them for %s',
+  'actual same-device restoration removes consents and the next save renews them for %s',
   async backend => {
     const fixture = createVoicePresentationFixture();
     try {
@@ -46,12 +42,9 @@ test.each(['gpt-6-sol', 'gpt-6-luna'] as const)(
           .kind,
       ).toBe('consent-required');
       const restored = await render(<Route backend={backend} />);
-      await expectAudioNotice();
-      await fireEvent.press(screen.getByTestId('live-tools-review'));
-      await allow();
-      await waitFor(() =>
-        expect(screen.queryByTestId('live-tools-consent-status')).toBeNull(),
-      );
+      await expectNoConsentNotice();
+      await saveAndAgree();
+      await waitFor(async () => expect(await covered(backend)).toBe(true));
       expect(await fixture.store.read('voice')).not.toBeNull();
       expect(await fixture.store.read('voice-responses')).not.toBeNull();
       expect((await fixture.choices.read()).overseasTransfer).toBe(true);

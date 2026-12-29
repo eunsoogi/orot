@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import { overseasTransferSelected } from '../../agent/execution/overseasTransferSelection';
-import { useSettingsDisclosure } from '../../agent/execution/useSettingsDisclosure';
+import { useUnifiedConsent } from '../../agent/execution/useUnifiedConsent';
 import {
   reviewMealPhotosForOption,
   type MealPhotoUse,
@@ -9,8 +8,7 @@ import type { ProviderSelectionOption } from './types';
 
 /** The unified consent of a model that receives meal photos, asked only by its save. */
 export function useMealPhotoConsent(use: MealPhotoUse, focused: boolean) {
-  const { confirmDisclosure, cancelDisclosure, disclosureSheet } =
-    useSettingsDisclosure();
+  const { ask, cancelDisclosure, disclosureSheet } = useUnifiedConsent();
   useEffect(() => {
     if (!focused) cancelDisclosure();
   }, [cancelDisclosure, focused]);
@@ -21,21 +19,19 @@ export function useMealPhotoConsent(use: MealPhotoUse, focused: boolean) {
    */
   const confirm = async (
     option: ProviderSelectionOption,
-    current: () => boolean,
+    isCurrent: () => boolean,
   ): Promise<((current: () => boolean) => Promise<void>) | null> => {
-    const review = await reviewMealPhotosForOption(use, option);
-    if (!review) return async () => undefined;
-    if (
-      !(await review.needed()) &&
-      (await overseasTransferSelected().catch(() => false))
-    )
-      return async () => undefined;
-    if (!current() || !(await confirmDisclosure(review.summary)) || !current())
-      return null;
-    return async owner => {
-      if (!(await review.grant(owner)))
-        throw new Error('Meal photo consent was not saved');
-    };
+    const own =
+      (await (await reviewMealPhotosForOption(use, option))?.parts()) ?? [];
+    const answer = await ask({
+      own,
+      sends: own.length > 0,
+      saving: use,
+      confirmed: { providerId: option.provider.id, modelId: option.modelId },
+      signal: new AbortController().signal,
+      isCurrent,
+    });
+    return answer && answer.grant;
   };
   return { confirm, disclosureSheet };
 }

@@ -78,7 +78,7 @@ const kinds: [
   [
     'literature search alone',
     literatureConsent,
-    '의학 문헌 검색 동의',
+    '외부 검색 전송 동의',
     ['Europe PMC보내는 정보: Europe PMC 의학 문헌'],
   ],
   [

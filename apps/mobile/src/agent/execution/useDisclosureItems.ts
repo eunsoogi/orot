@@ -19,10 +19,14 @@ const unticked = { transfer: false, overseas: false, unsaved: false };
 /**
  * The items of one consent sheet. A tick belongs to this sheet only: nothing is stored
  * before the approval, and every new subject starts without a tick. The overseas
- * transfer item is shown only while the stored choice is not selected; its tick is
- * stored first, and nothing is approved when that fails.
+ * transfer item is shown only while the stored choice is not selected. Its tick is
+ * stored first, and nothing is approved when that fails, unless the caller stores it
+ * itself after everything else that was agreed to.
  */
-export function useDisclosureItems(subject: object | null) {
+export function useDisclosureItems(
+  subject: object | null,
+  callerStoresOverseas = false,
+) {
   const read =
     useSettingsConsentReadServices().overseasTransferSelected ??
     overseasTransferSelected;
@@ -69,7 +73,7 @@ export function useDisclosureItems(subject: object | null) {
     open: (reading?: DisclosureItem) => change({ reading }),
     async approve(decide: () => void) {
       if (!ready || saving.current) return;
-      if (stored) return decide();
+      if (stored || callerStoresOverseas) return decide();
       saving.current = true;
       try {
         await selectOverseasTransfer();

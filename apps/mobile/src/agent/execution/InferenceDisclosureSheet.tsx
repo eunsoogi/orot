@@ -1,6 +1,4 @@
 import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
-import { AppButton } from '../../layout/AppButton';
-import { t } from '../../i18n';
 import { NavigationModal } from '../../navigation/NavigationModal';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import {
@@ -17,16 +15,16 @@ type InferenceDisclosureSheetProps = {
   /** Optional dismiss handler when closing without choosing an action is distinct from declining. */
   readonly onDismiss?: () => void;
   readonly canRemember?: boolean;
+  /** The caller stores the overseas choice after the consents of this sheet. */
+  readonly callerStoresOverseas?: boolean;
 } & (
   | {
       readonly request: OutboundProcessingRequest | null;
       readonly summary?: never;
-      readonly onSaveLocal?: never;
     }
   | {
       readonly summary: SettingsDisclosureSummary;
       readonly request?: never;
-      readonly onSaveLocal?: () => void;
     }
 );
 
@@ -73,12 +71,15 @@ export default function InferenceDisclosureSheet({
   onDismiss,
   canRemember = true,
   summary,
-  onSaveLocal,
+  callerStoresOverseas,
 }: InferenceDisclosureSheetProps) {
   const presentation = useRailPreservingFullscreenPresentation(
     Boolean(request || summary),
   );
-  const choice = useDisclosureItems(request ?? summary ?? null);
+  const choice = useDisclosureItems(
+    request ?? summary ?? null,
+    callerStoresOverseas,
+  );
   if (!request && !summary) return null;
   const calendar =
     !!request &&
@@ -115,16 +116,6 @@ export default function InferenceDisclosureSheet({
           onClose={close}
           cancelLabel={summary?.cancelLabel}
           presentation={presentation}
-          localSaveAction={
-            summary && onSaveLocal ? (
-              <AppButton
-                variant="neutral"
-                title={t('modelSettings.saveWithoutNewSearchConsent')}
-                onPress={onSaveLocal}
-                testID="inference-disclosure-save-local"
-              />
-            ) : undefined
-          }
         />
       </MeasuredModalGeometry>
     </NavigationModal>

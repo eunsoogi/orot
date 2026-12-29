@@ -8,13 +8,7 @@ import {
 
 /** The rows of a consent in reading order. */
 const groupKinds = {
-  conversation: [
-    'conversation',
-    'daily-summary',
-    'call-audio',
-    'call-tools',
-    'call-only',
-  ],
+  conversation: ['conversation', 'daily-summary', 'call-audio', 'call-tools'],
   meals: ['meal-records'],
   photos: ['sent-photos', 'report-photos', 'meal-photos', 'day-photos'],
   files: ['file', 'file-text'],
@@ -46,15 +40,16 @@ const kindNames: Partial<Record<DisclosureKind, TranslationKey>> = {
   medical: 'disclosureGroup.medical',
 };
 
+export const disclosureGroupOf = (kind: DisclosureKind) =>
+  disclosureGroupIds.find(id =>
+    (groupKinds[id] as readonly DisclosureKind[]).includes(kind),
+  )!;
+
 /** What a recipient receives, named as finely as the catalog allows. */
 export function disclosurePartName(kind: DisclosureKind): string {
   const name = kindNames[kind];
   if (name) return t(name as 'disclosureGroup.web');
-  return disclosureGroupTitle(
-    disclosureGroupIds.find(id =>
-      (groupKinds[id] as readonly DisclosureKind[]).includes(kind),
-    )!,
-  );
+  return disclosureGroupTitle(disclosureGroupOf(kind));
 }
 
 /** Composes a line from the kinds this consent holds, so none is named that is not sent. */

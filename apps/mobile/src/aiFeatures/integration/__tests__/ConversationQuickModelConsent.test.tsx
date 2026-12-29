@@ -146,7 +146,10 @@ test.each([
         } else {
           expect(scope).toHaveTextContent(/공개 웹검색/);
         }
-        await fireEvent.press(view.getByTestId('inference-disclosure-cancel'));
+        await fireEvent(
+          view.getByTestId('inference-disclosure-modal'),
+          'requestClose',
+        );
         expect(await providerSelectionStore.load()).toEqual(prior);
         expect(await f.reloaded.read('conversation', 'public-web')).toEqual(
           priorWeb,

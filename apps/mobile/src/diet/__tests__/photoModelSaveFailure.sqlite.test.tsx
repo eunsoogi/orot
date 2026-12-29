@@ -1,10 +1,14 @@
 import { mealPhotoSettingsFixture } from '../testSupport/mealPhotoSettingsFixture';
 import { screen, waitFor } from '@testing-library/react-native';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
-import { resetInferenceConsentReceipts } from '../../storage/inferenceConsentStorage';
+import {
+  inferenceConsentReceipts,
+  resetInferenceConsentReceipts,
+} from '../../storage/inferenceConsentStorage';
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { unifiedConsentChoicesStore } from '../../storage/unifiedConsentChoices';
 import { dietClassificationModelStore } from '../dietClassificationModel';
+import { mealMenuClassificationModelStore } from '../mealMenuClassificationModel';
 import { saveModels, saveModelsAs } from '../testSupport/modelSettingsPage';
 
 // The gate reads its real store here, not the shared "already selected" setup.
@@ -99,25 +103,58 @@ test.each([false, true])(
   },
 );
 
-test('the overseas choice that stays after a failure opens no transfer without its own consent', async () => {
-  const claude = await f.connect('anthropic-api');
-  const gemini = await f.connect('gemini-api');
-  await saveModelsAs(claude, dietClassificationModelStore);
-  const view = await f.choosePanel('menu', gemini);
-  await f.confirm();
-  await f.sheet();
-  const accept = await refuseReceiptAfter(0);
-  await f.allow();
-  expect(await screen.findByRole('alert')).toBeTruthy();
-  await accept();
-  await view.unmount();
-  expect(await unifiedConsentChoicesStore.read()).toMatchObject({
-    overseasTransfer: true,
-  });
-  // The day sorting model never had a consent, and the new menu model has none.
-  await f.addMeal('left');
-  expect(await f.sortDay()).toEqual([]);
-  for (const trigger of ['registration', 'manual'] as const)
-    expect(await f.findMenu('left', trigger)).not.toBe('ready');
-  expect(f.requests).toEqual([]);
-});
+test.each(['consent', 'choice', 'overseas choice'] as const)(
+  'a save whose %s cannot be stored opens no transfer that was blocked before it',
+  async refused => {
+    // Day sorting has a consent, blocked by the overseas choice alone.
+    const claude = await f.connect('anthropic-api');
+    const day = await f.choosePanel('diet', claude);
+    await f.confirm();
+    await f.sheet();
+    await f.allow();
+    await saved();
+    await day.unmount();
+    await unifiedConsentChoicesStore.choose({ overseasTransfer: false });
+    expect(await f.sortDay()).toEqual([]);
+
+    const gemini = await f.connect('gemini-api');
+    const view = await f.choosePanel('menu', gemini);
+    await f.confirm();
+    await f.sheet();
+    const full = new Error('Synthetic full disk');
+    const failure =
+      refused === 'consent'
+        ? jest
+            .spyOn(inferenceConsentReceipts, 'save')
+            .mockRejectedValueOnce(full)
+        : refused === 'choice'
+          ? jest
+              .spyOn(mealMenuClassificationModelStore, 'replaceOwned')
+              .mockRejectedValueOnce(full)
+          : jest
+              .spyOn(unifiedConsentChoicesStore, 'choose')
+              .mockRejectedValueOnce(full);
+    const calls = failure.mock.calls.length;
+    await f.allow();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(failure.mock.calls.length).toBe(calls + 1);
+    await view.unmount();
+    expect(await unifiedConsentChoicesStore.read()).toMatchObject({
+      overseasTransfer: false,
+    });
+    await f.addMeal('refused-' + refused);
+    expect(await f.sortDay()).toEqual([]);
+    for (const trigger of ['registration', 'manual'] as const)
+      expect(await f.findMenu('refused-' + refused, trigger)).not.toBe('ready');
+    expect(f.requests).toEqual([]);
+
+    // The same save again completes, and only then the earlier consent counts.
+    const again = await f.choosePanel('menu', gemini);
+    await f.confirm();
+    await f.sheet();
+    await f.allow();
+    await saved();
+    await again.unmount();
+    expect(await f.sortDay()).toEqual([['synthetic-photo', 'food']]);
+  },
+);

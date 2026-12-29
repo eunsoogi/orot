@@ -71,9 +71,9 @@ export function InferenceDisclosureFullText({
       <Text accessibilityRole="header" style={styles.sectionTitle}>
         {t('medicalAppointments.inferenceDisclosure.information')}
       </Text>
-      {content.groups.map(({ id, title: name, line, texts }) => (
+      {content.groups.map(({ id, title: name, line, texts }, row) => (
         <View
-          key={id}
+          key={`${row}:${id}`}
           style={styles.group}
           testID={`inference-disclosure-group-${id}`}
         >

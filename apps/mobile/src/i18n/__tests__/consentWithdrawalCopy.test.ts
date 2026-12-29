@@ -22,10 +22,6 @@ test.each<[TranslationKey, string]>([
     'ragConversation.file.settingsConsentRequired',
     '설정의 기능별 모델에서 대화 모델을 선택해 저장을 누른 뒤, 외부 전송 동의 화면에서 동의하세요. 또는 첨부 파일을 제거해 주세요.',
   ],
-  [
-    'modelSettings.liveVoiceConsentNotice',
-    '같은 계정과 모델로 음성 대화를 시작할 때 다시 묻지 않아요. 설정 > 개인정보에서 철회할 수 있어요.',
-  ],
 ])('%s names the new place of the consent', (key, text) => {
   expect(t(key as 'settings.privacy')).toBe(text);
 });

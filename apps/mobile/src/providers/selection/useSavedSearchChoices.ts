@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSettingsConsentReadServices } from '../../agent/execution/SettingsConsentReadServices';
-import {
-  readSavedModelSearchChoices,
-  uncheckedSearchChoices,
-} from '../../agent/execution/savedModelSearchChoices';
-import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
+import { readSavedModelSearchChoices } from '../../agent/execution/savedModelSearchChoices';
 import { readMealRecordGrant } from '../../agent/execution/mealRecordGrant';
 import { mealRecordPermissions } from '../../agent/execution/conversationSettingsPermissions';
 import type { ProviderSelectionOption, ProviderSelectionStore } from './types';
@@ -13,31 +9,24 @@ type State =
   | { status: 'loading' | 'unreadable' }
   | {
       status: 'ready';
-      choices: SettingsSearchChoices;
       mealGeneration?: string;
       current(): boolean;
     };
 
-/** Only an unchanged selected target can preload saved choices. A draft toggle is never overwritten. */
+/** Saving the already saved model again waits until its stored search receipts were read. */
 export function useSavedSearchChoices(store: ProviderSelectionStore) {
   const services = useSettingsConsentReadServices();
   const read = useRef<AbortController | undefined>(undefined);
   const [state, setState] = useState<State>({
     status: 'ready',
-    choices: uncheckedSearchChoices,
     current: () => true,
   });
   useEffect(() => () => read.current?.abort(), [services, store]);
-  function choose(
-    option?: ProviderSelectionOption,
-    sameTarget = false,
-    reviewMeals = false,
-  ) {
+  function choose(option?: ProviderSelectionOption, sameTarget = false) {
     read.current?.abort();
     if (!option || !sameTarget) {
       setState({
         status: 'ready',
-        choices: uncheckedSearchChoices,
         current: () => true,
       });
       return;
@@ -69,9 +58,7 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
           controller.signal,
         );
         const grant =
-          reviewMeals &&
-          result &&
-          option.privacyBoundary === 'selected-context-remote'
+          result && option.privacyBoundary === 'selected-context-remote'
             ? await readMealRecordGrant(services, selected, controller.signal)
             : null;
         if (controller.signal.aborted || read.current !== controller) return;
@@ -86,7 +73,6 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
           result && current()
             ? {
                 status: 'ready',
-                choices: result.choices,
                 mealGeneration: mealRecords ? grant?.generation : undefined,
                 current,
               }
@@ -101,15 +87,7 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
   return {
     choose,
     status: state.status,
-    choices: state.status === 'ready' ? state.choices : uncheckedSearchChoices,
     mealGeneration: state.status === 'ready' ? state.mealGeneration : undefined,
-    change(choices: SettingsSearchChoices) {
-      setState(value =>
-        value.status === 'ready' && value.current()
-          ? { ...value, choices }
-          : value,
-      );
-    },
     canConfirm() {
       if (state.status !== 'ready') return false;
       if (state.current()) return true;

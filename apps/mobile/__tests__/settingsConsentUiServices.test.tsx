@@ -151,17 +151,11 @@ test('Conversation, Calendar and paired Voice Save require explicit disclosures 
     await fireEvent.press(view.getByTestId('voice-settings-save'));
     expect(
       await view.findByTestId('inference-disclosure-recipient'),
-    ).toHaveTextContent('OpenAI Live API');
+    ).toHaveTextContent('OpenAI Responses (Live), OpenAI Live API');
     expect(states.get('voice')).toBeUndefined();
     expect(view.getByTestId('inference-disclosure-allow')).toHaveProp(
       'accessibilityLabel',
       '동의',
-    );
-    await agreeOnDisclosureSheet();
-    await waitFor(() =>
-      expect(
-        view.getByTestId('inference-disclosure-recipient'),
-      ).toHaveTextContent('OpenAI Responses (Live)'),
     );
     expect(states.get('voice')).toBeUndefined();
     expect(states.get('voice-responses')).toBeUndefined();

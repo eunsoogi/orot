@@ -1,5 +1,3 @@
-import { SettingsSearchConsentChoices } from '../../agent/execution/SettingsSearchConsentChoices';
-import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import { t } from '../../i18n';
 import { ModelSelectionSummary } from '../../layout/ModelSelectionSummary';
 import { View } from 'react-native';
@@ -28,13 +26,11 @@ export function ProviderSelectionFooter({
   remoteAvailable,
   onConfirm,
   onCancel,
-  searchChoices,
   searchReviewStatus = 'ready',
-  inlineConsent = true,
+  describeTransfer = true,
   showSummary = true,
   registerActions = true,
   featureLayout = false,
-  onSearchChoices,
 }: {
   readonly option: ProviderSelectionOption | null | undefined;
   readonly resolution: ProviderSelectionResolution | null;
@@ -42,13 +38,11 @@ export function ProviderSelectionFooter({
   readonly message: string;
   readonly saveError: boolean;
   readonly remoteAvailable: boolean;
-  readonly searchChoices?: SettingsSearchChoices;
   readonly searchReviewStatus?: 'ready' | 'loading' | 'unreadable';
-  readonly inlineConsent?: boolean;
+  readonly describeTransfer?: boolean;
   readonly showSummary?: boolean;
   readonly registerActions?: boolean;
   readonly featureLayout?: boolean;
-  readonly onSearchChoices?: (value: SettingsSearchChoices) => void;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
@@ -108,23 +102,14 @@ export function ProviderSelectionFooter({
     registerActions && !featureCommit,
   );
   const inlineIdleAction = !hasDock && !featureLayout;
-  const remotePrivacy = !featureLayout && inlineConsent && remoteAvailable;
+  const remotePrivacy = !featureLayout && describeTransfer && remoteAvailable;
   const hasActionDock =
     featureCommit || hasDock || (featureLayout && !registerActions);
   const searchNotice =
     option && !featureCommit && searchReviewStatus !== 'ready';
   const blockedMessage = featureCommit ? null : resolutionMessage(resolution);
-  const consentChoices =
-    option && searchChoices && onSearchChoices ? (
-      <SettingsSearchConsentChoices
-        value={searchChoices}
-        onChange={onSearchChoices}
-        disabled={saving || searchReviewStatus !== 'ready'}
-      />
-    ) : null;
   const showConfirmation =
-    option &&
-    (!featureLayout || !hasActionDock || blockedMessage || consentChoices);
+    option && (!featureLayout || !hasActionDock || blockedMessage);
   if (
     !showConfirmation &&
     !searchNotice &&
@@ -157,10 +142,9 @@ export function ProviderSelectionFooter({
       {showConfirmation && option ? (
         <ProviderSelectionConfirmation
           option={option}
-          inlineConsent={inlineConsent}
+          describeTransfer={describeTransfer}
           summaryAbove={!showSummary}
           hideHelperCopy={featureLayout}
-          consentChoices={consentChoices}
           blockedMessage={blockedMessage}
           canConfirm={resolution?.ok === true && searchReviewStatus === 'ready'}
           saving={saving}

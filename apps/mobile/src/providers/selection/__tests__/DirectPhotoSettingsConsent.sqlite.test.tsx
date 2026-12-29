@@ -23,10 +23,14 @@ import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSett
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { providerSelectionStore } from '../keychainSelectionStore';
 
-test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
-  'only a reviewed Settings action can grant image access: %s',
+test.each([
+  'Settings',
+  'joint Calendar',
+  'model choice inside a feature',
+] as const)(
+  'only the reviewed consent sheet of a save can grant image access: %s',
   async route => {
-    const feature = route === 'non-Settings picker';
+    const feature = route === 'model choice inside a feature';
     const joint = route === 'joint Calendar';
     let receive: ((event: ChatGPTPlanNativeEvent) => void) | undefined;
     const startPhotoResponse = jest.fn(async (requestId: string) => {
@@ -84,7 +88,7 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
         selection,
         recipient,
         remote: true,
-        search: { web: false, medical: !feature },
+        search: { web: false, medical: true },
         store: providerSelectionStore,
         signal,
         isCurrent: () => true,
@@ -100,23 +104,6 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
           expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
         );
         await press('provider-selection-confirm');
-        if (feature) {
-          await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
-          expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();
-          expect(
-            (await reloaded.read('conversation', 'model'))?.permissions,
-          ).not.toContainEqual(directPhotoPermission);
-          expect(
-            await reloaded.read('conversation', 'medical-search'),
-          ).toBeNull();
-          for (const permission of analysisPhotoPermissions)
-            expect(
-              (await reloaded.read('conversation', 'model'))?.permissions,
-            ).not.toContainEqual(permission);
-          await expect(authorize(current, signal)).resolves.toBeNull();
-          expect(startPhotoResponse).not.toHaveBeenCalled();
-          return;
-        }
         await view.findByTestId('inference-disclosure-recipient');
         await openDisclosureFullText();
         const details = view.getByTestId('inference-disclosure-full-text');
@@ -154,7 +141,7 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
         expect(Boolean(await reloaded.read('calendar'))).toBe(joint);
         if (!joint) {
           const approved = await reloaded.read('conversation', 'model');
-          await view.rerender(selectionView());
+          await view.rerender(selectionView(feature));
           await press('provider-option-0');
           await waitFor(() =>
             expect(

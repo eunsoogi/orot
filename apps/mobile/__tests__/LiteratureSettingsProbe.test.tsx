@@ -71,7 +71,10 @@ test('literature settings save only after explicitly allowing the Europe PMC dis
   // Reviewing the option discloses Europe PMC without granting search access.
   await openEuropePmcDisclosure(view);
   expect(back).not.toHaveBeenCalled();
-  await fireEvent.press(view.getByTestId('inference-disclosure-cancel'));
+  await fireEvent(
+    view.getByTestId('inference-disclosure-modal'),
+    'requestClose',
+  );
   await waitFor(() =>
     expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull(),
   );

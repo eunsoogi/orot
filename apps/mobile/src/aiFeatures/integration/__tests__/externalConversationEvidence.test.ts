@@ -1,8 +1,4 @@
-import { Alert } from 'react-native';
-import {
-  createExternalConversationEvidence,
-  externalConversationConsent,
-} from '../externalConversationEvidence';
+import { createExternalConversationEvidence } from '../externalConversationEvidence';
 import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
 
 const publication = {
@@ -62,7 +58,9 @@ test('denial sends nothing and approved references are confined to their exact t
     false,
   );
   expect(
-    createExternalConversationEvidence({ search }).validates(reference),
+    createExternalConversationEvidence({ search }, { authorize }).validates(
+      reference,
+    ),
   ).toBe(false);
   const localResolver = jest.fn(() => undefined);
   await expect(
@@ -74,23 +72,6 @@ test('denial sends nothing and approved references are confined to their exact t
     ),
   ).resolves.toBe(true);
   expect(localResolver).not.toHaveBeenCalled();
-});
-
-test('approval after cancellation cannot authorize the displayed query', async () => {
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  const controller = new AbortController();
-  const pending = externalConversationConsent.authorize({
-    operationRunId: 'turn',
-    operationKey: 'tool',
-    sourceId: 'europe-pmc',
-    query: 'exact query',
-    signal: controller.signal,
-  });
-  expect(alert.mock.calls[0][1]).toContain('exact query');
-  controller.abort();
-  alert.mock.calls[0][2]?.[1].onPress?.();
-  await expect(pending).resolves.toBe('denied');
-  alert.mockRestore();
 });
 
 test('uses available abstracts before applying the bounded medical-context result limit', async () => {

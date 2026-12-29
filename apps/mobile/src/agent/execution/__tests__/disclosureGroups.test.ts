@@ -1,4 +1,3 @@
-import { t } from '../../../i18n';
 import { conversationTransmissionCopy } from '../conversationTransmissionDisclosure';
 import { groupDisclosure } from '../disclosureGroups';
 import { inferenceConsentCopy } from '../inferenceConsentCopy';
@@ -104,13 +103,6 @@ test('every combination keeps every full text exactly once', () => {
     const shown = grouped(held).flatMap(({ texts }) => texts);
     expect([...shown].sort()).toEqual(held.map(({ text }) => text).sort());
   }
-});
-
-test('a short call scope is its own line', () => {
-  const text = t('modelSettings.liveVoiceConsentScope');
-  expect(grouped([{ kind: 'call-only', text }])).toEqual([
-    { id: 'conversation', title: '대화와 기록', line: text, texts: [] },
-  ]);
 });
 
 test('the consent before one request uses the same titles over its own categories', () => {
