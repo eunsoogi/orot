@@ -9,8 +9,10 @@ import { OverviewWidgetOrder } from './OverviewWidgetReorderGrip';
 import { OverviewWidgetLongPressSurface } from './OverviewWidgetLongPressSurface';
 import { OverviewWidgetInsertionMarker } from './OverviewWidgetInsertionMarker';
 import { AppText } from '../../layout/AppText';
-import { appColors } from '../../layout/appColors';
-import { appRadii } from '../../layout/appRadii';
+import {
+  overviewWidgetLiftPaint,
+  overviewWidgetLiftSurfaceId,
+} from './overviewWidgetLift';
 import { useMeasuredTileHeights } from '../../layout/useMeasuredTileHeights';
 import { t } from '../../i18n';
 import { overviewWidgetInsertionSlots } from './overviewWidgetInsertionSlots';
@@ -146,6 +148,15 @@ export function OverviewMetricTiles({
                 reorder.invalidateGeometry();
             }}
           >
+            {moving ? (
+              <View
+                testID={overviewWidgetLiftSurfaceId(choice)}
+                pointerEvents="none"
+                accessible={false}
+                accessibilityElementsHidden
+                style={styles.liftedSurface}
+              />
+            ) : null}
             {supported ? (
               <OverviewWidgetOrder.Provider
                 value={{ choice, index, total: choices.length, reorder }}
@@ -188,9 +199,15 @@ const styles = StyleSheet.create({
   },
   tile: { flexShrink: 0 },
   placed: { position: 'absolute' },
-  lifted: {
-    zIndex: 2,
-    borderRadius: appRadii.xl,
-    backgroundColor: appColors.surface,
+  lifted: { zIndex: 2 },
+  // Paint beyond the measured tile without altering the gesture, content or slot.
+  liftedSurface: {
+    position: 'absolute',
+    start: -overviewWidgetLiftPaint.outset,
+    end: -overviewWidgetLiftPaint.outset,
+    top: -overviewWidgetLiftPaint.outset,
+    bottom: -overviewWidgetLiftPaint.outset,
+    borderRadius: overviewWidgetLiftPaint.borderRadius,
+    backgroundColor: overviewWidgetLiftPaint.backgroundColor,
   },
 });

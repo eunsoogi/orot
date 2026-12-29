@@ -22,7 +22,7 @@ import { useOverviewWidgetRoute } from './useOverviewWidgetRoute';
 import { overviewDragPointer } from './overviewWidgetDragPointer';
 import type { OverviewWidgetLongPress } from './OverviewWidgetLongPressSurface';
 import {
-  locateLiftedOverviewWidget,
+  publishOverviewLift,
   overviewWidgetFingerPosition,
   readOverviewWidgetPickup,
   type OverviewWidgetPickup,
@@ -33,6 +33,8 @@ type Slots = ReturnType<typeof overviewWidgetInsertionSlots>;
 type Capture = ReturnType<typeof captureOverviewWidgetOwner>;
 type Drag = ReturnType<typeof overviewDragPointer.start> & {
   readonly from: number;
+  readonly choice: OverviewWidgetChoice;
+  readonly paint?: Parameters<typeof publishOverviewLift>[0]['paint'];
   readonly sequence: number;
   readonly pickup: OverviewWidgetPickup;
   readonly slots: Slots;
@@ -137,6 +139,8 @@ export function useOverviewWidgetReorder(
     const edgeLease = scroll?.beginDragScroll();
     const current: Drag = {
       from,
+      choice: choices[from]!,
+      paint: edgeLease?.paint,
       captured: captureOverviewWidgetOwner().catch(() => undefined),
       sequence: heldTouch.sequence,
       pickup,
@@ -148,7 +152,7 @@ export function useOverviewWidgetReorder(
     };
     state.current = current;
     setPreview({ from, slot });
-    setLift({ from, home: slot, x: 0, y: 0 });
+    setLift(publishOverviewLift(current, origin, true));
     if (edgeLease) {
       const tick = () => {
         if (state.current !== current) return;
@@ -184,22 +188,11 @@ export function useOverviewWidgetReorder(
     setPreview(slot && { from: current.from, slot });
   };
   const updateLift = (current: Drag, geometrySample: OverviewDragGeometry) => {
-    const {
-      from,
-      point,
-      pickup: { anchor },
-      slots,
-    } = current;
-    const { x, y } = locateLiftedOverviewWidget(
-      anchor,
-      point,
-      slots[from]!,
-      geometrySample,
-    );
+    const next = publishOverviewLift(current, geometrySample);
     setLift(prior =>
-      prior?.from === from && prior.x === x && prior.y === y
+      prior?.from === next.from && prior.x === next.x && prior.y === next.y
         ? prior
-        : { from, home: slots[from]!, x, y },
+        : next,
     );
   };
   const update = (from: number, pointer: OverviewWidgetLongPress) => {

@@ -83,6 +83,10 @@ export const otherOverlays: Record<string, readonly [string[], string]> = {
     ['railActions'],
     'the side rail',
   ],
+  'navigation/NavigationRouteScrollView.tsx': [
+    ['paint'],
+    'noninteractive paint beyond the native scroll clip during a widget drag',
+  ],
   'ragConversation/ConversationAttachmentChooserModal.tsx': [
     ['card'],
     'the menu above the composer',
@@ -104,8 +108,8 @@ export const otherOverlays: Record<string, readonly [string[], string]> = {
     'the line where a dragged tile lands',
   ],
   'routes/overview/OverviewMetricTiles.tsx': [
-    ['placed', 'slot'],
-    'a tile in its place',
+    ['liftedSurface', 'placed', 'slot'],
+    'the noninteractive lifted background and the tile in its place',
   ],
 };
 

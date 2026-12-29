@@ -145,6 +145,11 @@ test.each(['compact', 'measured Duo'] as const)(
       await fireEvent.press(mealRecords);
       expect(screen.queryByTestId('inference-disclosure-sheet')).toBeNull();
       expect(screen.getByTestId(toggle)).toHaveProp('value', true);
+      expect(
+        screen.getByTestId('settings-diet-menu-auto-status'),
+      ).toHaveTextContent(
+        '모델 설정에서 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
+      );
       await fireEvent.press(
         await screen.findByRole('button', { name: '모델 설정 열기' }),
       );
@@ -172,6 +177,15 @@ test.each(['compact', 'measured Duo'] as const)(
       fake.check.mockResolvedValue(passedGate('ready'));
       await fireEvent.press(await screen.findByTestId(root));
       expect(await screen.findByTestId(toggle)).toHaveProp('value', true);
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId('settings-diet-menu-auto-status'),
+        ).toBeNull(),
+      );
+      expect(screen.getByTestId('settings-diet-menu-auto-info')).toBeVisible();
+      expect(
+        screen.queryByText(/Synthetic provider|Synthetic model/),
+      ).toBeNull();
       await fireEvent(screen.getByTestId(toggle), 'valueChange', false);
       await waitFor(async () =>
         expect(await fixture.setting.read()).toEqual({ state: 'off' }),
@@ -179,6 +193,7 @@ test.each(['compact', 'measured Duo'] as const)(
       await back();
       await fireEvent.press(await screen.findByTestId(root));
       expect(await screen.findByTestId(toggle)).toHaveProp('value', false);
+      expect(screen.queryByTestId('settings-diet-menu-auto-status')).toBeNull();
       expect(fake.run).not.toHaveBeenCalled();
     } finally {
       await tree.unmount();
