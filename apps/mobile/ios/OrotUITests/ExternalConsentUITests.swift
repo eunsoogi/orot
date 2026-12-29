@@ -132,7 +132,7 @@ enum ExternalConsentUITestConditions {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             MainActor.assumeIsolated { element.exists && element.isHittable && element.isEnabled }
         }, object: nil)
-        return UITestConditions.wait(for: [ready]) == .completed
+        return UITestConditions.wait(for: [ready], on: [element]) == .completed
     }
 
     /// Ticks every required item. The overseas item is there until the person selected it once.
@@ -146,7 +146,7 @@ enum ExternalConsentUITestConditions {
         let ticked = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             MainActor.assumeIsolated { button.isEnabled }
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ticked]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ticked], on: [button]), .completed, app.debugDescription)
     }
 
     /// Ticks the items, then presses the consent button.

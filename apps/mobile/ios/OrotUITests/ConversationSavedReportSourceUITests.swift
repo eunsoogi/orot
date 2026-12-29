@@ -36,7 +36,7 @@ final class ConversationSavedReportSourceUITests: OrotFailFastTestCase {
             predicate: NSPredicate(format: "exists == true"),
             object: app.staticTexts["saved-report-source-held-read"],
         )
-        XCTAssertEqual(UITestConditions.wait(for: [held]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [held], on: [app.staticTexts["saved-report-source-held-read"]]), .completed)
         XCTAssertTrue(heading.exists && loading.exists && close.isHittable)
         XCTAssertFalse(source.exists)
         close.tap()
@@ -44,7 +44,7 @@ final class ConversationSavedReportSourceUITests: OrotFailFastTestCase {
             predicate: NSPredicate(format: "label == %@", "cancelled after held read"),
             object: status,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [cancelled]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [cancelled], on: [status]), .completed)
         XCTAssertTrue(pill.isHittable)
         XCTAssertFalse(heading.exists || loading.exists || source.exists)
 
