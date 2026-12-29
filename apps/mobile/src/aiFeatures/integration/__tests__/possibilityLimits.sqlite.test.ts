@@ -2,18 +2,21 @@
 import '../../../../test-support/mocks/memoryDatabase';
 import {
   providerFailure,
-  providerSuccess,
   type ProviderError,
   type PublicWebSearch,
 } from '@orot/model-runtime';
 import { searchPublicWeb } from '../../../../../../packages/provider-openai/src/public-web-search';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
-import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import { publicWebSources } from '../../../externalMedicalEvidence/publicWebSources';
 import { t } from '../../../i18n';
 import { parseCitedSearch } from '../../../providers/apiKey/anthropicSearch';
 import { publicSearchNotice } from '../defaultPublicSearch';
 import { memoryRecord } from '../testSupport/featureServiceFixtures';
+import {
+  citedWebSearch,
+  failLaterWebSearch,
+  failedWebSearch,
+} from '../testSupport/laterWebSearch';
 import {
   possibilityServiceFixture,
   typedPossibilityEntry,
@@ -63,43 +66,27 @@ test.each([
   ),
 );
 
-test('a later web search that fails is named once and not as literature', () =>
-  answered(
-    {},
-    app => {
-      const answer = app.generate.getMockImplementation()!;
-      let asked = false;
-      app.search
-        .mockResolvedValueOnce(
-          providerSuccess({
-            text: 'Synthetic cited web explanation.',
-            callCount: 1,
-            citations: [{ title: 'Synthetic', url: 'https://example.org/1' }],
-          }),
-        )
-        .mockResolvedValue(failed('internal_error'));
-      app.generate.mockImplementation(async request => {
-        if (asked) return answer(request);
-        asked = true;
-        return providerSuccess({
-          text: '',
-          finishReason: 'tool_calls' as const,
-          toolCalls: [
-            {
-              id: 'second-search',
-              name: conversationToolIds.web,
-              arguments: { topics: ['sleep'] },
-            },
-          ],
-        });
-      });
-    },
-    (saved, app) => {
-      expect(app.search).toHaveBeenCalledTimes(2);
-      expect(count(saved, publicSearchNotice('unavailable'))).toBe(1);
-      expect(saved).not.toContain(literature);
-    },
-  ));
+test.each([
+  ['succeeded', 2, citedWebSearch, 'later_unavailable', 'unavailable'],
+  // The app does not send another search after the first one failed.
+  ['failed', 1, failedWebSearch, 'unavailable', 'later_unavailable'],
+] as const)(
+  'a later web search after a first one that %s is announced once',
+  (_first, sent, first, shown, hidden) =>
+    answered(
+      {},
+      app => {
+        failLaterWebSearch(app);
+        app.search.mockResolvedValueOnce(first());
+      },
+      (saved, app) => {
+        expect(app.search).toHaveBeenCalledTimes(sent);
+        expect(count(saved, publicSearchNotice(shown))).toBe(1);
+        expect(saved).not.toContain(publicSearchNotice(hidden));
+        expect(saved).not.toContain(literature);
+      },
+    ),
+);
 
 test('memories left out as unsafe are stated to the model and in the answer', () =>
   answered(

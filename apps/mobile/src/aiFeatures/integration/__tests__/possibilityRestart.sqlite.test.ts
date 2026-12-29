@@ -5,6 +5,7 @@ import { withMigratedDatabase } from '../../../../test-support/withMigratedDatab
 import { t } from '../../../i18n';
 import type { RagConversationOutcome } from '../../../ragConversation/outcome';
 import { publicSearchNotice } from '../defaultPublicSearch';
+import { failLaterWebSearch } from '../testSupport/laterWebSearch';
 import {
   defaultPossibilityQuestion,
   isWebConsent,
@@ -87,4 +88,23 @@ test('a web search that fails after a restart is announced once, also in the sav
     expect(saved).not.toContain(
       t('ragConversation.unreadSource.externalMedical'),
     );
+  }));
+
+test('only the later web search is announced when the first one succeeded before a restart', () =>
+  withMigratedDatabase(async ({ database }) => {
+    const world = await possibilityServiceFixture(database);
+    await world.start();
+    const first = world.app();
+    await pauseWhen(first, () => first.search.mock.calls.length > 0);
+    const restarted = world.app('restarted');
+    failLaterWebSearch(restarted);
+    expect(await restarted.resume()).toMatchObject({
+      outcome: { status: 'answer' },
+    });
+    expect(restarted.search).toHaveBeenCalledTimes(1);
+    const saved = await world.reopened();
+    expect(saved?.split(publicSearchNotice('later_unavailable'))).toHaveLength(
+      2,
+    );
+    expect(saved).not.toContain(publicSearchNotice('unavailable'));
   }));

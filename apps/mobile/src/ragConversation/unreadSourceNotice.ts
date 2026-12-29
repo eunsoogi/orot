@@ -5,6 +5,7 @@ import {
   type MultiAgentCheckpointState,
 } from '@orot/agent-runtime';
 import { t } from '../i18n';
+import { PUBLIC_WEB_SOURCE_ID } from '../externalMedicalEvidence/publicWebSources';
 import { publicSearchFailureGaps } from '../aiFeatures/integration/publicSearchFailure';
 import { appendConversationAppNotice } from './conversationA2UIAppNotices';
 import type { RagConversationOutcome } from './outcome';
@@ -56,17 +57,29 @@ function isFailedPublicSearch(entry: EvidenceCoverage): boolean {
   );
 }
 
-/** The status behind the app's one web search notice. A later search that failed
- * needs that notice too, although the first search of the turn succeeded. */
+const isUsedPublicSearch = (entry: EvidenceCoverage) =>
+  entry.returnedCount > 0 &&
+  entry.searchedSourceIds.includes(PUBLIC_WEB_SOURCE_ID);
+
+export type WebSearchStatus =
+  MultiAgentCheckpointState['initialSearchStatus'] | 'later_unavailable';
+
+/** The status behind the app's one web search notice. When only a later search
+ * failed, the notice must not deny the web results that the answer already uses. */
 export function webSearchStatus(result: {
   readonly checkpoint: Pick<MultiAgentCheckpointState, 'initialSearchStatus'>;
   readonly coverage?: readonly EvidenceCoverage[];
-}) {
+}): WebSearchStatus {
   const { initialSearchStatus } = result.checkpoint;
-  return (initialSearchStatus ?? 'success') === 'success' &&
-    result.coverage?.some(isFailedPublicSearch)
-    ? 'unavailable'
-    : initialSearchStatus;
+  if (
+    (initialSearchStatus ?? 'success') !== 'success' ||
+    !result.coverage?.some(isFailedPublicSearch)
+  )
+    return initialSearchStatus;
+  return initialSearchStatus === 'success' ||
+    result.coverage.some(isUsedPublicSearch)
+    ? 'later_unavailable'
+    : 'unavailable';
 }
 
 /** Names, in the app language, the local sources this run could not read.

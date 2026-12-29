@@ -10,6 +10,11 @@ import { createApiKeyLanguageModelProvider } from '../../../providers/apiKey/api
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import { publicSearchNotice } from '../defaultPublicSearch';
 import { apple } from '../testSupport/featureServiceFixtures';
+import {
+  citedWebSearch,
+  failLaterWebSearch,
+  failedWebSearch,
+} from '../testSupport/laterWebSearch';
 import { possibilityServiceFixture } from '../testSupport/possibilityServiceFixture';
 
 type Service = Awaited<ReturnType<typeof possibilityServiceFixture>>;
@@ -163,3 +168,31 @@ test.each(Object.keys(cases))('%s', async name => {
   );
   for (const other of others) expect(other).toEqual(first);
 });
+
+test.each([
+  ['only a later web search failed', 2, citedWebSearch, 'later_unavailable'],
+  ['every web search failed', 1, failedWebSearch, 'unavailable'],
+] as const)(
+  'each model with web search shows and stores the same notice when %s',
+  async (_case, sent, first, status) => {
+    const answers: (string | undefined)[] = [];
+    for (const name of ['ChatGPT account', 'Anthropic API'])
+      await withMigratedDatabase(async ({ database }) => {
+        const world = await possibilityServiceFixture(database);
+        await world.start();
+        const app = world.app('fresh', locations[name]);
+        failLaterWebSearch(app);
+        app.search.mockResolvedValueOnce(first());
+        const outcome = await app.send();
+        expect(app.search).toHaveBeenCalledTimes(sent);
+        const saved = await world.reopened();
+        expect(outcome).toMatchObject({ status: 'answer', answer: saved });
+        answers.push(saved);
+      });
+    const notices = (['later_unavailable', 'unavailable'] as const).filter(
+      value => answers[0]?.includes(publicSearchNotice(value)),
+    );
+    expect(notices).toEqual([status]);
+    expect(answers[1]).toBe(answers[0]);
+  },
+);

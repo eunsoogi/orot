@@ -53,7 +53,7 @@ export type { RagConversationObserver } from './conversationObserver';
 export interface RagConversationRunOptions {
   readonly continuation?: ConversationWorkflowContinuation;
   readonly onInitialSearchStatus?: (
-    status: import('@orot/agent-runtime').MultiAgentCheckpointState['initialSearchStatus'],
+    status: import('./unreadSourceNotice').WebSearchStatus,
   ) => void;
   readonly question: string;
   readonly entryIntent?: ConversationIntent;

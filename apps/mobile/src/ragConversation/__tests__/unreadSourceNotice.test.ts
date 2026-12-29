@@ -64,6 +64,21 @@ test('a failed web search changes the web status and is never named as literatur
   expect(unreadSourceNames([failed])).toEqual([]);
   const checkpoint = { initialSearchStatus: 'success' as const };
   expect(webSearchStatus({ checkpoint, coverage: [failed] })).toBe(
+    'later_unavailable',
+  );
+  // Without a search inside the run, only a used web result makes it a later one.
+  const used = {
+    ...failed,
+    searchedSourceIds: ['public-web'],
+    gaps: [],
+    returnedCount: 1,
+    unavailable: undefined,
+  };
+  expect(webSearchStatus({ checkpoint: {}, coverage: [used, failed] })).toBe(
+    'later_unavailable',
+  );
+  const paper = { ...used, searchedSourceIds: ['synthetic-literature'] };
+  expect(webSearchStatus({ checkpoint: {}, coverage: [paper, failed] })).toBe(
     'unavailable',
   );
   expect(webSearchStatus({ checkpoint, coverage: [] })).toBe('success');
