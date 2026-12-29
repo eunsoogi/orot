@@ -34,6 +34,7 @@ extension RootNavigationUITests {
         XCTAssertTrue(card.waitForAppearance(), app.debugDescription)
         XCTAssertTrue(usageLink.waitForAppearance(), app.debugDescription)
         XCTAssertTrue(creditsLink.waitForAppearance(), app.debugDescription)
+        verifyReportedCostStates(app, screen: screen, card: card, stage: stage)
 
         FormUITestConditions.reveal(creditsLink, in: app, scroll: screen)
         // Keep the rendered card even when a measurement below fails.
@@ -102,6 +103,46 @@ extension RootNavigationUITests {
             return nil
         }
         return window
+    }
+
+    /// The synthetic provider reports a cost, then fails, then stays open. The earlier cost must stay beside both later states.
+    @MainActor
+    private func verifyReportedCostStates(_ app: XCUIApplication, screen: XCUIElement, card: XCUIElement, stage: String) {
+        let state = UITestConditions.element(app, "provider-reported-usage-state")
+        let cost = UITestConditions.element(app, "provider-reported-usage-cost")
+        let earlier = UITestConditions.element(app, "provider-reported-usage-earlier")
+        let action = UITestConditions.element(app, "provider-reported-usage-refresh")
+        func verify(_ texts: [XCUIElement], action label: String, name: String) {
+            UITestConditions.value(action, equals: label)
+            FormUITestConditions.reveal(action, in: app, scroll: screen)
+            capture(app, stage + name)
+            XCTAssertGreaterThanOrEqual(min(action.frame.height, action.frame.width), 44)
+            for element in texts + [action] {
+                XCTAssertGreaterThanOrEqual(element.frame.minX, card.frame.minX - 1)
+                XCTAssertLessThanOrEqual(element.frame.maxX, card.frame.maxX + 1)
+            }
+            // Separate elements in reading order, without overlap, above the action.
+            for (upper, lower) in zip(texts, texts.dropFirst() + [action]) {
+                XCTAssertLessThanOrEqual(upper.frame.maxY, lower.frame.minY + 1)
+            }
+        }
+
+        UITestConditions.value(state, equals: "아직 실제 비용을 확인하지 않았어요.")
+        XCTAssertFalse(cost.exists)
+        verify([state], action: "실제 비용 확인", name: "-cost-not-checked")
+        action.tap()
+        UITestConditions.value(cost, equals: "크레딧 적용 전 비용 USD 12345.67000000")
+        verify([cost], action: "실제 비용 다시 확인", name: "-cost-reported")
+        XCTAssertFalse(state.exists || earlier.exists, app.debugDescription)
+        action.tap()
+        UITestConditions.value(state, equals: "실제 비용을 불러오지 못했어요.")
+        XCTAssertEqual(cost.label, "크레딧 적용 전 비용 USD 12345.67000000")
+        UITestConditions.value(earlier, equals: "위 비용은 이전에 확인한 값이에요.")
+        verify([cost, state, earlier], action: "실제 비용 다시 확인", name: "-cost-kept-after-failure")
+        action.tap()
+        UITestConditions.value(state, equals: "실제 비용을 확인하고 있어요.")
+        XCTAssertFalse(earlier.exists || action.isEnabled, app.debugDescription)
+        verify([cost, state], action: "실제 비용 다시 확인", name: "-cost-checking-again")
     }
 
     @MainActor
