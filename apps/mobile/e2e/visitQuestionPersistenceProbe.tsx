@@ -83,6 +83,7 @@ export function VisitQuestionPersistenceProbe({
   const [index, setIndex] = useState(0);
   const [revision, setRevision] = useState(0);
   const [failure, setFailure] = useState(false);
+  const [saveFailure, setSaveFailure] = useState<string | null>(null);
   const [processInstance, setProcessInstance] = useState('');
   const [saved, setSaved] = useState<
     SavedQuestionsState<VisitQuestionEvidenceItem>
@@ -150,6 +151,10 @@ export function VisitQuestionPersistenceProbe({
         caveats,
         expectedSavedQuestions,
         resolveSource: () => undefined,
+      }).catch((error: unknown) => {
+        // The screen shows one text for every cause; the native test names it.
+        setSaveFailure(String(error));
+        throw error;
       });
       setRevision(value => value + 1);
       return result;
@@ -207,6 +212,11 @@ export function VisitQuestionPersistenceProbe({
             )
           : 'loading'}
       </Text>
+      {saveFailure === null ? null : (
+        <Text testID="visit-persistence-failure">
+          failed save: {saveFailure}
+        </Text>
+      )}
       <Pressable
         testID="visit-persistence-switch"
         accessibilityRole="button"

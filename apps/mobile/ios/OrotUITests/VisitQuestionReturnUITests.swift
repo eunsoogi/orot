@@ -2,9 +2,11 @@ import XCTest
 
 extension VisitQuestionConsentUITests {
     /// The save runs on the app's encrypted database, whose native protection number moves when the app is left.
-    /// Only the generated questions are synthetic.
+    /// Only the generated questions are synthetic. A refused save ends the wait at once and names its error.
     @MainActor
     func testQuestionsAreSavedAfterTheAppIsLeftAndReopened() throws {
+        UITestConditions.waitLimit = .seconds(120)
+        defer { UITestConditions.waitLimit = nil }
         let app = XCUIApplication()
         defer { app.terminate() }
         app.launchArguments = [

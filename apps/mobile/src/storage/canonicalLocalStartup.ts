@@ -15,7 +15,7 @@ import {
   PartialDatabaseFileSetError,
 } from '@orot/storage';
 import { fillSecureRandomBytes, keyStore } from './canonicalDatabaseKeys';
-import { admitPublishedRetention } from './publishedRetentionAdmission';
+import { publishedRetentionAdmission } from './publishedRetentionAdmission';
 import { completeCanonicalLocalStorageSetup } from './canonicalLocalStorageSetup';
 import { manualDeletionNativeDiagnostics } from './manualDeletionNativeDiagnostics';
 import {
@@ -109,7 +109,7 @@ export async function finishCanonicalLocalStartup(
         publishedCurrent,
         committedCookie,
       }),
-    () => admitPublishedRetention(publishedCurrent),
+    publishedRetentionAdmission(publishedCurrent),
   );
   try {
     // Only the private primary has a chance to publish this witness. An
