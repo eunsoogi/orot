@@ -764,7 +764,6 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `root records › button › 저장된 녹음` | `apps/mobile/src/routes/__tests__/RecordsReadDiagnosticFallback.sqlite.test.tsx` |
 | `root records › button › 파일에서 의료 문서 가져오기` | `apps/mobile/src/routes/__tests__/RecordsReadDiagnosticFallback.sqlite.test.tsx` |
 | `root settings › button › #settings-open-permissions-and-sync` | `apps/mobile/src/routes/__tests__/SettingsBackupRouteAdaptive.test.tsx` |
-| `root settings › button › 개인정보 처리 방침` | `apps/mobile/__tests__/AppDisplayMode.test.tsx` |
 | `root settings › button › 개인정보 처리방침` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
 | `root settings › button › 권한 및 동기화` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
 | `root settings › button › 기능별 모델` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
@@ -805,7 +804,6 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `settings-account-chatgpt › button › ChatGPT 계정 상태를 확인하고 있어요.` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-chatgpt › button › ChatGPT 로그인` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-chatgpt › button › ChatGPT 로그인 취소` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
-| `settings-account-chatgpt › link › 개인정보 처리 방침` | `apps/mobile/__tests__/AppProviderAccountRefresh.test.tsx` |
 | `settings-account-chatgpt › link › 개인정보 처리방침` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-chatgpt › link › 제공자에서 사용량 확인` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-chatgpt › radio › ChatGPT 계정 {accountNumber}` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
@@ -912,7 +910,6 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `sheet InferenceDisclosureSheet › button › #inference-disclosure-group-*` | `apps/mobile/src/agent/execution/__tests__/calendarRowTarget.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › #inference-disclosure-vendor-line` | `apps/mobile/src/diet/__tests__/geminiDietSelectionDispatch.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › API 사용료가 따로 발생할 수 있어요. 기능별 모델의 통합 동의에서 지울 수 있어요.` | `apps/mobile/src/agent/execution/__tests__/callRowTargets.test.tsx` |
-| `sheet InferenceDisclosureSheet › button › API 사용료가 따로 발생할 수 있어요. 설정의 개인정보 보호에서 지울 수 있어요.` | `apps/mobile/src/voiceSettings/__tests__/LiveToolsConsentRequired.sqlite.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › {kinds}. 사진에 보이는 사람, 장소, 글자도 전송돼요.` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentSingleTap.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › 개인정보 국외 이전 안내 전문 보기` | `apps/mobile/src/agent/execution/__tests__/OverseasTransferSheetChoice.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › 계속 적용돼요. 모델 설정에서 철회할 수 있어요.` | `apps/mobile/src/agent/execution/__tests__/calendarRowTarget.test.tsx` |
