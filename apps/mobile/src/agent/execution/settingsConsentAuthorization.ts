@@ -13,7 +13,7 @@ import {
   reportOverseasRowRefusals,
 } from './overseasTransferRefusal';
 import {
-  mealRecordSharingWitness,
+  mealRecordsMayGo,
   subscribeMealRecordSharing,
 } from './mealRecordSharing';
 import { overseasTransferSelected } from './overseasTransferSelection';
@@ -78,14 +78,19 @@ const sameOwner = (a: SettingsConsentOwner, b: SettingsConsentOwner | null) =>
   a.domain === b.domain &&
   sameSettingsIdentity(a.identity, b.identity);
 
-const inCatalog = (
+/** Whether this stored consent of the owner names everything the request holds. */
+const covers = (
   grant: SettingsConsentGrant,
   slot: Parameters<typeof isCatalogDomainPermission>[0],
   { domain, identity }: SettingsConsentOwner,
+  catalogVersion: string,
+  request: OutboundProcessingRequest,
 ) =>
+  catalogVersion === SETTINGS_CONSENT_CATALOG_VERSION &&
   grant.permissions.every(permission =>
     isCatalogDomainPermission(slot, domain, permission, identity.providerId),
-  );
+  ) &&
+  settingsGrantCoversRequest(grant, identity, catalogVersion, request);
 
 /** No prompt or cached execution verdict: each remote call rechecks its settings owner,
  * durable permission and exact payload. Source/deletion validation remains upstream.
@@ -101,17 +106,13 @@ export function createSettingsConsentAuthorization(input: {
     slot: SettingsConsentSlot,
     domain: SettingsConsentDomain,
   ) => Promise<SettingsConsentGrant | null>;
-  /** Only for an isolated fixture. */
+  /** This and the next one only for an isolated fixture. */
   readonly overseasTransferSelected?: () => Promise<boolean>;
-  /** Only for an isolated fixture. */
-  readonly mealRecordSharing?: typeof mealRecordSharingWitness;
+  readonly mealRecordSharing?: Parameters<typeof mealRecordsMayGo>[1];
 }): ExecutionConsentPort {
   const selected = input.overseasTransferSelected ?? overseasTransferSelected;
-  /** Meal records also need their switch, whatever the consent names. */
   const mealsShared = (request: ScopeCheckInput) =>
-    request.consentScope?.dataCategories.includes('meal_records')
-      ? (input.mealRecordSharing ?? mealRecordSharingWitness)()
-      : Promise.resolve(() => true);
+    mealRecordsMayGo(request.consentScope, input.mealRecordSharing);
   const witnesses = new WeakMap<OutboundProcessingRequest, () => boolean>();
   const subscriptions = new WeakMap<
     OutboundProcessingRequest,
@@ -172,15 +173,8 @@ export function createSettingsConsentAuthorization(input: {
         if (
           !grant ||
           !shared ||
-          input.catalogVersion !== SETTINGS_CONSENT_CATALOG_VERSION ||
-          !inCatalog(grant, slot, captured) ||
           !current() ||
-          !settingsGrantCoversRequest(
-            grant,
-            captured.identity,
-            input.catalogVersion,
-            request,
-          )
+          !covers(grant, slot, captured, input.catalogVersion, request)
         )
           return 'renewal_required';
         const after = await input.resolveOwner(request);
@@ -210,14 +204,12 @@ export function createSettingsConsentAuthorization(input: {
           const check = () => {
             if (witnesses.get(request)?.() !== true) listener();
           };
-          const a = captured.subscribeInvalidation?.(check) ?? (() => {});
-          const b = after.subscribeInvalidation?.(check) ?? (() => {});
-          const c = subscribeMealRecordSharing(check);
-          return () => {
-            a();
-            b();
-            c();
-          };
+          const stops = [
+            captured.subscribeInvalidation?.(check),
+            after.subscribeInvalidation?.(check),
+            subscribeMealRecordSharing(check),
+          ];
+          return () => stops.forEach(stop => stop?.());
         });
         return 'authorized';
       } catch {
@@ -246,16 +238,9 @@ export function createSettingsConsentAuthorization(input: {
       const grant = await input.readGrant(slot, owner.domain);
       return Boolean(
         grant &&
-        input.catalogVersion === SETTINGS_CONSENT_CATALOG_VERSION &&
-        inCatalog(grant, slot, owner) &&
         current() &&
         owner.isCurrent() &&
-        settingsGrantCoversRequest(
-          grant,
-          owner.identity,
-          input.catalogVersion,
-          probe,
-        ),
+        covers(grant, slot, owner, input.catalogVersion, probe),
       );
     } catch {
       return false;

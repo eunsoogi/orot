@@ -1,6 +1,7 @@
 import {
   agreeOnDisclosureSheet,
-  openDisclosureFullText,
+  openedDisclosure,
+  textOnScreen,
 } from '../../agent/execution/testSupport/consentSheet';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/focusedRoute';
@@ -139,16 +140,6 @@ export async function mealPhotoSettingsFixture(filename?: string) {
     return [...results];
   }
 
-  /** The disclosed information with every row opened. */
-  const sheet = async () => {
-    await screen.findByTestId(
-      'inference-disclosure-recipient',
-      undefined,
-      wait,
-    );
-    await openDisclosureFullText();
-    return screen.getByTestId('inference-disclosure-scope');
-  };
   const confirmButton = () => screen.getByTestId('provider-selection-confirm');
   /** The menu or day sorting model section of the model settings. */
   const openPanel = (kind: 'menu' | 'diet', option: ProviderSelectionOption) =>
@@ -205,19 +196,11 @@ export async function mealPhotoSettingsFixture(filename?: string) {
     press: (node: Parameters<typeof fireEvent.press>[0]) =>
       fireEvent.press(node),
     confirm: () => fireEvent.press(confirmButton()),
-    sheet,
-    /** All text on screen once the consent is open, without line breaks. */
+    sheet: openedDisclosure,
+    /** All text on screen once the consent is open. */
     async shownText() {
-      const texts: string[] = [];
-      const walk = (node: unknown) => {
-        if (typeof node === 'string') texts.push(node);
-        else if (Array.isArray(node)) node.forEach(walk);
-        else if (node && typeof node === 'object' && 'children' in node)
-          walk(node.children);
-      };
-      await sheet();
-      walk(screen.toJSON());
-      return texts.join(' ').replace(/\s+/g, ' ');
+      await openedDisclosure();
+      return textOnScreen();
     },
     allow: agreeOnDisclosureSheet,
     cancel: () =>

@@ -69,6 +69,15 @@ export async function mealRecordSharingWitness(): Promise<
   return on && revision === captured ? () => revision === captured : null;
 }
 
+/** Meal records also need the switch, whatever the consent names. */
+export const mealRecordsMayGo = (
+  scope: { readonly dataCategories: readonly string[] } | undefined,
+  witness = mealRecordSharingWitness,
+) =>
+  scope?.dataCategories.includes('meal_records')
+    ? witness()
+    : Promise.resolve(() => true);
+
 /** The person's choice, or `false` for a withdrawn consent. */
 export async function writeMealRecordSharing(
   on: boolean,
