@@ -15,6 +15,7 @@ import {
   recordsChartImportScope,
 } from './observeHealthMetricSources';
 import type { OwnedHealthObservationPageLoader } from './healthObservationLibrary';
+import { deviceTimeZone } from '../i18n/civilTime';
 import {
   recordsObservationOwner,
   type RecordsObservationOwner,
@@ -46,8 +47,9 @@ const initialPage: CategoryPage = {
 /** One read window. Its start stays fixed when the day or timezone changes on screen. */
 function monthReference(revision: number) {
   const now = new Date().toISOString();
-  const from = healthRecordPeriodStart('month', now)!.toISOString();
-  return { revision, now, from };
+  const timeZone = deviceTimeZone();
+  const from = healthRecordPeriodStart('month', now, timeZone)!.toISOString();
+  return { revision, now, from, timeZone };
 }
 
 /** Each card reads its own indexed month page; dense types cannot hide sparse ones. */
@@ -69,7 +71,7 @@ export function useHealthRecordCategoryPages(
     // Include newly imported measurements through return time, not the original mount time.
     reference.current = monthReference(refreshRevision);
   }
-  const { now, from } = reference.current;
+  const { now, from, timeZone } = reference.current;
   const scopes = useMemo(
     () =>
       new Map(
@@ -232,6 +234,8 @@ export function useHealthRecordCategoryPages(
 
   return {
     monthWindow: { fromInclusive: from, toInclusive: now },
+    /** The timezone whose midnight opens `monthWindow`. */
+    monthTimeZone: timeZone,
     read: (category: HealthObservationCategory) =>
       (pages[category]?.owner?.current() !== false
         ? pages[category]

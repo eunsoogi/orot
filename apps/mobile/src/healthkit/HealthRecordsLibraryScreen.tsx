@@ -65,10 +65,8 @@ export function HealthRecordsLibraryScreen({
   });
   const [selectedCategory, setSelectedCategory] =
     useState<HealthRecordFilter>('blood_pressure');
-  const { read, reload, revision, monthWindow } = useHealthRecordCategoryPages(
-    loadObservations,
-    refreshRevision,
-  );
+  const { read, reload, revision, monthWindow, monthTimeZone } =
+    useHealthRecordCategoryPages(loadObservations, refreshRevision);
   // Summary state belongs to the route, not the virtualized medication card.
   const medication = useHealthRecordsMedicationSummary(
     loadMedicationData,
@@ -198,6 +196,7 @@ export function HealthRecordsLibraryScreen({
                     hasMore={read(category).cursor !== null}
                     loadState={read(category).loadState}
                     monthStart={monthWindow.fromInclusive}
+                    monthTimeZone={monthTimeZone}
                     monthChart={
                       loadObservations.readMonthChart && {
                         load: loadObservations.readMonthChart,

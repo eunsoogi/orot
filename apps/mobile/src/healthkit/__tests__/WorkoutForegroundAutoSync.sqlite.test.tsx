@@ -4,6 +4,7 @@ import '../../../test-support/mocks/ownedMemoryDatabase';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { OverviewMetrics } from '../../routes/overview/OverviewMetrics';
 import { saveOverviewMetricSelection } from '../../routes/overview/metricSelection';
+import { deviceTimeZone } from '../../i18n/civilTime';
 import { HealthRecordsWorkoutMonthHeartRate } from '../HealthRecordsWorkoutMonthHeartRate';
 import { healthKitAutoSyncStatusCheckpointKey } from '../autoSyncCheckpoint';
 import { runPreviouslyRequestedHealthKit } from '../autoSync';
@@ -28,6 +29,7 @@ test.each(cases)(
           <OverviewMetrics />
         ) : (
           <HealthRecordsWorkoutMonthHeartRate
+            timeZone={deviceTimeZone()}
             window={{
               fromInclusive: new Date(to - 30 * 86400_000).toISOString(),
               toInclusive: new Date(to).toISOString(),

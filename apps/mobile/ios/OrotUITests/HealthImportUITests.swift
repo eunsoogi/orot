@@ -56,7 +56,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
         try assertCompletedSyncStatus(app)
         try openHealthLibrary(app)
 
-        assertGeneralHeartRateDetail(app, bpm: 72)
+        try assertGeneralHeartRateDetail(app, bpm: 72)
         tap(app, "health-record-filter-steps")
         tap(app, "health-record-open-detail-steps")
         NavigationUITestConditions.route(app, markers: ["health-records-detail-title"])
@@ -76,14 +76,14 @@ final class HealthImportUITests: OrotFailFastTestCase {
             print("OROT_HEALTH_FIXTURE_STAGE conversation-ready \(mode)")
             if mode == "linked" {
                 print("OROT_HEALTH_FIXTURE_STAGE save-start")
-                try saveAutoSyncSelection(app, features: ["workouts", "heartRate"])
+                try saveAutoSyncSelection(app, features: ["workouts", "heartRate"], declineCalendar: true)
                 print("OROT_HEALTH_FIXTURE_STAGE save-complete")
                 try assertCompletedSyncStatus(app)
                 print("OROT_HEALTH_FIXTURE_STAGE sync-complete")
             }
             try openHealthLibrary(app)
             if mode == "linked" {
-                assertGeneralHeartRateDetail(app, bpm: 195)
+                try assertGeneralHeartRateDetail(app, bpm: 195)
             }
             let owners: [HealthRecordsBoundaryUITestConditions.Owner] = [
                 .init(identifier: "health-records-scroll"), .init(identifier: "health-record-category-filter", horizontal: true),
