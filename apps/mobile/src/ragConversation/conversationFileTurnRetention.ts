@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { requestError } from './conversationError';
 import type { ConversationAttachedFile } from './conversationAttachedFile';
 import type { RagConversationObserver } from './conversationObserver';
 import type { createConversationRequestSaveRecovery } from './conversationRequestSaveRecovery';
@@ -60,9 +61,14 @@ export function createConversationFileTurnRetention(
     onRetentionFailure() {
       if (save) save.onRetentionFailure?.();
       else if (current())
-        update(id, {
-          error: t('ragConversation.conversation.answerSaveFailed'),
-        });
+        update(
+          id,
+          requestError(
+            t('ragConversation.conversation.answerSaveFailed'),
+            'save',
+            request,
+          ),
+        );
     },
   };
   return {

@@ -1,25 +1,19 @@
 import type { ReturnedInput } from './conversationReturnedInput';
 import { beginWarmDispatchTurn as beginTurn } from './conversationWarmDispatchReservation';
 import { hasShownUnsavedAnswer } from './conversationShownAnswerExpiry';
+import { reportFenceFailure } from './hasUncommittedTurn';
 import { finishConversationLiveRequest } from './finishConversationLiveRequest';
 import { liveConversationObservers } from './conversationLiveObservers';
 import { createConversationFileTurnRetention as createFileTurn } from './conversationFileTurnRetention';
 import { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import { createConversationSteeringOwner } from './conversationSteeringOwner';
 import { createConversationColdRequest } from './conversationColdRequest';
-import { getRagConversationFailureCopy } from './copy';
 import * as turnActivity from './conversationTurnActivity';
-import {
-  type ConversationActivityTracker,
-  activityNotifier,
-} from './conversationActivity';
+import * as activityMod from './conversationActivity';
 import { createConversationRequestDisposal } from './conversationRequestDisposal';
 import { conversationHistoryPayload } from './conversationHistoryPayload';
 import { publishConversationAnswer } from './conversationDailyReportMemoryJobs';
-import {
-  prepareConversationRequest,
-  beginConversationRequestOwner,
-} from './conversationRequestStart';
+import * as requestStart from './conversationRequestStart';
 import { ownsOutcome, acceptMedia } from './conversationOutcomeOwnership';
 import { createConversationRequestSaveRecovery } from './conversationRequestSaveRecovery';
 import { createConversationRequestLifetime } from './conversationRequestLifetime';
@@ -31,21 +25,16 @@ import {
   createConversationStopHandler,
 } from './conversationStoppedTurn';
 import { conversationFailureReporter as failureReporter } from './conversationFailedPrompt';
-import type {
-  ConversationSender,
-  ConversationSession,
-  ConversationSessionOptions,
-  PendingTurn,
-} from './conversationSessionTypes';
+import type * as S from './conversationSessionTypes';
 export function createConversationSessionRequests(
-  find: (id: number) => ConversationSession,
-  update: (id: number, change: Partial<ConversationSession>) => void,
+  find: (id: number) => S.ConversationSession,
+  update: (id: number, change: Partial<S.ConversationSession>) => void,
   conversationScope: (id: number) => string,
-  retention?: ConversationSessionOptions['retention'],
-  execution?: ConversationSessionOptions['execution'],
+  retention?: S.ConversationSessionOptions['retention'],
+  execution?: S.ConversationSessionOptions['execution'],
   photo?: Parameters<typeof startRetainedRequest>[0]['photo'],
-  cold?: ConversationSessionOptions['coldResume'],
-  memoryPort?: ConversationSessionOptions['ordinaryMemory'],
+  cold?: S.ConversationSessionOptions['coldResume'],
+  memoryPort?: S.ConversationSessionOptions['ordinaryMemory'],
   activeSelection?: (id: number) => number | undefined,
 ) {
   const steering = createConversationSteeringOwner(find, update);
@@ -54,8 +43,8 @@ export function createConversationSessionRequests(
   let messageId = 0;
   const saveRecovery = createConversationRequestSaveRecovery(update, find);
   const controllers = new Map<number, AbortController>();
-  const pendingTurns = new Map<number, PendingTurn>();
-  const snapshots = new Map<number, ConversationActivityTracker>();
+  const pendingTurns = new Map<number, S.PendingTurn>();
+  const snapshots = new Map<number, activityMod.ConversationActivityTracker>();
   const activities = new Map<number, turnActivity.ConversationTurnActivity>();
   const lifetime = createConversationRequestLifetime({
     execution,
@@ -64,7 +53,9 @@ export function createConversationSessionRequests(
     acceptNativeExpiry: id =>
       !hasShownUnsavedAnswer(pendingTurns.get(id), find(id)),
     reportFenceFailure: id =>
-      update(id, { error: getRagConversationFailureCopy('unavailable') }),
+      reportFenceFailure(pendingTurns.get(id), find(id), change =>
+        update(id, change),
+      ),
   });
   const retainPartial = retainPartialFor(find, update, () => ++messageId);
   const ownership = {
@@ -101,16 +92,18 @@ export function createConversationSessionRequests(
     ...createConversationRequestDisposal(ownership),
     async send(
       id: number,
-      onSend: ConversationSender,
-      explicitQuestion?: Parameters<typeof prepareConversationRequest>[2],
+      onSend: S.ConversationSender,
+      explicitQuestion?: Parameters<
+        typeof requestStart.prepareConversationRequest
+      >[2],
       hasPhoto = false,
       onOwner?: (cancel: () => boolean) => void,
       visitRetryOf?: number,
-      currentFileDraft?: PendingTurn['localFileDraft'],
+      currentFileDraft?: S.PendingTurn['localFileDraft'],
       returnedInput?: ReturnedInput,
     ) {
       const session = find(id);
-      const start = prepareConversationRequest(
+      const start = requestStart.prepareConversationRequest(
         session,
         () => ++messageId,
         explicitQuestion,
@@ -124,7 +117,7 @@ export function createConversationSessionRequests(
       const fail = failureReporter(find, update, request, retainPartial, id);
       const history = conversationHistoryPayload(session.messages, question);
       const { controller, snapshot, memory, current } =
-        beginConversationRequestOwner(ownership, {
+        requestStart.beginConversationRequestOwner(ownership, {
           id,
           start,
           onOwner,
@@ -155,17 +148,23 @@ export function createConversationSessionRequests(
         if (!current()) return;
         snapshot.waiting();
         update(id, { requestActivity: snapshot.getSnapshot() });
-        preview = preparePreview(id, retained, current, copy.previewSaveFailed);
+        preview = preparePreview(id, retained, current, request);
         activity = turnActivity.createConversationTurnActivity({
           id,
           userMessageId,
+          request,
           responseId,
           find,
           update,
           current,
           retained,
           activity: snapshot,
-          activityChanged: activityNotifier(current, update, id, snapshot),
+          activityChanged: activityMod.activityNotifier(
+            current,
+            update,
+            id,
+            snapshot,
+          ),
         });
         activities.set(id, activity);
         const fileTurn = createFileTurn(ownership, id, request, current);
@@ -197,7 +196,10 @@ export function createConversationSessionRequests(
           return;
         }
         if (outcome.status === 'answer')
-          lifetime.answered(controller, request.committed);
+          lifetime.answered(
+            controller,
+            ((request.answered = true), request.committed),
+          );
         publishConversationAnswer(request, {
           id,
           userMessageId,
@@ -211,7 +213,7 @@ export function createConversationSessionRequests(
           retentionUnavailable: Boolean(retained && !request.committed),
           retainedRequest: retained,
           currentFile: fileTurn,
-          restorePromptToComposer: request.restorePromptToComposer,
+          request,
           find,
           update,
         });

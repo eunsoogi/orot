@@ -1,6 +1,6 @@
 import { coldNativeReportAdmission } from './coldNativeReportOutput';
 import { guidedLookupTools } from '../../ragConversation/guidedLookupTask';
-import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibilityTask';
+import { restoreColdPossibilityOptions } from './restoreColdRoutedPossibilityTask';
 import { optionalPossibilityLiteratureForContext } from '../../ragConversation/literatureIntent';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
@@ -9,7 +9,6 @@ import {
   coldSelectedModelIdentity as modelIdentity,
   coldReportSelection as coldPick,
 } from './coldSelectedModelIdentity';
-import { restoreConversationRequestBudget as restoreBudget } from './restoreConversationRequestBudget';
 import { coldArtifactPaging } from './artifactPagingSnapshot';
 import { restoreColdConversationActions } from './restoreColdConversationActions';
 import { coldToolPolicy } from './coldToolPolicy';
@@ -170,26 +169,24 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
         deps.deletionRevalidationStorage,
       ),
   };
-  const routed = routedAnalysis
-    ? restoreColdRoutedPossibilityTask(
-        options,
-        original.context,
-        selected.option,
-        routedAnalysis,
-        registry,
-      )
-    : undefined;
-  options = await dialogue.withColdSessionBlock(
-    routed?.options ?? restoreBudget(options, d.exactInput, selected.option),
-    { data, lease, option: selected.option },
-  );
+  const restored = restoreColdPossibilityOptions(options, original, {
+    exactInput: d.exactInput,
+    option: selected.option,
+    routedAnalysis,
+    registry,
+  });
+  options = await dialogue.withColdSessionBlock(restored.options, {
+    data,
+    lease,
+    option: selected.option,
+  });
   await validateColdRagBatches(
     saved.evidenceBatches as unknown as Runtime.EvidenceBatch[],
     options,
     external,
     signal,
     registry,
-    routed?.recover,
+    restored.recover,
   );
   const expectedSelection = modelIdentity(selected, options.execution.budget);
   const admitNativeReport = coldNativeReportAdmission(

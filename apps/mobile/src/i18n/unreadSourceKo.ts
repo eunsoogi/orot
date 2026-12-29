@@ -7,5 +7,7 @@ export const unreadSourceKo = {
   'ragConversation.unreadSource.personalRecord': '개인 기록',
   'ragConversation.unreadSource.reviewedMemory': '기억',
   'ragConversation.unreadSource.generatedArtifact': '저장된 AI 결과',
+  'ragConversation.unreadSource.memoryPartlyExcluded':
+    '일부 로컬 기억을 안전하게 확인할 수 없어 검색에서 제외했어요.',
   'ragConversation.unreadSource.externalMedical': '의학 문헌',
 } as const;

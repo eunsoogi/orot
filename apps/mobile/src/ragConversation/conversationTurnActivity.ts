@@ -10,7 +10,11 @@ import { layoutSkeletonPublisher } from './ownedLayoutSkeleton';
 import { progressCopy } from './conversationProgress';
 import { getRagConversationCopy } from './copy';
 import { t } from '../i18n';
-import type { ConversationSession } from './conversationSessionTypes';
+import { requestError } from './conversationError';
+import type {
+  ConversationSession,
+  PendingTurn,
+} from './conversationSessionTypes';
 import type { createConversationTurnRetention } from './conversationTurnRetention';
 import type { createConversationActivity } from './conversationActivity';
 export type ConversationTurnActivity = ReturnType<
@@ -21,6 +25,8 @@ export function createConversationTurnActivity(input: {
   id: number;
   responseId: number;
   userMessageId?: number;
+  /** The request whose activity this is; it owns a failed activity write. */
+  request?: Pick<PendingTurn, 'requestIntent'>;
   initialToolEvents?: readonly ConversationToolEvent[];
   find: (id: number) => ConversationSession;
   update: (
@@ -124,9 +130,14 @@ export function createConversationTurnActivity(input: {
     async flush() {
       await writing;
       if (failedCalls.size && input.current())
-        input.update(input.id, {
-          error: t('ragConversation.conversation.toolActivitySaveFailed'),
-        });
+        input.update(
+          input.id,
+          requestError(
+            t('ragConversation.conversation.toolActivitySaveFailed'),
+            'activity',
+            input.request,
+          ),
+        );
     },
     observer: {
       onProviderReceipt,

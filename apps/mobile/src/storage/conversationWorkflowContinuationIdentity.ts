@@ -10,6 +10,16 @@ export interface ConversationContinuationIdentity {
   sessionId: string;
   sessionVersion: number;
 }
+/** Leave out the recovery rules that the app derives from the saved request and
+ * context. Both stay in the identity below, so the same request always yields the
+ * same rules, and a question saved before the rules existed can still continue. */
+function savedTask({
+  allowUnofferedToolRecovery: _unofferedTool,
+  allowOptionalExternalFallback: _optionalExternal,
+  ...task
+}: MultiAgentWorkflowOptions<unknown>['task']) {
+  return task;
+}
 /** Same-process exact comparison complements compact persisted change markers. No secret or prompt is logged. */
 export function continuationInput(options: MultiAgentWorkflowOptions<unknown>) {
   return stableJson({
@@ -19,7 +29,7 @@ export function continuationInput(options: MultiAgentWorkflowOptions<unknown>) {
     photo: options.photoInput ?? null,
     execution: options.execution,
     initialSearch: options.initialSearch ?? null,
-    task: options.task,
+    task: savedTask(options.task),
     tools: options.tools.map(tool => ({
       id: tool.id,
       execution: tool.execution,

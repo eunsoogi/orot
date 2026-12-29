@@ -6,6 +6,7 @@ import type {
 import type { createConversationSessionRestoreState } from './conversationSessionRestoreState';
 import type { createConversationTasks } from './createConversationTasks';
 import { t } from '../i18n';
+import { sessionError } from './conversationError';
 import { getRagConversationCopy } from './copy';
 
 /** Retry UI recovery separately from lease replacement; neither path may dispatch stale history. */
@@ -118,7 +119,7 @@ export function conversationRecoveryActions(input: {
           update(id, {
             restoring: false,
             restoreFailed: true,
-            error: t('ragConversation.history.restoreFailed'),
+            ...sessionError(t('ragConversation.history.restoreFailed')),
           });
         throw error;
       } finally {

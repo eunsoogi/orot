@@ -121,11 +121,13 @@ test.each(models)(
 );
 
 test.each(models)(
-  'another failure of the %s model keeps the general error and the first reply',
+  'another failure of the %s model keeps the internal error and the first reply',
   async (_kind, model) => {
     const { store } = await failedTurn(model('internal_error'), { opening });
     expect(screen.getByText(opening)).toBeTruthy();
-    expect(screen.getAllByText(general)).toHaveLength(1);
+    expect(
+      screen.getAllByText(t('ragConversation.failureProviderInternal')),
+    ).toHaveLength(1);
     expect(screen.queryByText(tooLarge)).toBeNull();
     store.dispose();
   },

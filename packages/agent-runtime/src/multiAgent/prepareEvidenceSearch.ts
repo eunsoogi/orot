@@ -3,7 +3,7 @@ import { executionLimit } from './executionLimits';
 import { revalidateOwnedInitialConsultedRead } from './ownedInitialConsultedRead';
 import { evidenceSearchCapacity } from './evidenceCapacity';
 import { availableEvidenceTools } from './initialEvidenceSearch';
-import { journaledEvidenceSearch } from './journaledEvidenceSearch';
+import { journaledEvidenceSearch, journalsEvidenceSearch } from './journaledEvidenceSearch';
 import { canceled, completeState, emitToolEvent, operationKey, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -20,17 +20,26 @@ type PreparedSearchResult =
       readonly providerStop?: ProviderStopObservation;
     });
 
-/** Closed gap token: no adapter error text or record content reaches the model. */
+/** Closed gap tokens: no adapter error text or record content reaches the model. */
 export const LOCAL_READ_UNAVAILABLE_GAP = 'local_read_unavailable';
+export const EXTERNAL_READ_UNAVAILABLE_GAP = 'external_read_unavailable';
+
+/** Thrown by an external adapter only after its provider settled with an explicit failure.
+ * Unknown dispatch, consent, provenance and storage errors must never use this cause. */
+export class ExternalReadFailedError extends Error {}
 
 function unavailableReadBatch(tool: EvidenceSearchTool, resultLimit: number): EvidenceBatch {
+  const gap =
+    tool.execution === 'external_read_only'
+      ? EXTERNAL_READ_UNAVAILABLE_GAP
+      : LOCAL_READ_UNAVAILABLE_GAP;
   return {
     items: [],
     coverage: [
       {
         sourceKind: tool.sourceKind,
         searchedSourceIds: [],
-        gaps: [LOCAL_READ_UNAVAILABLE_GAP],
+        gaps: [gap],
         truncated: false,
         resultLimit,
         returnedCount: 0,
@@ -39,6 +48,30 @@ function unavailableReadBatch(tool: EvidenceSearchTool, resultLimit: number): Ev
     ],
     conflicts: [],
   };
+}
+
+/** An optional external read may become a closed gap. An initial search runs before local
+ * reads, so only a settled provider failure qualifies there; an unknown outcome also stays
+ * terminal once its dispatch is journaled, because it can neither complete nor replay. */
+function optionalExternalGap<TResult>(
+  context: RuntimeContext<TResult>,
+  state: WorkflowState,
+  tool: EvidenceSearchTool,
+  resultLimit: number,
+  error: unknown,
+): EvidenceBatch | undefined {
+  const allowed = context.options.task.allowOptionalExternalFallback;
+  if (
+    tool.execution !== 'external_read_only' ||
+    !(typeof allowed === 'function' ? allowed(tool.id) : allowed)
+  )
+    return undefined;
+  const loaded = context.currentEvidence.items.length > 0;
+  const permitted =
+    error instanceof ExternalReadFailedError
+      ? loaded || state.initialSearchStatus === 'pending'
+      : loaded && !journalsEvidenceSearch(context, tool);
+  return permitted ? unavailableReadBatch(tool, resultLimit) : undefined;
 }
 
 /** Persist the full declared cost before entering the read-only adapter. A crash
@@ -105,7 +138,9 @@ export async function invokePreparedEvidenceSearch<TResult>(
       if (!authority.current()) return { status: 'consent_required' as const };
       let dispatched: ReturnType<typeof journaledEvidenceSearch>;
       try {
-        dispatched = journaledEvidenceSearch(context, tool, request, runtime);
+        dispatched = journaledEvidenceSearch(context, tool, request, runtime, (error) =>
+          optionalExternalGap(context, state, tool, request.resultLimit, error),
+        );
       } finally {
         // Emit only after entering the domain tool, including a synchronous dispatch error.
         context.activeToolEvent = {
@@ -124,13 +159,16 @@ export async function invokePreparedEvidenceSearch<TResult>(
       try {
         outcome = await dispatched;
       } catch (error) {
-        // A failed local read-only lookup is one missing source, not a failed
-        // turn: report it as an empty, named, non-blocking gap so the responder
-        // can still answer from its other evidence and say what it could not
-        // read. Cancellation, external tools and every permission, consent or
-        // budget status keep their existing stops.
-        if (tool.execution !== 'local_read_only' || request.signal.aborted) throw error;
-        searchedBatch = unavailableReadBatch(tool, request.resultLimit);
+        // A failed local read-only lookup, or a permitted optional external read, is one
+        // missing source rather than a failed turn: report an empty, named, non-blocking
+        // gap so the responder can answer from remaining evidence and state the limitation.
+        // Cancellation, permission, consent and budget stops remain untouched.
+        const gap =
+          tool.execution === 'local_read_only'
+            ? unavailableReadBatch(tool, request.resultLimit)
+            : optionalExternalGap(context, state, tool, request.resultLimit, error);
+        if (!gap || request.signal.aborted) throw error;
+        searchedBatch = gap;
         return searchedBatch;
       }
       if ('status' in outcome && outcome.status === 'paused') {
