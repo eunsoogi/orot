@@ -136,6 +136,7 @@ test.each([
       },
     ],
   ],
+  ['rejected request', [{ status: 400, json: {} }]],
   ['expired cursor', [page([], complete, 'cursor'), { status: 410, json: {} }]],
 ] as const)('does not publish partial counts for %s', async (_label, pages) => {
   const run = read('usage', ...pages);
