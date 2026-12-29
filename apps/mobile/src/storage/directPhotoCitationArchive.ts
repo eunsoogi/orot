@@ -4,6 +4,26 @@ import type { SavedSummarySource } from '../diseaseHypotheses/savedSummaries';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { isConversationPhotoSource } from '../conversationTools/conversationArtifactSources';
 
+const periodSourceKeys = new Set([
+  'kind',
+  'reference',
+  'scope',
+  'revision',
+  'deletionGeneration',
+  'measurementKinds',
+]);
+
+function hasValidNonRecordKeys(source: SavedSummarySource): boolean {
+  const keys = Object.keys(source);
+  if ('kind' in source && source.kind === 'health_context_period') {
+    const expected = 'measurementKinds' in source ? 6 : 5;
+    return (
+      keys.length === expected && keys.every(key => periodSourceKeys.has(key))
+    );
+  }
+  return keys.length === 4;
+}
+
 /** Only source identities are stored. Adapt to the existing archive validator
  * in memory, including for a photo without an authored question. */
 export function photoCitationArchive(
@@ -27,8 +47,7 @@ export function photoCitationArchive(
           ('records' in source
             ? Object.keys(source).length !== 2 ||
               source.records.some(record => Object.keys(record).length !== 3)
-            : Object.keys(source).length !==
-              (source.kind === 'health_context_period' ? 5 : 4)),
+            : !hasValidNonRecordKeys(source)),
       )
     )
       return;
