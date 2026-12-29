@@ -21,9 +21,13 @@ const lastSeenLine =
 const shownTexts = () =>
   screen.getAllByText(/[^]/u).map(node => String(node.props.children));
 
-test.each(['file-missing', 'key-missing', 'partial'] as const)(
-  'a %s store says right after step 1 on which day records were last seen',
-  async reason => {
+test.each([
+  ['file-missing', 'storageRecovery.check.body'],
+  ['key-missing', 'storageRecovery.keyMissing.sameDevice.body'],
+  ['partial', 'storageRecovery.check.body'],
+] as const)(
+  'a %s store says right after its backup guidance on which day records were last seen',
+  async (reason, guidance) => {
     mockSeenDate.mockResolvedValue(new Date(2026, 11, 7));
     await render(
       <StartupStoredDataRecoveryScreen
@@ -34,11 +38,9 @@ test.each(['file-missing', 'key-missing', 'partial'] as const)(
     );
     const line = await screen.findByText(lastSeenLine);
     const texts = shownTexts();
-    expect(texts[texts.indexOf(t('storageRecovery.check.body')) + 1]).toBe(
-      lastSeenLine,
-    );
+    expect(texts[texts.indexOf(t(guidance)) + 1]).toBe(lastSeenLine);
     // Plain text that wraps and scales like the paragraph above it.
-    const body = screen.getByText(t('storageRecovery.check.body'));
+    const body = screen.getByText(t(guidance));
     expect(line.props.numberOfLines).toBeUndefined();
     expect(line.props.allowFontScaling).toBe(body.props.allowFontScaling);
     expect(line.props.maxFontSizeMultiplier).toBe(

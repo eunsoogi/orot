@@ -1,16 +1,27 @@
 // Shown at startup when the stored records themselves cannot be opened.
-// Restoring the iCloud device backup comes first; the copy never claims the
-// app deleted anything, because it did not.
+// Restoring the iCloud device backup comes first for missing files. Without
+// the key, the copy never promises that a restore brings the key to another
+// iPhone. It never claims the app deleted anything, because it did not.
 export const storageRecoveryKo = {
   'storageRecovery.fileMissing.title': '저장된 기록을 찾을 수 없어요',
   'storageRecovery.fileMissing.body':
     '이 iPhone의 오롯 저장 공간이 비어 있어요. 기록과 녹음 파일이 없지만, 기록을 여는 암호 키는 그대로 남아 있어요. 기록이 사라지기 전에 만든 iCloud 백업이 있다면 복원으로 되찾을 수 있어요.',
   'storageRecovery.keyMissing.title': '저장된 기록을 열 수 없어요',
   'storageRecovery.keyMissing.body':
-    '기록을 여는 암호 키를 찾을 수 없어요. 기존 기록을 지키려고 새 기록을 만들지 않았어요. iCloud 백업을 복원하면 기록과 키가 함께 돌아와요.',
+    '기록을 여는 암호 키가 이 iPhone에 없어요. 기존 기록을 지키려고 새 기록을 만들지 않았어요.',
+  'storageRecovery.keyMissing.moved.title': '다른 iPhone에서 옮겨 왔다면',
+  // '로컬 백업 암호화' is Apple's own label: https://support.apple.com/ko-kr/108353
+  'storageRecovery.keyMissing.moved.body':
+    "이전 iPhone을 지우지 마세요. iCloud 기기 백업으로는 암호 키가 새 iPhone으로 옮겨지지 않아요. 이전 iPhone에서 오롯을 열어 기록이 보이는지 확인한 뒤, Mac이나 PC에 연결해 '로컬 백업 암호화'를 켜고 백업해 주세요. 그 백업을 이 iPhone에 복원하면 이 iPhone의 내용이 백업 내용으로 바뀌어요.",
+  'storageRecovery.keyMissing.sameDevice.title':
+    '이 iPhone에서 만든 백업이 있다면',
+  'storageRecovery.keyMissing.sameDevice.body':
+    '이 iPhone에서 기록이 열리던 때 만든 iCloud 기기 백업이 있다면, 그 백업으로 iPhone 전체를 복원해 볼 수 있어요.',
+  'storageRecovery.keyMissing.warning':
+    '기록을 다시 확인하기 전에는 이전 iPhone과 오롯, 백업을 지우지 마세요.',
   'storageRecovery.partial.title': '기록 파일 일부만 남아 있어요',
   'storageRecovery.partial.body':
-    '기록 파일 중 일부가 없어 기록을 열 수 없어요. 기존 기록을 지키려고 새 기록을 만들지 않았어요. 기록이 사라지기 전에 만든 iCloud 백업이 있다면 복원으로 되찾을 수 있어요.',
+    '기록 파일 중 일부가 없어 기록을 열 수 없어요. 기존 기록을 지키려고 새 기록을 만들지 않았어요. 이 iPhone에서 기록이 사라지기 전에 만든 iCloud 기기 백업이 있다면, 그 백업으로 iPhone 전체를 복원해 볼 수 있어요.',
   'storageRecovery.check.title': '1. 마지막 백업 시각 확인',
   'storageRecovery.check.body':
     '설정 > 사용자 이름 > iCloud > iCloud 백업에서 마지막으로 성공한 백업 시각을 확인해 주세요. 기록이 사라지기 전 시각이어야 그 백업에 기록이 들어 있어요.',
