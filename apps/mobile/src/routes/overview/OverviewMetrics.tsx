@@ -95,9 +95,9 @@ export function OverviewMetrics({
   );
   const selection = useMemo<StartupOverviewFrame['selection']>(() => {
     if (data.state === 'loading') return { state: 'pending' };
-    const expects = new Set<'workoutHeart' | 'possibility'>();
-    // The shared heart tile renders the workout subrow when selected.
-    if (healthWidgets.includes('heartRate')) expects.add('workoutHeart');
+    // Only stored values hold the splash. The workout row reads HealthKit, so
+    // it shows its stored answer or its own loading line instead.
+    const expects = new Set<'possibility'>();
     // The Health Pattern Finder launcher in the old summary slot reads no
     // saved report, so startup never waits for a Health Record Summary.
     if (hasPossibility) expects.add('possibility');
@@ -105,7 +105,7 @@ export function OverviewMetrics({
       state: data.state === 'failed' ? 'unavailable' : 'resolved',
       expects,
     };
-  }, [data.state, healthWidgets, hasPossibility]);
+  }, [data.state, hasPossibility]);
   useStartupOverviewSelectionReceipt(selection);
   useStartupOverviewGroupReceipt(
     'ordinary',

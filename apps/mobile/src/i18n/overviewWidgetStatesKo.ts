@@ -43,8 +43,6 @@ export const overviewWidgetStatesKo = {
   // Verified disabled causes use the same words on every widget.
   'overview.widget.blocked.model':
     '사용할 모델을 확인하지 못해 지금은 만들 수 없어요.',
-  'overview.widget.blocked.restoring':
-    '대화를 불러오고 있어요. 끝나면 만들 수 있어요.',
   'overview.widget.blocked.restore':
     '대화를 불러오지 못해 지금은 만들 수 없어요.',
   'overview.widget.blocked.connection':

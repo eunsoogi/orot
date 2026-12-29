@@ -4,7 +4,17 @@ import { t } from '../../i18n';
 import { OverviewHeartPanel } from './OverviewHeartPanel';
 import { createMetric } from './testSupport/overviewMetricLayoutFixtures';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
-import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
+import {
+  useStartupOverviewGroupReceipt,
+  useStartupOverviewSelectionReceipt,
+} from '../../appEntry/StartupOverviewViewReceipts';
+import {
+  StartupInitialEntry,
+  StartupOverviewCanonicalEntry,
+} from '../../appEntry/StartupOverviewCanonicalEntry';
+import type { StartupOverviewFrame } from '../../appEntry/startupOverviewSettlement';
+import type { StartupOverviewReportOwner } from './StartupOverviewReportPreparation';
+import { useContext, useEffect } from 'react';
 
 jest.mock('../../appEntry/StartupOverviewViewReceipts', () => {
   const actual = jest.requireActual(
@@ -132,4 +142,51 @@ test('a display-only section time-out leaves the workout receipt to the read', a
   );
   expect(panel().getAllByText(t('chart.state.error'))).toHaveLength(1);
   expect(receipt).toHaveBeenLastCalledWith('workoutHeart', undefined);
+});
+
+const startupOwner = {} as StartupOverviewReportOwner;
+const startupSelection: StartupOverviewFrame['selection'] = {
+  state: 'resolved',
+  expects: new Set(),
+};
+
+/** The first At a Glance under the startup splash, waiting for the charts. */
+function FirstDisplay({ settled }: { readonly settled: boolean }) {
+  const entry = useContext(StartupInitialEntry);
+  useEffect(() => {
+    entry?.classify('url', 'settled');
+    entry?.classify('reply', 'settled');
+    entry?.classify('reminders', 'settled');
+  }, [entry]);
+  useStartupOverviewSelectionReceipt(startupSelection);
+  useStartupOverviewGroupReceipt('nextVisit', 'verified-empty');
+  useStartupOverviewGroupReceipt('savedVisitQuestions', 'verified-empty');
+  useStartupOverviewGroupReceipt('dailySummary', 'verified-empty');
+  useStartupOverviewGroupReceipt('ordinary', settled ? 'ready' : undefined);
+  return (
+    <OverviewHeartPanel
+      width={304}
+      state={settled ? 'ready' : 'loading'}
+      metrics={settled ? { heartRate } : {}}
+      {...(settled ? { workout } : {})}
+    />
+  );
+}
+const firstDisplay = (settled: boolean) => (
+  <StartupOverviewCanonicalEntry reportOwner={startupOwner}>
+    <FirstDisplay settled={settled} />
+  </StartupOverviewCanonicalEntry>
+);
+
+test('the splash hides on the stored values without a loading skeleton behind it', async () => {
+  const view = await render(firstDisplay(false));
+  // The covered rows passed the delay, so their skeleton is already mounted.
+  await act(async () => jest.advanceTimersByTime(400));
+  expect(screen.getByTestId('startup-surface')).toBeVisible();
+  await view.rerender(firstDisplay(true));
+  // Receipts of one commit are collected in a microtask.
+  await act(async () => jest.advanceTimersByTime(0));
+  expect(screen.queryByTestId('startup-surface')).toBeNull();
+  expect(workoutRow()).toHaveTextContent('120 BPM');
+  expect(panel().queryAllByLabelText(loadingLabel)).toHaveLength(0);
 });
