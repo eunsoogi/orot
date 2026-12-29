@@ -26,7 +26,7 @@ extension RootNavigationUITests {
         try NavigationGeometryUITestConditions.captureBoundary(app, navigationID: "navigation-tab-records", name: "conversation-keyboard-native-navigation", testCase: self, requireCurrentNavigation: true)
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         let keyboardDismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !keyboard.exists }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [keyboardDismissed]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [keyboardDismissed], on: [keyboard]), .completed, app.debugDescription)
         try NavigationUITestConditions.assertSharedViewport(app, reclaimsSystemBottom: true, testCase: self)
         try NavigationGeometryUITestConditions.captureBoundary(app, navigationID: "navigation-tab-records", name: "records-after-keyboard-navigation", testCase: self)
     }

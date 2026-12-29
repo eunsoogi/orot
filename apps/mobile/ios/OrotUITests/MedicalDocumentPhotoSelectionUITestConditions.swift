@@ -35,7 +35,7 @@ enum MedicalDocumentPhotoSelectionUITestConditions {
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             review.exists || emptyDocument.exists
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [settled], on: [review, emptyDocument]), .completed)
         guard review.exists, !emptyDocument.exists else {
             throw NSError(domain: "MedicalDocumentPhotoJourney", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "Photo OCR did not reach review: \(app.debugDescription)"])

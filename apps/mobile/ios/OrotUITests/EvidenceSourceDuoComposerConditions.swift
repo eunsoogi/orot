@@ -47,7 +47,7 @@ extension EvidenceSourceDuoUITests {
             }
             return true
         }, object: nil)
-        guard UITestConditions.wait(for: [probe], cancelled: {
+        guard UITestConditions.wait(for: [probe], on: [input, send, keyboard], cancelled: {
             ProcessInfo.processInfo.systemUptime >= deadline
         }) == .completed else {
             last["elapsedSeconds"] = ProcessInfo.processInfo.systemUptime - started
@@ -69,9 +69,9 @@ extension EvidenceSourceDuoUITests {
     enum SettledRouteError: Error { case unsatisfied }
 
     @MainActor
-    func waitForSettledRoute(_ description: String, _ condition: @escaping () -> Bool) throws {
+    func waitForSettledRoute(_ description: String, on elements: @autoclosure () -> [XCUIElement], _ condition: @escaping () -> Bool) throws {
         let probe = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
-        guard UITestConditions.wait(for: [probe]) == .completed else {
+        guard UITestConditions.wait(for: [probe], on: elements()) == .completed else {
             XCTFail(description)
             throw SettledRouteError.unsatisfied
         }

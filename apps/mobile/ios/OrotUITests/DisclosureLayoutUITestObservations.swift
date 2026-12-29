@@ -8,7 +8,7 @@ enum DisclosureLayoutUITestObservations {
         let privacy = testCase.node(app, "classification-confirmation-privacy")
         let page = testCase.node(app, "classification-page-text")
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in privacy.exists || page.exists }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [visible]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [visible], on: [privacy, page]), .completed)
         if privacy.exists {
             XCTAssertTrue(UITestConditions.text(privacy).contains(expected), app.debugDescription)
             return
@@ -23,7 +23,7 @@ enum DisclosureLayoutUITestObservations {
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 UITestConditions.text(page) != text
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [changed], on: [page]), .completed)
         }
         XCTAssertTrue(UITestConditions.text(page).contains(expected), app.debugDescription)
     }
@@ -77,7 +77,7 @@ enum ClassificationConsentUITestSupport {
             let matches = scroll.descendants(matching: .any).matching(identifier: identifier)
             let target = matches.firstMatch
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in matches.count == 1 && target.exists && target.isEnabled }, object: nil)
-            guard UITestConditions.wait(for: [ready]) == .completed else { XCTFail("Expected one enabled settings control: \(identifier)"); return }
+            guard UITestConditions.wait(for: [ready], on: [target]) == .completed else { XCTFail("Expected one enabled settings control: \(identifier)"); return }
             guard FormUITestConditions.reveal(target, in: app, scroll: scroll, windowResolver: {
                 FormWindowOwnership.resolve(app, scroll: page, target: target)
             }) != nil else { return }

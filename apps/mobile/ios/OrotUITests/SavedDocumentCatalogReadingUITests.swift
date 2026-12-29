@@ -39,7 +39,7 @@ extension SavedDocumentNavigationUITests {
         let traitsReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             traitMarker.exists && UITestConditions.text(traitMarker).contains("contentSizeCategory")
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [traitsReady]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [traitsReady], on: [traitMarker]), .completed)
         let observation = try XCTUnwrap(NavigationUITestConditions.observationSnapshot(app, testCase: self, attachmentName: "imported-catalog-large-text-traits"))
         let window = try XCTUnwrap(observation["windowGeometry"] as? [String: Any])
         let dock = try XCTUnwrap(window["dockControls"] as? [String: Any])

@@ -119,7 +119,7 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
                 native = value
                 return true
             }, object: nil)
-            _ = UITestConditions.wait(for: [fresh])
+            _ = UITestConditions.wait(for: [fresh], on: [receipt])
         }
         let attachment = XCTAttachment(string: ax + "\n" + native)
         attachment.name = "expanded-transcript-geometry-\(observation)"

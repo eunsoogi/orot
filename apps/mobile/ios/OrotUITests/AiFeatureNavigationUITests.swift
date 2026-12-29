@@ -224,7 +224,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
                 return !frame.isEmpty && regionFrame.insetBy(dx: -0.5, dy: -0.5).contains(frame)
                     && abs(frame.width - regionFrame.width) <= 0.5 && frame.intersects(app.frame)
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [attached]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [attached], on: [scene, region]), .completed)
         } else {
             _ = try NavigationUITestConditions.navigationAction(app, "navigation-back")
         }

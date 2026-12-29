@@ -159,7 +159,7 @@ final class RecordingExportUITests: OrotFailFastTestCase {
     @MainActor
     private func json(_ target: XCUIElement) throws -> [String: Any] {
         let ready = NSPredicate { _, _ in UITestConditions.text(target).hasPrefix("{") }
-        XCTAssertEqual(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)], on: [target]), .completed)
         return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(UITestConditions.text(target).utf8)) as? [String: Any])
     }
 
@@ -176,7 +176,7 @@ final class RecordingExportUITests: OrotFailFastTestCase {
             completion = lifecycle.last(where: { $0["event"] as? String == "export-presentation-completion" })
             return anchor != nil && completion != nil
         }
-        XCTAssertEqual(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)], on: [marker]), .completed, app.debugDescription)
         let observation = try XCTUnwrap(anchor)
         let presentation = try XCTUnwrap(completion)
         XCTAssertEqual(observation["presenterSharesWindow"] as? Bool, true)
