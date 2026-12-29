@@ -24,6 +24,7 @@ import {
   OverviewOwnedArtifacts,
   useOverviewOwnedTemplates,
 } from '../../../routes/overview/OverviewOwnedArtifacts';
+import { expectPossibilityUndecided } from '../../../routes/overview/testSupport/overviewPossibilityArchiveSetupFixture';
 import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentialStore';
 import { syntheticAnthropicKey } from '../../../providers/apiKey/testSupport/syntheticApiHttp';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
@@ -31,6 +32,7 @@ import { todayIdentity } from '../dailyReportTodayIdentity';
 import { createAiFeatureServices } from '../featureServices';
 import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import {
+  activeConversationExecution,
   coldOverviewReportWire,
   expectSingleReportMetadataGet,
   first,
@@ -65,33 +67,29 @@ const daily = 'overview-artifact-daily-report-create';
 const possibility = 'overview-create-possibility';
 
 function Widgets() {
-  const { daily: dailyWidget, possibility: possibilityWidget } =
-    useOverviewOwnedTemplates();
+  const widgets = useOverviewOwnedTemplates();
   return (
     <>
-      {dailyWidget}
-      {possibilityWidget}
+      {widgets.daily}
+      {widgets.possibility}
     </>
   );
 }
 
-test.each(['authorize', 'deny'] as const)(
-  'the same mounted Overview prepares a newly selected report model, then can %s its real Daily request',
-  async decision => {
+test.each([
+  ['authorize', ''],
+  ['deny', ''],
+  ['authorize', ' pressed during the earlier check'],
+  ['deny', ' pressed during the earlier check'],
+] as const)(
+  'the same mounted Overview prepares a newly selected report model, then can %s its real Daily request%s',
+  async (decision, early) => {
     const oldPhase = AppState.currentState;
     AppState.currentState = 'active';
     const f = openFinalSaveSqlite(true);
     mockDb = f.database;
     const native = installColdOverviewReportScene();
-    jest.mocked(conversationExecutionNative).mockReturnValue({
-      bridgeAvailable: true,
-      currentPhase: () => 'active',
-      protectedDataAvailable: async () => true,
-      begin: async () => true,
-      isActive: async () => true,
-      end: () => {},
-      subscribe: () => () => {},
-    });
+    activeConversationExecution();
     const { stale, live, release, load } = coldOverviewReportWire();
     const reportPosts = () =>
       [...live.requests, ...live.streams].filter(
@@ -160,8 +158,13 @@ test.each(['authorize', 'deny'] as const)(
         await repository.get('health_observation', reportObservation.id),
       ).not.toBeNull();
       expect(store.savedReportLease(store.getSnapshot().activeId)).toBeFalsy();
-      expect(screen.getByTestId(possibility)).toBeDisabled();
+      expectPossibilityUndecided();
       expect((await report.lookup(identity)).status).toBe('missing');
+      if (early) {
+        await waitFor(() => expect(screen.getByTestId(daily)).toBeEnabled());
+        await fireEvent.press(screen.getByTestId(daily));
+        expect(screen.getByTestId(daily)).toBeBusy();
+      }
       expect(live.streams).toEqual([]);
       expect(authorize).not.toHaveBeenCalled();
 
@@ -174,17 +177,20 @@ test.each(['authorize', 'deny'] as const)(
       });
       expect(store).toBe(mountedStore);
       expect(await providerSelectionStore.load()).toEqual(next);
-      await waitFor(() =>
-        expect(screen.getByTestId(possibility)).toBeEnabled(),
-      );
-      expect(store.savedReportLease(store.getSnapshot().activeId)).toBeTruthy();
-      expectSingleReportMetadataGet(live.requests, next.modelId);
-      expect(await storage.listCompletionIdentities()).toEqual([]);
-      expect(authorize).not.toHaveBeenCalled();
-      expect(live.streams).toEqual([]);
+      if (!early) {
+        await waitFor(() => {
+          expect(screen.getByTestId(possibility)).toBeEnabled();
+          const { activeId } = store.getSnapshot();
+          expect(store.savedReportLease(activeId)).toBeTruthy();
+        });
+        expectSingleReportMetadataGet(live.requests, next.modelId);
+        expect(await storage.listCompletionIdentities()).toEqual([]);
+        expect(authorize).not.toHaveBeenCalled();
+        expect(live.streams).toEqual([]);
 
-      expect(screen.getByTestId(daily)).toBeEnabled();
-      await fireEvent.press(screen.getByTestId(daily));
+        expect(screen.getByTestId(daily)).toBeEnabled();
+        await fireEvent.press(screen.getByTestId(daily));
+      }
       await waitFor(() =>
         expect(authorize.mock.calls.some(([request]) => isDaily(request))).toBe(
           true,

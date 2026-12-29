@@ -20,6 +20,7 @@ import {
   awaitIndependentReadSettlement,
   hasPendingWorkoutMetadata,
 } from '../../storage/protectedReadEpoch';
+import { answeredWorkout } from './overviewWorkoutAnswer';
 import { overviewWorkoutOwnerLease } from './overviewWorkoutOwnerLease';
 import { awaitOverviewWorkoutStartupPhase } from './awaitOverviewWorkoutStartupPhase';
 import {
@@ -232,6 +233,7 @@ export async function readOverviewHeartWorkout(
         });
         return {
           result,
+          answered: answeredWorkout(database, period, observed, result),
           recoveryOwnerCurrent,
           snapshotCurrent: () =>
             liveOwner() && target.epoch?.current() === true,
