@@ -7,6 +7,7 @@ import { localQueryTimestampKey, type SqlExecutor } from '@orot/storage';
 import type { VisitQuestionHealthContextSource } from '@orot/domain';
 import { ensureHealthContextGeneration } from '../healthEvidence/healthContext/generation';
 import { healthPeriodDependencyId } from './healthPeriodDependencies';
+import { persistedPeriodTopics } from './measurementPeriodTopic';
 
 /** Install on every database opening, including restored backups, before health mutations can occur. */
 export async function setupVisitQuestionPeriods(tx: SqlExecutor) {
@@ -64,12 +65,17 @@ export async function appendVisitQuestionPeriods(
   }>[],
 ) {
   if (!cited.length) return;
-  const periods = cited.map(({ questionId, source }) => [
-    questionId,
-    source.scope.topic,
-    localQueryTimestampKey(source.scope.window.fromInclusive),
-    localQueryTimestampKey(source.scope.window.toExclusive),
-  ]);
+  const expanded = cited.flatMap(({ questionId, source }) => {
+    const from = localQueryTimestampKey(source.scope.window.fromInclusive);
+    const to = localQueryTimestampKey(source.scope.window.toExclusive);
+    return persistedPeriodTopics(source.scope, source.measurementKinds).map(
+      topic => ({
+        row: [questionId, topic, from, to] as const,
+        source,
+      }),
+    );
+  });
+  const periods = expanded.map(({ row }) => row);
   const field = (index: number) => `json_extract(wanted.value, '$[${index}]')`;
   const { rows } = await tx.execute(
     `SELECT wanted.key AS position FROM json_each(?) wanted WHERE NOT EXISTS (
@@ -82,7 +88,7 @@ export async function appendVisitQuestionPeriods(
     const position = Number(row.position);
     return [
       ...periods[position]!,
-      healthPeriodDependencyId(cited[position]!.source),
+      healthPeriodDependencyId(expanded[position]!.source),
     ];
   });
   await tx.execute(

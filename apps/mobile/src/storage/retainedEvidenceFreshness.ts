@@ -18,6 +18,7 @@ import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { readResearchArtifact } from './researchArtifactCodec';
 import { assertSymptomPeriodAvailable } from './symptomSummaryQuarantine';
 import { requireNonPhotoSources } from '../conversationTools/conversationArtifactSources';
+import { checkedVisitSources } from './visitConversationArtifactFreshness';
 import {
   assertSelectedPatternAttachment,
   isSelectedPatternLocator,
@@ -148,7 +149,7 @@ async function assertGeneratedConversationCurrent(
       );
     await assertRetainedEvidenceCurrent(
       tx,
-      requireNonPhotoSources(parent.sources),
+      requireNonPhotoSources(await checkedVisitSources(tx, parent.sources)),
       manualHistory,
       false,
       ancestry,

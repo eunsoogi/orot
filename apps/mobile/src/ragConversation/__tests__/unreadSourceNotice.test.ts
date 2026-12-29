@@ -1,11 +1,13 @@
 // Synthetic coverage only: the app names unreadable sources itself.
+import { t } from '../../i18n';
 import {
+  webSearchStatus,
   unreadSourceNames,
   withUnreadSourceNotice,
 } from '../unreadSourceNotice';
 
 const unavailable = (
-  sourceKind: 'personal_record' | 'generated_artifact',
+  sourceKind: 'personal_record' | 'generated_artifact' | 'external_medical',
   gap: string,
 ) => ({
   sourceKind,
@@ -55,4 +57,56 @@ test('only accepted answers receive the notice', () => {
       [],
     ),
   ).toEqual({ status: 'answer', answer: '답변', citations: [] });
+});
+
+test('a failed web search changes the web status and is never named as literature', () => {
+  const failed = unavailable('external_medical', 'external_read_unavailable');
+  expect(unreadSourceNames([failed])).toEqual([]);
+  const checkpoint = { initialSearchStatus: 'success' as const };
+  expect(webSearchStatus({ checkpoint, coverage: [failed] })).toBe(
+    'later_unavailable',
+  );
+  // Without a search inside the run, only a used web result makes it a later one.
+  const used = {
+    ...failed,
+    searchedSourceIds: ['public-web'],
+    gaps: [],
+    returnedCount: 1,
+    unavailable: undefined,
+  };
+  expect(webSearchStatus({ checkpoint: {}, coverage: [used, failed] })).toBe(
+    'later_unavailable',
+  );
+  const paper = { ...used, searchedSourceIds: ['synthetic-literature'] };
+  expect(webSearchStatus({ checkpoint: {}, coverage: [paper, failed] })).toBe(
+    'unavailable',
+  );
+  expect(webSearchStatus({ checkpoint, coverage: [] })).toBe('success');
+  // The first search already has a more exact notice of its own.
+  expect(
+    webSearchStatus({
+      checkpoint: { initialSearchStatus: 'consent_required' },
+      coverage: [failed],
+    }),
+  ).toBe('consent_required');
+});
+
+test('memories that were left out are stated once beside the answer', () => {
+  const excluded = t('ragConversation.unreadSource.memoryPartlyExcluded');
+  const read = {
+    sourceKind: 'reviewed_memory' as const,
+    searchedSourceIds: ['memory'],
+    gaps: [],
+    limitations: [excluded],
+    truncated: false,
+    selectionMethod: 'ranked_retrieval' as const,
+    resultLimit: 8,
+    returnedCount: 1,
+  };
+  expect(
+    withUnreadSourceNotice(
+      { status: 'answer', answer: '답변', citations: [] },
+      [read, read],
+    ),
+  ).toMatchObject({ answer: `답변\n\n${excluded}` });
 });

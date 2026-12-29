@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import { overviewArtifactCopy } from './overviewArtifactCopy';
 import type { OverviewReportKind } from './OverviewReportNavigation';
 import { getRagConversationCopy } from '../../ragConversation/copy';
+import { possibilityErrorKind } from '../../ragConversation/conversationError';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import {
   canPaintOverviewDirectPhoto,
@@ -18,6 +19,8 @@ export function overviewProfileReply(
     | 'pendingMessage'
     | 'error'
     | 'errorSurface'
+    | 'errorIntent'
+    | 'errorKind'
     | 'messages'
     | 'currentDisplayMessages'
     | 'leaseRefreshRequired'
@@ -28,9 +31,15 @@ export function overviewProfileReply(
   >,
   canPaint: boolean,
   analysis?: OverviewReportKind,
+  inlineErrorOwner?: 'possibilities',
 ) {
   if (!canPaint) return undefined;
   if (session.error.trim()) {
+    // When the mounted Possibility surface owns inline error presentation,
+    // suppress only the errors that it shows; every other failure
+    // still surfaces in the floating reply bubble so they are never silently dropped.
+    if (inlineErrorOwner === 'possibilities' && possibilityErrorKind(session))
+      return undefined;
     // Draft-bound errors already have their own alert in the composer.
     return !session.errorSurface
       ? { type: 'error' as const, text: session.error }

@@ -8,7 +8,7 @@ import {
   createConversationActivity,
   activityNotifier,
 } from './conversationActivity';
-import { createConversationTurnActivity } from './conversationTurnActivity';
+import * as turnActivity from './conversationTurnActivity';
 import * as continued from './coldTurnObserver';
 import {
   replaceColdConversationAnswer,
@@ -17,8 +17,7 @@ import {
   coldPausedMessages,
 } from './replaceColdConversationAnswer';
 import { ownsOutcome } from './conversationOutcomeOwnership';
-import { getRagConversationFailureCopy } from './copy';
-type Activity = ReturnType<typeof createConversationTurnActivity>;
+import { generationError } from './conversationError';
 /** An explicit button adopts the existing request. No send, new identity, or automatic retry is allowed. */
 export function createConversationColdRequest(
   input: ConversationColdRequestInput,
@@ -49,6 +48,7 @@ export function createConversationColdRequest(
     const request: PendingTurn = {
       question: user.content,
       userMessageId: user.id,
+      requestIntent: continued.continuedIntent(user.content),
       restorePromptToComposer: false,
       saving: false,
       committed: false,
@@ -60,9 +60,7 @@ export function createConversationColdRequest(
           .stop(identity)
           .catch(() => {
             if (input.controllers.get(id) === controller)
-              input.update(id, {
-                error: getRagConversationFailureCopy('unavailable'),
-              });
+              input.update(id, generationError('unavailable', request));
           })
           .finally(() => {
             request.coldStopping = false;
@@ -77,7 +75,7 @@ export function createConversationColdRequest(
       !controller.signal.aborted &&
       continued.isReadable(input.find(id));
     let turn: Turn | undefined;
-    let activity: Activity | undefined;
+    let activity: turnActivity.ConversationTurnActivity | undefined;
     let memory: ReturnType<typeof continued.coldTurnObserver>['memory'];
     let paused = false;
     const snapshot = createConversationActivity(id, bubble.id, user.id);
@@ -121,7 +119,8 @@ export function createConversationColdRequest(
           sourceOwner,
         },
       });
-      activity = createConversationTurnActivity({
+      activity = turnActivity.createConversationTurnActivity({
+        request,
         id,
         responseId: bubble.id,
         find: input.find,
@@ -176,6 +175,7 @@ export function createConversationColdRequest(
           owner: result.sourceOwner,
           outcome: result.outcome,
           committed: request.committed,
+          request,
           requestCreatedAt: turn.requestCreatedAt,
         });
         if (change) input.update(id, change);
@@ -187,7 +187,7 @@ export function createConversationColdRequest(
       } else {
         input.lifetime.outcome(controller, result.outcome);
         input.update(id, {
-          error: coldOutcomeFailure(result.outcome),
+          ...coldOutcomeFailure(result.outcome, request),
           messages: withoutColdRecovery(latest, bubble.id, result.outcome),
         });
       }
@@ -199,8 +199,9 @@ export function createConversationColdRequest(
         const changed = await cold.sourcesChanged(identity).catch(() => false);
         if (current())
           input.update(id, {
-            error: getRagConversationFailureCopy(
+            ...generationError(
               changed ? 'stale_evidence' : 'unavailable',
+              request,
             ),
             ...(!eligible
               ? {

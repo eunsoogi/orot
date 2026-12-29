@@ -3,8 +3,18 @@ import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests_
 import { previousHealthPeriodGuards } from '../testSupport/previousHealthPeriodGuards';
 import { healthPeriodDeletionGuards as prototypeGuards } from '../healthPeriodContributorGuards';
 
-test('full trigger guards are byte identical and unknown topics fail', () => {
-  expect(prototypeGuards()).toEqual(previousHealthPeriodGuards());
+test('full trigger guards preserve non-measurement guards and extend measurements per kind', () => {
+  const full = prototypeGuards();
+  const previous = previousHealthPeriodGuards();
+  expect(full.medication_definitions).toBe(previous.medication_definitions);
+  expect(full.medication_assertions).toBe(previous.medication_assertions);
+  expect(full.dose_events).toBe(previous.dose_events);
+  expect(full.symptom_entries).toBe(previous.symptom_entries);
+  expect(full.health_observations).toContain("p.topic = 'measurements'");
+  expect(full.health_observations).toContain("p.topic = 'measurement:' ||");
+  expect(full.health_observations).toContain(
+    "p.topic IN ('measurements', 'measurement:heart_rate')",
+  );
   for (const invalid of ['unknown', '', null])
     expect(() => prototypeGuards(invalid as never)).toThrow('Unknown topic');
 });

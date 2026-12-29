@@ -5,6 +5,7 @@ import { syntheticDirectJPEG } from './directPhotoSendFixture';
 import {
   seedLockedDailyReport,
   startDailyServices,
+  type DailyReportSeed,
 } from './lockedDailySources';
 import { lockedPhone } from './lockedPhone';
 import {
@@ -30,6 +31,7 @@ export const withLockedDailyReport = (
     services: () => ReturnType<typeof startDailyServices>['services'];
     restart: () => void;
   }) => Promise<void>,
+  seed?: DailyReportSeed,
 ) =>
   withReopenableDatabase(async ({ filename, disconnect }) => {
     disconnect();
@@ -40,7 +42,7 @@ export const withLockedDailyReport = (
         save: jest.fn(),
         reconcile: jest.fn(),
       });
-    const identity = await seedLockedDailyReport(filename, cites);
+    const identity = await seedLockedDailyReport(filename, cites, seed);
     const model = syntheticFileModel(kind, {});
     const phone = lockedPhone();
     let running = startDailyServices(filename, model);

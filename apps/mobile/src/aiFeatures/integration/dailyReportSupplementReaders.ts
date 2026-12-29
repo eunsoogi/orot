@@ -1,16 +1,10 @@
-import { readMealPeriod } from '@orot/storage';
-import { mealModelFact } from '../../healthEvidence/mealRecordEvidence';
-import {
-  dailyMealRevision,
-  dailyMealNutritionRevisionHasDates,
-  isDailyMealNutritionRevision,
-} from './dailyReportMealNutrition';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { VisitQuestionConversationSource } from '@orot/domain';
 import { readConversationEvidenceSource } from '../../agent/visitQuestions/conversationSources';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import type { dailyReportSupplementDisplayRows } from './dailyReportSupplementDisplay';
 import { stableJson } from './evidenceUtils';
+import { openKeptMeal } from './visitMealCitationOpening';
 
 type Row = ReturnType<typeof dailyReportSupplementDisplayRows>[number];
 type Reader = (signal: AbortSignal) => Promise<EvidenceSourceReadResult>;
@@ -60,55 +54,21 @@ function descriptor({ record, text }: Row): VisitQuestionConversationSource {
   };
 }
 
-/** Open a new numerical claim only from the exact meal and nutrient snapshot.
- * Legacy names-only descriptors retain the shared Conversation reader. */
+/** Read the source of a row for the person. The list of links and a press use
+ * this same read, so a listed link opens. A meal opens as it is now, whatever
+ * was edited since the report; the saved text of the row stays its link name.
+ * No model, tool, new report or memory reads through here. */
 export async function inspectDailySupplementRow(
   row: Row,
   signal: AbortSignal,
 ): Promise<EvidenceSourceReadResult> {
   const source = descriptor(row);
-  if (
-    source.kind !== 'meal_record' ||
-    !isDailyMealNutritionRevision(source.revision)
-  )
+  if (source.kind !== 'meal_record')
     return readConversationEvidenceSource(source, signal);
-  if (signal.aborted) return { status: 'unavailable' };
   try {
-    const instant = Date.parse(source.occurredAt);
-    if (!Number.isFinite(instant)) return { status: 'missing' };
-    const { openLocalAgentMemoryDatabase } =
-      require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
-    const database = await openLocalAgentMemoryDatabase();
-    if (signal.aborted) return { status: 'unavailable' };
-    const { records } = await readMealPeriod(
-      database,
-      {
-        fromInclusive: new Date(instant).toISOString(),
-        toExclusive: new Date(instant + 1).toISOString(),
-        limit: 20,
-      },
-      true,
-    );
-    if (signal.aborted) return { status: 'unavailable' };
-    const record = records.find(item => item.id === source.id);
-    if (!record?.nutrition) return { status: 'missing' };
-    const dates = dailyMealNutritionRevisionHasDates(source.revision)
-      ? record.localDates
-      : undefined;
-    if (dailyMealNutritionRevisionHasDates(source.revision) && !dates)
-      return { status: 'missing' };
-    const meal = mealModelFact(record);
-    if (
-      dailyMealRevision(meal, record.occurredAt, record.nutrition, dates) !==
-      source.revision
-    )
-      return { status: 'missing' };
-    return {
-      status: 'available',
-      document: { sourceKind: 'conversation_evidence', source, meal },
-    };
+    return await openKeptMeal(source, signal);
   } catch {
-    // Any storage failure is unavailable; confirmed absence or revision mismatch returns missing above.
+    // A failed read is unavailable; only a meal that is not kept is missing.
     return { status: 'unavailable' };
   }
 }

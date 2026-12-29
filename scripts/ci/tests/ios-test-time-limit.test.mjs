@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { jobLimitSeconds, readStages, stageDeadlineSeconds } from '../ios-job-stages.mjs';
 import { fixture } from './fixtures/ios-test-runner.mjs';
-import { workflow } from './fixtures/ios-workflow.mjs';
+import { expandedActionSteps, workflow } from './fixtures/ios-workflow.mjs';
 
 test('an XCTest invocation that never finishes fails and still collects its diagnostics', () => {
   const directory = mkdtempSync(join(tmpdir(), 'orot-test-limit-'));
@@ -87,7 +87,12 @@ test('an unfinished test uploads its evidence before slower collection and clean
     assert.equal(steps[early].if, 'failure() || cancelled()');
     assert.ok(early < cleanup && cleanup < report && report < upload, name);
     for (const index of [cleanup, report, upload]) assert.equal(steps[index].if, 'always()');
-    assert.match(steps[upload].with.path, /\*\.jsonl/);
+    const { uses } = steps[upload];
+    const [saved] = uses.startsWith('./')
+      ? expandedActionSteps(uses + '/action.yml')
+      : [steps[upload]];
+    assert.equal(saved.if, 'always()');
+    assert.match(saved.with.path, /\*\.jsonl/);
   }
   const { steps: evidence } = workflow('.github/actions/ios-unfinished-evidence/action.yml').runs;
   assert.match(evidence[0].run, /ios-stage-report\.mjs/);

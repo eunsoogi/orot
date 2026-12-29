@@ -2,6 +2,11 @@ import {
   localQueryTimestampKeyExpression,
   type SqlExecutor,
 } from '@orot/storage';
+import {
+  EMPTY_MEASUREMENTS_TOPIC,
+  MEASUREMENT_TOPIC_PREFIX,
+  normalizedMeasurementConceptSql,
+} from './measurementPeriodTopic';
 
 /** What each saved memory was built on, also through a visit question. A record
  * without a known kind has the kind ''. */
@@ -78,9 +83,25 @@ const savePeriods = (from: string) => {
   };
   return `INSERT INTO ${savedMemoryPeriods} (memory_id, topic, from_key, to_key, data_available_through_key)
     SELECT id, topic, from_key, to_key, CASE WHEN count(*) = count(through_key) THEN max(through_key) END FROM (
-      SELECT m.id, json_extract(c.value, '$.scope.topic') AS topic, ${key('fromInclusive')} AS from_key,
+      SELECT m.id,
+        CASE
+          WHEN json_extract(c.value, '$.scope.topic') <> 'measurements' THEN json_extract(c.value, '$.scope.topic')
+          WHEN json_type(c.value, '$.measurementKinds') IS NOT 'array' THEN 'measurements'
+          WHEN json_array_length(c.value, '$.measurementKinds') = 0 THEN '${EMPTY_MEASUREMENTS_TOPIC}'
+          ELSE NULL END AS topic,
+        ${key('fromInclusive')} AS from_key,
         ${key('toExclusive')} AS to_key, ${key('dataAvailableThrough')} AS through_key
-      FROM ${questions(from)}, json_each(q.payload_json, '$.healthContextSources') c)
+      FROM ${questions(from)}, json_each(q.payload_json, '$.healthContextSources') c
+      UNION ALL
+      SELECT m.id,
+        '${MEASUREMENT_TOPIC_PREFIX}' || (${normalizedMeasurementConceptSql('k.value')}) AS topic,
+        ${key('fromInclusive')} AS from_key,
+        ${key('toExclusive')} AS to_key, ${key('dataAvailableThrough')} AS through_key
+      FROM ${questions(from)}, json_each(q.payload_json, '$.healthContextSources') c,
+        json_each(c.value, '$.measurementKinds') k
+      WHERE json_extract(c.value, '$.scope.topic') = 'measurements'
+        AND json_type(c.value, '$.measurementKinds') = 'array'
+        AND typeof(k.value) = 'text' AND length(trim(k.value)) > 0)
     WHERE topic IS NOT NULL AND from_key IS NOT NULL AND to_key IS NOT NULL
     GROUP BY id, topic, from_key, to_key
     ON CONFLICT (memory_id, topic, from_key, to_key) DO NOTHING;`;
@@ -108,6 +129,9 @@ export async function createSavedMemorySourceTables(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS ${savedMemoryPeriods} (
     memory_id TEXT NOT NULL, topic TEXT NOT NULL, from_key TEXT NOT NULL, to_key TEXT NOT NULL,
     data_available_through_key TEXT, PRIMARY KEY (memory_id, topic, from_key, to_key)) WITHOUT ROWID`);
+  await tx.execute(
+    `CREATE INDEX IF NOT EXISTS saved_memory_periods_scope ON ${savedMemoryPeriods} (topic, from_key, to_key)`,
+  );
 }
 
 /** Fill the links of memories that an earlier build saved, as far as their rows

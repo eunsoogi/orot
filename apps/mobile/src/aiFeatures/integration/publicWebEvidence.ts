@@ -1,7 +1,10 @@
 import { isSettingsOnlyExecutionConsent } from '../../agent/execution/settingsOnlyExecutionConsent';
 import { withLiveConsentSignal } from '../../agent/execution/withLiveConsentSignal';
 import { t } from '../../i18n';
-import { isExecutionConsentCurrent } from '@orot/agent-runtime';
+import {
+  ExternalReadFailedError,
+  isExecutionConsentCurrent,
+} from '@orot/agent-runtime';
 import { publicSearchToolDefinitions } from './publicSearchToolDefinitions';
 import {
   publicWebConsentRequest,
@@ -22,6 +25,7 @@ import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 import { jsonByteLength, stableJson } from './evidenceUtils';
 import {
   PUBLIC_WEB_SOURCE_ID,
+  distinctPublicWebSources,
   publicWebSources,
 } from '../../externalMedicalEvidence/publicWebSources';
 import { stoppablePublicWebRequest } from './stoppablePublicWebRequest';
@@ -29,6 +33,7 @@ import { publicWebCoverage } from './publicWebCoverage';
 import { publicWebUnavailableEvidence } from './publicWebUnavailableEvidence';
 import {
   PublicSearchOfflineError,
+  isSettledPublicSearchFailure,
   permitsPublicSearchFallback,
 } from './publicSearchFailure';
 import { reportPublicSearchProviderFailure } from '../../providers/publicSearchDiagnostics';
@@ -171,9 +176,11 @@ export function createPublicWebEvidence(input: {
           )
             throw new PublicSearchOfflineError();
           if (!result.ok)
-            throw new Error(
-              'The selected model could not return cited public web evidence.',
-            );
+            throw new (
+              isSettledPublicSearchFailure(result.error)
+                ? ExternalReadFailedError
+                : Error
+            )('The selected model could not return cited public web evidence.');
           const response = result.value;
           if (
             !response.text.trim() ||
@@ -196,10 +203,7 @@ export function createPublicWebEvidence(input: {
               title: t('externalMedicalEvidence.publicSearchSourceTitle'),
               retrievedAt: at,
               revisionBasis: 'retrieval_snapshot',
-              sources: response.citations.map(source => ({
-                title: source.title,
-                url: source.url,
-              })),
+              sources: distinctPublicWebSources(response.citations),
             },
             content: `Provenance: model-generated explanation from a bounded public web search, not original source passages or personal findings.\n${response.text}`,
           };

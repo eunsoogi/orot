@@ -1,5 +1,9 @@
 import { readMealPeriod, type SqlExecutor } from '@orot/storage';
-import type { VisitConversationArtifactSource } from '../conversationTools/conversationArtifactSources';
+import {
+  isVisitConversationSource,
+  type ConversationArtifactSource,
+  type VisitConversationArtifactSource,
+} from '../conversationTools/conversationArtifactSources';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import { mealModelFact } from '../healthEvidence/mealRecordEvidence';
@@ -71,4 +75,18 @@ export async function assertVisitConversationSourceCurrent(
     throw new RetainedSourceInvalidError(
       'A cited photo was removed or hidden before saving.',
     );
+}
+
+/**
+ * A cited Visit Questions answer may rest on a meal or a sent photo. Each must
+ * still be the cited one, as when the answer itself is read again. Returns the
+ * other sources, which the caller still has to check.
+ */
+export async function checkedVisitSources(
+  tx: SqlExecutor,
+  sources: readonly ConversationArtifactSource[],
+): Promise<readonly ConversationArtifactSource[]> {
+  for (const source of sources.filter(isVisitConversationSource))
+    await assertVisitConversationSourceCurrent(tx, source);
+  return sources.filter(source => !isVisitConversationSource(source));
 }

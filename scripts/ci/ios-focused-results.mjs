@@ -13,6 +13,21 @@ import { verifyFocusedRuntimeEvidence } from './ios-focused-runtime-evidence.mjs
 import { artifactAttempt, newestCohortReports } from './ios-run-artifact.mjs';
 import { iosTestCohort } from './ios-test-cohorts.mjs';
 
+/**
+ * Folders below the evidence directory where the dispatcher puts the report of a mode. Every other mode
+ * reports at the top level. The execution job uploads by name, so each folder must also be in its upload.
+ */
+export const focusedReportFolders = {
+  fixture: 'fixtures',
+  backup: 'backup',
+  'local-model': 'local-model',
+  'speech-journey': 'speech-journey',
+  'fixture-isolation': 'fixture-isolation',
+  'recording-persistence': 'recording-persistence',
+  'state-persistence': 'state-persistence',
+  'encounter-review-persistence': 'encounter-review-persistence',
+};
+
 /** Verify one downloaded focused artifact against its workflow selection and exact run provenance. */
 export function verifyFocusedIosResults(profile, file, name, directory, context) {
   const { sourceSha, runId, attempt } = context ?? {};
@@ -63,20 +78,8 @@ export function verifyFocusedIosResults(profile, file, name, directory, context)
   )
     throw new Error('Focused results belong to a stale or incompatible integration product');
 
-  const reportFile =
-    selection.mode === 'fixture'
-      ? 'fixtures/results.json'
-      : [
-            'backup',
-            'local-model',
-            'speech-journey',
-            'fixture-isolation',
-            'recording-persistence',
-            'state-persistence',
-            'encounter-review-persistence',
-          ].includes(selection.mode)
-        ? `${selection.mode}/results.json`
-        : 'results.json';
+  const folder = focusedReportFolders[selection.mode];
+  const reportFile = folder ? `${folder}/results.json` : 'results.json';
   const cohorts = focusedIosTestCohorts(selection);
   const runtimeEvidence = (path, runtimeProfile, runtimeAttempt, cohort) => {
     const owner = JSON.parse(readFileSync(join(path, 'simulator-owner.json'), 'utf8'));

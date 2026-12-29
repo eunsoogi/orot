@@ -59,7 +59,14 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
       anthropicCapabilities,
       anthropicMessagesWire,
     ),
-    connectionNotices: ['apiKeyCard.organizationKeyGuide'],
+    // The guide names the "Linked account" and "Scope" settings as this page spells them:
+    // https://platform.claude.com/docs/en/manage-claude/api-keys
+    connectionNotices: [
+      'apiKeyCard.existingKeyGuide',
+      'apiKeyCard.linkedAccountGuide',
+      'apiKeyCard.keyScopeGuide',
+      'apiKeyCard.reportedCostGuide',
+    ],
     selectionNotices: [],
     wire: anthropicMessagesWire,
   },
@@ -89,7 +96,8 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     // Services may serve EEA, Swiss or UK users, and Unpaid Services content may be
     // human-reviewed, so health records need a billing-linked key.
     connectionNotices: [
-      'apiKeyCard.billingProjectKeyGuide',
+      'apiKeyCard.billingProjectKeyIssuance',
+      'apiKeyCard.billingProjectKeyUsage',
       'apiKeyCard.paidRegion',
       'apiKeyCard.freeTier',
     ],

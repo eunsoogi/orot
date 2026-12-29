@@ -1,6 +1,11 @@
 import { createConversationRequestPreview } from './conversationRequestPreview';
 import type { createConversationTurnRetention } from './conversationTurnRetention';
-import type { ConversationSession } from './conversationSessionTypes';
+import { getRagConversationCopy } from './copy';
+import { requestError } from './conversationError';
+import type {
+  ConversationSession,
+  PendingTurn,
+} from './conversationSessionTypes';
 
 /** Preview storage errors are reported without exposing unvalidated response text. */
 export function conversationPreviewSetup(input: {
@@ -9,7 +14,7 @@ export function conversationPreviewSetup(input: {
   readonly current: () => boolean;
   readonly find: (id: number) => ConversationSession;
   readonly update: (id: number, value: Partial<ConversationSession>) => void;
-  readonly error: string;
+  readonly request: PendingTurn;
 }) {
   if (!input.retained) return undefined;
   return createConversationRequestPreview({
@@ -17,7 +22,14 @@ export function conversationPreviewSetup(input: {
     current: input.current,
     reportFailure: () => {
       if (!input.find(input.id)?.error)
-        input.update(input.id, { error: input.error });
+        input.update(
+          input.id,
+          requestError(
+            getRagConversationCopy().previewSaveFailed,
+            'activity',
+            input.request,
+          ),
+        );
     },
   });
 }
@@ -30,6 +42,7 @@ export function bindConversationPreview(
     id: number,
     retained: Parameters<typeof conversationPreviewSetup>[0]['retained'],
     current: () => boolean,
-    error: string,
-  ) => conversationPreviewSetup({ id, retained, current, find, update, error });
+    request: PendingTurn,
+  ) =>
+    conversationPreviewSetup({ id, retained, current, find, update, request });
 }
