@@ -84,15 +84,32 @@ async function catalogKeys() {
 }
 
 /**
- * Tell whether product code gives this test identifier to an element. Tests also draw stand-ins of
- * their own, and those are not features. A template such as `row-${id}` accounts for any ending.
+ * Build a function that names an action by the identifier in product code. A row identifier such as
+ * `meal-row-${id}` becomes `#meal-row-*`, because its ending belongs to one record. The function
+ * returns null for an identifier that only a test uses: its stand-ins are not features.
  */
-export function isProductAction(action, source) {
-  const id = action.split(' › ')[2]?.match(/^#(.+)$/)?.[1];
-  if (!id || source.includes(id)) return true;
-  return [...id.matchAll(/[-_.]/g)].some(({ index }) =>
-    source.includes(`${id.slice(0, index + 1)}\${`),
-  );
+export function createActionResolver(source) {
+  const literals = new Set([...source.matchAll(/(['"])([\w:.-]+)\1/g)].map(([, , id]) => id));
+  const templates = [...source.matchAll(/`([\w.-]{3,}[-_.:])\$\{[^`]*`/g)]
+    .map(([template, start]) => {
+      const end = /\}([\w:.-]*)`$/.exec(template)?.[1] ?? '';
+      return { start, end, name: `#${start}*${end}` };
+    })
+    .sort((a, b) => b.start.length + b.end.length - (a.start.length + a.end.length));
+  const resolveId = (id) => {
+    if (literals.has(id) || source.includes(`}${id}\``)) return `#${id}`;
+    // The recorder already drops an ending that holds digits.
+    const matches = ({ start, end }) =>
+      (id.startsWith(start) && id.endsWith(end)) || (!end && start.slice(0, -1) === id);
+    return templates.find(matches)?.name ?? (source.includes(id) ? `#${id}` : null);
+  };
+  const resolved = new Map();
+  return (action) => {
+    const id = /^.+? › \w+ › #(.+)$/.exec(action)?.[1];
+    if (!id) return action;
+    if (!resolved.has(id)) resolved.set(id, resolveId(id));
+    return resolved.get(id) && action.slice(0, -id.length - 1) + resolved.get(id);
+  };
 }
 
 function productSource() {
@@ -105,14 +122,14 @@ function productSource() {
 }
 
 function readRecords(directory) {
-  const source = productSource();
+  const resolveAction = createActionResolver(productSource());
   return readdirSync(directory, { recursive: true })
     .filter((path) => /(?:^|\/)features-\d+\.ndjson$/.test(path))
     .flatMap((path) => readFileSync(join(directory, path), 'utf8').trim().split('\n'))
     .map((line) => JSON.parse(line))
     .map((record) => ({
       ...record,
-      actions: record.actions.filter((action) => isProductAction(action, source)),
+      actions: [...new Set(record.actions.map(resolveAction))].filter(Boolean),
     }));
 }
 

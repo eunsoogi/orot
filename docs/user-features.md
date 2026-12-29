@@ -3,8 +3,8 @@
 Every screen of the app, the actions a person can take on it, and every text key, each with one test that shows it (#4907, #4908). `none` means that no test shows the item today. A later deletion must leave every item in place.
 
 - **Screens**: the routes of `appNavigationRoute.ts`, the root tabs of `rootTabs.ts` as `root <tab>`, and each component that opens a modal as `sheet <component>`.
-- **Actions**: `<screen> › <kind> › <name>`. The name is the catalog text that a person reads or hears, or `#<testID>` when the label holds only personal data.
-- **Texts**: the keys of `apps/mobile/src/i18n`. A text counts as shown when a test puts it on the screen or in an accessibility label. System alerts, notifications and text drawn by native code are not visible to these tests.
+- **Actions**: `<screen> › <kind> › <name>`. The name is the catalog text that a person reads or hears, or `#<testID>` when the label holds only personal data; `*` stands for a record key. `any screen` marks an action that tests show only as a separate part, without the route or sheet around it.
+- **Texts**: the keys of `apps/mobile/src/i18n`. A text counts as shown when a test puts it on the screen or in an accessibility label. System alerts, notifications and text drawn by native code are not visible to these tests, so `none` does not mean that a text is unused.
 
 ## How it is checked
 

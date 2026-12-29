@@ -27,17 +27,53 @@ const ACTION_HANDLER =
 const ANY_SCREEN = 'any screen';
 const LETTER = /\p{L}/gu;
 const PLACEHOLDER = /\{[A-Za-z]\w*\}/gu;
-const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
-/** Turn one catalog text into a pattern, or null when it has no letters of its own to recognise. */
-function textPattern(template, whole) {
-  const literal = template.replace(PLACEHOLDER, '');
-  const letters = literal.match(LETTER)?.length ?? 0;
-  if (letters === 0 || (letters === 1 && literal !== template)) return null;
-  const body = template.split(PLACEHOLDER).map(escape).join('[^\\0]*?');
-  if (whole) return new RegExp(`^${body}$`, 'u');
+const isLetter = (character) => character !== undefined && /\p{L}/u.test(character);
+
+/** Check that the value is the text with anything in place of its placeholders. */
+function isWhole(value, parts) {
+  const last = parts.at(-1);
+  let end = parts[0].length;
+  if (!value.startsWith(parts[0]) || !value.endsWith(last)) return false;
+  for (const part of parts.slice(1, -1)) {
+    const start = value.indexOf(part, end);
+    if (start < 0) return false;
+    end = start + part.length;
+  }
+  return end + last.length <= value.length;
+}
+
+/** Check that the value holds the parts in order, with no letter beside an edge that must be free. */
+function holds(value, parts, freeStart, freeEnd) {
+  for (
+    let start = value.indexOf(parts[0]);
+    start >= 0;
+    start = value.indexOf(parts[0], start + 1)
+  ) {
+    let end = start + parts[0].length;
+    for (const part of parts.slice(1)) {
+      const next = value.indexOf(part, end);
+      if (next < 0) return false;
+      end = next + part.length;
+    }
+    if (!(freeStart && isLetter(value[start - 1])) && !(freeEnd && isLetter(value[end])))
+      return true;
+  }
+  return false;
+}
+
+/**
+ * Turn one catalog text into a check, or null when it has no letters of its own to recognise. Plain
+ * searches keep the time linear; a pattern with several placeholders took minutes on long values.
+ */
+function textMatcher(template, whole) {
+  const parts = template.split(PLACEHOLDER);
+  const letters = parts.join('').match(LETTER)?.length ?? 0;
+  if (letters === 0 || (letters === 1 && parts.length > 1)) return null;
+  if (whole) return (value) => (parts.length > 1 ? isWhole(value, parts) : value === template);
   // A short word such as a unit must stand alone, or it would match inside other words.
-  return new RegExp(letters < 4 ? `(?<!\\p{L})${body}(?!\\p{L})` : body, 'u');
+  const [start, end] = [parts[0], parts.at(-1)].map((edge) => letters < 4 && edge !== '');
+  return (value) => holds(value, parts.filter(Boolean), start, end);
 }
 
 /** Name an action by the catalog text a person reads or hears, so that moving code keeps the name. */
@@ -47,13 +83,13 @@ function createActionNamer(catalog) {
   for (const template of [...new Set(Object.values(catalog))].sort()) {
     if (!template.includes('{')) exact.set(template, template);
     else {
-      const pattern = textPattern(template, true);
-      if (pattern) patterns.push([template.replace(PLACEHOLDER, '').length, template, pattern]);
+      const matches = textMatcher(template, true);
+      if (matches) patterns.push([template.replace(PLACEHOLDER, '').length, template, matches]);
     }
   }
   patterns.sort((a, b) => b[0] - a[0]);
   return (label, testID) => {
-    const text = label && (exact.get(label) ?? patterns.find((entry) => entry[2].test(label))?.[1]);
+    const text = label && (exact.get(label) ?? patterns.find((entry) => entry[2](label))?.[1]);
     if (text) return text;
     // Row identifiers carry record keys after the feature name; keep only the feature name.
     const id =
@@ -163,8 +199,11 @@ function createRecorder() {
     result() {
       const catalog = Object.assign({}, ...catalogs);
       const nameAction = createActionNamer(catalog);
-      const shownText = [...strings].join('\0');
-      const texts = [...read].filter((key) => textPattern(catalog[key], false)?.test(shownText));
+      const values = [...strings];
+      const texts = [...read].filter((key) => {
+        const matches = textMatcher(catalog[key], false);
+        return matches && values.some(matches);
+      });
       const named = [...actions.values()].flatMap(([screen, kind, label, testID]) => {
         const name = nameAction(label, testID);
         return name ? [`${screen} › ${kind} › ${name.replace(/[\s`]+/gu, ' ')}`] : [];
@@ -195,4 +234,4 @@ if (globalThis.afterAll && process.env.OROT_USER_FEATURE_DIR) {
   });
 }
 
-module.exports = { createActionNamer, createRecorder, textPattern };
+module.exports = { createActionNamer, createRecorder, textMatcher };

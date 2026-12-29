@@ -9,9 +9,11 @@ import {
   sourceProblems,
   updateList,
 } from '../user-feature-list.mjs';
-import { declaredScreens, isProductAction } from '../user-features.mjs';
+import { declaredScreens, createActionResolver } from '../user-features.mjs';
 
-const { createRecorder } = createRequire(import.meta.url)('../../jest/user-feature-evidence.cjs');
+const { createRecorder, textMatcher } = createRequire(import.meta.url)(
+  '../../jest/user-feature-evidence.cjs',
+);
 const table = (header, rows) => `| ${header} | Shown by |\n| --- | --- |\n${rows}\n`;
 const LIST = [
   table('Screen', '| `diet` | `diet.test` |'),
@@ -156,6 +158,20 @@ test('the recorder counts a text only when it is looked up and drawn', () => {
   assert.deepEqual(result.texts, ['a.add']);
 });
 
+test('a text matches with any values, and a long value does not slow the search down', () => {
+  const label = (template, value) => textMatcher(template, true)(value);
+  assert.ok(label('{name}, {count} meals', 'Soup, 3 meals'));
+  assert.ok(!label('{name}, {count} meals', 'Soup, 3 meals today'));
+  assert.ok(!label('meal meal', 'meal'));
+  const drawn = (template, value) => textMatcher(template, false)(value);
+  assert.ok(drawn('min', '3 min'));
+  assert.ok(!drawn('min', 'minutes'));
+  assert.equal(textMatcher('{count}g', false), null);
+  const started = performance.now();
+  assert.ok(!drawn('{a}{b} of {c}, {d} of {e}: {f} end', ' of , '.repeat(20_000)));
+  assert.ok(performance.now() - started < 1_000);
+});
+
 test('the recorder skips a hidden root tab and names a sheet by the component that opens it', () => {
   const press = { accessibilityRole: 'button', onClick() {} };
   const result = shown(({ host, component, body }) => {
@@ -171,16 +187,19 @@ test('the recorder skips a hidden root tab and names a sheet by the component th
   assert.deepEqual(part.actions, ['any screen › button › Add meal']);
 });
 
-test('an identifier that only a test gives to an element is not an action of the app', () => {
-  const source = 'testID="meal-save" testID={`meal-row-${id}`}';
-  const known = (name) => isProductAction(`diet › button › ${name}`, source);
-  assert.deepEqual(['#meal-save', '#meal-row', '#meal-row-soup', 'Add'].map(known), [
-    true,
-    true,
-    true,
-    true,
-  ]);
-  assert.equal(known('#simulated-chart'), false);
+test('identifiers are named as product code writes them, without record keys', () => {
+  const source = 'testID="meal-save" testID={`meal-row-${id}`} testID={`meal-row-${id}-open`}';
+  const resolveAction = createActionResolver(source);
+  for (const [seen, name] of [
+    ['Add', 'Add'],
+    ['#meal-save', '#meal-save'],
+    ['#meal-row', '#meal-row-*'],
+    ['#meal-row-soup', '#meal-row-*'],
+    ['#meal-row-soup-open', '#meal-row-*-open'],
+  ])
+    assert.equal(resolveAction(`diet › button › ${seen}`), `diet › button › ${name}`);
+  // A stand-in that only a test draws is not an action of the app.
+  assert.equal(resolveAction('diet › button › #simulated-chart'), null);
 });
 
 test('the declared screens include routes, account routes, tabs and sheets', () => {
