@@ -141,7 +141,6 @@ export function ProviderReportedCostSection({
         busy={checking}
         disabled={checking || disabled}
         onPress={onCheck}
-        style={styles.refreshAction}
         testID="provider-reported-usage-refresh"
       />
     </View>
@@ -151,7 +150,4 @@ export function ProviderReportedCostSection({
 const styles = StyleSheet.create({
   group: { gap: appSpacing.sm },
   failed: { color: appColors.danger },
-  // At the largest text sizes the label wraps, and the pill's corner curve cuts about
-  // 28pt into the first line. The padding must stay wider than that.
-  refreshAction: { paddingHorizontal: appSpacing.xxxl },
 });

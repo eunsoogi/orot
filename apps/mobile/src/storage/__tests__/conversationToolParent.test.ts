@@ -1,6 +1,7 @@
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
+import { hasOutdatedToolPeriod } from '../outdatedToolPeriod';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
 
 test('removing a generated conversation parent deletes an unfinished tool result and fences a late callback', async () => {
@@ -79,6 +80,50 @@ test('removing a generated conversation parent deletes an unfinished tool result
         ).rows,
       ),
     ).not.toMatch(/SECRET_RAW_/);
+    // A damaged saved dependency has no changed period. Keep the actual event
+    // and parent stored while changing only the dependency digest, as a corrupt
+    // archived lookup could. Its refusal must not be silently skipped.
+    const damaged = fingerprint('damaged-synthetic-parent');
+    // Keep the event and lineage structurally consistent so the source check,
+    // rather than the decoder, observes the wrong digest.
+    const replaceRevision = async (from: string, to: string) => {
+      await connection.database.execute(
+        'UPDATE conversation_tool_lineage SET sources_json=replace(sources_json, ?, ?)',
+        [from, to],
+      );
+      await connection.database.execute(
+        'UPDATE conversation_tool_events SET event_json=replace(event_json, ?, ?)',
+        [from, to],
+      );
+    };
+    await replaceRevision(revision, damaged);
+    const snapshot = await storage.readToolTurnsSnapshot('child');
+    expect(snapshot.items).toEqual([]);
+    expect(snapshot.unavailable).toEqual([
+      {
+        messageId: 'unfinished',
+        createdAt: parent.createdAt,
+        reason: 'source_unavailable',
+      },
+    ]);
+    await expect(storage.readToolTurns('child')).rejects.toThrow(
+      'The generated conversation changed or was removed.',
+    );
+    await expect(
+      hasOutdatedToolPeriod(connection.database, [
+        {
+          ...source,
+          revision: damaged,
+          reference: {
+            ...source.reference,
+            sourceRevision: damaged,
+            evidenceRevision: damaged,
+          },
+        },
+      ]),
+    ).resolves.toBe(false);
+    await replaceRevision(damaged, revision);
+    expect(await storage.readToolTurns('child')).toHaveLength(1);
     await storage.deleteSession('parent');
     expect(await storage.readToolTurns('child')).toEqual([]);
     await expect(storage.appendToolEvent(input)).rejects.toThrow();
