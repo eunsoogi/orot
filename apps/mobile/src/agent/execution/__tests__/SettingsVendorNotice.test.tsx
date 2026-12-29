@@ -59,6 +59,7 @@ const sheet = (id: string) =>
         canRemember={false}
         calendar={false}
         summary={summaryFor(id)}
+        overseas={{ row: null, approvable: true, approve: jest.fn() }}
       />
     </SafeAreaProvider>,
   );

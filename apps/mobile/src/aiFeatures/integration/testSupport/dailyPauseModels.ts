@@ -85,9 +85,12 @@ export function dailyPauseModel(
   const local = kind === 'on-device';
   const reply = script(reads);
   const requests: LanguageModelRequest[] = [];
+  /** Every request that reached the model, the opening reply included. */
+  const sent: LanguageModelRequest[] = [];
   /** Whether the native document handoff owned each on-device request. */
   const owned: boolean[] = [];
   const answer = async (request: LanguageModelRequest) => {
+    sent.push(request);
     // The conversation's opening reply is not a call of the report itself.
     if (!JSON.stringify(request.messages[0]).includes('Daily'))
       return { text: '', toolCalls: [], finishReason: 'complete' as const };
@@ -175,5 +178,5 @@ export function dailyPauseModel(
     isWarmDayCurrent: () => true,
     consent,
   });
-  return { service, requests, owned, grantRead: read };
+  return { service, requests, sent, owned, grantRead: read };
 }

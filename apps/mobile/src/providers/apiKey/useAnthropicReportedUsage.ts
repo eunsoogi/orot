@@ -11,6 +11,7 @@ import {
   reportedCostView,
   settleReportedCost,
   type ReportedCostRecord,
+  type ReportedCostNotice,
 } from '../providerReportedUsage';
 import { readAnthropicOrganizationAnalytics } from './anthropicOrganizationAnalytics';
 import type {
@@ -55,10 +56,12 @@ export function currentAnthropicReportingPeriod(now: number) {
   if (!Number.isFinite(now) || !Number.isFinite(date.getTime())) return;
   const startingAt = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
   const endingAt = Math.floor(now / hour) * hour;
-  if (endingAt <= startingAt) return;
+  if (endingAt <= startingAt) return { availableAt: startingAt + hour };
   return {
-    startingAt: new Date(startingAt).toISOString(),
-    endingAt: new Date(endingAt).toISOString(),
+    period: {
+      startingAt: new Date(startingAt).toISOString(),
+      endingAt: new Date(endingAt).toISOString(),
+    },
   };
 }
 
@@ -79,6 +82,7 @@ export function useAnthropicReportedUsage(
   currentStore.current = store;
   const [owner, setOwner] = useState<DisplayOwner>();
   const [record, setRecord] = useState<ReportedCostRecord>();
+  const [notice, setNotice] = useState<ReportedCostNotice>();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -89,6 +93,7 @@ export function useAnthropicReportedUsage(
       if (alive) {
         setOwner(undefined);
         setRecord(undefined);
+        setNotice(undefined);
       }
     };
     const retire = () => {
@@ -122,7 +127,10 @@ export function useAnthropicReportedUsage(
           ? previous.owner
           : createProviderUsageOwner('anthropic-api'),
       };
-      if (!same) setRecord(undefined);
+      if (!same) {
+        setRecord(undefined);
+        setNotice(undefined);
+      }
       displayed.current = value;
       bound.current = { display: value, credential };
       setOwner(value);
@@ -145,18 +153,28 @@ export function useAnthropicReportedUsage(
 
   const refresh = async () => {
     const captured = bound.current;
-    const period = currentAnthropicReportingPeriod(Date.now());
+    const availability = currentAnthropicReportingPeriod(Date.now());
     if (
       account.current?.isPending() ||
       !captured ||
       captured.display.store !== store ||
-      !period ||
+      !availability ||
       pending.current ||
       !captured.credential.isCurrent()
     )
       return;
     const controller = routeActions.begin();
     if (!controller) return;
+    if (!availability.period) {
+      // No completed UTC hour exists yet. This is not a provider check.
+      setNotice({
+        owner: captured.display.owner,
+        availableAt: availability.availableAt,
+      });
+      controller.finish();
+      return;
+    }
+    setNotice(undefined);
     pending.current = controller;
     const ownerCurrent = () =>
       bound.current === captured &&
@@ -180,7 +198,7 @@ export function useAnthropicReportedUsage(
         store,
         owner: captured.display.owner,
         inferenceEpoch: captured.credential.epoch,
-        period,
+        period: availability.period,
         ownerCurrent,
         actionCurrent,
         signal: controller.signal,
@@ -216,6 +234,7 @@ export function useAnthropicReportedUsage(
     view: reportedCostView({
       owner: owner?.store === store ? owner.owner : undefined,
       record,
+      notice,
       checking: busy && !accountAction?.pending,
     }),
     refresh,

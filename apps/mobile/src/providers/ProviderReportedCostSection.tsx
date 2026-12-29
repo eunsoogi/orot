@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { formatDateTime, t } from '../i18n';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -20,6 +21,12 @@ function stateText(view: ReportedCostView) {
   switch (view.state) {
     case 'not_checked':
       return t('provider.usage.reportedCostNotChecked');
+    case 'awaiting_period':
+      return view.availableAt === undefined
+        ? undefined
+        : t('provider.usage.reportedCostAwaitingPeriod', {
+            time: formatDateTime(new Date(view.availableAt)),
+          });
     case 'checking':
       return t('provider.usage.reportedCostChecking');
     case 'refused':
@@ -55,6 +62,14 @@ export function ProviderReportedCostSection({
 }) {
   const { cost, answer } = view;
   const state = stateText(view);
+  const waitingText = view.state === 'awaiting_period' ? state : undefined;
+  const announced = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (announced.current === waitingText) return;
+    announced.current = waitingText;
+    // This action does not enter busy state. VoiceOver needs the new text once.
+    if (waitingText) AccessibilityInfo.announceForAccessibility(waitingText);
+  }, [waitingText]);
   const checking = view.state === 'checking';
   const failed = view.state === 'failed';
   // A settled answer without a cost would otherwise contradict the cost above it.

@@ -127,7 +127,7 @@ export const dietKo = {
     '일부 분석에 식단 기록 공유가 켜져 있어요.',
   'settings.dietRecordSharing.turnOff': '식단 기록 공유 끄기',
   'settings.dietRecordSharing.searchUnavailable':
-    '식단 기록 공유만 변경할 수 없어요. 개인정보 처리방침에서 기존 전송 동의를 직접 철회할 수 있어요.',
+    '식단 기록 공유만 변경할 수 없어요. 기능별 모델의 통합 동의에서 기존 전송 동의를 직접 철회할 수 있어요.',
   'settings.dietRecordSharing.saveFailed':
     '식단 기록 공유 설정을 저장하지 못했어요. 다시 시도해 주세요.',
   'settings.dietMenuAuto.title': '식사를 등록할 때 메뉴 자동 분석',

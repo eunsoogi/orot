@@ -86,6 +86,7 @@ import XCTest
             option.tap()
             tap(app, "provider-selection-confirm")
             XCTAssertTrue(node(app, "inference-disclosure-allow").waitForAppearance(), app.debugDescription)
+            ExternalConsentUITestConditions.selectOverseasTransfer(app)
             if let tapSetup, ExternalConsentUITestConditions.scrolls(app) {
                 try tapSetup(app, "inference-disclosure-allow", "inference-disclosure-content")
             } else {

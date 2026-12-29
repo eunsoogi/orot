@@ -5,12 +5,14 @@ import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
 import { disclosedFileTransfer } from './selectedFileConsentScope';
 import { canReuseConsent, consentRevision } from './consentRevision';
+import { overseasTransferSelected } from './overseasTransferSelection';
 import { useEffect, useRef } from 'react';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
 import { apiCredentialMutation } from '../../voiceSettings/voiceConsentIdentity';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 import type { SettingsSearchChoices } from './settingsSearchGrants';
 import { useModelSettingsServices } from './ModelSettingsServices';
+import { useSettingsConsentReadServices } from './SettingsConsentReadServices';
 import type { ProviderSelectionStore } from '../../providers/selection/types';
 import { useSettingsDisclosure } from './useSettingsDisclosure';
 import { disclosureFor } from './modelSettingsDisclosure';
@@ -29,6 +31,9 @@ export function useModelSettingsReview(
 ) {
   const { reuseApproval, prepareJointCalendarReview, reviewMealPhotos } =
     useModelSettingsServices();
+  const transferSelected =
+    useSettingsConsentReadServices().overseasTransferSelected ??
+    overseasTransferSelected;
   const { reviewDisclosure, disclosureSheet, cancelDisclosure } =
     useSettingsDisclosure();
   const latest = useRef({ owner, key });
@@ -134,7 +139,7 @@ export function useModelSettingsReview(
           reviewed,
           mealPhotos,
         );
-      if (
+      const approved =
         disclosure &&
         (await reuseApproval?.(
           {
@@ -150,11 +155,11 @@ export function useModelSettingsReview(
           store,
         )) &&
         (!calendar || (await calendar.alreadyApproved())) &&
-        !(await mealPhotos?.needed())
-      )
-        return current() && (!calendar || calendar.isCurrent())
-          ? 'unchanged'
-          : false;
+        !(await mealPhotos?.needed());
+      const unchanged = () =>
+        current() && (!calendar || calendar.isCurrent()) ? 'unchanged' : false;
+      if (approved && (await transferSelected().catch(() => false)))
+        return unchanged();
       const saveLocal =
         slot === 'conversation' &&
         !calendar &&
@@ -181,6 +186,8 @@ export function useModelSettingsReview(
         const saved = await saveLocal(current);
         return current() ? saved : false;
       }
+      // The sheet only asked for the overseas transfer row; the grants stay as they are.
+      if (approved) return unchanged();
       const written = disclosure
         ? {
             ...reviewed,

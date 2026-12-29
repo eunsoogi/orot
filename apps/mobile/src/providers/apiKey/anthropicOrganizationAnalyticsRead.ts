@@ -105,11 +105,8 @@ export async function readAnthropicOrganizationAnalyticsAggregate(input: {
       signal,
     );
     if (!current()) return;
-    if (
-      response.status === 401 ||
-      response.status === 403 ||
-      response.status === 400
-    )
+    // A 400 can be a malformed reporting request, not proof of missing access.
+    if (response.status === 401 || response.status === 403)
       return { kind, status: 'unavailable', reason: 'access' } as const;
     if (response.status !== 200 || !isRecord(response.json)) return failed;
     if (

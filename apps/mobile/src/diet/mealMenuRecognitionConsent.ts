@@ -4,6 +4,7 @@ import {
   canReuseConsent,
   consentRevision,
 } from '../agent/execution/consentRevision';
+import { overseasTransferSelected } from '../agent/execution/overseasTransferSelection';
 import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
 
 /**
@@ -41,6 +42,9 @@ export interface MealMenuRecognitionConsent {
   has(target: MealMenuRecognitionTarget): Promise<boolean>;
   /** The same answer, telling a missing consent from one that could not be read. */
   state(target: MealMenuRecognitionTarget): Promise<MealPhotoConsentState>;
+  /** Whether this consent was given and not withdrawn. It is not enough to send:
+   * `has` and `state` also need the overseas transfer row. */
+  recorded(target: MealMenuRecognitionTarget): Promise<boolean>;
   /** Whether one earlier receipt still exists (it is gone after a withdrawal). */
   digestState(digest: string): Promise<MealPhotoConsentState>;
   /** Records the agreement given on the unified consent; returns its receipt digest. */
@@ -143,10 +147,17 @@ export function createMealMenuRecognitionConsent(options: {
   const state = async (
     target: MealMenuRecognitionTarget,
   ): Promise<MealPhotoConsentState> =>
-    staysOnDevice(target) ? 'granted' : read(() => digestFor(target));
+    staysOnDevice(target)
+      ? 'granted'
+      : read(async () =>
+          (await overseasTransferSelected()) ? digestFor(target) : null,
+        );
   return {
     state,
     has: async target => (await state(target)) === 'granted',
+    recorded: async target =>
+      staysOnDevice(target) ||
+      (await read(() => digestFor(target))) === 'granted',
     digestState: async digest =>
       DIGEST.test(digest) ? read(async () => digest) : 'missing',
     async grant(target, current = () => true) {

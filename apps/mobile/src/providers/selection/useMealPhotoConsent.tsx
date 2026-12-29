@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { overseasTransferSelected } from '../../agent/execution/overseasTransferSelection';
 import { useSettingsDisclosure } from '../../agent/execution/useSettingsDisclosure';
 import { dietClassificationModelStore } from '../../diet/dietClassificationModel';
 import { subscribeMealMenuSelection } from '../../diet/mealMenuClassificationModel';
@@ -9,6 +10,7 @@ import {
   type MealPhotoReview,
   type MealPhotoUse,
 } from '../../diet/mealPhotoSettingsConsent';
+import { subscribeUnifiedConsentChoices } from '../../storage/unifiedConsentChoices';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
 import { subscribePhotoModelCredentials } from '../photoCredentials';
@@ -53,6 +55,8 @@ export function useMealPhotoConsent({
     check();
     const stops = [
       subscribeMealPhotoConsent(check),
+      // The overseas row on the same page also decides whether photos may be sent.
+      subscribeUnifiedConsentChoices(check),
       subscribePhotoModelCredentials(check),
       use === 'menu'
         ? subscribeMealMenuSelection(check)
@@ -73,7 +77,12 @@ export function useMealPhotoConsent({
     current: () => boolean,
   ): Promise<((current: () => boolean) => Promise<void>) | null> => {
     const review = await reviewMealPhotosForOption(use, option);
-    if (!review || !(await review.needed())) return async () => undefined;
+    if (!review) return async () => undefined;
+    if (
+      !(await review.needed()) &&
+      (await overseasTransferSelected().catch(() => false))
+    )
+      return async () => undefined;
     if (!current() || !(await confirmDisclosure(review.summary)) || !current())
       return null;
     return owner => record(review, owner);
