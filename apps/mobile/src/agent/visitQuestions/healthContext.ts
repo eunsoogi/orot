@@ -18,6 +18,7 @@ import {
   healthContextRevision,
   parseHealthContextScope,
 } from '../../healthEvidence/healthContext/scope';
+import { measurementKindsFromReport } from '../../storage/measurementPeriodTopic';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import type { VisitQuestionEvidenceMetadata } from './evidence';
 import { visitQuestionCitationKey } from './evidence';
@@ -52,6 +53,7 @@ export function createVisitHealthContext(
     )
       return undefined;
     const item = { ...reference, content };
+    const measurementKinds = measurementKindsFromReport(scope, report);
     metadata.set(visitQuestionCitationKey(item), {
       sourceRecordIds: [],
       sourceRecordRevisions: [],
@@ -60,6 +62,7 @@ export function createVisitHealthContext(
         scope,
         revision: reference.evidenceRevision,
         deletionGeneration: report.deletionGeneration,
+        ...(measurementKinds !== undefined ? { measurementKinds } : {}),
       },
     });
     return {
@@ -167,6 +170,7 @@ export function createVisitHealthContext(
         report,
       );
       if ('refused' in current) return current;
+      const measurementKinds = measurementKindsFromReport(scope, report);
       return {
         item: { ...reference, content: current.content },
         metadata: {
@@ -177,6 +181,7 @@ export function createVisitHealthContext(
             scope,
             revision: reference.evidenceRevision,
             deletionGeneration: report.deletionGeneration,
+            ...(measurementKinds !== undefined ? { measurementKinds } : {}),
           },
         },
       };

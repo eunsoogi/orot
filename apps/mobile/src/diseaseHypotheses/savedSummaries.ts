@@ -21,6 +21,9 @@ export interface SavedPeriodSummarySource {
   readonly scope: HealthContextScope;
   readonly revision: string;
   readonly deletionGeneration: number;
+  /** Distinct normalized measurement concepts present in the cited report;
+   * absent on legacy rows and non-measurement topics. */
+  readonly measurementKinds?: readonly string[];
 }
 /** Generated parents retain their artifact type and exact revision separately from clinical records. */
 export interface SavedGeneratedSummarySource {
