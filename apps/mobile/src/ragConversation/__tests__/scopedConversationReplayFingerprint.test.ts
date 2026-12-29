@@ -1,4 +1,5 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
+import * as civilTime from '../../i18n/civilTime';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import { restoreConversationTask } from '../conversationTaskVersions';
 
@@ -41,41 +42,59 @@ const input: TaskResponderInput = {
   evidence: { items: [], coverage: [], conflicts: [] },
 };
 
-/** Fingerprint every previously admitted scoped identity, not only currently selected routes. */
-test('earlier scoped identities keep exact prompt, schema and user messages', () => {
-  const hash = createHash('sha256');
-  let count = 0;
-  for (const revision of ['79', '80'])
-    for (const base of bases)
-      for (let bits = 0; bits < 64; bits++)
-        for (const suffix of [
-          '',
-          ':no-page',
-          ':typed-operation',
-          ':no-page:typed-operation',
-        ]) {
-          const taskVersion = `${revision}:${base}:${bits.toString(2).padStart(6, '0')}${suffix}`;
-          const task = restoreConversationTask({
-            taskType: 'grounded_rag_conversation',
-            taskVersion,
-          });
-          if (!task) continue;
-          count++;
-          hash.update(
-            stableJson({
-              taskVersion,
-              prompt: task.systemPrompt,
-              schema: task.resultSchema,
-              freshSchema: task.createResultSchema?.(input),
-              messages: task.createMessages(input),
-            }),
-          );
-        }
-  expect({ count, sha256: hash.digest('hex') }).toEqual({
-    count: 5472,
-    sha256: 'bbedb0d9f093e6c1c81076cb5b6b00d9c761a10a02abdd6b05386556176df784',
-  });
-});
+// Both digests were independently reproduced on the pre-v81 task source.
+// The device zone is intentionally read on every request; control the test
+// input rather than changing the historical wire or depending on runner TZ.
+test.each([
+  ['UTC', '7f50f05147a9e85e29cf204b82a2dbacefd435ade171d4eddcfacaa05460ef60'],
+  [
+    'Asia/Seoul',
+    'bbedb0d9f093e6c1c81076cb5b6b00d9c761a10a02abdd6b05386556176df784',
+  ],
+])(
+  'earlier scoped identities keep exact prompt, schema and user messages in %s',
+  (zone, sha256) => {
+    const timezone = jest
+      .spyOn(civilTime, 'deviceTimeZone')
+      .mockReturnValue(zone);
+    try {
+      const hash = createHash('sha256');
+      let count = 0;
+      for (const revision of ['79', '80'])
+        for (const base of bases)
+          for (let bits = 0; bits < 64; bits++)
+            for (const suffix of [
+              '',
+              ':no-page',
+              ':typed-operation',
+              ':no-page:typed-operation',
+            ]) {
+              const taskVersion = `${revision}:${base}:${bits.toString(2).padStart(6, '0')}${suffix}`;
+              const task = restoreConversationTask({
+                taskType: 'grounded_rag_conversation',
+                taskVersion,
+              });
+              if (!task) continue;
+              count++;
+              hash.update(
+                stableJson({
+                  taskVersion,
+                  prompt: task.systemPrompt,
+                  schema: task.resultSchema,
+                  freshSchema: task.createResultSchema?.(input),
+                  messages: task.createMessages(input),
+                }),
+              );
+            }
+      expect({ count, sha256: hash.digest('hex') }).toEqual({
+        count: 5472,
+        sha256,
+      });
+    } finally {
+      timezone.mockRestore();
+    }
+  },
+);
 
 test('fresh scoped guidance aligns the existing result contract and necessary record reads only', () => {
   const restore = (taskVersion: string) =>

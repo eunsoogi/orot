@@ -7,8 +7,16 @@ import { isObject } from './taskHistory';
 export function alignScopedConversationGuidance(prompt: string) {
   return prompt
     .replace(
+      'Choose answerKind=conversation for greetings, acknowledgements, emotional support without factual or clinical claims, and questions that clarify what the user means.',
+      'Choose answerKind=conversation for greetings, acknowledgements, emotional support without factual or clinical claims, or clarification.',
+    )
+    .replace(
+      'Choose answerKind=grounded for claims about records, health measurements, medications, symptoms or medical knowledge. Retrieve supporting evidence when absent; never label such claims conversation to evade grounding. If a turn mixes social language with a substantive health question, use grounded.',
+      'Choose answerKind=grounded for record, measurement, medication, symptom or medical claims, including mixed social/health turns. Retrieve missing supporting evidence; never relabel these claims as conversation.',
+    )
+    .replace(
       'Reply naturally without citations or an evidence disclaimer. Do not require a search merely to continue a conversation.',
-      'Reply naturally with empty citations and no evidence disclaimer. Read evidence only to answer the question; never read personal records for ordinary dialogue or when the user excludes them.',
+      'Reply naturally with empty citations; no evidence disclaimer. Read only evidence needed for the question; never read personal records for ordinary dialogue or when the user excludes them.',
     )
     .replace(
       'Use available follow-up tools for missing requested topics before treating a partial search as insufficient.',
@@ -46,12 +54,12 @@ export function alignedScopedResultSchema(schema: JsonObject): JsonObject {
       answerKind: {
         ...properties.answerKind,
         description:
-          'Conversation: ordinary dialogue without factual record or medical claims, with empty top-level citations. Grounded: facts supported by current evidence; cite only evidence used. Prior_output: show a retained generated result and cite its artifact IDs.',
+          'Conversation: no factual record or medical claims; empty top-level citations. Grounded: current supported facts; cite only evidence used. Prior_output: retained result; cite artifact IDs.',
       },
       answer: {
         ...properties.answer,
         description:
-          'Answer the actual question directly in Korean. For grounded answers use relevant current facts in their actual scope. Simple facts may need one sentence; multiple topics may need short paragraphs. Omit unrelated plans, internal IDs and field names.',
+          'Answer the actual question directly in Korean. Grounded: relevant current facts in scope. Brief for simple facts, short paragraphs for multiple topics. Omit unrelated plans, internal IDs and field names.',
       },
     },
   } as JsonObject;
