@@ -19,8 +19,6 @@ import {
 import { projectOverviewMetricSnapshot } from './metricLoader';
 import { readOverviewMetricSnapshot } from './metricReadCancellation';
 import {
-  appendDefaultOverviewArtifacts,
-  coalesceOverviewHeartSelection,
   loadOverviewMetricSelectionProof,
   loadStoredOverviewWidgetSelection,
   type OverviewMetricChoice,
@@ -211,18 +209,5 @@ export async function loadSelectedOverviewSnapshot(
     signal,
     tx => readStoredOverview(tx, now),
     true,
-  );
-}
-
-/** The stored widget order, or the default one of an older selection. */
-export function shownOverviewWidgets(stored: {
-  readonly selection: readonly OverviewMetricChoice[];
-  readonly widgets?: readonly OverviewWidgetChoice[];
-}) {
-  return (
-    stored.widgets ??
-    appendDefaultOverviewArtifacts(
-      coalesceOverviewHeartSelection(stored.selection),
-    )
   );
 }

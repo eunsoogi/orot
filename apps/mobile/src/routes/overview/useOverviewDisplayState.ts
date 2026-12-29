@@ -21,10 +21,8 @@ import {
   type OverviewStepRequest,
 } from './useDeferredOverviewSteps';
 import type { OverviewMetricProjection } from './metricProjection';
-import {
-  shownOverviewWidgets,
-  type SelectedOverviewSnapshot,
-} from './selectedOverviewSnapshot';
+import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
+import { shownOverviewWidgets } from './shownOverviewWidgets';
 import { useStoredWorkoutAnswer } from './useStoredWorkoutAnswer';
 import { useOverviewWorkoutSectionRetry } from './useOverviewWorkoutSectionRetry';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
