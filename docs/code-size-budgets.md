@@ -19,7 +19,7 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `.github` | 4302 |
 | `apps/mobile` | 2491 |
 | `apps/mobile (tests)` | 53749 |
-| `apps/mobile/ios` | 50756 |
+| `apps/mobile/ios` | 50773 |
 | `apps/mobile/ios (tests)` | 39376 |
 | `apps/mobile/src/agent` | 19198 |
 | `apps/mobile/src/agent (tests)` | 28972 |
@@ -58,8 +58,8 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/generatedReports (tests)` | 17249 |
 | `apps/mobile/src/healthEvidence` | 16209 |
 | `apps/mobile/src/healthEvidence (tests)` | 19239 |
-| `apps/mobile/src/healthkit` | 16175 |
-| `apps/mobile/src/healthkit (tests)` | 25585 |
+| `apps/mobile/src/healthkit` | 16177 |
+| `apps/mobile/src/healthkit (tests)` | 25665 |
 | `apps/mobile/src/i18n` | 6429 |
 | `apps/mobile/src/i18n (tests)` | 678 |
 | `apps/mobile/src/layout` | 7183 |
@@ -131,6 +131,6 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `packages/storage (tests)` | 10056 |
 | `repository root` | 656 |
 | `scripts` | 37305 |
-| `scripts (tests)` | 63597 |
+| `scripts (tests)` | 63807 |
 | `vendor` | 10329 |
 | `vendor (tests)` | 888 |
