@@ -1,6 +1,9 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { importedDoseEvent } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { deferred } from '../../../test-support/deferred';
+import type { NavigationRouteActions } from '../../navigation/NavigationRouteAdapter';
+import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
+import { HealthRecordsRoute } from '../../routes/HealthRecordsRoute';
 import { mapBloodPressureCorrelation } from '../bloodPressure/mapper';
 import { correlationAt } from '../bloodPressure/testSupport';
 import { HealthRecordsDetailScreen } from '../HealthRecordsDetailScreen';
@@ -117,3 +120,49 @@ test('medication periods keep loaded doses during the read and drop them on fail
   expect(status()).toBeNull();
   expect(screen.getByRole('alert')).toBeTruthy();
 });
+
+test.each(['blood_pressure', 'medications'] as const)(
+  'the %s detail route slides its period capsule without replacing the screen',
+  async category => {
+    const loadObservations = jest.fn(async () => ({
+      records: pressure('recent', recentAt),
+      nextCursor: null,
+    }));
+    const loadMedicationData = jest.fn(async () => ({
+      definitions: [],
+      doseEvents: [importedDoseEvent('recent-dose', recentAt, 'taken')],
+    }));
+    const detail = (period: HealthRecordPeriod) => (
+      <HealthRecordsRoute
+        actions={{} as NavigationRouteActions<AppNavigationRoute>}
+        loadObservations={loadObservations}
+        loadMedicationData={loadMedicationData}
+        onSelectionChange={jest.fn()}
+        route="health-records-detail"
+        selection={{ category, period }}
+      />
+    );
+    const view = await render(detail('month'));
+    const load =
+      category === 'medications' ? loadMedicationData : loadObservations;
+    const frames = { month: 0, year: 216 };
+    for (const [id, x] of Object.entries(frames))
+      await fireEvent(
+        screen.getByTestId(`health-record-period-${id}`),
+        'layout',
+        { nativeEvent: { layout: { x, y: 4, width: 72, height: 44 } } },
+      );
+    await view.rerender(detail('year'));
+    expect(
+      screen.getByTestId('health-record-period-selection-glass', {
+        includeHiddenElements: true,
+      }).props.selectionTarget,
+    ).toMatchObject({
+      x: frames.year,
+      animated: true,
+      origin: { x: frames.month },
+    });
+    // One page for each period: staying mounted adds no read.
+    expect(load).toHaveBeenCalledTimes(2);
+  },
+);
