@@ -9,6 +9,7 @@ import {
 } from '../../layout/MeasuredModalRail';
 import { useRailPreservingFullscreenPresentation } from '../../layout/useRailPreservingModal';
 import InferenceDisclosureModalPanel from './InferenceDisclosureModalPanel';
+import { useOverseasTransferChoice } from './useOverseasTransferChoice';
 
 type InferenceDisclosureSheetProps = {
   readonly onDecision: (approved: boolean) => void;
@@ -76,6 +77,7 @@ export default function InferenceDisclosureSheet({
   const presentation = useRailPreservingFullscreenPresentation(
     Boolean(request || summary),
   );
+  const overseas = useOverseasTransferChoice();
   if (!request && !summary) return null;
   const calendar =
     !!request &&
@@ -95,7 +97,12 @@ export default function InferenceDisclosureSheet({
       <MeasuredModalGeometry>
         <InferenceDisclosureModalPanel
           request={request ?? undefined}
-          onDecision={onDecision}
+          onDecision={approved =>
+            approved
+              ? overseas.approve(() => onDecision(true))
+              : onDecision(false)
+          }
+          overseas={overseas}
           onDismiss={onDismiss}
           canRemember={canRemember}
           calendar={calendar}

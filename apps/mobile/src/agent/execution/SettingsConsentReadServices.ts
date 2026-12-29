@@ -13,7 +13,7 @@ type AuthorizationInput = Parameters<
 >[0];
 export type SettingsConsentReadServices = Pick<
   AuthorizationInput,
-  'resolveOwner' | 'readGrant'
+  'resolveOwner' | 'readGrant' | 'overseasTransferSelected'
 > & {
   /** UI-only proof that this fixed settings owner cannot use a persisted grant. */
   readonly reviewInactiveConversationAuthority?: () => Promise<

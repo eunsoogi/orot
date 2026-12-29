@@ -3,11 +3,13 @@ import { View } from 'react-native';
 import { settingsSubsectionStyles } from '../../routes/SettingsSubsection';
 import {
   useCallback,
+  useRef,
   useState,
   type ComponentProps,
   type ReactNode,
 } from 'react';
 import { t } from '../../i18n';
+import { UnifiedConsentManagementSection } from '../../agent/execution/UnifiedConsentManagementSection';
 import { CalendarModelSettingsPanel } from '../../calendarModelSettings/CalendarModelSettingsPanel';
 import { VoiceSettingsPanel } from '../../voiceSettings/VoiceSettingsPanel';
 import { FeatureDietModelPanel } from './FeatureDietModelPanel';
@@ -44,8 +46,12 @@ export function FeatureModelSettingsSections({
   const [dietBusy, setDietBusy] = useState(false);
   const [menuBusy, setMenuBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
-  const locked =
+  const [consentClearing, setConsentClearing] = useState(false);
+  const choosing =
     conversationLocked || calendarBusy || dietBusy || menuBusy || voiceBusy;
+  const locked = choosing || consentClearing;
+  const unsaved = useRef(choosing);
+  unsaved.current = choosing;
   const section = (id: Section): FeatureSectionState => ({
     active: id === active,
     disabled: id !== active && locked,
@@ -87,6 +93,18 @@ export function FeatureModelSettingsSections({
       if (active === 'calendar') onState(state, true);
     },
     [active, onState],
+  );
+  const trackConsentClearing = useCallback(
+    (clearing: boolean) => {
+      setConsentClearing(clearing);
+      // Clearing external transfer consent blocks leaving until durable revocation completes.
+      // A choice that is not saved yet stays, and so does the question before leaving it.
+      onState({
+        hasPendingSelection: unsaved.current,
+        isSavingSelection: clearing,
+      });
+    },
+    [onState],
   );
   return (
     <View style={settingsSubsectionStyles.stack}>
@@ -135,6 +153,14 @@ export function FeatureModelSettingsSections({
           active={active === 'voice'}
           featureSection={section('voice')}
           onFeatureBusy={trackVoice}
+        />
+      </FeatureModelGroup>
+      <FeatureModelGroup
+        title={t('unifiedConsent.sectionTitle')}
+        testID="feature-model-section-unified-consent"
+      >
+        <UnifiedConsentManagementSection
+          onClearingChange={trackConsentClearing}
         />
       </FeatureModelGroup>
     </View>

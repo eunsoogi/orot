@@ -40,13 +40,15 @@ export function conversationModelConsent(
             ),
           },
   });
+  const decide = port.authorize;
   const authorize = jest.fn(
-    (request: OutboundProcessingRequest): ReturnType<typeof port.authorize> =>
-      port.authorize(request),
+    (request: OutboundProcessingRequest): ReturnType<typeof decide> =>
+      decide(request),
   );
   /** The person turns the permission off in Settings. */
   const withdraw = () => {
     covers = 'nothing';
   };
-  return { ...port, authorize, withdraw };
+  // The same object: a turn is told only about the decisions of its own port.
+  return Object.assign(port, { authorize, withdraw });
 }

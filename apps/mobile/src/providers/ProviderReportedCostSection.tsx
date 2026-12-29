@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { formatDateTime, t } from '../i18n';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -20,6 +21,12 @@ function stateText(view: ReportedCostView) {
   switch (view.state) {
     case 'not_checked':
       return t('provider.usage.reportedCostNotChecked');
+    case 'awaiting_period':
+      return view.availableAt === undefined
+        ? undefined
+        : t('provider.usage.reportedCostAwaitingPeriod', {
+            time: formatDateTime(new Date(view.availableAt)),
+          });
     case 'checking':
       return t('provider.usage.reportedCostChecking');
     case 'refused':
@@ -55,6 +62,14 @@ export function ProviderReportedCostSection({
 }) {
   const { cost, answer } = view;
   const state = stateText(view);
+  const waitingText = view.state === 'awaiting_period' ? state : undefined;
+  const announced = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (announced.current === waitingText) return;
+    announced.current = waitingText;
+    // This action does not enter busy state. VoiceOver needs the new text once.
+    if (waitingText) AccessibilityInfo.announceForAccessibility(waitingText);
+  }, [waitingText]);
   const checking = view.state === 'checking';
   const failed = view.state === 'failed';
   // A settled answer without a cost would otherwise contradict the cost above it.
@@ -126,7 +141,6 @@ export function ProviderReportedCostSection({
         busy={checking}
         disabled={checking || disabled}
         onPress={onCheck}
-        style={styles.refreshAction}
         testID="provider-reported-usage-refresh"
       />
     </View>
@@ -136,7 +150,4 @@ export function ProviderReportedCostSection({
 const styles = StyleSheet.create({
   group: { gap: appSpacing.sm },
   failed: { color: appColors.danger },
-  // At the largest text sizes the label wraps, and the pill's corner curve cuts about
-  // 28pt into the first line. The padding must stay wider than that.
-  refreshAction: { paddingHorizontal: appSpacing.xxxl },
 });

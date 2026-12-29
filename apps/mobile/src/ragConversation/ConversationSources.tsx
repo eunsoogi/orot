@@ -7,45 +7,14 @@ import {
 } from './ConversationSourcePill';
 import { isSafeEuropePmcArticleUrl } from '../aiFeatures/integration/articleLinks';
 import { styles } from './ConversationScreen.styles';
-import { isPublicWebReference } from '../externalMedicalEvidence/publicWebSources';
 import { PublicWebSourceLinks } from '../externalMedicalEvidence/PublicWebSourceLinks';
 import { t } from '../i18n';
 import type { SavedArchivedCitation } from './savedArchivedCitations';
-
-/** Project only static chip text; URLs, action handlers and their ownership are resolved at press time. */
-function citationPresentation(reference: EvidenceReference) {
-  if (isPublicWebReference(reference)) return undefined;
-  const external = reference.sourceKind === 'external_medical';
-  const locator = reference.locator as Record<string, unknown> | null;
-  const title = external
-    ? typeof locator?.title === 'string'
-      ? locator.title
-      : t('externalMedicalEvidence.source.literatureFallbackTitle')
-    : reference.sourceKind === 'reviewed_memory'
-      ? t('ragConversation.tool.sourceKind.reviewedMemory')
-      : reference.sourceKind === 'generated_artifact'
-        ? t('ragConversation.sourceKind.previousAiOutput')
-        : t('ragConversation.sourceKind.healthRecord');
-  const date = reference.effectiveTime?.slice(0, 10);
-  const retrievedAt =
-    typeof locator?.retrievedAt === 'string'
-      ? locator.retrievedAt.slice(0, 10)
-      : undefined;
-  const provenance = external
-    ? `${t('externalMedicalEvidence.source.provenance')}${retrievedAt ? t('externalMedicalEvidence.source.retrievedAtInline', { date: retrievedAt }) : ''}`
-    : undefined;
-  return {
-    caption: external
-      ? `${t('externalMedicalEvidence.source.providerCompact')}${retrievedAt ? t('externalMedicalEvidence.source.retrievedAtInline', { date: retrievedAt }) : ''}`
-      : title + (date ? ` ${date}` : ''),
-    label: t('ragConversation.conversation.linkEvidenceSource', {
-      title,
-      provenance: provenance ? ` ${provenance}` : '',
-      date: date ? ` ${date}` : '',
-    }),
-    hint: external ? t('externalMedicalEvidence.source.openHint') : undefined,
-  };
-}
+import {
+  citationPresentation,
+  liveCitationGroups,
+  type LiveCitationPresentation,
+} from './conversationCitationPresentation';
 
 const archiveLabels = {
   personal_record: 'ragConversation.sourceKind.healthRecord',
@@ -86,14 +55,6 @@ export function archivedCaptions(
   });
 }
 
-/** Compact citations retain access to every actual source and its external provenance. */
-type LiveCitationPresentation = {
-  label: string;
-  caption: string;
-  hint?: string;
-  testID?: string;
-};
-
 export function ConversationSources({
   references,
   testIDPrefix,
@@ -128,7 +89,8 @@ export function ConversationSources({
   const instanceId = useId();
   // Scope repeated citations to their owning answer/section, never to translated labels.
   const identity = testIDPrefix ?? `rag-source-${instanceId}`;
-  const count = archived?.citations.length ?? references.length;
+  const live = useMemo(() => liveCitationGroups(references), [references]);
+  const count = archived?.citations.length ?? live.count;
   const archivedCitations = archived?.citations;
   // Cache only presentation from the single shipped language catalog.
   // Presses always use the current authority.
@@ -183,61 +145,64 @@ export function ConversationSources({
                 />
               );
             })
-          : references.slice(0, visibleCount).map((reference, index) => {
-              const text = presentation(index);
-              if (!text)
+          : live.groups
+              .filter(group => group.start < visibleCount)
+              .map(({ reference, index, start }) => {
+                const text = presentation(index);
+                if (!text)
+                  return (
+                    <PublicWebSourceLinks
+                      key={`${reference.evidenceId}:${index}`}
+                      reference={reference}
+                      linkStyle={linkStyle}
+                      textStyle={styles.sourceText}
+                      onLinkError={onLinkError}
+                      disabled={controlsDisabled}
+                      wrapTitle={wrap}
+                      visibleCount={visibleCount - start}
+                    />
+                  );
                 return (
-                  <PublicWebSourceLinks
-                    key={`${reference.evidenceId}:${index}`}
-                    reference={reference}
-                    linkStyle={linkStyle}
-                    textStyle={styles.sourceText}
-                    onLinkError={onLinkError}
+                  <ConversationSourcePill
+                    key={`${reference.sourceId}:${reference.evidenceId}:${index}`}
+                    testID={
+                      citationTestIDs?.[index] ??
+                      text.testID ??
+                      `${identity}-citation-${index}`
+                    }
+                    label={text.label}
+                    hint={text.hint}
+                    caption={text.caption}
+                    icon={
+                      reference.sourceKind === 'external_medical'
+                        ? 'book'
+                        : 'doc.text'
+                    }
                     disabled={controlsDisabled}
-                    wrapTitle={wrap}
+                    wrapCaption={wrap}
+                    onPress={() => {
+                      if (controlsDisabled) return;
+                      if (reference.sourceKind !== 'external_medical') {
+                        onOpenSource(reference);
+                        return;
+                      }
+                      const locator = reference.locator as Record<
+                        string,
+                        unknown
+                      > | null;
+                      const url =
+                        typeof locator?.originalUrl === 'string'
+                          ? locator.originalUrl
+                          : '';
+                      if (!isSafeEuropePmcArticleUrl(url)) {
+                        onLinkError();
+                        return;
+                      }
+                      Linking.openURL(url).catch(onLinkError);
+                    }}
                   />
                 );
-              return (
-                <ConversationSourcePill
-                  key={`${reference.sourceId}:${reference.evidenceId}:${index}`}
-                  testID={
-                    citationTestIDs?.[index] ??
-                    text.testID ??
-                    `${identity}-citation-${index}`
-                  }
-                  label={text.label}
-                  hint={text.hint}
-                  caption={text.caption}
-                  icon={
-                    reference.sourceKind === 'external_medical'
-                      ? 'book'
-                      : 'doc.text'
-                  }
-                  disabled={controlsDisabled}
-                  wrapCaption={wrap}
-                  onPress={() => {
-                    if (controlsDisabled) return;
-                    if (reference.sourceKind !== 'external_medical') {
-                      onOpenSource(reference);
-                      return;
-                    }
-                    const locator = reference.locator as Record<
-                      string,
-                      unknown
-                    > | null;
-                    const url =
-                      typeof locator?.originalUrl === 'string'
-                        ? locator.originalUrl
-                        : '';
-                    if (!isSafeEuropePmcArticleUrl(url)) {
-                      onLinkError();
-                      return;
-                    }
-                    Linking.openURL(url).catch(onLinkError);
-                  }}
-                />
-              );
-            })
+              })
       }
     </ConversationCitationList>
   );

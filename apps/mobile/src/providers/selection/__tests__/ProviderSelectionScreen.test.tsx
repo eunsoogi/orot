@@ -15,6 +15,7 @@ import {
 } from '@testing-library/react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
+import { t } from '../../../i18n';
 import { navigationText } from '../../../i18n/navigation';
 import ProviderSelectionScreen from '../ProviderSelectionScreen';
 import { providerSelectionText } from '../text';
@@ -148,7 +149,9 @@ describe('ProviderSelectionScreen', () => {
     );
 
     expect(screen.getByText(providerSelectionText.selectPrompt)).toBeTruthy();
-    expect(screen.getByText(providerSelectionText.remotePrivacy)).toBeTruthy();
+    expect(
+      screen.getByText(t('settings.externalTransferPrivacy')),
+    ).toBeTruthy();
     await fireEvent.press(screen.getByTestId('provider-option-1'));
 
     expect(store.save).not.toHaveBeenCalled();

@@ -115,14 +115,20 @@ export function createDailyReportSourceResolver(input: {
         readSignal,
         'saved-source',
       );
-      if (readSignal.aborted || !owner() || current.status === 'error')
+      const status = lookupStatus(current, target);
+      if (
+        readSignal.aborted ||
+        !owner() ||
+        status === 'unavailable' ||
+        (current.status === 'saved' && current.presentationOwner?.() !== true)
+      )
         throw new Error('Daily report lookup failed.');
-      return current.status === 'saved' &&
-        current.runId === runId &&
-        current.revision === revision &&
-        current.presentationOwner?.() === true
+      // The list of links tells a replaced report from a removed one the same
+      // way. Neither lends its rows to a link of this report.
+      if (status === 'stale') return 'changed';
+      return current.status === 'saved'
         ? dailyReportSupplementDisplayRows(current.context, current.report)
-        : [];
+        : 'missing';
     };
     const open = (row: (typeof rows)[number], readSignal: AbortSignal) =>
       openDailySupplementRow(row, readSignal, owner, reload);

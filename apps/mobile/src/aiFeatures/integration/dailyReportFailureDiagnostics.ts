@@ -26,6 +26,7 @@ export function reportFailureOutcome(code: DailyReportFailureCode): Outcome {
     case 'budget_exceeded':
       return 'budget_exceeded';
     case 'consent_required':
+    case 'overseas_transfer_unselected':
       return 'consent_required';
     case 'source_revision_changed':
     case 'source_stale':

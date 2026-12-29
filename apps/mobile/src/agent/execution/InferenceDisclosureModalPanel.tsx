@@ -32,6 +32,7 @@ import {
   previewMessage,
 } from './InferenceDisclosurePreview';
 import { disclosureStyles } from './InferenceDisclosureStyles';
+import type { OverseasTransferChoice } from './useOverseasTransferChoice';
 import { useDisclosureFit, useOpenDisclosures } from './useDisclosureFit';
 
 const styles = disclosureStyles;
@@ -43,6 +44,7 @@ interface InferenceDisclosureModalPanelProps {
   readonly calendar: boolean;
   readonly summary?: SettingsDisclosureSummary;
   readonly localSaveAction?: ReactNode;
+  readonly overseas: OverseasTransferChoice;
   readonly presentation?: RailPreservingFullscreenPresentation;
 }
 
@@ -55,6 +57,7 @@ export default function InferenceDisclosureModalPanel({
   calendar,
   summary,
   localSaveAction,
+  overseas,
   presentation,
 }: InferenceDisclosureModalPanelProps) {
   const realtimeResult =
@@ -64,7 +67,6 @@ export default function InferenceDisclosureModalPanel({
   const fit = useDisclosureFit();
   const { fold, set } = useOpenDisclosures(fit.overflow);
   const preview = fold('preview');
-  // Leaving without choosing an explicit button calls onDismiss when provided.
   const close = () => (onDismiss ? onDismiss() : onDecision(false));
   const insets = useSafeAreaInsets();
   const { rail, activateAccessibilityEscape } = useMeasuredModalClosePlacement(
@@ -227,12 +229,12 @@ export default function InferenceDisclosureModalPanel({
                   )}
                 </Text>
               ) : null}
+              {overseas.row}
             </View>
             <InferenceDisclosureFooter
               complete={complete}
-              settings={summary !== undefined}
-              approveLabel={summary?.approveLabel}
-              cancelLabel={summary?.cancelLabel}
+              overseas={overseas}
+              summary={summary}
               onDecision={onDecision}
               localSaveAction={localSaveAction}
               columnWidth={fit.columnWidth}

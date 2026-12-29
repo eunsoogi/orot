@@ -23,6 +23,8 @@ export type RagConversationFailureKind =
   | 'provider_output_length'
   | 'required_evidence_tool_missing'
   | 'consent_required'
+  /** Refused only because the overseas transfer row is not selected. */
+  | 'overseas_transfer_unselected'
   | 'cancelled'
   | 'retrieval_failed'
   | 'daily_report_sources_unavailable'
