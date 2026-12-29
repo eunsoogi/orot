@@ -5,7 +5,7 @@ import {
   possibilityCreateBlocked,
   possibilityCreateRecovery,
   type PossibilityCreateBlocked,
-} from './useOverviewPossibilityGeneration';
+} from './possibilityCreateBlocked';
 
 /** Why a widget's create action is disabled right now. Only a verified
  * conversation cause receives visible copy. */

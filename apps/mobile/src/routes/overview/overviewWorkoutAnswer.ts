@@ -11,6 +11,7 @@ import {
 } from '../../healthkit/workoutPeriodCohort';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import { deviceTimeZone } from '../../i18n/civilTime';
+import type { AnsweredWorkout } from './overviewWorkoutReadTypes';
 import { overviewWorkoutReadWindow } from './overviewWorkoutSnapshotRecovery';
 
 /** The last answer of the workout heart rate row: the whole BPM that the row
@@ -41,8 +42,21 @@ export function workoutAnswerScope(
   ]);
 }
 
+/** The answer to store of one read, with the database that it was read for. */
+export function answeredWorkout(
+  database: SqlDatabase,
+  period: { readonly fromInclusive: string },
+  cohort: readonly PeriodWorkout[] | undefined,
+  result: WorkoutPeriodResult,
+): AnsweredWorkout | undefined {
+  const answer =
+    cohort &&
+    workoutAnswerOf(result, workoutAnswerScope(period.fromInclusive, cohort));
+  return answer && { answer, database };
+}
+
 /** A refused, unavailable, failed or timed-out read is not an answer. */
-export function workoutAnswerOf(
+function workoutAnswerOf(
   result: WorkoutPeriodResult,
   scope: string,
 ): OverviewWorkoutAnswer | undefined {

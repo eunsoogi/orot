@@ -10,12 +10,7 @@ import type { OverviewDailyReportOwner } from './overviewDailyPublication';
 export type { OverviewDailyReportOwner } from './overviewDailyPublication';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
-import { dailyOverviewDisplay } from './overviewDailyStatusMessage';
-import {
-  overviewCreateUndecided,
-  possibilityCreateBlocked,
-} from './useOverviewPossibilityGeneration';
-import { useHeldCreatePress } from './useHeldCreatePress';
+import { useHeldDailyAnalysis } from './useHeldDailyAnalysis';
 import { useOverviewDailyAnalysis } from './useOverviewDailyAnalysis';
 import { dailyRefusalRead } from './useDailyAnalysisPress';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
@@ -171,10 +166,6 @@ export function useOverviewDailyReportArtifact(
       session &&
       canSelectConversationChoice(store, session, overviewChoiceOptions),
     );
-  const undecided =
-    canPresentAction() &&
-    Boolean(todayKey) &&
-    overviewCreateUndecided(store, session);
   const readAgain = () => {
     if (!canAccess()) return;
     abort();
@@ -205,19 +196,11 @@ export function useOverviewDailyReportArtifact(
       scopeUpgradeServices: services.dailyReportScopeUpgrade,
     },
   );
-  const { missing, regeneration } = dailyOverviewDisplay(read, localRecords);
-  const { held, hold } = useHeldCreatePress({
-    subject: todayKey,
-    ready: canCreate && canAct() && read.status !== 'loading',
-    blocked:
-      Boolean(missing) ||
-      read.status === 'saved' ||
-      Boolean(possibilityCreateBlocked(store, session)),
-    start: () => create(regeneration),
-    fail: () => {
-      failedDate.current = todayKey;
-      readAgain();
-    },
+  const { undecided, held, hold } = useHeldDailyAnalysis({
+    ...{ store, session, todayKey, read, localRecords, create, failedDate },
+    presentable: canPresentAction(),
+    ready: canCreate && canAct(),
+    settled: readAgain,
   });
   if (!canAccess() && !(active && canPresent())) return undefined;
   const allowedBody =

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 import {
@@ -12,11 +12,11 @@ import { overviewWorkoutStorage } from './readOverviewWorkoutChoicePeriod';
  * during the startup would retire the reads that the splash waits for. */
 export function useStoredWorkoutAnswer(
   heart: OverviewHeartWorkoutSnapshot | undefined,
-  shown: OverviewWorkoutAnswer | 'stale' | undefined,
-  /** The charts are shown; before that their own snapshot has the answer. */
-  settled: boolean,
-  stored: (answer: OverviewWorkoutAnswer | undefined) => void,
+  /** Until the charts are `ready`, their own snapshot decides what is shown. */
+  charts: string,
 ) {
+  const settled = charts === 'ready';
+  const [shown, setShown] = useState<OverviewWorkoutAnswer | 'stale'>();
   const ready = useAppRuntimeActive();
   const answered = heart?.answered;
   const stale = shown === 'stale';
@@ -36,12 +36,13 @@ export function useStoredWorkoutAnswer(
         answered?.answer,
         () => current,
       );
-      if (current && settled) stored(answer);
+      if (current && settled) setShown(answer);
     };
     // Without the write the next start reads as with nothing stored.
     settle().catch(() => {});
     return () => {
       current = false;
     };
-  }, [answered, ready, same, settled, stale, stored]);
+  }, [answered, ready, same, settled, stale]);
+  return [shown === 'stale' ? undefined : shown, setShown] as const;
 }

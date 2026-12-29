@@ -20,7 +20,7 @@ import {
   awaitIndependentReadSettlement,
   hasPendingWorkoutMetadata,
 } from '../../storage/protectedReadEpoch';
-import { workoutAnswerOf, workoutAnswerScope } from './overviewWorkoutAnswer';
+import { answeredWorkout } from './overviewWorkoutAnswer';
 import { overviewWorkoutOwnerLease } from './overviewWorkoutOwnerLease';
 import { awaitOverviewWorkoutStartupPhase } from './awaitOverviewWorkoutStartupPhase';
 import {
@@ -231,15 +231,9 @@ export async function readOverviewHeartWorkout(
         signal.addEventListener('abort', () => target.epoch?.dispose(), {
           once: true,
         });
-        const answer =
-          observed &&
-          workoutAnswerOf(
-            result,
-            workoutAnswerScope(period.fromInclusive, observed),
-          );
         return {
           result,
-          answered: answer && { answer, database },
+          answered: answeredWorkout(database, period, observed, result),
           recoveryOwnerCurrent,
           snapshotCurrent: () =>
             liveOwner() && target.epoch?.current() === true,

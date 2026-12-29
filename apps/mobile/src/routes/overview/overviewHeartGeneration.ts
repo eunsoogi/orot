@@ -20,6 +20,12 @@ export type OverviewHeartWorkoutSnapshot = Readonly<{
   retryWorkout?: () => Promise<OverviewHeartWorkoutSnapshot | undefined>;
 }>;
 
+/** Withhold an unproved value; it owns no receipt to retire. */
+export const retiredWorkout: OverviewHeartWorkoutSnapshot = {
+  workout: unavailableOverviewWorkout,
+  retire: () => undefined,
+};
+
 /** Join the ordinary and workout reads once under their parent's generation.
  * Only a producer’s own independently authorized result can be published. */
 export function createOverviewHeartGeneration(

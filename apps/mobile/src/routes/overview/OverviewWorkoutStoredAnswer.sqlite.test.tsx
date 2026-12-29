@@ -184,12 +184,12 @@ test.each([
       await answered(120);
       if (change === 'another day') {
         // The period of yesterday's answer started one day earlier.
-        const row = (await stored())!;
-        const { scope, bpm } = JSON.parse(row.value);
+        const checkpoint = (await stored())!;
+        const { scope, bpm } = JSON.parse(checkpoint.value);
         const [from, ...rest] = JSON.parse(scope);
         const earlier = new Date(Date.parse(from) - 86_400_000).toISOString();
         await lane.repository.putSyncCheckpoint({
-          ...row,
+          ...checkpoint,
           value: JSON.stringify({
             scope: JSON.stringify([earlier, ...rest]),
             bpm,

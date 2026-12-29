@@ -23,7 +23,7 @@ import { overviewArtifactCopy } from './overviewArtifactCopy';
 import { OverviewDocumentNotices } from './OverviewDocumentNotices';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import { overviewWidgetBlockedCopy } from './overviewWidgetBlocked';
-import type { PossibilityCreateBlocked } from './useOverviewPossibilityGeneration';
+import type { PossibilityCreateBlocked } from './possibilityCreateBlocked';
 import type { PossibilityWithdrawal } from './overviewPossibilityWithdrawal';
 import type { ComponentProps } from 'react';
 import type { GeneratedReportDetail } from '../../generatedReports/types';
