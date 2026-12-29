@@ -69,7 +69,7 @@ nonempty passing Jest summaries without skips, and a missing, failed,
 or cancelled selected lane fails the protected check. An explicit no-op
 requires successful path selection; missing selection is not a no-op.
 
-Five shards are the default. One job may replace them only under the
+Five shards are the default. A selected run may use only the nonempty lanes of that partition under the
 [selected mobile test rules](docs/development.md#선택된-모바일-테스트), and
 it must account for every test. Results from selected runs or reused passes
 are not evidence for a release.

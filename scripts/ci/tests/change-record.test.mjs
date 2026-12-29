@@ -124,7 +124,12 @@ test('all four pull request workflows share the record before they select work',
     ['unit-test.yml', 'selection', 'select-changed-paths.mjs'],
     ['ios-compile.yml', 'selection', 'ios-compile-selection.mjs'],
   ]) {
-    const { steps } = yaml.load(readFileSync(`.github/workflows/${file}`, 'utf8')).jobs[job];
+    const caller = yaml.load(readFileSync(`.github/workflows/${file}`, 'utf8')).jobs[job];
+    const scope = caller.steps.find((step) => step.uses === './.github/actions/select-unit-scope');
+    const steps = scope
+      ? yaml.load(readFileSync('.github/actions/select-unit-scope/action.yml', 'utf8')).runs.steps
+      : caller.steps;
+    if (file === 'unit-test.yml') assert.ok(scope);
     const share = steps.findIndex((step) => step.uses === './.github/actions/change-record');
     assert.equal(steps[share]?.with.compute, 'true', file);
     assert.ok(share < steps.findIndex((step) => step.run?.includes(script)), file);
