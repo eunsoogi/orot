@@ -91,9 +91,9 @@ test('renders unified full-width candidate cards with independent evidence/edit 
     disabled: false,
   });
 
-  // Save CTA is a full pill (capsule), disabled when 0 selected.
+  // The shared Save CTA keeps its nominal one-line radius, disabled when 0 selected.
   const saveButton = screen.getByTestId('inline-visit-save');
-  expect(saveButton).toHaveStyle({ borderRadius: appRadii.full });
+  expect(saveButton).toHaveStyle({ borderRadius: 24 });
   expect(saveButton).toBeDisabled();
   expect(screen.getByText('선택한 질문 저장')).toBeTruthy();
 
@@ -192,7 +192,7 @@ test.each([
     expect(
       StyleSheet.flatten(screen.getByTestId('inline-visit-save').props.style),
     ).toMatchObject({
-      borderRadius: appRadii.full,
+      borderRadius: 24,
       backgroundColor: modeTheme.colors.accent,
     });
   },

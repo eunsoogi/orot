@@ -59,20 +59,22 @@ export function isVisitConversationSource(
   );
 }
 
+/** A photo or a recorded meal, which only its own reader may open. Its text
+ * must not reach a search, a report input or another feature. */
+export function isPhotoOrMealSource(
+  source: ConversationArtifactSource,
+): source is ConversationPhotoArtifactSource | VisitConversationArtifactSource {
+  return isConversationPhotoSource(source) || isVisitConversationSource(source);
+}
+
 /** Consumers without photo or Visit conversation-evidence ownership must refuse the entire input. */
 export function requireNonPhotoSources(
   sources: readonly ConversationArtifactSource[],
 ): readonly SavedSummarySource[] {
-  if (
-    sources.some(
-      source =>
-        isConversationPhotoSource(source) || isVisitConversationSource(source),
-    )
-  )
+  if (sources.some(isPhotoOrMealSource))
     throw new Error('Conversation photo source is unsupported.');
   return sources.filter(
-    (source): source is SavedSummarySource =>
-      !isConversationPhotoSource(source) && !isVisitConversationSource(source),
+    (source): source is SavedSummarySource => !isPhotoOrMealSource(source),
   );
 }
 

@@ -5,14 +5,16 @@ import * as secure from '../../../storage/secureDatabase';
 import {
   citationPathNames,
   openCitationPlaces,
-  shownLines,
-  shownSource,
 } from '../testSupport/visitCitationPlaces';
+import { shownLines, shownSource } from '../testSupport/shownSource';
 import {
   editMeal,
+  failKeptMealRead,
+  keptMealReads,
   mealDeletions,
   mealEditNames,
   mealEdits,
+  type KeptMealRead,
 } from '../testSupport/visitMealChanges';
 
 jest.mock('../../../storage/secureDatabase', () => ({
@@ -89,22 +91,41 @@ test.each(Object.keys(mealDeletions))(
   },
 );
 
-test.each(citationPathNames)(
-  'a failed read of a meal cited by a %s is unavailable and opens on retry',
-  async path => {
+/** Fails the opening of the database, or a statement after it. */
+function failRead(step: 'the database' | KeptMealRead) {
+  if (step !== 'the database') return failKeptMealRead(step);
+  const open = jest.mocked(secure.openLocalAgentMemoryDatabase);
+  const working = open.getMockImplementation()!;
+  open.mockRejectedValue(new Error('SQLITE_BUSY'));
+  return () => {
+    open.mockImplementation(working);
+  };
+}
+const steps = [
+  'the database',
+  ...(Object.keys(keptMealReads) as KeptMealRead[]),
+] as const;
+
+test.each(
+  citationPathNames.flatMap(path => steps.map(step => [path, step] as const)),
+)(
+  'a meal cited by a %s is unavailable and opens on retry after a failed read of %s',
+  async (path, step) => {
     const app = await openCitationPlaces('meal');
     try {
       await editMeal(app.database, 'menu name');
-      const open = jest.mocked(secure.openLocalAgentMemoryDatabase);
-      const working = open.getMockImplementation()!;
-      open.mockRejectedValue(new Error('SQLITE_BUSY'));
-      const view = await app.press(path);
-      expect(shownSource()).toBe('retry');
-      open.mockImplementation(working);
-      await fireEvent.press(screen.getByTestId('ai-feature-source-retry'));
-      await waitFor(() => expect(shownSource()).toBe('content'));
-      expect(shownLines().slice(1)).toEqual(mealEdits['menu name'].lines);
-      await view.unmount();
+      const repair = failRead(step);
+      try {
+        const view = await app.press(path);
+        expect(shownSource()).toBe('retry');
+        repair();
+        await fireEvent.press(screen.getByTestId('ai-feature-source-retry'));
+        await waitFor(() => expect(shownSource()).toBe('content'));
+        expect(shownLines().slice(1)).toEqual(mealEdits['menu name'].lines);
+        await view.unmount();
+      } finally {
+        repair();
+      }
     } finally {
       app.close();
     }

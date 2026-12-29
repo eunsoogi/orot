@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { AppButton } from '../AppButton';
 import { appColors } from '../appColors';
 import { appRadii } from '../appRadii';
@@ -23,7 +23,7 @@ it('rounds a filled primary action without changing its long frame or busy behav
   });
   expect(button).toHaveStyle({
     ...frame,
-    borderRadius: appRadii.full,
+    borderRadius: 22,
     backgroundColor: appColors.primary,
     minHeight: 44,
     minWidth: 44,
@@ -53,11 +53,80 @@ it.each(filledVariants)(
     const button = view.getByRole('button', { name: 'Action' });
     expect(button).toHaveStyle({
       backgroundColor,
-      borderRadius: appRadii.full,
+      borderRadius: 24,
       minHeight: 48,
       minWidth: 44,
     });
     if (variant !== 'primary') expect(button).toHaveStyle({ borderWidth });
+  },
+);
+
+/** This is the circular rounded-rectangle geometry, not native text measurement.
+ * Treat the whole content rectangle as ink: its far corner is a conservative
+ * lower bound on clearance for the label and the adjacent progress mark.
+ */
+function contentClearance(style: ViewStyle, width: number, height: number) {
+  const stroke = Number(style.borderWidth ?? 0);
+  const radius =
+    Math.min(Number(style.borderRadius), width / 2, height / 2) - stroke;
+  const x = Number(style.paddingHorizontal);
+  const y = Number(style.paddingVertical);
+  return Math.min(
+    x,
+    y,
+    radius - Math.hypot(Math.max(0, radius - x), Math.max(0, radius - y)),
+  );
+}
+
+it.each(filledVariants)(
+  'keeps a four-point fill border around the content of a tall %s button',
+  async variant => {
+    for (const size of ['regular', 'compact'] as const) {
+      for (const busy of [false, true]) {
+        const title = '건강 앱에서 확인한 기록을 다시 동기화';
+        const view = await render(
+          <AppButton
+            busy={busy}
+            size={size}
+            testID="action"
+            title={title}
+            variant={variant}
+          />,
+        );
+        const button = view.getByRole('button', { name: title });
+        const style = StyleSheet.flatten(button.props.style) as ViewStyle;
+        const baseHeight = size === 'regular' ? 48 : 44;
+        // A standard one-line button is still a capsule at either hit size.
+        expect(Math.min(Number(style.borderRadius), baseHeight / 2)).toBe(
+          baseHeight / 2,
+        );
+        expect(style.minHeight).toBe(baseHeight);
+        expect(style.minWidth).toBe(44);
+        expect(style.paddingHorizontal).toBe(size === 'regular' ? 16 : 12);
+        expect(style.paddingVertical).toBe(size === 'regular' ? 12 : 8);
+        const label = view.getByText(title);
+        expect(label.props.allowFontScaling).toBe(true);
+        expect(label.props.numberOfLines).toBeUndefined();
+        expect(label).toHaveStyle({ fontSize: 16, lineHeight: 22 });
+        if (busy) {
+          expect(
+            view.getByTestId('action-progress', {
+              includeHiddenElements: true,
+            }),
+          ).toBeTruthy();
+        }
+        // The reported two-line height and taller synthetic three-line
+        // geometry bracket narrow single-device and folded layouts.
+        for (const width of [320, 466]) {
+          for (const height of [181, 260]) {
+            expect(
+              contentClearance(style, width, height),
+            ).toBeGreaterThanOrEqual(4);
+          }
+        }
+        await view.unmount();
+      }
+    }
   },
 );
 
@@ -90,8 +159,19 @@ it('adopts the final painted surface of transparent variants without changing th
     width: 240,
     height: 56,
     backgroundColor: appColors.surface,
-    borderRadius: appRadii.full,
+    borderRadius: 17,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
   });
+  expect(
+    contentClearance(
+      StyleSheet.flatten(
+        view.getByRole('button', { name: 'Custom text' }).props.style,
+      ),
+      240,
+      181,
+    ),
+  ).toBeGreaterThanOrEqual(4);
   await view.rerender(
     <AppButton
       title="Custom list"
@@ -104,8 +184,19 @@ it('adopts the final painted surface of transparent variants without changing th
     width: 240,
     height: 56,
     backgroundColor: appColors.primaryAction,
-    borderRadius: appRadii.full,
+    borderRadius: 24,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   });
+  expect(
+    contentClearance(
+      StyleSheet.flatten(
+        view.getByRole('button', { name: 'Custom list' }).props.style,
+      ),
+      240,
+      181,
+    ),
+  ).toBeGreaterThanOrEqual(4);
 });
 
 it('keeps original caller radius when the final background is removed', async () => {

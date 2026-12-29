@@ -81,7 +81,7 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
-test('no-scope-picker and workspace-only keys stay usable, avoid reporting calls, and distinguish owner from scope', async () => {
+test('no-scope-picker and workspace-only keys stay usable, avoid reporting calls, and name the Console settings', async () => {
   const store = createApiKeyCredentialStore(descriptor);
   const transport = jest.fn(
     async (_request: ApiHttpRequest): Promise<ApiHttpResponse> =>
@@ -107,9 +107,14 @@ test('no-scope-picker and workspace-only keys stay usable, avoid reporting calls
   expect(screen.queryByTestId('provider-reported-usage')).toBeNull();
   expect(screen.queryByRole('progressbar')).toBeNull();
 
-  const notice = screen.getByTestId('anthropic-api-notice');
-  const text = String(notice.props.children);
-  expect(text).toContain('계정 소유자');
+  const text = screen
+    .getAllByTestId('anthropic-api-notice')
+    .map(line => String(line.props.children))
+    .join('\n');
+  expect(text).toContain('Linked account');
+  expect(text).toContain('Scope');
+  expect(text).not.toContain('계정 소유자');
+  expect(text).toContain('그대로 쓸 수 있어요');
   expect(text).toContain('워크스페이스 전용 키');
   expect(text).toContain('조직 범위 키');
   expect(text).toContain('조회 권한');
@@ -206,14 +211,13 @@ test('organization key without analytics access keeps connection usable and repo
       hideHeading
     />,
   );
-  await fireEvent.press(
-    await screen.findByTestId('provider-reported-usage-refresh'),
-  );
-  await waitFor(() =>
-    expect(
-      screen.getByText('앱에서 실제 비용을 확인할 수 없어요.'),
-    ).toBeVisible(),
-  );
+  const check = await screen.findByTestId('provider-reported-usage-refresh');
+  const refused = '제공자가 비용 조회를 허용하지 않았어요.';
+  expect(screen.getByText('아직 실제 비용을 확인하지 않았어요.')).toBeVisible();
+  expect(screen.queryByText(refused)).toBeNull();
+  await fireEvent.press(check);
+  await waitFor(() => expect(screen.getByText(refused)).toBeVisible());
+  expect(screen.queryByText('아직 실제 비용을 확인하지 않았어요.')).toBeNull();
   expect(await store.status()).toEqual({ connected: true });
   expect(screen.getByTestId('provider-usage-official')).toBeVisible();
   expect(screen.getByTestId('provider-usage-official-credits')).toBeVisible();

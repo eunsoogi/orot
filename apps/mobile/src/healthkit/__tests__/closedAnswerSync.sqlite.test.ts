@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/deviceKeychain';
 import type { HealthContextTopic } from '../../healthEvidence/healthContext/types';
+import type { TypedHeartRateCategory } from '../../healthEvidence/typedHeartRateEvidence';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { healthKitSample } from '../commonObservations/testSupport';
 import type { CommonObservationFeature } from '../commonObservations/types';
@@ -36,6 +37,7 @@ const kinds: Record<
   string,
   {
     topic: HealthContextTopic;
+    typedHeartRateCategory?: TypedHeartRateCategory;
     sync: Sync;
     first: HealthKitSampleSnapshot;
     next: HealthKitSampleSnapshot;
@@ -46,6 +48,7 @@ const kinds: Record<
   'heart rate': { topic: 'measurements', ...quantity('heartRate') },
   'resting heart rate': {
     topic: 'measurements',
+    typedHeartRateCategory: 'resting_heart_rate',
     ...quantity('restingHeartRate'),
   },
   sleep: {
@@ -69,13 +72,14 @@ const kinds: Record<
 };
 
 describe.each(Object.keys(kinds))('%s', name => {
-  const { topic, sync, first, next, edited } = kinds[name]!;
+  const { topic, typedHeartRateCategory, sync, first, next, edited } =
+    kinds[name]!;
   const answered = async () => {
     beforeQuestion();
     const f = await setup();
     await definitions(f);
     await sync(f, [first]);
-    await ask(f, topic);
+    await ask(f, topic, typedHeartRateCategory);
     expect(await closed(f)).toBe(false);
     return f;
   };
@@ -120,7 +124,7 @@ test('statistics that are added to a resting heart rate close nothing', async ()
   try {
     const { first } = kinds['resting heart rate']!;
     await common('restingHeartRate')(f, [first]);
-    await ask(f, 'measurements');
+    await ask(f, 'measurements', 'resting_heart_rate');
     await common('restingHeartRate')(f, [
       {
         ...first,

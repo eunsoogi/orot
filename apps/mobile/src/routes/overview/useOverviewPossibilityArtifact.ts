@@ -1,40 +1,24 @@
 import { useVisibilityReread } from './subscribeVisibilityReread';
 import { useOverviewSavedReportAccess } from './useOverviewSavedReportAccess';
 import { ownsOverviewPossibilitySelection } from './overviewPossibilityOwnership';
-import {
-  isPossibilityKept,
-  keepReady,
-  overviewPossibilityVisible,
-  possibilityGate,
-} from './overviewPossibilityVisible';
+import * as visibleMod from './overviewPossibilityVisible';
 import { useOverviewPossibilityGeneration } from './useOverviewPossibilityGeneration';
 import { usePossibilityHandoff } from './startupCanonicalReportPresentation';
 import { loadStartupOrLivePossibility } from './loadStartupOrLivePossibility';
 import { useStartupReportHandoff } from './StartupOverviewReportViews';
 import { useOverviewPossibilityWithdrawal } from './overviewPossibilityWithdrawal';
 import { useShownReport } from './useShownReport';
+import { possibilityInlineErrorState } from './overviewInlineErrorOwnership';
 import { useHeldPossibilitySelection } from './useHeldPossibilitySelection';
 import { useResumeSkippedRead } from './useResumeSkippedRead';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  Display,
-  Inputs,
-  ShownOwner,
-} from './overviewPossibilityArtifactTypes';
+import type * as T from './overviewPossibilityArtifactTypes';
 export type { Display } from './overviewPossibilityArtifactTypes';
-export function useOverviewPossibilityArtifact({
-  store,
-  active,
-  ownership,
-  isCurrent,
-  actionsCurrent,
-  openDatabase,
-  prepareDatabase,
-  isCurrentDatabase,
-  send,
-}: Inputs) {
+export function useOverviewPossibilityArtifact(inputs: T.Inputs) {
+  const { store, active, ownership, isCurrent, actionsCurrent } = inputs;
+  const { openDatabase, prepareDatabase, isCurrentDatabase, send } = inputs;
   const startup = useStartupReportHandoff();
-  const [display, setDisplay] = useState<Display>({ state: 'loading' });
+  const [display, setDisplay] = useState<T.Display>({ state: 'loading' });
   const operation = useRef<AbortController | undefined>(undefined);
   const [revision, refresh] = useState(0);
   const retireOperation = useCallback(() => {
@@ -65,9 +49,12 @@ export function useOverviewPossibilityArtifact({
   const sessionId = session?.id;
   const modelAdmission = session?.modelSelectionAdmissionRevision;
   const { id: leaseId, version: leaseVersion } = lease ?? {};
-  const { modelUnready, unavailable, done } = possibilityGate(session, leaseId);
+  const { modelUnready, unavailable, done } = visibleMod.possibilityGate(
+    session,
+    leaseId,
+  );
   const settledLease = useRef<string | undefined>(undefined);
-  const shownOwner = useRef<ShownOwner | undefined>(undefined);
+  const shownOwner = useRef<T.ShownOwner | undefined>(undefined);
   const { phase, displayKey: ownerKey } = usePossibilityHandoff(session, lease);
   const displayKey = JSON.stringify([ownerKey, artifactId, createdAt]);
   const access = useOverviewSavedReportAccess(
@@ -85,7 +72,7 @@ export function useOverviewPossibilityArtifact({
   const admitted = canAccess() && !unavailable && isCurrent();
   useEffect(() => {
     track(undefined);
-    const clearShown = (next: Display) => {
+    const clearShown = (next: T.Display) => {
       shownOwner.current = undefined;
       setDisplay(next);
     };
@@ -124,7 +111,7 @@ export function useOverviewPossibilityArtifact({
       withdrawal.clear();
       clearShown({ state: 'error' });
     };
-    setDisplay(keepReady);
+    setDisplay(visibleMod.keepReady);
     const read = async () => {
       const database = await openDatabase(owner.signal);
       if (!owns()) return retire();
@@ -146,7 +133,7 @@ export function useOverviewPossibilityArtifact({
         },
         stamp: observed.stamp(artifactId, createdAt),
         observeShown: observed.observeShown,
-        waiting: () => setDisplay(keepReady),
+        waiting: () => setDisplay(visibleMod.keepReady),
         retire,
         publish: detail => {
           settledLease.current = displayKey;
@@ -200,7 +187,7 @@ export function useOverviewPossibilityArtifact({
   const canAct = () => isCurrent() && access.canActForCurrentRender();
   const sameKey = settledLease.current === displayKey;
   const keptCurrent = () =>
-    isPossibilityKept(settledLease.current === displayKey, sessionId, {
+    visibleMod.isPossibilityKept(sameKey, sessionId, {
       shown: shownOwner.current,
       isCurrentDatabase,
       ownsData,
@@ -209,7 +196,7 @@ export function useOverviewPossibilityArtifact({
   const kept = keptCurrent();
   const retainedPresentationCurrent = () =>
     active && !unavailable && (canPresent() || keptCurrent());
-  const visible = overviewPossibilityVisible({
+  const visible = visibleMod.overviewPossibilityVisible({
     admitted,
     retained: retainedPresentationCurrent(),
     display,
@@ -220,8 +207,14 @@ export function useOverviewPossibilityArtifact({
     sameKey,
     kept,
   });
+  const inline = possibilityInlineErrorState(
+    store,
+    live,
+    Boolean(generation.retryRollback),
+  );
   return {
     ...visible,
+    ...inline,
     withdrawal:
       visible.state === 'empty' && sameKey && admitted && canPresent()
         ? withdrawal.reason(sessionId, isCurrentDatabase)
