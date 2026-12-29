@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -24,13 +24,13 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 const evaluate = (record) =>
   evaluateQualification(typeof record === 'string' ? record : JSON.stringify(record), DIGESTS);
 
-test('selection stays off while this repository tracks no qualifying report', () => {
-  if (existsSync(`${root}/${QUALIFICATION_PATH}`)) return;
-  assert.deepEqual(readQualification(root), {
-    selection: false,
-    reuse: false,
-    reason: 'qualification-missing',
-  });
+test('the tracked record qualifies the selector that it names and never enables reuse', () => {
+  const text = readFileSync(join(root, QUALIFICATION_PATH), 'utf8');
+  const { selection, reuse } = JSON.parse(text);
+  // Judge the record against its own versions: a later selector change must only switch it off.
+  const result = evaluateQualification(text, { selection: selection.source, reuse: reuse.source });
+  assert.equal(result.selection, true, result.reason);
+  assert.equal(result.reuse, false);
 });
 
 test('missing, unreadable, short, missed, costly or outdated evidence permits nothing', () => {
@@ -102,6 +102,7 @@ test('editing any selector or reuse source invalidates the comparisons it made',
       selection: { ...clean.selection, source: selection },
       reuse: { ...clean.reuse, source: reuse },
     };
+    assert.equal(readQualification(root).reason, 'qualification-missing');
     write(QUALIFICATION_PATH, JSON.stringify(record));
     const permitted = () => {
       const result = readQualification(root);
