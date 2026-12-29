@@ -38,14 +38,23 @@ export async function permitFreshLocalStorage(): Promise<void> {
  * new key. Resolves without a change when a key is there after all, so the
  * next open shows the existing records. A key that cannot be read rejects; it
  * is not a missing key.
- * The marker is saved before the move. An app that stops in between starts
- * again either with the file in place and no key, which is this state, or
- * with the file moved and first-run creation permitted. */
+ * With a database in place, the marker is saved before the move. An app that
+ * stops in between starts again either with the file in place and no key,
+ * which is this state, or with the file moved and first-run creation permitted.
+ * Without one, only the marker keeps the next start from creating an empty
+ * database beside the old photos and documents, so they are moved first. */
 export async function permitFreshLocalStorageWithoutKey(): Promise<void> {
   if ((await keyStore.getSecret()) !== null) return;
   const state = await getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH);
   if (state === 'partial')
     throw new Error('Only a part of the stored database is left.');
+  if (state === 'missing') {
+    if (!(await setDatabaseAsideWithoutKey(DATABASE_NAME, IOS_LIBRARY_PATH)))
+      return;
+    await savePendingInitialization();
+    forgetStoredRecordsSeenDate().catch(() => undefined);
+    return;
+  }
   const previous = await keyStore.getDatabaseInitializationState();
   let moved = false;
   try {

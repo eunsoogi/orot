@@ -107,26 +107,31 @@ test('without a file and a key, a ready marker alone no longer keeps the person 
 });
 
 test.each([
-  ['before the confirmation', () => setKey()],
+  ['before the confirmation', 0, () => setKey()],
   [
     'directly before the move',
+    1,
     () =>
       device.setDatabaseAsideWithoutKey.mockImplementationOnce(async () => {
         setKey();
         return false;
       }),
   ],
-])('a key that turns up %s opens the existing records', async (_, turnsUp) => {
-  const app = start();
-  expect(await shown(app)).toBe('key-missing');
-  turnsUp();
-  await app.startFresh();
-  expect(device.aside).toEqual([]);
-  expect(marker()).toBeNull();
-  expect(await shown(app)).toBeUndefined();
-  expect(await names()).toEqual(['earlier_records']);
-  expect(items.get(KEY_SERVICE)?.password).toBe(SURVIVING_KEY);
-});
+])(
+  'a key that turns up %s opens the existing records',
+  async (_, moves, turnsUp) => {
+    const app = start();
+    expect(await shown(app)).toBe('key-missing');
+    turnsUp();
+    await app.startFresh();
+    expect(device.setDatabaseAsideWithoutKey).toHaveBeenCalledTimes(moves);
+    expect(device.aside).toEqual([]);
+    expect(marker()).toBeNull();
+    expect(await shown(app)).toBeUndefined();
+    expect(await names()).toEqual(['earlier_records']);
+    expect(items.get(KEY_SERVICE)?.password).toBe(SURVIVING_KEY);
+  },
+);
 
 const refuse = async () => {
   throw new Error('synthetic refusal');
@@ -186,6 +191,38 @@ test.each([
   expect(await shown()).toBe(moved ? undefined : 'key-missing');
   expect(device.aside).toHaveLength(moved ? 1 : 0);
 });
+
+test.each([
+  ['before the move', false],
+  ['after the move', true],
+])(
+  'without a file, an app that stops %s asks again instead of opening an empty database beside the old files',
+  async (_, moved) => {
+    device.stored?.close();
+    device.stored = undefined;
+    device.fileState = 'missing';
+    setMarker('ready');
+    const app = start();
+    expect(await shown(app)).toBe('key-missing');
+    const reached = new Promise<void>(resolve => {
+      (moved
+        ? keychain.setGenericPassword
+        : device.setDatabaseAsideWithoutKey
+      ).mockImplementationOnce(async () => {
+        resolve();
+        return new Promise<never>(() => {});
+      });
+    });
+    app.startFresh().catch(() => undefined);
+    await reached;
+    expect(marker()).toBe('ready');
+    const next = start();
+    expect(await shown(next)).toBe('key-missing');
+    await next.startFresh();
+    expect(await shown(next)).toBeUndefined();
+    expect(await shown()).toBeUndefined();
+  },
+);
 
 test('a key that cannot be read is not reported as missing', async () => {
   device.openNative.mockResolvedValue(null);

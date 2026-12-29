@@ -58,6 +58,7 @@ export function StartupStoredDataRecoveryScreen({
   const keyMissing = reason === 'key-missing';
   const guidance = keyMissing ? keyMissingSections : deviceRestoreSteps;
   const [busy, setBusy] = useState(false);
+  const [startingFresh, setStartingFresh] = useState(false);
   const [failed, setFailed] = useState(false);
   const canStartFresh = reason !== 'partial' && onStartFresh;
   const [restoreFailed, setRestoreFailed] = useState<string>();
@@ -115,6 +116,7 @@ export function StartupStoredDataRecoveryScreen({
   const startFresh = async () => {
     if (!onStartFresh || busy) return;
     setBusy(true);
+    setStartingFresh(true);
     setFailed(false);
     try {
       await onStartFresh();
@@ -122,6 +124,7 @@ export function StartupStoredDataRecoveryScreen({
       fail(setFailed, 'storageRecovery.startFreshFailed');
     } finally {
       setBusy(false);
+      setStartingFresh(false);
     }
   };
   // The system alert takes VoiceOver focus, reads the question, and returns
@@ -209,6 +212,7 @@ export function StartupStoredDataRecoveryScreen({
         </View>
         <AppButton
           testID="startup-stored-data-check"
+          disabled={startingFresh}
           title={t('storageRecovery.checkAgain')}
           onPress={onCheckAgain}
         />

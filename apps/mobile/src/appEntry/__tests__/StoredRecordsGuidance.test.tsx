@@ -1,5 +1,5 @@
 import '../../../test-support/mocks/hiddenSymbols';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, Linking } from 'react-native';
 import { contrastRatio } from '../../../test-support/contrastRatio';
 import { installDisplayTransitions } from '../../../test-support/displayTransitions';
@@ -181,4 +181,28 @@ test('guidance and warning keep 4.5:1 contrast in light and dark', () => {
       [palette.warning, palette.warningSurface],
     ] as const)
       expect(contrastRatio(text, background)).toBeGreaterThanOrEqual(4.5);
+});
+
+test('records are not checked again while a fresh start is moving files', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  let finish!: () => void;
+  const onCheckAgain = jest.fn();
+  await render(
+    <StartupStoredDataRecoveryScreen
+      reason="key-missing"
+      code="c"
+      onCheckAgain={onCheckAgain}
+      onStartFresh={() => new Promise<void>(resolve => (finish = resolve))}
+    />,
+  );
+  const check = () =>
+    fireEvent.press(screen.getByTestId('startup-stored-data-check'));
+  await fireEvent.press(screen.getByTestId('startup-stored-data-start'));
+  await act(async () => alert.mock.lastCall?.[2]?.[1]?.onPress?.());
+  await check();
+  expect(onCheckAgain).not.toHaveBeenCalled();
+  await act(async () => finish());
+  await check();
+  expect(onCheckAgain).toHaveBeenCalledTimes(1);
+  alert.mockRestore();
 });

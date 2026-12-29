@@ -87,8 +87,8 @@ public final class BackupMigrationModule: NSObject {
             let database = try Self.databaseURL(name, location)
             Self.databaseFiles.lock()
             defer { Self.databaseFiles.unlock() }
-            let slot = try ICloudBackupRestorer.Paths().preserved
-                .appendingPathComponent(ICloudBackupRestorer.slotName(Date()), isDirectory: true)
+            let slot = try ICloudBackupRestorePlacement.freeSlot(ICloudBackupRestorer.Paths().preserved
+                .appendingPathComponent(ICloudBackupRestorer.slotName(Date()), isDirectory: true))
             return try ICloudBackupRestorePlacement(sets: [], database: database, preserved: slot)
                 .setDatabaseAside { try Self.readDatabaseKey() == nil }
         }

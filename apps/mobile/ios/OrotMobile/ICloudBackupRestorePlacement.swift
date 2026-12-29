@@ -180,14 +180,15 @@ extension ICloudBackupRestorePlacement {
     /// Ends the name of a preserved folder until everything is in it. Its rename is the one
     /// step that finishes the move; until then, the next start puts everything back.
     static let unfinishedSuffix = ".moving"
-    /// The app removes files from these folders when no record names them, which an empty
-    /// database would mean for every file. So they are kept together with the database.
-    static let recordFolders = ["MealPhotos", "MedicalDocuments", "ConversationSentPhotos"]
+    /// An empty database names none of the files in these folders. The app removes such photos
+    /// and documents, and recordings would stay unseen and be copied into every new backup.
+    /// So all four are kept together with the database.
+    static let recordFolders = ["MealPhotos", "MedicalDocuments", "ConversationSentPhotos", "Recordings"]
 
     /// Returns false, with nothing moved, when `keyIsMissing` says that the key is there.
     func setDatabaseAside(keyIsMissing: () throws -> Bool) throws -> Bool {
         let unfinished = URL(fileURLWithPath: preserved.path + Self.unfinishedSuffix, isDirectory: true)
-        guard !fileManager.fileExists(atPath: preserved.path) else { throw ICloudBackupFailure.failed }
+        guard Self.freeSlot(preserved) == preserved else { throw ICloudBackupFailure.failed }
         guard try keyIsMissing() else { return false }
         var moves: [Move] = []
         do {
@@ -211,25 +212,54 @@ extension ICloudBackupRestorePlacement {
     }
 
     /// Puts back what a move that never finished had taken. Call it before anything looks for
-    /// the database. If something else is in a file's place by now, nothing is replaced and
-    /// the folder is kept as it is.
+    /// the database. Nothing is replaced: if another database is in place by now, everything
+    /// taken stays kept. Without one, the database goes back with its sidecars, the files of
+    /// a folder that was made again join the new ones, and only a file whose name is in use
+    /// stays kept.
     static func undoInterruptedMoves(database: URL, preservedRoot: URL, willMove: () throws -> Void = {}) throws {
         let files = FileManager.default
         guard files.fileExists(atPath: preservedRoot.path) else { return }
         for name in try files.contentsOfDirectory(atPath: preservedRoot.path) where name.hasSuffix(unfinishedSuffix) {
             let unfinished = preservedRoot.appendingPathComponent(name, isDirectory: true)
             let taken = keptFiles(in: unfinished, database: database).filter { files.fileExists(atPath: $0.kept.path) }
-            // A store may have created its folder again; `rmdir` removes it only when empty.
-            taken.forEach { rmdir($0.original.path) }
-            if taken.contains(where: { files.fileExists(atPath: $0.original.path) }) {
-                try files.moveItem(at: unfinished, to: preservedRoot.appendingPathComponent(String(name.dropLast(unfinishedSuffix.count))))
-                continue
+            let folders = Set(recordFolders)
+            let replaced = taken.contains {
+                !folders.contains($0.kept.lastPathComponent) && files.fileExists(atPath: $0.original.path)
             }
-            for (kept, original) in taken {
-                try willMove()
-                try files.moveItem(at: kept, to: original)
+            if !replaced {
+                for (kept, original) in taken {
+                    try putBack(kept, to: original, willMove: willMove)
+                }
+                removeEmptyFolders(unfinished)
             }
-            removeEmptyFolders(unfinished)
+            if files.fileExists(atPath: unfinished.path) {
+                let slot = preservedRoot.appendingPathComponent(String(name.dropLast(unfinishedSuffix.count)), isDirectory: true)
+                try files.moveItem(at: unfinished, to: freeSlot(slot, taken: [""]))
+            }
+        }
+    }
+
+    /// The slot itself, or the same name with a number when an earlier folder has it: names
+    /// have whole seconds, and the clock can go back.
+    static func freeSlot(_ slot: URL, taken suffixes: [String] = ["", unfinishedSuffix]) -> URL {
+        var free = slot
+        var number = 1
+        while suffixes.contains(where: { FileManager.default.fileExists(atPath: free.path + $0) }) {
+            number += 1
+            free = slot.deletingLastPathComponent().appendingPathComponent("\(slot.lastPathComponent)-\(number)", isDirectory: true)
+        }
+        return free
+    }
+
+    private static func putBack(_ kept: URL, to original: URL, willMove: () throws -> Void) throws {
+        let files = FileManager.default
+        guard files.fileExists(atPath: original.path) else {
+            try willMove()
+            return try files.moveItem(at: kept, to: original)
+        }
+        guard kept.isFolder, original.isFolder else { return }
+        for name in try files.contentsOfDirectory(atPath: kept.path) {
+            try putBack(kept.appendingPathComponent(name), to: original.appendingPathComponent(name), willMove: willMove)
         }
     }
 
@@ -239,5 +269,12 @@ extension ICloudBackupRestorePlacement {
         return ([""] + sidecarSuffixes).map { suffix in
             (slot.appendingPathComponent("database/\(database.lastPathComponent)\(suffix)"), URL(fileURLWithPath: database.path + suffix))
         } + recordFolders.map { (slot.appendingPathComponent($0), support.appendingPathComponent($0)) }
+    }
+}
+
+private extension URL {
+    var isFolder: Bool {
+        var folder: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &folder) && folder.boolValue
     }
 }
