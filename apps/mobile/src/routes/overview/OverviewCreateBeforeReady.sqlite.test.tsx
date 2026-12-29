@@ -1,29 +1,9 @@
 import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
-import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { t } from '../../i18n';
-import type { ConversationSessions } from '../../ragConversation/conversationSessions';
-import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
-import {
-  dailyArtifactFixture,
-  identity,
-} from './testSupport/overviewDailyArtifactTestFixture';
+import { createWidgets as widgets } from './testSupport/overviewCreateBeforeReadyFixture';
+import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-import {
-  now,
-  openFixture,
-  stockSender,
-} from './testSupport/overviewPossibilityFixture';
-import {
-  create as visitCreate,
-  fixture,
-  Mounted,
-} from './testSupport/overviewVisitContinuityFixture';
-import {
-  useOverviewDailyReportArtifact,
-  type OverviewDailyReportOwner,
-} from './useOverviewDailyReportArtifact';
 
 registerOverviewNativeSceneFixture();
 afterEach(() => {
@@ -31,114 +11,39 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-function Daily(props: OverviewDailyReportOwner) {
-  return useOverviewDailyReportArtifact(props) ?? null;
-}
-
-/** The real store with only the state of its active conversation replaced. */
-function starting(store: ConversationSessions) {
-  let change: Partial<ConversationSession> = { modelSelectionPending: true };
-  let shown: ReturnType<typeof store.getSnapshot> | undefined;
-  let source: typeof shown;
-  const listeners = new Set<() => void>();
+/** The create action of every commit, from the first frame on. */
+const mockDrawn: { disabled?: boolean; reason?: string }[] = [];
+jest.mock('./OverviewArtifactCreateAction', () => {
+  const actual = jest.requireActual('./OverviewArtifactCreateAction');
   return {
-    store: {
-      ...store,
-      getSnapshot() {
-        const snapshot = store.getSnapshot();
-        if (!shown || source !== snapshot) {
-          source = snapshot;
-          shown = {
-            ...snapshot,
-            sessions: snapshot.sessions.map(session =>
-              session.id === snapshot.activeId
-                ? { ...session, ...change }
-                : session,
-            ),
-          };
-        }
-        return shown;
-      },
-      subscribe(listener: () => void) {
-        listeners.add(listener);
-        const stop = store.subscribe(listener);
-        return () => {
-          listeners.delete(listener);
-          stop();
-        };
-      },
-    } as ConversationSessions,
-    become: (next: Partial<ConversationSession>) =>
-      act(async () => {
-        change = next;
-        shown = undefined;
-        listeners.forEach(listener => listener());
-      }),
+    OverviewArtifactCreateAction: (
+      props: React.ComponentProps<typeof actual.OverviewArtifactCreateAction>,
+    ) => {
+      mockDrawn.push({
+        disabled: Boolean(props.disabled),
+        reason: props.blocked?.reason,
+      });
+      return actual.OverviewArtifactCreateAction(props);
+    },
   };
-}
+});
 
-/** Every production use of `OverviewArtifactCreateAction`. */
-const widgets = {
-  async 'visit questions'() {
-    const f = await fixture();
-    const live = starting(f.store);
-    return {
-      live,
-      button: visitCreate,
-      failure: t('overview.artifact.error'),
-      sent: f.prepare,
-      view: <Mounted {...f.props} store={live.store} />,
-      close: f.close,
-    };
-  },
-  async 'daily summary'() {
-    // The scene, its phase and its protection come from the visit fixture.
-    const scene = await fixture();
-    jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
-    const f = await dailyArtifactFixture();
-    const live = starting(f.store);
-    return {
-      live,
-      button: 'overview-artifact-daily-report-create',
-      failure: t('dailyReport.overview.generationFailed'),
-      sent: f.services.sendRagMessage,
-      view: <Daily active store={live.store} services={f.services} />,
-      close() {
-        f.close();
-        scene.close();
-      },
-    };
-  },
-  async 'disease possibility'() {
-    const scene = await fixture();
-    const f = await healthContextFixture();
-    const { newStore, Screen } = await openFixture(f);
-    const store = newStore();
-    await store.attachExisting('selected', 0, now);
-    const live = starting(store);
-    const { send } = stockSender(f);
-    return {
-      live,
-      button: 'overview-create-possibility',
-      failure: t('overview.artifact.error'),
-      sent: send,
-      view: <Screen store={live.store} send={send} />,
-      close() {
-        store.dispose();
-        f.close();
-        scene.close();
-      },
-    };
-  },
-};
+const pending = { modelSelectionPending: true };
 const settle = (ms = 100) =>
   act(async () => new Promise(resolve => setTimeout(resolve, ms)));
 
 describe.each(Object.keys(widgets) as (keyof typeof widgets)[])('%s', name => {
   async function open() {
-    const widget = await widgets[name]();
-    const view = await render(widget.view);
+    mockDrawn.length = 0;
+    const widget = await widgets[name](pending);
+    const view = await render(widget.view(true));
     await settle();
+    const known =
+      'storedRead' in widget
+        ? mockDrawn.slice(mockDrawn.findIndex(action => !action.disabled))
+        : mockDrawn;
+    expect(known.length).toBeGreaterThan(0);
+    expect(known.filter(action => action.disabled)).toEqual([]);
     const button = () => screen.getByTestId(widget.button);
     const expectBusy = (busy: boolean) =>
       expect(button()).toHaveProp(
@@ -155,6 +60,8 @@ describe.each(Object.keys(widgets) as (keyof typeof widgets)[])('%s', name => {
     expect(widget.sent).not.toHaveBeenCalled();
     return {
       ...widget,
+      view,
+      element: widget.view,
       expectBusy,
       async finish() {
         await view.unmount();
@@ -208,4 +115,65 @@ describe.each(Object.keys(widgets) as (keyof typeof widgets)[])('%s', name => {
       await f.finish();
     }
   });
+
+  test('a reason known at the first display is there from the first frame', async () => {
+    mockDrawn.length = 0;
+    const f = await widgets[name]({ modelSelectionFailed: true });
+    const view = await render(f.view(true));
+    try {
+      expect(mockDrawn[0]).toEqual({ disabled: true, reason: 'model' });
+      expect(screen.getByTestId(f.button)).toBeDisabled();
+      expect(
+        screen.getByText(t('overview.widget.blocked.model')),
+      ).toBeVisible();
+      await settle();
+      expect(mockDrawn.filter(action => action.reason !== 'model')).toEqual([]);
+      expect(f.sent).not.toHaveBeenCalled();
+    } finally {
+      await view.unmount();
+      f.close();
+    }
+  });
+
+  test.each(['app', 'tab', 'closed screen'] as const)(
+    'leaving the %s keeps the press, and the return starts it once',
+    async left => {
+      jest.useFakeTimers({ advanceTimers: true });
+      const app = captureOverviewAppState();
+      const f = await open();
+      let view = f.view;
+      const move = async (away: boolean) => {
+        if (left === 'app')
+          await act(async () => {
+            app.move(away ? 'background' : 'active');
+            f.phase();
+          });
+        else if (left === 'tab') await view.rerender(f.element(!away));
+        else if (away) await view.unmount();
+        else view = await render(f.element(true));
+        await settle();
+      };
+      try {
+        await move(true);
+        // Time away is no failure of the conversation.
+        await act(async () => jest.advanceTimersByTime(30_000));
+        await move(false);
+        f.expectBusy(true);
+        await move(true);
+        await f.live.become({});
+        await settle();
+        expect(f.sent).not.toHaveBeenCalled();
+        await move(false);
+        await settle();
+        expect(f.sent).toHaveBeenCalledTimes(1);
+        await move(true);
+        await move(false);
+        expect(f.sent).toHaveBeenCalledTimes(1);
+      } finally {
+        await view.unmount();
+        f.close();
+        app.restore();
+      }
+    },
+  );
 });

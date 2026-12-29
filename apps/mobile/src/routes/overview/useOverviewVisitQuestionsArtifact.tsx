@@ -146,9 +146,14 @@ export function useOverviewVisitQuestionsArtifact(
     overviewCreateUndecided(store, session),
   );
   const { held, hold } = useHeldCreatePress({
+    store,
+    kind: 'visit-questions',
     subject: appointmentId,
+    present: access.canAct(),
     ready: canCreate && !saving && access.canAct(),
-    blocked: !eligible || Boolean(possibilityCreateBlocked(store, session)),
+    blocked:
+      !eligible ||
+      (!canCreate && Boolean(possibilityCreateBlocked(store, session))),
     start,
     fail: () => setFailed(true),
   });

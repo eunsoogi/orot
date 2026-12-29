@@ -199,7 +199,8 @@ export function useOverviewDailyReportArtifact(
   const { undecided, held, hold } = useHeldDailyAnalysis({
     ...{ store, session, todayKey, read, localRecords, create, failedDate },
     presentable: canPresentAction(),
-    ready: canCreate && canAct(),
+    present: canAct(),
+    ready: canCreate,
     settled: readAgain,
   });
   if (!canAccess() && !(active && canPresent())) return undefined;

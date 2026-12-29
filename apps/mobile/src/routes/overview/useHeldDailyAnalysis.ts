@@ -22,6 +22,7 @@ export function useHeldDailyAnalysis(input: {
   readonly create: ReturnType<typeof useOverviewDailyAnalysis>['create'];
   readonly failedDate: RefObject<string | undefined>;
   readonly presentable: boolean;
+  readonly present: boolean;
   readonly ready: boolean;
   readonly settled: () => void;
 }) {
@@ -31,12 +32,16 @@ export function useHeldDailyAnalysis(input: {
     input.localRecords,
   );
   const press = useHeldCreatePress({
+    store,
+    kind: 'daily-report',
     subject: todayKey,
+    present: input.present,
     ready: input.ready && read.status !== 'loading',
     blocked:
       Boolean(missing) ||
       read.status === 'saved' ||
-      Boolean(possibilityCreateBlocked(store, session)),
+      // No reason while the action can run, as for its look.
+      (!input.ready && Boolean(possibilityCreateBlocked(store, session))),
     start: () => input.create(regeneration),
     fail: () => {
       input.failedDate.current = todayKey;

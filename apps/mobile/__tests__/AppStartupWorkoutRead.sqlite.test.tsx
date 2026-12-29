@@ -114,6 +114,49 @@ async function archive() {
   };
 }
 
+type Node = ReturnType<typeof screen.toJSON>;
+/** Everything drawn except the workout row: order, text, style and labels. */
+function others() {
+  const draw = (node: Node | string): unknown => {
+    if (Array.isArray(node)) return node.map(draw);
+    if (node === null || typeof node === 'string') return node;
+    const { testID } = node.props;
+    if (testID === 'overview-metric-workoutHeartRate') return testID;
+    return [node.type, node.props, (node.children ?? []).map(draw)];
+  };
+  // Handlers are left out; they are not drawn. The navigator names each
+  // mounted screen at random.
+  return JSON.stringify(draw(screen.toJSON()), null, 1).replace(
+    /"screenId": "[^"]+"/g,
+    '"screenId"',
+  );
+}
+
+test('only the workout row differs while its read is open and after its answer', async () => {
+  const drawn: string[][] = [];
+  for (const answerMs of [0, 2_000]) {
+    const app = await archive();
+    jest.useFakeTimers();
+    try {
+      const { view, pass } = await app.start(answerMs);
+      const frames = [others()];
+      for (const ms of [400, 2_500]) {
+        await pass(ms);
+        frames.push(others());
+      }
+      expect(screen.getByTestId(row)).toHaveTextContent('120 BPM');
+      drawn.push(frames);
+      await view.unmount();
+    } finally {
+      await app.finish();
+    }
+  }
+  // At each moment the rest equals the start whose read answered at once.
+  expect(drawn[1]).toEqual(drawn[0]);
+  // The answer itself, between the last two moments, moved nothing either.
+  expect(drawn[1]![2]).toBe(drawn[1]![1]);
+});
+
 test('the splash ends with the stored values, however late the workout read answers', async () => {
   const splash: number[] = [];
   for (const answerMs of [0, 2_000, undefined]) {

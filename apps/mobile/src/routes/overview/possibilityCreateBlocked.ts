@@ -5,6 +5,7 @@ import {
   canSelectConversationChoice,
   overviewChoiceOptions as keepDrafts,
 } from '../../ragConversation/selectConversationChoice';
+import { overviewModelRecheck } from './overviewModelRecheck';
 
 export type PossibilityCreateBlocked =
   'model' | 'connection' | 'restore' | 'unsaved' | 'answering' | 'saving';
@@ -17,7 +18,8 @@ export function possibilityCreateBlocked(
   session: ConversationSession | undefined,
 ): PossibilityCreateBlocked | undefined {
   if (!session || session.dailyReport) return undefined;
-  if (session.modelSelectionFailed) return 'model';
+  const rechecking = overviewModelRecheck(store).read();
+  if (session.modelSelectionFailed) return rechecking ? undefined : 'model';
   if (session.modelSelectionPending || session.restoring) return undefined;
   // A lease refresh (also after a restore retry that succeeded) or an
   // isolated session clears only through a new conversation selection.
@@ -39,7 +41,11 @@ export function overviewCreateUndecided(
 ) {
   return (
     !session ||
-    (Boolean(session.modelSelectionPending || session.restoring) &&
+    (Boolean(
+      session.modelSelectionPending ||
+      session.restoring ||
+      session.modelSelectionFailed,
+    ) &&
       !session.busy &&
       !session.preparingSend &&
       !session.dailyReport &&

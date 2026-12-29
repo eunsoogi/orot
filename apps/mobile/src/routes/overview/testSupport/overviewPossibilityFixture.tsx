@@ -182,10 +182,12 @@ export async function openFixture(f: Fixture) {
   };
   const onOpenCitation = jest.fn();
   function Screen({
+    active = true,
     store,
     send,
     ownership,
   }: {
+    active?: boolean;
     store: ReturnType<typeof newStore>;
     send: Send;
     ownership?: import('../../../navigation/navigationRouteContracts').NavigationRouteOwnership;
@@ -194,6 +196,7 @@ export async function openFixture(f: Fixture) {
       <OverviewPossibilityArtifact
         artifact={useOverviewPossibilityArtifact({
           ...props,
+          active,
           store,
           send,
           ownership,

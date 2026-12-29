@@ -208,8 +208,11 @@ export function useOverviewPossibilityGeneration({
   );
   const [failed, setFailed] = useState(false);
   const { held, hold } = useHeldCreatePress({
+    store,
+    kind: 'possibilities',
     subject: undefined,
-    ready: canCreate && actionsCurrent?.() !== false,
+    present: presentable && actionsCurrent?.() !== false,
+    ready: canCreate,
     blocked: Boolean(blocked),
     start: create,
     fail: () => setFailed(true),
