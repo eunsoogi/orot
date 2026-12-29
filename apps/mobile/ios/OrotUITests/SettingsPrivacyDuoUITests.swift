@@ -117,8 +117,8 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
             primaryFrame.maxY <= secondaryFrame.minY + 1
         XCTAssertTrue(stacked, "Policy and consent sections must share one vertical page")
 
-        let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings")
-        XCTAssertTrue(navigation.control.isSelected)
+        // A page below Settings shows Back in the rail instead of the root tabs.
+        let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-back")
         XCTAssertGreaterThan(navigation.toolbar.frame.height, navigation.toolbar.frame.width)
         XCTAssertLessThanOrEqual(
             max(primaryFrame.maxX, secondaryFrame.maxX),
