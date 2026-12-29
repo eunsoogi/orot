@@ -4,20 +4,15 @@ import { providerSelectionStore } from '../../providers/selection/keychainSelect
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { canReuseConsent, consentRevision } from './consentRevision';
-import {
-  grantCoversExtendedDailySummary,
-  grantCoversLegacyDailySummary,
-} from './dailyReportExtendedPermissions';
 import { settingsConsentCredential } from './settingsConsentCredential';
 import { settingsConsentRecipient } from './settingsConsentRecipient';
+import type { SettingsConsentIdentity } from './settingsConsentGrant';
 import {
-  parseSettingsConsentGrant,
-  type SettingsConsentIdentity,
-} from './settingsConsentGrant';
-import {
-  isCatalogDomainPermission,
-  SETTINGS_CONSENT_CATALOG_VERSION,
-} from './settingsConsentCatalog';
+  sameDailyReportSettings,
+  savedReportConsent,
+  type DailyReportGrantUses,
+  type DailyReportSettings,
+} from './dailyReportSavedConsent';
 
 type WarmSelection = Pick<
   Extract<SelectedAiResolution, { status: 'ready' }>,
@@ -77,60 +72,30 @@ async function readTransferConsent(owner: ModelOwner) {
   const isCurrent = () => owner.isCurrent() && consentCurrent();
   if (!isCurrent()) return null;
   const repository = await settingsConsentRepository();
-  const grant = parseSettingsConsentGrant(
-    await repository.read('conversation', 'model'),
-  );
   const identity = { ...owner.identity, authorityGeneration: state.generation };
-  if (
-    !isCurrent() ||
-    !grant ||
-    grant.catalogVersion !== SETTINGS_CONSENT_CATALOG_VERSION ||
-    stableJson(grant.identity) !== stableJson(identity) ||
-    !grant.permissions.every(permission =>
-      isCatalogDomainPermission(
-        'conversation',
-        'model',
-        permission,
-        identity.providerId,
-      ),
-    )
-  )
-    return null;
-  const extended = grantCoversExtendedDailySummary(grant.permissions);
-  if (!extended && !grantCoversLegacyDailySummary(grant.permissions))
-    return null;
-  const saved = stableJson(grant);
+  const readSaved = async () =>
+    savedReportConsent(
+      await repository.read('conversation', 'model'),
+      identity,
+    );
+  const saved = await readSaved();
+  if (!isCurrent() || !saved) return null;
   return {
+    ...saved,
     isCurrent,
-    identity: stableJson([identity, { extended }, grant.catalogVersion]),
     model: owner,
-    grant: saved,
-    coversMeals: grant.permissions.some(
-      permission =>
-        permission.purpose === 'daily_report' &&
-        permission.dataCategories.includes('meal_records'),
-    ),
     /** The stored grant can change without a Settings save, so read it again. */
-    consentUnchanged: async () =>
+    consentUnchanged: async (uses: DailyReportGrantUses) =>
       consentCurrent() &&
-      stableJson(
-        parseSettingsConsentGrant(
-          await repository.read('conversation', 'model'),
-        ),
-      ) === saved &&
+      sameDailyReportSettings(saved, await readSaved(), uses) &&
       consentCurrent(),
   };
 }
 
-export interface DailyReportWarmSettingsOwner {
+export interface DailyReportWarmSettingsOwner extends DailyReportSettings {
   readonly isCurrent: () => boolean;
-  readonly identity: string;
   readonly model: ModelOwner;
-  /** The whole stored grant and its check. Absent when nothing leaves the device. */
-  readonly grant?: string;
-  /** Whether the grant covers a Daily Summary that used a meal. */
-  readonly coversMeals?: boolean;
-  readonly consentUnchanged?: () => Promise<boolean>;
+  readonly consentUnchanged?: (uses: DailyReportGrantUses) => Promise<boolean>;
 }
 
 /** Fixed protected stores, no provider resolution or authorization side effects. */
@@ -162,6 +127,7 @@ export async function readDailyReportWarmSettingsOwner(
 export async function dailyReportWarmConsentChanged(
   selected: WarmSelection,
   paused: DailyReportWarmSettingsOwner,
+  uses: DailyReportGrantUses,
 ) {
   const { credentialCurrent, identity } = paused.model;
   const selection = await providerSelectionStore.load();
@@ -177,5 +143,5 @@ export async function dailyReportWarmConsentChanged(
   );
   if (!credential || !credentialCurrent()) return false;
   if (credential.epoch !== identity.credentialEpoch) return true;
-  return (await paused.consentUnchanged?.()) === false;
+  return (await paused.consentUnchanged?.(uses)) === false;
 }

@@ -1,3 +1,4 @@
+import { sameDailyReportSettings } from '../../agent/execution/dailyReportSavedConsent';
 import {
   dailyReportWarmConsentChanged,
   type DailyReportWarmSettingsOwner,
@@ -79,34 +80,38 @@ export function dailyReportResumeProof(input: {
       if (held === undefined) failed = true;
       else if (!held) {
         if (!provable() || !(await unlocked())) return refused('error');
-        // Photo and meal rows of the grant are not part of the paused identity.
-        return refused(
-          settings.renewed?.grant !== settings.paused?.grant
-            ? 'consent_required'
-            : 'source_revision_changed',
-        );
+        return refused('source_revision_changed');
       }
     }
     if (now && !failed) return { status: 'current', snapshot: now };
     return refused((await unlocked()) ? 'source_read_failed' : 'error');
   }
 
-  // A report that used a meal also needs the meal rows of the grant. Its model
-  // request would be refused without them, but the opening reply would not.
+  // A report that used a photo or a meal also needs those rows of the grant.
+  // Its own request would be refused without them, but the opening reply would
+  // not. Rows that it does not need, such as another feature's, are no reason.
+  const uses = {
+    meals: supplement?.includesMeals === true,
+    photos:
+      supplement?.records.some(
+        record => record.source === 'conversation_image',
+      ) === true,
+  };
   const settingsChanged = () => {
     const { paused, renewed } = settings;
     if (!paused) return false;
     if (!paused.isCurrent()) return true;
     if (renewed === undefined) return false;
     return (
-      renewed?.identity !== paused.identity ||
-      !renewed.isCurrent() ||
-      (supplement?.includesMeals === true &&
-        renewed.coversMeals !== paused.coversMeals)
+      !sameDailyReportSettings(paused, renewed, uses) || !renewed?.isCurrent()
     );
   };
   const settingsReason = async () =>
-    (await dailyReportWarmConsentChanged(input.selected, settings.paused!))
+    (await dailyReportWarmConsentChanged(
+      input.selected,
+      settings.paused!,
+      uses,
+    ))
       ? ('consent_required' as const)
       : ('error' as const);
 

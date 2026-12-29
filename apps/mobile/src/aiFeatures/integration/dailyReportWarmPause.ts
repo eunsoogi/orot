@@ -103,12 +103,18 @@ export async function dailyReportWarmPause(input: {
     // An app that is not active when Continue is pressed is always refused. Its
     // other reasons are still checked first, because they come before it.
     const pressedActive = active();
-    if (!(await eligible())) return await refuse();
+    // The day waits for the settings read, because a changed consent comes first.
+    if (
+      request.signal.aborted ||
+      !settings.paused.isCurrent() ||
+      !(await unlocked())
+    )
+      return await refuse();
     settings.renewed = await readDailyReportWarmSettingsOwner(
       selected,
       request.signal,
     );
-    if (proof.settingsChanged()) return await refuse();
+    if (proof.settingsChanged() || !(await eligible())) return await refuse();
     const sources = await proof.sources();
     if (sources.status !== 'current') return await refuse(sources);
     const refreshed = sources.snapshot;

@@ -35,6 +35,10 @@ const olderDailyRows = (saved: readonly SettingsConsentPermission[]) =>
   saved.filter(
     row => row.purpose !== 'daily_report' || row.policyVersion.endsWith('-v2'),
   );
+const withoutPhotos = (saved: readonly SettingsConsentPermission[]) =>
+  saved.filter(row => row.purpose !== 'daily_report_image');
+const onlyDailySummary = (saved: readonly SettingsConsentPermission[]) =>
+  saved.filter(row => row.purpose.startsWith('daily_report'));
 const withoutMeals = (saved: readonly SettingsConsentPermission[]) =>
   saved.filter(row => !row.dataCategories.includes('meal_records'));
 
@@ -64,6 +68,12 @@ export const consentChanges: Record<string, PausedReportChange> = {
 };
 export const mealConsentRemoved: PausedReportChange = day =>
   rewriteGrant(day, withoutMeals);
+
+export const photoConsentRemoved: PausedReportChange = day =>
+  rewriteGrant(day, withoutPhotos);
+/** Removes the rows of every feature but the Daily Summary. */
+export const otherFeatureConsentRemoved: PausedReportChange = day =>
+  rewriteGrant(day, onlyDailySummary);
 
 export const anotherDay: PausedReportChange = day => {
   day.today = false;

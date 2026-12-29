@@ -102,6 +102,11 @@ test.each(
         report.phase('active');
       });
       expect(button()).toBeTruthy();
+      await act(async () => report.lock());
+      expect(button()).toBeTruthy();
+      expect(screen.getByText(earlier)).toBeTruthy();
+      await act(async () => report.unlock());
+      expect(button()).toBeTruthy();
       expect(screen.getByText(earlier)).toBeTruthy();
       await act(async () => {
         await change(day, report);

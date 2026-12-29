@@ -221,6 +221,11 @@ export async function pauseReportDay(
       state.loseProtection();
       paused.emit({ kind: 'protectedData', available: false });
     },
+    unlock() {
+      protectedData = true;
+      state.regainProtection();
+      paused.emit({ kind: 'protectedData', available: true });
+    },
     expire() {
       lease = false;
       paused.emit({
