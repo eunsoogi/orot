@@ -16,7 +16,7 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 
 | Area | Lines |
 | --- | ---: |
-| `.github` | 4272 |
+| `.github` | 4302 |
 | `apps/mobile` | 2490 |
 | `apps/mobile (tests)` | 53699 |
 | `apps/mobile/ios` | 50752 |
@@ -60,10 +60,10 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/healthEvidence (tests)` | 19239 |
 | `apps/mobile/src/healthkit` | 16175 |
 | `apps/mobile/src/healthkit (tests)` | 25585 |
-| `apps/mobile/src/i18n` | 6065 |
+| `apps/mobile/src/i18n` | 6061 |
 | `apps/mobile/src/i18n (tests)` | 678 |
 | `apps/mobile/src/layout` | 7183 |
-| `apps/mobile/src/layout (tests)` | 7676 |
+| `apps/mobile/src/layout (tests)` | 7692 |
 | `apps/mobile/src/localDataClear` | 493 |
 | `apps/mobile/src/localDataClear (tests)` | 1926 |
 | `apps/mobile/src/manualHistory` | 1325 |
@@ -76,8 +76,8 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/memory (tests)` | 18394 |
 | `apps/mobile/src/native` | 31 |
 | `apps/mobile/src/native (tests)` | 308 |
-| `apps/mobile/src/navigation` | 12155 |
-| `apps/mobile/src/navigation (tests)` | 16703 |
+| `apps/mobile/src/navigation` | 12313 |
+| `apps/mobile/src/navigation (tests)` | 16900 |
 | `apps/mobile/src/nextVisitQuestions` | 5264 |
 | `apps/mobile/src/nextVisitQuestions (tests)` | 4442 |
 | `apps/mobile/src/nutritionReference` | 1332 |
@@ -93,8 +93,8 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/recording (tests)` | 10386 |
 | `apps/mobile/src/replyNotifications` | 1077 |
 | `apps/mobile/src/replyNotifications (tests)` | 1798 |
-| `apps/mobile/src/routes` | 36552 |
-| `apps/mobile/src/routes (tests)` | 87597 |
+| `apps/mobile/src/routes` | 36607 |
+| `apps/mobile/src/routes (tests)` | 87812 |
 | `apps/mobile/src/storage` | 48505 |
 | `apps/mobile/src/storage (tests)` | 72826 |
 | `apps/mobile/src/transcription` | 2649 |
@@ -107,7 +107,7 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `apps/mobile/src/voiceConversation (tests)` | 15801 |
 | `apps/mobile/src/voiceSettings` | 6093 |
 | `apps/mobile/src/voiceSettings (tests)` | 5610 |
-| `docs` | 6632 |
+| `docs` | 6639 |
 | `packages` | 4 |
 | `packages/agent-memory` | 1974 |
 | `packages/agent-memory (tests)` | 1284 |
@@ -128,7 +128,7 @@ The baseline and the commit it was measured on are in [#4908](https://github.com
 | `packages/storage` | 7257 |
 | `packages/storage (tests)` | 10056 |
 | `repository root` | 656 |
-| `scripts` | 36772 |
-| `scripts (tests)` | 63326 |
+| `scripts` | 37287 |
+| `scripts (tests)` | 63594 |
 | `vendor` | 10329 |
 | `vendor (tests)` | 888 |
