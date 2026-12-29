@@ -60,7 +60,7 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 
 | Area | Lines |
 | --- | ---: |
-| `.github` | 4302 |
+| `.github` | 4303 |
 | `apps/mobile` | 2491 |
 | `apps/mobile (tests)` | 53799 |
 | `apps/mobile/ios` | 50773 |
@@ -153,7 +153,7 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `apps/mobile/src/voiceConversation (tests)` | 15897 |
 | `apps/mobile/src/voiceSettings` | 6250 |
 | `apps/mobile/src/voiceSettings (tests)` | 6097 |
-| `docs` | 6677 |
+| `docs` | 6678 |
 | `packages` | 4 |
 | `packages/agent-memory` | 1974 |
 | `packages/agent-memory (tests)` | 1284 |
@@ -174,7 +174,7 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `packages/storage` | 7258 |
 | `packages/storage (tests)` | 10056 |
 | `repository root` | 656 |
-| `scripts` | 37305 |
-| `scripts (tests)` | 63807 |
+| `scripts` | 37484 |
+| `scripts (tests)` | 63943 |
 | `vendor` | 10329 |
 | `vendor (tests)` | 888 |
