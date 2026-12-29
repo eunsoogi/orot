@@ -11,6 +11,12 @@ import {
   type DepartingCanonicalDatabase,
 } from '../testSupport/departingCanonicalDatabase';
 
+// An `import *` is a copy; the spy below must reach the module the product reads.
+const ReactNative: typeof import('react-native') =
+  jest.requireActual('react-native');
+const lockListeners = () =>
+  ReactNative.DeviceEventEmitter.listenerCount('ConversationExecutionChanged');
+
 let app: DepartingCanonicalDatabase;
 let lease: { id: string; version: number };
 beforeAll(async () => {
@@ -112,6 +118,29 @@ describe('after the app was left and reopened', () => {
   test.each(names)('%s opens', async name => {
     await openings[name]!();
     expect(app.openedOnce()).toBe(true);
+  });
+
+  test('a preparation uses the app phase followed since the startup', async () => {
+    // First used now, AppState would still answer with the phase of the launch.
+    const late = jest.spyOn(ReactNative, 'AppState', 'get').mockReturnValue({
+      currentState: 'background',
+    } as typeof ReactNative.AppState);
+    try {
+      await ensureConversationArtifactSchema(app.database);
+    } finally {
+      late.mockRestore();
+    }
+  });
+
+  test('a preparation stops listening for a lock when it ends or is refused', async () => {
+    const before = lockListeners();
+    await ensureConversationArtifactSchema(app.database);
+    expect(lockListeners()).toBe(before);
+    app.leave();
+    await expect(
+      ensureConversationArtifactSchema(app.database),
+    ).rejects.toThrow('retention owner retired');
+    expect(lockListeners()).toBe(before);
   });
 
   test('Daily Memory setting can be changed, not only viewed', async () => {
