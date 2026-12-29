@@ -1,10 +1,8 @@
 import { View } from 'react-native';
-import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { t } from '../../i18n';
 import { AppText as Text } from '../../layout/AppText';
 import { ApiKeyVendorNotices } from '../../providers/apiKey/ApiKeyVendorNotices';
 import type { DisclosureContent } from './disclosureContent';
-import { InferenceDisclosurePreview } from './InferenceDisclosurePreview';
 import { disclosureStyles as styles } from './InferenceDisclosureStyles';
 
 function Fact({
@@ -26,21 +24,18 @@ function Fact({
 export function InferenceDisclosureFullText({
   content,
   title,
-  request,
 }: {
   readonly content: DisclosureContent;
   readonly title: string;
-  readonly request?: OutboundProcessingRequest;
 }) {
   const recipients = (
     <View style={[styles.card, styles.section]} key="recipients">
       <Text accessibilityRole="header" style={styles.sectionTitle}>
         {t('medicalAppointments.inferenceDisclosure.recipient')}
       </Text>
-      {content.recipients.map(({ name, detail, model, parts }) => (
+      {content.recipients.map(({ name, model, parts }) => (
         <View key={`${name}:${model}`} testID="inference-disclosure-receives">
           <Text style={styles.value}>{name}</Text>
-          {detail ? <Text style={styles.text}>{detail}</Text> : null}
           {model ? (
             <Fact
               label={t('medicalAppointments.inferenceDisclosure.selectedModel')}
@@ -109,12 +104,6 @@ export function InferenceDisclosureFullText({
       {content.addition
         ? [information, recipients, vendor]
         : [recipients, vendor, information]}
-      {request ? (
-        <View style={styles.section}>
-          <Text style={styles.text}>{content.contentHint}</Text>
-          <InferenceDisclosurePreview request={request} />
-        </View>
-      ) : null}
       <View style={[styles.card, styles.section]}>
         {content.notices.map(notice => (
           <Text key={notice} style={styles.text}>

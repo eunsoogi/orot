@@ -1,8 +1,6 @@
 /** Korean catalog entries for user-consented literature and public web search. */
 export const externalMedicalEvidenceKo = {
   'externalMedicalEvidence.publicSearchRecipient': '{recipient} · 공개 웹검색',
-  'externalMedicalEvidence.publicSearchRecipientDisplay':
-    '{recipient} 공개 웹검색',
   'externalMedicalEvidence.publicSearchSourceTitle': '공개 웹검색',
   'externalMedicalEvidence.publicSearchKeyUnavailable':
     '이 키에서는 웹 검색을 쓸 수 없어요.',

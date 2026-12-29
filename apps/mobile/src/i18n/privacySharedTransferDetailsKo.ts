@@ -40,7 +40,7 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'public-search-paths',
     title: '검색',
     summary:
-      '의학 문헌 검색은 별도 동의 시 기기 내 모델을 사용해도 EMBL-EBI의 Europe PMC로 검색어를 보낼 수 있습니다. 공개 웹 검색은 ChatGPT 또는 {searchApis}의 웹 검색 기능을 통해 처리합니다. 두 검색의 수신처는 다를 수 있습니다.',
+      '의학 문헌 검색은 동의한 경우 기기 내 모델을 사용해도 EMBL-EBI의 Europe PMC로 검색어를 보낼 수 있습니다. 공개 웹 검색은 ChatGPT 또는 {searchApis}의 웹 검색 기능을 통해 처리합니다. 두 검색의 수신처는 다를 수 있습니다.',
   },
   {
     id: 'voice-calls',

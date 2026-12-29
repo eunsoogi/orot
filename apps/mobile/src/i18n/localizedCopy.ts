@@ -1,5 +1,4 @@
 import { conversationMaterialsKo } from './conversationMaterialsKo';
-import { realtimeToolConsentKo } from './realtimeToolConsentKo';
 import { calendarDisplayKo } from './calendarDisplayKo';
 import { overviewWidgetStatesKo } from './overviewWidgetStatesKo';
 import { historyDisplayKo } from './historyDisplayKo';
@@ -69,7 +68,6 @@ export const localizedCopyKo = {
   'provider.usage.openProviderBilling': '{brand} 결제 확인',
   'provider.usage.openHint': '제공자의 공식 페이지를 브라우저에서 열어요.',
   'app.startup.migratingDatabase': '저장된 데이터를 업데이트하고 있어요.',
-  ...realtimeToolConsentKo,
   ...nutritionReferenceKo,
   ...aiToolCatalogKo,
   ...deleteAllDataKo,

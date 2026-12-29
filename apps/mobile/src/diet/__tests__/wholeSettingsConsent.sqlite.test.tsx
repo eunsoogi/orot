@@ -82,6 +82,14 @@ test('one save asks for every missing consent on one sheet, and no other save as
   await view.unmount();
   // One tap, and still a record of its own for every model and scope.
   expect(await f.stored()).toEqual(everything);
+  // A choice stored for this version still counts: new words in a notice ask nobody.
+  expect(
+    (
+      await f.database.execute(
+        'SELECT notice_version, overseas_transfer FROM unified_consent_choices',
+      )
+    ).rows,
+  ).toEqual([{ notice_version: '2026-12-29-draft-3', overseas_transfer: 1 }]);
 
   const day = await f.choosePanel('diet', claude);
   await f.confirm();

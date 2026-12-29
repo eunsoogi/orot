@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
-import { appFontSizes, appTypography } from '../../layout/appTypography';
+import { appTypography } from '../../layout/appTypography';
 import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
 
 export const disclosureStyles = StyleSheet.create({
@@ -82,12 +82,4 @@ export const disclosureStyles = StyleSheet.create({
     ...appTypography.subhead,
     color: appColors.secondary,
   },
-  message: {
-    gap: appSpacing.tight,
-    padding: appSpacing.md,
-    backgroundColor: appColors.surface,
-    marginVertical: appSpacing.xs,
-    borderRadius: appRadii.md,
-  },
-  code: { fontFamily: 'monospace', fontSize: appFontSizes.caption },
 });

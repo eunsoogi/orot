@@ -12,8 +12,6 @@ const recipient =
   'Names the exact consent recipient of each existing provider; wording stays fixed.';
 const credential =
   'Binds each existing provider to the account credential that owns its grants.';
-const disclosure =
-  'Presents the selected provider in the consent disclosure for the account that owns it.';
 const photo =
   'Decides which provider and model pairs may receive photos under a photo grant.';
 const jointCalendar =
@@ -33,7 +31,6 @@ export const featureVendorPolicy: Readonly<Record<string, FeatureVendorEntry>> =
       photo,
       'id:chatgpt-plan:=1 providers/directPhotoPort#directPhotoPort',
     ],
-    'agent/execution/disclosureContent.ts': [disclosure, 'id:chatgpt-plan:=1'],
     'agent/execution/prepareJointCalendarReview.ts': [
       jointCalendar,
       'id:chatgpt-plan:=1 id:openai-api-decisions=1',

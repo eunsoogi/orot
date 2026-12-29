@@ -1,6 +1,5 @@
 import { conversationTransmissionCopy } from '../conversationTransmissionDisclosure';
 import { groupDisclosure } from '../disclosureGroups';
-import { inferenceConsentCopy } from '../inferenceConsentCopy';
 import type {
   DisclosureKind,
   DisclosureParagraph,
@@ -103,31 +102,4 @@ test('every combination keeps every full text exactly once', () => {
     const shown = grouped(held).flatMap(({ texts }) => texts);
     expect([...shown].sort()).toEqual(held.map(({ text }) => text).sort());
   }
-});
-
-test('the consent before one request uses the same titles over its own categories', () => {
-  const { groups } = inferenceConsentCopy({
-    providerId: 'synthetic',
-    recipient: 'Synthetic',
-    consentScope: {
-      purpose: 'record_conversation',
-      dataCategories: [
-        'health_records',
-        'public_web_results',
-        'meal_records',
-        'conversation',
-        'calendar_title_time',
-      ],
-      policyVersion: 'synthetic',
-    },
-  } as unknown as Parameters<typeof inferenceConsentCopy>[0]);
-  expect(groups.map(({ title, line }) => [title, line])).toEqual([
-    ['대화와 기록', '건강, 복약, 활동, 수면, 증상 기록, 질문과 대화'],
-    [
-      '식단 기록',
-      '식단 기록(식사 시각, 끼니, 메뉴 이름만 전송하며 식단 사진은 제외)',
-    ],
-    ['검색', '공개 웹검색 자료'],
-    ['캘린더', '향후 1년의 일정 제목과 시각'],
-  ]);
 });

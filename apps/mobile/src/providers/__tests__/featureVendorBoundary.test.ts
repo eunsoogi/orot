@@ -39,7 +39,6 @@ const skippedDirectories = new Set([
 const policyFiles = [
   'appDataModelAllowlist.ts',
   'directPhotoConsentScope.ts',
-  'disclosureContent.ts',
   'prepareJointCalendarReview.ts',
   'settingsConsentCatalog.ts',
   'settingsConsentCredential.ts',
@@ -96,7 +95,7 @@ describe('feature code vendor boundary', () => {
 
   it('keeps policy to the named consent and app-data files', () => {
     expect(Object.keys(featureVendorPolicy).sort()).toEqual(policyFiles);
-    expect(policyFiles).toHaveLength(8);
+    expect(policyFiles).toHaveLength(7);
   });
 
   it('allows no deferred vendor dependencies in feature code', () => {
