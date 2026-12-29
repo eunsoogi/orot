@@ -4,4 +4,4 @@
 
 | Area | Lines | Reason |
 | --- | ---: | --- |
-| `docs` | +9 | #4908: trial lines of the code quality guide |
+| `docs` | +5 | #4908: trial lines of the code quality guide |
