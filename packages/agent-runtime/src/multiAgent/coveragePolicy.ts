@@ -26,12 +26,21 @@ export function emptySearchStops(batch: EvidenceBatch, priorCount: number): bool
   );
 }
 
-/** Only a local read-only tool may report an unreadable source as non-blocking. */
+/** Only local read-only tools, or an empty optional external read fallback, may report unavailable as non-blocking. */
 export function misplacedUnavailableMarker(tool: EvidenceSearchTool, batch: EvidenceBatch) {
-  return (
-    tool.execution !== 'local_read_only' &&
-    batch.coverage.some((coverage) => coverage.unavailable !== undefined)
-  );
+  if (tool.execution === 'local_read_only') return false;
+  if (
+    tool.execution === 'external_read_only' &&
+    batch.items.length === 0 &&
+    batch.coverage.every(
+      (coverage) =>
+        coverage.unavailable === true &&
+        coverage.gaps.length === 1 &&
+        coverage.gaps[0] === 'external_read_unavailable',
+    )
+  )
+    return false;
+  return batch.coverage.some((coverage) => coverage.unavailable !== undefined);
 }
 
 /** Distinguishes a ranked result page from missing input; conflicts and gaps always remain blocking. */

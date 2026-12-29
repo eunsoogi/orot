@@ -1,4 +1,5 @@
 import type { ConversationToolEvent } from '@orot/agent-runtime';
+import { t } from '../i18n';
 import type { ConversationColdRequestInput } from './conversationColdRequestInput';
 import { approvedSaveOf } from './conversationApprovedSaveObserver';
 import { requestIdentityObserver } from './conversationRequestIdentity';
@@ -33,6 +34,13 @@ export function continuableBubble(
     ? bubble
     : undefined;
 }
+
+/** A continued question keeps no surface of its own. Only the app's own report
+ * request is certainly a report; any other error stays with the conversation. */
+export const continuedIntent = (question: string) =>
+  question === t('conversationIntent.possibilities')
+    ? ('possibilities' as const)
+    : ('conversation' as const);
 
 /** Tool events of a continued question belong to its own saved run. */
 export const coldToolAdapters = (cold: Cold, requestId: string) => ({

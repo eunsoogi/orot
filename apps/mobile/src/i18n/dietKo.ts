@@ -139,12 +139,8 @@ export const dietKo = {
     '자동 분석을 끄지 못했어요. 설정에서 다시 확인해 주세요.',
   'settings.dietMenuAuto.onFailed':
     '자동 분석을 켜지 못했어요. 다시 시도해 주세요.',
-  'settings.dietMenuAuto.on':
-    '켜짐. 등록할 때 {provider}({model})로 자동 분석해요.',
   'settings.dietMenuAuto.onWithoutConsent':
-    '켜짐. 모델 설정에서 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
-  'settings.dietMenuAuto.off':
-    '꺼짐. 꺼져 있어도 식사 화면에서 직접 찾을 수 있어요.',
+    '모델 설정에서 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
   'settings.dietMenuAuto.unsupported':
     '현재 선택한 AI는 사진을 받을 수 없어요. 모델 설정에서 사진을 지원하는 모델로 바꿀 수 있어요.',
   'diet.review.registered': '이미 등록한 사진 {count}장은 뺐어요.',

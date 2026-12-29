@@ -133,6 +133,7 @@ export function ConversationScreen({
           {...(overviewContent
             ? {
                 dismissOverviewPlainFinal: store.dismissOverviewPlainFinal,
+                dismissError: store.dismissError,
               }
             : {})}
           localDraftOwner={localDraftOwner}

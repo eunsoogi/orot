@@ -101,13 +101,12 @@ export function useOverviewPendingTabRead() {
       (routeFocused && (focused || tabRead.current === 'pending')),
   };
 }
-
-/** The existing retries remain scoped to their exact read and foreground phase. */
+/** Scope retries to their exact read and foreground phase. */
 export function createScopedOverviewReadRetry(
   current: () => boolean,
   deferred: RefObject<number | undefined>,
   load: (previous: number) => Promise<void>,
-  withdraw: () => void,
+  withdraw: () => void | Promise<void>,
   fail: () => void,
 ) {
   const delays = [100, 300] as const;
@@ -115,14 +114,15 @@ export function createScopedOverviewReadRetry(
   return {
     pending: () => timer !== undefined,
     cancel: () => clearTimeout(timer),
-    discard(previous: number) {
+    async discard(previous: number) {
       if (!current()) return;
       const delay = delays[previous];
       if (delay === undefined) {
         fail();
         return;
       }
-      withdraw();
+      await withdraw();
+      if (!current()) return;
       timer = setTimeout(() => {
         timer = undefined;
         if (

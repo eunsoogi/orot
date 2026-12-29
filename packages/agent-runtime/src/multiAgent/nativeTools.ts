@@ -21,6 +21,7 @@ import {
 import { correctNativeRead } from './nativeReadCorrection';
 import { parsedToolInput, selectNativeCall } from './nativeReadSelection';
 import { hasToolCallIdentity } from './nativeToolMessages';
+import { recoverUnofferedToolCall } from './recoverUnofferedToolCall';
 import { answerDeclaredResultTool } from './declaredResultTools';
 import { withNativeTools } from './scopedToolOffers';
 export { withNativeTools } from './scopedToolOffers';
@@ -101,6 +102,10 @@ export async function consumeNativeToolCall<TResult>(
           consumeNativeToolCall(context, next, answer, true, undefined, accept),
       );
       if (correction) return correction;
+    }
+    if (!tool && !matchesScope && !ambiguous && requiredKind === undefined) {
+      const recovered = recoverUnofferedToolCall(context, state, response, call);
+      if (recovered) return recovered;
     }
     return rejectNativeToolSelection(context, response, tool, requiredKind, {
       ambiguous,

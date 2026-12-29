@@ -21,10 +21,12 @@ export const regeneratedQuestions = (tag: string) => ({
   photo: `손등 사진은 진료에서 어떻게 보여 드릴까요${tag}?`,
 });
 
-const plain = (sent: string) => sent.replace(/\\+"/gu, '"');
+/** One model request as text, with the quotes of nested JSON unescaped. */
+export const sentText = (wire: unknown) =>
+  JSON.stringify(wire).replace(/\\+"/gu, '"');
 
 /** The alias of the evidence row that holds `text`: rows list their ID first. */
-function aliasOf(sent: string, text: string) {
+export function aliasOf(sent: string, text: string) {
   const at = sent.lastIndexOf(text);
   const alias = sent
     .slice(0, Math.max(at, 0))
@@ -32,6 +34,39 @@ function aliasOf(sent: string, text: string) {
     ?.at(-1);
   if (!alias) throw new Error(`${text} was not sent to the model.`);
   return JSON.parse(alias) as string;
+}
+
+/** A structured answer with one question for each text and its citations. */
+export function questionsReply(
+  rows: readonly (readonly [string, readonly string[]])[],
+): SyntheticVisitReply {
+  const reply = JSON.parse(questions().text!);
+  const [template] = reply.value.questions;
+  reply.value.questions = rows.map(([questionText, evidenceIds]) => ({
+    ...template,
+    questionText,
+    evidenceIds,
+  }));
+  reply.citations = [...new Set(rows.flatMap(([, ids]) => ids))];
+  return { text: JSON.stringify(reply) };
+}
+
+/** Reads the days that hold the synthetic meals and the sent photo. */
+export const conversationPeriodRead = {
+  name: visitConversationToolId,
+  args: { fromDate: '2026-10-01', toDate: '2026-10-07' },
+};
+export const earlierResultsRead = (cursor?: string) => ({
+  name: appDataReads.conversation,
+  args: { query: earlierResultWord, ...(cursor && { cursor }) },
+});
+
+/** The choices of the 8K path, which first asks which read to run. */
+export function closedChoices(wire: unknown) {
+  const { responseFormat } = wire as { responseFormat?: ClosedChoice };
+  return responseFormat?.name === 'staged_read_selection'
+    ? responseFormat.schema.properties.choice.enum
+    : undefined;
 }
 
 function answer(sent: string, tag: string): SyntheticVisitReply {
@@ -45,15 +80,7 @@ function answer(sent: string, tag: string): SyntheticVisitReply {
     [text.meal, [aliasOf(sent, visitRegenerationMeals[0]!)]],
     [text.photo, [aliasOf(sent, visitRegenerationPhoto.observation)]],
   ] as const;
-  const reply = JSON.parse(questions().text!);
-  const [template] = reply.value.questions;
-  reply.value.questions = rows.map(([questionText, evidenceIds]) => ({
-    ...template,
-    questionText,
-    evidenceIds,
-  }));
-  reply.citations = [...new Set(rows.flatMap(([, ids]) => ids))];
-  return { text: JSON.stringify(reply) };
+  return questionsReply(rows);
 }
 
 /** Reads the meals and photos, then every page of earlier results, and
@@ -63,18 +90,10 @@ export function scriptedModel() {
   let reads = 0;
   let sentNow: string[] = [];
   const read = (sent: string) => {
-    if (!reads)
-      return {
-        name: visitConversationToolId,
-        args: { fromDate: '2026-10-01', toDate: '2026-10-07' },
-      };
+    if (!reads) return conversationPeriodRead;
     const cursor = [...sent.matchAll(/"nextCursor":"([^"]+)"/gu)][reads - 2];
     if (reads > 1 && !cursor) return;
-    const args = {
-      query: earlierResultWord,
-      ...(cursor && { cursor: cursor[1] }),
-    };
-    return { name: appDataReads.conversation, args };
+    return earlierResultsRead(cursor?.[1]);
   };
   return {
     start(next: string) {
@@ -86,14 +105,12 @@ export function scriptedModel() {
     earlierRead: () =>
       new Set(sentNow.join('').match(/이전 정리 \d+번/gu) ?? []).size,
     reply(offersTools: boolean, wire: unknown): SyntheticVisitReply {
-      const sent = plain(JSON.stringify(wire));
+      const sent = sentText(wire);
       sentNow.push(sent);
       if (sentNow.length > 20) throw new Error('unbounded model calls');
-      // The 8K path first asks which read to run, as a closed choice.
-      const format = (wire as { responseFormat?: ClosedChoice }).responseFormat;
+      const allowed = closedChoices(wire);
       const next = read(sent);
-      if (format?.name === 'staged_read_selection') {
-        const allowed = format.schema.properties.choice.enum;
+      if (allowed) {
         const wanted = next && `read:${next.name}`;
         const choice =
           wanted && allowed.includes(wanted) ? wanted : 'ready_to_finalize';
@@ -117,8 +134,8 @@ type ClosedChoice = {
 /** The selected model of one route, with its shared adapter. */
 export function selectedModel(
   kind: VisitModelKind,
-  model: ReturnType<typeof scriptedModel>,
-  beforeAnswer: () => Promise<unknown> | undefined,
+  model: Pick<ReturnType<typeof scriptedModel>, 'reply'>,
+  beforeAnswer: () => Promise<unknown> | undefined = () => undefined,
 ) {
   const local = kind === 'on-device';
   const inner = syntheticVisitProvider(kind, model.reply);

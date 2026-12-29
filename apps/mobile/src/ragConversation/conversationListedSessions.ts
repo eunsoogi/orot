@@ -5,6 +5,7 @@ import type {
 } from './conversationSessionTypes';
 import type { createConversationSessionRestoreState } from './conversationSessionRestoreState';
 import { t } from '../i18n';
+import { sessionError } from './conversationError';
 import { savedSessionTitleText } from './conversationSavedTitle';
 import type { ListConversationSessions } from './conversationHistoryLoader';
 
@@ -67,7 +68,7 @@ export function createConversationListedSessions(input: {
     input.update(id, {
       listed: undefined,
       restoreFailed: true,
-      error: t('ragConversation.history.restoreFailed'),
+      ...sessionError(t('ragConversation.history.restoreFailed')),
     });
   /** The active row restores now, with the same checks as an attached session. */
   const open = (id: number) => {

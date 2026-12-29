@@ -16,6 +16,7 @@ import {
   classifyOverviewVisitRelevance,
   groundedOverviewVisitSchema,
   hasCompleteOverviewVisitCoverage,
+  hasOnlyMorePages,
   isNoSupportedOverviewVisitTopic,
   NO_SUPPORTED_OVERVIEW_VISIT_TOPIC,
 } from './completeOverviewVisitContract';
@@ -68,6 +69,7 @@ function visitNeedsMixed(input: TaskResponderInput) {
       row.unavailable ||
       row.gaps.length ||
       (row.truncated &&
+        !hasOnlyMorePages(row) &&
         !(
           row.sourceKind !== 'external_medical' &&
           row.selectionMethod === 'ranked_retrieval'

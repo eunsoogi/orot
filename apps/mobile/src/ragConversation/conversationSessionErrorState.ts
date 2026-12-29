@@ -20,6 +20,10 @@ export const conversationSessionErrorState = {
               ...(change.error !== undefined && session.errorSurface
                 ? { errorSurface: undefined }
                 : {}),
+              // An error never inherits the kind or owner of the one it replaces.
+              ...(change.error !== undefined
+                ? { errorKind: undefined, errorIntent: undefined }
+                : {}),
               ...change,
             }
           : session,

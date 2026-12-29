@@ -184,7 +184,7 @@ final class OrotProviderDiagnostics: NSObject {
                "budget_time", "budget_evidence_payload", "budget_evidence_items", "budget_model_calls",
                "budget_research_cycles", "budget_research_payload", "budget_model_payload", "budget_tool_calls",
                "budget_output_payload", "budget_search_start", "budget_partition_calls", "budget_other",
-               "workflow_search_failed", "workflow_search_unavailable", "workflow_exception", "workflow_action_unknown", "workflow_unavailable_other",
+               "workflow_search_failed", "workflow_search_unavailable", "workflow_exception", "workflow_action_unknown", "workflow_staged_callback_drain_failed", "workflow_initial_read_unavailable", "workflow_unavailable_other",
                "tool_cited_changed", "tool_photo_owner", "tool_filter_rejected",
                "tool_generated_changed", "tool_generated_identity", "tool_generated_lineage",
                "tool_photo_changed", "tool_parent_changed", "tool_parent_invalid",

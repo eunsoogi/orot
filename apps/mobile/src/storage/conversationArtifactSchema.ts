@@ -1,3 +1,4 @@
+import { setupConversationArtifactSourceSchema } from './conversationArtifactSourceSchema';
 import { setupConversationTimelineIndexes } from './conversationTimelineQuery';
 import { setupReportDocumentNotices } from './reportDocumentNotices';
 import {
@@ -109,9 +110,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TRIGGER IF NOT EXISTS conversation_tool_artifact_removed AFTER DELETE ON conversation_artifacts BEGIN DELETE FROM conversation_tool_events WHERE session_id = OLD.session_id AND message_id = OLD.id; END',
   );
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS conversation_artifact_sources (artifact_id TEXT NOT NULL, record_kind TEXT NOT NULL, record_id TEXT NOT NULL, PRIMARY KEY (artifact_id, record_kind, record_id))',
-  );
+  await setupConversationArtifactSourceSchema(tx);
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_invalid_parents (id TEXT PRIMARY KEY NOT NULL)',
   );
