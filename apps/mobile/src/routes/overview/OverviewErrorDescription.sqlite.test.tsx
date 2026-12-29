@@ -155,37 +155,42 @@ describe('what an error on Overview says has failed', () => {
       );
     }));
 
-  test('an ordinary question that cannot continue after a restart stays with the conversation', () =>
-    withShownReport(
-      async ({ store, id }) => {
-        await act(async () => {
-          await store.resumeCold(id, 'interrupted');
-        });
-        expectOneError(
-          'floating',
-          getRagConversationFailureCopy('unavailable'),
-        );
-      },
-      {
-        restoreSessionPage: async () => ({
-          turns: [
-            {
-              question: 'Synthetic ordinary question',
-              answer: '',
-              preview: 'Synthetic preview',
-              interrupted: true,
-              coldResume: { attempt: 0 },
-              toolMessageId: 'interrupted',
-              citations: [],
-            },
-          ],
-          taskCards: [],
-          nextCursor: null,
-        }),
-        coldResume: {
-          inspect: async () => undefined,
-          sourcesChanged: async () => false,
-        } as never,
-      },
-    ));
+  test.each([
+    ['an ordinary question', 'Synthetic ordinary question', 'floating'],
+    ['a report request', t('conversationIntent.possibilities'), 'card'],
+  ] as const)(
+    '%s that cannot continue after a restart keeps its own place',
+    (_name, question, place) =>
+      withShownReport(
+        async ({ store, id }) => {
+          await act(async () => {
+            await store.resumeCold(id, 'interrupted');
+          });
+          expectOneError(place, getRagConversationFailureCopy('unavailable'));
+        },
+        {
+          // A sent report would take the place of the same interrupted question.
+          withoutReport: true,
+          restoreSessionPage: async () => ({
+            turns: [
+              {
+                question,
+                answer: '',
+                preview: 'Synthetic preview',
+                interrupted: true,
+                coldResume: { attempt: 0 },
+                toolMessageId: 'interrupted',
+                citations: [],
+              },
+            ],
+            taskCards: [],
+            nextCursor: null,
+          }),
+          coldResume: {
+            inspect: async () => undefined,
+            sourcesChanged: async () => false,
+          } as never,
+        },
+      ),
+  );
 });

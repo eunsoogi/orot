@@ -27,6 +27,11 @@ test.each([
     'question',
     () => continuationInput({ ...options, request: 'another question' }),
   ],
+  [
+    'context',
+    () =>
+      continuationInput({ ...options, context: { intent: 'possibilities' } }),
+  ],
 ])('a changed %s still stops the continuation', (_name, changed) => {
   expect(changed()).not.toBe(continuationInput(options));
 });

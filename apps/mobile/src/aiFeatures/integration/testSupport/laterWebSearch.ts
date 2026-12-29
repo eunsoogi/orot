@@ -2,15 +2,20 @@ import {
   providerFailure,
   providerSuccess,
   type LanguageModelRequest,
+  type ProviderError,
 } from '@orot/model-runtime';
 import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import type { PossibilityApp } from './possibilityServiceFixture';
 
-export const failedWebSearch = () =>
+export const failedWebSearch = (
+  code: ProviderError['code'] = 'internal_error',
+  connectivity?: ProviderError['connectivity'],
+) =>
   providerFailure({
-    code: 'internal_error',
+    code,
     message: 'synthetic',
     retryable: false,
+    ...(connectivity ? { connectivity } : {}),
   });
 
 export const citedWebSearch = () =>
@@ -20,24 +25,35 @@ export const citedWebSearch = () =>
     citations: [{ title: 'Synthetic', url: 'https://example.org/1' }],
   });
 
-/** The model asks for one more web search, which fails, and then answers. */
-export function failLaterWebSearch(app: PossibilityApp) {
+/** The model asks for these sources, one at a time, and then answers. */
+export function askBeforeAnswer(
+  app: PossibilityApp,
+  tools: readonly (keyof typeof conversationToolIds)[],
+) {
   const answer = app.generate.getMockImplementation()!;
-  let asked = false;
-  app.search.mockResolvedValue(failedWebSearch());
+  const queue = [...tools];
   app.generate.mockImplementation(async (request: LanguageModelRequest) => {
-    if (asked) return answer(request);
-    asked = true;
+    const tool = queue.shift();
+    if (!tool) return answer(request);
     return providerSuccess({
       text: '',
       finishReason: 'tool_calls' as const,
       toolCalls: [
         {
-          id: 'later-search',
-          name: conversationToolIds.web,
+          id: `later-${tool}`,
+          name: conversationToolIds[tool],
           arguments: { topics: ['sleep'] },
         },
       ],
     });
   });
+}
+
+/** One more web search, which fails, comes before the answer. */
+export function failLaterWebSearch(
+  app: PossibilityApp,
+  failure = failedWebSearch(),
+) {
+  app.search.mockResolvedValue(failure);
+  askBeforeAnswer(app, ['web']);
 }

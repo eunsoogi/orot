@@ -27,7 +27,7 @@ type StoreOptions = NonNullable<
   Parameters<typeof createConversationSessions>[0]
 >;
 
-/** One report is already on screen; the next event decides what is announced. */
+/** One report is already on screen, unless a test needs none; the next event decides what is announced. */
 export async function withShownReport(
   work: (c: {
     api: Api;
@@ -41,7 +41,10 @@ export async function withShownReport(
     sendNext: (send: PossibilitySurfaceSend) => void;
     stock: PossibilitySurfaceSend;
   }) => Promise<void>,
-  options: Partial<StoreOptions> = {},
+  {
+    withoutReport,
+    ...options
+  }: Partial<StoreOptions> & { withoutReport?: true } = {},
 ) {
   installProtection(true);
   const f = await healthContextFixture();
@@ -71,10 +74,13 @@ export async function withShownReport(
     await waitFor(() => expect(row().busy).toBe(false));
   };
   try {
-    await create();
-    expect(
-      await screen.findByText(structuredAnswer.observations),
-    ).toBeVisible();
+    if (withoutReport) await screen.findByTestId('overview-create-possibility');
+    else {
+      await create();
+      expect(
+        await screen.findByText(structuredAnswer.observations),
+      ).toBeVisible();
+    }
     await work({
       api,
       f,

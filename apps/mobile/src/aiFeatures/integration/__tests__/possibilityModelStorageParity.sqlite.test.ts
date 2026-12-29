@@ -1,15 +1,10 @@
 // Every model location stores, reopens and fails a possibility report in the same way. Synthetic data only.
 import '../../../../test-support/mocks/memoryDatabase';
-import {
-  providerFailure,
-  type LanguageModelProvider,
-} from '@orot/model-runtime';
+import { providerFailure } from '@orot/model-runtime';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { t } from '../../../i18n';
-import { createApiKeyLanguageModelProvider } from '../../../providers/apiKey/apiKeyLanguageModelProvider';
-import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import { publicSearchNotice } from '../defaultPublicSearch';
-import { apple } from '../testSupport/featureServiceFixtures';
+import { possibilityModelLocations as locations } from '../testSupport/possibilityModelLocations';
 import {
   citedWebSearch,
   failLaterWebSearch,
@@ -18,64 +13,6 @@ import {
 import { possibilityServiceFixture } from '../testSupport/possibilityServiceFixture';
 
 type Service = Awaited<ReturnType<typeof possibilityServiceFixture>>;
-type Select = Parameters<Service['app']>[1];
-const anthropic = apiKeyProviderDescriptor('anthropic-api')!;
-
-/** The production identity and limits of a location with a synthetic transport. */
-function located(
-  { kind, id, displayName, capabilities }: LanguageModelProvider,
-  modelId: string,
-  recipient: string,
-  remote: boolean,
-): Select {
-  return (f, generate) => {
-    const provider: LanguageModelProvider = {
-      kind,
-      id,
-      displayName,
-      generate,
-      ...(remote
-        ? { searchPublicWeb: f.search, reportOutputMaximum: () => 8192 }
-        : {}),
-      capabilities: {
-        ...capabilities,
-        streaming: false,
-        toolCalling: true,
-        contextWindowTokens: undefined,
-      },
-    };
-    return {
-      ...f.selected,
-      provider,
-      modelId,
-      recipient,
-      remoteProcessing: remote,
-      selection: { providerId: provider.id, modelId },
-      option: {
-        ...apple,
-        provider,
-        modelId,
-        privacyBoundary: remote ? 'selected-context-remote' : 'on-device',
-        contextWindowTokens: 131_072,
-      },
-    } as unknown as typeof f.selected;
-  };
-}
-const locations: Record<string, Select> = {
-  'ChatGPT account': undefined,
-  'Anthropic API': located(
-    createApiKeyLanguageModelProvider({
-      descriptor: anthropic,
-      modelId: 'claude-synthetic',
-      modelDisplayName: 'Synthetic Claude',
-      requestKey: async () => null,
-    }),
-    'claude-synthetic',
-    anthropic.recipient,
-    true,
-  ),
-  'on-device': located(apple.provider, apple.modelId, 'on-device', false),
-};
 /** Only a model with web search states how that search went. */
 const searchNotes: readonly string[] = [
   publicSearchNotice('unavailable'),
@@ -133,7 +70,7 @@ const cases: Record<string, Run> = {
   },
 };
 
-const run = (name: string, select: Select) =>
+const run = (name: string, select: Parameters<Service['app']>[1]) =>
   withMigratedDatabase(async ({ database }) => {
     const world = await possibilityServiceFixture(database);
     await world.start();
@@ -176,7 +113,7 @@ test.each([
   'each model with web search shows and stores the same notice when %s',
   async (_case, sent, first, status) => {
     const answers: (string | undefined)[] = [];
-    for (const name of ['ChatGPT account', 'Anthropic API'])
+    for (const name of ['ChatGPT account', 'Anthropic API'] as const)
       await withMigratedDatabase(async ({ database }) => {
         const world = await possibilityServiceFixture(database);
         await world.start();
