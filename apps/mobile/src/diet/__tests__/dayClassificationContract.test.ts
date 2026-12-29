@@ -80,8 +80,41 @@ test('the shared object maps exact input order to a staged review, not a saved m
   });
 });
 
+const answer = '{"decisions":["other","food"]}';
+
+test.each([
+  ['a description before it', `사진에는 책상과 찌개가 보입니다.\n\n${answer}`],
+  ['a description after it', `${answer}\n두 번째 사진은 조금 흐립니다.`],
+  [
+    'a described code fence',
+    `결과입니다.\n\`\`\`json\n${answer}\n\`\`\`\n이상입니다.`,
+  ],
+  ['a fence on one line', `\`\`\`json ${answer} \`\`\``],
+  ['a long description', `${'사진 설명입니다. '.repeat(80)}\n${answer}`],
+  ['letter case and spaces', '{"decisions":["Other"," FOOD "]}'],
+])('reads the one complete answer with %s', async (_, text) => {
+  const outcome = await run(text);
+  expect(outcome.reason).toBe('complete');
+  expect([...outcome.results]).toEqual([
+    ['a', 'other'],
+    ['b', 'food'],
+  ]);
+});
+
 test.each([
   '{"decisions":["other"]}',
+  '{"decisions":["other","food","food"]}',
+  '{"decisions":["other","foo',
+  `\`\`\`json\n${answer}`,
+  `${answer}\n${answer}`,
+  '{"decisions":["food","food"],"decisions":["other","other"]}',
+  `${answer}\n{"decisions":["food","food"]}`,
+  `첫 번째 사진은 food입니다.\n${answer}`,
+  `["food"]\n\`\`\`json\n${answer}\n\`\`\``,
+  '사진에는 음식이 보입니다.',
+  '{"decisions":["음식 아님","음식"]}',
+  '[{"photo":2,"decision":"food"},{"photo":1,"decision":"other"}]',
+  `${'가'.repeat(4096)}\n${answer}`,
   '{"decisions":["other","other"],"extra":true}',
   '{"decisions":["other","bad"]}',
   'Summary: {"decisions":["other","other"]}',

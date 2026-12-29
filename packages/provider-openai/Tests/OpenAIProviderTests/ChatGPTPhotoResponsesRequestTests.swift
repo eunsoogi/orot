@@ -69,6 +69,7 @@ final class ChatGPTPhotoResponsesRequestTests: XCTestCase {
         let messages = try XCTUnwrap(json["input"] as? [[String: Any]])
         XCTAssertEqual(messages.count, 1)
         XCTAssertEqual(messages[0]["role"] as? String, "user")
+        XCTAssertTrue((json["instructions"] as? String)?.contains("reply only in that format") == true)
         let parts = try XCTUnwrap(messages[0]["content"] as? [[String: String]])
         XCTAssertEqual(parts.compactMap { $0["type"] }, ["input_text", "input_image", "input_image"])
         XCTAssertEqual(parts[0]["text"], "Compare")
