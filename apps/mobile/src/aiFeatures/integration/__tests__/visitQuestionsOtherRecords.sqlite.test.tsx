@@ -42,7 +42,7 @@ describe.each(routes)('Visit Questions on the %s route', model => {
   test.each([0, 8, 9])(
     'accepts that no topic is useful beside %i earlier results',
     async earlier => {
-      const { outcome, card } = await createVisitQuestionsBesideEarlierResults({
+      const { outcome } = await createVisitQuestionsBesideEarlierResults({
         model,
         rows: { earlier, photo: true },
         answer: clarify(NO_SUPPORTED_OVERVIEW_VISIT_TOPIC),
