@@ -13,7 +13,7 @@ export const openAIApiKeyCardProvider: ApiKeyCardProvider = {
   subscriptionProduct: 'ChatGPT',
   billingEntity: 'OpenAI',
   // A project inference key cannot acquire the separate Admin reporting scope.
-  notices: ['apiKeyCard.openAIKeyIssuance'],
+  notices: ['apiKeyCard.openAIKeyIssuance', 'apiKeyCard.openAIKeyUsage'],
   // The key is format-checked and stored; the vendor sees it on the next catalog load.
   verifies: false,
 };
