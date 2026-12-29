@@ -28,41 +28,44 @@ const models: ApiHttpResponse = {
   accountIdentity: identity,
   json: { data: [row], has_more: false },
 };
+/** Scripted organization connection discovery reused by mounted account tests. */
+export function workspaceConnectionReplies(scoped: boolean): ApiHttpResponse[] {
+  return scoped
+    ? [
+        {
+          status: 400,
+          json: {
+            error: {
+              type: 'invalid_request_error',
+              message:
+                'This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header with the ID of the workspace to use.',
+            },
+          },
+        },
+        {
+          status: 200,
+          accountIdentity: { organizationId: organization },
+          json: {
+            data: [
+              {
+                type: 'workspace',
+                id: workspace,
+                name: 'Default',
+                archived_at: null,
+                user_profile_id: null,
+              },
+            ],
+            has_more: false,
+          },
+        },
+        models,
+      ]
+    : [models];
+}
+
 export async function connected(scoped: boolean) {
   const store = createApiKeyCredentialStore(descriptor);
-  const connection = syntheticApiHttp(
-    ...(scoped
-      ? [
-          {
-            status: 400,
-            json: {
-              error: {
-                type: 'invalid_request_error',
-                message:
-                  'This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header with the ID of the workspace to use.',
-              },
-            },
-          },
-          {
-            status: 200,
-            accountIdentity: { organizationId: organization },
-            json: {
-              data: [
-                {
-                  type: 'workspace',
-                  id: workspace,
-                  name: 'Default',
-                  archived_at: null,
-                  user_profile_id: null,
-                },
-              ],
-              has_more: false,
-            },
-          },
-          models,
-        ]
-      : [models]),
-  );
+  const connection = syntheticApiHttp(...workspaceConnectionReplies(scoped));
   expect(
     await connectApiKey(store, key, { transport: connection.transport }),
   ).toEqual({

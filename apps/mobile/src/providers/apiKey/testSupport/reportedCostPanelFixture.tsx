@@ -2,6 +2,7 @@ import { within, act, render, screen } from '@testing-library/react-native';
 import { formatDateTime } from '../../../i18n';
 import type { NavigationRouteOwnership } from '../../../navigation/navigationRouteContracts';
 import { AnthropicReportedUsagePanel } from '../AnthropicReportedUsagePanel';
+import { RegistryApiKeyAccountCard } from '../RegistryApiKeyAccountCard';
 import { createApiKeyCredentialStore } from '../apiKeyCredentialStore';
 import { apiKeyProviders } from '../apiKeyProviderRegistry';
 import type { ApiHttpRequest, ApiHttpResponse } from '../apiKeyProviderTypes';
@@ -30,20 +31,25 @@ export const response = (data: unknown[]) => ({
   },
 });
 export const makeTransport = (costReply?: ApiHttpResponse) =>
-  jest.fn(async (request: ApiHttpRequest): Promise<ApiHttpResponse> => {
-    if (request.url.includes('/models?'))
-      return {
-        status: 200,
-        json: { data: [], has_more: false },
-        accountIdentity: { organizationId, workspaceId },
-      };
-    return request.url.includes('/usage?')
-      ? response([{ ...row, usage: { total_tokens: 321, requests: 4 } }])
-      : (costReply ??
-          response([
-            { ...row, cost: { amount: '123.450000', currency: 'USD' } },
-          ]));
-  });
+  jest.fn(
+    async (
+      request: ApiHttpRequest,
+      _signal?: AbortSignal,
+    ): Promise<ApiHttpResponse> => {
+      if (request.url.includes('/models?'))
+        return {
+          status: 200,
+          json: { data: [], has_more: false },
+          accountIdentity: { organizationId, workspaceId },
+        };
+      return request.url.includes('/usage?')
+        ? response([{ ...row, usage: { total_tokens: 321, requests: 4 } }])
+        : (costReply ??
+            response([
+              { ...row, cost: { amount: '123.450000', currency: 'USD' } },
+            ]));
+    },
+  );
 
 export function Panel(props: {
   store: ReturnType<typeof createApiKeyCredentialStore>;
@@ -97,10 +103,23 @@ export const reportedLines = [
 export const action = () =>
   screen.getByTestId('provider-reported-usage-refresh');
 
-export async function openPanel(transport: ReturnType<typeof makeTransport>) {
+export async function openPanel(
+  transport: ReturnType<typeof makeTransport>,
+  account = false,
+) {
   const store = createApiKeyCredentialStore(descriptor);
   await store.saveKey('synthetic-key', { organizationId, workspaceId });
-  await render(<Panel store={store} transport={transport} />);
+  await render(
+    account ? (
+      <RegistryApiKeyAccountCard
+        store={store}
+        transport={transport}
+        hideHeading
+      />
+    ) : (
+      <Panel store={store} transport={transport} />
+    ),
+  );
   await screen.findByTestId('provider-reported-usage');
   return store;
 }
