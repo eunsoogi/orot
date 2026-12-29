@@ -67,6 +67,7 @@ export async function saveVisitQuestionRoute(
     now: new Date().toISOString(),
     appointmentId: input.appointment.id,
     maxEvidenceItems: DEFAULT_MULTI_AGENT_BUDGET.maxEvidenceItems,
+    forSave: true,
     validateGeneratedArtifact: async citation => {
       const controller = new AbortController();
       return Boolean(

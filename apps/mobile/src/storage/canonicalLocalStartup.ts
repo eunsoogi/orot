@@ -15,6 +15,7 @@ import {
   PartialDatabaseFileSetError,
 } from '@orot/storage';
 import { fillSecureRandomBytes, keyStore } from './canonicalDatabaseKeys';
+import { admitPublishedRetention } from './publishedRetentionAdmission';
 import { completeCanonicalLocalStorageSetup } from './canonicalLocalStorageSetup';
 import { manualDeletionNativeDiagnostics } from './manualDeletionNativeDiagnostics';
 import {
@@ -70,8 +71,12 @@ export async function finishCanonicalLocalStartup(
     registerStop(stop: () => void): void;
   },
 ) {
+  // Bound to the native protection number of this opening. Leaving or locking
+  // the app spends it for good, so after publication it proves only that the
+  // app was never left.
   const current = () => pending.isCurrent();
   let published = false;
+  const publishedCurrent = () => published && repositoryCurrent();
   let stopRemovalTracking: (() => void) | undefined;
   const removalOwner = {
     canDrain: () =>
@@ -101,9 +106,10 @@ export async function finishCanonicalLocalStartup(
     (facade, committedCookie) =>
       registerPublishedDailyMemorySnapshot(facade, {
         startupCurrent: current,
-        publishedCurrent: () => published && repositoryCurrent(),
+        publishedCurrent,
         committedCookie,
       }),
+    () => admitPublishedRetention(publishedCurrent),
   );
   try {
     // Only the private primary has a chance to publish this witness. An

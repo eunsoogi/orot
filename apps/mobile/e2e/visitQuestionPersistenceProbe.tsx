@@ -14,6 +14,7 @@ import { localEvidenceFingerprint } from '../src/agent/visitQuestions/evidence';
 import { visitAppointmentRevision } from '../src/agent/visitQuestions/visitAppointmentRevision';
 import { saveReviewedVisitQuestions } from '../src/agent/visitQuestions/persistence';
 import type { VisitQuestionEvidenceItem } from '../src/agent/visitQuestions/taskContract';
+import { saveVisitQuestionRoute } from '../src/aiFeatures/integration/visitQuestionsRouteSave';
 import { loadSavedVisitQuestionState } from '../src/aiFeatures/integration/savedVisitQuestions';
 import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
 import { createLocalHealthEvidenceRepository } from '../src/healthEvidence/localEvidenceRepository';
@@ -65,8 +66,18 @@ const candidates = clarificationQuestions.slice(0, 3).map(item => ({
 }));
 type Props = NextVisitQuestionsScreenProps<VisitQuestionEvidenceItem>;
 
+/** The same screen with the save of the app, which opens the local evidence and
+ * prepares the encrypted database again for each save. */
+export const VisitQuestionAppSaveProbe = () => (
+  <VisitQuestionPersistenceProbe appSave />
+);
+
 /** The model output is synthetic; persistence and restoration use the app's SQLCipher and Keychain adapters. */
-export function VisitQuestionPersistenceProbe() {
+export function VisitQuestionPersistenceProbe({
+  appSave = false,
+}: {
+  readonly appSave?: boolean;
+}) {
   const theme = createNextVisitQuestionsTheme(useColorScheme() === 'dark');
   const [repository, setRepository] = useState<RecordRepository | null>(null);
   const [index, setIndex] = useState(0);
@@ -132,6 +143,17 @@ export function VisitQuestionPersistenceProbe() {
     expectedSavedQuestions,
   ) => {
     if (!repository) throw new Error('Storage unavailable');
+    if (appSave) {
+      const result = await saveVisitQuestionRoute({
+        appointment,
+        questions,
+        caveats,
+        expectedSavedQuestions,
+        resolveSource: () => undefined,
+      });
+      setRevision(value => value + 1);
+      return result;
+    }
     const result = await saveReviewedVisitQuestions({
       appointmentId: appointment.id,
       expectedAppointmentRevision: visitAppointmentRevision(appointment),

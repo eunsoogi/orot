@@ -96,7 +96,7 @@ test('full integration execution preserves profile observations and every regist
   // Chart recovery stays in Debug; the rail and Date anchor cases stay in Core integration.
   // The owned medical viewer layout adds three content-free native placement cases.
   // The measured physical pager adds three Core integration checks.
-  assert.equal(scheduled.length, 345);
+  assert.equal(scheduled.length, 346);
   for (const identifier of [
     'OrotUITests/HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
     'OrotUITests/HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry',
@@ -113,7 +113,7 @@ test('full integration execution preserves profile observations and every regist
   ])
     assert.equal(scheduled.filter((value) => value === identifier).length, 1);
   const identifiers = new Set(scheduled);
-  assert.equal(identifiers.size, 337);
+  assert.equal(identifiers.size, 338);
   const frequencies = new Map();
   for (const identifier of scheduled)
     frequencies.set(identifier, (frequencies.get(identifier) ?? 0) + 1);
