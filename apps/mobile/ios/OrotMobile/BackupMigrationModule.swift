@@ -9,6 +9,9 @@ public final class BackupMigrationModule: NSObject {
     private static let databaseName = "orot-secure.db"
     private static let oldAccessibility = kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String
     private static let backupAccessibility = kSecAttrAccessibleWhenUnlocked as String
+    /// One caller at a time moves the database aside or reads its state, so a move that is
+    /// found unfinished was interrupted by the end of an earlier process or by a failed undo.
+    private static let databaseFiles = NSLock()
 
     @objc public static func requiresMainQueueSetup() -> Bool {
         false
@@ -56,17 +59,38 @@ public final class BackupMigrationModule: NSObject {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         perform(resolve: resolve, reject: reject) {
-            guard name == Self.databaseName, location.hasPrefix("/") else {
-                throw BackupMigrationFailure.invalidDatabaseLocation
-            }
-            let folder = URL(fileURLWithPath: location, isDirectory: true).standardizedFileURL
-            let database = folder.appendingPathComponent(name)
+            let database = try Self.databaseURL(name, location)
+            Self.databaseFiles.lock()
+            defer { Self.databaseFiles.unlock() }
+            try ICloudBackupRestorePlacement.undoInterruptedMoves(
+                database: database, preservedRoot: ICloudBackupRestorer.Paths().preserved,
+            )
             let databaseExists = FileManager.default.fileExists(atPath: database.path)
             // Orphaned WAL/journal files can retain committed data and must not become a first-run database.
             let hasSidecars = !databaseExists && ["-wal", "-shm", "-journal"].contains {
                 FileManager.default.fileExists(atPath: database.path + $0)
             }
             return databaseExists ? "present" : hasSidecars ? "partial" : "missing"
+        }
+    }
+
+    /// Moves a database that has no key aside. Resolves to false when the key is there; a
+    /// Keychain that cannot be read rejects, because that is not a missing key.
+    @objc(setDatabaseAsideWithoutKey:location:resolver:rejecter:)
+    public func setDatabaseAsideWithoutKey(
+        _ name: String,
+        location: String,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        perform(resolve: resolve, reject: reject) {
+            let database = try Self.databaseURL(name, location)
+            Self.databaseFiles.lock()
+            defer { Self.databaseFiles.unlock() }
+            let slot = try ICloudBackupRestorePlacement.freeSlot(ICloudBackupRestorer.Paths().preserved
+                .appendingPathComponent(ICloudBackupRestorer.slotName(Date()), isDirectory: true))
+            return try ICloudBackupRestorePlacement(sets: [], database: database, preserved: slot)
+                .setDatabaseAside { try Self.readDatabaseKey() == nil }
         }
     }
 
@@ -78,6 +102,13 @@ public final class BackupMigrationModule: NSObject {
         perform(resolve: resolve, reject: reject) {
             try RecordingFileSecurity.prepareForDeviceBackup()
         }
+    }
+
+    private static func databaseURL(_ name: String, _ location: String) throws -> URL {
+        guard name == databaseName, location.hasPrefix("/") else {
+            throw BackupMigrationFailure.invalidDatabaseLocation
+        }
+        return URL(fileURLWithPath: location, isDirectory: true).standardizedFileURL.appendingPathComponent(name)
     }
 
     private func perform(

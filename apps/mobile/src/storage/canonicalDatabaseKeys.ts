@@ -1,6 +1,7 @@
 import {
   ACCESSIBLE,
   getGenericPassword,
+  resetGenericPassword,
   setGenericPassword,
 } from 'react-native-keychain';
 
@@ -45,6 +46,10 @@ export const keyStore = {
     if (result === false) {
       throw new Error('The database initialization state could not be saved.');
     }
+  },
+  /** Only to put back the absence of the marker after a refused fresh start. */
+  async clearDatabaseInitializationState() {
+    await resetGenericPassword({ service: INITIALIZATION_SERVICE });
   },
 };
 
