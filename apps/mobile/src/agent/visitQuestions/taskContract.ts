@@ -124,6 +124,8 @@ export function createVisitQuestionTaskResponder(owner?: DatedEvidenceOwner) {
     correctUntilUnchanged: true as const,
     nativeEvidenceProgress: 'until_unchanged' as const,
     allowRankedLocalEvidence: true,
+    // Another page of earlier AI results is not missing evidence; a gap is.
+    allowPagedGeneratedArtifacts: true,
     allowIncompleteEvidenceResearch: true,
     // Only this task opts in; its validator still binds every cited fact to the current batch.
     acceptsIncompleteEvidence(

@@ -141,9 +141,8 @@ function bridgeProvider(
             requestPieces: appleRequestPieces,
             countPieces: async (pieces: unknown[]) => pieces.map(() => 8),
           },
-          retireToolCallback: async () => {
-            throw new Error('unused');
-          },
+          // The real bridge answers this once the finished read is closed.
+          retireToolCallback: async () => 'drained' as const,
         }
       : {}),
     async generate(request: LanguageModelRequest) {
