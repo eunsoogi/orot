@@ -12,9 +12,8 @@ import { lockedPhone } from '../testSupport/lockedPhone';
 import {
   citationPathNames,
   openCitationPlaces,
-  shownLines,
-  shownSource,
 } from '../testSupport/visitCitationPlaces';
+import { shownLines, shownSource } from '../testSupport/shownSource';
 import { editMeal, mealEdits } from '../testSupport/visitMealChanges';
 
 jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
