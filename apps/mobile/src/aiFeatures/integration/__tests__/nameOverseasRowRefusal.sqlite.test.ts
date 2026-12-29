@@ -47,6 +47,13 @@ test('the last refused request of the turn decides the cause', async () => {
   expect(await send(false, true)).toEqual(named);
   expect(await send(true, false)).toEqual(refused);
   expect(await send(false)).toEqual(refused);
+  // An allowed request after the refused one: the row did not end this turn.
+  const later = nameOverseasRowRefusal(consent).send(async () => {
+    await consent.authorize(request());
+    await consent.authorize({ ...request(), remoteProcessing: false });
+    return refused;
+  });
+  expect(await later()).toEqual(refused);
   // No request asked for consent: something else on the device refused.
   expect(await send()).toEqual(refused);
   await selection.choose(true);

@@ -23,15 +23,14 @@ export function reportOverseasRowRefusals(port: ExecutionConsentPort) {
     async authorize(request: OutboundProcessingRequest) {
       rowRefused.delete(request);
       const decision = await decide(request);
-      if (request.remoteProcessing)
-        for (const watch of watchers.get(port) ?? [])
-          watch(rowRefused.has(request));
+      for (const watch of watchers.get(port) ?? [])
+        watch(rowRefused.has(request));
       return decision;
     },
   });
 }
 
-/** Runs one turn and tells whether the last remote request that asked for consent
+/** Runs one turn and tells whether the last request that asked for consent
  * was refused only because the row is not selected. It names no service and no
  * place where a model runs, and it decides nothing about sending. */
 export async function watchOverseasRowRefusal<T>(
