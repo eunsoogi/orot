@@ -71,8 +71,9 @@ export const reviewedScreenObservers = {
   'src/routes/useOverviewPreparationData.ts': 'pending',
   'src/routes/useSettingsSyncDisplayOwner.ts': 'lock phase',
   'src/storage/pendingPresentationRead.ts': 'lock phase',
-  // End only the preparation that is running when protected data is lost. Changes no view.
-  'src/storage/publishedRetentionAdmission.ts': 'lock',
+  // Read the app phase from startup, and end only the preparation that is running when protected
+  // data is lost. Changes no view.
+  'src/storage/publishedRetentionAdmission.ts': 'app app lock',
   // Close the kept At a Glance connection of a running answer. Nothing displayed changes.
   'src/storage/overviewAnswerReads.ts': 'lock lock',
   // Resume only the eligibility read nominated by an actual committed record
