@@ -42,6 +42,8 @@ export const localizedCopyKo = {
   'provider.usage.reportedCost': '크레딧 적용 전 비용 {value}',
   'provider.usage.reportedCostNotChecked':
     '아직 실제 비용을 확인하지 않았어요.',
+  'provider.usage.reportedCostAwaitingPeriod':
+    '이번 달 비용은 아직 집계되지 않았어요. {time} 이후에 다시 확인해 주세요.',
   'provider.usage.reportedCostChecking': '실제 비용을 확인하고 있어요.',
   'provider.usage.reportedCostRefused':
     '제공자가 비용 조회를 허용하지 않았어요.',

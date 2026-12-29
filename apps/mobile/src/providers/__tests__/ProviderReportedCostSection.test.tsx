@@ -190,3 +190,37 @@ test('a retired provider receipt cannot become a new historical cost', () => {
     cost: undefined,
   });
 });
+
+test('a period notice is independent of provider and cannot count as or replace the owner of an actual check', () => {
+  const first = createProviderUsageOwner('anthropic-api');
+  const second = createProviderUsageOwner('openai-api');
+  const availableAt = Date.parse('2027-01-01T01:00:00Z');
+  for (const owner of [first, second]) {
+    const notice = { owner, availableAt };
+    expect(
+      reportedCostView({ owner, record: undefined, checking: false, notice }),
+    ).toEqual({
+      state: 'awaiting_period',
+      checkedBefore: false,
+      cost: undefined,
+      availableAt,
+    });
+    const [, record] = recordsFor(owner);
+    const prior = reportedCostView({ owner, record, checking: false });
+    expect(
+      reportedCostView({ owner, record, checking: false, notice }),
+    ).toEqual({
+      ...prior,
+      state: 'awaiting_period',
+      availableAt,
+    });
+    expect(
+      reportedCostView({
+        owner: owner === first ? second : first,
+        record,
+        checking: false,
+        notice,
+      }),
+    ).toEqual({ state: 'not_checked', checkedBefore: false, cost: undefined });
+  }
+});

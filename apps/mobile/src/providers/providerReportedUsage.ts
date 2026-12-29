@@ -95,8 +95,19 @@ export type ReportedCost = {
   readonly partial: boolean;
 };
 
+/** A local availability notice is not a provider answer or a checked result. */
+export type ReportedCostNotice = {
+  readonly owner: ProviderUsageOwner;
+  readonly availableAt: number;
+};
+
 export type ReportedCostView = {
-  readonly state: 'not_checked' | 'checking' | ReportedCostOutcome['status'];
+  readonly state:
+    | 'not_checked'
+    | 'checking'
+    | 'awaiting_period'
+    | ReportedCostOutcome['status'];
+  readonly availableAt?: number;
   /** Any settled outcome makes the next check a repeat, including a failed one. */
   readonly checkedBefore: boolean;
   /** The last verified cost, also present beside a later state. */
@@ -157,6 +168,7 @@ export function reportedCostView(input: {
   readonly owner: ProviderUsageOwner | undefined;
   readonly record: ReportedCostRecord | undefined;
   readonly checking: boolean;
+  readonly notice?: ReportedCostNotice;
 }): ReportedCostView {
   const { owner, checking } = input;
   const record =
@@ -178,6 +190,12 @@ export function reportedCostView(input: {
     cost,
   };
   if (checking) return { ...settled, state: 'checking' };
+  if (owner && input.notice?.owner === owner)
+    return {
+      ...settled,
+      state: 'awaiting_period',
+      availableAt: input.notice.availableAt,
+    };
   if (!outcome) return { ...settled, state: 'not_checked' };
   return outcome.status === 'refused' || outcome.status === 'no_data'
     ? { ...settled, state: outcome.status, answer: outcome }
