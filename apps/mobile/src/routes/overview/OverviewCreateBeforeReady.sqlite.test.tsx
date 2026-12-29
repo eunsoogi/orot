@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';
+import { overviewModelRecheck } from './overviewModelRecheck';
 import { createWidgets as widgets } from './testSupport/overviewCreateBeforeReadyFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
@@ -95,6 +96,26 @@ describe.each(Object.keys(widgets) as (keyof typeof widgets)[])('%s', name => {
       await settle();
       expect(f.sent).not.toHaveBeenCalled();
       f.expectBusy(false);
+    } finally {
+      await f.finish();
+    }
+  });
+
+  test('a failed model that is checked again is no reason until that check ends', async () => {
+    const f = await open();
+    const recheck = overviewModelRecheck(f.live.store);
+    try {
+      mockDrawn.length = 0;
+      await act(async () => recheck.set(true));
+      await f.live.become({ modelSelectionFailed: true });
+      f.expectBusy(true);
+      expect(mockDrawn.filter(action => action.reason)).toEqual([]);
+      await act(async () => recheck.set(false));
+      expect(screen.getByTestId(f.button)).toBeDisabled();
+      expect(
+        screen.getByText(t('overview.widget.blocked.model')),
+      ).toBeVisible();
+      expect(f.sent).not.toHaveBeenCalled();
     } finally {
       await f.finish();
     }

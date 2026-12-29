@@ -5,6 +5,7 @@ import {
   type SqlExecutor,
 } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
+import { commonObservationRecordId } from '../../healthkit/commonObservations/mapper';
 import {
   loadWorkoutPeriodCohort,
   type PeriodWorkout,
@@ -52,7 +53,10 @@ export function answeredWorkout(
   const answer =
     cohort &&
     workoutAnswerOf(result, workoutAnswerScope(period.fromInclusive, cohort));
-  return answer && { answer, database };
+  return (
+    answer &&
+    cohort && { answer, workouts: cohort.map(({ id }) => id), database }
+  );
 }
 
 /** A refused, unavailable, failed or timed-out read is not an answer. */
@@ -114,39 +118,52 @@ export async function readStoredWorkoutAnswer(
   return stored.scope === scope ? stored : 'stale';
 }
 
-/** Store `answer` when the workouts are still the ones it was read for, and
- * delete a stored one that no longer answers. An unchanged answer writes
- * nothing. Returns what is stored for the period now. */
+// The workouts name their HealthKit UUID in lower case; iOS stores upper case.
+const workoutId = commonObservationRecordId('workouts', '');
+/** One statement, so nothing is read again after the row is shown. The next
+ * start compares the workouts. A deletion of all data leaves its marker or
+ * none of the workouts, so an earlier answer cannot come back after it. */
+const storeAnswer = `INSERT INTO healthkit_sync_checkpoints (checkpoint_key, value, updated_at)
+  SELECT ?, ?, ?
+  WHERE NOT EXISTS (SELECT 1 FROM healthkit_sync_checkpoints WHERE checkpoint_key = ?)
+    AND NOT EXISTS (
+      SELECT 1 FROM json_each(?) workout WHERE NOT EXISTS (
+        SELECT 1 FROM health_observations
+        WHERE id IN ('${workoutId}' || workout.value, '${workoutId}' || upper(workout.value))
+      )
+    )
+  ON CONFLICT(checkpoint_key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+  WHERE value <> excluded.value`;
+
+/** Store the answer of a read, or without a new one delete a stored answer
+ * that no longer answers. An unchanged answer writes nothing. Returns what is
+ * stored for the period now. */
 export async function settleWorkoutAnswer(
   database: SqlDatabase,
-  answer: OverviewWorkoutAnswer | undefined,
+  answered: AnsweredWorkout | undefined,
   current: () => boolean,
 ): Promise<OverviewWorkoutAnswer | undefined> {
   let kept: OverviewWorkoutAnswer | undefined;
   await database.transaction(async tx => {
     kept = undefined;
     if (!current()) return;
-    const { rows } = await tx.execute(
-      'SELECT checkpoint_key, value FROM healthkit_sync_checkpoints WHERE checkpoint_key IN (?, ?)',
-      [workoutAnswerKey, LOCAL_DATA_CLEAR_CHECKPOINT],
-    );
-    const row = rows.find(item => item.checkpoint_key === workoutAnswerKey);
     const now = new Date();
-    const scope = await currentScope(tx, now);
-    if (!current()) return;
-    const stored = row && decode(String(row.value));
-    if (stored && stored.scope === scope) kept = stored;
-    // An answer read before a deletion of all data must not come back after it.
-    const cleared = rows.length > (row ? 1 : 0);
-    if (answer && answer.scope === scope && !cleared) {
-      if (kept?.bpm === answer.bpm) return;
-      kept = answer;
-      await tx.execute(
-        `INSERT INTO healthkit_sync_checkpoints (checkpoint_key, value, updated_at) VALUES (?, ?, ?)
-         ON CONFLICT(checkpoint_key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-        [workoutAnswerKey, JSON.stringify(answer), now.toISOString()],
-      );
-    } else if (row && !kept)
+    if (answered) {
+      const { rowsAffected } = await tx.execute(storeAnswer, [
+        workoutAnswerKey,
+        JSON.stringify(answered.answer),
+        now.toISOString(),
+        LOCAL_DATA_CLEAR_CHECKPOINT,
+        JSON.stringify(answered.workouts),
+      ]);
+      if (rowsAffected) {
+        kept = answered.answer;
+        return;
+      }
+    }
+    const stored = await readStoredWorkoutAnswer(tx, now);
+    if (stored !== 'stale') kept = stored;
+    else if (current())
       await tx.execute(
         'DELETE FROM healthkit_sync_checkpoints WHERE checkpoint_key = ?',
         [workoutAnswerKey],

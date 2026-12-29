@@ -33,7 +33,7 @@ export function useStoredWorkoutAnswer(
         (await overviewWorkoutStorage().openLocalAgentMemoryDatabase());
       const answer = await settleWorkoutAnswer(
         database,
-        answered?.answer,
+        answered,
         () => current,
       );
       if (current && settled) setShown(answer);

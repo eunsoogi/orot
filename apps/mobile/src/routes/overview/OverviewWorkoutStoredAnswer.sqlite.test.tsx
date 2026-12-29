@@ -15,7 +15,7 @@ import {
 } from '../../storage/secureDatabase';
 import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewWidgetSelection } from './metricSelection';
-import { workoutAnswerKey } from './overviewWorkoutAnswer';
+import { settleWorkoutAnswer, workoutAnswerKey } from './overviewWorkoutAnswer';
 import { readStoredOverview } from './selectedOverviewSnapshot';
 import {
   one,
@@ -232,7 +232,16 @@ test('deleting all data deletes the stored answer', async () => {
   const { lane, answered, stored } = await archive();
   try {
     await answered(120);
+    const { scope, bpm } = JSON.parse((await stored())!.value);
+    const late = {
+      answer: { scope, bpm },
+      workouts: [one.toLowerCase()],
+      database: await openLocalAgentMemoryDatabase(),
+    };
     await lane.repository.deleteAllLocalData();
+    expect(await stored()).toBeNull();
+    // An answer of a read from before the deletion does not come back.
+    await settleWorkoutAnswer(late.database, late, () => true);
     expect(await stored()).toBeNull();
   } finally {
     await lane.close();
