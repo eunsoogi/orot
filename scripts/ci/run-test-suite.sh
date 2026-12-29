@@ -48,8 +48,12 @@ if [[ "$is_mobile_shard" == true && -n "${OROT_JEST_CACHE_DIR:-}" ]]; then
 fi
 
 log_path="$artifact_dir/unit-test.log"
-if [[ "$is_mobile_shard" == true && "${OROT_MOBILE_TEST_MAP_COLLECT:-0}" == "1" ]]; then
+if [[ "${OROT_MOBILE_TEST_MAP_COLLECT:-0}" == "1" ]]; then
   export OROT_MOBILE_TEST_MAP_DIR="$PWD/$artifact_dir/test-map"
+fi
+# Every mobile run records what its tests show; docs/user-features.md is checked against it.
+if [[ "$is_mobile_shard" == true ]]; then
+  export OROT_USER_FEATURE_DIR="$PWD/$artifact_dir/user-features"
 fi
 
 scripts/ci/run-command.sh unit "$log_path" -- "${command[@]}"
@@ -63,8 +67,8 @@ if [[ "$is_mobile_shard" == true ]]; then
   # Earlier passes are comparable only on the same Node.js and runner image.
   node scripts/ci/run-mobile-selection.mjs runtime "$artifact_dir/runtime.json" || true
   rm -f "$raw_jest_json"
-  rm -rf "$artifact_dir/test-map/linemaps"
 fi
+rm -rf "$artifact_dir/test-map/linemaps"
 
 node scripts/ci/require-jest-summary.mjs "$log_path" unit "$expected_runs"
 summary_status=$?
