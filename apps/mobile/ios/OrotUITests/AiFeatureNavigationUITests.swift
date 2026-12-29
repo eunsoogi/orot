@@ -20,7 +20,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
         NavigationUITestConditions.route(app, markers: ["overview-metrics-edit"])
         XCTAssertTrue(UITestConditions.exists(node(app, "overview-metrics-edit")), app.debugDescription)
         try NavigationUITestConditions.contentAboveBar(app, scrollID: "navigation-route-scroll", contentID: "overview-metrics-edit", navigationID: "navigation-tab-overview")
-        try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
+        try NavigationUITestConditions.openTab(app, "records", markers: NavigationUITestConditions.recordsMarkers)
         try NavigationUITestConditions.contentAboveBar(app, scrollID: "navigation-route-scroll", contentID: "records-open-health-library", navigationID: "navigation-tab-records")
         try RecordingCaptureUITestConditions.open(fromRecords: app)
         XCTAssertTrue(UITestConditions.exists(node(app, "recording-controls-fullscreen")))
@@ -64,7 +64,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
         FormUITestConditions.reveal(provider, in: app, scrollID: "navigation-route-scroll", towardTop: true)
         provider.tap()
         XCTAssertTrue(UITestConditions.exists(node(app, "settings-provider-screen")))
-        _ = try NavigationUITestConditions.navigationAction(app, "navigation-back")
+        _ = try NavigationUITestConditions.backPresentation(app)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         try RoutesVisibleContentUITestConditions.settingsRootAfterProviderBack(in: app)
         try NavigationUITestConditions.openOverviewConversation(app)
@@ -199,7 +199,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
     /// Schedule is a Records destination; exercise its native control before checking the calendar route.
     @MainActor
     private func openSchedule(_ app: XCUIApplication) throws {
-        try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
+        try NavigationUITestConditions.openTab(app, "records", markers: NavigationUITestConditions.recordsMarkers)
         let schedule = node(app, "records-open-schedule")
         XCTAssertTrue(UITestConditions.exists(schedule), app.debugDescription)
         XCTAssertEqual(schedule.label, "일정")
@@ -226,7 +226,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
             }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [attached], on: [scene, region]), .completed)
         } else {
-            _ = try NavigationUITestConditions.navigationAction(app, "navigation-back")
+            _ = try NavigationUITestConditions.backPresentation(app)
         }
         RecordingFixtureUITestConditions.capture(app, name, testCase: self)
     }

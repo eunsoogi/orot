@@ -90,9 +90,7 @@ final class WindowGeometryUITests: OrotFailFastTestCase {
         sourceSection.tap()
         XCTAssertTrue(sourceSection.isSelected)
         XCTAssertTrue(app.staticTexts["합성 저장 기록"].exists, app.debugDescription)
-        let contextualFrame = try NavigationGeometryUITestConditions.captureBoundary(
-            app, navigationID: "navigation-back", name: "source-content-and-rail", testCase: self,
-        )
+        let contextualFrame = try NavigationGeometryUITestConditions.captureBackBoundary(app, name: "source-content-and-rail", testCase: self)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         // Preserve the synthetic route observation before waiting, so a stale or missing event is distinguishable.
@@ -140,7 +138,7 @@ final class WindowGeometryUITests: OrotFailFastTestCase {
         let conversationFrame = try NavigationGeometryUITestConditions.captureBoundary(
             app, navigationID: "navigation-tab-overview", name: "question-content-and-rail", testCase: self, requireCurrentNavigation: true,
         )
-        NavigationGeometryUITestConditions.assertSameRailCenter(rootFrame, contextualFrames: [contextualFrame])
+        NavigationGeometryUITestConditions.assertSameRailCenter(rootFrame, contextualFrames: [contextualFrame].compactMap(\.self))
         try NavigationGeometryUITestConditions.assertReturnNavigation(app, root: rootFrame, rootState: rootState, returned: conversationFrame, citation: source, testCase: self)
         try NavigationWindowGeometryUITestConditions.verifyObservedSplit(app, testCase: self)
         XCTAssertTrue((question.value as? String) == draft, "The edited question must survive the source-detail route")

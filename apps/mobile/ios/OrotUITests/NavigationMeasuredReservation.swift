@@ -92,6 +92,33 @@ extension NavigationGeometryUITestConditions {
         }
     }
 
+    /// Measure the Back rail where the route has one. An edge-swipe route must still match its published content frame.
+    @MainActor
+    static func captureBackBoundary(_ app: XCUIApplication, name: String, testCase: XCTestCase) throws -> CGRect? {
+        guard case let .edgeSwipe(region) = try NavigationUITestConditions.backPresentation(app) else {
+            return try captureBoundary(app, navigationID: "navigation-back", name: name, testCase: testCase)
+        }
+        let content = UITestConditions.element(app, "navigation-content-region")
+        XCTAssertTrue(content.exists && !content.frame.isEmpty)
+        let marker = UITestConditions.element(app, "navigation-test-observation")
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard marker.exists,
+                  let report = try? JSONSerialization.jsonObject(with: Data(UITestConditions.text(marker).utf8)) as? [String: Any],
+                  let event = (report["lifecycle"] as? [[String: Any]])?.last(where: { $0["event"] as? String == "navigation-content-frame" }),
+                  let json = event["frame"] as? String,
+                  let shared = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+                  let available = shared["availableContentFrame"] as? [String: Double] else { return false }
+            let frame = content.frame
+            return zip(["x", "y", "width", "height"], [frame.minX, frame.minY, frame.width, frame.height]).allSatisfy { key, value in
+                available[key].map { abs($0 - Double(value)) < 0.5 } ?? false
+            }
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [marker, content]), .completed, "Native content must match its reported window frame")
+        try NavigationUITestConditions.panelSnapshot(app, frames: ["content": content.frame, "backRegion": region.frame], testCase: testCase)
+        captureScreen(app, name: name, testCase: testCase)
+        return nil
+    }
+
     /// Compares native root and contextual rail/control frames in window coordinates.
     static func assertSameRailCenter(_ root: CGRect, contextualFrames: [CGRect]) {
         for frame in contextualFrames {

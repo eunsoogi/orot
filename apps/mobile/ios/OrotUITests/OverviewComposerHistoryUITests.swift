@@ -58,7 +58,7 @@ import XCTest
             XCTAssertFalse(UITestConditions.element(app, "conversation-history-list").exists)
             XCTAssertFalse(composer.isHittable, "The underlying Overview composer cannot accept input on History")
             XCTAssertFalse(UITestConditions.element(app, "rag-conversation-send").isHittable)
-            XCTAssertTrue(app.buttons["navigation-back"].waitForExistence(timeout: 8))
+            XCTAssertTrue(NavigationUITestConditions.compactBackGestureRegion(app) != nil || app.buttons["navigation-back"].waitForExistence(timeout: 8))
             try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             XCTAssertTrue(heading.waitForExistence(timeout: 10))
             XCTAssertFalse(history.exists)
