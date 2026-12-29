@@ -31,7 +31,7 @@ describe.each(routes)('Visit Questions on the %s route', model => {
     async earlier => {
       const { outcome, card } = await createVisitQuestionsBesideEarlierResults({
         model,
-        rows: { earlier, photo: true, meal: true },
+        rows: { earlier, photo: true, meals: 1 },
       });
       expect(earlierResultsBesideDrafts(outcome)).toEqual([earlier, earlier]);
       expect(card).toContain(visitQuestionTexts.meal);

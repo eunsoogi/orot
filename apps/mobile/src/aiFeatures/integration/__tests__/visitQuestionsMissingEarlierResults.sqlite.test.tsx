@@ -2,7 +2,7 @@ import '../testSupport/mockVisitSaveOwners';
 import '../testSupport/mockVisitConversationRecords';
 import { questions } from '../../../routes/overview/testSupport/visitReplyScripts';
 import { visitQuestionTexts } from '../testSupport/visitEarlierResultModel';
-import { sentVisitPhoto } from '../testSupport/visitEarlierResultRecords';
+import { visitRegenerationPhoto } from '../testSupport/visitRegenerationRecords';
 import { createVisitQuestionsBesideEarlierResults } from '../testSupport/visitEarlierResultScene';
 
 jest.setTimeout(30_000);
@@ -66,7 +66,7 @@ describe.each(routes)('Visit Questions on the %s route', model => {
         model,
         rows: { earlier, photo: true },
         onPage: async (page, storage) => {
-          await storage.deleteSession(sentVisitPhoto.session);
+          await storage.deleteSession(visitRegenerationPhoto.session);
           return page;
         },
       });
