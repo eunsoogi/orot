@@ -15,7 +15,8 @@ import {
   streamCases as cases,
   streamFrame as frame,
   streamKey as key,
-  streamRequest as request,
+  streamRequest,
+  streamToolCall as toolCall,
 } from '../testSupport/syntheticApiKeyStream';
 
 function fixture(
@@ -57,11 +58,6 @@ async function collect(
 }
 
 it('keeps Gemini terminal content and trailing usage, then ignores later candidate parts', async () => {
-  const toolCall = {
-    id: 'call-1',
-    name: 'read_records',
-    arguments: { count: 2 },
-  };
   const f = fixture('gemini-api', [
     frame({
       candidates: [
@@ -104,7 +100,7 @@ it('keeps Gemini terminal content and trailing usage, then ignores later candida
     }),
     { type: 'end' },
   ]);
-  expect(await collect(f.stream(request))).toEqual([
+  expect(await collect(f.stream(streamRequest))).toEqual([
     { ok: true, value: { type: 'text_delta', text: '안녕하세요' } },
     { ok: true, value: { type: 'tool_call', toolCall } },
     {
@@ -125,6 +121,11 @@ it('keeps Gemini terminal content and trailing usage, then ignores later candida
 describe.each(cases)(
   'SSE for $id',
   ({ id, frames, truncated, url, authHeader, error }) => {
+    // This low-level SSE boundary receives the already prepared wire request.
+    const request =
+      id === 'anthropic-api'
+        ? { ...streamRequest, maxOutputTokens: 23_456 }
+        : streamRequest;
     it('emits text before completion, then a whole tool call once with a matching terminal response', async () => {
       const f = fixture(id, [
         { type: 'open' },
@@ -132,11 +133,6 @@ describe.each(cases)(
         { type: 'end' },
       ]);
       const started = jest.fn();
-      const toolCall = {
-        id: 'call-1',
-        name: 'read_records',
-        arguments: { count: 2 },
-      };
       expect(
         await collect(f.stream(request, { onResponseStarted: started })),
       ).toEqual([
@@ -166,7 +162,10 @@ describe.each(cases)(
       expect(f.requests[0]!.url).not.toContain(key);
       expect(f.requests[0]!.body).not.toContain(key);
       if (id === 'anthropic-api')
-        expect(jsonBody(f.requests[0]!)).toMatchObject({ stream: true });
+        expect(jsonBody(f.requests[0]!)).toMatchObject({
+          stream: true,
+          max_tokens: 23_456,
+        });
     });
 
     it('drops the unfinished response and any tool calls without a terminal vendor event', async () => {
@@ -235,7 +234,7 @@ describe.each(cases)(
       const inputSchema = { type: 'object', properties };
       const events = await collect(
         f.stream({
-          messages: request.messages,
+          ...request,
           tools: [{ ...request.tools![0]!, inputSchema }],
           responseFormat: { name: 'schema', schema: {} },
         }),
