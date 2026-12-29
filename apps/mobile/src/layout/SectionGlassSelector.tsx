@@ -8,7 +8,13 @@ import {
 } from './SectionSelectionGlass';
 import { sectionTabStyles as tabs } from './sectionTabPresentation';
 
-type Option<Id> = Readonly<{ id: Id; title: string; leading?: ReactNode }>;
+type Option<Id> = Readonly<{
+  id: Id;
+  title: string;
+  /** Tells same-titled options apart for assistive technology. */
+  accessibilityLabel?: string;
+  leading?: ReactNode;
+}>;
 
 /** The Provider & Model tab row also serves intrinsic-width, scrolling filters. */
 export function SectionGlassSelector<Id extends string>({
@@ -35,10 +41,11 @@ export function SectionGlassSelector<Id extends string>({
   return (
     <View style={intrinsic ? [tabs.tabs, styles.intrinsicRow] : tabs.tabs}>
       <SectionSelectionGlass target={glass.target} testID={glassTestID} />
-      {options.map(({ id, title, leading }) => (
+      {options.map(({ id, title, accessibilityLabel, leading }) => (
         <Pressable
           key={id}
           accessibilityRole={role}
+          accessibilityLabel={accessibilityLabel}
           accessibilityState={
             disabled === undefined
               ? { selected: selected === id }

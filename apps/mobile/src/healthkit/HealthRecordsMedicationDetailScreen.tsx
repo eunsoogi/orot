@@ -94,7 +94,7 @@ export function HealthRecordsMedicationDetailScreen({
     <AdaptiveColumns
       primary={
         <HealthRecordsDetailScrollLane>
-          {({ edge, navigationInset }) => (
+          {({ menu, edge, navigationInset }) => (
             <SectionList
               {...edge.indicatorProps}
               sections={sections}
@@ -111,6 +111,7 @@ export function HealthRecordsMedicationDetailScreen({
               ]}
               ListHeaderComponent={
                 <HealthRecordsDetailHeader
+                  menu={menu}
                   title={t('healthRecords.medicationDetailTitle')}
                   hasSharedNavigation={hasSharedNavigation}
                   loadState={loadState}
