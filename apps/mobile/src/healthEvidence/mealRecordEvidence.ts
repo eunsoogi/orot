@@ -106,9 +106,8 @@ export async function prepareMealRecordReader(input: {
         shared?.() !== false
       : isOnDeviceAnalysisSelection(selected) && local?.isCurrent() === true);
   if (!matches() || (!remoteProcessing && !isCurrent())) return undefined;
-  const permitted =
-    !remoteProcessing ||
-    (shared !== null && grant?.permissions.includes(permission) === true);
+  const named = grant?.permissions.includes(permission) === true;
+  const permitted = !remoteProcessing || (named && shared !== null);
   const read = async (
     tx: SqlExecutor,
     period: LocalQueryWindow & { readonly knownAt?: string },
@@ -125,7 +124,13 @@ export async function prepareMealRecordReader(input: {
         sources: [],
         omittedCount: 0,
         exclusion: count
-          ? t('evidenceSource.mealPermission', { count })
+          ? // Under a consent that names them, only the switch holds them back.
+            t(
+              named
+                ? 'evidenceSource.mealSharingOff'
+                : 'evidenceSource.mealConsentMissing',
+              { count },
+            )
           : undefined,
       };
     }

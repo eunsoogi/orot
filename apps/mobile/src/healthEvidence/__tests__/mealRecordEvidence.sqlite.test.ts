@@ -165,7 +165,7 @@ test.each(['local', 'remote'])(
         expect(statement.mock.calls[0]![0]).not.toContain('payload_json');
         expect(result?.modelFacts).toEqual([]);
         expect(result?.sources).toEqual([]);
-        expect(result?.exclusion).toMatch(/2건.*전송 동의.*설정/);
+        expect(result?.exclusion).toMatch(/2건은 식단 기록 공유가 꺼져 있어/);
         expect(
           (await denied!(database, { ...period, toExclusive: attached }))
             ?.exclusion,
@@ -197,6 +197,8 @@ test.each(['local', 'remote'])(
         },
       ]);
       expect(result?.exclusion).toMatch(/1건.*2026.*저녁.*인터넷 연결 안 됨/);
+      // Read on the device, or sent: neither line about records that were left out.
+      expect(result?.exclusion).not.toMatch(/반영하지 않았어요/);
       expect(result?.consentScope?.dataCategories).toEqual([
         'health_records',
         'meal_records',
