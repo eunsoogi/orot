@@ -186,3 +186,8 @@ node scripts/ci/run-policy-tests.mjs
 Code Quality, Unit Test, Policy Check, iOS Compile workflow는 workflow-level path filter 없이 필수 check를 만듭니다. 중복 검사는 매번 실행하고, 나머지는 각 workflow의 changed-path selector가 적용할 작업을 선택합니다. 정확한 경로 판정과 실패 시 선택 범위는 selector와 각 workflow 구현을 따릅니다. Markdown은 코드 formatting과 lint inventory에 포함되지 않지만, 문서 변경에도 policy check는 항상 실행하는 테스트와 해당 문서를 읽는 테스트를 실행합니다.
 
 E2E Test workflow는 schedule 또는 workflow_dispatch로 실행되며 pull request와 main push에서는 시작하지 않습니다. main에서 complete Full 선택이 확인될 때만 Mac 검증 graph를 시작합니다. E2E의 Validate 상태와 artifact는 해당 workflow에서 선택해 실행한 내용을 나타내며 필수 PR check나 별도 release gate를 대신하지 않습니다. 정확한 inventory, cohort 선택, 결과 판정은 위의 구현 링크와 [TEST.md](../TEST.md)를 따릅니다.
+Trial line 1
+Trial line 2
+Trial line 3
+Trial line 4
+Trial line 5
