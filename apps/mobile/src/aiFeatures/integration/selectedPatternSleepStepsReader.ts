@@ -1,3 +1,4 @@
+import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import { readHealthPatternSleepEpisodes } from '../../healthEvidence/healthContext/healthPatternSleepAggregate';
@@ -49,7 +50,7 @@ export function createSelectedPatternSleepStepsReader(
       database,
       owner,
       input,
-      async (tx, current) => {
+      async (tx, current, signal) => {
         const episodes = await readHealthPatternSleepEpisodes(tx, days, window);
         if (!current() || !episodes.length) return;
         const steps = await readHealthPatternStepMembership(
@@ -71,7 +72,7 @@ export function createSelectedPatternSleepStepsReader(
           scope,
           metric,
           dates,
-          input.signal,
+          signal,
         );
         if (!sleep || !current() || sleep.episodes.length !== dates.size)
           return;
@@ -79,12 +80,13 @@ export function createSelectedPatternSleepStepsReader(
           tx,
           scope,
           stepDates,
-          input.signal,
+          signal,
         );
         return current() && observed?.days.length === stepDates.size
           ? { sleep, observed }
           : undefined;
       },
+      patternScopedSelection(plan.id, scope.window, ['sleep', 'steps']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, observed } = snapshot.value;

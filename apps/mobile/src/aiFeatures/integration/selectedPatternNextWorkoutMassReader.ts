@@ -4,25 +4,16 @@ import {
   shiftDate,
 } from '../../healthEvidence/healthContext/calendarDate';
 import { selectedNextWorkoutMassMetric } from '../../healthEvidence/healthContext/healthPatternNextWorkoutMassCohorts';
-import {
-  projectSelectedPatternBodyMassOperand,
-  readSelectedPatternBodyMassOperand,
-} from '../../healthEvidence/healthContext/selectedPatternBodyMassOperand';
 import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
-import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
+import {
+  selectedPatternStockWindow,
+  readSelectedPatternMassSnapshot,
+} from './selectedPatternStockSnapshot';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
-import {
-  readProtectedPatternSnapshot,
-  type ProtectedPatternOwner,
-} from './protectedPatternReadSnapshot';
-import {
-  buildSelectedPatternRegistry,
-  measuredRecords,
-} from './selectedPatternObservationRegistry';
-import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
+import type { ProtectedPatternOwner } from './protectedPatternReadSnapshot';
+import { projectSelectedPatternWorkoutMassEvidence } from './selectedPatternWorkoutMassEvidence';
 
 const notComparable = { status: 'non-comparable' } as const;
-const denied = { status: 'denied' } as const;
 
 /** Only an explicit current selected question may resolve workout/mass evidence.
  * The bounded app comparison uses one existing DB and one source registry. */
@@ -34,25 +25,12 @@ export function createSelectedPatternNextWorkoutMassReader(
     const workoutMetric = selectedNextWorkoutMassMetric(plan);
     if (!workoutMetric) return notComparable;
     const { window } = scope;
-    const { from, to, formatter } = validateHealthContextWindow(window);
-    if (
-      to - from > 92 * 86_400_000 ||
-      window.dataAvailableThrough ||
-      window.typedHeartRateCategory ||
-      window.doseHistory
-    )
-      return notComparable;
-    const snapshot = await readProtectedPatternSnapshot(
-      database,
-      owner,
-      input,
-      async (tx, current) => {
-        const mass = await readSelectedPatternBodyMassOperand(
-          tx,
-          scope,
-          input.signal,
-        );
-        if (!mass || !current()) return;
+    const validated = selectedPatternStockWindow(window, 92, true);
+    if (!validated) return notComparable;
+    const { formatter } = validated;
+    const snapshot = await readSelectedPatternMassSnapshot(
+      { database, owner, input, plan, scope, topics: ['quantity', 'workout'] },
+      async (tx, current, signal, mass) => {
         const outcomeDates = new Set(
           mass.points.map(({ row }) => shiftDate(row.date, -1)),
         );
@@ -61,7 +39,7 @@ export function createSelectedPatternNextWorkoutMassReader(
           scope,
           workoutMetric,
           outcomeDates,
-          input.signal,
+          signal,
         );
         if (!workout || !current()) return;
         const nextDates = new Set(
@@ -81,36 +59,11 @@ export function createSelectedPatternNextWorkoutMassReader(
       },
     );
     if (snapshot.status !== 'ready') return snapshot;
-    const { workout, mass } = snapshot.value;
-    const evidence = await buildSelectedPatternRegistry(
+    return projectSelectedPatternWorkoutMassEvidence(
       database,
-      [...workout.records, ...measuredRecords(mass.points)],
-      input,
-    );
-    if (!evidence) return notComparable;
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return denied;
-    const { registry, references } = evidence;
-    const exposure = projectSelectedPatternWorkoutEvidence(
-      database,
-      workout,
       scope,
-      evidence,
+      input,
       snapshot,
     );
-    const outcome = projectSelectedPatternBodyMassOperand(
-      mass,
-      scope,
-      references,
-    );
-    if (!exposure || !outcome) return notComparable;
-    return {
-      status: 'ready',
-      registry,
-      exposure,
-      outcome,
-      reproveScope: snapshot.reproveScope,
-      reproveSourceOwner: snapshot.reproveSourceOwner,
-    };
   };
 }

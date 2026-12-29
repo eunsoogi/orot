@@ -71,3 +71,17 @@ export function completionNotice(
       )
     : {};
 }
+
+/** A failed generation is the actionable terminal result. Secondary
+ * tool-event persistence cannot replace it after finalization. */
+export function unresolvedToolActivityWarning(
+  session: ConversationSession,
+  owner?: Pick<PendingTurn, 'requestIntent'>,
+) {
+  if (session.error && session.errorKind === 'generation') return;
+  return requestError(
+    t('ragConversation.conversation.toolActivitySaveFailed'),
+    'activity',
+    owner,
+  );
+}

@@ -12,6 +12,7 @@ import type { ConversationTurnRetentionInput } from './conversationTurnRetention
 import type { ConversationArtifact } from '../storage/conversationArtifactCodec';
 import type * as Retention from './conversationRetention';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
+import { createScopedTurnRetention } from './scopedTurnRetention';
 type Candidate = Retention.ConversationRetentionCandidate;
 type Retry = ReturnType<typeof savedPossibilityDisplayStamp> | void;
 export function createConversationTurnRetention(
@@ -30,6 +31,7 @@ export function createConversationTurnRetention(
   let suspended = false;
   let resumeRequested = false;
   const answerClock: { value?: string } = {};
+  const scoped = createScopedTurnRetention(input.sessionVersion ?? 0);
   const write = async (
     value: ConversationArtifact,
     signal?: AbortSignal,
@@ -40,10 +42,12 @@ export function createConversationTurnRetention(
     const sanitized = delivery.withoutRevokedDelivery(
       opening.withoutRevokedOpening(value),
     );
+    const original = value;
     if (pending === value) pending = sanitized;
     value = sanitized;
     writing = true;
     try {
+      scoped.carry(original, value);
       await input.storage.append(
         value,
         signal,
@@ -64,6 +68,7 @@ export function createConversationTurnRetention(
     } finally {
       writing = false;
       if (resumeRequested) suspended = false;
+      if (!pending && !preparation) await scoped.release();
     }
   };
   const materialize = (candidate: Candidate) => {
@@ -80,6 +85,7 @@ export function createConversationTurnRetention(
   };
   return {
     ...conversationDailyReportMemoryAdmission(input),
+    beginScopedToolActivity: scoped.beginActivity,
     retainOpening: opening.retainOpening,
     persistReviewedOpening: opening.persistReviewedOpening,
     ...conversationLocalClarification(input, opening, delivery, answerClock),
@@ -106,7 +112,9 @@ export function createConversationTurnRetention(
         throw new Error('A previous save is still awaiting retry.');
       if (signal.aborted)
         throw new Error('The conversation output was cancelled.');
-      pending = materialize(candidate);
+      const value = materialize(candidate);
+      scoped.adoptCandidate(candidate, value);
+      pending = value;
       initialPossibilityWrite = true;
       initialSettled = new Promise(resolve => {
         finishInitial = resolve;
@@ -154,7 +162,8 @@ export function createConversationTurnRetention(
     },
     defer(prepare: Retention.PrepareConversationRetention) {
       answerClock.value ??= new Date().toISOString();
-      if (!pending && !preparation) preparation = prepare;
+      if (!pending && !preparation && scoped.adoptPreparation(prepare))
+        preparation = prepare;
     },
     canRetry: () => Boolean(pending || preparation) && !writing && !preparing,
     hasPending: () => Boolean(pending || preparation),
@@ -179,7 +188,9 @@ export function createConversationTurnRetention(
           );
           if (preparation !== current || suspended || signal?.aborted)
             throw new Error('The conversation output was cancelled.');
-          pending = materialize(candidate);
+          const value = materialize(candidate);
+          scoped.adoptCandidate(candidate, value);
+          pending = value;
           preparation = undefined;
         } catch (error) {
           if (
@@ -191,6 +202,7 @@ export function createConversationTurnRetention(
         } finally {
           preparing = false;
           if (resumeRequested) suspended = false;
+          if (!pending && !preparation) await scoped.release();
         }
       }
       if (!pending)
@@ -200,6 +212,7 @@ export function createConversationTurnRetention(
     discardRetry() {
       pending = undefined;
       preparation = undefined;
+      scoped.release();
     },
   };
 }

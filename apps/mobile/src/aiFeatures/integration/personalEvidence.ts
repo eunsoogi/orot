@@ -3,8 +3,8 @@ import { registerCanonicalMedicationPromptEvidence } from './canonicalMedication
 import { registerLivePersonalLocation } from './verifiedBoundToolRead';
 import type { EvidenceItem } from '@orot/agent-runtime';
 import type { ReviewState } from '@orot/domain';
-import type { RecordKind } from '@orot/storage';
-import { STRUCTURED_RECORD_KINDS, type EvidenceChunk } from '@orot/rag';
+import type { EvidenceChunk } from '@orot/rag';
+import { personalEvidenceRequiresPersistedChunk } from './evidenceSearchChunkProjection';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import { medicalDocumentExamDate } from '../../medicalDocuments/medicalDocumentExamDate';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -20,12 +20,6 @@ import type { StaleEvidenceArtifact } from './localData';
 import { healthSourceSemantics } from './healthSourceSemantics';
 import { readableMaterialText, rememberMaterialValues } from './materialValues';
 import { deviceTimeZone } from '../../i18n/civilTime';
-
-const CHUNKED_KINDS = new Set<RecordKind>([
-  ...STRUCTURED_RECORD_KINDS,
-  'evidence_span',
-  'transcript_segment',
-]);
 
 function payload(record: PersonalRecordShape): Record<string, unknown> {
   return Object.fromEntries(
@@ -76,7 +70,8 @@ export function buildPersonalEvidence(
       personalRecordKey(entry.kind, record.id),
     );
     // Persisted chunk generation is the stale-artifact filter for records with RAG support.
-    if (CHUNKED_KINDS.has(entry.kind) && !persisted) continue;
+    if (personalEvidenceRequiresPersistedChunk(entry.kind) && !persisted)
+      continue;
     const { source, sourceEntry, sourceGone } = personalEvidenceSource(
       input,
       recordsById,

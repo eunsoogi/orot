@@ -32,12 +32,26 @@ export async function vectorDocumentFingerprint(
   return digest;
 }
 
+const vectorRevisionSchema = `CREATE TABLE ${VECTOR_REVISIONS_TABLE} (chunk_id TEXT NOT NULL, model_id TEXT NOT NULL, model_revision TEXT NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY (chunk_id, model_id, model_revision))`;
+
+export async function hasExactVectorRevisionSchema(executor: SqlExecutor) {
+  const { rows } = await executor.execute(
+    "SELECT sql FROM main.sqlite_master WHERE type='table' AND name=?",
+    [VECTOR_REVISIONS_TABLE],
+  );
+  return rows.length === 1 && rows[0]?.sql === vectorRevisionSchema;
+}
+
 /** Adapter-private cache metadata uses the same encrypted connection, without shared migrations. */
 export async function prepareVectorRevisions(
   executor: SqlExecutor,
 ): Promise<void> {
+  if (await hasExactVectorRevisionSchema(executor).catch(() => false)) return;
   await executor.execute(
-    `CREATE TABLE IF NOT EXISTS ${VECTOR_REVISIONS_TABLE} (chunk_id TEXT NOT NULL, model_id TEXT NOT NULL, model_revision TEXT NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY (chunk_id, model_id, model_revision))`,
+    vectorRevisionSchema.replace(
+      'CREATE TABLE ',
+      'CREATE TABLE IF NOT EXISTS ',
+    ),
   );
 }
 

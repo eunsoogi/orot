@@ -1,3 +1,4 @@
+import type { createDailyScopedSnapshotOwner } from '../../healthEvidence/healthContext/dailyReportScopedSnapshot';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { EvidenceCandidateScope } from '../../healthEvidence/evidenceCandidateScope';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
@@ -6,17 +7,7 @@ import { readDailyReportSnapshot } from '../../healthEvidence/healthContext/dail
 import { dailyDocumentOmissionFor } from '../../healthEvidence/healthContext/dailyReportDocumentInventory';
 import { readHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { stableJson } from './evidenceUtils';
-
-function admitted(snapshot: DailyReportSnapshotResult) {
-  return stableJson({
-    ...snapshot,
-    sourceSnapshot: {
-      ...snapshot.sourceSnapshot,
-      revision: null,
-      mutationGeneration: null,
-    },
-  });
-}
+import { dailyReportStrictProjection } from '../../healthEvidence/healthContext/dailyReportScopedReceipt';
 
 /** Only the production DB owner can refresh an active generation's proof. The full
  * admitted payload/lineage/coverage and original deletion epoch remain immutable.
@@ -27,8 +18,9 @@ export function createDailyReportSnapshotRefresh(
   original: DailyReportSnapshotResult,
   calendar: DailyReportCalendarWindow,
   scope: EvidenceCandidateScope,
+  scopedOwner?: ReturnType<typeof createDailyScopedSnapshotOwner>,
 ) {
-  const expected = admitted(original);
+  const expected = dailyReportStrictProjection(original);
   const scopeIdentity = stableJson([calendar, scope]);
   const omission = dailyDocumentOmissionFor(original);
   const inspect = async (
@@ -38,6 +30,19 @@ export function createDailyReportSnapshotRefresh(
   ) => {
     if (signal.aborted || stableJson([calendar, scope]) !== scopeIdentity)
       return { status: 'retired' as const };
+    // A minted scope can only revalidate through its actual original witness;
+    // strict equality is never a fallback for a retired/unknown witness.
+    if (scopedOwner?.has(original)) {
+      const proof = await scopedOwner.inspect(
+        original,
+        calendar,
+        scope,
+        signal,
+        transaction,
+        publication ? omission : undefined,
+      );
+      return proof ?? { status: 'unavailable' as const };
+    }
     const current = await readDailyReportSnapshot(
       database,
       calendar,
@@ -60,11 +65,14 @@ export function createDailyReportSnapshotRefresh(
         current.sourceSnapshot.deletionGeneration
     )
       return { status: 'unavailable' as const };
-    return admitted(current) === expected
+    return dailyReportStrictProjection(current) === expected
       ? { status: 'equivalent' as const, snapshot: current }
       : { status: 'mismatch' as const, snapshot: current };
   };
   const read = async (signal: AbortSignal) => {
+    // Called only by the existing pre-dispatch restart. Fresh admission must
+    // arm a new exact witness before any model receives the changed snapshot.
+    if (scopedOwner) return scopedOwner.read(calendar, scope, signal);
     const result = await inspect(signal);
     return 'snapshot' in result ? result.snapshot : null;
   };

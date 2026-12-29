@@ -22,7 +22,7 @@ export async function readDailyReportImports(
   const coverage: DailyReportSourceCoverage[] = [];
   for (const read of [
     () => readDailyReportDocuments(tx, calendar, scope, options),
-    () => readDailyReportTranscripts(tx, calendar, scope),
+    () => readDailyReportTranscripts(tx, calendar, scope, options.membership),
   ]) {
     options.signal?.throwIfAborted();
     const added = await read();

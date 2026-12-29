@@ -1,3 +1,4 @@
+import { operationJournalFixture } from './workflow-operation-journal-fixture';
 import { MemorySaver } from '@langchain/langgraph/web';
 import {
   createEuropePmcEvidenceSearchTool,
@@ -144,4 +145,21 @@ test('a resumed attempt already asked to pause does not dispatch its next model'
   expect(result.status).toBe('paused');
   expect(run.generate).toHaveBeenCalledTimes(2);
   expect(run.search).toHaveBeenCalledTimes(1);
+});
+
+test('a formerly valid checkpoint cannot reenter after the original journal loses its durable prefix', async () => {
+  const run = fixture();
+  expect(
+    (await runMultiAgentWorkflow(run.options, { config: run.config, pause: run.pause })).status,
+  ).toBe('paused');
+  const { journal } = operationJournalFixture();
+  journal.refreshRecovery = async () => false;
+  const second = await runMultiAgentWorkflow(
+    { ...run.options, operationJournal: journal },
+    { config: run.config },
+  );
+  expect(second.status).toBe('stale_evidence');
+  expect(run.generate).toHaveBeenCalledTimes(2);
+  expect(run.search).toHaveBeenCalledTimes(1);
+  expect(run.options.restoreEvidence).not.toHaveBeenCalled();
 });

@@ -20,7 +20,7 @@ export interface ManualHistoryCandidateSelection {
   readonly undatedMatch?: true;
 }
 
-function dateQuery(
+export function manualHistoryCandidateDates(
   scope?: EvidenceCandidateScope,
 ): Pick<
   ManualHistoryQuery,
@@ -60,7 +60,7 @@ function dateOverlapsRange(
   return end > from && start < to;
 }
 
-function queryTerms(query: string): string[] {
+export function manualHistoryCandidateTerms(query: string): string[] {
   const terms = query.normalize('NFKC').match(/[\p{L}\p{M}\p{N}]{2,}/gu) ?? [];
   return [...new Set(terms)]
     .slice(0, MAX_MANUAL_HISTORY_TERMS)
@@ -93,8 +93,8 @@ export async function readManualHistoryCandidates(
   )
     return { candidates: [], hasMoreCandidates: false };
 
-  const range = dateQuery(scope);
-  const terms = queryTerms(query);
+  const range = manualHistoryCandidateDates(scope);
+  const terms = manualHistoryCandidateTerms(query);
   let undatedMatch = false;
   let candidates: ManualHistoryEvidence[] = [];
   let hasMoreCandidates = false;
@@ -113,7 +113,7 @@ export async function readManualHistoryCandidates(
       scope.localDays !== undefined &&
       selected.some(entry => isUndatedMatch(entry, terms));
   } else {
-    const lanes = (dates: ReturnType<typeof dateQuery>) =>
+    const lanes = (dates: ReturnType<typeof manualHistoryCandidateDates>) =>
       repository.listEvidenceLanes
         ? repository.listEvidenceLanes(dates, terms)
         : readIndividualLanes(repository, dates, terms);
@@ -148,7 +148,7 @@ export async function readManualHistoryCandidates(
 /** Preserve the existing read sequence for adapters without the bounded SQL capability. */
 async function readIndividualLanes(
   repository: ManualHistoryRepository,
-  range: ReturnType<typeof dateQuery>,
+  range: ReturnType<typeof manualHistoryCandidateDates>,
   terms: readonly string[],
 ) {
   const recent = await repository.listEvidence({

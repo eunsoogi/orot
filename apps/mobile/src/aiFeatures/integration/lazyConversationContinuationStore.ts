@@ -21,11 +21,11 @@ export function lazyConversationContinuationStore(
     get operationJournal() {
       return ready().operationJournal;
     },
-    async initialize(options, signal, snapshotEvidence) {
+    async initialize(options, signal, snapshotEvidence, authority) {
       if (store)
         throw new Error('Continuation storage is already initialized.');
       store = await open();
-      await store.initialize(options, signal, snapshotEvidence);
+      await store.initialize(options, signal, snapshotEvidence, authority);
       onReady?.(store);
     },
     paused: (checkpoint, reason) => ready().paused(checkpoint, reason),

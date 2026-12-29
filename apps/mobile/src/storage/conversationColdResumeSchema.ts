@@ -1,6 +1,11 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { setupConversationOperationJournal } from './conversationOperationJournalSchema';
 
+/** Exact source-erasure trigger also audited by the scoped native witness. */
+export const coldResumeEpochChangedSql = `CREATE TRIGGER IF NOT EXISTS cold_resume_epoch_changed
+    AFTER UPDATE OF value ON conversation_journal_epoch BEGIN
+    DELETE FROM conversation_cold_resumes; END`;
+
 /** Requires the journal epoch and workflow resume tables. */
 export async function installConversationColdResume(sql: SqlExecutor) {
   await sql.execute(`CREATE TABLE IF NOT EXISTS conversation_cold_resumes (
@@ -14,9 +19,7 @@ export async function installConversationColdResume(sql: SqlExecutor) {
     AFTER DELETE ON ${table} BEGIN DELETE FROM conversation_cold_resumes
     WHERE request_id = OLD.${key}; END`);
   // Source triggers advance this epoch even when no current run holds a journal row.
-  await sql.execute(`CREATE TRIGGER IF NOT EXISTS cold_resume_epoch_changed
-    AFTER UPDATE OF value ON conversation_journal_epoch BEGIN
-    DELETE FROM conversation_cold_resumes; END`);
+  await sql.execute(coldResumeEpochChangedSql);
   await sql.execute(`CREATE TRIGGER IF NOT EXISTS cold_resume_request_finished
     AFTER UPDATE OF status ON conversation_requests
     WHEN NEW.status NOT IN ('active', 'interrupted') BEGIN

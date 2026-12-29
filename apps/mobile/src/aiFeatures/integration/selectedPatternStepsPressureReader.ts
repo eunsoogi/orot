@@ -1,3 +1,4 @@
+import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { readHealthPatternStepMembership } from '../../healthEvidence/healthContext/healthPatternStepAggregate';
 import { readSelectedPatternStepOperand } from '../../healthEvidence/healthContext/selectedPatternStepOperand';
@@ -13,7 +14,7 @@ import {
   HEALTH_PATTERN_PROJECTION,
   type HealthPatternSeries,
 } from '../../healthEvidence/healthContext/healthPatternPairing';
-import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
+import { readPatternScopedQuantity } from '../../healthEvidence/healthContext/readPatternScopedQuantity';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -50,7 +51,7 @@ export function createSelectedPatternStepsPressureReader(
       database,
       owner,
       input,
-      async (tx, current) => {
+      async (tx, current, signal) => {
         const membership = await readHealthPatternStepMembership(
           tx,
           days,
@@ -63,10 +64,10 @@ export function createSelectedPatternStepsPressureReader(
           membership.has(selectedStepDate(day.date)),
         );
         if (!admittedDays.length) return;
-        const { series, truncated } = await readHealthQuantityContext(
+        const { series, truncated } = await readPatternScopedQuantity(
           tx,
           admittedDays,
-          input.signal,
+          signal,
           'pattern-point-measurements',
           scope.window.dataAvailableThrough,
           false,
@@ -100,11 +101,12 @@ export function createSelectedPatternStepsPressureReader(
           tx,
           scope,
           new Set(points.map(point => selectedStepDate(point.date))),
-          input.signal,
+          signal,
         );
         if (!steps || !current() || steps.days.length !== points.length) return;
         return { steps, pressure, points };
       },
+      patternScopedSelection(plan.id, scope.window, ['quantity', 'steps']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { steps, pressure, points } = snapshot.value;

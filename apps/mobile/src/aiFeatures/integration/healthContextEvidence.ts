@@ -1,109 +1,31 @@
+import {
+  scopedHealthAliasBinding,
+  retainScopedHealthAlias,
+  readScopedHealthAlias,
+} from './scopedHealthAliasBinding';
 import { stableEvidenceReference } from './stableEvidenceReference';
 import { registerPeriodCaptureReaders } from './periodCaptureReaders';
 import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
+import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
 import type { HealthContextReport } from '../../healthEvidence/healthContext/types';
 import {
   healthContextRevision,
   type HealthContextScope,
 } from '../../healthEvidence/healthContext/scope';
-import {
-  projectHealthContext,
-  type HealthContextDetail,
-} from '../../healthEvidence/healthContext/projection';
+import type { HealthContextDetail } from '../../healthEvidence/healthContext/projection';
 import {
   LocalEvidenceReferenceRegistry,
   type EvidenceSourceReadResult,
 } from './evidenceRegistry';
-import { unavailableNumericFacts } from '../../healthEvidence/healthContext/numericRequest';
 import type { HealthNumericRequests } from '../../healthEvidence/healthContext/numericProjection';
-import { compactReportToolFacts } from '../../healthEvidence/healthContext/reportToolProjection';
-import {
-  healthMaterialLimitations,
-  healthMaterialMeaning,
-} from '../../healthEvidence/healthContext/materialMeaning';
 import { fingerprint } from './evidenceUtils';
-import { addReadableMaterial, readableMaterialText } from './materialValues';
-import { isImmutableReportSnapshot } from '../../healthEvidence/healthContext/committedReportScope';
-
-const summaryContent = new WeakMap<
-  HealthContextReport,
-  { topic: HealthContextScope['topic']; content: string }
->();
-
-/** The typed values of a period, for the checks of this app. */
-export function healthContextValues(
-  scope: HealthContextScope,
-  report: HealthContextReport,
-  detail: HealthContextDetail = 'summary',
-  compactReport = false,
-  numeric?: HealthNumericRequests,
-) {
-  // Restoring aliases and reviewing saved prose use the same summary. Share
-  // that pure projection only for an immutable report, never source validity.
-  const reusable =
-    !numeric &&
-    !compactReport &&
-    detail === 'summary' &&
-    isImmutableReportSnapshot(report);
-  const cached = reusable ? summaryContent.get(report) : undefined;
-  if (cached?.topic === scope.topic) return cached.content;
-  if (scope.window.typedHeartRateCategory !== undefined) {
-    const typed = report.typedHeartRate;
-    if (!typed || typed.category !== scope.window.typedHeartRateCategory)
-      return '';
-    const { category, meanBpm, sampleCount, unit } = typed;
-    const { fromInclusive, toExclusive } = scope.window;
-    return (
-      'typed_heart_rate: ' +
-      JSON.stringify({
-        category,
-        fromInclusive,
-        toExclusive,
-        unit,
-        meanBpm,
-        sampleCount,
-        ...unavailableNumericFacts(numeric, {}, true),
-      })
-    );
-  }
-  const projected = projectHealthContext(report, detail, numeric);
-  const { period, calendarDays, partialDates } = projected;
-  const facts =
-    compactReport && detail === 'summary' && !projected.doseHistory
-      ? compactReportToolFacts(scope.topic, projected)
-      : scope.topic === 'measurements' || scope.topic === 'activity'
-        ? { quantities: projected.quantities }
-        : scope.topic === 'medications' && projected.doseHistory
-          ? {}
-          : { [scope.topic]: projected[scope.topic] };
-  const content =
-    'health_context: ' +
-    JSON.stringify({
-      topic: scope.topic,
-      period,
-      calendarDays,
-      partialDates,
-      ...facts,
-      ...unavailableNumericFacts(numeric, facts),
-      ...(projected.detailRowsOmitted
-        ? { detailRowsOmitted: projected.detailRowsOmitted }
-        : {}),
-      ...(scope.topic === 'medications' && projected.doseHistory
-        ? { doseHistory: projected.doseHistory }
-        : {}),
-      // App-authored meanings accompany the tool result; no extra samples or availability claims are inferred.
-      statisticSemantics: healthMaterialMeaning(scope.topic, projected),
-      limitations: healthMaterialLimitations(scope.topic, projected),
-    });
-  if (reusable) summaryContent.set(report, { topic: scope.topic, content });
-  return content;
-}
-
-/** The same period in the words of the app, as every model reads it. */
-export const healthContextContent = (
-  ...input: Parameters<typeof healthContextValues>
-) => readableMaterialText(healthContextValues(...input));
+import { addReadableMaterial } from './materialValues';
+import { healthContextValues } from './healthContextValues';
+export {
+  healthContextValues,
+  healthContextContent,
+} from './healthContextValues';
 
 /** Register a typed computed source: the original period is re-read, never reconstructed from model prose. */
 export function registerHealthContextEvidence(input: {
@@ -117,8 +39,13 @@ export function registerHealthContextEvidence(input: {
   readonly original?: EvidenceReference;
   readonly expectedRevision?: string;
   readonly boundedPeriod?: boolean;
+  readonly scopedRun?: ScopedHealthRun;
 }) {
   const { scope, report } = input;
+  const binding =
+    !input.original && !input.expectedRevision
+      ? scopedHealthAliasBinding(input.registry, report, input.scopedRun)
+      : undefined;
   const revision =
     input.expectedRevision ?? healthContextRevision(scope, report);
   const id = `health-context-${fingerprint(scope)}`;
@@ -132,7 +59,19 @@ export function registerHealthContextEvidence(input: {
       signal: AbortSignal,
     ): Promise<EvidenceSourceReadResult> => {
       if (signal.aborted) return { status: 'unavailable' };
-      const value = await current(signal);
+      const checked = binding
+        ? await readScopedHealthAlias(binding, signal, () => current(signal))
+        : undefined;
+      if (
+        checked &&
+        (checked.status !== 'current' ||
+          !checked.report ||
+          !checked.current?.())
+      )
+        return {
+          status: checked.status === 'changed' ? 'changed' : 'unavailable',
+        };
+      const value = checked?.report ?? (await current(signal));
       return matches(value)
         ? {
             status: 'available',
@@ -150,6 +89,20 @@ export function registerHealthContextEvidence(input: {
         signal: AbortSignal,
         context: import('./evidenceValidationContext').EvidenceValidationContext,
       ) => {
+        if (binding) {
+          const checked = await context.once(key, () =>
+            readScopedHealthAlias(binding, signal, () => current(signal)),
+          );
+          if (
+            checked.status !== 'current' ||
+            !checked.report ||
+            !checked.current?.() ||
+            !matches(checked.report)
+          )
+            return false;
+          context.requireCurrent?.(checked.current!);
+          return true;
+        }
         const value = await context.once(key, () => current(signal));
         return (
           !signal.aborted &&
@@ -208,6 +161,7 @@ export function registerHealthContextEvidence(input: {
     issuedHealthPromptEvidence.set(input.registry, current);
   }
   current.set(stableEvidenceReference(item), item.content);
+  retainScopedHealthAlias(input.registry, item, binding);
   return item;
 }
 

@@ -30,6 +30,7 @@ test.each([
   'different_call',
   'different_run',
   'terminal_failed',
+  'primary_stale',
 ] as const)(
   'reports only unresolved retention failures: %s',
   async scenario => {
@@ -46,6 +47,7 @@ test.each([
         if (
           writes === 1 ||
           scenario === 'terminal_failed' ||
+          scenario === 'primary_stale' ||
           ((scenario === 'different_call' || scenario === 'different_run') &&
             input.event.callId === event.callId &&
             input.event.operationRunId === event.operationRunId)
@@ -86,7 +88,9 @@ test.each([
             : {}),
           resultSummary: { referenceCount: 0 },
         });
-        return { status: 'answer', answer: 'Synthetic answer', citations: [] };
+        return scenario === 'primary_stale'
+          ? { status: 'failure', kind: 'stale_evidence' }
+          : { status: 'answer', answer: 'Synthetic answer', citations: [] };
       });
       const turns = await storage.readToolTurns('id-1');
       const session = sessions.getSnapshot().sessions[0]!;
@@ -97,6 +101,9 @@ test.each([
         expect(session.error).not.toBe(
           t('ragConversation.conversation.toolActivitySaveFailed'),
         );
+      } else if (scenario === 'primary_stale') {
+        expect(session.error).toBe(t('ragConversation.failureStaleEvidence'));
+        expect(session.errorKind).toBe('generation');
       } else {
         expect(session.error).toBe(
           t('ragConversation.conversation.toolActivitySaveFailed'),
@@ -106,7 +113,7 @@ test.each([
         session.messages.some(
           message => message.content === 'Synthetic answer',
         ),
-      ).toBe(true);
+      ).toBe(scenario !== 'primary_stale');
     } finally {
       sessions.dispose();
       f.close();

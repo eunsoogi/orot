@@ -41,6 +41,7 @@ export function admittedHeartSql(
   cutoff?: string,
   withIngestion = false,
   days = 'days',
+  withMemberId = false,
 ) {
   return `
       SELECT ${at} AS start_key, ${end} AS end_key,
@@ -49,7 +50,7 @@ export function admittedHeartSql(
         COALESCE(json_extract(r.payload_json, '$.provenance.source.sourceIdentifier'),
           json_extract(r.payload_json, '$.provenance.origin')) || ':' ||
         COALESCE(json_extract(r.payload_json, '$.provenance.source.productType'),
-          json_extract(r.payload_json, '$.provenance.source.device.model'), '') AS sensor, d.date AS date${withIngestion ? `, ${ingestion} AS ingested_key` : ''}
+          json_extract(r.payload_json, '$.provenance.source.device.model'), '') AS sensor, d.date AS date${withIngestion ? `, ${ingestion} AS ingested_key` : ''}${withMemberId ? ', r.id AS member_id' : ''}
       FROM ${days} d CROSS JOIN health_observations r
       WHERE json_extract(r.payload_json, '$.observationKind') NOT IN ('diagnosis', 'allergy', 'procedure')
         AND json_extract(r.payload_json, '$.concept') = 'heart_rate'

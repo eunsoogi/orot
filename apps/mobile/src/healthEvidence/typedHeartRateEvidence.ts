@@ -1,4 +1,8 @@
 import {
+  scopedPhysicalColumns,
+  type ScopedHealthMembers,
+} from './healthContext/scopedHealthMembers';
+import {
   isAppleDerivedHeartRateCategory,
   classifyAppleDerivedHeartRate,
   localQueryTimestampKey,
@@ -122,6 +126,7 @@ export async function readTypedHeartRateSnapshot(
   maximumCandidates?: number,
   /** Only the enclosing typed context supplies its same-transaction start generation and checks it again after the read. */
   startGeneration?: Awaited<ReturnType<typeof readHealthContextGeneration>>,
+  scoped?: ScopedHealthMembers,
 ) {
   if (
     category !== 'ordinary_average' &&
@@ -173,6 +178,13 @@ export async function readTypedHeartRateSnapshot(
     },
   );
   if (!fits) return null;
+  await scoped?.read(
+    tx,
+    'typed_heart_rate',
+    'health_observation',
+    `SELECT ${scopedPhysicalColumns} FROM health_observations r WHERE ${condition} ORDER BY r.id`,
+    parameters,
+  );
   checkHealthEvidenceAbort(signal);
   if (!sourceReferences.length || !Number.isFinite(mean)) return null;
   return Object.freeze({
@@ -188,7 +200,7 @@ export async function readTypedHeartRateSnapshot(
   });
 }
 
-function typedHeartRateSelection(
+export function typedHeartRateSelection(
   category: TypedHeartRateCategory,
   from: string,
   to: string,

@@ -22,6 +22,7 @@ export function createDailyReportLiveProof(
   const refresh = input.prepareSnapshotRefresh?.(snapshot, day, request.scope);
   let proven = snapshot;
   let dispatched = false;
+  let changed = false;
   const readCurrentSnapshot = async (signal: AbortSignal) => {
     if (!refresh)
       return input.data.readDailyReportSnapshot!(day, request.scope, signal);
@@ -35,10 +36,12 @@ export function createDailyReportLiveProof(
     } catch (error) {
       if (!currentOwner() || signal.aborted) throw error;
       proof = await refresh.inspectAfterDispatch(signal);
+      changed ||= proof.status === 'mismatch';
       return proof.status === 'equivalent' ? proof.snapshot : null;
     }
     if (proof.status === 'unavailable' && currentOwner() && !signal.aborted)
       proof = await refresh.inspectAfterDispatch(signal);
+    changed ||= proof.status === 'mismatch';
     return proof.status === 'equivalent' ? proof.snapshot : null;
   };
   const revalidate = (signal: AbortSignal) =>
@@ -91,6 +94,9 @@ export function createDailyReportLiveProof(
     revalidate,
     get proven() {
       return proven;
+    },
+    get changed() {
+      return changed;
     },
     get dispatched() {
       return dispatched;

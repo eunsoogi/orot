@@ -1,3 +1,6 @@
+import { activeScopedHealthRun } from '../aiFeatures/integration/scopedHealthRunRegistry';
+import type { ScopedHealthRun } from '../healthEvidence/healthContext/scopedHealthRun';
+import { scopedHealthContextReader } from '../healthEvidence/healthContext/scopedHealthContextReader';
 import type { ResolveHealthContextWindow } from '../healthEvidence/healthContext/availableWindow';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { HealthContextReader } from '../healthEvidence/healthContext/reader';
@@ -40,6 +43,7 @@ export function createHealthContextTool(
   resolveWindow?: ResolveHealthContextWindow,
   compactReport = feature !== 'rag',
   heartRateCategories = feature === 'rag',
+  ownedRun?: ScopedHealthRun,
 ): EvidenceSearchTool {
   const parse = (value: unknown) =>
     parseHealthContextToolInput(value, feature === 'rag', heartRateCategories);
@@ -89,9 +93,16 @@ export function createHealthContextTool(
         );
         return batch();
       }
+      const run = ownedRun ?? activeScopedHealthRun(registry);
       const heartRate = healthContextHeartRatePeriod(input.window);
       if (heartRate)
-        return searchHealthContextHeartRate(read, registry, heartRate, request);
+        return searchHealthContextHeartRate(
+          read,
+          registry,
+          heartRate,
+          request,
+          run,
+        );
       const requested = input.window
         ? parseHealthContextScope({
             kind: 'health_context_period',
@@ -126,7 +137,11 @@ export function createHealthContextTool(
       actualWindow = current;
       const topics = [...new Set(input.topics as HealthContextTopic[])];
       // Custom readers retain the original per-topic read and refresh order.
-      const topicRead = healthContextTopicReader(read);
+      const activeRead = run
+        ? (scopedHealthContextReader(read, run) ?? read)
+        : read;
+      if (run && activeRead === read) run.trackRead(undefined);
+      const topicRead = healthContextTopicReader(activeRead);
       const trace: HealthContextTrace = (phase, status) =>
         providerDiagnostic(feature, 'data', `context_${phase}_${status}`);
       let next = 0;
@@ -149,7 +164,7 @@ export function createHealthContextTool(
         next += chunk.length;
         const reports = topicRead
           ? await topicRead(current, chunk, request.signal, trace, moving)
-          : [await read(window, chunk, request.signal, trace)];
+          : [await activeRead(window, chunk, request.signal, trace)];
         if (moving !== undefined && topicRead)
           actualWindow = current = reports[0]!.window;
         for (const [index, topic] of chunk.entries()) {
@@ -163,11 +178,12 @@ export function createHealthContextTool(
           const item = registerHealthContextEvidence({
             registry,
             read,
+            scopedRun: run,
             report:
-              feature === 'rag' && refreshUnexposed
+              !run && feature === 'rag' && refreshUnexposed
                 ? await refreshHealthContextRead({
                     initial: report,
-                    read,
+                    read: activeRead,
                     signal: request.signal,
                     scope,
                   })

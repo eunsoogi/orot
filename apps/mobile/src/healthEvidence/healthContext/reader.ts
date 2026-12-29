@@ -1,3 +1,4 @@
+import { registerScopedHealthContextReader } from './scopedHealthContextReader';
 import { reportCacheDecision } from './reportCalculationDiagnostic';
 import { readCommittedReports, sameGeneration } from './reportTransaction';
 export { HealthContextChangedError } from './healthContextChangedError';
@@ -203,6 +204,7 @@ export function createHealthContextReader(
         ),
       );
     };
+    registerScopedHealthContextReader(read, database, prepare, calendar);
     return registerMovingWindowReader(read, readTopics, database, cache);
   };
   const baseCache = new Map<string, HealthContextReport>();

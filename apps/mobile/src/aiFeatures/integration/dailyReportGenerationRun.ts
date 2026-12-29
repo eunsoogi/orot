@@ -1,3 +1,4 @@
+import { sameDailyScopedSnapshotReceipt } from '../../healthEvidence/healthContext/dailyReportScopedProofRegistry';
 import type { LiveResultAuthority } from '@orot/agent-runtime';
 import { continueDailyReport } from './dailyReportContinue';
 import { hasDailyReportExtendedConsent } from './dailyReportConsentRequest';
@@ -35,13 +36,7 @@ export async function generateDailyReportWithCalendar(
   external?: Awaited<ReturnType<typeof prepareReportCalendar>>,
   providerSelection = () => selectDailyReportProvider(input, request),
   readInitial = (_selected: Awaited<ReturnType<typeof providerSelection>>) =>
-    reportData.observeInitialDailyReportSnapshot(request.signal, () =>
-      input.data.readDailyReportSnapshot!(
-        calendar.context,
-        request.scope,
-        request.signal,
-      ),
-    ),
+    reportData.readInitialDailyReportSnapshot(input, request, calendar.context),
 ) {
   const fail = (code: DailyReportFailureCode) => {
     if (!input.deadlineContext.timedOut) reportDailyWorkflowFailure(code);
@@ -122,6 +117,12 @@ export async function generateDailyReportWithCalendar(
     // opening settled, under the live terminal grant. Do not read them again.
     const proven = currentSelection.proven;
     if (!currentSelection.currentOwner()) return fail('cancelled');
+    if (
+      proven.sourceSnapshot.deletionGeneration !==
+        snapshot.sourceSnapshot.deletionGeneration &&
+      !sameDailyScopedSnapshotReceipt(snapshot, proven)
+    )
+      return fail('source_unconfirmed_after_dispatch');
     const context = dailyReportPublicationContext(
       prepared,
       proven,
@@ -172,6 +173,7 @@ export async function generateDailyReportWithCalendar(
         // Only the atomic save can admit a new local proof after mutation drift.
         refresh,
         dispatchWitness: authority,
+        initialSnapshot: snapshot,
         current: currentSelection.currentOwner,
         additionalCurrent: currentSelection.additionalCurrent,
         calendarCurrent: external?.snapshot.revalidate,

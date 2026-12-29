@@ -16,6 +16,8 @@ const tables = [
     `CREATE TABLE ${sequence} (singleton INTEGER PRIMARY KEY CHECK(singleton=1), value INTEGER NOT NULL CHECK(typeof(value)='integer' AND value>0))`,
   ],
 ] as const;
+const counterAttestGuard = `NEW.recent_metadata_version=1 AND NEW.recent_legacy_pending=0
+           AND NOT EXISTS (SELECT 1 FROM ${recentAgentMemoryTapTable} WHERE id=NEW.id)`;
 const triggers = [
   ['insert', 'AFTER INSERT'],
   ['rewrite', 'AFTER UPDATE OF id, record_json'],
@@ -23,11 +25,7 @@ const triggers = [
   ['remove', 'AFTER DELETE'],
 ].map(([action, event]) => {
   const name = 'agent_memory_recent_tap_' + action;
-  const guard =
-    action === 'attest'
-      ? `WHEN NEW.recent_metadata_version=1 AND NEW.recent_legacy_pending=0
-           AND NOT EXISTS (SELECT 1 FROM ${recentAgentMemoryTapTable} WHERE id=NEW.id)`
-      : '';
+  const guard = action === 'attest' ? `WHEN ${counterAttestGuard}` : '';
   const attach = `UPDATE ${sequence} SET value=value+1 WHERE singleton=1;
       INSERT OR REPLACE INTO ${recentAgentMemoryTapTable} (id,stamp)
         VALUES (NEW.id,(SELECT value FROM ${sequence} WHERE singleton=1));`;
@@ -53,6 +51,21 @@ const members = [
     table: sourceTable,
   })),
 ];
+/** The same installed source event bodies are the scalar sequence owner. */
+export function recentAgentMemoryTapCounterEvents() {
+  const eventKinds = [
+    'INSERT',
+    'UPDATE OF id, record_json',
+    'UPDATE OF recent_metadata_version',
+  ] as const;
+  return eventKinds.map((event, index) => ({
+    table: sourceTable,
+    event,
+    guard: index === 2 ? counterAttestGuard : '1',
+    increments: [1],
+    sql: triggers[index]![1],
+  }));
+}
 export const recentAgentMemoryTapNames = members.map(member => member.name);
 const normalize = (sql: string) => sql.trim().replace(/\s+/gu, ' ');
 
