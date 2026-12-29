@@ -1,4 +1,5 @@
 import type { LiveResultAuthority } from '@orot/agent-runtime';
+import { sameAnalysisInput } from './analysisInputOwner';
 import { hasDailyReportExtendedConsent } from './dailyReportConsentRequest';
 import { dailyReportLiveCommit } from './dailyReportLiveCommit';
 import { persistDailyReportCandidate } from './dailyReportCandidatePersistence';
@@ -94,7 +95,12 @@ export async function generateDailyReportWithCalendar(
         runId,
       );
       // An observation may only accompany the model that received the image.
-      if (!resumed || (resumed !== true && input.conversationSupplement))
+      if (
+        !resumed ||
+        (resumed !== true &&
+          input.conversationSupplement &&
+          !sameAnalysisInput(selected, resumed))
+      )
         return fail('cancelled');
       if (resumed !== true) selected = resumed;
     }

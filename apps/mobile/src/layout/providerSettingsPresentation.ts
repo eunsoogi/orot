@@ -24,9 +24,13 @@ export const providerSettingsStyles = StyleSheet.create({
     color: appColors.text,
     paddingHorizontal: appSpacing.xs,
   },
+  // Align horizontal and top insets with API account panels; keep bottom padding
+  // compact because ExternalLink's 44pt target already provides trailing vertical space.
   account: {
     gap: appSpacing.sm,
-    padding: appSpacing.tight,
+    paddingHorizontal: appSpacing.lg,
+    paddingTop: appSpacing.lg,
+    paddingBottom: appSpacing.xs,
     borderRadius: appRadii.xl,
     borderWidth: 0,
     backgroundColor: appColors.surface,

@@ -8,7 +8,6 @@ export const remainingDifferences = {
   'apps/mobile/src/aiFeatures/integration/dailyDocumentOwner.ts': 1,
   'apps/mobile/src/aiFeatures/integration/dailyReportProviderSelection.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyReportReadContinuation.ts': 3,
-  'apps/mobile/src/aiFeatures/integration/dailyReportWarmPause.ts': 1,
   'apps/mobile/src/aiFeatures/integration/publicWebEvidence.ts': 1,
   'apps/mobile/src/providers/dailyDocumentHandoff.ts': 1,
   'apps/mobile/src/ragConversation/conversationTemplateProposal.ts': 2,
@@ -22,6 +21,8 @@ export const consentChecks = {
   'apps/mobile/src/agent/execution/analysisPhotoScope.ts': 2,
   'apps/mobile/src/agent/execution/appDataModelAllowlist.ts': 7,
   'apps/mobile/src/agent/execution/consentRegistry.ts': 1,
+  // A paused report resumes with the transfer consent only when data leaves the device.
+  'apps/mobile/src/agent/execution/dailyReportWarmSettingsOwner.ts': 1,
   'apps/mobile/src/agent/execution/directPhotoConsentScope.ts': 1,
   'apps/mobile/src/agent/execution/modelSettingsDisclosure.ts': 14,
   'apps/mobile/src/agent/execution/prepareJointCalendarReview.ts': 2,
