@@ -73,7 +73,9 @@ extension RootNavigationUITests {
                 }
                 XCTAssertTrue(notice.frame.intersects(screen.frame), app.debugDescription)
             } else {
-                FormUITestConditions.reveal(notice, in: app, scroll: screen)
+                FormUITestConditions.reveal(notice, in: app, scroll: screen, windowResolver: {
+                    self.guidanceWindow(app, screen: screen, label: labels[index])
+                })
             }
             let frame = notice.frame
             XCTAssertGreaterThanOrEqual(frame.minX, screen.frame.minX)
@@ -85,6 +87,21 @@ extension RootNavigationUITests {
             XCTAssertFalse(notice.label.contains("Organization으로 선택"), notice.label)
             capture(app, stage + "-guidance-\(index + 1)")
         }
+    }
+
+    /// Guidance lines share one identifier, so an identifier alone cannot tell which line a window owns.
+    /// The page must have one owning window, and exactly one line with this text must exist, inside that window.
+    @MainActor
+    private func guidanceWindow(_ app: XCUIApplication, screen: XCUIElement, label: String) -> XCUIElement? {
+        guard let window = FormWindowOwnership.resolve(app, scroll: screen, target: screen) else { return nil }
+        let line = NSPredicate(format: "identifier == %@ AND label == %@", "anthropic-api-notice", label)
+        let total = app.descendants(matching: .any).matching(line).count
+        let owned = window.descendants(matching: .any).matching(line).count
+        guard total == 1, owned == 1 else {
+            XCTFail("Guidance line ownership unavailable: total=\(total), owned=\(owned), label=\(label)")
+            return nil
+        }
+        return window
     }
 
     @MainActor
