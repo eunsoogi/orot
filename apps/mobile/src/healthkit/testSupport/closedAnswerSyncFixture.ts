@@ -3,6 +3,7 @@ import { registerHealthContextEvidence } from '../../aiFeatures/integration/heal
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import type { HealthContextTopic } from '../../healthEvidence/healthContext/types';
+import type { TypedHeartRateCategory } from '../../healthEvidence/typedHeartRateEvidence';
 import { readClosedToModelUse } from '../../storage/closedToModelUse';
 import type { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { syncCommonObservationChanges } from '../commonObservations/sync';
@@ -80,13 +81,25 @@ export const definitions = (f: F, ...change: readonly object[]) =>
   );
 
 /** An answer to a question about this period. The app stores only the period. */
-export async function ask(f: F, topic: HealthContextTopic) {
+export async function ask(
+  f: F,
+  topic: HealthContextTopic,
+  typedHeartRateCategory?: TypedHeartRateCategory,
+) {
+  const scopeWindow = typedHeartRateCategory
+    ? { ...window, typedHeartRateCategory }
+    : window;
   const registry = new LocalEvidenceReferenceRegistry();
   const item = registerHealthContextEvidence({
     registry,
     read: f.read,
-    report: await f.read(window, [topic]),
-    scope: { kind: 'health_context_period', version: 1, topic, window },
+    report: await f.read(scopeWindow, [topic]),
+    scope: {
+      kind: 'health_context_period',
+      version: 1,
+      topic,
+      window: scopeWindow,
+    },
   });
   const { sources } = await captureSymptomSummarySources(
     {
