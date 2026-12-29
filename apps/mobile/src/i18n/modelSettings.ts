@@ -74,6 +74,11 @@ export const modelSettingsKo = {
   'modelSettings.saveToolModel': '저장',
   'modelSettings.liveResponsesCatalogEmpty':
     '이 계정에서 사용할 수 있는 도구 호출 모델이 없어요.',
+  'modelSettings.liveVoiceConsentUnavailable':
+    '음성 대화 동의 상태를 확인하지 못했어요. 설정을 닫았다가 다시 열어 주세요.',
+  'modelSettings.liveVoiceConsentRequiredLabel': '음성 대화 동의 필요',
+  'modelSettings.liveVoiceConsentRequired':
+    '이 음성 모델로 대화하려면 보내는 정보를 확인하고 다시 동의해 주세요.',
   'modelSettings.liveToolsConsentRequiredLabel': '음성 대화 도구 동의 필요',
   'modelSettings.liveToolsConsentRequired':
     '음성 대화는 지금처럼 쓸 수 있어요.\n통화 중 기록을 찾으려면 보내는 정보를 확인하고 동의해 주세요.',
@@ -87,7 +92,7 @@ export const modelSettingsKo = {
   'modelSettings.liveResponsesSelectVoice':
     '도구 호출 모델을 사용하려면 먼저 OpenAI API 음성 모델을 적용해 주세요.',
   'modelSettings.liveResponsesUnavailable':
-    '음성 대화 도구 설정을 확인하지 못했어요. 음성 대화는 도구 없이 쓸 수 있어요. 설정을 닫았다가 다시 열어 주세요.',
+    '음성 대화 도구 설정을 확인하지 못했어요. 설정을 닫았다가 다시 열어 주세요.',
   'modelSettings.liveConversationAudioTransmission':
     '{recipient}의 {model}에는 음성 대화 중 말한 소리와 이 통화의 대화만 보냅니다.',
   'modelSettings.liveConversationToolsTransmission':
