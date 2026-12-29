@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import {
   act,
   fireEvent,
@@ -71,16 +72,14 @@ export async function saveIntegratedVoicePair(commonTools: boolean) {
   );
   try {
     await fireEvent.press(screen.getByText('Save voice settings'));
-    await fireEvent.press(
-      await screen.findByTestId('inference-disclosure-allow'),
-    );
+    await agreeOnDisclosureSheet();
     if (!commonTools) {
       await waitFor(() =>
         expect(
           screen.getByTestId('inference-disclosure-recipient'),
         ).toHaveTextContent(/OpenAI Responses/),
       );
-      await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
+      await agreeOnDisclosureSheet();
     }
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
   } finally {

@@ -25,10 +25,6 @@ const review =
 
 export const featureVendorPolicy: Readonly<Record<string, FeatureVendorEntry>> =
   {
-    'agent/execution/InferenceDisclosureModalPanel.tsx': [
-      disclosure,
-      'id:chatgpt-plan:=1',
-    ],
     'agent/execution/appDataModelAllowlist.ts': [
       appData,
       '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2 providers/apple#appleFoundationModelsProvider',
@@ -37,6 +33,7 @@ export const featureVendorPolicy: Readonly<Record<string, FeatureVendorEntry>> =
       photo,
       'id:chatgpt-plan:=1 providers/directPhotoPort#directPhotoPort',
     ],
+    'agent/execution/disclosureContent.ts': [disclosure, 'id:chatgpt-plan:=1'],
     'agent/execution/prepareJointCalendarReview.ts': [
       jointCalendar,
       'id:chatgpt-plan:=1 id:openai-api-decisions=1',

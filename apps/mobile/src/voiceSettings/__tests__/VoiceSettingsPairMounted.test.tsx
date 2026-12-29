@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTestSupport';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
@@ -195,10 +196,7 @@ test('starting a new paired save removes the earlier success before showing a de
   await fireEvent.press(view.getByTestId('voice-tool-model-gpt-6-sol'));
   const save = await view.findByTestId('voice-settings-save');
   await fireEvent.press(save);
-  for (let step = 0; step < 2; step += 1)
-    await fireEvent.press(
-      await view.findByTestId('inference-disclosure-allow'),
-    );
+  for (let step = 0; step < 2; step += 1) await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(alert).toHaveBeenCalledWith(
       t('modelSettings.liveVoiceModelTab'),

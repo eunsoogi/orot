@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
 import '../testSupport/mockVoiceSettingsStore';
@@ -91,7 +92,7 @@ test('shared dock never persists half a pair across decline; a complete fresh pa
   expect(
     await screen.findByTestId('inference-disclosure-recipient'),
   ).toHaveTextContent(/OpenAI Live/);
-  await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
+  await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(
       screen.getByTestId('inference-disclosure-recipient'),
@@ -104,15 +105,13 @@ test('shared dock never persists half a pair across decline; a complete fresh pa
   expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
   await waitFor(() => expect(save()).toBeEnabled());
   await fireEvent.press(save());
-  await fireEvent.press(
-    await screen.findByTestId('inference-disclosure-allow'),
-  );
+  await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(
       screen.getByTestId('inference-disclosure-recipient'),
     ).toHaveTextContent(/OpenAI Responses/),
   );
-  await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
+  await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(saveReviewedOpenAiVoicePair).toHaveBeenCalledTimes(1),
   );
@@ -157,13 +156,13 @@ it('marks each draft and saved state using the model rows, not a separate card',
   await fireEvent.press(api);
   await fireEvent.press(view.getByTestId('voice-tool-model-gpt-6-luna'));
   await fireEvent.press(view.getByTestId('voice-settings-save'));
-  await fireEvent.press(await view.findByTestId('inference-disclosure-allow'));
+  await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(
       view.getByTestId('inference-disclosure-recipient'),
     ).toHaveTextContent(/OpenAI Responses/),
   );
-  await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+  await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(view.getAllByTestId(/^voice-model-group-/)[0]?.props.testID).toBe(
       'voice-model-group-openai-api',
@@ -188,15 +187,13 @@ test('an exact commit receipt that expires before Save continuation does not mar
     await fireEvent.press(
       screen.getByTestId('voice-settings-shared-dock-save'),
     );
-    await fireEvent.press(
-      await screen.findByTestId('inference-disclosure-allow'),
-    );
+    await agreeOnDisclosureSheet();
     await waitFor(() =>
       expect(
         screen.getByTestId('inference-disclosure-recipient'),
       ).toHaveTextContent(/OpenAI Responses/),
     );
-    await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
+    await agreeOnDisclosureSheet();
     expect(
       await screen.findByText(t('modelSettings.voiceSaveFailed')),
     ).toBeVisible();

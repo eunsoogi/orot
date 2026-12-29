@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 import '../../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import {
@@ -117,8 +118,7 @@ test('an explicitly suspended local-model search stays off until a fresh mounted
   const choose = () => fireEvent.press(view.getByTestId('provider-option-0'));
   const confirm = () =>
     fireEvent.press(view.getByTestId('provider-selection-confirm'));
-  const allow = () =>
-    fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+  const allow = agreeOnDisclosureSheet;
   const localSave = () =>
     fireEvent.press(view.getByTestId('inference-disclosure-save-local'));
   const expectLocalSelection = async (commits: number) => {

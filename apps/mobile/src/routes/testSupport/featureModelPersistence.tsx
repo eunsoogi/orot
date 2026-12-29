@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import type { ReactElement, ReactNode } from 'react';
 import {
   render,
@@ -77,11 +78,11 @@ export async function saveFeatureModel(voice = false) {
 }
 
 export async function reviewFeatureModel(allow: boolean) {
-  await fireEvent.press(
-    await screen.findByTestId(
-      allow ? 'inference-disclosure-allow' : 'inference-disclosure-cancel',
-    ),
-  );
+  if (allow) await agreeOnDisclosureSheet();
+  else
+    await fireEvent.press(
+      await screen.findByTestId('inference-disclosure-cancel'),
+    );
   await waitFor(() =>
     expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull(),
   );

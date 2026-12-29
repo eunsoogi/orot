@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 import type { ComponentProps } from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -58,7 +59,7 @@ test('hook approve rotates authority, saves v3 rows, starts report, survives App
         await act(async () => listeners.forEach(fn => fn(state)));
       expect(view.getByTestId('inference-disclosure-allow')).toBeTruthy();
 
-      fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+      await agreeOnDisclosureSheet();
       await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
       expect(view.queryByTestId('inference-disclosure-allow')).toBeNull();
       const updated = await storage.read('conversation', 'model');
@@ -174,7 +175,7 @@ test('inline DailyReportRoute prompts once before generate, persists v3, and sta
         expect(view.getByTestId('inference-disclosure-allow')).toBeTruthy(),
       );
       expect(start).not.toHaveBeenCalled();
-      fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+      await agreeOnDisclosureSheet();
       await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
       expect(
         (await storage.read('conversation', 'model'))?.permissions.length,

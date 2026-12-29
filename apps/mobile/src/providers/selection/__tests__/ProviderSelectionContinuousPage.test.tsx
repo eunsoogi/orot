@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 import '../../../../test-support/mocks/hiddenSymbols';
 import '../../../../test-support/mocks/safeArea';
 import '../../../../test-support/mocks/modelSettingsSave';
@@ -125,9 +126,9 @@ test.each<ProviderSelectionPresentation>([
     );
     expect(
       disclosure.getByTestId('inference-disclosure-recipient'),
-    ).toHaveTextContent(t('nextVisit.recipient.chatgpt'));
+    ).toHaveTextContent(`${t('nextVisit.recipient.chatgpt')}, Europe PMC`);
     expect(save).not.toHaveBeenCalled();
-    await fireEvent.press(disclosure.getByTestId('inference-disclosure-allow'));
+    await agreeOnDisclosureSheet();
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   },
 );

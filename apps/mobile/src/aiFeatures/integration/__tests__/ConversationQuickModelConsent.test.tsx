@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../../agent/execution/testSupport/consentSheet';
 import { requestSharedBack } from '../../../../test-support/requestSharedBack';
 import { openSavedWebSettingsFixture } from '../../../providers/selection/testSupport/SavedWebSearchRoundTrip.fixture';
 import {
@@ -13,7 +17,6 @@ import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSett
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import * as accounts from '../../../providers/selection/useProviderSelectionAccounts';
 import { apple } from '../testSupport/featureServiceFixtures';
-import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 jest.mock('../../../backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
@@ -132,12 +135,13 @@ test.each([
         );
         await fireEvent.press(view.getByTestId('settings-open-provider'));
         await choose();
-        const scope = await view.findByTestId('inference-disclosure-scope');
-        await openDisclosureRows();
+        await view.findByTestId('inference-disclosure-recipient');
+        await openDisclosureFullText();
+        const scope = view.getByTestId('inference-disclosure-scope');
         expect(scope).toHaveTextContent(/Europe PMC[\s\S]+의학 문헌/);
         if (local) {
           expect(scope).toHaveTextContent(
-            /^검색검색어만 보내요: Europe PMC 의학 문헌Europe PMC에는 의학 문헌 검색어만 전송합니다[.] 건강 기록 원문이나 대화 전체를 검색 요청에 첨부하지 않습니다[.]$/,
+            /^보내는 정보검색검색어만 보내요: Europe PMC 의학 문헌Europe PMC에는 의학 문헌 검색어만 전송합니다[.] 건강 기록 원문이나 대화 전체를 검색 요청에 첨부하지 않습니다[.]$/,
           );
         } else {
           expect(scope).toHaveTextContent(/공개 웹검색/);
@@ -152,9 +156,7 @@ test.each([
         ).toBeNull();
         expect(view.getByTestId('settings-provider-screen')).toBeTruthy();
         await saveFeatureModel();
-        await fireEvent.press(
-          await view.findByTestId('inference-disclosure-allow'),
-        );
+        await agreeOnDisclosureSheet();
         await view.findByTestId('settings-title');
         if (conversation)
           await fireEvent.press(view.getByTestId('navigation-tab-overview'));

@@ -28,7 +28,7 @@ interface SettingsRouteProps {
   readonly onOpenAccounts: () => void;
   readonly onOpenDiet?: () => void;
   readonly onOpenPrivacy: () => void;
-  readonly onOpenPrivacyPolicy: () => void;
+  readonly onOpenPrivacyConsent: () => void;
   readonly onOpenDisplayMode: () => void;
   readonly onOpenNotifications: () => void;
   readonly onOpenMemory: () => void;
@@ -46,7 +46,7 @@ export function SettingsRoute({
   onOpenAccounts,
   onOpenDiet,
   onOpenPrivacy,
-  onOpenPrivacyPolicy,
+  onOpenPrivacyConsent,
   onOpenDisplayMode,
   onOpenNotifications,
   onOpenMemory,
@@ -148,9 +148,9 @@ export function SettingsRoute({
               <SettingsRouteRow
                 symbol="hand.raised.fill"
                 tone="neutral"
-                title={t('settings.privacyPolicy')}
-                onPress={onOpenPrivacyPolicy}
-                testID="settings-open-privacy-policy"
+                title={t('settings.privacy')}
+                onPress={onOpenPrivacyConsent}
+                testID="settings-open-privacy-consent"
                 last={!onOpenDataSources}
               />
               {onOpenDataSources ? (

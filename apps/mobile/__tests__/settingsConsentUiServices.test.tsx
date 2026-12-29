@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../src/agent/execution/testSupport/consentSheet';
 import '../test-support/mocks/safeArea';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -82,8 +86,9 @@ test('Conversation, Calendar and paired Voice Save require explicit disclosures 
     await fireEvent.press(view.getByTestId('provider-selection-confirm'));
     expect(
       await view.findByTestId('inference-disclosure-recipient'),
-    ).toHaveTextContent('선택한 ChatGPT 계정');
+    ).toHaveTextContent('선택한 ChatGPT 계정, Europe PMC');
     expect(states.get('conversation')).toBeUndefined();
+    await openDisclosureFullText();
     expect(view.getByTestId('inference-disclosure-scope')).toHaveTextContent(
       /Europe PMC/,
     );
@@ -91,15 +96,13 @@ test('Conversation, Calendar and paired Voice Save require explicit disclosures 
     expect(await grants.read('conversation', 'medical-search')).toBeNull();
     expect(view.getByTestId('inference-disclosure-allow')).toHaveProp(
       'accessibilityLabel',
-      '통합 동의',
+      '동의',
     );
     await fireEvent.press(view.getByTestId('inference-disclosure-cancel'));
     expect(states.get('conversation')).toBeUndefined();
     expect(await grants.read('conversation', 'medical-search')).toBeNull();
     await fireEvent.press(view.getByTestId('provider-selection-confirm'));
-    await fireEvent.press(
-      await view.findByTestId('inference-disclosure-allow'),
-    );
+    await agreeOnDisclosureSheet();
     await waitFor(() =>
       expect(states.get('conversation')?.status).toBe('active'),
     );
@@ -130,11 +133,9 @@ test('Conversation, Calendar and paired Voice Save require explicit disclosures 
     expect(states.get('calendar')).toBeUndefined();
     expect(view.getByTestId('inference-disclosure-allow')).toHaveProp(
       'accessibilityLabel',
-      '통합 동의',
+      '동의',
     );
-    await fireEvent.press(
-      await view.findByTestId('inference-disclosure-allow'),
-    );
+    await agreeOnDisclosureSheet();
     await waitFor(() => expect(states.get('calendar')?.status).toBe('active'));
     await fireEvent.press(view.getByTestId('model-tab-voice'));
     await fireEvent.press(await view.findByTestId('voice-model-refresh'));
@@ -154,9 +155,9 @@ test('Conversation, Calendar and paired Voice Save require explicit disclosures 
     expect(states.get('voice')).toBeUndefined();
     expect(view.getByTestId('inference-disclosure-allow')).toHaveProp(
       'accessibilityLabel',
-      '통합 동의',
+      '동의',
     );
-    await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+    await agreeOnDisclosureSheet();
     await waitFor(() =>
       expect(
         view.getByTestId('inference-disclosure-recipient'),
@@ -166,7 +167,7 @@ test('Conversation, Calendar and paired Voice Save require explicit disclosures 
     expect(states.get('voice-responses')).toBeUndefined();
     expect(await grants.read('voice', 'model')).toBeNull();
     expect(await grants.read('voice-responses', 'model')).toBeNull();
-    await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+    await agreeOnDisclosureSheet();
     await waitFor(() => expect(states.get('voice')?.status).toBe('active'));
     expect(states.get('voice-responses')?.status).toBe('active');
     expect((await input.fixture.inspect()).observations).toEqual({

@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../../agent/execution/testSupport/consentSheet';
 import { analysisPhotoPermissions } from '../../../agent/execution/analysisPhotoScope';
 import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -18,7 +22,6 @@ import { resolveSettingsConsentOwner } from '../../../agent/execution/settingsCo
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { providerSelectionStore } from '../keychainSelectionStore';
-import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
   'only a reviewed Settings action can grant image access: %s',
@@ -114,8 +117,9 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
           expect(startPhotoResponse).not.toHaveBeenCalled();
           return;
         }
-        const details = await view.findByTestId('inference-disclosure-scope');
-        await openDisclosureRows();
+        await view.findByTestId('inference-disclosure-recipient');
+        await openDisclosureFullText();
+        const details = view.getByTestId('inference-disclosure-full-text');
         expect(details).toHaveTextContent(
           /선택한 사진 최대 세 장과 입력한 질문만[\s\S]+다른 대화나 건강 기록을 자동으로 첨부하지 않습니다/,
         );
@@ -135,9 +139,7 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
         expect(await reloaded.read('conversation', 'model')).toEqual(before);
         await expect(authorize(current, signal)).resolves.toBeNull();
         await press('provider-selection-confirm');
-        await fireEvent.press(
-          await view.findByTestId('inference-disclosure-allow'),
-        );
+        await agreeOnDisclosureSheet();
         await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
         expect(
           (await reloaded.read('conversation', 'model'))?.permissions,

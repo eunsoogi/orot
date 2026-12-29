@@ -30,7 +30,7 @@ export interface DisclosureGroup {
   readonly id: DisclosureGroupId;
   readonly title: string;
   readonly line: string;
-  /** Full texts under the row; empty when the line already is the whole text. */
+  /** Full texts under the line; empty when the line already is the whole text. */
   readonly texts: readonly string[];
 }
 
@@ -45,6 +45,17 @@ const kindNames: Partial<Record<DisclosureKind, TranslationKey>> = {
   web: 'disclosureGroup.web',
   medical: 'disclosureGroup.medical',
 };
+
+/** What a recipient receives, named as finely as the catalog allows. */
+export function disclosurePartName(kind: DisclosureKind): string {
+  const name = kindNames[kind];
+  if (name) return t(name as 'disclosureGroup.web');
+  return disclosureGroupTitle(
+    disclosureGroupIds.find(id =>
+      (groupKinds[id] as readonly DisclosureKind[]).includes(kind),
+    )!,
+  );
+}
 
 /** Composes a line from the kinds this consent holds, so none is named that is not sent. */
 function groupLine(
@@ -128,16 +139,4 @@ export function groupDisclosure({
       },
     ];
   });
-}
-
-const noticeLines = [
-  ['modelSettings.consentContinuing', 'disclosureGroup.continuingLine'],
-  ['modelSettings.liveResponsesConsentNotice', 'disclosureGroup.callFeeLine'],
-] as const;
-
-/** The confirmed line of a standing notice. A notice without one is shown in full,
- * so a new text can never disappear behind a line that does not cover it. */
-export function disclosureNoticeLine(notice: string): string | undefined {
-  const entry = noticeLines.find(([key]) => t(key) === notice);
-  return entry && t(entry[1]);
 }

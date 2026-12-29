@@ -22,7 +22,7 @@ test('Settings lists data sources as its last destination', async () => {
       onOpenMemory={jest.fn()}
       onOpenDisplayMode={jest.fn()}
       onOpenNotifications={jest.fn()}
-      onOpenPrivacyPolicy={jest.fn()}
+      onOpenPrivacyConsent={jest.fn()}
       onOpenDataSources={onOpenDataSources}
     />,
   );
@@ -31,7 +31,7 @@ test('Settings lists data sources as its last destination', async () => {
     'button',
   );
   expect(rows.slice(-2).map(row => row.props.accessibilityLabel)).toEqual([
-    '개인정보 처리방침',
+    '개인정보',
     '데이터 출처',
   ]);
   fireEvent.press(screen.getByTestId('settings-open-data-sources'));

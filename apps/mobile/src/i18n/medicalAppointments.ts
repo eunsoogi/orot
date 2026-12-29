@@ -113,7 +113,6 @@ export const medicalAppointmentsKo = {
     '앞으로 같은 범위의 일정 분류에도 적용돼요.',
   'medicalAppointments.inferenceDisclosure.reviewHint':
     '아래에서 실제 전송 내용을 확인할 수 있어요.',
-  'medicalAppointments.inferenceDisclosure.expand': '전송 내용 확인',
   'medicalAppointments.inferenceDisclosure.remember':
     '이 기능의 같은 종류 정보는 다시 묻지 않아요.',
   'medicalAppointments.inferenceDisclosure.oneTime': '이번 전송만 동의해요.',
@@ -121,8 +120,6 @@ export const medicalAppointmentsKo = {
     '계정, AI, 기능, 정보 종류 또는 허용 범위가 바뀌면 다시 확인해요.',
   'medicalAppointments.inferenceDisclosure.unavailable':
     '이번에 확인한 전송 내용에만 적용돼요. 다음 전송은 다시 확인해요.',
-  'medicalAppointments.inferenceDisclosure.settingsHint':
-    '동의 내역은 설정에서 지울 수 있어요.',
   'medicalAppointments.inferenceDisclosure.clear': '외부 전송 동의 내역 지우기',
   'medicalAppointments.inferenceDisclosure.clearConfirmationTitle':
     '외부 전송 동의 내역을 지울까요?',
@@ -138,11 +135,7 @@ export const medicalAppointmentsKo = {
   'medicalAppointments.inferenceDisclosure.clearFailed':
     '동의 내역을 지우지 못했어요. 자동 재사용은 중단했어요. 다시 시도해 주세요.',
   'medicalAppointments.inferenceDisclosure.title': '외부 전송 동의',
-  'medicalAppointments.inferenceDisclosure.service': '서비스',
   'medicalAppointments.inferenceDisclosure.recipient': '받는 곳',
-  'medicalAppointments.inferenceDisclosure.model': '모델',
-  'medicalAppointments.inferenceDisclosure.privacyBoundary':
-    '이 기능에서 안내한 종류와 범위의 정보 전송에 동의해요. 설정에서 언제든 지울 수 있어요.',
   'medicalAppointments.inferenceDisclosure.sentMessages': '전송할 대화',
   'medicalAppointments.inferenceDisclosure.role.system': '시스템 지침',
   'medicalAppointments.inferenceDisclosure.role.user': '사용자 내용',
@@ -158,8 +151,6 @@ export const medicalAppointmentsKo = {
     '[{type} 첨부 내용을 이 화면에서 확인할 수 없습니다]',
   'medicalAppointments.inferenceDisclosure.blockedAttachment':
     '첨부 내용을 미리 볼 수 없어 전송을 허용할 수 없습니다.',
-  'medicalAppointments.inferenceDisclosure.settingsAgree': '통합 동의',
-  'medicalAppointments.inferenceDisclosure.allow': '동의하고 전송',
   'medicalAppointments.inferenceDisclosure.cancel': '취소',
   'medicalAppointments.actions.loadCalendar': '선택한 AI로 분류',
   'medicalAppointments.actions.classify': '선택한 AI로 분류',

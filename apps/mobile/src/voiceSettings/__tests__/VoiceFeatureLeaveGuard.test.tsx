@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTestSupport';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
@@ -219,8 +220,7 @@ test('the compact Save reviews, commits and reopens the distinct speech and tool
   expect(toolSelect()).toHaveProp('accessibilityValue', { text: 'GPT-6 Luna' });
   expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
   expect(screen.queryByTestId('voice-settings-save')).toBeNull();
-  const allow = async () =>
-    fireEvent.press(await screen.findByTestId('inference-disclosure-allow'));
+  const allow = async () => await agreeOnDisclosureSheet();
   await fireEvent.press(save);
   await allow();
   expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();

@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../agent/execution/testSupport/consentSheet';
 import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockLiveToolConsent';
 import {
@@ -22,7 +26,6 @@ import { initialPreferences } from '../liveVoicePreferences';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 import type { OpenAiVoicePair } from '../reviewOpenAiVoicePair';
 import { createLiveConversationToolsSettingsFixture } from '../testSupport/liveConversationToolsSettingsFixture';
-import { openDisclosureRows } from '../../agent/execution/testSupport/openDisclosureRows';
 
 const pair: OpenAiVoicePair = {
   speechModel: liveVoiceModelId,
@@ -87,7 +90,7 @@ test('unified Settings review is one decision with one actual protected pair pub
     expect(
       await screen.findByTestId('inference-disclosure-recipient'),
     ).toHaveTextContent(/OpenAI Responses/);
-    await openDisclosureRows();
+    await openDisclosureFullText();
     expect(screen.getByTestId('inference-disclosure-scope')).toHaveTextContent(
       /OpenAI Live/,
     );
@@ -102,9 +105,7 @@ test('unified Settings review is one decision with one actual protected pair pub
     expect(await f.store.read('voice-responses')).toBeNull();
     expect(saved).not.toHaveBeenCalled();
     await press();
-    await fireEvent.press(
-      await screen.findByTestId('inference-disclosure-allow'),
-    );
+    await agreeOnDisclosureSheet();
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull();
     const active = await loadLiveResponsesSettings(
@@ -171,13 +172,13 @@ test('legacy pair choice remains audio/heart only and does not retroactively cov
     expect(
       await screen.findByTestId('inference-disclosure-recipient'),
     ).toHaveTextContent(/OpenAI Live/);
-    await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
+    await agreeOnDisclosureSheet();
     await waitFor(() =>
       expect(
         screen.getByTestId('inference-disclosure-recipient'),
       ).toHaveTextContent(/OpenAI Responses/),
     );
-    await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
+    await agreeOnDisclosureSheet();
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
     const active = await loadLiveResponsesSettings();
     const grant = await f.store.read('voice-responses');
@@ -204,9 +205,7 @@ test('failed pair staging retires only its newly minted common marker', async ()
   try {
     await render(<Route onSaved={saved} commonTools />);
     await fireEvent.press(screen.getByText('Save fixture'));
-    await fireEvent.press(
-      await screen.findByTestId('inference-disclosure-allow'),
-    );
+    await agreeOnDisclosureSheet();
     expect(
       await screen.findByText(t('modelSettings.voiceSaveFailed')),
     ).toBeVisible();

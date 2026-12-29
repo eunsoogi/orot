@@ -9,7 +9,8 @@ import {
 } from '../../layout/MeasuredModalRail';
 import { useRailPreservingFullscreenPresentation } from '../../layout/useRailPreservingModal';
 import InferenceDisclosureModalPanel from './InferenceDisclosureModalPanel';
-import { useOverseasTransferChoice } from './useOverseasTransferChoice';
+import { requestContent, summaryContent } from './disclosureContent';
+import { useDisclosureItems } from './useDisclosureItems';
 
 type InferenceDisclosureSheetProps = {
   readonly onDecision: (approved: boolean) => void;
@@ -77,12 +78,17 @@ export default function InferenceDisclosureSheet({
   const presentation = useRailPreservingFullscreenPresentation(
     Boolean(request || summary),
   );
-  const overseas = useOverseasTransferChoice();
+  const choice = useDisclosureItems(request ?? summary ?? null);
   if (!request && !summary) return null;
   const calendar =
     !!request &&
     (request.consentScope?.purpose === 'calendar_classification' ||
       isCalendarRequest(request));
+  // Exact Realtime results are one-shot disclosures, never remembered permissions.
+  const realtimeResult =
+    request?.providerId === 'openai-realtime' && !request.consentScope;
+  const remember = canRemember && !realtimeResult;
+  const close = () => (onDismiss ? onDismiss() : onDecision(false));
 
   return (
     <NavigationModal
@@ -91,22 +97,23 @@ export default function InferenceDisclosureSheet({
       // gesture are the same denied decision as Cancel, never an implicit approval.
       presentationStyle={presentation.style}
       supportedOrientations={fullWindowOrientations}
-      onRequestClose={() => (onDismiss ? onDismiss() : onDecision(false))}
+      onRequestClose={close}
       visible
     >
       <MeasuredModalGeometry>
         <InferenceDisclosureModalPanel
-          request={request ?? undefined}
-          onDecision={approved =>
-            approved
-              ? overseas.approve(() => onDecision(true))
-              : onDecision(false)
+          content={
+            summary
+              ? summaryContent(summary)
+              : requestContent(request!, calendar && !realtimeResult, remember)
           }
-          overseas={overseas}
-          onDismiss={onDismiss}
-          canRemember={canRemember}
-          calendar={calendar}
-          summary={summary}
+          request={request ?? undefined}
+          remember={remember}
+          choice={choice}
+          onApprove={() => choice.approve(() => onDecision(true))}
+          onCancel={() => onDecision(false)}
+          onClose={close}
+          cancelLabel={summary?.cancelLabel}
           presentation={presentation}
           localSaveAction={
             summary && onSaveLocal ? (

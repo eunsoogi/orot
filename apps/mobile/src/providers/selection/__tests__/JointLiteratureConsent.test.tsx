@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../../agent/execution/testSupport/consentSheet';
 import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { createEuropePmcEvidenceSearchTool } from '@orot/agent-runtime';
@@ -8,7 +12,6 @@ import { publicMedicalQueryConsent } from '../../../agent/execution/publicMedica
 import { resolveSettingsConsentOwner } from '../../../agent/execution/settingsConsentOwner';
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { providerSelectionStore } from '../keychainSelectionStore';
-import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 test('one explicit model settings approval grants literature search for its separate recipient', async () => {
   const fixture = openSavedWebSettingsFixture();
@@ -69,8 +72,8 @@ test('one explicit model settings approval grants literature search for its sepa
         expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
       );
       await press('provider-selection-confirm');
-      await view.findByTestId('inference-disclosure-scope');
-      await openDisclosureRows();
+      await view.findByTestId('inference-disclosure-recipient');
+      await openDisclosureFullText();
       expect(view.getByTestId('inference-disclosure-scope')).toHaveTextContent(
         /건강 기록[\s\S]+공개 웹검색[\s\S]+Europe PMC[\s\S]+의학 문헌[\s\S]+캘린더 일정 제목과 시간/,
       );
@@ -84,9 +87,7 @@ test('one explicit model settings approval grants literature search for its sepa
       });
       expect(search).not.toHaveBeenCalled();
       await press('provider-selection-confirm');
-      await fireEvent.press(
-        await view.findByTestId('inference-disclosure-allow'),
-      );
+      await agreeOnDisclosureSheet();
       await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
       const medical = await reloaded.read('conversation', 'medical-search');
       const web = await reloaded.read('conversation', 'public-web');

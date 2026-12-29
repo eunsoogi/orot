@@ -4,6 +4,10 @@ import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { LanguageModelInputPart } from '@orot/model-runtime';
 import InferenceDisclosureSheet from '../InferenceDisclosureSheet';
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../testSupport/consentSheet';
 
 /** Provides the caller's safe-area context so the sheet's nested Modal provider can initialize in Jest. */
 async function renderWithSafeArea(children: ReactNode) {
@@ -56,10 +60,10 @@ describe('InferenceDisclosureSheet', () => {
       />,
     );
     expect(screen.getByText('Synthetic unclassified exact query')).toBeTruthy();
+    expect(screen.queryByTestId('inference-disclosure-full-text')).toBeNull();
     expect(
-      screen.getByTestId('inference-disclosure-expand').props.accessibilityState
-        .expanded,
-    ).toBe(true);
+      screen.getByTestId('inference-disclosure-caption'),
+    ).toHaveTextContent('이번 전송만 동의해요.');
   });
   it('discloses the selected model and exact public-web query without claiming to send record originals', async () => {
     await renderWithSafeArea(
@@ -77,10 +81,10 @@ describe('InferenceDisclosureSheet', () => {
         onDecision={jest.fn()}
       />,
     );
-    expect(screen.getByText('공개 웹검색어')).toBeTruthy();
-    expect(screen.getByText('GPT-6-Luna')).toBeTruthy();
     expect(screen.queryByText('Synthetic public topic')).toBeNull();
-    await fireEvent.press(screen.getByTestId('inference-disclosure-expand'));
+    await openDisclosureFullText();
+    expect(screen.getByText('공개 웹검색어')).toBeTruthy();
+    expect(screen.getByText('사용할 AI: GPT-6-Luna')).toBeTruthy();
     expect(screen.getByText('Synthetic public topic')).toBeTruthy();
   });
   it('opens in the full window and treats dismissal as cancellation', async () => {
@@ -119,10 +123,11 @@ describe('InferenceDisclosureSheet', () => {
       />,
     );
     expect(screen.getByText('Europe PMC')).toBeTruthy();
-    expect(screen.getByText('증상, 약, 검사에 관한 검색어')).toBeTruthy();
-    expect(screen.queryByText('사용할 AI')).toBeNull();
+    expect(screen.getByText('의학 문헌 검색 동의')).toBeTruthy();
     expect(screen.queryByText('synthetic search terms')).toBeNull();
-    await fireEvent.press(screen.getByTestId('inference-disclosure-expand'));
+    await openDisclosureFullText();
+    expect(screen.getByText('증상, 약, 검사에 관한 검색어')).toBeTruthy();
+    expect(screen.queryByText(/사용할 AI/)).toBeNull();
     expect(screen.getByText('synthetic search terms')).toBeTruthy();
   });
 
@@ -135,17 +140,17 @@ describe('InferenceDisclosureSheet', () => {
     );
 
     expect(screen.queryByText('Synthetic health value 120/80.')).toBeNull();
-    await fireEvent.press(screen.getByTestId('inference-disclosure-expand'));
+    await openDisclosureFullText();
     expect(screen.getByText('Synthetic health value 120/80.')).toBeTruthy();
     expect(screen.getByText('private-provider-id')).toBeTruthy();
-    expect(screen.getByText('selected-account')).toBeTruthy();
-    expect(screen.getByText('selected-model')).toBeTruthy();
+    expect(screen.getAllByText('selected-account')).toHaveLength(2);
+    expect(screen.getByText('사용할 AI: selected-model')).toBeTruthy();
     expect(screen.queryByText(/private-run-id/u)).toBeNull();
     expect(
       screen.queryByText(/private-source-id|synthetic-oauth-secret/u),
     ).toBeNull();
 
-    await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
+    await agreeOnDisclosureSheet();
     expect(onDecision).toHaveBeenCalledWith(true);
   });
 
@@ -166,7 +171,10 @@ describe('InferenceDisclosureSheet', () => {
       screen.getByText(
         /첨부 내용을 미리 볼 수 없어 전송을 허용할 수 없습니다/u,
       ),
-    ).toBeTruthy();
+    ).toHaveProp('accessibilityRole', 'alert');
+    await fireEvent.press(
+      screen.getByTestId('inference-disclosure-all-checkbox'),
+    );
     expect(
       screen.getByTestId('inference-disclosure-allow').props.accessibilityState
         .disabled,
@@ -219,7 +227,7 @@ describe('InferenceDisclosureSheet', () => {
       <InferenceDisclosureSheet request={selected} onDecision={jest.fn()} />,
     );
 
-    await fireEvent.press(screen.getByTestId('inference-disclosure-expand'));
+    await openDisclosureFullText();
     expect(
       screen.getAllByText(/synthetic-tool-call-id/u).length,
     ).toBeGreaterThan(0);

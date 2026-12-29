@@ -27,7 +27,7 @@ export const disclosedModelName = (modelId: string) =>
   modelId === 'gpt-6-luna' ? 'GPT-6-Luna' : modelId;
 
 export type DisclosureParagraph = {
-  /** The full text, shown word for word when its row is opened. */
+  /** The full text, shown word for word in the full view. */
   readonly text: string;
 } & (
   | {
@@ -44,8 +44,8 @@ export interface SettingsDisclosureSummary {
   readonly providerId: string;
   readonly modelId: string;
   readonly recipient: string;
-  /** Optional header override for one-time scope sheets that reuse the disclosure layout. */
-  readonly title?: string;
+  /** Names the first item when this consent only adds to a stored one. */
+  readonly additionTitle?: string;
   readonly subtitle: string;
   /** Every full text of this consent, in order; the sheet groups them into rows. */
   readonly paragraphs: readonly DisclosureParagraph[];
@@ -54,8 +54,7 @@ export interface SettingsDisclosureSummary {
   readonly notice: string;
   /** Vendor-term caution texts from the API-key registry, shown before the notice. */
   readonly vendorNotices?: readonly string[];
-  /** Optional action labels for one-time scope sheets. */
-  readonly approveLabel?: string;
+  /** Says what happens without the consent, when that is not a plain cancel. */
   readonly cancelLabel?: string;
 }
 

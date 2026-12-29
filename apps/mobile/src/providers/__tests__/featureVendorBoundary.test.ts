@@ -37,9 +37,9 @@ const skippedDirectories = new Set([
   'testSupport',
 ]);
 const policyFiles = [
-  'InferenceDisclosureModalPanel.tsx',
   'appDataModelAllowlist.ts',
   'directPhotoConsentScope.ts',
+  'disclosureContent.ts',
   'prepareJointCalendarReview.ts',
   'settingsConsentCatalog.ts',
   'settingsConsentCredential.ts',

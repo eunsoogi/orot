@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../agent/execution/testSupport/consentSheet';
 import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockLiveToolConsent';
 import {
@@ -16,7 +20,6 @@ import { initialPreferences } from '../liveVoicePreferences';
 import type { OpenAiVoicePair } from '../reviewOpenAiVoicePair';
 import { LiveToolsConsentStatus } from '../LiveToolsConsentStatus';
 import { createLiveConversationToolsSettingsFixture } from '../testSupport/liveConversationToolsSettingsFixture';
-import { openDisclosureRows } from '../../agent/execution/testSupport/openDisclosureRows';
 
 const pair: OpenAiVoicePair = {
   speechModel: liveVoiceModelId,
@@ -49,10 +52,7 @@ function Route({ commonTools }: { commonTools?: true }) {
 }
 async function saveThrough(allows: number) {
   await fireEvent.press(screen.getByText('Save fixture'));
-  for (let step = 0; step < allows; step += 1)
-    await fireEvent.press(
-      await screen.findByTestId('inference-disclosure-allow'),
-    );
+  for (let step = 0; step < allows; step += 1) await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull(),
   );
@@ -64,7 +64,7 @@ test('a declined review keeps voice settings and says nothing was saved', async 
     await render(<Route commonTools />);
     await fireEvent.press(screen.getByText('Save fixture'));
     const cancel = await screen.findByTestId('inference-disclosure-cancel');
-    await openDisclosureRows();
+    await openDisclosureFullText();
     // Audio, then the three tools paragraphs; no empty paragraph between.
     const paragraphs = screen.getAllByTestId('inference-disclosure-paragraph');
     expect(paragraphs.map(p => p.props.children !== '')).toEqual([

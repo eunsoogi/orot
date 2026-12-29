@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../src/agent/execution/testSupport/consentSheet';
 import '../test-support/mocks/safeArea';
 import {
   act,
@@ -11,7 +15,6 @@ import { useLiteratureSearchObservation } from '../e2e/literatureVisualFixtures'
 import { providerSelectionStore } from '../src/providers/selection/keychainSelectionStore';
 import { saveModelSettingsConsent } from '../src/agent/execution/saveModelSettingsConsent';
 import { searchConsentedMedicalEvidence } from '../src/externalMedicalEvidence/searchConsentedMedicalEvidence';
-import { openDisclosureRows } from '../src/agent/execution/testSupport/openDisclosureRows';
 
 // Provide native modal insets without replacing its disclosure controls.
 
@@ -42,7 +45,7 @@ async function openEuropePmcDisclosure(
   expect(
     await view.findByTestId('inference-disclosure-recipient'),
   ).toHaveTextContent(/^Europe PMC$/);
-  await openDisclosureRows();
+  await openDisclosureFullText();
   expect(view.getByTestId('inference-disclosure-scope')).toHaveTextContent(
     /Europe PMC에는 의학 문헌 검색어만 전송합니다/,
   );
@@ -75,7 +78,7 @@ test('literature settings save only after explicitly allowing the Europe PMC dis
   expect(saveModelSettingsConsent).not.toHaveBeenCalled();
   expect(back).not.toHaveBeenCalled();
   await openEuropePmcDisclosure(view);
-  await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+  await agreeOnDisclosureSheet();
   await waitFor(() => expect(back).toHaveBeenCalledTimes(1));
   expect(saveModelSettingsConsent).toHaveBeenCalledTimes(1);
   expect(saveModelSettingsConsent).toHaveBeenCalledWith(
@@ -107,9 +110,7 @@ test('departed literature settings abort the pending decision and cannot route a
   await fireEvent.press(view.getByTestId('provider-option-0'));
   await openEuropePmcDisclosure(view);
   expect(back).not.toHaveBeenCalled();
-  const completion = fireEvent.press(
-    view.getByTestId('inference-disclosure-allow'),
-  );
+  const completion = await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(saveModelSettingsConsent).toHaveBeenCalledTimes(1),
   );

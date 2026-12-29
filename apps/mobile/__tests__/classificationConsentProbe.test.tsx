@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../src/agent/execution/testSupport/consentSheet';
 import '../test-support/mocks/safeArea';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { ClassificationProbeScreen } from '../e2e/ClassificationProbeScreen';
@@ -57,7 +58,7 @@ async function mount(staged = false) {
       await view.findByTestId('inference-disclosure-recipient'),
     ).toHaveTextContent('OpenAI API');
     expect(f.states.get('calendar')).toBeUndefined();
-    await press('inference-disclosure-allow');
+    await agreeOnDisclosureSheet();
     await waitFor(() =>
       expect(f.states.get('calendar')?.status).toBe('active'),
     );

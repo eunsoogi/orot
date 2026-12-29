@@ -81,7 +81,7 @@ function SettingsScrollIndicatorProbe() {
               onOpenNotifications={() => undefined}
               onOpenMemory={() => undefined}
               onOpenPrivacy={() => actions.push('settings-privacy')}
-              onOpenPrivacyPolicy={() => undefined}
+              onOpenPrivacyConsent={() => undefined}
             />
             <View
               testID="settings-scroll-synthetic-content"

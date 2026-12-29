@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../../agent/execution/testSupport/consentSheet';
 import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
 import { verifiedAnthropicSettingsCatalog } from '../testSupport/verifiedAnthropicSettingsCatalog';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -15,7 +19,6 @@ import { calendarModelStore } from '../../../calendarModelSettings/calendarModel
 import { createSelectedFileSettingsAuthorization } from '../../../ragConversation/conversationSelectedFileAuthorization';
 import { photoSelection } from '../../apiKey/testSupport/apiKeyPhotoSelection';
 import { providerSelectionStore } from '../keychainSelectionStore';
-import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 async function seedConsent(saved: boolean, joint = false) {
   const { selected, http, descriptor } = photoSelection(
@@ -86,11 +89,11 @@ test.each([
         );
         await press('provider-selection-confirm');
         const allow = await view.findByTestId('inference-disclosure-allow');
-        expect(allow).toHaveProp('accessibilityLabel', '통합 동의');
+        expect(allow).toHaveProp('accessibilityLabel', '동의');
         expect(view.queryAllByRole('switch')).toHaveLength(0);
         expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
         expect(view.queryByTestId('settings-selected-file-consent')).toBeNull();
-        await openDisclosureRows();
+        await openDisclosureFullText();
         const scope = view.getByTestId('inference-disclosure-scope');
         expect(scope).toHaveTextContent(
           /선택한 PDF 또는 UTF-8 TXT 파일 원본과 입력한 질문/,
@@ -103,9 +106,8 @@ test.each([
           await f.authority.revoke();
           finishConsentReset();
         }
-        await press(
-          cancel ? 'inference-disclosure-cancel' : 'inference-disclosure-allow',
-        );
+        if (cancel) await press('inference-disclosure-cancel');
+        else await agreeOnDisclosureSheet();
         if (cancel || retire) {
           expect(commit).not.toHaveBeenCalled();
           expect(await reloaded.read('conversation')).toEqual(before);
@@ -182,10 +184,10 @@ test('an existing grant without selected-file scope reopens unified consent and 
       await fireEvent.press(view.getByTestId('provider-selection-confirm'));
       expect(await view.findByTestId('inference-disclosure-allow')).toHaveProp(
         'accessibilityLabel',
-        '통합 동의',
+        '동의',
       );
       expect(view.queryAllByRole('switch')).toHaveLength(0);
-      await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+      await agreeOnDisclosureSheet();
       await waitFor(() => expect(fixture.commit).toHaveBeenCalledTimes(1));
       const stored = await fixture.reloaded.read('conversation');
       expect(stored?.permissions.some(isExactSelectedFilePermission)).toBe(
@@ -218,11 +220,12 @@ test('a model without document input asks for the extracted text and never the o
         expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
       );
       await fireEvent.press(view.getByTestId('provider-selection-confirm'));
-      const scope = await view.findByTestId('inference-disclosure-scope');
-      await openDisclosureRows();
+      await view.findByTestId('inference-disclosure-recipient');
+      await openDisclosureFullText();
+      const scope = view.getByTestId('inference-disclosure-full-text');
       expect(scope).toHaveTextContent(/이 기기가 뽑은 본문과 입력한 질문/);
       expect(scope).toHaveTextContent(/파일 원본은 보내지 않아요/);
-      await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+      await agreeOnDisclosureSheet();
       await waitFor(() => expect(fixture.commit).toHaveBeenCalledTimes(1));
       const stored = await fixture.reloaded.read('conversation');
       expect(stored?.permissions.filter(isExactSelectedFilePermission)).toEqual(

@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import '../../diet/testSupport/mealPhotoReceiptsPerTest';
 import { sha256 } from '../../diet/testSupport/mealMenuRecognitionTestSupport';
 import {
@@ -121,9 +122,7 @@ export async function verifyDietDecisionsSelection(
       ),
     );
     expect(await dietClassificationModelStore.loadStrict()).toBeNull();
-    await fireEvent.press(
-      await screen.findByTestId('inference-disclosure-allow'),
-    );
+    await agreeOnDisclosureSheet();
     await waitFor(async () =>
       expect(await dietClassificationModelStore.loadStrict()).toEqual(
         expect.objectContaining({

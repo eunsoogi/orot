@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../agent/execution/testSupport/consentSheet';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenSymbols';
@@ -43,7 +47,6 @@ import {
   mealPhotoVendorDouble,
   mealPhotoVendors,
 } from './mealPhotoVendorDouble';
-import { openDisclosureRows } from '../../agent/execution/testSupport/openDisclosureRows';
 
 jest.mock(
   'react-native-keychain',
@@ -130,8 +133,12 @@ export async function mealPhotoSettingsFixture(filename?: string) {
 
   /** The disclosed information with every row opened. */
   const sheet = async () => {
-    await screen.findByTestId('inference-disclosure-scope', undefined, wait);
-    await openDisclosureRows();
+    await screen.findByTestId(
+      'inference-disclosure-recipient',
+      undefined,
+      wait,
+    );
+    await openDisclosureFullText();
     return screen.getByTestId('inference-disclosure-scope');
   };
   const confirmButton = () => screen.getByTestId('provider-selection-confirm');
@@ -204,8 +211,7 @@ export async function mealPhotoSettingsFixture(filename?: string) {
       walk(screen.toJSON());
       return texts.join(' ').replace(/\s+/g, ' ');
     },
-    allow: () =>
-      fireEvent.press(screen.getByTestId('inference-disclosure-allow')),
+    allow: agreeOnDisclosureSheet,
     cancel: () =>
       fireEvent.press(screen.getByTestId('inference-disclosure-cancel')),
     async reset() {

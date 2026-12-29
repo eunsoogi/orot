@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import {
   fireEvent,
   screen,
@@ -6,9 +7,9 @@ import {
 
 /** Drive the real reused consent sheet, not a parallel voice-specific alert. */
 export async function tapVoiceSettingsAlertButton(label: '동의' | '취소') {
-  const action = label === '동의' ? 'allow' : 'cancel';
+  if (label === '동의') return agreeOnDisclosureSheet();
   await fireEvent.press(
-    await screen.findByTestId(`inference-disclosure-${action}`),
+    await screen.findByTestId('inference-disclosure-cancel'),
   );
 }
 
@@ -29,5 +30,5 @@ export async function expectLiveSettingsDisclosure(view: RenderResult) {
   expect(
     await view.findByTestId('inference-disclosure-recipient'),
   ).toHaveTextContent('OpenAI Live API');
-  expect(view.queryByTestId('inference-disclosure-expand')).toBeNull();
+  expect(view.queryByTestId('inference-disclosure-preview')).toBeNull();
 }
