@@ -4,20 +4,16 @@ import { providerSelectionStore } from '../../providers/selection/keychainSelect
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { canReuseConsent, consentRevision } from './consentRevision';
-import {
-  grantCoversExtendedDailySummary,
-  grantCoversLegacyDailySummary,
-} from './dailyReportExtendedPermissions';
+import { overseasTransferSelected } from './overseasTransferSelection';
 import { settingsConsentCredential } from './settingsConsentCredential';
 import { settingsConsentRecipient } from './settingsConsentRecipient';
+import type { SettingsConsentIdentity } from './settingsConsentGrant';
 import {
-  parseSettingsConsentGrant,
-  type SettingsConsentIdentity,
-} from './settingsConsentGrant';
-import {
-  isCatalogDomainPermission,
-  SETTINGS_CONSENT_CATALOG_VERSION,
-} from './settingsConsentCatalog';
+  sameDailyReportSettings,
+  savedReportConsent,
+  type DailyReportGrantUses,
+  type DailyReportSettings,
+} from './dailyReportSavedConsent';
 
 type WarmSelection = Pick<
   Extract<SelectedAiResolution, { status: 'ready' }>,
@@ -25,6 +21,7 @@ type WarmSelection = Pick<
 >;
 type ModelOwner = {
   readonly isCurrent: () => boolean;
+  readonly credentialCurrent: () => boolean;
   readonly identity: Omit<SettingsConsentIdentity, 'authorityGeneration'>;
 };
 
@@ -54,6 +51,7 @@ async function readModelOwner(
   return isCurrent()
     ? {
         isCurrent,
+        credentialCurrent: credential.isCurrent,
         identity: {
           ...selection,
           recipient,
@@ -70,46 +68,46 @@ async function readTransferConsent(owner: ModelOwner) {
   const state = await authority.current();
   if (!state) return null;
   const authorityCurrent = authority.witness(state.generation);
-  const isCurrent = () =>
-    owner.isCurrent() &&
-    canReuseConsent() &&
-    consentRevision() === revision &&
-    authorityCurrent();
+  const consentCurrent = () =>
+    canReuseConsent() && consentRevision() === revision && authorityCurrent();
+  const isCurrent = () => owner.isCurrent() && consentCurrent();
   if (!isCurrent()) return null;
   const repository = await settingsConsentRepository();
-  const grant = parseSettingsConsentGrant(
-    await repository.read('conversation', 'model'),
-  );
   const identity = { ...owner.identity, authorityGeneration: state.generation };
-  if (
-    !isCurrent() ||
-    !grant ||
-    grant.catalogVersion !== SETTINGS_CONSENT_CATALOG_VERSION ||
-    stableJson(grant.identity) !== stableJson(identity) ||
-    !grant.permissions.every(permission =>
-      isCatalogDomainPermission(
-        'conversation',
-        'model',
-        permission,
-        identity.providerId,
-      ),
-    )
-  )
-    return null;
-  const extended = grantCoversExtendedDailySummary(grant.permissions);
-  if (!extended && !grantCoversLegacyDailySummary(grant.permissions))
-    return null;
+  const readSaved = async () =>
+    savedReportConsent(
+      await repository.read('conversation', 'model'),
+      identity,
+    );
+  const saved = await readSaved();
+  const overseasRowSelected = await overseasTransferSelected();
+  if (!isCurrent() || !saved) return null;
   return {
+    ...saved,
+    overseasRowSelected,
     isCurrent,
-    identity: stableJson([identity, { extended }, grant.catalogVersion]),
+    model: owner,
+    /** The stored grant can change without a Settings save, so read it again. */
+    consentUnchanged: async (uses: DailyReportGrantUses) =>
+      consentCurrent() &&
+      sameDailyReportSettings(saved, await readSaved(), uses) &&
+      consentCurrent(),
   };
+}
+
+export interface DailyReportWarmSettingsOwner extends DailyReportSettings {
+  readonly isCurrent: () => boolean;
+  readonly model: ModelOwner;
+  /** Absent when nothing leaves the device. */
+  readonly overseasRowSelected?: boolean;
+  readonly consentUnchanged?: (uses: DailyReportGrantUses) => Promise<boolean>;
 }
 
 /** Fixed protected stores, no provider resolution or authorization side effects. */
 export async function readDailyReportWarmSettingsOwner(
   selected: WarmSelection,
   signal: AbortSignal,
-) {
+): Promise<DailyReportWarmSettingsOwner | null> {
   try {
     const owner = await readModelOwner(selected, signal);
     if (!owner) return null;
@@ -118,9 +116,37 @@ export async function readDailyReportWarmSettingsOwner(
       return {
         isCurrent: owner.isCurrent,
         identity: stableJson([owner.identity]),
+        model: owner,
       };
     return await readTransferConsent(owner);
   } catch {
     return null;
   }
+}
+
+/** Why a refused resume lost its settings: true when the consent or only the
+ * credential identity changed, false when the model or account did. Saving
+ * consent also retires the selection witness, so the witnesses alone cannot
+ * tell. This reads Settings once, only to choose a text, and grants nothing.
+ * It throws when Settings cannot be read. */
+export async function dailyReportWarmConsentChanged(
+  selected: WarmSelection,
+  paused: DailyReportWarmSettingsOwner,
+  uses: DailyReportGrantUses,
+) {
+  const { credentialCurrent, identity } = paused.model;
+  const selection = await providerSelectionStore.load();
+  if (
+    selection?.providerId !== identity.providerId ||
+    selection.modelId !== identity.modelId ||
+    settingsConsentRecipient(selected.provider.id) !== identity.recipient
+  )
+    return false;
+  const credential = await settingsConsentCredential(
+    identity.providerId,
+    false,
+  );
+  if (!credential || !credentialCurrent()) return false;
+  if (credential.epoch !== identity.credentialEpoch) return true;
+  return (await paused.consentUnchanged?.(uses)) === false;
 }

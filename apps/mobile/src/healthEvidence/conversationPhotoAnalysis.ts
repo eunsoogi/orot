@@ -45,6 +45,9 @@ type PhotoAnalysis<T> = {
      * save. A failed recheck retires `current` for the rest of the run. */
     reprove: () => Promise<boolean>,
   ) => Promise<T>;
+  /** A result that ended with a reason and holds no content to publish. It
+   * needs no last photo proof, and a failed proof must not replace the reason. */
+  readonly endedWithReason?: (result: T) => boolean;
   /** Synchronous handoff to the feature's publication owner after reproof. */
   readonly publish: (result: T, presentation: PhotoPresentation) => boolean;
 };
@@ -203,6 +206,7 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
       live,
       reprove,
     );
+    if (input.endedWithReason?.(value)) return false;
     // The final proof also retires the run's `current` for a late reader.
     if (!(await reprove())) return false;
     return publish(value, presentation);
