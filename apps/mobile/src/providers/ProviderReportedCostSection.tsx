@@ -46,10 +46,12 @@ export function ProviderReportedCostSection({
   scope,
   view,
   onCheck,
+  disabled = false,
 }: {
   readonly scope: string;
   readonly view: ReportedCostView;
   readonly onCheck: () => void;
+  readonly disabled?: boolean;
 }) {
   const { cost, answer } = view;
   const state = stateText(view);
@@ -122,7 +124,7 @@ export function ProviderReportedCostSection({
             : 'provider.usage.reportedCheck',
         )}
         busy={checking}
-        disabled={checking}
+        disabled={checking || disabled}
         onPress={onCheck}
         style={styles.refreshAction}
         testID="provider-reported-usage-refresh"

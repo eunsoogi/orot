@@ -79,7 +79,10 @@ export type ReportedCostOutcome =
  * re-check never removes a verified value. The owner of this record must drop it as a
  * whole when the credential or workspace changes. */
 export type ReportedCostRecord = {
-  readonly reported?: ProviderReportedUsage;
+  /** Presentation identity, not an authorization witness. A verified measurement
+   * is historical display data and must stay bound to this exact view owner. */
+  readonly owner: ProviderUsageOwner;
+  readonly reported?: ReportedCost;
   readonly outcome: ReportedCostOutcome;
 };
 
@@ -126,23 +129,27 @@ function reportedCost(
 
 /** Records one settled check. A missing value means the read did not complete. */
 export function settleReportedCost(
+  owner: ProviderUsageOwner,
   previous: ReportedCostRecord | undefined,
   value: ProviderReportedUsage | undefined,
 ): ReportedCostRecord {
-  if (reportedCost(value))
-    return { reported: value, outcome: { status: 'reported' } };
-  const reported = previous?.reported;
-  const reading = value?.readings.find(item => item.kind === 'cost');
-  if (value && reading?.status === 'unavailable' && reading.reason)
+  const current = currentProviderReportedUsage(owner, value);
+  const measured = reportedCost(current);
+  if (measured)
+    return { owner, reported: measured, outcome: { status: 'reported' } };
+  const reported = previous?.owner === owner ? previous.reported : undefined;
+  const reading = current?.readings.find(item => item.kind === 'cost');
+  if (current && reading?.status === 'unavailable' && reading.reason)
     return {
+      owner,
       reported,
       outcome: {
         status: reading.reason === 'access' ? 'refused' : 'no_data',
-        period: value.period,
-        observedAt: value.observedAt,
+        period: current.period,
+        observedAt: current.observedAt,
       },
     };
-  return { reported, outcome: { status: 'failed' } };
+  return { owner, reported, outcome: { status: 'failed' } };
 }
 
 /** One presentation for every provider that reports cost. */
@@ -151,10 +158,16 @@ export function reportedCostView(input: {
   readonly record: ReportedCostRecord | undefined;
   readonly checking: boolean;
 }): ReportedCostView {
-  const { owner, record, checking } = input;
-  const cost = reportedCost(
-    currentProviderReportedUsage(owner, record?.reported),
-  );
+  const { owner, checking } = input;
+  const record =
+    owner && input.record?.owner === owner ? input.record : undefined;
+  const now = Date.now();
+  const cost =
+    record?.reported &&
+    Number.isSafeInteger(now) &&
+    record.reported.observedAt <= now
+      ? record.reported
+      : undefined;
   // A reported outcome is only meaningful while its verified value is still current.
   const outcome =
     record?.outcome.status === 'reported' && !cost

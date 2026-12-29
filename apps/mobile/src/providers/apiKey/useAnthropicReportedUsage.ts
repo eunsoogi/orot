@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   ApiKeyConsentCredential,
   ApiKeyCredentialStore,
@@ -17,9 +17,35 @@ import type {
   ApiKeyRouteAction,
   ApiKeyRouteActions,
 } from './useApiKeyRouteActions';
-import type { ApiHttpTransport } from './apiKeyProviderTypes';
+import type {
+  AnthropicWorkspaceScope,
+  ApiHttpTransport,
+} from './apiKeyProviderTypes';
+import type { ApiKeyAccountState } from './useApiKeyAccount';
 
-type Owner = { credential: ApiKeyConsentCredential; owner: ProviderUsageOwner };
+type DisplayOwner = {
+  store: ApiKeyCredentialStore;
+  epoch: string;
+  workspace: AnthropicWorkspaceScope;
+  owner: ProviderUsageOwner;
+};
+type BoundOwner = {
+  display: DisplayOwner;
+  credential: ApiKeyConsentCredential;
+};
+
+function sameCredential(
+  previous: DisplayOwner,
+  credential: ApiKeyConsentCredential,
+) {
+  return (
+    previous.epoch === credential.epoch &&
+    previous.workspace.organizationId ===
+      credential.anthropicWorkspace?.organizationId &&
+    previous.workspace.workspaceId ===
+      credential.anthropicWorkspace?.workspaceId
+  );
+}
 const hour = 60 * 60 * 1000;
 
 /** Use completed hours in this UTC calendar month, matching the provider's reporting
@@ -42,42 +68,63 @@ export function useAnthropicReportedUsage(
   store: ApiKeyCredentialStore,
   routeActions: ApiKeyRouteActions,
   transport?: ApiHttpTransport,
+  accountAction?: Pick<ApiKeyAccountState, 'pending' | 'isPending'>,
 ) {
-  const bound = useRef<Owner | undefined>(undefined);
+  const bound = useRef<BoundOwner | undefined>(undefined);
   const pending = useRef<ApiKeyRouteAction | undefined>(undefined);
-  const [owner, setOwner] = useState<Owner>();
+  const displayed = useRef<DisplayOwner | undefined>(undefined);
+  const account = useRef(accountAction);
+  const currentStore = useRef(store);
+  account.current = accountAction;
+  currentStore.current = store;
+  const [owner, setOwner] = useState<DisplayOwner>();
   const [record, setRecord] = useState<ReportedCostRecord>();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
     let revision = 0;
-    const retire = () => {
-      revision++;
-      bound.current = undefined;
-      pending.current?.cancel();
-      pending.current = undefined;
+    const clearDisplay = () => {
+      displayed.current = undefined;
       if (alive) {
         setOwner(undefined);
         setRecord(undefined);
-        setBusy(false);
       }
+    };
+    const retire = () => {
+      revision++;
+      bound.current = undefined;
+      const action = pending.current;
+      pending.current = undefined;
+      action?.cancel();
+      if (alive) setBusy(false);
+      // A local pending action may keep the display. An external mutation
+      // hides it until its exact persisted owner is confirmed. Neither
+      // retains a request witness; only a proven same identity restores it.
+      if (alive && !account.current?.isPending()) setOwner(undefined);
     };
     const load = async () => {
       const request = ++revision;
       const credential = await store.consentCredential();
-      if (
-        !alive ||
-        request !== revision ||
-        !credential?.anthropicWorkspace ||
-        !credential.isCurrent()
-      )
+      if (!alive || request !== revision) return;
+      if (!credential?.anthropicWorkspace || !credential.isCurrent()) {
+        clearDisplay();
         return;
-      const value = {
-        credential,
-        owner: createProviderUsageOwner('anthropic-api'),
+      }
+      const previous = displayed.current;
+      const same =
+        previous?.store === store && sameCredential(previous, credential);
+      const value: DisplayOwner = {
+        store,
+        epoch: credential.epoch,
+        workspace: credential.anthropicWorkspace,
+        owner: same
+          ? previous.owner
+          : createProviderUsageOwner('anthropic-api'),
       };
-      bound.current = value;
+      if (!same) setRecord(undefined);
+      displayed.current = value;
+      bound.current = { display: value, credential };
       setOwner(value);
     };
     const unwatch = store.subscribe(retire, () => {
@@ -87,15 +134,22 @@ export function useAnthropicReportedUsage(
     return () => {
       alive = false;
       retire();
+      clearDisplay();
       unwatch();
     };
   }, [store]);
+
+  useLayoutEffect(() => {
+    if (accountAction?.pending) pending.current?.cancel();
+  }, [accountAction?.pending]);
 
   const refresh = async () => {
     const captured = bound.current;
     const period = currentAnthropicReportingPeriod(Date.now());
     if (
+      account.current?.isPending() ||
       !captured ||
+      captured.display.store !== store ||
       !period ||
       pending.current ||
       !captured.credential.isCurrent()
@@ -105,11 +159,15 @@ export function useAnthropicReportedUsage(
     if (!controller) return;
     pending.current = controller;
     const ownerCurrent = () =>
-      bound.current === captured && captured.credential.isCurrent();
+      bound.current === captured &&
+      currentStore.current === captured.display.store &&
+      captured.credential.isCurrent();
     const actionCurrent = () =>
-      pending.current === controller && controller.current();
+      pending.current === controller &&
+      controller.current() &&
+      !account.current?.isPending();
     const cancel = () => {
-      if (ownerCurrent() && pending.current === controller) {
+      if (pending.current === controller) {
         pending.current = undefined;
         setBusy(false);
       }
@@ -120,7 +178,7 @@ export function useAnthropicReportedUsage(
     try {
       const value = await readAnthropicOrganizationAnalytics({
         store,
-        owner: captured.owner,
+        owner: captured.display.owner,
         inferenceEpoch: captured.credential.epoch,
         period,
         ownerCurrent,
@@ -130,11 +188,13 @@ export function useAnthropicReportedUsage(
         reportingTransport: transport,
       });
       if (ownerCurrent() && actionCurrent()) {
-        setRecord(previous => settleReportedCost(previous, value));
+        setRecord(previous =>
+          settleReportedCost(captured.display.owner, previous, value),
+        );
       }
     } finally {
       controller.signal.removeEventListener('abort', cancel);
-      if (ownerCurrent() && actionCurrent()) {
+      if (pending.current === controller) {
         pending.current = undefined;
         setBusy(false);
       }
@@ -142,9 +202,22 @@ export function useAnthropicReportedUsage(
     }
   };
 
+  const live = bound.current;
+  const verifiedOwner =
+    live !== undefined && live.display === owner && live.credential.isCurrent();
   return {
-    eligible: !!owner && owner.credential.isCurrent(),
-    view: reportedCostView({ owner: owner?.owner, record, checking: busy }),
+    // After a successful local action, do not show an old epoch while the
+    // new persisted owner is still being read. Failed storage actions wait
+    // for their positive state read before releasing the pending control.
+    eligible:
+      owner?.store === store &&
+      (verifiedOwner || accountAction?.pending === true),
+    disabled: accountAction?.pending || !verifiedOwner,
+    view: reportedCostView({
+      owner: owner?.store === store ? owner.owner : undefined,
+      record,
+      checking: busy && !accountAction?.pending,
+    }),
     refresh,
   };
 }
