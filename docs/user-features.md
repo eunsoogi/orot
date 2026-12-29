@@ -100,6 +100,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `sheet NativeReviewProbe` | none |
 | `sheet OverviewDailyReportDetail` | `apps/mobile/src/routes/overview/OverviewDailyRegenerationAction.test.tsx` |
 | `sheet PersonalSourceSheet` | `apps/mobile/src/ragConversation/__tests__/ConversationSavedFileSource.test.tsx` |
+| `sheet PrivacyNoticeModal` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
 | `sheet PublicToolSourceSheet` | `apps/mobile/src/layout/__tests__/ModalRailCapacity.test.tsx` |
 | `sheet QuestionCopyPrompt` | `apps/mobile/src/nextVisitQuestions/__tests__/QuestionCopyPrompt.test.tsx` |
 | `sheet ScheduleEventSheet` | `apps/mobile/src/calendar/__tests__/ScheduleEventMeasuredRail.test.tsx` |
@@ -763,7 +764,8 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `root records › button › 저장된 녹음` | `apps/mobile/src/routes/__tests__/RecordsReadDiagnosticFallback.sqlite.test.tsx` |
 | `root records › button › 파일에서 의료 문서 가져오기` | `apps/mobile/src/routes/__tests__/RecordsReadDiagnosticFallback.sqlite.test.tsx` |
 | `root settings › button › #settings-open-permissions-and-sync` | `apps/mobile/src/routes/__tests__/SettingsBackupRouteAdaptive.test.tsx` |
-| `root settings › button › 개인정보 처리 방침` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
+| `root settings › button › 개인정보 처리 방침` | `apps/mobile/__tests__/AppDisplayMode.test.tsx` |
+| `root settings › button › 개인정보 처리방침` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
 | `root settings › button › 권한 및 동기화` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
 | `root settings › button › 기능별 모델` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
 | `root settings › button › 기억` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
@@ -803,7 +805,8 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `settings-account-chatgpt › button › ChatGPT 계정 상태를 확인하고 있어요.` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-chatgpt › button › ChatGPT 로그인` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-chatgpt › button › ChatGPT 로그인 취소` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
-| `settings-account-chatgpt › link › 개인정보 처리 방침` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
+| `settings-account-chatgpt › link › 개인정보 처리 방침` | `apps/mobile/__tests__/AppProviderAccountRefresh.test.tsx` |
+| `settings-account-chatgpt › link › 개인정보 처리방침` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-chatgpt › link › 제공자에서 사용량 확인` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-chatgpt › radio › ChatGPT 계정 {accountNumber}` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-gemini-api › button › 연결` | `apps/mobile/src/routes/__tests__/SettingsExternalProvidersRail.test.tsx` |
@@ -839,14 +842,20 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `settings-privacy › checkbox › 체중` | `apps/mobile/src/routes/__tests__/HealthDataIntegrationRouteAdaptive.test.tsx` |
 | `settings-privacy › checkbox › 혈압` | `apps/mobile/src/routes/__tests__/HealthDataIntegrationRouteAdaptive.test.tsx` |
 | `settings-privacy › switch › 자동 백업` | `apps/mobile/src/routes/__tests__/SettingsBackupRouteAdaptive.test.tsx` |
-| `settings-privacy-policy › button › 외부 전송 동의 내역 지우기` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
+| `settings-privacy-policy › button › 외부 전송 동의 내역 지우기` | `apps/mobile/src/routes/__tests__/SettingsDietRoute.sqlite.test.tsx` |
+| `settings-privacy-policy › link › #privacy-notice-link-*` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
 | `settings-provider › button › {provider} 모델 새로고침` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
+| `settings-provider › button › 개인정보 국외 이전 안내 전문 보기` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
+| `settings-provider › button › 개인정보 처리방침 전문 보기` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-provider › button › 도구 호출 모델` | `apps/mobile/src/routes/__tests__/OwnedRecentMemory.test.tsx` |
 | `settings-provider › button › 모델` | `apps/mobile/src/routes/__tests__/OwnedRecentMemory.test.tsx` |
 | `settings-provider › button › 목소리` | `apps/mobile/src/routes/__tests__/OwnedRecentMemory.test.tsx` |
 | `settings-provider › button › 목소리 언어` | `apps/mobile/src/routes/__tests__/OwnedRecentMemory.test.tsx` |
+| `settings-provider › button › 외부 전송 동의 내역 지우기` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-provider › button › 저장` | `apps/mobile/src/routes/__tests__/SettingsReactRailBack.test.tsx` |
 | `settings-provider › button › 제공자` | `apps/mobile/src/routes/__tests__/OwnedRecentMemory.test.tsx` |
+| `settings-provider › checkbox › #unified-consent-overseas-transfer-checkbox` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
+| `settings-provider › checkbox › #unified-consent-privacy-policy-checkbox` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `sheet AppearanceEditor › button › 설정하고 시작하기` | `apps/mobile/src/assistantAppearance/__tests__/AppearanceEditorPresentation.test.tsx` |
 | `sheet AppearanceEditor › button › 저장` | `apps/mobile/src/assistantAppearance/__tests__/AppearanceEditorPresentation.test.tsx` |
 | `sheet AppearanceEditor › button › 취소` | `apps/mobile/src/assistantAppearance/__tests__/AppearanceEditorPresentation.test.tsx` |
@@ -902,8 +911,10 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `sheet InferenceDisclosureSheet › button › #inference-disclosure-close` | `apps/mobile/src/agent/execution/__tests__/InferenceDisclosureOpenRows.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › #inference-disclosure-group-*` | `apps/mobile/src/agent/execution/__tests__/calendarRowTarget.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › #inference-disclosure-vendor-line` | `apps/mobile/src/diet/__tests__/geminiDietSelectionDispatch.test.tsx` |
-| `sheet InferenceDisclosureSheet › button › API 사용료가 따로 발생할 수 있어요. 설정의 개인정보 보호에서 지울 수 있어요.` | `apps/mobile/src/agent/execution/__tests__/callRowTargets.test.tsx` |
+| `sheet InferenceDisclosureSheet › button › API 사용료가 따로 발생할 수 있어요. 기능별 모델의 통합 동의에서 지울 수 있어요.` | `apps/mobile/src/agent/execution/__tests__/callRowTargets.test.tsx` |
+| `sheet InferenceDisclosureSheet › button › API 사용료가 따로 발생할 수 있어요. 설정의 개인정보 보호에서 지울 수 있어요.` | `apps/mobile/src/voiceSettings/__tests__/LiveToolsConsentRequired.sqlite.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › {kinds}. 사진에 보이는 사람, 장소, 글자도 전송돼요.` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentSingleTap.test.tsx` |
+| `sheet InferenceDisclosureSheet › button › 개인정보 국외 이전 안내 전문 보기` | `apps/mobile/src/agent/execution/__tests__/OverseasTransferSheetChoice.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › 계속 적용돼요. 모델 설정에서 철회할 수 있어요.` | `apps/mobile/src/agent/execution/__tests__/calendarRowTarget.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › 동의 없이 요약하기` | `apps/mobile/src/agent/execution/__tests__/dailyReportScopeUpgrade.sqlite.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › 동의하고 요약하기` | `apps/mobile/src/agent/execution/__tests__/dailyReportScopeUpgrade.sqlite.test.tsx` |
@@ -912,6 +923,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `sheet InferenceDisclosureSheet › button › 전송 내용 확인` | `apps/mobile/src/agent/execution/__tests__/RealtimeResultDisclosure.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › 취소` | `apps/mobile/src/agent/execution/__tests__/calendarRowTarget.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › 통합 동의` | `apps/mobile/src/agent/execution/__tests__/calendarRowTarget.test.tsx` |
+| `sheet InferenceDisclosureSheet › checkbox › #inference-disclosure-overseas-transfer-checkbox` | `apps/mobile/src/agent/execution/__tests__/OverseasTransferSheetChoice.test.tsx` |
 | `sheet InferenceDisclosureSheet › control › 취소` | `apps/mobile/src/calendarModelSettings/__tests__/calendarModelSelection.test.tsx` |
 | `sheet InferenceDisclosureSheet › control › 통합 동의` | `apps/mobile/src/calendarModelSettings/__tests__/calendarModelSelection.test.tsx` |
 | `sheet MealFoodEditor › button › #diet-food-editor-back` | `apps/mobile/src/diet/__tests__/mealFoodLegacySharing.sqlite.test.tsx` |
@@ -956,6 +968,8 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `sheet PersonalSourceSheet › button › 출처 열기, {label}` | `apps/mobile/src/ragConversation/__tests__/ConversationDailyReportDocumentSources.test.tsx` |
 | `sheet PersonalSourceSheet › button › 통계 출처 {number} 근거 원본 {count}건` | `apps/mobile/src/ragConversation/__tests__/ConversationDailyReportSources.test.tsx` |
 | `sheet PersonalSourceSheet › tab › #ai-feature-source-section-*` | `apps/mobile/src/routes/overview/OverviewRecentChangesSources.sqlite.test.tsx` |
+| `sheet PrivacyNoticeModal › button › 닫기` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `sheet PrivacyNoticeModal › link › #privacy-notice-link-*` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
 | `sheet PublicToolSourceSheet › button › #public-tool-source-close` | `apps/mobile/src/layout/__tests__/ModalRailCapacity.test.tsx` |
 | `sheet PublicToolSourceSheet › link › 웹 출처 열기 {title}` | `apps/mobile/src/ragConversation/__tests__/PublicToolSourceShortModal.test.tsx` |
 | `sheet QuestionCopyPrompt › button › 삭제하고 저장` | `apps/mobile/src/nextVisitQuestions/__tests__/QuestionCopyPrompt.test.tsx` |
@@ -1106,7 +1120,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `apiKeyProvider.apiKey` | none |
 | `apiKeyProvider.disconnect` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyProvider.editKey` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
-| `apiKeyProvider.error.cancelled` | none |
+| `apiKeyProvider.error.cancelled` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyReportedCostRetention.test.tsx` |
 | `apiKeyProvider.error.invalid-key` | `apps/mobile/src/providers/apiKey/__tests__/RegistryApiKeyAccountCard.test.tsx` |
 | `apiKeyProvider.error.invalid-key-format` | `apps/mobile/src/voiceSettings/__tests__/OpenAIApiKeyAccountCard.test.tsx` |
 | `apiKeyProvider.error.invalid-request` | none |
@@ -2291,7 +2305,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `evidenceValue.enumLabels.origin.caregiver_reported` | none |
 | `evidenceValue.enumLabels.origin.clinician_recorded` | none |
 | `evidenceValue.enumLabels.origin.derived` | none |
-| `evidenceValue.enumLabels.origin.device_recorded` | none |
+| `evidenceValue.enumLabels.origin.device_recorded` | `apps/mobile/__tests__/AppSettingsPrivacy.test.tsx` |
 | `evidenceValue.enumLabels.origin.imported` | none |
 | `evidenceValue.enumLabels.origin.user_reported` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UILocalDraft.integration.test.tsx` |
 | `evidenceValue.enumLabels.priority.important` | `apps/mobile/__tests__/visitQuestionsProbeCitationIdentity.test.tsx` |
@@ -2913,7 +2927,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `medicalAppointments.inferenceDisclosure.cancel` | `apps/mobile/src/agent/execution/__tests__/calendarRowTarget.test.tsx` |
 | `medicalAppointments.inferenceDisclosure.changes` | `apps/mobile/src/agent/execution/__tests__/RealtimeResultDisclosure.test.tsx` |
 | `medicalAppointments.inferenceDisclosure.clear` | `apps/mobile/src/agent/execution/__tests__/InferenceConsentSettings.test.tsx` |
-| `medicalAppointments.inferenceDisclosure.clearCancelAction` | none |
+| `medicalAppointments.inferenceDisclosure.clearCancelAction` | `apps/mobile/src/providers/selection/__tests__/UnifiedConsentSettingsPage.sqlite.test.tsx` |
 | `medicalAppointments.inferenceDisclosure.clearConfirmAction` | `apps/mobile/src/agent/execution/__tests__/InferenceConsentSettings.test.tsx` |
 | `medicalAppointments.inferenceDisclosure.clearConfirmationBody` | none |
 | `medicalAppointments.inferenceDisclosure.clearConfirmationTitle` | none |
@@ -3653,7 +3667,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `provider.selection.appleUnsupportedLanguage` | `apps/mobile/src/aiFeatures/integration/__tests__/modelPlatformUnavailablePresentation.test.tsx` |
 | `provider.selection.cancel` | `apps/mobile/src/providers/selection/__tests__/ProviderSelectionRouteActions.test.tsx` |
 | `provider.selection.capabilitiesSummary` | none |
-| `provider.selection.capability.audio` | none |
+| `provider.selection.capability.audio` | `apps/mobile/src/agent/execution/__tests__/OverseasTransferSheetChoice.test.tsx` |
 | `provider.selection.capability.image` | `apps/mobile/src/providers/selection/__tests__/ProviderSelectionRouteActions.test.tsx` |
 | `provider.selection.capability.streaming` | none |
 | `provider.selection.capability.structuredOutput` | none |
@@ -3691,7 +3705,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `provider.selection.onDeviceHeading` | `apps/mobile/src/providers/selection/__tests__/PrivateCloudComputeDisclosure.test.tsx` |
 | `provider.selection.onDevicePrivacy` | `apps/mobile/src/providers/selection/__tests__/ProviderSelectionRouteActions.test.tsx` |
 | `provider.selection.remoteHeading` | none |
-| `provider.selection.remotePrivacy` | `apps/mobile/src/providers/apiKey/__tests__/apiKeySelectionConfirmation.test.tsx` |
+| `provider.selection.remotePrivacy` | `apps/mobile/src/providers/selection/__tests__/ProviderSelectionAdaptiveLayout.test.tsx` |
 | `provider.selection.rowHint` | `apps/mobile/src/aiFeatures/integration/__tests__/modelChatGPTForegroundTitle.test.tsx` |
 | `provider.selection.rowLoading` | `apps/mobile/src/aiFeatures/integration/__tests__/modelChatGPTForegroundTitle.test.tsx` |
 | `provider.selection.rowOpenSettings` | none |
@@ -3834,6 +3848,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `ragConversation.failureCancelled` | `apps/mobile/src/ragConversation/__tests__/ConversationSelectedTemplateOwnership.test.tsx` |
 | `ragConversation.failureConsentRequired` | `apps/mobile/src/routes/overview/OverviewPossibilityOptionalEvidence.sqlite.test.tsx` |
 | `ragConversation.failureOutputLength` | `apps/mobile/src/ragConversation/__tests__/ConversationContextLimit.test.tsx` |
+| `ragConversation.failureOverseasTransferUnselected` | `apps/mobile/src/ragConversation/__tests__/ConversationOverseasRowRefusal.sqlite.test.tsx` |
 | `ragConversation.failurePossibilityConversationOnly` | `apps/mobile/src/aiFeatures/integration/__tests__/OverviewTypedPossibilityConversationOnly.sqlite.test.tsx` |
 | `ragConversation.failureProviderCatalogRefresh` | none |
 | `ragConversation.failureProviderConfiguration` | `apps/mobile/src/ragConversation/__tests__/ConversationNoProviderPreflight.test.tsx` |
@@ -4580,6 +4595,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `settings.displayMode.system` | `apps/mobile/__tests__/AppDisplayMode.test.tsx` |
 | `settings.externalProviders` | `apps/mobile/src/routes/__tests__/SettingsRoute.test.tsx` |
 | `settings.externalTransfer` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
+| `settings.externalTransferPrivacy` | `apps/mobile/src/privacy/__tests__/PrivacyNoticeAndNeutralSummary.test.tsx` |
 | `settings.externalTransferSummary` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
 | `settings.featureModels` | `apps/mobile/src/routes/__tests__/SettingsRoute.test.tsx` |
 | `settings.healthData` | none |
@@ -4636,7 +4652,7 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `settings.permissionGuidance` | none |
 | `settings.permissions` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
 | `settings.permissionsAndSync` | `apps/mobile/src/routes/__tests__/SettingsRoute.test.tsx` |
-| `settings.privacyPolicy` | `apps/mobile/src/routes/__tests__/SettingsDietRecordSharingSection.test.tsx` |
+| `settings.privacyPolicy` | `apps/mobile/src/privacy/__tests__/PrivacyNoticeAndNeutralSummary.test.tsx` |
 | `settings.processWitness.bridgeConfirmed` | `apps/mobile/src/routes/__tests__/ProcessDiagnosticWitnessSettings.test.tsx` |
 | `settings.processWitness.bridgeMissing` | `apps/mobile/src/routes/__tests__/ProcessDiagnosticWitnessSettings.test.tsx` |
 | `settings.processWitness.launchConfirmed` | `apps/mobile/src/routes/__tests__/ProcessDiagnosticWitnessSettings.test.tsx` |
@@ -4863,6 +4879,22 @@ Remove an item only when planning decided to remove the feature, and name that d
 | `treatmentSafety.vision` | `apps/mobile/src/treatmentContext/__tests__/TreatmentSafetyForm.test.tsx` |
 | `treatmentSafety.weakness` | `apps/mobile/src/treatmentContext/__tests__/TreatmentSafetyForm.test.tsx` |
 | `treatmentSafety.withheld` | `apps/mobile/src/ragConversation/__tests__/ConversationTreatmentLoading.test.tsx` |
+| `unifiedConsent.choiceUnsaved` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `unifiedConsent.choicesUnreadable` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `unifiedConsent.closeFullText` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `unifiedConsent.linkOpenError` | `apps/mobile/src/privacy/__tests__/PrivacyNoticeAndNeutralSummary.test.tsx` |
+| `unifiedConsent.overseasTransferNeeded` | `apps/mobile/src/agent/execution/__tests__/OverseasTransferSheetChoice.test.tsx` |
+| `unifiedConsent.overseasTransferSheetTitle` | `apps/mobile/src/agent/execution/__tests__/OverseasTransferSheetChoice.test.tsx` |
+| `unifiedConsent.overseasTransferSubtitle` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `unifiedConsent.overseasTransferTitle` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `unifiedConsent.overseasTransferViewFull` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `unifiedConsent.overseasTransferViewFullLabel` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `unifiedConsent.privacyPolicySubtitle` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `unifiedConsent.privacyPolicyTitle` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `unifiedConsent.privacyPolicyViewFull` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `unifiedConsent.privacyPolicyViewFullLabel` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `unifiedConsent.sectionDescription` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `unifiedConsent.sectionTitle` | `apps/mobile/src/providers/selection/__tests__/UnifiedConsentSettingsPage.sqlite.test.tsx` |
 | `visitCard.clarification` | `apps/mobile/src/nextVisitQuestions/__tests__/clarificationReview.test.tsx` |
 | `visitCard.doneEditing` | `apps/mobile/src/nextVisitQuestions/__tests__/VisitQuestionReadingOrder.test.tsx` |
 | `visitCard.down` | `apps/mobile/src/nextVisitQuestions/__tests__/VisitQuestionReadingOrder.test.tsx` |
