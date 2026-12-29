@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { formatDateTime, t } from '../i18n';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { providerSettingsStyles } from '../layout/providerSettingsPresentation';
 import type {
@@ -53,6 +54,10 @@ export function ProviderReportedCostSection({
   const { cost, answer } = view;
   const state = stateText(view);
   const checking = view.state === 'checking';
+  const failed = view.state === 'failed';
+  // A settled answer without a cost would otherwise contradict the cost above it.
+  const costIsEarlier =
+    !!cost && (failed || view.state === 'refused' || view.state === 'no_data');
   return (
     <View style={styles.group} testID="provider-reported-usage">
       <Text>{t('provider.usage.reportedTitle')}</Text>
@@ -86,10 +91,20 @@ export function ProviderReportedCostSection({
       ) : null}
       {state ? (
         <Text
-          style={providerSettingsStyles.detail}
+          // Refused and no data are the provider's answers; only a failed read is an error.
+          accessibilityRole={failed ? 'alert' : undefined}
+          style={[providerSettingsStyles.detail, failed && styles.failed]}
           testID="provider-reported-usage-state"
         >
           {state}
+        </Text>
+      ) : null}
+      {costIsEarlier ? (
+        <Text
+          style={providerSettingsStyles.detail}
+          testID="provider-reported-usage-earlier"
+        >
+          {t('provider.usage.reportedCostEarlier')}
         </Text>
       ) : null}
       {/* Beside an earlier cost, a second check time would read as that cost's time. */}
@@ -109,10 +124,17 @@ export function ProviderReportedCostSection({
         busy={checking}
         disabled={checking}
         onPress={onCheck}
+        style={styles.refreshAction}
         testID="provider-reported-usage-refresh"
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({ group: { gap: appSpacing.sm } });
+const styles = StyleSheet.create({
+  group: { gap: appSpacing.sm },
+  failed: { color: appColors.danger },
+  // At the largest text sizes the label wraps, and the pill's corner curve cuts about
+  // 28pt into the first line. The padding must stay wider than that.
+  refreshAction: { paddingHorizontal: appSpacing.xxxl },
+});

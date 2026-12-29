@@ -1,5 +1,7 @@
 import { render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { appColors } from '../../layout/appColors';
+import { appSpacing } from '../../layout/appSpacing';
 import { ProviderReportedCostSection } from '../ProviderReportedCostSection';
 import {
   reportedCostView,
@@ -106,6 +108,8 @@ async function lines(
   expect(frame.minHeight).toBeGreaterThanOrEqual(44);
   expect(frame.minWidth).toBeGreaterThanOrEqual(44);
   expect(frame.height).toBeUndefined();
+  // Keeps a wrapped large-text label inside the rounded ends of the action.
+  expect(frame.paddingHorizontal).toBe(appSpacing.xxxl);
   const result = nodes.map(node => String(node.props.children));
   await view.unmount();
   return result;
@@ -125,6 +129,37 @@ test('every provider shows the same wording and order for the same state', async
   // Without an earlier cost, the settled states and the two open states all differ.
   const distinct = [0, 1, 2, 4, 6, 8].map(index => first[index]!.join('\n'));
   expect(new Set(distinct).size).toBe(6);
+});
+
+test('only a failed check is an error, and only a settled one marks the cost as earlier', async () => {
+  const owner = createProviderUsageOwner('anthropic-api');
+  for (const record of recordsFor(owner))
+    for (const checking of [false, true]) {
+      const view = reportedCostView({ owner, record, checking });
+      const rendered = await render(
+        <ProviderReportedCostSection
+          scope="합성 범위"
+          view={view}
+          onCheck={() => {}}
+        />,
+      );
+      const failed = view.state === 'failed';
+      const state = screen.queryByTestId('provider-reported-usage-state');
+      expect(state === null).toBe(view.state === 'reported');
+      if (state) {
+        expect(state.props.accessibilityRole).toBe(
+          failed ? 'alert' : undefined,
+        );
+        expect(StyleSheet.flatten(state.props.style).color).toBe(
+          failed ? appColors.danger : appColors.secondary,
+        );
+      }
+      const earlier = screen.queryByText('위 비용은 이전에 확인한 값이에요.');
+      expect(earlier !== null).toBe(
+        !!view.cost && ['refused', 'no_data', 'failed'].includes(view.state),
+      );
+      await rendered.unmount();
+    }
 });
 
 test('a cost from another owner is never shown and reads as not checked', () => {

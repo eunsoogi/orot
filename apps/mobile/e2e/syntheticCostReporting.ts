@@ -6,8 +6,9 @@ export const syntheticWorkspace = {
   workspaceId: 'wrkspc_layout_fixture',
 };
 
-/** Answers cost checks without a network: the first succeeds and each later one fails,
- * so one journey shows a verified cost and then the failure beside it. */
+/** Answers cost checks without a network: the first succeeds, the second fails and each
+ * later one stays open, so one journey shows a verified cost, the failure beside it and
+ * a check in progress. */
 export function createSyntheticReportingTransport(): ApiHttpTransport {
   let costChecks = 0;
   return async request => {
@@ -19,7 +20,10 @@ export function createSyntheticReportingTransport(): ApiHttpTransport {
         accountIdentity: { organizationId, workspaceId },
       };
     const cost = request.url.includes('/analytics/cost?');
-    if (cost && ++costChecks > 1) return { status: 503, json: {} };
+    if (cost && ++costChecks > 1)
+      return costChecks === 2
+        ? { status: 503, json: {} }
+        : new Promise<never>(() => {});
     const query = new URLSearchParams(request.url.split('?')[1]);
     const startingAt = query.get('starting_at');
     return {

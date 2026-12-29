@@ -10,6 +10,7 @@ import {
   checking,
   refused,
   failed,
+  earlier,
   at,
   noData,
   refusedReply,
@@ -97,14 +98,12 @@ test.each([
     expect(action()).toBeBusy();
 
     await release(identityReply);
-    await waitFor(() =>
-      expect(panelTexts()).toEqual([...reportedLines, state]),
-    );
+    // The new state and the note about the earlier cost are separate lines in this order.
+    const settled = [...reportedLines, state, earlier];
+    await waitFor(() => expect(panelTexts()).toEqual(settled));
     expect(action()).toHaveAccessibleName('실제 비용 다시 확인');
 
-    await exerciseTransitions(() =>
-      expect(panelTexts()).toEqual([...reportedLines, state]),
-    );
+    await exerciseTransitions(() => expect(panelTexts()).toEqual(settled));
 
     // A later success replaces both the retained cost and the state beside it.
     transport.mockImplementation(makeTransport().getMockImplementation()!);
@@ -138,6 +137,24 @@ test('a key replaced during a check shows nothing from the old key', async () =>
   expect(action()).not.toBeBusy();
   expect(transport).toHaveBeenCalledTimes(4);
 });
+
+test.each([
+  ['refused', refusedReply, refused],
+  ['failed', { status: 500, json: {} }, failed],
+] as const)(
+  'a key replaced after a %s check returns to not checked',
+  async (_name, reply, state) => {
+    const transport = makeTransport(reply);
+    const store = await openPanel(transport);
+    await fireEvent.press(action());
+    await waitFor(() => expect(panelTexts()).toContain(state));
+    await act(async () => {
+      await store.saveKey('synthetic-next', { organizationId, workspaceId });
+    });
+    await waitFor(() => expect(panelTexts()).toEqual([...heading, notChecked]));
+    expect(action()).toHaveAccessibleName('실제 비용 확인');
+  },
+);
 
 test('app transitions keep the not checked and checking states without a new read', async () => {
   const transport = makeTransport();

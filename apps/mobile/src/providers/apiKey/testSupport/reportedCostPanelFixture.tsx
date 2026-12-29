@@ -64,6 +64,7 @@ export const notChecked = '아직 실제 비용을 확인하지 않았어요.';
 export const checking = '실제 비용을 확인하고 있어요.';
 export const refused = '제공자가 비용 조회를 허용하지 않았어요.';
 export const failed = '실제 비용을 불러오지 못했어요.';
+export const earlier = '위 비용은 이전에 확인한 값이에요.';
 export const costText = '크레딧 적용 전 비용 USD 1.23450000';
 export const at = (time: string | number) => formatDateTime(new Date(time));
 export const periodText = `${at('2026-12-01T00:00:00Z')} ~ ${at('2026-12-24T04:00:00Z')}`;

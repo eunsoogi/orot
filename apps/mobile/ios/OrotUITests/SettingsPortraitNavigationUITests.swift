@@ -57,18 +57,18 @@ extension RootNavigationUITests {
         capture(app, stage + "-guidance")
     }
 
-    /// The synthetic provider reports a cost once and then fails, so the earlier cost must stay beside the failure.
+    /// The synthetic provider reports a cost, then fails, then stays open. The earlier cost must stay beside both later states.
     @MainActor
     private func verifyReportedCostStates(_ app: XCUIApplication, screen: XCUIElement, card: XCUIElement, stage: String) {
         let state = UITestConditions.element(app, "provider-reported-usage-state")
         let cost = UITestConditions.element(app, "provider-reported-usage-cost")
+        let earlier = UITestConditions.element(app, "provider-reported-usage-earlier")
         let action = UITestConditions.element(app, "provider-reported-usage-refresh")
         func verify(_ texts: [XCUIElement], action label: String, name: String) {
             UITestConditions.value(action, equals: label)
             FormUITestConditions.reveal(action, in: app, scroll: screen)
             capture(app, stage + name)
-            XCTAssertGreaterThanOrEqual(action.frame.height, 44)
-            XCTAssertGreaterThanOrEqual(action.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(min(action.frame.height, action.frame.width), 44)
             for element in texts + [action] {
                 XCTAssertGreaterThanOrEqual(element.frame.minX, card.frame.minX - 1)
                 XCTAssertLessThanOrEqual(element.frame.maxX, card.frame.maxX + 1)
@@ -85,11 +85,16 @@ extension RootNavigationUITests {
         action.tap()
         UITestConditions.value(cost, equals: "크레딧 적용 전 비용 USD 12345.67000000")
         verify([cost], action: "실제 비용 다시 확인", name: "-cost-reported")
-        XCTAssertFalse(state.exists)
+        XCTAssertFalse(state.exists || earlier.exists, app.debugDescription)
         action.tap()
         UITestConditions.value(state, equals: "실제 비용을 불러오지 못했어요.")
         XCTAssertEqual(cost.label, "크레딧 적용 전 비용 USD 12345.67000000")
-        verify([cost, state], action: "실제 비용 다시 확인", name: "-cost-kept-after-failure")
+        UITestConditions.value(earlier, equals: "위 비용은 이전에 확인한 값이에요.")
+        verify([cost, state, earlier], action: "실제 비용 다시 확인", name: "-cost-kept-after-failure")
+        action.tap()
+        UITestConditions.value(state, equals: "실제 비용을 확인하고 있어요.")
+        XCTAssertFalse(earlier.exists || action.isEnabled, app.debugDescription)
+        verify([cost, state], action: "실제 비용 다시 확인", name: "-cost-checking-again")
     }
 
     @MainActor

@@ -94,6 +94,7 @@ test('retained route departure aborts pending refresh and a late response never 
       accountIdentity: { organizationId, workspaceId },
     });
   });
+  expect(screen.getByTestId('provider-reported-usage-refresh')).not.toBeBusy();
   expect(screen.getByText('크레딧 적용 전 비용 USD 1.23450000')).toBeVisible();
   expect(transport).toHaveBeenCalledTimes(4);
 });

@@ -48,6 +48,7 @@ export const localizedCopyKo = {
   'provider.usage.reportedCostNoData':
     '{start} ~ {end} 기간에는 제공자가 알려 준 비용이 없어요.',
   'provider.usage.reportedCostFailed': '실제 비용을 불러오지 못했어요.',
+  'provider.usage.reportedCostEarlier': '위 비용은 이전에 확인한 값이에요.',
   'provider.usage.reportedCheck': '실제 비용 확인',
   'provider.usage.reportedCheckAgain': '실제 비용 다시 확인',
   'provider.usage.fiveHour': '5시간 한도',
