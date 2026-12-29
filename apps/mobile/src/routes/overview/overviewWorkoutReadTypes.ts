@@ -5,9 +5,16 @@ import type {
   WorkoutPeriod,
 } from '../../healthkit/workoutPeriodCohort';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
+import type { OverviewWorkoutAnswer } from './overviewWorkoutAnswer';
 
+/** An answer to store, with the database whose workouts it was read for. */
+export type AnsweredWorkout = Readonly<{
+  answer: OverviewWorkoutAnswer;
+  database: SqlDatabase;
+}>;
 export type Read = {
   result: WorkoutPeriodResult;
+  answered?: AnsweredWorkout | undefined;
   recoveryOwnerCurrent?: () => boolean;
   snapshotCurrent?: () => boolean;
   recoverWorkoutOnForeground?: () => Promise<Read | undefined>;

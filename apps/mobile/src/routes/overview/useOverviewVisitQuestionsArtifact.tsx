@@ -22,6 +22,11 @@ import {
 import { OverviewVisitQuestionsSection } from './OverviewVisitQuestionsSection';
 import { OverviewWithheldVisitQuestions } from './OverviewWithheldVisitQuestions';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
+import {
+  overviewCreateUndecided,
+  possibilityCreateBlocked,
+} from './useOverviewPossibilityGeneration';
+import { useHeldCreatePress } from './useHeldCreatePress';
 import { useOverviewVisitSettlement } from './overviewVisitSettlement';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 export type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
@@ -134,6 +139,19 @@ export function useOverviewVisitQuestionsArtifact(
           presentation: access.capturePresentation(),
         }),
     });
+  const undecided = Boolean(
+    eligible &&
+    access.canPresentAction() &&
+    prepare &&
+    overviewCreateUndecided(store, session),
+  );
+  const { held, hold } = useHeldCreatePress({
+    subject: appointmentId,
+    ready: canCreate && !saving && access.canAct(),
+    blocked: !eligible || Boolean(possibilityCreateBlocked(store, session)),
+    start,
+    fail: () => setFailed(true),
+  });
   // While an explicit generation settles, keep showing what was there before.
   const startReceipt = useRef<string | undefined>(undefined);
   if (!pending) startReceipt.current = receipt;
@@ -181,19 +199,24 @@ export function useOverviewVisitQuestionsArtifact(
     return <OverviewWithheldVisitQuestions status={read} />;
   return (
     <OverviewVisitQuestionsSection
-      disabled={!canCreate || saving}
+      disabled={!(canCreate || undecided) || saving}
       blocked={
         canCreate
           ? undefined
           : overviewWidgetBlocked(store, session, access.canActForCurrentRender)
       }
-      actionBusy={pending}
+      actionBusy={pending || held}
       generationFailed={failed}
       generationFailure={failure}
       generationNoEvidence={noEvidence}
       generationNoSupportedTopic={noSupportedTopic}
       onCreate={() => {
-        if (!saving) start();
+        if (saving) return;
+        if (canCreate) start();
+        else {
+          setFailed(false);
+          hold();
+        }
       }}
       onRetry={
         read === 'loading'

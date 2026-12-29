@@ -1,3 +1,4 @@
+import { queuedTransactions } from '../../../../test-support/queuedTransactions';
 import { webReference } from '../../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { storeOverviewPossibilityOriginal } from '../../../conversationTools/overviewPossibilityOriginal';
 import {
@@ -140,17 +141,7 @@ export function stockSender(
 }
 
 export async function openFixture(f: Fixture) {
-  // The in-memory evidence fixture has no callback queue. Stock op-sqlite
-  // serializes transactions per handle, but not independent execute calls.
-  let tail = Promise.resolve();
-  const database = guardedNativeDatabase({
-    ...f.database,
-    transaction(operation) {
-      const result = tail.then(() => f.database.transaction(operation));
-      tail = result.catch(() => {});
-      return result;
-    },
-  });
+  const database = guardedNativeDatabase(queuedTransactions(f.database));
   const storage = await initializePossibilityBookmarkStorage(database);
   let nextId = 0;
   // Tests may select another model's conversation for later stores, and

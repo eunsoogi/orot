@@ -10,6 +10,12 @@ import type { OverviewDailyReportOwner } from './overviewDailyPublication';
 export type { OverviewDailyReportOwner } from './overviewDailyPublication';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
+import { dailyOverviewDisplay } from './overviewDailyStatusMessage';
+import {
+  overviewCreateUndecided,
+  possibilityCreateBlocked,
+} from './useOverviewPossibilityGeneration';
+import { useHeldCreatePress } from './useHeldCreatePress';
 import { useOverviewDailyAnalysis } from './useOverviewDailyAnalysis';
 import { dailyRefusalRead } from './useDailyAnalysisPress';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
@@ -165,6 +171,15 @@ export function useOverviewDailyReportArtifact(
       session &&
       canSelectConversationChoice(store, session, overviewChoiceOptions),
     );
+  const undecided =
+    canPresentAction() &&
+    Boolean(todayKey) &&
+    overviewCreateUndecided(store, session);
+  const readAgain = () => {
+    if (!canAccess()) return;
+    abort();
+    refresh();
+  };
   const { busy, create, refused, scopeUpgradeSheet } = useOverviewDailyAnalysis(
     {
       store,
@@ -186,14 +201,24 @@ export function useOverviewDailyReportArtifact(
       explained: read.status !== 'error' && read.status !== 'loading',
       failedDate,
       refresh,
-      settled: () => {
-        if (!canAccess()) return;
-        abort();
-        refresh();
-      },
+      settled: readAgain,
       scopeUpgradeServices: services.dailyReportScopeUpgrade,
     },
   );
+  const { missing, regeneration } = dailyOverviewDisplay(read, localRecords);
+  const { held, hold } = useHeldCreatePress({
+    subject: todayKey,
+    ready: canCreate && canAct() && read.status !== 'loading',
+    blocked:
+      Boolean(missing) ||
+      read.status === 'saved' ||
+      Boolean(possibilityCreateBlocked(store, session)),
+    start: () => create(regeneration),
+    fail: () => {
+      failedDate.current = todayKey;
+      readAgain();
+    },
+  });
   if (!canAccess() && !(active && canPresent())) return undefined;
   const allowedBody =
     (read.status === 'saved' || read.status === 'unavailable') &&
@@ -209,12 +234,12 @@ export function useOverviewDailyReportArtifact(
               ? { status: 'error' }
               : read
         }
-        busy={busy}
-        disabled={!canCreate}
+        busy={busy || held}
+        disabled={!(canCreate || undecided)}
         blocked={
           canCreate ? undefined : overviewWidgetBlocked(store, session, canAct)
         }
-        onCreate={create}
+        onCreate={canCreate ? create : hold}
         refused={refused}
         openDetail={input.openDetail}
         dailyReportSources={dailyReportSources}

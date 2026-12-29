@@ -22,6 +22,8 @@ import {
 } from './useDeferredOverviewSteps';
 import type { OverviewMetricProjection } from './metricProjection';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
+import type { OverviewWorkoutAnswer } from './overviewWorkoutAnswer';
+import { useStoredWorkoutAnswer } from './useStoredWorkoutAnswer';
 import { useOverviewWorkoutSectionRetry } from './useOverviewWorkoutSectionRetry';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
@@ -43,6 +45,7 @@ export function useOverviewDisplayState(
     traceAttempt?: number | undefined;
     bloodPressureEmpty?: 'unpaired' | 'truncated' | undefined;
     ownerCurrent?: OverviewReadContinuity['ownerCurrent'];
+    workoutAnswer?: SelectedOverviewSnapshot['workoutAnswer'];
   }>({ metrics: {} });
   const { metrics, traceAttempt, bloodPressureEmpty, ownerCurrent } = chart;
   const [unconfirmedSteps, setUnconfirmedSteps] = useState(false);
@@ -122,6 +125,7 @@ export function useOverviewDisplayState(
         traceAttempt: attempt,
         bloodPressureEmpty: snapshot.chart.bloodPressureEmpty,
         ownerCurrent: prove?.ownerCurrent,
+        workoutAnswer: snapshot.workoutAnswer,
       }));
       if (attempt !== undefined)
         markColdOverview('ordinary', 'publication', 'completed', attempt);
@@ -160,6 +164,17 @@ export function useOverviewDisplayState(
       setHeart(snapshot);
     },
     [],
+  );
+  const storeWorkoutAnswer = useCallback(
+    (workoutAnswer: OverviewWorkoutAnswer | undefined) =>
+      setChart(previous => ({ ...previous, workoutAnswer })),
+    [],
+  );
+  useStoredWorkoutAnswer(
+    heart,
+    chart.workoutAnswer,
+    state === 'ready',
+    storeWorkoutAnswer,
   );
   // Withhold an unproved value while still allowing its exact receipt to be revalidated.
   const retireWorkout = useCallback((keepReceipt = false) => {
@@ -234,6 +249,8 @@ export function useOverviewDisplayState(
     stepsStatus,
     quantityTruncated,
     heart,
+    workoutAnswer:
+      chart.workoutAnswer === 'stale' ? undefined : chart.workoutAnswer,
     setHeart,
     heartReceipt,
     state,

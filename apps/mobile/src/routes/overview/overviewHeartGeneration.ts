@@ -9,9 +9,11 @@ import {
   externalHealthMetricReadBudget,
 } from '../../healthkit/executeHealthMetricRead';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
+import type { AnsweredWorkout } from './overviewWorkoutReadTypes';
 
 export type OverviewHeartWorkoutSnapshot = Readonly<{
   workout: WorkoutPeriodResult;
+  answered?: AnsweredWorkout | undefined;
   retire: () => void;
   recoveryOwnerCurrent?: () => boolean;
   snapshotCurrent?: () => boolean;
@@ -61,6 +63,7 @@ export function createOverviewHeartGeneration(
     result: NonNullable<Awaited<typeof workout>>,
   ): OverviewHeartWorkoutSnapshot => ({
     workout: result.result,
+    answered: result.answered,
     retire,
     recoveryOwnerCurrent: result.recoveryOwnerCurrent,
     snapshotCurrent: result.snapshotCurrent,

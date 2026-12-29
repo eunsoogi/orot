@@ -9,17 +9,16 @@ import {
 
 /** Why a widget's create action is disabled right now. Only a verified
  * conversation cause receives visible copy. */
-export type OverviewWidgetBlocked =
-  | Exclude<PossibilityCreateBlocked, 'answering'>
-  // The conversation history is still being restored; it clears by itself.
-  | 'restoring';
+export type OverviewWidgetBlocked = Exclude<
+  PossibilityCreateBlocked,
+  'answering'
+>;
 
 export const overviewWidgetBlockedCopy: Record<
   OverviewWidgetBlocked,
   TranslationKey
 > = {
   model: 'overview.widget.blocked.model',
-  restoring: 'overview.widget.blocked.restoring',
   restore: 'overview.widget.blocked.restore',
   connection: 'overview.widget.blocked.connection',
   saving: 'overview.widget.blocked.saving',
@@ -51,8 +50,7 @@ export function overviewWidgetBlocked(
   canAct?: () => boolean,
 ): OverviewWidgetBlockedState | undefined {
   const reason = possibilityCreateBlocked(store, session);
-  if (reason === 'answering') return undefined;
-  if (!reason) return session?.restoring ? { reason: 'restoring' } : undefined;
+  if (!reason || reason === 'answering') return undefined;
   return {
     reason,
     recover: possibilityCreateRecovery(store, session, reason, canAct),

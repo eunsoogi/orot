@@ -5,6 +5,7 @@ import { isHeartRateDisplayUnit } from '../../i18n/heartRateDisplay';
 import { formatHealthHeartRateReading } from '../../i18n/healthMeasurementDisplay';
 import { formatOverviewMetricValue } from './metricFormatting';
 import type { OverviewMetricProjection } from './metricProjection';
+import type { OverviewWorkoutAnswer } from './overviewWorkoutAnswer';
 
 export type OrdinaryHeartReading =
   'heartRate' | 'restingHeartRate' | 'walkingHeartRate';
@@ -78,11 +79,21 @@ export function projectHeartReading(
   };
 }
 
+/** What the row draws of a live result, or of its stored answer. */
+export type ShownWorkout = Pick<
+  Extract<WorkoutPeriodResult, { status: 'available' }>,
+  'status' | 'mean'
+>;
+export type WorkoutReadState = HealthMetricReadState<
+  ShownWorkout,
+  () => boolean
+>;
+
 /** Native association receipts keep their provenance; only a refused or
  * unsupported read (`unavailable`) keeps its own cause in the row. A busy
  * bridge (`transient`) is a failed read the user can try again. */
 export function projectWorkoutReading(
-  result: WorkoutPeriodResult | undefined,
+  result: WorkoutPeriodResult | ShownWorkout | undefined,
   transient = false,
 ): Reading {
   if (result?.status === 'available') {
@@ -111,16 +122,26 @@ export function workoutMetricReadState(
   result: WorkoutPeriodResult | undefined,
   pending = false,
   retry?: () => boolean,
-): HealthMetricReadState<
-  Extract<WorkoutPeriodResult, { status: 'available' }>,
-  () => boolean
-> {
+): WorkoutReadState {
   if (result?.status === 'available')
     return { status: pending ? 'refreshing' : 'ready', value: result };
   if (pending || !result) return { status: 'reading' };
   return result.status === 'emptyVisible'
     ? { status: 'empty' }
     : { status: 'unavailable', retry };
+}
+
+/** A stored answer stays until a read answers: an open or failed read neither
+ * hides it nor offers a retry for a row that shows its value. */
+export function storedWorkoutReadState(
+  answer: OverviewWorkoutAnswer | undefined,
+  live: WorkoutReadState,
+): WorkoutReadState {
+  if (!answer || (live.status !== 'reading' && live.status !== 'unavailable'))
+    return live;
+  return answer.bpm === null
+    ? { status: 'empty' }
+    : { status: 'ready', value: { status: 'available', mean: answer.bpm } };
 }
 
 export function resolveMetricReading<T>(

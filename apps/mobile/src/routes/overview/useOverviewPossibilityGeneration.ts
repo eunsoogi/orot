@@ -1,6 +1,6 @@
 import { ownOverviewPossibilityShortcut } from '../../aiFeatures/integration/overviewConsultedPossibility';
 import { retryOwnedInitialPossibility } from './retryOwnedInitialPossibility';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { AppState } from 'react-native';
@@ -14,6 +14,8 @@ import {
   selectConversationChoice,
 } from '../../ragConversation/selectConversationChoice';
 import { useOverviewWidgetActionProgress } from './useOverviewWidgetActionProgress';
+import { useHeldCreatePress } from './useHeldCreatePress';
+import { t } from '../../i18n';
 
 /** Generation remains bound to the exact selected active request owner. */
 export function useOverviewPossibilityGeneration({
@@ -23,6 +25,7 @@ export function useOverviewPossibilityGeneration({
   admitted,
   isCurrent,
   actionsCurrent,
+  presentable = false,
   ownership,
   send,
 }: {
@@ -32,6 +35,8 @@ export function useOverviewPossibilityGeneration({
   admitted: boolean;
   isCurrent: () => boolean;
   actionsCurrent?: () => boolean;
+  /** The route can offer the action, whatever the conversation says. */
+  presentable?: boolean;
   ownership?: NavigationRouteOwnership;
   send?: ConversationScreenProps['onSend'];
 }) {
@@ -183,10 +188,40 @@ export function useOverviewPossibilityGeneration({
   const blocked = canCreate
     ? undefined
     : possibilityCreateBlocked(store, session);
+  const undecided = Boolean(
+    presentable &&
+    send &&
+    !surfaceAvailable &&
+    !exactRetryId &&
+    !generation.busy &&
+    overviewCreateUndecided(store, session),
+  );
+  const [failed, setFailed] = useState(false);
+  const { held, hold } = useHeldCreatePress({
+    subject: undefined,
+    ready: canCreate && actionsCurrent?.() !== false,
+    blocked: Boolean(blocked),
+    start: create,
+    fail: () => setFailed(true),
+  });
   return {
-    canCreate,
-    create,
+    canCreate: canCreate || undecided,
+    create: () => {
+      setFailed(false);
+      if (canCreate) create();
+      else if (undecided) hold();
+    },
     busy: generation.busy,
+    held,
+    /** The press that waited for the conversation ended without a request. */
+    startFailure:
+      failed && !blocked && !generation.busy && !held
+        ? {
+            text: t('overview.artifact.error'),
+            kind: 'generation' as const,
+            dismiss: () => setFailed(false),
+          }
+        : undefined,
     retryRollback: retryRollback ?? retryInitial,
     blocked,
     recover: surfaceAvailable
@@ -217,6 +252,22 @@ export function possibilityCreateBlocked(
   return canSelectConversationChoice(store, session, keepDrafts)
     ? undefined
     : 'answering';
+}
+
+/** The conversation is still starting, so nothing is known against a creation.
+ * The action keeps its normal look and holds a press until this ends. */
+export function overviewCreateUndecided(
+  store: ConversationSessions,
+  session: ConversationSession | undefined,
+) {
+  return (
+    !session ||
+    (Boolean(session.modelSelectionPending || session.restoring) &&
+      !session.busy &&
+      !session.preparingSend &&
+      !session.dailyReport &&
+      !possibilityCreateBlocked(store, session))
+  );
 }
 
 export function possibilityCreateRecovery(
