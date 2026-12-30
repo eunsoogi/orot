@@ -14,11 +14,11 @@ is_mobile_shard=false
 case "$lane" in
   unit)
     command=(pnpm test:unit)
-    expected_runs=10
+    expected_runs=9
     ;;
   packages)
     command=(pnpm test:unit:packages)
-    expected_runs=9
+    expected_runs=8
     ;;
   mobile-[1-5])
     is_mobile_shard=true

@@ -51,13 +51,7 @@ OROT_LANGSMITH_EVAL=1 node scripts/evaluation/visit-questions/run.cjs
 
 각 로컬 보고서와 LangSmith 실험에는 평가 대상 workflow의 저장소 commit·경로·작업 트리 상태, 평가 harness commit·작업 트리 상태, toolchain의 `pnpm-lock.yaml` SHA-256·Node 버전을 별도 필드로 기록합니다. 따라서 그래프 변경과 evaluator 및 의존성 변경을 구분해 결과를 다시 확인할 수 있습니다.
 
-단위 테스트와 기본 오프라인 실행은 실제 provider 호출을 하지 않습니다. 실제 provider로 실행한 결과는 `providerMode=openai-api`로 테스트 어댑터와 구분되며, provider 응답에 실제 토큰 수가 있는 경우에만 측정값으로 기록합니다.
-
-평가 코드 자체의 오프라인 단위 검사는 다음 명령으로 실행합니다.
-
-```sh
-pnpm --filter @orot/eval test:unit
-```
+기본 오프라인 실행은 실제 provider 호출을 하지 않습니다. 실제 provider로 실행한 결과는 `providerMode=openai-api`로 테스트 어댑터와 구분되며, provider 응답에 실제 토큰 수가 있는 경우에만 측정값으로 기록합니다.
 
 ## 진료 결정 관련성 평가
 

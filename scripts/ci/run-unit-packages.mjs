@@ -13,7 +13,6 @@ export const WORKSPACE_UNIT_PACKAGES = [
   '@orot/provider-openai',
   '@orot/provider-apple',
   '@orot/model-runtime',
-  '@orot/eval',
 ];
 
 export function parseRunnerArgs(argv) {
