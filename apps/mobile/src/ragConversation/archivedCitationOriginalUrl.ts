@@ -2,7 +2,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { isSafeEuropePmcArticleUrl } from '../aiFeatures/integration/articleLinks';
 import {
   isPublicWebReference,
-  publicWebSources,
+  publicWebSourceEntries,
 } from '../externalMedicalEvidence/publicWebSources';
 import type { SavedArchivedCitation } from './savedArchivedCitations';
 
@@ -13,7 +13,9 @@ export function archivedCitationOriginalUrl(
 ): string | undefined {
   if (reference.sourceKind !== 'external_medical') return undefined;
   if (citation.kind === 'public_web')
-    return publicWebSources(reference)?.[citation.publicOrdinal ?? 0]?.url;
+    return publicWebSourceEntries(reference).find(
+      entry => entry.ordinal === (citation.publicOrdinal ?? 0),
+    )?.source.url;
   if (citation.kind !== 'external_medical' || isPublicWebReference(reference))
     return undefined;
   const locator = reference.locator;

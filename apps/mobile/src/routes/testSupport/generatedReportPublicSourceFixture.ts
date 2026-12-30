@@ -17,7 +17,13 @@ export const first = 'https://example.org/first';
 export const second = 'https://example.org/second';
 export const article = 'https://europepmc.org/article/MED/SYNTHETIC-PAPER';
 
-export async function openReport(owned = false) {
+export async function openReport(
+  owned = false,
+  pages: readonly { title: string; url: string }[] = [
+    { title: 'First original', url: first },
+    { title: 'Second original', url: second },
+  ],
+) {
   const f = await setup();
   const template = possibilityReportTemplate();
   const publication = {
@@ -54,10 +60,7 @@ export async function openReport(owned = false) {
     evidenceId: 'synthetic-web',
     locator: {
       kind: 'public_web_search',
-      sources: [
-        { title: 'First original', url: first },
-        { title: 'Second original', url: second },
-      ],
+      sources: pages,
     },
   };
   const references = [web, publication, mismatched, malformedWeb];

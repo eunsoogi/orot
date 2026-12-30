@@ -2,12 +2,12 @@ import {
   providerSuccess,
   providerFailure,
   carryTerminalGenerationLimit,
+  normalizePublicWebPage,
   type PublicWebSearchResponse,
   type ProviderResult,
 } from '@orot/model-runtime';
 import {
   distinctPublicWebSources,
-  isPublicWebUrl,
   type PublicWebSource,
 } from '../../externalMedicalEvidence/publicWebSources';
 import { contextRefusalError } from './apiKeyHttp';
@@ -62,17 +62,11 @@ export function parseCitedSearch(
     if (block.citations === undefined) continue;
     if (!Array.isArray(block.citations)) return invalid();
     for (const citation of block.citations) {
-      if (
-        !isRecord(citation) ||
-        citation.type !== 'web_search_result_location' ||
-        typeof citation.url !== 'string' ||
-        !isPublicWebUrl(citation.url) ||
-        typeof citation.title !== 'string' ||
-        !citation.title.trim() ||
-        citation.title.length > 256
-      )
+      if (!isRecord(citation) || citation.type !== 'web_search_result_location')
         return invalid();
-      links.push({ url: citation.url, title: citation.title });
+      // A confirmed citation type can still name a page we cannot show or open.
+      const page = normalizePublicWebPage(citation);
+      if (page) links.push(page);
     }
   }
   const answer = text.join('').trim();

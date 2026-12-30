@@ -25,8 +25,7 @@ import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 import { jsonByteLength, stableJson } from './evidenceUtils';
 import {
   PUBLIC_WEB_SOURCE_ID,
-  distinctPublicWebSources,
-  publicWebSources,
+  admittedPublicWebSources,
 } from '../../externalMedicalEvidence/publicWebSources';
 import { stoppablePublicWebRequest } from './stoppablePublicWebRequest';
 import { publicWebCoverage } from './publicWebCoverage';
@@ -188,6 +187,16 @@ export function createPublicWebEvidence(input: {
             response.callCount < 1
           )
             throw new Error('The public web response was invalid.');
+          const sources = admittedPublicWebSources(response.citations);
+          // The provider settled, but no page can supply an openable source. This known
+          // failure uses the existing optional-read boundary, never unknown-dispatch recovery.
+          if (!sources.length) {
+            if (input.recoverUnavailable)
+              return publicWebUnavailableEvidence('unavailable');
+            throw new ExternalReadFailedError(
+              'Public web source links were invalid.',
+            );
+          }
           const at = (input.now ?? (() => new Date().toISOString()))();
           const item = {
             sourceKind: 'external_medical' as const,
@@ -203,16 +212,14 @@ export function createPublicWebEvidence(input: {
               title: t('externalMedicalEvidence.publicSearchSourceTitle'),
               retrievedAt: at,
               revisionBasis: 'retrieval_snapshot',
-              sources: distinctPublicWebSources(response.citations),
+              sources,
             },
             content: `Provenance: model-generated explanation from a bounded public web search, not original source passages or personal findings.\n${response.text}`,
           };
-          if (!publicWebSources(item))
-            throw new Error('Public web source links were invalid.');
           const batch: EvidenceBatch = {
             items: [item],
             conflicts: [],
-            coverage: [coverageFor(response.citations)],
+            coverage: [coverageFor(sources)],
           };
           if (
             request.executionLimits !== 'unbounded' &&
