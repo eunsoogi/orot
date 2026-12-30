@@ -9,6 +9,7 @@ import {
   HEALTH_ARTIFACT,
   nextHealthState,
   readMainHistory,
+  readPrComparisonHistory,
 } from './mobile-selection-health.mjs';
 import { mobileTestInputs } from './mobile-selection-inputs.mjs';
 import {
@@ -105,11 +106,17 @@ export async function audit(
   // An earlier attempt of this run may already hold a miss that this attempt cannot see.
   const own = await evidence.artifact({ id: runId }, HEALTH_ARTIFACT, 'health.json');
   const history = await readMainHistory(evidence, { excludedRunId: runId, auditing: true });
+  const previous = own ? [own, ...history.states] : history.states;
+  // A forced full run and a changed selector still carry every observed PR miss forward.
+  const prEvidence = await readPrComparisonHistory(evidence, previous, qualification, {
+    excludedRunId: runId,
+  });
   const state = nextHealthState({
-    previous: own ? [own, ...history.states] : history.states,
+    previous,
     unaudited: history.unaudited,
     historyComplete: history.complete || Boolean(own),
     comparison,
+    prEvidence,
     qualification: active,
     revision,
     runId,

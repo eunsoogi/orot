@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { completeRunSeconds, countComparisons } from '../collect-mobile-qualification.mjs';
+import { completeRunSeconds, countCollectionSeconds } from '../collect-mobile-qualification.mjs';
 import {
   currentVersions,
   evaluateQualification,
@@ -69,6 +69,30 @@ test('missing, unreadable, short, missed, costly or outdated evidence permits no
   assert.equal(evaluateQualification(null, DIGESTS).reason, 'qualification-missing');
 });
 
+test('the reviewed evidence frontier is bound to the report and survives an unqualified version', () => {
+  const clean = qualificationRecord();
+  const { prEvidenceAnchor } = clean;
+  assert.deepEqual(evaluate(clean).prEvidenceAnchor, prEvidenceAnchor);
+  for (const anchor of [
+    undefined,
+    { ...prEvidenceAnchor, report: 'https://github.com/eunsoogi/orot/issues/1#issuecomment-2' },
+    { ...prEvidenceAnchor, selectorVersion: 'c'.repeat(64) },
+    { ...prEvidenceAnchor, startedAt: 'invalid' },
+    { ...prEvidenceAnchor, startedAt: '2026-02-01T00:00:00Z' },
+  ]) {
+    const rejected = evaluate({ ...clean, prEvidenceAnchor: anchor });
+    assert.equal(rejected.selection, false);
+    assert.equal(rejected.reason, 'pr-evidence-anchor-missing');
+  }
+  const changed = evaluateQualification(JSON.stringify(clean), {
+    ...DIGESTS,
+    selection: 'c'.repeat(64),
+  });
+  assert.equal(changed.selection, false);
+  assert.deepEqual(changed.prEvidenceAnchor, prEvidenceAnchor);
+  assert.equal(changed.corrections, undefined);
+});
+
 test('editing any selector source invalidates the comparisons it made', () => {
   const root = mkdtempSync(join(tmpdir(), 'mobile-selection-versions-'));
   const write = (path, text) => {
@@ -82,6 +106,7 @@ test('editing any selector source invalidates the comparisons it made', () => {
     const record = {
       ...clean,
       selection: { ...clean.selection, source: selection },
+      prEvidenceAnchor: { ...clean.prEvidenceAnchor, selectorVersion: selection },
     };
     assert.equal(readQualification(root).reason, 'qualification-missing');
     write(QUALIFICATION_PATH, JSON.stringify(record));
@@ -103,30 +128,16 @@ test('editing any selector source invalidates the comparisons it made', () => {
     assert.ok(SELECTOR_SOURCES.includes(`scripts/ci/mobile-${name}.mjs`), name);
 });
 
-test('only comparisons that recorded the current selector version are counted', () => {
-  const compared = (selectorVersion, ...falseNegatives) => ({ selectorVersion, falseNegatives });
-  const [current, other] = [DIGESTS.selection, 'c'.repeat(64)];
-  const runs = [
-    { selection: [compared(current)], reuse: [{ proposedCount: 5, missed: [] }] },
-    // Records of the first selector carry no version, and their misses describe that selector.
-    { selection: [compared(undefined, 'a.test.ts')] },
-    { selection: [compared(other)] },
-    { selection: [] },
-    // A rerun counts once and keeps the miss of its first attempt.
-    { selection: [compared(current, 'b.test.ts'), compared(current)] },
-    { selection: [compared(current)] },
-  ].map((run, index) => ({ id: index + 1, head: sha(index + 1), main: false, ...run }));
-  const { selection, excluded, ...otherFields } = countComparisons(runs, DIGESTS);
-  assert.deepEqual(selection, {
-    source: current,
-    comparisons: [
-      [1, sha(1), 0],
-      [5, sha(5), 1],
-      [6, sha(6), 0],
-    ],
-  });
-  assert.equal(Object.hasOwn(otherFields, 'reuse'), false);
-  assert.deepEqual(excluded, { 'another-selector': 2, incomplete: 1 });
+test('collection cost keeps complete main and PR measurements separate', () => {
+  assert.deepEqual(
+    countCollectionSeconds([
+      { main: true, seconds: 30 },
+      { main: false, seconds: 20 },
+      { main: true, seconds: null },
+      { main: false, seconds: null },
+    ]),
+    { main: [30], pullRequest: [20] },
+  );
 });
 
 test('the collection cost never mixes runs with another number of shards', () => {
@@ -165,23 +176,9 @@ test('a comparison of three results out of five shards never joins the sample', 
       authoritativeResult: mergeAuthoritativeShardResults(ids.map(shard), MOBILE_SHARD_COUNT),
       headSha: sha(1),
     });
-  const count = (comparison) =>
-    countComparisons(
-      [
-        {
-          id: 1,
-          head: sha(1),
-          main: false,
-          seconds: null,
-          selection: [comparison].filter((value) => value.comparisonStatus === 'completed'),
-        },
-      ],
-      DIGESTS,
-    ).selection.comparisons.length;
-  assert.equal(count(compare([1, 2, 3, 4, 5])), 1);
+  assert.equal(compare([1, 2, 3, 4, 5]).qualifying, true);
   for (const ids of [[1, 2, 3], [1, 2, 3, 4], []]) {
     assert.equal(compare(ids).qualifying, false);
-    assert.equal(count(compare(ids)), 0);
   }
 });
 

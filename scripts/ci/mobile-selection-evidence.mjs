@@ -1,7 +1,8 @@
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import {
   createGithubFetcher,
   gitIsAncestor,
@@ -9,16 +10,20 @@ import {
   MAX_RUNS_READ,
 } from './main-run-history.mjs';
 
+import { createPrMissEvidenceReader } from './mobile-pr-miss-evidence.mjs';
+
+const execute = promisify(execFile);
 const WORKFLOW = '.github/workflows/unit-test.yml';
 const MAIN_EVENTS = Object.freeze({ [WORKFLOW]: ['push', 'schedule', 'workflow_dispatch'] });
 /** Download one JSON file through the GitHub CLI that hosted runners provide. */
-function downloadJson(repository, token, runId, name, file) {
+async function downloadJson(repository, token, runId, name, file) {
   const directory = mkdtempSync(join(tmpdir(), 'mobile-selection-'));
   try {
     const args = ['run', 'download', String(runId), '-R', repository, '-n', name, '-D', directory];
-    const env = { ...process.env, GH_TOKEN: token };
-    const result = spawnSync('gh', args, { encoding: 'utf8', env, timeout: 60000 });
-    if (result.error || result.status !== 0) throw new Error(`artifact ${name} is unavailable`);
+    const env = { ...process.env, ...(token && { GH_TOKEN: token }) };
+    // Keep the existing request timeout while allowing the shared evidence reader to check
+    // independent attempts concurrently instead of blocking the runner on each download.
+    await execute('gh', args, { encoding: 'utf8', env, timeout: 60000 });
     return JSON.parse(readFileSync(join(directory, file), 'utf8'));
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -32,6 +37,7 @@ export function createEvidenceReader({
   readJson = createGithubFetcher(token),
   download = (...args) => downloadJson(repository, token, ...args),
   isAncestor = gitIsAncestor,
+  now = Date.now(),
 }) {
   const api = `repos/${repository}/actions`;
   const listRuns = async (query) =>
@@ -51,6 +57,7 @@ export function createEvidenceReader({
     artifact,
     mainRuns,
     isAncestor,
+    readPrMisses: createPrMissEvidenceReader({ repository, readJson, download, now: () => now }),
     async jobs(run) {
       const list = await readJson(`${api}/runs/${run.id}/jobs?per_page=100&filter=latest`);
       if (list.jobs.length !== list.total_count) throw new Error('job list is incomplete');

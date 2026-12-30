@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveSelectorVersion } from './mobile-selector-version.mjs';
 import { evaluatePilotReadiness } from './mobile-shadow-compare.mjs';
+import { validPrEvidenceAnchor } from './mobile-pr-run-inventory.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -68,7 +69,8 @@ function collectionProblem({ main, pullRequest } = {}) {
 
 /** Decide what a recorded qualification permits. Anything missing or doubtful permits nothing. */
 export function evaluateQualification(text, versions) {
-  const refuse = (reason) => ({ selection: false, reason });
+  let prEvidenceAnchor;
+  const refuse = (reason) => ({ selection: false, reason, prEvidenceAnchor });
   if (text === null) return refuse('qualification-missing');
   let record;
   try {
@@ -78,8 +80,18 @@ export function evaluateQualification(text, versions) {
   }
   if (record?.schemaVersion !== SCHEMA_VERSION) return refuse('qualification-unreadable');
   if (!ISSUE_LINK.test(record.report)) return refuse('qualification-report-missing');
+  const anchor = record.prEvidenceAnchor;
+  // The actual reviewed window is provenance, independent of current selector readiness. An older
+  // qualification is still an evidence frontier while a new selection version is being measured.
+  if (
+    validPrEvidenceAnchor(anchor) &&
+    anchor.selectorVersion === record.selection?.source &&
+    anchor.report === record.report
+  )
+    prEvidenceAnchor = anchor;
   if (record.selection?.source !== versions.selection)
     return refuse('selector-changed-since-report');
+  if (!prEvidenceAnchor) return refuse('pr-evidence-anchor-missing');
   const collection = collectionProblem(record.collectionSeconds);
   if (collection) return refuse(collection);
   const corrections = record.corrections ?? [];
@@ -97,6 +109,7 @@ export function evaluateQualification(text, versions) {
     selection: true,
     reason: selection.reason,
     corrections,
+    prEvidenceAnchor,
     digest: createHash('sha256').update(text).digest('hex'),
   };
 }

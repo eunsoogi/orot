@@ -5,6 +5,8 @@ import {
   RUNS_READ_TOGETHER,
 } from './main-run-history.mjs';
 
+import { mergePrMissCheckpoints } from './mobile-pr-miss-evidence.mjs';
+
 const SCHEMA_VERSION = 1;
 export const HEALTH_ARTIFACT = 'ci-mobile-selection-health';
 const SELECTION_JOB = 'Select Unit Test scope';
@@ -52,6 +54,7 @@ export function nextHealthState({
   unaudited = [],
   historyComplete = true,
   comparison,
+  prEvidence,
   qualification,
   revision,
   runId,
@@ -67,16 +70,21 @@ export function nextHealthState({
     : [];
   const corrected = new Set((qualification?.corrections ?? []).map(missKey));
   const known = new Set(misses.map(missKey));
-  for (const miss of [...unread, ...comparison.misses])
-    if (!known.has(missKey(miss)) && !corrected.has(missKey(miss))) misses.push(miss);
+  for (const miss of [...unread, ...comparison.misses, ...(prEvidence?.misses ?? [])]) {
+    const key = missKey(miss);
+    if (known.has(key) || corrected.has(key)) continue;
+    misses.push(miss);
+    known.add(key);
+  }
   return {
     schemaVersion: SCHEMA_VERSION,
     revision,
     runId,
     qualification: qualification?.digest ?? null,
-    complete: comparison.complete,
+    complete: comparison.complete && (prEvidence?.complete ?? true),
     failed: comparison.failed,
     misses,
+    ...(prEvidence && { prEvidenceCheckpoint: prEvidence.checkpoint }),
   };
 }
 
@@ -146,13 +154,40 @@ export async function readMainHistory(evidence, { excludedRunId, auditing = fals
   return history;
 }
 
+/**
+ * Main records carry audited attempts as well as misses. All readable states participate, so a
+ * concurrent audit or a later selector version cannot forget the evidence any one state observed.
+ */
+export async function readPrComparisonHistory(evidence, states, qualification, options = {}) {
+  const checkpoints = states
+    .map(({ prEvidenceCheckpoint }) => prEvidenceCheckpoint)
+    .filter((checkpoint) => checkpoint != null);
+  const checkpoint = mergePrMissCheckpoints(checkpoints);
+  if (checkpoints.length && !checkpoint)
+    throw new Error('PR comparison checkpoints have incompatible history');
+  return evidence.readPrMisses({
+    anchor: qualification?.prEvidenceAnchor ?? checkpoint?.anchor,
+    checkpoint,
+    ...options,
+  });
+}
+
 /** Allow selection only while main passes and its records hold no uncorrected missed failure. */
-export function selectionHealth({ observations, states, complete, qualification, isAncestor }) {
+export function selectionHealth({
+  observations,
+  states,
+  complete,
+  qualification,
+  isAncestor,
+  prEvidence,
+}) {
   if (!states.length || !states.every(validState))
     return { healthy: false, reason: 'main-history-unavailable' };
-  const [miss] = openMisses(states, qualification);
+  const [miss] = openMisses([...states, ...(prEvidence ? [prEvidence] : [])], qualification);
   if (miss)
     return { healthy: false, reason: `missed-failure sha=${miss.sha} test=${miss.test}`, miss };
+  if (prEvidence && !prEvidence.complete)
+    return { healthy: false, reason: 'pr-comparison-history-unavailable' };
   if (!states.some((state) => state.complete && state.qualification === qualification.digest))
     return { healthy: false, reason: 'qualification-not-seen-on-main' };
   // Each failure needs its own later pass; one pass can contain some failed commits and lack others.

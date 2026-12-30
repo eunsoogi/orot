@@ -6,6 +6,7 @@ import test from 'node:test';
 import { HEALTH_ARTIFACT } from '../mobile-selection-health.mjs';
 import { audit } from '../run-mobile-selection.mjs';
 import { HEAD, inputsFixture, sha, testPath, TESTS } from './mobile-selection-fixtures.mjs';
+import { PR_ANCHOR, PR_MISSED, prEvidenceFixture } from './mobile-pr-evidence-fixture.mjs';
 import { MOBILE_SHARD_COUNT } from '../mobile-selection-plan.mjs';
 import { hosted, mainRun, prediction, qualify } from './mobile-selection-hosted-fixture.mjs';
 
@@ -59,6 +60,25 @@ test('the main audit records only failures that the prediction left out', async 
   // A lost shard leaves the comparison incomplete instead of clean.
   for (let shards = 1; shards < MOBILE_SHARD_COUNT; shards += 1)
     assert.equal((await auditMain(github, 2, { shards })).complete, false, `${shards} shards`);
+});
+
+test('the actual main audit records PR misses even while the current selector is unqualified', async () => {
+  const prEvidence = prEvidenceFixture();
+  const github = hosted({ prEvidence });
+  const qualification = qualify({ prEvidenceAnchor: PR_ANCHOR });
+  await mainRun(github, 1, { qualification: { ...qualification, selection: false } });
+  const { run } = prEvidence.add(401, { failed: [PR_MISSED] });
+  const unqualified = { selection: false, reason: 'selector-changed-since-report' };
+  const state = await auditMain(github, 2, { qualification: unqualified });
+  assert.equal(state.qualification, null);
+  assert.equal(state.misses[0].sha, run.head_sha);
+  assert.equal(state.misses[0].test, PR_MISSED);
+  assert.equal(state.prEvidenceCheckpoint.observed[0].throughAttempt, 1);
+  github.files.set('900/' + HEALTH_ARTIFACT, state);
+  prEvidence.addAttempt(run, 2, { failed: [] });
+  const later = await auditMain(github, 2, { qualification: unqualified });
+  assert.deepEqual(later.misses, state.misses);
+  assert.equal(later.prEvidenceCheckpoint.observed[0].throughAttempt, 2);
 });
 
 test('the main audit reads what the merged pull request really ran', async () => {

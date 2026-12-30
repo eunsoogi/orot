@@ -6,6 +6,7 @@ import {
   HEALTH_ARTIFACT,
   nextHealthState,
   readMainHistory,
+  readPrComparisonHistory,
 } from '../mobile-selection-health.mjs';
 import { predictAffectedTests } from '../mobile-selection-plan.mjs';
 import { evaluateQualification } from '../mobile-selection-qualification.mjs';
@@ -35,7 +36,7 @@ export const prediction = (tests) => ({
 });
 
 /** Simulate the Actions API for one repository, with run IDs in commit order on main. */
-export function hosted({ change: respond = (value) => value } = {}) {
+export function hosted({ change: respond = (value) => value, prEvidence } = {}) {
   const runs = [];
   const pulls = [];
   const files = new Map();
@@ -63,6 +64,13 @@ export function hosted({ change: respond = (value) => value } = {}) {
   const readJson = async (path) => {
     const url = new URL(path, 'https://api.invalid/');
     const id = Number(/runs\/(\d+)\//.exec(url.pathname)?.[1]);
+    if (
+      prEvidence &&
+      (prEvidence.runs.some((run) => run.id === id) ||
+        url.pathname.includes('/git/commits/') ||
+        (url.searchParams.get('event') === 'pull_request' && url.searchParams.has('created')))
+    )
+      return prEvidence.readJson(path);
     if (url.pathname.endsWith('/artifacts')) {
       const name = url.searchParams.get('name');
       return { artifacts: files.has(`${id}/${name}`) ? [{ name, expired: false }] : [] };
@@ -73,6 +81,10 @@ export function hosted({ change: respond = (value) => value } = {}) {
       return respond({ total_count: list.length, jobs: list }, path);
     }
     if (url.pathname.endsWith('/pulls')) return pulls;
+    // These fixtures supply main history and same-PR reuse separately; no unseen comparison
+    // evidence unless a test explicitly adds the dedicated PR evidence fixture.
+    if (url.searchParams.get('event') === 'pull_request' && url.searchParams.has('created'))
+      return { total_count: 0, workflow_runs: [] };
     const branch = url.searchParams.get('branch');
     const head = url.searchParams.get('head_sha');
     const listed = runs.filter((run) =>
@@ -84,7 +96,11 @@ export function hosted({ change: respond = (value) => value } = {}) {
   const evidence = createEvidenceReader({
     repository: REPOSITORY,
     readJson,
-    download: (id, name) => files.get(`${id}/${name}`),
+    download: (id, name, file) =>
+      prEvidence?.runs.some((run) => run.id === id)
+        ? prEvidence.download(id, name, file)
+        : files.get(`${id}/${name}`),
+    ...(prEvidence && { now: prEvidence.now() }),
     isAncestor: (older, newer) => newer === MERGE || Number(`0x${older}`) <= Number(`0x${newer}`),
   });
   return { add, evidence, files, pulls, runs };
@@ -112,12 +128,18 @@ export async function mainRun(
     runId: number,
     pullRequestPlan,
   });
+  const prEvidence = await readPrComparisonHistory(
+    github.evidence,
+    history.states,
+    qualification ?? qualify(),
+  );
   const state = nextHealthState({
     previous: history.states,
     unaudited: history.unaudited,
     historyComplete: history.complete || number === 1,
     comparison,
-    qualification,
+    prEvidence,
+    qualification: qualification?.selection ? qualification : null,
     revision,
     runId: number,
   });

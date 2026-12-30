@@ -68,13 +68,23 @@ export function qualificationRecord(overrides = {}) {
       sha(index + 1),
       0,
     ]);
-  return {
+  const record = {
     schemaVersion: 1,
     report: REPORT,
     collectionSeconds: { main: [20, 20, 20, 20, 20], pullRequest: [15, 15, 15, 15, 15] },
     selection: { source: DIGESTS.selection, comparisons: rows() },
     corrections: [],
     ...overrides,
+  };
+  return {
+    ...record,
+    prEvidenceAnchor: {
+      selectorVersion: record.selection.source,
+      report: record.report,
+      startedAt: '2026-01-01T00:00:00Z',
+      reviewedThrough: '2026-01-02T00:00:00Z',
+      ...overrides.prEvidenceAnchor,
+    },
   };
 }
 
