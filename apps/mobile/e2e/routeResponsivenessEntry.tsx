@@ -8,52 +8,21 @@ import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
 } from '../src/storage/secureDatabase';
-import {
-  overviewWidgetChoices,
-  saveOverviewWidgetSelection,
-} from '../src/routes/overview/metricSelection';
 import { startRouteResponsivenessObservation } from './routeResponsivenessObservation';
-import { designHealthObservations } from './designHealthFixtures';
+import { seedEveryWidget } from './everyWidgetSeed';
 import { seedRouteResponsiveness } from './routeResponsivenessSeed';
 import { writeSyntheticWorkoutPage } from './routeResponsivenessWriter';
 
 async function seed(everyWidget: boolean) {
+  const database = await openLocalAgentMemoryDatabase();
   await seedRouteResponsiveness(
-    await openLocalAgentMemoryDatabase(),
+    database,
     new Date(),
     Intl.DateTimeFormat().resolvedOptions().timeZone,
   );
   if (!(await appearanceStore.load()))
     await appearanceStore.save({ avatar: 'neutral', name: null });
-  if (everyWidget) await seedEveryWidget(await openLocalStorage());
-}
-
-/** Blood pressure and steps for the page that has every widget, stored by the first start only. */
-async function seedEveryWidget(
-  records: Awaited<ReturnType<typeof openLocalStorage>>,
-) {
-  await saveOverviewWidgetSelection(records, overviewWidgetChoices);
-  if (await records.get('health_observation', 'film-steps-1')) return;
-  for (const pressure of designHealthObservations(
-    new Date(Date.now() - 60_000),
-  ))
-    await records.put('health_observation', pressure);
-  for (const day of [10, 8, 3, 1]) {
-    const heart = await records.get(
-      'health_observation',
-      `synthetic-home-heart-${day}`,
-    );
-    if (!heart) throw new Error('Synthetic heart reading missing.');
-    await records.put('health_observation', {
-      ...heart,
-      id: `film-steps-${day}`,
-      concept: 'step_count',
-      endedAt: new Date(
-        Date.parse(heart.effectiveAt!) + 10 * 60_000,
-      ).toISOString(),
-      value: { kind: 'quantity', amount: 4000 + day * 100, unit: 'count' },
-    });
-  }
+  if (everyWidget) await seedEveryWidget(database);
 }
 
 /** Mount the unchanged App and its real router after the synthetic rows commit. */

@@ -23,7 +23,7 @@ final class OverviewFirstDisplayUITests: OrotFailFastTestCase {
     func testNothingChangesAfterTheFirstDisplayOfSavedWidgets() throws {
         let app = XCUIApplication()
         defer { UITestConditions.terminateStandaloneApp(app) }
-        // The first start stores what later starts show at once, such as the last workout answer.
+        // The first start stores the records that later starts show at once.
         app.launchArguments = arguments(position: 0)
         app.launch()
         FirstRunOnboardingUITestConditions.skipRecordSync(app, before: UITestConditions.element(app, "navigation-tab-overview"))
