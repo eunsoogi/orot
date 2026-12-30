@@ -9,6 +9,7 @@ import {
   workoutDurationSqlAmount,
   workoutDurationUnit,
 } from '../../healthkit/workoutDurationAggregation';
+import { capturePatternWorkoutMembership } from './scopedPatternWorkoutMembership';
 import { defaultQuantityObservationEvidence } from '../defaultObservationEvidence';
 import { currentEvidenceCondition } from '../evidenceCandidateScope';
 import {
@@ -66,13 +67,18 @@ export async function readPatternWorkoutProjection(
   // The existing alias witness is current-data only; an earlier ingestion
   // cutoff could hide a canonical replacement. Do not reinterpret history.
   if (!complete.length || availableThrough) return new Map();
-  const predicate = `lower(json_extract(r.payload_json, '$.concept')) = '${workoutDurationConcept}'
+  const canonical = isCanonicalWorkoutDisplayRowSql(
+    'r.id',
+    'r.payload_json',
+    'r.effective_at',
+  );
+  const basePredicate = `lower(json_extract(r.payload_json, '$.concept')) = '${workoutDurationConcept}'
     AND json_extract(r.payload_json, '$.provenance.source.system') = 'healthkit'
     AND json_extract(r.payload_json, '$.provenance.origin') = 'imported'
     AND json_extract(r.payload_json, '$.observationKind') NOT IN ('diagnosis','allergy','procedure')
     AND ${currentEvidenceCondition('health_observation')}
-    ${defaultQuantityObservationEvidence()}
-    AND ${isCanonicalWorkoutDisplayRowSql('r.id', 'r.payload_json', 'r.effective_at')}`;
+    ${defaultQuantityObservationEvidence()}`;
+  const predicate = `${basePredicate}\n    AND ${canonical}`;
   const chosen = selectedDates
     ? JSON.stringify(
         complete
@@ -81,6 +87,27 @@ export async function readPatternWorkoutProjection(
       )
     : undefined;
   if (chosen === '[]') return new Map();
+  const calendar = healthContextCalendarParameter(complete);
+  const sessionScope = `${start} < bounds.hi AND (${start} >= bounds.lo OR ${end} > bounds.lo)`;
+  const membershipQuery = (
+    rowSource: string,
+    includeCurrent: boolean,
+  ) => `SELECT * FROM (WITH days(date, lo, hi) AS (${healthContextCalendarSql}),
+    bounds AS (SELECT min(lo) lo, max(hi) hi FROM days)
+    SELECT r.id, r.effective_at, r.recorded_at, r.ingested_at, r.payload_json
+    FROM bounds CROSS JOIN ${rowSource} r
+    WHERE ${sessionScope} AND ${includeCurrent ? predicate : predicate.replace(currentEvidenceCondition('health_observation'), '1')}) ORDER BY id`;
+  // Evaluate exactly the stock suppression identity against one candidate
+  // canonical event row. Only other currently eligible aliases depend on it.
+  const aliasDependencyQuery = (
+    rowSource: string,
+    includeCurrent: boolean,
+  ) => `WITH health_observations AS (SELECT * FROM ${rowSource}),
+    days(date,lo,hi) AS (${healthContextCalendarSql}),
+    bounds AS (SELECT min(lo) lo,max(hi) hi FROM days)
+    SELECT r.id FROM bounds CROSS JOIN main.health_observations r
+    WHERE ${sessionScope} AND ${basePredicate}
+      AND NOT (${includeCurrent ? canonical : `(WITH transcript_artifact_staleness AS (SELECT NULL artifact_kind,NULL artifact_id WHERE 0) SELECT ${canonical})`})`;
   const { rows } = await tx.execute(
     `SELECT * FROM (WITH days(date, lo, hi) AS (${healthContextCalendarSql}),
       bounds AS (SELECT min(lo) lo, max(hi) hi FROM days),
@@ -97,7 +124,7 @@ export async function readPatternWorkoutProjection(
             THEN 1 ELSE 0 END AS valid
           ${chosen ? ', r.id AS member_id' : ''}
         FROM bounds CROSS JOIN health_observations r
-        WHERE ${start} < bounds.hi AND (${start} >= bounds.lo OR ${end} > bounds.lo)
+        WHERE ${sessionScope}
           AND ${predicate}
         LIMIT ${cap + 1}
       ), linked AS (
@@ -127,7 +154,13 @@ export async function readPatternWorkoutProjection(
       FROM linked
       WHERE (SELECT count(*) FROM sessions) <= ${cap}
       GROUP BY date)`,
-    [healthContextCalendarParameter(complete), ...(chosen ? [chosen] : [])],
+    [calendar, ...(chosen ? [chosen] : [])],
+  );
+  await capturePatternWorkoutMembership(
+    tx,
+    calendar,
+    membershipQuery,
+    aliasDependencyQuery,
   );
   const sensors = new Set<string>();
   const byDay = new Map<string, WorkoutDayWithLineage>();

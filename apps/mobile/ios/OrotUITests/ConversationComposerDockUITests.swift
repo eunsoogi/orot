@@ -71,8 +71,10 @@ final class ConversationComposerDockUITests: OrotFailFastTestCase {
         }
         // Continuous conversation replaced manual session selection; earlier turns stay in this transcript.
         for question in questions {
-            let body = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label == %@", "conversation-message-body", question)).firstMatch
-            XCTAssertTrue(UITestConditions.exists(body))
+            // The question's words belong to its user bubble; the body container inside it has no spoken name.
+            let bubble = app.descendants(matching: .any).matching(identifier: "conversation-user-message")
+                .containing(NSPredicate(format: "label == %@", question)).firstMatch
+            XCTAssertTrue(UITestConditions.exists(bubble), "Missing earlier question: \(question)")
         }
         XCTAssertFalse(UITestConditions.element(app, "rag-conversation-sessions-toggle").exists)
         XCTAssertFalse(UITestConditions.element(app, "rag-conversation-new-session").exists)

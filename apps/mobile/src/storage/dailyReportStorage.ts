@@ -1,3 +1,7 @@
+import {
+  validateDailyScopedWriterReproof,
+  serializeDailyCheckedReport,
+} from './dailyReportScopedWriterReproof';
 import { dailyReportStorageLookup } from './dailyReportStorageLookup';
 import {
   acquireReportCalendarGuard,
@@ -16,6 +20,7 @@ import {
 import {
   dailyReportCalendarInvalidated,
   invalidateDailyReportRun,
+  dailyReportStorageInvalidator,
   invalidDailyReportStatus,
 } from './dailyReportInvalidation';
 import type { DailyReportContext } from '@orot/domain';
@@ -55,12 +60,6 @@ export function createDailyReportStorage(
   ): Promise<DailyReportSaveResult> {
     const initial = validateDailyReportSave(input);
     if (!initial) return { status: 'error' as const };
-    const serialized = (value: typeof initial) =>
-      JSON.stringify({
-        inputLineage: 'complete',
-        ...value,
-        lineage: input.lineage,
-      });
     const guard = await acquireReportCalendarGuard(
       initial.context,
       calendarReader,
@@ -84,7 +83,16 @@ export function createDailyReportStorage(
           status = await invalidDailyReportStatus(tx, input.runId);
           return;
         }
-        if (options?.refreshInsideSave) {
+        if (options?.liveScopedReproof) {
+          const refreshed = await validateDailyScopedWriterReproof(
+            tx,
+            input,
+            checked,
+            options.liveScopedReproof,
+          );
+          if (!refreshed) return;
+          checked = refreshed;
+        } else if (options?.refreshInsideSave) {
           const generation = await readHealthContextGeneration(tx);
           const original = checked.context.sourceSnapshot;
           if (generation.deletionGeneration !== original.deletionGeneration)
@@ -103,7 +111,7 @@ export function createDailyReportStorage(
             checked = refreshed;
           }
         }
-        const stored = serialized(checked);
+        const stored = serializeDailyCheckedReport(checked, input.lineage);
         // Direct source validation runs inside the same write transaction as the active pointer.
         const records = retainedDailyReportRecords(input.lineage);
         await assertRetainedRecordsCurrent(tx, records, manualHistory);
@@ -234,12 +242,6 @@ export function createDailyReportStorage(
       guard.dispose();
     }
   }
-  /** Fence a committed run whose sources a caller could not prove after the
-   * commit, as for a replaced run. A later lookup reads it as stale, so
-   * nothing new uses it, while its saved text stays on display. */
-  async function invalidate(runId: string) {
-    await ensure();
-    await database.transaction(tx => invalidateDailyReportRun(tx, runId));
-  }
+  const invalidate = dailyReportStorageInvalidator(database, ensure);
   return { lookup, save, invalidate };
 }

@@ -51,7 +51,11 @@ export async function dayPhotoHarness(count: number) {
     .mockImplementation(async () => {
       await classification.promise;
       const results = new Map(ids.map(id => [id, 'food' as const]));
-      return { status: 'done', outcome: { reason: 'complete', results } };
+      return {
+        status: 'done',
+        outcome: { reason: 'complete', results },
+        unchecked: 0,
+      };
     });
   const stored: string[] = [];
   const copy = jest.fn(async (id: string) => {

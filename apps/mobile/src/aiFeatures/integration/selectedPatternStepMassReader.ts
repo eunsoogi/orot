@@ -1,5 +1,6 @@
+import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
-import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
+import { readPatternScopedQuantity } from '../../healthEvidence/healthContext/readPatternScopedQuantity';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -47,15 +48,15 @@ export function createSelectedPatternStepMassReader(
       database,
       owner,
       input,
-      async (tx, current) => {
+      async (tx, current, signal) => {
         const days = healthContextDays(scope.window).filter(
           day => !day.partial,
         );
         if (!days.length) return;
-        const { series: measured, truncated } = await readHealthQuantityContext(
+        const { series: measured, truncated } = await readPatternScopedQuantity(
           tx,
           days,
-          input.signal,
+          signal,
           'pattern-point-measurements',
           scope.window.dataAvailableThrough,
           false,
@@ -79,7 +80,7 @@ export function createSelectedPatternStepMassReader(
           tx,
           scope,
           dates,
-          input.signal,
+          signal,
         );
         if (
           !steps ||
@@ -93,6 +94,7 @@ export function createSelectedPatternStepMassReader(
         );
         return { steps, aligned, source };
       },
+      patternScopedSelection(plan.id, scope.window, ['quantity', 'steps']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { steps, aligned, source } = snapshot.value;

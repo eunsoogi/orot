@@ -1,3 +1,6 @@
+import { scopedVisitHealthItemBinding } from './scopedVisitHealthItem';
+import { readVisitHealthPeriodSource } from './readVisitHealthPeriodSource';
+import { retainScopedHealthAlias } from './scopedHealthAliasBinding';
 import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import {
   localEvidenceFingerprint,
@@ -14,10 +17,7 @@ import type {
   EvidenceSourceReadResult,
   LocalEvidenceReferenceRegistry,
 } from './evidenceRegistry';
-import {
-  healthContextRevision,
-  parseHealthContextScope,
-} from '../../healthEvidence/healthContext/scope';
+import { parseHealthContextScope } from '../../healthEvidence/healthContext/scope';
 
 export interface VisitQuestionSourceService {
   registerVisitQuestionSource(
@@ -98,14 +98,26 @@ export function createVisitQuestionSourceService(
   return {
     registerVisitQuestionSource(reference, validate, durableReference) {
       const { content, ...evidenceReference } = reference;
-      return registry.add({
+      const binding = scopedVisitHealthItemBinding(reference);
+      const period = parseHealthContextScope(reference.locator);
+      const item = registry.add({
         // Keep display text outside the stable evidence identity used for later reads.
         reference: durableReference ?? evidenceReference,
         content,
         validate: async signal => !signal.aborted && (await validate(signal)),
         ...visitMealCitationOpening(reference.locator),
+        ...(binding &&
+          period && {
+            openSaved: (signal: AbortSignal) =>
+              readVisitHealthPeriodSource({
+                read: async () => (await loadLocalData()).readHealthContext,
+                scope: period,
+                reference,
+                signal,
+              }),
+          }),
         async readSource(signal): Promise<EvidenceSourceReadResult> {
-          if (signal.aborted || !(await validate(signal)))
+          if (signal.aborted || (!binding && !(await validate(signal))))
             return { status: 'changed' };
           // A Conversation photo or meal has no record row to query.
           const conversation = parseConversationLocator(reference.locator);
@@ -114,29 +126,15 @@ export function createVisitQuestionSourceService(
           const data = await loadLocalData();
           if (reference.sourceKind === 'personal_record') {
             const scope = parseHealthContextScope(reference.locator);
-            if (scope) {
-              if (!data.readHealthContext) return { status: 'unavailable' };
-              const report = await data.readHealthContext(
-                scope.window,
-                [scope.topic],
+            if (scope)
+              return readVisitHealthPeriodSource({
+                scope,
+                reference,
                 signal,
-              );
-              if (
-                signal.aborted ||
-                healthContextRevision(scope, report) !==
-                  reference.evidenceRevision ||
-                !(await validate(signal))
-              )
-                return { status: 'changed' };
-              return {
-                status: 'available',
-                document: {
-                  sourceKind: 'health_context_period',
-                  scope,
-                  report,
-                },
-              };
-            }
+                read: async () => data.readHealthContext,
+                binding,
+                validate,
+              });
             const structuredRecordId =
               selfAnchoredStructuredRecordId(reference);
             if (structuredRecordId) {
@@ -230,6 +228,8 @@ export function createVisitQuestionSourceService(
           return { status: 'unavailable' };
         },
       });
+      retainScopedHealthAlias(registry, item, binding);
+      return item;
     },
   };
 }

@@ -109,9 +109,9 @@ enum RecordingTranscriptEditingUITestConditions {
 
     /// Leave the detail and reopen the same persisted synthetic source, not a new fixture.
     private static func reopenSavedRow(_ row: XCUIElement, in app: XCUIApplication, scroll: XCUIElement, corrected: String) throws {
-        let back = UITestConditions.element(app, "navigation-back")
-        _ = try XCTUnwrap(back.exists && back.isHittable ? true : nil, "Saved recording Back is not reachable")
-        back.tap()
+        let back = try NavigationUITestConditions.backPresentation(app)
+        XCTAssertTrue(back.action?.control.isHittable ?? true, "Saved recording Back is not reachable")
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         _ = try XCTUnwrap(row.waitForExistence(timeout: 10) ? true : nil, "The same saved recording did not return to the list")
         _ = try XCTUnwrap(FormUITestConditions.reveal(row, in: app, scroll: scroll, keyboardMayBeVisible: false, readingEdgeBottom: false))
         XCTAssertTrue(row.isEnabled && row.isHittable)

@@ -197,7 +197,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
             equals: "이완기 80 mmHg",
         )
         XCTAssertTrue(node(app, "health-record-row-0-time").exists)
-        tap(app, "navigation-back")
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["health-records-title"])
         // Reveal the nested horizontal filter vertically, then scroll it on its own axis.
         FormUITestConditions.reveal(

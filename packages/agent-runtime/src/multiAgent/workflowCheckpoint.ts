@@ -75,6 +75,9 @@ export async function loadPersistedGraphResume<TResult>(
       Array.isArray(values) ||
       Object.keys(values).length > 0);
   if (!hasSavedState) return { status: 'fresh' };
+  if ((await options.operationJournal?.refreshRecovery?.()) === false) {
+    return { status: 'stale', reason: 'The live-only run has no recoverable checkpoint.', state };
+  }
   if (hasManualResume || options.task.retireStagedNativeCallback) {
     return {
       status: 'stale',

@@ -1,3 +1,6 @@
+import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
+import { scopedHealthContextReader } from '../../healthEvidence/healthContext/scopedHealthContextReader';
+import { scopedHealthLiveProof } from '../../healthEvidence/healthContext/scopedHealthLiveProof';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import { healthContextRevision } from '../../healthEvidence/healthContext/scope';
 import { healthContextTopicReader } from '../../healthEvidence/healthContext/topicReader';
@@ -27,8 +30,12 @@ export function visitPeriodHasData(report: HealthContextReport) {
 /** No provider messages, no broader search, and no claim about other sources. */
 export function createOverviewVisitPeriodEmptyProof(
   read: HealthContextReader,
+  run?: ScopedHealthRun,
 ): CaptureVisitPeriodEmpty {
-  const readTogether = healthContextTopicReader(read);
+  const activeRead = run
+    ? (scopedHealthContextReader(read, run) ?? read)
+    : read;
+  const readTogether = healthContextTopicReader(activeRead);
   return async signal => {
     if (!readTogether || signal.aborted) return undefined;
     const window = Object.freeze(
@@ -62,15 +69,31 @@ export function createOverviewVisitPeriodEmptyProof(
           ),
         );
       }
-      return JSON.stringify([
-        first.mutationGeneration,
-        first.deletionGeneration,
-        tokens,
-      ]);
+      return {
+        token: JSON.stringify([
+          first.mutationGeneration,
+          first.deletionGeneration,
+          tokens,
+        ]),
+        proofs: reports.map(scopedHealthLiveProof),
+      };
     };
     const exact = await snapshot();
     if (!exact) return undefined;
+    if (run && exact.proofs.every(proof => proof?.run === run))
+      return async () => {
+        const stamps: (() => boolean)[] = [];
+        for (const proof of exact.proofs) {
+          const checked = await proof!.readCurrent(signal);
+          if (checked.status !== 'current' || !checked.current?.())
+            return false;
+          stamps.push(checked.current!);
+        }
+        return !signal.aborted && stamps.every(check => check());
+      };
     return async () =>
-      !signal.aborted && (await snapshot()) === exact && !signal.aborted;
+      !signal.aborted &&
+      (await snapshot())?.token === exact.token &&
+      !signal.aborted;
   };
 }

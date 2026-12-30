@@ -9,7 +9,7 @@ import {
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { LocalEvidenceData } from '../../healthEvidence/localEvidenceData';
-import { dailySnapshotReadSession } from './dailyReportReadContinuation';
+import { dailyScopedOrdinaryReadSession } from './dailyReportReadScopeProof';
 import { executeDailyScopedRead } from './dailyReportSharedReadExecution';
 import {
   dailyRequestedHealthWindow,
@@ -49,7 +49,7 @@ export function bindDailyReportTaskTools(input: {
   const { selected, snapshot, day, factSourceIndexes: groups, seed } = input;
   if (!selected.provider.capabilities.toolCalling || !input.current())
     return [];
-  const session = dailySnapshotReadSession(snapshot, groups, day, []);
+  const session = dailyScopedOrdinaryReadSession(snapshot, groups, day);
   const seedItems = new Map(
     seed.initialEvidence.items.map(item => [item.evidenceId, item]),
   );

@@ -13,15 +13,9 @@ import {
   isPatternWorkoutClock,
   readSelectedPatternWorkoutOperand,
 } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
-import {
-  healthContextDays,
-  validateHealthContextWindow,
-} from '../../healthEvidence/healthContext/window';
 import { projectSelectedPatternStepEvidence } from './selectedPatternStepEvidence';
-import {
-  readProtectedPatternSnapshot,
-  type ProtectedPatternOwner,
-} from './protectedPatternReadSnapshot';
+import type { ProtectedPatternOwner } from './protectedPatternReadSnapshot';
+import { readSelectedPatternWholeDaySnapshot } from './selectedPatternStockSnapshot';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
 import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
@@ -40,21 +34,10 @@ export function createSelectedPatternWorkoutNextStepsReader(
       selectedWorkoutSameStepsMetric(plan);
     const sameDay = plan.alignment === 'same_civil_day';
     if (!metric) return nonComparable;
-    const { from, to } = validateHealthContextWindow(scope.window);
-    if (
-      to - from > 57 * 86_400_000 ||
-      scope.window.typedHeartRateCategory ||
-      scope.window.doseHistory
-    )
-      return nonComparable;
-    const days = healthContextDays(scope.window).filter(day => !day.partial);
-    const snapshot = await readProtectedPatternSnapshot(
-      database,
-      owner,
-      input,
-      async (tx, current) => {
+    const snapshot = await readSelectedPatternWholeDaySnapshot(
+      { database, owner, input, plan, scope, topics: ['steps', 'workout'] },
+      async (tx, current, signal, days) => {
         const cutoff = scope.window.dataAvailableThrough;
-        if (!days.length) return;
         const projected = await readHealthPatternWorkoutDays(tx, days, cutoff);
         if (!current() || !projected.size) return;
         const observed = await readHealthPatternStepMembership(
@@ -77,7 +60,7 @@ export function createSelectedPatternWorkoutNextStepsReader(
           scope,
           metric,
           new Set(pairs.map(pair => pair.workoutDate)),
-          input.signal,
+          signal,
         );
         if (!workout || !current() || workout.days.length !== pairs.length)
           return;
@@ -97,7 +80,7 @@ export function createSelectedPatternWorkoutNextStepsReader(
           tx,
           scope,
           provenStepDates,
-          input.signal,
+          signal,
         );
         if (
           !steps ||

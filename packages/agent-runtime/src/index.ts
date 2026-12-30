@@ -151,6 +151,7 @@ export type {
   WorkflowOperationJournal,
   WorkflowOperationIdentity,
   WorkflowOperationRecord,
+  WorkflowOperationSettlement,
   WorkflowSteeringAppliedReceipt,
 } from './multiAgent/workflowOperationJournal';
 export type { PreparedEvidenceSearch } from './multiAgent/evidenceContracts';

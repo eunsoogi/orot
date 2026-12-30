@@ -1,3 +1,4 @@
+import { sameDailyScopedSnapshotReceipt } from '../../healthEvidence/healthContext/dailyReportScopedProofRegistry';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { prepareDailyReportFacts } from './dailyReportPreparedFacts';
 import { dailyReportRemoteFacts } from './dailyReportRecipientFacts';
@@ -73,8 +74,9 @@ export function prepareDailyReportGraphFacts(input: {
         !latest ||
         signal.aborted ||
         !current() ||
-        latest.sourceSnapshot.deletionGeneration !==
-          originalLocal.deletionGeneration ||
+        (latest.sourceSnapshot.deletionGeneration !==
+          originalLocal.deletionGeneration &&
+          !sameDailyScopedSnapshotReceipt(snapshot, latest)) ||
         stableJson(join(latest.sourceSnapshot)) !==
           stableJson(initial.records) ||
         // The reader has proved equivalence; verify actual scope and coverage

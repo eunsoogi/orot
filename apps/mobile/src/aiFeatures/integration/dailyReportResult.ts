@@ -44,6 +44,7 @@ export function dailyReportPublicationContext(
     {
       ...sourceSnapshot,
       mutationGeneration: proven.sourceSnapshot.mutationGeneration,
+      deletionGeneration: proven.sourceSnapshot.deletionGeneration,
       revision: dailyReportRevision(
         proven.sourceSnapshot.revision,
         external,

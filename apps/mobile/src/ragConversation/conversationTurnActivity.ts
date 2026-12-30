@@ -9,8 +9,7 @@ import { applyWorkflowStreamEvent } from '../agent/workflowActivity';
 import { layoutSkeletonPublisher } from './ownedLayoutSkeleton';
 import { progressCopy } from './conversationProgress';
 import { getRagConversationCopy } from './copy';
-import { t } from '../i18n';
-import { requestError } from './conversationError';
+import { unresolvedToolActivityWarning } from './conversationError';
 import type {
   ConversationSession,
   PendingTurn,
@@ -51,6 +50,7 @@ export function createConversationTurnActivity(input: {
           retain: input.retained?.retainDelivery,
         });
   const layout = layoutSkeletonPublisher(input);
+  const releaseScopedActivity = input.retained?.beginScopedToolActivity();
   let events: readonly ConversationToolEvent[] = input.initialToolEvents ?? [];
   let writing = Promise.resolve();
   const failedCalls = new Set<string>();
@@ -128,16 +128,18 @@ export function createConversationTurnActivity(input: {
     },
     setLayoutCurrent: layout.setCurrent,
     async flush() {
-      await writing;
-      if (failedCalls.size && input.current())
-        input.update(
-          input.id,
-          requestError(
-            t('ragConversation.conversation.toolActivitySaveFailed'),
-            'activity',
+      try {
+        await writing;
+        if (failedCalls.size && input.current()) {
+          const warning = unresolvedToolActivityWarning(
+            input.find(input.id),
             input.request,
-          ),
-        );
+          );
+          if (warning) input.update(input.id, warning);
+        }
+      } finally {
+        await releaseScopedActivity?.();
+      }
     },
     observer: {
       onProviderReceipt,

@@ -1,3 +1,7 @@
+import {
+  recordDailyReadMembership,
+  type DailySnapshotMembership,
+} from './dailyReportSourceMembership';
 import { readSelectedEvidenceRows } from '../readSelectedEvidenceRows';
 import {
   baselineCandidateFilter,
@@ -84,6 +88,7 @@ export async function readDailyReportBaseline(
   today: readonly LocalHealthEvidenceRecord[],
   byteBudget: number | null,
   signal?: AbortSignal,
+  membership?: DailySnapshotMembership,
 ) {
   const values: LocalHealthEvidenceRecord[] = [];
   const records: DailyReportSourceRecord[] = [];
@@ -106,17 +111,25 @@ export async function readDailyReportBaseline(
   );
   const at = localQueryTimestampKeyExpression('r.effective_at');
   const ingestion = localQueryTimestampKeyExpression('r.ingested_at');
+  const predicate = `AND ${relevant.sql} AND ${at} >= ? AND ${at} < ? AND ${ingestion} <= ? AND json_extract(r.payload_json, '$.observationKind') = 'measurement'`;
+  const parameters = [
+    relevant.parameter,
+    localQueryTimestampKey(range.fromInclusive),
+    localQueryTimestampKey(range.toExclusive),
+    localQueryTimestampKey(calendar.generationCutoff),
+  ];
+  recordDailyReadMembership(
+    membership,
+    'health_observation',
+    scope,
+    predicate,
+    parameters,
+  );
   const rows = (
     await readSelectedEvidenceRows(
       tx,
-      `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes FROM ${STORAGE_TABLES.health_observation.table} r WHERE ${selected.sql} AND ${relevant.sql} AND ${at} >= ? AND ${at} < ? AND ${ingestion} <= ? AND json_extract(r.payload_json, '$.observationKind') = 'measurement' ORDER BY ${baselineCandidateOrder(at)}`,
-      [
-        ...selected.parameters,
-        relevant.parameter,
-        localQueryTimestampKey(range.fromInclusive),
-        localQueryTimestampKey(range.toExclusive),
-        localQueryTimestampKey(calendar.generationCutoff),
-      ],
+      `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes FROM ${STORAGE_TABLES.health_observation.table} r WHERE ${selected.sql} ${predicate} ORDER BY ${baselineCandidateOrder(at)}`,
+      [...selected.parameters, ...parameters],
       signal,
     )
   ).rows;

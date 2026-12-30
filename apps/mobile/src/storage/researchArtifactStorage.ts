@@ -5,6 +5,8 @@ import {
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { RetainedResearch } from '../aiFeatures/integration/retainedResearchSearch';
 import { readOnce } from './readOnce';
+import { cachedSchemaInstaller } from './schemaCookieReuse';
+import { ensureMemoryOnlyTempStore } from './memoryOnlyTempStore';
 import { readReportClosedToModels } from './reportClosedToModels';
 import { projectResearchArtifact } from './researchArtifactProjection';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
@@ -54,34 +56,32 @@ export type ResearchSessionLease = {
   readonly version: number;
 };
 
+const installResearchSchema = cachedSchemaInstaller(async tx => {
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS research_artifact_generation (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), generation INTEGER NOT NULL)',
+  );
+  await tx.execute(
+    'INSERT OR IGNORE INTO research_artifact_generation VALUES (1, 0)',
+  );
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS research_artifacts (id INTEGER PRIMARY KEY AUTOINCREMENT, snapshot_json TEXT NOT NULL, search_text TEXT NOT NULL)',
+  );
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS research_artifact_invalid (id INTEGER PRIMARY KEY NOT NULL)',
+  );
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS research_artifact_requests (request_key TEXT PRIMARY KEY NOT NULL, artifact_id INTEGER NOT NULL)',
+  );
+  await setupResearchInputs(tx);
+  await setupResearchArtifactGuards(tx);
+});
+
 /** Stores snapshots in the existing encrypted database, with an epoch fence for whole-data deletion. */
 export function createResearchArtifactStorage(database: SqlDatabase) {
   let ready: Promise<void> | undefined;
   const ensure = () =>
-    (ready ??= database
-      // Research text and source identities must not spill into plaintext SQLite temporary files.
-      .execute('PRAGMA temp_store = MEMORY')
-      .then(() =>
-        database.transaction(async tx => {
-          await tx.execute(
-            'CREATE TABLE IF NOT EXISTS research_artifact_generation (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), generation INTEGER NOT NULL)',
-          );
-          await tx.execute(
-            'INSERT OR IGNORE INTO research_artifact_generation VALUES (1, 0)',
-          );
-          await tx.execute(
-            'CREATE TABLE IF NOT EXISTS research_artifacts (id INTEGER PRIMARY KEY AUTOINCREMENT, snapshot_json TEXT NOT NULL, search_text TEXT NOT NULL)',
-          );
-          await tx.execute(
-            'CREATE TABLE IF NOT EXISTS research_artifact_invalid (id INTEGER PRIMARY KEY NOT NULL)',
-          );
-          await tx.execute(
-            'CREATE TABLE IF NOT EXISTS research_artifact_requests (request_key TEXT PRIMARY KEY NOT NULL, artifact_id INTEGER NOT NULL)',
-          );
-          await setupResearchInputs(tx);
-          await setupResearchArtifactGuards(tx);
-        }),
-      )
+    (ready ??= ensureMemoryOnlyTempStore(database)
+      .then(() => installResearchSchema(database))
       .catch(error => {
         ready = undefined;
         throw error;

@@ -4,6 +4,7 @@ import {
   conversationPreparedActionCapture,
   exclusiveConversationTransition,
   latestConversationCheckpoint,
+  checkpointValuesMatch,
 } from './conversationPreparedActionCapture';
 import type { ConversationContinuationCapture } from './conversationContinuationCapture';
 import {
@@ -27,7 +28,11 @@ import {
   createConversationWorkflowResumeStorage,
   type ConversationResumeManifest,
 } from './conversationWorkflowResumeStorage';
-import { createConversationOperationJournal } from './conversationOperationJournal';
+import {
+  createLiveContinuationJournal,
+  requireConversationRecovery,
+  continuationRecoveryCurrent,
+} from './liveContinuationJournal';
 import { setupConversationWorkflowCheckpointGuards } from './conversationWorkflowCheckpointGuards';
 import {
   continuationInput,
@@ -62,9 +67,8 @@ export async function createConversationWorkflowContinuationStore(
   const sourcesChanged = () =>
     sources.conversationSourcesChanged(database, identity.requestId);
   let operationJournal:
-    import('@orot/agent-runtime').WorkflowOperationJournal | undefined;
+    Awaited<ReturnType<typeof createLiveContinuationJournal>> | undefined;
   let claimSignal: AbortSignal | undefined;
-  // Revalidate outside SQL: adapters can read the DB or prompt for consent.
   async function validate(
     sql: SqlExecutor,
     m: ConversationResumeManifest,
@@ -73,6 +77,7 @@ export async function createConversationWorkflowContinuationStore(
     if (
       !original ||
       !saved ||
+      !(await continuationRecoveryCurrent(sql, operationJournal)) ||
       !claimSignal ||
       claimSignal.aborted ||
       id !== checkpointId ||
@@ -116,14 +121,16 @@ export async function createConversationWorkflowContinuationStore(
         original,
         attempt,
         submittedInput,
+        recoverySourceEpoch: operationJournal?.recoverySourceEpoch,
         evidenceBatches: snapshotEvidence?.(),
       }),
       actionCapture,
+      async () => operationJournal?.refreshRecovery?.(),
     ),
     get operationJournal() {
       return operationJournal;
     },
-    async initialize(options, signal, snapshot) {
+    async initialize(options, signal, snapshot, authority) {
       if (original) throw new Error('Continuation already initialized.');
       const input = (
         await database.execute(
@@ -142,24 +149,18 @@ export async function createConversationWorkflowContinuationStore(
       await setupConversationWorkflowCheckpointGuards(database);
       if (!signal || signal.aborted)
         throw new Error('Continuation signal unavailable.');
-      operationJournal = await createConversationOperationJournal(
+      operationJournal = await createLiveContinuationJournal(
         database,
-        { ...identity, operationRunId: options.execution.operationRunId },
-        async operation => {
-          if (signal.aborted || continuationInput(options) !== exactInput)
-            return false;
-          const valid =
-            operation.evidenceReferences.length === 0 ||
-            (await options.revalidateEvidence(
-              operation.evidenceReferences,
-              signal,
-            ));
-          return valid && !signal.aborted;
-        },
+        identity,
+        options,
+        signal,
+        exactInput,
+        authority,
       );
     },
     async paused(checkpoint, reason) {
       await exclusive(async () => {
+        await requireConversationRecovery(operationJournal);
         if (
           !original ||
           !manifest ||
@@ -171,18 +172,15 @@ export async function createConversationWorkflowContinuationStore(
           !isSafeConversationResumePhase(checkpoint)
         )
           throw new Error('Workflow has no safe continuation boundary.');
-        const tuple = await latestConversationCheckpoint(checkpointer, config);
-        const state = tuple.checkpoint.channel_values;
-        if (
-          Object.entries(checkpoint).some(
-            ([key, value]) =>
-              stableJson(state[key] ?? null) !== stableJson(value ?? null),
-          )
-        )
+        const { checkpoint: actual } = await latestConversationCheckpoint(
+          checkpointer,
+          config,
+        );
+        if (!checkpointValuesMatch(checkpoint, actual.channel_values))
           throw new Error('Paused result does not match durable checkpoint.');
         saved = checkpoint;
-        checkpointId = tuple.checkpoint.id;
-        checkpointBytes = stableJson(tuple.checkpoint);
+        checkpointId = actual.id;
+        checkpointBytes = stableJson(actual);
         await store.saveBoundary(
           manifest,
           {
@@ -193,6 +191,7 @@ export async function createConversationWorkflowContinuationStore(
             terminal: false,
           },
           attempt,
+          sql => continuationRecoveryCurrent(sql, operationJournal),
         );
         await capture?.({
           options: original,
@@ -200,6 +199,7 @@ export async function createConversationWorkflowContinuationStore(
           checkpointId,
           attempt,
           submittedInput,
+          recoverySourceEpoch: operationJournal?.recoverySourceEpoch,
           evidenceBatches: snapshotEvidence?.(),
         });
         await artifacts.interruptRequest(
@@ -214,6 +214,7 @@ export async function createConversationWorkflowContinuationStore(
     },
     async claim(signal?: AbortSignal) {
       await exclusive(async () => {
+        await requireConversationRecovery(operationJournal);
         if (!signal || signal.aborted)
           throw new Error('Continuation cancelled.');
         claimSignal = signal;
