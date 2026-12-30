@@ -22,7 +22,7 @@ const daily = recordViews.find(({ view }) => view === 'overview_steps')!;
 const settle = () => new Promise<void>(resolve => setImmediate(resolve));
 const alias = 'orot_icloud_backup_snapshot';
 
-async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
+async function setupOverlap(pauseAt: 'key-lookup' | 'confirm') {
   const conversation = await viewConversation('on-device');
   const { database, glance } = conversation;
   const section = exclusiveDatabaseSection(
@@ -45,7 +45,7 @@ async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
       async () => {},
       () => database as never,
       async () => {
-        if (pauseAt === 'key-lookup' && ++keyCalls === 2) {
+        if (pauseAt === 'key-lookup' && ++keyCalls === 1) {
           paused.release();
           await releasePause.reached;
         }
@@ -60,7 +60,7 @@ async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
   jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
     ...witness,
     async confirmAvailable() {
-      if (pauseAt === 'recheck-confirm' && ++checkCalls === 2) {
+      if (pauseAt === 'confirm' && ++checkCalls === 1) {
         paused.release();
         await releasePause.reached;
       }
@@ -157,7 +157,7 @@ test.each(['leave', 'foreground'] as const)(
     const answer = h.app.askView(daily);
     try {
       await h.paused.reached;
-      expect(h.glance).toEqual({ opened: 1, closed: 0, reads: 1 });
+      expect(h.glance).toEqual({ opened: 0, closed: 0, reads: 0 });
       const controller = createICloudBackupController({
         native: {
           readStatus: async () => null,
@@ -191,13 +191,13 @@ test.each(['leave', 'foreground'] as const)(
       await h.exportEntered.reached;
       expect(h.attached()).toBe(true);
       expect(screenReadsSuspended()).toBe(true);
-      expect(h.glance).toEqual({ opened: 1, closed: 1, reads: 1 });
+      expect(h.glance).toEqual({ opened: 0, closed: 0, reads: 0 });
       expect(JSON.stringify(h.app.shown())).toBe(shownBefore);
-      // Releasing the second key lookup while export runs opens no handle.
+      // Releasing the key lookup while export runs opens no handle.
       h.releasePause.release();
       for (let i = 0; i < 5; i++) await settle();
       expect(h.insideOpens()).toBe(0);
-      expect(h.glance).toEqual({ opened: 1, closed: 1, reads: 1 });
+      expect(h.glance).toEqual({ opened: 0, closed: 0, reads: 0 });
       if (triggerKind === 'leave') h.conversation.device.comeBack();
       h.releaseExport.release();
       const [result, outcome] = await Promise.all([
@@ -210,7 +210,7 @@ test.each(['leave', 'foreground'] as const)(
       expect(outcome.status).toBe('committed');
       expect(result.read).toBe(true);
       expect(h.insideOpens()).toBe(0);
-      expect(h.glance).toEqual({ opened: 2, closed: 2, reads: 15 });
+      expect(h.glance).toEqual({ opened: 1, closed: 1, reads: 1 });
       expect(h.protection.losses.size).toBe(0);
     } finally {
       await h.close([answer, backupRun, trigger]);
@@ -218,7 +218,7 @@ test.each(['leave', 'foreground'] as const)(
   },
 );
 
-test.each(['key-lookup', 'recheck-confirm'] as const)(
+test.each(['key-lookup', 'confirm'] as const)(
   'cancelling an answer during backup export (%s) opens no connection',
   async pauseAt => {
     const h = await setupOverlap(pauseAt);
@@ -240,7 +240,7 @@ test.each(['key-lookup', 'recheck-confirm'] as const)(
       await settle();
       expect(outcome.status).toBe('committed');
       expect(h.insideOpens()).toBe(0);
-      expect(h.glance).toEqual({ opened: 1, closed: 1, reads: 1 });
+      expect(h.glance).toEqual({ opened: 0, closed: 0, reads: 0 });
       expect(h.protection.losses.size).toBe(0);
     } finally {
       await h.close([answer, backupRun]);
