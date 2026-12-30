@@ -13,10 +13,17 @@ import {
   isLocalConversationMemoryId,
   localConversationMemoryIdPrefix,
   markMealDeleted,
+  readMeal,
+  updateMeal,
   type SqlExecutor,
   type SqlTransaction,
 } from '@orot/storage';
 import { chunkStructuredRecord } from '@orot/rag';
+import {
+  correctedAppointment,
+  correctedMeal,
+  type AskedDetails,
+} from './conversationChangeDetails';
 import {
   readPayload,
   writePayload,
@@ -138,14 +145,34 @@ export async function takeNote(tx: SqlTransaction, id: string) {
   return { versions, entry: ManualHistoryEntrySchema.parse(last.payload) };
 }
 
+/** Changes one appointment or meal. Undefined when it says this already. */
+async function changeDetails(
+  tx: SqlTransaction,
+  target: ConversationChangeItem & { readonly kind: 'appointment' | 'meal' },
+  asked: AskedDetails,
+  at: string,
+) {
+  if (target.kind === 'meal') {
+    const { meal } = (await readMeal(tx, target.id)) ?? {};
+    if (!meal) throw new Error('The item is no longer stored.');
+    const next = correctedMeal(meal, asked, at);
+    if (next) await updateMeal(tx, next);
+    return next && meal;
+  }
+  const previous = AppointmentSchema.parse(await readPayload(tx, target));
+  const next = correctedAppointment(previous, asked, at);
+  if (next) await writePayload(tx, 'appointment', next);
+  return next && previous;
+}
+
 /** Changes the text of one item. The earlier text is only in the copy. */
 export async function changeConversationItem(
   tx: SqlTransaction,
   target: ConversationChangeItem,
-  text: string,
+  { text, said }: AskedDetails,
   source: Source,
   at: string,
-): Promise<{ id: string; copy: ConversationChangeCopy }> {
+): Promise<{ id: string; copy: ConversationChangeCopy } | undefined> {
   if (target.kind === 'manual_history') {
     const { versions, entry } = await takeNote(tx, target.id);
     const id = await insertConversationItem(tx, {
@@ -158,18 +185,28 @@ export async function changeConversationItem(
     });
     return { id, copy: { text: target.text, rows: versions } };
   }
-  if (target.kind !== 'symptom_entry')
-    throw new Error('The words of this record cannot be changed here.');
+  const { id, kind } = target;
+  if (kind !== 'symptom_entry') {
+    const earlier = await changeDetails(
+      tx,
+      { ...target, kind },
+      { text, said },
+      at,
+    );
+    return (
+      earlier && {
+        id,
+        copy: { text: target.text, rows: [{ payload: earlier }] },
+      }
+    );
+  }
   const previous = await readPayload(tx, target);
   await writePayload(tx, 'symptom_entry', {
     ...SymptomEntrySchema.parse(previous),
     description: text,
   });
   await forgetSearchText(tx, [], [previous]);
-  return {
-    id: target.id,
-    copy: { text: target.text, rows: [{ payload: previous }] },
-  };
+  return { id, copy: { text: target.text, rows: [{ payload: previous }] } };
 }
 
 /** Removes one item, for the person's request or because it is no longer true. */

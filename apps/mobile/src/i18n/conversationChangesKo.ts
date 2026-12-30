@@ -13,6 +13,13 @@ export const conversationChangesKo = {
   'conversationChange.record.save.failed': '기록에 저장하지 못했어요',
   'conversationChange.record.change.failed': '기록을 수정하지 못했어요',
   'conversationChange.record.forget.failed': '기록을 삭제하지 못했어요',
+  'conversationChange.reason.unclear': '어느 것인지 알 수 없어 바꾸지 않았어요',
+  'conversationChange.reason.recording':
+    '녹음은 대화에서 지우거나 고칠 수 없어요',
+  'conversationChange.reason.document':
+    '문서는 대화에서 지우거나 고칠 수 없어요',
+  'conversationChange.reason.health':
+    'Apple 건강에서 온 데이터는 건강 앱에서 고칠 수 있어요',
   'conversationChange.undone': '실행 취소했어요',
   'conversationChange.undoFailed': '실행 취소하지 못했어요',
   'conversationChange.open': '보기',

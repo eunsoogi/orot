@@ -211,23 +211,6 @@ export function useRecordNav(
           if (route) sources.select(route.key, memoryId, owner);
         }
       : undefined,
-    /** A changed record or memory, from the status line of an answer. */
-    openChangedItem({
-      kind,
-      id,
-    }: {
-      readonly kind: string;
-      readonly id: string;
-    }) {
-      const route = isCurrent() && actions.push('saved-memory-detail');
-      if (route)
-        sources?.select(
-          route.key,
-          kind === 'bookmark'
-            ? id
-            : `${kind === 'symptom_entry' ? symptomDetail : 'manual-history:'}${id}`,
-        );
-    },
     /** The message that a memory comes from, at its place in the conversation. */
     openConversationMessage(messageId: string) {
       if (isCurrent() && actions.push('conversation-follow-up'))

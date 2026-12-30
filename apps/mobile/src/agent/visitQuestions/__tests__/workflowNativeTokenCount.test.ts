@@ -66,7 +66,7 @@ async function run(
         : 'text' in piece
           ? Math.ceil(piece.text.length / 8)
           : piece.kind === 'tools' && Array.isArray(piece.value)
-            ? piece.value.length * 350
+            ? piece.value.length * 425
             : 40,
     ),
   );

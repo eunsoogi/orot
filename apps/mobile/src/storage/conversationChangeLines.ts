@@ -1,11 +1,15 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { ProposedConversationChange } from '../memory/conversationChangeText';
 import { conversationChangeUndoMs } from './conversationChangeExpiry';
-import { publishConversationChanges } from './conversationChangeEvents';
+import {
+  publishChangedRecord,
+  publishConversationChanges,
+} from './conversationChangeEvents';
 import type {
   ConversationChangeCopy,
   ConversationChangeItem,
 } from './conversationChangeItems';
+import type { FixedItem } from './conversationChangeFixed';
 import type { ConversationChangeSource } from './conversationChangeSources';
 import { restoreConversationItem } from './conversationChangeRestore';
 import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
@@ -19,33 +23,44 @@ export type ConversationChange = {
   readonly state: 'done' | 'failed' | 'undone';
   readonly undoable: boolean;
   readonly undoFailed: boolean;
-  /** The added or changed item, for "보기". */
-  readonly opens?: { readonly kind: string; readonly id: string };
+  /** Why nothing was changed, when the app knows more than that it failed. */
+  readonly reason?: FixedItem['reason'] | 'unclear';
+  /** The added or changed item, or the recording or document that stays as it
+   * is, for "보기". Without an ID it opens the list of them. */
+  readonly opens?: { readonly kind: string; readonly id?: string };
   /** What was removed, only while the removal can be undone. */
   readonly removedText?: string;
+  /** Its time to be taken back is over. */
+  readonly expired?: true;
 };
+
+/** What a change did, or why it was not carried out. */
+type LineResult =
+  | {
+      readonly reason?: undefined;
+      readonly id: string;
+      readonly kind: string;
+      readonly copy?: ConversationChangeCopy;
+    }
+  | FixedItem
+  | { readonly reason: 'unclear'; readonly id?: undefined };
 
 const now = () => Date.now();
 const expired = (at: number) => at - conversationChangeUndoMs;
 
-/** Writes one status line. Without a result the line says that nothing changed. */
+/** Writes one status line. Without a result the line says that it failed. */
 export async function writeChangeLine(
   tx: SqlExecutor,
   source: ConversationChangeSource,
   position: number,
   change: Pick<ProposedConversationChange, 'item' | 'action'>,
-  result:
-    | {
-        readonly id: string;
-        readonly kind: string;
-        readonly copy?: ConversationChangeCopy;
-      }
-    | undefined,
+  result?: LineResult,
 ) {
+  const done = result && result.reason === undefined ? result : undefined;
   await tx.execute(
     `INSERT OR IGNORE INTO conversation_changes
-       (id, session_id, request_id, position, item, action, state, item_kind, item_id, changed_at, undoable, copy_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, session_id, request_id, position, item, action, state, reason, item_kind, item_id, changed_at, undoable, copy_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       `${source.requestId}:${position}`,
       source.sessionId,
@@ -53,12 +68,13 @@ export async function writeChangeLine(
       position,
       change.item,
       change.action,
-      result ? 'done' : 'failed',
-      result?.kind ?? null,
+      done ? 'done' : 'failed',
+      result?.reason ?? null,
+      done?.kind ?? null,
       result?.id ?? null,
       now(),
-      result ? 1 : 0,
-      result?.copy ? JSON.stringify(result.copy) : null,
+      done ? 1 : 0,
+      done?.copy ? JSON.stringify(done.copy) : null,
     ],
   );
 }
@@ -67,8 +83,10 @@ export async function writeChangeLine(
 export function announceConversationChange(
   database: SqlDatabase,
   removed: readonly string[],
+  kinds: Iterable<string>,
 ) {
   notifyCommittedAgentMemoryVisibility(database);
+  for (const kind of kinds) publishChangedRecord(kind);
   if (removed.length)
     notifyLocalSourceDeleted('local', new Set(removed), {
       fromConversation: true,
@@ -82,7 +100,7 @@ export async function readConversationChanges(
   at: number = now(),
 ): Promise<ReadonlyMap<string, readonly ConversationChange[]>> {
   const { rows } = await sql.execute(
-    `SELECT id, request_id, item, action, state, item_kind, item_id, undoable, undo_failed, changed_at,
+    `SELECT id, request_id, item, action, state, reason, item_kind, item_id, undoable, undo_failed, changed_at,
        CASE WHEN action = 'forget' THEN json_extract(copy_json, '$.text') END AS removed
      FROM conversation_changes
      WHERE request_id IN (SELECT value FROM json_each(?)) ORDER BY position`,
@@ -90,7 +108,9 @@ export async function readConversationChanges(
   );
   const shown = new Map<string, ConversationChange[]>();
   for (const row of rows) {
-    const undoable = row.undoable === 1 && Number(row.changed_at) > expired(at);
+    const over = Number(row.changed_at) <= expired(at);
+    const undoable = row.undoable === 1 && !over;
+    const reason = row.reason as NonNullable<ConversationChange['reason']>;
     const request = String(row.request_id);
     const lines = shown.get(request) ?? [];
     shown.set(request, lines);
@@ -101,6 +121,14 @@ export async function readConversationChanges(
       state: row.state as ConversationChange['state'],
       undoable,
       undoFailed: undoable && row.undo_failed === 1,
+      ...(over && { expired: true as const }),
+      ...(reason && { reason }),
+      ...((reason === 'recording' || reason === 'document') && {
+        opens: {
+          kind: reason,
+          ...(row.item_id !== null && { id: String(row.item_id) }),
+        },
+      }),
       ...(row.state === 'done' &&
         row.action !== 'forget' &&
         row.item_id !== null && {
@@ -159,7 +187,7 @@ export async function undoConversationChange(
         await settleUndo(tx, id);
       });
     done = true;
-    announceConversationChange(database, removed);
+    announceConversationChange(database, removed, [String(row.item_kind)]);
   } catch {
     await database
       .execute(

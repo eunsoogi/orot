@@ -47,7 +47,8 @@ export function rememberingModel(input: {
   /** Runs when the model makes its call with this ordinal. */
   readonly onCall?: (ordinal: number) => void;
   /** Local data beyond the saves, such as a repository that reads them back. */
-  readonly data?: Partial<AiFeatureLocalData>;
+  readonly data?:
+    Partial<AiFeatureLocalData> | (() => Partial<AiFeatureLocalData>);
   readonly consent?: false;
   /** This model cannot call tools. */
   readonly withoutTools?: true;
@@ -151,7 +152,7 @@ export function rememberingModel(input: {
   });
   const loadData = async () => ({
     ...localData([]).data,
-    ...input.data,
+    ...(typeof input.data === 'function' ? input.data() : input.data),
     openConversationArtifactStorage: async () => storage,
   });
   const { sendRagMessage } = createConversationSummaryIntegration({

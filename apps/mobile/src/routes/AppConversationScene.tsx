@@ -10,7 +10,7 @@ import { isFeatureScreenRoute } from '../aiFeatures/integration/aiFeatureNavigat
 import type { AppNavigationRoute } from './appNavigationRoute';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
 import { OpenChangedItemContext } from '../ragConversation/ConversationChangeRows';
-import { useRecordNav } from './RecordSourceNavigation';
+import { useOpenChangedItem } from './useOpenChangedItem';
 import { ConversationDeletionHost } from '../ragConversation/ConversationDeletionHost';
 
 /** Keeps citations and inference consent shared across retained scenes in App's single stack. */
@@ -59,7 +59,7 @@ export function AppConversationScene({
         : actions) as NavigationRouteActions<AiFeatureRouteName>,
     [actions, defaultConversation],
   );
-  const { openChangedItem } = useRecordNav(actions, true, undefined);
+  const openChangedItem = useOpenChangedItem(actions);
   const openConversationModelSettings = useCallback(() => {
     // Both entry points push the same destination. The native stack keeps the
     // originating tab and draft, and the shared route owns confirmation.

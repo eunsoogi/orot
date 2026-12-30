@@ -42,6 +42,8 @@ export async function setupConversationChanges(tx: SqlExecutor) {
       "item TEXT NOT NULL CHECK(item IN ('memory', 'record')), " +
       "action TEXT NOT NULL CHECK(action IN ('save', 'change', 'forget')), " +
       "state TEXT NOT NULL CHECK(state IN ('done', 'failed', 'undone')), " +
+      // Why nothing was changed, when the line says more than "failed".
+      "reason TEXT CHECK(reason IN ('unclear', 'recording', 'document', 'health')), " +
       'item_kind TEXT, item_id TEXT, changed_at INTEGER NOT NULL, ' +
       'undoable INTEGER NOT NULL DEFAULT 0, undo_failed INTEGER NOT NULL DEFAULT 0, ' +
       'copy_json TEXT)',
@@ -86,6 +88,8 @@ export async function setupConversationChanges(tx: SqlExecutor) {
   const notes = 'manual_history_entries';
   await follow('corrected', notes, 'INSERT', 'NEW.supersedes_id', 'NEW.id');
   await follow('removed', notes, 'DELETE', 'OLD.id', 'NULL');
+  // The recording or the document that a line opens.
+  await follow('source_removed', 'source_records', 'DELETE', 'OLD.id', 'NULL');
   for (const [name, table] of [
     ['symptom', 'symptom_entries'],
     ['appointment', 'appointments'],

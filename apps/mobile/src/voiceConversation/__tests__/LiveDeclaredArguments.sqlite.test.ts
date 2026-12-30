@@ -123,7 +123,7 @@ const refused: readonly (readonly [string, object])[] = [
   [memorySource, { evidenceId: 'e1234567890123' }],
   [changeDeclaration.name, {}],
   [changeDeclaration.name, { action: 'replace', item: 'memory' }],
-  [changeDeclaration.name, { action: 'save', item: 'document' }],
+  [changeDeclaration.name, { action: 'save', item: 'photo' }],
   ...generatedSaveDeclarations.map(
     ({ name }) => [name, { target: 'another' }] as const,
   ),

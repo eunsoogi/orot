@@ -16,6 +16,7 @@ export const OpenChangedItemContext = createContext<
 
 function changeWords(change: ConversationChange) {
   if (change.state === 'undone') return t('conversationChange.undone');
+  if (change.reason) return t(`conversationChange.reason.${change.reason}`);
   const words = t(
     `conversationChange.${change.item}.${change.action}.${change.state}`,
   );

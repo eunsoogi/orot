@@ -32,6 +32,10 @@ jest.mock('react-native-keychain', () => ({
 }));
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: async () => mockDevice.database,
+  openLocalStorage: async () =>
+    jest
+      .requireActual('@orot/storage')
+      .createRecordRepository(mockDevice.database),
   isCurrentLocalAgentMemoryDatabase: (owner: unknown) =>
     owner === mockDevice.database,
 }));

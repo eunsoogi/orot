@@ -157,8 +157,9 @@ export async function liveSpokenSaveCall(
           async lines() {
             const id = callRequestId(call.callId);
             const lines = await readConversationChanges(database, [id]);
-            return (lines.get(id) ?? []).map(({ item, action, state }) =>
-              [item, action, state].join(' '),
+            return (lines.get(id) ?? []).map(
+              ({ item, action, state, reason }) =>
+                [item, action, state, reason].filter(Boolean).join(' '),
             );
           },
           openAnotherConversation() {

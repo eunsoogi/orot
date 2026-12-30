@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useEffect, useMemo } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import type { AppointmentRepository } from '@orot/storage';
 import type { DailyReportContextRequest } from '@orot/domain';
@@ -6,7 +6,11 @@ import { AppointmentReminderCoordinator } from './reminderCoordinator';
 import { appointmentReminderPort } from './nativeReminderBridge';
 import { withAppointmentReminders } from './reminderRepository';
 import { inheritAppointmentRepositoryOwner } from '../storage/appointmentRepositoryOwner';
-import { withAppointmentChangeEvents } from '../appointments/appointmentChangeEvents';
+import {
+  publishAppointmentChange,
+  withAppointmentChangeEvents,
+} from '../appointments/appointmentChangeEvents';
+import { subscribeChangedRecords } from '../storage/conversationChangeEvents';
 import { defaultReminderAppointmentLoader } from './appointmentReminderDefaultLoader';
 export { defaultReminderAppointmentLoader } from './appointmentReminderDefaultLoader';
 import type { AppointmentReminderTarget } from './reminderPlan';
@@ -89,6 +93,16 @@ export function AppointmentReminderProvider({
   readonly runtime: AppointmentReminderRuntime;
   readonly children: ReactNode;
 }) {
+  useEffect(
+    () =>
+      subscribeChangedRecords(kind => {
+        if (kind !== 'appointment') return;
+        const { coordinator, load } = runtime;
+        load().then(publishAppointmentChange, () => undefined);
+        coordinator.reconcile().catch(() => undefined);
+      }),
+    [runtime],
+  );
   return <Context.Provider value={runtime}>{children}</Context.Provider>;
 }
 

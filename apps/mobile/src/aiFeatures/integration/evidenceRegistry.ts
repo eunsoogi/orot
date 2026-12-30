@@ -188,6 +188,12 @@ export class LocalEvidenceReferenceRegistry {
     const entry = this.entries.get(stableReference(reference));
     return entry ? { ...entry.original } : undefined;
   }
+  /** The original behind the evidence ID that a model names. */
+  originalOf(evidenceId: string): EvidenceReference | undefined {
+    for (const { alias, original } of this.entries.values())
+      if (alias.evidenceId === evidenceId) return original;
+    return undefined;
+  }
   /** Rehydrate a live projected alias before validating its durable source. */
   resolveToolReference(
     reference: import('@orot/agent-runtime').ToolSourceReference,

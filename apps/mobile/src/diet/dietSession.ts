@@ -3,6 +3,7 @@ import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
 import type { MealPhotoImportFailure } from './mealPhotoNative';
 import type { MealDraft } from './mealRegistration';
+import { subscribeChangedRecords } from '../storage/conversationChangeEvents';
 import type { DietRepository } from './dietRepository';
 import type { ConversationPhotoFailure } from '../aiFeatures/integration/conversationModelPhotoInput';
 
@@ -131,6 +132,10 @@ export function createDietSession(today: string = localDateKey()): DietSession {
 }
 
 const defaultSession = createDietSession();
+// A conversation can change or remove a meal while a diet screen is open.
+subscribeChangedRecords(kind => {
+  if (kind === 'meal') defaultSession.changed();
+});
 
 export const DietSessionContext = createContext<DietSession>(defaultSession);
 

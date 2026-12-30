@@ -20,7 +20,9 @@ async function readSource(entryId: string) {
 export function MemorySourceButton({ entryId }: { readonly entryId: string }) {
   const open = useContext(OpenMemorySourceContext);
   const [source, setSource] = useState<{ entryId: string; message?: string }>();
+  const opens = open !== undefined;
   useEffect(() => {
+    if (!opens) return;
     let current = true;
     readSource(entryId)
       .then(message => {
@@ -30,7 +32,7 @@ export function MemorySourceButton({ entryId }: { readonly entryId: string }) {
     return () => {
       current = false;
     };
-  }, [entryId]);
+  }, [entryId, opens]);
   const message = source?.entryId === entryId ? source.message : undefined;
   if (!open || !message) return null;
   return (

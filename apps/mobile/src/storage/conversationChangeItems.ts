@@ -19,6 +19,8 @@ export type ConversationChangeItem = {
   readonly kind: ConversationChangeItemKind;
   /** The words of the item as the person reads them. */
   readonly text: string;
+  /** Other words for it, such as "내일" for the day of an appointment. */
+  readonly alsoCalled?: readonly string[];
 };
 
 export type ConversationChangeItemSource = {
@@ -53,10 +55,33 @@ const localDay = (at: string) => {
   const day = new Date(at);
   return `${day.getFullYear()}년 ${day.getMonth() + 1}월 ${day.getDate()}일`;
 };
+const nearDays = ['어제', '오늘', '내일', '모레'];
+/** How a person calls this time today. */
+function calledDay(at: string) {
+  const midnight = (value: Date) => new Date(value).setHours(0, 0, 0, 0);
+  const day = new Date(at);
+  const days = Math.round(
+    (midnight(day) - midnight(new Date())) / (24 * 60 * 60 * 1000),
+  );
+  const hour = day.getHours();
+  return [
+    ...nearDays.slice(Math.max(days + 1, 0), days + 2),
+    `${'일월화수목금토'[day.getDay()]}요일`,
+    `${hour}시`,
+    `${hour % 12 || 12}시`,
+  ];
+}
+const slots = {
+  breakfast: '아침',
+  lunch: '점심',
+  snack: '간식',
+  dinner: '저녁',
+  lateNight: '야식',
+} as const;
 
 /** Every current memory and record that a conversation may change. Recordings,
- * imported documents and data of the Health app are not here: their originals
- * are files or belong to another app, so an undo could not bring them back. */
+ * imported documents and data of the Health app are not here: see
+ * `conversationChangeFixed`. */
 export async function listConversationChangeItems(
   tx: SqlExecutor,
   item: 'memory' | 'record',
@@ -84,9 +109,12 @@ export async function listConversationChangeItems(
   const removed = present.has('legacy_symptom_deleted')
     ? 'WHERE id NOT IN (SELECT id FROM legacy_symptom_deleted)'
     : '';
-  const symptoms = (await read('symptom_entries', removed)).map(value => {
-    const { id, description } = SymptomEntrySchema.parse(value);
-    return { id, item, kind: 'symptom_entry' as const, text: description };
+  const symptoms = (await read('symptom_entries', removed)).flatMap(value => {
+    const { id, description, provenance } = SymptomEntrySchema.parse(value);
+    // Apple Health owns this one and would bring it back.
+    return provenance.source?.system === 'healthkit'
+      ? []
+      : [{ id, item, kind: 'symptom_entry' as const, text: description }];
   });
   const appointments = (await read('appointments')).flatMap(value => {
     const { id, status, clinicLabel, effectiveAt } =
@@ -98,19 +126,21 @@ export async function listConversationChangeItems(
             item,
             kind: 'appointment' as const,
             text: `${localDay(effectiveAt)} ${clinicLabel ?? ''} 진료 예약`,
+            alsoCalled: ['일정', ...calledDay(effectiveAt)],
           },
         ]
       : [];
   });
   const meals = (await read('meal_entries', 'WHERE deleted_at IS NULL')).map(
     value => {
-      const { id, menuItems, occurredAt } = MealEntrySchema.parse(value);
+      const { id, menuItems, occurredAt, slot } = MealEntrySchema.parse(value);
       const names = menuItems.map(({ name }) => name).join(', ');
       return {
         id,
         item,
         kind: 'meal' as const,
         text: `${localDay(occurredAt)} ${names} 식사`,
+        alsoCalled: [slots[slot], ...calledDay(occurredAt)],
       };
     },
   );

@@ -1,8 +1,13 @@
+import type { ManualHistoryEntry } from '@orot/domain';
 import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
+import { savedManualHistorySource } from '../../aiFeatures/integration/manualHistoryEvidence';
 import type { ProposedConversationChange } from '../../memory/conversationChangeText';
+import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 import { applyConversationChanges } from '../conversationChanges';
+import { manualHistoryMemory } from '../../memory/userStatementMemory';
 import { readConversationChanges } from '../conversationChangeLines';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { installFirstWriteSchema } from '../firstWriteSchema';
@@ -10,6 +15,24 @@ import { serializeTransactions } from './serializeTransactions';
 
 const linesOf = async (database: SqlDatabase, requestId: string) =>
   (await readConversationChanges(database, [requestId])).get(requestId) ?? [];
+
+async function searchCopy(database: SqlDatabase, entry: ManualHistoryEntry) {
+  const id = `search-copy:${entry.id}`;
+  const { text, ...meta } = manualHistoryMemory(entry);
+  await new SqlCipherAgentMemoryStorage(database).append({
+    id,
+    text,
+    vector: new Float32Array(),
+    tags: [],
+    entities: [],
+    importance: 0.7,
+    reinforcements: 0,
+    createdAt: 0,
+    meta,
+  });
+  const revision = fingerprint({ text, meta });
+  return { kind: 'reviewed_memory' as const, id, revision };
+}
 
 /** One conversation store in which a synthetic person sends messages and a
  * synthetic model proposes changes. */
@@ -24,11 +47,45 @@ export async function conversationChangeFixture(path = ':memory:') {
   const history = createManualHistoryRepository(f.database);
   const sessions = new Set<string>();
   let turns = 0;
+  /** What a lookup of these notes leaves with an answer. A lookup reads a
+   * memory through the copy that the AI search keeps of it. */
+  const lookedUp = async (texts: readonly string[]) => {
+    const found = [];
+    for (const entry of await history.list()) {
+      if (!texts.includes(entry.details ?? '')) continue;
+      const evidence = await history.getEvidence(entry.id);
+      const record = evidence
+        ? savedManualHistorySource(evidence)
+        : await searchCopy(f.database, entry);
+      const { id, revision } = record;
+      found.push({
+        reference: {
+          sourceKind: evidence
+            ? ('personal_record' as const)
+            : ('reviewed_memory' as const),
+          sourceId: id,
+          sourceRevision: revision,
+          evidenceId: id,
+          evidenceRevision: revision,
+          locator: {},
+          effectiveTime: null,
+          reviewState: 'unreviewed' as const,
+        },
+        records: [record],
+      });
+    }
+    return found;
+  };
   /** Stores a finished answer, as the app does before it carries out changes. */
   const say = async (
     question: string,
     proposed: readonly ProposedConversationChange[] = [],
-    { sessionId = 'session', answer = 'A synthetic answer.' } = {},
+    {
+      sessionId = 'session',
+      answer = 'A synthetic answer.',
+      /** The memories or records, by their text, that this answer looked up. */
+      read = [] as readonly string[],
+    } = {},
   ) => {
     if (!sessions.has(sessionId)) {
       sessions.add(sessionId);
@@ -52,7 +109,7 @@ export async function conversationChangeFixture(path = ':memory:') {
       modelId: 'synthetic',
       answer,
       status: 'complete',
-      sources: [],
+      sources: await lookedUp(read),
     });
     await applyConversationChanges(
       f.database,

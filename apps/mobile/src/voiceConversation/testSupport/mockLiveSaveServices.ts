@@ -5,6 +5,8 @@ import './mockLiveCallSettings';
 export const mockServices = {
   settings: jest.fn(),
   openData: jest.fn(),
+  /** The voice consent for one lookup; none is given unless a test does. */
+  reviewRead: jest.fn(),
   /** What watches the voice settings; the shipping store calls these on every change. */
   settingsListeners: new Set<() => void>(),
 };
@@ -23,7 +25,7 @@ jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
 jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
   liveConversationToolsAuthorization: (_: unknown, current: () => boolean) => ({
     authorize: async () => 'authorized',
-    reviewRead: jest.fn(),
+    reviewRead: (read: unknown) => mockServices.reviewRead(read),
     isAuthorizationCurrent: current,
   }),
 }));

@@ -4,6 +4,8 @@ import {
   type MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
+import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
+import { storedChangeTarget } from '../aiFeatures/integration/storedChangeTarget';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
 import {
   ragConversationTask,
@@ -30,6 +32,8 @@ export function liveSaveTurn(input: {
   readonly batch: LiveCommonBatch;
   readonly call: LiveToolCall;
   readonly data: AiFeatureLocalData;
+  /** Holds what this call has looked up. */
+  readonly registry: LocalEvidenceReferenceRegistry;
   readonly registration: LiveCommonRegistration;
   readonly native: Pick<Native, 'attestTurn'>;
   readonly nativeRetirement: AbortSignal;
@@ -79,6 +83,13 @@ export function liveSaveTurn(input: {
       tools: [],
       revalidateEvidence: async () => false,
     },
-    save: { call, data, ...(saysWords && { lines: spoken?.lines ?? [] }) },
+    save: {
+      call,
+      data,
+      ...(saysWords && {
+        lines: spoken?.lines ?? [],
+        lookedUp: id => storedChangeTarget(id, input.registry),
+      }),
+    },
   };
 }

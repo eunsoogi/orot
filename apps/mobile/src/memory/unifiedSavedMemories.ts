@@ -1,3 +1,4 @@
+import { expireConversationChanges } from '../storage/conversationChangeExpiry';
 import { bindSavedMemoryDatabase } from './savedMemoryReturn';
 import { beginSavedMemoryList } from './savedMemoryShare';
 import { bindSavedBookmarkRemoval } from './savedBookmarkRemovalTarget';
@@ -132,6 +133,10 @@ export async function loadUnifiedLocalMemories(
     import('../manualHistory/localRepository'),
     import('./openSavedGeneratedReportReferences'),
   ]);
+  requireCurrent();
+  // Opening the list is a moment to remove what can no longer be undone. A
+  // locked phone refuses this read as it refuses the ones below.
+  if (shareList) await expireConversationChanges(database);
   requireCurrent();
   const [memories, repository, { generated, answers }] = await Promise.all([
     readSavedLocalMemoryDatabase(database, current, selected),

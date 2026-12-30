@@ -2,8 +2,12 @@ import type { SqlExecutor } from '@orot/storage';
 import { statementToRemember } from '../manualHistory/conversationHistoryIntent';
 import {
   asksToCorrect,
+  asksToFix,
   isAbout,
+  kindInRequest,
+  onlyAsks,
   removalInMessage,
+  type NamedHow,
 } from '../memory/conversationChangeRequest';
 import {
   factKey,
@@ -16,6 +20,7 @@ import {
   listConversationChangeItems,
   type ConversationChangeItem,
 } from './conversationChangeItems';
+import { shownInConversation } from './conversationChangeShown';
 import {
   findChangeOrigins,
   type ConversationChangeSource,
@@ -23,12 +28,18 @@ import {
 
 type Admitted =
   | { readonly status: 'nothing' }
-  | { readonly status: 'refused' }
+  | {
+      readonly status: 'refused';
+      /** Several items fit, and nothing in the conversation tells which one. */
+      readonly unclear?: boolean;
+    }
   | {
       readonly status: 'admitted';
       readonly action: 'save' | 'change' | 'forget';
       readonly target?: ConversationChangeItem;
       readonly text: string;
+      /** The message that asks for the new text. */
+      readonly said?: string;
       /** The message only pointed at the item, so it can mean just this one. */
       readonly pointed?: boolean;
       readonly origin: { sessionId: string; requestId: string };
@@ -60,16 +71,30 @@ export async function admitConversationChange(
   automaticAllowed: boolean,
 ): Promise<Admitted> {
   const items = await listConversationChangeItems(tx, change.item);
+  // The app checks this for every model: a request that does not settle the
+  // item itself means one that this conversation has shown or used. On a call
+  // the app found the evidence in the lookups of that same call.
+  const settled = async (how: NamedHow, item: ConversationChangeItem) =>
+    how === 'named' ||
+    Boolean(source.call && change.target?.evidence) ||
+    (await shownInConversation(tx, source)).has(item.id);
   const found =
     change.action === 'save' ? undefined : matchTarget(items, change.target);
   if (change.action === 'forget') {
     const item = typeof found === 'object' ? found : undefined;
-    const asked = removalInMessage(source.question, item?.text ?? '');
+    const asked = removalInMessage(source.question, item, items);
     // Only the model, or a text that it read, wants this removal.
     if (asked === 'none') return { status: 'nothing' };
     if (!item && found !== 'several' && (await removedHere(tx, source, change)))
       return { status: 'nothing' };
-    if (!item || asked === 'other') return { status: 'refused' };
+    if (!item)
+      return {
+        status: 'refused',
+        unclear: found === 'several' || asked === 'pointed',
+      };
+    if (asked === 'other') return { status: 'refused' };
+    if (!(await settled(asked, item)))
+      return { status: 'refused', unclear: true };
     return {
       status: 'admitted',
       action: 'forget',
@@ -79,15 +104,23 @@ export async function admitConversationChange(
       origin: source,
     };
   }
-  if (found === 'several') return { status: 'refused' };
+  if (found === 'several') return { status: 'refused', unclear: true };
+  const fixes = change.action === 'change' && asksToFix(source.question);
+  // A request to change something is not a fact of its own.
+  if (fixes && !found) return { status: 'refused', unclear: true };
   // A changed fact that nothing holds yet is a new one.
   if (!found && !automaticAllowed) return { status: 'nothing' };
   const from = change.from?.trim() ?? '';
   for (const origin of await findChangeOrigins(tx, source, from)) {
     // Words that are not about the item leave it alone and are a fact of their
     // own. Earlier words change something only when this message asks for it.
-    const target =
-      found && isAbout(origin.question, found.text) ? found : undefined;
+    const how =
+      found &&
+      (isAbout(origin.question, found, items) ??
+        (fixes
+          ? (isAbout(source.question, found, items) ?? 'pointed')
+          : undefined));
+    const target = how && found;
     if (
       target &&
       !source.call &&
@@ -95,6 +128,23 @@ export async function admitConversationChange(
       !asksToCorrect(source.question)
     )
       return { status: 'nothing' };
+    if (target && !(await settled(how, target)))
+      return { status: 'refused', unclear: true };
+    if (target?.kind === 'appointment' || target?.kind === 'meal') {
+      // Its new time and words are checked against this message when they are
+      // written.
+      if (onlyAsks(origin.question)) return { status: 'nothing' };
+      const { text = '' } = change;
+      const said = origin.question;
+      return {
+        status: 'admitted',
+        action: 'change',
+        target,
+        text,
+        said,
+        origin,
+      };
+    }
     if (!target && !automaticAllowed) continue;
     const text = textToKeep(
       { ...change, from: origin.from },
@@ -129,6 +179,18 @@ export async function admitConversationChange(
     };
   }
   return { status: 'refused' };
+}
+
+/** What the person asks to do with a recording, a document or Apple Health data
+ * gets its line also when the model proposed nothing for it. */
+export function withAskedKind(
+  question: string,
+  proposed: readonly ProposedConversationChange[],
+): readonly ProposedConversationChange[] {
+  const fixed = proposed.length ? undefined : kindInRequest(question);
+  return fixed
+    ? [{ item: 'record', action: 'forget', fixed, target: { words: '' } }]
+    : proposed;
 }
 
 /** "기억해" is carried out also when the model proposed nothing for it. */

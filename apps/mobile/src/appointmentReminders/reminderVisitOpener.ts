@@ -6,7 +6,7 @@ import { buildAppointmentReminder } from './reminderPlan';
 
 /** Recheck the approved route before associating the exact visit with its existing appointment detail. */
 export function createReminderVisitOpener(input: {
-  controller: NavigationController<AppNavigationRoute>;
+  controller: Pick<NavigationController<AppNavigationRoute>, 'push'>;
   runtime: AppointmentReminderRuntime;
   routeIsCurrent: () => boolean;
   onBusy: () => void;

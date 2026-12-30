@@ -7,6 +7,7 @@ import { asksToRemember } from '../manualHistory/asksToRemember';
 import {
   proposedConversationChange,
   refusesToKeep,
+  type ConversationChangeTarget,
 } from '../memory/conversationChangeText';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { admitConversationSave, callRequestId } from './liveSaveAdmission';
@@ -20,7 +21,11 @@ import type {
 /** One admitted change, with every line the app transcribed for this user on
  * this call, oldest first. */
 export type LiveChange = LiveStoredSave &
-  Readonly<{ lines: readonly string[] }>;
+  Readonly<{
+    lines: readonly string[];
+    /** The stored item behind an evidence ID of an earlier result of the call. */
+    lookedUp?: (evidenceId: string) => ConversationChangeTarget['evidence'];
+  }>;
 
 type Input = Omit<Parameters<typeof runLiveStoredSave>[0], 'save'> & {
   readonly save: LiveChange;
@@ -33,7 +38,7 @@ export async function runLiveChange(
   input: Input,
 ): Promise<LiveStoredSaveResult> {
   const { graph, conversation, saves } = input;
-  const { call, data, lines } = input.save;
+  const { call, data, lines, lookedUp } = input.save;
   const { utterance } = graph;
   const settled = (outcome: LiveSaveOutcome) =>
     ({ status: 'stored_save', call, outcome }) as const;
@@ -92,7 +97,7 @@ export async function runLiveChange(
             },
           },
         },
-        [proposedConversationChange(fields)],
+        [proposedConversationChange(fields, lookedUp?.(fields.target))],
       );
       writing = changing;
       const [result] = await changing;

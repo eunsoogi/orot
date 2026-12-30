@@ -58,12 +58,18 @@ const looksForStopped = (query: string) =>
   query.includes('typed_deletion_markers m') &&
   query.includes('agent_memory_removed_sources r');
 
+/** The start also removes the earlier texts that an undo no longer needs. */
+const looksForOldTexts = (query: string) =>
+  query.includes('FROM conversation_changes WHERE undoable = 1');
+
 test('a start without a stopped deletion runs one more query', async () => {
   const without = await start(null);
   const usual = await start(async () => true);
   expect(without.filter(looksForStopped)).toEqual([]);
   expect(usual.filter(looksForStopped)).toHaveLength(1);
-  expect(usual).toHaveLength(without.length + 1);
+  expect(usual.filter(looksForOldTexts)).toHaveLength(1);
+  // Those old texts take this query and the check that their table exists.
+  expect(usual).toHaveLength(without.length + 1 + 2);
 });
 
 test('the start does not wait for it', async () => {

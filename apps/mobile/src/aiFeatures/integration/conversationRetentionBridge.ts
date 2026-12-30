@@ -21,6 +21,7 @@ import {
 } from './retainDocumentExcerptCoverage';
 import { captureConversationSources } from './captureConversationSources';
 import { stableJson } from './evidenceUtils';
+import { storedChangeTargets } from './storedChangeTarget';
 import { RetainedSourceInvalidError } from './retainedSourceError';
 import { healthSourceDependencies } from '../../ragConversation/conversationHealthDeletion';
 /** Capture every input before saving; missing lineage never masquerades as a successful write. */
@@ -167,7 +168,10 @@ export function createConversationRetentionBridge(
             }),
             answer: outcome.answer,
             // Also when the model proposed nothing: "기억해" is still carried out.
-            ...(allowChanges && !keeps && { changes: outcome.changes ?? [] }),
+            ...(allowChanges &&
+              !keeps && {
+                changes: storedChangeTargets(outcome.changes, input.registry),
+              }),
             ...(outcome.keptMemory && { keptMemory: outcome.keptMemory }),
             ...(outcome.unsavedAnswerMemory && { keptMemory: null }),
             providerId: input.providerId,

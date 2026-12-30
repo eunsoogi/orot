@@ -100,7 +100,7 @@ describe.each(['memory', 'record'] as const)('a %s', item => {
     ]);
     const own = '메트포르민을 반으로 줄였어요.';
     const [{ kind, title, effectiveDate }] = await f.history.list();
-    await f.history.correct(lines[0].opens!.id, {
+    await f.history.correct(lines[0].opens!.id!, {
       kind,
       title,
       effectiveDate,

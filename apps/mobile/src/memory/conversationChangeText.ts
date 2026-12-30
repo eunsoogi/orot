@@ -3,6 +3,7 @@ import {
   isHistoryPointer,
 } from '../manualHistory/conversationHistoryIntent';
 import type { ProposedChangeFields } from '../conversationTools/changeDeclaration';
+import type { FixedKind } from './conversationChangeRequest';
 import { declinesStatementRetention } from './userStatementMemory';
 import { statementWords } from './noteSubject';
 
@@ -16,6 +17,8 @@ export type ProposedConversationChange = {
   readonly from?: string;
   /** What a change or a removal is about. */
   readonly target?: ConversationChangeTarget;
+  /** The model says that it is one of these, which no conversation can change. */
+  readonly fixed?: FixedKind;
 };
 
 export type ConversationChangeTarget = {
@@ -24,6 +27,7 @@ export type ConversationChangeTarget = {
   readonly evidence?: {
     readonly ids: readonly string[];
     readonly content: string;
+    readonly fixed?: FixedKind;
   };
 };
 
@@ -33,7 +37,8 @@ export const proposedConversationChange = (
   evidence?: ConversationChangeTarget['evidence'],
 ): ProposedConversationChange => ({
   action,
-  item,
+  item: item === 'memory' ? item : 'record',
+  ...(item !== 'memory' && item !== 'record' && { fixed: item }),
   ...(action !== 'forget' && { from, text }),
   ...(action !== 'save' && {
     target: { words: evidence ? '' : target, ...(evidence && { evidence }) },
@@ -200,7 +205,9 @@ export function factKey(text: string): string {
 
 /** The one item that a change is about, or 'several' when more than one fits:
  * the app never picks between them. */
-export function matchTarget<Item extends { id: string; text: string }>(
+export function matchTarget<
+  Item extends { id: string; text: string; alsoCalled?: readonly string[] },
+>(
   items: readonly Item[],
   target: ConversationChangeTarget | undefined,
 ): Item | 'several' | undefined {
@@ -219,12 +226,17 @@ export function matchTarget<Item extends { id: string; text: string }>(
   const exact = items.filter(item => compact(item.text) === wanted);
   if (exact.length) return only(exact);
   const stems = content(target.words);
+  const dates = (target.words.match(/\d+\s*[월일]/gu) ?? []).map(
+    date => new RegExp(`(?<!\\d)${compact(date)}`, 'u'),
+  );
   return only(
     items.filter(item => {
-      const text = compact(item.text);
+      const text = compact([item.text, ...(item.alsoCalled ?? [])].join(' '));
       return (
         text.includes(wanted) ||
-        (stems.length > 0 && stems.every(value => text.includes(value)))
+        (stems.length > 0 &&
+          stems.every(value => text.includes(value)) &&
+          dates.every(date => date.test(text)))
       );
     }),
   );

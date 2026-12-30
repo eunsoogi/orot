@@ -15,6 +15,9 @@ const polite =
   /줄래|주실래|주시겠|줄\s*수|\b(?:can|could|would|will)\s+you\b/iu;
 const correct =
   /고쳐|고치|수정|정정|바꿔|바꾸|바로잡|업데이트|기억해|\b(?:correct|fix|update|change|remember)\b/iu;
+// A request to change something that is stored, unlike a new fact.
+const fix =
+  /(?:고쳐|바꿔|바로잡아|옮겨|미뤄|당겨|늦춰)\s*(?:줘|주|줄|줬|달라|놔|둬|[.!]|$)|(?:수정|정정|변경|업데이트|연기)\s*(?:좀\s*)?해\s*(?:줘|주|줄|달라|[.!]|$)|(?:^|please\s+|you\s+)(?:correct|fix|update|change|move|reschedule)\b/iu;
 const range = /전부|모두|모든|싹|(?:^|\s)다\s|\b(?:all|every|everything)\b/iu;
 // "그거", "이 기억" or "it": the item is known from the conversation. "이 문서"
 // points at something that is neither a memory nor a record.
@@ -43,45 +46,132 @@ const subjects = (text: string) =>
     word => !general.test(word) && !remove.test(word) && !ended.test(word),
   );
 
-const names = (sentence: string, item: string) => {
+/** What a check compares with a message: the words of the item, and other words
+ * that a person uses for it, such as "내일" for its day. */
+export type NamedItem = {
+  readonly text: string;
+  readonly alsoCalled?: readonly string[];
+};
+const dates = /\d+\s*(?:년|월|일)/gu;
+const saysExactly = (sentence: string, words: string) =>
+  new RegExp(`(?<!\\d)${words}(?!간)`, 'iu').test(sentence);
+
+/** The words of this item that a sentence says. */
+function wordsFor(sentence: string, { text, alsoCalled = [] }: NamedItem) {
   const said = new Set(content(sentence));
   const all = compact(sentence);
-  return subjects(item).some(
-    word => said.has(word) || ([...word].length > 1 && all.includes(word)),
-  );
-};
+  return new Set([
+    ...subjects(text).filter(
+      word => said.has(word) || ([...word].length > 1 && all.includes(word)),
+    ),
+    ...(text.match(dates) ?? []).filter(date => saysExactly(sentence, date)),
+    ...alsoCalled.filter(name => saysExactly(sentence, name)),
+  ]);
+}
 
-/** Whether this message names the item, or points at one it has talked about. */
-export const isAbout = (message: string, item: string) =>
-  names(message, item) || pointer.test(message);
+/** Whether a sentence names this item: `unique` when it fits no other as well,
+ * `shared` when only the conversation can tell which one is meant. */
+function names<Item extends NamedItem>(
+  sentence: string,
+  item: Item,
+  items: readonly Item[],
+): 'unique' | 'shared' | undefined {
+  const mine = [...wordsFor(sentence, item)];
+  if (!mine.length) return undefined;
+  return items.some(other => {
+    if (other === item) return false;
+    const theirs = wordsFor(sentence, other);
+    return mine.every(word => theirs.has(word));
+  })
+    ? 'shared'
+    : 'unique';
+}
+
+/** How a request settles which item it means. `pointed`: it names nothing, so
+ * only the conversation can tell, and it means one item. */
+export type NamedHow = 'named' | 'shared' | 'pointed';
+
+/** How this message is about the item, if it is at all. */
+export function isAbout<Item extends NamedItem>(
+  message: string,
+  item: Item,
+  items: readonly Item[],
+): NamedHow | undefined {
+  const named = names(message, item, items);
+  if (named) return named === 'unique' ? 'named' : 'shared';
+  return pointer.test(message) ? 'pointed' : undefined;
+}
 
 /** Whether the person asks to correct what is stored. */
 export const asksToCorrect = (message: string) =>
   sentences(message).some(({ own }) => correct.test(own));
 
+/** Whether the person asks to change what is stored, and not to add to it. */
+export const asksToFix = (message: string) =>
+  sentences(message).some(({ own }) => fix.test(own.trim()));
+
+const asksToRemove = (own: string) =>
+  !keep.test(own) &&
+  remove.test(own) &&
+  (!question.test(own) || polite.test(own));
+
+/** Whether the person asks for a change or a removal of something stored. */
+export const asksToEdit = (message: string) =>
+  asksToFix(message) || sentences(message).some(({ own }) => asksToRemove(own));
+
+/** What a conversation can show but not change. */
+export type FixedKind = 'recording' | 'document' | 'health';
+const fixedKinds: Readonly<Record<FixedKind, string>> = {
+  recording: '녹음(?:\\s*파일)?|recordings?',
+  document: '문서(?:\\s*파일)?|documents?',
+  health:
+    '(?:애플|apple)\\s*(?:건강|health)(?:\\s*(?:데이터|기록|data))?|건강\\s*앱(?:의|에\\s*있는)?(?:\\s*(?:데이터|기록))?',
+};
+
+/** The kind that this request itself is about, such as "그 녹음 지워 줘". A
+ * message about what a recording says is not about the recording. */
+export function kindInRequest(message: string): FixedKind | undefined {
+  const own = sentences(message).filter(({ own: words }) => asksToEdit(words));
+  return (Object.keys(fixedKinds) as FixedKind[]).find(kind =>
+    own.some(({ own: words }) =>
+      new RegExp(
+        `(?:${fixedKinds[kind]})(?:들)?(?:을|를|은|는|도|좀|\\s)*(?:다|전부|모두|\\s)*(?:지우|지워|삭제|없애|제거|고쳐|수정|바꿔|변경)|\\b(?:delete|remove|erase|edit|change)\\s+(?:the|this|that|my)?\\s*(?:${fixedKinds[kind]})`,
+        'iu',
+      ).test(words),
+    ),
+  );
+}
+
+/** The message only asks something, also about a stored item. */
+export const onlyAsks = (message: string) =>
+  question.test(message) && !polite.test(message) && !asksToFix(message);
+
 /** How this message of the person asks to remove an item, or says that it is no
- * longer true. `none`: it asks for no removal. `other`: it asks for another one.
- * `pointed`: it points at one item without naming it. */
-export function removalInMessage(
+ * longer true. `none`: it asks for no removal. `other`: it asks for another one. */
+export function removalInMessage<Item extends NamedItem>(
   message: string,
-  item: string,
-): 'none' | 'other' | 'named' | 'pointed' {
+  item: Item | undefined,
+  items: readonly Item[],
+): 'none' | 'other' | NamedHow {
   const asking = sentences(message).filter(
     ({ own }) =>
-      !keep.test(own) &&
-      ((remove.test(own) && (!question.test(own) || polite.test(own))) ||
-        (ended.test(own) && !question.test(own))),
+      asksToRemove(own) ||
+      (!keep.test(own) && ended.test(own) && !question.test(own)),
   );
   if (!asking.length) return 'none';
-  if (
-    asking.some(
-      ({ whole, own }) =>
-        names(whole, item) ||
-        range.test(own) ||
-        // "잊어줘" alone is about what the rest of the message says.
-        (!subjects(whole).length && names(message, item)),
-    )
-  )
-    return 'named';
-  return asking.some(({ own }) => pointer.test(own)) ? 'pointed' : 'other';
+  if (asking.some(({ own }) => range.test(own))) return 'named';
+  const found = item
+    ? asking.map(
+        ({ whole }) =>
+          names(whole, item, items) ??
+          // "잊어줘" alone is about what the rest of the message says.
+          (subjects(whole).length ? undefined : names(message, item, items)),
+      )
+    : [];
+  if (found.includes('unique')) return 'named';
+  if (found.includes('shared')) return 'shared';
+  const nameless = !subjects(message).some(word => [...word].length > 1);
+  return nameless || asking.some(({ own }) => pointer.test(own))
+    ? 'pointed'
+    : 'other';
 }

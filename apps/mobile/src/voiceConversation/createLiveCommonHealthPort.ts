@@ -67,6 +67,7 @@ export function createLiveCommonHealthPort(input: {
   const reads = registration.tools.filter(tool => !isLiveSaveTool(tool.name));
   // Keep evidence aliases across reads of the same call.
   const registry = new LocalEvidenceReferenceRegistry();
+  const heard = { registry, spoken: input.spoken };
   // One delegation is one spoken request of the user.
   const recordingChoice = recordingChoiceByRequest();
   let retained: CommonHealthSource | undefined;
@@ -114,9 +115,7 @@ export function createLiveCommonHealthPort(input: {
             if (!owns(call)) return;
             dataOpen();
             if (isLiveSaveTool(call.name))
-              return admit(
-                liveSaveTurn({ ...turn, data, spoken: input.spoken }),
-              );
+              return admit(liveSaveTurn({ ...turn, ...heard, data }));
             const selection = liveReadSelection({
               call,
               registration,

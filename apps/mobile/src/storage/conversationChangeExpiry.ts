@@ -30,7 +30,7 @@ export async function mealsHeldForUndo(sql: SqlExecutor): Promise<string[]> {
   await expireConversationChanges(sql);
   if (!(await hasStorageTable(sql, 'conversation_changes'))) return [];
   const { rows } = await sql.execute(
-    "SELECT item_id FROM conversation_changes WHERE item_kind = 'meal' AND undoable = 1",
+    "SELECT item_id FROM conversation_changes WHERE item_kind = 'meal' AND action = 'forget' AND undoable = 1",
   );
   return rows.map(row => String(row.item_id));
 }

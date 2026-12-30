@@ -3,8 +3,11 @@ import { asksToRemember } from '../manualHistory/asksToRemember';
 import type { ProposedConversationChange } from '../memory/conversationChangeText';
 import {
   admitConversationChange,
+  withAskedKind,
   withAskedStatement,
 } from './conversationChangeAdmission';
+import { fixedItem } from './conversationChangeFixed';
+import type { ConversationChangeItem } from './conversationChangeItems';
 import { expireConversationChanges } from './conversationChangeExpiry';
 import { publishConversationChanges } from './conversationChangeEvents';
 import {
@@ -52,7 +55,9 @@ export async function applyConversationChanges(
   await expireConversationChanges(database);
   const asked = asksToRemember(source.question);
   const changes = (
-    asked ? withAskedStatement(source.question, proposed) : proposed
+    asked
+      ? withAskedStatement(source.question, proposed)
+      : withAskedKind(source.question, proposed)
   ).slice(0, maxChanges);
   if (!changes.length) return [];
   const first = await nextPosition(database, source.requestId);
@@ -61,6 +66,7 @@ export async function applyConversationChanges(
   if (first && !source.call) return [];
   const results: ConversationChangeResult[] = [];
   const removed: string[] = [];
+  const kinds = new Set<string>();
   // A message that only points at an item means one item.
   let pointed = false;
   for (const [index, change] of changes.entries()) {
@@ -71,7 +77,8 @@ export async function applyConversationChanges(
         done = await carryOut(tx, line);
       });
       results.push(done!.result);
-      if (done!.removed) removed.push(done!.removed);
+      if (done!.removed) removed.push(done!.removed.id);
+      if (done!.removed) kinds.add(done!.removed.kind);
       pointed ||= done!.pointed === true;
     } catch {
       // The transaction left the stored items as they were. Say so in the row.
@@ -79,13 +86,13 @@ export async function applyConversationChanges(
       await database
         .transaction(async tx => {
           await requireChangeSource(tx, source);
-          await writeChangeLine(tx, source, line.position, change, undefined);
+          await writeChangeLine(tx, source, line.position, change);
         })
         .catch(() => undefined);
     }
   }
   if (results.some(result => result !== 'nothing')) {
-    announceConversationChange(database, removed);
+    announceConversationChange(database, removed, kinds);
     publishConversationChanges(source.requestId);
   }
   return results;
@@ -108,10 +115,18 @@ async function carryOut(
   },
 ): Promise<{
   result: ConversationChangeResult;
-  removed?: string;
+  removed?: ConversationChangeItem;
   pointed?: boolean;
 }> {
   await requireChangeSource(tx, source);
+  const fixed =
+    change.action === 'save' ? undefined : await fixedItem(tx, source, change);
+  if (fixed) {
+    await writeChangeLine(tx, source, position, change, fixed);
+    return { result: 'failed' };
+  }
+  // The person did not ask for it.
+  if (change.fixed) return { result: 'nothing' };
   const automaticAllowed =
     asked || (await readsConversationMemorySwitch(tx)) === 'on';
   const admitted = await admitConversationChange(
@@ -124,7 +139,9 @@ async function carryOut(
   if (admitted.status === 'refused' || (admitted.pointed && pointed)) {
     // Nobody asked for it, so there is nothing that was not done.
     if (change.action === 'save' && !asked) return { result: 'nothing' };
-    await writeChangeLine(tx, source, position, change, undefined);
+    const unclear = admitted.status === 'admitted' || admitted.unclear;
+    const reason = unclear ? ({ reason: 'unclear' } as const) : undefined;
+    await writeChangeLine(tx, source, position, change, reason);
     return { result: 'failed' };
   }
   const { action, target, text, origin } = admitted;
@@ -145,7 +162,9 @@ async function carryOut(
     });
   else if (action === 'change') {
     const earlier = await linesOf(tx, target.id);
-    const next = await changeConversationItem(tx, target, text, origin, at);
+    const asks = { text, said: admitted.said ?? '' };
+    const next = await changeConversationItem(tx, target, asks, origin, at);
+    if (!next) return { result: 'nothing' };
     await pointLines(tx, earlier, next.id);
     await write({ ...next, kind: target.kind });
   } else {
@@ -156,7 +175,7 @@ async function carryOut(
   if (source.call) await requireChangeSource(tx, source);
   return {
     result: 'done',
-    ...(target && { removed: target.id }),
+    ...(target && { removed: target }),
     pointed: admitted.pointed,
   };
 }

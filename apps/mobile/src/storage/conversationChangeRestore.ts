@@ -1,8 +1,13 @@
-import { AppointmentSchema, ManualHistoryEntrySchema } from '@orot/domain';
+import {
+  AppointmentSchema,
+  ManualHistoryEntrySchema,
+  MealEntrySchema,
+} from '@orot/domain';
 import {
   SymptomEntrySchema,
   insertManualHistoryEntry,
   undoMealDeletion,
+  updateMeal,
   type SqlTransaction,
 } from '@orot/storage';
 import {
@@ -35,7 +40,9 @@ export async function restoreConversationItem(
   if (action === 'save') return undefined;
   if (!copy) throw new Error('The earlier content is no longer kept.');
   if (kind === 'meal') {
-    await undoMealDeletion(tx, id);
+    if (action === 'change')
+      await updateMeal(tx, MealEntrySchema.parse(copy.rows[0]?.payload));
+    else await undoMealDeletion(tx, id);
     return id;
   }
   if (kind === 'manual_history') {
