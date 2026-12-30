@@ -79,7 +79,11 @@ test.each(flows)(
   },
 );
 
-test.each(pairRows(['tab', 'screen', 'date'] as const, flows))(
+test.each([
+  ...pairRows(['tab', 'screen', 'date'] as const, flows),
+  // Only an album review asks the tab's own visit whether it was left.
+  ['tab', 'album'] as const,
+])(
   'leaving by %s discards the kept %s photos once and removes the action',
   async (exit, flow) => {
     const f = await refused(flow);
