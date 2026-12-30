@@ -27,12 +27,15 @@ export async function asBefore(db: SqlDatabase) {
   const added = (await schema(db)).filter(row =>
     /\bsaved_memory_\w/.test(String(row.sql)),
   );
-  for (const type of ['TRIGGER', 'TABLE'])
-    for (const { name, sql } of added)
-      if (String(sql).startsWith(`CREATE ${type}`))
-        await db.execute(`DROP ${type} ${name}`);
-  for (const trigger of deletingTriggers) {
-    await db.execute(`DROP TRIGGER IF EXISTS ${nameOf(trigger)}`);
-    await db.execute(`CREATE TRIGGER ${trigger}`);
-  }
+  // One commit. Alone, each of the statements waits for the disk.
+  await db.transaction(async tx => {
+    for (const type of ['TRIGGER', 'TABLE'])
+      for (const { name, sql } of added)
+        if (String(sql).startsWith(`CREATE ${type}`))
+          await tx.execute(`DROP ${type} ${name}`);
+    for (const trigger of deletingTriggers) {
+      await tx.execute(`DROP TRIGGER IF EXISTS ${nameOf(trigger)}`);
+      await tx.execute(`CREATE TRIGGER ${trigger}`);
+    }
+  });
 }
