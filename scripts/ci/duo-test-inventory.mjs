@@ -19,6 +19,8 @@ export const duoTests = [
   'OrotUITests/OverviewDuoUITests/testOverviewContentClearsBottomNavigation',
   'OrotUITests/OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
   'OrotUITests/OverviewArtifactDuoUITests/testOverviewArtifactActionsFollowNativeSections',
+  // The first display must also keep still beside the Duo rail.
+  'OrotUITests/OverviewFirstDisplayUITests/testNothingChangesAfterTheFirstDisplayOfSavedWidgets',
   'OrotUITests/RootNavigationUITests/testSettingsLayoutTracksMeasuredDuoSpaceAndLargeText',
   'OrotUITests/RootNavigationUITests/testSettingsPortraitLayoutAndLargeText',
   'OrotUITests/RootNavigationUITests/testSettingsLargeTextTargetsRemainReachableBesideDuoRail',

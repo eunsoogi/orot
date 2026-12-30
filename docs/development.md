@@ -496,7 +496,7 @@ workflow나 `scripts/ci`가 비교 범위에 포함된 PR은 공유 영향이 �
 
 화면 전환 시간은 `ios/fixtures`의 `ForegroundResponsivenessUITests` 한 사례로 측정합니다. 여섯 화면을 실제 라우터로 오가며 합성 운동 200건 쓰기를 끈 실행과 켠 실행을 같은 데이터로 비교하고, 첨부한 `route-responsiveness-summary`에 실행 뒤 첫 표시, 이동, 백그라운드 복귀를 나눠 적습니다. 한 실행은 화면을 한 바퀴만 돌아 재방문은 재지 않습니다. 시간은 손을 뗀 뒤 저장된 내용을 처음 누를 수 있는 프레임까지입니다. `writer` 열이 `overlapped`인 행만 쓰기와 겹친 표본이며 `missed`는 비교에 쓰지 않습니다. 측정 결과에는 시간 합격 기준이 없습니다. 관측기는 테스트 제품에서 `OROT_TEST_ROUTE_RESPONSIVENESS=YES`로 실행할 때만 켜집니다.
 
-앱 시작의 첫 화면은 같은 profile의 `OverviewFirstDisplayUITests`가 확인합니다. 모든 위젯을 고른 합성 저장소로 앱을 다시 켜서 화면을 연속으로 찍고, 첫 화면부터 14초 뒤까지 그림이 같은지와 화면 밖 요소의 글자·상태·위치가 같은지 비교합니다. `OROT_TEST_FIRST_DISPLAY=YES`는 위젯을 모두 고르고 누를 때까지 앱을 띄우지 않으며, 테스트 제품에서만 읽습니다.
+앱 시작의 첫 화면은 같은 profile의 `OverviewFirstDisplayUITests`가 확인하며, `duo` 목록에도 있습니다. `-OROT_TEST_FIRST_DISPLAY <번호>`를 주면 합성 저장소에 모든 위젯을 고르고, 테스트 제품에만 있는 `FirstDisplayFilm`이 앱 창을 앱 안에서 찍습니다. 스플래시가 없는 첫 프레임부터 12초 동안 화면 주사율과 React 화면 갱신마다 한 장씩 그려 마지막 그림과 픽셀로 비교합니다. 번호는 페이지 위에서부터 반 화면씩 내려간 위치이고, 시험은 앱을 매번 새로 켜며 페이지 끝까지 찍어 첫 화면 아래의 위젯도 그림으로 확인합니다.
 
 PR 상태 변경과 제목·본문 수정, main push는 E2E를 시작하지 않습니다. `main`의 수동 Full 실행은 동일한 검증 graph를 실행하지만 release 증거가 되지는 않습니다. 실패·누락·취소·오래된 결과가 있으면 nightly Full receipt와 release 검증은 실패하며, 다음 일일 schedule의 exact main SHA 결과를 기다려야 합니다.
 

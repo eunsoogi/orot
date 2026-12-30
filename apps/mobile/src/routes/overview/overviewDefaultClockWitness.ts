@@ -67,13 +67,13 @@ async function captureOverviewMovingEdges(
         WHERE ${current} AND ${at} >= ? AND ${at} < ? AND (${condition})
         ORDER BY ${at} LIMIT 1) AS ${facet}_next,
         EXISTS(SELECT 1 FROM ${observations}
-        WHERE ${current} AND (${condition})
-          AND ${at} < ? AND ${end} >= ?) AS ${facet}_ongoing`;
+        WHERE ${at} < ? AND ${end} >= ?
+          AND ${current} AND (${condition})) AS ${facet}_ongoing`;
       })
       .join(', ')}`,
     facets.flatMap(facet => {
       const { concepts } = movingOverviewFacets[facet];
-      return [cutoff, edge, ...concepts, ...concepts, cutoff, cutoff];
+      return [cutoff, edge, ...concepts, cutoff, cutoff, ...concepts];
     }),
   );
   const row = rows[0];

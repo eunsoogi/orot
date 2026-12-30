@@ -70,9 +70,9 @@ export async function readOverviewMetricSourceNames(
     ),`
     } sleep_candidates AS (
       SELECT ${sourceFields}, r.effective_at AS measured_at, ${at} AS at_key
-      FROM ${observations} WHERE ${current}
+      FROM ${observations} WHERE ${at} < ? AND ${end} > ?
+        AND ${current}
         AND ${overviewAsleepIntervalCondition}
-        AND ${at} < ? AND ${end} > ?
     ), ranked_sleep AS (
       SELECT *, row_number() OVER (PARTITION BY concept, unit, sensor, name, identifier ORDER BY at_key DESC) AS rank
       FROM sleep_candidates

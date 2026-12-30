@@ -95,8 +95,8 @@ export async function projectOverviewMetricSnapshot(
       `SELECT DISTINCT w.period, json_extract(r.payload_json, '$.provenance.source.sourceIdentifier') AS identifier,
         COALESCE(json_extract(r.payload_json, '$.provenance.source.productType'), json_extract(r.payload_json, '$.provenance.source.device.model'), '') AS device
        FROM ${await healthObservationIntervals(tx)} JOIN (SELECT 'previous' AS period, ? AS start_key, ? AS end_key UNION ALL SELECT 'recent', ?, ?) w
-         ON ${at} < w.end_key AND ${end} > w.start_key
-       WHERE ${currentEvidenceCondition('health_observation')}
+       WHERE ${at} < w.end_key AND ${end} > w.start_key
+         AND ${currentEvidenceCondition('health_observation')}
          AND ${overviewAsleepIntervalCondition}`,
       [
         previous[0]!.fromInclusive,

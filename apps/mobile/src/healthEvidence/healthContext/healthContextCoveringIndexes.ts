@@ -42,7 +42,9 @@ export const healthObservationIntervalCoveringIndex = {
 
 /** The rows `r` of a read that asks for one concept without a lower start
  * bound. Left alone, SQLite seeks these by time and decodes every older record
- * of every kind; this index reads only the entries of the asked concept. */
+ * of every kind; this index reads only the entries of the asked concept.
+ * Put the start and end keys first in WHERE: SQLite checks conditions in their
+ * written order, so older entries then end in the index without a row read. */
 export async function healthObservationIntervals(executor: SqlExecutor) {
   const { rows } = await executor.execute(
     `SELECT name FROM sqlite_master WHERE type = 'index' AND name = '${healthObservationIntervalCoveringIndex.name}'`,

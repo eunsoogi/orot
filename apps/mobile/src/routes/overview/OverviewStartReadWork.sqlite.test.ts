@@ -9,6 +9,7 @@ import {
 } from './overviewComparisonSource';
 import { readStoredOverview } from './selectedOverviewSnapshot';
 import { saveOverviewWidgetSelection } from './metricSelection';
+import { overviewAsleepIntervalCondition } from './overviewAsleepInterval';
 import { seedOverviewComparisonMembership } from './testSupport/overviewComparisonMembershipFixture';
 
 /** The stored start read of six measures over fourteen synthetic days. */
@@ -76,5 +77,23 @@ test('no statement of the start read opens every older observation', async () =>
         )
           unbounded.push(`${detail}`);
     expect(unbounded).toEqual([]);
+  });
+});
+
+test('an older sleep record is ruled out by its index entry, before its row is read', async () => {
+  await startRead((_, statements) => {
+    // SQLite checks conditions in their written order, and what makes a record
+    // sleep is only in its row. A year of nights would be read otherwise.
+    const reads = statements
+      .flatMap(([sql]) => sql.split('health_context_heart_covering').slice(1))
+      .filter(read => read.includes(overviewAsleepIntervalCondition));
+    expect(reads).toHaveLength(4);
+    for (const read of reads)
+      expect(
+        read.slice(
+          read.indexOf('WHERE'),
+          read.indexOf(overviewAsleepIntervalCondition),
+        ),
+      ).toMatch(/ >=? (\?|w\.start_key)/);
   });
 });
