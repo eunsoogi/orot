@@ -16,7 +16,7 @@ const {
 const root = path.resolve(__dirname, '../../..');
 const fixture = createSyntheticVisitQuestionFixture('orot-visit-questions-eval-v1');
 
-// compare.cjs starts this file; remote calls require its explicit CLI opt-in.
+// Default inventory exercises the real graph offline; remote calls require the explicit CLI opt-in.
 const environment = process.env.OROT_RUN_WORKFLOW_COMPARISON === '1' ? process.env : {};
 
 describe('shared-fixture workflow comparison', () => {

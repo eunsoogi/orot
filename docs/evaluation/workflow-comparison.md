@@ -57,3 +57,11 @@ OROT_COMPARISON_OUTPUT=/tmp/orot-workflow-comparison.json \
 실행 실패 시 품질과 clarification 지표는 `null`이며 성공한 0점과 구별합니다. 토큰에 가격을 곱한 금액은 버전이 확인된 가격표를 공급하지 않아 `monetaryCost.status=unmeasured`입니다. 결정적 어댑터는 `protocol-fixture-only`이며 실제 모델 품질이나 토큰 비용의 증거가 아닙니다.
 
 `regressions`는 전체 문맥 대비 단순 검색·그래프, 단순 검색 대비 그래프의 낮아진 지표와 실행 실패를 모두 보존합니다. `historical-measurement-without-current-reading` 사례에서 기존 그래프의 `useful_questions=0` 부족을 숨기거나 fixture 기대값을 낮추지 않습니다. 실제 공급자 결과는 측정 전까지 미측정이며 이 문서에는 생성하지 않은 결과가 없습니다.
+
+## 회귀 검사
+
+```sh
+pnpm --filter @orot/eval test:unit
+```
+
+기본 검사에서도 실제 앱 그래프와 합성 검색을 실행하고, 세 경로의 완료·모델 요청·실패 처리와 기존 부족 사례를 확인합니다. 이는 앱 workflow의 오프라인 통합 검사이며 iOS 네이티브 E2E 증거가 아닙니다. 앱이나 네이티브 경계는 이 변경에서 수정하지 않습니다.
