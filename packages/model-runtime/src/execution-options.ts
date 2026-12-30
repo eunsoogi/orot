@@ -11,6 +11,9 @@ export interface ConversationInvocation {
   /** Optional reply fields whose value this turn's validation would always discard.
    * An adapter may leave them out of guided output. */
   readonly unusedReplyFields?: readonly string[];
+  /** False once the conversation was closed, stopped or deleted. An adapter must not
+   * keep context for this request then. */
+  readonly isCurrent?: () => boolean;
 }
 
 export interface LiveConversationOwner {

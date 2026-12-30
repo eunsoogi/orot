@@ -1,3 +1,4 @@
+import { liveContextWitness } from '../../providers/liveConversation';
 import type { SqlDatabase } from '@orot/storage';
 import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import { archivedConversationAnswerTarget } from '../../ragConversation/archivedConversationAnswerTarget';
@@ -141,6 +142,7 @@ export async function offeredTurnObserver(
     ),
     retentionRequestId: requestId,
     retentionSession: { id: sessionId, version: sessionVersion },
+    liveContextCurrent: liveContextWitness(),
     retentionRequestCreatedAt: createdAt,
     conversationScope: `offer:${requestId}`,
     confirmHistorySave: async () => false,

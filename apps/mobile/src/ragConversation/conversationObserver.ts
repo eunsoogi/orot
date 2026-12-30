@@ -161,6 +161,8 @@ export type RagConversationObserver = Pick<
   };
   readonly conversationScope?: string;
   readonly retentionSession?: { readonly id: string; readonly version: number };
+  /** False once model context of the conversation was released during this turn. */
+  readonly liveContextCurrent?: () => boolean;
   /** The checkpoint of the photo is owned by this specific turn. */
   readonly photoInput?: {
     readonly submitted: import('./conversationSubmittedInput').ConversationSubmittedInput;

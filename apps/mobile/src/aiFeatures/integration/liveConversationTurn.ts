@@ -8,5 +8,6 @@ export const liveConversationTurn = (
   question: string,
 ): LiveTurn => ({
   session: observer?.retentionSession,
+  current: observer?.liveContextCurrent,
   unusedReplyFields: unusedMemoryFields(question),
 });

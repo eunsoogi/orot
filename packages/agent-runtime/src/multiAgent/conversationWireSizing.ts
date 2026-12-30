@@ -5,29 +5,17 @@ import { ANALYSIS_RESPONSE_RESERVE, estimatedRequestInputTokens } from './analys
 import { NATIVE_ENVELOPE_RESERVE, nativeTokenMeter } from './nativeContextTokens';
 import { planConversationRequestSize } from './conversationRequestSizing';
 import { readSessionContextForRequest, withSessionContextText } from './sessionContext';
-import { conversationSizeFinalInstruction } from './nativeToolMessages';
+import { finalConversationRequest } from './nativeToolMessages';
 import { authorizeWithSessionContext } from './sessionContext';
+import { continuesWithoutCount } from './openConversationRoom';
 import type { ExecutionConsentPort } from './contracts';
 import type { RuntimeContext } from './runtimeContext';
-import type { WorkflowOperationIdentity } from './workflowOperationJournal';
+import type {
+  WorkflowOperationIdentity,
+  WorkflowOperationJournal,
+} from './workflowOperationJournal';
 import { canonicalJson } from './protocol';
 import { bindCurrentModelSteering } from './bindCurrentModelSteering';
-import type { WorkflowOperationJournal } from './workflowOperationJournal';
-
-/** The final-step message follows the original request. Previously admitted tool
- * calls and results remain intact, but no declarations enter the new wire. */
-function finalRequest(request: LanguageModelRequest): LanguageModelRequest {
-  const closed = {
-    ...request,
-    messages: [
-      ...request.messages,
-      { role: 'user' as const, content: conversationSizeFinalInstruction },
-    ],
-  };
-  Reflect.deleteProperty(closed, 'tools');
-  Reflect.deleteProperty(closed, 'toolChoice');
-  return closed;
-}
 
 function selectedWindow<TResult>(context: RuntimeContext<TResult>) {
   const { options } = context;
@@ -62,7 +50,7 @@ export async function planConversationWire<TResult>(
     request.tools?.length &&
     request.toolChoice !== 'required' &&
     !missingNativeEvidenceKind(context)
-      ? finalRequest(request)
+      ? finalConversationRequest(request)
       : undefined;
   // A ready interrupted operation is allowed only in its exact previously
   // prepared form. A disappearing transient session block must not cause
@@ -96,9 +84,9 @@ export async function planConversationWire<TResult>(
   }
   if (window === undefined) return { request, session };
   const owner = options.conversationHistorySizing;
-  // An open conversation guards its own window and starts smaller when it is full.
-  // A count would only drop it, so the declared share of history decides alone.
-  if (options.provider.continuesConversation?.() && (await owner?.withinTurnRoom?.())) {
+  const whole = (wire: LanguageModelRequest) =>
+    session.text ? withSessionContextText(wire, session.text) : wire;
+  if (!closed && (await continuesWithoutCount(options.provider, owner, whole(request), window))) {
     if (task) task.historySettled = true;
     return { request, session };
   }
@@ -116,7 +104,7 @@ export async function planConversationWire<TResult>(
   // wire; keep successful totals only for this operation, not a checkpoint.
   const counts = new Map<string, number>();
   const count = async (wire: LanguageModelRequest) => {
-    const withSession = session.text ? withSessionContextText(wire, session.text) : wire;
+    const withSession = whole(wire);
     const key = canonicalJson(withSession);
     const known = counts.get(key);
     if (known !== undefined) return known;

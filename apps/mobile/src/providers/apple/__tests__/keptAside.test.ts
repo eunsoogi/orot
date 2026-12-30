@@ -119,3 +119,26 @@ test('an answer continues the session after a late review was cancelled', async 
   );
   expect(new Set(kept.sessions())).toEqual(new Set(['session-1']));
 });
+
+test('an answer without tools reads no small-task instructions, which its measured size does not include', async () => {
+  const kept = await answered();
+  await small(kept, { view: 'none' });
+  const lookup = { id: 'c1', name: 'read_records', arguments: { query: 'a' } };
+  const request = conversationRequest([saved], 'second question');
+  const closed: LanguageModelRequest = {
+    ...request,
+    tools: undefined,
+    messages: [
+      ...request.messages,
+      { role: 'assistant', content: '', toolCalls: [lookup] },
+      { role: 'tool', toolCallId: 'c1', result: { rows: 14 } },
+      { role: 'user', content: 'Answer from the checked evidence.' },
+    ],
+  };
+  await kept.send(closed, reply('second answer'));
+  const wire = kept.wires.at(-1)!;
+  expect(kept.sessions().at(-1)).toBe('session-2');
+  expect(wire.kept!.base).not.toContain('Choose one synthetic view.');
+  // The person's question stays theirs beside the closing note of the app.
+  expect(wire.prompt).toContain('user: {"question":"second question"');
+});

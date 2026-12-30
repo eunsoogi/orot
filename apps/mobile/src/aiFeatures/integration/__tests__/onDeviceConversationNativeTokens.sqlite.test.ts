@@ -110,7 +110,7 @@ test('numeric history the estimate admits is compacted natively instead of sent 
   });
 });
 
-test('six ordinary Korean turns need no model count, which would drop the kept conversation', async () => {
+test('six ordinary Korean turns are not counted again, which would drop the kept conversation', async () => {
   const answer = () => '오늘도 이야기를 나누어 주셔서 고마워요. '.repeat(4);
   const window = 8192;
   const { conversationTurnReserveTokens: reserve } =
@@ -129,13 +129,19 @@ test('six ordinary Korean turns need no model count, which would drop the kept c
     try {
       const counter = nativeLikeTokenCounter();
       const model = onDeviceModel(window, undefined, counter);
+      let continues = false;
       Object.assign(model.option.provider, {
         releaseConversation: jest.fn(),
-        continuesConversation: () => true,
+        continuesConversation: () => continues,
       });
       const live = conversation(model, first);
+      // The turn that opens the conversation counts what every turn repeats.
       await live.send();
-      expect(live.seen[0]).toMatchObject({ turns: range(1, 6) });
+      expect(counter.countPieces).toHaveBeenCalled();
+      counter.countPieces.mockClear();
+      continues = true;
+      await live.send();
+      expect(live.seen[1]).toMatchObject({ turns: range(1, 6) });
       expect(counter.countPieces).not.toHaveBeenCalled();
     } finally {
       first.fixture.close();

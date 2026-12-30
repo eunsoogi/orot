@@ -10,6 +10,8 @@ export type ConversationHistorySizingOwner = {
   /** Whether the current history stays in the share the adapter declared for it.
    * Undefined without a declaration, or when no summary could bring it back. */
   withinTurnRoom?(): Promise<boolean | undefined>;
+  /** False when no earlier turn may give way, so a measured request stays whole. */
+  compactible?(): boolean;
   minimum(): Promise<JsonValue | undefined>;
   prepare(
     room: number,

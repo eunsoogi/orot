@@ -142,3 +142,18 @@ export function closeOwnedNativeToolHistory<T>(
   }
   return toLangChainMessages(inert);
 }
+
+/** The final-step message follows the original request. Previously admitted tool
+ * calls and results remain intact, but no declarations enter the new wire. */
+export function finalConversationRequest(request: LanguageModelRequest): LanguageModelRequest {
+  const closed = {
+    ...request,
+    messages: [
+      ...request.messages,
+      { role: 'user' as const, content: conversationSizeFinalInstruction },
+    ],
+  };
+  Reflect.deleteProperty(closed, 'tools');
+  Reflect.deleteProperty(closed, 'toolChoice');
+  return closed;
+}

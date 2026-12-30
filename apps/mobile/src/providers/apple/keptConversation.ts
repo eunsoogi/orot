@@ -116,8 +116,11 @@ export function createKeptConversation(newSession: () => string) {
         ? kept!.base
         : {
             ...parts.base,
+            // An answer without tools has only the room that was measured for it.
             asides:
-              !lean && asides?.conversation === conversation
+              !lean &&
+              request.tools?.length &&
+              asides?.conversation === conversation
                 ? asides.instructions.map(asideText)
                 : [],
           };
@@ -152,6 +155,7 @@ export function createKeptConversation(newSession: () => string) {
       };
     },
     drop,
+    held: () => kept !== undefined,
     /** The next answer of this conversation can continue the kept session. */
     continues: (conversation?: string) =>
       kept !== undefined &&

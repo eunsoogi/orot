@@ -145,6 +145,7 @@ export async function proposeConversationTemplate(input: {
             selected.provider,
             observer.retentionSession,
             { aside: true },
+            observer.liveContextCurrent,
           ),
           execution: {
             operationRunId: operationRunId(),

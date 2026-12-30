@@ -196,6 +196,7 @@ export function createConversationSessions(
     cancel: (id: number) => {
       dispatch.cancelBeforeSend(id);
       if (!disposed) requests.cancel(id);
+      options.releaseLiveContext?.();
     },
     retrySave,
     refreshAfterSourceDeletionOwned(

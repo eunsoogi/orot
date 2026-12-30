@@ -5,7 +5,6 @@ import type {
 import type {
   AppleConversationInvocation,
   AppleFoundationModelsNativeBridge,
-  AppleNativeResponse,
   AppleNativeStreamPacket,
 } from '@orot/provider-apple';
 import { createKeptConversation, type KeptAttempt } from './keptConversation';
@@ -17,23 +16,14 @@ import {
   readLookup,
   repeatsLookup,
 } from './keptLookup';
-import type { AppleNativeRequest } from './schema';
-
-interface KeptTransport {
-  generate(
-    wire: AppleNativeRequest,
-    requestId: string,
-  ): Promise<AppleNativeResponse>;
-  stream(
-    wire: AppleNativeRequest,
-    requestId: string,
-    cancelGeneration?: () => void,
-  ): AsyncIterable<AppleNativeStreamPacket>;
-  release(): void;
-}
-
-/** Codes that prove no generation used this request in the kept session. */
-const notStarted = ['KEPT_SESSION_UNAVAILABLE', 'CONTEXT_LIMIT_EXCEEDED'];
+import {
+  codeOf,
+  isSmall,
+  needsNewSession,
+  notStarted,
+  wasCut,
+  type KeptTransport,
+} from './keptNative';
 
 let sessions = 0;
 /** Sends requests of one live conversation through the kept native session.
@@ -80,24 +70,33 @@ export function keepAppleConversation(
       window === undefined
         ? kept.answer(request, conversation, again, repeated && !again)
         : undefined;
-    if (!attempt) release();
+    if (!attempt) drop();
     return attempt;
   }
 
-  /** Ask the same question once more in a new, smaller session. Large evidence can
-   * overflow one that also holds the instructions of small tasks, and a stopped
-   * answer can leave the session busy. */
-  const needsNewSession = (
-    { canShrink }: KeptAttempt,
-    code: string,
-    shown = false,
-  ) =>
-    code === 'KEPT_SESSION_UNAVAILABLE' ||
-    (canShrink && !shown && code === 'CONTEXT_LIMIT_EXCEEDED');
-
-  function release() {
+  function drop() {
     kept.drop();
     native.release();
+  }
+
+  let releases = 0;
+  function release() {
+    releases += 1;
+    drop();
+  }
+
+  /** What a release during one request means for the rest of it. */
+  function opened({ isCurrent }: AppleConversationInvocation) {
+    const began = releases;
+    return {
+      /** A released conversation must not get a new session. */
+      current: () => releases === began && isCurrent?.() !== false,
+      /** The native side can open the session of a started request after the
+       * release, so release once more unless another conversation holds one. */
+      settle() {
+        if (releases !== began && !kept.held()) native.release();
+      },
+    };
   }
 
   /** Returns why the caller should ask once more, which a `last` attempt never
@@ -162,37 +161,44 @@ export function keepAppleConversation(
     async generate(request, requestId, window, session, conversation) {
       const linked = hasKeptResult(request) ? 'repeat' : session;
       const plain = () => bridge.generate(request, requestId, window, linked);
-      if (!supported || !conversation) return plain();
+      if (!supported || !conversation || conversation.isCurrent?.() === false)
+        return plain();
       if (isSmall(request, conversation))
         return (
           (await aside(request, requestId, conversation)) ?? (await plain())
         );
+      const open = opened(conversation);
       let again: KeptRetry | undefined;
-      for (const last of [false, true]) {
-        const attempt = answer(
-          request,
-          conversation,
-          window,
-          again,
-          session === 'repeat',
-        );
-        if (!attempt) break;
-        try {
-          const reply = await native.generate(attempt.wire, requestId);
-          if (wasCut(request, reply)) {
-            attempt.settle('cut');
-            return reply;
+      try {
+        for (const last of [false, true]) {
+          if (again && !open.current()) break;
+          const attempt = answer(
+            request,
+            conversation,
+            window,
+            again,
+            session === 'repeat',
+          );
+          if (!attempt) break;
+          try {
+            const reply = await native.generate(attempt.wire, requestId);
+            if (wasCut(request, reply)) {
+              attempt.settle('cut');
+              return reply;
+            }
+            const response = readLookup(reply, requestId);
+            attempt.settle(response);
+            if (last || !repeatsLookup(request, response)) return response;
+            again = 'other';
+          } catch (error) {
+            const code = codeOf(error);
+            attempt.settle(code.endsWith('CANCELLED') ? 'stopped' : undefined);
+            if (last || !needsNewSession(attempt, code)) throw error;
+            again = 'smaller';
           }
-          const response = readLookup(reply, requestId);
-          attempt.settle(response);
-          if (last || !repeatsLookup(request, response)) return response;
-          again = 'other';
-        } catch (error) {
-          const code = codeOf(error);
-          attempt.settle(code.endsWith('CANCELLED') ? 'stopped' : undefined);
-          if (last || !needsNewSession(attempt, code)) throw error;
-          again = 'smaller';
         }
+      } finally {
+        open.settle();
       }
       return plain();
     },
@@ -200,7 +206,8 @@ export function keepAppleConversation(
       const linked = hasKeptResult(request) ? 'repeat' : session;
       const plain = () =>
         bridge.stream(request, requestId, window, linked, cancel);
-      if (!supported || !conversation) return yield* plain();
+      if (!supported || !conversation || conversation.isCurrent?.() === false)
+        return yield* plain();
       if (isSmall(request, conversation)) {
         const response = await aside(request, requestId, conversation);
         if (!response) return yield* plain();
@@ -214,30 +221,21 @@ export function keepAppleConversation(
         session === 'repeat',
       );
       if (!attempt) return yield* plain();
-      const again = yield* streamed(request, attempt, requestId, cancel);
-      if (!again) return;
-      const second = answer(request, conversation, window, again)!;
-      yield* streamed(request, second, requestId, cancel, true);
+      const open = opened(conversation);
+      try {
+        const again = yield* streamed(request, attempt, requestId, cancel);
+        if (!again) return;
+        if (open.current()) {
+          const second = answer(request, conversation, window, again)!;
+          yield* streamed(request, second, requestId, cancel, true);
+          return;
+        }
+      } finally {
+        open.settle();
+      }
+      yield* plain();
     },
     releaseConversation: release,
     continuesConversation: kept.continues,
   };
 }
-
-/** A request beside the turn, or the lookup of an answer the app stopped. */
-const isSmall = (
-  request: LanguageModelRequest,
-  { aside }: AppleConversationInvocation,
-) => aside || request.toolChoice === 'required';
-
-/** The reply reached the limit of its request. It passes through unread: a cut lookup
- * may hold half an argument, and the provider reports the cut to the shared runtime. */
-const wasCut = (
-  { maxOutputTokens }: LanguageModelRequest,
-  { outputTokenCount }: AppleNativeResponse,
-) =>
-  maxOutputTokens !== undefined &&
-  outputTokenCount !== undefined &&
-  outputTokenCount >= maxOutputTokens;
-
-const codeOf = (error: unknown) => (error as { code?: string })?.code ?? '';

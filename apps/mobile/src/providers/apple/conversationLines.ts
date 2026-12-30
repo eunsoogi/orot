@@ -12,10 +12,13 @@ export function appleConversationLines(
   request: LanguageModelRequest,
 ): readonly { readonly message: number; readonly text: string }[] {
   const lines: { message: number; text: string }[] = [];
-  // In a prefixed Conversation request only the last user message holds the
-  // person's words. A small model otherwise answers the app's own notes.
+  // In a prefixed Conversation request the person's words are in the last user
+  // message before the first reply or tool result. A small model otherwise answers
+  // the app's own notes.
+  const roles = request.messages.map(message => message.role);
+  const replied = roles.findIndex(role => role !== 'system' && role !== 'user');
   const turn = request.conversationPrefix
-    ? request.messages.map(message => message.role).lastIndexOf('user')
+    ? roles.slice(0, replied < 0 ? undefined : replied).lastIndexOf('user')
     : undefined;
   request.messages.forEach((message, index) => {
     const push = (text: string) => lines.push({ message: index, text });
@@ -31,7 +34,7 @@ export function appleConversationLines(
     }
     const content = appleTextContent(message.content);
     push(
-      (message.role === 'user' && turn !== undefined && index !== turn
+      (message.role === 'user' && turn !== undefined && index < turn
         ? 'app'
         : message.role) +
         ': ' +

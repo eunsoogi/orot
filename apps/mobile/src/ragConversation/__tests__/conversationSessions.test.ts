@@ -119,3 +119,24 @@ test('the model context of a conversation is released when it closes', () => {
   store.dispose();
   expect(releaseLiveContext).toHaveBeenCalled();
 });
+
+test('Stop releases the model context of the conversation at once', async () => {
+  const releaseLiveContext = jest.fn();
+  const store = createConversationSessions({ releaseLiveContext });
+  const id = store.getSnapshot().activeId;
+  store.setDraft(id, '합성 질문');
+  let finish!: (outcome: { status: 'cancelled' }) => void;
+  const pending = store.send(
+    id,
+    () =>
+      new Promise(resolve => {
+        finish = resolve;
+      }),
+  );
+  expect(releaseLiveContext).not.toHaveBeenCalled();
+  store.cancel(id);
+  expect(releaseLiveContext).toHaveBeenCalledTimes(1);
+  finish({ status: 'cancelled' });
+  await pending;
+  store.dispose();
+});

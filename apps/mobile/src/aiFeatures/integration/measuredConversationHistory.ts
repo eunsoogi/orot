@@ -102,10 +102,9 @@ export function createMeasuredConversationHistoryOwner(input: {
   return {
     current: input.current,
     async withinTurnRoom() {
-      if (!share) return undefined;
       const { priorTurns, priorDialogueSummary: summary } = input.current();
       const turns = priorTurns as readonly ConversationContextTurn[];
-      if (turns.length <= MIN_VERBATIM_TAIL_TURNS) return true;
+      if (!share || turns.length <= MIN_VERBATIM_TAIL_TURNS) return undefined;
       if (await share.fits({ summary, turns })) return true;
       return (await share.summaryTokens(turns)) === undefined
         ? undefined

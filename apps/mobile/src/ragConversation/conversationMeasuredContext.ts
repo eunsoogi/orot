@@ -1,3 +1,4 @@
+import { MIN_VERBATIM_TAIL_TURNS } from '@orot/agent-runtime';
 import type { JsonValue } from '@orot/model-runtime';
 import type { MeasuredHistoryOwner } from '../aiFeatures/integration/measuredConversationHistory';
 import type { FreshConversationHistory } from '../aiFeatures/integration/freshConversationDialogue';
@@ -53,6 +54,9 @@ export function measuredContextOwner(
         ? context(owner.current())
         : original,
     withinTurnRoom: owner.withinTurnRoom,
+    // The latest turns always stay whole.
+    compactible: () =>
+      owner.current().priorTurns.length > MIN_VERBATIM_TAIL_TURNS,
     async minimum() {
       const history = await owner.minimum();
       return history && context(history);

@@ -96,6 +96,7 @@ export function startContextualConversationOpening(input: {
         guarded?.provider ?? input.selected.provider,
         input.observer.retentionSession,
         { aside: true },
+        input.observer.liveContextCurrent,
       ),
       ...(input.reportOutput === true
         ? {

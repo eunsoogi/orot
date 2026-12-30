@@ -11,6 +11,7 @@ import { createConversationDurableIdentity } from '../../ragConversation/convers
 import { captureConversationToolSources } from './captureConversationToolSources';
 import { conversationStoredToolObserver } from './conversationStoredToolObserver';
 import { releaseLiveConversation } from '../../providers/liveConversation';
+import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { createTreatmentSourceResolver } from './resolveTreatmentSource';
 import { restoreConversationTaskCards } from './restoreConversationTaskCards';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -20,6 +21,10 @@ import { createConversationStoredPhotos } from '../../ragConversation/conversati
 import { conversationPhotoPreparationOption } from './conversationPhotoPreparation';
 import { discardConfirmedConversationPhoto } from '../../medicalDocuments/discardConfirmedConversationPhoto';
 import { createConversationConfirmedPhotoCleanup } from '../../ragConversation/conversationConfirmedPhotoCleanup';
+
+// Another model answers next, so the last one keeps nothing of the conversation.
+providerSelectionStore.subscribeChanges(releaseLiveConversation);
+
 /** Bind the app-owned session store to encrypted writes and source-checked restoration. */
 export function createConversationSessionOptions(
   input: ConversationSessionOptionInput,

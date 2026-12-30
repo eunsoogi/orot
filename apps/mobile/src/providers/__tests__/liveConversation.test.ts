@@ -1,14 +1,14 @@
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import {
-  forLiveConversation,
-  releaseLiveConversation,
-} from '../liveConversation';
+import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
+import '../../aiFeatures/integration/conversationSessionOptions';
+import { forLiveConversation } from '../liveConversation';
+import { providerSelectionStore } from '../selection/keychainSelectionStore';
 
-test('every release reaches context that a running turn kept again', async () => {
+test('choosing another model releases the context of the open conversation', async () => {
   let held = false;
   const provider = {
-    generate: async () => {
-      held = true;
+    generate: async (_: unknown, options?: { conversation?: unknown }) => {
+      if (options?.conversation) held = true;
     },
     releaseConversation: () => {
       held = false;
@@ -16,16 +16,13 @@ test('every release reaches context that a running turn kept again', async () =>
     continuesConversation: (id?: string) => held && id === 'saved:1',
   } as unknown as LanguageModelProvider;
   const live = forLiveConversation(provider, { id: 'saved', version: 1 });
-  const request = { messages: [] };
-
-  await live.generate(request);
+  await live.generate({ messages: [] });
   expect(live.continuesConversation!()).toBe(true);
-  releaseLiveConversation();
-  expect(held).toBe(false);
 
-  // The same turn asks once more after its conversation was closed.
-  await live.generate(request);
-  releaseLiveConversation();
+  await providerSelectionStore.save({
+    providerId: 'synthetic-provider',
+    modelId: 'synthetic-model',
+  });
   expect(held).toBe(false);
   expect(live.continuesConversation!()).toBe(false);
 });
