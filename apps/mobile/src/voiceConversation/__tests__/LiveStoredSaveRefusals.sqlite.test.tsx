@@ -44,24 +44,26 @@ const interruptions: LiveSaveInterruptions<Call> = {
 };
 
 describe.each(Object.keys(interruptions))('%s', reason => {
-  test.each(rowsOf(Object.keys(interruptions), reason, tools))(
-    'leaves nothing saved and claims nothing: %s',
-    async tool => {
-      await liveStoredSaveCall(tool, async call => {
-        const [interrupt, statuses] = interruptions[reason]!;
-        await call.ask('first');
-        await call.confirmation();
-        await interrupt(call);
-        await waitFor(() =>
-          expect(call.results()).toEqual(
-            statuses.map(status => ({ tool, status })),
-          ),
-        );
-        await waitFor(() =>
-          expect(screen.queryByTestId('voice-action-save')).toBeNull(),
-        );
-        expect(await call.original.saved()).toEqual([]);
-      });
-    },
-  );
+  // Each tool finds its own changed original, so that row runs for every tool.
+  const rows =
+    reason === 'a changed original'
+      ? tools
+      : rowsOf(Object.keys(interruptions), reason, tools);
+  test.each(rows)('leaves nothing saved and claims nothing: %s', async tool => {
+    await liveStoredSaveCall(tool, async call => {
+      const [interrupt, statuses] = interruptions[reason]!;
+      await call.ask('first');
+      await call.confirmation();
+      await interrupt(call);
+      await waitFor(() =>
+        expect(call.results()).toEqual(
+          statuses.map(status => ({ tool, status })),
+        ),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId('voice-action-save')).toBeNull(),
+      );
+      expect(await call.original.saved()).toEqual([]);
+    });
+  });
 });

@@ -195,49 +195,48 @@ const families = [
 ] as const;
 describe.each(families)('legacy %s', (source, originalText) => {
   const own = pairRows(families, states).filter(([[id]]) => id === source);
-  test.each(own.map(([, state]) => state))(
-    'original persisted timestamp %s',
-    state => {
-      const id = 'legacy-original-' + source;
-      let before: Awaited<ReturnType<typeof savedBodies>>;
-      let proof: Awaited<ReturnType<typeof evidence>>;
-      return withSavedReports(
-        async f => {
-          const raw = (
-            await f.db.execute(
-              'SELECT created_at,model_name,result_json FROM symptom_summary_runs WHERE id=?',
-              [source],
-            )
-          ).rows[0]!;
-          const original = legacyBody(
-            { ...JSON.parse(String(raw.result_json)), id },
-            'createdAt',
-            state,
-          );
+  // Each family must also open a report whose time is exact.
+  const rows = new Set<State>(['exact', ...own.map(([, state]) => state)]);
+  test.each([...rows])('original persisted timestamp %s', state => {
+    const id = 'legacy-original-' + source;
+    let before: Awaited<ReturnType<typeof savedBodies>>;
+    let proof: Awaited<ReturnType<typeof evidence>>;
+    return withSavedReports(
+      async f => {
+        const raw = (
           await f.db.execute(
-            'INSERT INTO symptom_summary_runs VALUES (?,?,?,?)',
-            [id, raw.created_at!, raw.model_name!, JSON.stringify(original)],
-          );
-          await f.db.execute(
-            "INSERT OR REPLACE INTO summary_period_policy (summary_id,status) VALUES (?, 'current')",
-            [id],
-          );
-          await applyState(f.db, id, state);
-          before = await savedBodies(f.db);
-          proof = await evidence(f.db, id);
-        },
-        async opened => {
-          const actual = await readReportAvailability(
-            opened.database,
-            id,
-            originalText,
-          );
-          const open = state === 'exact';
-          expectReportAvailability(actual, open, open);
-          expect(await savedBodies(opened.database)).toEqual(before);
-          expect(await evidence(opened.database, id)).toEqual(proof);
-        },
-      );
-    },
-  );
+            'SELECT created_at,model_name,result_json FROM symptom_summary_runs WHERE id=?',
+            [source],
+          )
+        ).rows[0]!;
+        const original = legacyBody(
+          { ...JSON.parse(String(raw.result_json)), id },
+          'createdAt',
+          state,
+        );
+        await f.db.execute(
+          'INSERT INTO symptom_summary_runs VALUES (?,?,?,?)',
+          [id, raw.created_at!, raw.model_name!, JSON.stringify(original)],
+        );
+        await f.db.execute(
+          "INSERT OR REPLACE INTO summary_period_policy (summary_id,status) VALUES (?, 'current')",
+          [id],
+        );
+        await applyState(f.db, id, state);
+        before = await savedBodies(f.db);
+        proof = await evidence(f.db, id);
+      },
+      async opened => {
+        const actual = await readReportAvailability(
+          opened.database,
+          id,
+          originalText,
+        );
+        const open = state === 'exact';
+        expectReportAvailability(actual, open, open);
+        expect(await savedBodies(opened.database)).toEqual(before);
+        expect(await evidence(opened.database, id)).toEqual(proof);
+      },
+    );
+  });
 });

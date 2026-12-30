@@ -92,12 +92,11 @@ describe.each(lanes)('opening a recording again with %s', lane => {
     }
   });
 
-  test.each(
-    rowsOf(lanes, lane, [
-      [8, 'unavailable'],
-      [9, 'saved'],
-    ] as const),
-  )(
+  // Every lane opens both lengths: each reads its saved review in its own way.
+  test.each([
+    [8, 'unavailable'],
+    [9, 'saved'],
+  ] as const)(
     'an earlier saved review keeps its reopened state (%i segments)',
     async (count, reopened) => {
       const panel = await openReviewPanel(lane, count);

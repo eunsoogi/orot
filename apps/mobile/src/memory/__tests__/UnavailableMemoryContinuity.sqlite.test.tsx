@@ -24,7 +24,15 @@ const turn = () => new Promise<void>(resolve => setImmediate(resolve));
 
 const places = ['list', 'detail'] as const;
 describe.each(places)('the shown text in the %s', place => {
-  test.each(rowsOf(places, place, Object.keys(unavailableMemorySituations)))(
+  const situations = Object.keys(unavailableMemorySituations);
+  const rows = new Set([
+    ...rowsOf(places, place, situations),
+    // Saved visit questions are looked up again only for the detail.
+    ...situations.filter(
+      name => place === 'detail' && name.startsWith('visit questions'),
+    ),
+  ]);
+  test.each([...rows])(
     'stays through leaving, locking and an unrelated change: %s',
     async situation => {
       const file = await unavailableMemorySituations[situation]!();
