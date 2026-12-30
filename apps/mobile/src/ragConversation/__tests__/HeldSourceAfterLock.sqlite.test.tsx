@@ -93,11 +93,11 @@ const press = async () => {
   await settled();
 };
 
-beforeEach(async () => {
-  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+async function open(provider?: 'cloud' | 'on-device') {
   f = await healthRecordPicker(
     [healthObservation(mass, 'body_mass', '2026-09-12T03:04:05.000Z')],
     mockProtection,
+    provider,
   );
   const probe = createLocalQueryProbeFixtures();
   await f.repository.put('source_record', {
@@ -124,6 +124,10 @@ beforeEach(async () => {
     sources: [f.personal],
     citations: [f.personal.reference],
   });
+}
+beforeEach(async () => {
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await open();
 });
 afterEach(async () => {
   await f.dispose();
@@ -152,6 +156,24 @@ describe.each(names)('a chosen %s', kind => {
     await press();
     expect(f.send).toHaveBeenCalledTimes(1);
     expect(f.send.mock.calls[0]![3]).toHaveProperty(source.sent);
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  test('goes to an outside model only with the stored consent, and nothing is asked', async () => {
+    f.authorize.mockResolvedValue('renewal_required');
+    await press();
+    expect(f.send).toHaveBeenCalledTimes(1);
+    expect(f.generate).not.toHaveBeenCalled();
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  test('is used on the device without a question', async () => {
+    await f.dispose();
+    await open('on-device');
+    await source.attach();
+    await waitFor(() => expect(chip(kind)).toBeTruthy());
+    await press();
+    expect(f.generate).toHaveBeenCalled();
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 

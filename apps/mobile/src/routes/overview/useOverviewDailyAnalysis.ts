@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import type { DailyReportScopeUpgradeServices } from '../../agent/execution/dailyReportScopeUpgrade';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
-import { useDailyReportScopeUpgrade } from '../../aiFeatures/integration/useDailyReportScopeUpgrade';
 import type { RetainedRouteActionAuthority } from '../../navigation/navigationRouteContracts';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { overviewChoiceOptions } from '../../ragConversation/selectConversationChoice';
@@ -33,18 +31,12 @@ export function useOverviewDailyAnalysis(input: {
   failedDate: RefObject<string | undefined>;
   refresh: () => void;
   settled: () => void;
-  scopeUpgradeServices?: DailyReportScopeUpgradeServices;
 }) {
   const { store, session, todayKey, canAct, failedDate, refresh } = input;
   const { press, refused } = useDailyAnalysisPress(
     input.ask,
     input.saved,
     input.refusalRead,
-  );
-  const scopeUpgrade = useDailyReportScopeUpgrade(
-    todayKey,
-    true,
-    input.scopeUpgradeServices,
   );
   const creating = useRef<Promise<unknown> | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -81,19 +73,6 @@ export function useOverviewDailyAnalysis(input: {
       () => done(true),
     );
   };
-  const latestProceedRef = useRef<(regenerate?: Regeneration) => void>(
-    () => {},
-  );
-  latestProceedRef.current = (regenerate?: Regeneration) => {
-    if (
-      !input.canCreate ||
-      creating.current ||
-      !canAct() ||
-      store.getSnapshot().activeId !== session?.id
-    )
-      return;
-    start(regenerate);
-  };
   const create = (regenerate?: Regeneration) => {
     if (!input.canCreate || creating.current || !canAct()) return;
     if (dayPassed()) return refresh();
@@ -101,16 +80,7 @@ export function useOverviewDailyAnalysis(input: {
       canAct() && store.getSnapshot().activeId === session?.id;
     press(
       stillOwned,
-      () => {
-        // Read the latest render's canAct/start so returning from AppState
-        // transitions while the sheet stayed open still starts the report.
-        const proceed = () => latestProceedRef.current(regenerate);
-        if (todayKey) {
-          scopeUpgrade.requestBeforeGenerate(todayKey, proceed);
-        } else {
-          proceed();
-        }
-      },
+      () => start(regenerate),
       () => {
         if (input.explained && !dayPassed()) return;
         // Read the day again without the failure of an earlier analysis.
@@ -125,5 +95,5 @@ export function useOverviewDailyAnalysis(input: {
     },
     [],
   );
-  return { busy, create, refused, scopeUpgradeSheet: scopeUpgrade.sheet };
+  return { busy, create, refused };
 }

@@ -12,7 +12,6 @@ import type {
 import { voicePairConsentPart } from '../../voiceSettings/voicePairConsentPart';
 import { alreadyApprovedModelSettings } from './alreadyApprovedModelSettings';
 import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
-import { mealRecordPermissions } from './conversationSettingsPermissions';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
 import { readMealRecordGrant } from './mealRecordGrant';
 import { disclosureFor } from './modelSettingsDisclosure';
@@ -63,17 +62,16 @@ async function conversationPart({
   if (saved.status !== 'ready') return null;
   const { option, selection } = saved;
   const { search, ...reviewed } = conversationScopes(option);
-  const meals = await readMealRecordGrant(services, selection, signal);
-  // The switch in the diet settings owns this one. It is kept, never offered here.
-  const mealRecords =
-    meals?.permissions.length === mealRecordPermissions.length;
+  const stored = await readMealRecordGrant(services, selection, signal);
   const summary = disclosureFor(
     'conversation',
     option,
     search,
     undefined,
     reviewed.directPhoto,
-    { ...reviewed, mealRecords },
+    reviewed,
+    undefined,
+    stored?.lacks,
   );
   const recipient = settingsConsentRecipient(selection.providerId);
   if (!summary || !recipient) return null;
@@ -86,7 +84,6 @@ async function conversationPart({
       option,
       search,
       photoDisclosed: reviewed.directPhoto,
-      mealRecords,
       selectedFileDisclosed: reviewed.selectedFile !== undefined,
       signal,
       isCurrent,
@@ -98,10 +95,6 @@ async function conversationPart({
         ...(reviewed.directPhoto && { reviewedPhotoOption: option }),
         ...(reviewed.analysisPhotos && { reviewedAnalysisPhotoOption: option }),
         ...(reviewed.selectedFile && { reviewedSelectedFileOption: option }),
-        ...(mealRecords && {
-          reviewedMealRecords: true as const,
-          mealGeneration: meals?.generation,
-        }),
         selection,
         recipient,
         remote: saved.remoteProcessing,

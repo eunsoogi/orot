@@ -97,7 +97,8 @@ jobs:
 
       - name: Run unit and component tests
         env:
-          UNIT_LANE: ${{ inputs.mobile_plan != '' && 'mobile-selected' || inputs.lane }}
+          UNIT_LANE: ${{ inputs.lane }}
+          OROT_MOBILE_PLAN: ${{ inputs.mobile_plan != '' && 'artifacts/mobile-plan/plan.json' || '' }}
           # Collect lightweight per-test line and translation-key maps only on trusted main runs.
           OROT_MOBILE_TEST_MAP_COLLECT: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && '1' || '0' }}
           OROT_FULL_DELETION_SWEEP: ${{ startsWith(inputs.deletion_sweep, 'short-') && '0' || '1' }}

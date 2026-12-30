@@ -18,7 +18,6 @@ export type ConversationColdRequestInput = {
   conversationScope(id: number): string;
   cancel(id: number, settled?: boolean): void;
   cold?: ConversationSessionOptions['coldResume'];
-  confirmPhotoResume?: import('./conversationObserver').RagConversationObserver['confirmPhotoResume'];
   retention?: ConversationSessionOptions['retention'];
   controllers: Map<number, AbortController>;
   pendingTurns: Map<number, PendingTurn>;

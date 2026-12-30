@@ -1,3 +1,4 @@
+import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import '../../../../test-support/mocks/memoryDatabase';
 import type { DailyReportSourceRecord } from '@orot/domain';
 import { chunkStructuredRecord } from '@orot/rag';
@@ -7,7 +8,6 @@ import { compactVisitEvidence } from '../../../agent/visitQuestions/compactVisit
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceQueries';
 import * as civilTime from '../../../i18n/civilTime';
-import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { dailyReportFacts } from '../dailyReportFacts';
 import { dailyReportProviderFacts } from '../dailyReportProjection';
 import { dailyReportSensorFacts } from '../dailyReportSensorFacts';

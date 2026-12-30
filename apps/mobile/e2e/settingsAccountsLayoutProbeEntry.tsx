@@ -198,7 +198,7 @@ function renderRoute(actions: NavigationRouteActions<AppNavigationRoute>) {
       onOpenNotifications={() => undefined}
       onOpenMemory={() => undefined}
       onOpenPrivacy={() => undefined}
-      onOpenPrivacyConsent={() => undefined}
+      onOpenPrivacyPolicy={() => undefined}
     />
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { CheckboxValue } from '../../layout/CheckboxIndicator';
 import {
   overseasTransferSelected,
   selectOverseasTransfer,
@@ -55,8 +56,10 @@ export function useDisclosureItems(
 
   const items: readonly DisclosureItem[] =
     stored === false ? ['transfer', 'overseas'] : ['transfer'];
-  const all = items.every(item => ticks[item]);
-  const ready = stored !== undefined && all;
+  const ticked = items.filter(item => ticks[item]).length;
+  const all: CheckboxValue =
+    ticked > 0 && ticked < items.length ? 'mixed' : ticked > 0;
+  const ready = stored !== undefined && all === true;
   const change = (next: Partial<Ticks>) =>
     setHeld(current => ({
       ...(current.subject === subject ? current : { subject, ...unticked }),
@@ -69,7 +72,10 @@ export function useDisclosureItems(
     ready,
     toggle: (item: DisclosureItem) =>
       change({ [item]: !ticks[item], unsaved: false }),
-    toggleAll: () => change({ transfer: !all, overseas: !all, unsaved: false }),
+    toggleAll: () => {
+      const next = all !== true;
+      change({ transfer: next, overseas: next, unsaved: false });
+    },
     open: (reading?: DisclosureItem) => change({ reading }),
     async approve(decide: () => void) {
       if (!ready || saving.current) return;

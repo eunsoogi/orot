@@ -1,4 +1,3 @@
-import { confirmSelectedSource } from './confirmSelectedSource';
 import { pinRecordingChoice } from './savedAttachmentLabel';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
@@ -91,7 +90,6 @@ export function useConversationRecordingAttachment(
       observe: (signal, isCurrent) => ({
         selectedRecordingTranscript: {
           sourceId: row.key,
-          confirm: confirmSelectedSource.bind(null, pin.name),
           holdRevision: pin.hold,
           signal,
           isCurrent,

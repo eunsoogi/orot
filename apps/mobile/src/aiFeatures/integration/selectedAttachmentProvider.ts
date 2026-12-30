@@ -22,18 +22,10 @@ export function resolveSelectedAttachmentProvider(input: {
   readonly current: () => boolean;
   readonly selectedAi: RagConversationServiceDependencies['selectedAi'];
   readonly holdRevision?: HoldRecordingRevision;
-  readonly needsConfirmation: boolean;
   readonly verifyParent: () => Promise<boolean>;
 }) {
-  const {
-    observer,
-    file,
-    current,
-    selectedAi,
-    holdRevision,
-    needsConfirmation,
-    verifyParent,
-  } = input;
+  const { observer, file, current, selectedAi, holdRevision, verifyParent } =
+    input;
   return resolveConversationSelection(observer, async () => {
     const resolved = file ? selectedFileSelection(file) : await selectedAi();
     const fileCurrent = () => !file || selectedFileRouteCurrent(file);
@@ -54,8 +46,8 @@ export function resolveSelectedAttachmentProvider(input: {
                   dispose() {},
                 }
               : undefined
-        : needsConfirmation && holdRevision
-          ? async () => {
+        : holdRevision &&
+            (async () => {
               if (!(await verifyParent())) return;
               const latest = await selectedAi();
               if (
@@ -67,9 +59,8 @@ export function resolveSelectedAttachmentProvider(input: {
                 !current()
               )
                 return;
-              return holdRevision?.();
-            }
-          : holdRevision,
+              return holdRevision();
+            }),
     );
     return { ...resolved, provider, option: { ...resolved.option, provider } };
   });

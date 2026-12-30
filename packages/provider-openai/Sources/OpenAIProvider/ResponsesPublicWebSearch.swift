@@ -61,8 +61,7 @@ struct ResponsesPublicWebSearch {
                       let annotations = part["annotations"] as? [[String: Any]]
                 else { throw ResponsesMalformedDiagnostics.failure(.publicTextAnnotations) }
                 for annotation in annotations where annotation["type"] as? String == "url_citation" {
-                    let citation = try Self.citation(annotation, text: text)
-                    if !citations.contains(citation) {
+                    if let citation = try Self.citation(annotation, text: text), !citations.contains(citation) {
                         citations.append(citation)
                     }
                 }
@@ -82,16 +81,21 @@ struct ResponsesPublicWebSearch {
         return ["search", "open_page", "find_in_page"].contains(type)
     }
 
-    private static func citation(_ item: [String: Any], text: String) throws -> ChatGPTWebCitation {
-        guard let url = item["url"] as? String, url.utf8.count <= 2048,
+    private static func citation(_ item: [String: Any], text: String) throws -> ChatGPTWebCitation? {
+        // A malformed annotation span still invalidates the exact annotated body.
+        guard let start = integer(item["start_index"]), let end = integer(item["end_index"]),
+              start >= 0, end > start, end <= text.utf16.count
+        else { throw ResponsesMalformedDiagnostics.failure(.publicCitationShape) }
+        // A page with unusable public metadata does not invalidate other pages.
+        // Match the shared metadata length in UTF-16, not transport bytes. Keep URLs exact
+        // and leave a long title intact for the shared display policy.
+        guard let url = item["url"] as? String, url.utf16.count <= 2048,
               let parsed = URLComponents(string: url),
               ["https", "http"].contains(parsed.scheme?.lowercased() ?? ""),
               let host = parsed.host, !host.isEmpty, parsed.user == nil, parsed.password == nil,
               let title = item["title"] as? String,
-              !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 256,
-              let start = integer(item["start_index"]), let end = integer(item["end_index"]),
-              start >= 0, end > start, end <= text.utf16.count
-        else { throw ResponsesMalformedDiagnostics.failure(.publicCitationShape) }
+              !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return nil }
         return ChatGPTWebCitation(url: url, title: title)
     }
 

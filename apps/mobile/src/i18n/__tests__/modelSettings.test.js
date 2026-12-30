@@ -10,10 +10,9 @@ test.each(['ko-KR', 'ko_KR', 'en-US', 'ja-JP', 'fr-FR'])(
   locale => {
     expect(supportedLanguages).toEqual(['ko']);
     expect(resolveLanguage(locale)).toBe('ko');
-    expect(t('modelSettings.voiceConsent')).toBe(
-      modelSettingsKo['modelSettings.voiceConsent'],
+    expect(t('modelSettings.consentContinuing')).toBe(
+      modelSettingsKo['modelSettings.consentContinuing'],
     );
-    expect(t('modelSettings.voiceConsent')).toContain('별도로 동의');
     expect(t('modelSettings.listPrivacy')).toContain(
       '통화를 시작하지 않습니다.',
     );

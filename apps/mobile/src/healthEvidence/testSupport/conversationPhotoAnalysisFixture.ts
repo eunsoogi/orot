@@ -2,6 +2,7 @@ import { openSavedWebSettingsFixture } from '../../providers/selection/testSuppo
 import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { saveModelSettingsConsent } from '../../agent/execution/saveModelSettingsConsent';
+import { writeMealRecordSharing } from '../../agent/execution/mealRecordSharing';
 import type { PhotoSelection } from '../../agent/execution/analysisPhotoAuthorization';
 import {
   setupPhotoSend,
@@ -125,11 +126,12 @@ export async function openPhotoAnalysis(
       [digit, '00000000-0000-4000-8000-000000000001'],
     );
   };
-  const approve = (
+  /** The model settings consent, and the meal record switch of the diet settings. */
+  const approve = async (
     mode: 'analysis' | 'text' | 'direct' | 'meal' = 'analysis',
     meals = mode === 'meal',
-  ) =>
-    saveModelSettingsConsent({
+  ) => {
+    await saveModelSettingsConsent({
       slot: 'conversation',
       selection: settings.selection,
       recipient: settings.recipient,
@@ -138,11 +140,12 @@ export async function openPhotoAnalysis(
       reviewedPhotoOption: mode === 'direct' ? selected.option : undefined,
       reviewedAnalysisPhotoOption:
         mode === 'analysis' ? selected.option : undefined,
-      reviewedMealRecords: meals ? true : undefined,
       store: providerSelectionStore,
       signal: photo.controller.signal,
       isCurrent: () => true,
     });
+    await writeMealRecordSharing(meals);
+  };
   const generate = jest.fn(
     async (
       observations: readonly PhotoObservation[],

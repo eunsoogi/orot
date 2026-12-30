@@ -7,7 +7,6 @@ import {
   bindCanonicalEvidenceOwner,
   currentCanonicalEvidenceOwner,
 } from '../../storage/canonicalEvidenceOwner';
-import * as confirmation from '../confirmSelectedSource';
 import * as protection from '../conversationRecordingPickerPage';
 import * as storage from '../../routes/recentSourceStorage';
 import { useSyncExternalStore } from 'react';
@@ -78,9 +77,6 @@ export function protectGeneratedPatternSelection(db: SqlDatabase) {
   const gate = jest
     .spyOn(protection, 'currentRecordingProtection')
     .mockImplementation(async () => protectedData);
-  const confirm = jest
-    .spyOn(confirmation, 'confirmSelectedSource')
-    .mockResolvedValue(true);
   const open = jest
     .spyOn(storage, 'loadRecentSourceStorage')
     .mockResolvedValue({
@@ -89,7 +85,6 @@ export function protectGeneratedPatternSelection(db: SqlDatabase) {
         owner === db && currentCanonicalEvidenceOwner() === db,
     } as Awaited<ReturnType<typeof storage.loadRecentSourceStorage>>);
   return {
-    confirm,
     current: async () => protectedData,
     lock() {
       protectedData = false;
@@ -100,7 +95,6 @@ export function protectGeneratedPatternSelection(db: SqlDatabase) {
     restore() {
       open.mockRestore();
       gate.mockRestore();
-      confirm.mockRestore();
       bindCanonicalEvidenceOwner(() => oldOwner);
       AppState.currentState = oldAppState;
     },

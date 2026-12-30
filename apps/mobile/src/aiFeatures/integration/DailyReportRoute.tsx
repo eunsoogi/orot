@@ -20,7 +20,6 @@ import { DailyReportSavedSection } from './DailyReportSavedSection';
 import { DailyReportResultRecovery } from './DailyReportResultRecovery';
 import { DailyReportSelectToday } from './DailyReportSelectToday';
 import { useReportTaskPersistence } from './useReportTaskPersistence';
-import { useDailyReportScopeUpgrade } from './useDailyReportScopeUpgrade';
 
 const LookupRetryNotice = ({ onRetry }: { readonly onRetry: () => void }) => (
   <>
@@ -64,15 +63,6 @@ export function DailyReportRoute(props: DailyReportRouteProps) {
     ownsOperation,
     onTaskResult,
   );
-  const scopeUpgrade = useDailyReportScopeUpgrade(
-    identity?.key,
-    props.scopeUpgradeEnabled ?? !inline,
-    props.scopeUpgradeServices,
-  );
-  const onGenerate = () => {
-    if (identity)
-      scopeUpgrade.requestBeforeGenerate(identity.key, state.generate);
-  };
   const resultPersistence = useRetainExistingReport(
     state.lookup,
     expectedReport,
@@ -159,7 +149,6 @@ export function DailyReportRoute(props: DailyReportRouteProps) {
         <AppText>{t('dailyReport.reminderZone')}</AppText>
       ) : null}
       {props.providerSelection}
-      <AppText>{t('dailyReport.consent')}</AppText>
       {state.loading ? <AppText>{t('dailyReport.preparing')}</AppText> : null}
       {persistenceFailed ? (
         <LookupRetryNotice
@@ -225,9 +214,8 @@ export function DailyReportRoute(props: DailyReportRouteProps) {
         }}
       />
       {generateTitle && canGenerate && !state.busy && !recoveryBusy ? (
-        <AppButton title={t(generateTitle)} onPress={onGenerate} />
+        <AppButton title={t(generateTitle)} onPress={state.generate} />
       ) : null}
-      {scopeUpgrade.sheet}
     </>
   );
   return inline ? (

@@ -14,10 +14,8 @@ import { settingsListSurface } from './settingsListColors';
 /** The Diet page moves the existing registration preference, not its consent owner. */
 export function SettingsDietRoute({
   onOpenModelSettings,
-  onOpenPrivacyConsent,
 }: {
   readonly onOpenModelSettings: () => void;
-  readonly onOpenPrivacyConsent: () => void;
 }) {
   useNavigationLeaveStateRegistration({
     canLeave: true,
@@ -42,9 +40,7 @@ export function SettingsDietRoute({
               <SettingsDietMenuAutoAnalysisSection
                 onOpenModelSettings={onOpenModelSettings}
               />
-              <SettingsDietRecordSharingSection
-                onOpenPrivacyConsent={onOpenPrivacyConsent}
-              />
+              <SettingsDietRecordSharingSection />
             </View>
           </View>
         }

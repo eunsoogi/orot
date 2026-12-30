@@ -1,11 +1,9 @@
 import type { ConversationColdResumeDescriptor } from '../../storage/conversationColdResumeDescriptor';
 import { decodeConversationSubmittedInput } from '../../ragConversation/conversationSubmittedInput';
-import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 
 /** The protected input owns OCR; the invocation contains only ordered evidence IDs, never a grant. */
 export function readColdPhotoBinding(
   descriptor: ConversationColdResumeDescriptor,
-  confirm: RagConversationObserver['confirmPhotoResume'],
 ) {
   const original = descriptor.reconstruction.invocation as
     { photo?: unknown } | undefined;
@@ -21,10 +19,9 @@ export function readColdPhotoBinding(
     !photo.evidenceIds.length ||
     photo.evidenceIds.some(id => typeof id !== 'string' || !id) ||
     new Set(photo.evidenceIds).size !== photo.evidenceIds.length ||
-    !descriptor.submittedInput ||
-    !confirm
+    !descriptor.submittedInput
   )
-    throw new Error('Cold photo binding or fresh confirmation unavailable.');
+    throw new Error('Cold photo binding unavailable.');
   const submitted = decodeConversationSubmittedInput(
     JSON.parse(descriptor.submittedInput),
   );
@@ -44,6 +41,5 @@ export function readColdPhotoBinding(
     submitted,
     owner,
     evidenceIds: [...photo.evidenceIds] as string[],
-    confirm,
   };
 }
