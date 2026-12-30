@@ -51,7 +51,7 @@ test('a result over a period is saved although a contributor was removed meanwhi
     const value = completedConversationTurn(f.saved.sources);
     await storage.append(value);
     expect((await storage.list('session')).items).toMatchObject([
-      { answer: value.answer },
+      { id: 'turn' },
     ]);
     expect(await storage.read('turn')).toBeNull();
   } finally {

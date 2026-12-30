@@ -22,6 +22,7 @@ import {
   reportProvider,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { prepareUnrelatedReportWrites } from '../testSupport/unrelatedReportWrites';
 
 const runId = 'synthetic-run';
 const identity = createDailyReportIdentity('2035-01-01', 'UTC');
@@ -34,6 +35,7 @@ async function report(
     database: SqlDatabase;
     records: RecordRepository;
     calendar: ReturnType<typeof calendarFixture>;
+    unrelated: Awaited<ReturnType<typeof prepareUnrelatedReportWrites>>;
     withdraw(): void;
     stop(): void;
   }) => unknown,
@@ -41,6 +43,7 @@ async function report(
   const connection = openSqliteTestDatabase(':memory:');
   try {
     await prepareReportDatabase(connection.database);
+    const unrelated = await prepareUnrelatedReportWrites(connection.database);
     const calendar = calendarFixture();
     const owner = dailyReportAtomicSaveConsent(false, remote);
     const controller = new AbortController();
@@ -49,6 +52,7 @@ async function report(
         database: connection.database,
         records: createRecordRepository(connection.database),
         calendar,
+        unrelated,
         withdraw: owner.switchSelection,
         stop: () => controller.abort(),
       });
@@ -94,8 +98,10 @@ const changes = {
   'a cited record edited': f => f.records.put('health_observation', edited),
   'a cited record deleted': f =>
     f.records.delete('health_observation', reportObservation.id),
-  'another record added': f =>
+  'a record of another day added': f =>
     f.records.put('health_observation', outside('another')),
+  'a turn of another conversation saved': f => f.unrelated.turn(),
+  'a memory saved': f => f.unrelated.memory(),
   'the calendar changed': async f => f.calendar.change(),
 } satisfies Record<string, Parameters<typeof report>[2]>;
 

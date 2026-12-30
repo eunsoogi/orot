@@ -190,7 +190,6 @@ test('uses strict source order before batching a conflicting lineage', async () 
           tx,
           f.database,
           { ...template, sources },
-          false,
           undefined,
           undefined,
           false,

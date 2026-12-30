@@ -10,6 +10,7 @@ import type { ConversationToolEvent } from '@orot/agent-runtime';
 import type { ConversationContinuationIdentity } from '../../storage/conversationWorkflowContinuationIdentity';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
+import { readRecordDeleted } from '../../storage/conversationWaitingReads';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import {
   createColdConversationSourceResolvers,
@@ -118,6 +119,11 @@ export function createColdConversationServices(
         ),
       };
     },
+    /** Why an answer that could not be continued failed. */
+    failure: async (identity: ConversationContinuationIdentity) =>
+      (await readRecordDeleted(await openDatabase(), identity.requestId))
+        ? 'read_record_deleted'
+        : 'unavailable',
     async stop(identity: ConversationContinuationIdentity) {
       await createConversationArtifactStorage(
         await openDatabase(),

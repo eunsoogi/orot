@@ -63,8 +63,8 @@ export function registerSelectedPatternMemberGroup(
   const id = group.idPrefix + revision;
   const turns = turnsByRegistry.get(registry) ?? countTurns();
   turnsByRegistry.set(registry, turns);
-  // The person opens the records that the result counted. One that changed or
-  // is gone since says so instead of showing another set.
+  // The person opens the records that the result counted. When one of them
+  // changed or is gone since, the group says that it changed.
   const readSource = async (
     signal: AbortSignal,
   ): Promise<EvidenceSourceReadResult> => {
@@ -75,7 +75,8 @@ export function registerSelectedPatternMemberGroup(
     turns.add(exact.length);
     for (const reference of exact) {
       const member = await registry.readSource(reference, signal);
-      if (member.status !== 'available') return member;
+      if (member.status !== 'available')
+        return member.status === 'missing' ? { status: 'changed' } : member;
     }
     return {
       status: 'available',

@@ -12,6 +12,7 @@ import {
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { apiKeyProviders } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
+import { installFirstWriteSchema } from '../../storage/firstWriteSchema';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { createConversationSessions } from '../conversationSessions';
 import { dailyReportQuestionFixture } from './dailyReportQuestionFixture';
@@ -36,6 +37,8 @@ export async function pausedConversationFixture(
     undefined,
     openSqliteTestDatabase,
   );
+  // The app installs these tables and triggers at startup.
+  await f.database.transaction(installFirstWriteSchema);
   const unrelated = healthObservation(
     'unrelated',
     'heart_rate',
@@ -193,6 +196,11 @@ export async function pausedConversationFixture(
         ...unrelated,
         ingestedAt: '2026-10-06T00:00:00Z',
       }),
+    addRecord: () =>
+      f.repository.put(
+        'health_observation',
+        JSON.parse(JSON.stringify(f.inside).replace(/"inside"/g, '"added"')),
+      ),
     deleteUnrelatedRecord: () =>
       f.repository.delete('health_observation', 'unrelated'),
     changeCitedValue: () =>
@@ -202,6 +210,15 @@ export async function pausedConversationFixture(
       ),
     deleteCitedRecord: () =>
       f.repository.delete('health_observation', 'inside'),
+    /** The model input and results that would continue the answer. */
+    storedWork: async () =>
+      (
+        await f.database.execute(
+          `SELECT input AS stored FROM conversation_operation_journal WHERE input IS NOT NULL
+          UNION ALL SELECT result FROM conversation_operation_journal WHERE result IS NOT NULL
+          UNION ALL SELECT payload FROM conversation_cold_resumes`,
+        )
+      ).rows,
     /** A newer version of the report marks the version in this conversation as invalid. */
     replaceReport: dailyReport.replace,
     /** Runs once, at the first read after the saved wait was claimed. */

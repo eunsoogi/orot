@@ -31,6 +31,8 @@ export type RagConversationFailureKind =
   | 'retrieval_failed'
   | 'daily_report_sources_unavailable'
   | 'validation_failed'
+  /** The person deleted a record that this waiting answer had read. */
+  | 'read_record_deleted'
   | 'visit_no_appointment'
   | 'visit_saved_unavailable'
   | 'authored_memory_not_saved'

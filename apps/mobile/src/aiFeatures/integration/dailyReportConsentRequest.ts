@@ -9,7 +9,7 @@ import {
   DAILY_REPORT_EXTENDED_SOURCE_KINDS,
   withMealRecordScope,
 } from '../../agent/execution/conversationSettingsPermissions';
-import { supportsSettingsConsentScope } from '../../agent/execution/settingsConsentAuthorization';
+import { supportsSettingsConsentScope } from '../../agent/execution/settingsConsentScope';
 
 /** The daily report scope a meal row extends, before any dispatch. */
 export const dailyReportBaseScope = (

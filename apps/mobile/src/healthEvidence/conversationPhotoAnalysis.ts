@@ -3,7 +3,7 @@ import {
   authorizeAnalysisPhotos,
   type PhotoSelection,
 } from '../agent/execution/analysisPhotoAuthorization';
-import { keepSettingsConsent } from '../agent/execution/settingsConsentAuthorization';
+import { keepSettingsConsent } from '../agent/execution/settingsConsentScope';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { openConversationPhotoReview } from '../storage/conversationPhotoReview';
 import type { PhotoPeriod } from '../storage/conversationStoredPhotoLinks';

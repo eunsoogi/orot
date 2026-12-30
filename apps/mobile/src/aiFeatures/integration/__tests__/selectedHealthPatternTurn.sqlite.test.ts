@@ -18,6 +18,8 @@ import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempSt
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
+import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
+import { prepareUnrelatedReportWrites } from '../testSupport/unrelatedReportWrites';
 import { createSelectedHealthPatternService } from '../selectedHealthPatternService';
 import {
   createSelectedPatternQuantityReader,
@@ -25,25 +27,51 @@ import {
 } from '../selectedPatternQuantityReader';
 import { sendSelectedHealthPatternChoice } from '../selectedHealthPatternTurn';
 
+type Unrelated = Awaited<ReturnType<typeof prepareUnrelatedReportWrites>>;
+type Records = Awaited<ReturnType<typeof seedSelectedPatternObservations>>;
+/** What the app saves while the model answers. The comparison read none of it. */
+const saved = {
+  nothing: async () => {},
+  'a turn of another conversation': (unrelated: Unrelated) => unrelated.turn(),
+  'a memory': (unrelated: Unrelated) => unrelated.memory(),
+  'a record of another kind': (_: Unrelated, records: Records) =>
+    records.put('health_observation', { ...reportObservation, id: 'another' }),
+  'a record of another period': (_: Unrelated, records: Records) =>
+    records.put('health_observation', {
+      ...reportObservation,
+      id: 'earlier-weight',
+      concept: 'body_mass',
+      value: { kind: 'quantity', unit: 'kg', amount: 64 },
+      effectiveAt: '2034-06-01T12:00:00Z',
+    }),
+};
+const every = Object.keys(saved) as (keyof typeof saved)[];
+
 test.each([
-  { weeks: 2, revoke: false },
-  { weeks: 4, revoke: false },
-  { weeks: 8, revoke: false },
-  { weeks: 2, revoke: true },
+  { weeks: 4, revoke: false, remote: false, meanwhile: 'nothing' as const },
+  { weeks: 8, revoke: false, remote: false, meanwhile: 'nothing' as const },
+  { weeks: 2, revoke: true, remote: true, meanwhile: 'nothing' as const },
+  ...[false, true].flatMap(remote =>
+    every.map(meanwhile => ({ weeks: 2, revoke: false, remote, meanwhile })),
+  ),
 ])(
-  'selected $weeks-week report saves the answer with its original links, also when consent ends as it arrives (revoke=$revoke)',
-  async ({ weeks, revoke }) => {
+  'selected $weeks-week report saves the answer with its original links and opens again (cloud=$remote, consent ends as it arrives=$revoke, saved meanwhile: $meanwhile)',
+  async ({ weeks, revoke, remote, meanwhile }) => {
     const f = openFinalSaveSqlite(true);
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     let sessions: ReturnType<typeof createConversationSessions> | undefined;
     try {
       const measured = weeks === 2 ? 14 : 28;
-      await seedSelectedPatternObservations(f.database, measured);
+      const records = await seedSelectedPatternObservations(
+        f.database,
+        measured,
+      );
       // Keep normal first-boot schema writes before opening the selected evidence epoch.
       const storage = createConversationArtifactStorage(f.database);
       const sessionId = 'pattern-owned';
       await storage.createSession(sessionId, await storage.currentGeneration());
+      const unrelated = await prepareUnrelatedReportWrites(f.database);
       await initializeMemoryOnlyTempStore(f.database);
       const provider = new InMemoryFakeLanguageModelProvider({
         capabilities: { streaming: false },
@@ -53,6 +81,7 @@ test.each([
       const generate = jest
         .spyOn(provider, 'generate')
         .mockImplementation(async () => {
+          await saved[meanwhile](unrelated, records);
           if (revoke) {
             selectedGrant = false;
             for (const invalidated of invalidators) invalidated();
@@ -61,7 +90,7 @@ test.each([
             text: JSON.stringify({
               type: 'result',
               value: { presentation: 'difference-first' },
-              ...(revoke ? { citations: ['e1'] } : {}),
+              ...(remote ? { citations: ['e1'] } : {}),
             }),
             finishReason: 'complete',
             toolCalls: [],
@@ -99,15 +128,15 @@ test.each([
           ...model,
           provider,
           recipient: 'device',
-          remoteProcessing: revoke,
+          remoteProcessing: remote,
           selection: model,
           option: {
             provider,
             modelId: model.modelId,
             displayName: 'Synthetic',
-            privacyBoundary: revoke ? 'selected-context-remote' : 'on-device',
+            privacyBoundary: remote ? 'selected-context-remote' : 'on-device',
             availability: { status: 'available' },
-            ...(revoke ? {} : onDeviceContextWindow),
+            ...(remote ? {} : onDeviceContextWindow),
           },
         }),
         consent: {
@@ -184,7 +213,9 @@ test.each([
       expect(settled).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'ready' }),
       );
-      const [stored] = await storage.listCompletionIdentities();
+      const stored = (await storage.listCompletionIdentities()).find(
+        identity => identity.sessionId === sessionId,
+      );
       expect(stored).toBeDefined();
       expect(settled.mock.calls[0]?.[0]?.references).toHaveLength(2 * measured);
       const [view] = await storage.readSessionPresentationMany(sessionId, 0, [

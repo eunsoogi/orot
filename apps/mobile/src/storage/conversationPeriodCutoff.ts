@@ -36,7 +36,8 @@ export async function appendConversationPeriod(
   scope: HealthContextScope,
   table:
     | 'conversation_artifact_periods'
-    | 'conversation_voice_delivery_periods' = 'conversation_artifact_periods',
+    | 'conversation_voice_delivery_periods'
+    | 'conversation_waiting_periods' = 'conversation_artifact_periods',
   measurementKinds?: readonly string[],
 ): Promise<void> {
   for (const p of periodsFor(scope, measurementKinds)) {

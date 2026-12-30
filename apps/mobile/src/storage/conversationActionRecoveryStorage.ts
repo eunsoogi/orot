@@ -7,6 +7,11 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import { coldCheckpointBinding } from './conversationColdResumeBinding';
 import type { ConversationResumeManifest } from './conversationWorkflowResumeStorage';
+import type { AnswerReads } from '../aiFeatures/integration/answerReads';
+import {
+  refuseSnapshotOfDeletedRecord,
+  saveWaitingReads,
+} from './conversationWaitingReads';
 import { refuseSnapshotOfUnusableMemory } from './memoriesInSnapshot';
 import { setupConversationActionRecovery } from './conversationActionRecoverySchema';
 
@@ -157,7 +162,13 @@ export async function stageConversationActionRecovery(
     ).rows[0];
     if (old && old.payload !== payload)
       throw new Error('Action recovery stage is immutable.');
-    await refuseSnapshotOfUnusableMemory(sql, d.reconstruction.reconstruction);
+    const reconstruction = d.reconstruction.reconstruction as {
+      readonly reads?: unknown;
+    };
+    await refuseSnapshotOfUnusableMemory(sql, reconstruction);
+    const reads = reconstruction.reads as AnswerReads | undefined;
+    await refuseSnapshotOfDeletedRecord(sql, reads);
+    await saveWaitingReads(sql, d.manifest.requestId, reads);
     await sql.execute(
       "INSERT OR IGNORE INTO conversation_action_recovery VALUES (?, ?, 'staged', NULL)",
       [d.manifest.requestId, payload],

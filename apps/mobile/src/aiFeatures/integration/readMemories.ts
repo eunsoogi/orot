@@ -1,3 +1,4 @@
+import type { AnswerReads } from './answerReads';
 import type { EvidenceBatch, EvidenceReference } from '@orot/agent-runtime';
 import { stableEvidenceReference } from './stableEvidenceReference';
 
@@ -28,26 +29,40 @@ export function readMemories(
   ];
 }
 
-const failures = new WeakMap<object, readonly string[]>();
+/** What an answer had read when its capture was refused. */
+export interface ReadBefore {
+  readonly memories: readonly string[];
+  /** Undefined when a source that it read has no stored identity. */
+  readonly reads?: AnswerReads;
+}
+
+const failures = new WeakMap<object, ReadBefore>();
 
 /** Capture how to continue an answer. When that is refused, the same error also
- * tells which memories the answer read, because no saved snapshot will. */
-export async function namingReadMemories<T>(
-  read: () => readonly string[],
+ * tells what the answer read, because no saved snapshot will. */
+export async function namingWhatWasRead<T>(
+  memories: () => readonly string[],
+  reads: () => AnswerReads,
   capture: () => Promise<T>,
 ): Promise<T> {
   try {
     return await capture();
   } catch (error) {
-    try {
-      if (error instanceof Error) failures.set(error, read());
-    } catch {
-      // The reason for the refusal matters more than the names.
-    }
+    // The reason for the refusal matters more than the names.
+    const known = <V>(read: () => V) => {
+      try {
+        return read();
+      } catch {
+        return undefined;
+      }
+    };
+    const named = known(memories);
+    if (error instanceof Error && named)
+      failures.set(error, { memories: named, reads: known(reads) });
     throw error;
   }
 }
 
-/** Undefined when nothing says which memories the answer read. */
-export const memoriesReadBefore = (error: unknown) =>
+/** Undefined when nothing says what the answer read. */
+export const readBefore = (error: unknown) =>
   error instanceof Error ? failures.get(error) : undefined;

@@ -123,7 +123,8 @@ test.each([
       const resumes =
         mode === 'ordinary' ||
         mode === 'consumed daily task' ||
-        mode === 'targeted possibility';
+        mode === 'targeted possibility' ||
+        mode === 'retired owner';
       if (resumes) {
         expect(outcome).toMatchObject({
           status: 'answer',
@@ -143,8 +144,9 @@ test.each([
           ],
         });
         expect(await f.storage.read('older')).toBeNull();
+        // A deleted conversation stays deleted, whatever its running turn answers.
         expect((await f.storage.read('newer'))?.answer).toBe(
-          'Synthetic safe answer',
+          mode === 'retired owner' ? undefined : 'Synthetic safe answer',
         );
       } else {
         expect(outcome).toMatchObject({ status: 'failure' });

@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import {
   pausedAnswer as answer,
   pausedConversationFixture,
@@ -16,9 +17,9 @@ describe.each([
   'an answer waiting for a decision ($place model)',
   ({ remoteProcessing }) => {
     test.each([
+      'addRecord',
       'editUnrelatedRecord',
       'changeCitedValue',
-      'deleteCitedRecord',
       'deleteUnrelatedRecord',
     ] as const)(
       'continues with the records it had read after %s',
@@ -46,7 +47,7 @@ describe.each([
 
     test.each([
       'changeCitedValue',
-      'deleteCitedRecord',
+      'deleteUnrelatedRecord',
       'replaceReport',
     ] as const)(
       'continues a question about a daily report after %s',
@@ -65,6 +66,45 @@ describe.each([
         }
       },
     );
+
+    test.each([false, true])(
+      'ends when a record that it had read is deleted (about a daily report: %s)',
+      async aboutDailyReport => {
+        const f = await pausedConversationFixture(
+          remoteProcessing,
+          aboutDailyReport,
+        );
+        try {
+          expect(await f.storedWork()).not.toEqual([]);
+          await f.deleteCitedRecord();
+          expect(await f.storedWork()).toEqual([]);
+          await f.resume();
+          expect(f.calls).toHaveLength(0);
+          expect(f.session().error).toBe(
+            t('ragConversation.failureReadRecordDeleted'),
+          );
+          await f.ask(nextQuestion);
+          expect(f.calls).toHaveLength(1);
+        } finally {
+          f.close();
+        }
+      },
+    );
+
+    test('goes on when a record that it had read is deleted after Continue', async () => {
+      const f = await pausedConversationFixture(remoteProcessing);
+      try {
+        f.duringWorkflow(f.deleteCitedRecord);
+        await f.resume();
+        expect(f.calls).toHaveLength(1);
+        expect(f.session().messages.at(-1)).toMatchObject({
+          content: expect.stringContaining(answer),
+        });
+        expect(await f.storedWork()).toEqual([]);
+      } finally {
+        f.close();
+      }
+    });
 
     test('needs no further read of the records', async () => {
       const f = await pausedConversationFixture(remoteProcessing);

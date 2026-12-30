@@ -16,7 +16,7 @@ type Write = (app: HealthLookupApp) => Promise<unknown>;
 async function continued(
   model: SelectableModel,
   input: { lookup: Lookup; found: Write },
-  more: { change?: Write; earlierBuild?: boolean } = {},
+  more: { change?: Write; earlierBuild?: boolean; ended?: true } = {},
 ) {
   const f = await healthLookupApp(model, input.lookup);
   try {
@@ -30,6 +30,22 @@ async function continued(
     const app = await f.launch();
     const view = await f.show(app);
     const from = f.bodies.length;
+    if (more.ended) {
+      // The question stays on screen and another one can be asked.
+      expect(await f.ready(app)).toBe(false);
+      expect(continueButton()).toBeNull();
+      expect(await f.count('conversation_cold_resumes')).toBe(0);
+      expect(
+        (
+          await f.db.execute(
+            'SELECT 1 FROM conversation_operation_journal WHERE input IS NOT NULL OR result IS NOT NULL',
+          )
+        ).rows,
+      ).toEqual([]);
+      await view.unmount();
+      app.store.dispose();
+      return f.sentSince(from);
+    }
     await waitFor(() => expect(continueButton()).not.toBeNull());
     if (more.earlierBuild)
       expect(await installedToolPeriodInserts(f.db)).toEqual([]);
@@ -51,8 +67,8 @@ async function continued(
   }
 }
 
-/** Continue answers from what the lookup had read, whatever happened to the
- * records of its period meanwhile. */
+/** Continue answers from what the lookup had read when records were added or
+ * edited meanwhile, or when one that it did not read was deleted. */
 export function continuesAfterRecordChange(input: {
   lookup: Lookup;
   found: Write;
@@ -71,6 +87,25 @@ export function continuesAfterRecordChange(input: {
       expect(
         await continued(model, input, { change, earlierBuild: true }),
       ).toEqual(usual);
+    },
+    60_000,
+  );
+}
+
+/** The person deleted a record that the stopped question had read. Its stored
+ * work goes with the record, so nothing is sent. */
+export function endsAfterReadRecordDeleted(input: {
+  lookup: Lookup;
+  found: Write;
+  deleted: Write;
+  models?: readonly SelectableModel[];
+}) {
+  test.each(input.models ?? selectableModels)(
+    `a deleted ${input.lookup.topic} record ends the stopped question that read it with %s`,
+    async model => {
+      expect(
+        await continued(model, input, { change: input.deleted, ended: true }),
+      ).toEqual([]);
     },
     60_000,
   );

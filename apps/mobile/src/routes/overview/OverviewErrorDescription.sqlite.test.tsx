@@ -186,7 +186,7 @@ describe('what an error on Overview says has failed', () => {
           }),
           coldResume: {
             inspect: async () => undefined,
-            sourcesChanged: async () => false,
+            failure: async () => 'unavailable',
           } as never,
         },
       ),

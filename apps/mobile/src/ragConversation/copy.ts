@@ -62,6 +62,7 @@ export function getRagConversationFailureCopy(
     retrieval_failed: 'ragConversation.failureRetrieval',
     daily_report_sources_unavailable: 'dailyReport.failure.sourceUnavailable',
     validation_failed: 'ragConversation.failureValidation',
+    read_record_deleted: 'ragConversation.failureReadRecordDeleted',
     visit_no_appointment: 'ragConversation.failureVisitNoAppointment',
     visit_saved_unavailable: 'ragConversation.failureVisitSavedUnavailable',
     authored_memory_not_saved: 'historyDisplay.authoredMemoryNotSaved',

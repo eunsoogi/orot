@@ -7,7 +7,10 @@ import {
 } from '../../../storage/testSupport/earlierToolPeriodInserts';
 import type { SelectableModel } from './closedAnswerRoutes';
 import { lookupRecords, lookupTopics } from './healthLookupRecords';
-import { continuesAfterRecordChange } from './recordChangeSuite';
+import {
+  continuesAfterRecordChange,
+  endsAfterReadRecordDeleted,
+} from './recordChangeSuite';
 
 type Topic = (typeof lookupTopics)[number];
 
@@ -56,9 +59,10 @@ export function savedLookupAfterReadRecord(models: readonly SelectableModel[]) {
     continuesAfterRecordChange({
       lookup: { topic },
       found,
-      changes: { added, edited, deleted },
+      changes: { added, edited },
       models,
     });
+    endsAfterReadRecordDeleted({ lookup: { topic }, found, deleted, models });
   }
 
   test.each(

@@ -1,3 +1,4 @@
+import { ReadRecordDeletedError } from '../../storage/conversationWaitingReads';
 import { conversationRunFailure } from '../conversationRunFailure';
 
 jest.mock('../../providers/diagnostics', () => ({
@@ -14,6 +15,7 @@ test.each([
     'unavailable',
   ],
   [new Error('Synthetic read failure.'), 'data', 'retrieval_failed'],
+  [new ReadRecordDeletedError(), 'workflow', 'read_record_deleted'],
 ] as const)('maps %s in the %s stage to %s', (error, stage, kind) => {
   expect(conversationRunFailure(error, live(), stage)).toEqual({
     status: 'failure',

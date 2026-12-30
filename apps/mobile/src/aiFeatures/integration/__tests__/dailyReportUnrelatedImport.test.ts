@@ -114,6 +114,12 @@ test('an unrelated later import does not invalidate a saved daily report or its 
       ingestedAt: '2035-01-02T01:00:00Z',
     });
     expect((await store.lookup(context.identity)).status).toBe('saved');
+    expect(
+      await discovery.revalidatePage(
+        [{ id: 'daily', revision: before.items[0]!.revision }],
+        new AbortController().signal,
+      ),
+    ).toBe(true);
     expect(await store.save(savedInput)).toEqual({ status: 'reused' });
     expect(
       await store.save({
@@ -122,11 +128,5 @@ test('an unrelated later import does not invalidate a saved daily report or its 
         mode: { kind: 'revise', expectedRunId: 'daily' },
       }),
     ).toMatchObject({ status: 'saved' });
-    expect(
-      await discovery.revalidatePage(
-        [{ id: 'daily', revision: before.items[0]!.revision }],
-        new AbortController().signal,
-      ),
-    ).toBe(true);
   });
 });

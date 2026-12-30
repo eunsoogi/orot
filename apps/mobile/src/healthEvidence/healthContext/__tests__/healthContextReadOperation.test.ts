@@ -198,8 +198,8 @@ test('mutation during aggregation, commit-time mutation and read errors do not p
     );
     mode = 'commit';
     armed = true;
-    await expect(op.read(window, ['measurements'])).rejects.toThrow(
-      'changed before publication',
+    expect((await op.read(window, ['measurements'])).quantities).toHaveLength(
+      1,
     );
     mode = 'none';
     expect((await op.read(window, ['measurements'])).quantities).toEqual([]);

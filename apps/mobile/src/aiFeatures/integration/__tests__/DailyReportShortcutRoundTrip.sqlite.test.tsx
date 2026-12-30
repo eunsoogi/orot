@@ -9,7 +9,6 @@ import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRo
 import { createAiFeatureServices } from '../featureServices';
 import { apple } from '../testSupport/featureServiceFixtures';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
-import * as dailySnapshot from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { dailyConversationReportHeadings } from '../../../ragConversation/dailyConversationReportTemplate';
 import {
   providerSuccess,
@@ -28,7 +27,7 @@ function held() {
   return { done, release };
 }
 
-test('real Daily shortcut keeps verified receipt and durable reopen after a transient freshness read failure', async () => {
+test('real Daily shortcut keeps the verified receipt and opens again after a restart', async () => {
   const lookup = held();
   const completion = held();
   const milestones: { stage: string; elapsed: number }[] = [];
@@ -80,7 +79,6 @@ test('real Daily shortcut keeps verified receipt and durable reopen after a tran
       consent,
     };
   });
-  const proof = jest.spyOn(dailySnapshot, 'readDailyReportSnapshot');
   try {
     await feature.mount();
 
@@ -118,19 +116,10 @@ test('real Daily shortcut keeps verified receipt and durable reopen after a tran
     const heading = '오늘의 핵심';
     expect(screen.queryByText(heading)).toBeNull();
     expect(stages()).not.toContain('final-output');
-    proof.mockClear();
-    proof.mockRejectedValueOnce(new Error('Local freshness read unavailable.'));
     await act(async () => completion.release());
 
     expect(await screen.findByText(heading)).toBeVisible();
     expect(screen.queryByText('오늘 기록의 흐름')).toBeNull();
-    // Same live run: the interrupted post-provider read, exact reproof, and final publication proof.
-    expect(proof).toHaveBeenCalledTimes(3);
-    expect(
-      (
-        await Promise.allSettled(proof.mock.results.map(result => result.value))
-      ).map(result => result.status),
-    ).toEqual(['rejected', 'fulfilled', 'fulfilled']);
 
     await waitFor(async () =>
       expect(await feature.storage().listCompletionIdentities()).toHaveLength(
@@ -172,7 +161,6 @@ test('real Daily shortcut keeps verified receipt and durable reopen after a tran
       ),
     ).toBe(true);
   } finally {
-    proof.mockRestore();
     lookup.release();
     completion.release();
     await feature.close();

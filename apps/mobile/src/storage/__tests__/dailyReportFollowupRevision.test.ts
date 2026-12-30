@@ -176,6 +176,7 @@ test('keeps an answer about a report that was revised while it was written', asy
     expect(await reopenedStorage.read(historical.id)).toEqual(historical);
     const registry = new LocalEvidenceReferenceRegistry();
     const data = Object.assign(localData([]).data, {
+      repository,
       openConversationArtifactStorage: async () => reopenedStorage,
       conversationArtifactDiscovery: async () =>
         createConversationArtifactDiscovery({

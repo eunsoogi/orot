@@ -181,7 +181,7 @@ test('opening a live personal locator does no SQL and leaves both detail proofs 
     expect(f.proof).not.toHaveBeenCalled();
     expect(f.read).not.toHaveBeenCalled();
     await expect(locator.read(f.signal)).resolves.toBe(f.value);
-    expect(f.proof).toHaveBeenCalledTimes(2);
+    expect(f.proof).toHaveBeenCalledTimes(4);
     expect(f.read).toHaveBeenCalledTimes(2);
     expect(f.current).toHaveBeenCalledTimes(2);
 

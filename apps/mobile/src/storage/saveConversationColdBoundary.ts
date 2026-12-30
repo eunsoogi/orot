@@ -1,6 +1,7 @@
 import type { JsonObject } from '@orot/model-runtime';
 import type { SqlDatabase } from '@orot/storage';
-import { memoriesReadBefore } from '../aiFeatures/integration/readMemories';
+import type { AnswerReads } from '../aiFeatures/integration/answerReads';
+import { readBefore } from '../aiFeatures/integration/readMemories';
 import type { ConversationContinuationCapture } from './conversationContinuationCapture';
 import {
   continuationInput,
@@ -8,6 +9,7 @@ import {
   type ConversationContinuationIdentity,
 } from './conversationWorkflowContinuationIdentity';
 import { memoriesInSnapshot } from './memoriesInSnapshot';
+import { saveWaitingReads } from './conversationWaitingReads';
 import { createConversationColdResumeStorage } from './conversationColdResumeStorage';
 
 /** Capture private application state, never with a stored grant. */
@@ -50,22 +52,29 @@ export function saveConversationColdBoundary(
     } catch (error) {
       // The request still pauses with its model input. Without a snapshot only
       // this says which memories that input can hold, also that it holds none.
-      // The deletion of any memory empties a paused request that does not say it.
-      const memories = reconstruction
-        ? memoriesInSnapshot(reconstruction)
-        : memoriesReadBefore(error);
-      if (memories)
-        await database.execute(
-          `UPDATE conversation_workflow_resumes
+      // The deletion of any memory empties a paused request that does not say it,
+      // and so does that of a record.
+      const known = reconstruction
+        ? {
+            memories: memoriesInSnapshot(reconstruction),
+            reads: reconstruction.reads as unknown as AnswerReads | undefined,
+          }
+        : readBefore(error);
+      await database.transaction(async tx => {
+        if (known)
+          await tx.execute(
+            `UPDATE conversation_workflow_resumes
           SET boundary = json_set(boundary, '$.readMemories', json(?))
           WHERE request_id = ? AND attempt = ? AND checkpoint_id = ?`,
-          [
-            JSON.stringify(memories),
-            identity.requestId,
-            input.attempt,
-            input.checkpointId,
-          ],
-        );
+            [
+              JSON.stringify(known.memories),
+              identity.requestId,
+              input.attempt,
+              input.checkpointId,
+            ],
+          );
+        await saveWaitingReads(tx, identity.requestId, known?.reads);
+      });
       throw error;
     }
   };

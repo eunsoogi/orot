@@ -16,10 +16,7 @@ import {
   mealRecordsMayGo,
   subscribeMealRecordSharing,
 } from './mealRecordSharing';
-import {
-  isSettingsOnlyExecutionConsent,
-  markSettingsOnlyExecutionConsent,
-} from './settingsOnlyExecutionConsent';
+import { setScopeChecker, type ScopeCheckInput } from './settingsConsentScope';
 import { overseasTransferSelected } from './overseasTransferSelection';
 import {
   sameSettingsIdentity,
@@ -47,47 +44,6 @@ const permissions = new WeakMap<OutboundProcessingRequest, () => boolean>();
  * request, so a feature can ask before it uses the answer. It approves nothing. */
 export const settingsPermissionWitness = (request: OutboundProcessingRequest) =>
   permissions.get(request);
-
-type ScopeCheckInput = Pick<
-  OutboundProcessingRequest,
-  | 'operationRunId'
-  | 'providerId'
-  | 'modelId'
-  | 'recipient'
-  | 'remoteProcessing'
-  | 'consentScope'
-  | 'allowedScope'
-  | 'signal'
->;
-const scopeCheckers = new WeakMap<
-  ExecutionConsentPort,
-  (request: ScopeCheckInput) => Promise<boolean>
->();
-
-/** A port that only narrows `original` answers the same scope check and still
- * can never show a decision UI. */
-export function keepSettingsConsent(
-  original: ExecutionConsentPort,
-  narrowed: ExecutionConsentPort,
-) {
-  const check = scopeCheckers.get(original);
-  if (check) scopeCheckers.set(narrowed, check);
-  if (isSettingsOnlyExecutionConsent(original))
-    markSettingsOnlyExecutionConsent(narrowed);
-  return narrowed;
-}
-
-/** Read-only check of whether the saved consent grant covers a given scope
- * without dispatching a request or opening any prompt. For local models,
- * nothing leaves the device so no transfer consent is needed. */
-export async function supportsSettingsConsentScope(
-  port: ExecutionConsentPort,
-  request: ScopeCheckInput,
-): Promise<boolean> {
-  if (!request.remoteProcessing) return !request.signal.aborted;
-  const check = scopeCheckers.get(port);
-  return check ? check(request) : false;
-}
 
 const sameOwner = (a: SettingsConsentOwner, b: SettingsConsentOwner | null) =>
   b !== null &&
@@ -235,7 +191,7 @@ export function createSettingsConsentAuthorization(input: {
       }
     },
   };
-  scopeCheckers.set(port, async request => {
+  setScopeChecker(port, async request => {
     const revision = consentRevision();
     const current = () =>
       !request.signal.aborted &&

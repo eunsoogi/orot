@@ -22,6 +22,10 @@ import {
 } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import type { ConversationWorkflowContinuation } from '../ragConversation/conversationWorkflowContinuation';
+import {
+  ReadRecordDeletedError,
+  readRecordDeleted,
+} from './conversationWaitingReads';
 import { createConversationArtifactStorage } from './conversationArtifactStorage';
 import {
   createConversationWorkflowResumeStorage,
@@ -216,6 +220,8 @@ export async function createConversationWorkflowContinuationStore(
         // Runtime reauthorizes the exact outgoing payload after this transition.
         const claim = await store.claim(manifest, checkpointId, async sql => {
           if (signal.aborted) throw new Error('Continuation cancelled.');
+          if (await readRecordDeleted(sql, identity.requestId))
+            throw new ReadRecordDeletedError();
           await sql.execute(
             `UPDATE conversation_requests SET status = 'active', interruption_reason = NULL
             WHERE id = ? AND session_id = ? AND session_version = ? AND status = 'interrupted'`,

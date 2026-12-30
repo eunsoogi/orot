@@ -8,6 +8,7 @@ import { earlierConversationFixture } from './earlierConversationFixture';
 export const typed = 'Synthetic typed message';
 export const photoReply = '합성 사진 설명';
 export const notSent = t('ragConversation.preflight.failed');
+export const interrupted = t('ragConversation.photo.imageInterrupted');
 
 /** The Conversation screen with a message that was not sent yet. */
 export async function unsentMessageScreen(
@@ -56,3 +57,21 @@ export async function attachPhoto() {
   });
 }
 export const preview = () => screen.queryByTestId('conversation-photo-preview');
+
+/** Two other models that a person can choose. */
+export const onDevice = {
+  providerId: 'apple-foundation-models',
+  modelId: 'system',
+};
+export const cloud = {
+  providerId: 'chatgpt-plan:other:synthetic',
+  modelId: 'synthetic',
+};
+
+/** The answer that had already arrived is shown, and the message stays sent. */
+export async function isAnswered() {
+  expect(await screen.findByText(photoReply)).toBeTruthy();
+  expect(screen.queryByText(interrupted)).toBeNull();
+  expect(input().props.value).toBe('');
+  expect(preview()).toBeNull();
+}

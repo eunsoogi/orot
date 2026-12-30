@@ -15,7 +15,8 @@ import type { createResearchInputTracker } from './researchInputTracker';
 import type { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
 import { overviewStepChangeLocator } from './overviewStepChangeEvidence';
 import { captureConversationSources } from './captureConversationSources';
-import { namingReadMemories, readMemories } from './readMemories';
+import { answerReads, type DialogueReads } from './answerReads';
+import { namingWhatWasRead, readMemories } from './readMemories';
 import { captureTurnOrigin, type TurnOrigin } from './savedTurnOrigin';
 import { overviewSummaryView } from '../../conversationTools/overviewSummaryReceipt';
 
@@ -36,15 +37,25 @@ type ColdRagConversationInput = {
   researchPaging?: import('./researchPagingState').ResearchPagingSnapshot;
   /** Who asked, because it decides the tools and the saves. */
   origin?: TurnOrigin;
+  /** What came in with the question. */
+  dialogue?: DialogueReads;
   signal: AbortSignal;
 };
+
+const readsOf = (input: ColdRagConversationInput) =>
+  answerReads(
+    input.registry,
+    [input.options.initialEvidence, ...input.batches],
+    input.dialogue,
+  );
 
 /** Capture current local provenance before storage's epoch/claim fence, without external dispatch. */
 export const captureColdRagConversationState = (
   input: ColdRagConversationInput,
 ) =>
-  namingReadMemories(
+  namingWhatWasRead(
     () => readMemories(input.registry.snapshot().entries, input.batches),
+    () => readsOf(input),
     () => captureState(input),
   );
 
@@ -138,6 +149,7 @@ async function captureState(
       ...(input.researchPaging ? { researchPaging: input.researchPaging } : {}),
       registry,
       sources: captured.sources,
+      reads: readsOf(input),
       research: input.tracker.snapshot(),
       scope,
       external: input.external.snapshot(),

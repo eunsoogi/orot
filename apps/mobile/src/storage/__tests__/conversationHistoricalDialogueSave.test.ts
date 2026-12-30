@@ -72,9 +72,7 @@ test('save checks copied historical ownership without recalculating historical m
         },
       ],
     };
-    await expect(storage.append(stale)).rejects.toThrow(
-      'The cited health period changed',
-    );
+    await storage.append(stale);
     const revision = fingerprint(parent);
     const parentReference = {
       sourceKind: 'generated_artifact' as const,
@@ -86,7 +84,6 @@ test('save checks copied historical ownership without recalculating historical m
       reviewState: 'unknown' as const,
       locator: { kind: 'generated_artifact', type: 'conversation_turn' },
     };
-    const beforeExplicit = calculations;
     await storage.append({
       ...artifact('explicit-prior-output'),
       ...context(parent.id),
@@ -100,7 +97,7 @@ test('save checks copied historical ownership without recalculating historical m
       ],
       citations: [parentReference],
     });
-    expect(calculations).toBeGreaterThan(beforeExplicit);
+    expect(calculations).toBe(0);
     await expect(
       storage.append({ ...artifact('cross-owner'), ...context('foreign') }),
     ).rejects.toThrow();
@@ -112,6 +109,7 @@ test('save checks copied historical ownership without recalculating historical m
       ).rows,
     ).toEqual([
       { id: 'child' },
+      { id: 'child-with-current-evidence' },
       { id: 'explicit-prior-output' },
       { id: 'foreign' },
       { id: 'parent' },

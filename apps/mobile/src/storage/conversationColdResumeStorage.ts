@@ -13,6 +13,11 @@ import {
   decodeConversationResumeBoundary,
   isSafeConversationResumePhase,
 } from './conversationWorkflowResumeBoundary';
+import type { AnswerReads } from '../aiFeatures/integration/answerReads';
+import {
+  refuseSnapshotOfDeletedRecord,
+  saveWaitingReads,
+} from './conversationWaitingReads';
 import { refuseSnapshotOfUnusableMemory } from './memoriesInSnapshot';
 import { createConversationWorkflowResumeStorage } from './conversationWorkflowResumeStorage';
 import type { ConversationContinuationIdentity } from './conversationWorkflowContinuationIdentity';
@@ -93,6 +98,10 @@ export function createConversationColdResumeStorage(database: SqlDatabase) {
             throw new Error('Cold resume boundary is immutable.');
         }
         await refuseSnapshotOfUnusableMemory(sql, d.reconstruction);
+        const reads = d.reconstruction.reads as unknown as
+          AnswerReads | undefined;
+        await refuseSnapshotOfDeletedRecord(sql, reads);
+        await saveWaitingReads(sql, d.manifest.requestId, reads);
         await sql.execute(
           `INSERT OR REPLACE INTO conversation_cold_resumes
           (request_id, payload, checkpoint_binding) VALUES (?, ?, ?)`,

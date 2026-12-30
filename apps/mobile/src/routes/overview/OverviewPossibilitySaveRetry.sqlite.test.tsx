@@ -144,8 +144,13 @@ test.each([
       const {
         items: [saved],
       } = await storage.list('selected');
-      expect(Boolean(saved?.possibilityOriginal)).toBe(kind === 'strict');
-      expect(Boolean(saved?.possibilityOverviewOriginal)).toBe(
+      const { rows } = await physical.execute(
+        'SELECT result_json FROM conversation_artifacts WHERE id = ?',
+        [saved!.id],
+      );
+      const exact = JSON.parse(String(rows[0]?.result_json));
+      expect(Boolean(exact.possibilityOriginal)).toBe(kind === 'strict');
+      expect(Boolean(exact.possibilityOverviewOriginal)).toBe(
         kind === 'display-only',
       );
       const [after] = assistant();

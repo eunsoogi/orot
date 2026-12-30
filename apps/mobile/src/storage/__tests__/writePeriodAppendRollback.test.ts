@@ -22,7 +22,10 @@ test.each(['abort', 'delete-abort', 'sql-error-abort'] as const)(
           ...tx,
           execute: async (...args) => {
             const result = await execute(...args);
-            if (!injected && /conversation_artifact_sources/.test(args[0])) {
+            if (
+              !injected &&
+              /INTO conversation_artifact_periods/.test(args[0])
+            ) {
               injected = true;
               await execute('INSERT INTO synthetic_append_audit VALUES (1)');
               if (mode === 'delete-abort')

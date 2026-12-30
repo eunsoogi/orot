@@ -38,6 +38,8 @@ export const conversationFailureKo = {
     '질병 가능성 보고서는 만들어지지 않았어요. 답변은 대화에 남겼어요.',
   'ragConversation.failureValidation':
     '답변을 확인하지 못해 표시하지 않았어요. 질문을 바꾸거나 다시 시도해 주세요.',
+  'ragConversation.failureReadRecordDeleted':
+    '기록이 변경되어 답변을 확인하지 못했어요. 다시 시도해 주세요.',
   'ragConversation.failureVisitNoAppointment':
     '진료 예약을 확인할 수 없어요. 일정에서 예정된 진료를 확인하고 다시 시도해 주세요.',
   'ragConversation.failureVisitSavedUnavailable':

@@ -196,9 +196,12 @@ export function createConversationColdRequest(
         const eligible = await cold
           .inspect(identity, controller.signal)
           .catch(() => undefined);
+        const kind = await cold
+          .failure(identity)
+          .catch(() => 'unavailable' as const);
         if (current())
           input.update(id, {
-            ...generationError('unavailable', request),
+            ...generationError(kind, request),
             ...(!eligible
               ? {
                   messages: withoutColdRecovery(input.find(id), bubble.id),

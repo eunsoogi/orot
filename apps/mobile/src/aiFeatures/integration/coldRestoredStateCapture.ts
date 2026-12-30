@@ -24,7 +24,10 @@ export function coldRestoredStateCapture({
   options: MultiAgentWorkflowOptions<unknown>;
   publicSearch: ReturnType<typeof readColdConversationSearch>;
 }) {
-  return async (batches: readonly EvidenceBatch[]): Promise<JsonObject> => ({
+  return async (
+    batches: readonly EvidenceBatch[],
+    dialogue?: State['dialogue'],
+  ): Promise<JsonObject> => ({
     ...(await captureColdRagConversationState({
       registry,
       tracker,
@@ -38,6 +41,7 @@ export function coldRestoredStateCapture({
       artifactPaging: bundle.generated.artifactPagingSnapshot?.(),
       options,
       origin: input.observer,
+      dialogue,
       signal: input.signal,
     })),
     ...(publicSearch ? { publicSearch: { ...publicSearch } } : {}),

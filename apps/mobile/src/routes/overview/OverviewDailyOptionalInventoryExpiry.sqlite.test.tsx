@@ -31,7 +31,7 @@ test.each([
   ['outside-day inventory count locked', 'saved', 2],
   ['in-day lock clears before writer', 'saved', 2],
   ['used document withdrawn while outside count locked', 'saved', 2],
-  ['used health withdrawn after writer', 'missing', 2],
+  ['used health withdrawn after writer', 'saved', 2],
   ['required health read locked', 'missing', 1],
 ] as const)(
   '%s: mounted Daily publishes only the admitted owned source subset',
@@ -74,15 +74,7 @@ test.each([
             )
           ).rows,
         ).toHaveLength(0);
-        if (scenario === 'used health withdrawn after writer') {
-          expect(faults.sawWriter).toBe(true);
-          expect(
-            await fixture.repository.get(
-              'health_observation',
-              reportObservation.id,
-            ),
-          ).toBeNull();
-        } else expect(faults.sawWriter).toBe(false);
+        expect(faults.sawWriter).toBe(false);
         return;
       }
 
@@ -102,6 +94,13 @@ test.each([
             }),
         );
       expect(await screen.findByTestId(body)).toBeVisible();
+      if (scenario === 'used health withdrawn after writer')
+        expect(
+          await fixture.repository.get(
+            'health_observation',
+            reportObservation.id,
+          ),
+        ).toBeNull();
       expect(
         stored.context.sourceSnapshot.records.some(
           row => row.recordId === reportObservation.id,

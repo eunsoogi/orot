@@ -90,10 +90,10 @@ test('serializes revisions, survives reopening and removes source-derived text o
       ),
     );
     const statuses = races.map(result => result.status).sort();
-    expect(statuses).toEqual(['saved', 'stale']);
+    expect(statuses).toEqual(['saved', 'superseded']);
     const active = await store.lookup(context.identity);
     if (active.status !== 'saved') throw new Error('Expected active report');
-    expect(await store.save(input)).toEqual({ status: 'stale' });
+    expect(await store.save(input)).toEqual({ status: 'superseded' });
     const failing = createDailyReportStorage({
       ...connection.database,
       async transaction(operation) {
