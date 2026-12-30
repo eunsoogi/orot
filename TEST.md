@@ -76,8 +76,8 @@ are not evidence for a release.
 
 ## Automatic and manual runs
 
-Automatic CI runs unit and integration tests only. A person starts UI tests,
-end-to-end tests, screen captures and recordings during development. Their
+Automatic CI runs unit and integration tests only. A person starts UI tests
+and end-to-end tests during development. Their
 results are development evidence, not a condition for a merge. No schedule,
 push, pull request or finished workflow may start or repeat them.
 
@@ -85,19 +85,52 @@ A unit or integration test MUST have an automatic run even when it needs a
 hosted Mac. The [development documentation](docs/development.md#pr-검사와-full-e2e)
 names the daily run that contains those tests.
 
-## Preserve coverage when changing tests
+## Keep and delete automatic tests
 
-Before removing or combining an assertion, map each original assertion to its
-replacement, the requirement it protects, the independent source of its
-expected result, and the distinct regression that must still fail. A proposed
-replacement MUST detect the original faulty behavior before the old assertion
-is removed. Otherwise keep the existing assertion and report the smallest
-uncovered change.
+Automatic unit and integration tests check the behavior of the app as it is
+now. The [full rule](https://github.com/eunsoogi/orot/issues/4471#issuecomment-8226633381)
+is planning decision 27 of #4471.
+
+Do not add, and delete, a test of these kinds:
+
+| Code | Kind                                                                                                                                                                                                                                |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D7   | Test of a tool: its subject serves CI, releases, versions, quality checks, or evaluation and is not part of the app. The subject decides, not the folder. The tool itself stays and runs.                                           |
+| X1   | The same thing in several cases or files. One representative stays.                                                                                                                                                                 |
+| X2   | The same thing again through a wider layer. The narrow test and one wide case per user flow stay.                                                                                                                                   |
+| X3   | Variations of one input class. One case per class stays, and one on each side of a boundary.                                                                                                                                        |
+| X4   | Internal details, such as private helpers, call order, or render counts, when a behavior test shows the same result. A helper that decides many result classes, and a count or order that is the behavior itself, keep their tests. |
+
+Two cases check the same thing only when the product code that decides the
+result, the class of the input, and the kind of result are all the same.
+
+These always stay:
+
+- One case for each behavior, each boundary, and each failure path a person
+  can meet, and once for each behavior whose right result is nothing.
+- One case for each stored form and migration step an installation can hold.
+- One behavior test at each place that applies a rule of privacy, stored data,
+  health safety, or security, or an owner rule.
+- The test of a defect fix, unless a remaining case fails on the same defect.
+- One wide case per user flow.
+
+Name the representative of each deleted X1 to X4 case. Move an assertion that
+only the deleted case had into the representative first. For Jest, compare
+coverage before and after, and explain or restore each lost line or branch.
+A case is not deleted because it is slow.
 
 Preserve native assertions and their surface. A source registration, mocked
-component, screenshot, or displayed state MUST NOT replace a required native
+component, or displayed state MUST NOT replace a required native
 result, real hit test, or system interaction. Focused checks prove only their
 selected cases.
+
+Tests, probes, and verification scripts MUST NOT take, record, attach, or upload
+pictures of the screen, also not for manual use, after a failure, or only in
+memory to read its pixels or text. Evidence is
+an assertion on state, accessibility, geometry, or a native result, with text or
+JSON receipts where a value must be kept. A pull request, issue, or review MUST
+NOT ask for a picture as evidence. Camera, photo, and recording features of the
+app are outside this rule.
 
 ## Keep execution boundaries distinct
 
@@ -167,8 +200,8 @@ heavy native operation at a time by default; the parent MAY adjust this based
 on observed capacity. These local limits MUST NOT change hosted CI scheduling.
 
 Before shutting down or deleting a task-created Simulator, verify its exact
-UDID, ownership, and active use. Preserve required results, screenshots, logs,
-and build provenance outside the device first. Do not stop or delete a device
+UDID, ownership, and active use. Preserve required results, logs, and
+build provenance outside the device first. Do not stop or delete a device
 still used or reserved by another active task. A transfer MUST name a new
 active owner; possible future reuse is not a transfer. At task completion, an
 owner MUST shut down and delete task-created devices after preservation unless

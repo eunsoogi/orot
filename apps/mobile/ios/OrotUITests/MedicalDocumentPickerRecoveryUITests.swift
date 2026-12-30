@@ -12,7 +12,7 @@ final class MedicalDocumentPickerRecoveryUITests: OrotFailFastTestCase {
         // This isolated-storage probe verifies system cancellation and interaction recovery.
         let photoAction = node(app, "records-import-medical-photo")
         tap(app, "records-import-medical-photo")
-        let cancelPhotoPicker = waitForPhotoPicker(app, photoAction, name: "medical-photo-picker-before-cancel")
+        let cancelPhotoPicker = waitForPhotoPicker(app, photoAction)
         cancelPhotoPicker.tap()
         try assertImportActionsReady(app)
 
@@ -21,15 +21,14 @@ final class MedicalDocumentPickerRecoveryUITests: OrotFailFastTestCase {
         try assertImportActionsReady(app)
 
         tap(app, "records-import-medical-photo")
-        let reopenedCancel = waitForPhotoPicker(app, photoAction, name: "medical-photo-picker-after-cancel-reopen")
+        let reopenedCancel = waitForPhotoPicker(app, photoAction)
         reopenedCancel.tap()
         try assertImportActionsReady(app)
 
         tapRecordsImportBodyAction(app)
         let filePickerCancel = app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
         XCTAssertTrue(filePickerCancel.waitForExistence(timeout: 5), app.debugDescription)
-        capture(app, "medical-file-picker-after-photo-cancel")
-        // Preserve the accessibility tree at the same point as the Files screenshot.
+        // Preserve the accessibility tree of the open Files picker.
         add(XCTAttachment(string: app.debugDescription))
         filePickerCancel.tap()
         try assertImportActionsReady(app)
@@ -44,8 +43,7 @@ final class MedicalDocumentPickerRecoveryUITests: OrotFailFastTestCase {
 
         let photoAction = node(app, "records-import-medical-photo")
         tap(app, "records-import-medical-photo")
-        let pickerCancel = waitForPhotoPicker(app, photoAction, name: "medical-photo-picker-before-gesture-dismissal")
-        capture(app, "medical-photo-picker-visible-before-gesture")
+        let pickerCancel = waitForPhotoPicker(app, photoAction)
         let frame = app.frame
         let origin = app.coordinate(withNormalizedOffset: .zero)
         // The observed sheet begins below the status bar; start above its segmented control.
@@ -58,14 +56,13 @@ final class MedicalDocumentPickerRecoveryUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         tap(app, "records-import-medical-photo")
-        let reopenedCancel = waitForPhotoPicker(app, photoAction, name: "medical-photo-picker-after-gesture-reopen")
+        let reopenedCancel = waitForPhotoPicker(app, photoAction)
         reopenedCancel.tap()
         try assertImportActionsReady(app)
 
         tapRecordsImportBodyAction(app)
         let filePickerCancel = app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
         XCTAssertTrue(filePickerCancel.waitForExistence(timeout: 5), app.debugDescription)
-        capture(app, "medical-file-picker-after-photo-dismissal")
         filePickerCancel.tap()
         try assertImportActionsReady(app)
     }
@@ -78,7 +75,7 @@ final class MedicalDocumentPickerRecoveryUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         let photoAction = node(app, "records-import-medical-photo")
         tap(app, "records-import-medical-photo")
-        let cancel = waitForPhotoPicker(app, photoAction, name: "medical-photo-picker-before-background")
+        let cancel = waitForPhotoPicker(app, photoAction)
 
         // The OS may retain or dismiss its picker while the app is inactive; either path must recover.
         XCUIDevice.shared.press(.home)
@@ -99,7 +96,7 @@ final class MedicalDocumentPickerRecoveryUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         tap(app, "records-import-medical-photo")
-        let reopenedCancel = waitForPhotoPicker(app, photoAction, name: "medical-photo-picker-after-foreground")
+        let reopenedCancel = waitForPhotoPicker(app, photoAction)
         reopenedCancel.tap()
         try assertImportActionsReady(app)
         tapRecordsImportBodyAction(app)
@@ -110,14 +107,13 @@ final class MedicalDocumentPickerRecoveryUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func waitForPhotoPicker(_ app: XCUIApplication, _ action: XCUIElement, name: String) -> XCUIElement {
+    private func waitForPhotoPicker(_ app: XCUIApplication, _ action: XCUIElement) -> XCUIElement {
         // The source label stays stable while opening; disabled state and native Cancel prove picker presentation.
         let waiting = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "isEnabled == false"),
             object: action,
         )
         XCTAssertEqual(XCTWaiter.wait(for: [waiting], timeout: 5), .completed, app.debugDescription)
-        capture(app, name)
         let cancel = app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 5), app.debugDescription)
         return cancel
@@ -198,13 +194,5 @@ final class MedicalDocumentPickerRecoveryUITests: OrotFailFastTestCase {
         FormUITestConditions.reveal(target, in: app, scroll: recordsPage(app))
         XCTAssertTrue(target.isHittable, app.debugDescription)
         target.tap()
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

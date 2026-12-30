@@ -8,12 +8,11 @@ export {
 
 /**
  * Full verified inventory of mobile tests that read files directly from disk or
- * through direct-reader helpers (29 fs-reading tests (including dual readers) + 11 helper-only tests = 40).
+ * through direct-reader helpers (28 fs-reading tests (including dual readers) + 11 helper-only tests = 39).
  * Shadow selection finds these tests by scanning the tree on every run; this reviewed list
  * makes a new or removed reader visible in the pull request that causes it.
  */
 export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
-  { path: 'apps/mobile/__tests__/visitNativeTestContracts.test.tsx', kind: 'fs-read' },
   { path: 'apps/mobile/e2e/__tests__/LeaseProbeOverlay.test.js', kind: 'fs-read' },
   {
     path: 'apps/mobile/e2e/__tests__/routeResponsivenessObservation.test.ts',
