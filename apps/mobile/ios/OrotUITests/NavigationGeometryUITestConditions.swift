@@ -123,9 +123,12 @@ enum NavigationGeometryUITestConditions {
         return stacked
     }
 
-    /// Returns the measured navigation rail frame after native and shared geometry agree.
+    /// Returns the measured navigation rail frame, or the content frame of an edge-swipe route, after native and shared geometry agree.
     @discardableResult
     static func captureBoundary(_ app: XCUIApplication, navigationID: String, name: String, testCase: XCTestCase, requireCurrentNavigation: Bool = false) throws -> CGRect {
+        if navigationID == "navigation-back", case let .edgeSwipe(region) = try NavigationUITestConditions.backPresentation(app) {
+            return try captureEdgeSwipeBoundary(app, region: region, name: name, testCase: testCase)
+        }
         let content = UITestConditions.element(app, "navigation-content-region")
         XCTAssertTrue(content.exists && !content.frame.isEmpty)
         let action = try NavigationUITestConditions.navigationAction(app, navigationID)
@@ -185,10 +188,7 @@ enum NavigationGeometryUITestConditions {
             XCTAssertFalse(measuredContent.intersects(measuredBar))
         }
         try NavigationUITestConditions.panelSnapshot(app, frames: ["content": measuredContent, "navigation": measuredBar, "control": action.control.frame], testCase: testCase)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = name
-        screenshot.lifetime = .keepAlways
-        testCase.add(screenshot)
+        captureScreen(app, name: name, testCase: testCase)
         return measuredBar
     }
 
