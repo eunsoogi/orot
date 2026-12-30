@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import type { runDayPhotoBatches } from './dayClassificationSteps';
 import type { scanDay } from './dayPhotoLibrary';
+import type { DayReviewIncomplete } from './dietSession';
 export type DayPhotoVerdict = 'food' | 'other' | 'unsure' | 'notSent';
 export type DayClassificationPhase =
   'idle' | 'loading' | 'sending' | 'result' | 'saving';
@@ -109,13 +110,23 @@ export function inlineOutcomeWithoutFood(reason: string): DayInlineOutcome {
   return { kind: 'noFood', message: t('diet.day.noFood') };
 }
 
-/** Formats the partial-completion notice shown when some food candidates arrived before a stop. */
-export function partialClassificationNotice(
+/** Only actual provider or selection failures have a reason sentence. An
+ * unreadable answer or preview supplies the count without a reason sentence. */
+function incompleteReview(
+  count: number,
   reason: string,
-  resultCount: number,
-): string {
-  const notice = dayProblems[reason] ?? dayProblems.unavailable!;
-  return notice && resultCount > 0 ? t('diet.day.partial', { notice }) : notice;
+): DayReviewIncomplete | undefined {
+  if (!count) return undefined;
+  switch (reason) {
+    case 'offline':
+    case 'quota':
+    case 'auth':
+    case 'unavailable':
+    case 'refused':
+      return { count, reason };
+    default:
+      return { count };
+  }
 }
 
 export function resolveDayBatchOutcome(
@@ -152,9 +163,9 @@ export function resolveDayBatchOutcome(
       kind: 'sheet' as const,
       verdicts,
       foodIds,
-      message: partialClassificationNotice(
+      incompleteClassification: incompleteReview(
+        batch.unchecked,
         outcome.reason,
-        outcome.results.size,
       ),
     };
   }
