@@ -655,3 +655,5 @@ Use this diagnostic only on a reserved, owned Core Simulator. Drop the checked-i
 Set `OROT_IOS_GALLERY_PHOTO_RECEIPT` to that receipt file for the existing `run-ios-tests.mjs core` invocation. Pass only `OrotUITests/SavedDocumentNavigationUITests/testGalleryPhotoThumbnailRecoversAfterRotation` with the normal signed products and owner file. The local runner binds the receipt to the owned destination and checked-in input. The XCTest still uses the real Photos picker, checks the synthetic image and OCR, observes the landscape reflow, and opens the same original.
 
 The automated fixture continues to seed Photos through its existing command. CI rejects the operator receipt. Retain any fixture failure and the focused native result separately. This diagnostic supplies evidence for the selected journey. Use the separate automated, Full, and release results for their respective gates.
+
+The notice below the Conversation field awaits its hosted run for #4992 (run-only note).
