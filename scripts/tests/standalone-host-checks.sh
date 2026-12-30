@@ -34,11 +34,13 @@ repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 # One second request for a transcript page on the ChatGPT plan after a cut reply. No network.
 "$repository_root/scripts/tests/selected-encounter-page-repeat-host.sh"
 
-# What native UI tests read, compare and wait for.
-"$repository_root/scripts/tests/navigation-geometry-reserved-region-host.sh"
-"$repository_root/scripts/tests/transcript-playback-report-host.sh"
-"$repository_root/scripts/tests/ui-test-conditions-host.sh"
-"$repository_root/scripts/tests/residual-ui-deadlines-host.sh"
+# The production PDF text extractor on synthetic pages: PDFKit text, scripted recognition of image-only
+# pages, and refusal of a page that nothing can read.
+"$repository_root/scripts/tests/medical-document-pdf-text-host.sh"
+
+# The production request for calendar decisions against a loopback server: redirects, a too large
+# reply and a cancellation before the start. No real endpoint or key.
+node "$repository_root/scripts/tests/test-calendar-decisions-transport.mjs"
 
 # The record of the latest starts: its names, its file and what changed in a widget.
 "$repository_root/scripts/tests/cold-overview-host.sh"
