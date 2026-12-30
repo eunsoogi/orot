@@ -37,8 +37,8 @@ function Section({ title, body, note }: SectionCopy & { note?: string }) {
   );
 }
 
-/** Offer recovery before starting fresh. Only a missing database allows
- * a fresh start, and only after explicit confirmation. */
+/** Offer recovery before starting fresh. A missing database or a missing key
+ * allows a fresh start, and only after explicit confirmation. */
 export function StartupStoredDataRecoveryScreen({
   reason,
   code,
@@ -58,8 +58,9 @@ export function StartupStoredDataRecoveryScreen({
   const keyMissing = reason === 'key-missing';
   const guidance = keyMissing ? keyMissingSections : deviceRestoreSteps;
   const [busy, setBusy] = useState(false);
+  const [startingFresh, setStartingFresh] = useState(false);
   const [failed, setFailed] = useState(false);
-  const canStartFresh = reason === 'file-missing' && onStartFresh;
+  const canStartFresh = reason !== 'partial' && onStartFresh;
   const [restoreFailed, setRestoreFailed] = useState<string>();
   // Shown only once the check said yes, so the item never appears and goes.
   const [restoreUsable, setRestoreUsable] = useState(!restore?.available);
@@ -115,6 +116,7 @@ export function StartupStoredDataRecoveryScreen({
   const startFresh = async () => {
     if (!onStartFresh || busy) return;
     setBusy(true);
+    setStartingFresh(true);
     setFailed(false);
     try {
       await onStartFresh();
@@ -122,6 +124,7 @@ export function StartupStoredDataRecoveryScreen({
       fail(setFailed, 'storageRecovery.startFreshFailed');
     } finally {
       setBusy(false);
+      setStartingFresh(false);
     }
   };
   // The system alert takes VoiceOver focus, reads the question, and returns
@@ -129,7 +132,11 @@ export function StartupStoredDataRecoveryScreen({
   const confirmStartFresh = () => {
     presentConfirmation(
       t('storageRecovery.confirm.title'),
-      t('storageRecovery.confirm.body'),
+      t(
+        keyMissing
+          ? 'storageRecovery.confirm.keyMissingBody'
+          : 'storageRecovery.confirm.body',
+      ),
       [
         { text: t('storageRecovery.cancel'), style: 'cancel' },
         {
@@ -205,6 +212,7 @@ export function StartupStoredDataRecoveryScreen({
         </View>
         <AppButton
           testID="startup-stored-data-check"
+          disabled={startingFresh}
           title={t('storageRecovery.checkAgain')}
           onPress={onCheckAgain}
         />

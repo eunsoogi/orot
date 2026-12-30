@@ -8,6 +8,7 @@ interface BackupMigrationNativeModule {
   migrateDatabaseKeyForBackup(): Promise<DatabaseKeyMigrationResult>;
   isDatabaseKeyBackupEligible(): Promise<boolean>;
   databaseFileState(name: string, location: string): Promise<DatabaseFileState>;
+  setDatabaseAsideWithoutKey(name: string, location: string): Promise<boolean>;
   prepareRecordingsForBackup(): Promise<number>;
 }
 
@@ -50,6 +51,20 @@ export async function getDatabaseFileState(
     throw new Error('The database file state is unavailable.');
   }
   return result;
+}
+
+/** Moves a database that has no key to `PreservedBeforeRestore`. Resolves to
+ * false, with nothing moved, when the key is there. A rejected move is undone,
+ * at the latest by the next `getDatabaseFileState`. */
+export async function setDatabaseAsideWithoutKey(
+  name: string,
+  location: string,
+): Promise<boolean> {
+  const moved = await nativeModule().setDatabaseAsideWithoutKey(name, location);
+  if (typeof moved !== 'boolean') {
+    throw new Error('The result of moving the database aside is unavailable.');
+  }
+  return moved;
 }
 
 export async function prepareRecordingsForBackup(): Promise<number> {
