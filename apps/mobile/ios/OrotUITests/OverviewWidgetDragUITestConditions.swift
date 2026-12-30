@@ -57,7 +57,6 @@ enum OverviewWidgetDragUITestConditions {
         XCTAssertEqual([hearts.count, sleeps.count], [1, 1])
         XCTAssertEqual(nodes.matching(NSPredicate(format: "identifier BEGINSWITH %@", "overview-widget-drag-")).count, 0)
         XCTAssertEqual(UITestConditions.element(app, "overview-metric-summary-sleep").value as? String, "2 / 2")
-        capture(app, name: prior == nil ? "widget-dropped" : "widget-cold-reopened", testCase: testCase)
         try verifyEditor(app)
         return layout
     }
@@ -138,7 +137,6 @@ enum OverviewWidgetDragUITestConditions {
 
     private static func drag(_ app: XCUIApplication, heart: XCUIElement, sleep: XCUIElement, grid: XCUIElement, layout: Layout, rtl: Bool, leading: Bool, testCase: XCTestCase) throws {
         let g = try geometry(app, from: heart, to: sleep), original = heart.frame
-        capture(app, name: "widget-before-drag", testCase: testCase)
         let started = Date().timeIntervalSince1970 * 1000
         XCTContext.runActivity(named: "Whole widget body: hold, continuous drag, dwell and release") { _ in
             g.coordinate(app, g.pickup).press(forDuration: 0.65, thenDragTo: g.coordinate(app, g.target), withVelocity: .slow, thenHoldForDuration: 1.60)
