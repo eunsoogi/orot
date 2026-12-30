@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { IOS_TEST_COHORT_NAMES, iosTestExecutionPlan } from '../ios-test-execution-plan.mjs';
+import {
+  IOS_INTEGRATION_COHORT_NAMES,
+  IOS_TEST_COHORT_NAMES,
+  iosTestExecutionPlan,
+} from '../ios-test-execution-plan.mjs';
 import { validateIosTestExecutionResults } from '../ios-test-execution-completeness.mjs';
 
 function resultsFor(selectedCohorts, oauthRequired, validationTier = 'pr') {
@@ -55,6 +59,24 @@ test('candidate validation also requires every cohort, OAuth, and producer resul
       ),
     /Full validation requires OAuth/,
   );
+});
+
+test('the daily integration run requires every one of its jobs', () => {
+  const names = IOS_INTEGRATION_COHORT_NAMES;
+  const { selection, ...shared } = resultsFor(names, true, 'full');
+  const results = { ...shared, speech_integration: { result: 'success' } };
+  const validate = (current, cohorts = names, oauth = true) =>
+    validateIosTestExecutionResults(current, cohorts, oauth, 'integration');
+  assert.equal(validate(results).scope, 'hosted-integration');
+  for (const job of Object.keys(results))
+    for (const result of ['failure', 'cancelled', 'skipped'])
+      assert.throws(
+        () => validate({ ...results, [job]: { result } }),
+        new RegExp(job + ' expected success'),
+      );
+  assert.throws(() => validate({ ...results, selection }), /Unexpected integration job results/);
+  assert.throws(() => validate(results, names.slice(1)), /every cohort without a UI test/);
+  assert.throws(() => validate(results, names, false), /requires OAuth/);
 });
 
 test('a focused selection explicitly skips unused configurations and OAuth jobs', () => {

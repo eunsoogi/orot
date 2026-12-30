@@ -138,7 +138,7 @@ export function createVisitHealthContext(
         if (
           checked.status !== 'current' ||
           !checked.report ||
-          !checked.current?.() ||
+          !checked.commitCurrent?.() ||
           healthContextRevision(scope, checked.report) !==
             reference.evidenceRevision
         )
@@ -214,7 +214,7 @@ export function createVisitHealthContext(
         if (
           checked.status !== 'current' ||
           !checked.report ||
-          !checked.current?.() ||
+          !checked.commitCurrent?.() ||
           healthContextRevision(sourceValue.scope, checked.report) !==
             sourceValue.revision
         )

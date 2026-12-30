@@ -43,7 +43,7 @@ runs:
         MANIFEST_DIGEST: ${{ inputs.manifest_digest }}
       run: exec node scripts/ci/run-ios-stage.mjs product-rejection -- scripts/ci/run-command.sh ios-artifact-rejections artifacts/ios-cohort/artifact-rejections.log -- node scripts/ci/probe-ios-test-products.mjs "$PROFILE" "$PRODUCT_DIRECTORY" "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST" artifacts/ios-cohort/artifact-rejections
     - name: Provision the pinned Speech runtime
-      if: inputs.cohort == 'speech'
+      if: inputs.profile == 'speech'
       shell: bash
       run: exec node scripts/ci/run-ios-stage.mjs speech-runtime -- bash scripts/ci/prepare-ios-test-runtime.sh speech
     - name: Boot the explicitly owned compatible destination once

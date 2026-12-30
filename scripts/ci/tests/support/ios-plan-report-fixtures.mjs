@@ -2,7 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { IOS_TEST_COHORT_NAMES, iosTestExecutionPlan } from '../../ios-test-execution-plan.mjs';
+import {
+  IOS_INTEGRATION_COHORT_NAMES,
+  IOS_TEST_COHORT_NAMES,
+  iosTestExecutionPlan,
+} from '../../ios-test-execution-plan.mjs';
 import { iosTestCohortTasks } from '../../ios-test-cohorts.mjs';
 import { iosTestInventory } from '../../ios-test-inventory.mjs';
 
@@ -51,8 +55,9 @@ export function planReports(t, selectedCohorts = IOS_TEST_COHORT_NAMES) {
   }
   // These synthetic receipts exercise the CLI policy. They make no claim about an Apple service invocation.
   let attachments = null;
-  if (selectedCohorts.includes('speech')) {
-    attachments = join(root, artifact('speech'), 'speech-integration/attachments');
+  const speech = selectedCohorts.find((cohort) => cohort.startsWith('speech'));
+  if (speech) {
+    attachments = join(root, artifact(speech), 'speech-integration/attachments');
     mkdirSync(attachments, { recursive: true });
     const fixture = JSON.parse(
       readFileSync('apps/mobile/e2e/transcription/fixtures/synthetic-korean.json', 'utf8'),
@@ -83,7 +88,8 @@ export function planReports(t, selectedCohorts = IOS_TEST_COHORT_NAMES) {
     writeFileSync(join(attachments, 'manifest.json'), JSON.stringify(manifest));
   }
   let authentication = null;
-  if (JSON.stringify(selectedCohorts) === JSON.stringify(IOS_TEST_COHORT_NAMES)) {
+  const complete = [IOS_TEST_COHORT_NAMES, IOS_INTEGRATION_COHORT_NAMES];
+  if (complete.some((names) => JSON.stringify(selectedCohorts) === JSON.stringify(names))) {
     authentication = root + '-authentication';
     t.after(() => rmSync(authentication, { recursive: true, force: true }));
     const udid = '11111111-2222-3333-4444-555555555555';

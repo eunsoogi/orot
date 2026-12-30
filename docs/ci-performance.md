@@ -129,7 +129,19 @@ A refusal took at least 15 minutes and 22 minutes in the median. Of the 297 refu
 
 `rerun-unassigned-mac-jobs.yml` now repeats such a job, up to four attempts in total. If refusals were independent, 40% × 44% × 44% × 44%, about 3% of jobs, would still have no Mac after the fourth attempt. This is an estimate, because shortages last for hours. Applied to the recorded attempts of `iOS Compile` and `Unit Test`, the rule selects 439 of the 460 refused jobs and none of the 1,665 other Mac jobs. Of the 21 refused jobs that it leaves alone, 17 had reached the fourth attempt, three belonged to an outdated commit and one run had another cancelled job. How many repeated jobs get a Mac can only be measured after the workflow runs on `main`; each decision is one `unassigned_mac_rerun` line in its log.
 
-`E2E Test` is included since its test jobs can use the build of an earlier attempt. The rule was replayed on 11 unsuccessful runs that a person started on December 25, with 19 attempts. It selects seven attempts, and in each of them exactly one build or test job got no Mac. It leaves alone real failures, every attempt from the fourth on, and attempts that also hold a time limit or a cancellation by a person. The state of the pull request at that time is not on record, so the replay assumes that its commit was still the newest.
+`E2E Test` was included until #5031; since then only a person repeats it, and the daily `Integration Test` takes its place. Its test jobs can also use the build of an earlier attempt. The rule was replayed for E2E on 11 unsuccessful runs that a person started on December 25, with 19 attempts. It selects seven attempts, and in each of them exactly one build or test job got no Mac. It leaves alone real failures, every attempt from the fourth on, and attempts that also hold a time limit or a cancellation by a person. The state of the pull request at that time is not on record, so the replay assumes that its commit was still the newest.
+
+## Mac time without the nightly UI tests (#5031)
+
+`E2E Test` no longer starts by itself. The figures come from the GitHub job records of its 14 completed scheduled runs from 2026-12-16 to 2026-12-29. Many of those runs were cut short because jobs got no Mac or a build failed.
+
+| Mac minutes per night                      | All 14 runs, mean (range) | The 7 runs with at least 26 Mac jobs, mean (range) |
+| ------------------------------------------ | ------------------------: | -------------------------------------------------: |
+| Whole run                                  |              353 (21–681) |                                      596 (512–681) |
+| UI and E2E jobs, removed                   |               251 (0–517) |                                      442 (386–517) |
+| Builds and tests without a UI, still daily |              102 (21–239) |                                       154 (91–239) |
+
+The removed jobs are the saving: about 251 Mac minutes a day as the nights really ran, and about 442 when a night ran nearly complete. The remaining builds and tests moved to the daily `Integration Test` and `Unit Test`. Two costs are not in the table. The Keychain job never started in these runs, so its time is unknown, and the Speech time still contains the UI journey that is now manual. If the smaller run finishes more often than the old one, the saving against the 353-minute mean is lower.
 
 ## Hosted Simulator job limit (#4337)
 

@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const yaml = createRequire(require.resolve('eslint/package.json'))('js-yaml');
 const read = (name) => yaml.load(readFileSync('.github/workflows/' + name, 'utf8'));
 
-// This evaluates only the simple GitHub expressions used to gate nightly Mac work.
+// This evaluates only the simple GitHub expressions used to gate Mac work.
 function evaluate(expression, context) {
   const source = expression
     .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
@@ -18,18 +18,17 @@ function evaluate(expression, context) {
   return Function('"use strict"; return (' + source + ');')();
 }
 
-test('only successful Full selection on main schedule or manual dispatch can allocate Mac work', () => {
+test('only successful Full selection on a manual main dispatch can allocate Mac work', () => {
   const e2e = read('e2e-test.yml');
   const selection = read('ios-full-selection.yml').jobs.selection;
 
-  assert.deepEqual(Object.keys(e2e.on), ['schedule', 'workflow_dispatch']);
-  assert.deepEqual(e2e.on.schedule, [{ cron: '47 0 * * *' }]);
+  assert.deepEqual(Object.keys(e2e.on), ['workflow_dispatch']);
   assert.equal(e2e.on.workflow_dispatch.inputs.mode.default, 'full');
   assert.equal(e2e.jobs.selection.uses, './.github/workflows/ios-full-selection.yml');
   const selectionCheckout = selection.steps.find((step) =>
     step.uses?.startsWith('actions/checkout@'),
   );
-  // Schedule and manual dispatch select the complete inventory without a path comparison.
+  // A manual dispatch selects the complete inventory without a path comparison.
   assert.equal(selectionCheckout?.with?.['fetch-depth'], 1);
   assert.equal(selection.outputs.diagnostic, false);
   assert.equal(selection.outputs.non_protected_contexts, false);
@@ -45,7 +44,7 @@ test('only successful Full selection on main schedule or manual dispatch can all
       tier: 'full',
       complete: 'true',
       outcome: 'success',
-      expected: true,
+      expected: false,
     },
     { label: 'pull request event', eventName: 'pull_request', expected: false },
     { label: 'main push', eventName: 'push', ref: 'refs/heads/main', expected: false },
@@ -87,7 +86,7 @@ test('only successful Full selection on main schedule or manual dispatch can all
     },
     {
       label: 'incomplete selection',
-      eventName: 'schedule',
+      eventName: 'workflow_dispatch',
       ref: 'refs/heads/main',
       tier: 'full',
       complete: 'false',
@@ -96,7 +95,7 @@ test('only successful Full selection on main schedule or manual dispatch can all
     },
     {
       label: 'selector failure',
-      eventName: 'schedule',
+      eventName: 'workflow_dispatch',
       ref: 'refs/heads/main',
       tier: 'full',
       complete: 'true',
@@ -105,7 +104,7 @@ test('only successful Full selection on main schedule or manual dispatch can all
     },
     {
       label: 'non-Full selection',
-      eventName: 'schedule',
+      eventName: 'workflow_dispatch',
       ref: 'refs/heads/main',
       tier: 'diagnostic',
       complete: 'true',
