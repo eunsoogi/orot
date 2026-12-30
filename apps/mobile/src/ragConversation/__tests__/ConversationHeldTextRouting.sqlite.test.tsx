@@ -32,7 +32,7 @@ test.each([
   'typed',
   'left-route',
 ] as const)(
-  'a held proposal does not discard an exact admitted ordinary composer request solely on background: %s',
+  'a held proposal goes on after a departure and ends with its model or a lock: %s',
   async mode => {
     const oldPhase = AppState.currentState;
     AppState.currentState = 'active';
@@ -216,13 +216,13 @@ test.each([
           ],
         });
       });
-      if (mode === 'admitted' || returnsBeforeProposal) {
+      if (mode !== 'selection' && mode !== 'locked') {
         await waitFor(async () => {
           expect(await f.storage.listCompletionIdentities()).toHaveLength(1);
         });
         if (!returnsBeforeProposal) {
-          expect(nativeCurrent).toHaveBeenCalled();
           await act(() => {
+            route = true;
             phase = 'active';
             AppState.currentState = 'active';
             emit({ kind: 'foreground' });
@@ -239,7 +239,7 @@ test.each([
         expect(ordinary).not.toHaveBeenCalled();
         expect(await f.storage.listCompletionIdentities()).toEqual([]);
       }
-      expect(prepareVisit).not.toHaveBeenCalled();
+      expect(prepareVisit).toHaveBeenCalledTimes(Number(mode === 'typed'));
       expect(generate).toHaveBeenCalledTimes(1);
     } finally {
       AppState.currentState = oldPhase;

@@ -108,16 +108,19 @@ test.each([
       await fireEvent.press(screen.getByTestId('rag-conversation-send'));
       if (mode === 'closed-before-native') {
         await waitFor(() => expect(protectionWasHeld).toBe(true));
-        // A late positive probe cannot start a new native send after scene unmount.
+        // The Send goes on behind another screen and starts its transfer once.
         await view.unmount();
         await act(() => releaseProtection());
-        expect(f.start).not.toHaveBeenCalled();
-        expect(end).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
         next = await render(f.renderView());
-        expect(screen.queryByText(/전송 중/u)).toBeNull();
+        expect(screen.getAllByText(/전송 중/u)).toHaveLength(1);
+        await act(() => f.completePhoto());
+        expect(await screen.findByText('합성 이미지 설명')).toBeTruthy();
         expect(screen.getByTestId('rag-conversation-input').props.value).toBe(
-          'Owned caption',
+          '',
         );
+        expect(f.start).toHaveBeenCalledTimes(1);
+        expect(end).toHaveBeenCalledTimes(1);
         return;
       }
       await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
@@ -132,11 +135,7 @@ test.each([
         AppState.currentState = 'background';
         emit({ kind: 'phase' });
       });
-      if (mode === 'denied' || mode === 'single-denied') {
-        expect(f.cancel).toHaveBeenCalledWith('image-request');
-      } else {
-        expect(f.cancel).not.toHaveBeenCalled();
-      }
+      expect(f.cancel).not.toHaveBeenCalled();
       if (mode === 'expiry') {
         const id = (begin.mock.calls as unknown as [string][])[0]![0];
         await act(() => emit({ kind: 'expired', requestId: id }));
@@ -163,6 +162,8 @@ test.each([
       }
       if (
         mode === 'background-complete' ||
+        mode === 'denied' ||
+        mode === 'single-denied' ||
         mode === 'attachment-expired-after-reply'
       )
         await act(() => f.completePhoto());
@@ -185,6 +186,8 @@ test.each([
       next = await render(f.view);
       if (
         mode === 'background-complete' ||
+        mode === 'denied' ||
+        mode === 'single-denied' ||
         mode === 'attachment-expired-after-reply' ||
         mode === 'lock' ||
         mode === 'terminal-unproved'
@@ -228,7 +231,7 @@ test.each([
         expect(f.cancel).toHaveBeenCalledWith('image-request');
         expect(screen.queryByText('합성 이미지 설명')).toBeNull();
         expect(Boolean(screen.queryByText('사진 전송이 중단됐어요.'))).toBe(
-          mode === 'expiry' || mode === 'denied' || mode === 'single-denied',
+          mode === 'expiry',
         );
       }
       expect(f.start).toHaveBeenCalledTimes(1);

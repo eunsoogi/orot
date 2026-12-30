@@ -10,6 +10,11 @@ import { visibleSavedHistoryDisplay } from './conversationSavedHistoryDisplay';
 
 const routeReturn = 'restart-interrupted-initial-page';
 
+/** A request is under way from its Send on, also while the Send is still being
+ * checked: a second check of the model would take that Send back. */
+const occupiedConversation = (session?: ConversationSession) =>
+  Boolean(session?.preparingSend || session?.busy || session?.memoryHeld);
+
 /** Reconcile the active model on route return, then apply an entry only after same-id restoration settles. */
 export function useContinuousConversationEntry(
   store: ConversationSessions,
@@ -27,7 +32,7 @@ export function useContinuousConversationEntry(
   >(undefined);
   /** A return whose model check waits for the request that is under way. */
   const waiting = useRef(false);
-  const occupied = Boolean(session.busy || session.memoryHeld);
+  const occupied = occupiedConversation(session);
   useEffect(() => {
     if (selection.current.revision !== revision)
       selection.current = { revision, changed: true };
@@ -52,7 +57,7 @@ export function useContinuousConversationEntry(
     // of the model checks at once; a return checks when nothing is open.
     if (
       !selection.current.changed &&
-      (active?.busy || active?.memoryHeld) &&
+      occupiedConversation(active) &&
       store.selectionUnchanged?.() !== false
     ) {
       waiting.current = true;

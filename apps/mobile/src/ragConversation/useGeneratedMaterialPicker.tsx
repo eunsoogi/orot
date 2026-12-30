@@ -41,7 +41,6 @@ export function useGeneratedMaterialPicker(scope: ComposerDocumentScope) {
   // An open list belongs to the model it was opened for.
   useLayoutEffect(() => close, [modelRevision, close]);
   const suspend = useCallback(() => {
-    stop();
     const ticket = active.current;
     if (!ticket?.catalog) close();
     else if (ticket.picking) {
@@ -49,7 +48,7 @@ export function useGeneratedMaterialPicker(scope: ComposerDocumentScope) {
       ticket.picking = undefined;
       setPage(ticket.catalog);
     }
-  }, [close, stop]);
+  }, [close]);
   useReferencePickerLifecycle({
     store,
     enabled,
@@ -112,7 +111,7 @@ export function useGeneratedMaterialPicker(scope: ComposerDocumentScope) {
       release: ticket.catalog.remove,
     };
     ticket.owns = () =>
-      documents.holds(document) && !store.directPhotoDrafts.paused();
+      documents.holds(document) && !store.directPhotoDrafts.locked();
     active.current = null;
     setPage(undefined);
     documents.add(document);

@@ -9,7 +9,9 @@ import type {
 import { proposeConversationTemplate } from '../../ragConversation/conversationTemplateProposal';
 import { t } from '../../i18n';
 
-/** A proposal is only advice. Reprove this exact composer and original plan offer before any detail. */
+/** A proposal is only advice. Reprove this exact composer and original plan offer before any detail.
+ * Resolves to undefined when the comparison lost its screen before it asked a model: the question
+ * then gets the ordinary answer. After a request, nothing is asked a second time. */
 async function resolveComposerHealthPattern(
   intent: string,
   input: {
@@ -21,9 +23,28 @@ async function resolveComposerHealthPattern(
     readonly origin: PatternComposerOrigin;
     readonly signal: AbortSignal;
   },
-): Promise<RagConversationOutcome> {
+): Promise<RagConversationOutcome | undefined> {
   const { admission, owner, turn, signal } = input;
-  const retired = { status: 'failure', kind: 'cancelled' } as const;
+  const { beforeModelRequest } = input.origin.observer;
+  let asked = false;
+  const origin: PatternComposerOrigin = {
+    ...input.origin,
+    observer: {
+      ...input.origin.observer,
+      beforeModelRequest() {
+        if (beforeModelRequest?.() === false) return false;
+        asked = true;
+        return true;
+      },
+    },
+  };
+  const retired = () =>
+    !asked &&
+    !signal.aborted &&
+    admission.current() &&
+    (owner?.routing ?? owner)?.current()
+      ? undefined
+      : ({ status: 'failure', kind: 'cancelled' } as const);
   const current = () =>
     !signal.aborted &&
     admission.current() &&
@@ -36,7 +57,7 @@ async function resolveComposerHealthPattern(
     !(await owner.recheck(signal)) ||
     !current()
   )
-    return retired;
+    return retired();
   if (intent === 'health-pattern-clarify')
     return {
       status: 'answer',
@@ -48,8 +69,8 @@ async function resolveComposerHealthPattern(
     : '';
   if (!turn.planIds.includes(planId))
     return { status: 'failure', kind: 'validation_failed' };
-  const outcome = await turn.select(planId, signal, current, input.origin);
-  return current() ? outcome : retired;
+  const outcome = await turn.select(planId, signal, current, origin);
+  return current() ? outcome : retired();
 }
 
 /** Offer patterns to the existing proposal only on a current text composer send. */

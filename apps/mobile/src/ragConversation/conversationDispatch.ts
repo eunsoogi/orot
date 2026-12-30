@@ -53,7 +53,6 @@ export function conversationDispatch(input: {
   beforeSend?: ConversationDispatchPreflight;
   settlements?: ReturnType<typeof createReturnedInputSettlements>;
 }) {
-  const execution = input.options?.execution;
   const preparing = createConversationSendPreparations(input.update);
   const unsent = unsentQuestions(input);
   const send = async (
@@ -144,10 +143,9 @@ export function conversationDispatch(input: {
       if (!current()) return;
       // Another check of the model replaced the one of this Send.
       if (!ready) throw refused();
-      if (early && (await early.started) !== 'short-lease-admitted') {
-        if (execution?.currentPhase?.() !== 'active') throw refused();
+      // Without the early time the request asks iOS for its own, wherever the app is.
+      if (early && (await early.started) !== 'short-lease-admitted')
         early = undefined;
-      }
       let warm =
         typeof ready === 'object' && 'kind' in ready ? ready : undefined;
       const closed = reservation && reservationOwner.signal.aborted;

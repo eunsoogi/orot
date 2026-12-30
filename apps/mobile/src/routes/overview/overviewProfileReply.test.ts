@@ -1,4 +1,6 @@
 import { overviewProfileReply } from './overviewProfileReply';
+import { conversationLiveDisplayActions } from '../../ragConversation/conversationLiveDisplayActions';
+import { getRagConversationCopy } from '../../ragConversation/copy';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
 const initialResponse = {
@@ -71,6 +73,10 @@ test('shows only a live exact interruption and never stopped, restored, or compl
     type: 'error',
     text: interrupted.activity,
   });
+  expect(replies([{ ...interrupted, activity: ' ' }])).toEqual({
+    type: 'error',
+    text: getRagConversationCopy().progressInterrupted,
+  });
   expect(replies([{ ...interrupted, restoredHistory: true }])).toBeUndefined();
   expect(
     replies([{ ...interrupted, interruptionReason: 'user-stopped' }]),
@@ -81,6 +87,38 @@ test('shows only a live exact interruption and never stopped, restored, or compl
       { id: 2, role: 'assistant', content: 'Final answer' },
     ]),
   ).toBeUndefined();
+});
+
+test('a tap puts away only the interruption that is on screen', () => {
+  const interruption = (id: number) =>
+    ({
+      id,
+      role: 'assistant',
+      content: '',
+      activity: `Interruption ${id}`,
+      incomplete: true,
+      interruptionReason: 'protected-data',
+    }) as const;
+  let session = {
+    ...live,
+    busy: false,
+    pendingMessage: null,
+    messages: [interruption(1)],
+  } as unknown as ConversationSession;
+  const update = (_id: number, change: Partial<ConversationSession>) => {
+    session = { ...session, ...change };
+  };
+  const { dismissError } = conversationLiveDisplayActions(
+    () => 1,
+    () => session,
+    update,
+  );
+  expect(overviewProfileReply(session, true)?.text).toBe('Interruption 1');
+  dismissError(1);
+  expect(overviewProfileReply(session, true)).toBeUndefined();
+  expect(session.messages).toHaveLength(1);
+  update(1, { messages: [interruption(1), interruption(2)] });
+  expect(overviewProfileReply(session, true)?.text).toBe('Interruption 2');
 });
 
 test('accepts a live plain final only while its exact identity is not dismissed', () => {

@@ -3,6 +3,7 @@ import type { ConversationSession } from './conversationSessionTypes';
 import {
   canPaintOverviewDirectPhoto,
   latestOverviewDisplayMessage,
+  showsOverviewInterruption,
 } from './overviewLiveConversationTurn';
 import { sessionError } from './conversationError';
 import { conversationSessionErrorState } from './conversationSessionErrorState';
@@ -33,8 +34,14 @@ export function conversationLiveDisplayActions(
   const dismissError = (id: number) => {
     if (!ownsActiveSession(id)) return;
     const session = find(id);
-    if (session.busy || !session.error.trim()) return;
-    update(id, { error: '' });
+    if (session.busy) return;
+    if (session.error.trim()) return update(id, { error: '' });
+    const latest = latestOverviewDisplayMessage(session);
+    if (
+      showsOverviewInterruption(latest) &&
+      session.dismissedOverviewPlainFinalId !== latest.id
+    )
+      update(id, { dismissedOverviewPlainFinalId: latest.id });
   };
   const setDraft = (id: number, draft: string) => {
     if (!draft) clearReturnedInput?.(id);

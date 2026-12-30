@@ -8,6 +8,7 @@ import type { HealthContextWindow } from '../../healthEvidence/healthContext/typ
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { executionOptions } from './featureServiceExecution';
 import type { PatternPresentation } from './healthPatternAnswerTask';
+import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { RagConversationFailureKind } from '../../ragConversation/outcome';
 import { stableJson } from './evidenceUtils';
 
@@ -25,6 +26,8 @@ export type Selection = Readonly<{
   registerScopeCleanup?(cleanup: () => Promise<void>): boolean;
 }>;
 export type PatternLaunchInput = Selection & {
+  /** Asked right before each request to the model, which it may refuse. */
+  readonly beforeModelRequest?: RagConversationObserver['beforeModelRequest'];
   publish?(
     result: PatternResult,
     authority: LiveResultAuthority,

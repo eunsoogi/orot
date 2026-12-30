@@ -68,12 +68,12 @@ async function waitingQuestion() {
 }
 const notSent = t('ragConversation.preflight.failed');
 
-test('a question that cannot start because the app was left says so', async () => {
+test('a question goes out once when the app was left before any background time', async () => {
   const f = await waitingQuestion();
   f.leaveApp();
   await f.answered(false);
-  expect(f.session()).toMatchObject({ draft: question, error: notSent });
-  expect(f.sender).not.toHaveBeenCalled();
+  expect(f.sender).toHaveBeenCalledTimes(1);
+  expect(f.session().messages[0]).toMatchObject({ content: question });
   f.close();
 });
 

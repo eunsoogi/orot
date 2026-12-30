@@ -185,7 +185,8 @@ test.each([
       );
       await view.unmount();
       expect(nativeListeners.size).toBe(1);
-      expect(f.start).not.toHaveBeenCalled();
+      // Only the Send that was already running goes on, and goes on once.
+      expect(f.start).toHaveBeenCalledTimes(mode === 'pending send' ? 1 : 0);
       expect(ports.authorization).toHaveBeenCalledTimes(
         mode === 'pending send' ? 1 : 0,
       );

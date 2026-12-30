@@ -12,6 +12,7 @@ import type { conversationDirectPhotoPorts } from './conversationDirectPhotoPort
 import type { ConversationSessions } from './conversationSessionTypes';
 import { conversationExecutionNative } from './conversationExecutionNative';
 import type { openAcceptedPhotoExecution } from './openAcceptedPhotoExecution';
+import { personReturned } from './personReturned';
 import { preparePhotoTransfer } from './preparePhotoTransfer';
 import { appReturned } from './conversationAppReturn';
 import type { DirectPhotoSendAction } from './directPhotoSendAction';
@@ -128,10 +129,11 @@ export async function performDirectPhotoSend(input: {
         (transfer
           ? transfer.current() && lease?.current() === true
           : ownsPrompt()));
-    // The app switcher does not end a Send. It starts its transfer in front.
+    // Leaving the app does not end a Send. It starts its transfer in front.
     const untilFront = async () => {
-      if (AppState.currentState === 'inactive' && adapter?.bridgeAvailable)
+      if (appLeft() && adapter?.bridgeAvailable)
         await appReturned(adapter, signal);
+      await personReturned(store.directPhotoDrafts, signal);
     };
     const result = await sendReviewedDirectPhotoGroup({
       mediaTools: store.mediaTools,

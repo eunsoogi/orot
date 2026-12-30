@@ -33,7 +33,8 @@ export type TemplateSelectionProof = WarmConversationSelectionProof & {
   sameChoice(): boolean;
 };
 export interface ConversationTemplateOwner extends Model, ProposalOwner {
-  /** Optional internal router only; memory and other foreground actions may not borrow it. */
+  /** The internal router only, wherever the app is; memory and other foreground actions may not
+   * borrow it. Leaving the app does not end a sent question, but losing protected data does. */
   readonly routing?: ProposalOwner;
 }
 
@@ -46,6 +47,18 @@ export type PreparedTemplateOpening = Readonly<{
   opening?: Readonly<{ text: string; layout: 'plain' | 'card' }>;
 }>;
 
+/** The conversation that a send belongs to; another one may be open by now. */
+const sessionOfLease = (
+  store: ContinuousConversationStore,
+  { retention }: ConversationSessionOptions,
+  lease: TemplateSelectionIdentity['lease'] | undefined,
+) =>
+  store
+    .getSnapshot()
+    .sessions.find(
+      session => lease && retention?.activeLease(session.id)?.id === lease.id,
+    )?.id;
+
 /** Whether the model, account and saved conversation of this send are still the same, wherever
  * the app is. Every later send checks the model again, so a memory that waits for the person
  * cannot depend on the number of that check. An owner that cannot be proved never counts. */
@@ -57,12 +70,12 @@ export function captureConversationMemoryOwner(
 ): () => boolean {
   const lease = observer?.retentionSession;
   const requestId = observer?.retentionRequestId;
-  const id = store.getSnapshot().activeId;
+  const id = sessionOfLease(store, options, lease);
   const proof =
     lease &&
     requestId &&
     options.captureTemplateSelection?.({ ...model, lease, requestId });
-  if (!lease || !proof) return () => false;
+  if (!lease || !proof || id === undefined) return () => false;
   return () => {
     const latest = options.retention?.activeLease(id);
     const session = store.getSnapshot().sessions.find(item => item.id === id);
@@ -76,7 +89,7 @@ export function captureConversationMemoryOwner(
   };
 }
 
-/** Bind one retained, foreground send without changing how its provider or OS lease was admitted. */
+/** Bind one retained send without changing how its provider or OS lease was admitted. */
 export function captureConversationTemplateOwner(
   store: ContinuousConversationStore,
   options: ConversationSessionOptions,
@@ -97,18 +110,18 @@ export function captureConversationTemplateOwner(
   )
     return;
   const started = epoch();
-  const id = store.getSnapshot().activeId;
+  const id = sessionOfLease(store, options, lease);
   const proof = captureTemplateSelection?.({ ...model, lease, requestId });
-  if (!proof) return;
-  const ownerAlive = () => {
-    const snapshot = store.getSnapshot();
-    const active = snapshot.sessions.find(session => session.id === id);
+  if (!proof || id === undefined) return;
+  const sentFrom = () => {
+    const active = store
+      .getSnapshot()
+      .sessions.find(session => session.id === id);
     const latest = retention?.activeLease(id);
     return (
       started >= 0 &&
       epoch() === started &&
       proof.current() &&
-      snapshot.activeId === id &&
       !!active &&
       !active.quarantined &&
       !active.leaseRefreshRequired &&
@@ -118,21 +131,25 @@ export function captureConversationTemplateOwner(
       latest.version === lease.version
     );
   };
-  const owner = proposalOwnerScope({ execution, signal, ownerAlive, proof });
-  const { sameOwner, foreground, current, scope } = owner;
-  if (!current()) return;
-  const retained = observer?.continuedText;
-  const routing =
-    retained &&
-    scope(
-      () => sameOwner() && (foreground() || retained.current()),
-      async () => foreground() || (await retained.confirm()),
-      retained.current,
-    );
+  // The question goes on while another conversation is open. A save in front of
+  // the person still needs this one to be open.
+  const router = proposalOwnerScope({
+    execution,
+    signal,
+    ownerAlive: sentFrom,
+    proof,
+  });
+  if (!router.sameOwner()) return;
+  const { current, scope } = proposalOwnerScope({
+    execution,
+    signal,
+    ownerAlive: () => store.getSnapshot().activeId === id && sentFrom(),
+    proof,
+  });
   return {
     ...model,
     ...scope(current),
-    ...(routing && { routing }),
+    routing: router.scope(router.sameOwner, true),
   };
 }
 
@@ -148,11 +165,7 @@ export function proposalOwnerScope(input: {
   const sameOwner = () => !signal.aborted && ownerAlive();
   const foreground = () => execution.currentPhase?.() === 'active';
   const current = () => foreground() && sameOwner();
-  const scope = (
-    now: () => boolean,
-    permit?: () => Promise<boolean>,
-    keepsPhase = () => false,
-  ): ProposalOwner => ({
+  const scope = (now: () => boolean, keepsPhase = false): ProposalOwner => ({
     current: now,
     sameOwner,
     ownerOnly: ownerAlive,
@@ -185,7 +198,6 @@ export function proposalOwnerScope(input: {
         return (
           !checkSignal.aborted &&
           now() &&
-          (!permit || (await permit())) &&
           (await execution.protectedDataAvailable()) === true &&
           !checkSignal.aborted &&
           now() &&
@@ -193,7 +205,6 @@ export function proposalOwnerScope(input: {
           !checkSignal.aborted &&
           now() &&
           (await execution.protectedDataAvailable()) === true &&
-          (!permit || (await permit())) &&
           !checkSignal.aborted &&
           now()
         );
@@ -204,7 +215,7 @@ export function proposalOwnerScope(input: {
     watch(retire) {
       return execution.subscribe(event => {
         if (
-          (event.kind === 'phase' && (!keepsPhase() || !now())) ||
+          (event.kind === 'phase' && !keepsPhase) ||
           (event.kind === 'protectedData' && !event.available)
         )
           retire('app-left');

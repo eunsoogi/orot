@@ -8,6 +8,7 @@ import type { ConversationSession } from '../../ragConversation/conversationSess
 import {
   canPaintOverviewDirectPhoto,
   latestOverviewDisplayMessage,
+  showsOverviewInterruption,
 } from '../../ragConversation/overviewLiveConversationTurn';
 import { restoredConversationInterruptionCopy } from '../../ragConversation/restoredConversationInterruptionCopy';
 
@@ -48,19 +49,15 @@ export function overviewProfileReply(
   if (!session.busy) {
     const latest = latestOverviewDisplayMessage(session);
     if (
-      latest?.role === 'assistant' &&
-      latest.incomplete &&
-      latest.interruptionReason &&
-      latest.interruptionReason !== 'user-stopped' &&
-      !latest.restoredHistory &&
-      !latest.savedHistoryDisplayOnly &&
-      !latest.historyUnavailable
+      showsOverviewInterruption(latest) &&
+      latest.id !== session.dismissedOverviewPlainFinalId
     )
       return {
         type: 'error' as const,
         text:
-          latest.activity ??
-          restoredConversationInterruptionCopy(latest.interruptionReason) ??
+          // Blank progress says nothing, so it never becomes an empty bubble.
+          latest.activity?.trim() ||
+          restoredConversationInterruptionCopy(latest.interruptionReason) ||
           getRagConversationCopy().progressInterrupted,
       };
     if (

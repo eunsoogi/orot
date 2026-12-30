@@ -84,7 +84,6 @@ describe('a file whose Send ends after its single-use read', () => {
         f.app.phase('inactive');
         ended();
       });
-      expect(input().props.value).toBe(text);
       expectNoNotice();
       await f.back(() => f.app.phase('active'));
       expect(input().props.value).toBe(text);
@@ -93,8 +92,13 @@ describe('a file whose Send ends after its single-use read', () => {
     },
   );
 
-  test('is named after the return when the app was left during that read', async () => {
+  test('is sent once after the return when the app was left during that read', async () => {
     fileModel('external');
+    f.send.mockResolvedValueOnce({
+      status: 'answer',
+      answer: 'Synthetic answer about the file',
+      citations: [],
+    });
     let finish = () => {};
     jest.mocked(consumeVerifiedConversationFile).mockImplementationOnce(
       () =>
@@ -112,11 +116,14 @@ describe('a file whose Send ends after its single-use read', () => {
       f.app.phase('inactive');
       finish();
     });
-    expect(input().props.value).toBe(typed);
+    expect(f.send).not.toHaveBeenCalled();
     expectNoNotice();
     await f.back(() => f.app.phase('active'));
-    expect(screen.getByRole('alert')).toHaveTextContent(lostFile);
-    expect(f.send).not.toHaveBeenCalled();
+    await waitFor(() => expect(f.send).toHaveBeenCalledTimes(1));
+    expect(f.send.mock.calls[0]![3]).toHaveProperty('selectedLocalFile');
+    await screen.findByText('Synthetic answer about the file');
+    expect(input().props.value).toBe('');
+    expectNoNotice();
   });
 
   test.each(['refused', 'thrown', 'stopped by the system'])(

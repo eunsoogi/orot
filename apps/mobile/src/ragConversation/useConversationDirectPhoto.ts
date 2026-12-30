@@ -1,4 +1,3 @@
-import { AppState } from 'react-native';
 import { pickDirectPhotoGroup } from './pickDirectPhotoGroup';
 import { acceptedPhotoPresentation } from './acceptedPhotoPresentation';
 import { performDirectPhotoSend } from './performDirectPhotoSend';
@@ -13,7 +12,6 @@ import {
   createDirectPhotoSendAction,
   type DirectPhotoSendAction,
 } from './directPhotoSendAction';
-import { appLeft } from './photoReplySave';
 import { useDirectPhotoPublisher } from './DirectPhotoPresentationScope';
 import { returnStoppedPhoto } from './unsentComposer';
 import type {
@@ -52,23 +50,16 @@ export function useConversationDirectPhoto(
         sending.current?.controller === controller ? sending.current : null;
       // Only a separately admitted lease can outlive the scene.
       const leased = accepted.getSnapshot()?.sessionId === sessionId;
-      if (why === 'suspended') {
-        if (!controller || leased) return true;
-        // An inactive app still runs, and a transfer needs no protected data.
-        const ends =
-          AppState.currentState === 'background' ||
-          (store.directPhotoDrafts.locked() && !send?.handedOver());
-        if (send && (send.answered() || !ends)) return true;
-      }
+      if (why === 'suspended' && (!controller || leased || send)) return true;
+      // A Send goes on behind another screen. Only another model, which also
+      // replaces the composer, returns its message.
+      const reselected = continuous && store.selectionUnchanged?.() === false;
+      if (why === 'scene' && send && !leased && !reselected) return true;
       publish?.(null);
       if (!controller || leased) return false;
-      // An answer that arrived is saved and shown, whichever screen is open.
-      if (why === 'scene' && send?.answered()) return false;
       active.current = null;
-      if (!send || why === 'retired') controller.abort();
-      // A new selection number replaces the composer: its message returns.
-      else if (why === 'scene' && continuous && !appLeft()) send.withdraw();
-      else send.stop();
+      if (send && why === 'scene') send.withdraw();
+      else controller.abort();
       return false;
     },
     [accepted, continuous, publish, sessionId, store],
@@ -85,17 +76,17 @@ export function useConversationDirectPhoto(
     routeVisible: ownsDraftRoute?.() ?? true,
     release,
   });
-  /** A running Send also owns its composer while the app is inactive or waits
-   * for the check after an unlock; leaving the route still ends it. */
+  /** A running Send keeps its conversation, whichever screen is open and
+   * wherever the app is. */
   const current = (running = false) => {
     const snapshot = store.getSnapshot();
     const live = snapshot.sessions.find(item => item.id === sessionId);
     return (
       !accepted.getSnapshot() &&
-      visible.current &&
-      (running && (appLeft() || paused.current)
-        ? (owner.current?.routeOwnsDraft ?? owner.current)?.() !== false
-        : !paused.current && (!owner.current || owner.current())) &&
+      (running ||
+        (visible.current &&
+          !paused.current &&
+          (!owner.current || owner.current()))) &&
       snapshot.activeId === sessionId &&
       live?.id === sessionId &&
       !live.busy &&
