@@ -121,9 +121,11 @@ enum ConversationNoticeUITestConditions {
         let field = UITestConditions.element(app, "rag-conversation-composer-field")
         let history = UITestConditions.element(app, "rag-conversation-history")
         let latest = app.buttons.matching(identifier: "conversation-jump-latest").firstMatch
-        if latest.exists, latest.isHittable { latest.tap() }
+        if latest.exists, latest.isHittable {
+            latest.tap()
+        }
         XCTAssertTrue(UITestConditions.exists(notice))
-        var missing: Set<String> = ["question", "answer", "none"]
+        var missing: Set = ["question", "answer", "none"]
         for _ in 0 ..< 60 where !missing.isEmpty {
             XCTAssertGreaterThanOrEqual(notice.frame.minY, field.frame.maxY)
             let behind = bubbles.first { app.descendants(matching: .any).matching(identifier: $0.value).allElementsBoundByIndex.contains { $0.frame.intersection(notice.frame).height > notice.frame.height / 2 } }?.key
