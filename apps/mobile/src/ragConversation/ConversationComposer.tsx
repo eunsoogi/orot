@@ -15,7 +15,7 @@ import {
 import { ComposerGlassBackground } from './ComposerGlassBackground';
 import { ComposerInlineActionContext } from './ComposerInlineAction';
 import { ComposerPreflightAccessory } from './ComposerPreflightNotice';
-import { ComposerField, ComposerFrame, ComposerNotice } from './ComposerField';
+import { ComposerField, ComposerFrame } from './ComposerField';
 import { ConversationGlassAction } from './ConversationGlassAction';
 import {
   ConversationPhotoAttachment,
@@ -174,17 +174,18 @@ export function ConversationComposer({
       </View>
     </>
   );
-  const paddingBottom = Math.max(
-    overviewBottom ?? navigationInset.paddingBottom,
-    gap,
-  );
   return (
     <ComposerFrame
       style={[
         styles.composerArea,
         compact && styles.compactComposerArea,
         navigationInset,
-        { paddingBottom },
+        {
+          paddingBottom: Math.max(
+            overviewBottom ?? navigationInset.paddingBottom,
+            gap,
+          ),
+        },
       ]}
       testID="rag-conversation-composer"
       onLayout={onLayout}
@@ -231,9 +232,9 @@ export function ConversationComposer({
         )}
       </ComposerField>
       {!compact && !omitFooter ? (
-        <ComposerNotice bottomInset={paddingBottom}>
+        <Text style={[styles.disclaimer, styles.composerDisclaimer]}>
           {copy.disclaimer}
-        </ComposerNotice>
+        </Text>
       ) : null}
     </ComposerFrame>
   );
