@@ -56,9 +56,8 @@ export const inLiveTurn = <
   ),
 });
 
-/** The open conversation closed, changed or was deleted. */
+/** The open conversation closed, changed or was deleted. The owner stays known: a
+ * turn that is still running can keep context again after this release. */
 export function releaseLiveConversation() {
-  const release = releaseLast;
-  releaseLast = undefined;
-  release?.();
+  releaseLast?.();
 }
