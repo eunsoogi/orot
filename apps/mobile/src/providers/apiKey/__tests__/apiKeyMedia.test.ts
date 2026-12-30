@@ -52,7 +52,7 @@ describe.each(['anthropic-api', 'gemini-api'] as const)(
         id === 'anthropic-api'
           ? {
               model: 'synthetic',
-              max_tokens: 2048,
+              max_tokens: 23_456,
               messages: [
                 {
                   role: 'user',
@@ -125,7 +125,7 @@ it('accepts only controlled public topics and returns links without search histo
   });
   expect(httpFixtures.jsonBody(http.requests[0])).toEqual({
     model: 'synthetic',
-    max_tokens: 2048,
+    max_tokens: 23_456,
     messages: [{ role: 'user', content: query }],
     tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 1 }],
   });

@@ -16,6 +16,7 @@ const vendors = {
       data: [
         syntheticAnthropicModel('claude-meal-fixture', {
           display_name: 'Claude Meal',
+          max_tokens: 23_456,
           capabilities: { image_input: { supported: true } },
         }),
       ],
