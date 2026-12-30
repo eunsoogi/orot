@@ -136,10 +136,7 @@ test.each([
             onRetentionCandidate: save,
           },
         });
-      if (
-        mode === 'foreign account' ||
-        mode === 'replacement during claim'
-      ) {
+      if (mode === 'foreign account' || mode === 'replacement during claim') {
         await expect(resume()).rejects.toThrow();
         expect(nativeCalls).toHaveLength(0);
         expect(save).not.toHaveBeenCalled();

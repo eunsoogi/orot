@@ -66,11 +66,7 @@ export function stageSpans(
   for (const item of diagnostics) {
     if (item.stage !== name) continue;
     if (item.outcome === 'started') starts.push(item.at);
-    else if (
-      ['completed', 'failed', 'cancelled'].includes(
-        item.outcome,
-      )
-    ) {
+    else if (['completed', 'failed', 'cancelled'].includes(item.outcome)) {
       const start = starts.pop();
       if (start !== undefined) spans.push({ name, start, end: item.at });
     }

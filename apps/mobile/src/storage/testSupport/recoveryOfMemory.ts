@@ -12,7 +12,8 @@ export const addEvidence = (
   id: string,
   words: string,
 ) => {
-  const record = memoryRecord(id, 'withdrawn');
+  const stored = memoryRecord(id, 'withdrawn');
+  const record = { ...stored, vector: new Float32Array(stored.vector) };
   const revision = fingerprint({ text: record.text, meta: record.meta });
   const reference = {
     sourceKind,
@@ -31,10 +32,7 @@ export const addEvidence = (
     validate: async () => true,
     readSource: async () => ({
       status: 'available',
-      document: {
-        sourceKind: 'reviewed_memory',
-        record: { ...record, vector: new Float32Array(record.vector) },
-      },
+      document: { sourceKind: 'reviewed_memory', record },
     }),
   });
 };

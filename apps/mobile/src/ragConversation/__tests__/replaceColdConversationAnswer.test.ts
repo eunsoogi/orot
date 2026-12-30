@@ -114,33 +114,33 @@ test.each(['removed', 'duplicate', 'quarantined', 'other-request'])(
 );
 
 test('re-pause keeps the current draft', () => {
-    const pending = {
-      ...session,
-      pendingMessage: {
-        id: -2,
-        content: 'newer draft',
-        activity: '',
-      },
-    };
-    const messages = coldPausedMessages(
-      pending,
-      -2,
-      { attempt: 2, reason: 'expired' },
-      owner,
-    );
-    expect(messages).toHaveLength(2);
-    expect(messages[1]).toMatchObject({
+  const pending = {
+    ...session,
+    pendingMessage: {
       id: -2,
       content: 'newer draft',
-      incomplete: true,
-      coldResume: { attempt: 2 },
-    });
-    expect(messages[1]?.retainedTurnId).toBeUndefined();
-    const other = coldPausedMessages(
-      { ...pending, pendingMessage: { ...pending.pendingMessage, id: 99 } },
-      -2,
-      { attempt: 2, reason: 'expired' },
-      owner,
-    );
-    expect(other[1]?.content).toBe('old preview');
+      activity: '',
+    },
+  };
+  const messages = coldPausedMessages(
+    pending,
+    -2,
+    { attempt: 2, reason: 'expired' },
+    owner,
+  );
+  expect(messages).toHaveLength(2);
+  expect(messages[1]).toMatchObject({
+    id: -2,
+    content: 'newer draft',
+    incomplete: true,
+    coldResume: { attempt: 2 },
+  });
+  expect(messages[1]?.retainedTurnId).toBeUndefined();
+  const other = coldPausedMessages(
+    { ...pending, pendingMessage: { ...pending.pendingMessage, id: 99 } },
+    -2,
+    { attempt: 2, reason: 'expired' },
+    owner,
+  );
+  expect(other[1]?.content).toBe('old preview');
 });
