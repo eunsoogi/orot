@@ -15,18 +15,15 @@ import {
 } from '../../manualHistory/conversationHistoryIntent';
 import { buildManualHistoryEvidence } from './manualHistoryEvidence';
 import { conversationHistoryAvailable } from './conversationSaveAvailability';
-
 const declared = statementSaveDeclaration('save-past-health-history')!;
-
-/** The model selects user-authored context, not a new diagnosis or a write grant.
- * Whole-message matching preserves qualifiers and negation; the host owns consent.
- */
+/** Select whole user-authored messages, preserving qualifiers and negation; the host owns consent. */
 export function conversationHistoryAction(input: {
   data: AiFeatureLocalData;
   registry: LocalEvidenceReferenceRegistry;
   observer?: RagConversationObserver;
   question: string;
   admittedQuestions: readonly string[];
+  currentAdmittedQuestions?: () => readonly string[];
   onCommitted?: () => void;
 }): LocalActionTool[] {
   const { data, registry, observer, question } = input;
@@ -40,12 +37,14 @@ export function conversationHistoryAction(input: {
     !data.saveConversationHistory
   )
     return [];
-  const candidates = [
+  const candidates = () => [
     ...(observer.inputOrigin === 'shortcut' && !isUsersOwnRequest(observer)
       ? []
       : [{ id: requestId, question }]),
     ...(observer.retainedHistory ?? []).filter(turn =>
-      input.admittedQuestions.includes(turn.question),
+      (input.currentAdmittedQuestions?.() ?? input.admittedQuestions).includes(
+        turn.question,
+      ),
     ),
   ];
   let approvedSignal: AbortSignal | undefined;
@@ -55,7 +54,7 @@ export function conversationHistoryAction(input: {
     const obj = value as Record<string, unknown>;
     if (Object.keys(obj).length !== 1 || typeof obj.userMessage !== 'string')
       return undefined;
-    const matches = candidates.filter(c => c.question === obj.userMessage);
+    const matches = candidates().filter(c => c.question === obj.userMessage);
     const selected =
       matches.find(c => c.id === requestId) ??
       (matches.length === 1 ? matches[0] : undefined);
@@ -243,7 +242,7 @@ export function conversationHistoryAction(input: {
     },
   ];
   return bindPastHistoryActionCandidateProof(actions, () =>
-    candidates.some(
+    candidates().some(
       ({ question: userMessage }) => !!selection({ userMessage }),
     ),
   );

@@ -31,6 +31,13 @@ test.each(['At a Glance', 'Conversation', 'question screen'] as const)(
       },
       async scopedMutation(f) {
         expect(
+          (
+            await f.database.execute(
+              'SELECT COUNT(*) AS n FROM conversation_prompt_checkpoints',
+            )
+          ).rows[0]?.n,
+        ).toBe(0);
+        expect(
           await f.records.get('health_observation', outside),
         ).not.toBeNull();
         await f.records.delete('health_observation', outside);
@@ -88,6 +95,13 @@ test.each(
         unrelated = await prepareUnrelatedReportWrites(f.database);
       },
       async scopedMutation(f) {
+        expect(
+          (
+            await f.database.execute(
+              'SELECT COUNT(*) AS n FROM conversation_prompt_checkpoints',
+            )
+          ).rows[0]?.n,
+        ).toBe(0);
         const actual = (await f.records.get(
           'health_observation',
           'heart-rate',

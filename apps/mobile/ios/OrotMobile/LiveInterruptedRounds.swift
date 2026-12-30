@@ -71,6 +71,9 @@ extension LiveResponsesToolBridge {
 
     /// New speech revokes work that can still be revoked. It never authorizes any.
     func interruptBySpeech(current: @escaping () -> Bool, send: @escaping Send) {
+        if abandonDeclaredResultWait() {
+            return
+        }
         guard !isWriting else { return }
         guard settlesInterruptions, !interruptions.round.launched else {
             guard let delegation, cancelLaunched() else { retire(); return }
@@ -147,6 +150,9 @@ extension LiveResponsesToolBridge {
     func suspendForMute() -> Bool {
         guard !isSuspendedForMute else { return true }
         guard !retired, admission.serialV3 != nil, admission.backendAllowed() else { return false }
+        _ = abandonDeclaredResultWait()
+        abandonHeldDeclaredResults()
+        restoreDeclaredToolsIfNeeded()
         withdrawUnsentAnswers()
         if isWriting {
             interruptions.endsAtReceipt = true
@@ -172,7 +178,7 @@ extension LiveResponsesToolBridge {
             if id != delegation?.id {
                 interruptions.setAside.insert(id)
             }
-        } else {
+        } else if let id = envelope["delegation_id"] as? String, !declaredResults.abandoned.contains(id) {
             answerLateCall(envelope)
         }
     }

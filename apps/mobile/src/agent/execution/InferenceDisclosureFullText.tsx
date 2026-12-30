@@ -23,10 +23,8 @@ function Fact({
  * is new; every other consent starts with who receives which part. */
 export function InferenceDisclosureFullText({
   content,
-  title,
 }: {
   readonly content: DisclosureContent;
-  readonly title: string;
 }) {
   const recipients = (
     <View style={styles.section} key="recipients">
@@ -93,14 +91,9 @@ export function InferenceDisclosureFullText({
   );
   return (
     <View style={styles.fullText} testID="inference-disclosure-full-text">
-      <View>
-        <Text accessibilityRole="header" style={styles.fullTextTitle}>
-          {title}
-        </Text>
-        {content.subtitle && content.subtitle !== title ? (
-          <Text style={styles.text}>{content.subtitle}</Text>
-        ) : null}
-      </View>
+      {content.subtitle && content.subtitle !== content.itemTitle ? (
+        <Text style={styles.text}>{content.subtitle}</Text>
+      ) : null}
       {content.addition
         ? [information, recipients, vendor]
         : [recipients, vendor, information]}

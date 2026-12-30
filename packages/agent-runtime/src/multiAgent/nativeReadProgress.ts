@@ -22,6 +22,21 @@ export function nativeReadObservation(toolId: string, batch: EvidenceBatch): str
   ]);
 }
 
+/** Preserve the exact checked references and coverage for positive read
+ * provenance. Only the settlement owner calls this after accepting a search. */
+export function rememberCompletedConversationRead<T>(
+  context: import('./runtimeContext').RuntimeContext<T>,
+  toolId: string,
+  { items, coverage, conflicts }: EvidenceBatch,
+) {
+  if (context.options.conversationReply)
+    context.completedConversationRead = nativeReadObservation(toolId, {
+      items,
+      coverage,
+      conflicts,
+    });
+}
+
 /** What a read told the run besides its records. The requested period, the page
  * cursor and the counts follow from the request, so they never prove progress: a
  * model can vary them forever without finding anything. */

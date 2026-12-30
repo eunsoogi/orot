@@ -119,9 +119,6 @@
 #endif
 
 #if OROT_TESTS && targetEnvironment(simulator)
-    import CoreGraphics
-    import ImageIO
-
     /// Use an offline Simulator transport with the stock request and response parsers.
     enum OwnedSentPhotoTransportFixture {
         static var requested: Bool {
@@ -159,6 +156,10 @@
 
         override func startLoading() {
             guard let url = request.url else { return }
+            if OwnedDietDayPhotoFixture.requested {
+                let reply = OwnedDietDayPhotoFixture.reply(request, bytes: request.httpBody ?? Self.bodyStream(request.httpBodyStream))
+                return respond(url, status: reply.status, body: reply.body, contentType: reply.contentType)
+            }
             guard url.scheme == "https", url.host == "api.openai.com",
                   request.value(forHTTPHeaderField: "Authorization") == "Bearer synthetic-access-token"
             else { return respond(url, status: 403, body: "{}") }
@@ -205,18 +206,7 @@
 
         /// Validate the transformed JPEGs in the actual provider body.
         private static func matchesColor(_ part: [String: String], red: Bool) -> Bool {
-            let prefix = "data:image/jpeg;base64,"
-            guard part["type"] == "input_image",
-                  let uri = part["image_url"], uri.hasPrefix(prefix),
-                  let bytes = Data(base64Encoded: String(uri.dropFirst(prefix.count))),
-                  let source = CGImageSourceCreateWithData(bytes as CFData, nil),
-                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-                  let center = image.cropping(to: CGRect(x: image.width / 2, y: image.height / 2, width: 1, height: 1)),
-                  let pixel = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
-                                        bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
-                                        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
-                  let channels = pixel.data?.assumingMemoryBound(to: UInt8.self) else { return false }
-            pixel.draw(center, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            guard let channels = OwnedPhotoFixturePixels.center(part) else { return false }
             return channels[red ? 0 : 2] > 160 && channels[1] < 95 && channels[red ? 2 : 0] < 95
         }
 

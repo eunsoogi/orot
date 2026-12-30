@@ -34,6 +34,7 @@ export function createConversationRetentionBridge(
       references = value;
     },
     async finish(outcome) {
+      const history = input.currentHistory?.() ?? input;
       const retainedPhotos = routedPossibilityPhotos(outcome);
       if (
         outcome.status === 'answer' &&
@@ -118,9 +119,9 @@ export function createConversationRetentionBridge(
             !outcome.visitQuestions &&
             citations.length === 0
               ? ((!captured.sources.length &&
-                !input.historicalDialogueParents?.length &&
-                !input.priorDialogue?.length &&
-                !input.priorUserReports?.length
+                !history.historicalDialogueParents?.length &&
+                !history.priorDialogue?.length &&
+                !history.priorUserReports?.length
                   ? (storePairedDetails(
                       outcome.a2uiPresentation,
                       outcome.answer,
@@ -187,16 +188,16 @@ export function createConversationRetentionBridge(
               entryIntent: 'possibilities' as const,
             }),
             ...(entry?.dailyReport && { dailyReport: entry.dailyReport }),
-            ...(input.priorDialogue?.length && {
-              priorDialogue: input.priorDialogue,
+            ...(history.priorDialogue?.length && {
+              priorDialogue: history.priorDialogue,
             }),
-            ...(input.historicalDialogueParents?.length && {
-              historicalDialogueParents: input.historicalDialogueParents,
+            ...(history.historicalDialogueParents?.length && {
+              historicalDialogueParents: history.historicalDialogueParents,
             }),
-            ...(input.priorUserReports?.length && {
-              priorUserReports: input.priorUserReports,
+            ...(history.priorUserReports?.length && {
+              priorUserReports: history.priorUserReports,
             }),
-            ...(input.priorDialogueOmitted && {
+            ...(history.priorDialogueOmitted && {
               priorDialogueOmitted: true as const,
             }),
             sources: captured.sources,

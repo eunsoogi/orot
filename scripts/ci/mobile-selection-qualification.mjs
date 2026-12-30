@@ -14,30 +14,8 @@ const MIN_COLLECTION_RUNS = 5;
 const SHA = /^[a-f0-9]{40}$/;
 const ISSUE_LINK = /^https:\/\/github\.com\/eunsoogi\/orot\/issues\/\d+#issuecomment-\d+$/;
 
-/**
- * Every file that decides which passes are proposed for reuse or how that is judged. The selector
- * has its own version; changing any of these files restarts only the count of reuse comparisons.
- */
-export const REUSE_SOURCES = Object.freeze([
-  'scripts/ci/mobile-direct-reader-discovery.mjs',
-  'scripts/ci/mobile-selection-evidence.mjs',
-  'scripts/ci/mobile-selection-inputs.mjs',
-  'scripts/ci/mobile-selection-plan.mjs',
-  'scripts/ci/mobile-shadow-compare.mjs',
-  'scripts/ci/run-mobile-selection.mjs',
-  'scripts/ci/runtime-test-import-syntax.mjs',
-  'scripts/ci/runtime-test-imports.mjs',
-  'scripts/ci/runtime-test-paths.mjs',
-  'scripts/ci/runtime-test-tokenizer.mjs',
-  'scripts/ci/runtime-test-workspace.mjs',
-]);
-
-/** Name the checked-out selector and reuse code, so that comparisons of other versions never count. */
 export function currentVersions(root = ROOT) {
-  const read = (path) => readFileSync(join(root, path), 'utf8');
-  const reuse = createHash('sha256');
-  for (const path of REUSE_SOURCES) reuse.update(`${path}\0${read(path)}\0`);
-  return { selection: resolveSelectorVersion(read), reuse: reuse.digest('hex') };
+  return { selection: resolveSelectorVersion((path) => readFileSync(join(root, path), 'utf8')) };
 }
 
 export function median(values) {
@@ -47,18 +25,17 @@ export function median(values) {
 }
 
 /**
- * Rows are `[runId, headSha, missedCount, proposedReuseCount]`; reruns of one run stay one
- * comparison. A comparison that proposed no reuse says nothing about reuse.
+ * Rows are `[runId, headSha, missedCount]`; reruns of one run stay one comparison.
  */
-function readiness({ source, comparisons: rows }, version, { needsProposal = false } = {}) {
+function readiness({ source, comparisons: rows }, version) {
   if (!Array.isArray(rows)) return { ready: false, reason: 'comparisons-missing' };
   const runs = new Set();
   const records = [];
   for (const row of rows) {
-    const [runId, headSha, missed, proposed] = Array.isArray(row) ? row : [];
+    const [runId, headSha, missed] = Array.isArray(row) ? row : [];
     if (!Number.isSafeInteger(runId) || runId <= 0 || !SHA.test(headSha) || runs.has(runId))
       return { ready: false, reason: 'invalid-comparison' };
-    if (!Number.isSafeInteger(missed) || missed < 0 || (needsProposal && !(proposed > 0)))
+    if (!Number.isSafeInteger(missed) || missed < 0)
       return { ready: false, reason: 'invalid-comparison' };
     runs.add(runId);
     records.push({
@@ -91,7 +68,7 @@ function collectionProblem({ main, pullRequest } = {}) {
 
 /** Decide what a recorded qualification permits. Anything missing or doubtful permits nothing. */
 export function evaluateQualification(text, versions) {
-  const refuse = (reason) => ({ selection: false, reuse: false, reason });
+  const refuse = (reason) => ({ selection: false, reason });
   if (text === null) return refuse('qualification-missing');
   let record;
   try {
@@ -115,16 +92,10 @@ export function evaluateQualification(text, versions) {
     return refuse('invalid-correction');
   const selection = readiness(record.selection, versions.selection);
   if (!selection.ready) return refuse(selection.reason);
-  // Reuse skips tests that selection wants to run, so selection comparisons cannot qualify it.
-  const reuse =
-    record.reuse?.source === versions.reuse
-      ? readiness(record.reuse, versions.reuse, { needsProposal: true })
-      : { ready: false, reason: 'reuse-not-measured' };
+  // Keep the raw historical record digest: main rollback receipts use this exact identity.
   return {
     selection: true,
-    reuse: reuse.ready,
     reason: selection.reason,
-    reuseReason: reuse.reason,
     corrections,
     digest: createHash('sha256').update(text).digest('hex'),
   };
@@ -136,7 +107,7 @@ export function readQualification(root) {
   try {
     text = readFileSync(`${root}/${QUALIFICATION_PATH}`, 'utf8');
   } catch (error) {
-    if (error.code !== 'ENOENT') return { selection: false, reuse: false, reason: error.code };
+    if (error.code !== 'ENOENT') return { selection: false, reason: error.code };
   }
   return evaluateQualification(text, currentVersions(root));
 }

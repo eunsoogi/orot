@@ -59,6 +59,7 @@ test.each(
       invocation,
     ) => {
       expect(options.entryIntent).toBe('possibilities');
+      expect(options.historySizing).toBeUndefined();
       // The real continuation initializes its lazy persisted journal in the graph.
       expect(options.continuation).toBeDefined();
       const outcome = await runRagConversationTurn(options, invocation);
@@ -90,6 +91,13 @@ test.each(
       )
         return;
       const db = feature.database();
+      expect(
+        (
+          await db.execute(
+            'SELECT COUNT(*) AS n FROM conversation_prompt_checkpoints',
+          )
+        ).rows[0]?.n,
+      ).toBe(0);
       const journal = await db.execute(
         "SELECT COUNT(*) AS count FROM conversation_operation_journal WHERE status = 'pending'",
       );

@@ -4,6 +4,7 @@ import {
   reviewMealPhotosForOption,
   type MealPhotoUse,
 } from '../../diet/mealPhotoSettingsConsent';
+import { finishEarlierWithdrawals } from '../../storage/inferenceConsentStorage';
 import type { ProviderSelectionOption } from './types';
 
 /** The unified consent of a model that receives meal photos, asked only by its save. */
@@ -21,6 +22,7 @@ export function useMealPhotoConsent(use: MealPhotoUse, focused: boolean) {
     option: ProviderSelectionOption,
     isCurrent: () => boolean,
   ): Promise<((current: () => boolean) => Promise<void>) | null> => {
+    await finishEarlierWithdrawals();
     const own =
       (await (await reviewMealPhotosForOption(use, option))?.parts()) ?? [];
     const answer = await ask({

@@ -25,7 +25,10 @@ import {
 import { iosTestXcodeArguments } from './ios-test-xcode-arguments.mjs';
 import { runLimitedTestInvocation } from './ios-test-time-limit.mjs';
 import { timedOutStatus } from './run-ios-stage.mjs';
-import { prepareSelectedMedicalDocumentPhoto } from './medical-document-photo-fixture.mjs';
+import {
+  collectDietDayPhotoReceipt,
+  prepareSelectedPhotoFixtures,
+} from './diet-day-photo-fixture.mjs';
 import { verifySystemAppearanceSelection } from './run-ios-system-appearance-test.mjs';
 
 const [destination, runFile, ownerFile, results, ...selected] = process.argv.slice(2);
@@ -166,11 +169,12 @@ if (new Set(tests.map((test) => test.split('/')[0])).size !== 1)
   throw new Error('iOS and UI targets require separate verified invocations');
 // A single destination and worker avoid test-runner clones and retries concealing the first result.
 // Boot sampling already records host processes; do not block XCTest startup on a duplicate ps query.
-prepareSelectedMedicalDocumentPhoto(destination, owner, tests, {
+const dayPhoto = prepareSelectedPhotoFixtures(destination, owner, tests, results, {
   standaloneFixture: isFixtureProfile && !fixtureSession,
   galleryPhotoReceipt: process.env.OROT_IOS_GALLERY_PHOTO_RECEIPT,
   explicitSelection: selected.length === 1,
   duoPhotoValidation: process.env.TEST_RUNNER_OROT_DUO_PHOTO_VALIDATION === 'YES',
+  fixtureSession,
 });
 const stopSampling = await iosTestResourceSampler(resolve(results) + '.resources.jsonl', {
   skipInitialProcessSnapshot: true,
@@ -208,6 +212,8 @@ try {
     { results },
   );
   testExitCode = status;
+  if (status === 0 && dayPhoto)
+    collectDietDayPhotoReceipt(destination, owner, results, invocationId);
   testStageSucceeded = status === 0;
   await stopLifecycleDiagnostics({ testExitCode: status });
   await stopDiagnostics();

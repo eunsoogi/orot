@@ -42,6 +42,10 @@ export async function consumeNativeToolCall<TResult>(
   schemaRejected = false,
 ): Promise<Partial<WorkflowState> | undefined> {
   if (!response.toolCalls.length) return undefined;
+  if (context.finalizeForConversationSize) {
+    stop(context, 'The final answer step did not offer any tools.', 'invalid_output');
+    return completeState();
+  }
   if (context.finalizeAfterUnchangedRead) {
     stop(
       context,

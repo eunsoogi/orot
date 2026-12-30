@@ -76,6 +76,12 @@ export interface RuntimeContext<TResult> {
   lastCheckedNativeObservation?: string;
   checkedNativeObservations?: Set<string>;
   finalizeAfterUnchangedRead?: true;
+  /** A checked read observation accepted by this conversation run. */
+  completedConversationRead?: string;
+  /** This turn selected its final answer without tool declarations. */
+  finalizeForConversationSize?: true;
+  activeConversationTask?: import('./conversationHistorySizing').ActiveConversationTask;
+  selectedConversationContext?: import('@orot/model-runtime').JsonValue;
   /** Allows at most one recovery turn when an unoffered optional tool is requested with valid evidence. */
   unofferedToolRecovered?: true;
   nativeArgumentCorrectionUsed?: boolean;

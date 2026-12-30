@@ -59,6 +59,13 @@ export interface SettingsDisclosureSummary {
   readonly cancelLabel?: string;
 }
 
+/** Whether a consent names anything that goes to a model outside the device. A literature
+ * search runs no model, so an on-device model that only searches does not count. */
+export const namesExternalModel = ({
+  paragraphs,
+}: Pick<SettingsDisclosureSummary, 'paragraphs'>) =>
+  paragraphs.some(({ kind }) => kind !== 'medical');
+
 /** Builds both forms of the disclosed information from one list. */
 export function disclosedInformation(
   paragraphs: readonly DisclosureParagraph[],

@@ -63,8 +63,6 @@ if [[ "$is_mobile_shard" == true ]]; then
   node scripts/ci/warn-long-mobile-tests.mjs "$raw_jest_json" || true
   # Sanitize Jest JSON immediately and delete the raw file so no sensitive test output is uploaded.
   node scripts/ci/run-mobile-shadow-pilot.mjs sanitize "$raw_jest_json" "$artifact_dir/jest-sanitized.json" || true
-  # Earlier passes are comparable only on the same Node.js and runner image.
-  node scripts/ci/run-mobile-selection.mjs runtime "$artifact_dir/runtime.json" || true
   if [[ -n "${OROT_MOBILE_PLAN:-}" ]]; then
     node scripts/ci/run-mobile-selection.mjs receipt "$OROT_MOBILE_PLAN" "$lane" "$raw_jest_json" "$artifact_dir/jest-sanitized.json" "$artifact_dir/selected-lane.json" || receipt_status=$?
   fi

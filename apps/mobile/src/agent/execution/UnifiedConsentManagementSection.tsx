@@ -5,26 +5,42 @@ import { appSpacing } from '../../layout/appSpacing';
 import { AppText as Text } from '../../layout/AppText';
 import { appTypography } from '../../layout/appTypography';
 import { ConsentGroup, ConsentItemRow } from './ConsentRows';
-import { canReuseConsent } from './consentRevision';
+import {
+  isWithdrawalUnfinished,
+  type ConsentWithdrawal,
+} from './consentRevision';
 import { useInferenceConsentReset } from './useInferenceConsentReset';
-import { useOverseasTransferChoice } from './useOverseasTransferChoice';
+import { useSavedConsents } from './useSavedConsents';
 
 /**
- * The consent row of the settings. A consent is given on the sheet of a save only, so
- * the row can be unticked and not ticked. Unticking withdraws the overseas consent and
- * every stored transfer consent, after a confirmation. The row stays ticked until all
- * of that is stored, so a withdrawal that failed can be tried again.
+ * The consent rows of the settings, in the order of the sheet. A consent is given on the
+ * sheet of a save only, so a row can be unticked and not ticked. Unticking asks first.
+ * The external AI row withdraws every stored transfer consent, the overseas row only the
+ * overseas choice. A row stays ticked until its whole withdrawal is stored, so one that
+ * failed can be tried again.
  */
 export function UnifiedConsentManagementSection({
   onClearingChange,
   onOpenOverseasNotice,
+  onOpenTransferNotice,
 }: {
   readonly onClearingChange?: (clearing: boolean) => void;
   readonly onOpenOverseasNotice: () => void;
+  readonly onOpenTransferNotice: () => void;
 }) {
-  const { selected, status } = useOverseasTransferChoice();
-  const reset = useInferenceConsentReset(onClearingChange);
-  const checked = selected || !canReuseConsent();
+  const { overseas, readAgain, transfer } = useSavedConsents();
+  const reset = useInferenceConsentReset(onClearingChange, readAgain);
+  const row = (
+    { selected, status }: typeof transfer,
+    withdrawal: ConsentWithdrawal,
+  ) => {
+    const checked = selected || isWithdrawalUnfinished(withdrawal);
+    return {
+      checked,
+      disabled: !checked || status !== 'ready' || reset.status === 'clearing',
+      onToggle: () => reset.confirmClear(withdrawal),
+    };
+  };
 
   return (
     <View style={styles.container} testID="unified-consent-management">
@@ -36,18 +52,21 @@ export function UnifiedConsentManagementSection({
         testID="unified-consent-rows"
       >
         <ConsentItemRow
-          checked={checked}
-          disabled={
-            !checked || status !== 'ready' || reset.status === 'clearing'
-          }
+          {...row(transfer, 'transfers')}
+          last={false}
+          onOpen={onOpenTransferNotice}
+          testID="unified-consent-transfer"
+          title={t('inferenceDisclosure.transferItem')}
+        />
+        <ConsentItemRow
+          {...row(overseas, 'overseas')}
           last
           onOpen={onOpenOverseasNotice}
-          onToggle={reset.confirmClear}
           testID="unified-consent-overseas-transfer"
           title={t('unifiedConsent.overseasTransferTitle')}
         />
       </ConsentGroup>
-      {status === 'unreadable' ? (
+      {[transfer, overseas].some(({ status }) => status === 'unreadable') ? (
         <Text
           accessibilityRole="alert"
           style={[styles.status, styles.error]}

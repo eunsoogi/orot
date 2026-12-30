@@ -31,6 +31,8 @@ export function preparedConversationOperation(input: {
     identity: WorkflowOperationIdentity,
   ): Promise<Row | undefined>;
   valid(identity: WorkflowOperationIdentity): Promise<number | undefined>;
+  /** A completed input may be reconstructed but never dispatched by this read. */
+  includeCompleted?: true;
 }) {
   return async (
     operationId: string,
@@ -58,7 +60,8 @@ export function preparedConversationOperation(input: {
         return;
       const candidate = await input.row(sql, lookup);
       if (
-        candidate?.status !== 'ready' ||
+        (candidate?.status !== 'ready' &&
+          !(input.includeCompleted && candidate?.status === 'completed')) ||
         (candidate.purpose !== null &&
           candidate.purpose !== undefined &&
           candidate.purpose !== 'preview_review') ||
@@ -100,7 +103,7 @@ export function preparedConversationOperation(input: {
       if (!(await input.live(sql, epoch!))) return;
       const current = await input.row(sql, identity);
       if (
-        current?.status !== 'ready' ||
+        current?.status !== snapshot!.status ||
         current.purpose !== snapshot!.purpose ||
         current.revision !== snapshot!.revision ||
         current.input !== snapshot!.input ||

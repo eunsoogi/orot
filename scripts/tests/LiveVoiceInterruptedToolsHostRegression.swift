@@ -212,6 +212,7 @@ struct LiveVoiceInterruptedToolsHostRegression {
         failed += LiveVoiceInterruptedAnswers.failures()
         failed += LiveVoiceInterruptedSaveReports.failures()
         failed += LiveVoiceInterruptedWhileInactive.failures()
+        failed += LiveVoiceInterruptedDeclaredResults.failures()
         exit(failed == 0 ? 0 : 1)
     }
 }

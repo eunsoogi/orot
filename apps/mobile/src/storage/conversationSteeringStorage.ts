@@ -1,3 +1,4 @@
+import { reframeConversationSteering } from './reframeConversationSteering';
 import type {
   EvidenceReference,
   WorkflowSteeringAppliedReceipt,
@@ -47,6 +48,12 @@ export async function createConversationSteeringStorage(input: {
   const read = (sql: SqlExecutor) => readSteering(sql, keys);
   return {
     ...createLiveSteering({ database, keys, live, emit }),
+    reframePrepared: reframeConversationSteering({
+      database,
+      keys,
+      live: input.live,
+      valid: input.valid,
+    }),
     subscribe(
       listener: (receipt?: WorkflowSteeringAppliedReceipt) => Promise<void>,
     ) {

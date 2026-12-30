@@ -28,7 +28,6 @@ export const disclosureStyles = StyleSheet.create({
   },
   actions: { gap: appSpacing.md, paddingTop: appSpacing.xs },
   fullText: { gap: settingsGroupGap },
-  fullTextTitle: appTypography.title2,
   section: { ...settingsTextSurface, gap: appSpacing.md },
   sectionTitle: appTypography.subheadStrong,
   group: { gap: appSpacing.xs },
