@@ -1,4 +1,5 @@
 import { preserveConsultedSourcesForAppNotice } from '../conversationTools/possibilityConsultedSources';
+import { withAnswerNotice, type AnswerNotice } from './answerNotices';
 import type { ConversationA2UINode } from './conversationA2UI';
 import type { RagConversationOutcome } from './outcome';
 
@@ -14,9 +15,9 @@ const owned = new WeakMap<
  * The supplement never becomes a model frame or a new archive shape. */
 export function appendConversationAppNotice(
   answer: Answer,
-  notice: string,
+  notice: AnswerNotice,
 ): Answer {
-  const content = `${answer.answer}\n\n${notice}`;
+  const content = withAnswerNotice(answer.answer, notice);
   const root = answer.a2uiPresentation;
   if (root) {
     const previous = owned.get(root);

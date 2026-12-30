@@ -1,3 +1,4 @@
+import { answerNotice } from '../../ragConversation/answerNotices';
 import { appendConversationAppNotice } from '../../ragConversation/conversationA2UIAppNotices';
 import type { ConversationMemoryReceipt } from './conversationMemoryReceipts';
 import { observeConversationFinalHistory } from '../../ragConversation/conversationFinalizationDiagnostics';
@@ -73,7 +74,7 @@ export async function finishConversationWorkflow(
         input.outcome.status === 'answer' && input.priorDialogueOmitted
           ? appendConversationAppNotice(
               input.outcome,
-              t('ragConversation.conversation.priorDialogueOmitted'),
+              answerNotice('ragConversation.conversation.priorDialogueOmitted'),
             )
           : input.outcome,
       continuation: Boolean(continuation),

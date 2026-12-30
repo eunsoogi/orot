@@ -1,3 +1,7 @@
+import {
+  withAnswerNotice,
+  type AnswerNotice,
+} from '../ragConversation/answerNotices';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import {
   fingerprint,
@@ -63,13 +67,13 @@ export function markPossibilityConsultedOutcome<T extends Answer>(
 export function preserveConsultedSourcesForAppNotice<T extends Answer>(
   original: Answer,
   annotated: T,
-  notice: string,
+  notice: AnswerNotice,
 ): T {
   const proof = finalProof(original);
   return proof &&
     proof.answer === original.answer &&
     proof.final === exactPersonalReferences(original.citations) &&
-    annotated.answer === `${original.answer}\n\n${notice}`
+    annotated.answer === withAnswerNotice(original.answer, notice)
     ? markPossibilityConsultedOutcome(annotated, original.citations)
     : annotated;
 }

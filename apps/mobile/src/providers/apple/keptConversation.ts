@@ -3,6 +3,7 @@ import type {
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
+import { isAnswerWithNotices } from '../../ragConversation/answerNotices';
 import { asideText, type KeptAside } from './keptAside';
 import {
   historyInput,
@@ -171,9 +172,7 @@ function appendsExchange(
   if (!before.length && historyInput(after[0]!).length) return false;
   const saved = savedExchange(after[after.length - 1]!);
   if (saved?.question !== own.question) return false;
-  const answer = saved.answer.trim();
-  // The app may add a notice as a new paragraph below the validated answer.
-  return answer === own.answer || answer.startsWith(`${own.answer}\n\n`);
+  return isAnswerWithNotices(saved.answer, own.answer);
 }
 
 /** The answer text of a complete Conversation reply, and nothing else of it. */

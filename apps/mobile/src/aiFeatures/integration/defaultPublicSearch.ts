@@ -1,4 +1,7 @@
-import { t } from '../../i18n';
+import {
+  answerNotice,
+  type AnswerNotice,
+} from '../../ragConversation/answerNotices';
 import type {
   EvidenceBatch,
   EvidenceSearchTool,
@@ -41,14 +44,16 @@ export function publicSearchNotice(
     | 'later_unavailable'
     | 'consent_required'
     | 'cancelled',
-): string {
+): AnswerNotice {
   if (status === 'later_unavailable')
-    return t('externalMedicalEvidence.publicSearchLaterFailedNotice');
+    return answerNotice(
+      'externalMedicalEvidence.publicSearchLaterFailedNotice',
+    );
   return status === 'empty'
-    ? t('externalMedicalEvidence.publicSearchEmptyNotice')
+    ? answerNotice('externalMedicalEvidence.publicSearchEmptyNotice')
     : status === 'consent_required'
-      ? t('externalMedicalEvidence.publicSearchConsentNotice')
-      : t('externalMedicalEvidence.publicSearchUnavailableNotice');
+      ? answerNotice('externalMedicalEvidence.publicSearchConsentNotice')
+      : answerNotice('externalMedicalEvidence.publicSearchUnavailableNotice');
 }
 
 // The local classifier selects only fixed public concepts. It never copies a

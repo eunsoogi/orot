@@ -1,3 +1,4 @@
+import { answerNotice } from '../../../ragConversation/answerNotices';
 import { AppState } from 'react-native';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { appDataReads } from '../../../conversationTools/appDataReads';
@@ -148,7 +149,7 @@ test.each(kinds)(
 test.each(kinds)(
   'the %s report resumes with the day notes it was prepared with',
   async kind => {
-    const note = '합성 사진 1장을 반영하지 못했어요.';
+    const note = answerNotice('evidenceSource.mealNotUsed', { count: 1 });
     jest
       .spyOn(supplementRun, 'runDailyReportWithSupplement')
       .mockImplementation(async input =>

@@ -20,7 +20,7 @@ import { reportWorkflowOutcome } from '../providers/diagnostics';
 import { historicalArtifactOutcome } from './historicalArtifactAnswer';
 import { trackValidatedEvidence } from './conversationRetentionEvidence';
 import { isPublicWebReference } from '../externalMedicalEvidence/publicWebSources';
-import { t } from '../i18n';
+import { answerNotice, withAnswerNotice } from './answerNotices';
 import {
   literatureCitationsMatch,
   literatureResultPresentation,
@@ -151,7 +151,7 @@ export async function conversationWorkflowOutcome(
       Boolean(result.value.localReferences?.length),
     );
     const publicWebNotice = result.citations.some(isPublicWebReference)
-      ? t('externalMedicalEvidence.answer.publicWebDisclaimer')
+      ? answerNotice('externalMedicalEvidence.answer.publicWebDisclaimer')
       : undefined;
     const publicWebLayout =
       publicWebNotice &&
@@ -164,25 +164,27 @@ export async function conversationWorkflowOutcome(
             publicWebNotice,
           )
         : undefined;
-    const candidate = {
-      status: 'answer' as const,
-      ...(publicWebLayout ? { a2uiPresentation: publicWebLayout } : {}),
-      // Label source-relative time even when the model omits that qualifier in its prose.
-      answer: presentation.mixed
-        ? `${result.value.answer}\n\n${t('ragConversation.mixed.recordComparisonUnavailable')}`
-        : publicWebNotice
-          ? `${result.value.answer}\n\n${publicWebNotice}`
-          : result.citations.some(
-                reference => reference.sourceKind === 'external_medical',
-              )
-            ? `${result.value.answer}\n\n${t('externalMedicalEvidence.answer.publicLiteratureDisclaimer')}`
+    const notice = presentation.mixed
+      ? answerNotice('ragConversation.mixed.recordComparisonUnavailable')
+      : (publicWebNotice ??
+        answerNotice(
+          result.citations.some(
+            reference => reference.sourceKind === 'external_medical',
+          )
+            ? 'externalMedicalEvidence.answer.publicLiteratureDisclaimer'
             : result.coverage.some(
                   coverage =>
                     coverage.truncated &&
                     coverage.selectionMethod === 'ranked_retrieval',
                 )
-              ? `${result.value.answer}\n\n${t('ragConversation.literature.historicalRankedEvidence')}`
-              : `${result.value.answer}\n\n${t('ragConversation.literature.historicalEvidence')}`,
+              ? 'ragConversation.literature.historicalRankedEvidence'
+              : 'ragConversation.literature.historicalEvidence',
+        ));
+    const candidate = {
+      status: 'answer' as const,
+      ...(publicWebLayout ? { a2uiPresentation: publicWebLayout } : {}),
+      // Label source-relative time even when the model omits that qualifier in its prose.
+      answer: withAnswerNotice(result.value.answer, notice),
       citations: presentation.citations,
       ...(result.value.possibilityPartial
         ? { possibilityPartial: true as const }
