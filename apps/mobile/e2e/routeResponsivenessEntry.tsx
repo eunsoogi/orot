@@ -9,20 +9,17 @@ import {
   openLocalStorage,
 } from '../src/storage/secureDatabase';
 import { startRouteResponsivenessObservation } from './routeResponsivenessObservation';
-import { seedEveryWidget } from './everyWidgetSeed';
 import { seedRouteResponsiveness } from './routeResponsivenessSeed';
 import { writeSyntheticWorkoutPage } from './routeResponsivenessWriter';
 
-async function seed(everyWidget: boolean) {
-  const database = await openLocalAgentMemoryDatabase();
+async function seed() {
   await seedRouteResponsiveness(
-    database,
+    await openLocalAgentMemoryDatabase(),
     new Date(),
     Intl.DateTimeFormat().resolvedOptions().timeZone,
   );
   if (!(await appearanceStore.load()))
     await appearanceStore.save({ avatar: 'neutral', name: null });
-  if (everyWidget) await seedEveryWidget(database);
 }
 
 /** Mount the unchanged App and its real router after the synthetic rows commit. */
@@ -37,8 +34,7 @@ export function registerRouteResponsiveness(
     useEffect(() => {
       let stop: (() => void) | undefined;
       let mounted = true;
-      // `FirstDisplayFilm` films a page that has every widget.
-      seed(settings.OROT_TEST_FIRST_DISPLAY != null)
+      seed()
         .then(openLocalStorage)
         .then(repository => {
           if (!mounted) return;

@@ -60,6 +60,20 @@ async function forgetAll(database: SqlDatabase) {
     await database.execute(`DELETE FROM ${table}`);
 }
 
+const everyWidget = [
+  'overview-metric-tile-sleep',
+  'overview-metric-tile-heartRate',
+  'overview-metric-tile-bodyMass',
+  'overview-metric-tile-steps',
+  'overview-metric-tile-workouts',
+  'overview-metric-tile-bloodPressure',
+  'overview-metric-tile-possibilities',
+  'overview-metric-tile-health-summary',
+  'overview-artifact-daily-report',
+  'overview-next-visit-panel',
+  'overview-artifact-visit-questions',
+];
+
 /** What the first frame shows, after which nothing may change on its own. */
 const states = {
   value() {
@@ -89,6 +103,7 @@ test.each(['value', 'empty', 'error'] as const)(
     try {
       const { view, pass } = await app.start(undefined);
       states[state === 'empty' ? 'empty' : 'value']();
+      expect(everyWidget.filter(id => !screen.queryByTestId(id))).toEqual([]);
       const first = drawn('overview-metric-workoutHeartRate');
       for (const ms of [40, 400, 10_000]) {
         await pass(ms);

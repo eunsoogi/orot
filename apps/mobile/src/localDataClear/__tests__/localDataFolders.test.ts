@@ -49,7 +49,6 @@ const folderOwners: Record<
   // Test and measurement helpers that never run for a person.
   'AppointmentReminderDiagnosticTrace.swift': { kept: 'Test runs only.' },
   'BackupMigrationProbeSupport.swift': { kept: 'Test runs only.' },
-  'FirstDisplayFilm.swift': { kept: 'Test runs only.' },
   'HealthScrollCapture.swift': { kept: 'Test runs only.' },
   'MedicalDocumentPickerTestFixtures.swift': { kept: 'Test runs only.' },
   'NativeCacheFixtureSetup.mm': { kept: 'Test runs only.' },

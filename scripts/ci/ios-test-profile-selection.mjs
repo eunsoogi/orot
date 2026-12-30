@@ -4,7 +4,6 @@ import { photoDocumentJourney } from './medical-document-photo-fixture.mjs';
 import {
   compactLiveVoiceSpeechDiagnostic,
   duoAcceptanceDiagnosticTests,
-  overviewFirstDisplayTest,
 } from './ios-acceptance-diagnostic-inventory.mjs';
 import { notificationTriggerClassDiagnosticTests } from './ios-test-trigger-class-diagnostic.mjs';
 
@@ -77,16 +76,16 @@ export function resolveIosTestProfileSelection(
   // A Duo diagnostic may also be fixture-owned; preserve that profile's host-reset admission.
   const existingFixtureAdmission =
     isFixtureProfile && tests.every((test) => iosTestInventory(profile).includes(test));
-  // The notification diagnostics and the first display have a Core route as well.
-  const existingCoreAdmission =
+  // The two notification diagnostics retain their original Core route as well.
+  const existingCoreNotificationAdmission =
     profile === 'core' &&
     tests.length === 1 &&
-    [...notificationTriggerClassDiagnosticTests, overviewFirstDisplayTest].includes(tests[0]);
+    notificationTriggerClassDiagnosticTests.includes(tests[0]);
   if (
     includesDuoAcceptanceDiagnostic &&
     !explicitDuoDiagnostic &&
     !existingFixtureAdmission &&
-    !existingCoreAdmission
+    !existingCoreNotificationAdmission
   )
     throw new Error('Duo acceptance diagnostics require Duo or their existing fixture profile');
   if (explicitDuoDiagnostic && tests.length !== 1)

@@ -3,8 +3,6 @@ import { deviceLocalDateKey } from '@orot/domain';
 import { withMigratedDatabase } from '../../test-support/withMigratedDatabase';
 import { readSavedLocalMemoryDatabase } from '../../src/memory/savedLocalMemories';
 import { readCommittedRecentSourcePage } from '../../src/storage/committedRecentSourcePage';
-import { readStoredWorkoutAnswer } from '../../src/routes/overview/overviewWorkoutAnswer';
-import { seedEveryWidget } from '../everyWidgetSeed';
 import { seedRouteResponsiveness } from '../routeResponsivenessSeed';
 import {
   writeSyntheticWorkoutPage,
@@ -59,18 +57,6 @@ test('gives every measured screen saved content once and keeps it through writer
       expect(await workouts()).toBe(before + page * writerPageSize);
     }
     expect(await screens()).toEqual(seeded);
-  }));
-
-test('stores the page with every widget and its workout answer again for each start', () =>
-  withMigratedDatabase(async ({ database }) => {
-    const start = new Date();
-    await seedRouteResponsiveness(database, start, 'UTC');
-    for (let launch = 0; launch < 2; launch++) {
-      await seedEveryWidget(database);
-      expect(await readStoredWorkoutAnswer(database, new Date())).toMatchObject(
-        { bpm: 128 },
-      );
-    }
   }));
 
 test('reports a rejected page as the closed failed stage', async () => {

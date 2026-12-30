@@ -214,7 +214,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             } else if let run = EncounterInputGate.session() {
                 window = EncounterInputObservationWindow(windowScene: windowScene, run: run)
             } else {
-                window = FirstDisplayFilm.window(in: windowScene, factory: factory)
+                window = UIWindow(windowScene: windowScene)
             }
         #else
             window = UIWindow(windowScene: windowScene)
