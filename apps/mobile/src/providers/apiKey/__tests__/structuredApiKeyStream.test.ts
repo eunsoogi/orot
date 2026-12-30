@@ -30,6 +30,11 @@ describe.each(streamCases)(
       const provider = createApiKeyLanguageModelProvider({
         descriptor,
         modelId: 'synthetic-model',
+        catalogModel: {
+          id: 'synthetic-model',
+          displayName: 'Synthetic',
+          reportOutputMaximum: 23456,
+        },
         modelDisplayName: 'Synthetic',
         requestKey: async () => streamKey,
         streamTransport: async function* (request) {

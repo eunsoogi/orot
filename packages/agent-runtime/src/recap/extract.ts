@@ -16,7 +16,7 @@ import { recapToolTurn, type RecapToolTurn } from './toolTurn';
 import { recapChunkRequest } from './chunkRequest';
 import { v4 as createUuid } from '@langchain/core/utils/uuid';
 import { callModel, observeUntilAbort, type ModelCallOutcome } from '../multiAgent/modelCall';
-import { isRepeatableCutReply, limitReplyOutput } from '../multiAgent/replyOutputLimit';
+import { isRepeatableCutReply, recognizeReplyEnding } from '../multiAgent/replyEnding';
 import { createWorkflowRunControl } from '../multiAgent/workflowRunControl';
 import { recapChunks, RecapChunkBudgetError } from './chunks';
 import { mergeRecapQuestions, validateRecapChunk } from './validation';
@@ -161,7 +161,7 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
       modelCalls += 1;
       const outcome = await callModel(
         // A recap is a report. Only the request that is sent again carries the mark.
-        limitReplyOutput(provider, { repeated }),
+        recognizeReplyEnding(provider, { repeated }),
         wire,
         execution,
         {

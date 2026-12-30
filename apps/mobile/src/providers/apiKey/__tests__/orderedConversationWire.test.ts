@@ -26,13 +26,13 @@ describe.each([
       anthropicMessagesWire.generateRequest(
         syntheticAnthropicKey,
         'claude-synthetic',
-        request,
+        { ...request, maxOutputTokens: 23456 },
       ).body!,
     (request: LanguageModelRequest) =>
       anthropicMessagesWire.stream!.request(
         syntheticAnthropicKey,
         'claude-synthetic',
-        request,
+        { ...request, maxOutputTokens: 23456 },
       ).body!,
     'messages',
   ],
@@ -93,7 +93,7 @@ describe('budget-only stop', () => {
       anthropicMessagesWire.generateRequest(
         syntheticAnthropicKey,
         'claude-synthetic',
-        exhausted,
+        { ...exhausted, maxOutputTokens: 23456 },
       ).body!,
     );
     expect(claude.tools).toHaveLength(1);

@@ -3,8 +3,17 @@ import { ApiConnectionError } from '../apiKey/apiKeyHttp';
 import { isJsonObject, isRecord } from '../apiKey/wireJson';
 
 const bad = () => new ApiConnectionError('malformed');
-export const responsesTextLimit = 200_000;
-export const responsesOutputLimit = 128;
+// This bounds an individual tool input, not the model's completed answer.
+const toolArgumentLimit = 200_000;
+const proofFields = [
+  'type',
+  'id',
+  'call_id',
+  'name',
+  'namespace',
+  'arguments',
+  'status',
+] as const;
 
 type WireItem = Readonly<Record<string, unknown>>;
 
@@ -15,15 +24,21 @@ export function createFinishedResponsesItems() {
   const finished: Array<{ index: unknown; item: WireItem }> = [];
   return {
     record(event: WireItem) {
-      // One entry past the limit is enough to know the evidence is unusable.
-      if (isRecord(event.item) && finished.length <= responsesOutputLimit)
-        finished.push({ index: event.output_index, item: event.item });
+      if (!isRecord(event.item)) return;
+      const item = event.item;
+      // Keep only lineage fields: text and reasoning content are not proof.
+      // Unrelated earlier completions cannot invalidate an exact later call.
+      finished.push({
+        index: event.output_index,
+        item: Object.fromEntries(
+          proofFields.map(field => [field, item[field]]),
+        ),
+      });
     },
     /** `status` is optional on a function call item. When the terminal copy omits
      * it, exactly one done item must state completion for the same position,
      * item, call, tool and byte-identical arguments. */
     proveCompleted(item: WireItem, index: number) {
-      if (finished.length > responsesOutputLimit) return false;
       const related = finished.filter(
         entry => entry.index === index || entry.item.call_id === item.call_id,
       );
@@ -32,9 +47,9 @@ export function createFinishedResponsesItems() {
         related.length === 1 &&
         proof?.index === index &&
         proof.item.status === 'completed' &&
-        ['type', 'id', 'call_id', 'name', 'namespace', 'arguments'].every(
-          field => proof.item[field] === item[field],
-        )
+        proofFields
+          .filter(field => field !== 'status')
+          .every(field => proof.item[field] === item[field])
       );
     },
   };
@@ -53,7 +68,7 @@ export function decodeResponsesFunctionCall(
     typeof item.name !== 'string' ||
     !request.tools?.some(tool => tool.name === item.name) ||
     typeof item.arguments !== 'string' ||
-    item.arguments.length > responsesTextLimit ||
+    item.arguments.length > toolArgumentLimit ||
     !(Object.hasOwn(item, 'status')
       ? item.status === 'completed'
       : proveCompleted())

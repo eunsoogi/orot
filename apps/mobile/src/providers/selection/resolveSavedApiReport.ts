@@ -5,7 +5,8 @@ import { readySelection } from './selectedAiProviderResolution';
 import type { ProviderSelection, ProviderSelectionStore } from './types';
 
 export type ReportModelSelection = {
-  readonly kind: 'report' | 'report-membership' | 'report-lease';
+  readonly kind:
+    'report' | 'report-membership' | 'report-lease' | 'conversation-output';
   readonly signal?: AbortSignal;
   readonly basePurpose?: 'conversation-text';
   readonly isCurrent?: () => boolean;

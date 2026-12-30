@@ -119,6 +119,11 @@ export function combinedPreludeApiFixture(
   const provider = createApiKeyLanguageModelProvider({
     descriptor,
     modelId: 'selected-model',
+    catalogModel: {
+      id: 'selected-model',
+      displayName: 'Synthetic selected model',
+      reportOutputMaximum: 23_456,
+    },
     modelDisplayName: 'Synthetic selected model',
     requestKey: async () => streamKey,
     transport: send,

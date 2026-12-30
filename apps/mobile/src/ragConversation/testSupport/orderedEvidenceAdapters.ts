@@ -128,6 +128,11 @@ function api(id: ApiKeyProviderId, mode: EvidenceMode, seen: Observation) {
   return createApiKeyLanguageModelProvider({
     descriptor: apiKeyProviderDescriptor(id)!,
     modelId: 'synthetic-model',
+    catalogModel: {
+      id: 'synthetic-model',
+      displayName: 'Synthetic',
+      reportOutputMaximum: 23_456,
+    },
     modelDisplayName: 'Synthetic',
     requestKey: async () => streamKey,
     // Guided requests outside the early-stop decision use the complete
