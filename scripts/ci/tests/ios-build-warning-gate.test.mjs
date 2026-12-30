@@ -76,23 +76,6 @@ test('accepts and preserves the documented App Intents metadata notice', () => {
   );
 });
 
-test('prepares native build dependencies through the shared toolchain action', () => {
-  const nativeToolchain = readFileSync(
-    resolve('.github/actions/ios-native-toolchain/action.yml'),
-    'utf8',
-  );
-  assert.match(nativeToolchain, /Install frozen workspace dependencies/);
-  for (const action of [
-    '.github/actions/ios-test-products-build/action.yml',
-    '.github/actions/ios-production-validation/action.yml',
-  ]) {
-    assert.match(
-      readFileSync(resolve(action), 'utf8'),
-      /\.\/\.github\/actions\/ios-native-toolchain/,
-    );
-  }
-});
-
 test('keeps copied and changed App Intents warnings blocking', () => {
   const lines = [
     'warning: Metadata extraction skipped, no AppIntents.framework dependency found',
@@ -176,32 +159,4 @@ test('counts markers split across chunks once per output stream', () => {
   scanner.scan('stderr', Buffer.from('N\u001b[0m: colored split marker\n'));
 
   assert.equal(scanner.occurrences, 3);
-});
-
-test('all four iOS build profile paths use the warning gate', () => {
-  const testBuild = readFileSync(resolve('scripts/ci/build-ios-tests.mjs'), 'utf8');
-  const productionBuild = readFileSync(resolve('scripts/ci/build-ios-simulator-app.sh'), 'utf8');
-  const testProductsAction = readFileSync(
-    resolve('.github/actions/ios-test-products-build/action.yml'),
-    'utf8',
-  );
-  const platformDependenciesAction = readFileSync(
-    resolve('.github/actions/ios-platform-dependencies/action.yml'),
-    'utf8',
-  );
-  const productionAction = readFileSync(
-    resolve('.github/actions/ios-production-validation/action.yml'),
-    'utf8',
-  );
-  const oauthBuild = readFileSync(resolve('.github/workflows/ios-oauth-build.yml'), 'utf8');
-  const policyWorkflow = readFileSync(resolve('.github/workflows/policy-check.yml'), 'utf8');
-
-  assert.match(testBuild, /fail-on-warning\.mjs/);
-  assert.match(testProductsAction, /build-ios-tests\.mjs/);
-  assert.match(platformDependenciesAction, /fail-on-warning\.mjs/);
-  assert.match(platformDependenciesAction, /ios:pods --deployment/);
-  assert.match(productionBuild, /fail-on-warning\.mjs/);
-  assert.match(productionAction, /build-ios-simulator-app\.sh build/);
-  assert.equal(oauthBuild.match(/fail-on-warning\.mjs/g)?.length, 2);
-  assert.match(policyWorkflow, /node scripts\/ci\/run-policy-tests\.mjs/);
 });

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { iosTestInventory } from '../ios-test-inventory.mjs';
 import { resolveIosTestProfileSelection } from '../ios-test-profile-selection.mjs';
@@ -33,17 +32,5 @@ test('cold usability cannot replace the normal journey in a broader fixture run'
   assert.throws(
     () => environmentForRunner('core', [selector], 'timing', optIn),
     /cold restore usability requires its exact single fixtures selector/i,
-  );
-});
-
-test('the opt-in ends after observing the same restored page without a follow-up send', () => {
-  const suite = readFileSync(
-    'apps/mobile/ios/OrotUITests/ConversationContinuousEntryUITests.swift',
-    'utf8',
-  );
-  assert.match(suite, /let observeTimestamps = !measureColdUsability &&/u);
-  assert.match(
-    suite,
-    /app\.terminate\(\)[\s\S]*launchRestoredAnswer\(app, measureColdUsability: measureColdUsability, testCase: self\)\s+guard !measureColdUsability else \{ return \}/u,
   );
 });

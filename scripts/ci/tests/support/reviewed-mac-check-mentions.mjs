@@ -74,20 +74,6 @@ export const GUARDS = {
       ],
     },
   },
-  'scripts/ci/reviewed-model-location-checks.mjs': {
-    pattern: /reviewed-(?![a-z])|reviewed-model|model-location-checks/,
-    users: [],
-    reviewed: {
-      'scripts/ci/mac-check-exclusions.mjs': ['scripts/ci/reviewed-model-location-checks.mjs'],
-    },
-  },
-  'scripts/ci/reviewed-screen-observers.mjs': {
-    pattern: /reviewed-(?![a-z])|reviewed-screen|screen-observers/,
-    users: [],
-    reviewed: {
-      'scripts/ci/mac-check-exclusions.mjs': ['scripts/ci/reviewed-screen-observers.mjs'],
-    },
-  },
   'scripts/ci/mobile-direct-reader-inventory.mjs': {
     pattern: /mobile-direct-(?!reader-discovery)|reader-inventory/,
     users: [

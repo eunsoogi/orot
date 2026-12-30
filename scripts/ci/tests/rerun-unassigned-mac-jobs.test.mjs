@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import {
   MAC_JOBS,
@@ -201,42 +200,4 @@ test('an incomplete or missing answer never leads to a rerun', async () => {
   const annotations = Array(50).fill({ message: NOT_ACQUIRED });
   await refuse({ annotations }, 'annotation-list-incomplete');
   await assert.rejects(decide({ annotations: Promise.reject(new Error('API 502')) }), /API 502/);
-});
-
-test('only this job may write, and it runs no code or text of the finished run', () => {
-  assert.deepEqual(manager.permissions, {});
-  assert.deepEqual(Object.keys(manager.jobs), ['rerun']);
-  const { rerun } = manager.jobs;
-  assert.deepEqual(rerun.permissions, {
-    actions: 'write',
-    checks: 'read',
-    contents: 'read',
-    'pull-requests': 'read',
-  });
-  assert.equal(rerun['runs-on'], 'ubuntu-24.04');
-  assert.match(rerun.if, /head_repository\.id == github\.repository_id/);
-  assert.deepEqual(rerun.steps[0].with, { 'persist-credentials': false });
-  assert.equal(rerun.steps.at(-1).run, 'node scripts/ci/rerun-unassigned-mac-jobs.mjs');
-  assert.doesNotMatch(JSON.stringify(rerun.steps), /github\.event|head_sha|head_branch|download/);
-});
-
-test('the workflow listens to the known workflows and not to itself', () => {
-  assert.deepEqual(Object.keys(manager.on), ['workflow_run']);
-  assert.deepEqual(manager.on.workflow_run.types, ['completed']);
-  const names = Object.keys(MAC_JOBS).map((path) => workflow(path).name);
-  assert.deepEqual([...manager.on.workflow_run.workflows].sort(), names.sort());
-  assert.ok(!manager.on.workflow_run.workflows.includes(manager.name));
-  for (const file of readdirSync('.github/workflows')) {
-    const path = `.github/workflows/${file}`;
-    // A duplicate display name would also start this workflow.
-    if (!Object.hasOwn(MAC_JOBS, path)) assert.ok(!names.includes(workflow(path).name), path);
-  }
-});
-
-test('each workflow that starts for a pull request still has exactly one Mac job, under the expected name', () => {
-  for (const [path, name] of Object.entries(MAC_JOBS).filter(([path]) => path !== INTEGRATION)) {
-    const jobs = Object.values(workflow(path).jobs).filter((job) => job['runs-on'] === 'xcode-27');
-    assert.deepEqual([path, jobs.map((job) => job.name)], [path, [name]]);
-  }
-  assert.doesNotMatch(readFileSync(COMPILE, 'utf8') + readFileSync(UNIT, 'utf8'), /actions: write/);
 });

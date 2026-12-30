@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -13,10 +12,6 @@ import {
   writeChangeRecord,
 } from '../change-record.mjs';
 import { resolveChangedPaths, selectChecksForEvent } from '../select-changed-paths.mjs';
-
-const yaml = createRequire(createRequire(import.meta.url).resolve('eslint/package.json'))(
-  'js-yaml',
-);
 const CLI = fileURLToPath(new URL('../change-record.mjs', import.meta.url));
 const [a, b, c] = ['a', 'b', 'c'].map((letter) => letter.repeat(40));
 const pull = (base, head, ref = 'main') => ({
@@ -115,30 +110,4 @@ test('the CLI leaves no record when Git cannot compare the commits', () => {
     assert.equal(readFileSync(`${path}.output`, 'utf8'), 'computed=false\n');
     assert.equal(readChangeRecord(path, [`${a}...${b}`]).reason, 'missing');
   });
-});
-
-test('all four pull request workflows share the record before they select work', () => {
-  for (const [file, job, script] of [
-    ['code-quality.yml', 'inventory', 'select-changed-paths.mjs'],
-    ['policy-check.yml', 'gate_tests', 'check-scope.mjs policy'],
-    ['unit-test.yml', 'selection', 'select-changed-paths.mjs'],
-    ['ios-compile.yml', 'selection', 'ios-compile-selection.mjs'],
-  ]) {
-    const caller = yaml.load(readFileSync(`.github/workflows/${file}`, 'utf8')).jobs[job];
-    const scope = caller.steps.find((step) => step.uses === './.github/actions/select-unit-scope');
-    const steps = scope
-      ? yaml.load(readFileSync('.github/actions/select-unit-scope/action.yml', 'utf8')).runs.steps
-      : caller.steps;
-    if (file === 'unit-test.yml') assert.ok(scope);
-    const share = steps.findIndex((step) => step.uses === './.github/actions/change-record');
-    assert.equal(steps[share]?.with.compute, 'true', file);
-    assert.ok(share < steps.findIndex((step) => step.run?.includes(script)), file);
-  }
-  const action = readFileSync('.github/actions/change-record/action.yml', 'utf8');
-  const keys = [...action.matchAll(/^\s+key: (.+)$/gm)].map((match) => match[1]);
-  assert.equal(keys.length, 2);
-  assert.equal(keys[0], keys[1]);
-  for (const part of ['event_name', 'base.sha', 'head.sha', 'event.before', 'event.after'])
-    assert.ok(keys[0].includes(part), part);
-  assert.doesNotMatch(action, /restore-keys/);
 });

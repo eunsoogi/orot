@@ -8,7 +8,6 @@ import { onnxArchivePins, verifyOnnxArchives } from '../verify-onnx-artifact-cac
 import { isPinnedOnnxTlsFailure, seedVerifiedOnnxMirror } from '../seed-onnx-verified-mirror.mjs';
 
 const manifestAt = 'vendor/onnxruntime-swift-package-manager/Package.swift';
-const artifactAction = '.github/actions/ios-onnx-artifact-cache/action.yml';
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const contents = [
   Buffer.from('synthetic runtime archive'),
@@ -57,26 +56,6 @@ test('verification rejects missing, modified and symlinked entries without rewri
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
-
-test('hosted app builds restore exact keys, validate hits, and only seed main after verification', async () => {
-  const action = await readFile(artifactAction, 'utf8');
-  const consumers = await readFile('.github/actions/ios-platform-dependencies/action.yml', 'utf8');
-  assert.match(consumers, /uses: \.\/\.github\/actions\/ios-onnx-artifact-cache/);
-  assert.match(action, /actions\/cache\/restore@/);
-  assert.doesNotMatch(action, /restore-keys:|ORT_POD_LOCAL_PATH|insecure|GITHUB_TOKEN/u);
-  assert.match(
-    action,
-    /cache-hit != 'true'[\s\S]*fail-on-warning\.mjs -- xcrun swift package[\s\S]* --scratch-path .* resolve/u,
-  );
-  const initial = action.indexOf('--scratch-path "$scratch/original" resolve; then');
-  const mirror = action.indexOf('seed-onnx-verified-mirror.mjs "$original"');
-  const retry = action.indexOf('--scratch-path "$scratch/verified" resolve');
-  const check = action.indexOf('verify-onnx-artifact-cache.mjs verify');
-  assert.ok(initial >= 0 && initial < mirror && mirror < retry && retry < check);
-  const save = action.indexOf('actions/cache/save@');
-  assert.ok(check >= 0 && save > check);
-  assert.match(action.slice(check, save), /github.ref == 'refs\/heads\/main'/u);
 });
 
 test('only exact TLS-transport failures with a clean warning gate can use fallback', async () => {

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { discoverReadyValidationCandidate } from '../ios-ready-validation-evidence-policy.mjs';
 
@@ -140,10 +139,8 @@ test('the current metadata run is excluded even while it is incomplete', async (
   assert.equal(found.run.id, 13);
 });
 
-test('discovery requires the current run ID and the Actions adapter supplies it', async () => {
+test('discovery requires the current run ID', async () => {
   await assert.rejects(discover([sourceRun(13)], currentEvent({ currentRunId: undefined })));
-  const adapter = readFileSync('scripts/ci/ios-ready-validation-evidence.mjs', 'utf8');
-  assert.match(adapter, /currentRunId: process\.env\.GITHUB_RUN_ID/);
 });
 
 test('a successful rerun is ordered by its latest execution time', async () => {

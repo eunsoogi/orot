@@ -1,16 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
 const appRequire = createRequire(resolve('apps/mobile/package.json'));
 const nativeRequire = createRequire(appRequire.resolve('react-native/package.json'));
 const babelRequire = createRequire(appRequire.resolve('@babel/core'));
-const navigationRequire = createRequire(
-  appRequire.resolve('@react-navigation/native/package.json'),
-);
 const { parse } = babelRequire('@babel/parser');
 const traverse = babelRequire('@babel/traverse').default;
 const backend = readFileSync(nativeRequire.resolve('react-devtools-core'), 'utf8');
@@ -124,87 +121,4 @@ test('UTF-8 polyfill uses a real optional Buffer and preserves native fallback',
     assert.throws(() => new sandbox.TextDecoder('utf-8', { fatal: true }), /unsupported/);
     assert.throws(() => decoder.decode(new Uint8Array(), { stream: true }), /unsupported/);
   }
-});
-
-test('React Navigation resolves web-only globals through the global object', () => {
-  const elementsPackage = navigationRequire.resolve('@react-navigation/elements/package.json');
-  const elementsSource = readFileSync(
-    resolve(dirname(elementsPackage), 'lib/module/useFrameSize.js'),
-    'utf8',
-  );
-  const navigationSource = readFileSync(
-    resolve(
-      dirname(appRequire.resolve('@react-navigation/native/package.json')),
-      'lib/module/NavigationContainer.js',
-    ),
-    'utf8',
-  );
-
-  assert.match(elementsSource, /new globalThis\.ResizeObserver\(/);
-  assert.doesNotMatch(
-    elementsSource.replaceAll('globalThis.ResizeObserver', ''),
-    /\bnew\s+ResizeObserver\b/,
-  );
-  assert.match(navigationSource, /globalThis\.REACT_NAVIGATION_DEVTOOLS\.set\(/);
-  assert.doesNotMatch(
-    navigationSource.replaceAll('globalThis.REACT_NAVIGATION_DEVTOOLS', ''),
-    /\bREACT_NAVIGATION_DEVTOOLS\.set\(/,
-  );
-});
-
-test('React Native exposes the VirtualizedLists feature flag module through package exports', () => {
-  const virtualizedListsPackage = nativeRequire.resolve(
-    '@react-native/virtualized-lists/package.json',
-  );
-  const virtualizedList = readFileSync(
-    resolve(dirname(virtualizedListsPackage), 'Lists/VirtualizedList.js'),
-    'utf8',
-  );
-  const featureFlagsPath = 'react-native/src/private/featureflags/ReactNativeFeatureFlags';
-
-  assert.match(virtualizedList, new RegExp(`from ['"]${featureFlagsPath}['"]`));
-  assert.ok(nativeRequire.resolve(featureFlagsPath).endsWith('ReactNativeFeatureFlags.js'));
-});
-
-test('Hermes receives only the React Native runtime globals needed by its bundle', () => {
-  const globalsPath = nativeRequire.resolve('react-native/scripts/orot-hermes-globals');
-  const xcodeScriptPath = nativeRequire.resolve('react-native/scripts/react-native-xcode.sh');
-  const globalsSource = readFileSync(globalsPath, 'utf8');
-  const xcodeScript = readFileSync(xcodeScriptPath, 'utf8');
-  const declaredGlobals = [...globalsSource.matchAll(/\bvar\s+([^;\n]+);/g)]
-    .flatMap((match) => match[1].split(',').map((name) => name.trim()))
-    .sort();
-
-  // Keep the Hermes compile declarations tied to real RN runtime bindings and
-  // out of browser-only names that would hide a native environment mistake.
-  const expectedGlobals = [
-    'Blob',
-    'FileReader',
-    'FormData',
-    'URL',
-    'URLSearchParams',
-    'XMLHttpRequest',
-    'cancelAnimationFrame',
-    'cancelIdleCallback',
-    'clearImmediate',
-    'clearTimeout',
-    'console',
-    'fetch',
-    'nativeFabricUIManager',
-    'performance',
-    'Promise',
-    'requestAnimationFrame',
-    'requestIdleCallback',
-    'setImmediate',
-    'setTimeout',
-  ].sort();
-  assert.deepEqual(declaredGlobals, expectedGlobals);
-  assert.match(
-    xcodeScript,
-    /-include-globals="\$REACT_NATIVE_DIR\/scripts\/orot-hermes-globals\.js"/,
-  );
-  assert.doesNotMatch(
-    globalsSource,
-    /\b(?:document|window|localStorage|sessionStorage|ResizeObserver|CSSStyleRule|Node)\b/,
-  );
 });

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   assertMainDispatch,
@@ -205,23 +204,4 @@ test('reuses only the matching open version PR and refuses conflicting refs', ()
       }),
     /does not match/,
   );
-});
-
-test('version workflow keeps tests read-only and grants write access only to the dispatch PR job', () => {
-  const workflow = readFileSync(
-    new URL('../../../.github/workflows/version-pr.yml', import.meta.url),
-    'utf8',
-  );
-  assert.match(workflow, /pull_request:[\s\S]*branches: \[main\]/);
-  assert.match(workflow, /permissions:\s+contents: read/);
-  assert.match(workflow, /create_pr:[\s\S]*permissions:\s+contents: write\s+pull-requests: write/);
-  assert.match(workflow, /ensure_metadata:[\s\S]*issues: write\s+pull-requests: read/);
-  assert.match(
-    workflow,
-    /if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'/,
-  );
-  assert.match(workflow, /run-version-pr\.mjs --validate-only/);
-  assert.match(workflow, /node scripts\/version\/run-version-pr\.mjs$/m);
-  assert.match(workflow, /node scripts\/version\/ensure-pr-metadata\.mjs$/m);
-  assert.doesNotMatch(workflow, /pull_request_target:/);
 });

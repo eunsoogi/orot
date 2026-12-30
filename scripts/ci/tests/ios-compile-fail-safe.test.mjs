@@ -17,7 +17,7 @@ const UI_TEST = 'apps/mobile/ios/UITests/JourneyUITests.swift';
 const APP = 'apps/mobile/ios/App/View.swift';
 const TOOL = 'scripts/ci/tool.mjs';
 const EXCLUDED_TEST = 'scripts/ci/tests/tool.test.mjs';
-const EXCLUDED_FILE = 'scripts/ci/reviewed-screen-observers.mjs';
+const EXCLUDED_FILE = 'scripts/ci/mobile-direct-reader-inventory.mjs';
 
 const FILES = {
   [PROJECT]: projectText({
@@ -63,7 +63,7 @@ test('a tool nobody has judged compiles, whatever its name, kind or directory', 
     'scripts/ci/new.toml',
     'scripts/ci/rules/new.json',
     'scripts/ci/reviewed-new-list.mjs',
-    'scripts/ci/reviewed-screen-observers.mjs.bak',
+    'scripts/ci/mobile-direct-reader-inventory.mjs.bak',
     'scripts/ci/tests.mjs',
     'scripts/ci/Tests/new.mjs',
     'scripts/ci/lib/tests/new.mjs',

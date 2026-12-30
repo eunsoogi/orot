@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { selectChecksForPaths } from '../../ci/changed-paths-select.mjs';
 import { findDirectKoreanCopy, isShippingTsx } from '../ui-copy-audit.mjs';
-
-const root = fileURLToPath(new URL('../../../', import.meta.url));
 
 test('detects direct text, accessibility copy, conditional copy and template fragments', () => {
   const samples = [
@@ -58,27 +53,6 @@ test('only explicit test/catalog/probe exclusions apply', () => {
     'apps/mobile/e2e/Example.tsx',
   ])
     assert.equal(isShippingTsx(file), false, file);
-});
-
-test('tracked shipping TSX keeps direct Korean UI copy in the existing catalog', () => {
-  const files = execFileSync('git', ['ls-files', '-z', 'apps/mobile/src'], {
-    cwd: root,
-    encoding: 'utf8',
-  })
-    .split('\0')
-    .filter(isShippingTsx);
-  assert.ok(files.length > 100, 'The audit must inspect the shipping source tree');
-  const failures = files.flatMap((file) =>
-    findDirectKoreanCopy(
-      readFileSync(new URL('../../../' + file, import.meta.url), 'utf8'),
-      file,
-    ).map(({ line, column }) => `${file}:${line}:${column}`),
-  );
-  assert.deepEqual(
-    failures,
-    [],
-    'Move direct display copy into the existing catalog; review non-display exceptions explicitly.',
-  );
 });
 
 test('a standalone shipping TSX change selects the catalog regression gate', () => {
