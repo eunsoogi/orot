@@ -12,7 +12,9 @@ import {
   storedRows,
   turnAt,
   turnText,
+  type ClosingReason,
 } from '../testSupport/closedAnswers';
+import type { Place } from '../testSupport/closingReasons';
 
 const { signal } = new AbortController();
 const readers = async (f: Awaited<ReturnType<typeof answersBefore>>) => {
@@ -50,7 +52,15 @@ const readers = async (f: Awaited<ReturnType<typeof answersBefore>>) => {
   };
 };
 
-test.each(pairRows(closingReasonNames, places))(
+const rows: (readonly [ClosingReason, Place])[] = [
+  ...pairRows(closingReasonNames, places),
+  // The only row that leaves no closed turn, so `hasClosedTurns` is false.
+  ['answer itself deleted', 'own'],
+  // No answer stays on the screen.
+  ['earlier answer rewritten', 'far'],
+];
+
+test.each(rows)(
   '%s: the %s answer and those built on it',
   async (reason, place) => {
     const f = await answersBefore(reason, place);
