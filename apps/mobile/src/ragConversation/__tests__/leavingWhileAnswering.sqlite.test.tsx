@@ -68,6 +68,40 @@ describe.each(['apple-foundation-models', 'anthropic-api'])(
       );
     });
 
+    test.each(wayNames)(
+      'keeps a fact once when the person asks to remember it and leaves for %s before the model answers',
+      async way => {
+        const fact = '저는 고혈압이 있어요.';
+        const f = await leaveWhileAnswering(
+          providerId,
+          'the first text is awaited',
+          { remember: fact },
+        );
+        try {
+          const [leave, comeBack]: Way = ways[way];
+          expect(f.arrived()).toBe(true);
+          await f.happens(() => leave(f));
+          await f.goOn();
+          // Kept while the person is still away, without a question to them.
+          expect(await f.savedNotes()).toEqual([fact]);
+          await f.happens(() => comeBack(f));
+
+          expect(f.session()).toMatchObject({
+            busy: false,
+            draft: '',
+            error: '',
+          });
+          expect(texts(f).map(([role]) => role)).toEqual(['user', 'assistant']);
+          expect(f.asked()).toBe(1);
+          expect(await f.requests()).toEqual(['completed']);
+          expect(await f.savedNotes()).toEqual([fact]);
+        } finally {
+          await f.goOn();
+          await f.close();
+        }
+      },
+    );
+
     test('never keeps a typed report waiting for a permission that Settings already gave', async () => {
       const f = await leaveWhileAnswering(
         providerId,

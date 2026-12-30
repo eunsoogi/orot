@@ -1,7 +1,10 @@
 import { act, waitFor } from '@testing-library/react-native';
 import { providerFailure, providerSuccess } from '@orot/model-runtime';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
-import { modelReply } from '../../aiFeatures/integration/testSupport/rememberingModel';
+import {
+  modelReply,
+  savedWords,
+} from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { conversationInApp } from './conversationInApp';
 import { departingApp } from './departingApp';
 import { settle } from './leaveWhileRemembering';
@@ -32,6 +35,8 @@ export async function leaveWhileAnswering(
     readonly connectionLost?: true;
     /** The model chooses this kind of answer instead of an ordinary one. */
     readonly intent?: 'possibilities';
+    /** The person asks to remember this fact instead of asking a question. */
+    readonly remember?: string;
   } = {},
 ) {
   let arrived = false;
@@ -127,7 +132,11 @@ export async function leaveWhileAnswering(
     return providerSuccess({
       text: JSON.stringify({
         type: 'result',
-        value: { answerKind: 'conversation', answer: modelReply },
+        value: {
+          answerKind: 'conversation',
+          answer: modelReply,
+          ...(input.remember && { changes: [savedWords(input.remember)] }),
+        },
         citations: [],
       }),
       finishReason: 'complete' as const,
@@ -144,7 +153,9 @@ export async function leaveWhileAnswering(
     await pause('the model is checked');
     return check();
   });
-  await submit(askedQuestion);
+  await submit(
+    input.remember ? `${input.remember} 이 병을 기억해 줘.` : askedQuestion,
+  );
   await settle();
   return {
     ...f,
