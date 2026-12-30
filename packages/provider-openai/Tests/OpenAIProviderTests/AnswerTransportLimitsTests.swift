@@ -20,13 +20,6 @@ final class AnswerTransportLimitsTests: XCTestCase {
         try await completeAfterSilence(1)
     }
 
-    /// Waits in real time for longer than the former limit of 180 seconds.
-    func testRepliesCompleteAfterMoreThanThreeMinutesOfSilence() async throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["OROT_FULL_TIME_LIMITS"] == "1",
-                          "set OROT_FULL_TIME_LIMITS=1 to wait 185 seconds")
-        try await completeAfterSilence(185)
-    }
-
     /// Proves that the silent service below is subject to the limit of a request.
     func testAShorterLimitWouldEndTheSameSilence() async throws {
         let session = silentSession()

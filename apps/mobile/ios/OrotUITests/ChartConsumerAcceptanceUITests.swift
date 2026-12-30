@@ -135,7 +135,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
             card, in: app, homeScroll: homeScroll, navigationOcclusion: navigation.toolbar,
         )
         // The saved hour of core sleep keeps its value, stage and time span readable at XXXL.
-        OverviewSleepCardUITestConditions.captureCard(card, in: app, testCase: self)
+        OverviewSleepCardUITestConditions.verifyCard(card, in: app)
         XCTAssertFalse(app.staticTexts["표시할 기록이 없어요."].exists)
     }
 
@@ -177,10 +177,6 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         XCTAssertTrue(chart.label.contains("121 mmHg"), chart.label)
         XCTAssertTrue(chart.label.contains("79 mmHg"), chart.label)
         XCTAssertTrue(chart.label.contains("디자인 검증용 데이터"), chart.label)
-        let darkCapture = XCTAttachment(screenshot: app.screenshot())
-        darkCapture.name = "blood-pressure-selected-chart-dark"
-        darkCapture.lifetime = .keepAlways
-        add(darkCapture)
 
         // The card is one image. The adjustable selected measurement is behind its details button.
         try HealthRecordsBoundaryUITestConditions.tap(

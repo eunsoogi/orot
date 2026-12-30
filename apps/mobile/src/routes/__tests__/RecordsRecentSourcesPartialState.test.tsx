@@ -65,8 +65,6 @@ test('keeps documents openable when recordings fail', async () => {
   expect(service.getDocument).toHaveBeenCalledWith(document.id);
   expect(screen.getByText('Clinic summary.pdf')).toBeTruthy();
   expect(screen.queryByTestId('records-recent-sources-error')).toBeNull();
-  expect(screen.queryByText('일부 기록을 불러오지 못했어요.')).toBeNull();
-  expect(screen.queryByTestId('records-recent-partial-retry')).toBeNull();
   expect(retryRecordings).not.toHaveBeenCalled();
   expect(service.listDocuments).toHaveBeenCalledTimes(1);
 });

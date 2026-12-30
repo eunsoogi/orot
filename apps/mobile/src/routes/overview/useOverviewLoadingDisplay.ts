@@ -1,4 +1,10 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { StartupSceneCovered } from '../../appEntry/AppRuntimeActivation';
 
 /** Shared timing for every At a Glance widget's saved-artifact read, in
@@ -34,7 +40,10 @@ export function useOverviewLoadingDisplay(
   const shownAt = useRef(0);
   const covered = useContext(StartupSceneCovered);
   if (covered && visible && !loading) setVisible(false);
-  useEffect(() => {
+  // The commit that draws the value must also stop these timers. A passive
+  // cleanup runs later, so a delay that ends in between would cover the value
+  // on screen with the loading line for its whole minimum.
+  useLayoutEffect(() => {
     setTimedOut(false);
     if (!loading) return;
     const show = setTimeout(() => {

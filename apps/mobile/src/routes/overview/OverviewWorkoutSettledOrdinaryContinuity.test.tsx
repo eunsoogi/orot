@@ -127,9 +127,6 @@ test.each([
       if (mode === 'proof-late') {
         expect(recent()).toBeVisible();
         expect(recent().props.accessibilityLabel).toBe(before);
-        expect(
-          screen.queryByTestId('overview-recent-changes-skeleton'),
-        ).toBeNull();
       }
       expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);

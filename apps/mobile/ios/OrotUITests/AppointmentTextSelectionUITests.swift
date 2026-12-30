@@ -48,7 +48,6 @@ final class AppointmentTextSelectionUITests: OrotFailFastTestCase {
                     case .beforeSelect:
                         beforeSelect = self.observe(clinic, in: app, phase: "before-select-\(index)")
                     case .afterSelect:
-                        self.captureSelectionScreenshot(app, phase: "after-select-\(index)")
                         self.captureAccessibilityHierarchy(app, phase: "after-select-\(index)")
                         afterSelect = self.observe(clinic, in: app, phase: "after-select-\(index)")
                     case .beforeDelete:
@@ -137,14 +136,6 @@ final class AppointmentTextSelectionUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func captureSelectionScreenshot(_ app: XCUIApplication, phase: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "appointment-clinic-\(phase)"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
-    @MainActor
     private func captureAccessibilityHierarchy(_ app: XCUIApplication, phase: String) {
         let attachment = XCTAttachment(string: app.debugDescription)
         attachment.name = "appointment-clinic-\(phase)-accessibility"
@@ -203,11 +194,10 @@ enum AppointmentTextSelectionUITestConditions {
             "The edit menu opened without a known Select All title \(selectAllTitles): \(items)"
         }
         XCTContext.runActivity(named: reason) { activity in
-            for attachment in [XCTAttachment(screenshot: app.screenshot()), XCTAttachment(string: app.debugDescription)] {
-                attachment.name = "edit-menu-without-select-all"
-                attachment.lifetime = .keepAlways
-                activity.add(attachment)
-            }
+            let attachment = XCTAttachment(string: app.debugDescription)
+            attachment.name = "edit-menu-without-select-all"
+            attachment.lifetime = .keepAlways
+            activity.add(attachment)
         }
         return reason
     }

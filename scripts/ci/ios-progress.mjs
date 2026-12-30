@@ -132,7 +132,7 @@ function resourceFiles(directory, prefix = '') {
 const stageStart = (directory, name) =>
   readStages(stagesPath(directory)).find(({ stage }) => stage === name)?.startedAt ?? null;
 
-/** Copy only small text. Result bundles, screenshots and app data stay out of a progress upload. */
+/** Copy only small text. Result bundles and app data stay out of a progress upload. */
 export function writeCheckpoint(directory, name, now = Date.now(), root = devices) {
   const target = join(directory, 'progress', name);
   mkdirSync(target, { recursive: true });

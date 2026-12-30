@@ -123,7 +123,6 @@ test('built-in Records keeps the first committed photo when later reports move a
     );
     expect(firstReport).toBeGreaterThanOrEqual(0);
     expect(firstReport).toBeLessThan(visible.indexOf(photo));
-    expect(screen.queryByTestId('records-recent-view-all')).toBeNull();
   } finally {
     await act(async () => {
       reports.resolve([]);

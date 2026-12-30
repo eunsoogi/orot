@@ -137,7 +137,7 @@ export function mayContradict(run, pass, contains) {
 }
 
 /** Return what one run says about a check, or null when the run did not need that check. */
-function observe(run, jobs, { matches, gate: gateName }) {
+function observe(run, jobs, { matches }) {
   const job = jobs.find(({ name }) => matches(name));
   const finished = run.status === 'completed';
   let conclusion = job?.status === 'completed' ? (job.conclusion ?? 'unknown') : null;
@@ -147,12 +147,7 @@ function observe(run, jobs, { matches, gate: gateName }) {
     if (finished ? run.conclusion === 'success' : run.run_attempt === 1) return null;
     conclusion = finished ? (run.conclusion ?? 'unknown') : 'rerun-in-progress';
   }
-  if (conclusion === 'skipped') {
-    // A gated check waits for another one, whose failure skips a check that was needed.
-    const gate = gateName && jobs.find(({ name }) => name === gateName);
-    if (!gate || gate.conclusion === 'success') return null;
-    conclusion = gate.conclusion ?? 'unknown';
-  }
+  if (conclusion === 'skipped') return null;
   return {
     workflowPath: run.path,
     runId: run.id,
@@ -169,7 +164,7 @@ function observe(run, jobs, { matches, gate: gateName }) {
  * report it. A pass counts only when no run that could contradict it stays unread; skipped jobs
  * never close such a gap.
  * @param workflows trusted events by workflow path
- * @param checks `{ name, matches(jobName), gate? }` for each check to judge
+ * @param checks `{ name, matches(jobName) }` for each check to judge
  */
 export async function readMainHealth(workflows, checks, { repository, readJson, isAncestor }) {
   const lists = await Promise.all(

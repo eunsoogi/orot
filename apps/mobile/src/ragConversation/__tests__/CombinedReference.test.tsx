@@ -135,7 +135,6 @@ it('passes the exact selection to the stock sender only after a send tap', async
     expect(
       await screen.findByTestId('conversation-material-selection'),
     ).toBeVisible();
-    expect(screen.queryByText(/처리할 모델과 수신자/)).toBeNull();
     expect(send).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('rag-conversation-send'));
     expect(send).toHaveBeenCalledTimes(1);

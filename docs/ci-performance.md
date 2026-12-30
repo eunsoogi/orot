@@ -204,7 +204,7 @@ A job that the deadline stops names it as the reason: an error annotation, the j
 
 ### App preparation stop (#4671)
 
-App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild`, reads its result and takes a screenshot. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
+App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild` and reads its result. Until #5032 it also took a screenshot, so the times below include it. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
 
 The stop alone does not free the Mac. In [run 51798831098](https://github.com/eunsoogi/orot/actions/runs/51798831098/attempts/4) the services of the Simulator went on using every processor, the evidence upload reached the job limit, and the job ended without naming the stall. The stalled step now names the stall itself and shuts down the Simulator of the job before the evidence is saved. It waits up to 20 seconds for the shutdown.
 
@@ -221,6 +221,19 @@ Three more jobs have no log here, but their uploaded records show 1,041, 1,131 a
 The planning numbers in #4671 measure shorter parts of the stage: 306 seconds runs from the command to the host test case, and 375 seconds is one `xcodebuild` call. The whole preparation of that second job took 551 seconds, because reading the result and the screenshot took another 152 seconds. The stop would have ended it. That job failed later in a planned test.
 
 In run [51723382764](https://github.com/eunsoogi/orot/actions/runs/51723382764), attempt 6, `xcodebuild` finished after 185 seconds and the stall came afterwards, so a limit on `xcodebuild` alone would have missed it.
+
+**After the host test (2026-12-30).** In four stopped preparations the host test had already passed. The records show where each one waited:
+
+| Job                                                                                        | `xcodebuild` | Waited in                                              | Until the stop began | Stop took |
+| ------------------------------------------------------------------------------------------ | -----------: | ------------------------------------------------------ | -------------------: | --------: |
+| [161615879071](https://github.com/eunsoogi/orot/actions/runs/52247952423/job/161615879071) |         81 s | Screenshot                                             |                357 s |      58 s |
+| [162349434112](https://github.com/eunsoogi/orot/actions/runs/52463641300/job/162349434112) |        153 s | Screenshot                                             |                307 s |      54 s |
+| [162476763192](https://github.com/eunsoogi/orot/actions/runs/52475030199/job/162476763192) |         63 s | Screenshot                                             |                407 s |      69 s |
+| [161013529025](https://github.com/eunsoogi/orot/actions/runs/52069890598/job/161013529025) |        431 s | After `xcodebuild`, before the host result was written |                 55 s |      28 s |
+
+The screenshot was only a diagnostic without a time limit. #5039 removed it with the other development screen captures. Opening Device Hub, the diagnostic that is left there, now ends after 30 seconds, and preparation goes on without it. This removes one stall and does not show that the planned tests pass on such a slow Mac.
+
+In the three screenshot jobs `ps` did not answer during the stop. The stop then took its processes as alive and waited its whole grace period of 45 seconds. It now asks the kernel whether they and their process group are left, so the Simulator is shut down as soon as nothing is left to end.
 
 The stop cannot be guaranteed on a Mac that stops completely. In one of six stalls a timer fired 106 seconds late. A preparation that finishes before a late timer fires keeps its own result.
 

@@ -39,13 +39,6 @@ enum RecordingFixtureUITestConditions {
         return target
     }
 
-    static func capture(_ app: XCUIApplication, _ name: String, testCase: XCTestCase) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        testCase.add(attachment)
-    }
-
     /// Bring the full consent card into view while the microphone stays fixed outside the reading scroll.
     static func prepareRecordingAction(_ app: XCUIApplication, microphone: XCUIElement) {
         XCTAssertTrue(microphone.exists)

@@ -30,7 +30,6 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
         waitForWidthChange(page, from: compactWidth)
         XCTAssertTrue(node(app, "medical-appointment-import").isHittable)
         XCTAssertFalse(node(app, "medical-appointment-manual").exists)
-        NavigationGeometryUITestConditions.captureScreen(app, name: "classification-actions-after-rotation", testCase: self)
         ClassificationConsentUITestSupport.openSettingsChoice(app, testCase: self)
         guard ClassificationConsentUITestSupport.assertSettingsControls(app) else { return }
         tap(app, "provider-selection-confirm")
@@ -50,7 +49,6 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
         XCTAssertFalse(node(app, "medical-appointment-save-calendar-candidate-1").exists)
         XCTAssertFalse(node(app, "medical-appointment-manual").exists)
         XCTAssertTrue(node(app, "medical-appointment-results").waitForAppearance())
-        NavigationGeometryUITestConditions.captureScreen(app, name: "failed-classification-retains-retry", testCase: self)
     }
 
     @MainActor
@@ -72,17 +70,16 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
         tap(app, "open-medical-appointments")
         DisclosureLayoutUITestObservations.assertClassificationText(app, contains: "기기 안에서 분류해요.", in: self)
         // Measure real child viewports separately from the route and Back recovery assertions.
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["medical-appointment-fullscreen"], name: "appointment-classification-boundary", testCase: self)
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["medical-appointment-fullscreen"], testCase: self)
         XCTAssertFalse(node(app, "medical-appointment-manual").exists)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         XCTAssertTrue(node(app, "calendar-title").waitForAppearance())
         tap(app, "open-medical-appointments")
         XCTAssertTrue(node(app, "medical-appointment-confirmation").waitForAppearance())
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["medical-appointment-fullscreen"], name: "appointment-classification-return-boundary", testCase: self)
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["medical-appointment-fullscreen"], testCase: self)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         XCTAssertTrue(node(app, "calendar-title").waitForAppearance())
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
-        NavigationGeometryUITestConditions.captureScreen(app, name: "manual-classification-schedule-home", testCase: self)
     }
 
     /// Keeps a synthetic manual draft in the production route's measured content lane through rotation and guarded Back.
@@ -119,7 +116,6 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
             FormUITestConditions.reveal(action, in: app, scrollID: "appointments-scroll")
             XCTAssertTrue(action.exists && action.isHittable, app.debugDescription)
         }
-        NavigationGeometryUITestConditions.captureScreen(app, name: "manual-appointment-draft-keyboard-portrait", testCase: self)
 
         let compactWidth = panel.frame.width
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -129,7 +125,6 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
         XCTAssertEqual(node(app, "appointment-date-input").value as? String, "2035-06-02")
         XCTAssertEqual(node(app, "appointment-time-input").value as? String, "09:30")
         XCTAssertEqual(node(app, "appointment-note-input").value as? String, "Bring the test results.")
-        NavigationGeometryUITestConditions.captureScreen(app, name: "manual-appointment-draft-landscape", testCase: self)
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         let leavePrompt = app.alerts["저장하지 않은 내용이 있어요"]
@@ -138,7 +133,6 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
         XCTAssertEqual(node(app, "appointment-clinic-input").value as? String, "Synthetic Duo clinic")
         tap(app, "appointment-form-cancel")
         XCTAssertTrue(node(app, "appointments-empty").waitForAppearance(), app.debugDescription)
-        NavigationGeometryUITestConditions.captureScreen(app, name: "manual-appointment-cancel-keeps-route", testCase: self)
 
         // These writes stay in the probe's session-only repository, away from encrypted user storage.
         let appointmentId = try ReminderJourneyForm.create(
@@ -159,7 +153,6 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
         )
         XCTAssertEqual(savedClinic.label, "Edited synthetic clinic")
         XCTAssertTrue(app.staticTexts[ReminderJourneyForm.note].waitForAppearance(), app.debugDescription)
-        NavigationGeometryUITestConditions.captureScreen(app, name: "manual-appointment-edit-saved", testCase: self)
     }
 
     /// Real settings disclosure replaces the removed per-request preview modal.
@@ -187,7 +180,6 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
             guard ClassificationConsentUITestSupport.assertExternalConsentControls(app) else { return }
             let disclosure = node(app, "inference-disclosure-recipient")
             XCTAssertTrue(UITestConditions.text(disclosure).contains("OpenAI API"))
-            NavigationGeometryUITestConditions.captureScreen(app, name: dark ? "settings-classification-consent-dark" : "settings-classification-consent-light", testCase: self)
             tap(app, "inference-disclosure-transfer-detail")
             let scope = node(app, "inference-disclosure-scope")
             XCTAssertTrue(scope.waitForAppearance())

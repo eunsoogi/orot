@@ -31,10 +31,6 @@ enum OverviewMetricScrollUITestConditions {
             details.lifetime = .keepAlways
             activity.add(details)
             guard !reachable else { return }
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "\(card.identifier)-not-hittable"
-            screenshot.lifetime = .keepAlways
-            activity.add(screenshot)
         }
         XCTAssertTrue(reachable, observation)
     }
@@ -138,17 +134,16 @@ enum OverviewMetricScrollUITestConditions {
     }
 
     /// Keep native card hit testing, Home selection, measured lane alignment and seven-date readability together.
-    static func revealAndCaptureCards(
+    static func revealAndVerifyCards(
         in app: XCUIApplication,
         homeScroll: XCUIElement,
         navigation: NavigationUITestConditions.NavigationAction,
-        testCase: XCTestCase,
     ) {
         for identifier in ["overview-metric-sleep", "overview-heart-panel"] {
             let card = UITestConditions.element(app, identifier)
             XCTAssertTrue(card.waitForAppearance())
             revealCard(card, in: app, homeScroll: homeScroll, navigationOcclusion: navigation.toolbar)
-            OverviewSleepCardUITestConditions.captureCard(card, in: app, testCase: testCase)
+            OverviewSleepCardUITestConditions.verifyCard(card, in: app)
             if navigation.toolbar.frame.height > navigation.toolbar.frame.width {
                 XCTAssertLessThanOrEqual(card.frame.maxX, navigation.toolbar.frame.minX + 1, identifier)
             }

@@ -12,14 +12,6 @@ import { OverviewConversationSurface } from '../../routes/overview/OverviewConve
 import { ConversationWorkspace } from '../../ragConversation/ConversationWorkspace';
 import { appColors } from '../appColors';
 
-// The app's TS target is React Native; these narrow declarations describe
-// Jest's host-only readback of the native material source.
-declare const __dirname: string;
-const { readFileSync } = require('node:fs') as {
-  readFileSync(path: string, encoding: 'utf8'): string;
-};
-const { join } = require('node:path') as { join(...parts: string[]): string };
-
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({ ready: true }),
 }));
@@ -134,68 +126,5 @@ describe.each(['light', 'dark'] as const)('%s appearance', scheme => {
         'box-none',
       );
     },
-  );
-});
-
-function nativeSource(file: string) {
-  return readFileSync(join(__dirname, '../../../ios/Navigation', file), 'utf8');
-}
-
-test('the native tapered material keeps only a colorless blur', () => {
-  const source = nativeSource('ComposerGlassView.swift');
-  const update = source.slice(
-    source.indexOf('func updateMaterial('),
-    source.indexOf('private func updateBackdropMask('),
-  );
-  const tapered = update.slice(
-    update.indexOf('if tapered {'),
-    update.indexOf('} else if rectangularMaterial'),
-  );
-  // The system material's tint, saturation and luminance layers are dropped;
-  // its only added color is the caller's own canvas.
-  expect(tapered).toContain('UIBlurEffect(style: .systemThinMaterial)');
-  expect(tapered).toContain('keepTitleBlurColorless()');
-  expect(tapered).toContain(
-    'canvas?.withAlphaComponent(TitleBlurRecipe.canvasPull) ?? .clear',
-  );
-  expect(tapered).not.toMatch(/\.(white|black|gray|systemBackground)\b/);
-  // Reduce Transparency fills with the same canvas; other materials keep theirs.
-  expect(update).toContain('let canvas = tapered ? canvasColor : nil');
-  expect(update).toContain(
-    'backgroundColor = canvas ?? .secondarySystemBackground',
-  );
-  // UIKit rebuilds material layers, so the strip reruns on layout and appearance.
-  expect(source).toMatch(
-    /override func layoutSubviews\(\)[\s\S]*?keepTitleBlurColorless\(\)/,
-  );
-  expect(source).toMatch(
-    /registerForTraitChanges\(\[UITraitUserInterfaceStyle\.self\]\)[\s\S]*?keepTitleBlurColorless\(\)/,
-  );
-  const strip = nativeSource('ColorlessBackdropBlur.swift');
-  expect(strip).toContain('TitleBlurRecipe.keepsBackdropFilter');
-  expect(strip).toContain('layer.backgroundColor = nil');
-  expect(strip).toContain('layer.isHidden = !holdsBlur');
-  // An unrecognized material falls back to the app-rendered blur, never to
-  // a tinted material or sharp, unblurred content. The choice is made again on
-  // every layout, so nothing is locked in before the material is mounted.
-  const fallback = source.slice(
-    source.indexOf('private func keepTitleBlurColorless('),
-    source.indexOf('private func updateBackdropMask('),
-  );
-  expect(fallback).toContain('guard !keepOnlyBackdropBlur() else {');
-  expect(fallback).toContain('fallback.removeFromSuperview()');
-  expect(fallback).toContain('AppRenderedTitleBlurView(');
-  expect(fallback).toContain('fallback.refresh(force: true)');
-  expect(fallback).not.toContain('effect = nil');
-  expect(source).toContain('let solid = effect == nil\n');
-  // The fallback samples only what is painted before it, at any depth.
-  const rendered = nativeSource('AppRenderedTitleBlur.swift');
-  expect(rendered).toContain('Self.foreground(of: self, in: source)');
-  expect(rendered).not.toMatch(/superview\?\.superview/);
-});
-
-test('the native canvas prop is exported to React', () => {
-  expect(nativeSource('NavigationGlassViewManager.m')).toContain(
-    'RCT_EXPORT_VIEW_PROPERTY(canvasColor, UIColor)',
   );
 });

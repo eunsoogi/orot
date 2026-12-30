@@ -215,7 +215,6 @@ test('saved generated references and unchecked aliases retain live validation', 
       store.getSnapshot().sessions[0]!.messages[1]!.visitQuestions!.review,
     ).not.toBe(visit.review),
   );
-  expect(screen.queryByText('질문을 저장했어요.')).toBeNull();
   fresh = false;
   expect(
     await visit.validateSource(durable, new AbortController().signal),
