@@ -30,9 +30,7 @@ Apple model responses and cannot establish actual Apple Intelligence inference.
 4. Record the device timezone, chosen time, settings status, and actual prompt
    or already-authorized state. Each invocation schedules a new near-future
    time, so it does not rely on a previously prepared preference surviving a
-   runner reinstall. The separate `DailyReminderSystemCenterTests` uses an
-   isolated preference suite and removes its own request; run it after granting
-   permission, not as a substitute for this UI journey.
+   runner reinstall.
 
 ## Warm and cold observations
 
