@@ -1,4 +1,5 @@
 import type { EvidenceChunk } from '@orot/rag';
+import { confirmScopedStamps } from '../../healthEvidence/healthContext/scopedValidationSettlement';
 import type { EvidenceRecordIdentity } from '../../healthEvidence/currentEvidenceChunks';
 
 export type ReadValidationChunks = (
@@ -47,7 +48,7 @@ export function bindExactReproof(
 
 export function validationContext(
   validators: readonly (Validator | undefined)[] = [],
-): EvidenceValidationContext & { current(): boolean } {
+): EvidenceValidationContext & { confirm(): Promise<boolean> } {
   const selections = new Map<
     ReadValidationChunks,
     Map<string, EvidenceRecordIdentity>
@@ -63,7 +64,8 @@ export function validationContext(
   const loads = new Map<object, Promise<unknown>>();
   const requiredRevisions = new Set<() => boolean>();
   const context = {
-    current: () => [...requiredRevisions].every(current => current()),
+    /** Every revision this operation borrowed, proved at one point in time. */
+    confirm: () => confirmScopedStamps([...requiredRevisions]),
     requireCurrent: (revision: () => boolean) => {
       requiredRevisions.add(revision);
     },

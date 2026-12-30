@@ -74,6 +74,17 @@ Five shards are the default. A selected run may use only the nonempty lanes of t
 it must account for every test. Results from selected runs or reused passes
 are not evidence for a release.
 
+## Automatic and manual runs
+
+Automatic CI runs unit and integration tests only. A person starts UI tests,
+end-to-end tests, screen captures and recordings during development. Their
+results are development evidence, not a condition for a merge. No schedule,
+push, pull request or finished workflow may start or repeat them.
+
+A unit or integration test MUST have an automatic run even when it needs a
+hosted Mac. The [development documentation](docs/development.md#pr-검사와-full-e2e)
+names the daily run that contains those tests.
+
 ## Preserve coverage when changing tests
 
 Before removing or combining an assertion, map each original assertion to its
@@ -91,7 +102,7 @@ selected cases.
 ## Keep execution boundaries distinct
 
 Local development checks, required pull-request checks, selected native
-evidence, scheduled Full validation, release acceptance, and physical-device
+evidence, manual Full validation, daily integration tests, release acceptance, and physical-device
 validation answer different questions. A result from one boundary MUST NOT be
 presented as proof for another. The current event triggers, selected checks,
 case identifiers, and release gates are defined by the linked workflows,

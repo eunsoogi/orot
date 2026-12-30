@@ -10,7 +10,7 @@ import {
 import { workflow } from './fixtures/ios-workflow.mjs';
 
 const manager = workflow('.github/workflows/rerun-unassigned-mac-jobs.yml');
-const [COMPILE, UNIT, E2E] = Object.keys(MAC_JOBS);
+const [COMPILE, UNIT, INTEGRATION] = Object.keys(MAC_JOBS);
 const REPO = { id: 1400991370, full_name: 'eunsoogi/orot' };
 const FORK = { id: 7, full_name: 'someone/orot' };
 const HEAD = 'a'.repeat(40);
@@ -170,11 +170,12 @@ test('forks, other workflows, other branches and malformed events stop before an
     [{ head_repository: FORK }, 'other-repository'],
     [{ head_repository: null }, 'other-repository'],
     [{ repository: FORK }, 'other-repository'],
-    [{ path: E2E }, 'other-event'],
-    [{ path: E2E, event: 'schedule' }, 'other-branch'],
+    [{ path: INTEGRATION }, 'other-event'],
+    [{ path: INTEGRATION, event: 'schedule' }, 'other-branch'],
     [{ path: COMPILE, event: 'workflow_dispatch', head_branch: 'main' }, 'other-event'],
     [{ path: '.github/workflows/rerun-unassigned-mac-jobs.yml' }, 'other-workflow'],
     [{ path: 'constructor' }, 'other-workflow'],
+    [{ path: '.github/workflows/e2e-test.yml', head_branch: 'main' }, 'other-workflow'],
     [{ event: 'workflow_dispatch' }, 'other-event'],
     [{ event: 'push' }, 'other-branch'],
     [{ head_sha: '../../user' }, 'invalid-run'],
@@ -233,7 +234,7 @@ test('the workflow listens to the known workflows and not to itself', () => {
 });
 
 test('each workflow that starts for a pull request still has exactly one Mac job, under the expected name', () => {
-  for (const [path, name] of Object.entries(MAC_JOBS).filter(([path]) => path !== E2E)) {
+  for (const [path, name] of Object.entries(MAC_JOBS).filter(([path]) => path !== INTEGRATION)) {
     const jobs = Object.values(workflow(path).jobs).filter((job) => job['runs-on'] === 'xcode-27');
     assert.deepEqual([path, jobs.map((job) => job.name)], [path, [name]]);
   }

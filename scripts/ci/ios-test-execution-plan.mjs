@@ -33,11 +33,25 @@ const names = [
   ['speech', 'Speech'],
 ];
 
+/** Part of `speech` in the complete inventory, so it is planned only for the daily integration run. */
+const integrationOnly = [['speech-integration', 'Speech integration']];
+
+/** Cohorts without a UI test. They run daily, while only a person starts the complete inventory. */
+export const IOS_INTEGRATION_COHORT_NAMES = Object.freeze([
+  'core-integration',
+  'persistence',
+  'encounter-review-persistence',
+  'isolation',
+  'local-model',
+  'provider',
+  'speech-integration',
+]);
+
 export const IOS_TEST_COHORT_NAMES = Object.freeze(names.map(([cohort]) => cohort));
 
 /** Validate the maintained hosted E2E inventory; separate security integration never counts as an executed cohort. */
 export function iosTestExecutionPlan(selectedCohorts = IOS_TEST_COHORT_NAMES) {
-  const plan = names.map(([cohort, name]) => {
+  const describe = ([cohort, name]) => {
     const definition = iosTestCohort(cohort);
     return {
       cohort,
@@ -46,7 +60,8 @@ export function iosTestExecutionPlan(selectedCohorts = IOS_TEST_COHORT_NAMES) {
       configuration: definition.config.configuration,
       minutes: definition.minutes,
     };
-  });
+  };
+  const plan = names.map(describe);
   const profiles = new Set(
     ['core', 'provider-data'].flatMap((profile) => iosTestBuildSpec(profile).compatibleExecutions),
   );
@@ -63,13 +78,16 @@ export function iosTestExecutionPlan(selectedCohorts = IOS_TEST_COHORT_NAMES) {
     actual.some((id) => !expected.has(id))
   )
     throw new Error('Hosted iOS plan omits or repeats maintained observations');
+  const selectable = [...names, ...integrationOnly];
   if (
     !Array.isArray(selectedCohorts) ||
     selectedCohorts.length === 0 ||
     new Set(selectedCohorts).size !== selectedCohorts.length ||
-    selectedCohorts.some((cohort) => !IOS_TEST_COHORT_NAMES.includes(cohort))
+    selectedCohorts.some((cohort) => !selectable.some(([name]) => name === cohort)) ||
+    // Both contain the same Speech tests, and no test may run twice in one plan.
+    (selectedCohorts.includes('speech') && selectedCohorts.includes('speech-integration'))
   )
     throw new Error('Hosted iOS selection must contain unique known cohorts');
   const selected = new Set(selectedCohorts);
-  return plan.filter((entry) => selected.has(entry.cohort));
+  return [...plan, ...integrationOnly.map(describe)].filter((entry) => selected.has(entry.cohort));
 }

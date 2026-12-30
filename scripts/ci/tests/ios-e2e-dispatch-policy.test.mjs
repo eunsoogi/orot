@@ -6,10 +6,9 @@ import test from 'node:test';
 const require = createRequire(import.meta.url);
 const yaml = createRequire(require.resolve('eslint/package.json'))('js-yaml');
 
-test('E2E runs on the daily schedule and supports manual dispatch', () => {
+test('E2E runs only by manual dispatch with its three modes', () => {
   const workflow = yaml.load(readFileSync('.github/workflows/e2e-test.yml', 'utf8'));
-  assert.deepEqual(Object.keys(workflow.on), ['schedule', 'workflow_dispatch']);
-  assert.deepEqual(workflow.on.schedule, [{ cron: '47 0 * * *' }]);
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
   const inputs = workflow.on.workflow_dispatch.inputs;
   assert.deepEqual(inputs.mode, {
     type: 'choice',
@@ -26,10 +25,7 @@ test('E2E runs on the daily schedule and supports manual dispatch', () => {
     workflow.concurrency.group,
     "${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'report' && format('ios-ci-report-{0}', github.run_id) || format('ios-ci-macos-{0}', github.repository) }}",
   );
-  assert.equal(
-    workflow.jobs.selection.if,
-    "${{ github.event_name == 'schedule' || inputs.mode == 'full' }}",
-  );
+  assert.equal(workflow.jobs.selection.if, "${{ inputs.mode == 'full' }}");
   assert.match(workflow.jobs.candidate.if, /workflow_dispatch.*inputs\.mode == 'candidate'/);
   assert.equal(workflow.jobs.candidate.uses, './.github/workflows/ios-candidate.yml');
   assert.equal(workflow.jobs.completeness.uses, './.github/workflows/ios-test-completeness.yml');

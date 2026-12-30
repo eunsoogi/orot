@@ -9,7 +9,7 @@ import { registerMovingWindowReader } from './movingWindowReader';
 import { healthContextReportCacheKey } from './reportCacheKey';
 import { scopedHealthLiveProof } from './scopedHealthLiveProof';
 import { scopedHealthReportReceipt } from './scopedHealthReportReceipt';
-import { readScopedHealthContextStock } from './readScopedHealthContextStock';
+import { readStockAttempt } from './readScopedHealthContextAttempt';
 type ScopedFactory = (run?: ScopedHealthRun) => HealthContextReader | undefined;
 const readers = new WeakMap<HealthContextReader, ScopedFactory>();
 const disposals = new WeakMap<HealthContextReader, () => void>();
@@ -74,7 +74,7 @@ export function registerScopedHealthContextReader(
       trace,
       moving,
     ) =>
-      readScopedHealthContextStock(
+      readStockAttempt(
         { read, database, prepare, calendar, run, current },
         window,
         topics,

@@ -45,6 +45,7 @@ const obs = (workflowPath, runId, headSha, conclusion, completedAt) => ({
 test('isTrustedMainHostRun enforces events, branch and non-fork provenance', () => {
   const runCases = [
     [{}, true],
+    [{ event: 'schedule' }, true],
     [{ path: '.github/workflows/e2e-test.yml', event: 'schedule' }, true],
     [{ path: '.github/workflows/release.yml', event: 'workflow_dispatch' }, true],
     [{ event: 'pull_request' }, false],
