@@ -8,28 +8,8 @@ import {
   screenCaptures,
 } from './support/screen-capture-code.mjs';
 
-const uiTests = 'apps/mobile/ios/OrotUITests/';
-
-// Functional assertions that read pixels in memory and keep no picture. State, accessibility and geometry
-// cannot show that the text or the photo was really painted, so #5032 lists them for a decision instead of
-// weakening them. This list only shrinks: do not add a file or raise a number.
-const undecidedPixelAssertions = {
-  [`${uiTests}ConversationSentPhotoRestoreUITests.swift`]: 1,
-  [`${uiTests}RenderedTextUITestConditions.swift`]: 2,
-  [`${uiTests}SavedDocumentGalleryRotationUITests.swift`]: 1,
-  [`${uiTests}VisitQuestionConsentUITests.swift`]: 1,
-};
-
-test('no code captures or records the screen, apart from the undecided pixel assertions', () => {
-  assert.deepEqual(screenCaptureInventory(), undecidedPixelAssertions);
-});
-
-test('an undecided pixel assertion does not keep its picture', () => {
-  for (const path of Object.keys(undecidedPixelAssertions))
-    assert.doesNotMatch(
-      readFileSync(path, 'utf8'),
-      /XCTAttachment\s*\(\s*(?:screenshot|image)\s*:/,
-    );
+test('no code captures or records the screen or recognizes text in a UI test', () => {
+  assert.deepEqual(screenCaptureInventory(), {});
 });
 
 test('every test action turns the automatic pictures of Xcode off', () => {
@@ -65,6 +45,21 @@ test('a new capture, recording or picture attachment is found', () => {
   assert.equal(screenCaptures('.github/actions/run/action.yml', upload), 1);
 });
 
+test('a UI test cannot recognize text in a picture, but the app can', () => {
+  for (const code of [
+    'import Vision',
+    '@preconcurrency import Vision',
+    'import VisionKit',
+    'let request = VNRecognizeTextRequest()',
+    'let request = RecognizeTextRequest()',
+    'let detector = CIDetector(ofType: CIDetectorTypeText, context: nil, options: nil)',
+  ]) {
+    assert.ok(screenCaptures('apps/mobile/ios/OrotUITests/a.swift', code) > 0, code);
+    assert.equal(screenCaptures('apps/mobile/ios/OrotMobile/Feature.swift', code), 0, code);
+  }
+  assert.equal(screenCaptures('apps/mobile/ios/OrotUITests/a.swift', 'let supervision = 1'), 0);
+});
+
 test('text receipts and the camera, photo, recording and voice features are not captures', () => {
   for (const code of [
     'XCTAttachment(string: app.debugDescription)',
@@ -86,6 +81,7 @@ test('text receipts and the camera, photo, recording and voice features are not 
     ['MedicalDocumentPhotoPicker', /PHPicker/],
     ['RecordingModule', /AVAudioRecorder|AVAudioEngine/],
     ['VoiceDuplexAudioEngine', /AVAudioEngine/],
+    ['MedicalDocumentTextRecognition', /import Vision/],
   ]) {
     const path = `apps/mobile/ios/OrotMobile/${name}.swift`;
     const source = readFileSync(path, 'utf8');

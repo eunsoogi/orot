@@ -89,7 +89,8 @@ result, real hit test, or system interaction. Focused checks prove only their
 selected cases.
 
 Tests, probes, and verification scripts MUST NOT take, record, attach, or upload
-pictures of the screen, also not for manual use or after a failure. Evidence is
+pictures of the screen, also not for manual use, after a failure, or only in
+memory to read its pixels or text. Evidence is
 an assertion on state, accessibility, geometry, or a native result, with text or
 JSON receipts where a value must be kept. A pull request, issue, or review MUST
 NOT ask for a picture as evidence. The `screen-capture-code` policy test rejects

@@ -84,7 +84,7 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
 
     /// Observe actual compositor pixels, not just AX frames, on the measured split host.
     @MainActor
-    func testPreparedVisitKeepsRenderedOutgoingTextInsideItsBubble() throws {
+    func testPreparedVisitKeepsRenderedOutgoingTextInsideItsBubble() {
         let app = XCUIApplication()
         let original = XCUIDevice.shared.orientation
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -116,7 +116,7 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         let expected = UITestConditions.text(text)
         XCTAssertFalse(expected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
-        // Sample both stages before asserting, so a detached first paint still
+        // Sample both stages before asserting, so a detached first layout still
         // records what the same text and host did after foregrounding.
         let first = (shell.frame, transcript.frame, RenderedTextUITestConditions.sample(text, in: app))
         XCUIDevice.shared.press(.home)
@@ -128,17 +128,17 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
         XCTAssertTrue(UITestConditions.exists(text))
         let returned = (shell.frame, transcript.frame, RenderedTextUITestConditions.sample(text, in: app))
-        func assertPaint(_ stage: String, _ frames: (CGRect, CGRect, RenderedTextUITestConditions.Sample)) throws {
-            let (shellFrame, transcriptFrame, glyph) = frames
+        func assertPlacement(_ stage: String, _ frames: (CGRect, CGRect, RenderedTextUITestConditions.Sample)) {
+            let (shellFrame, transcriptFrame, message) = frames
             let bounds = shellFrame.insetBy(dx: 1, dy: 1)
-            try RenderedTextUITestConditions.verify(glyph, equals: expected)
-            XCTAssertTrue(bounds.contains(glyph.frame), "\(stage): glyph frame \(glyph.frame), bubble frame \(bounds)")
+            RenderedTextUITestConditions.verify(message, equals: expected)
+            XCTAssertTrue(bounds.contains(message.frame), "\(stage): text frame \(message.frame), bubble frame \(bounds)")
             XCTAssertTrue(transcriptFrame.contains(bounds), "\(stage): bubble must remain inside its transcript lane")
         }
-        try assertPaint("bubble-first-native-paint", first)
-        try assertPaint("bubble-after-foreground-verified", returned)
+        assertPlacement("bubble-first-layout", first)
+        assertPlacement("bubble-after-foreground", returned)
 
-        // Test the existing native gesture independently of the initial-paint assertions.
+        // Test the existing native gesture independently of the initial-layout assertions.
         shell.press(forDuration: 1)
         let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "복사")).firstMatch
         XCTAssertTrue(UITestConditions.exists(copy))

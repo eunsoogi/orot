@@ -13,7 +13,7 @@ enum ProviderAuthUITestDiagnostics {
         })
         let actual = UITestConditions.text(summary)
         XCTAssertEqual(actual.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " "), expected)
-        try RenderedTextUITestConditions.verify(summary, equals: actual, in: app)
+        RenderedTextUITestConditions.verify(summary, equals: actual, in: app)
     }
 
     /// Prove the tagged page and the exact message share one window before every measured gesture.

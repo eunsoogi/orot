@@ -225,14 +225,14 @@ final class ProviderSelectionUITests: OrotFailFastTestCase {
         if let role {
             XCTAssertEqual(target.elementType, role)
         }
-        // Preserve the original visible-message requirement with real scrolling and rendered pixels; static text need not provide a touch activation point.
+        // Preserve the original visible-message requirement with real scrolling and its frame on the screen; static text need not provide a touch activation point.
         FormUITestConditions.reveal(target, in: app, scroll: scroll, requireHittable: false, windowResolver: { ProviderAuthUITestDiagnostics.selectionMessageWindow(app, text: text, role: role) })
         if target.elementType == .button {
-            // A button has a native activation point; its adjacent symbol is not part of the title's text oracle.
+            // A button has a native activation point; its adjacent symbol is not part of the title.
             XCTAssertTrue(target.isHittable && app.frame.contains(target.frame), app.debugDescription)
             XCTAssertEqual(UITestConditions.text(target), text)
         } else {
-            try RenderedTextUITestConditions.verify(target, equals: text, in: app)
+            RenderedTextUITestConditions.verify(target, equals: text, in: app)
         }
     }
 }

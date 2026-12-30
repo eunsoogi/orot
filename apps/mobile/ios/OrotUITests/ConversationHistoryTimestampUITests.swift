@@ -58,11 +58,9 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
         if let value, !value.isEmpty {
             XCTAssertTrue(words(value) == words(visible) || words(value) == words(spoken), element.debugDescription)
         }
-        try RenderedTextUITestConditions.verify(
+        RenderedTextUITestConditions.verify(
             RenderedTextUITestConditions.sample(element, in: app),
-            equals: visible,
-            accessibleText: value.flatMap { $0.isEmpty ? nil : $0 } ?? spoken,
-            ocrAlternative: nil,
+            words: value.flatMap { $0.isEmpty ? nil : $0 } ?? spoken,
         )
         return ["fixture": name, "messageId": messageId, "label": label, "value": value as Any? ?? NSNull()]
     }

@@ -89,7 +89,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         try assertTimestamps(in: app, user: "Jan 2, 2035", assistant: "12:01 AM", reveal: false)
     }
 
-    /// Compare the native text and its painted glyphs, with separate expectations for spoken submission context.
+    /// Compare the native text, with its spoken submission context, and its place in the history.
     private func assertTimestamps(in app: XCUIApplication, user: String, assistant: String, reveal: Bool = true) throws {
         let receipt = UITestConditions.element(app, "conversation-message-receipt")
         let timestamp = UITestConditions.element(app, "conversation-answer-timestamp")
@@ -108,8 +108,8 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         XCTAssertLessThanOrEqual(question.frame.maxY, receiptSample.frame.minY)
         XCTAssertLessThanOrEqual(receiptSample.frame.maxY, answer.frame.minY)
         XCTAssertLessThanOrEqual(answer.frame.maxY, timestampSample.frame.minY)
-        try RenderedTextUITestConditions.verify(receiptSample, equals: "\(user) 보냄", accessibleText: "질문 제출 시각 \(user) 보냄 \(user)", ocrAlternative: nil)
-        try RenderedTextUITestConditions.verify(timestampSample, equals: assistant, accessibleText: assistant)
+        RenderedTextUITestConditions.verify(receiptSample, words: "질문 제출 시각 \(user) 보냄 \(user)")
+        RenderedTextUITestConditions.verify(timestampSample, words: assistant)
     }
 
     /// Exercise the nested Conversation composer with its parent Overview tab selected.

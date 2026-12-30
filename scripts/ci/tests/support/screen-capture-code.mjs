@@ -36,11 +36,23 @@ const captures = [
   /\brecordVideo\s*:/g,
 ];
 // A workflow has no reason to keep pictures of a test run.
-const uploads = /^\s*[^#\n]*\*\.(?:png|jpe?g|heic|mov|mp4)\b/gm;
+const uploads = [/^\s*[^#\n]*\*\.(?:png|jpe?g|heic|mov|mp4)\b/gm];
+
+// Only a picture of the screen gives a UI test text to recognize. The app reads the user's own documents.
+const uiTest = /^apps\/mobile\/ios\/OrotUITests\//;
+const textRecognition = [
+  /\bimport\s+Vision(?:Kit)?\b/g,
+  /\b(?:VN\w+|Recognize(?:Text|Documents))Request\b/g,
+  /\bCIDetectorTypeText\b/g,
+];
 
 /** How many captures this source holds. */
 export function screenCaptures(path, source) {
-  const rules = path.startsWith('.github/') ? [...captures, uploads] : captures;
+  const rules = [
+    ...captures,
+    ...(path.startsWith('.github/') ? uploads : []),
+    ...(uiTest.test(path) ? textRecognition : []),
+  ];
   return rules.reduce((count, rule) => count + (source.match(rule)?.length ?? 0), 0);
 }
 

@@ -92,7 +92,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
                 // Measure visible plot geometry before VoiceOver independently tests focus and speech.
                 FormUITestConditions.reveal(chart, in: app, scrollID: "health-records-scroll", requireHittable: false)
                 let plot = assertWorkoutChartPlot(app)
-                try assertRenderedWorkoutChartScale(chart, in: app)
+                assertWorkoutChartVisible(chart, in: app)
                 try assertWorkoutChartVoiceOver(plot, in: app, fixtureUTCMidnight: utcMidnight)
             } else {
                 XCTAssertTrue(app.staticTexts["이 기간에 표시할 운동 심박수 기록이 없어요."].waitForAppearance(), app.debugDescription)

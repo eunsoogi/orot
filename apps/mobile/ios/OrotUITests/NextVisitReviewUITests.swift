@@ -187,7 +187,7 @@ final class NextVisitReviewUITests: OrotFailFastTestCase {
         let saved = app.staticTexts["next-visit-saved-question-text-0"]
         FormUITestConditions.reveal(saved, in: app, scrollID: "next-visit-questions-scroll", requireHittable: false)
         XCTAssertTrue(node(app, "next-visit-saved-list").exists)
-        try RenderedTextUITestConditions.verify(saved, equals: "검토해 수정한 합성 질문?", in: app)
+        RenderedTextUITestConditions.verify(saved, equals: "검토해 수정한 합성 질문?", in: app)
     }
 
     @MainActor
