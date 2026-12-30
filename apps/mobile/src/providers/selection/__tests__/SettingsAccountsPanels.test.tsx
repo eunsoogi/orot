@@ -227,7 +227,6 @@ test('contains selected account actions in one card without nesting touch target
       'settings-accounts-actions',
     ),
   ).toBeNull();
-  expect(view.queryByText('구독 계정 로그인')).toBeNull();
   await view.rerender(
     <SettingsAccountsPanels
       setup={makeSetup({

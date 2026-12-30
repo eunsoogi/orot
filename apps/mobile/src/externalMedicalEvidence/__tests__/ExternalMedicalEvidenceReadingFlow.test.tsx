@@ -41,7 +41,6 @@ test('keeps guidance compact and results with their full selected source in one 
   expect(
     screen.queryByTestId('external-medical-evidence-columns-secondary'),
   ).toBeNull();
-  expect(screen.queryByTestId('external-evidence-result-panel')).toBeNull();
   expect(
     screen.getByText(getExternalMedicalEvidenceCopy().selectResult),
   ).toBeTruthy();

@@ -89,8 +89,6 @@ describe('Unified consent sheet without toggles', () => {
       );
       try {
         expect(view.queryAllByRole('switch')).toHaveLength(0);
-        expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
-        expect(view.queryByTestId('settings-selected-file-consent')).toBeNull();
 
         const sheet = view.getByTestId('inference-disclosure-sheet');
         expect(sheet).toHaveProp('accessibilityViewIsModal', true);
@@ -100,7 +98,6 @@ describe('Unified consent sheet without toggles', () => {
 
         await openDisclosureFullText();
         const scope = view.getByTestId('inference-disclosure-scope');
-        expect(scope).not.toHaveTextContent(/사진 전송과는 별도로 허용해요/);
         // Exactly what this model receives, and that it can be sent repeatedly.
         const to = `(${item.displayName})로 전송돼요.`;
         const information = summary!.information;

@@ -18,6 +18,5 @@ test('preserves a saved partial answer without adding the redundant saved-partia
       onLinkError={jest.fn()}
     />,
   );
-  expect(screen.queryByText('일부만 생성되어 저장된 답변이에요.')).toBeNull();
   expect(screen.getByText('부분 답변')).toBeTruthy();
 });

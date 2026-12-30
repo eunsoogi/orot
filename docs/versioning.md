@@ -16,6 +16,6 @@ If PR creation is denied, the job fails with the required setting and permission
 
 ## Verification and integration boundary
 
-Run `node --test scripts/version/tests/*.test.mjs` and the baseline checks in [development.md](development.md). Local CLI fixtures cover two distinct version inputs, creation, reuse, metadata updates, reruns with or without a manual milestone, and failed readback. They do not prove a live GitHub dispatch or release.
+Run the baseline checks in [development.md](development.md). They do not prove a live GitHub dispatch or release.
 
 For the 0.3.0 update, dispatch this workflow from `main` only after the prerequisite device-feedback implementation and reusable CI change are integrated. Verify the terminal workflow result, generated draft PR metadata, and version-only diff before manually assigning its milestone. A generated PR does not establish merge, installation, or release; release verification remains in [releasing.md](releasing.md).

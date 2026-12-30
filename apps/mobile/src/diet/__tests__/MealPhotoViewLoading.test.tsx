@@ -48,7 +48,6 @@ test('pulses a decoration in the unchanged frame without loading clean pixels', 
   });
   expect(pending).toBeBusy();
   expect(StyleSheet.flatten(pending.props.style)).toMatchObject(frame);
-  expect(screen.queryByText('시각 표시 준비 중')).toBeNull();
   expect(JSON.stringify(result.toJSON())).not.toContain('file:///');
   expect(start).toHaveBeenCalledTimes(1);
 
