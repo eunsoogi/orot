@@ -33,12 +33,14 @@ import { nativeChatGPTSelectionServices } from '../../providers/selection/chatGP
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 
 const followup = '이 검사는 어떻게 진행하는지 궁금해. 질문으로 만들어줘.';
-test.each(
-  pairRows(
+test.each([
+  ...pairRows(
     ['apple', 'pcc', 'chatgpt'] as const,
     ['shortcut', 'ordinary-after-shortcut', 'none'] as const,
   ),
-)(
+  // The plan request has its own check for the guidance of an active card.
+  ['chatgpt', 'ordinary-after-shortcut'],
+] as const)(
   '%s adapter keeps visit follow-up bound to the active card: prior=%s',
   async (route, prior) => {
     const f = await setup();
