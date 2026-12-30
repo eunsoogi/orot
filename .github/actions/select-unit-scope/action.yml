@@ -1,0 +1,69 @@
+name: Select unit scope and mobile disposition
+description: Select checks and publish the exact mobile plan for every lane.
+inputs:
+  force-swift-host:
+    description: Repository Swift-host override.
+    required: false
+  full-deletion-sweep:
+    description: Repository deletion sweep override.
+    required: false
+  full-mobile-tests:
+    description: Repository full-mobile-tests override.
+    required: false
+outputs:
+  selection_complete:
+    description: Selected selection complete.
+    value: ${{ steps.select.outputs.selection_complete }}
+  typecheck:
+    description: Selected typecheck.
+    value: ${{ steps.select.outputs.typecheck }}
+  unit_tests:
+    description: Selected unit tests.
+    value: ${{ steps.select.outputs.unit_tests }}
+  host_regressions:
+    description: Selected host regressions.
+    value: ${{ steps.select.outputs.host_regressions }}
+  deletion_sweep:
+    description: Selected deletion sweep.
+    value: ${{ steps.sweep.outputs.deletion_sweep }}-${{ steps.sweep.outputs.equal_files }}
+  mobile_mode:
+    description: Selected mobile mode.
+    value: ${{ steps.mobile.outputs.mobile_mode }}
+  mobile_lanes:
+    description: Selected mobile lanes.
+    value: ${{ steps.mobile.outputs.mobile_lanes }}
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/change-record
+      with: { compute: 'true' }
+    - name: Select checks for changed paths
+      id: select
+      shell: bash
+      env:
+        SELECT_SWIFT_HOST: 'true'
+        FORCE_SWIFT_HOST: ${{ inputs.force-swift-host }}
+        GITHUB_TOKEN: ${{ github.token }}
+      run: node scripts/ci/select-changed-paths.mjs
+    - name: Select how the deletion sweeps run
+      id: sweep
+      env: { OROT_FULL_DELETION_SWEEP: '${{ inputs.full-deletion-sweep }}' }
+      shell: bash
+      run: node scripts/ci/select-deletion-sweep.mjs
+    # The complete suite is the default. Only a tracked, qualifying report can permit less.
+    - name: Plan mobile tests
+      id: mobile
+      if: ${{ steps.select.outputs.unit_tests == 'true' }}
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        OROT_FULL_MOBILE_TESTS: ${{ inputs.full-mobile-tests }}
+      shell: bash
+      run: node scripts/ci/run-mobile-selection.mjs plan artifacts/mobile-plan
+    - name: Publish the disposition of every mobile test
+      if: ${{ steps.select.outputs.unit_tests == 'true' }}
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: ci-mobile-plan-${{ github.run_id }}-${{ github.run_attempt }}
+        path: artifacts/mobile-plan/
+        if-no-files-found: error
+        retention-days: 30

@@ -2,7 +2,7 @@
 set -uo pipefail
 
 if [[ $# -ne 2 ]]; then
-  printf 'Usage: %s <unit|packages|mobile-1..mobile-5|mobile-selected> <artifact-directory>\n' "$0" >&2
+  printf 'Usage: %s <unit|packages|mobile-1..mobile-5> <artifact-directory>\n' "$0" >&2
   exit 2
 fi
 
@@ -23,18 +23,16 @@ case "$lane" in
   mobile-[1-5])
     is_mobile_shard=true
     raw_jest_json="$artifact_dir/jest-raw.json"
-    command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/5" "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json")
-    expected_runs=1
-    ;;
-  mobile-selected)
-    is_mobile_shard=true
-    raw_jest_json="$artifact_dir/jest-raw.json"
-    # Fail before Jest starts when the plan is missing; an empty list would run nothing.
-    planned="$(node scripts/ci/run-mobile-selection.mjs list artifacts/mobile-plan/plan.json)" || exit 1
-    [[ -n "$planned" ]] || exit 1
-    selected=()
-    while IFS= read -r test_path; do selected+=("$test_path"); done <<<"$planned"
-    command=(pnpm --filter @orot/mobile test:unit --json "--outputFile=$PWD/$raw_jest_json" --runTestsByPath "${selected[@]}")
+    if [[ -n "${OROT_MOBILE_PLAN:-}" ]]; then
+      # Only the exact assigned paths run in a selected lane. Missing or empty is an error.
+      planned="$(node scripts/ci/run-mobile-selection.mjs list "$OROT_MOBILE_PLAN" "$lane")" || exit 1
+      [[ -n "$planned" ]] || exit 1
+      selected=()
+      while IFS= read -r test_path; do selected+=("$test_path"); done <<<"$planned"
+      command=(pnpm --filter @orot/mobile test:unit --json "--outputFile=$PWD/$raw_jest_json" --runTestsByPath "${selected[@]}")
+    else
+      command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/5" "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json")
+    fi
     expected_runs=1
     ;;
   *)
@@ -54,6 +52,7 @@ fi
 
 scripts/ci/run-command.sh unit "$log_path" -- "${command[@]}"
 command_status=$?
+receipt_status=0
 
 if [[ "$is_mobile_shard" == true ]]; then
   # Needs the times of the files, which the sanitized result leaves out.
@@ -62,6 +61,9 @@ if [[ "$is_mobile_shard" == true ]]; then
   node scripts/ci/run-mobile-shadow-pilot.mjs sanitize "$raw_jest_json" "$artifact_dir/jest-sanitized.json" || true
   # Earlier passes are comparable only on the same Node.js and runner image.
   node scripts/ci/run-mobile-selection.mjs runtime "$artifact_dir/runtime.json" || true
+  if [[ -n "${OROT_MOBILE_PLAN:-}" ]]; then
+    node scripts/ci/run-mobile-selection.mjs receipt "$OROT_MOBILE_PLAN" "$lane" "$raw_jest_json" "$artifact_dir/jest-sanitized.json" "$artifact_dir/selected-lane.json" || receipt_status=$?
+  fi
   rm -f "$raw_jest_json"
   rm -rf "$artifact_dir/test-map/linemaps"
 fi
@@ -69,4 +71,5 @@ fi
 node scripts/ci/require-jest-summary.mjs "$log_path" unit "$expected_runs"
 summary_status=$?
 if [[ "$command_status" -ne 0 ]]; then exit "$command_status"; fi
+if [[ "$receipt_status" -ne 0 ]]; then exit "$receipt_status"; fi
 exit "$summary_status"
