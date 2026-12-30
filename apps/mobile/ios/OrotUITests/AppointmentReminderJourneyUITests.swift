@@ -166,7 +166,7 @@ final class AppointmentReminderJourneyUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["알림이 설정되었어요."]))
         try ReminderJourneyObservation.assertPending(app, id: selectedID, start: runningTime, stage: "running-schedule", testCase: self)
         let process = try ReminderJourneyObservation.fresh(app, stage: "before-running-tap", testCase: self).processID
-        try ReminderJourneyObservation.tapActualNotification(app, cold: false, testCase: self)
+        try ReminderJourneyObservation.tapActualNotification(app, cold: false)
         ReminderJourneyForm.inspectSelectedAppointment(app, name: "running-selected-visit")
         XCTAssertEqual(try ReminderJourneyObservation.fresh(app, stage: "after-running-tap", testCase: self).processID, process)
         for dark in [false, true] {
@@ -182,7 +182,7 @@ final class AppointmentReminderJourneyUITests: OrotFailFastTestCase {
         let coldTime = ReminderJourneyForm.time(minutesAhead: 63)
         ReminderJourneyForm.edit(app, id: selectedID, start: coldTime)
         try ReminderJourneyObservation.assertPending(app, id: selectedID, start: coldTime, stage: "cold-schedule", testCase: self)
-        try ReminderJourneyObservation.tapActualNotification(app, cold: true, testCase: self)
+        try ReminderJourneyObservation.tapActualNotification(app, cold: true)
         ReminderJourneyForm.inspectSelectedAppointment(app, name: "cold-selected-visit")
         if diagnosticRunID != nil {
             try ReminderJourneyDiagnostic.finishHealthy(app, testCase: self)
@@ -237,7 +237,7 @@ final class AppointmentReminderJourneyUITests: OrotFailFastTestCase {
         let deliveryTime = ReminderJourneyForm.time(minutesAhead: 63)
         ReminderJourneyForm.edit(app, id: id, start: deliveryTime)
         try ReminderJourneyObservation.assertPending(app, id: id, start: deliveryTime, stage: "large-delivery-schedule", testCase: self)
-        try ReminderJourneyObservation.tapActualNotification(app, cold: false, testCase: self)
+        try ReminderJourneyObservation.tapActualNotification(app, cold: false)
         for dark in [false, true] {
             _ = try AppearanceUITestConditions.select(dark, returningTo: app, testCase: self)
             ReminderJourneyForm.inspectSelectedAppointment(app, name: dark ? "large-dark" : "large-light")

@@ -16,7 +16,6 @@ extension HealthImportDuoUITests {
             }
             app.launch()
             defer { app.terminate() }
-            let size = largeText ? "large-text" : "default-text"
             try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
             try HealthRecordsBoundaryUITestConditions.tap(app, identifier: "records-open-health-library", owners: [.init(identifier: "navigation-route-scroll")], testCase: self)
             NavigationUITestConditions.route(app, markers: ["health-records-title"])

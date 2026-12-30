@@ -56,7 +56,6 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
                     original = $0
                 }
             })
-            let suffix = dark ? "dark" : "light"
             let pause = UITestConditions.element(app, "recording-pause")
             XCTAssertTrue(UITestConditions.exists(pause))
             XCTAssertTrue(pause.isHittable)

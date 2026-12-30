@@ -163,7 +163,7 @@ enum ReminderJourneyObservation {
         XCTAssertTrue(UITestConditions.exists(scheduled))
     }
 
-    static func tapActualNotification(_ app: XCUIApplication, cold: Bool, testCase: XCTestCase) throws {
+    static func tapActualNotification(_ app: XCUIApplication, cold: Bool) throws {
         if cold {
             app.terminate()
         } else {
