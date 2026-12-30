@@ -143,9 +143,14 @@ export async function remoteConversationDialogue(
         result.status !== 'unavailable' && result.summaryRequests > 0;
     }
   }
-  // Also a summary that this answer could not use yet: a later request goes on
-  // from it instead of asking the model for the same turns again.
-  if (result.status !== 'unavailable' && owner.isCurrent())
+  // A first summary is kept even when this answer cannot use it yet: a later
+  // request goes on from it. An earlier summary gives way only to one in use.
+  const replaces = result.status === 'ready' && !!result.context.summary;
+  if (
+    result.status !== 'unavailable' &&
+    (replaces || !previous.priorDialogueSummary) &&
+    owner.isCurrent()
+  )
     await own?.commit(signal);
   const read = snapshot as AdmittedDialogue | undefined;
   const admitted = conversationContextHistory(result);
