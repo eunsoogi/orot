@@ -21,7 +21,7 @@ export async function tickDisclosureItems() {
   // The stored overseas choice is read first; its item may still appear.
   await act(async () => {});
   const all = screen.getByTestId(id('all-checkbox'));
-  if (!all.props.accessibilityState.checked) await fireEvent.press(all);
+  if (all.props.accessibilityState.checked !== true) await fireEvent.press(all);
   await waitFor(() => expect(screen.getByTestId(id('allow'))).toBeEnabled());
 }
 
