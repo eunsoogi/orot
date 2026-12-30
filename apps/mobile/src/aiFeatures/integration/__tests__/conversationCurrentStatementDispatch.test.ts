@@ -139,7 +139,7 @@ function setup(
   };
 }
 test.each(pairRows([APPLE_PROVIDER_ID, 'synthetic-tools'], reportKind))(
-  'on %s a request to remember a statement reaches the model with every save, also after the %s original',
+  'on %s a request to remember a statement reaches the model and cannot select the %s original',
   async (providerId, kind) => {
     const f = setup(kind, providerId);
     const earlier = [
@@ -157,11 +157,10 @@ test.each(pairRows([APPLE_PROVIDER_ID, 'synthetic-tools'], reportKind))(
       }),
     );
     // The statement itself is kept from the answer, not by one of these.
-    expect(f.observed[0]!.map(action => action.id)).toEqual(
-      composedActions(f.compose('Which day is it today?')).map(
-        action => action.id,
-      ),
+    expect(composedActions(f.compose('Which day is it today?'))).toHaveLength(
+      1,
     );
+    expect(f.observed).toEqual([[]]);
     expect(f.reads).not.toHaveBeenCalled();
   },
 );

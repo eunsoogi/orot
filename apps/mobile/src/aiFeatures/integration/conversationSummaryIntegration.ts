@@ -114,7 +114,8 @@ export function createConversationSummaryIntegration(input: {
             : 'protected_memory_not_saved',
           discardUnverifiedDraft: true,
         } as const;
-      // What the person states, or asks not to keep, is not about the summary.
+      // What the person states, or asks not to keep, is not about a report or
+      // an answer on screen.
       const ownWords =
         memoryCommand &&
         Boolean(
@@ -136,7 +137,14 @@ export function createConversationSummaryIntegration(input: {
       if (scopedMemory && typeof scopedMemory !== 'string') return scopedMemory;
       let observer =
         scopedMemory === 'ordinary' && originalObserver
-          ? { ...originalObserver, reportBookmark: undefined }
+          ? {
+              ...originalObserver,
+              reportBookmark: undefined,
+              ...(ownWords && {
+                possibilityBookmark: undefined,
+                archivedAnswerMemoryTarget: null,
+              }),
+            }
           : originalObserver;
       if (memoryCommand || scopedMemory === 'whole-summary')
         return input.sendRagMessage(question, history, signal, {
