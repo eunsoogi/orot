@@ -111,8 +111,10 @@ async function saveTwoOfThree(place: Place) {
 
 // At a Glance runs once for each model below, 'account' included.
 const otherSurfaces = visitSaveSurfaces.filter(name => name !== 'At a Glance');
+// The paired rows leave this combination out.
+const deletedOnScreen = ['question screen', recordChanges[0]] as const;
 test.each(
-  pairRows(otherSurfaces, recordChanges).map(
+  [...pairRows(otherSurfaces, recordChanges), deletedOnScreen].map(
     ([surface, change]) => [surface, ...change] as const,
   ),
 )('%s: saves every question when %s', (surface, _how, change) =>
