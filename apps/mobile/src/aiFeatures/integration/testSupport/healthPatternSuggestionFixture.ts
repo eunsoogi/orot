@@ -122,7 +122,6 @@ export function suggestionFixture(data: AiFeatureLocalData) {
       readCommittedHealthPatternSummary: async () => ({
         status: 'unavailable',
       }),
-      confirmPreparedHealthPatternSummary: async () => true,
     },
   );
   const window = {

@@ -1,4 +1,3 @@
-import { registerScopedPersonalReadOwner } from './scopedPersonalEvidenceRead';
 import { readMedicalDocumentAvailableFrom } from './medicalDocumentAvailability';
 import { createTypedHeartRateEvidenceReader } from './typedHeartRateEvidence';
 import { historyStalenessRead } from './historyObservationHydrationOwner';
@@ -159,7 +158,7 @@ export function createLocalEvidenceData(
     });
     return prepared;
   };
-  const data: LocalEvidenceData = {
+  return {
     manualHistory,
     readMealTimeSource: (meal, signal) =>
       readMealTimeSource(database, meal, signal),
@@ -211,6 +210,4 @@ export function createLocalEvidenceData(
     findIdentifiers: (text, signal) =>
       findEvidenceIdentifiers(database, text, signal),
   };
-  registerScopedPersonalReadOwner(data, database);
-  return data;
 }

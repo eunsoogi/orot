@@ -140,7 +140,7 @@ export async function expectMaterialArchive(
     throw Error('Missing citation');
   const { target } = result.committedRecordingCitations;
   retire();
-  expect(await selection.recheck()).toBe(false);
+  expect(await selection.read()).toBeUndefined();
   const archive = createArchivedCitationService(
     async () => materialArchiveData(database).data,
   );

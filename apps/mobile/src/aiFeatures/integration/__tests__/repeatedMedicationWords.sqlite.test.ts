@@ -151,7 +151,6 @@ test('the list of doses gives local times and keeps the recorded unit', () =>
       createHealthContextReader(database),
       new LocalEvidenceReferenceRegistry(),
       'rag',
-      false,
       async () => coverageWindow('short'),
     ).search({
       input: {

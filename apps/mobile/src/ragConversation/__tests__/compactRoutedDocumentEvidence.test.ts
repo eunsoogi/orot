@@ -208,7 +208,6 @@ test('lossless long Korean content still stops before scout or tool dispatch', a
       allowedScope: scope,
       budget,
     },
-    revalidateEvidence: async () => true,
   });
   expect(result).toMatchObject({
     status: 'budget_exceeded',

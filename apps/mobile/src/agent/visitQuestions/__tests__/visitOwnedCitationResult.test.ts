@@ -25,7 +25,6 @@ const configurations = [
   ['foreign nested reference', ['evidence-1'], false],
   ['foreign nested with empty native mirror', [], false],
   ['unsafe nested question', ['evidence-1'], false],
-  ['stale before display', ['evidence-1'], false],
 ] as const;
 
 test.each(configurations)(
@@ -49,7 +48,6 @@ test.each(configurations)(
     if (mirror === undefined) delete response.citations;
     else response.citations = mirror;
 
-    const revalidate = jest.mocked(prepared.revalidateEvidence);
     const acquired = [
       read!,
       JSON.stringify(response),
@@ -70,20 +68,6 @@ test.each(configurations)(
       },
     };
     const { selection, option } = selectedOption(provider);
-    let terminalProved = false;
-    revalidate.mockImplementation(async references => {
-      if (
-        mode === 'stale before display' &&
-        requests.length >= 2 &&
-        references.includes(prepared.initialEvidence) &&
-        references.includes(prepared.supplementalEvidence)
-      ) {
-        // A late report owner can disappear after the model has completed.
-        terminalProved = true;
-        return false;
-      }
-      return true;
-    });
     const confirmConsent = jest.fn(async () => true);
     const result = await runVisitQuestionWorkflow({
       prepared,
@@ -96,13 +80,8 @@ test.each(configurations)(
     expect(confirmConsent).toHaveBeenCalledTimes(remote ? 2 : 0);
     expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
     if (!ready) {
-      expect(result.status).toBe(
-        mode === 'stale before display'
-          ? 'refresh_required'
-          : 'rejected_output',
-      );
+      expect(result.status).toBe('rejected_output');
       expect(result).not.toHaveProperty('questions');
-      if (mode === 'stale before display') expect(terminalProved).toBe(true);
       expect(requests.length).toBeLessThanOrEqual(3);
       return;
     }
@@ -113,10 +92,5 @@ test.each(configurations)(
       [prepared.supplementalEvidence],
       [prepared.supplementalEvidence],
     ]);
-    expect(revalidate.mock.lastCall?.[0]).toEqual(
-      unusedExtra
-        ? [prepared.supplementalEvidence]
-        : [prepared.initialEvidence, prepared.supplementalEvidence],
-    );
   },
 );

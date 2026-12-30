@@ -138,7 +138,7 @@ test('a delayed ownership check cannot read after replacement, and input owner m
   expect(first.readSource).not.toHaveBeenCalled();
 });
 
-test('session invalidation, source revision failures and cancellation are fail-closed', async () => {
+test('session invalidation and cancellation are fail-closed', async () => {
   const routing = createColdConversationSourceResolvers(),
     f = source('synthetic');
   routing.register({
@@ -146,11 +146,6 @@ test('session invalidation, source revision failures and cancellation are fail-c
     registry: f.registry,
     isCurrent: async () => true,
   });
-  f.validate.mockResolvedValue(false);
-  await expect(
-    routing.resolveSource(owner, f.alias, signal()),
-  ).resolves.toBeUndefined();
-  f.validate.mockResolvedValue(true);
   const controller = new AbortController();
   controller.abort();
   await expect(

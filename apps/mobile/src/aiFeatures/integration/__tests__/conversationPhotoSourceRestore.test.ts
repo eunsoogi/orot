@@ -8,7 +8,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { registerConversationPhotoEvidence } from '../conversationPhotoEvidence';
 import { captureConversationSources } from '../captureConversationSources';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
-import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import type { AiFeatureLocalData } from '../localData';
 
 test('photo evidence survives protected save and reopens only while its original remains valid', async () => {
@@ -39,26 +39,8 @@ test('photo evidence survives protected save and reopens only while its original
     });
     expect(item!.content).toContain('사진에서 추출한 글자');
     expect(item!.evidenceId).not.toBe('section');
-    expect(
-      await revalidateWithLocalDeletionGuard(
-        [item!],
-        signal,
-        registry.revalidateEvidence.bind(registry),
-        registry.resolve.bind(registry),
-      ),
-    ).toBe(true);
-    expect(
-      await revalidateWithLocalDeletionGuard(
-        [item!],
-        signal,
-        registry.revalidateEvidence.bind(registry),
-      ),
-    ).toBe(false);
-    const captured = await captureConversationSources(
-      [item!],
-      registry,
-      signal,
-    );
+    expect(await sourcesOpen(registry, [item!], signal)).toBe(true);
+    const captured = await captureConversationSources([item!], registry);
     const citation = captured.mapping.get(JSON.stringify(item))!;
     await storage.append({
       id: 'request',
@@ -99,14 +81,7 @@ test('photo evidence survives protected save and reopens only while its original
       }),
     ).toBeNull();
     await storage.invalidateRequestSource(submitted.ocr!.source.id);
-    expect(
-      await revalidateWithLocalDeletionGuard(
-        [item!],
-        signal,
-        registry.revalidateEvidence.bind(registry),
-        registry.resolve.bind(registry),
-      ),
-    ).toBe(false);
+    expect(await sourcesOpen(registry, [item!], signal)).toBe(false);
     expect(
       await restoreConversationArtifact({
         id: 'request',

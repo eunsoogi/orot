@@ -46,20 +46,17 @@ test('an unregistered generated visit source keeps its durable parent identity b
     const source = createConversationVisitToolSource(
       registry,
       service.registerVisitQuestionSource,
-    )(
-      {
-        sourceKind: 'generated_artifact',
-        sourceId: parent.id,
-        evidenceId: parent.id,
-        sourceRevision: revision,
-        evidenceRevision: revision,
-        locator: { kind: 'generated_artifact', type: 'conversation_turn' },
-        effectiveTime: null,
-        reviewState: 'unknown',
-        content: 'Synthetic generated parent',
-      },
-      async () => true,
-    );
+    )({
+      sourceKind: 'generated_artifact',
+      sourceId: parent.id,
+      evidenceId: parent.id,
+      sourceRevision: revision,
+      evidenceRevision: revision,
+      locator: { kind: 'generated_artifact', type: 'conversation_turn' },
+      effectiveTime: null,
+      reviewState: 'unknown',
+      content: 'Synthetic generated parent',
+    });
     expect(source.sourceId).not.toBe(parent.id);
     const captured = await captureConversationToolSources(
       {
@@ -93,13 +90,5 @@ test('an unregistered generated visit source keeps its durable parent identity b
     });
     await storage.deleteSession('parent');
     expect(await storage.readToolTurns('child', 0)).toEqual([]);
-    await expect(
-      captureConversationToolSources(
-        { ...captured.event, sources: [source] },
-        registry,
-        storage,
-        'child',
-      ),
-    ).rejects.toThrow();
   });
 });

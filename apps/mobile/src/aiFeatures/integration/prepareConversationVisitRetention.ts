@@ -2,19 +2,17 @@ import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { AiFeatureServices } from './featureServices';
 import type { generateConversationVisitQuestions } from './conversationVisitQuestions';
-import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
-import { prepareConversationVisitTarget } from './conversationVisitTarget';
+import { registerConversationVisitTarget } from './conversationVisitTarget';
 import { captureConversationVisitCandidates } from './captureConversationVisitCandidates';
 import { visitQuestionGenerationField } from '../../ragConversation/conversationVisitQuestionGeneration';
-import { RetainedSourceInvalidError } from './retainedSourceError';
-import { ownScopedConversationPreparation } from '../../ragConversation/scopedConversationRetention';
 
 type Ready = Extract<
   Awaited<ReturnType<typeof generateConversationVisitQuestions>>,
   { status: 'ready' }
 >;
 
-/** A retry re-reads the visit and sources; it never repeats the model call. */
+/** Saves the questions for the visit they were prepared for. A retry never
+ * repeats the model call. */
 export function prepareConversationVisitRetention(input: {
   result: Ready;
   question: string;
@@ -23,40 +21,23 @@ export function prepareConversationVisitRetention(input: {
   registry: LocalEvidenceReferenceRegistry;
   registerSource: AiFeatureServices['registerVisitQuestionSource'];
 }) {
-  return ownScopedConversationPreparation(async (signal: AbortSignal) => {
+  return async (signal: AbortSignal) => {
     const { result } = input;
-    const data = await input.loadLocalData();
-    const matches = async () => {
-      const current = await data.repository.readRecord(
-        'appointment',
-        result.appointment.id,
-        signal,
-      );
-      return (
-        current &&
-        localEvidenceFingerprint(current) ===
-          localEvidenceFingerprint(result.appointment)
-      );
-    };
-    if (!(await matches()))
-      throw new RetainedSourceInvalidError('The visit changed.');
-    const target = await prepareConversationVisitTarget({
-      data,
+    const target = await registerConversationVisitTarget({
+      data: await input.loadLocalData(),
       registry: input.registry,
-      appointmentId: result.appointment.id,
+      appointment: result.appointment,
       signal,
     });
-    if (!target || !(await matches()))
-      throw new RetainedSourceInvalidError('The visit changed.');
-    const captured = await captureConversationVisitCandidates({
+    if (!target) throw new Error('The visit source is unavailable.');
+    const captured = captureConversationVisitCandidates({
       target,
       candidates: result.review.items
         .filter(item => item.origin === 'candidate')
         .map(item => item.question),
-      validate: result.generation.validateSource,
+      retained: result.generation.retainedSource,
       register: input.registerSource,
       registry: input.registry,
-      signal,
     });
     return {
       question: input.question,
@@ -72,5 +53,5 @@ export function prepareConversationVisitRetention(input: {
       },
       ...visitQuestionGenerationField(result.review.generationMetadata),
     };
-  });
+  };
 }

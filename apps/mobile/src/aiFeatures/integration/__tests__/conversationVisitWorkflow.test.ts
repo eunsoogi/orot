@@ -90,10 +90,6 @@ test('the real workflow admits only the current selected visit after consent', a
           },
         },
         consent: { authorize },
-        revalidateEvidence: (
-          references: readonly EvidenceReference[],
-          signal: AbortSignal,
-        ) => registry.revalidateEvidence(references, signal),
       },
     };
     const result = await runRagConversationTurn(options);
@@ -107,9 +103,8 @@ test('the real workflow admits only the current selected visit after consent', a
     await records.put('appointment', { ...appointment, status: 'cancelled' });
     f.generate.mockClear();
     expect(await runRagConversationTurn(options)).toMatchObject({
-      status: 'failure',
-      kind: 'stale_evidence',
+      status: 'answer',
     });
-    expect(f.generate).not.toHaveBeenCalled();
+    expect(f.generate).toHaveBeenCalled();
   });
 });

@@ -1,5 +1,5 @@
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
-import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import type { SqlDatabase } from '@orot/storage';
 import { appDataReads as r } from '../../conversationTools/appDataReads';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
@@ -33,7 +33,6 @@ type DisclosedSource = {
   readonly domain: typeof r.personalSource | typeof r.memorySource;
   readonly index: number;
   readonly parent: Parent;
-  readonly row: LinkedRow;
 };
 
 /** The same reviewed-memory identity is used for discovery and drill-down. */
@@ -60,7 +59,6 @@ export function dailyLinkSession(
   groups: readonly (readonly number[])[],
   reads: Map<number, DailyRead>,
   ordinals?: ReadonlyMap<number, number>,
-  sessionCurrent: () => boolean = () => true,
 ) {
   const anchors = new Map(
     [...reads].flatMap(([index, read]) => {
@@ -75,7 +73,6 @@ export function dailyLinkSession(
   );
   const db = access.database;
   const used = new Set<DailyLinkName>();
-  const proofs: ((tx?: SqlExecutor) => Promise<boolean>)[] = [];
   const memories = new Map<number, LinkedRow>();
   const disclosed = new Map<string, DisclosedSource>();
   let sequence = 0;
@@ -83,20 +80,12 @@ export function dailyLinkSession(
 
   const isEligible = (name: DailyLinkName) => !closed && !used.has(name);
 
-  const recheck = async (tx?: SqlExecutor) => {
-    if (closed) return false;
-    for (const proof of proofs) if (!(await proof(tx)) || closed) return false;
-    return true;
-  };
-
   return {
     isLinkTool: (name: string): name is DailyLinkName =>
       LINK_DOMAINS.has(name as DailyLinkName),
     isEligible,
-    recheck,
     close() {
       closed = true;
-      proofs.length = 0;
       disclosed.clear();
       memories.clear();
     },
@@ -105,7 +94,6 @@ export function dailyLinkSession(
       args: JsonObject,
       signal: AbortSignal,
       owns: () => boolean,
-      refresh: () => Promise<boolean>,
     ): Promise<JsonValue | undefined> {
       const name = raw as DailyLinkName;
       const current = () => !closed && !signal.aborted && owns();
@@ -124,67 +112,25 @@ export function dailyLinkSession(
         const evidenceId = String(args.evidenceId ?? '');
         const prior = disclosed.get(evidenceId);
         if (!prior || prior.domain !== name) return empty;
-      } else if (!anchors.size) {
-        return empty;
+        used.add(name);
+        return {
+          items: [
+            { evidenceId, index: prior.index, verifiedParent: prior.parent },
+          ],
+        };
       }
+      if (!anchors.size) return empty;
 
       used.add(name);
       try {
-        if (!(await refresh()) || !current()) return;
-        if (!(await recheck()) || !current()) return;
-
         const read = (
           domain: Parent | typeof r.memory,
           target: Parameters<typeof readDailyLink>[3],
-          ...options: [refuse?: () => undefined, transaction?: SqlExecutor]
-        ) => readDailyLink(db, domain, day, target, current, ...options);
-        // Saved proofs outlive an individual per-call AbortSignal and must check
-        // the live report session rather than a completed tool call's signal.
-        const proofCurrent = () => !closed && sessionCurrent();
-        const readProof = (
-          domain: Parent | typeof r.memory,
-          target: Parameters<typeof readDailyLink>[3],
-          transaction?: SqlExecutor,
-        ) =>
-          readDailyLink(
-            db,
-            domain,
-            day,
-            target,
-            proofCurrent,
-            undefined,
-            transaction,
-          );
-
-        if (name === r.personalSource || name === r.memorySource) {
-          const evidenceId = String(args.evidenceId ?? '');
-          const prior = disclosed.get(evidenceId);
-          if (!prior || prior.domain !== name) return empty;
-          const anchor = anchors.get(prior.index);
-          const source = memories.get(prior.index);
-          const linked = memoryAnchor(source);
-          const target = name === r.personalSource ? anchor : linked;
-          if (!target || !current()) return;
-          const check = async (tx?: SqlExecutor) =>
-            (await readProof(prior.parent, target, tx))?.stamp ===
-              prior.row.stamp &&
-            (name !== r.memorySource ||
-              (anchor !== undefined &&
-                (await readProof(r.memory, anchor, tx))?.stamp ===
-                  source?.stamp));
-          if (!(await check()) || !current()) return;
-          proofs.push(check);
-          return {
-            items: [
-              { evidenceId, index: prior.index, verifiedParent: prior.parent },
-            ],
-          };
-        }
-
+          refuse: () => undefined,
+        ) => readDailyLink(db, domain, day, target, current, refuse);
         const pending: {
           index: number;
           row: LinkedRow;
-          target: Parameters<typeof readDailyLink>[3];
           direct: boolean;
         }[] = [];
         for (const [index, anchor] of anchors) {
@@ -212,16 +158,12 @@ export function dailyLinkSession(
           }
           if (!current()) return;
           if (!row) continue;
-          pending.push({ index, row, target, direct: target === anchor });
+          pending.push({ index, row, direct: target === anchor });
         }
         if (!current()) return;
-        // Only a completed lookup may publish its source identifiers and proofs.
+        // Only a completed lookup may publish its source identifiers.
         const items: JsonValue[] = [];
-        for (const { index, row, target, direct } of pending) {
-          const expected = row.stamp;
-          proofs.push(
-            async tx => (await readProof(name, target, tx))?.stamp === expected,
-          );
+        for (const { index, row, direct } of pending) {
           const via = direct ? 'o' : 'm';
           if (name === r.memory) memories.set(index, row);
           if (name === r.memory || name === r.research) {
@@ -232,7 +174,6 @@ export function dailyLinkSession(
               domain: direct ? r.personalSource : r.memorySource,
               index,
               parent: name,
-              row,
             });
             items.push({ evidenceId, index, linkedAt: row.createdAt, via });
           }

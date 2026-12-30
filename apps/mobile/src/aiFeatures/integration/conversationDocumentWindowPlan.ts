@@ -135,12 +135,7 @@ export async function planOwnedConversationDocumentWindows(
   )
     return;
   const plan = documentPageWindowPlan(text, maxWindows);
-  if (
-    !plan ||
-    !(await registry.revalidateEvidence([item], signal)) ||
-    signal.aborted ||
-    result.retainedSourceCurrent?.() === false
-  )
+  if (!plan || signal.aborted || result.retainedSourceCurrent?.() === false)
     return;
 
   // Convert exact raw page-local UTF-16 ranges only after the original locator

@@ -1,8 +1,5 @@
-import type { DailyScopedWriterReceipt } from '../healthEvidence/healthContext/dailyReportScopedProofRegistry';
-import type { DailyReportContext } from '@orot/domain';
 import type { DailyReportHistoricalDisplayProof } from './dailyReportHistoricalDisplayProof';
-import type { DailyReportSaveStatus } from './dailyReportSaveCancellation';
-import type { RecordKind, SqlExecutor } from '@orot/storage';
+import type { RecordKind } from '@orot/storage';
 import type { validateDailyReportCompletion } from './dailyReportValidation';
 
 /** Bind every snapshot source to the local row whose fingerprint is its revision. */
@@ -25,29 +22,9 @@ export interface DailyReportSave {
     | { readonly kind: 'revise'; readonly expectedRunId: string | null };
 }
 
-/** Optional DB-owned refresh supplies proof from the current write transaction. */
-export interface DailyReportSaveOptions {
-  readonly mutationReproof?: true;
-  /** The owner is read synchronously at the native commit boundary. */
-  readonly current?: () => boolean;
-  /** Revalidate already disclosed linked inputs on the same writer, not in a nested transaction. */
-  readonly additionalCurrent?: (tx: SqlExecutor) => Promise<boolean>;
-  readonly liveScopedReproof?: (
-    tx: SqlExecutor,
-  ) => Promise<DailyScopedWriterReceipt | null>;
-  readonly refreshInsideSave?: (
-    tx: SqlExecutor,
-  ) => Promise<Pick<
-    DailyReportContext['sourceSnapshot'],
-    'mutationGeneration' | 'revision'
-  > | null>;
-}
-
-export interface DailyReportSaveResult {
-  readonly status: DailyReportSaveStatus;
-  readonly mutationOnly?: true;
-  readonly refreshedContext?: DailyReportContext;
-}
+/** `superseded`: another report of the day became the current one meanwhile. */
+export type DailyReportSaveStatus =
+  'saved' | 'reused' | 'superseded' | 'deleted' | 'error' | 'cancelled';
 
 type ValidatedDailyReport = NonNullable<
   ReturnType<typeof validateDailyReportCompletion>

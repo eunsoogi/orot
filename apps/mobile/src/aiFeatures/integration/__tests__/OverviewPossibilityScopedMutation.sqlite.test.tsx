@@ -3,7 +3,6 @@ import {
   outsideDiseaseScope,
   mutateDiseaseScope,
 } from '../testSupport/possibilityScopedMutation';
-import { t } from '../../../i18n';
 import { prepareUnrelatedReportWrites } from '../testSupport/unrelatedReportWrites';
 import { installConversationExecution } from '../../../../test-support/installConversationExecution';
 import '../../../../test-support/mocks/conversationExecution';
@@ -42,12 +41,12 @@ test.each(
     diseaseScopeMutationModes.map(mode => [adapter, mode] as const),
   ),
 )(
-  'retained stock fixed Overview Disease report after actual journaled model read: %s / %s',
+  'a Disease Possibility report is shown and saved as it was built: %s / %s',
   async (adapter, mode) => {
     jest.clearAllMocks();
     const restoreNative = installConversationExecution();
     const model = syntheticPossibilityReportWorkflow();
-    const transport = stockConversationTemplateTransport(
+    stockConversationTemplateTransport(
       adapter,
       () => 'possibilities',
       model.workflow,
@@ -73,12 +72,10 @@ test.each(
       protectedMemoryOwner: true,
       mount: {
         home: () => <GlanceTemplates />,
-        scopedMutation: true,
         dedicatedReportAnalysis: true,
       },
     });
     let mutations = 0;
-    let callsAtMutation = 0;
     let writes: Awaited<ReturnType<typeof prepareUnrelatedReportWrites>>;
     const bridge =
       adapter === 'apple'
@@ -103,7 +100,6 @@ test.each(
       );
       journalPresent = Number(journal.rows[0]?.count) > 0;
       expect(journalPresent).toBe(true);
-      callsAtMutation = transport.calls();
       await mutateDiseaseScope(db, mode, writes);
       mutations++;
     };
@@ -138,47 +134,6 @@ test.each(
         mutations: 1,
         journalPresent: true,
       });
-      if (
-        mode.startsWith('inside') ||
-        mode === 'aba' ||
-        mode === 'unknown-schema'
-      ) {
-        // A provider may have generated text before final save refuses the changed
-        // source. Observe actual terminal owner and no retained/presented report.
-        await waitFor(() => {
-          const sessions = feature
-            .conversationSessions()
-            .getSnapshot().sessions;
-          expect(sessions).not.toHaveLength(0);
-          expect(
-            sessions.every(
-              session =>
-                !session.busy &&
-                !session.preparingSend &&
-                !session.retryingSave,
-            ),
-          ).toBe(true);
-        });
-        expect(transport.calls()).toBe(callsAtMutation);
-        if (mode !== 'unknown-schema') {
-          expect(result).toBe('failure:stale_evidence');
-          expect(
-            feature
-              .conversationSessions()
-              .getSnapshot()
-              .sessions.map(session => session.error),
-          ).toContain(t('ragConversation.failureStaleEvidence'));
-        }
-        expect(await feature.storage().listCompletionIdentities()).toHaveLength(
-          0,
-        );
-        expect(
-          within(
-            screen.getByTestId('overview-possibility-artifact'),
-          ).queryByText(answer.observations),
-        ).toBeNull();
-        return;
-      }
       expect(result).toBe('answer');
       await waitFor(async () =>
         expect(await feature.storage().listCompletionIdentities()).toHaveLength(
@@ -189,10 +144,11 @@ test.each(
         await feature.storage().listCompletionIdentities()
       ).find(identity => identity.sessionId !== 'unrelated-conversation');
       expect(completion).toBeDefined();
-      const saved = await feature.storage().read(completion!.messageId);
-      expect(saved?.sources.map(source => source.reference.sourceKind)).toEqual(
-        ['personal_record'],
-      );
+      const [saved] = await feature
+        .storage()
+        .readSessionPresentationMany(completion!.sessionId, 0, [
+          completion!.messageId,
+        ]);
       expect(saved?.answer).toContain(answer.observations);
       expect(
         await within(

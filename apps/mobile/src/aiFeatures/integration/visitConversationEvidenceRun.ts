@@ -26,8 +26,9 @@ export type VisitConversationEvidence = {
   readonly includesMeals: boolean;
   /** App-written omission lines. They are shown locally, never sent. */
   readonly notices: () => readonly string[];
-  /** False once a used photo or meal permission retired during the run. */
-  readonly current: () => boolean;
+  /** False once the photo or meal grant was withdrawn: nothing more is sent.
+   * A reply already received is unaffected. */
+  readonly maySend: () => boolean;
 };
 
 type Window = { fromInclusive: string; toExclusive: string };
@@ -70,8 +71,7 @@ async function prepareVisitMeals(
     }
     if (!(await countMealsInPeriod(database, lookback))) return {};
     return {
-      // Retain the same grant through publication, even after the tool returns.
-      mealCurrent: reader.isCurrent,
+      mealsMaySend: reader.isCurrent,
       readMeals: async (
         window: Window & { limit: number },
         readSignal: AbortSignal,
@@ -119,7 +119,7 @@ export async function runVisitWithConversationEvidence<T>(input: {
   const build = (
     observations: readonly PhotoObservation[],
     presentation: PhotoPresentation,
-    live: () => boolean,
+    maySend = () => true,
   ): VisitConversationEvidence => {
     const notices = new Set<string>();
     if (presentation.omission) notices.add(presentation.omission);
@@ -143,13 +143,12 @@ export async function runVisitWithConversationEvidence<T>(input: {
           : undefined,
       includesMeals: readMeals !== undefined,
       notices: () => [...notices],
-      current: () => live() && (meals.mealCurrent?.() ?? true),
+      maySend: () => maySend() && (meals.mealsMaySend?.() ?? true),
     };
   };
-  let outcome: { value: T } | undefined;
   const { runWithConversationPhotos } =
     require('../../healthEvidence/conversationPhotoAnalysis') as typeof import('../../healthEvidence/conversationPhotoAnalysis');
-  await runWithConversationPhotos<T>({
+  const outcome = await runWithConversationPhotos<T>({
     target: { kind: 'visit_questions', mode: 'new' },
     period,
     budget: VISIT_QUESTIONS_PHOTO_BUDGET,
@@ -157,14 +156,10 @@ export async function runVisitWithConversationEvidence<T>(input: {
     signal,
     isCurrent: () => !signal.aborted,
     includes: () => true,
-    generate: async (observations, _signal, presentation, live) => {
-      const value = await run(build(observations, presentation, live));
-      outcome = { value };
-      return value;
-    },
-    publish: () => true,
+    generate: (observations, presentation, maySend) =>
+      run(build(observations, presentation, maySend)),
   });
   if (outcome) return outcome.value;
   // The image step retired before generation: continue without images.
-  return run(build([], { sources: [] }, () => !signal.aborted));
+  return run(build([], { sources: [] }));
 }

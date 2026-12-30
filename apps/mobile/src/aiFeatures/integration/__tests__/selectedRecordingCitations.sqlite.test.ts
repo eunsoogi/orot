@@ -38,7 +38,11 @@ it('retires live aliases without poisoning the next cold capture and only expose
     let live = true;
     let oldAlias: import('@orot/agent-runtime').EvidenceReference | undefined;
     const send = createRagConversationService({
-      consent: fixture.consent,
+      consent: {
+        ...fixture.consent,
+        isAuthorizationCurrent: () => true,
+        subscribeAuthorizationInvalidation: () => () => {},
+      },
       queryConsent: { authorize: async () => 'authorized' },
       externalEvidence: { search: jest.fn() },
       loadLocalData: loadData,
@@ -161,11 +165,7 @@ it('keeps immutable predecessors only under the exact cited current transcript a
     });
     if ('status' in batch || batch.items.length !== 1)
       throw new Error('expected one synthetic selected excerpt');
-    const { sources } = await captureEvidenceSources(
-      batch.items,
-      registry,
-      signal,
-    );
+    const { sources } = captureEvidenceSources(batch.items, registry);
     const source = sources[0];
     if (!source || !('records' in source))
       throw new Error('expected captured transcript storage identity');

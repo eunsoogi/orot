@@ -1,6 +1,6 @@
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { createConversationTurnRetention } from '../conversationTurnRetention';
-import { RetainedSourceInvalidError } from '../../aiFeatures/integration/retainedSourceError';
+import { RejectedToolSourceError } from '../../storage/toolEventWriteDiagnostic';
 import type { ConversationTurnRetentionInput } from '../conversationTurnRetentionInput';
 
 const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
@@ -44,7 +44,7 @@ test.each(['capture', 'write'] as const)(
   async stage => {
     const report = jest.fn();
     setDiagnostics({ report });
-    const origin = new RetainedSourceInvalidError('private origin');
+    const origin = new RejectedToolSourceError('private origin');
     const cleanup = new Error('private cleanup');
     const write = jest.fn(async () => {
       if (stage === 'write') throw origin;
@@ -72,7 +72,7 @@ test.each(['capture', 'write'] as const)(
     expect(report.mock.calls).toContainEqual([
       'storage',
       `tool_event_${stage}`,
-      'stale_evidence',
+      'failed',
     ]);
     expect(report.mock.calls.slice(-2)).toEqual([
       ['storage', 'tool_event_discard', 'started'],

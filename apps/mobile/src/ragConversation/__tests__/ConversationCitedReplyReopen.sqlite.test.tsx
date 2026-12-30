@@ -85,8 +85,6 @@ test('reopens a completed cited conversation without another provider request', 
             onValidatedEvidence: bridge.onValidatedEvidence,
             workflow: {
               ...model.options.workflow,
-              revalidateEvidence: (refs, abortSignal) =>
-                f.registry.revalidateEvidence(refs, abortSignal),
               execution: {
                 ...model.options.workflow.execution,
                 allowedScope: { sourceKinds: ['personal_record'] },

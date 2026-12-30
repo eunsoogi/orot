@@ -1,18 +1,17 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
-import type { ManualHistoryRepository, RecordKind } from '@orot/storage';
+import type { RecordKind } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import type { CitedSource } from './citedMemory';
 import {
-  localEvidenceFingerprint,
   mapRagHitToVisitQuestionEvidence,
   VISIT_QUESTION_RECORD_KINDS,
   visitQuestionCitationKey,
   type VisitQuestionEvidence,
 } from './evidence';
+import { citedAsWritten } from './citedAsWritten';
 import type {
   VisitQuestionChunkBuilder,
   VisitQuestionEvidenceRepository,
-} from './evidenceRevalidation';
+} from './visitEvidencePorts';
 import { VisitEvidenceMissingError } from './evidenceSourceSnapshots';
 import type { VisitQuestionEvidenceItem } from './taskContract';
 
@@ -40,48 +39,23 @@ async function answerCitesCurrentVersion(
   return false;
 }
 
-async function refusedRecord(
-  repository: VisitQuestionEvidenceRepository,
-  reference: EvidenceReference,
-): Promise<CitedSource> {
-  for (const kind of recordKinds) {
-    const row = await repository.get(kind, reference.evidenceId);
-    // A deleted symptom keeps its row until its deletion finishes; the other
-    // rows that no longer count as evidence were replaced by a newer version.
-    if (row)
-      return {
-        refused:
-          kind === 'symptom_entry' &&
-          rowUnchanged(row, reference.evidenceRevision)
-            ? 'source_deleted'
-            : 'evidence_changed',
-      };
-  }
-  return { refused: 'source_deleted' };
-}
-
-function rowUnchanged(row: unknown, revision: string) {
-  return (
-    fingerprint(row) === revision || localEvidenceFingerprint(row) === revision
-  );
-}
-
-/** Reads the cited records by identity and says for each whether it is still
- * the version that was cited, whichever way the citation names versions. */
+/** Reads the cited records by identity. A record that is the cited version,
+ * whichever way the citation names versions, comes back as it is stored; a
+ * changed or deleted one stays as the question was written from it. */
 export async function loadCitedRecords(
   repository: VisitQuestionEvidenceRepository,
   buildChunks: VisitQuestionChunkBuilder,
-  references: readonly EvidenceReference[],
+  references: readonly VisitQuestionEvidenceItem[],
   kinds: readonly RecordKind[] = recordKinds,
-): Promise<CitedSource[]> {
+): Promise<VisitQuestionEvidence[]> {
   const chunks = await buildChunks(repository, {
     identities: references.flatMap(({ evidenceId: id }) =>
       kinds.map(kind => ({ kind, id })),
     ),
   });
-  const loaded: CitedSource[] = [];
+  const loaded: VisitQuestionEvidence[] = [];
   for (const reference of references) {
-    let result: CitedSource | undefined;
+    let result: VisitQuestionEvidence | undefined;
     for (const chunk of chunks) {
       if (chunk.metadata.evidenceId !== reference.evidenceId) continue;
       try {
@@ -96,13 +70,12 @@ export async function loadCitedRecords(
           result = current;
           break;
         }
-        result = { refused: 'evidence_changed' };
+        result = citedAsWritten(reference, current);
       } catch (error) {
         if (!(error instanceof VisitEvidenceMissingError)) throw error;
-        result = { refused: 'source_deleted' };
       }
     }
-    loaded.push(result ?? (await refusedRecord(repository, reference)));
+    loaded.push(result ?? citedAsWritten(reference));
   }
   return loaded;
 }
@@ -128,20 +101,16 @@ export async function loadCitedOverview(
   buildChunks: VisitQuestionChunkBuilder,
   item: VisitQuestionEvidenceItem,
   references: readonly EvidenceReference[],
-): Promise<CitedSource> {
-  const members: VisitQuestionEvidence[] = [];
-  for (const member of await loadCitedRecords(
+): Promise<VisitQuestionEvidence> {
+  const members = await loadCitedRecords(
     repository,
     buildChunks,
-    references,
+    references.map(reference => ({ ...reference, content: '' })),
     // A sensor summary can hold many samples, all in one table.
     (item.locator as Locator).topic === 'sensor_summary'
       ? ['health_observation']
       : recordKinds,
-  )) {
-    if ('refused' in member) return member;
-    members.push(member);
-  }
+  );
   return {
     item,
     metadata: {
@@ -157,28 +126,3 @@ export async function loadCitedOverview(
 
 export const isManualHistoryReference = (reference: EvidenceReference) =>
   (reference.locator as Locator | null)?.kind === 'manual_history';
-
-/** A user-entered history entry has its own table and a single revision. */
-export async function loadCitedManualHistory(
-  history: Pick<ManualHistoryRepository, 'getEvidence' | 'get'> | undefined,
-  item: VisitQuestionEvidenceItem,
-): Promise<CitedSource> {
-  if (!history) throw new Error('The entered history could not be read.');
-  const id = item.evidenceId;
-  const entry = await history.getEvidence(id);
-  if (entry && fingerprint(entry) === item.evidenceRevision)
-    return {
-      item,
-      metadata: {
-        sourceRecordIds: [id],
-        sourceRecordRevisions: [],
-        sourceDates: [],
-        manualHistory: { id, revision: item.evidenceRevision },
-      },
-    };
-  // A corrected entry stays stored under its old ID.
-  return {
-    refused:
-      entry || (await history.get(id)) ? 'evidence_changed' : 'source_deleted',
-  };
-}

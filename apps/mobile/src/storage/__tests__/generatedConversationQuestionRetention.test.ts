@@ -4,10 +4,7 @@ import { createRecordRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { saveReviewedVisitQuestions } from '../../agent/visitQuestions/persistence';
-import {
-  localEvidenceFingerprint,
-  visitQuestionCitationKey,
-} from '../../agent/visitQuestions/evidence';
+import { visitQuestionCitationKey } from '../../agent/visitQuestions/evidence';
 import {
   appointment,
   candidate,
@@ -83,7 +80,6 @@ test('a produced conversation is saved as a question parent and its deletion kee
       },
       repository: records,
       now,
-      revalidateEvidence: async () => true,
     };
     await saveReviewedVisitQuestions(saveInput);
     const id = 'synthetic-question-1';
@@ -92,50 +88,7 @@ test('a produced conversation is saved as a question parent and its deletion kee
         { kind: 'generated_conversation', id: parent.id, revision },
       ],
     });
-    const staleCitation = {
-      ...citation,
-      sourceRevision: 'stale',
-      evidenceRevision: 'stale',
-    };
     const kept = (await records.get('visit_question', id))!;
-    expect(
-      await saveReviewedVisitQuestions({
-        ...saveInput,
-        expectedSavedQuestions: [
-          { id, revision: localEvidenceFingerprint(kept) },
-        ],
-        questions: [
-          {
-            ...candidate,
-            identity: { id: 'stale-question' },
-            citations: [staleCitation],
-          },
-        ],
-        evidence: {
-          ...saveInput.evidence,
-          metadataByCitation: new Map([
-            [
-              visitQuestionCitationKey(staleCitation),
-              {
-                sourceRecordIds: [],
-                sourceRecordRevisions: [],
-                sourceDates: [],
-                generatedArtifactSource: {
-                  kind: 'generated_conversation',
-                  type: 'conversation_turn',
-                  id: parent.id,
-                  revision: 'stale',
-                },
-              },
-            ],
-          ]),
-        },
-      }),
-    ).toMatchObject({
-      questions: [],
-      refused: [{ id: 'stale-question', reason: 'evidence_changed' }],
-    });
-    expect(await records.get('visit_question', id)).toEqual(kept);
     await conversations.deleteSession('parent-session');
     expect(await records.get('visit_question', id)).toEqual(kept);
   });

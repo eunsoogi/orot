@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import {
   loadSavedVisitQuestionState,
@@ -58,7 +59,8 @@ test('restores only the active appointment in saved order and registers readable
     registry.readSource(citation, new AbortController().signal),
   ).resolves.toMatchObject({ status: 'available' });
   await expect(
-    registry.revalidateEvidence(
+    sourcesOpen(
+      registry,
       [referenceOnly(citation)],
       new AbortController().signal,
     ),
@@ -166,7 +168,8 @@ test('restores a transcript-derived question while its citation is current', asy
   if (!citation) throw new Error('The saved citation was not restored.');
 
   await expect(
-    registry.revalidateEvidence(
+    sourcesOpen(
+      registry,
       [referenceOnly(citation)],
       new AbortController().signal,
     ),
@@ -198,7 +201,8 @@ test('invalidates restored citations after a transcript correction', async () =>
   setCurrentStaleArtifacts(staleTranscriptArtifacts());
 
   await expect(
-    registry.revalidateEvidence(
+    sourcesOpen(
+      registry,
       [referenceOnly(citation)],
       new AbortController().signal,
     ),

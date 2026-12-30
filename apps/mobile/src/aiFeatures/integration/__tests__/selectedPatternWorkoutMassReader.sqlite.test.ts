@@ -140,9 +140,7 @@ test('workout minutes and session counts use precisely paired measured mass and 
       ).toMatchObject({
         status: 'difference',
       });
-      expect(await result.reproveScope(signal)).toBe(true);
       active = false;
-      expect(await result.reproveScope(signal)).toBe(false);
       await expect(reader(plan, scope, selection)).resolves.toEqual({
         status: 'denied',
       });

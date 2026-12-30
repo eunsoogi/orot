@@ -4,10 +4,7 @@ import {
   prepareConversationContext,
   type ConversationPromptContext,
 } from '@orot/agent-runtime';
-import type {
-  EligiblePromptTurn,
-  PromptPrefixEntry,
-} from '../../storage/conversationPromptTurns';
+import type { PromptPrefixEntry } from '../../storage/conversationPromptTurns';
 import { createConversationContextPorts } from './conversationContextPorts';
 import { conversationContextHistory } from './conversationContextHistory';
 import { guardConversationHistoryProvider } from './conversationHistoryProviderGuard';
@@ -21,21 +18,14 @@ import {
   conversationHistorySizes,
   fitsRemoteConversationHistory,
 } from './remoteConversationBudget';
+import type { remoteDialogueOwner } from './remoteDialogueOwner';
 import {
-  remoteDialogueGuard,
-  type remoteDialogueOwner,
-  remoteDialogueProof,
-} from './remoteDialogueGuard';
-import { prospectiveDialogueCheckpoint } from './prospectiveDialogueCheckpoint';
+  admittedDialogueStore,
+  type AdmittedDialogue,
+} from './admittedDialogueStore';
 import { nativeHistoryPorts } from './onDeviceNativeHistory';
 
 type Input = Parameters<typeof loadFreshConversationDialogue>[0];
-type Snapshot = {
-  generation: string;
-  turns: readonly EligiblePromptTurn[];
-  prefix: readonly PromptPrefixEntry[];
-  summary?: string;
-};
 
 function parentsOf(entries: readonly PromptPrefixEntry[]) {
   return entries.map(({ id, createdAt }) => ({ id, createdAt }));
@@ -59,10 +49,8 @@ export async function remoteConversationDialogue(
       summaryRoom: number;
       nativeCount: boolean;
     };
-    pinned?: {
-      generation: string;
-      parents: readonly PromptPrefixEntry[];
-    };
+    /** The dialogue this request already read; nothing is read again. */
+    admitted?: AdmittedDialogue;
     fits?: (history: ConversationPromptContext) => Promise<boolean>;
   },
 ): Promise<FreshConversationHistory> {
@@ -80,37 +68,22 @@ export async function remoteConversationDialogue(
   // The selected model's own count sizes a small window where it has one;
   // otherwise the shared estimate decides.
   const native = local && nativeHistoryPorts(execution.provider, local);
-  let snapshot: Snapshot | undefined;
-  let admittedSnapshot: Snapshot | undefined;
-  const prospective =
-    sizing?.fits && previous.priorDialogueSummary && previous.remoteDialogue
-      ? prospectiveDialogueCheckpoint(storage, {
-          covered: previous.remoteDialogue.covered,
-          summary: previous.priorDialogueSummary,
-        })
-      : undefined;
+  let snapshot: AdmittedDialogue | undefined;
+  const own =
+    sizing?.admitted && admittedDialogueStore(storage, sizing.admitted);
   const summarize = createConversationSummarizer({
     ...execution,
     ...(local ? { bound: local.bound } : {}),
-    provider: guardConversationHistoryProvider(execution.provider, async () => {
-      const guarded = prospective ? admittedSnapshot : snapshot;
-      if (!guarded) return false;
-      const { generation, prefix, turns, summary } = guarded;
-      return remoteDialogueGuard(
-        storage,
-        session,
-        owner,
-        remoteDialogueProof(generation, prefix, turns),
-        parentsOf([...prefix, ...turns]),
-        summary,
-      )(signal);
-    }),
+    provider: guardConversationHistoryProvider(
+      execution.provider,
+      () => !signal.aborted && owner.isCurrent(),
+    ),
   });
   const ports = createConversationContextPorts({
-    storage: prospective?.storage ?? storage,
+    storage: own?.storage ?? storage,
     session,
     routeKey: owner.routeKey,
-    pinned: sizing?.pinned,
+    generation: sizing?.admitted?.generation,
     fullSession: sizing?.defer,
     fits:
       native?.fits ??
@@ -133,18 +106,16 @@ export async function remoteConversationDialogue(
         }
       : {}),
     redactText: value => registry.redactText(value),
-    observeRead(generation, turns, prefix = [], summary) {
+    observeRead(dialogue) {
       // Never reinstate a retained identity rejected by the question check,
       // even when its committed text is already inside a saved summary.
       const excluded = previous.excludedTurnIds;
-      if (
-        excluded &&
-        (prefix.some(entry => excluded.has(entry.id)) ||
-          turns.some(turn => excluded.has(turn.id)))
-      )
-        throw new ConversationHistoryFailure('history_sources_stale');
-      snapshot = { generation, turns, prefix, summary };
-      admittedSnapshot ??= snapshot;
+      const rejected = (entries: readonly PromptPrefixEntry[] = []) =>
+        !!excluded && entries.some(entry => excluded.has(entry.id));
+      const { reusable, ...read } = dialogue;
+      if (rejected(read.covered?.prefix) || rejected(read.turns))
+        throw new ConversationHistoryFailure('history_turn_unavailable');
+      snapshot = rejected(reusable?.prefix) ? read : dialogue;
     },
     async summarize(context, current) {
       const response = await summarize(context, current);
@@ -163,7 +134,8 @@ export async function remoteConversationDialogue(
       result.status === 'fallback' &&
       result.reason === 'catching_up'
     ) {
-      const count = (snapshot as Snapshot | undefined)?.prefix.length ?? 0;
+      const count =
+        (snapshot as AdmittedDialogue | undefined)?.covered?.prefix.length ?? 0;
       if (count <= covered) break;
       covered = count;
       result = await prepareConversationContext(ports, signal);
@@ -171,43 +143,39 @@ export async function remoteConversationDialogue(
         result.status !== 'unavailable' && result.summaryRequests > 0;
     }
   }
-  if (prospective && result.status === 'ready' && result.context.summary) {
-    if (!(await previous.dialogueOwnerIsCurrent?.()) || !owner.isCurrent())
-      throw new ConversationHistoryFailure('history_sources_stale');
-    const publication = await prospective.commit(signal);
-    if (publication !== 'published')
-      throw new ConversationHistoryFailure(
-        signal.aborted ? 'history_cancelled' : 'history_sources_stale',
-      );
-  }
-  const read = snapshot as Snapshot | undefined;
+  if (result.status === 'ready' && result.context.summary && owner.isCurrent())
+    await own?.commit(signal);
+  const read = snapshot as AdmittedDialogue | undefined;
   const admitted = conversationContextHistory(result);
   if (!read || !admitted || !owner.isCurrent() || signal.aborted)
     throw new ConversationHistoryFailure(
       signal.aborted ? 'history_cancelled' : 'history_session_changed',
     );
   const { priorDialogueSummary, priorTurns } = admitted;
-  const prefix = priorDialogueSummary ? read.prefix : [];
+  const { generation } = read;
+  const covered = priorDialogueSummary ? read.covered : undefined;
   const turns = read.turns.slice(read.turns.length - priorTurns.length);
-  const parents = parentsOf([...prefix, ...turns]);
-  const proof = remoteDialogueProof(read.generation, prefix, turns);
-  const current = remoteDialogueGuard(
-    storage,
-    session,
-    owner,
-    proof,
-    parents,
-    priorDialogueSummary,
-  );
+  const cut =
+    sizing?.admitted?.cut === true ||
+    turns.length < read.turns.length ||
+    (!!read.covered && !covered);
   return {
     ...projectPromptTurns(input, turns),
-    historicalDialogueParents: parents,
+    historicalDialogueParents: parentsOf([
+      ...(covered?.prefix ?? []),
+      ...turns,
+    ]),
     priorDialogueSummary,
-    ...(sizing?.fits &&
-    (attempted || (read.prefix.length > 0 && !!read.summary))
+    ...(sizing?.fits && (attempted || !!read.covered)
       ? { measuredSummaryEvidence: true as const }
       : {}),
-    remoteDialogue: proof,
+    remoteDialogue: { generation, covered: covered?.prefix.length ?? 0 },
+    admittedDialogue: {
+      generation,
+      turns,
+      ...(covered ? { covered } : {}),
+      ...(cut ? { cut } : { reusable: read.reusable }),
+    },
     omitted:
       admitted.omitted ||
       (sizing?.fits !== undefined && previous.omitted) ||
@@ -218,6 +186,5 @@ export async function remoteConversationDialogue(
       (sizing?.fits !== undefined && previous.noticeOmitted === true) ||
       (previous.noticedExclusions ?? previous.excludedQuestions.length > 0),
     excludedQuestions: previous.excludedQuestions,
-    dialogueOwnerIsCurrent: () => current(signal),
   };
 }

@@ -17,7 +17,6 @@ import type { AiFeatureLocalData } from './localData';
 import { retainPublicWebResults } from './researchRetention';
 import type { ResearchSessionLease } from '../../storage/researchArtifactStorage';
 import type { SavedSummarySource } from '../../diseaseHypotheses/savedSummaries';
-import { isControlledPublicWebQuery } from '../../agent/execution/publicWebQuery';
 
 /** Protected provenance only; fresh consent and current provider selection remain mandatory. */
 export interface SelectedExternalEvidenceSnapshot {
@@ -38,10 +37,7 @@ export function createSelectedExternalEvidence(input: {
   readonly loadData?: () => Promise<AiFeatureLocalData>;
   readonly originFeature?: string;
   readonly retentionSession?: ResearchSessionLease;
-  readonly captureResearchInputs?: (
-    signal: AbortSignal,
-  ) => Promise<readonly SavedSummarySource[]>;
-  readonly validateResearchInputs?: (signal: AbortSignal) => Promise<boolean>;
+  readonly captureResearchInputs?: () => readonly SavedSummarySource[];
   readonly onResearchRetained?: (
     ids: readonly number[],
     signal: AbortSignal,
@@ -66,10 +62,6 @@ export function createSelectedExternalEvidence(input: {
   const web = createPublicWebEvidence({
     ...input,
     restoredReferences: input.restored?.web ?? undefined,
-    beforeDispatch: async (query, signal) =>
-      isControlledPublicWebQuery(query) ||
-      !input.validateResearchInputs ||
-      input.validateResearchInputs(signal),
   });
   if (input.restored && Boolean(web) !== Boolean(input.restored.web))
     throw new Error('External destination availability changed.');

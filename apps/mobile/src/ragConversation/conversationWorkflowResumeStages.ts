@@ -1,7 +1,6 @@
 import {
   SqliteCheckpointSaver,
   type EvidenceBatch,
-  type MultiAgentCheckpointState,
   type MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import {
@@ -58,14 +57,8 @@ export function conversationResumeJournal<T>(
   return createConversationOperationJournal(
     database,
     { ...descriptor.manifest },
-    async operation =>
-      !signal.aborted &&
-      continuationInput(options) === descriptor.exactInput &&
-      (!operation.evidenceReferences.length ||
-        (await options.revalidateEvidence(
-          operation.evidenceReferences,
-          signal,
-        ))),
+    () =>
+      !signal.aborted && continuationInput(options) === descriptor.exactInput,
   );
 }
 
@@ -75,7 +68,6 @@ export function conversationResumeClaimValidation<T>({
   signal,
   source,
   checkpoint,
-  state,
   validateSelection,
 }: {
   options: MultiAgentWorkflowOptions<T>;
@@ -85,7 +77,6 @@ export function conversationResumeClaimValidation<T>({
   checkpoint: NonNullable<
     Awaited<ReturnType<SqliteCheckpointSaver['getTuple']>>
   >['checkpoint'];
-  state: MultiAgentCheckpointState;
   validateSelection: () => Promise<void>;
 }) {
   const exactCheckpoint = stableJson(checkpoint);
@@ -95,9 +86,7 @@ export function conversationResumeClaimValidation<T>({
     return (
       !signal.aborted &&
       continuationInput(options) === descriptor.exactInput &&
-      stableJson(current?.checkpoint) === exactCheckpoint &&
-      (!state.evidenceReferences.length ||
-        (await options.revalidateEvidence(state.evidenceReferences, signal)))
+      stableJson(current?.checkpoint) === exactCheckpoint
     );
   };
 }

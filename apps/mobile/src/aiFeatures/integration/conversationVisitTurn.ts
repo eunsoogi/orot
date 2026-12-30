@@ -17,11 +17,8 @@ import { defaultVisitQuestionRouteOperations } from './visitQuestionsRouteOperat
 import { operationRunId } from './featureRunIdentity';
 import { createConversationVisitToolSource } from './conversationVisitToolSource';
 import { prepareConversationVisitRetention } from './prepareConversationVisitRetention';
-import { scopedConversationRetentionTurn } from '../../ragConversation/scopedConversationRetention';
-import { RetainedSourceInvalidError } from './retainedSourceError';
 import { t } from '../../i18n';
 import { providerFailureKind } from '../../ragConversation/outcome';
-import { stableEvidenceReference } from './stableEvidenceReference';
 import { withUnreadSourceNotice } from '../../ragConversation/unreadSourceNotice';
 import { NO_SUPPORTED_OVERVIEW_VISIT_TOPIC } from '../../agent/visitQuestions/completeOverviewVisitContract';
 
@@ -33,7 +30,7 @@ export function createConversationVisitTurn(deps: {
   readonly generatedArtifactTools?: AiFeatureServices['generatedArtifactTools'];
   readonly registerSource: AiFeatureServices['registerVisitQuestionSource'];
 }) {
-  const run = async (input: {
+  return async (input: {
     readonly question: string;
     readonly context?: ConversationEntryContext;
     readonly signal: AbortSignal;
@@ -148,14 +145,11 @@ export function createConversationVisitTurn(deps: {
                 ? 'provider_unavailable'
                 : result.status === 'consent_required'
                   ? 'consent_required'
-                  : result.status === 'appointment_changed' ||
-                      result.status === 'refresh_required'
-                    ? 'stale_evidence'
-                    : result.status === 'budget_exceeded'
-                      ? 'budget_exceeded'
-                      : result.status === 'rejected_output'
-                        ? 'validation_failed'
-                        : 'unavailable');
+                  : result.status === 'budget_exceeded'
+                    ? 'budget_exceeded'
+                    : result.status === 'rejected_output'
+                      ? 'validation_failed'
+                      : 'unavailable');
       return {
         status: 'failure',
         kind,
@@ -192,44 +186,12 @@ export function createConversationVisitTurn(deps: {
         const candidate = await prepare(input.signal);
         writing = true;
         await input.observer.onRetentionCandidate(candidate, input.signal);
-      } catch (error) {
+      } catch {
         if (input.signal.aborted)
           return { status: 'failure', kind: 'cancelled' };
-        if (error instanceof RetainedSourceInvalidError)
-          return { status: 'failure', kind: 'stale_evidence' };
         input.observer.onRetentionFailure?.(writing ? undefined : prepare);
       }
     }
-    // Restored citations use registry aliases; the new workflow's validator
-    // knows only the references from its own evidence preparation. Preserve
-    // both proofs rather than rejecting all new candidates with a saved row.
-    const restored = new Set<string>();
-    const generated = new Set<string>();
-    for (const { origin, question } of result.review.items) {
-      const target = origin === 'saved' ? restored : generated;
-      for (const citation of question.citations)
-        target.add(stableEvidenceReference(citation));
-      for (const citation of question.generatedArtifactContext ?? [])
-        target.add(stableEvidenceReference(citation));
-    }
-    const validateSource: typeof result.generation.validateSource = async (
-      reference,
-      signal,
-    ) => {
-      if (signal.aborted) return false;
-      const key = stableEvidenceReference(reference);
-      if (!restored.has(key))
-        return result.generation.validateSource(reference, signal);
-      if (
-        !(await deps.registry.revalidateEvidence([reference], signal)) ||
-        signal.aborted
-      )
-        return false;
-      return (
-        !generated.has(key) ||
-        result.generation.validateSource(reference, signal)
-      );
-    };
     return {
       status: 'answer',
       answer,
@@ -237,11 +199,9 @@ export function createConversationVisitTurn(deps: {
       visitQuestions: {
         appointment: result.appointment,
         review: result.review,
-        validateSource,
         restorationNotice: result.restorationNotice,
         restorationWarning: result.restorationWarning,
       },
     };
   };
-  return scopedConversationRetentionTurn(run);
 }

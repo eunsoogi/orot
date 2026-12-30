@@ -40,7 +40,6 @@ export const consentChecks = {
   'apps/mobile/src/aiFeatures/integration/conversationModelPhotoInput.ts': 3,
   'apps/mobile/src/aiFeatures/integration/conversationPhotoPreparation.ts': 1,
   'apps/mobile/src/aiFeatures/integration/conversationPhotoService.ts': 2,
-  'apps/mobile/src/aiFeatures/integration/dailyReportCandidatePersistence.ts': 1,
   'apps/mobile/src/aiFeatures/integration/featurePhotoInput.ts': 6,
   'apps/mobile/src/aiFeatures/integration/healthPatternRecommendations.ts': 1,
   'apps/mobile/src/aiFeatures/integration/recordingSelectionRecipient.ts': 1,
@@ -97,8 +96,8 @@ export const consentChecks = {
   'apps/mobile/src/voiceConversation/runLiveConversationTurn.ts': 1,
   'apps/mobile/src/voiceConversation/voiceTurn.ts': 1,
   'apps/mobile/src/voiceSettings/liveConversationToolsAuthorization.ts': 1,
+  'packages/agent-runtime/src/multiAgent/evidenceModelCall.ts': 2,
   'packages/agent-runtime/src/multiAgent/modelAuthorization.ts': 3,
-  'packages/agent-runtime/src/multiAgent/modelCallFreshness.ts': 3,
   // A cloud model may read local records only while its transfer consent is live.
   'packages/agent-runtime/src/multiAgent/nativeLocalReadAuthority.ts': 1,
   // Only a consent that can be withdrawn live may cover publishing the result.

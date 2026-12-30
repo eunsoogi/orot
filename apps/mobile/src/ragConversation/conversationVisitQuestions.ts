@@ -9,15 +9,11 @@ export type OverviewVisitQuestionAdmission = Readonly<{
   status(): 'pending' | 'verified' | 'rejected' | 'retired';
 }>;
 
-/** In-memory review is owned by one answer; source validation remains tied to its generation. */
+/** In-memory review is owned by one answer. */
 export interface ConversationVisitQuestions {
   readonly appointment: Appointment;
   readonly review: InlineVisitReview<VisitQuestionEvidenceItem>;
   readonly overviewAdmission?: OverviewVisitQuestionAdmission;
-  readonly validateSource: (
-    reference: VisitQuestionEvidenceItem,
-    signal: AbortSignal,
-  ) => Promise<boolean>;
   /** A saved turn restores its original candidates and the current saved question list. */
   readonly restoredFromSnapshot?: boolean;
   readonly restorationNotice?: string;

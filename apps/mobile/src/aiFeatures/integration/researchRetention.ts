@@ -24,9 +24,7 @@ export function retainPublicWebResults(
   modelId: string,
   originFeature: string,
   session?: ResearchSessionLease,
-  captureInputs?: (
-    signal: AbortSignal,
-  ) => Promise<readonly SavedSummarySource[]>,
+  captureInputs?: () => readonly SavedSummarySource[],
   onRetained?: (
     ids: readonly number[],
     signal: AbortSignal,
@@ -90,8 +88,7 @@ export function retainPublicWebResults(
     let inputSources: readonly SavedSummarySource[] | null =
       controlled && !captureInputs ? [] : null;
     if (captureInputs) {
-      // A query influenced by a removed local source must not be dispatched or retained.
-      const captured = await captureInputs(request.signal);
+      const captured = captureInputs();
       if (originFeature !== 'record_conversation' || session)
         inputSources = captured;
     }

@@ -1,13 +1,11 @@
 import { coldSessionFixture } from '../testSupport/coldSessionFixture';
 
 test.each([
-  { kind: 'retrieval_failed', classified: true, withheld: false },
-  { kind: 'stale_evidence', classified: true, withheld: false },
-  { kind: 'stale_evidence', classified: true, withheld: true },
-  { kind: 'retrieval_failed', classified: false, withheld: false },
+  { kind: 'retrieval_failed', classified: true },
+  { kind: 'retrieval_failed', classified: false },
 ] as const)(
-  'cold terminal $kind keeps only eligible reviewed text (rejected: $classified, withheld: $withheld)',
-  async ({ kind, classified, withheld }) => {
+  'cold terminal $kind keeps only eligible reviewed text (rejected: $classified)',
+  async ({ kind, classified }) => {
     const f = await coldSessionFixture();
     const reviewed = {
       callId: 'reviewed-opening',
@@ -64,9 +62,7 @@ test.each([
             outcome: {
               status: 'failure',
               kind,
-              ...(classified && kind === 'retrieval_failed'
-                ? { discardUnverifiedDraft: true as const }
-                : {}),
+              ...(classified ? { discardUnverifiedDraft: true as const } : {}),
             },
           };
         });
@@ -75,12 +71,6 @@ test.each([
       await f.connection.database.execute(
         'UPDATE cold_source_revision SET revision = 2',
       );
-      if (withheld) {
-        const pending = f.session().pendingMessage!;
-        f.updateSession({
-          pendingMessage: { ...pending, withholdHealthBody: true },
-        });
-      }
       release();
       await running;
       expect(resume).toHaveBeenCalledTimes(1);
@@ -89,8 +79,7 @@ test.each([
       expect(await f.storage.read('request')).toBeNull();
       const rows = f.session().messages;
       expect(rows[0]?.role).toBe('user');
-      if (withheld) expect(rows).toHaveLength(1);
-      else if (classified) {
+      if (classified) {
         expect(rows).toHaveLength(2);
         expect(rows[1]).toEqual({
           id: -2,

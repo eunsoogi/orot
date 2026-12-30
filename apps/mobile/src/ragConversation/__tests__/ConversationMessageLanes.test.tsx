@@ -49,7 +49,6 @@ test('keeps final questions in the assistant lane with compact inner padding', a
         visitQuestions: {
           appointment,
           review: createInlineVisitReview('synthetic', [], [], []),
-          validateSource: async () => true,
         },
       }}
       onOpenSource={jest.fn()}
@@ -103,7 +102,6 @@ it.each([undefined, () => null])(
           visitQuestions: {
             appointment,
             review: createInlineVisitReview('synthetic', [], [], []),
-            validateSource: async () => true,
           },
         }}
         onOpenSource={jest.fn()}

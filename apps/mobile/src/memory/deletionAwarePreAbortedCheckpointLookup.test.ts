@@ -35,13 +35,11 @@ describe('deletion-aware pre-aborted checkpoint lookup', () => {
       getTuple,
     } as unknown as NonNullable<MultiAgentWorkflowOptions['checkpointer']>;
     const provider = providerFor([]);
-    const revalidate = jest.fn(async () => true);
     const restore = jest.fn(async () => evidenceFor(reference));
     const options = createPersistentDeletionWorkflow(
       reference,
       provider.provider,
       saver,
-      revalidate,
       restore,
       'pre-aborted-checkpoint-run',
     );
@@ -59,7 +57,6 @@ describe('deletion-aware pre-aborted checkpoint lookup', () => {
     expect(result.status).toBe('cancelled');
     expect(getTuple).not.toHaveBeenCalled();
     expect(openLocalStorage).not.toHaveBeenCalled();
-    expect(revalidate).not.toHaveBeenCalled();
     expect(restore).not.toHaveBeenCalled();
     expect(provider.generate).not.toHaveBeenCalled();
   });

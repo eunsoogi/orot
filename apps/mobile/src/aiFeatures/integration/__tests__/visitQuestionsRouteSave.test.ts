@@ -1,5 +1,4 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
-import type { VisitQuestionEvidenceItem } from '../../../agent/visitQuestions/taskContract';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
 import {
   appointment,
@@ -27,7 +26,6 @@ test('stores the resolved generated parent identity from a review alias', async 
       caveats: [],
       expectedSavedQuestions: [],
       resolveSource: () => original,
-      validateGeneratedArtifact: async () => true,
     },
     () => syntheticContextModule(context),
   );
@@ -48,52 +46,7 @@ test('stores the resolved generated parent identity from a review alias', async 
   ]);
 });
 
-test('revalidates a durable generated citation through the captured review alias after save', async () => {
-  const original = citation({
-    sourceKind: 'generated_artifact',
-    sourceId: 'turn',
-    evidenceId: 'turn',
-    sourceRevision: 'rev',
-    evidenceRevision: 'rev',
-    locator: { kind: 'generated_artifact', type: 'conversation_turn' },
-  });
-  const alias = sourceAlias(original);
-  const context = preparedContext();
-  const validate = jest.fn(
-    async (item: VisitQuestionEvidenceItem) => item.sourceId === alias.sourceId,
-  );
-  let revalidate:
-    ((item: VisitQuestionEvidenceItem) => Promise<boolean>) | undefined;
-  const result = await saveVisitQuestionRoute(
-    {
-      appointment,
-      questions: [savedQuestion(alias)],
-      caveats: [],
-      expectedSavedQuestions: [],
-      resolveSource: () => original,
-      validateGeneratedArtifact: validate,
-    },
-    async () => ({
-      prepareUpcomingVisitQuestionContext: async options => {
-        revalidate = item =>
-          options.validateGeneratedArtifact!(item, {} as never);
-        context.revalidateEvidence.mockImplementation(async items =>
-          Boolean(revalidate && (await revalidate(items[0]!))),
-        );
-        return context as never;
-      },
-    }),
-  );
-  expect(
-    await result.validateSource(
-      result.questions[0]!.citations[0]!,
-      new AbortController().signal,
-    ),
-  ).toBe(true);
-  expect(validate).toHaveBeenLastCalledWith(alias, expect.any(AbortSignal));
-});
-
-test('saves a restored citation only while its source and evidence revisions still match', async () => {
+test('saves a restored citation with the revisions that it was written from', async () => {
   const reviewedCitation = citation();
   const context = preparedContext(reviewedCitation);
 
@@ -135,29 +88,6 @@ test('reloads an exact cited identity without ranking the record library again',
   expect(context.searchEvidence).not.toHaveBeenCalled();
   expect(context.saveReviewedQuestions).toHaveBeenCalledTimes(1);
 });
-
-test.each(['evidence_changed', 'source_deleted'] as const)(
-  'refuses a question for %s without saving it',
-  async reason => {
-    const context = preparedContext({ refused: reason });
-    const question = savedQuestion(sourceAlias(citation()));
-    const result = await saveVisitQuestionRoute(
-      {
-        appointment,
-        questions: [question],
-        caveats: [],
-        expectedSavedQuestions: [],
-        resolveSource: () => citation() as EvidenceReference,
-      },
-      () => syntheticContextModule(context),
-    );
-    expect(result).toMatchObject({
-      questions: [],
-      refused: [{ id: question.identity.id, reason }],
-    });
-    expect(context.saveReviewedQuestions).not.toHaveBeenCalled();
-  },
-);
 
 function syntheticContextModule(context: ReturnType<typeof preparedContext>) {
   return Promise.resolve({

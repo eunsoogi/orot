@@ -132,7 +132,7 @@ export function conversationToolSnapshotReader(
       for (const { row, event, lineage } of candidates) {
         checkCurrent();
         try {
-          await assertToolLineage(tx, database, lineage, false, validatePeriod);
+          await assertToolLineage(tx, database, lineage, validatePeriod);
         } catch (error) {
           if (
             error instanceof RetainedSourceInvalidError &&

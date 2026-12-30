@@ -1,44 +1,22 @@
-import {
-  validateDailyScopedWriterReproof,
-  serializeDailyCheckedReport,
-} from './dailyReportScopedWriterReproof';
 import { dailyReportStorageLookup } from './dailyReportStorageLookup';
-import {
-  acquireReportCalendarGuard,
-  openReportCalendarGuard,
-  type ReportCalendarReader,
-} from '../aiFeatures/integration/dailyReportSystemCalendar';
+import type { ReportCalendarReader } from '../aiFeatures/integration/dailyReportSystemCalendar';
 import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
-import { readHealthContextGeneration } from '../healthEvidence/healthContext/generation';
+import { readClearGeneration } from './conversationGeneration';
 import { ensureDailyReportSchema } from './dailyReportSchema';
-import { assertRetainedRecordsCurrent } from './retainedRecordFreshness';
-import {
-  retainedDailyReportRecords,
-  validateDailyReportSave,
-} from './dailyReportLineage';
-import {
-  dailyReportCalendarInvalidated,
-  invalidateDailyReportRun,
-  dailyReportStorageInvalidator,
-  invalidDailyReportStatus,
-} from './dailyReportInvalidation';
-import type { DailyReportContext } from '@orot/domain';
+import { validateDailyReportSave } from './dailyReportLineage';
+import { invalidDailyReportStatus } from './dailyReportInvalidation';
 import { writeDailyReportRevision } from './dailyReportRevisionWrite';
 import type {
   DailyReportSave,
-  DailyReportSaveOptions,
-  DailyReportSaveResult,
+  DailyReportSaveStatus,
 } from './dailyReportStorageTypes';
-import {
-  checkDailyReportSaveCancellation,
-  checkDailyReportSaveFreshness,
-  dailyReportSaveFailure,
-} from './dailyReportSaveCancellation';
 export type {
   DailyReportLineage,
   DailyReportSave,
 } from './dailyReportStorageTypes';
+
+class DailyReportSaveCancelled extends Error {}
 
 /** The same encrypted summary database serializes both entry points and all revision changes. */
 export function createDailyReportStorage(
@@ -53,28 +31,37 @@ export function createDailyReportStorage(
     ensure,
     calendarReader,
   );
+  /** Save the report as it was made. Its records may have changed or been
+   * deleted since they were read; that never refuses the save. */
   async function save(
     input: DailyReportSave,
     signal?: AbortSignal,
-    options?: DailyReportSaveOptions,
-  ): Promise<DailyReportSaveResult> {
-    const initial = validateDailyReportSave(input);
-    if (!initial) return { status: 'error' as const };
-    const guard = await acquireReportCalendarGuard(
-      initial.context,
-      calendarReader,
-      signal,
-    );
-    if (!guard) return { status: 'stale' };
+    /** `clearGeneration()` before the run read anything. Local data that was
+     * cleared since stays cleared. */
+    clearGeneration?: number | null,
+  ): Promise<{ readonly status: DailyReportSaveStatus }> {
+    const checked = validateDailyReportSave(input);
+    if (!checked) return { status: 'error' };
+    const stored = JSON.stringify({
+      inputLineage: 'complete',
+      ...checked,
+      lineage: input.lineage,
+    });
+    const admit = () => {
+      if (signal?.aborted) throw new DailyReportSaveCancelled();
+    };
     try {
       await ensure();
-      let status: 'saved' | 'reused' | 'stale' | 'deleted' = 'stale';
-      let exactHeadAdmitted = false;
-      let mutationOnly = false;
-      let refreshedContext: DailyReportContext | undefined;
+      let status: DailyReportSaveStatus = 'superseded';
       await database.transaction(async tx => {
-        let checked = initial;
-        checkDailyReportSaveCancellation(signal, options?.current);
+        admit();
+        if (
+          clearGeneration !== undefined &&
+          (await readClearGeneration(tx)) !== clearGeneration
+        ) {
+          status = 'deleted';
+          return;
+        }
         const invalid = await tx.execute(
           'SELECT id FROM conversation_invalid_summaries WHERE id = ?',
           [input.runId],
@@ -83,46 +70,6 @@ export function createDailyReportStorage(
           status = await invalidDailyReportStatus(tx, input.runId);
           return;
         }
-        if (options?.liveScopedReproof) {
-          const refreshed = await validateDailyScopedWriterReproof(
-            tx,
-            input,
-            checked,
-            options.liveScopedReproof,
-          );
-          if (!refreshed) return;
-          checked = refreshed;
-        } else if (options?.refreshInsideSave) {
-          const generation = await readHealthContextGeneration(tx);
-          const original = checked.context.sourceSnapshot;
-          if (generation.deletionGeneration !== original.deletionGeneration)
-            return;
-          if (generation.mutationGeneration > original.mutationGeneration) {
-            // Repeat the complete scoped comparison inside the write transaction
-            // so an unrelated write between proof and save cannot retire the result.
-            const token = await options.refreshInsideSave(tx);
-            if (!token) return;
-            const context = {
-              ...checked.context,
-              sourceSnapshot: { ...original, ...token },
-            };
-            const refreshed = validateDailyReportSave({ ...input, context });
-            if (!refreshed) return;
-            checked = refreshed;
-          }
-        }
-        const stored = serializeDailyCheckedReport(checked, input.lineage);
-        // Direct source validation runs inside the same write transaction as the active pointer.
-        const records = retainedDailyReportRecords(input.lineage);
-        await assertRetainedRecordsCurrent(tx, records, manualHistory);
-        // Disclosed linked metadata may have influenced selection without a final citation.
-        // Reprove its exact stamps in the same write transaction, even without health drift.
-        if (
-          options?.additionalCurrent &&
-          !(await options.additionalCurrent(tx))
-        )
-          return;
-        if (!(await guard.revalidate(signal)) || !guard.isCurrent()) return;
         const existing = (
           await tx.execute(
             'SELECT result_json FROM symptom_summary_runs WHERE id = ?',
@@ -148,40 +95,13 @@ export function createDailyReportStorage(
               stableJson(JSON.parse(stored)) &&
             prior?.identity_key === checked.context.identity.key
           ) {
-            status = head?.active_run_id === input.runId ? 'reused' : 'stale';
-            if (status === 'reused') {
-              exactHeadAdmitted = true;
-              if (checked !== initial) refreshedContext = checked.context;
-            }
+            if (head?.active_run_id === input.runId) status = 'reused';
           } else if (!existing && prior) status = 'deleted';
           else throw new Error('Run identity conflict.');
           return;
         }
-        const generation = await readHealthContextGeneration(tx);
-        if (
-          generation.deletionGeneration !==
-          checked.context.sourceSnapshot.deletionGeneration
-        )
-          return;
-        if (
-          generation.mutationGeneration !==
-          checked.context.sourceSnapshot.mutationGeneration
-        ) {
-          // Only identify an advanced mutation before a write when the expected head still matches.
-          checkDailyReportSaveCancellation(signal, options?.current);
-          mutationOnly =
-            options?.mutationReproof === true &&
-            generation.mutationGeneration >
-              checked.context.sourceSnapshot.mutationGeneration &&
-            (input.mode.kind === 'initial'
-              ? !head
-              : !!head &&
-                head.deleted !== 1 &&
-                (head.active_run_id ?? null) === input.mode.expectedRunId);
-          return;
-        }
         if (input.mode.kind === 'initial' && head) {
-          status = head.deleted === 1 ? 'deleted' : 'stale';
+          if (head.deleted === 1) status = 'deleted';
           return;
         }
         if (
@@ -190,58 +110,19 @@ export function createDailyReportStorage(
         )
           return;
         await writeDailyReportRevision(tx, input, checked, head, stored);
-        const calendarCurrent =
-          !checked.context.systemCalendar || (await guard.revalidate(signal));
-        // Canonical storage reserves this connection until the native receipt,
-        // so a source writer cannot enter between the final read and commit.
-        const finalGeneration = await readHealthContextGeneration(tx);
-        const snapshot = checked.context.sourceSnapshot;
-        checkDailyReportSaveCancellation(signal, options?.current);
-        checkDailyReportSaveFreshness(
-          finalGeneration.deletionGeneration === snapshot.deletionGeneration &&
-            finalGeneration.mutationGeneration ===
-              snapshot.mutationGeneration &&
-            calendarCurrent &&
-            guard.isCurrent(),
-        );
-        // Native commit is synchronous. No later JS turn can change this owner
-        // or the observed Calendar lease between validation and dispatch.
+        admit();
+        // Native commit is synchronous, so no later cancellation can enter
+        // between this check and the commit.
         tx.commit();
         status = 'saved';
-        exactHeadAdmitted = true;
-        if (checked !== initial) refreshedContext = checked.context;
       });
-      if (exactHeadAdmitted) {
-        checkDailyReportSaveCancellation(signal, options?.current);
-        // Only a positively observed different Calendar digest invalidates
-        // the committed exact run, matching strict lookup. Unavailability
-        // withholds live publication without poisoning a later recheck.
-        if (!guard.isCurrent()) {
-          const reread = await openReportCalendarGuard(
-            refreshedContext ?? initial.context,
-            calendarReader,
-            signal,
-          );
-          if (reread.status === 'ready') reread.guard.dispose();
-          checkDailyReportSaveCancellation(signal, options?.current);
-          if (dailyReportCalendarInvalidated(reread.status)) {
-            await invalidateDailyReportRun(database, input.runId);
-            return { status: 'stale' };
-          }
-          if (reread.status === 'unavailable') return { status: 'unconfirmed' };
-        }
-      }
-      return {
-        status,
-        ...(refreshedContext ? { refreshedContext } : {}),
-        ...(mutationOnly ? { mutationOnly: true as const } : {}),
-      };
+      return { status };
     } catch (error) {
-      return { status: dailyReportSaveFailure(error) };
-    } finally {
-      guard.dispose();
+      return {
+        status:
+          error instanceof DailyReportSaveCancelled ? 'cancelled' : 'error',
+      };
     }
   }
-  const invalidate = dailyReportStorageInvalidator(database, ensure);
-  return { lookup, save, invalidate };
+  return { lookup, save, clearGeneration: () => readClearGeneration(database) };
 }

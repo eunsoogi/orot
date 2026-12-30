@@ -45,24 +45,14 @@ async function continueInProcess(
     expect(f.db).toBe(database);
     const view = await f.show(app);
     try {
-      expect(await f.ready(app)).toBe(addition !== 'read');
-      if (addition === 'read') expect(continueButton()).toBeNull();
-      else await waitFor(() => expect(continueButton()).not.toBeNull());
+      expect(await f.ready(app)).toBe(true);
+      await waitFor(() => expect(continueButton()).not.toBeNull());
       // Adding records and reopening never itself sends another model request.
       expect(f.sentSince(from)).toEqual([]);
-      if (continueButton()) await fireEvent.press(continueButton()!);
-      if (addition === 'read') {
-        expect(await f.ready(app)).toBe(false);
-        const { rows } = await f.db.execute(
-          'SELECT status FROM conversation_requests',
-        );
-        expect(rows.map(row => row.status)).toEqual(['interrupted']);
-        expect(screen.queryByText(lookupAnswer, { exact: false })).toBeNull();
-      } else {
-        expect(
-          await screen.findByText(lookupAnswer, { exact: false }),
-        ).toBeTruthy();
-      }
+      await fireEvent.press(continueButton()!);
+      expect(
+        await screen.findByText(lookupAnswer, { exact: false }),
+      ).toBeTruthy();
       return f.sentSince(from);
     } finally {
       await view.unmount();
@@ -74,12 +64,12 @@ async function continueInProcess(
 }
 
 test.each(selectableModels)(
-  'Continue in the same process checks added records with %s',
+  'Continue in the same process answers although records were added with %s',
   async model => {
     const usual = await continueInProcess(model, 'none');
     expect(usual).toHaveLength(1);
     expect(await continueInProcess(model, 'unread')).toEqual(usual);
-    expect(await continueInProcess(model, 'read')).toEqual([]);
+    expect(await continueInProcess(model, 'read')).toEqual(usual);
   },
   60_000,
 );

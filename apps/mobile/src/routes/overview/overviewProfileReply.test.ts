@@ -21,15 +21,6 @@ test('only a reviewed opening in the current eligible pending turn is visible', 
     overviewProfileReply(
       {
         ...live,
-        pendingMessage: { ...pendingMessage, withholdHealthBody: true },
-      },
-      true,
-    ),
-  ).toBeUndefined();
-  expect(
-    overviewProfileReply(
-      {
-        ...live,
         pendingMessage: {
           ...pendingMessage,
           initialResponse: { ...initialResponse, source: 'receipt' },
@@ -120,13 +111,6 @@ test('analysis acknowledgement respects presentation and protected pending text'
     initialResponse.text,
   );
   expect(overviewProfileReply(running, false, 'possibilities')).toBeUndefined();
-  expect(
-    overviewProfileReply(
-      { ...running, pendingMessage: { ...pending, withholdHealthBody: true } },
-      true,
-      'health-summary',
-    ),
-  ).toBeUndefined();
   expect(
     overviewProfileReply({ ...running, busy: false }, true, 'possibilities'),
   ).toBeUndefined();

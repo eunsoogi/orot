@@ -21,7 +21,7 @@ test.each(['accepted', 'pending'] as const)(
       const journal = await createConversationOperationJournal(
         f.connection.database,
         owner,
-        async () => true,
+        () => true,
       );
       await journal.loadOrCreate(identity);
       const claim = await journal.begin({ ...identity, revision: 0 });
@@ -50,7 +50,7 @@ test.each(['accepted', 'pending'] as const)(
       const restored = await createConversationOperationJournal(
         f.connection.database,
         owner,
-        async () => true,
+        () => true,
       );
       const request = {
         messages: [{ role: 'user' as const, content: 'Next synthetic' }],
@@ -76,7 +76,7 @@ test('applied receipt cannot be downgraded and deletion removes its delivery ide
     const journal = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     await journal.loadOrCreate(identity);
     await journal.begin({ ...identity, revision: 0 });
@@ -128,7 +128,7 @@ test('a rolled-back live Applied transition never publishes Read', async () => {
           }),
       },
       owner,
-      async () => true,
+      () => true,
     );
     const steering = journal.steering!;
     await journal.loadOrCreate(identity);

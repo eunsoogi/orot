@@ -2,7 +2,6 @@ import { claimConversationFirstDisplay } from './conversationFirstDisplaySelecti
 import { openOwnedObservationHydration } from '../../healthEvidence/historyObservationHydrationOwner';
 import { observeConversationHistory } from '../../providers/conversationHistoryDiagnostic';
 import { withConversationReadOperation } from './conversationReadOperation';
-import type { ConversationCaptureOwner } from './evidenceCaptureBatch';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -23,7 +22,6 @@ type SessionRestoreInput = {
   readonly readOperation?: ReturnType<
     SessionRestoreInput['storage']['beginReadOperation']
   >;
-  readonly boundCaptureOwner?: ConversationCaptureOwner;
 };
 
 export async function restoreConversationSessionPage(

@@ -1,3 +1,4 @@
+import { retainedMembers } from './retainedMaterial';
 import type { EvidenceItem, EvidenceSearchRequest } from '@orot/agent-runtime';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import {
@@ -142,7 +143,9 @@ export function healthOverviewEvidence(
         ),
       },
       readSource,
-      validate: signal => registry.revalidateEvidence(references, signal),
+      validate: async signal =>
+        (await readSource(signal)).status === 'available',
+      retained: retainedMembers(registry, references),
     });
     if (
       request.executionLimits !== 'unbounded' &&

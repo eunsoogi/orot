@@ -134,7 +134,7 @@ export function createPayloadBoundedRagSearch(input: {
   };
 }
 
-/** Preserve eligible user context; citations still come only from revalidated sources. */
+/** Preserve eligible user context; citations still come only from sources read in this turn. */
 export function boundRagConversationHistory(
   messages: readonly RagConversationMessage[],
 ): readonly RagConversationMessage[] {

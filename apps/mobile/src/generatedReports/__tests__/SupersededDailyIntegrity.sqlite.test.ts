@@ -64,7 +64,9 @@ test.each(cases)(
         }),
       ).toEqual({ status: 'saved' });
       if (scenario === 'prior invalidation')
-        await store.invalidate(candidate.runId);
+        await database.transaction(tx =>
+          invalidateDailyReportRun(tx, candidate.runId),
+        );
       expect(
         await store.save({
           ...successor,
@@ -218,7 +220,10 @@ test.each(cases)(
             "UPDATE symptom_summary_runs SET result_json=json_set(result_json,'$.fixtureChanged',1) WHERE id=?",
             [changed],
           );
-        else await store.invalidate(changed);
+        else
+          await database.transaction(tx =>
+            invalidateDailyReportRun(tx, changed),
+          );
       }
       // What happens to the newer report never changes the older saved text, and
       // neither does a photo or meal that could not be proven after saving.

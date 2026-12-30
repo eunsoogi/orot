@@ -33,7 +33,6 @@ describe('preparing the next visit-question context', () => {
       repository: dependencies.repository,
       rag: dependencies.rag,
       buildChunks: async () => [chunk],
-      currentTime: () => now,
     });
 
     expect(result.status).toBe('ready');
@@ -83,18 +82,6 @@ describe('preparing the next visit-question context', () => {
         },
       },
     );
-    expect(await result.revalidateEvidence(memory.batch.items)).toBe(true);
-    expect(dependencies.queryService.searchMemory).toHaveBeenCalledWith(
-      '지난 진료 기억',
-      expect.any(Number),
-    );
-    dependencies.queryService.queryNextConfirmedCalendarAppointment.mockResolvedValue(
-      {
-        status: 'available',
-        appointment: { ...appointment, note: 'Changed during review' },
-      },
-    );
-    expect(await result.revalidateEvidence(memory.batch.items)).toBe(false);
     expect(dependencies.rag.search).toHaveBeenCalledTimes(1);
   });
 
@@ -112,7 +99,6 @@ describe('preparing the next visit-question context', () => {
       repository: dependencies.repository,
       rag: dependencies.rag,
       buildChunks: async () => [chunk],
-      currentTime: () => now,
     });
 
     expect(result).toEqual({ status: 'no_confirmed_upcoming_appointment' });
@@ -128,7 +114,6 @@ describe('preparing the next visit-question context', () => {
       repository: dependencies.repository,
       rag: dependencies.rag,
       buildChunks: async () => [chunk],
-      currentTime: () => now,
     });
 
     expect(result.status).toBe('ready');
@@ -149,7 +134,6 @@ describe('preparing the next visit-question context', () => {
       }),
     ]);
     expect(dependencies.queryService.searchMemory).not.toHaveBeenCalled();
-    expect(await result.revalidateEvidence(searched.batch.items)).toBe(false);
   });
 
   it('does not use the local query service as a graph-memory fallback when Store is absent', async () => {

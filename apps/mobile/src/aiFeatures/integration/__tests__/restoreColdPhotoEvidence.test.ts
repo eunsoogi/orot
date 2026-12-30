@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { submittedPhoto } from '../../../../test-support/submittedPhoto';
 import { installPhotoOriginalBridge } from '../testSupport/conversationNativeFixtures';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
@@ -101,10 +102,8 @@ test.each([
         expect(cold.resolve(item!)).toEqual(reference);
         expect((await cold.readSource(item!, signal)).status).toBe('available');
         await storage.invalidateRequestSource(submitted.ocr!.source.id);
-        expect(await cold.revalidateEvidence([item!], signal)).toBe(false);
-        expect(await destination.revalidateEvidence(restored, signal)).toBe(
-          false,
-        );
+        expect(await sourcesOpen(cold, [item!], signal)).toBe(false);
+        expect(await sourcesOpen(destination, restored, signal)).toBe(false);
       }
     } finally {
       restoreDocumentImport();

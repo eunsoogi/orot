@@ -46,7 +46,7 @@ export { isMultiAgentWorkflowRunnable, runMultiAgentWorkflow } from './multiAgen
 export { ExternalReadFailedError } from './multiAgent/prepareEvidenceSearch';
 export { observeUntilAbort } from './multiAgent/operationObservation';
 export { callModel } from './multiAgent/modelCall';
-export { deferEvidenceAdapter } from './multiAgent/modelCallFreshness';
+export { deferEvidenceAdapter } from './multiAgent/evidenceModelCall';
 export {
   withAuditedLocalStagedCompletion,
   type AuditedLocalStagedCompletion,
@@ -155,7 +155,6 @@ export type {
   WorkflowOperationJournal,
   WorkflowOperationIdentity,
   WorkflowOperationRecord,
-  WorkflowOperationSettlement,
   WorkflowSteeringAppliedReceipt,
 } from './multiAgent/workflowOperationJournal';
 export type { PreparedEvidenceSearch } from './multiAgent/evidenceContracts';
@@ -229,10 +228,7 @@ export { prepareConversationContext } from './conversationContext/contextWorkflo
 export { readStagedConsultedSources } from './multiAgent/stagedConsultedFinal';
 export { utf8ByteLength } from './multiAgent/protocol';
 
-export type {
-  LiveResultAuthority,
-  WorkflowResultPublication,
-} from './multiAgent/workflowResultPublication';
+export type { WorkflowResultPublication } from './multiAgent/workflowResultPublication';
 
 export type {
   OwnedNativeReadContinuation,

@@ -2,6 +2,7 @@ import { trackDailyReportHistoricalDispatch } from './dailyReportHistoricalDispa
 import { prepareReportCalendar } from './dailyReportSystemCalendar';
 import { observeInitialDailyReportSnapshot } from './dailyReportDataDiagnostics';
 import { stableJson } from './evidenceUtils';
+import { consentWithPhotoGrant } from '../../healthEvidence/conversationPhotoAnalysis';
 import { selectDailyReportProvider } from './dailyReportProviderSelection';
 import { generateDailyReportWithCalendar } from './dailyReportGenerationRun';
 import type { DailyReportSupplement } from './dailyReportSupplement';
@@ -39,21 +40,15 @@ export async function generateDailyReport(
     stableJson([calendar.context, request.scope]) === identity;
   const readSnapshot = () =>
     observeInitialDailyReportSnapshot(request.signal, () =>
-      input.readScopedInitialSnapshot
-        ? input.readScopedInitialSnapshot(
-            calendar.context,
-            request.scope,
-            request.signal,
-          )
-        : input.data.readDailyReportSnapshot!(
-            calendar.context,
-            request.scope,
-            request.signal,
-          ),
+      input.data.readDailyReportSnapshot!(
+        calendar.context,
+        request.scope,
+        request.signal,
+      ),
     );
   // Only a resolved, current model can start the protected local read. The
   // Calendar sample is optional and does not authorize this independent input.
-  // Neither result can leave the app before both inputs and later reproof pass.
+  // Neither result can leave the app before both inputs are ready.
   const earlySnapshot = earlySelection?.then(selected =>
     selected.status === 'ready' && current()
       ? {
@@ -84,52 +79,54 @@ export async function generateDailyReport(
     // Use the original late resolver then; never reuse stale model credentials.
     return capture() ? candidate : selectDailyReportProvider(input, request);
   };
-  try {
-    if (!request.scope.sourceIds && !request.signal.aborted) {
-      try {
-        external = await prepareReportCalendar(
-          calendar.context,
-          input.calendarReader,
-          request.signal,
-        );
-      } catch {
-        /* Missing permission or incomplete native coverage is not proof of no schedules. */
-      }
-    }
-    // One resolution serves the image step and the report it feeds.
-    let chosen: ReturnType<typeof selection> | undefined;
-    const selectOnce = () => (chosen ??= selection());
-    const run = (conversationSupplement?: DailyReportSupplement) =>
-      generateDailyReportWithCalendar(
-        trackDailyReportHistoricalDispatch(
-          {
-            ...input,
-            ...(conversationSupplement ? { conversationSupplement } : {}),
-          },
-          !!external,
-        ),
-        request,
-        calendar,
-        external,
-        selectOnce,
-        readInitial,
+  if (!request.scope.sourceIds && !request.signal.aborted) {
+    try {
+      external = await prepareReportCalendar(
+        calendar.context,
+        input.calendarReader,
+        request.signal,
       );
-    // An explicit source scope never widens to images or meals.
-    if (request.scope.sourceIds || request.signal.aborted) return await run();
-    const selected = await selectOnce();
-    if (selected.status !== 'ready') return await run();
-    // Loaded on use: the image route reads Settings consent stores that the
-    // report's module graph does not need until a new report runs.
-    const { runDailyReportWithSupplement } =
-      require('./dailyReportSupplementRun') as typeof import('./dailyReportSupplementRun');
-    return await runDailyReportWithSupplement({
-      selected,
-      day: calendar.context,
-      includesSystemCalendar: !!external?.facts.length,
-      signal: request.signal,
-      run,
-    });
-  } finally {
-    external?.snapshot.dispose();
+    } catch {
+      /* Missing permission or incomplete native coverage is not proof of no schedules. */
+    }
   }
+  // One resolution serves the image step and the report it feeds.
+  let chosen: ReturnType<typeof selection> | undefined;
+  const selectOnce = () => (chosen ??= selection());
+  const run = (conversationSupplement?: DailyReportSupplement) =>
+    generateDailyReportWithCalendar(
+      trackDailyReportHistoricalDispatch(
+        {
+          ...input,
+          ...(conversationSupplement && {
+            conversationSupplement,
+            consent: consentWithPhotoGrant(
+              input.consent,
+              conversationSupplement.maySend,
+            ),
+          }),
+        },
+        !!external,
+      ),
+      request,
+      calendar,
+      external,
+      selectOnce,
+      readInitial,
+    );
+  // An explicit source scope never widens to images or meals.
+  if (request.scope.sourceIds || request.signal.aborted) return await run();
+  const selected = await selectOnce();
+  if (selected.status !== 'ready') return await run();
+  // Loaded on use: the image route reads Settings consent stores that the
+  // report's module graph does not need until a new report runs.
+  const { runDailyReportWithSupplement } =
+    require('./dailyReportSupplementRun') as typeof import('./dailyReportSupplementRun');
+  return await runDailyReportWithSupplement({
+    selected,
+    day: calendar.context,
+    includesSystemCalendar: !!external?.facts.length,
+    signal: request.signal,
+    run,
+  });
 }

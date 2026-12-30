@@ -39,7 +39,6 @@ const evidence = createOverviewMetricEvidence<Receipt, Prepared>({
 
 export const overviewBodyMassLocator = evidence.locator;
 export const validOverviewBodyMassSource = evidence.validSource;
-export const validOverviewBodyMassReference = evidence.validReference;
 export const overviewBodyMassContent = evidence.content;
 export const registerOverviewBodyMassEvidence = evidence.register;
 export const restoreOverviewBodyMassEvidence = evidence.restore;

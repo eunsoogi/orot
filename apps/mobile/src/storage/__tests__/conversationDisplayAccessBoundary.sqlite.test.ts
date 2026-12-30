@@ -2,7 +2,6 @@
 // hand a value back to a database owner that retired during the read.
 import { STORAGE_TABLES, type SqlDatabase } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
-import { CONVERSATION_PREVIEW_SOURCE_TABLES } from '../conversationPreviewSchema';
 import {
   answer,
   conversationDisplayScene as scene,
@@ -65,9 +64,7 @@ test('display reads no record, evidence or period table', async () => {
     await o.storage.currentGeneration();
     o.statements.length = 0;
     expect(await o.storage.readInterruptedPreview(lease)).toBe(fragment);
-    // A source write removes every preview in its own transaction, so the
-    // preview display needs no source table, deletion marker or period query.
-    for (const table of CONVERSATION_PREVIEW_SOURCE_TABLES)
+    for (const table of EVIDENCE_TABLES)
       expect([table, reads(table, o.statements)]).toEqual([table, []]);
     o.statements.length = 0;
     expect(await o.storage.readCommittedCompletion(identity)).toBe(answer);
@@ -87,11 +84,11 @@ test('display reads no record, evidence or period table', async () => {
   }
 });
 
-test('a source deletion still removes the stored preview on write', async () => {
+test('a source deletion keeps the stored preview of a waiting request', async () => {
   const f = await scene();
   try {
     await f.repository.delete('health_observation', f.inside.id);
-    expect(await f.reopened.readInterruptedPreview(lease)).toBeNull();
+    expect(await f.reopened.readInterruptedPreview(lease)).toBe(fragment);
   } finally {
     f.close();
   }

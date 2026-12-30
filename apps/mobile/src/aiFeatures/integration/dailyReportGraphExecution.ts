@@ -12,7 +12,6 @@ import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/o
 import { hasSevereReportBloodPressure } from './dailyReportGuidance';
 import type { prepareDailyReportFacts } from './dailyReportPreparedFacts';
 import type { prepareReportCalendar } from './dailyReportSystemCalendar';
-import type { createDailyReportLiveProof } from './dailyReportLiveProof';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type {
@@ -32,17 +31,11 @@ export async function prepareDailyReportGraphExecution(
   snapshot: DailyReportSnapshotResult,
   prepared: Awaited<ReturnType<typeof prepareDailyReportFacts>>,
   external: Awaited<ReturnType<typeof prepareReportCalendar>> | undefined,
-  proof: ReturnType<typeof createDailyReportLiveProof>,
-  currentOwner: () => boolean,
   extendedReadConsent: boolean,
 ) {
-  const { revalidate } = proof;
   // Urgent guidance needs no further read before it is shown.
   const allowReads = !hasSevereReportBloodPressure(snapshot.values);
-  const owns = () =>
-    currentOwner() && input.conversationSupplement?.current() !== false;
-  const readProven = async (signal: AbortSignal) =>
-    (await revalidate(signal)) ? proof.proven : null;
+  const owns = () => !request.signal.aborted;
   const projected = await dailyReportGraphDocumentFacts({
     snapshot,
     day: day,
@@ -59,8 +52,6 @@ export async function prepareDailyReportGraphExecution(
     facts: projected.facts,
     external,
     supplement: input.conversationSupplement,
-    current: owns,
-    reproveAdmittedSources: readProven,
   });
   if (!graph)
     return { status: 'failed' as const, code: 'source_read_failed' as const };
@@ -72,7 +63,6 @@ export async function prepareDailyReportGraphExecution(
   );
   const native =
     allowReads &&
-    proof.refresh &&
     input.openNativeDailyDocumentOwner &&
     isAllowlistedDailyOnDeviceSelection(
       selected,
@@ -99,7 +89,6 @@ export async function prepareDailyReportGraphExecution(
           admitted: projected.admitted,
           ordinals,
           current: nativeCurrent,
-          reprove: revalidate,
         })
       : undefined;
   const canQuoteDocuments =
@@ -121,13 +110,12 @@ export async function prepareDailyReportGraphExecution(
       ? bindDailyReportGraphDocumentTool(
           {
             day: day,
-            groups: prepared.factSourceIndexes,
             admitted: projected.admitted,
             ordinals,
             seed: graph.evidence,
             data: input.data,
             current: nativeCurrent,
-            reprove: readProven,
+            snapshot,
           },
           docDefinition,
         )
@@ -142,7 +130,6 @@ export async function prepareDailyReportGraphExecution(
         day: day,
         data: input.data,
         current: nativeCurrent,
-        reprove: readProven,
         seed: graph.evidence,
       })
     : [];
@@ -175,7 +162,6 @@ export async function prepareDailyReportGraphExecution(
     status: 'ready' as const,
     graph,
     native,
-    nativeCurrent,
     links,
     documents: activeDocuments,
     tools,

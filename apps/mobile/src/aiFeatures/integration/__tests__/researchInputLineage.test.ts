@@ -104,11 +104,7 @@ test.each(['delete', 'correct'] as const)(
       expect(
         (await registry.readSource(detail.document.sources[1]!, signal)).status,
       ).toBe('available');
-      const captured = await captureConversationSources(
-        found.items,
-        registry,
-        signal,
-      );
+      const captured = await captureConversationSources(found.items, registry);
       const citation = captured.mapping.get(JSON.stringify(found.items[0]))!;
       const conversations = createConversationArtifactStorage(db.database);
       await conversations.createSession(

@@ -5,7 +5,6 @@ import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData'
 import { recordChanges } from '../testSupport/questionsOverDeletedRecord';
 import { readCarriedTurn } from '../carriedSummaryTurns';
 import { readClosedToModelUse } from '../closedToModelUse';
-import { assertHistoricalDialogueParentsCurrent } from '../conversationHistoricalDialogue';
 import { resultsClosedToMemory } from '../resultsClosedToMemory';
 import {
   answersOverSource,
@@ -13,7 +12,7 @@ import {
   deletionStateNames,
   sourceKinds,
 } from '../testSupport/answersOverDeletedSource';
-import { places, storedRows, turnAt } from '../testSupport/closedAnswers';
+import { places, storedRows } from '../testSupport/closedAnswers';
 
 jest.mock('../../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),
@@ -31,9 +30,6 @@ async function uses(f: Fixture) {
   const tool = await data.conversationArtifactDiscovery!(
     new LocalEvidenceReferenceRegistry(),
   );
-  const parent = (id: string) => [
-    { id, createdAt: turnAt(places.indexOf(id as 'far') + 1) },
-  ];
   const accepted = async (accepts: (id: string) => Promise<unknown>) => {
     const ids: string[] = [];
     for (const id of places)
@@ -51,11 +47,6 @@ async function uses(f: Fixture) {
   return {
     history: window.turns.map(({ id }) => id),
     'whole session': session!.map(({ id }) => id),
-    'basis of a new answer': await accepted(id =>
-      f.storage.protectedPromptHistoryIsCurrent(
-        ...(['selected', 0, parent(id), signal] as const),
-      ),
-    ),
     'tool read': await accepted(id => tool.readForModel!(id, signal)),
     'tool search': (
       await tool.search({ query: '', limit: 20, signal, forModel: true })
@@ -67,13 +58,6 @@ async function uses(f: Fixture) {
     memory: await accepted(
       async id => !(await toMemory('generated_conversation', [id])).has(id),
     ),
-    // Not the same list in every case: a save does not ask every reason again.
-    saved: await accepted(async id => {
-      await f.db.transaction(tx =>
-        assertHistoricalDialogueParentsCurrent(tx, 'selected', parent(id)),
-      );
-      return true;
-    }),
     'told on the screen': {
       quietly: window.quietlyClosed.map(({ id }) => id).sort(),
       older: window.hasOlderShownTurns,
@@ -115,7 +99,7 @@ test.each(cases)(
     }
     const [stopped, second, finished] = seen;
     for (const [use, ids] of Object.entries(finished!))
-      if (!['shown', 'saved', 'told on the screen'].includes(use))
+      if (!['shown', 'told on the screen'].includes(use))
         expect([use, ids]).toEqual([use, ['far']]);
     expect(stopped).toEqual(finished);
     expect(second).toEqual(finished);

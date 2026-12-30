@@ -4,12 +4,7 @@ import {
   conversationReadingPositionTable,
   readingPositionCatalogDefinitions,
 } from './conversationReadingPositionSchema';
-import {
-  fixedWorkflowDefinitions,
-  journalSourceInvalidationSql,
-  journalSourceTables,
-  journalSourceEvents,
-} from './conversationWorkflowCatalogSql';
+import { fixedWorkflowDefinitions } from './conversationWorkflowCatalogSql';
 
 type Definition = {
   type: string;
@@ -68,7 +63,6 @@ export async function readRetentionCatalog(
 const workflowTable = new Set([
   'conversation_workflow_resumes',
   'conversation_operation_journal',
-  'conversation_journal_epoch',
   'conversation_steering',
   'conversation_steering_bindings',
   'conversation_live_steering',
@@ -91,7 +85,7 @@ const workflowTriggers = new Map([
     'steering_conversation_workflow_resumes_removed',
     'conversation_workflow_resumes',
   ],
-  ['steering_epoch_changed', 'conversation_journal_epoch'],
+  ['journal_request_finished', 'conversation_requests'],
   ['steering_request_completed', 'conversation_requests'],
 ]);
 
@@ -169,18 +163,7 @@ function isKnownAddition(
       added.name.startsWith(`sqlite_autoindex_${added.table}_`)
     );
   if (added.type !== 'trigger') return false;
-  return (
-    (exact && workflowTriggers.get(added.name) === added.table) ||
-    (previous.get(added.table)?.type === 'table' &&
-      journalSourceTables.has(added.table) &&
-      journalSourceEvents(added.table).some(
-        event =>
-          added.sql ===
-            storedDefinition(
-              journalSourceInvalidationSql(added.table, event, added.name),
-            ) && added.name === `journal_source_${added.table}_${event}`,
-      ))
-  );
+  return exact && workflowTriggers.get(added.name) === added.table;
 }
 
 /** Only exact, additive lazy infrastructure may preserve this certificate.

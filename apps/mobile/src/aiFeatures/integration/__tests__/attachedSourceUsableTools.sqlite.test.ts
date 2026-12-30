@@ -158,10 +158,11 @@ test('health records and a file are already in the request, so no listed tool ca
     const list = async (attachment: object) => {
       const { tools, declaredResultTools } = await selectedSourceTools({
         attachment: { ...live, ...attachment } as never,
+        question: 'Synthetic question',
+        protectedCurrent: async () => true,
         selected: toolCallingSelection(),
         data,
         registry: new LocalEvidenceReferenceRegistry(),
-        protectedCurrent: async () => true,
         signal: live.signal,
       });
       expect(tools).toEqual([]);

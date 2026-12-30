@@ -10,9 +10,10 @@ const prefix = 'health_context: ';
  * Otherwise a later read of the same run would add a second form of it. */
 export const requireCurrentHealthMaterial: RecoveredPeriodObserver = (
   { content },
-  { scope, report },
+  document,
 ) => {
-  if (!content.startsWith(prefix)) return;
+  if (!document || !content.startsWith(prefix)) return;
+  const { scope, report } = document;
   const saved = JSON.parse(content.slice(prefix.length)) as Record<
     string,
     unknown

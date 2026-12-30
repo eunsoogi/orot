@@ -29,13 +29,14 @@ export type FreshConversationHistory = LegacyHistory & {
   /** Whether the screen says that dialogue was left out. Unset: as `omitted`. */
   noticeOmitted?: boolean;
   noticedExclusions?: boolean;
-  remoteDialogue?: import('./remoteDialogueGuard').RemoteDialogueProof;
+  remoteDialogue?: import('./remoteDialogueOwner').RemoteDialogueProof;
+  /** The verbatim dialogue behind `remoteDialogue`, for later compaction. */
+  admittedDialogue?: import('./admittedDialogueStore').AdmittedDialogue;
   historicalDialogueParents?: readonly HistoricalDialogueParent[];
   /** Host-only originals; redaction changes disqualify a source from this tool. */
   protectedAuthoredSources?: readonly (HistoricalDialogueParent & {
     question: string;
   })[];
-  dialogueOwnerIsCurrent?: () => Promise<boolean>;
   /** The block with earlier sessions, read again for each request. */
   sessionContext?: () => Promise<string | undefined>;
 };
@@ -70,10 +71,7 @@ export async function loadFreshConversationDialogue(
   const storage = await open();
   // Older adapters cannot grant the new path. Their original protected
   // evidence-aware reader remains the safe fallback.
-  if (
-    typeof storage.readProtectedPromptHistory !== 'function' ||
-    typeof storage.protectedPromptHistoryIsCurrent !== 'function'
-  )
+  if (typeof storage.readProtectedPromptHistory !== 'function')
     return undefined;
   if (input.signal.aborted)
     throw new ConversationHistoryFailure('history_cancelled');
@@ -147,13 +145,6 @@ export async function loadFreshConversationDialogue(
     excludedQuestions: omit.map(turn => turn.question),
     ...(closed ? { closedTurnsOmitted: true as const } : {}),
     ...(omittedIds.size ? { excludedTurnIds: omittedIds } : {}),
-    dialogueOwnerIsCurrent: () =>
-      storage.protectedPromptHistoryIsCurrent(
-        session.id,
-        session.version,
-        projected.historicalDialogueParents,
-        input.signal,
-      ),
   };
 }
 

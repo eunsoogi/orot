@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
+import { sourcesOpen } from '../../aiFeatures/integration/testSupport/sourcesOpen';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 import {
   fireEvent,
@@ -99,14 +100,12 @@ test.each([
       if (hasSaved) {
         expect(saved.questions).toHaveLength(1);
         expect(
-          await registry.revalidateEvidence(
+          await sourcesOpen(
+            registry,
             saved.questions[0]!.citations,
             new AbortController().signal,
           ),
         ).toBe(true);
-        expect(
-          await f.prepared.revalidateEvidence(saved.questions[0]!.citations),
-        ).toBe(false);
       }
       jest
         .mocked(defaultVisitQuestionRouteOperations.loadAppointment)
@@ -127,6 +126,7 @@ test.each([
         return mode.endsWith('failure')
           ? { status: 'unavailable', message: 'Synthetic failure' }
           : {
+              retainedSource: () => undefined,
               status: 'ready',
               questions: [
                 {
@@ -138,8 +138,6 @@ test.each([
                 },
               ],
               caveats: [],
-              validateSource: reference =>
-                f.prepared.revalidateEvidence([reference]),
             };
       });
       jest.mocked(conversationExecutionNative).mockReturnValue({

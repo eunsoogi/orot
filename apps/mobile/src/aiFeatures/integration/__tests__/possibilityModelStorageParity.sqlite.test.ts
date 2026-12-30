@@ -36,23 +36,22 @@ const cases: Record<string, Run> = {
     world,
     app,
   ) {
-    const append = jest
-      .spyOn(world.artifacts, 'append')
-      .mockRejectedValueOnce(new Error('synthetic write failure'));
-    try {
-      const outcome = await app.send();
-      expect(app.saves).toContain('synthetic write failure');
-      const asked = app.generate.mock.calls.length;
-      const before = await world.reopened();
-      expect(before).toBeUndefined();
-      await app.turn.retry(app.controller.signal);
-      expect(app.generate).toHaveBeenCalledTimes(asked);
-      const after = report(await world.reopened());
-      expect(after).toEqual(expect.any(String));
-      return { status: outcome.status, before: before ?? null, after };
-    } finally {
-      append.mockRestore();
-    }
+    let retry: (() => Promise<unknown>) | undefined;
+    const outcome = await app.send({
+      async onRetentionCandidate(candidate, signal) {
+        retry = () => app.turn.save(candidate, signal);
+        throw new Error('synthetic write failure');
+      },
+    });
+    const asked = app.generate.mock.calls.length;
+    const before = await world.reopened();
+    await retry?.();
+    expect(app.generate).toHaveBeenCalledTimes(asked);
+    return {
+      status: outcome.status,
+      before: before ?? null,
+      after: report(await world.reopened()),
+    };
   },
   async 'stores no report when the model fails'(world, app) {
     app.generate.mockResolvedValue(

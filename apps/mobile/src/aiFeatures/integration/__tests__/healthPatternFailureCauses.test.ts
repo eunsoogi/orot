@@ -97,18 +97,6 @@ describe.each([false, true])('remote model: %s', remote => {
     expectText(outcome, recordsText);
   });
 
-  test('records that can no longer be checked are unread, not changed', async () => {
-    const { outcome } = await run(remote, f => {
-      const read = f.reads.getMockImplementation()!;
-      f.reads.mockImplementation(async (plan, scope) => ({
-        ...(await read(plan, scope)),
-        reproveScope: async () => false,
-        reproveSourceOwner: async () => false,
-      }));
-    });
-    expectText(outcome, recordsText);
-  });
-
   test('an answer the app cannot parse', async () => {
     const { outcome } = await run(remote, f =>
       f.generate.mockResolvedValue(raw('{"type":"result","value":')),
@@ -136,17 +124,6 @@ describe.each([false, true])('remote model: %s', remote => {
     expectText(outcome, t('ragConversation.failureValidation'));
   });
 
-  test('records that changed while the answer was made', async () => {
-    const { f, outcome } = await run(remote, fixture =>
-      fixture.generate.mockImplementation(async () => {
-        fixture.revoke();
-        return modelReply({ type: 'result', value: chosen });
-      }),
-    );
-    expect(f.generate).toHaveBeenCalledTimes(1);
-    expectText(outcome, t('ragConversation.failureStaleEvidence'));
-  });
-
   test('a cause the app cannot tell', async () => {
     const { outcome } = await run(remote, f => {
       f.selectedAi
@@ -157,17 +134,16 @@ describe.each([false, true])('remote model: %s', remote => {
   });
 });
 
-test.each([
-  ['unavailable', 'ragConversation.failureValidation'],
-  ['stale_evidence', 'ragConversation.failureStaleEvidence'],
-] as const)('a result whose save ended with %s', async (saved, key) => {
+test('a result whose save failed', async () => {
   const f = selectedPatternServiceFixture();
   f.prepare();
   const outcome = await f.service.launch(f.question, {
     signal: f.signal,
     isCurrent: f.isCurrent,
-    publish: async () => saved,
+    publish: async () => 'unavailable',
   });
   if (outcome.status !== 'failed') throw Error(outcome.status);
-  expect(getRagConversationFailureCopy(outcome.kind)).toBe(t(key));
+  expect(getRagConversationFailureCopy(outcome.kind)).toBe(
+    t('ragConversation.failureValidation'),
+  );
 });

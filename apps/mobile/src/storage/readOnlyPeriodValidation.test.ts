@@ -170,13 +170,7 @@ test('a cached period cannot bypass a newly inserted deletion fence in the same 
     await store.append(value);
     await f.database.transaction(async tx => {
       const validate = createReadOnlyPeriodValidation(tx);
-      await assertConversationArtifactCurrent(
-        tx,
-        f.database,
-        value,
-        false,
-        validate,
-      );
+      await assertConversationArtifactCurrent(tx, f.database, value, validate);
       // Adversarial same-transaction mutation: fences must remain outside the period memo.
       // Production read batches never perform this write.
       await tx.execute(
@@ -184,13 +178,7 @@ test('a cached period cannot bypass a newly inserted deletion fence in the same 
         [f.inside.id],
       );
       await expect(
-        assertConversationArtifactCurrent(
-          tx,
-          f.database,
-          value,
-          false,
-          validate,
-        ),
+        assertConversationArtifactCurrent(tx, f.database, value, validate),
       ).rejects.toThrow('period source was removed');
     });
   } finally {

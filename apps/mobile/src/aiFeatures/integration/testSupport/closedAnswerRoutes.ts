@@ -160,15 +160,15 @@ export function closedAnswerData(f: Pick<Answers, 'db' | 'storage'>) {
 export const conversationServices = (
   f: Answers,
   more: Partial<AiFeatureLocalData> = {},
+  consent: Parameters<typeof createAiFeatureServices>[0] = {
+    authorize: async () => 'authorized',
+  },
 ) =>
-  createAiFeatureServices(
-    { authorize: async () => 'authorized' },
-    {
-      loadLocalData: async () => Object.assign(closedAnswerData(f), more),
-      externalQueryConsent: { authorize: async () => 'denied' },
-      externalEvidence: { search: async () => ({ status: 'empty' }) },
-    },
-  );
+  createAiFeatureServices(consent, {
+    loadLocalData: async () => Object.assign(closedAnswerData(f), more),
+    externalQueryConsent: { authorize: async () => 'denied' },
+    externalEvidence: { search: async () => ({ status: 'empty' }) },
+  });
 
 export const conversationAnswer = JSON.stringify({
   type: 'result',

@@ -59,7 +59,6 @@ export function fixture() {
     signal: controller.signal,
     timedOut: () => false,
     reserveSearch: jest.fn(() => request),
-    revalidateEvidence: jest.fn(async () => true),
   };
   return {
     controller,

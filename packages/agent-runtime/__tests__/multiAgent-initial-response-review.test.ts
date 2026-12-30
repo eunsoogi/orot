@@ -191,36 +191,3 @@ test('tight model budget skips optional review and retains capacity for the grou
   expect(run.search).toHaveBeenCalledTimes(1);
   expect(events.filter((event) => event.type === 'initial_response')).toEqual([]);
 });
-
-test('a changed preview source fence blocks review and selected tool dispatch', async () => {
-  const run = standardSearchFixture(true);
-  const events: MultiAgentResponderStreamEvent[] = [];
-  const beforeTaskStream = jest.fn(async () => {});
-  beforeTaskStream
-    .mockImplementationOnce(async () => {})
-    .mockImplementationOnce(async () => {
-      throw new Error('synthetic source changed');
-    });
-  run.provider.generate.mockResolvedValue(
-    providerSuccess({
-      text: 'contextual candidate',
-      finishReason: 'tool_calls',
-      toolCalls: [{ id: 'first', name: run.tool.id, arguments: { query: 'synthetic' } }],
-    }),
-  );
-  const result = await runMultiAgentWorkflow(
-    {
-      ...run.options,
-      task: {
-        ...run.options.task,
-        initialToolResponse: (text) => text,
-        reviewInitialToolResponse: true,
-      },
-    },
-    { config: run.config, beforeTaskStream, onTaskStreamEvent: (event) => events.push(event) },
-  );
-  expect(result.status).toBe('stale_evidence');
-  expect(run.provider.generate).toHaveBeenCalledTimes(1);
-  expect(run.search).not.toHaveBeenCalled();
-  expect(events.filter((event) => event.type === 'initial_response')).toEqual([]);
-});

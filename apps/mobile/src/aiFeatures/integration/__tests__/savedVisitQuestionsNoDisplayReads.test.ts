@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import type { RecordRepository } from '@orot/storage';
 import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
@@ -101,7 +102,7 @@ test.each(['failing', 'never settling'] as const)(
       expect((await registry.readSource(link, signal())).status).toBe(
         'unavailable',
       );
-      expect(await registry.revalidateEvidence([link], signal())).toBe(false);
+      expect(await sourcesOpen(registry, [link], signal())).toBe(false);
     }
     expect(spanReads).toHaveBeenCalled();
     expect(discovery).toHaveBeenCalled();

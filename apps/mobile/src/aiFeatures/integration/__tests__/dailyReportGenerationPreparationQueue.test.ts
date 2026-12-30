@@ -8,7 +8,6 @@ import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { HealthObservationSchema } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
-import { createDailyReportSnapshotRefresh } from '../dailyReportSnapshotRefresh';
 
 const structuralProbe = 'SELECT schema_version, data_version';
 const freshGeneration = 'SELECT mutations, deletions';
@@ -60,7 +59,7 @@ async function fixture() {
   };
 }
 
-test('Daily lookup prepares once and a warm snapshot still reads generation, sources and freshness', async () => {
+test('Daily lookup prepares once and a warm snapshot still reads generation and sources', async () => {
   const { f, database, calendar, counts, capture } = await fixture();
   try {
     // Unregistered fixtures stay on the original setup, even on the same SQLite file.
@@ -70,34 +69,6 @@ test('Daily lookup prepares once and a warm snapshot still reads generation, sou
     const snapshot = await readDailyReportSnapshot(database, calendar, {});
     expect(snapshot).toEqual(baseline);
     expect(counts).toEqual({ setup: 0, probe: 1, generation: 1 });
-
-    let mutation: Promise<unknown> | undefined;
-    capture(query => {
-      if (!mutation && query.startsWith(freshGeneration))
-        mutation = database.execute(
-          'DELETE FROM health_observations WHERE id = ?',
-          [reportObservation.id],
-        );
-    });
-    const refresh = createDailyReportSnapshotRefresh(
-      database,
-      snapshot,
-      calendar,
-      {},
-    );
-    await expect(
-      refresh.read(new AbortController().signal),
-    ).resolves.toBeNull();
-    expect(mutation).toBeDefined();
-    await mutation;
-    expect(
-      (
-        await database.execute(
-          'SELECT id FROM health_observations WHERE id = ?',
-          [reportObservation.id],
-        )
-      ).rows,
-    ).toEqual([]);
     expect(f.events.some(event => event.event.startsWith('ROLLBACK'))).toBe(
       false,
     );

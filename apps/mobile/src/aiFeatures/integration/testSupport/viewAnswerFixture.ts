@@ -140,14 +140,6 @@ export async function viewConversation(
               ...options,
               workflow: {
                 ...workflow,
-                async revalidateEvidence(references, signal) {
-                  const valid = await workflow.revalidateEvidence(
-                    references,
-                    signal,
-                  );
-                  if (valid && references.length) await at('next request');
-                  return valid;
-                },
               },
             },
             invocation,

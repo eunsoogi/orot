@@ -9,8 +9,13 @@ export function coldStagedHealthPromptWitness(
   registry: LocalEvidenceReferenceRegistry,
 ) {
   const admitted = new Map<string, string>();
-  const recover: RecoveredPeriodObserver = (item, { scope, report }) => {
+  const recover: RecoveredPeriodObserver = (item, document) => {
     if (!item.content.startsWith('health_context: ')) return;
+    if (!document) {
+      admitted.set(stableEvidenceReference(item), item.content);
+      return;
+    }
+    const { scope, report } = document;
     // This source was already opened by the protected cold validator. No additional read.
     const prefix = 'health_context: ';
     // Object order can change on readback; the wire still uses the untouched saved bytes.

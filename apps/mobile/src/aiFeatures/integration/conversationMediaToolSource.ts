@@ -36,7 +36,6 @@ export interface ConversationMediaTools {
   readonly declaredResultTools?: MultiAgentWorkflowOptions['declaredResultTools'];
   readonly execution: Execution['execution'];
   readonly consent: MultiAgentWorkflowOptions['consent'];
-  readonly revalidateEvidence: Execution['revalidateEvidence'];
 }
 
 export type MediaSources = ReturnType<typeof requireNonPhotoSources>;
@@ -96,12 +95,8 @@ export function createConversationMediaToolSource(deps: {
       consent: deps.consent,
     });
     return {
-      async capture(refs, owner) {
-        const { sources } = await captureConversationSources(
-          refs,
-          deps.registry,
-          owner,
-        );
+      async capture(refs) {
+        const { sources } = captureConversationSources(refs, deps.registry);
         const local = requireNonPhotoSources(sources);
         if (
           local.some(
@@ -117,7 +112,6 @@ export function createConversationMediaToolSource(deps: {
       declaredResultTools: prepared.declaredResultTools,
       execution: prepared.execution,
       consent: prepared.consent,
-      revalidateEvidence: prepared.revalidateEvidence,
     };
   };
 }

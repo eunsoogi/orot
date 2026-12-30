@@ -62,7 +62,6 @@ export function selectedMaterialTool(
         signal,
       ))
         registry.registerSensitiveIdentifier(identifier);
-      if (!(await valid(signal))) throw Error('Selected material changed.');
       const { sourceId, revision, type, view } = selection.identity();
       if (
         saved.sourceId !== sourceId ||
@@ -79,8 +78,6 @@ export function selectedMaterialTool(
       );
       const validate = async (demand: AbortSignal) =>
         (await readSource(demand)).status === 'available';
-      if (!(await validate(signal)))
-        throw Error('Generated source is no longer eligible.');
       const item = registry.add({
         reference: {
           sourceKind: 'generated_artifact',
@@ -99,7 +96,6 @@ export function selectedMaterialTool(
           reviewState: 'unreviewed',
         },
         content: saved.content,
-        // The tool signal expires after search. Final validation owns its own signal.
         validate,
         readSource,
       });
@@ -193,19 +189,4 @@ function selectedMaterialReader(
     };
   };
   return readSource;
-}
-
-export async function selectedMaterialCurrent(
-  data: AiFeatureLocalData,
-  selection: NonNullable<RagConversationObserver['selectedMaterial']>,
-  current: () => Promise<boolean>,
-  signal: AbortSignal,
-) {
-  const reader = selectedMaterialReader(
-    data,
-    new LocalEvidenceReferenceRegistry(),
-    selection,
-    current,
-  );
-  return (await reader(signal)).status === 'available';
 }

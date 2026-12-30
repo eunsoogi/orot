@@ -88,7 +88,6 @@ function workflowOptions(
     initialEvidence: noEvidence,
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
 }
 
@@ -121,7 +120,7 @@ describe('checkpoint thread lock cancellation', () => {
     expect(followingBeforeRelease).toBeUndefined();
     expect(firstResult.status).not.toBe('cancelled');
     expect(cancelledResult.status).toBe('cancelled');
-    expect(followingResult.status).toBe('stale_evidence');
+    expect(followingResult.status).toBe('unavailable');
     expect(provider.generate).toHaveBeenCalledTimes(1);
   });
 
@@ -158,7 +157,7 @@ describe('checkpoint thread lock cancellation', () => {
     expect(followingBeforeRelease).toBeUndefined();
     expect(firstResult.status).not.toBe('cancelled');
     expect(timedResult.status).toBe('budget_exceeded');
-    expect(followingResult.status).toBe('stale_evidence');
+    expect(followingResult.status).toBe('unavailable');
     expect(provider.generate).toHaveBeenCalledTimes(1);
   });
 });

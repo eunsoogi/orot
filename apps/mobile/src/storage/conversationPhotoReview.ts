@@ -15,7 +15,7 @@ import {
 
 const retiredInventoryFailures = new WeakSet<object>();
 
-/** True when photo inventory failed after protected data, owner, or read revision retired. */
+/** True when photo inventory failed after protected data or its owner retired. */
 export function isRetiredPhotoInventoryFailure(error: unknown): boolean {
   return (
     typeof error === 'object' &&
@@ -58,12 +58,12 @@ export async function openConversationPhotoReview(
   });
   const photos = createConversationStoredPhotos(async () => links);
   const revision = captureIndependentReadRevision(database);
-  if (!revision || !owned()) return;
+  if (!owned()) return;
   // Optional inventory failure is recoverable only while this same
-  // protected archive and read revision are still current.
+  // protected archive is still current.
   const groups = await readConversationPhotoSubmissions(database, period).catch(
     error => {
-      if (!owned() || !revision.current()) {
+      if (!owned()) {
         if (typeof error === 'object' && error !== null)
           retiredInventoryFailures.add(error);
         throw error;
@@ -71,7 +71,7 @@ export async function openConversationPhotoReview(
       return undefined;
     },
   );
-  if (!groups || !owned() || !revision.current()) return;
+  if (!groups || !owned()) return;
   const sessions = new Set(groups.map(group => group.direct?.lease.id));
   return {
     groups,
@@ -98,12 +98,12 @@ export async function openConversationPhotoReview(
       if (!owned()) return;
       const proof = captureIndependentReadRevision(database);
       if (!proof) return;
-      if (!revision.current()) {
+      if (!revision?.current()) {
         const now = await readConversationPhotoSubmissions(
           database,
           period,
         ).catch(error => {
-          if (!owned() || !revision.current()) {
+          if (!owned()) {
             if (typeof error === 'object' && error !== null)
               retiredInventoryFailures.add(error);
           }

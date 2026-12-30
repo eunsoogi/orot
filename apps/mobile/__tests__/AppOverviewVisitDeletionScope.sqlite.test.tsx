@@ -18,19 +18,13 @@ jest.mock(
   () => ({ defaultReminderAppointmentLoader: jest.fn() }),
 );
 
-type Change =
-  | 'none'
-  | 'unrelated'
-  | 'unrelated with failing check'
-  | 'cited observation'
-  | 'cited text source';
+type Change = 'none' | 'unrelated' | 'cited observation' | 'cited text source';
 const cases: readonly [VisitMode, Change, boolean][] = [
   ['saved', 'none', false],
   ['generated', 'none', false],
   ['saved', 'unrelated', false],
   ['generated', 'unrelated', false],
   ['generated', 'unrelated', true],
-  ['generated', 'unrelated with failing check', false],
   ['saved', 'cited observation', false],
   ['generated', 'cited observation', true],
   ['generated', 'cited text source', false],
@@ -64,10 +58,6 @@ test.each(cases)(
       const before = f.reads();
       await act(async () => f.app.move('inactive'));
       await act(async () => f.app.move('background'));
-      if (change === 'unrelated with failing check')
-        f.generated.sourceValid.mockRejectedValueOnce(
-          new Error('Synthetic transient read failure'),
-        );
       if (change === 'cited text source')
         await act(async () =>
           notifyLocalSourceDeleted('healthkit', new Set(['source-1'])),

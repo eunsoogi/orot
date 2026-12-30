@@ -65,13 +65,7 @@ export async function validateSharedConversation(
       );
       if (!original?.result || original.raw !== raw) return;
     } else {
-      await assertConversationArtifactCurrent(
-        tx,
-        database,
-        saved,
-        false,
-        validate,
-      );
+      await assertConversationArtifactCurrent(tx, database, saved, validate);
     }
     if (witness.current()) approved = saved.answer;
   });

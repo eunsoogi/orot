@@ -5,9 +5,7 @@ import { conversationConsentScope } from './conversationBackgroundProvider';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
 import { startContextualConversationOpening } from './contextualConversationOpening';
 import { visitConsentScope } from '../../agent/execution/inferenceConsentScopes';
-import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
 import { generateInlineVisitReview } from '../../nextVisitQuestions/inlineVisitGeneration';
-import type { Appointment } from '@orot/domain';
 import type { AiWorkflowObserver } from '../../agent/workflowActivity';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import type { AiFeatureServices } from './featureServices';
@@ -20,7 +18,6 @@ export async function generateConversationVisitQuestions(input: {
   readonly appointmentId?: string;
   readonly request: string;
   readonly directOverview?: boolean;
-  readonly expectedAppointment?: Appointment;
   readonly operations: VisitQuestionRouteOperations;
   readonly loadSaved: AiFeatureServices['loadSavedVisitQuestions'];
   readonly resolveSelectedAi: () => Promise<SelectedAiResolution>;
@@ -60,12 +57,6 @@ export async function generateConversationVisitQuestions(input: {
   );
   if (!current()) return { status: 'cancelled' as const };
   if (!appointment) return { status: 'no_appointment' as const };
-  if (
-    input.expectedAppointment &&
-    localEvidenceFingerprint(input.expectedAppointment) !==
-      localEvidenceFingerprint(appointment)
-  )
-    return { status: 'appointment_changed' as const };
   const selectedAi = conversationReceiptSelection(
     await observeVisitPreflight('preflight_selection', input.resolveSelectedAi),
     input.observer,

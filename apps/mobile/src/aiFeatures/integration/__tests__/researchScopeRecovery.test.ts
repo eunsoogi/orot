@@ -119,31 +119,15 @@ test('tracker requires exact same-index receipt and original retained lineage, a
       scope: { operationRunId: scope.operationRunId, receipt: proof },
     });
   const tracker = restore();
-  await expect(tracker.revalidate(new AbortController().signal)).resolves.toBe(
-    true,
-  );
-  expect(f.validate).toHaveBeenCalled();
-  f.validate.mockResolvedValue(false);
-  await expect(tracker.revalidate(new AbortController().signal)).resolves.toBe(
-    false,
-  );
-  f.validate.mockResolvedValue(true);
-  await expect(
-    restore({ ...f.trackerSnapshot, incomplete: true }).revalidate(
-      new AbortController().signal,
-    ),
-  ).resolves.toBe(false);
-  await expect(
-    restore(f.trackerSnapshot, { ...receipt }).revalidate(
-      new AbortController().signal,
-    ),
-  ).resolves.toBe(false);
+  expect(tracker.capture()).toHaveLength(1);
+  expect(f.validate).not.toHaveBeenCalled();
   const unrelated = Registry.restore(f.registry.snapshot(), f.registry);
-  await expect(
-    restore(f.trackerSnapshot, receipt, unrelated).revalidate(
-      new AbortController().signal,
-    ),
-  ).resolves.toBe(false);
+  for (const refused of [
+    restore({ ...f.trackerSnapshot, incomplete: true }),
+    restore(f.trackerSnapshot, { ...receipt }),
+    restore(f.trackerSnapshot, receipt, unrelated),
+  ])
+    expect(() => refused.capture()).toThrow('lineage');
   const wrongRun = createResearchInputTracker(
     f.fresh,
     undefined,
@@ -153,9 +137,7 @@ test('tracker requires exact same-index receipt and original retained lineage, a
       scope: { operationRunId: 'wrong', receipt },
     },
   );
-  await expect(wrongRun.capture(new AbortController().signal)).rejects.toThrow(
-    'lineage',
-  );
+  expect(() => wrongRun.capture()).toThrow('lineage');
 });
 
 test('explicitly captured empty scope can restore empty lineage, but absent calls and receipts cannot', async () => {
@@ -177,9 +159,7 @@ test('explicitly captured empty scope can restore empty lineage, but absent call
       scope: { operationRunId: scope.operationRunId, receipt },
     },
   );
-  await expect(tracker.capture(new AbortController().signal)).resolves.toEqual(
-    [],
-  );
+  expect(tracker.capture()).toEqual([]);
   expect(() =>
     fresh.toolReferences.restoreScope(snapshot, scope, [], ref =>
       fresh.resolve(ref),

@@ -114,7 +114,7 @@ test('only a stored retry can settle pending review memory, even with a refusal'
     [],
     'memory_pending',
   );
-  const refused = [{ id: 'rejected', reason: 'source_deleted' }] as const;
+  const refused = [{ id: 'rejected', reason: 'unsupported_value' }] as const;
 
   // All selected rows were refused: the actual save response stores nothing.
   const onlyCandidate = inlineReviewToggle(

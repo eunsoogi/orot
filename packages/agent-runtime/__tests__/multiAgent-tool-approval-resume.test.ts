@@ -54,24 +54,6 @@ test('an uncertain external-search dispatch intent is not retried after a saved 
   expect(f.externalConsent.authorize).toHaveBeenCalledTimes(1);
 });
 
-test('a changed source blocks query continuation before a second approval or network dispatch', async () => {
-  const f = fixture('model');
-  expect(
-    (await runMultiAgentWorkflow(f.options, { config: f.config, pause: f.pause })).status,
-  ).toBe('paused');
-  f.options.revalidateEvidence = async () => false;
-  expect(
-    (
-      await runMultiAgentWorkflow(f.options, {
-        config: f.config,
-        pause: createMultiAgentPauseController(),
-      })
-    ).status,
-  ).toBe('stale_evidence');
-  expect(f.search).toHaveBeenCalledTimes(1);
-  expect(f.requests).toHaveLength(1);
-});
-
 test('post-tool drain holds the exact private pair until a separate resumed invocation', async () => {
   const f = fixture('post-tool');
   const input = f.options.operationJournal.loadOrCreate;
@@ -146,35 +128,6 @@ test.each(['stop', 'wrong-owner', 'deleted-context', 'consent-expired'] as const
     expect(f.search).toHaveBeenCalledTimes(1);
   },
 );
-
-test('prepared external search settles live-only without replaying the authorized dispatch', async () => {
-  const f = fixture();
-  const journal = f.options.operationJournal;
-  let durable = true;
-  journal.refreshRecovery = async () => durable;
-  journal.settle = async (identity) => {
-    if (identity.operationId.endsWith(':search')) {
-      durable = false;
-      return 'live-only';
-    }
-    return durable && (await journal.complete(identity)) ? 'durable' : 'live-only';
-  };
-  const result = await runMultiAgentWorkflow(f.options, { config: f.config, pause: f.pause });
-  expect(result.status).toBe('result');
-  expect(f.search).toHaveBeenCalledTimes(1);
-  expect(f.externalConsent.authorize).toHaveBeenCalledTimes(1);
-  expect(f.records.get('tool-1:search')?.state).toEqual({ status: 'pending' });
-  expect(f.requests).toHaveLength(2);
-  expect(
-    (
-      await runMultiAgentWorkflow(f.options, {
-        config: f.config,
-        pause: createMultiAgentPauseController(),
-      })
-    ).status,
-  ).toBe('stale_evidence');
-  expect(f.search).toHaveBeenCalledTimes(1);
-});
 test.each([false, true])(
   'size final restores only an actually admitted completed read (%s corrupted)',
   async (corrupt) => {

@@ -165,7 +165,6 @@ test('first workout start and final workout end compare only with a strictly lat
     // read generation and removes the whole day; an earlier session cannot rescue it.
     await workout('coincident-last', at(2, '12:30'), at(2, '13:02'));
     if (first?.status !== 'ready') throw Error('Missing source proof');
-    expect(await first.reproveScope(signal)).toBe(false);
     await expect(read(plans[0]!, scope, asks)).resolves.toEqual({
       status: 'non-comparable',
     });

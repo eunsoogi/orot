@@ -8,9 +8,9 @@ import {
 import { makeProvider, workflowOptions } from './multiAgent-external-evidence-fixtures';
 import { operationJournalFixture } from './workflow-operation-journal-fixture';
 
-// A recoverable adapter batch must not make uncertain dispatch, persistence, or
-// freshness failures recoverable. These synthetic ports expose those boundaries.
-test.each(['dispatch', 'journal', 'freshness'] as const)(
+// A recoverable adapter batch must not make uncertain dispatch or persistence
+// failures recoverable. These synthetic ports expose those boundaries.
+test.each(['dispatch', 'journal'] as const)(
   'initial lookup retains terminal %s failures',
   async (failure) => {
     const batch: EvidenceBatch = {
@@ -49,13 +49,12 @@ test.each(['dispatch', 'journal', 'freshness'] as const)(
       initialSearch: { toolId: tool.id, input: {} },
       checkpointer: new MemorySaver(),
       operationJournal: journal.journal,
-      revalidateEvidence: async () => failure !== 'freshness',
     };
     const result = await runMultiAgentWorkflow(options, {
       pause: createMultiAgentPauseController(),
       config: { configurable: { thread_id: `failure-${failure}` } },
     });
-    expect(['unavailable', 'stale_evidence']).toContain(result.status);
+    expect(result.status).toBe('unavailable');
     expect(result.checkpoint.initialSearchStatus).toBe('pending');
     expect(generate).not.toHaveBeenCalled();
     expect(dispatch).toHaveBeenCalledTimes(1);

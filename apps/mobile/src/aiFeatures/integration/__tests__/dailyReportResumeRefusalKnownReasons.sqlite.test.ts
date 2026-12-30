@@ -1,10 +1,6 @@
 // The paused day comes first: its fixture mocks native modules for the rest.
 import { pausedReportModels } from '../testSupport/pausedReportDay';
-import * as refreshes from '../dailyReportSnapshotRefresh';
-import {
-  observeReportReads,
-  reportSources,
-} from '../testSupport/observeReportReads';
+import { observeReportReads } from '../testSupport/observeReportReads';
 import * as changes from '../testSupport/pausedReportChanges';
 import {
   refusal,
@@ -15,7 +11,7 @@ import {
 
 type Change = changes.PausedReportChange;
 type Materials = Omit<Case, 'change'>;
-const { stale, consent, general, readFailed } = resumeTexts;
+const { consent, general } = resumeTexts;
 const recordEdited = changes.recordChanges.edited!;
 const reducedGrant = changes.consentChanges['reduced in the stored grant']!;
 const newCredential = changes.consentChanges['given for another credential']!;
@@ -33,7 +29,6 @@ async function pressObserved(
   kind: (typeof pausedReportModels)[number],
   materials: Materials,
   change: Change,
-  fails?: (sql: string) => boolean,
 ) {
   let observed: ReturnType<typeof observeReportReads> | undefined;
   const result = await withPausedReport(
@@ -41,7 +36,7 @@ async function pressObserved(
     materials,
     async (day, report) => {
       await change(day, report);
-      observed = observeReportReads(day.photos.archive, fails);
+      observed = observeReportReads(day.photos.archive);
       report.resume()!();
       await report.pending;
       observed.stop();
@@ -114,54 +109,15 @@ test('cloud: rows of another feature do not refuse the resume', async () => {
   });
 });
 
-test.each<[string, string, Change]>([
-  ['a changed meal', stale, changes.mealRenamed],
-  ['an edited record', stale, recordEdited],
-  ['the same model saved', general, changes.sameModelSaved],
-])(
-  'cloud: rows of another feature leave the reason to %s',
-  async (_name, text, change) => {
-    const { error } = await refusal('cloud', {
-      ...both,
-      change: together(changes.otherFeatureConsentRemoved, change),
-    });
-    expect(error).toBe(text);
-  },
-);
-
-const anySource = (sql: string) =>
-  Object.values(reportSources).some(table => table.test(sql));
-const photoList = (sql: string) => reportSources.photos.test(sql);
-describe.each(pausedReportModels)('%s: storage that cannot be read', kind => {
-  test.each<[string, Materials]>([
-    ['no photo and no meal', {}],
-    ['a photo and a meal', both],
-  ])('shows a failed read for a report with %s', async (_name, materials) => {
-    const { error, reads } = await pressObserved(
-      kind,
-      materials,
-      () => {},
-      anySource,
-    );
-    expect(reads.length).toBeGreaterThan(0);
-    expect(error).toBe(readFailed);
+test('cloud: rows of another feature leave the reason to the same model saved', async () => {
+  const { error } = await refusal('cloud', {
+    ...both,
+    change: together(
+      changes.otherFeatureConsentRemoved,
+      changes.sameModelSaved,
+    ),
   });
-
-  test.each<[string, Materials]>([
-    ['no photo', {}],
-    ['a photo and a meal', both],
-  ])(
-    'keeps an edited record as the reason when the photo list fails, with %s',
-    async (_name, materials) => {
-      const { error } = await pressObserved(
-        kind,
-        materials,
-        recordEdited,
-        photoList,
-      );
-      expect(error).toBe(stale);
-    },
-  );
+  expect(error).toBe(general);
 });
 
 describe.each(pausedReportModels)('%s: a locked device', kind => {
@@ -198,46 +154,3 @@ describe.each(pausedReportModels)('%s: a locked device', kind => {
     });
   });
 });
-
-/** Runs a change while the resume reads the records. */
-function duringRecordRead(change: () => unknown) {
-  const create = refreshes.createDailyReportSnapshotRefresh;
-  jest
-    .spyOn(refreshes, 'createDailyReportSnapshotRefresh')
-    .mockImplementationOnce((...args) => {
-      const refresh = create(...args);
-      return Object.assign(refresh, {
-        inspect: async (...given: Parameters<typeof refresh.inspect>) => {
-          await change();
-          return create(...args).inspect(...given);
-        },
-      });
-    });
-}
-
-test.each([false, true])(
-  'cloud: consent withdrawn during the record read comes first, after the claim: %s',
-  async claimed => {
-    const { error } = await refusal('cloud', {
-      claimed,
-      async change(day, report) {
-        await changes.recordDeleted(day, report);
-        duringRecordRead(() => changes.consentChanges.withdrawn!(day, report));
-      },
-    });
-    expect(error).toBe(consent);
-  },
-);
-
-test.each(pausedReportModels)(
-  '%s: an app that becomes active after the press is still refused',
-  async kind => {
-    const { error } = await refusal(kind, {
-      change(_day, report) {
-        report.phase('inactive');
-        duringRecordRead(() => report.phase('active'));
-      },
-    });
-    expect(error).toBe(general);
-  },
-);

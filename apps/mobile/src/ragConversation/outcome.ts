@@ -30,9 +30,7 @@ export type RagConversationFailureKind =
   | 'cancelled'
   | 'retrieval_failed'
   | 'daily_report_sources_unavailable'
-  | 'daily_report_retry_current'
   | 'validation_failed'
-  | 'stale_evidence'
   | 'visit_no_appointment'
   | 'visit_saved_unavailable'
   | 'authored_memory_not_saved'
@@ -56,7 +54,6 @@ export type RagConversationOutcome =
     }
   | {
       readonly status: 'answer';
-      readonly mediaConsentCurrent?: () => boolean;
       readonly answer: string;
       /** Issued by protected storage only after the exact generated original commits. */
       readonly committedPossibilityOriginal?: true;
@@ -112,17 +109,6 @@ export type RagConversationOutcome =
       readonly visitQuestionRecovery?: VisitQuestionPreflightRecovery;
     }
   | { readonly status: 'unavailable' };
-
-/** Evidence rejection is terminal for opaque UI drafts, not for independent reviews. */
-export function conversationEvidenceRejectsDraft(
-  outcome: RagConversationOutcome,
-) {
-  return (
-    outcome.status === 'failure' &&
-    (outcome.kind === 'stale_evidence' ||
-      outcome.discardUnverifiedDraft === true)
-  );
-}
 
 /** Maps closed provider error codes without copying request or provider text into UI state. */
 export function providerFailureKind(
@@ -203,8 +189,6 @@ export function failureFromWorkflow(
       return { status: 'failure', kind: 'cancelled' };
     case 'invalid_output':
       return { status: 'failure', kind: 'validation_failed' };
-    case 'stale_evidence':
-      return { status: 'failure', kind: 'stale_evidence' };
     case 'budget_exceeded':
       return { status: 'failure', kind: 'budget_exceeded' };
     case 'unavailable':

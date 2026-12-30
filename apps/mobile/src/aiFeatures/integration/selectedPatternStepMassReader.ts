@@ -1,6 +1,5 @@
-import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
-import { readPatternScopedQuantity } from '../../healthEvidence/healthContext/readPatternScopedQuantity';
+import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -48,15 +47,15 @@ export function createSelectedPatternStepMassReader(
       database,
       owner,
       input,
-      async (tx, current, signal) => {
+      async (tx, current) => {
         const days = healthContextDays(scope.window).filter(
           day => !day.partial,
         );
         if (!days.length) return;
-        const { series: measured, truncated } = await readPatternScopedQuantity(
+        const { series: measured, truncated } = await readHealthQuantityContext(
           tx,
           days,
-          signal,
+          input.signal,
           'pattern-point-measurements',
           scope.window.dataAvailableThrough,
           false,
@@ -80,7 +79,7 @@ export function createSelectedPatternStepMassReader(
           tx,
           scope,
           dates,
-          signal,
+          input.signal,
         );
         if (
           !steps ||
@@ -94,7 +93,6 @@ export function createSelectedPatternStepMassReader(
         );
         return { steps, aligned, source };
       },
-      patternScopedSelection(plan.id, scope.window, ['quantity', 'steps']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { steps, aligned, source } = snapshot.value;
@@ -110,14 +108,8 @@ export function createSelectedPatternStepMassReader(
       input,
     );
     if (!sourceEvidence) return nonComparable;
-    if (
-      next &&
-      (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-    )
-      return { status: 'denied' };
     const { registry, references } = sourceEvidence;
     const aliases = await projectSelectedPatternStepEvidence(
-      database,
       steps,
       scope,
       sourceEvidence,
@@ -144,7 +136,6 @@ export function createSelectedPatternStepMassReader(
       registry,
       exposure: aliases,
       outcome,
-      reproveScope: snapshot.reproveScope,
       reproveSourceOwner: snapshot.reproveSourceOwner,
     };
   };

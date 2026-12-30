@@ -8,7 +8,6 @@ import { Transcript } from '../testSupport/savedHistoryDisplayFixture';
 test.each([
   { kind: 'validation_failed' },
   { kind: 'provider_refused' },
-  { kind: 'stale_evidence' },
   { kind: 'retrieval_failed', discardUnverifiedDraft: true },
 ] as const)(
   'keeps an approved opening without treating terminal $kind as interrupted model work',

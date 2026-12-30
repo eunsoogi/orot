@@ -1,7 +1,7 @@
 import { compoundEvidenceReferences } from '../aiFeatures/integration/compoundEvidenceReferences';
 import type { EvidenceItem, TaskResponderContract } from '@orot/agent-runtime';
 import type { StreamedEvidenceLookup } from '@orot/agent-runtime';
-import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/localEvidenceIdentity';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import { unsupportedIntake } from './possibilityIntakeEvidence';
 import {

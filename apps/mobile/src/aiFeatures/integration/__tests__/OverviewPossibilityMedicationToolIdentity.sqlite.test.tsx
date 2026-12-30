@@ -135,13 +135,9 @@ test.each(['short', 'long', 'analyze', 'rejected', 'unavailable', 'provider'])(
       expect(outcomes('workflow').at(-1)).toBe(
         failFinal ? 'unavailable' : 'result',
       );
-      for (const stage of [
-        'conversation_retention_capture',
-        'conversation_save',
-      ])
-        expect(outcomes(stage)).toEqual(
-          failFinal ? [] : ['started', 'completed'],
-        );
+      expect(outcomes('conversation_save')).toEqual(
+        failFinal ? [] : ['started', 'completed'],
+      );
       const warning = t('ragConversation.conversation.toolActivitySaveFailed');
       if (rejected) expect(await screen.findByText(warning)).toBeVisible();
       else expect(screen.queryByText(warning)).toBeNull();

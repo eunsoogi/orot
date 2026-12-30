@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { materialValues } from '../materialValues';
 import { compactAppleEvidenceMessage } from '../../../providers/apple/compactEvidenceMessage';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
@@ -5,7 +6,6 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { healthContextDays } from '../../../healthEvidence/healthContext/window';
 import type { HealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
-import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
 
 const request: EvidenceSearchRequest = {
   input: {},
@@ -35,17 +35,11 @@ function fixture() {
   return {
     read,
     registry,
-    tool: createHealthContextTool(
-      read,
-      registry,
-      'disease',
-      false,
-      async () => ({
-        fromInclusive: '2025-01-01T00:00:00Z',
-        toExclusive: '2026-01-01T00:00:00Z',
-        timeZone: 'UTC',
-      }),
-    ),
+    tool: createHealthContextTool(read, registry, 'disease', async () => ({
+      fromInclusive: '2025-01-01T00:00:00Z',
+      toExclusive: '2026-01-01T00:00:00Z',
+      timeZone: 'UTC',
+    })),
   };
 }
 
@@ -65,14 +59,9 @@ test('does not read before model selection, defaults to available history and re
     ['measurements'],
   ]);
   expect(JSON.stringify(result)).not.toContain('health_context_period');
-  expect(
-    await revalidateWithLocalDeletionGuard(
-      result.items,
-      request.signal,
-      (refs, signal) => f.registry.revalidateEvidence(refs, signal),
-      ref => f.registry.resolve(ref),
-    ),
-  ).toBe(true);
+  expect(await sourcesOpen(f.registry, result.items, request.signal)).toBe(
+    true,
+  );
 });
 
 test('does not widen a source/time restriction and rejects invalid or malformed tool arguments', async () => {
@@ -93,26 +82,6 @@ test('does not widen a source/time restriction and rejects invalid or malformed 
   expect(result.items).toHaveLength(0);
   expect(result.coverage[0]?.truncated).toBe(true);
   expect(f.read).not.toHaveBeenCalled();
-  const invalid = {
-    sourceKind: 'personal_record' as const,
-    sourceId: 'fake',
-    evidenceId: 'fake',
-    sourceRevision: '1',
-    evidenceRevision: '1',
-    reviewState: 'unknown' as const,
-    effectiveTime: null,
-    locator: { kind: 'health_context_period', version: 1, topic: 'anything' },
-  };
-  const validate = jest.fn(async () => true);
-  expect(
-    await revalidateWithLocalDeletionGuard(
-      [invalid],
-      request.signal,
-      validate,
-      ref => ref,
-    ),
-  ).toBe(false);
-  expect(validate).not.toHaveBeenCalled();
 });
 
 test.each(['disease', 'rag', 'visit'] as const)(
@@ -147,7 +116,6 @@ test.each(['disease', 'rag', 'visit'] as const)(
       read,
       f.registry,
       feature,
-      false,
       async () => ({
         fromInclusive: '2025-01-01T00:00:00Z',
         toExclusive: '2026-01-01T00:00:00Z',

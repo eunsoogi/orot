@@ -9,7 +9,7 @@ import {
   replyNotice,
   type PossibilityEntry,
 } from '../testSupport/possibilityReportScreen';
-import * as finalization from '../../../ragConversation/conversationFinalizationDiagnostics';
+import * as capture from '../captureConversationSources';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { selectPossibilityCandidates } from '../../../generatedReports/selectPossibilityCandidates';
 
@@ -75,16 +75,17 @@ test.each(entries)(
 test('a typed memory report stays a card when first source capture fails and succeeds on retry', async () => {
   const feature = await mountPossibilityReportScreen('apple');
   try {
-    let failOnce = true;
-    const original = finalization.observeConversationFinalization;
+    // Only the capture of the finished answer passes the excerpt argument.
+    let failed = false;
+    const original = capture.captureConversationSources;
     const spy = jest
-      .spyOn(finalization, 'observeConversationFinalization')
-      .mockImplementation(async (stage, run) => {
-        if (stage === 'conversation_retention_capture' && failOnce) {
-          failOnce = false;
+      .spyOn(capture, 'captureConversationSources')
+      .mockImplementation((...args) => {
+        if (args.length > 2 && !failed) {
+          failed = true;
           throw new Error('Synthetic source capture failure');
         }
-        return original(stage, run);
+        return original(...args);
       });
     try {
       const text = await feature.ask('typed', 'memory');

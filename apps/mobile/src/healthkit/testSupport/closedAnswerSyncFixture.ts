@@ -116,7 +116,6 @@ export async function ask(
       ],
     },
     registry,
-    new AbortController().signal,
   );
   await f.save('asked', {
     sources,

@@ -76,7 +76,6 @@ test.each([
           visitQuestions: {
             appointment,
             review: createInlineVisitReview('synthetic', [], [], []),
-            validateSource: async () => true,
           },
         };
       },

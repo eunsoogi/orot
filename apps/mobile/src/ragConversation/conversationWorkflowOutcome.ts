@@ -36,7 +36,6 @@ export type ConversationOutcomeOptions = Pick<
   | 'explicitPossibilityChoice'
   | 'onInitialSearchStatus'
   | 'onValidatedEvidence'
-  | 'readHistoricalArtifact'
   | 'resolveLocalEvidenceIdentity'
   | 'workflow'
 > & {
@@ -130,13 +129,7 @@ export async function conversationWorkflowOutcome(
     )
       return { status: 'insufficient' };
     if (result.value.answerKind === 'prior_output') {
-      return accepted(
-        await historicalArtifactOutcome(
-          result,
-          options,
-          signal ?? new AbortController().signal,
-        ),
-      );
+      return accepted(historicalArtifactOutcome(result));
     }
     // A previous AI statement cannot by itself ground a new clinical assertion.
     if (

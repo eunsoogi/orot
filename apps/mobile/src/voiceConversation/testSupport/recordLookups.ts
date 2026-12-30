@@ -1,5 +1,4 @@
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { bindFeatureEvidenceRevalidation } from '../../aiFeatures/integration/featureServiceExecution';
 import { createHealthPatternToolSource } from '../../aiFeatures/integration/healthPatternSharedTools';
 import { openAiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
@@ -37,25 +36,21 @@ async function ask(tool: Tool, query: string, allowedScope: Scope) {
   return batch.items;
 }
 
-/** The record search of a typed turn, with the check of that turn. */
+/** The record search of a typed turn. */
 export async function conversationLookup(kind: keyof typeof lookupModels) {
   const selected = lookupModels[kind];
   const data = await openAiFeatureLocalData();
   const registry = new LocalEvidenceReferenceRegistry();
-  const { tools, execution, revalidateEvidence } = createConversationToolBundle(
-    {
-      data,
-      registry,
-      selected,
-      publicSearchSucceeded: false,
-      researchInputs: createResearchInputTracker(registry, data, 'synthetic'),
-    },
-  ).prepareExecution({ selected, operationRunId: 'run', consent });
+  const { tools, execution } = createConversationToolBundle({
+    data,
+    registry,
+    selected,
+    publicSearchSucceeded: false,
+    researchInputs: createResearchInputTracker(registry, data, 'synthetic'),
+  }).prepareExecution({ selected, operationRunId: 'run', consent });
   const tool = tools.find(({ id }) => id === ids.records)!;
   return {
     read: (query: string) => ask(tool, query, execution.allowedScope),
-    current: (items: Awaited<ReturnType<typeof ask>>) =>
-      revalidateEvidence(items, signal),
   };
 }
 
@@ -66,7 +61,6 @@ async function patternLookup() {
     { selected: lookupModels['in the cloud'], registry } as never,
   );
   const tool = tools.find(({ id }) => id === ids.records)!;
-  const current = bindFeatureEvidenceRevalidation({ registry } as never);
   return {
     read: (query: string) =>
       ask(tool, query, {
@@ -76,11 +70,10 @@ async function patternLookup() {
           toExclusive: '2026-12-01T00:00:00.000Z',
         },
       }),
-    current: (items: Awaited<ReturnType<typeof ask>>) => current(items, signal),
   };
 }
 
-/** Every lookup answers every way of asking, and passes its last check. */
+/** Every lookup answers every way of asking. */
 export async function everyLookup(answered: boolean) {
   const words = answered ? [...queries, answerMarker] : queries;
   const found: { by: string; query: string; count: number; text: string }[] =
@@ -102,11 +95,6 @@ export async function everyLookup(answered: boolean) {
   ])
     for (const query of words) {
       const items = await lookup.read(query);
-      expect([by, query, await lookup.current(items)]).toEqual([
-        by,
-        query,
-        true,
-      ]);
       const text = items.map(({ content }) => content).join('\n');
       found.push({ by, query, count: items.length, text });
     }

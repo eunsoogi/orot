@@ -1,7 +1,6 @@
 import type {
   EvidenceBatch,
   EvidenceItem,
-  EvidenceReference,
   TaskResponderInput,
 } from '@orot/agent-runtime';
 import type { DailyReportSourceRecord } from '@orot/domain';
@@ -27,10 +26,7 @@ export function prepareDailyReportTaskEvidence(input: {
     readonly fact: ReportModelFact;
     readonly sources: readonly SourceKey[];
   }[];
-  current(): boolean;
-  reprove(signal: AbortSignal): Promise<TaskSnapshot | null>;
 }) {
-  if (!input.current()) return;
   const registry = new LocalEvidenceReferenceRegistry();
   const records = new Map<string, DailyReportSourceRecord>();
   for (const row of input.snapshot.records) {
@@ -40,7 +36,6 @@ export function prepareDailyReportTaskEvidence(input: {
     records.set(key, row);
   }
   const scoped = { revision: input.snapshot.revision, records };
-  const proofKey = {};
   const facts: { fact: ReportModelFact; evidenceIds: readonly string[] }[] = [];
   const items: EvidenceBatch['items'][number][] = [];
   const sourcesByAlias = new Map<string, readonly DailyReportSourceRecord[]>();
@@ -49,10 +44,9 @@ export function prepareDailyReportTaskEvidence(input: {
     readonly DailyReportSourceRecord[]
   >();
   const projected = new Map<number, EvidenceItem[]>();
-  const register = (ordinal: number, text: string, current = input.current) => {
+  const register = (ordinal: number, text: string) => {
     const exact = sourcesByOrdinal.get(ordinal);
-    if (!exact?.length || !text.trim() || !current() || !input.current())
-      return;
+    if (!exact?.length || !text.trim()) return;
     const previous = projected.get(ordinal) ?? [];
     const existing = previous.find(
       item => item.content === registry.redactText(text),
@@ -71,23 +65,7 @@ export function prepareDailyReportTaskEvidence(input: {
         reviewState: 'unknown',
       },
       content: text,
-      async validate(signal, context) {
-        if (signal.aborted || !input.current() || !current()) return false;
-        const latest = await context.once(proofKey, () =>
-          input.reprove(signal),
-        );
-        if (
-          signal.aborted ||
-          !input.current() ||
-          !current() ||
-          latest?.revision !== scoped.revision
-        )
-          return false;
-        const rows = new Map(latest.records.map(row => [identity(row), row]));
-        return exact.every(
-          row => stableJson(rows.get(identity(row))) === stableJson(row),
-        );
-      },
+      validate: async () => false,
       // The transient graph registry never replaces the persisted report's source reader.
       readSource: async () => ({ status: 'unavailable' }),
     });
@@ -165,16 +143,6 @@ export function prepareDailyReportTaskEvidence(input: {
           evidenceIds: present.map(item => item.evidenceId),
         };
       });
-    },
-    async revalidateEvidence(
-      references: readonly EvidenceReference[],
-      signal: AbortSignal,
-    ) {
-      return (
-        !signal.aborted &&
-        input.current() &&
-        registry.revalidateEvidence(references, signal)
-      );
     },
   };
 }

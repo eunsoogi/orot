@@ -6,8 +6,14 @@ import {
   weekdayWeekendMetric,
 } from '../../healthEvidence/healthContext/healthPatternWeekdayWeekend';
 import { readSelectedPatternStepOperand } from '../../healthEvidence/healthContext/selectedPatternStepOperand';
-import type { ProtectedPatternOwner } from './protectedPatternReadSnapshot';
-import { readSelectedPatternWholeDaySnapshot } from './selectedPatternStockSnapshot';
+import {
+  healthContextDays,
+  validateHealthContextWindow,
+} from '../../healthEvidence/healthContext/window';
+import {
+  readProtectedPatternSnapshot,
+  type ProtectedPatternOwner,
+} from './protectedPatternReadSnapshot';
 import { projectSelectedPatternStepEvidence } from './selectedPatternStepEvidence';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
@@ -22,9 +28,20 @@ export function createSelectedPatternWeekdayStepsReader(
 ): HealthPatternQuestionOwner['readSelectedSeries'] {
   return async (plan, scope, input) => {
     if (weekdayWeekendMetric(plan) !== 'steps') return nonComparable;
-    const snapshot = await readSelectedPatternWholeDaySnapshot(
-      { database, owner, input, plan, scope, topics: ['steps'] },
-      async (tx, current, signal, days) => {
+    const { from, to } = validateHealthContextWindow(scope.window);
+    if (
+      to - from > 57 * 86_400_000 ||
+      scope.window.typedHeartRateCategory ||
+      scope.window.doseHistory
+    )
+      return nonComparable;
+    const days = healthContextDays(scope.window).filter(day => !day.partial);
+    const snapshot = await readProtectedPatternSnapshot(
+      database,
+      owner,
+      input,
+      async (tx, current) => {
+        if (!days.length) return;
         const membership = await readHealthPatternStepMembership(
           tx,
           days,
@@ -47,7 +64,7 @@ export function createSelectedPatternWeekdayStepsReader(
           tx,
           scope,
           new Set(membership.keys()),
-          signal,
+          input.signal,
         );
         if (
           !operand ||
@@ -69,10 +86,7 @@ export function createSelectedPatternWeekdayStepsReader(
       input,
     );
     if (!source) return nonComparable;
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return { status: 'denied' };
     const series = await projectSelectedPatternStepEvidence(
-      database,
       operand,
       scope,
       source,
@@ -84,7 +98,6 @@ export function createSelectedPatternWeekdayStepsReader(
       registry: source.registry,
       exposure: series,
       outcome: series,
-      reproveScope: snapshot.reproveScope,
       reproveSourceOwner: snapshot.reproveSourceOwner,
     };
   };

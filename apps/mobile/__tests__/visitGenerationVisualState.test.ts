@@ -5,7 +5,6 @@ function ready() {
     status: 'ready' as const,
     questions: [],
     caveats: [],
-    validateSource: async () => true,
   }));
 }
 

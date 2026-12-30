@@ -158,7 +158,6 @@ describe('visit-question conflicts across evidence searches', () => {
           repository: repository as never,
           rag,
           buildChunks: async () => [initialHit.chunk, supplementalHit.chunk],
-          currentTime: () => now,
         });
 
         expect(prepared.status).toBe('ready');

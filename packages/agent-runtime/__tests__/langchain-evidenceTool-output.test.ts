@@ -2,14 +2,13 @@ import { fixture } from './langchain-evidenceTool-fixtures';
 
 describe('LangChain evidence output validation', () => {
   it.each(['sourceId', 'sourceRevision', 'evidenceRevision', 'reviewState'] as const)(
-    'rejects invalid provenance field %s before freshness callbacks',
+    'rejects invalid provenance field %s',
     async (field) => {
-      const { tool, batch, context } = fixture();
+      const { tool, batch } = fixture();
       Object.assign(batch.items[0]!, { [field]: field === 'sourceId' ? 'outside-scope' : '' });
       expect(JSON.parse(await tool.invoke({ query: 'sleep' }))).toEqual({
         status: 'invalid_output',
       });
-      expect(context.revalidateEvidence).not.toHaveBeenCalled();
     },
   );
 
@@ -39,7 +38,7 @@ describe('LangChain evidence output validation', () => {
     expect(JSON.parse(await tool.invoke({ query: 'sleep' }))).toEqual({ status: 'invalid_output' });
   });
 
-  it('enforces half-open time scope before freshness', async () => {
+  it('enforces half-open time scope', async () => {
     const { tool, context, request } = fixture();
     jest.mocked(context.reserveSearch).mockReturnValue({
       ...request,
@@ -49,7 +48,6 @@ describe('LangChain evidence output validation', () => {
       },
     });
     expect(JSON.parse(await tool.invoke({ query: 'sleep' }))).toEqual({ status: 'invalid_output' });
-    expect(context.revalidateEvidence).not.toHaveBeenCalled();
   });
 
   it.each([0, 65537, 1.5])('rejects invalid payload capacity: %s', async (maxPayloadBytes) => {
@@ -75,17 +73,8 @@ describe('LangChain evidence output validation', () => {
     });
   });
 
-  it.each([false, 'throws'])('maps failed freshness to stale_evidence: %s', async (result) => {
-    const { tool, context } = fixture();
-    jest.mocked(context.revalidateEvidence).mockImplementation(async () => {
-      if (result === 'throws') throw new Error('private');
-      return false;
-    });
-    expect(JSON.parse(await tool.invoke({ query: 'sleep' }))).toEqual({ status: 'stale_evidence' });
-  });
-
-  it('preserves completed empty searches and their gaps without revalidating nothing', async () => {
-    const { tool, domain, batch, context } = fixture();
+  it('preserves completed empty searches and their gaps', async () => {
+    const { tool, domain, batch } = fixture();
     const empty = {
       ...batch,
       items: [],
@@ -100,6 +89,5 @@ describe('LangChain evidence output validation', () => {
       status: 'result',
       batch: empty,
     });
-    expect(context.revalidateEvidence).not.toHaveBeenCalled();
   });
 });

@@ -104,7 +104,6 @@ test.each(['registered', 'not-permitted'] as const)(
               return batch;
             },
           })),
-          revalidateEvidence: invocation.revalidateEvidence,
         },
         owner,
         current,

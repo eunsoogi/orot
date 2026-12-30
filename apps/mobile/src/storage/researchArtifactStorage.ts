@@ -5,12 +5,9 @@ import {
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { RetainedResearch } from '../aiFeatures/integration/retainedResearchSearch';
 import { readOnce } from './readOnce';
-import { cachedSchemaInstaller } from './schemaCookieReuse';
-import { ensureMemoryOnlyTempStore } from './memoryOnlyTempStore';
 import { readReportClosedToModels } from './reportClosedToModels';
 import { projectResearchArtifact } from './researchArtifactProjection';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
-import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import type { SavedSummarySource } from '../diseaseHypotheses/savedSummaries';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import {
@@ -23,7 +20,7 @@ import {
 } from './researchArtifactRequests';
 import {
   setupResearchInputs,
-  appendResearchInputs,
+  indexResearchInputs,
   readCurrentResearch,
   rebuildResearchSearch,
   removeResearchArtifact,
@@ -56,32 +53,34 @@ export type ResearchSessionLease = {
   readonly version: number;
 };
 
-const installResearchSchema = cachedSchemaInstaller(async tx => {
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS research_artifact_generation (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), generation INTEGER NOT NULL)',
-  );
-  await tx.execute(
-    'INSERT OR IGNORE INTO research_artifact_generation VALUES (1, 0)',
-  );
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS research_artifacts (id INTEGER PRIMARY KEY AUTOINCREMENT, snapshot_json TEXT NOT NULL, search_text TEXT NOT NULL)',
-  );
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS research_artifact_invalid (id INTEGER PRIMARY KEY NOT NULL)',
-  );
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS research_artifact_requests (request_key TEXT PRIMARY KEY NOT NULL, artifact_id INTEGER NOT NULL)',
-  );
-  await setupResearchInputs(tx);
-  await setupResearchArtifactGuards(tx);
-});
-
 /** Stores snapshots in the existing encrypted database, with an epoch fence for whole-data deletion. */
 export function createResearchArtifactStorage(database: SqlDatabase) {
   let ready: Promise<void> | undefined;
   const ensure = () =>
-    (ready ??= ensureMemoryOnlyTempStore(database)
-      .then(() => installResearchSchema(database))
+    (ready ??= database
+      // Research text and source identities must not spill into plaintext SQLite temporary files.
+      .execute('PRAGMA temp_store = MEMORY')
+      .then(() =>
+        database.transaction(async tx => {
+          await tx.execute(
+            'CREATE TABLE IF NOT EXISTS research_artifact_generation (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), generation INTEGER NOT NULL)',
+          );
+          await tx.execute(
+            'INSERT OR IGNORE INTO research_artifact_generation VALUES (1, 0)',
+          );
+          await tx.execute(
+            'CREATE TABLE IF NOT EXISTS research_artifacts (id INTEGER PRIMARY KEY AUTOINCREMENT, snapshot_json TEXT NOT NULL, search_text TEXT NOT NULL)',
+          );
+          await tx.execute(
+            'CREATE TABLE IF NOT EXISTS research_artifact_invalid (id INTEGER PRIMARY KEY NOT NULL)',
+          );
+          await tx.execute(
+            'CREATE TABLE IF NOT EXISTS research_artifact_requests (request_key TEXT PRIMARY KEY NOT NULL, artifact_id INTEGER NOT NULL)',
+          );
+          await setupResearchInputs(tx);
+          await setupResearchArtifactGuards(tx);
+        }),
+      )
       .catch(error => {
         ready = undefined;
         throw error;
@@ -96,27 +95,6 @@ export function createResearchArtifactStorage(database: SqlDatabase) {
     async rebuildSearchIndex() {
       await ensure();
       await database.transaction(tx => rebuildResearchSearch(tx, database));
-    },
-    async revalidatePage(
-      items: readonly { id: string; revision: string }[],
-      signal: AbortSignal,
-    ) {
-      await ensure();
-      let valid = !signal.aborted;
-      await database.transaction(async tx => {
-        for (const item of items) {
-          const current = await readCurrentResearch(tx, database, item.id);
-          if (
-            !current ||
-            fingerprint(current) !== item.revision ||
-            signal.aborted
-          ) {
-            valid = false;
-            break;
-          }
-        }
-      });
-      return valid && !signal.aborted;
     },
     async currentGeneration() {
       await ensure();
@@ -157,12 +135,7 @@ export function createResearchArtifactStorage(database: SqlDatabase) {
             ? await existingResearchRequest(tx, item.requestKey, text)
             : null;
           if (existing !== null) {
-            await appendResearchInputs(
-              tx,
-              database,
-              existing,
-              item.inputSources ?? [],
-            );
+            await indexResearchInputs(tx, existing, item.inputSources ?? []);
             ids.push(existing);
             continue;
           }
@@ -179,7 +152,7 @@ export function createResearchArtifactStorage(database: SqlDatabase) {
           const id = inserted.rows[0]?.id;
           if (typeof id !== 'number' || !Number.isSafeInteger(id))
             throw new Error('Research identity is unavailable.');
-          await appendResearchInputs(tx, database, id, item.inputSources ?? []);
+          await indexResearchInputs(tx, id, item.inputSources ?? []);
           await markResearchPeriodPolicy(tx, id, true);
           if (item.requestKey)
             await recordResearchRequest(tx, item.requestKey, id);

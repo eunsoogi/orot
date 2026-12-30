@@ -1,6 +1,5 @@
 import { restoredArtifactFields } from '../../ragConversation/dailyReportSectionLayout';
 import { conversationArtifactTimestampMetadata } from '../../storage/archivedConversationPresentationMetadata';
-import type { ConversationCaptureOwner } from './evidenceCaptureBatch';
 import type { ConversationArtifact } from '../../storage/conversationArtifactCodec';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import type { AiFeatureLocalData } from './localData';
@@ -43,7 +42,6 @@ export type RestoreInput = {
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly data: AiFeatureLocalData;
   readonly signal: AbortSignal;
-  readonly boundCaptureOwner?: ConversationCaptureOwner;
   readonly observationHydration?: ObservationHydrationOwner;
 };
 export async function restoreConversationArtifact(
@@ -204,7 +202,6 @@ async function hydrate(
     citations: sourceAliases as NonNullable<(typeof sourceAliases)[number]>[],
     parentId: saved.id,
     parentRevision: revision,
-    captureOwner: input.boundCaptureOwner,
     storage: input.storage,
     registry: input.registry,
   });

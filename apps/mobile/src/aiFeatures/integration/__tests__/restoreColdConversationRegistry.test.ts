@@ -1,9 +1,11 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { captureConversationSources } from '../captureConversationSources';
 import { restoreColdConversationRegistry } from '../restoreColdConversationRegistry';
 import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
 import { fingerprint } from '../evidenceUtils';
+import { retainedMemory } from '../retainedMaterial';
 
 /** Synthetic memory records exercise actual retained-source capture and local reader restoration. */
 async function fixture() {
@@ -26,6 +28,7 @@ async function fixture() {
     return registry.add({
       reference,
       content: record.text,
+      retained: retainedMemory(record),
       validate: async () => true,
       readSource: async () => ({
         status: 'available',
@@ -34,11 +37,7 @@ async function fixture() {
     });
   });
   const controller = new AbortController();
-  const captured = await captureConversationSources(
-    aliases,
-    registry,
-    controller.signal,
-  );
+  const captured = await captureConversationSources(aliases, registry);
   const load = jest.spyOn(fixtureData.data, 'loadMemoryRecords');
   return {
     ...fixtureData,
@@ -76,13 +75,13 @@ test('rebinds exact saved aliases through real local readers, despite reversed d
   expect(f.data.rag.search).not.toHaveBeenCalled();
   expect(f.data.rag.index).not.toHaveBeenCalled();
   f.replaceMemoryRecords([]);
-  await expect(
-    restored.revalidateEvidence(f.aliases, f.input.signal),
-  ).resolves.toBe(false);
+  await expect(sourcesOpen(restored, f.aliases, f.input.signal)).resolves.toBe(
+    false,
+  );
 });
 
 test.each(['missing', 'changed'] as const)(
-  'rejects %s sources rather than using cached aliases',
+  'continues with a source that is %s, which itself no longer opens',
   async change => {
     const f = await fixture();
     f.replaceMemoryRecords(
@@ -90,7 +89,13 @@ test.each(['missing', 'changed'] as const)(
         ? []
         : [{ ...f.memory, text: 'changed synthetic text' }],
     );
-    await expect(restoreColdConversationRegistry(f.input)).rejects.toThrow();
+    const restored = await restoreColdConversationRegistry(f.input);
+    expect(restored.resolve(f.aliases[0])).toEqual(
+      f.registry.resolve(f.aliases[0]),
+    );
+    expect(
+      (await restored.readSource(f.aliases[0], f.input.signal)).status,
+    ).not.toBe('available');
     expect(f.data.rag.search).not.toHaveBeenCalled();
   },
 );
@@ -141,19 +146,6 @@ test('abort before restore performs no reads and abort during a read stops furth
     'cancelled',
   );
   expect(other.load).toHaveBeenCalledTimes(1);
-});
-
-test('source change between initial restoration and final validation fails closed', async () => {
-  const f = await fixture();
-  const records = await f.data.loadMemoryRecords();
-  f.load.mockReset();
-  f.load
-    .mockResolvedValueOnce(records)
-    .mockResolvedValueOnce(records)
-    .mockResolvedValue([]);
-  await expect(restoreColdConversationRegistry(f.input)).rejects.toThrow(
-    'validation',
-  );
 });
 
 test('an empty local registry needs no source lookup', async () => {

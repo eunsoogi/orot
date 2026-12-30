@@ -40,12 +40,11 @@ export async function coldResumeOwner(
   const owner = (
     await sql.execute(
       `SELECT r.status, r.question, r.input_json,
-    w.manifest, w.attempt, w.claimed, w.checkpoint_id, w.boundary,
-    e.value AS epoch FROM conversation_requests r
+    w.manifest, w.attempt, w.claimed, w.checkpoint_id, w.boundary
+    FROM conversation_requests r
     JOIN conversation_workflow_resumes w ON w.request_id = r.id
     JOIN conversation_artifact_sessions s ON s.id = r.session_id
     JOIN conversation_artifact_generation g ON g.singleton = 1
-    JOIN conversation_journal_epoch e ON e.id = 1
     WHERE r.id = ? AND r.session_id = ? AND r.session_version = ?
     AND s.version = r.session_version AND s.hidden = 0 AND s.generation = g.generation
     AND r.status IN ('active', 'interrupted')`,

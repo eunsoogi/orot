@@ -3,8 +3,6 @@ import type { RagConversationServiceDependencies } from './ragConversationServic
 import type { ConversationEntryContext } from './conversationIntent';
 import { resolveConversationEntryTarget } from './conversationVisitTarget';
 import { prepareDailyReportConversationEvidence } from './dailyReportConversationEvidence';
-import { conversationHistoryIsCurrent } from './conversationHistorySources';
-import type { EvidenceReference } from '@orot/agent-runtime';
 
 /** Resolve explicit targets before provider work so neither can silently fall back. */
 export async function resolveConversationTargets(input: {
@@ -28,22 +26,10 @@ export async function resolveConversationTargets(input: {
   if (selected && !report) {
     if (!input.resolveDailyReport)
       reportTargetFailure('report_target_resolver_missing');
-    return { failure: 'stale_evidence' as const };
+    return { failure: 'generated_report_unavailable' as const };
   }
   const target = await resolveConversationEntryTarget(input);
   return { ...target, report };
-}
-
-/** Both retained conversation and selected report must still be current at dispatch. */
-export function conversationInputsAreCurrent(
-  registry: RagConversationServiceDependencies['registry'],
-  references: readonly EvidenceReference[],
-  signal: AbortSignal,
-  report?: { isCurrent(): Promise<boolean> } | null,
-) {
-  return async () =>
-    (await conversationHistoryIsCurrent(registry, references, signal)) &&
-    (!report || (await report.isCurrent()));
 }
 
 /** Local evidence is retrieved through tools and explicitly selected targets. */

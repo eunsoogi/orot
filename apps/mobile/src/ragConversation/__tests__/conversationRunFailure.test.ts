@@ -1,4 +1,3 @@
-import { ContinuationSourcesChangedError } from '../../storage/continuationSourcesChanged';
 import { conversationRunFailure } from '../conversationRunFailure';
 
 jest.mock('../../providers/diagnostics', () => ({
@@ -8,7 +7,6 @@ jest.mock('../../providers/diagnostics', () => ({
 const live = () => new AbortController().signal;
 
 test.each([
-  [new ContinuationSourcesChangedError(), 'workflow', 'stale_evidence'],
   [new Error('Workflow checkpoint changed.'), 'workflow', 'unavailable'],
   [
     new Error('Original continuation owner unavailable.'),
@@ -23,10 +21,10 @@ test.each([
   });
 });
 
-test('a stopped request stays cancelled even when its records changed', () => {
+test('a stopped request stays cancelled even when its work failed', () => {
   expect(
     conversationRunFailure(
-      new ContinuationSourcesChangedError(),
+      new Error('Synthetic read failure.'),
       AbortSignal.abort(),
       'workflow',
     ),

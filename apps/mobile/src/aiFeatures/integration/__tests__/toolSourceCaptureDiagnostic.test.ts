@@ -5,34 +5,23 @@ import { RetainedSourceInvalidError } from '../retainedSourceError';
 const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 test.each([
-  ['The cited source changed before saving.', 'tool_cited_changed'],
-  ['Conversation photos require their request owner.', 'tool_photo_owner'],
-  [
-    'The filtered tool source cannot be retained as a new citation.',
-    'tool_filter_rejected',
-  ],
-  ['The generated source changed before saving.', 'tool_generated_changed'],
   ['The generated source identity is invalid.', 'tool_generated_identity'],
   [
     'The generated summary has incomplete input lineage.',
     'tool_generated_lineage',
   ],
-  ['The attached photo changed before saving.', 'tool_photo_changed'],
-  ['The generated parent changed or was removed.', 'tool_parent_changed'],
-  ['The generated parent cannot be retained.', 'tool_parent_invalid'],
-  ['The generated parent is unavailable.', 'tool_parent_unavailable'],
   ['private unknown text', 'other'],
-  ['The cited source changed before saving. private suffix', 'other'],
+  ['The generated source identity is invalid. private suffix', 'other'],
   ['__proto__', 'other'],
-])('emits only the exact closed category for %s', async (message, code) => {
+])('emits only the exact closed category for %s', (message, code) => {
   const report = jest.fn();
   setDiagnostics({ report });
   const error = new RetainedSourceInvalidError(message);
-  await expect(
-    observeCapturedToolSource('personal_record', async () => {
+  expect(() =>
+    observeCapturedToolSource('personal_record', () => {
       throw error;
     }),
-  ).rejects.toBe(error);
+  ).toThrow(error);
   expect(report.mock.calls).toEqual([
     ['storage', 'tool_capture_personal', code],
   ]);
@@ -45,33 +34,31 @@ test.each([
   ['external_medical', 'tool_capture_external'],
 ] as const)(
   'uses the fixed %s kind without reading source identifiers',
-  async (kind, stage) => {
+  (kind, stage) => {
     const report = jest.fn();
     setDiagnostics({ report });
     const error = new Error('private value');
-    await expect(
-      observeCapturedToolSource(kind, async () => {
+    expect(() =>
+      observeCapturedToolSource(kind, () => {
         throw error;
       }),
-    ).rejects.toBe(error);
+    ).toThrow(error);
     expect(report.mock.calls).toEqual([['storage', stage, 'other']]);
   },
 );
 
-test('success is silent and a throwing diagnostic sink preserves the original error', async () => {
+test('success is silent and a throwing diagnostic sink preserves the original error', () => {
   const report = jest.fn(() => {
     throw new Error('sink');
   });
   setDiagnostics({ report });
   const value = { private: 'synthetic data' };
-  expect(
-    await observeCapturedToolSource('personal_record', async () => value),
-  ).toBe(value);
+  expect(observeCapturedToolSource('personal_record', () => value)).toBe(value);
   expect(report).not.toHaveBeenCalled();
   const error = new Error('private error');
-  await expect(
-    observeCapturedToolSource('personal_record', async () => {
+  expect(() =>
+    observeCapturedToolSource('personal_record', () => {
       throw error;
     }),
-  ).rejects.toBe(error);
+  ).toThrow(error);
 });

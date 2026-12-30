@@ -16,10 +16,10 @@ describe('Visit conversation_evidence storage protections and lifecycle fences',
     const { f, registry, register, cited, artifact } =
       await createRetainedVisitTurn('meal');
     try {
-      const reg = register(cited, async () => true);
-      await expect(
-        captureEvidenceSources([reg], registry, new AbortController().signal),
-      ).rejects.toThrow(RetainedSourceInvalidError);
+      const reg = register(cited);
+      expect(() => captureEvidenceSources([reg], registry)).toThrow(
+        RetainedSourceInvalidError,
+      );
       expect(
         decodeConversationArtifact(
           JSON.stringify({ ...artifact, visitQuestions: undefined }),
@@ -36,7 +36,7 @@ describe('Visit conversation_evidence storage protections and lifecycle fences',
       const { f, storage, registry, register, cited } =
         await createRetainedVisitTurn(kind);
       try {
-        const reg = register(cited, async () => true);
+        const reg = register(cited);
         const toolEvent = {
           version: 1 as const,
           operationRunId: `run-${kind}`,

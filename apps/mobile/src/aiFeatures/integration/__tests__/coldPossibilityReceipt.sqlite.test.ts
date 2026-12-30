@@ -33,7 +33,7 @@ test.each([
   'foreign entry nonreport',
   'foreign account',
   'unrelated entry',
-  'revoked evidence',
+  'deleted evidence',
 ] as const)(
   'a resumed Possibility report requires fresh validation and its exact owner: %s',
   async mode => {
@@ -78,7 +78,7 @@ test.each([
           provider,
           recipient: 'other-account',
         });
-      if (mode === 'revoked evidence')
+      if (mode === 'deleted evidence')
         await createRecordRepository(after.database).delete(
           'health_observation',
           seed.inside.id,
@@ -118,7 +118,7 @@ test.each([
             onRetentionCandidate,
           },
         });
-      if (mode === 'foreign account' || mode === 'revoked evidence') {
+      if (mode === 'foreign account') {
         await expect(resume()).rejects.toThrow();
         expect(generate).not.toHaveBeenCalled();
         expect(onRetentionCandidate).not.toHaveBeenCalled();

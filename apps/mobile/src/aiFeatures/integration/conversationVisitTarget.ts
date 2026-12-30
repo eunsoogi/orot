@@ -1,3 +1,4 @@
+import { retainedRecords } from './retainedMaterial';
 import type { Appointment } from '@orot/domain';
 import { HEALTH_EVIDENCE_RECORD_KINDS } from '../../healthEvidence/localEvidenceQueries';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
@@ -25,7 +26,7 @@ function eligible(appointment: Appointment, now: number): boolean {
   );
 }
 
-/** Pins the Home target to an opaque, revalidated local citation rather than selecting another visit. */
+/** Pins the Home target to an opaque local citation rather than selecting another visit. */
 export async function prepareConversationVisitTarget(input: {
   readonly data: AiFeatureLocalData;
   readonly registry: LocalEvidenceReferenceRegistry;
@@ -37,18 +38,38 @@ export async function prepareConversationVisitTarget(input: {
     signal: AbortSignal,
   ) => Promise<boolean>;
 }) {
-  const { data, registry, appointmentId, signal } = input;
-  const now = input.now ?? Date.now;
-  const confirmsSelection = input.confirmsSelection;
+  const { data, appointmentId, signal, confirmsSelection } = input;
   const appointment = await data.repository.readRecord(
     'appointment',
     appointmentId,
     signal,
   );
-  if (signal.aborted || !appointment || !eligible(appointment, now()))
+  if (
+    signal.aborted ||
+    !appointment ||
+    !eligible(appointment, (input.now ?? Date.now)())
+  )
     return null;
   if (confirmsSelection && !(await confirmsSelection(appointment, signal)))
     return null;
+  return registerConversationVisitTarget({ ...input, appointment });
+}
+
+/** Registers the visit as it was read. Only opening it reads the record again. */
+export async function registerConversationVisitTarget(input: {
+  readonly data: AiFeatureLocalData;
+  readonly registry: LocalEvidenceReferenceRegistry;
+  readonly appointment: Appointment;
+  readonly signal: AbortSignal;
+  readonly now?: () => number;
+  readonly confirmsSelection?: (
+    expected: Appointment,
+    signal: AbortSignal,
+  ) => Promise<boolean>;
+}) {
+  const { data, registry, appointment, signal, confirmsSelection } = input;
+  const appointmentId = appointment.id;
+  const now = input.now ?? Date.now;
   const sourceIds = [...new Set(appointment.provenance.sourceRecordIds)];
   if (sourceIds.length > 1024)
     throw new Error('Visit provenance exceeds the supported bound.');
@@ -60,8 +81,8 @@ export async function prepareConversationVisitTarget(input: {
       const record = await data.repository.readRecord(kind, id, signal);
       if (record) found.push({ kind, record } as LocalHealthEvidenceRecord);
     }
-    if (found.length !== 1) return null;
-    dependencies.push(found[0]!);
+    // A source that is gone or ambiguous adds nothing to what the visit says.
+    if (found.length === 1) dependencies.push(found[0]!);
   }
   const expected = localEvidenceFingerprint(appointment);
   const expectedDependencies = dependencies.map(row =>
@@ -119,8 +140,6 @@ export async function prepareConversationVisitTarget(input: {
   // Keep the selected visit intact; identifiers are still redacted before dispatch.
   for (const id of await data.findIdentifiers(content, signal))
     registry.registerSensitiveIdentifier(id);
-  if (confirmsSelection && !(await confirmsSelection(appointment, signal)))
-    return null;
   if (signal.aborted) return null;
   return addReadableMaterial(registry, {
     reference: {
@@ -140,6 +159,10 @@ export async function prepareConversationVisitTarget(input: {
           : 'unreviewed',
     },
     content,
+    retained: retainedRecords([
+      { kind: 'appointment', record: appointment },
+      ...dependencies,
+    ]),
     validate: async readSignal =>
       (await readCurrent(readSignal)).status === 'available',
     readSource: readCurrent,
@@ -152,7 +175,7 @@ export async function prepareConversationVisitTarget(input: {
   });
 }
 
-/** Resolve a target before provider or public-search work, keeping an absent target distinct from a stale one. */
+/** Resolve a target before provider or public-search work. */
 export async function resolveConversationEntryTarget(input: {
   readonly context?: ConversationEntryContext;
   readonly loadLocalData: () => Promise<AiFeatureLocalData>;
@@ -161,7 +184,7 @@ export async function resolveConversationEntryTarget(input: {
 }): Promise<{
   readonly data?: AiFeatureLocalData;
   readonly evidence?: EvidenceItem;
-  readonly failure?: 'validation_failed' | 'stale_evidence';
+  readonly failure?: 'validation_failed' | 'visit_no_appointment';
 }> {
   const id = input.context?.appointmentId;
   if (id === undefined) return {};
@@ -174,5 +197,7 @@ export async function resolveConversationEntryTarget(input: {
     appointmentId: id,
     signal: input.signal,
   });
-  return evidence ? { data, evidence } : { failure: 'stale_evidence' as const };
+  return evidence
+    ? { data, evidence }
+    : { failure: 'visit_no_appointment' as const };
 }

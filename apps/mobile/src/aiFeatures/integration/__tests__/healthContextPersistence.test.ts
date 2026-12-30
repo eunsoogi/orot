@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { registerHealthContextEvidence } from '../healthContextEvidence';
@@ -101,7 +102,7 @@ test('rejects a source mutation before append atomically, without a partially sa
       ...f.inside,
       value: { kind: 'quantity', amount: 81, unit: 'count/min' },
     });
-    expect(await f.registry.revalidateEvidence([f.item], signal)).toBe(false);
+    expect(await sourcesOpen(f.registry, [f.item], signal)).toBe(false);
     await expect(f.storage.append(f.saved)).rejects.toThrow(
       'health period changed',
     );
@@ -116,7 +117,7 @@ test('delete and identical replacement still fence an in-flight result even when
   try {
     await f.repository.delete('health_observation', 'inside');
     await f.repository.put('health_observation', f.inside);
-    expect(await f.registry.revalidateEvidence([f.item], signal)).toBe(false);
+    expect(await sourcesOpen(f.registry, [f.item], signal)).toBe(false);
     await expect(f.storage.append(f.saved)).rejects.toThrow(
       'health period changed',
     );

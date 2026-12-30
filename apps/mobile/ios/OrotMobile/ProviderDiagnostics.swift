@@ -33,7 +33,7 @@ final class OrotProviderDiagnostics: NSObject {
         guard !ColdOverviewTrace.handle(feature, lane: stage, payload: outcome), !NavigationDockedKeyboardDiagnostics.reportJS(feature, stage, outcome), ProcessDiagnosticWitness.current?.acceptAndContinueJS(feature: feature, stage: stage, outcome: outcome) == true, !WorkoutPeriodDiagnostics.handleJS(feature, stage: stage, outcome: outcome), !HealthSyncPhaseDiagnostics.handle(feature, name: stage, values: outcome) else { return }
         if ["live_health", "report_calendar_daily", "report_calendar_conversation"].contains(feature) {
             // Never accept text, request identifiers, source identities, or provider/audio payloads.
-            let liveStages = ["grant_lookup", "owner_reproof", "local_confirmation", "data_open", "stock_read", "evidence_lookup", "result_projection", "result_confirmation", "source_reproof", "native_handoff", "admission_queue"]
+            let liveStages = ["grant_lookup", "owner_reproof", "local_confirmation", "data_open", "stock_read", "evidence_lookup", "result_projection", "result_confirmation", "native_handoff", "admission_queue"]
             let stages = feature == "live_health" ? liveStages : ["admission", "proof", "other"]
             guard stages.contains(stage), let elapsed = Int(outcome), (0 ... 300_000).contains(elapsed),
                   String(elapsed) == outcome else { return }
@@ -51,9 +51,7 @@ final class OrotProviderDiagnostics: NSObject {
         if stage.hasPrefix("daily_report_data_") {
             // Detailed Daily Report timing accepts no dynamic stage or content.
             let stages = [
-                "daily_report_data_snapshot", "daily_report_data_projection", "daily_report_data_reproof",
-                "daily_report_data_post_provider", "daily_report_data_save_reproof",
-                "daily_report_data_retry_snapshot", "daily_report_data_retry_projection",
+                "daily_report_data_snapshot", "daily_report_data_projection",
             ]
             guard feature == "daily_report",
                   stages.contains(stage),
@@ -101,7 +99,7 @@ final class OrotProviderDiagnostics: NSObject {
             NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=%@ elapsed_ms=%d", stage, elapsed)
             return
         }
-        if stage == "tool_result_evidence_check" || stage == "overview_apple_context_readiness" {
+        if stage == "overview_apple_context_readiness" {
             // These opted-in app spans accept only closed lifecycle tokens; no capacity, IDs or content.
             guard feature == "rag", ["started", "completed"].contains(outcome) else { return }
             NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=%@ outcome=%@", stage, outcome)
@@ -125,21 +123,20 @@ final class OrotProviderDiagnostics: NSObject {
                "tool_event_adapter", "tool_event_discard", "tool_event_capture", "tool_event_write", "tool_event_bind", "tool_event_bind_owner", "tool_event_bind_restore",
                "tool_event_write_projection", "tool_event_write_source_kind", "tool_event_write_source_id", "tool_event_write_source_revision",
                "tool_event_write_evidence_id", "tool_event_write_evidence_revision", "tool_event_write_message_id", "tool_event_write_created_at",
-               "tool_event_write_setup", "tool_event_write_decode", "tool_event_write_lineage_validation",
+               "tool_event_write_setup", "tool_event_write_decode",
                "tool_event_write_admission", "tool_event_write_body", "tool_event_write_settlement", "tool_search_wait",
                "opening_generate", "opening_validate", "opening_review", "opening_consent",
-               "opening_delivery", "opening_preflight", "opening_display", "stop_native", "stop_js", "stop_abort", "stop_settlement", "conversation_photo_flush", "conversation_preview_flush", "conversation_activity_flush", "conversation_stop_fence", "conversation_lifetime_settle", "conversation_save", "conversation_final_history_validation", "conversation_retention_capture",
-               "conversation_save_prepare", "conversation_save_admission", "conversation_save_authority", "conversation_save_lineage",
-               "conversation_save_persist", "conversation_save_settlement", "conversation_save_lineage_period_majority", "conversation_save_lineage_period_seen",
+               "opening_delivery", "opening_preflight", "opening_display", "stop_native", "stop_js", "stop_abort", "stop_settlement", "conversation_photo_flush", "conversation_preview_flush", "conversation_activity_flush", "conversation_stop_fence", "conversation_lifetime_settle", "conversation_save",
+               "conversation_save_prepare", "conversation_save_admission", "conversation_save_authority",
+               "conversation_save_persist", "conversation_save_settlement",
                "saved_memory_modules", "saved_memory_open", "saved_memory_read", "saved_memory_wait", "encounter_review_selection", "encounter_review_extraction", "saved_memory_historical_missing", "saved_memory_historical_shape", "saved_memory_historical_authority", "saved_memory_historical_revoked", "recent_records_pre_admission", "recent_records_admission", "recent_records_source_read", "recent_records_reproof", "recent_records_agent_witness", "recent_records_agent_catalog", "recent_records_agent_schema", "recent_records_agent_legacy", "recent_records_agent_slice", "recent_records_agent_certify", "recent_records_media_witness", "recent_records_media_query", "recent_records_media_settlement",
                "saved_memory_delete_confirmation", "saved_memory_delete_queue", "saved_memory_delete_lineage", "saved_memory_delete_record", "saved_memory_delete_successor", "saved_memory_delete_sql",
                "saved_memory_delete_vectors", "saved_memory_delete_commit", "saved_memory_delete_receipt", "saved_memory_delete_native_retirement", "saved_memory_delete_native_submission", "saved_memory_delete_native_settlement", "database_transaction", "database_transaction_wait",
                "sql_schema", "sql_generation", "sql_aggregate", "sql_vector", "sql_health_records", "sql_artifact", "sql_other",
                "transaction_healthkit", "transaction_memory", "selection", "data", "workflow", "provider_error", "validation", "persistence", "summary_result", "meal_photo_stamp",
-               "consent_wait", "provider_wait", "evidence_check", "response_correction", "staged_consulted_scout_wait", "staged_consulted_read_wait", "staged_consulted_writer_wait",
+               "consent_wait", "provider_wait", "response_correction", "staged_consulted_scout_wait", "staged_consulted_read_wait", "staged_consulted_writer_wait",
                "chatgpt_prompt_cache_unknown", "chatgpt_prompt_cache_reported_zero", "chatgpt_prompt_cache_reported_positive",
-               "public_search", "history_preparation", "evidence_appointment", "evidence_period", "evidence_records",
-               "evidence_memory", "evidence_presentation",
+               "public_search", "history_preparation",
                "preflight_appointment", "preflight_selection", "preflight_saved", "preflight_opening",
                "preflight_context", "preflight_public", "preflight_artifacts"].contains(stage),
               ["report_target_cancelled",
@@ -152,7 +149,6 @@ final class OrotProviderDiagnostics: NSObject {
                "report_target_source_unavailable",
                "report_target_item_payload",
                "report_target_batch_payload",
-               "report_target_recheck",
                "report_target_resolver_missing",
                "clarification_no_new_evidence", "clarification_search_coverage", "clarification_result_coverage",
                "clarification_task_validation", "clarification_group_validation", "clarification_no_search",
@@ -185,19 +181,14 @@ final class OrotProviderDiagnostics: NSObject {
                "budget_research_cycles", "budget_research_payload", "budget_model_payload", "budget_tool_calls",
                "budget_output_payload", "budget_search_start", "budget_partition_calls", "budget_other",
                "workflow_search_failed", "workflow_search_unavailable", "workflow_exception", "workflow_action_unknown", "workflow_staged_callback_drain_failed", "workflow_initial_read_unavailable", "workflow_unavailable_other",
-               "tool_cited_changed", "tool_photo_owner", "tool_filter_rejected",
-               "tool_generated_changed", "tool_generated_identity", "tool_generated_lineage",
-               "tool_photo_changed", "tool_parent_changed", "tool_parent_invalid",
+               "tool_generated_identity", "tool_generated_lineage",
                "history_discovery_unavailable", "history_page_unavailable", "history_turn_unavailable",
-               "history_session_changed", "history_sources_stale", "history_cancelled", "preparation_other",
+               "history_session_changed", "history_cancelled", "preparation_other",
                "started", "completed", "failed", "result", "invalid_output", "needs_clarification",
                "cancelled", "consent_required", "provider_unavailable", "budget_exhausted",
                "unavailable", "budget_exceeded", "stale_evidence", "other", "timeout", "offline", "absent", "storage_full",
                "authentication_required", "credential_unavailable", "internal_error", "malformed_response", "invalid_provider",
                "invalid_request", "rate_limited", "safety_refusal", "unsupported_capability", "unsupported_input",
-               "stale_model_boundary", "stale_preview_boundary", "stale_preview_input",
-               "stale_search_boundary", "stale_search_result", "stale_combined_evidence",
-               "stale_evidence_unavailable", "stale_initial_evidence", "stale_resume",
                "tool_capture_alias", "tool_capture_research_shape", "tool_capture_photo_unsupported",
                "tool_capture_filtered_unavailable", "tool_capture_other", "tool_parent_unavailable",
                "task_value_object", "task_value_fields", "task_value_completion", "task_value_kind",

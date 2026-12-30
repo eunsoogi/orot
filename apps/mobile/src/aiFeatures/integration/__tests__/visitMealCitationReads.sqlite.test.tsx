@@ -1,5 +1,6 @@
 import '../../../../test-support/mocks/safeArea';
 import '../../../../test-support/mocks/unlockedDevice';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as secure from '../../../storage/secureDatabase';
 import {
@@ -35,7 +36,7 @@ const strictAnswers = async (app: App) =>
         return [
           path,
           [
-            await registry.revalidateEvidence([reference], signal()),
+            await sourcesOpen(registry, [reference], signal()),
             (await registry.readSource(reference, signal())).status,
           ],
         ] as const;
@@ -43,10 +44,10 @@ const strictAnswers = async (app: App) =>
     ),
   );
 
-/** Both were recorded on the code before a press got its own read. The checks
- * see neither a nutrition edit nor a lone deletion mark on two of the paths. */
+/** The checks see neither a nutrition edit nor a lone deletion mark on two of
+ * the paths. */
 const refused = {
-  'new question': [false, 'changed'],
+  'new question': [false, 'missing'],
   'restored card': [false, 'missing'],
   'saved question': [false, 'missing'],
 };

@@ -1,10 +1,7 @@
 import { t } from '../../i18n';
 import type { ArtifactContinuation } from '../../ragConversation/artifactContinuation';
 import type { RagConversationOutcome } from '../../ragConversation/service';
-import {
-  confirmHistoricalArtifacts,
-  HISTORICAL_ARTIFACT_MESSAGE,
-} from '../../ragConversation/historicalArtifactAnswer';
+import { HISTORICAL_ARTIFACT_MESSAGE } from '../../ragConversation/historicalArtifactAnswer';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { createSummaryArtifactTool } from '../../conversationTools/summaryArtifactTool';
@@ -69,16 +66,6 @@ export async function continueArtifactSearch(input: {
           : t('ragConversation.conversation.continuationExhausted'),
     };
   }
-  const available = await confirmHistoricalArtifacts(
-    result.items,
-    (reference, signal) => input.registry.readSource(reference, signal),
-    input.signal,
-  );
-  if (
-    !available ||
-    !(await input.registry.revalidateEvidence(result.items, input.signal))
-  )
-    return { status: 'failure', kind: 'stale_evidence' };
   input.onContinuation(next);
   return {
     status: 'answer',

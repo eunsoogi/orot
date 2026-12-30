@@ -7,7 +7,6 @@ import type {
   CurrentConversationRead,
   OwnedConversationReadTool,
 } from '../conversationTools/ownedConversationReadSelection';
-import { bindFeatureEvidenceRevalidation } from '../aiFeatures/integration/featureServiceExecution';
 import type { RecordingChoiceTurn } from '../conversationTools/savedRecordingTranscriptTool';
 import { createConversationToolBundle } from '../conversationTools/conversationToolBundle';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
@@ -131,12 +130,5 @@ export function bindOwnedLiveConversationInvocation(input: {
     };
   });
   if (bindings.length && input.current() === true)
-    return {
-      toolOffer,
-      tools: bindings,
-      revalidateEvidence: bindFeatureEvidenceRevalidation({
-        registry,
-        external: input.search,
-      }),
-    };
+    return { toolOffer, tools: bindings };
 }

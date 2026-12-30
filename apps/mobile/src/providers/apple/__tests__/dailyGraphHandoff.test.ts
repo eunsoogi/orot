@@ -43,15 +43,7 @@ test('Daily graph uses the same native owner and cannot replay a wire', async ()
     'synthetic-daily',
   );
   if (!handoff) throw new Error('Missing Daily handoff.');
-  const provider = handoff.forWorkflow(
-    () => true,
-    async signal => {
-      expect(signal).toBe(owner.signal);
-      order.push('reprove');
-      return true;
-    },
-    owner,
-  );
+  const provider = handoff.forWorkflow(() => true, owner);
   expect(provider.capabilities).toBe(
     appleFoundationModelsProvider.capabilities,
   );
@@ -82,13 +74,7 @@ test('Daily graph uses the same native owner and cannot replay a wire', async ()
   await expect(provider.generate(first, options)).resolves.toMatchObject({
     ok: true,
   });
-  expect(order).toEqual([
-    'available',
-    'upstream',
-    'reprove',
-    'native',
-    'release',
-  ]);
+  expect(order).toEqual(['available', 'upstream', 'native', 'release']);
   const quote: LanguageModelRequest = {
     messages: [
       { role: 'assistant', content: '', toolCalls: [call] },
@@ -118,7 +104,7 @@ test('Daily graph uses the same native owner and cannot replay a wire', async ()
   expect(owner.signal.aborted).toBe(true);
 });
 
-test('Daily graph withholds the native send if upstream ownership changes during source reproof', async () => {
+test('Daily graph withholds the native send once upstream ownership ended', async () => {
   const bridge = apple.appleFoundationModelsNativeBridge;
   jest.spyOn(apple, 'dailyAppleProtection').mockReturnValue('7');
   jest
@@ -132,15 +118,8 @@ test('Daily graph withholds the native send if upstream ownership changes during
   if (!handoff) throw new Error('Missing Daily handoff.');
   const owner = new AbortController();
   const graph = new AbortController();
-  let current = true;
-  const provider = handoff.forWorkflow(
-    () => true,
-    async () => {
-      current = false;
-      return true;
-    },
-    owner,
-  );
+  const current = false;
+  const provider = handoff.forWorkflow(() => true, owner);
   const dispose = jest.fn();
   const request: LanguageModelRequest = {
     messages: [{ role: 'user', content: 'Protected synthetic page.' }],
@@ -183,11 +162,7 @@ test('a streamed Daily reply uses the same owner and stops when ownership ends',
   if (!handoff) throw new Error('Missing Daily handoff.');
   const owner = new AbortController();
   const graph = new AbortController();
-  const provider = handoff.forWorkflow(
-    () => current,
-    async () => true,
-    owner,
-  );
+  const provider = handoff.forWorkflow(() => current, owner);
   const request: LanguageModelRequest = {
     messages: [{ role: 'user', content: 'Protected synthetic page.' }],
   };

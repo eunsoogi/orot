@@ -96,7 +96,6 @@ export function workflowOptionsFor(
     initialEvidence: evidence,
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
 }
 

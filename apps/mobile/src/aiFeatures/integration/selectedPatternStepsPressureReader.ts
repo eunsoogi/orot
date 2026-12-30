@@ -1,4 +1,3 @@
-import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { readHealthPatternStepMembership } from '../../healthEvidence/healthContext/healthPatternStepAggregate';
 import { readSelectedPatternStepOperand } from '../../healthEvidence/healthContext/selectedPatternStepOperand';
@@ -14,7 +13,7 @@ import {
   HEALTH_PATTERN_PROJECTION,
   type HealthPatternSeries,
 } from '../../healthEvidence/healthContext/healthPatternPairing';
-import { readPatternScopedQuantity } from '../../healthEvidence/healthContext/readPatternScopedQuantity';
+import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -51,7 +50,7 @@ export function createSelectedPatternStepsPressureReader(
       database,
       owner,
       input,
-      async (tx, current, signal) => {
+      async (tx, current) => {
         const membership = await readHealthPatternStepMembership(
           tx,
           days,
@@ -64,10 +63,10 @@ export function createSelectedPatternStepsPressureReader(
           membership.has(selectedStepDate(day.date)),
         );
         if (!admittedDays.length) return;
-        const { series, truncated } = await readPatternScopedQuantity(
+        const { series, truncated } = await readHealthQuantityContext(
           tx,
           admittedDays,
-          signal,
+          input.signal,
           'pattern-point-measurements',
           scope.window.dataAvailableThrough,
           false,
@@ -101,12 +100,11 @@ export function createSelectedPatternStepsPressureReader(
           tx,
           scope,
           new Set(points.map(point => selectedStepDate(point.date))),
-          signal,
+          input.signal,
         );
         if (!steps || !current() || steps.days.length !== points.length) return;
         return { steps, pressure, points };
       },
-      patternScopedSelection(plan.id, scope.window, ['quantity', 'steps']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { steps, pressure, points } = snapshot.value;
@@ -116,11 +114,8 @@ export function createSelectedPatternStepsPressureReader(
       input,
     );
     if (!evidence) return nonComparable;
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return { status: 'denied' };
     const { registry, references } = evidence;
     const exposure = await projectSelectedPatternStepEvidence(
-      database,
       steps,
       scope,
       evidence,
@@ -147,7 +142,6 @@ export function createSelectedPatternStepsPressureReader(
       registry,
       exposure,
       outcome,
-      reproveScope: snapshot.reproveScope,
       reproveSourceOwner: snapshot.reproveSourceOwner,
     };
   };

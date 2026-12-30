@@ -79,7 +79,6 @@ test('completes an explicit save while absent without saving twice on reentry', 
       questions: generated.questions,
       caveats: generated.caveats ?? [],
       memoryStatus: 'saved',
-      validateSource: async () => true,
     });
   });
   await fireEvent.press(route.getByTestId('retained-visit-module-open'));

@@ -1,7 +1,7 @@
 import { executionLimit } from './executionLimits';
 import type { MultiAgentCheckpointState, MultiAgentWorkflowOptions } from './contracts';
 import { canonicalJson, utf8ByteLength } from './protocol';
-import { referencesFromBatch, validateEvidenceBatch } from './evidence';
+import { validateEvidenceBatch } from './evidence';
 
 /** A domain commit can precede the graph's result checkpoint. This verifier reads
  * that exact receipt after new consent; it never executes, rewrites a checkpoint,
@@ -75,9 +75,7 @@ export async function recoverPendingAction<TResult>(
       !batch.items.length ||
       batch.items.some((item) => item.sourceKind !== 'personal_record') ||
       validateEvidenceBatch(batch, options.execution.allowedScope, state.budget) ||
-      utf8ByteLength(canonicalJson(batch)) > executionLimit(state.budget, 'maxPayloadBytes') ||
-      !(await options.revalidateEvidence(referencesFromBatch(batch), signal)) ||
-      signal.aborted
+      utf8ByteLength(canonicalJson(batch)) > executionLimit(state.budget, 'maxPayloadBytes')
     )
       return undefined;
     return batch;

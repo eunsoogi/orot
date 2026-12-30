@@ -151,7 +151,6 @@ export async function earlierViewResults(
             visitQuestions: {
               appointment: result.appointment,
               review: result.review,
-              validateSource: async () => true,
             },
           };
         },

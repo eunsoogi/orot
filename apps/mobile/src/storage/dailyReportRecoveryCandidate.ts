@@ -6,7 +6,7 @@ import {
 
 // Matches the original record families produced by dailyReportSnapshot/history/medication context.
 // Derived-memory or arbitrary artifact ancestry is deliberately not a recovery authority.
-export const dailyRecoveryKinds = new Set([
+const dailyRecoveryKinds = new Set([
   'health_observation',
   'symptom_entry',
   'dose_event',

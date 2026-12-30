@@ -179,34 +179,3 @@ test('a slow reviewer still has only the processing budget left after consent', 
     jest.useRealTimers();
   }
 });
-
-test('a target changed during consent prevents even preview provider dispatch', async () => {
-  const f = fixture();
-  let current = true;
-  f.authorize.mockImplementation(async () => {
-    current = false;
-    return 'authorized';
-  });
-  expect(
-    await generateContextualInitialReply({ ...f.input, isCurrent: async () => current }),
-  ).toBeUndefined();
-  expect(f.authorize).toHaveBeenCalledTimes(1);
-  expect(f.run.provider.generate).not.toHaveBeenCalled();
-});
-
-test('a stalled target fence remains bounded by the preview deadline', async () => {
-  jest.useFakeTimers();
-  try {
-    const f = fixture();
-    const pending = generateContextualInitialReply({
-      ...f.input,
-      isCurrent: () => new Promise(() => {}),
-    });
-    await jest.advanceTimersByTimeAsync(10_000);
-    expect(await pending).toBeUndefined();
-    expect(f.authorize).not.toHaveBeenCalled();
-    expect(f.run.provider.generate).not.toHaveBeenCalled();
-  } finally {
-    jest.useRealTimers();
-  }
-});

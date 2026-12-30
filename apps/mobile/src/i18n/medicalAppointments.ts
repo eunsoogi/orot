@@ -58,8 +58,6 @@ export const medicalAppointmentsKo = {
     '{batch}번째 묶음 처리 중 {seconds}초 후 중단됐어요. {reason} 완료한 분류는 유지했어요.',
   'medicalAppointments.failure.budget':
     'AI 처리 시간 또는 요청 크기 한도에 도달했어요.',
-  'medicalAppointments.failure.changed':
-    '분류 중 원본 일정이 바뀌었거나 다시 확인하지 못했어요.',
   'medicalAppointments.failure.consent': '이 요청의 AI 처리 승인이 필요해요.',
   'medicalAppointments.failure.response':
     'AI 응답에서 모든 일정의 분류 결과를 확인하지 못했어요.',

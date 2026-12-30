@@ -105,7 +105,6 @@ export async function questionsOver(opened: Opened, name: CitedResult) {
   ) =>
     saveQuestion(opened, {
       ...{ id, source, beforeWrite, resolveSource: services.resolveSource },
-      validate: (reference, until) => tools.validate([reference], until),
     });
   return { offer, save };
 }

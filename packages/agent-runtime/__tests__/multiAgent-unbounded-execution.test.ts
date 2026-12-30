@@ -88,15 +88,11 @@ test('unbounded execution still stops immediately on explicit cancellation', asy
   expect(f.search).toHaveBeenCalledTimes(9);
 });
 
-test('unbounded execution cannot bypass exact-request consent or source freshness', async () => {
+test('unbounded execution cannot bypass exact-request consent', async () => {
   const denied = fixture();
   denied.options.consent.authorize = jest.fn(async () => 'denied');
   expect((await runMultiAgentWorkflow(denied.options)).status).toBe('consent_required');
   expect(denied.requests).toHaveLength(0);
-  const stale = fixture();
-  stale.options.revalidateEvidence = jest.fn(async () => false);
-  expect((await runMultiAgentWorkflow(stale.options)).status).toBe('stale_evidence');
-  expect(stale.requests).toHaveLength(12);
 });
 
 test.each(['advancing', 'unchanged', 'conflicting', 'late-call', 'alternating'] as const)(

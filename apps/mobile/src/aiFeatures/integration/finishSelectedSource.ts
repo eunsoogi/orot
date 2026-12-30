@@ -7,9 +7,7 @@ export async function finishSelectedSource(
   outcome: RagConversationOutcome,
   signal: AbortSignal,
   retention: ReturnType<typeof selectedSourceRetention>['retention'],
-  protectedCurrent: () => Promise<boolean>,
   getArchived: ReturnType<typeof selectedSourceRetention>['getArchived'],
-  keepRetained: boolean,
 ) {
   const finished = await finishRagConversation({
     outcome,
@@ -18,8 +16,6 @@ export async function finishSelectedSource(
     publicSearch: { status: 'unavailable' },
     continuation: false,
     skipPublicSearchNotice: true,
-    reportIsCurrent: protectedCurrent,
-    keepRetained,
   });
   const archived = getArchived();
   return finished.status === 'answer'

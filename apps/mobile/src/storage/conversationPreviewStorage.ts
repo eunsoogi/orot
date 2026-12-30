@@ -1,5 +1,3 @@
-import { admitConversationPreviewWriter } from './scopedCanonicalWriterIdentity';
-import { conversationPreviewBoundaryUpdateSql } from './scopedCanonicalWriterStatements';
 import { MAX_CONVERSATION_PREVIEW_LENGTH } from './conversationPreviewLimits';
 import {
   createConversationPreviewReader,
@@ -10,12 +8,7 @@ import { eligibleConversationPreviewSources } from './conversationPreviewSources
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { ConversationArtifactSource } from '../conversationTools/conversationArtifactSources';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
-import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
-import { createResearchArtifactStorage } from './researchArtifactStorage';
-import {
-  conversationPreviewSchemaSnapshot,
-  setupConversationPreviewSchema,
-} from './conversationPreviewSchema';
+import { setupConversationPreviewSchema } from './conversationPreviewSchema';
 import { decodeConversationSubmittedInput } from '../ragConversation/conversationSubmittedInput';
 
 export type Lease = {
@@ -62,16 +55,10 @@ export function createConversationPreviewStorage(
         if (Number(row.preview_boundary) >= Number.MAX_SAFE_INTEGER)
           throw new Error('Conversation preview is unavailable.');
         boundary = Number(row.preview_boundary) + 1;
-        await admitConversationPreviewWriter(
-          tx,
-          lease,
-          Number(row.preview_boundary),
-          boundary,
+        await tx.execute(
+          'UPDATE conversation_requests SET preview_boundary = ? WHERE id = ?',
+          [boundary, lease.requestId],
         );
-        await tx.execute(conversationPreviewBoundaryUpdateSql, [
-          boundary,
-          lease.requestId,
-        ]);
         await tx.execute(
           'DELETE FROM conversation_request_previews WHERE request_id = ?',
           [lease.requestId],
@@ -81,8 +68,6 @@ export function createConversationPreviewStorage(
     },
     async preparePreview(lease: Lease, boundary: number, template: Template) {
       await ensure();
-      // Existing research storage owns its own schema; install its source fence before admitting a preview.
-      await createResearchArtifactStorage(database).currentGeneration();
       let admitted = false;
       await database.transaction(async tx => {
         await setupConversationPreviewSchema(tx);
@@ -103,9 +88,7 @@ export function createConversationPreviewStorage(
             submitted.question !== row.question)
         )
           throw new Error('Conversation preview input is invalid.');
-        const schema = await conversationPreviewSchemaSnapshot(tx);
         if (
-          !schema ||
           submitted?.ocr ||
           !eligibleConversationPreviewSources(template.sources)
         )
@@ -124,9 +107,8 @@ export function createConversationPreviewStorage(
         };
         const decoded = decodeConversationArtifact(JSON.stringify(artifact));
         if (!decoded) throw new Error('Conversation preview input is invalid.');
-        await assertConversationArtifactCurrent(tx, database, decoded, true);
         await tx.execute(
-          'INSERT INTO conversation_request_previews (request_id, session_id, session_version, boundary, template_json, schema_snapshot, body) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO conversation_request_previews (request_id, session_id, session_version, boundary, template_json, body) VALUES (?, ?, ?, ?, ?, ?)',
           [
             lease.requestId,
             lease.sessionId,
@@ -137,7 +119,6 @@ export function createConversationPreviewStorage(
               modelId: template.modelId,
               sources: template.sources,
             }),
-            schema,
             '',
           ],
         );
@@ -151,15 +132,12 @@ export function createConversationPreviewStorage(
       await database.transaction(async tx => {
         const row = await activeRequest(tx, lease);
         const result = await tx.execute(
-          'SELECT template_json, schema_snapshot FROM conversation_request_previews WHERE request_id = ? AND session_id = ? AND session_version = ? AND boundary = ?',
+          'SELECT template_json FROM conversation_request_previews WHERE request_id = ? AND session_id = ? AND session_version = ? AND boundary = ?',
           [lease.requestId, lease.sessionId, lease.sessionVersion, boundary],
         );
         const preview = result.rows[0];
         if (!preview || row.preview_boundary !== boundary) return;
-        const schema = await conversationPreviewSchemaSnapshot(tx);
         if (
-          !schema ||
-          schema !== preview.schema_snapshot ||
           typeof preview.template_json !== 'string' ||
           !body ||
           body.length > MAX_CONVERSATION_PREVIEW_LENGTH
@@ -169,7 +147,7 @@ export function createConversationPreviewStorage(
         }
         const template = JSON.parse(preview.template_json) as Template;
         if (
-          !(await verifyConversationPreviewBody(tx, database, lease, {
+          !(await verifyConversationPreviewBody(tx, lease, {
             createdAt: row.created_at,
             question: row.question,
             template,

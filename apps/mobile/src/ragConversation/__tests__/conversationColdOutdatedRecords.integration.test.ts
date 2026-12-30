@@ -42,45 +42,57 @@ const changeSelection = async (f: Fixture) => {
 
 /** The app restarted, and Continue is on screen before anything happens to the records. */
 test.each([
-  ['a record changed', change, 'stale_evidence'],
-  ['a record was deleted', remove, 'stale_evidence'],
-  [
-    'a record changed after the first check',
-    afterFirstCheck(change),
-    'stale_evidence',
-  ],
-  [
-    'a record was deleted after the first check',
-    afterFirstCheck(remove),
-    'stale_evidence',
-  ],
-  ['the records could not be read', failReads, 'unavailable'],
-  ['the selected model changed', changeSelection, 'unavailable'],
+  ['a record changed', change],
+  ['a record was deleted', remove],
+  ['a record changed after the first check', afterFirstCheck(change)],
+  ['a record was deleted after the first check', afterFirstCheck(remove)],
+] as const)(
+  'after a restart, Continue answers when %s',
+  async (_cause, act) => {
+    await withWaitingAnswer(async f => {
+      await act(f);
+      await f.requests.resumeCold(1, 'request');
+      expect(f.session().error ?? '').toBe('');
+      expect(await f.storage.read('request')).not.toBeNull();
+      expect(f.session().busy).toBe(false);
+    });
+  },
+);
+
+test.each([
+  ['the records could not be read', failReads],
+  ['the selected model changed', changeSelection],
 ] as const)(
   'after a restart, Continue names the reason when %s',
-  async (_cause, act, kind) => {
-    const f = await coldSessionFixture();
-    try {
-      await records(f).put('health_observation', row);
-      const identity = {
-        requestId: 'request',
-        sessionId: 'session',
-        sessionVersion: 0,
-      };
-      expect(
-        await f.cold.inspect(identity, new AbortController().signal),
-      ).toBeDefined();
+  async (_cause, act) => {
+    await withWaitingAnswer(async f => {
       const searches = f.search.mock.calls.length;
       await act(f);
       await f.requests.resumeCold(1, 'request');
-      expect(f.session().error).toBe(getRagConversationFailureCopy(kind));
+      expect(f.session().error).toBe(
+        getRagConversationFailureCopy('unavailable'),
+      );
       expect(f.generate).not.toHaveBeenCalled();
       expect(f.search).toHaveBeenCalledTimes(searches);
       expect(f.session().busy).toBe(false);
-    } finally {
-      jest.restoreAllMocks();
-      f.requests.dispose();
-      f.connection.close();
-    }
+    });
   },
 );
+
+async function withWaitingAnswer(run: (f: Fixture) => Promise<void>) {
+  const f = await coldSessionFixture();
+  try {
+    await records(f).put('health_observation', row);
+    expect(
+      await f.cold.inspect(
+        { requestId: 'request', sessionId: 'session', sessionVersion: 0 },
+        new AbortController().signal,
+      ),
+    ).toBeDefined();
+    await run(f);
+  } finally {
+    jest.restoreAllMocks();
+    f.requests.dispose();
+    f.connection.close();
+  }
+}

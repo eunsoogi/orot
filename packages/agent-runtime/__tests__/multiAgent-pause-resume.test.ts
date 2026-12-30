@@ -60,18 +60,6 @@ test('durably drains after a completed tool and resumes the same graph without r
   expect(run.service.search).toHaveBeenCalledTimes(1);
 });
 
-test('source revision invalidation blocks a paused graph before any new dispatch', async () => {
-  const run = fixture();
-  expect(
-    (await runMultiAgentWorkflow(run.options, { config: run.config, pause: run.pause })).status,
-  ).toBe('paused');
-  run.options.revalidateEvidence = jest.fn(async () => false);
-  const second = await runMultiAgentWorkflow(run.options, { config: run.config });
-  expect(second.status).toBe('stale_evidence');
-  expect(run.generate).toHaveBeenCalledTimes(2);
-  expect(run.search).toHaveBeenCalledTimes(1);
-});
-
 test('an uncertain pending checkpoint is not made resumable by a pause request', async () => {
   const run = fixture();
   const saved: MultiAgentCheckpointState = {
@@ -90,7 +78,7 @@ test('an uncertain pending checkpoint is not made resumable by a pause request',
     pause: run.pause,
     resumeFrom: saved,
   });
-  expect(result.status).toBe('stale_evidence');
+  expect(result.status).toBe('unavailable');
   expect(isMultiAgentCheckpointResumable(saved, run.options)).toBe(false);
   expect(isMultiAgentCheckpointResumable(null, run.options)).toBe(false);
   expect(run.generate).not.toHaveBeenCalled();
@@ -145,21 +133,4 @@ test('a resumed attempt already asked to pause does not dispatch its next model'
   expect(result.status).toBe('paused');
   expect(run.generate).toHaveBeenCalledTimes(2);
   expect(run.search).toHaveBeenCalledTimes(1);
-});
-
-test('a formerly valid checkpoint cannot reenter after the original journal loses its durable prefix', async () => {
-  const run = fixture();
-  expect(
-    (await runMultiAgentWorkflow(run.options, { config: run.config, pause: run.pause })).status,
-  ).toBe('paused');
-  const { journal } = operationJournalFixture();
-  journal.refreshRecovery = async () => false;
-  const second = await runMultiAgentWorkflow(
-    { ...run.options, operationJournal: journal },
-    { config: run.config },
-  );
-  expect(second.status).toBe('stale_evidence');
-  expect(run.generate).toHaveBeenCalledTimes(2);
-  expect(run.search).toHaveBeenCalledTimes(1);
-  expect(run.options.restoreEvidence).not.toHaveBeenCalled();
 });

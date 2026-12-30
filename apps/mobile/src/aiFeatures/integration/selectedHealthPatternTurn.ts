@@ -53,38 +53,18 @@ export function selectedHealthPatternTurn(input: Input): ConversationSender {
     const outcome = await input.service.launch(input.question, {
       signal,
       isCurrent: current,
-      async publish(result, authority) {
-        const linked = createLinkedAbortController(authority.signal);
-        const publishSignal = linked.controller.signal;
-        const live = () =>
-          current() && !publishSignal.aborted && authority.isCurrent();
-        // The existing atomic retained-turn write now receives the terminal
-        // graph grant through the same cancellation signal as its owner.
-        const unsubscribe = authority.subscribe(() =>
-          linked.controller.abort(),
-        );
-        try {
-          if (!live()) return 'consent_required';
-          const answer = input.present(result);
-          const saved = await input.service.retain(result, {
-            signal: publishSignal,
-            isCurrent: live,
-            answer,
-            requestText: question,
-            onRetentionCandidate,
-          });
-          if (saved !== 'saved')
-            return !live()
-              ? 'consent_required'
-              : saved === 'changed'
-                ? 'stale_evidence'
-                : 'unavailable';
-          savedAnswer = answer;
-          return 'published';
-        } finally {
-          unsubscribe();
-          linked.dispose();
-        }
+      async publish(result, publishSignal) {
+        const answer = input.present(result);
+        const saved = await input.service.retain(result, {
+          signal: publishSignal,
+          isCurrent: () => current() && !publishSignal.aborted,
+          answer,
+          requestText: question,
+          onRetentionCandidate,
+        });
+        if (saved !== 'saved') return 'unavailable';
+        savedAnswer = answer;
+        return 'published';
       },
     });
     if (!current()) return cancelled;

@@ -3,7 +3,7 @@ import { steeringFinalBoundary } from './steeringFinalBoundary';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import type { ModelCallOutcome } from './modelCall';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { callModelWithEvidence } from './evidenceModelCall';
 import { consumeResponderResponse } from './responses';
 import { completeState, reportTaskStreamEvent, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
@@ -139,7 +139,7 @@ export async function consumeTaskModelResponse<TResult>(
     const result = await consumeInitialOutcome(
       context,
       finalized,
-      await callModelWithEvidenceFreshness(context, staged.final, observe),
+      await callModelWithEvidence(context, staged.final, observe),
       staged.finalInput,
       revised,
       false,

@@ -2,7 +2,6 @@ import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import {
   authorizeModelCall,
   type EvidenceBatch,
-  type EvidenceReference,
   type ExecutionConsentPort,
   type LiveToolCall,
   type MultiAgentExecutionIdentity,
@@ -18,7 +17,6 @@ import { canonicalLiveHealthPayload } from './canonicalLiveHealthPayload';
 import { canonicalLiveReadPayload } from './canonicalLiveReadPayload';
 import { healthContextToolDefinition } from '../conversationTools/healthContextToolDefinition';
 import { recordCallDelivery } from './liveCallDeliveries';
-import { stageLiveResponsesResult } from './stageLiveResponsesResult';
 
 type Native = NonNullable<ReturnType<typeof nativeLiveCommonConversation>>;
 export type CommonHealthSource = Readonly<{
@@ -26,14 +24,11 @@ export type CommonHealthSource = Readonly<{
   data: AiFeatureLocalData;
   batch: EvidenceBatch;
   registry: LocalEvidenceReferenceRegistry;
-  revalidateEvidence(
-    references: readonly EvidenceReference[],
-    signal: AbortSignal,
-  ): Promise<boolean>;
 }>;
 
 /** Only the same admitted handle can recover the existing canonical health
- * projection. Keep source and Settings leases until native retires its claim. */
+ * projection. The result read at the call
+ * is sent; later record changes do not withdraw it. */
 export function prepareLiveCommonHealthSettlement(input: {
   readonly source?: CommonHealthSource;
   readonly result: Parameters<
@@ -106,78 +101,53 @@ async function prepare({
     remoteCurrent,
     async settle(queuedCurrent) {
       if (!(await protectedDataAvailable()) || !remoteCurrent()) return;
-      // Written before the proof is borrowed, because any write ends a proof.
       const sent = new Set(payload.items.map(item => item.evidenceId));
       const delivery = await recordCallDelivery({
         ...source,
         references: source.batch.items.filter(item =>
           sent.has(item.evidenceId),
         ),
-        signal,
       });
-      const proof = source.data.borrowLiveHealthProof?.();
-      if (!proof) {
-        await delivery.settled();
-        return;
-      }
       const stop = new AbortController();
       const abort = () => stop.abort();
       signal.addEventListener('abort', abort, { once: true });
       const revoke = grant.subscribeInvalidation(abort);
       if (signal.aborted) abort();
-      let delivered = false;
+      let retire: (() => void) | undefined;
       try {
-        await stageLiveResponsesResult({
-          id: call.toolCallId,
-          output: serialized,
-          proof,
-          signal: stop.signal,
-          current: () => remoteCurrent() && queuedCurrent(),
-          async reproveSource() {
-            const sourceReproof = startLiveCommonHealthTiming('source_reproof');
-            const reproved =
-              (await protectedDataAvailable()) &&
-              owns(call) &&
-              (await source.revalidateEvidence(
-                source.batch.items,
-                stop.signal,
-              ));
-            if (reproved && !stop.signal.aborted) sourceReproof();
-            return reproved;
-          },
-        }).admit(async bytes => {
-          if (!queuedCurrent() || !grant.consume(request, scope, signal))
-            return;
-          const release = native.claim(call, bytes, proof.beforeDispatch);
-          if (!release) return;
-          let claimed = true;
-          const retire = () => {
-            if (!claimed) return;
-            claimed = false;
-            release();
-          };
-          stop.signal.addEventListener('abort', retire, { once: true });
-          try {
-            if (owns(call) && !stop.signal.aborted && proof.current()) {
-              // The native implementation resolves only after its owned
-              // continuation send callback, not after provider/audio output.
-              const nativeHandoff =
-                startLiveCommonHealthTiming('native_handoff');
-              delivery.giving();
-              delivered = await native.settle(call, bytes);
-              if (delivered && !stop.signal.aborted) nativeHandoff();
-            }
-          } finally {
-            stop.signal.removeEventListener('abort', retire);
-            retire();
-          }
-        });
+        if (
+          stop.signal.aborted ||
+          !remoteCurrent() ||
+          !queuedCurrent() ||
+          !grant.consume(request, scope, signal)
+        )
+          return false;
+        const release = native.claim(call, serialized);
+        if (!release) return false;
+        let claimed = true;
+        retire = () => {
+          if (!claimed) return;
+          claimed = false;
+          release();
+        };
+        stop.signal.addEventListener('abort', retire, { once: true });
+        if (stop.signal.aborted || !owns(call)) return false;
+        // The native implementation resolves only after its owned
+        // continuation send callback, not after provider/audio output.
+        const nativeHandoff = startLiveCommonHealthTiming('native_handoff');
+        delivery.giving();
+        const delivered = await native.settle(call, serialized);
+        if (delivered && !stop.signal.aborted) nativeHandoff();
+        return delivered;
       } finally {
+        if (retire) {
+          stop.signal.removeEventListener('abort', retire);
+          retire();
+        }
         revoke();
         signal.removeEventListener('abort', abort);
         await delivery.settled();
       }
-      return delivered;
     },
   };
 }

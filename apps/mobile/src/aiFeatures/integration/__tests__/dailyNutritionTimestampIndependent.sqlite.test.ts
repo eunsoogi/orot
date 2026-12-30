@@ -122,8 +122,7 @@ test('only nutrition known at the fixed Daily cutoff contributes and real ingest
       inspectDailySupplementRow({ record, text }, ctrl),
     ).resolves.toMatchObject({ status: 'available' });
 
-    // Revision time alone changes the proof of the point-in-time local total.
-    // The person still opens the meal, and a new report is still refused.
+    // A later revision time alone changes nothing that the report used.
     await f.archive.execute(
       "UPDATE meal_entries SET payload_json=json_set(payload_json,'$.updatedAt',?) WHERE id='timely'",
       [at(15)],
@@ -131,7 +130,6 @@ test('only nutrition known at the fixed Daily cutoff contributes and real ingest
     await expect(
       inspectDailySupplementRow({ record, text }, ctrl),
     ).resolves.toMatchObject({ status: 'available' });
-    await expect(result?.reprove()).resolves.toBe(false);
     await expect(
       inspectDailySupplementRow({ record: namesOnly, text }, ctrl),
     ).resolves.toMatchObject({ status: 'available' });

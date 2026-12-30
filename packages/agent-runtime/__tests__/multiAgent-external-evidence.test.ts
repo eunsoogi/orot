@@ -66,7 +66,6 @@ describe('multi-agent external medical evidence adapter', () => {
         }),
       }),
     );
-    expect(options.revalidateEvidence).toHaveBeenCalledWith([reference], expect.any(AbortSignal));
   });
 
   it('distinguishes abstract text beginning with unavailable from a missing abstract', async () => {

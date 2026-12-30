@@ -153,7 +153,6 @@ test('all three next-day Steps comparisons share exact sleep and grouped packet 
     await putSteps(5, 'overlapping-packet', 29, '08:30', '09:30');
     if (first?.status !== 'ready')
       throw Error('Missing current-source witness');
-    expect(await first.reproveScope(signal)).toBe(false);
     await expect(read(plans[0]!, scope, issued)).resolves.toEqual({
       status: 'non-comparable',
     });

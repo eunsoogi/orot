@@ -76,7 +76,6 @@ function fixture(outputs = [answer]) {
         : { status: 'invalid', reason: 'Invalid summary' };
     },
   };
-  const revalidateEvidence = jest.fn(async () => true);
   const options: MultiAgentWorkflowOptions<{ summary: string }> = {
     execution: {
       operationRunId: 'partial-test',
@@ -101,9 +100,8 @@ function fixture(outputs = [answer]) {
     initialEvidence: partial,
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence,
   };
-  return { options, generate, revalidateEvidence };
+  return { options, generate };
 }
 
 test('keeps the existing coverage stop without explicit task opt-in', async () => {
@@ -112,7 +110,7 @@ test('keeps the existing coverage stop without explicit task opt-in', async () =
 });
 
 test('opt-in retains validated value and coverage while marking a cited partial result', async () => {
-  const { options, revalidateEvidence } = fixture();
+  const { options } = fixture();
   const result = await runMultiAgentWorkflow({
     ...options,
     task: { ...options.task, allowPartialEvidence: true },
@@ -123,7 +121,6 @@ test('opt-in retains validated value and coverage while marking a cited partial 
   expect(result.partialEvidence).toBe(true);
   expect(result.coverage).toEqual(partial.coverage);
   expect(result.citations).toEqual([reference]);
-  expect(revalidateEvidence).toHaveBeenCalled();
 });
 
 test.each(['conflict', 'empty', 'no coverage', 'invalid opt-in'] as const)(

@@ -84,7 +84,6 @@ function fixture(size = 36_000) {
     }),
   };
   const authorize = jest.fn(async () => 'authorized' as const);
-  const revalidateEvidence = jest.fn(async () => true);
   const options = {
     execution: {
       operationRunId: 'fixture-run',
@@ -101,7 +100,6 @@ function fixture(size = 36_000) {
     initialEvidence: { items: [], coverage: [], conflicts: [] },
     tools: [tool],
     consent: { authorize },
-    revalidateEvidence,
   };
   return {
     options,
@@ -110,7 +108,6 @@ function fixture(size = 36_000) {
     batch,
     search,
     authorize,
-    revalidateEvidence,
   };
 }
 
@@ -146,7 +143,6 @@ test('sends a bounded retrieved body once while preserving the matching tool rec
     ],
   });
   expect(f.authorize).toHaveBeenCalledTimes(2);
-  expect(f.revalidateEvidence).toHaveBeenCalled();
 });
 
 test('does not waive the final request limit when the single evidence body is too large', async () => {
@@ -165,15 +161,6 @@ test('cannot send the final evidence after payload consent is denied', async () 
     .mockResolvedValueOnce('denied' as never);
   expect(await runMultiAgentWorkflow(f.options)).toMatchObject({
     status: 'consent_required',
-  });
-  expect(f.requests).toHaveLength(1);
-});
-
-test('cannot send evidence that fails current source validation', async () => {
-  const f = fixture();
-  f.revalidateEvidence.mockResolvedValue(false);
-  expect(await runMultiAgentWorkflow(f.options)).not.toMatchObject({
-    status: 'result',
   });
   expect(f.requests).toHaveLength(1);
 });
@@ -218,5 +205,4 @@ test('keeps a historical question once through tool rounds without bypassing aut
     citations: [expect.objectContaining({ evidenceId: 'fixture-evidence' })],
   });
   expect(f.authorize).toHaveBeenCalledTimes(2);
-  expect(f.revalidateEvidence).toHaveBeenCalled();
 });

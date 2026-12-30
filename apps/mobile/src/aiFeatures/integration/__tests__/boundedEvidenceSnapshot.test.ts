@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
@@ -140,16 +141,12 @@ test('queries outside the initial window, redacts hidden IDs, and revalidates on
       expect(hit).toBeDefined();
       expect(JSON.stringify(found)).not.toContain(older.id);
       expect(ordinaryRegistry.resolve(hit!)?.evidenceId).toBe(older.id);
-      expect(await ordinaryRegistry.revalidateEvidence([hit!], signal)).toBe(
-        true,
-      );
+      expect(await sourcesOpen(ordinaryRegistry, [hit!], signal)).toBe(true);
       await records.put('symptom_entry', {
         ...older,
         description: 'Changed after selection.',
       });
-      expect(await ordinaryRegistry.revalidateEvidence([hit!], signal)).toBe(
-        false,
-      );
+      expect(await sourcesOpen(ordinaryRegistry, [hit!], signal)).toBe(false);
       const scopedTool = toolsFor(initial, data, registry).find(
         candidate => candidate.id === 'local-personal-records',
       )!;

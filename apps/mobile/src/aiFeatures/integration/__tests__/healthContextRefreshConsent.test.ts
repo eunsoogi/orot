@@ -15,8 +15,8 @@ import type { HealthContextReader } from '../../../healthEvidence/healthContext/
 import { materialFieldWord } from '../materialWords';
 
 /** Real runtime and production local tool, scripted model: consent, not answer quality. */
-test.each(['accept', 'deny', 'second_change'] as const)(
-  'refreshed aggregate requires a new exact-payload decision: %s',
+test.each(['accept', 'deny'] as const)(
+  'the aggregate that was read requires an exact-payload decision: %s',
   async mode => {
     const window = {
       fromInclusive: '2026-10-01T00:00:00Z',
@@ -37,8 +37,7 @@ test.each(['accept', 'deny', 'second_change'] as const)(
     const read = jest
       .fn<ReturnType<HealthContextReader>, Parameters<HealthContextReader>>()
       .mockResolvedValueOnce(report(1))
-      .mockResolvedValueOnce(report(2))
-      .mockResolvedValue(report(mode === 'second_change' ? 3 : 2));
+      .mockResolvedValue(report(2));
     const registry = new LocalEvidenceReferenceRegistry();
     const original = toolsFor(
       undefined,
@@ -108,26 +107,16 @@ test.each(['accept', 'deny', 'second_change'] as const)(
             : 'authorized';
         },
       },
-      revalidateEvidence: (references, signal) =>
-        registry.revalidateEvidence(references, signal),
     });
     expect(tool.search).toHaveBeenCalledTimes(1);
-    if (mode === 'second_change') {
-      expect(result.status).toBe('stale_evidence');
-      expect(provider.generate).toHaveBeenCalledTimes(1);
-      expect(approvals).toHaveLength(1);
-    } else {
-      expect(approvals).toHaveLength(2);
-      const [first, second] = approvals.map(payload =>
-        JSON.stringify(payload).replaceAll('\\', ''),
-      );
-      const count = `"${materialFieldWord('entryCount')}":`;
-      expect(first).not.toContain(count);
-      expect(second).toContain(`${count}2`);
-      expect(result.status).toBe(
-        mode === 'deny' ? 'consent_required' : 'result',
-      );
-      expect(provider.generate).toHaveBeenCalledTimes(mode === 'deny' ? 1 : 2);
-    }
+    expect(approvals).toHaveLength(2);
+    const [first, second] = approvals.map(payload =>
+      JSON.stringify(payload).replaceAll('\\', ''),
+    );
+    const count = `"${materialFieldWord('entryCount')}":`;
+    expect(first).not.toContain(count);
+    expect(second).toContain(`${count}1`);
+    expect(result.status).toBe(mode === 'deny' ? 'consent_required' : 'result');
+    expect(provider.generate).toHaveBeenCalledTimes(mode === 'deny' ? 1 : 2);
   },
 );

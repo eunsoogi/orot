@@ -9,8 +9,6 @@ import { createConversationTurnRetention } from '../../../ragConversation/conver
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { toolsFor } from '../featureServiceExecution';
 import type { AiFeatureLocalData } from '../localData';
-import { conversationInputsAreCurrent } from '../conversationEntryTargets';
-import { guardConversationHistoryProvider } from '../conversationHistoryProviderGuard';
 import { createConversationRetentionBridge } from '../conversationRetentionBridge';
 import { finishConversationWorkflow } from '../finishConversationWorkflow';
 import { standardSearchFixture } from '../../../../../../packages/agent-runtime/__tests__/multiAgent-standard-search-fixtures';
@@ -23,13 +21,8 @@ function hold() {
   return { pending, release };
 }
 
-test.each([
-  'unrelated-edit',
-  'admitted-edit',
-  'admitted-delete',
-  'report-edit',
-] as const)(
-  'proof over two admitted records while one guarded dispatch is held: %s',
+test.each(['unrelated-edit', 'admitted-edit', 'admitted-delete'] as const)(
+  'saves the answer over two admitted records while its dispatch was held: %s',
   async mode => {
     const { database, close } = createHealthEvidenceTestDatabase();
     const dispatched = hold();
@@ -98,12 +91,6 @@ test.each([
       expect(
         references.map(item => registry.resolve(item)?.evidenceId).sort(),
       ).toEqual(['admitted-a', 'admitted-b']);
-      const historyIsCurrent = conversationInputsAreCurrent(
-        registry,
-        references,
-        signal,
-      );
-      expect(await historyIsCurrent()).toBe(true);
       const storage = createConversationArtifactStorage(database);
       await storage.createSession('owner', await storage.currentGeneration());
       const turn = createConversationTurnRetention({
@@ -139,14 +126,9 @@ test.each([
           finishReason: 'complete',
         });
       });
-      const guarded = guardConversationHistoryProvider(
-        provider,
-        historyIsCurrent,
-      );
-      const pending = guarded.generate(
-        { messages: [{ role: 'user', content: question }] },
-        { signal },
-      );
+      const pending = provider.generate({
+        messages: [{ role: 'user', content: question }],
+      });
       await dispatched.pending;
       if (mode === 'admitted-delete') {
         expect(await writer.delete('symptom_entry', 'admitted-a')).toBe(true);
@@ -159,14 +141,13 @@ test.each([
       response.release();
       const result = await pending;
       if (!result.ok) throw new Error('Unexpected synthetic provider failure.');
-      const continuation = jest.fn();
       const outcome = await finishConversationWorkflow({
         outcome: {
           status: 'answer',
           answer: result.value.text,
           citations: references,
         },
-        observer: { onArtifactContinuation: continuation },
+        observer: {},
         generated: {
           choose: () => null,
           tools: [],
@@ -181,40 +162,19 @@ test.each([
           }),
         },
         localRetrievalFailed: () => false,
-        historyIsCurrent:
-          mode === 'report-edit' ? async () => true : historyIsCurrent,
-        reportIsCurrent: mode === 'report-edit' ? historyIsCurrent : undefined,
         publicSearch: { status: 'success' },
         retention,
         signal,
       });
       expect(provider.generate).toHaveBeenCalledTimes(1);
-      if (mode === 'unrelated-edit') {
-        expect(outcome).toMatchObject({ status: 'answer' });
-        expect(saved).toHaveBeenCalledTimes(1);
-        expect(await storage.read('turn')).not.toBeNull();
-      } else {
-        expect(outcome).toEqual(
-          mode === 'report-edit'
-            ? { status: 'failure', kind: 'stale_evidence' }
-            : {
-                status: 'failure',
-                kind: 'retrieval_failed',
-                discardUnverifiedDraft: true,
-              },
-        );
-        expect(saved).not.toHaveBeenCalled();
-        if (mode !== 'report-edit') expect(continuation).not.toHaveBeenCalled();
-        expect(await storage.read('turn')).toBeNull();
-        await storage.interruptRecoveredRequests();
-        expect(
-          await storage.readSessionPresentationMany('owner', 0, ['turn']),
-        ).toMatchObject(
-          mode !== 'admitted-delete'
-            ? [{ status: 'opening', initialResponse: opening }]
-            : [{ status: 'interrupted' }],
-        );
-      }
+      expect(outcome).toMatchObject({ status: 'answer' });
+      expect(saved).toHaveBeenCalledTimes(1);
+      const [shown] = await storage.readSessionPresentationMany('owner', 0, [
+        'turn',
+      ]);
+      expect(shown).toMatchObject({
+        answer: 'Synthetic completed explanation.',
+      });
     } finally {
       response.release();
       close();

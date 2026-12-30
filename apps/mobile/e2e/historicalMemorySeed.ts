@@ -85,18 +85,17 @@ export async function seedHistoricalMemory(database: SqlDatabase) {
         status: 'available',
         appointment,
       }),
-      searchMemory: async () => ({ status: 'available', hits: [], limit: 3 }),
     },
     rag: { index: async () => undefined, search: async () => [] },
     buildChunks: async () => [],
     readHealthContext: read,
-    currentTime: () => now,
   });
   if (context.status !== 'ready')
     throw new Error('Synthetic historical appointment is unavailable.');
-  const citation = await context.reloadPersonalEvidence(reference);
-  if (!citation)
-    throw new Error('Synthetic historical evidence is unavailable.');
+  const citation = await context.loadCitedSource({
+    ...reference,
+    content: alias.content,
+  });
   const storage = new SqlCipherAgentMemoryStorage(database);
   const memory = await createAgentMemory({
     storage,
@@ -121,7 +120,6 @@ export async function seedHistoricalMemory(database: SqlDatabase) {
         },
       ],
       evidence: context.evidence,
-      revalidateEvidence: context.revalidateEvidence,
       memory,
     });
     const originals = (await storage.listRecords()).filter(

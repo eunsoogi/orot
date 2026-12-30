@@ -1,5 +1,4 @@
 import { MIN_VERBATIM_TAIL_TURNS, nativeTokenMeter } from '@orot/agent-runtime';
-import { ConversationHistoryFailure } from './conversationHistoryFailure';
 import {
   projectPromptTurns,
   type FreshConversationHistory,
@@ -45,7 +44,6 @@ export function createMeasuredConversationHistoryOwner(input: {
     | {
         history: FreshConversationHistory;
         original: FreshConversationHistory;
-        rows: readonly EligiblePromptTurn[];
       }
     | undefined;
   function project(
@@ -78,61 +76,34 @@ export function createMeasuredConversationHistoryOwner(input: {
           original.excludedQuestions.length > 0),
     };
   }
-  const current = async (history: FreshConversationHistory) =>
-    input.current() === history &&
-    !request.signal.aborted &&
-    owner.isCurrent() &&
-    (await history.dialogueOwnerIsCurrent?.()) === true;
   return {
     current: input.current,
     async minimum() {
       floor = undefined;
       const original = input.current();
-      const parents = original.historicalDialogueParents;
+      const admitted = original.admittedDialogue;
       if (
         !request.session ||
-        !parents ||
-        !original.remoteDialogue ||
-        original.priorTurns.length <= MIN_VERBATIM_TAIL_TURNS
+        !admitted ||
+        original.priorTurns.length <= MIN_VERBATIM_TAIL_TURNS ||
+        // A summary may cover only an unbroken beginning of this session,
+        // never skip the older rows that were left out.
+        admitted.cut
       )
         return;
-      if (!(await current(original)))
-        throw new ConversationHistoryFailure('history_sources_stale');
-      const storage = await request.data.openConversationArtifactStorage?.();
-      const sessionRows = await storage?.readEligiblePromptSession(
-        request.session.id,
-        request.session.version,
-        request.signal,
-      );
-      if (!(await current(original)))
-        throw new ConversationHistoryFailure('history_sources_stale');
-      // The canonical prefix summary may cover only the admitted ordered
-      // beginning of this protected session, never unrelated older rows.
-      if (
-        !sessionRows ||
-        !parents.every(
-          (parent, i) =>
-            parent.id === sessionRows[i]?.id &&
-            parent.createdAt === sessionRows[i]?.createdAt,
-        )
-      )
-        return;
-      const rows = sessionRows.slice(0, parents.length);
-      const tail = rows.slice(-MIN_VERBATIM_TAIL_TURNS);
+      const tail = admitted.turns.slice(-MIN_VERBATIM_TAIL_TURNS);
       // Count the shipping summary framing itself before any summary call. An empty
       // summary is a measurement-only field, never selected or dispatched.
-      floor = { original, rows, history: project(original, tail, '') };
+      floor = { original, history: project(original, tail, '') };
       return floor.history;
     },
     async prepare(room, fits, allowOmitted) {
       const plan = floor;
       if (!plan) return;
-      const { original, rows } = plan;
-      const proof = original.remoteDialogue;
-      if (!proof) return;
-      if (!(await current(original)))
-        throw new ConversationHistoryFailure('history_sources_stale');
-      const byId = new Map(rows.map(row => [row.id, row]));
+      const { original } = plan;
+      const admitted = original.admittedDialogue!;
+      const rows = original.historicalDialogueParents ?? [];
+      const byId = new Map(admitted.turns.map(row => [row.id, row]));
       const candidate = await remoteConversationDialogue(
         request,
         original,
@@ -147,10 +118,7 @@ export function createMeasuredConversationHistoryOwner(input: {
             summaryRoom: room,
             nativeCount: Boolean(nativeTokenMeter(execution.provider)),
           },
-          pinned: {
-            generation: proof.generation,
-            parents: rows,
-          },
+          admitted,
           async fits(history) {
             const raw = history.turns.map(turn => byId.get(turn.id));
             if (raw.some(row => !row)) return false;
@@ -185,33 +153,17 @@ export function createMeasuredConversationHistoryOwner(input: {
             parent.id === suffix?.[i]?.id &&
             parent.createdAt === suffix[i]?.createdAt,
         ) &&
-        (await current(original)) &&
         (await fits(candidate));
       if (
         (!candidate.priorDialogueSummary || !sameParents) &&
         !admissibleFallback
-      ) {
-        if (!(await current(original)))
-          throw new ConversationHistoryFailure('history_sources_stale');
-        return;
-      }
-      if (
-        input.current() !== original ||
-        request.signal.aborted ||
-        !(await candidate.dialogueOwnerIsCurrent?.())
       )
-        throw new ConversationHistoryFailure('history_sources_stale');
+        return;
       const history = { ...candidate, sessionContext: original.sessionContext };
       return {
         history,
         async accept() {
-          if (
-            input.current() !== original ||
-            request.signal.aborted ||
-            !(await history.dialogueOwnerIsCurrent?.())
-          )
-            throw new ConversationHistoryFailure('history_sources_stale');
-          input.accept(history);
+          if (input.current() === original) input.accept(history);
         },
       };
     },

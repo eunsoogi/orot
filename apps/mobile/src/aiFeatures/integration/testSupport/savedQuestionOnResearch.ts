@@ -67,28 +67,17 @@ export async function saveQuestionOnResearch(database: SqlDatabase) {
       caveats: [],
       expectedSavedQuestions: [],
       resolveSource: services.resolveSource,
-      validateGeneratedArtifact: (reference, currentSignal) =>
-        generated.validate([reference], currentSignal),
     },
     async () => ({
-      prepareUpcomingVisitQuestionContext: async options => {
+      prepareUpcomingVisitQuestionContext: async () => {
         const evidence = {
           batch: { items: [], coverage: [], conflicts: [] },
           metadataByCitation: new Map(),
           memoryStatus: 'no_matching_current_memory' as const,
         };
-        const revalidateEvidence = async (items: typeof candidate.citations) =>
-          (
-            await Promise.all(
-              items.map(item =>
-                options.validateGeneratedArtifact!(item, {} as never),
-              ),
-            )
-          ).every(Boolean);
         return {
           ...prepared,
           evidence,
-          revalidateEvidence,
           saveReviewedQuestions: (questions: readonly (typeof candidate)[]) =>
             saveReviewedVisitQuestions({
               appointmentId: prepared.appointment.id,
@@ -100,7 +89,6 @@ export async function saveQuestionOnResearch(database: SqlDatabase) {
               evidence,
               repository: records,
               now: '2026-10-07T04:00:00.000Z',
-              revalidateEvidence,
             }),
         } as never;
       },

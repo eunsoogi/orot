@@ -8,7 +8,6 @@ import {
   steeringReceiptRemovedSql,
   liveSteeringRemovedSql,
   steeringRequestRemovedSql,
-  steeringEpochChangedSql,
 } from './conversationWorkflowCatalogSql';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { cachedSchemaInstaller } from './schemaCookieReuse';
@@ -36,7 +35,6 @@ export async function installConversationSteering(sql: SqlExecutor) {
     ['conversation_workflow_resumes', 'request_id'],
   ])
     await sql.execute(steeringRequestRemovedSql(table, key));
-  await sql.execute(steeringEpochChangedSql);
   await replaceTriggerDefinition(sql, steeringCompletedTrigger);
 }
 
@@ -52,7 +50,6 @@ export const setupConversationSteering = cachedSchemaInstaller(
       'live_steering_removed',
       'steering_conversation_requests_removed',
       'steering_conversation_workflow_resumes_removed',
-      'steering_epoch_changed',
       'steering_request_completed',
     ],
     verify: definitions =>

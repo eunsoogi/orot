@@ -122,8 +122,6 @@ export function stockSender(
             bridge.onValidatedEvidence([...references, ...inherited]),
           workflow: {
             ...canonical.options.workflow,
-            revalidateEvidence: (references, abortSignal) =>
-              f.registry.revalidateEvidence(references, abortSignal),
             execution: {
               ...canonical.options.workflow.execution,
               providerId: 'sample',

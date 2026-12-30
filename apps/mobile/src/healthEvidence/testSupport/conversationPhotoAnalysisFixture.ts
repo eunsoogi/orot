@@ -149,17 +149,18 @@ export async function openPhotoAnalysis(
   const generate = jest.fn(
     async (
       observations: readonly PhotoObservation[],
-      _signal: AbortSignal,
       _presentation?: PhotoPresentation,
-      _current?: () => boolean,
+      _maySend?: () => boolean,
     ) => observations.map(i => i.visualObservation).join(', ') || '나머지 자료',
   );
   const publish = jest.fn(
     (_value: string, _presentation: PhotoPresentation) => true,
   );
   type Input = Parameters<typeof runWithConversationPhotos<string>>[0];
-  const run = (extra: Partial<Input> = {}) =>
-    runWithConversationPhotos<string>({
+  /** True when the feature continued; `publish` then got what it would show. */
+  const run = async (extra: Partial<Input> = {}) => {
+    let shown: PhotoPresentation | undefined;
+    const done = await runWithConversationPhotos<string>({
       target: { kind: 'daily_report', mode: 'new' },
       period,
       selected,
@@ -167,10 +168,15 @@ export async function openPhotoAnalysis(
       budget: { images: 10, characters: 400 },
       isCurrent: () => true,
       includes: () => true,
-      generate,
-      publish,
+      generate: (observations, presentation, maySend) => {
+        shown = presentation;
+        return generate(observations, presentation, maySend);
+      },
       ...extra,
     });
+    if (done && shown) publish(done.value, shown);
+    return done !== undefined;
+  };
   const remove = (digit: string) =>
     database.execute('INSERT INTO conversation_deleted_artifacts VALUES (?)', [
       photoId(digit),

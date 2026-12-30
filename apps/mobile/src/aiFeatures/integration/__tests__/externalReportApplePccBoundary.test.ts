@@ -98,7 +98,6 @@ test('the selected real Apple private-cloud Daily authorizes the actual SDK-defa
     consent: f.consent,
     facts: [{ role: 'evidence', text: 'Synthetic measured observation.' }],
     signal: new AbortController().signal,
-    revalidate: async () => true,
   });
   expect(result).toMatchObject({ status: 'result', value: { indexes: [0] } });
   expect(f.approved.map(grant => grant.payload.maxOutputTokens)).toEqual([
@@ -230,7 +229,6 @@ test('an unbound native Disease request retains its previous maximum and cited r
       },
       consent: f.consent,
       tools: [read],
-      revalidateEvidence: async () => true,
     },
   };
   const version = freshRoutedPossibilityVersion('80', options);

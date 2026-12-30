@@ -12,10 +12,7 @@ import { requireSelectedAi } from '../provider';
 import { createSelectedHealthPatternService } from '../selectedHealthPatternService';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { eligibleHealthPatternPlans } from '../../../healthEvidence/healthContext/healthPatternEligibility';
-import {
-  confirmHealthPatternRecommendationGeneration,
-  readCommittedHealthPatternRecommendations,
-} from '../../../healthEvidence/healthContext/healthPatternSummary';
+import { readCommittedHealthPatternRecommendations } from '../../../healthEvidence/healthContext/healthPatternSummary';
 import {
   reportObservation,
   reportProvider,
@@ -158,9 +155,6 @@ it('uses local bedtime dates, shares one protected source series, and keeps exac
       modelWireWithoutSelectedPeriod(generate.mock.calls, scope.window),
     ).not.toMatch(/sleep-3|synthetic.watch|2035-01-/);
     await repository.delete('health_observation', 'sleep-3');
-    expect(await confirmHealthPatternRecommendationGeneration(proof)).toBe(
-      false,
-    );
     active = false;
     await expect(reader(plans[0]!, scope, info)).resolves.toEqual({
       status: 'denied',

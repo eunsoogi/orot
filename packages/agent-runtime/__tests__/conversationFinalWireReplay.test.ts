@@ -153,7 +153,7 @@ test.each(['new-required-read', 'missing-read', 'changed-source', 'changed-selec
       };
     expect(await f.call(c, request)).toMatchObject({
       status: 'unavailable',
-      errorCode: 'invalid_request',
+      errorCode: 'internal_error',
     });
     expect(f.requests).toEqual([]);
     expect(c.finalizeForConversationSize).toBeUndefined();

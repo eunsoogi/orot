@@ -1,5 +1,5 @@
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
-import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
+import { callModelWithEvidence } from '../src/multiAgent/evidenceModelCall';
 import { callModel } from '../src/multiAgent/modelCall';
 import type { RuntimeContext } from '../src/multiAgent/runtimeContext';
 
@@ -22,7 +22,6 @@ function fixture() {
       provider: new InMemoryFakeLanguageModelProvider({ id: 'provider' }),
       execution: { remoteProcessing: false },
       consent: { authorize: async () => 'authorized' },
-      revalidateEvidence: async () => true,
     },
   } as unknown as RuntimeContext<unknown>;
   return { controller, request, context };
@@ -45,7 +44,7 @@ test('stream preparation completes with the actual input before the provider sta
       }),
   );
   const context = { ...f.context, beforeTaskStream: barrier };
-  const pending = callModelWithEvidenceFreshness(context, f.request, () => {});
+  const pending = callModelWithEvidence(context, f.request, () => {});
   // Observe the actual preparation boundary rather than a fixed number of microtasks.
   await preparationStarted;
   expect(barrier).toHaveBeenCalledWith(
@@ -60,7 +59,7 @@ test('stream preparation completes with the actual input before the provider sta
 
 test('failed or cancelled preparation prevents provider invocation', async () => {
   const f = fixture();
-  await callModelWithEvidenceFreshness(
+  await callModelWithEvidence(
     {
       ...f.context,
       beforeTaskStream: async () => {
@@ -71,7 +70,7 @@ test('failed or cancelled preparation prevents provider invocation', async () =>
     () => {},
   );
   expect(callModel).not.toHaveBeenCalled();
-  const pending = callModelWithEvidenceFreshness(
+  const pending = callModelWithEvidence(
     {
       ...fixture().context,
       signal: f.controller.signal,
@@ -87,14 +86,14 @@ test('failed or cancelled preparation prevents provider invocation', async () =>
 
 test('consumers without a preparation callback retain the existing behavior', async () => {
   const f = fixture();
-  await callModelWithEvidenceFreshness(f.context, f.request, () => {});
+  await callModelWithEvidence(f.context, f.request, () => {});
   expect(callModel).toHaveBeenCalledTimes(1);
 });
 
 test('preparation still fences a call when no preview stream is exposed', async () => {
   const f = fixture();
   const barrier = jest.fn().mockRejectedValue(new Error('source unavailable'));
-  await callModelWithEvidenceFreshness({ ...f.context, beforeTaskStream: barrier }, f.request);
+  await callModelWithEvidence({ ...f.context, beforeTaskStream: barrier }, f.request);
   expect(barrier).toHaveBeenCalled();
   expect(callModel).not.toHaveBeenCalled();
 });
@@ -107,36 +106,6 @@ test('an input changed during preparation never reaches the provider', async () 
       f.request.messages[0]!.content = 'Changed input';
     },
   };
-  await callModelWithEvidenceFreshness(context, f.request, () => {});
-  expect(callModel).not.toHaveBeenCalled();
-});
-
-test('source freshness is checked again after asynchronous preparation', async () => {
-  const f = fixture();
-  let checks = 0;
-  const context = {
-    ...f.context,
-    currentEvidence: {
-      items: [
-        {
-          sourceKind: 'personal_record',
-          sourceId: 'record',
-          sourceRevision: 'one',
-          evidenceId: 'evidence',
-          evidenceRevision: 'one',
-          locator: null,
-          effectiveTime: null,
-          reviewState: 'reviewed',
-          content: 'Synthetic evidence',
-        },
-      ],
-      coverage: [],
-      conflicts: [],
-    },
-    beforeTaskStream: async () => {},
-    options: { ...f.context.options, revalidateEvidence: async () => ++checks === 1 },
-  } as unknown as RuntimeContext<unknown>;
-  await callModelWithEvidenceFreshness(context, f.request, () => {});
-  expect(checks).toBe(2);
+  await callModelWithEvidence(context, f.request, () => {});
   expect(callModel).not.toHaveBeenCalled();
 });

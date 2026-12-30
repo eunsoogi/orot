@@ -96,7 +96,6 @@ function offerFixture(
       initialEvidence: { items: [], coverage: [], conflicts: [] },
       tools: [local, web, medical],
       consent: { authorize: async () => 'authorized' },
-      revalidateEvidence: async () => true,
       refreshExternalToolOffers: async ids =>
         new Map(ids.map(id => [id, () => !retired.has(id)])),
       ...extra,

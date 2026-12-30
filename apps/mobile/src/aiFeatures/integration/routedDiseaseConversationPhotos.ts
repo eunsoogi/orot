@@ -5,6 +5,7 @@ import { conversationWorkflowContext } from '../../ragConversation/conversationW
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
 import type { runRagConversationTurn } from '../../ragConversation/service';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
+import { consentWithPhotoGrant } from '../../healthEvidence/conversationPhotoAnalysis';
 import { runWithDiseaseConversationPhotos } from './diseaseConversationEvidence';
 import { t } from '../../i18n';
 
@@ -17,8 +18,7 @@ type Runner = typeof runRagConversationTurn;
  * report, so it starts no earlier-photo step and cannot be used to send the
  * same or older photos twice. Observations reach the model only as
  * `conversationPhotoContext`, which is not evidence and cannot be cited.
- * Omission and meal lines are app-written after the answer is admitted. A
- * report whose used photo changed is a stale failure, so it is never kept.
+ * Omission and meal lines are app-written after the answer is admitted.
  */
 export function routedDiseaseConversationPhotos(
   main: Runner,
@@ -41,10 +41,20 @@ export function routedDiseaseConversationPhotos(
       signal,
       now,
       resolveImages,
-      run: async (photos, notices, usedPhotos) => {
+      run: async (photos, notices, usedPhotos, maySend) => {
         const outcome = await main(
           photos.length
-            ? { ...options, conversationPhotoContext: photos }
+            ? {
+                ...options,
+                conversationPhotoContext: photos,
+                workflow: {
+                  ...options.workflow,
+                  consent: consentWithPhotoGrant(
+                    options.workflow.consent,
+                    maySend,
+                  ),
+                },
+              }
             : options,
           invocation,
         );
@@ -59,14 +69,6 @@ export function routedDiseaseConversationPhotos(
           : outcome;
       },
       withOwnedPhotoSources: rememberRoutedPossibilityPhotos,
-      stale: outcome =>
-        outcome.status === 'answer'
-          ? {
-              status: 'failure',
-              kind: 'stale_evidence',
-              discardUnverifiedDraft: true,
-            }
-          : outcome,
     });
   };
 }

@@ -58,7 +58,6 @@ test.each([
   'entry-socket',
   'no-common-grant',
   'old-v2-grant',
-  'source-denied',
   'missing',
   'unavailable',
   'stop-in-queue',
@@ -74,10 +73,7 @@ test.each([
     const timings = liveCommonTimingFixture();
     timings.instrument(mode, mockProtection, storage.read);
     mockOpenData.mockReset().mockResolvedValue(await storage.openData());
-    mockAuthorize.mockReset().mockImplementation(async () => {
-      if (mode === 'source-denied') storage.revokeDbOwner();
-      return 'authorized';
-    });
+    mockAuthorize.mockReset().mockResolvedValue('authorized');
     const legacy = mode === 'old-v2-grant';
     const noTools = legacy || mode === 'no-common-grant';
     mockSettings.mockResolvedValue({
@@ -206,9 +202,7 @@ test.each([
             },
           );
         } else {
-          if (mode === 'source-denied')
-            await waitFor(() => expect(mockAuthorize).toHaveBeenCalled());
-          else expect(mockOpenData).not.toHaveBeenCalled();
+          expect(mockOpenData).not.toHaveBeenCalled();
           if (mode.endsWith('-socket'))
             expect(mockAuthorize).not.toHaveBeenCalled();
           expect(claimResult).not.toHaveBeenCalled();

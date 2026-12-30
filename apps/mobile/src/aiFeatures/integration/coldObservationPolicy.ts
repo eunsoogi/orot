@@ -23,7 +23,8 @@ import { presentEvidenceSource } from './evidenceSourcePresentation';
 
 export type RecoveredPeriodObserver = (
   item: EvidenceItem,
-  document: Extract<
+  /** Absent when the source changed or is gone since the answer read it. */
+  document?: Extract<
     EvidenceSourceDocument,
     { sourceKind: 'health_context_period' }
   >,
@@ -43,8 +44,11 @@ export async function validateColdObservationPolicy(
     if (item.sourceKind !== 'personal_record') continue;
     const source = await registry.readSource(item, signal);
     if (signal.aborted) throw new Error('Cold sensor validation cancelled.');
-    if (source.status !== 'available')
-      throw new Error('Cold source is unavailable.');
+    // The answer goes on from the saved material, whatever became of its source.
+    if (source.status !== 'available') {
+      recoveredPeriod?.(item);
+      continue;
+    }
     const { document } = source;
     // A later read of this run would add a second form of the same material.
     // Sensor rows have their own exact comparison below.

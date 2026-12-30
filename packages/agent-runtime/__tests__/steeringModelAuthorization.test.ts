@@ -1,6 +1,6 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { createEuropePmcEvidenceSearchTool } from '../src';
-import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
+import { callModelWithEvidence } from '../src/multiAgent/evidenceModelCall';
 import type { RuntimeContext } from '../src/multiAgent/runtimeContext';
 import { makeProvider, workflowOptions } from './multiAgent-external-evidence-fixtures';
 import { operationJournalFixture } from './workflow-operation-journal-fixture';
@@ -43,7 +43,7 @@ test.each([false, true])('steering stays outside auxiliary review (review=%s)', 
     beforeTaskStream,
     activeModelOperation: { operationKey: 'model-1', callIndex: 0 },
   } as RuntimeContext<unknown>;
-  expect((await callModelWithEvidenceFreshness(context, request))?.status).toBe('response');
+  expect((await callModelWithEvidence(context, request))?.status).toBe('response');
   const expected = review ? request : bound;
   expect(consent.authorize).toHaveBeenCalledWith(expect.objectContaining({ payload: expected }));
   expect(beforeTaskStream).toHaveBeenCalledWith(
@@ -56,7 +56,7 @@ test.each([false, true])('steering stays outside auxiliary review (review=%s)', 
     expect(acknowledge).not.toHaveBeenCalled();
   } else expect(acknowledge).toHaveBeenCalledWith('model-1:call-1');
   context.activeModelOperation = { operationKey: 'model-1', callIndex: 0 };
-  expect((await callModelWithEvidenceFreshness(context, request))?.status).toBe('response');
+  expect((await callModelWithEvidence(context, request))?.status).toBe('response');
   expect(generate).toHaveBeenCalledTimes(1);
   expect(consent.authorize).toHaveBeenCalledTimes(1);
   if (review) {
@@ -67,7 +67,7 @@ test.each([false, true])('steering stays outside auxiliary review (review=%s)', 
       modelCallPurpose: undefined,
       activeModelOperation: { operationKey: 'model-2', callIndex: 0 },
     };
-    expect((await callModelWithEvidenceFreshness(taskContext, request))?.status).toBe('response');
+    expect((await callModelWithEvidence(taskContext, request))?.status).toBe('response');
     expect(bind).toHaveBeenCalledTimes(1);
     expect(acknowledge).toHaveBeenCalledWith('model-2:call-1');
     expect(consent.authorize).toHaveBeenLastCalledWith(expect.objectContaining({ payload: bound }));

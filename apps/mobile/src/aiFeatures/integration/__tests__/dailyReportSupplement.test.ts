@@ -37,6 +37,7 @@ const meals = {
   exclusion: '식단 기록 1건(1월 1일 저녁)은 메뉴를 확인하지 못했어요.',
 };
 const supplement = dailyReportSupplement({
+  maySend: () => true,
   observations: [{ id: 'image-1', visualObservation: '손등의 붉은 부위' }],
   presentation: {
     sources: [
@@ -52,8 +53,6 @@ const supplement = dailyReportSupplement({
   },
   meals,
   day,
-  current: () => true,
-  reprove: async () => true,
 })!;
 
 test('photo and meal facts keep labels, dates and menu text only, and notices stay app-written', () => {

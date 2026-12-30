@@ -30,7 +30,6 @@ describe('visit-question saved Duo source fixture', () => {
       );
       const registered = sourceService.registerVisitQuestionSource(
         evidenceSourceDuoVisitQuestionCitation,
-        async signal => !signal.aborted,
       );
 
       await expect(

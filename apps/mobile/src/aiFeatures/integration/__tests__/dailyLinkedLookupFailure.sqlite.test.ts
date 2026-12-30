@@ -92,14 +92,7 @@ test('a generic SQL failure after one successful link leaves the whole lookup un
     const call = (
       name: string,
       args: { query: string } | { evidenceId: string },
-    ) =>
-      session.lookup(
-        name,
-        args,
-        new AbortController().signal,
-        () => true,
-        async () => true,
-      );
+    ) => session.lookup(name, args, new AbortController().signal, () => true);
     const empty = {
       items: [],
       reason: 'no_matching_records_in_daily_report_window',

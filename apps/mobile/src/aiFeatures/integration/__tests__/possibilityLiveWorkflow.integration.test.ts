@@ -159,6 +159,7 @@ test.each([
           );
           if (!hasMemory) return 'authorized';
           if (mode === 'grounded-denied') return 'renewal_required';
+          // The cited memory goes away right before its text is sent.
           local.replaceMemoryRecords([]);
           return 'authorized';
         });
@@ -198,11 +199,10 @@ test.each([
       expect(events).toContainEqual(
         expect.objectContaining({ type: 'initial_response' }),
       );
-      if (mode === 'grounded-denied' || mode === 'grounded-changed') {
+      if (mode === 'grounded-denied') {
         expect(result).toMatchObject({
           status: 'failure',
-          kind:
-            mode === 'grounded-denied' ? 'consent_required' : 'stale_evidence',
+          kind: 'consent_required',
         });
         expect(generate).toHaveBeenCalledTimes(3);
       } else if (grounded && mode !== 'grounded-unexpected') {

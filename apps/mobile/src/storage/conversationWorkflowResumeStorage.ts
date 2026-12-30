@@ -140,7 +140,6 @@ export function createConversationWorkflowResumeStorage(
       m: ConversationResumeManifest,
       boundary: ConversationResumeBoundary,
       attempt: number,
-      checkRecovery?: (sql: SqlExecutor) => Promise<boolean>,
     ) {
       if (
         !boundary.checkpointId ||
@@ -150,11 +149,7 @@ export function createConversationWorkflowResumeStorage(
         throw new Error('Invalid boundary.');
       await ensure();
       await database.transaction(async sql => {
-        if (
-          !(await live(sql, m)) ||
-          (checkRecovery && !(await checkRecovery(sql)))
-        )
-          throw new Error('Request unavailable.');
+        if (!(await live(sql, m))) throw new Error('Request unavailable.');
         const row = (
           await sql.execute(
             'SELECT manifest, attempt FROM conversation_workflow_resumes WHERE request_id = ?',

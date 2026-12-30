@@ -1,4 +1,3 @@
-import { settleWorkflowOperation } from './workflowOperationJournal';
 import type {
   EvidenceBatch,
   EvidenceSearchOutcome,
@@ -59,10 +58,9 @@ export async function journaledEvidenceSearch<TResult>(
       (request.executionLimits !== 'unbounded' &&
         utf8ByteLength(saved.result) > request.maxPayloadBytes) ||
       batch.readMetadata !== undefined ||
-      validateEvidenceBatch(batch, request.allowedScope, context.options.execution.budget) ||
-      !(await context.options.revalidateEvidence(referencesFromBatch(batch), context.signal))
+      validateEvidenceBatch(batch, request.allowedScope, context.options.execution.budget)
     ) {
-      throw new Error('Completed evidence is no longer current.');
+      throw new Error('Completed evidence is not valid.');
     }
     return batch;
   }
@@ -114,11 +112,7 @@ export async function journaledEvidenceSearch<TResult>(
           utf8ByteLength(raw) > request.maxPayloadBytes) ||
         result.readMetadata !== undefined ||
         validateEvidenceBatch(result, request.allowedScope, context.options.execution.budget) ||
-        (await settleWorkflowOperation(journal, {
-          ...identity,
-          claim: claim.claim,
-          result: raw,
-        })) === 'denied'
+        !(await journal.complete({ ...identity, claim: claim.claim, result: raw }))
       ) {
         throw new Error('External evidence could not be saved safely.');
       }

@@ -100,11 +100,7 @@ async function saveReport(f: Awaited<ReturnType<typeof setup>>) {
   const batch = await tool.search(request);
   if ('status' in batch)
     throw new Error('Ordinary synthetic document search failed.');
-  const { sources } = await captureConversationSources(
-    batch.items,
-    registry,
-    request.signal,
-  );
+  const { sources } = await captureConversationSources(batch.items, registry);
   await saveSyntheticDocument(
     f.db,
     syntheticCheckupDocument(id(4), '합성 미반영 문서.pdf'),

@@ -10,7 +10,6 @@ import {
 import { analysisWorkflowBudget } from '../../agent/evidenceWorkflowBudget';
 import { analysisInputOwner } from './analysisInputOwner';
 import { dailyReportScope } from './dailyReportConsentRequest';
-import { postProviderProof } from './dailyReportDataDiagnostics';
 import {
   dailyNativeToolDenialObserver,
   reportDailyModelDiagnostic,
@@ -48,11 +47,7 @@ export async function runDailyReportTask(
     current(): boolean;
     onDispatch?(): void;
     onConsent?(): void;
-    revalidateAdditional?(signal: AbortSignal): Promise<boolean>;
-    nativeDocument?: {
-      owner: DailyReportNativeDocumentOwner;
-      reprove(signal: AbortSignal): Promise<boolean>;
-    };
+    nativeDocument?: DailyReportNativeDocumentOwner;
   } & WorkflowResultPublication<
     NonNullable<ReturnType<typeof parseReportModelResponse>>
   >,
@@ -86,10 +81,7 @@ export async function runDailyReportTask(
   if (native) bindNativeReportContext(execution, native);
   const nativeProvider =
     input.nativeDocument && native
-      ? dailyDocumentWorkflowProvider(
-          input.nativeDocument.owner,
-          input.nativeDocument.reprove,
-        )
+      ? dailyDocumentWorkflowProvider(input.nativeDocument)
       : undefined;
   if (input.nativeDocument && (!nativeProvider || !current())) return;
   const provider =
@@ -99,7 +91,7 @@ export async function runDailyReportTask(
       selected.remoteProcessing,
       'owned-daily',
     );
-  const result = await runMultiAgentWorkflow(
+  return runMultiAgentWorkflow(
     {
       request: 'Generate the Daily report.',
       task: createDailyReportTask({
@@ -127,42 +119,8 @@ export async function runDailyReportTask(
         }
       },
       execution,
-      revalidateEvidence: async (references, readSignal, boundary) => {
-        const prove = async (proofSignal: AbortSignal) =>
-          current() &&
-          (await input.evidence.revalidateEvidence(references, proofSignal)) &&
-          (await (input.revalidateAdditional?.(proofSignal) ?? true)) &&
-          current();
-        return boundary === 'publication'
-          ? postProviderProof(readSignal, prove)
-          : prove(readSignal);
-      },
     },
     { signal },
-    {
-      prepareValidatedPublication: input.prepareValidatedPublication,
-      publishValidatedResult: input.publishValidatedResult
-        ? async (validatedResult, authority) => {
-            const publish = input.publishValidatedResult!;
-            const isCurrent = () => authority.isCurrent() && current();
-            if (!isCurrent()) return 'stale_evidence';
-            return publish(validatedResult, {
-              signal: authority.signal,
-              isCurrent,
-              subscribe(listener) {
-                const release = authority.subscribe(listener);
-                const releaseSelection =
-                  selected.onDeviceSelectionWitness?.subscribe(listener);
-                return () => {
-                  release();
-                  releaseSelection?.();
-                };
-              },
-            });
-          }
-        : undefined,
-    },
+    { publishValidatedResult: input.publishValidatedResult },
   );
-  // The shared grant does not replace the app's selected on-device owner.
-  return result.status === 'result' && !current() ? undefined : result;
 }

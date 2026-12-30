@@ -57,7 +57,7 @@ export function expectRecalculation(result: HealthCall, end: string) {
 export function expectReuse(first: HealthCall, second: HealthCall) {
   expect(second.timeline.counts.aggregateStatements).toEqual({});
   expect(second.timeline.counts.cacheDecisions).toEqual({
-    committed_hit: first.batch.items.length * 2,
+    committed_hit: first.batch.items.length,
   });
   expect(second.timeline.counts.calendarEnumerations).toBe(0);
   expect(second.batch).toEqual(first.batch);

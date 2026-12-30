@@ -1,8 +1,4 @@
 import {
-  recordDailyReadMembership,
-  type DailySnapshotMembership,
-} from './dailyReportSourceMembership';
-import {
   localQueryTimestampKey,
   localQueryTimestampKeyExpression,
   parseRecord,
@@ -46,7 +42,6 @@ export async function readDailyReportPrimarySources(
   scope: EvidenceCandidateScope,
   signal?: AbortSignal,
   purpose: 'report' | 'eligibility' = 'report',
-  membership?: DailySnapshotMembership,
 ) {
   const revisions: SnapshotRevisionInput[] = [];
   const values: LocalHealthEvidenceRecord[] = [];
@@ -80,28 +75,22 @@ export async function readDailyReportPrimarySources(
         ? `${start} DESC, r.id`
         : dailyReportCandidateOrder(kind, start);
     const from = cohort?.from ?? `${STORAGE_TABLES[kind].table} r`;
-    const predicate = `${family} AND ${ingestion} <= ? AND ${start} < ? AND (${start} >= ? OR (${end} > ?) ${kind === 'symptom_entry' ? "OR (json_extract(r.payload_json, '$.status') = 'active' AND json_extract(r.payload_json, '$.resolvedAt') IS NULL)" : ''})`;
-    const parameters = [
-      localQueryTimestampKey(calendar.generationCutoff),
-      localQueryTimestampKey(
-        kind === 'appointment'
-          ? calendar.interval.toExclusive
-          : calendar.effectiveCutoff,
-      ),
-      localQueryTimestampKey(calendar.interval.fromInclusive),
-      localQueryTimestampKey(calendar.interval.fromInclusive),
-    ];
-    if (calendar.dataWindow)
-      recordDailyReadMembership(membership, kind, scope, predicate, parameters);
     const rows = calendar.dataWindow
       ? (
           await readSelectedEvidenceRows(
             tx,
-            `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes FROM ${from} WHERE ${selected.sql} ${predicate} ORDER BY ${order}`,
+            `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes FROM ${from} WHERE ${selected.sql} ${family} AND ${ingestion} <= ? AND ${start} < ? AND (${start} >= ? OR (${end} > ?) ${kind === 'symptom_entry' ? "OR (json_extract(r.payload_json, '$.status') = 'active' AND json_extract(r.payload_json, '$.resolvedAt') IS NULL)" : ''}) ORDER BY ${order}`,
             [
               ...(cohort?.parameters ?? []),
               ...selected.parameters,
-              ...parameters,
+              localQueryTimestampKey(calendar.generationCutoff),
+              localQueryTimestampKey(
+                kind === 'appointment'
+                  ? calendar.interval.toExclusive
+                  : calendar.effectiveCutoff,
+              ),
+              localQueryTimestampKey(calendar.interval.fromInclusive),
+              localQueryTimestampKey(calendar.interval.fromInclusive),
             ],
             signal,
           )

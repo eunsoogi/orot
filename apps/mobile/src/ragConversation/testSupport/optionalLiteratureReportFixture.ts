@@ -3,7 +3,6 @@ import type {
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
-import { bindFeatureEvidenceRevalidation } from '../../aiFeatures/integration/featureServiceExecution';
 import { requireSelectedAi } from '../../aiFeatures/integration/provider';
 import { readySelection } from '../../providers/selection/selectedAiProviderResolution';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
@@ -225,10 +224,6 @@ export async function optionalLiteratureReportFixture(
               executionLimits: 'unbounded',
             },
           },
-          revalidateEvidence: bindFeatureEvidenceRevalidation({
-            registry,
-            external,
-          }),
         },
       },
       { signal },

@@ -103,7 +103,6 @@ export async function runConversationFileTurn(input: {
   };
   const stops = [route.subscribe(lost), grant?.subscribe(lost)];
   let result: ConversationFileTurnResult | undefined;
-  let saved = false;
   const sender: ConversationSender = async (
     submitted,
     previous,
@@ -166,7 +165,6 @@ export async function runConversationFileTurn(input: {
                 },
                 saveSignal,
               );
-              saved = true;
             }),
           selectedLocalFile: {
             sourceId: receipt.id,
@@ -187,9 +185,6 @@ export async function runConversationFileTurn(input: {
           },
         },
       );
-      // Nothing after the save can take the saved answer back.
-      if (!saved && !(await canRead(live)))
-        return { status: 'failure', kind: 'stale_evidence' };
       result =
         answer.status === 'answer'
           ? { status: 'answer', text: answer.answer }

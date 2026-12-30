@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../src/aiFeatures/integration/testSupport/sourcesOpen';
 import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { createHealthContextReader } from '../src/healthEvidence/healthContext/reader';
@@ -84,8 +85,6 @@ export async function runHealthContextPersistenceTestOperation(
         ],
       },
       registry,
-      signal,
-      [item],
     );
     const saved: SavedSymptomSummary = {
       ...captured,
@@ -129,10 +128,7 @@ export async function runHealthContextPersistenceTestOperation(
       summaryPurged:
         (await storage.read(saved.id)) === null &&
         (await storage.list()).length === 0,
-      evidenceInvalidated: !(await fresh.revalidateEvidence(
-        [reference],
-        signal,
-      )),
+      evidenceInvalidated: !(await sourcesOpen(fresh, [reference], signal)),
       periodRowsAfterDeletion: (
         await database.execute(
           'SELECT count(*) AS count FROM symptom_summary_periods',

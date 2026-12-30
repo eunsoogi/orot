@@ -1,6 +1,5 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { DisplayMessage } from './ConversationMessage';
-import type { RagConversationOutcome } from './outcome';
 import { compoundEvidenceReferences } from '../aiFeatures/integration/compoundEvidenceReferences';
 import { removedRecord } from '../storage/localDataClearEvents';
 import { removalTouchesPeriod } from './healthPeriodDeletionScope';
@@ -124,22 +123,14 @@ function visitQuestionsUseDeletion(
   );
 }
 
-export function answerUsesDeletedHealthEvidence(
-  answer: Extract<RagConversationOutcome, { status: 'answer' }>,
-  deletedIds?: ReadonlySet<string>,
-): boolean {
-  return answer.visitQuestions
-    ? visitQuestionsUseDeletion(answer.visitQuestions, deletedIds)
-    : matchesDeletion(displayedHealthSources(answer), deletedIds);
-}
-
 /** Discard affected prose and source links without dropping independent turns or user input. */
 export function filterHealthDerivedMessages(
   messages: readonly DisplayMessage[],
   deletedIds?: ReadonlySet<string>,
+  keeps?: (message: DisplayMessage) => boolean,
 ) {
   return messages.flatMap(message => {
-    if (message.role !== 'assistant') return [message];
+    if (message.role !== 'assistant' || keeps?.(message)) return [message];
     // Prior streamed text has no validated source independence, even when the final answer does.
     if (message.previousOutputs?.length)
       message = { ...message, previousOutputs: undefined };

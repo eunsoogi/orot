@@ -125,7 +125,7 @@ test('the authoritative steps series agrees with the selected widget without poo
     if (!original) throw new Error('Missing valid Steps result.');
     const registry = new LocalEvidenceReferenceRegistry();
     const item = registerOverviewStepEvidence(registry, original);
-    const captured = await captureConversationSources([item], registry, signal);
+    const captured = await captureConversationSources([item], registry);
     const storage = createConversationArtifactStorage(database);
     await storage.createSession(
       'synthetic-steps-session',

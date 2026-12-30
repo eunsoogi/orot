@@ -47,7 +47,6 @@ export function fixture() {
     .mockResolvedValueOnce(malformed())
     .mockResolvedValueOnce(valid());
   const authorize = jest.fn(async () => 'authorized' as const);
-  const revalidateEvidence = jest.fn(async () => true);
   const options: RagConversationRunOptions = {
     question: '기록을 알려 주세요',
     previousMessages: [],
@@ -93,8 +92,7 @@ export function fixture() {
       },
       tools: [],
       consent: { authorize },
-      revalidateEvidence,
     } as never,
   };
-  return { options, generate, authorize, revalidateEvidence };
+  return { options, generate, authorize };
 }

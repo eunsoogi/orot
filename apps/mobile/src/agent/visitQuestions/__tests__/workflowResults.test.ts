@@ -63,10 +63,7 @@ describe('visit-question workflow result mapping', () => {
       expect(result.questions.map(question => question.citations)).toEqual(
         [0, 1, 2].map(() => [source]),
       );
-      expect(jest.mocked(providerDiagnostic).mock.calls).toEqual([
-        ['visit', 'evidence_presentation', 'started'],
-        ['visit', 'evidence_presentation', 'completed'],
-      ]);
+      expect(providerDiagnostic).not.toHaveBeenCalled();
     },
   );
 
@@ -154,41 +151,6 @@ describe('visit-question workflow result mapping', () => {
     expect(
       JSON.stringify(jest.mocked(providerDiagnostic).mock.calls),
     ).not.toContain('synthetic-unknown-alias');
-  });
-
-  it('reports stale evidence when the final presentation check rejects a changed source', async () => {
-    const prepared = {
-      ...preparedContext(),
-      revalidateEvidence: jest.fn(async () => false),
-    };
-    const aliases = createVisitQuestionEvidenceAliases(prepared.evidence.batch);
-    const current = aliases.batch.items[0]!;
-    const result = await mapVisitQuestionWorkflowResult({
-      aliases,
-      prepared,
-      result: {
-        status: 'result',
-        value: {
-          status: 'suggestions',
-          questions: [0, 1, 2].map(() => ({
-            questionText: '다음 진료까지 어떤 변화를 기록할까요?',
-            rationale: '기록한 변화의 의미를 확인해요.',
-            priority: 'routine' as const,
-            citations: [current],
-          })),
-        },
-        citations: [current],
-        coverage: aliases.batch.coverage,
-        checkpoint: { evidenceReferences: [] } as never,
-      },
-    });
-
-    expect(result.status).toBe('refresh_required');
-    expect(providerDiagnostic).toHaveBeenCalledWith(
-      'visit',
-      'workflow',
-      'stale_evidence',
-    );
   });
 
   it('preserves the runtime-validated clarification message for incomplete coverage', async () => {

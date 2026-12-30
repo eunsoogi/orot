@@ -54,7 +54,7 @@ export async function runRetainedVisitPeriodTurn(
   const genSpy = jest
     .spyOn(defaultVisitQuestionRouteOperations, 'generate')
     .mockImplementation(async input => {
-      const alias = input.registerToolSource!(cited, async () => true);
+      const alias = input.registerToolSource!(cited);
       input.observer?.onToolEvent?.({
         version: 1,
         operationRunId: `run-${surface}-${kind}`,
@@ -74,10 +74,10 @@ export async function runRetainedVisitPeriodTurn(
         ],
       });
       return {
+        retainedSource: () => undefined,
         status: 'ready',
         questions: [candidate],
         caveats: [],
-        validateSource: async ref => fx.validate(ref),
       };
     });
   const apptSpy = jest

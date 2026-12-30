@@ -55,9 +55,6 @@ test('external query approval resumes prepared topics without rerunning the plan
     const { provider, generate } = makeProvider(outputs);
     const options = {
       ...workflowOptions(provider, external.tool),
-      revalidateEvidence: async (
-        refs: readonly Parameters<typeof external.validates>[0][],
-      ) => refs.every(ref => external.validates(ref)),
     };
     await requests.startRequest({
       id: 'request',

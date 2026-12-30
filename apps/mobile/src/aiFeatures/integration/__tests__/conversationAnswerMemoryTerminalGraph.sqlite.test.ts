@@ -187,7 +187,6 @@ test.each<Mode>([
       tools: [],
       actions: selected.actions,
       consent: { authorize: async () => 'authorized' },
-      revalidateEvidence: async () => true,
       confirmTerminalLocalAction: confirm,
     };
     const result = await runMultiAgentWorkflow(options, {

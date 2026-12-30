@@ -8,7 +8,7 @@ import { readSelectedOverviewProjection } from '../../../routes/overview/selecte
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
 import { readSelectedOverviewStepChange } from '../../../routes/overview/selectedOverviewStepChange';
 import { captureConversationSources } from '../captureConversationSources';
-import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
@@ -157,21 +157,11 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
       /local-sleep-watch|recent-asleep|asleepCore/,
     );
     const guarded = (items = result.items) =>
-      revalidateWithLocalDeletionGuard(
-        items,
-        signal,
-        registry.revalidateEvidence.bind(registry),
-        registry.resolve.bind(registry),
-        {
-          openRecords: async () => records,
-          openMemoryDatabase: async () => database,
-        },
-      );
+      sourcesOpen(registry, items, signal);
     await expect(guarded()).resolves.toBe(true);
     const { sources } = await captureConversationSources(
       result.items,
       registry,
-      signal,
     );
     const [captured] = sources;
     if (!captured || !('records' in captured))

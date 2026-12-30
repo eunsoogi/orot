@@ -18,7 +18,6 @@ export function healthPatternFailureKind(
   if (provider) return provider;
   const reason = 'reason' in response ? response.reason : undefined;
   switch (response.status) {
-    case 'stale_evidence':
     case 'budget_exceeded':
       return response.status;
     case 'unavailable':

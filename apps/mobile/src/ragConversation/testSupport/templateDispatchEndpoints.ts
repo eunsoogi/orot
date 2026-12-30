@@ -27,7 +27,6 @@ export function templateDispatchEndpoints(
     visitQuestions: {
       appointment,
       review: createInlineVisitReview('synthetic', [], [], []),
-      validateSource: async () => true,
     },
   }));
   const rag = jest.fn(finish);

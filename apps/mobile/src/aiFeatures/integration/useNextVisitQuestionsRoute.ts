@@ -11,7 +11,6 @@ import type {
   EvidenceCaveat,
   NextVisitQuestion,
 } from '../../nextVisitQuestions';
-import { evidenceRefused } from '../../nextVisitQuestions/visitSaveNotice';
 import { nextVisitQuestionsCopy as copy } from '../../nextVisitQuestions/copy';
 import type { NextVisitQuestionsRouteProps } from './NextVisitQuestionsRoute.types';
 import { defaultVisitQuestionRouteOperations } from './visitQuestionsRouteOperations';
@@ -39,8 +38,7 @@ export function useNextVisitQuestionsRoute(
     generatedArtifactTools,
     selectedAiRevision,
   } = props;
-  const { onOpenSource, rememberValidator, captureValidator } =
-    useVisitQuestionSourceOpener(props);
+  const onOpenSource = useVisitQuestionSourceOpener(props);
   const operationsOverride = props.operations;
   const operations = useMemo(
     () => ({ ...defaultVisitQuestionRouteOperations, ...operationsOverride }),
@@ -149,7 +147,6 @@ export function useNextVisitQuestionsRoute(
           if (activeSignal.aborted || request !== generationRequest.current)
             return { status: 'cancelled' as const };
           if (result.status === 'ready') {
-            rememberValidator(result.validateSource);
             return {
               status: 'ready' as const,
               questions: result.questions,
@@ -160,8 +157,6 @@ export function useNextVisitQuestionsRoute(
                 : {}),
             };
           }
-          if (result.status === 'refresh_required')
-            refreshAppointment().catch(() => undefined);
           return result;
         } catch {
           if (activeSignal.aborted || request !== generationRequest.current)
@@ -178,9 +173,7 @@ export function useNextVisitQuestionsRoute(
       generatedArtifactTools,
       confirmConsent,
       consent,
-      rememberValidator,
       resolveSelectedAi,
-      refreshAppointment,
       invalidateProviderLookup,
       setProvider,
     ],
@@ -198,27 +191,15 @@ export function useNextVisitQuestionsRoute(
       generationMetadata?: VisitQuestionGenerationMetadata,
     ): Promise<SaveReviewedQuestionsResult<VisitQuestionEvidenceItem>> => {
       setSaveNotice('');
-      const validateEarlier = captureValidator();
       try {
-        const { validateSource, ...saved } = await operations.save({
+        return await operations.save({
           appointment: currentAppointment,
           questions,
           caveats,
           expectedSavedQuestions,
           generationMetadata,
           resolveSource,
-          validateGeneratedArtifact: validateEarlier ?? undefined,
         });
-        // Saved questions keep the citations that an earlier context registered.
-        rememberValidator(
-          async (reference, signal) =>
-            (await validateSource(reference, signal)) ||
-            (!signal.aborted &&
-              Boolean(await validateEarlier?.(reference, signal))),
-        );
-        if (evidenceRefused(saved.refused, generationMetadata))
-          setSaveNotice(t('nextVisit.save.sourceChanged'));
-        return saved;
       } catch (error) {
         // A failed write or a changed list is no change of the visit or sources.
         if (error instanceof VisitAppointmentChangedError)
@@ -226,7 +207,7 @@ export function useNextVisitQuestionsRoute(
         throw error;
       }
     },
-    [operations, rememberValidator, resolveSource, captureValidator],
+    [operations, resolveSource],
   );
 
   return {

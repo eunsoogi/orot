@@ -1,4 +1,3 @@
-import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { weekdayWeekendAvailability } from '../../healthEvidence/healthContext/healthPatternWeekdayWeekend';
 import {
@@ -10,7 +9,7 @@ import {
   weekdayQuantityPoints,
   weekdayQuantitySelectors,
 } from '../../healthEvidence/healthContext/healthPatternWeekdayQuantity';
-import { readPatternScopedQuantity } from '../../healthEvidence/healthContext/readPatternScopedQuantity';
+import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -46,11 +45,11 @@ export function createSelectedPatternWeekdayQuantityReader(
       database,
       owner,
       input,
-      async (tx, current, signal) => {
-        const read = await readPatternScopedQuantity(
+      async (tx, current) => {
+        const read = await readHealthQuantityContext(
           tx,
           days,
-          signal,
+          input.signal,
           'pattern-point-measurements',
           window.dataAvailableThrough,
           false,
@@ -78,7 +77,6 @@ export function createSelectedPatternWeekdayQuantityReader(
           ? { points, source: admitted.source }
           : undefined;
       },
-      patternScopedSelection(plan.id, scope.window, ['quantity']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { points, source } = snapshot.value;
@@ -88,8 +86,6 @@ export function createSelectedPatternWeekdayQuantityReader(
       input,
     );
     if (!evidence) return nonComparable;
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return { status: 'denied' };
     const { registry, references } = evidence;
     const series: HealthPatternSeries = {
       scope,
@@ -111,7 +107,6 @@ export function createSelectedPatternWeekdayQuantityReader(
       registry,
       exposure: series,
       outcome: series,
-      reproveScope: snapshot.reproveScope,
       reproveSourceOwner: snapshot.reproveSourceOwner,
     };
   };

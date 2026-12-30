@@ -91,7 +91,6 @@ test.each([
       },
       checkpointId: 'checkpoint-1',
       attempt: 1,
-      sourceEpoch: 1,
       request: 'synthetic question',
       submittedInput: null,
       exactInput: 'synthetic-input',
@@ -113,7 +112,6 @@ test.each([
       initialEvidence: { items: [], coverage: [], conflicts: [] },
       tools: [],
       consent: { authorize: async () => 'authorized' },
-      revalidateEvidence: async () => true,
     };
 
     await runCommittedActionConversationWorkflow({

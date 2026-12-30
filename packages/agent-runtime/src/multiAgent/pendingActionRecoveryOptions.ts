@@ -3,7 +3,6 @@ import { recoverEarlierActions } from './recoverEarlierActions';
 import { checkpointFromState, type WorkflowState } from './state';
 import type { MultiAgentCheckpointState, MultiAgentWorkflowOptions } from './contracts';
 import { canonicalJson } from './protocol';
-import { referencesFromBatch } from './evidence';
 import { recoverPendingAction } from './recoverPendingAction';
 
 const verified = new WeakMap<object, string>();
@@ -21,12 +20,12 @@ export function isVerifiedPendingActionRecovery(
 }
 
 /** Internal evidence-only deferral preserves the same action/journal capability.
- * Any change outside these three cancellation wrappers invalidates inheritance. */
+ * Any change outside these cancellation wrappers invalidates inheritance. */
 export function bindDeferredRecoveryEvidence<T>(
   original: MultiAgentWorkflowOptions<T>,
   next: MultiAgentWorkflowOptions<T>,
 ) {
-  const wrappers = new Set(['revalidateEvidence', 'restoreEvidence', 'restoreEvidenceBatches']);
+  const wrappers = new Set(['restoreEvidence', 'restoreEvidenceBatches']);
   if (
     Object.keys(next).every(
       (key) =>
@@ -112,12 +111,6 @@ export async function preparePendingActionRecovery<T>(
           )
             throw new Error('Verified action recovery is no longer current.');
           consumed = true;
-          if (
-            !(await options.revalidateEvidence(referencesFromBatch(batch), request.signal)) ||
-            signal.aborted ||
-            request.signal.aborted
-          )
-            throw new Error('Verified action result changed.');
           const result = retainResult ? retainResult(batch) : batch;
           restored = true;
           return result;

@@ -198,7 +198,6 @@ export async function possibilityServiceFixture(
   };
   return {
     app,
-    artifacts,
     local,
     /** Registers the question once, as the conversation does before a send. */
     async start() {

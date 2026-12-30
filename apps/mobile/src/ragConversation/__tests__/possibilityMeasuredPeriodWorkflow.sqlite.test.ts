@@ -165,8 +165,6 @@ test.each([false, true])(
           workflow: {
             ...f.options.workflow,
             execution: { ...f.options.workflow.execution, allowedScope: scope },
-            revalidateEvidence: (refs, currentSignal) =>
-              registry.revalidateEvidence(refs, currentSignal),
           },
           loadCurrentEvidence: async () => ({ batch, chunks }),
           rag: {

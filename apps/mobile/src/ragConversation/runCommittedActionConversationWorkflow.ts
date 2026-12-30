@@ -74,7 +74,6 @@ export async function runCommittedActionConversationWorkflow<T>(input: {
     signal,
     source,
     checkpoint: tuple.checkpoint,
-    state,
     validateSelection: () => input.validateSelection(signal),
   });
   if (!isMultiAgentWorkflowRunnable(options))

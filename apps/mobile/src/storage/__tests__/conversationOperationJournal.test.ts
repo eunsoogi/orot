@@ -18,12 +18,12 @@ test('ready CAS has one claimant, pending never replays, confirmed result is reu
     const a = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     const b = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     expect(await a.loadOrCreate(operation)).toEqual({
       status: 'ready',
@@ -60,7 +60,7 @@ test('Stop removes private operations and prevents late completion', async () =>
     const journal = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     await journal.loadOrCreate(operation);
     const claim = await journal.begin({ ...operation, revision: 0 });
@@ -90,58 +90,53 @@ test('Stop removes private operations and prevents late completion', async () =>
     f.connection.close();
   }
 });
-test('source invalidation purges result and validation races cannot create ready work', async () => {
+test('records saved, changed or deleted meanwhile keep ready, sent and answered work', async () => {
   const f = await conversationWorkflowContinuationFixture();
   try {
+    const { database } = f.connection;
     const journal = await createConversationOperationJournal(
-      f.connection.database,
+      database,
       owner,
-      async () => true,
+      () => true,
     );
-    await journal.loadOrCreate(operation);
-    const claim = await journal.begin({ ...operation, revision: 0 });
-    if (claim.status !== 'claimed') throw new Error('Expected claim');
+    const answered = operation;
+    const sent = { ...operation, operationId: 'model:2' };
+    const ready = { ...operation, operationId: 'model:3' };
+    for (const work of [answered, sent, ready])
+      await journal.loadOrCreate(work);
+    const claims = [
+      await journal.begin({ ...answered, revision: 0 }),
+      await journal.begin({ ...sent, revision: 0 }),
+    ];
+    if (claims[0]!.status !== 'claimed' || claims[1]!.status !== 'claimed')
+      throw new Error('Expected claims');
     await journal.complete({
-      ...operation,
-      claim: claim.claim,
-      result: 'private-result',
+      ...answered,
+      claim: claims[0]!.claim,
+      result: 'answer',
     });
-    await f.connection.database.execute(
+    for (const statement of [
       "INSERT INTO source_records (id, ingested_at, payload_json) VALUES ('synthetic-source', '2026-11-14T00:00:00Z', '{}')",
-    );
-    await f.connection.database.execute(
+      `UPDATE source_records SET payload_json = '{"changed":true}' WHERE id = 'synthetic-source'`,
       "DELETE FROM source_records WHERE id = 'synthetic-source'",
-    );
-    expect(await journal.loadOrCreate(operation)).toEqual({
-      status: 'invalidated',
+    ])
+      await database.execute(statement);
+    expect(await journal.loadOrCreate(answered)).toEqual({
+      status: 'completed',
+      result: 'answer',
     });
+    expect(await journal.loadOrCreate(ready)).toEqual({
+      status: 'ready',
+      revision: 0,
+    });
+    expect(await journal.loadOrCreate(sent)).toEqual({ status: 'pending' });
     expect(
-      (
-        await f.connection.database.execute(
-          'SELECT input, result FROM conversation_operation_journal',
-        )
-      ).rows[0],
-    ).toEqual({ input: null, result: null });
-    const racing = await createConversationOperationJournal(
-      f.connection.database,
-      owner,
-      async () => {
-        await f.connection.database.execute(
-          'UPDATE conversation_journal_epoch SET value = value + 1',
-        );
-        return true;
-      },
-    );
-    expect(
-      await racing.loadOrCreate({ ...operation, operationId: 'next' }),
-    ).toEqual({ status: 'invalidated' });
-    expect(
-      (
-        await f.connection.database.execute(
-          "SELECT * FROM conversation_operation_journal WHERE operation_id = 'next'",
-        )
-      ).rows,
-    ).toEqual([]);
+      await journal.complete({
+        ...sent,
+        claim: claims[1]!.claim,
+        result: 'late answer',
+      }),
+    ).toBe(true);
   } finally {
     f.connection.close();
   }
@@ -153,7 +148,7 @@ test('a later tool creating new source rows does not replay an already completed
     const journal = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     await journal.loadOrCreate(operation);
     const claim = await journal.begin({ ...operation, revision: 0 });
@@ -182,40 +177,6 @@ test('a later tool creating new source rows does not replay an already completed
     expect((await journal.begin({ ...next, revision: 0 })).status).toBe(
       'claimed',
     );
-  } finally {
-    f.connection.close();
-  }
-});
-
-test('source tables opened lazily receive invalidation guards before journal reuse', async () => {
-  const f = await conversationWorkflowContinuationFixture();
-  try {
-    const journal = await createConversationOperationJournal(
-      f.connection.database,
-      owner,
-      async () => true,
-    );
-    await journal.loadOrCreate(operation);
-    await f.connection.database.execute(
-      'CREATE TABLE IF NOT EXISTS research_artifacts (id INTEGER PRIMARY KEY, snapshot_json TEXT, search_text TEXT)',
-    );
-    await journal.loadOrCreate(operation); // Reinstall guards for newly opened repositories.
-    await f.connection.database.execute(
-      "INSERT INTO research_artifacts VALUES (991, '{}', '')",
-    );
-    await f.connection.database.execute(
-      'DELETE FROM research_artifacts WHERE id = 991',
-    );
-    expect(await journal.loadOrCreate(operation)).toEqual({
-      status: 'invalidated',
-    });
-    expect(
-      (
-        await f.connection.database.execute(
-          'SELECT input FROM conversation_operation_journal',
-        )
-      ).rows[0].input,
-    ).toBeNull();
   } finally {
     f.connection.close();
   }

@@ -1,31 +1,27 @@
 import { measurementKindsFromReport } from '../../storage/measurementPeriodTopic';
-import { createVisitHealthContextCapture } from './visitHealthContextCapture';
-import { ScopedVisitHealthSources } from './scopedVisitHealthSources';
 import {
-  beginScopedHealthRun,
-  disposeScopedHealthRun,
-} from '../../aiFeatures/integration/scopedHealthRunRegistry';
-import { scopedHealthProofForAlias } from '../../aiFeatures/integration/scopedHealthAliasBinding';
-import { createOverviewVisitPeriodEmptyProof } from './overviewVisitPeriodEmptyProof';
+  createOverviewVisitPeriodEmptyRead,
+  visitPeriodHasData,
+} from './overviewVisitPeriodEmpty';
 import { markVisitPeriodProjection } from './visitPeriodProjection';
 import type { ResolveHealthContextWindow } from '../../healthEvidence/healthContext/availableWindow';
-import { providerDiagnostic } from '../../providers/diagnostics';
-import { projectScopedVisitHealthItem } from '../../aiFeatures/integration/scopedVisitHealthItem';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import type { VisitQuestionHealthContextSource } from '@orot/domain';
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { registerHealthContextEvidence } from '../../aiFeatures/integration/healthContextEvidence';
+import { issuedHealthReport } from '../../aiFeatures/integration/healthContextEvidence';
 import { materialValues } from '../../aiFeatures/integration/materialValues';
-import type { CitedSource } from './citedMemory';
-import { currentCitedPeriod } from './citedPeriod';
 import { completeVisitHealthContextFacts } from './healthContextFacts';
 import {
   healthContextRevision,
   parseHealthContextScope,
+  type HealthContextScope,
 } from '../../healthEvidence/healthContext/scope';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
-import type { VisitQuestionEvidenceMetadata } from './evidence';
+import type { HealthContextReport } from '../../healthEvidence/healthContext/types';
+import type {
+  VisitQuestionEvidence,
+  VisitQuestionEvidenceMetadata,
+} from './evidence';
 import { visitQuestionCitationKey } from './evidence';
 import type { VisitQuestionEvidenceItem } from './taskContract';
 
@@ -34,23 +30,31 @@ export function createVisitHealthContext(
   read: HealthContextReader,
   metadata: Map<string, VisitQuestionEvidenceMetadata>,
   resolveWindow?: ResolveHealthContextWindow,
-  runSignal?: AbortSignal,
 ) {
   const registry = new LocalEvidenceReferenceRegistry();
-  const run = runSignal ? beginScopedHealthRun(registry, runSignal) : undefined;
-  const scopedSources = new ScopedVisitHealthSources();
+  const admitted = new Map<
+    string,
+    { readonly scope: HealthContextScope; readonly report: HealthContextReport }
+  >();
   const source = createHealthContextTool(
     read,
     registry,
     'visit',
-    false,
     resolveWindow,
   );
-  const capture = createVisitHealthContextCapture(
-    read,
-    metadata,
-    scopedSources,
-  );
+  const admit = (alias: VisitQuestionEvidenceItem) => {
+    const reference = registry.resolve(alias);
+    const report = issuedHealthReport(registry, alias);
+    const scope = reference && parseHealthContextScope(reference.locator);
+    if (!reference || !scope || !report)
+      throw new Error('The health period has no source.');
+    // The alias step words it for the model; the originals stay typed.
+    const item = { ...reference, content: materialValues(alias.content) };
+    const key = visitQuestionCitationKey(item);
+    admitted.set(key, { scope, report });
+    metadata.set(key, visitPeriodMetadata(scope, report));
+    return { item, report };
+  };
   const forVisit = (dropConfirmedEmpty = false) => ({
     ...source,
     async search(request: Parameters<typeof source.search>[0]) {
@@ -59,29 +63,16 @@ export function createVisitHealthContext(
       const items: VisitQuestionEvidenceItem[] = [];
       const gaps = new Set<string>();
       let truncated = false;
-      for (const item of batch.items) {
-        if (request.signal.aborted)
-          throw new Error('The health period read was cancelled.');
-        const original = registry.resolve(item);
-        const current =
-          original &&
-          // The alias step words it for the model; the originals stay typed.
-          (await capture(
-            original,
-            materialValues(item.content),
-            request.signal,
-            scopedHealthProofForAlias(registry, item),
-          ));
-        if (!current)
-          throw new Error('The health period changed during retrieval.');
-        if (!dropConfirmedEmpty || current.hasData) {
-          markVisitPeriodProjection(current.item, request.input);
-          items.push(current.item);
-        } else if (current.limitations.length)
+      for (const alias of batch.items) {
+        const { item, report } = admit(alias);
+        if (!dropConfirmedEmpty || visitPeriodHasData(report)) {
+          markVisitPeriodProjection(item, request.input);
+          items.push(item);
+        } else if (report.limitations.length)
           gaps.add('overview_empty_period_unconfirmed');
         // Reader caps and unsupported categories are real coverage gaps. Unknown future
         // diagnostics must not silently become user-facing claims about missing records.
-        for (const limitation of current.limitations) {
+        for (const limitation of report.limitations) {
           if (
             limitation === 'quantity_sensor_series_limit_reached' ||
             limitation === 'medication_catalog_limit_reached'
@@ -111,135 +102,58 @@ export function createVisitHealthContext(
   return {
     tool,
     visitTools: {
-      ...(run ? { scopedHealthRun: run } : {}),
       healthContextTool: tool,
       overviewHealthContextTool: forVisit(true),
-      captureOverviewEmptyPeriod: createOverviewVisitPeriodEmptyProof(
-        read,
-        run,
-      ),
-      disposeHealthContextProof: () =>
-        runSignal
-          ? disposeScopedHealthRun(registry, runSignal)
-          : Promise.resolve(),
+      readOverviewEmptyPeriod: createOverviewVisitPeriodEmptyRead(read),
     },
-    async reload(reference: EvidenceReference) {
-      const scope = parseHealthContextScope(reference.locator);
-      if (!scope) return undefined;
-      const captured = scopedSources.captured(
-        metadata.get(visitQuestionCitationKey({ ...reference, content: '' }))
-          ?.healthContextSource,
-      );
-      if (captured) {
-        if (!scopedSources.matches(captured, reference)) return undefined;
-        const checked = await scopedSources.read(captured, () =>
-          read(scope.window, [scope.topic], runSignal),
-        );
-        if (
-          checked.status !== 'current' ||
-          !checked.report ||
-          !checked.commitCurrent?.() ||
-          healthContextRevision(scope, checked.report) !==
-            reference.evidenceRevision
-        )
-          return undefined;
-        return projectScopedVisitHealthItem(
-          reference,
-          {
-            ...reference,
-            content: completeVisitHealthContextFacts(scope, checked.report),
-          },
-          captured.binding,
-        );
-      }
-      const report = await read(scope.window, [scope.topic]);
-      if (healthContextRevision(scope, report) !== reference.evidenceRevision)
-        return undefined;
-      const registered = registerHealthContextEvidence({
-        registry,
-        read,
-        scope,
-        report,
-        expectedRevision: reference.evidenceRevision,
-      });
-      const original = registry.resolve(registered);
-      if (
-        !original ||
-        visitQuestionCitationKey({ ...original, content: '' }) !==
-          visitQuestionCitationKey({ ...reference, content: '' })
-      )
-        return undefined;
-      return (
-        await capture(original, completeVisitHealthContextFacts(scope, report))
-      )?.item;
+    /** All facts of a period that the model read in a shorter form. */
+    complete(item: VisitQuestionEvidenceItem): VisitQuestionEvidenceItem {
+      const period = admitted.get(visitQuestionCitationKey(item));
+      return period
+        ? {
+            ...item,
+            content: completeVisitHealthContextFacts(
+              period.scope,
+              period.report,
+            ),
+          }
+        : item;
     },
-    /** The cited period for a save: its own dates, revision and version stay as
-     * generated, and its content is what the same period holds now. */
-    async reloadCited(reference: EvidenceReference): Promise<CitedSource> {
+    /** The cited period for a save. Its dates, revision and version stay as
+     * generated; what it holds now also counts as text of the source. */
+    async loadCited(
+      reference: VisitQuestionEvidenceItem,
+    ): Promise<VisitQuestionEvidence> {
       const scope = parseHealthContextScope(reference.locator);
       if (!scope || reference.sourceRevision !== reference.evidenceRevision)
-        return { refused: 'evidence_changed' };
+        throw new Error('The cited health period is invalid.');
       const report = await read(scope.window, [scope.topic]);
-      const current = currentCitedPeriod(
-        scope,
-        reference.evidenceRevision,
-        report,
-      );
-      if ('refused' in current) return current;
-      const measurementKinds = measurementKindsFromReport(scope, report);
       return {
-        item: { ...reference, content: current.content },
+        item: reference,
         metadata: {
-          sourceRecordIds: [],
-          sourceRecordRevisions: [],
-          sourceDates: [],
-          healthContextSource: {
-            scope,
-            revision: reference.evidenceRevision,
-            deletionGeneration: report.deletionGeneration,
-            ...(measurementKinds !== undefined ? { measurementKinds } : {}),
-          },
+          ...visitPeriodMetadata(scope, report, reference),
+          shownContents: [completeVisitHealthContextFacts(scope, report)],
         },
       };
     },
-    async validate(
-      sourceValue: VisitQuestionHealthContextSource,
-      requireCurrent?: (check: () => boolean) => void,
-    ) {
-      const captured = scopedSources.captured(sourceValue);
-      if (captured) {
-        const checked = await scopedSources.read(captured, () =>
-          read(sourceValue.scope.window, [sourceValue.scope.topic], runSignal),
-        );
-        if (
-          checked.status !== 'current' ||
-          !checked.report ||
-          !checked.commitCurrent?.() ||
-          healthContextRevision(sourceValue.scope, checked.report) !==
-            sourceValue.revision
-        )
-          return false;
-        requireCurrent?.(checked.current!);
-        return true;
-      }
-      const report = await read(
-        sourceValue.scope.window,
-        [sourceValue.scope.topic],
-        undefined,
-        (phase, status) => {
-          try {
-            // Revalidation needs the same fixed boundaries as retrieval; no period values leave this callback.
-            providerDiagnostic('visit', 'data', `context_${phase}_${status}`);
-          } catch {
-            // An unavailable optional bridge cannot change source validity.
-          }
-        },
-      );
-      return (
-        report.deletionGeneration === sourceValue.deletionGeneration &&
-        healthContextRevision(sourceValue.scope, report) ===
-          sourceValue.revision
-      );
+  };
+}
+
+function visitPeriodMetadata(
+  scope: HealthContextScope,
+  report: HealthContextReport,
+  cited?: EvidenceReference,
+): VisitQuestionEvidenceMetadata {
+  const measurementKinds = measurementKindsFromReport(scope, report);
+  return {
+    sourceRecordIds: [],
+    sourceRecordRevisions: [],
+    sourceDates: [],
+    healthContextSource: {
+      scope,
+      revision: cited?.evidenceRevision ?? healthContextRevision(scope, report),
+      deletionGeneration: report.deletionGeneration,
+      ...(measurementKinds !== undefined ? { measurementKinds } : {}),
     },
   };
 }

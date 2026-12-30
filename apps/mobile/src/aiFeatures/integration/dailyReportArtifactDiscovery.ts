@@ -28,6 +28,7 @@ function savedRecordLinks(
       const link = registry.add({
         reference: source.reference,
         content: '',
+        retained: { records: source.records },
         readSource,
         validate: async signal =>
           (await readSource(signal)).status === 'available',
@@ -45,7 +46,7 @@ export async function readDailyReportArtifact(input: {
   registry: LocalEvidenceReferenceRegistry;
   id: string;
   signal?: AbortSignal;
-  mode?: 'saved-source';
+  mode?: 'saved-source' | 'as-saved';
 }) {
   if (input.signal?.aborted) return null;
   const row = (
@@ -64,11 +65,14 @@ export async function readDailyReportArtifact(input: {
   const parsed = DailyReportContextSchema.safeParse(context);
   if (!parsed.success) return null;
   const store = createDailyReportStorage(input.database);
-  const saved = await store.lookup(
-    parsed.data.identity,
-    input.signal,
-    input.mode,
-  );
+  const { mode } = input;
+  const lookup = () =>
+    store.lookup(
+      parsed.data.identity,
+      input.signal,
+      mode === 'as-saved' ? 'overview-presentation' : mode,
+    );
+  const saved = await lookup();
   if (saved.status !== 'saved' || saved.runId !== input.id) return null;
   const sources: SavedRecordSummarySource[] = saved.lineage.map(item => ({
     reference: {
@@ -88,11 +92,13 @@ export async function readDailyReportArtifact(input: {
     },
     records: [{ kind: item.kind, id: item.localId, revision: item.revision }],
   }));
-  // A report that outlived a cited record is only read for a tapped link: each
-  // link opens its record as it is now, and only a removed one is missing.
-  const restored = saved.recordRemoved
-    ? { mapping: savedRecordLinks(sources, input), sourceChanged: false }
-    : await restoreRetainedSources(sources, input.registry, input.data);
+  // A report that outlived a cited record is only read for a tapped link, and an
+  // answer cites its report as it was saved: each link opens its record as it is
+  // now, and only a removed one is missing.
+  const restored =
+    saved.recordRemoved || mode === 'as-saved'
+      ? { mapping: savedRecordLinks(sources, input), sourceChanged: false }
+      : await restoreRetainedSources(sources, input.registry, input.data);
   if (restored.sourceChanged || input.signal?.aborted) return null;
   const bySource = new Map(
     saved.lineage.map((item, index) => [
@@ -129,11 +135,7 @@ export async function readDailyReportArtifact(input: {
       [...bySource.values()].map(ref => [stableJson(ref), ref]),
     ).values(),
   ];
-  const latest = await store.lookup(
-    parsed.data.identity,
-    input.signal,
-    input.mode,
-  );
+  const latest = await lookup();
   if (
     latest.status !== 'saved' ||
     latest.runId !== saved.runId ||

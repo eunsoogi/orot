@@ -1,4 +1,5 @@
 import '../../../../test-support/mocks/unlockedDevice';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createBoundToolSourceRoutes } from '../verifiedBoundToolRead';
@@ -19,7 +20,7 @@ import {
   referenceOnly,
 } from '../testSupport/personalEvidenceTestSupport';
 
-test('freshness reads grouped cited identities, never uncited candidates or a prior pass', async () => {
+test('opening a cited source reads only that record, never uncited candidates or a prior pass', async () => {
   await withMigratedDatabase(async connection => {
     // The app has its deletion marks before any read.
     await connection.database.transaction(installAgentMemorySchema);
@@ -102,19 +103,16 @@ test('freshness reads grouped cited identities, never uncited candidates or a pr
     const optimized = fixture(true);
     const legacy = fixture(false);
     const signal = new AbortController().signal;
-    expect(await legacy.registry.revalidateEvidence(legacy.refs, signal)).toBe(
+    expect(await sourcesOpen(legacy.registry, legacy.refs, signal)).toBe(true);
+    expect(reads).toBe(82);
+    expect(bulk).toHaveBeenCalledTimes(2);
+    reads = 0;
+    expect(await sourcesOpen(optimized.registry, optimized.refs, signal)).toBe(
       true,
     );
-    expect(reads).toBe(41);
-    expect(bulk).toHaveBeenCalledTimes(1);
-    reads = 0;
-    expect(
-      await optimized.registry.revalidateEvidence(optimized.refs, signal),
-    ).toBe(true);
-    expect(selected).toHaveBeenCalledTimes(1);
-    expect(selected).toHaveBeenCalledWith(cited, signal);
+    expect(selected.mock.calls).toEqual(cited.map(one => [[one], signal]));
     expect(reads).toBe(2);
-    expect(bulk).toHaveBeenCalledTimes(1);
+    expect(bulk).toHaveBeenCalledTimes(2);
     const mixed = buildPersonalEvidence({
       records: [observations[4]!],
       persistedChunks: initial,
@@ -125,22 +123,19 @@ test('freshness reads grouped cited identities, never uncited candidates or a pr
     });
     reads = 0;
     expect(
-      await optimized.registry.revalidateEvidence(
+      await sourcesOpen(
+        optimized.registry,
         [...optimized.refs, referenceOnly(mixed.items[0]!)],
         signal,
       ),
     ).toBe(true);
-    expect(selected).toHaveBeenLastCalledWith(cited, signal);
-    expect(bulk).toHaveBeenCalledTimes(2);
+    expect(bulk).toHaveBeenCalledTimes(3);
     expect(reads).toBe(43);
     reads = 0;
     const cancelled = new AbortController();
     terminate = () => cancelled.abort();
     expect(
-      await optimized.registry.revalidateEvidence(
-        optimized.refs,
-        cancelled.signal,
-      ),
+      await sourcesOpen(optimized.registry, optimized.refs, cancelled.signal),
     ).toBe(false);
     expect(reads).toBe(1);
     terminate = undefined;
@@ -202,8 +197,8 @@ test('freshness reads grouped cited identities, never uncited candidates or a pr
       status: 'missing',
     });
     await writer.delete('encounter', encounter.record.id);
-    expect(
-      await optimized.registry.revalidateEvidence(optimized.refs, signal),
-    ).toBe(false);
+    expect(await sourcesOpen(optimized.registry, optimized.refs, signal)).toBe(
+      false,
+    );
   });
 });

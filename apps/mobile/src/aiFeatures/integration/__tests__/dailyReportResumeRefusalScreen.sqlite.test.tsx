@@ -19,7 +19,6 @@ import * as sessionsModule from '../../../ragConversation/conversationSessions';
 import {
   anotherModel,
   consentChanges,
-  recordDeleted,
   type PausedReportChange,
 } from '../testSupport/pausedReportChanges';
 
@@ -28,11 +27,6 @@ afterEach(() => jest.restoreAllMocks());
 
 const earlier = '앞에서 이미 표시한 합성 답변';
 const cases: [string, string, PausedReportChange][] = [
-  [
-    'a deleted record',
-    t('ragConversation.failureStaleEvidence'),
-    recordDeleted,
-  ],
   ['another model', t('ragConversation.unavailable'), anotherModel],
   [
     'withdrawn consent',

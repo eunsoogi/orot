@@ -1,3 +1,4 @@
+import { retainedRecords } from '../../aiFeatures/integration/retainedMaterial';
 import { createDailyReportIdentity } from '@orot/domain';
 import type { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 
@@ -26,6 +27,9 @@ export async function dailyReportQuestionFixture(
       locator: {},
       reviewState: 'unreviewed',
     },
+    retained: retainedRecords([
+      { kind: 'health_observation', record: f.inside },
+    ]),
     validate: isCurrent,
     readSource: async () => ({
       status: 'available',

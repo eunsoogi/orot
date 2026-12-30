@@ -75,7 +75,7 @@ test('accepts only recomputed summaries, not a summary marker with appended raw 
   remove();
   await expect(
     validateColdObservationPolicy([safe], registry, signal()),
-  ).rejects.toThrow('unavailable');
+  ).resolves.toBeUndefined();
 });
 
 test('does not transform a narrative diagnosis or treat every health observation as a time series', async () => {

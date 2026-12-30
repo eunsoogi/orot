@@ -1,9 +1,6 @@
 import { isObject } from '../../ragConversation/taskHistory';
 import type { HistoricalDialogueParent } from '../../storage/protectedPromptHistory';
-import {
-  parseColdDialogueParents,
-  type ColdDialogueCurrent,
-} from './coldPromptDialogue';
+import { parseColdDialogueParents } from './coldPromptDialogue';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import type { ConversationEntryContext } from './conversationIntent';
@@ -15,7 +12,7 @@ export interface ColdRagCompletion {
   priorDialogueSummary?: string;
   /** User-facing notice is distinct from the model-only closed-turn marker. */
   priorDialogueNoticeOmitted?: boolean;
-  remoteDialogue?: import('./remoteDialogueGuard').RemoteDialogueProof;
+  remoteDialogue?: import('./remoteDialogueOwner').RemoteDialogueProof;
   historicalDialogueParents?: readonly HistoricalDialogueParent[];
   entryContext: ConversationEntryContext | null;
   priorDialogue: readonly { question: string; answer: string }[];
@@ -27,12 +24,11 @@ export interface ColdRagCompletion {
 }
 
 /** Completion lineage comes from protected live capture, never from regenerated model history. */
-export async function readColdRagCompletion(
+export function readColdRagCompletion(
   reconstruction: JsonObject,
   registry: LocalEvidenceReferenceRegistry,
   signal: AbortSignal,
-  dialogueCurrent?: ColdDialogueCurrent,
-): Promise<ColdRagCompletion> {
+): ColdRagCompletion {
   const saved = reconstruction.completion as unknown as ColdRagCompletion;
   if (
     !saved ||
@@ -87,18 +83,14 @@ export async function readColdRagCompletion(
       !Number.isSafeInteger(covered) ||
       covered < 0 ||
       parents.length !== saved.priorDialogue.length + covered ||
-      saved.historySources.length ||
-      !dialogueCurrent ||
-      !(await dialogueCurrent(signal, parents))
+      saved.historySources.length
     )
       throw new Error('Cold dialogue ownership changed.');
   }
   const sources = [...saved.historySources, ...saved.reportReferences];
   if (
     signal.aborted ||
-    sources.some(source => !source || !registry.resolve(source)) ||
-    (sources.length && !(await registry.revalidateEvidence(sources, signal))) ||
-    signal.aborted
+    sources.some(source => !source || !registry.resolve(source))
   )
     throw new Error('Cold completion lineage changed.');
   return JSON.parse(JSON.stringify(saved));

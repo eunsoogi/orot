@@ -1,4 +1,3 @@
-import type { LiveResultAuthority } from '@orot/agent-runtime';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ProviderErrorCode } from '@orot/model-runtime';
 import type { HealthPatternPlan } from '../../healthEvidence/healthContext/healthPatternCatalog';
@@ -19,19 +18,7 @@ export type PatternAiSelector = (
 ) => Promise<Ready>;
 export type Question = Readonly<{ plan: HealthPatternPlan; question: string }>;
 export type Window = Readonly<HealthContextWindow>;
-export type Selection = Readonly<{
-  signal: AbortSignal;
-  isCurrent(): boolean;
-  registerScopeCleanup?(cleanup: () => Promise<void>): boolean;
-}>;
-export type PatternLaunchInput = Selection & {
-  publish?(
-    result: PatternResult,
-    authority: LiveResultAuthority,
-  ): Promise<
-    'published' | 'consent_required' | 'stale_evidence' | 'unavailable'
-  >;
-};
+export type Selection = Readonly<{ signal: AbortSignal; isCurrent(): boolean }>;
 type Scope = Readonly<{ window: Window }>;
 
 /** Bound by the existing recommendation owner to its exact current window.
@@ -48,7 +35,6 @@ export interface HealthPatternQuestionOwner {
   ) => Promise<
     | {
         status: 'ready';
-        reproveScope(signal: AbortSignal): Promise<boolean>;
         /** Completed source actions recheck the same data owner, not the retired launch. */
         reproveSourceOwner(signal: AbortSignal): Promise<boolean>;
         registry: LocalEvidenceReferenceRegistry;

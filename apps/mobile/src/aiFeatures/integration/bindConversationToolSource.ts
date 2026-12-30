@@ -4,7 +4,6 @@ import {
 } from '../../storage/conversationToolEventStorage';
 import { registerBoundToolRead } from './verifiedBoundToolRead';
 import { sourceOpenTiming } from '../../providers/sourceOpenDiagnostic';
-import { conversationToolCapture } from './conversationToolCaptureBatch';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -88,7 +87,7 @@ export function bindConversationToolSource(input: {
     readWithProof(signal, input.storage, input.registry.readSource);
   const bound = input.registry.add({
     reference: original,
-    capture: conversationToolCapture(input),
+    retained: input.registry.retained(input.alias),
     content: '',
     readSource,
     validate: async signal => (await readSource(signal)).status === 'available',

@@ -29,8 +29,6 @@ import type { SelectedExternalEvidenceSnapshot } from './selectedExternalEvidenc
 import { createResearchInputTracker } from './researchInputTracker';
 import { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
-import { guardHistory } from './conversationHistoryProviderGuard';
-import { revalidateWithLocalDeletionGuard } from './deletionAwareEvidence';
 import { coldRestoredStateCapture } from './coldRestoredStateCapture';
 import {
   restoreColdRagInvocation,
@@ -59,14 +57,13 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     selected,
     context: original.context,
   });
-  const dialogueCurrent =
-    measured?.currentGuard ??
-    (await dialogue.createColdPromptDialogueGuard(
-      saved.completion,
+  if (!measured)
+    await dialogue.assertColdPromptDialogue(saved.completion, {
       data,
       lease,
-      { selected, context: original.context },
-    ));
+      selected,
+      context: original.context,
+    });
   const { sessionId, operationRunId } = d.manifest;
   const scope = { sessionId, operationRunId };
   const receipt = registry.toolReferences.restoreScope(
@@ -136,18 +133,13 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
       })
     : base;
   const saves = await restoreColdConversationActions({
-    ...{ ...input, data, registry, selected, dialogueCurrent },
+    ...{ ...input, data, registry, selected },
     ...{ baseExecution: execution, readFacts: bundle.readFacts },
     literatureOnly: publicSearch?.literatureOnly,
     currentHistory: measured?.current,
   });
-  const aliases = registry.snapshot().entries.map(value => value.alias);
-  const historyIsCurrent = async () =>
-    !signal.aborted &&
-    ((await dialogueCurrent?.(signal)) ?? true) &&
-    (!aliases.length || (await registry.revalidateEvidence(aliases, signal)));
   let options: Runtime.MultiAgentWorkflowOptions<GroundedRagAnswer> = {
-    ...guardHistory(saves.execution, historyIsCurrent, true),
+    ...saves.execution,
     tools: guidedLookupTools(task, execution.tools, true),
     ...(publicSearch
       ? {
@@ -173,14 +165,6 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
           registry.resolve(reference),
         )
       : task,
-    revalidateEvidence: (references, current) =>
-      revalidateWithLocalDeletionGuard(
-        references,
-        current,
-        execution.revalidateEvidence,
-        reference => registry.resolve(reference),
-        deps.deletionRevalidationStorage,
-      ),
   };
   const restored = restoreColdPossibilityOptions(options, original, {
     exactInput: d.exactInput,
@@ -207,10 +191,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     selected,
     options,
   );
-  if (
-    continuationInput(options) !== d.exactInput ||
-    !(await historyIsCurrent())
-  )
+  if (continuationInput(options) !== d.exactInput || signal.aborted)
     throw new Error('Cold invocation no longer matches current policy.');
   return {
     options,
@@ -220,8 +201,6 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     publicSearch,
     registry,
     bundle,
-    historyIsCurrent,
-    dialogueCurrent,
     currentHistory: measured?.current,
     currentCompletion: measured?.completion,
     async validateSelection(current: AbortSignal) {
@@ -231,10 +210,9 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
         modelIdentity(selection, options.execution.budget) !==
           expectedSelection ||
         admitNativeReport?.current(selection) === false ||
-        current.aborted ||
-        !(await historyIsCurrent())
+        current.aborted
       )
-        throw new Error('Cold selection or original sources changed.');
+        throw new Error('Cold selection changed.');
     },
     capture: coldRestoredStateCapture({
       input,

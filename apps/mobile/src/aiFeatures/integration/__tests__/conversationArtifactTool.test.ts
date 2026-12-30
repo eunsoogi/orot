@@ -97,61 +97,7 @@ test('searches prior conversations with scoped cursors, bounded payloads and del
   });
 });
 
-test('rechecks the whole admitted page after alias validation in a single storage snapshot', async () => {
-  await withMigratedDatabase(async connection => {
-    const storage = createConversationArtifactStorage(connection.database);
-    const generation = await storage.currentGeneration();
-    for (const id of ['a', 'b']) {
-      await storage.createSession(`session-${id}`, generation);
-      await storage.append({
-        id,
-        sessionId: `session-${id}`,
-        createdAt: '2026-10-05T00:00:00.000Z',
-        providerId: 'provider',
-        modelId: 'model',
-        status: 'complete',
-        question: 'question',
-        answer: 'answer',
-        sources: [],
-        citations: [],
-      });
-    }
-    const registry = new LocalEvidenceReferenceRegistry();
-    const validate = registry.revalidateEvidence.bind(registry);
-    jest
-      .spyOn(registry, 'revalidateEvidence')
-      .mockImplementation(async (items, signal) => {
-        const result = await validate(items, signal);
-        await storage.deleteSession('session-b');
-        return result;
-      });
-    const data = Object.assign(localData([]).data, {
-      conversationArtifactDiscovery: async (
-        currentRegistry: LocalEvidenceReferenceRegistry,
-      ) =>
-        createConversationArtifactDiscovery({
-          database: connection.database,
-          storage,
-          data,
-          registry: currentRegistry,
-        }),
-    });
-    const tool = createConversationArtifactTool(data, registry);
-    await expect(
-      tool.search({
-        operationRunId: 'run',
-        operationKey: 'search',
-        input: { query: 'answer' },
-        allowedScope: { sourceKinds: ['generated_artifact'] },
-        resultLimit: 2,
-        maxPayloadBytes: 20000,
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toThrow('changed during search');
-  });
-});
-
-test('does not return already admitted prose when its parent is deleted during a later source scan', async () => {
+test('keeps the results it has read when their conversation is deleted during a later source scan', async () => {
   await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
@@ -186,16 +132,16 @@ test('does not return already admitted prose when its parent is deleted during a
         }),
     });
     const tool = createConversationArtifactTool(data, registry);
-    await expect(
-      tool.search({
-        operationRunId: 'run',
-        operationKey: 'search',
-        input: { query: 'answer' },
-        allowedScope: { sourceKinds: ['generated_artifact'] },
-        resultLimit: 2,
-        maxPayloadBytes: 20000,
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toThrow('changed during search');
+    const found = await tool.search({
+      operationRunId: 'run',
+      operationKey: 'search',
+      input: { query: 'answer' },
+      allowedScope: { sourceKinds: ['generated_artifact'] },
+      resultLimit: 2,
+      maxPayloadBytes: 20000,
+      signal: new AbortController().signal,
+    });
+    if ('status' in found) throw new Error('Unexpected consent result');
+    expect(found.items).toHaveLength(2);
   });
 });

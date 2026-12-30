@@ -1,13 +1,6 @@
-import {
-  scopedHealthAliasBinding,
-  retainScopedHealthAlias,
-  readScopedHealthAlias,
-} from './scopedHealthAliasBinding';
 import { stableEvidenceReference } from './stableEvidenceReference';
-import { registerPeriodCaptureReaders } from './periodCaptureReaders';
 import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
-import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
 import type { HealthContextReport } from '../../healthEvidence/healthContext/types';
 import {
   healthContextRevision,
@@ -20,6 +13,7 @@ import {
 } from './evidenceRegistry';
 import type { HealthNumericRequests } from '../../healthEvidence/healthContext/numericProjection';
 import { fingerprint } from './evidenceUtils';
+import { retainedPeriod, type RetainedMaterial } from './retainedMaterial';
 import { addReadableMaterial } from './materialValues';
 import { healthContextValues } from './healthContextValues';
 export {
@@ -39,90 +33,17 @@ export function registerHealthContextEvidence(input: {
   readonly original?: EvidenceReference;
   readonly expectedRevision?: string;
   readonly boundedPeriod?: boolean;
-  readonly scopedRun?: ScopedHealthRun;
+  /** What the saved answer already keeps of this period. */
+  readonly retained?: RetainedMaterial;
 }) {
   const { scope, report } = input;
-  const binding =
-    !input.original && !input.expectedRevision
-      ? scopedHealthAliasBinding(input.registry, report, input.scopedRun)
-      : undefined;
   const revision =
     input.expectedRevision ?? healthContextRevision(scope, report);
   const id = `health-context-${fingerprint(scope)}`;
-  const key = {};
-  const createReaders = (read: HealthContextReader) => {
-    const current = async (signal: AbortSignal) =>
-      read(scope.window, [scope.topic], signal);
-    const matches = (value: HealthContextReport) =>
-      healthContextRevision(scope, value) === revision;
-    const readSource = async (
-      signal: AbortSignal,
-    ): Promise<EvidenceSourceReadResult> => {
-      if (signal.aborted) return { status: 'unavailable' };
-      const checked = binding
-        ? await readScopedHealthAlias(binding, signal, () => current(signal))
-        : undefined;
-      if (
-        checked &&
-        (checked.status !== 'current' ||
-          !checked.report ||
-          !checked.commitCurrent?.())
-      )
-        return {
-          status: checked.status === 'changed' ? 'changed' : 'unavailable',
-        };
-      const value = checked?.report ?? (await current(signal));
-      return matches(value)
-        ? {
-            status: 'available',
-            document: {
-              sourceKind: 'health_context_period',
-              scope,
-              report: value,
-            },
-          }
-        : { status: 'changed' };
-    };
-    return {
-      readSource,
-      validate: async (
-        signal: AbortSignal,
-        context: import('./evidenceValidationContext').EvidenceValidationContext,
-      ) => {
-        if (binding) {
-          const checked = await context.once(key, () =>
-            readScopedHealthAlias(binding, signal, () => current(signal)),
-          );
-          if (
-            checked.status !== 'current' ||
-            !checked.report ||
-            !checked.commitCurrent?.() ||
-            !matches(checked.report)
-          )
-            return false;
-          context.requireCurrent?.(checked.current!);
-          return true;
-        }
-        const value = await context.once(key, () => current(signal));
-        return (
-          !signal.aborted &&
-          value.deletionGeneration === report.deletionGeneration &&
-          matches(value)
-        );
-      },
-    };
-  };
-  const issuedRead = input.read;
-  const originalRead: HealthContextReader = (...args) => input.read(...args);
-  const readers = createReaders(originalRead);
-  registerPeriodCaptureReaders(
-    readers,
-    input.registry,
-    issuedRead,
-    createReaders,
-    () => input.read === issuedRead,
-    originalRead,
-  );
+  const current = (signal: AbortSignal) =>
+    input.read(scope.window, [scope.topic], signal);
+  const matches = (value: HealthContextReport) =>
+    healthContextRevision(scope, value) === revision;
   const item = addReadableMaterial(input.registry, {
     openSaved: async signal =>
       signal.aborted
@@ -132,7 +53,7 @@ export function registerHealthContextEvidence(input: {
             document: {
               sourceKind: 'health_context_period',
               scope,
-              report: await originalRead(scope.window, [scope.topic], signal),
+              report: await current(signal),
             },
           },
     reference: input.original ?? {
@@ -153,22 +74,43 @@ export function registerHealthContextEvidence(input: {
       input.compactReport,
       input.numeric,
     ),
-    ...readers,
+    retained: input.retained ?? retainedPeriod(scope, report),
+    async readSource(signal): Promise<EvidenceSourceReadResult> {
+      if (signal.aborted) return { status: 'unavailable' };
+      const value = await current(signal);
+      return matches(value)
+        ? {
+            status: 'available',
+            document: {
+              sourceKind: 'health_context_period',
+              scope,
+              report: value,
+            },
+          }
+        : { status: 'changed' };
+    },
+    async validate(signal) {
+      const value = await current(signal);
+      return (
+        !signal.aborted &&
+        value.deletionGeneration === report.deletionGeneration &&
+        matches(value)
+      );
+    },
   });
-  let current = issuedHealthPromptEvidence.get(input.registry);
-  if (!current) {
-    current = new Map();
-    issuedHealthPromptEvidence.set(input.registry, current);
+  let issued = issuedHealthPromptEvidence.get(input.registry);
+  if (!issued) {
+    issued = new Map();
+    issuedHealthPromptEvidence.set(input.registry, issued);
   }
-  current.set(stableEvidenceReference(item), item.content);
-  retainScopedHealthAlias(input.registry, item, binding);
+  issued.set(stableEvidenceReference(item), { content: item.content, report });
   return item;
 }
 
-/** Keep exact issued aliases and redacted content on their current registry, never in payload JSON. */
+/** Keep exact issued aliases, their redacted content and the report behind it on their current registry, never in payload JSON. */
 const issuedHealthPromptEvidence = new WeakMap<
   LocalEvidenceReferenceRegistry,
-  Map<string, string>
+  Map<string, { content: string; report: HealthContextReport }>
 >();
 
 export function ownsCanonicalHealthPromptEvidence(
@@ -176,8 +118,15 @@ export function ownsCanonicalHealthPromptEvidence(
   item: EvidenceItem,
 ) {
   return (
-    issuedHealthPromptEvidence
-      .get(registry)
-      ?.get(stableEvidenceReference(item)) === item.content
+    issuedHealthPromptEvidence.get(registry)?.get(stableEvidenceReference(item))
+      ?.content === item.content
   );
 }
+
+/** The report that this period evidence was made from. */
+export const issuedHealthReport = (
+  registry: LocalEvidenceReferenceRegistry,
+  item: EvidenceReference,
+) =>
+  issuedHealthPromptEvidence.get(registry)?.get(stableEvidenceReference(item))
+    ?.report;

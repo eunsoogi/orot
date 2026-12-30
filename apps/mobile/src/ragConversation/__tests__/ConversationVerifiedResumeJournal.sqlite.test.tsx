@@ -58,34 +58,40 @@ test.each(
     const modelId = 'synthetic-resume-model';
     const model = { providerId: descriptor.id, modelId };
     const candidate = `합성 측정 기록이 있어요. (${descriptor.id} ${mode})`;
-    const accepted = mode === 'verified' || mode === 'repairable envelope';
+    const accepted =
+      mode === 'verified' ||
+      mode === 'consent revoked after terminal' ||
+      mode === 'repairable envelope';
     const rejectedCandidate = `rejected-envelope-${descriptor.id}`;
     const draft = `pending-draft-${descriptor.id}`;
-    let pausedAtFence = false;
     const holdFence = gate();
     const atFence = gate();
     const atProvider = gate();
     const releaseProvider = gate();
-    const { calls, provider, didEmitTerminal, startFollowUp } =
-      verifiedResumeJournalProvider({
-        descriptor,
-        candidate,
-        draft,
-        evidenceId: f.item.evidenceId,
-        rejectedCandidate,
-        ...(mode === 'consent revoked'
-          ? {
-              async beforeFirstTerminal() {
-                atProvider.open();
-                await releaseProvider.wait;
-              },
-            }
-          : {}),
-        failure:
-          mode === 'invalid citation' || mode === 'repairable envelope'
-            ? mode
-            : undefined,
-      });
+    const { calls, provider, startFollowUp } = verifiedResumeJournalProvider({
+      descriptor,
+      candidate,
+      draft,
+      evidenceId: f.item.evidenceId,
+      rejectedCandidate,
+      ...(mode === 'consent revoked'
+        ? {
+            async beforeFirstTerminal() {
+              atProvider.open();
+              await releaseProvider.wait;
+            },
+          }
+        : {
+            async afterFirstTerminal() {
+              atFence.open();
+              await holdFence.wait;
+            },
+          }),
+      failure:
+        mode === 'invalid citation' || mode === 'repairable envelope'
+          ? mode
+          : undefined,
+    });
     const selectedAi = async () => ({
       ...selected,
       selection: model,
@@ -111,12 +117,7 @@ test.each(
     const sessions = createConversationSessions(
       createConversationSessionOptions(ports),
     );
-    const run = verifiedResumeJournalRunner(f, async () => {
-      if (!didEmitTerminal() || pausedAtFence) return;
-      pausedAtFence = true;
-      atFence.open();
-      await holdFence.wait;
-    });
+    const run = verifiedResumeJournalRunner(f);
     const sendTurn = createRagConversationService({
       ...ports,
       consent,
@@ -163,11 +164,7 @@ test.each(
       if (mode === 'cancelled') sessions.cancel(id);
       if (mode === 'interrupted') sessions.dispose();
       if (mode === 'consent revoked') expect(listeners()).toBeGreaterThan(0);
-      if (
-        mode === 'consent revoked' ||
-        mode === 'consent revoked after terminal'
-      )
-        revoke();
+      if (mode.startsWith('consent revoked')) revoke();
       releaseProvider.open();
       holdFence.open();
       await pending;

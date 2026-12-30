@@ -46,7 +46,6 @@ const cases = [
   ['single object', 'unknown second', 'rejected_output', 3],
   ['array object', 'recovered', 'ready', 2],
   ['extra fields', 'none', 'rejected_output', 1],
-  ['omitted', 'retired source', 'refresh_required', 1],
   ['null mirror', 'replay-only overage', 'ready', 2],
   ['single object', 'selected artifact scope', 'ready', 3],
   ['unknown array', 'recovered', 'ready', 2],
@@ -72,7 +71,6 @@ test.each(cases)(
     withProtectedVisit(async fixture => {
       const diagnostics = jest.fn();
       const restoreDiagnostics = installProviderDiagnosticsBridge(diagnostics);
-      let isCurrent = true;
       let repairCounted = false;
       let replaysRejected = false;
       let preservesQuestionOffer = false;
@@ -95,10 +93,7 @@ test.each(cases)(
           return complete({ choice: 'ready_to_finalize' });
         }
         expect(request.responseFormat?.name).toBe('task_response');
-        if (writerCalls++ === 0) {
-          if (behavior === 'retired source') isCurrent = false;
-          return complete(first);
-        }
+        if (writerCalls++ === 0) return complete(first);
         if (behavior === 'repeat') return complete(first);
         if (behavior === 'unknown second') {
           return complete({ ...result, citations: ['unoffered-fixture-id'] });
@@ -139,14 +134,7 @@ test.each(cases)(
           },
         };
         const actual = await runVisitQuestionWorkflow({
-          prepared: {
-            ...fixture.prepared,
-            revalidateEvidence(items, options) {
-              return isCurrent
-                ? fixture.prepared.revalidateEvidence(items, options)
-                : Promise.resolve(false);
-            },
-          },
+          prepared: fixture.prepared,
           selection: tx.selection,
           providerOptions: [{ ...option, provider }],
           generatedTools:

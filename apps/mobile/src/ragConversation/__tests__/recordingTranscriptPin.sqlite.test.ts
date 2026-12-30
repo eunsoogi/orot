@@ -34,7 +34,7 @@ it.each([
   'replacement',
   'missing',
   'retired',
-])('holds only the explicitly chosen current protected transcript: %s', state =>
+])('keeps only the explicitly chosen current protected transcript: %s', state =>
   withRecordings(
     async (_data, correct, _storage, database) => {
       mockOwner = database;
@@ -50,9 +50,7 @@ it.each([
         return;
       }
       expect(pin?.current()).toBe(true);
-      const witness = await pin?.hold();
-      expect(witness?.current()).toBe(true);
-      witness?.dispose();
+      expect(await pin?.check()).toBe(true);
       if (state === 'correction') await correct();
       if (state === 'restore') {
         await database.execute(
@@ -75,14 +73,12 @@ it.each([
       if (state === 'lock') mockUnlocked = false;
       if (state === 'replacement') mockOwner = undefined;
       if (state === 'retired') pin?.retire();
-      expect(await pin?.hold()).toBeUndefined();
+      expect(await pin?.check()).toBe(false);
       mockOwner = database;
       mockUnlocked = true;
-      // A lock refuses one hold; every other state ends the choice for good.
+      // A lock refuses one check; every other state ends the choice for good.
       expect(pin?.current()).toBe(state === 'lock');
-      const next = await pin?.hold();
-      expect(next?.current() ?? false).toBe(state === 'lock');
-      next?.dispose();
+      expect(await pin?.check()).toBe(state === 'lock');
     },
     state === 'missing',
     true,
@@ -162,15 +158,13 @@ it.each([
           sourceId: chosen,
           signal: controller.signal,
           isCurrent: pin!.current,
-          holdRevision: pin!.hold,
         },
       });
       if (state === 'current' || state === 'denied')
         expect(recipients[0]).toBe(fake.selected.recipient);
-      if (state === 'current') expect(generate).toHaveBeenCalled();
+      if (state === 'current' || state === 'changed-during-consent')
+        expect(generate).toHaveBeenCalled();
       else expect(generate).not.toHaveBeenCalled();
-      if (state === 'changed-during-consent')
-        expect(pin?.current()).toBe(false);
       expect(externalSearch).not.toHaveBeenCalled();
       expect(fake.search).not.toHaveBeenCalled();
     },

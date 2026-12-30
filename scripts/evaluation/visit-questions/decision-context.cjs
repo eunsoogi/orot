@@ -53,7 +53,6 @@ async function makeDecisionContext(testCase) {
         memoryStatus: 'not_searched',
       },
       searchEvidence: async (_query, _limit, kind) => collect(kind),
-      revalidateEvidence: async () => true,
       reloadPersonalEvidence: async (item) => item,
     },
     evaluationCase: { ...testCase, appointment, appointmentContext },

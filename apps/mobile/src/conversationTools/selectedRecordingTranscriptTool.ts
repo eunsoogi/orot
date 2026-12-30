@@ -12,7 +12,13 @@ import { privateEvidenceRagForTurn } from '../aiFeatures/integration/privateEvid
 type SelectedRecording = Readonly<{
   sourceId: string;
   isCurrent: () => boolean;
+  /** What the recording held when the question started. */
+  initial?: RecordingSnapshot;
 }>;
+
+type RecordingSnapshot = Awaited<
+  ReturnType<AiFeatureLocalData['readCandidates']>
+>;
 
 /** Exactly one app-selected saved recording; raw source IDs are never model parameters. */
 export function createSelectedRecordingTranscriptTool(
@@ -43,7 +49,7 @@ export function createSelectedRecordingTranscriptTool(
         registry.localSourceIds(allowedScope.sourceIds);
       if (allowed && !allowed.includes(sourceId))
         throw new Error('Selected recording is out of scope.');
-      const snapshot = await data.readCandidates(query, signal, {
+      const live = await data.readCandidates(query, signal, {
         selection: 'saved_recording_transcript',
         sourceIds: [sourceId],
         ...(allowedScope.timeRange
@@ -52,6 +58,9 @@ export function createSelectedRecordingTranscriptTool(
       });
       if (!current() || !(await protectedCurrent()) || !current())
         throw new Error('Selected recording expired.');
+      // Deleted while the question ran: it still rests on what it started with.
+      const snapshot =
+        live.dependencies.length || !selected.initial ? live : selected.initial;
       // Fail closed on any inconsistent adapter result instead of widening the tool.
       const record = snapshot.dependencies[0];
       if (

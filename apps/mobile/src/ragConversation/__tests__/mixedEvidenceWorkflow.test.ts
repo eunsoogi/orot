@@ -12,10 +12,6 @@ import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
 import { analysisWorkflowBudget } from '../../agent/evidenceWorkflowBudget';
 
 // This isolates claim and citation wiring; native deletion storage is checked separately.
-jest.mock('../../aiFeatures/integration/deletionAwareEvidence', () => ({
-  revalidateWithLocalDeletionGuard: async () => true,
-}));
-
 test.each([
   ['기록과 문헌을 비교해 주세요', ['local', 'MED:1'], false],
   [t('conversationActions.possibilities'), ['local', 'MED:1'], true],

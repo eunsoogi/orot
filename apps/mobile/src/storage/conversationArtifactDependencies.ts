@@ -1,7 +1,7 @@
 import type { SqlExecutor } from '@orot/storage';
 import { isPeriodSummarySource } from '../diseaseHypotheses/savedSummaries';
 import type { ConversationArtifact } from './conversationArtifactCodec';
-import { assertPlannedPeriodNotRemoved } from './boundPeriodRemovalPlan';
+import { assertPeriodNotRemoved } from './conversationPeriodRemoval';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import { recordMarkedDeleted } from './typedDeletionMarkers';
 import {
@@ -43,7 +43,7 @@ export async function assertConversationSourcesNotRemoved(
     )
       continue;
     if (isPeriodSummarySource(source)) {
-      await assertPlannedPeriodNotRemoved(tx, source);
+      await assertPeriodNotRemoved(tx, source);
       continue;
     }
     if (source.reference.sourceKind === 'external_medical') continue;

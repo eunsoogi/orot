@@ -127,8 +127,6 @@ test('keeps a summary request, follow-up, grounded literature and edited visit q
                 sourceIds: ['europe-pmc'],
               },
             },
-            revalidateEvidence: async references =>
-              references.every(reference => external.validates(reference)),
           },
         },
         {
@@ -165,7 +163,7 @@ test('keeps a summary request, follow-up, grounded literature and edited visit q
       status: 'answer',
       answer: '합성 진료 질문을 준비했어요.',
       citations: [],
-      visitQuestions: { appointment, review, validateSource: async () => true },
+      visitQuestions: { appointment, review },
     }));
     const visitMessage = store.getSnapshot().sessions[0]!.messages.at(-1)!;
     let edited = inlineReviewToggle(review, 'journey-question');

@@ -100,13 +100,8 @@ async function readReportPages(
         ? await readMedicalDocumentReportContext(
             { ...database, execute: contextReads },
             {
-              sources: (
-                await captureConversationSources(
-                  batch.items,
-                  registry,
-                  request.signal,
-                )
-              ).sources,
+              sources: (await captureConversationSources(batch.items, registry))
+                .sources,
             },
           )
         : undefined;

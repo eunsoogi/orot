@@ -38,7 +38,7 @@ export function createResearchBindingTools(
     loadData,
     originFeature: 'record_conversation',
     retentionSession: { id: 'synthetic-1', version: 0 },
-    captureResearchInputs: async () => [],
+    captureResearchInputs: () => [],
     onResearchRetained: onResearchRetained,
     literature: retainLiteratureResults(
       { search: literatureSearch },

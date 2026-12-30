@@ -126,7 +126,6 @@ export function workflowOptions(
     initialEvidence: { items: [], coverage: [], conflicts: [] },
     tools: [tool],
     consent: { authorize: jest.fn(async () => 'authorized' as const) },
-    revalidateEvidence: jest.fn(async () => true),
   };
 }
 

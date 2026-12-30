@@ -112,7 +112,6 @@ export async function renderOverviewGenerator(
       questions: input.questions,
       caveats: input.caveats,
       memoryStatus: 'saved',
-      validateSource: async () => true,
     };
   });
   const selectedAi = {

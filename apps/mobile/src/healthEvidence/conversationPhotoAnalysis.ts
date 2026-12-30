@@ -1,3 +1,4 @@
+import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import {
   authorizeAnalysisPhotos,
   type PhotoSelection,
@@ -35,35 +36,48 @@ type PhotoAnalysis<T> = {
   readonly includes: (reply: string, date: string) => boolean;
   /** Only bounded, untrusted visual evidence, its app-side sources and the
    * local omission line are available here. The caller authorizes its own
-   * remaining text inputs and gates any save on the live image lease. */
+   * remaining text inputs. */
   readonly generate: (
     observations: readonly PhotoObservation[],
-    signal: AbortSignal,
     presentation: PhotoPresentation,
-    current: () => boolean,
-    /** Recheck every used photo, its owner and the image grant before a
-     * save. A failed recheck retires `current` for the rest of the run. */
-    reprove: () => Promise<boolean>,
+    /** False once the image grant was withdrawn: nothing built from these
+     * photos may be sent any more. A reply already received is unaffected. */
+    maySend: () => boolean,
   ) => Promise<T>;
-  /** A result that ended with a reason and holds no content to publish. It
-   * needs no last photo proof, and a failed proof must not replace the reason. */
-  readonly endedWithReason?: (result: T) => boolean;
-  /** Synchronous handoff to the feature's publication owner after reproof. */
-  readonly publish: (result: T, presentation: PhotoPresentation) => boolean;
 };
+
+/** Every text request that carries photo observations also needs the image
+ * grant they were read under. */
+export function consentWithPhotoGrant(
+  consent: ExecutionConsentPort,
+  maySend: () => boolean,
+): ExecutionConsentPort {
+  return {
+    authorize: async request =>
+      maySend() ? consent.authorize(request) : ('renewal_required' as const),
+    isAuthorizationCurrent: request =>
+      maySend() && (consent.isAuthorizationCurrent?.(request) ?? true),
+    subscribeAuthorizationInvalidation: (request, invalidated) =>
+      consent.subscribeAuthorizationInvalidation?.(request, invalidated) ??
+      (() => undefined),
+  };
+}
 
 /**
  * Common image step for new analyses. One ordered request per usable bundle.
  * Unavailable optional images never renew consent or interrupt text generation.
- * Return false for a retired run so a caller cannot save its late result.
+ * Return nothing when the step ended before generation; the caller then goes on
+ * without photos.
  */
-export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
-  const { signal, isCurrent, selected, generate, publish, includes } = input;
+export async function runWithConversationPhotos<T>(
+  input: PhotoAnalysis<T>,
+): Promise<{ readonly value: T } | undefined> {
+  const { signal, isCurrent, selected, generate, includes } = input;
   const target = { ...input.target };
   const kind = newPhotoAnalysisKind(target);
-  if (!kind || signal.aborted || !isCurrent()) return false;
+  if (!kind || signal.aborted || !isCurrent()) return;
   const protection = createNativeProtectedDataWitness();
-  if (!protection?.isForeground()) return false;
+  if (!protection?.isForeground()) return;
   const collected = collectConversationImages(input.budget);
   const controller = new AbortController();
   const stop = () => controller.abort();
@@ -75,13 +89,16 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
     protection.isForeground();
   const protectedNow = async () =>
     current() && (await protection.confirmAvailable()) && current();
+  const release = () => {
+    signal.removeEventListener('abort', stop);
+    for (const dispose of stops.splice(0).reverse()) dispose();
+  };
   signal.addEventListener('abort', stop, { once: true });
   try {
     stops.push(protection.subscribeToLoss(stop));
-    if (!(await protectedNow())) return false;
+    if (!(await protectedNow())) return;
     const archive = await openConversationPhotoReview(input.period, current);
-    if (!archive || !archive.owned()) return false;
-    stops.push(archive.subscribe(stop));
+    if (!archive || !archive.owned()) return;
     const groups = archive.groups.filter(
       group =>
         !group.direct ||
@@ -104,11 +121,10 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
       if (
         !active() ||
         (ready && !(await ready.recheck())) ||
-        !(await protectedNow()) ||
-        !active()
+        !(await protectedNow())
       )
-        return;
-      return archive.recheck();
+        return false;
+      return active();
     };
     // Choose first, then send. Daily Summary keeps attachment order within its
     // day. A reviewed period spends the image budget on the most recently
@@ -124,7 +140,7 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
     let opened = 0;
     const order = kind === 'daily_report' ? groups : [...groups].reverse();
     for (const group of order) {
-      if (!active()) return false;
+      if (!active()) return;
       if (!group.direct) {
         collected.omit(group, 'missing');
         continue;
@@ -137,9 +153,9 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
         collected.omit(group, route?.status ?? 'unavailable');
         continue;
       }
-      if (!(await protectedNow()) || !active()) return false;
+      if (!(await protectedNow()) || !active()) return;
       const images = await archive.read(group.direct, active);
-      if (!active()) return false;
+      if (!active()) return;
       opened += images?.length ?? 0;
       if (
         !images ||
@@ -158,7 +174,7 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
     for (const group of groups) {
       const plan = chosen.get(group);
       if (!plan || !route || route.status !== 'ready') continue;
-      if (!active()) return false;
+      if (!active()) return;
       if (!collected.remaining()) {
         collected.omit(group, 'budget');
         continue;
@@ -167,51 +183,33 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
       // copied to files or attached to a text, memory or search request.
       const { images, read } = plan;
       const jpegBase64s = Object.freeze(images.slice(0, collected.remaining()));
-      const proof = await verify();
-      const release = proof?.watch(stop);
-      if (!release || !proof) return false;
-      try {
-        const admitted = () => active() && proof.current();
-        if (!admitted()) return false;
-        const reply = await route.port.send({
-          jpegBase64s,
-          prompt: conversationImageInstruction(kind),
-          signal: controller.signal,
-          isCurrent: admitted,
-        });
-        if (!admitted() || reply.status === 'cancelled') return false;
-        collected.record(
-          group,
-          read,
-          jpegBase64s.length,
-          reply.status === 'text' ? reply.text : undefined,
-        );
-      } finally {
-        release();
-      }
+      if (!(await verify())) return;
+      const reply = await route.port.send({
+        jpegBase64s,
+        prompt: conversationImageInstruction(kind),
+        signal: controller.signal,
+        isCurrent: active,
+      });
+      if (!active() || reply.status === 'cancelled') return;
+      collected.record(
+        group,
+        read,
+        jpegBase64s.length,
+        reply.status === 'text' ? reply.text : undefined,
+      );
     }
     const presentation = await collected.presentation(target);
-    if (!(await verify())?.current() || !active()) return false;
-    let retired = false;
-    const live = () => !retired && current() && active();
-    const reprove = async () => {
-      const proof = live() ? await verify() : undefined;
-      if (!proof?.current() || !live()) retired = true;
-      return !retired;
+    if (!active() || !(await protectedNow())) return;
+    release();
+    const { observations } = collected;
+    return {
+      value: await generate(
+        observations,
+        presentation,
+        () => !observations.length || !ready || ready.current(),
+      ),
     };
-    const value = await generate(
-      collected.observations,
-      controller.signal,
-      presentation,
-      live,
-      reprove,
-    );
-    if (input.endedWithReason?.(value)) return false;
-    // The final proof also retires the run's `current` for a late reader.
-    if (!(await reprove())) return false;
-    return publish(value, presentation);
   } finally {
-    signal.removeEventListener('abort', stop);
-    for (const dispose of stops.reverse()) dispose();
+    release();
   }
 }

@@ -52,7 +52,6 @@ async function show(
     visitQuestions: {
       appointment,
       review,
-      validateSource: async () => true,
       restorationNotice: '합성 과거 메타데이터 안내',
       restorationWarning: warning,
       restoredFromSnapshot: restored,
@@ -72,7 +71,6 @@ async function show(
         })),
         caveats: [],
         memoryStatus: 'saved' as const,
-        validateSource: async () => true,
       };
     },
   );

@@ -17,7 +17,6 @@ import {
 import type { WorkflowState } from './state';
 import { rememberAcceptedStagedRead } from './stagedRepeatedLocalRead';
 import { appendNativeToolResultMessage } from './nativeToolMessages';
-import { evidenceIsFresh } from './toolResultEvidenceFreshness';
 import { combineCheckedEvidencePages } from './checkedEvidencePages';
 import { searchToolStatus } from './coveragePolicy';
 import { executionLimit } from './executionLimits';
@@ -109,10 +108,6 @@ export async function settleNativeEvidenceRead<TResult>(
   if (exceedsEvidenceCapacity(state.budget, combined.items.length)) {
     stop(context, 'The evidence item budget was exceeded.', 'budget_exceeded');
     return complete();
-  }
-  if (combined.items.length) {
-    const fresh = await evidenceIsFresh(context, combined, authority.signal);
-    if (!live() || !fresh) return complete();
   }
   if (!live()) return complete();
   // A failed or refused read is observed as well, so repeating it cannot continue the run.

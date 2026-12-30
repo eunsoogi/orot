@@ -212,7 +212,7 @@ test.each([
           onWorkflowPauseController: jest.fn(),
           onRetentionCandidate: retained.save,
         });
-        if (!full && !omitted && !mode.startsWith('compacted')) {
+        if (mode === 'credential' || mode === 'reselect') {
           await expect(result).rejects.toThrow();
           expect(cold.authorize).not.toHaveBeenCalled();
           expect(cold.requests).toHaveLength(0);

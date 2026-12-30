@@ -34,8 +34,6 @@ test.each([
         'SELECT id FROM agent_memory_records',
       );
       expect(rows).toHaveLength(1);
-      // Reusing the period as new evidence is still validated.
-      expect(await f.prepared.revalidateEvidence([f.item])).toBe(false);
     } finally {
       await memory.close();
       f.close();

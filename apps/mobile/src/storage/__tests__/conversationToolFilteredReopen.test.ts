@@ -154,13 +154,9 @@ test.each([
       );
       expect(result.document.report.doseHistory).toEqual(report.doseHistory);
       expect(JSON.stringify(result.document.scope)).not.toContain(filter);
-      await expect(
-        captureConversationSources(
-          [alias],
-          fresh,
-          new AbortController().signal,
-        ),
-      ).rejects.toThrow('cannot be retained as a new citation');
+      expect(() => captureConversationSources([alias], fresh)).toThrow(
+        'cannot be retained',
+      );
       await createRecordRepository(connection.database).delete(
         'dose_event',
         doseId,

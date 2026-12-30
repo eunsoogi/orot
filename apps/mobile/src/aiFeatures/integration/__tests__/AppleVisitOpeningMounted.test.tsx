@@ -69,7 +69,6 @@ test.each(['ready', 'assets-lost', 'unsupported'] as const)(
       createVisitQuestionEvidenceAliases(initial).aliasBatch(batch).items[0]!
         .evidenceId;
     const searchEvidence = jest.fn(async () => ({ ...supplemental, batch }));
-    const revalidate = jest.fn(async () => true);
     jest
       .mocked(loadVisitQuestionAppointment)
       .mockResolvedValue(context.appointment);
@@ -79,7 +78,6 @@ test.each(['ready', 'assets-lost', 'unsupported'] as const)(
         evidence: { ...context.evidence, batch: initial },
         searchEvidence,
         healthContextTool,
-        revalidateEvidence: revalidate,
       }),
     } as never);
     const finalized = appleVisitFinalResult(question, evidenceId);

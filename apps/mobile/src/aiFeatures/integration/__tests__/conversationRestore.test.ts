@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -151,10 +152,7 @@ test('reopens a saved conversation with fresh source aliases and rejects it afte
         .status,
     ).not.toBe('available');
     expect(
-      await registry.revalidateEvidence(
-        [citation],
-        new AbortController().signal,
-      ),
+      await sourcesOpen(registry, [citation], new AbortController().signal),
     ).toBe(false);
     expect(
       await restoreConversationArtifact({

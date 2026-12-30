@@ -26,6 +26,7 @@ export async function selectedSourceTools(input: {
   readonly data: AiFeatureLocalData;
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly protectedCurrent: () => Promise<boolean>;
+  readonly question: string;
   readonly signal: AbortSignal;
   /** Attached health records, read before the consent was asked. */
   readonly prepared?: readonly EvidenceItem[];
@@ -71,12 +72,16 @@ export async function selectedSourceTools(input: {
     };
   if ('records' in attachment)
     return { ...list(), sourceKind, evidence: input.prepared };
+  const initial = await data.readCandidates(input.question, input.signal, {
+    selection: 'saved_recording_transcript',
+    sourceIds: [attachment.sourceId],
+  });
   return {
     ...list(
       createSelectedRecordingTranscriptTool(
         data,
         registry,
-        attachment,
+        { ...attachment, initial },
         protectedCurrent,
       ),
     ),

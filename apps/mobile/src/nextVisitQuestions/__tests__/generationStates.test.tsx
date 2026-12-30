@@ -192,20 +192,6 @@ test('does not apply a completed save to a different appointment', async () => {
   expect(result.current.draftQuestions).toEqual([]);
 });
 
-test('surfaces a stale-evidence result and its caveat without creating candidates', async () => {
-  const onGenerate: Props['onGenerate'] = async () => ({
-    status: 'refresh_required',
-    message: '합성 자료 갱신이 필요합니다.',
-    caveats: ['incomplete_coverage'],
-  });
-  await render(<NextVisitQuestionsScreen {...makeProps({ onGenerate })} />);
-
-  await fireEvent.press(screen.getByTestId('next-visit-generate'));
-  expect(await screen.findByText('합성 자료 갱신이 필요합니다.')).toBeTruthy();
-  expect(screen.getByText('읽을 수 없는 자료가 있어요.')).toBeTruthy();
-  expect(screen.queryByTestId('next-visit-review-list')).toBeNull();
-});
-
 test('shows insufficient evidence without creating a question review list', async () => {
   const onGenerate: Props['onGenerate'] = async () => ({
     status: 'needs_clarification',

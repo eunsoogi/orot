@@ -84,7 +84,6 @@ export async function periodContributorFixture(
       ],
     },
     registry,
-    new AbortController().signal,
   );
   const saved = {
     ...captured,

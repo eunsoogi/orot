@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
@@ -75,9 +76,7 @@ test('an invalidated derived medication assertion cannot provide a current dose 
         item => registry.resolve(item)?.evidenceId === 'current-dose',
       );
       expect(dose).toBeDefined();
-      await expect(registry.revalidateEvidence([dose!], signal)).resolves.toBe(
-        false,
-      );
+      await expect(sourcesOpen(registry, [dose!], signal)).resolves.toBe(false);
       await expect(registry.readSource(dose!, signal)).resolves.toEqual({
         status: 'changed',
       });

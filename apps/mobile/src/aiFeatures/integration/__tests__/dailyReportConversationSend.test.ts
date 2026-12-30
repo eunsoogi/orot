@@ -13,15 +13,6 @@ import { runRagConversationTurn } from '../../../ragConversation/service';
 import { providerSuccess } from '@orot/model-runtime';
 import { materialConceptWord } from '../materialWords';
 
-// The dispatch race isolates consent and provider calls; SQLCipher deletion is covered separately.
-jest.mock('../deletionAwareEvidence', () => ({
-  revalidateWithLocalDeletionGuard: (
-    refs: never,
-    signal: AbortSignal,
-    revalidate: (refs: never, signal: AbortSignal) => Promise<boolean>,
-  ) => revalidate(refs, signal),
-}));
-
 const context = {
   intent: 'conversation' as const,
   entryKey: 'entry',
@@ -32,7 +23,7 @@ const context = {
   },
 };
 
-test('a stale selected report prevents any provider or fallback work', async () => {
+test('a selected report that no longer opens starts no provider or fallback work', async () => {
   const selectedAi = jest.fn(async () => apple);
   const ragRunner = jest.fn();
   const resolveDailyReport = jest.fn(async () => ({
@@ -50,14 +41,17 @@ test('a stale selected report prevents any provider or fallback work', async () 
   } as unknown as RagConversationServiceDependencies);
   await expect(
     send('보고서를 설명해 주세요', [], undefined, undefined, context),
-  ).resolves.toEqual({ status: 'failure', kind: 'stale_evidence' });
+  ).resolves.toEqual({
+    status: 'failure',
+    kind: 'generated_report_unavailable',
+  });
   expect(resolveDailyReport).toHaveBeenCalled();
   expect(selectedAi).not.toHaveBeenCalled();
   expect(ragRunner).not.toHaveBeenCalled();
 });
 
 test.each([false, true])(
-  'consent wait rechecks report before provider dispatch (changed: %s)',
+  'the selected report is sent as it was read (changed during the consent wait: %s)',
   async changed => {
     const registry = new LocalEvidenceReferenceRegistry();
     let current = true;
@@ -164,20 +158,16 @@ test.each([false, true])(
     );
     expect(onTaskStreamEvent).not.toHaveBeenCalled();
     expect(fixture.authorize).toHaveBeenCalled();
-    if (changed) {
-      expect(generate).not.toHaveBeenCalled();
-      expect(outcome.status).not.toBe('answer');
-    } else {
-      expect(generate).toHaveBeenCalled();
-      expect(JSON.stringify(generate.mock.calls)).toContain(
-        materialConceptWord('heart_rate'),
-      );
-      expect(JSON.stringify(generate.mock.calls)).not.toContain('private-id');
-    }
+    expect(outcome.status).toBe('answer');
+    expect(generate).toHaveBeenCalled();
+    expect(JSON.stringify(generate.mock.calls)).toContain(
+      materialConceptWord('heart_rate'),
+    );
+    expect(JSON.stringify(generate.mock.calls)).not.toContain('private-id');
   },
 );
 
-test('only cited local facts are admitted and changes invalidate the selected report', async () => {
+test('only cited local facts of the selected report are admitted', async () => {
   const registry = new LocalEvidenceReferenceRegistry();
   let current = true;
   const source = registry.add({
@@ -231,9 +221,4 @@ test('only cited local facts are admitted and changes invalidate the selected re
     materialConceptWord('heart_rate'),
   );
   expect(JSON.stringify(prepared?.items)).not.toContain('private-id');
-  expect(await prepared?.isCurrent()).toBe(true);
-  current = false;
-  expect(await prepared?.isCurrent()).toBe(false);
-  controller.abort();
-  expect(await prepared?.isCurrent()).toBe(false);
 });

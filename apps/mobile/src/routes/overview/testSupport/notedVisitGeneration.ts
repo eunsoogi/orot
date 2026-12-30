@@ -29,10 +29,5 @@ export function withSyntheticNotes(
         return { ...citation, content: undatedDocumentText };
       }),
     })),
-    validateSource: (reference, signal) =>
-      result.validateSource(
-        originals.get(identity(reference)) ?? reference,
-        signal,
-      ),
   };
 }

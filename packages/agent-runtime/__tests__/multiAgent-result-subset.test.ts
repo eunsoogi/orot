@@ -96,7 +96,6 @@ function fixture(
     },
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => fresh,
   };
   return { options, generate, subset, retire: () => (fresh = false) };
 }
@@ -146,20 +145,3 @@ test.each(['all-invalid', 'unsafe', 'foreign-envelope'] as const)(
     if (mode === 'foreign-envelope') expect(f.subset).not.toHaveBeenCalled();
   },
 );
-
-test('source retirement after the subset approves still prevents publication', async () => {
-  const f = fixture([answer(mixed), answer(mixed)]);
-  const validate = f.options.task.validateResult;
-  const result = await runMultiAgentWorkflow({
-    ...f.options,
-    task: {
-      ...f.options.task,
-      validateResult: (...args) => {
-        const checked = validate(...args);
-        if (checked.status === 'valid') f.retire();
-        return checked;
-      },
-    },
-  });
-  expect(result.status).toBe('stale_evidence');
-});

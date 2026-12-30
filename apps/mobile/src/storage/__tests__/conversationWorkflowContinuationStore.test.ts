@@ -8,7 +8,6 @@ test('durable safe pause and atomic claim preserve the original request', async 
       expect.objectContaining({ interruptionReason: 'background-paused' }),
     ]);
     await f.persisted.claim(new AbortController().signal);
-    expect(f.validate).toHaveBeenCalledTimes(1);
     const row = (
       await f.connection.database.execute(
         'SELECT status FROM conversation_requests',
@@ -29,7 +28,7 @@ test('durable safe pause and atomic claim preserve the original request', async 
     f.connection.close();
   }
 });
-test('pending, changed inputs and changed sources are not reactivated', async () => {
+test('pending operations and changed inputs are not reactivated', async () => {
   const f = await fixture();
   try {
     await expect(
@@ -39,11 +38,6 @@ test('pending, changed inputs and changed sources are not reactivated', async ()
       }),
     ).rejects.toThrow('safe');
     await f.persisted.paused(f.state);
-    f.validate.mockResolvedValue(false);
-    await expect(
-      f.persisted.claim(new AbortController().signal),
-    ).rejects.toThrow('sources');
-    f.validate.mockResolvedValue(true);
     await f.connection.database.execute(
       'UPDATE conversation_requests SET question = ?',
       ['Changed'],
@@ -76,15 +70,12 @@ test('deletion removes graph checkpoints and blocks late saver writes', async ()
   }
 });
 
-test('Stop during source validation aborts claim before activation', async () => {
+test('Stop aborts claim before activation', async () => {
   const f = await fixture();
   try {
     await f.persisted.paused(f.state);
     const controller = new AbortController();
-    f.validate.mockImplementation(async () => {
-      controller.abort();
-      return true;
-    });
+    controller.abort();
     await expect(f.persisted.claim(controller.signal)).rejects.toThrow(
       'cancelled',
     );
@@ -161,35 +152,6 @@ test('abandon while paused erases input and durable continuation', async () => {
     f.connection.close();
   }
 });
-test('Stop racing source validation prevents subsequent claim activation', async () => {
-  const f = await fixture();
-  try {
-    await f.persisted.paused(f.state);
-    f.validate.mockImplementation(async () => {
-      await f.requests.interruptRequest(
-        'request',
-        'session',
-        0,
-        'interrupted',
-        'user-stopped',
-      );
-      return true;
-    });
-    await expect(
-      f.persisted.claim(new AbortController().signal),
-    ).rejects.toThrow();
-    expect(
-      (
-        await f.connection.database.execute(
-          'SELECT status, interruption_reason FROM conversation_requests',
-        )
-      ).rows[0],
-    ).toEqual({ status: 'interrupted', interruption_reason: 'user-stopped' });
-  } finally {
-    f.connection.close();
-  }
-});
-
 test('Stop after a winning claim retires that active owner too', async () => {
   const f = await fixture();
   try {

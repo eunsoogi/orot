@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { createTranscriptCorrection } from '@orot/domain';
 import { chunkStructuredRecord, chunkTranscriptSegment } from '@orot/rag';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -29,7 +30,8 @@ async function revalidate(input: {
   });
   const item = result.items[0];
   if (!item) throw new Error('Expected a personal evidence fixture.');
-  return registry.revalidateEvidence(
+  return sourcesOpen(
+    registry,
     [referenceOnly(item)],
     new AbortController().signal,
   );
@@ -177,7 +179,8 @@ describe('personal evidence provenance', () => {
     if (!item) throw new Error('Expected the corrected transcript fixture.');
 
     await expect(
-      registry.revalidateEvidence(
+      sourcesOpen(
+        registry,
         [referenceOnly(item)],
         new AbortController().signal,
       ),

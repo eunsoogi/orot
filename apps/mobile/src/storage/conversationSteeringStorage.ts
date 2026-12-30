@@ -1,8 +1,5 @@
 import { reframeConversationSteering } from './reframeConversationSteering';
-import type {
-  EvidenceReference,
-  WorkflowSteeringAppliedReceipt,
-} from '@orot/agent-runtime';
+import type { WorkflowSteeringAppliedReceipt } from '@orot/agent-runtime';
 import { createLiveSteering } from './conversationLiveSteering';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
@@ -12,7 +9,6 @@ import {
   readSteering,
   type StoredSteeringInstruction,
 } from './conversationSteeringRead';
-import { unusableAgentMemoryIds } from './savedMemorySourceState';
 
 export type { StoredSteeringInstruction };
 /**
@@ -23,10 +19,9 @@ export async function createConversationSteeringStorage(input: {
   database: SqlDatabase;
   requestId: string;
   runId: string;
-  live(sql: SqlExecutor, epoch: number): Promise<boolean>;
-  valid(evidence: readonly EvidenceReference[]): Promise<boolean>;
+  live(sql: SqlExecutor): Promise<boolean>;
 }) {
-  const { database, requestId, runId } = input;
+  const { database, requestId, runId, live } = input;
   await setupConversationSteering(database);
   const keys = [requestId, runId];
   let finalBoundaryClosed = false;
@@ -37,23 +32,10 @@ export async function createConversationSteeringStorage(input: {
     Promise.all(
       [...listeners].map(listener => listener(receipt).catch(() => {})),
     );
-  async function live(sql: SqlExecutor) {
-    const epoch = (
-      await sql.execute(
-        'SELECT value FROM conversation_journal_epoch WHERE id = 1',
-      )
-    ).rows[0]?.value;
-    return typeof epoch === 'number' && input.live(sql, epoch);
-  }
   const read = (sql: SqlExecutor) => readSteering(sql, keys);
   return {
     ...createLiveSteering({ database, keys, live, emit }),
-    reframePrepared: reframeConversationSteering({
-      database,
-      keys,
-      live: input.live,
-      valid: input.valid,
-    }),
+    reframePrepared: reframeConversationSteering({ database, keys, live }),
     subscribe(
       listener: (receipt?: WorkflowSteeringAppliedReceipt) => Promise<void>,
     ) {
@@ -114,15 +96,11 @@ export async function createConversationSteeringStorage(input: {
     async bind(
       operationId: string,
       request: LanguageModelRequest,
-      evidence: readonly EvidenceReference[] = [],
     ): Promise<LanguageModelRequest | undefined> {
       if (!operationId || operationId.length > 300) return undefined;
       const base = stableJson(request);
       let result: LanguageModelRequest | undefined;
-      let checkedAt: number | undefined;
-      let unchecked = false;
-      const save = async (sql: SqlExecutor) => {
-        unchecked = false;
+      await database.transaction(async sql => {
         if (!(await live(sql))) return;
         const existing = (
           await sql.execute(
@@ -170,13 +148,6 @@ export async function createConversationSteeringStorage(input: {
           result = request;
           return;
         }
-        // A memory that was deleted or lost its source must not enter a new row.
-        const unusable = (await unusableAgentMemoryIds(sql)).size;
-        if (evidence.length && unusable !== checkedAt) {
-          checkedAt = unusable;
-          unchecked = true;
-          return;
-        }
         const payload: LanguageModelRequest = {
           ...request,
           messages: [
@@ -195,13 +166,7 @@ export async function createConversationSteeringStorage(input: {
           [...keys, through],
         );
         result = payload;
-      };
-      await database.transaction(save);
-      // The check reads the database itself, so it runs between transactions.
-      while (unchecked) {
-        if (!(await input.valid(evidence))) return undefined;
-        await database.transaction(save);
-      }
+      });
       return result;
     },
     async acknowledge(operationId: string): Promise<boolean> {

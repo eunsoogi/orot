@@ -85,7 +85,7 @@ export function createSavedVisitQuestionReferences(
     } else
       try {
         await withWritePeriodCalculations(tx, validate =>
-          assertConversationArtifactCurrent(tx, database, a, false, validate),
+          assertConversationArtifactCurrent(tx, database, a, validate),
         );
       } catch (error) {
         if (error instanceof RetainedSourceInvalidError) return null;

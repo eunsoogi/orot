@@ -10,7 +10,7 @@ import {
 import { memoriesInSnapshot } from './memoriesInSnapshot';
 import { createConversationColdResumeStorage } from './conversationColdResumeStorage';
 
-/** Capture private application state with a source epoch before reads, never with a stored grant. */
+/** Capture private application state, never with a stored grant. */
 export function saveConversationColdBoundary(
   database: SqlDatabase,
   identity: ConversationContinuationIdentity,
@@ -21,14 +21,7 @@ export function saveConversationColdBoundary(
   const store = createConversationColdResumeStorage(database);
   return async input => {
     let reconstruction: JsonObject | undefined;
-    let sourceEpoch: number | undefined;
     try {
-      sourceEpoch = await store.sourceEpoch();
-      if (
-        input.recoverySourceEpoch !== undefined &&
-        sourceEpoch !== input.recoverySourceEpoch
-      )
-        return;
       const exactInput = continuationInput(input.options);
       reconstruction = await reconstruct(input);
       if (continuationInput(input.options) !== exactInput)
@@ -42,7 +35,6 @@ export function saveConversationColdBoundary(
         throw new Error('Unsupported submitted input for recovery.');
       await store.save({
         version: 1,
-        sourceEpoch,
         exactInput,
         manifest: continuationManifest(
           identity,
@@ -62,18 +54,16 @@ export function saveConversationColdBoundary(
       const memories = reconstruction
         ? memoriesInSnapshot(reconstruction)
         : memoriesReadBefore(error);
-      if (memories && sourceEpoch !== undefined)
+      if (memories)
         await database.execute(
           `UPDATE conversation_workflow_resumes
           SET boundary = json_set(boundary, '$.readMemories', json(?))
-          WHERE request_id = ? AND attempt = ? AND checkpoint_id = ?
-          AND (SELECT value FROM conversation_journal_epoch WHERE id = 1) = ?`,
+          WHERE request_id = ? AND attempt = ? AND checkpoint_id = ?`,
           [
             JSON.stringify(memories),
             identity.requestId,
             input.attempt,
             input.checkpointId,
-            sourceEpoch,
           ],
         );
       throw error;

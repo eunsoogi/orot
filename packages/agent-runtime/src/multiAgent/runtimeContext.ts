@@ -12,12 +12,7 @@ import type {
 } from './contracts';
 
 export type FailureStatus =
-  | 'needs_clarification'
-  | 'unavailable'
-  | 'invalid_output'
-  | 'budget_exceeded'
-  | 'consent_required'
-  | 'stale_evidence';
+  'needs_clarification' | 'unavailable' | 'invalid_output' | 'budget_exceeded' | 'consent_required';
 
 export type PrivateOutcome<TResult> =
   | { readonly status: 'result'; readonly value: TResult; readonly citations: EvidenceReference[] }
@@ -95,7 +90,6 @@ export interface RuntimeContext<TResult> {
   /** Set only while the request of a cut reply is sent again. */
   repeatingReply?: true;
   outcome?: PrivateOutcome<TResult>;
-  terminalPublicationGrant?: import('./modelAuthorization').ModelAuthorizationGrant;
   /** Ephemeral task correction guidance; it is never written to graph checkpoints. */
   responseCorrectionInstruction?: string;
   responseCorrectionOmitRejectedResponse?: true;
@@ -181,7 +175,7 @@ export type AcceptedSearchObserver = (
   >,
 ) => void;
 
-/** Called only after the combined search result passes the current evidence fence. */
+/** Called only after the combined search result is accepted. */
 export function reportAcceptedSearch<TResult>(
   context: RuntimeContext<TResult>,
   batch?: EvidenceBatch,

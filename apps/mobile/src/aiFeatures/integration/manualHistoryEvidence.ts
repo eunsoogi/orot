@@ -1,7 +1,3 @@
-import {
-  validatePersonalEvidenceScope,
-  type PersonalEvidenceScopeProof,
-} from './scopedPersonalEvidenceProof';
 import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { ManualHistoryEvidence } from '@orot/domain';
 import type { EvidenceChunk } from '@orot/rag';
@@ -89,7 +85,6 @@ export function buildManualHistoryEvidence(input: {
   readonly registry: LocalEvidenceReferenceRegistry;
   /** The read is bound to a period, so each entry carries its date for the period checks. */
   readonly calendarDates?: boolean;
-  readonly scopeCurrent?: PersonalEvidenceScopeProof;
 }): {
   readonly items: readonly EvidenceItem[];
   readonly chunks: readonly EvidenceChunk[];
@@ -135,22 +130,16 @@ export function buildManualHistoryEvidence(input: {
             entry.reviewState.status === 'reviewed' ? 'reviewed' : 'unreviewed',
         },
         content: text,
-        async validate(signal, context) {
+        retained: { records: [savedManualHistorySource(entry)] },
+        async validate(signal) {
           if (signal.aborted) return false;
           const current = await input.repository.getEvidence(id);
           return (
             !signal.aborted &&
-            Boolean(current && fingerprint(current) === revision) &&
-            (await validatePersonalEvidenceScope(
-              input.scopeCurrent,
-              signal,
-              context,
-            )) &&
-            !signal.aborted
+            Boolean(current && fingerprint(current) === revision)
           );
         },
         readSource,
-        ...(input.scopeCurrent && { openSaved: readSource }),
       },
       entry.reviewState,
       'evidence_span',

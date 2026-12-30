@@ -13,7 +13,7 @@ import type {
   TaskResponderInput,
 } from '@orot/agent-runtime';
 import { isObject } from './taskHistory';
-import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/localEvidenceIdentity';
 import {
   deduplicateOwnedHealthScout,
   omitEmptyPossibilityPromptFields,

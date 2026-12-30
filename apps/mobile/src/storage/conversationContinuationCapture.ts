@@ -8,8 +8,6 @@ import type {
 export type ConversationContinuationCapture = (input: {
   options: MultiAgentWorkflowOptions<unknown>;
   signal?: AbortSignal;
-  /** Exact original durable source epoch; a later epoch cannot stage this prefix. */
-  recoverySourceEpoch?: number;
   checkpoint: MultiAgentCheckpointState;
   checkpointId: string;
   attempt: number;

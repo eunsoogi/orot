@@ -16,12 +16,14 @@ test.each(['owned', 'newer', 'completed', 'stopped'])(
         f.persisted.threadId,
         f.options,
       );
-      await createConversationColdResumeStorage(
-        f.connection.database,
-      ).sourceEpoch();
+      await createConversationColdResumeStorage(f.connection.database).open({
+        requestId: 'request',
+        sessionId: 'session',
+        sessionVersion: 0,
+      });
       await f.connection.database.execute(
-        'INSERT INTO conversation_cold_resumes VALUES (?, ?, ?, ?)',
-        ['request', '{}', 'synthetic', 0],
+        'INSERT INTO conversation_cold_resumes VALUES (?, ?, ?)',
+        ['request', '{}', 'synthetic'],
       );
       if (mode === 'newer')
         await f.connection.database.execute(

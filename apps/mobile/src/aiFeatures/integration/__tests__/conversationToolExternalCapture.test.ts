@@ -46,7 +46,7 @@ test('actual public search adapters bind their returned identities to exact reta
       loadData: async () => data,
       originFeature: 'record_conversation',
       retentionSession: { id: 'session', version: 0 },
-      captureResearchInputs: async () => [],
+      captureResearchInputs: () => [],
       onResearchRetained: tracker.recordResearch,
       literature: retainLiteratureResults(
         {

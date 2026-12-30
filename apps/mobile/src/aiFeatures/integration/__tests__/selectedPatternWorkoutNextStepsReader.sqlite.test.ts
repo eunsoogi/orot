@@ -149,7 +149,6 @@ test('matches workouts only to the following observed civil day and keeps measur
         status: 'difference',
       });
       current = false;
-      expect(await result.reproveScope(signal)).toBe(false);
       await expect(reader(plan, scope, input)).resolves.toEqual({
         status: 'denied',
       });

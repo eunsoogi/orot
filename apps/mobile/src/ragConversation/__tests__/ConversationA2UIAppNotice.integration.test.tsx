@@ -123,7 +123,6 @@ test('accepted Plan layout keeps both exact app notices visible after finalizati
               observer,
             ),
             localRetrievalFailed: () => false,
-            historyIsCurrent: async () => true,
             publicSearch: { status: 'unavailable' },
             retention,
             signal: owned,

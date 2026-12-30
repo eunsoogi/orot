@@ -116,7 +116,6 @@ function options(
     initialEvidence: { items: [], coverage: [], conflicts: [] },
     tools,
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
     task: {
       taskType: 'unavailable-local-read-fixture',
       taskVersion: '1',

@@ -1,5 +1,5 @@
 import type { LocalEvidenceData } from '../../healthEvidence/localEvidenceData';
-import type { VisitQuestionChunkBuilder } from './evidenceRevalidation';
+import type { VisitQuestionChunkBuilder } from './visitEvidencePorts';
 import { LocalEvidenceIdentifiers } from '../../aiFeatures/integration/evidenceIdentifiers';
 import type { EvidenceChunk } from '@orot/rag';
 

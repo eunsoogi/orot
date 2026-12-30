@@ -88,8 +88,8 @@ export function overviewProfileReply(
   const pending = session.pendingMessage;
   const opening = pending?.initialResponse;
   // A local acknowledgement contains no model text or report data.
-  // A reviewed opening takes precedence, and withheld bodies stay hidden.
-  if (!pending || pending.withholdHealthBody) return undefined;
+  // A reviewed opening takes precedence.
+  if (!pending) return undefined;
   return opening?.source !== 'receipt' && opening?.text.trim()
     ? { type: 'opening' as const, text: opening.text }
     : // Health Pattern Finder, the other analysis view, has no generation copy.

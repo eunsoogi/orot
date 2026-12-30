@@ -14,9 +14,12 @@ import {
   consultedSparseFocus,
   expectSparseConsultedWire,
   expectEmptyScoutWire,
-  type ConsultedWireMode,
   unsupportedSparseAnswer,
 } from './consultedSparseFactsFixture';
+import {
+  expectedConsultedStages,
+  type ConsultedWireMode,
+} from './consultedWireStages';
 function json(value: JsonObject): LanguageModelResponse {
   return {
     text: JSON.stringify(value),
@@ -216,8 +219,8 @@ export function consultedPossibilityPhaseDiagnostics() {
   });
   return {
     restore,
-    expectStages(events: readonly string[]) {
-      const phases = events.flatMap(event => {
+    expectStages(mode: ConsultedWireMode) {
+      const phases = expectedConsultedStages(mode).flatMap(event => {
         if (event === 'scout') return ['staged_consulted_scout_wait'];
         if (event === 'callback' || event === 'sdk-refusal')
           return ['staged_consulted_read_wait'];

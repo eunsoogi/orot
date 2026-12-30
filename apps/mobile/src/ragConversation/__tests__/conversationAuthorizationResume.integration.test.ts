@@ -38,7 +38,7 @@ test('second partition approval resumes the real graph without replaying first p
   }
 });
 
-test('source removal during approval pause prevents any further dispatch', async () => {
+test('source removal during approval pause finishes the answer from what it read', async () => {
   const f = await secondPartitionApprovalFixture();
   try {
     const running = runContinuableConversationWorkflow(
@@ -56,15 +56,11 @@ test('source removal during approval pause prevents any further dispatch', async
         },
       },
     );
-    await expect(running).rejects.toThrow('sources');
-    expect(f.requests).toHaveLength(1);
-    expect(
-      (
-        await f.connection.database.execute(
-          'SELECT result FROM conversation_operation_journal',
-        )
-      ).rows.every(row => row.result === null),
-    ).toBe(true);
+    await expect(running).resolves.toMatchObject({
+      status: 'result',
+      value: { sections: ['evidence-0', 'evidence-1'] },
+    });
+    expect(f.requests).toHaveLength(2);
   } finally {
     f.connection.close();
   }

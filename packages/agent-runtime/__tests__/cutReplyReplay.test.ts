@@ -1,4 +1,4 @@
-import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
+import { callModelWithEvidence } from '../src/multiAgent/evidenceModelCall';
 import type { RuntimeContext } from '../src/multiAgent/runtimeContext';
 import { delta, providerCut, finished, replyWorkflow, windowFull } from './replyOutputLimitFixture';
 import { operationJournalFixture } from './workflow-operation-journal-fixture';
@@ -24,7 +24,7 @@ function savedStep(replies: Parameters<typeof replyWorkflow>[0], extra: object =
       currentEvidence: { items: [], coverage: [], conflicts: [] },
       activeModelOperation: { operationKey: 'model', callIndex: 0 },
     }) as unknown as RuntimeContext<unknown>;
-  const send = (context = open()) => callModelWithEvidenceFreshness(context, request);
+  const send = (context = open()) => callModelWithEvidence(context, request);
   return { ...workflow, authorize, open, records, send };
 }
 const status = (records: ReturnType<typeof savedStep>['records'], call: number) =>

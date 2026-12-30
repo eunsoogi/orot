@@ -41,7 +41,7 @@ function twoQuestions() {
 
 describe.each(visitModelKinds)('%s', model => {
   test.each([false, true])(
-    'fails the whole generation when one of two new questions changed: %s',
+    'shows both new questions when a record changed after the answer: %s',
     async changed => {
       const result = await pressCreateVisitQuestions({
         model,
@@ -67,21 +67,8 @@ describe.each(visitModelKinds)('%s', model => {
             generated,
             other,
           ]);
-          const { signal } = new AbortController();
-          const valid = await Promise.all(
-            own.map(item =>
-              visit.validateSource(item.question.citations[0]!, signal),
-            ),
-          );
-          expect(valid.filter(Boolean)).toHaveLength(changed ? 1 : 2);
-          if (changed) {
-            await visitCard.failedGeneration(true);
-            expect(screen.queryByText(generated)).toBeNull();
-            expect(screen.queryByText(other)).toBeNull();
-          } else {
-            await visitCard.generated(generated);
-            await visitCard.generated(other);
-          }
+          await visitCard.generated(generated);
+          await visitCard.generated(other);
           expect(screen.getByText(f.question.questionText)).toBeVisible();
         },
       });

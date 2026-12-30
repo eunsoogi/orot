@@ -13,9 +13,7 @@ export function conversationToolMetadataPublisher(
     update(id: number, change: Partial<ConversationSession>): void;
   },
   toolMessageId: string,
-  metadata: (
-    withholdHealthBody?: boolean,
-  ) => Pick<Pending, 'toolEvents' | 'toolMessageId'>,
+  metadata: () => Pick<Pending, 'toolEvents' | 'toolMessageId'>,
 ) {
   let checked: Messages | undefined;
   let matching: number[] = [];
@@ -32,7 +30,7 @@ export function conversationToolMetadataPublisher(
     }
     const ownedPending =
       pending?.id === input.responseId
-        ? { ...pending, ...metadata(pending.withholdHealthBody) }
+        ? { ...pending, ...metadata() }
         : undefined;
     // A late cancellation can still update an exact already-settled partial row.
     let ownedMessages: Messages | undefined;

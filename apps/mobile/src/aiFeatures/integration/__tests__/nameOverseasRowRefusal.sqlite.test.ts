@@ -69,12 +69,12 @@ test('a refusal of another screen and another failure are not named after the ro
     return refused;
   });
   expect(await elsewhere()).toEqual(refused);
-  const stale = { status: 'failure', kind: 'stale_evidence' } as const;
+  const failed = { status: 'failure', kind: 'retrieval_failed' } as const;
   const changed = refusal.send(async () => {
     await consent.authorize(request());
-    return stale;
+    return failed;
   });
-  expect(await changed()).toBe(stale);
+  expect(await changed()).toBe(failed);
 });
 
 test('a continued turn names the row in the same way', async () => {

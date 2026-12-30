@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import {
   definition,
   definitionEntry,
@@ -81,7 +82,7 @@ test('reads the exact linked medication into a dose source and rejects its subse
       record: { ...definition, displayText: '변경된 합성 이름' },
     },
   ];
-  await expect(registry.revalidateEvidence([ref], signal)).resolves.toBe(false);
+  await expect(sourcesOpen(registry, [ref], signal)).resolves.toBe(false);
   await expect(registry.readSource(ref, signal)).resolves.toEqual({
     status: 'changed',
   });
@@ -148,7 +149,6 @@ test('saved summary descriptors retain the linked name revision for restoration 
       ],
     },
     registry,
-    new AbortController().signal,
   );
   expect(captured.sources[0]).toMatchObject({
     records: [

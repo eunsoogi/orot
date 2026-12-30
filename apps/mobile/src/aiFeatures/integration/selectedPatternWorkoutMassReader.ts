@@ -1,12 +1,25 @@
 import { compareTimestamps } from '@orot/domain';
 import type { SqlDatabase } from '@orot/storage';
 import { selectedWorkoutMassMetric } from '../../healthEvidence/healthContext/healthPatternWorkoutMassCohorts';
-import { readSelectedPatternBodyMassOperand } from '../../healthEvidence/healthContext/selectedPatternBodyMassOperand';
+import {
+  projectSelectedPatternBodyMassOperand,
+  readSelectedPatternBodyMassOperand,
+} from '../../healthEvidence/healthContext/selectedPatternBodyMassOperand';
 import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
-import type { ProtectedPatternOwner } from './protectedPatternReadSnapshot';
-import { readSelectedPatternWholeDaySnapshot } from './selectedPatternStockSnapshot';
+import {
+  healthContextDays,
+  validateHealthContextWindow,
+} from '../../healthEvidence/healthContext/window';
+import {
+  readProtectedPatternSnapshot,
+  type ProtectedPatternOwner,
+} from './protectedPatternReadSnapshot';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
-import { projectSelectedPatternWorkoutMassEvidence } from './selectedPatternWorkoutMassEvidence';
+import {
+  buildSelectedPatternRegistry,
+  measuredRecords,
+} from './selectedPatternObservationRegistry';
+import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 
 const nonComparable = { status: 'non-comparable' } as const;
 
@@ -20,13 +33,24 @@ export function createSelectedPatternWorkoutMassReader(
   return async (plan, scope, input) => {
     const metric = selectedWorkoutMassMetric(plan);
     if (!metric) return nonComparable;
-    const snapshot = await readSelectedPatternWholeDaySnapshot(
-      { database, owner, input, plan, scope, topics: ['quantity', 'workout'] },
-      async (tx, current, signal, days) => {
+    const { from, to } = validateHealthContextWindow(scope.window);
+    if (
+      to - from > 57 * 86_400_000 ||
+      scope.window.typedHeartRateCategory ||
+      scope.window.doseHistory
+    )
+      return nonComparable;
+    const days = healthContextDays(scope.window).filter(day => !day.partial);
+    const snapshot = await readProtectedPatternSnapshot(
+      database,
+      owner,
+      input,
+      async (tx, current) => {
+        if (!days.length) return;
         const mass = await readSelectedPatternBodyMassOperand(
           tx,
           scope,
-          signal,
+          input.signal,
         );
         if (
           !mass ||
@@ -40,7 +64,7 @@ export function createSelectedPatternWorkoutMassReader(
           scope,
           metric,
           dates,
-          signal,
+          input.signal,
         );
         if (!workout || !current()) return;
         const matchedDates = new Set(
@@ -69,11 +93,32 @@ export function createSelectedPatternWorkoutMassReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
 
-    return projectSelectedPatternWorkoutMassEvidence(
+    const { workout, mass } = snapshot.value;
+    const evidence = await buildSelectedPatternRegistry(
       database,
-      scope,
+      [...workout.records, ...measuredRecords(mass.points)],
       input,
+    );
+    if (!evidence) return nonComparable;
+    const { registry, references } = evidence;
+    const exposure = projectSelectedPatternWorkoutEvidence(
+      workout,
+      scope,
+      evidence,
       snapshot,
     );
+    const outcome = projectSelectedPatternBodyMassOperand(
+      mass,
+      scope,
+      references,
+    );
+    if (!exposure || !outcome) return nonComparable;
+    return {
+      status: 'ready',
+      registry,
+      exposure,
+      outcome,
+      reproveSourceOwner: snapshot.reproveSourceOwner,
+    };
   };
 }

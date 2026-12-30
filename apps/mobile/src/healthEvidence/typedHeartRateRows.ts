@@ -1,5 +1,5 @@
 import type { SqlExecutor, SqlValue } from '@orot/storage';
-import { checkHealthEvidenceAbort } from './healthEvidenceRecordRow';
+import { checkHealthEvidenceAbort } from './localEvidenceQueries';
 
 const pageSize = 100;
 type Selection = {

@@ -1,4 +1,3 @@
-import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
@@ -76,7 +75,7 @@ export function createSelectedPatternSleepMealReader(
       database,
       owner,
       input,
-      async (tx, current, signal) => {
+      async (tx, current) => {
         const days = healthContextDays(window);
         const { mealNights } = await readHealthPatternSleepNights(
           tx,
@@ -111,14 +110,13 @@ export function createSelectedPatternSleepMealReader(
           scope,
           metric,
           new Set(pairs.map(pair => pair.episode.wakeDate)),
-          signal,
+          input.signal,
           mealNightScope,
         );
         return operand?.episodes.length === pairs.length
           ? { operand, meals, mode }
           : undefined;
       },
-      patternScopedSelection(plan.id, scope.window, ['sleep', 'meal']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { operand, meals, mode } = snapshot.value;
@@ -135,13 +133,9 @@ export function createSelectedPatternSleepMealReader(
       evidence.current,
       mode === 'episode'
         ? selectedSleepNightReceipt({
-            database,
-            owner,
-            scope,
             operand,
             evidence,
             snapshot,
-            nights: mealNightScope,
           })
         : undefined,
     );
@@ -149,13 +143,10 @@ export function createSelectedPatternSleepMealReader(
     const exposure = mealSeries(plan, scope, meals, meal =>
       registerMealTime(database, evidence.registry, meal),
     );
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return { status: 'denied' };
     return {
       status: 'ready',
       registry: evidence.registry,
       reproveSourceOwner: snapshot.reproveSourceOwner,
-      reproveScope: snapshot.reproveScope,
       exposure,
       outcome,
     };

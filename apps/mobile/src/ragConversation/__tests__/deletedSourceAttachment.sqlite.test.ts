@@ -101,7 +101,6 @@ test.each(Object.keys(reports))(
       expect((await picked?.read?.())?.content).toBeTruthy();
       await remove();
       // The pick made before the deletion sends nothing any more.
-      expect(await picked?.recheck()).toBe(false);
       expect(await picked?.read?.()).toBeUndefined();
       expect(await offered()).toBeUndefined();
       // Its saved link stays for display.

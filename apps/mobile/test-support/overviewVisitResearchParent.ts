@@ -50,7 +50,6 @@ export function savedOnResearch() {
         ],
       },
       registry,
-      new AbortController().signal,
     );
     await research.append(
       [

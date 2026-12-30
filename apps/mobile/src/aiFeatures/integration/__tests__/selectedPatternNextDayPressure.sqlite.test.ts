@@ -7,10 +7,7 @@ import { shiftDate } from '../../../healthEvidence/healthContext/calendarDate';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { compareHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
 import { eligibleHealthPatternPlans } from '../../../healthEvidence/healthContext/healthPatternEligibility';
-import {
-  confirmHealthPatternRecommendationGeneration,
-  readCommittedHealthPatternRecommendations,
-} from '../../../healthEvidence/healthContext/healthPatternSummary';
+import { readCommittedHealthPatternRecommendations } from '../../../healthEvidence/healthContext/healthPatternSummary';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
@@ -98,9 +95,6 @@ test('selected next-civil-day pressure uses a previous singleton mass and same-t
         },
       );
     const summary = await getSummary();
-    expect(await confirmHealthPatternRecommendationGeneration(summary)).toBe(
-      true,
-    );
     expect(eligibleHealthPatternPlans(summary)).toEqual(
       expect.arrayContaining(plans),
     );
@@ -173,9 +167,6 @@ test('selected next-civil-day pressure uses a previous singleton mass and same-t
     ).resolves.toMatchObject({ status: 'available' });
     // A real deletion of the *unpublished companion* retires the entire pair.
     await records.delete('health_observation', 'low-0');
-    expect(await confirmHealthPatternRecommendationGeneration(summary)).toBe(
-      false,
-    );
     // Day-group comparisons do not require consecutive dates or mass/pressure pairs.
     expect(
       eligibleHealthPatternPlans(await getSummary())

@@ -64,7 +64,6 @@ export async function savedVisitQuestionFixture({
         [],
         () => generated.identity.id,
       ),
-      validateSource: async () => true,
     },
   };
   return {

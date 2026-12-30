@@ -1,6 +1,5 @@
 import { reportToolCaptureFailure } from './conversationToolCaptureFailure';
 import { providerDiagnostic } from '../providers/diagnostics';
-import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 
 type Stage =
   | 'tool_event_adapter'
@@ -14,9 +13,7 @@ export async function observeToolRetention<T>(
   stage: Stage,
   work: () => Promise<T>,
 ): Promise<T> {
-  const report = (
-    outcome: 'started' | 'completed' | 'stale_evidence' | 'failed',
-  ) => {
+  const report = (outcome: 'started' | 'completed' | 'failed') => {
     try {
       providerDiagnostic('storage', stage, outcome);
     } catch {
@@ -29,9 +26,7 @@ export async function observeToolRetention<T>(
     report('completed');
     return result;
   } catch (error) {
-    report(
-      error instanceof RetainedSourceInvalidError ? 'stale_evidence' : 'failed',
-    );
+    report('failed');
     if (stage === 'tool_event_capture') reportToolCaptureFailure(error);
     throw error;
   }

@@ -6,29 +6,21 @@ import type { VisitQuestionRouteGeneration } from './visitQuestionsRouteOperatio
 
 type Ready = Extract<VisitQuestionRouteGeneration, { status: 'ready' }>;
 
-/**
- * Map a finished workflow to the route outcome. A result whose Conversation
- * photo or meal permission retired during the run is not offered: the user
- * refreshes instead. Omission lines stay app-written and local.
- */
+/** Map a finished workflow to the route outcome. Omission lines stay
+ * app-written and local. */
 export function visitRouteGenerationResult(
   result: Awaited<ReturnType<typeof runVisitQuestionWorkflow>>,
   caveats: readonly EvidenceCaveat[],
-  validateSource: Ready['validateSource'],
+  retainedSource: Ready['retainedSource'],
   conversation: VisitConversationEvidence,
 ): VisitQuestionRouteGeneration {
-  if (!conversation.current())
-    return {
-      status: 'refresh_required',
-      message: copy.generation.refreshRequired,
-    };
   const notices = conversation.notices();
   if (result.status === 'ready') {
     return {
       status: 'ready',
       questions: result.questions,
       caveats,
-      validateSource,
+      retainedSource,
       unreadCoverage: result.unreadCoverage,
       ...(notices.length ? { localNotices: notices } : {}),
     };

@@ -23,7 +23,6 @@ export function conversationExternalEvidence(input: {
   observer?: ConversationToolContext;
   researchInputs: ReturnType<typeof createResearchInputTracker>;
   restored?: SelectedExternalEvidenceSnapshot;
-  owner?: () => Promise<boolean>;
   optionalReportLiterature?: boolean;
 }) {
   const {
@@ -34,18 +33,7 @@ export function conversationExternalEvidence(input: {
     loadLocalData,
     observer,
     researchInputs,
-    owner: recoveredOwnerIsCurrent,
   } = input;
-  // An omitted history can leave no references, but never releases the recovered
-  // owner's fence at optional network dispatches.
-  const checkOwner = async (signal?: AbortSignal) => {
-    if (
-      signal?.aborted ||
-      !(await recoveredOwnerIsCurrent?.()) ||
-      signal?.aborted
-    )
-      throw new Error('Conversation research owner is no longer current.');
-  };
   const provider = selected.provider;
   // Scope the explanation to this turn. A failed search must never disconnect
   // the language provider or suppress another recipient's search.
@@ -53,21 +41,18 @@ export function conversationExternalEvidence(input: {
   let keySearchUnavailable = false;
   const external = createSelectedExternalEvidence({
     selected:
-      (keySearch || recoveredOwnerIsCurrent) && provider.searchPublicWeb
+      keySearch && provider.searchPublicWeb
         ? {
             ...selected,
             provider: {
               ...provider,
               async searchPublicWeb(request, options) {
-                if (recoveredOwnerIsCurrent) await checkOwner(options?.signal);
                 const result = await provider.searchPublicWeb!(
                   request,
                   options,
                 );
                 keySearchUnavailable =
-                  keySearch &&
-                  !result.ok &&
-                  result.error.code === 'unsupported_capability';
+                  !result.ok && result.error.code === 'unsupported_capability';
                 return result;
               },
             },
@@ -80,15 +65,7 @@ export function conversationExternalEvidence(input: {
       : {}),
     restored: input.restored,
     literature: retainLiteratureResults(
-      recoveredOwnerIsCurrent
-        ? {
-            ...externalEvidence,
-            async search(query, options) {
-              await checkOwner(options.signal);
-              return externalEvidence.search(query, options);
-            },
-          }
-        : externalEvidence,
+      externalEvidence,
       loadLocalData,
       'record_conversation',
       observer?.retentionSession,
@@ -100,7 +77,6 @@ export function conversationExternalEvidence(input: {
     originFeature: 'record_conversation',
     retentionSession: observer?.retentionSession,
     captureResearchInputs: researchInputs.capture,
-    validateResearchInputs: researchInputs.revalidate,
     onResearchRetained: researchInputs.recordResearch,
   });
   // The separate generated-report feature still uses its private preflight port.

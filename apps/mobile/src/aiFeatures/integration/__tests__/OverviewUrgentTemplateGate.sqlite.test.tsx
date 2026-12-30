@@ -153,6 +153,7 @@ async function mountForcedVisitRoute(
     .mockImplementation(async input => {
       await input.beforeResearch?.();
       return {
+        retainedSource: () => undefined,
         status: 'ready',
         questions: [
           {
@@ -164,7 +165,6 @@ async function mountForcedVisitRoute(
           },
         ],
         caveats: [],
-        validateSource: async () => true,
       };
     });
   jest.mocked(conversationExecutionNative).mockReturnValue({

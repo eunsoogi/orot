@@ -23,7 +23,6 @@ import {
 } from '../testSupport/recoveryOfMemory';
 
 const every = Object.keys(readings) as Reading[];
-const epoch = 'SELECT value FROM conversation_journal_epoch';
 
 test.each(
   every.flatMap(reading =>
@@ -50,7 +49,6 @@ test.each(
         database,
         'request',
       );
-      const before = (await database.execute(epoch)).rows;
       expect(await deleteMemory(database)).toBe(true);
       expect(await tablesWithText(database)).toEqual([]);
       const after = await rowsOf(database, 'request');
@@ -64,7 +62,6 @@ test.each(
         ),
       );
       expect(await rowsOf(database, 'other')).toEqual(other);
-      expect((await database.execute(epoch)).rows).toEqual(before);
     }),
 );
 
@@ -150,7 +147,7 @@ test.each(['initial', 'later'] as const)(
       await saveMemory(database, 'withdrawn');
       await saveWork(database, 'request', 'interrupted', secret);
       await database.execute(
-        "INSERT INTO conversation_cold_resumes VALUES ('request', ?, '{}', 0)",
+        "INSERT INTO conversation_cold_resumes VALUES ('request', ?, '{}')",
         [JSON.stringify({ ...f.descriptor, reconstruction })],
       );
       expect(await deleteMemory(database)).toBe(true);
@@ -168,14 +165,12 @@ test('closing the results that cite a memory leaves other work', () =>
       await launch(database);
       await saveOtherWork(database);
       const other = await rowsOf(database, 'other');
-      const before = (await database.execute(epoch)).rows;
       expect(await deleteMemory(database)).toBe(true);
       const { rows } = await database.execute(
         'SELECT 1 FROM conversation_invalid_summaries',
       );
       expect(rows).not.toEqual([]);
       expect(await rowsOf(database, 'other')).toEqual(other);
-      expect((await database.execute(epoch)).rows).toEqual(before);
     },
   ));
 

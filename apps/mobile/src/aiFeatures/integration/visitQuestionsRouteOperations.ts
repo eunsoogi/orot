@@ -2,15 +2,11 @@ import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { selectedAppleReportContext } from './selectedAppleReportContext';
 import type { EvidenceCoverage } from '@orot/agent-runtime';
 import { observeVisitPreflight } from './visitPreflightDiagnostics';
-import {
-  prepareVisitRouteContext,
-  samePreparedVisit,
-  finishVisitPreparation,
-} from './visitRoutePreparation';
+import { prepareVisitRouteContext } from './visitRoutePreparation';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import type { AiWorkflowObserver } from '../../agent/workflowActivity';
 import type { Appointment } from '@orot/domain';
-import { runScopedVisitQuestionWorkflow as runVisitQuestionWorkflow } from '../../agent/visitQuestions/scopedVisitQuestionWorkflow';
+import { runVisitQuestionWorkflow } from '../../agent/visitQuestions/workflow';
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
 import type { ProviderSelection } from '../../providers/selection/types';
 import type { SelectedAiResolution } from './provider';
@@ -22,6 +18,7 @@ import {
   runVisitWithConversationEvidence,
   type VisitConversationEvidence,
 } from './visitConversationEvidenceRun';
+import { consentWithPhotoGrant } from '../../healthEvidence/conversationPhotoAnalysis';
 import { visitQuestionPublicSearch } from './visitQuestionPublicSearch';
 import { loadVisitQuestionAppointment } from './visitQuestionAppointment';
 import {
@@ -47,10 +44,8 @@ type ReadyGeneration = Extract<
 >;
 export type VisitQuestionRouteGeneration =
   | (ReadyGeneration & {
-      readonly validateSource: (
-        reference: VisitQuestionEvidenceItem,
-        signal: AbortSignal,
-      ) => Promise<boolean>;
+      /** What an answer built on this source keeps of it when it is saved. */
+      readonly retainedSource: ReadyContext['retainedSource'];
       readonly unreadCoverage?: readonly EvidenceCoverage[];
       /** Photo and meal omission lines, shown locally above the card. */
       readonly localNotices?: readonly string[];
@@ -94,11 +89,6 @@ export interface VisitQuestionRouteOperations {
   ): Promise<VisitQuestionRouteSaveResult>;
 }
 
-function revalidateSource(context: ReadyContext) {
-  return async (reference: VisitQuestionEvidenceItem, signal: AbortSignal) =>
-    !signal.aborted && (await context.revalidateEvidence([reference]));
-}
-
 async function generate(
   input: VisitQuestionRouteGenerationInput,
 ): Promise<VisitQuestionRouteGeneration> {
@@ -110,17 +100,11 @@ async function generate(
     return { status: 'cancelled' };
   if (context.status !== 'ready')
     return { status: 'unavailable', message: copy.appointment.none };
-  if (!samePreparedVisit(context.appointment, input.appointment)) {
-    return {
-      status: 'refresh_required',
-      message: copy.generation.refreshRequired,
-    };
-  }
-
-  const preparation = await finishVisitPreparation(context, input);
-  if (preparation === 'cancelled') return { status: preparation };
-  if (preparation === 'refresh_required')
-    return { status: preparation, message: copy.generation.refreshRequired };
+  // Public search and the main model wait for the caller's own preparation.
+  if (input.beforeResearch && !(await input.beforeResearch()))
+    return { status: 'cancelled' };
+  if (input.signal.aborted || input.isCurrentOwner?.() === false)
+    return { status: 'cancelled' };
   const publicSearch = await observeVisitPreflight('preflight_public', () =>
     visitQuestionPublicSearch({
       selected: input.selectedAi,
@@ -146,27 +130,6 @@ async function generate(
   const periodTool = context.healthContextTool;
   const workflowContext: ReadyContext = {
     ...context,
-    async revalidateEvidence(references) {
-      const artifactReferences = references.filter(reference =>
-        generated?.owns(reference),
-      );
-      const localReferences = references.filter(
-        reference => !generated?.owns(reference),
-      );
-      // The generation signal is aborted on completion; later source opening needs a fresh validation signal.
-      return (
-        (!artifactReferences.length ||
-          Boolean(
-            generated &&
-            (await generated.validate(
-              artifactReferences,
-              new AbortController().signal,
-            )),
-          )) &&
-        (!localReferences.length ||
-          (await context.revalidateEvidence(localReferences)))
-      );
-    },
     ...(periodTool
       ? {
           healthContextTool: {
@@ -213,8 +176,10 @@ async function generate(
         nativeReportContext: selectedAppleReportContext(input.selectedAi),
         recipient: input.selectedAi.recipient,
         // Selection does not imply permission to transmit the resulting health context.
-        confirmConsent: input.confirmConsent,
-        consent: input.consent,
+        confirmConsent: async request =>
+          value.maySend() && input.confirmConsent(request),
+        consent:
+          input.consent && consentWithPhotoGrant(input.consent, value.maySend),
         reservedPublicSearchCall: publicSearch.spentModelCall,
         signal: input.signal,
         ...(input.observer ? { observer: input.observer } : {}),
@@ -232,7 +197,7 @@ async function generate(
   return visitRouteGenerationResult(
     result,
     caveats,
-    revalidateSource(workflowContext),
+    context.retainedSource,
     conversation,
   );
 }

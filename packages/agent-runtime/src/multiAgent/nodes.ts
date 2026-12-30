@@ -3,7 +3,7 @@ import { executionLimit } from './executionLimits';
 import { availableEvidenceTools } from './initialEvidenceSearch';
 import type { JsonObject } from '@orot/model-runtime';
 import { isSourceAllowed } from './evidence';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { callModelWithEvidence } from './evidenceModelCall';
 import { buildResearchRequest, buildTaskRequest, responderResearchAvailability } from './requests';
 import { decodeResearchPlan } from './researchResponse';
 import { canceled, completeState, operationKey, reportProgress, stop } from './runtimeContext';
@@ -166,7 +166,7 @@ export function createNodes<TResult>(context: RuntimeContext<TResult>) {
       state.budget,
       options.task.portableResearchPlanner === true,
     );
-    const outcome = await callModelWithEvidenceFreshness(context, request);
+    const outcome = await callModelWithEvidence(context, request);
     if (!outcome) return completeState();
     if (outcome.status !== 'response') return finishModelFailure(context, outcome);
     const plan = await decodeResearchPlan(

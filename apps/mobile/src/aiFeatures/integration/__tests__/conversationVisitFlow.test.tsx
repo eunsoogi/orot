@@ -57,7 +57,6 @@ test('the explicit visit action shows prepared questions in chat and keeps ordin
         visitQuestions: {
           appointment,
           review,
-          validateSource: async () => true,
         },
       };
     },
@@ -72,7 +71,6 @@ test('the explicit visit action shows prepared questions in chat and keeps ordin
       })),
       caveats: input.caveats,
       memoryStatus: 'saved',
-      validateSource: async () => true,
     }));
   await render(
     <AiFeatureSharedNavigationStateProvider>

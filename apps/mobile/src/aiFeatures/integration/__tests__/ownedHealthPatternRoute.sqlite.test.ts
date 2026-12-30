@@ -2,7 +2,6 @@ import { selectedTextProvider } from '../../../providers/testSupport/selectedTex
 import { syntheticHealthPatternTools } from '../testSupport/healthPatternToolsFixture';
 import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { AppState } from 'react-native';
-import { t } from '../../../i18n';
 import {
   InMemoryFakeLanguageModelProvider,
   providerSuccess,
@@ -10,11 +9,8 @@ import {
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
-import type { createConversationSessions } from '../../../ragConversation/conversationSessions';
-import {
-  activateRetainedPatternSessionFixture,
-  createRetainedPatternSessionFixture,
-} from '../testSupport/selectedPatternTurnOwnerFixture';
+import { createConversationSessions } from '../../../ragConversation/conversationSessions';
+import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { expectLockedPatternPress } from '../testSupport/expectLockedPatternPress';
 import { seedSelectedPatternObservations } from '../testSupport/selectedHealthPatternTurnFixture';
@@ -79,16 +75,26 @@ for (const failure of [
           });
         const model = { providerId: provider.id, modelId: 'synthetic' };
         const createdAt = '2035-01-29T00:00:00.000Z';
-        sessions = createRetainedPatternSessionFixture(
-          storage,
-          sessionId,
-          model,
-          createdAt,
-        );
-        const { id } = await activateRetainedPatternSessionFixture(
-          sessions,
-          sessionId,
-        );
+        sessions = createConversationSessions({
+          continuousSession: async () => ({
+            id: sessionId,
+            version: 0,
+            updatedAt: createdAt,
+            model,
+          }),
+          retention: createConversationSessionRetention({
+            openStorage: async () => storage,
+            createId: () => 'pattern-turn',
+            now: () => createdAt,
+          }),
+          restoreSession: async () => [],
+        });
+        sessions.setRootConversationVisible(true);
+        await sessions.synchronizeModel();
+        const id = sessions.getSnapshot().activeId;
+        const lease = { id: sessionId, version: 0 };
+        expect(sessions.savedReportLease(id)).toEqual(lease);
+        sessions.setDraft(id, 'Preserve this unsent draft.');
         const operation = createOwnedHealthPatternRoute({
           selectedAi: async () => ({
             status: 'ready',
@@ -163,18 +169,8 @@ for (const failure of [
           expect(await storage.listCompletionIdentities()).toEqual([]);
           return;
         }
-        if (failure !== 'none') {
-          expect(result).toEqual(
-            failure === 'source-removed'
-              ? { status: 'failed', kind: 'stale_evidence' }
-              : { status: 'cancelled' },
-          );
-          if (failure === 'source-removed')
-            expect(
-              JSON.stringify(
-                sessions.getSnapshot().sessions.find(row => row.id === id),
-              ),
-            ).toContain(t('ragConversation.failureStaleEvidence'));
+        if (failure === 'database-replaced') {
+          expect(result).toEqual({ status: 'cancelled' });
           expect(generate).toHaveBeenCalledTimes(1);
           expect(await storage.listCompletionIdentities()).toEqual([]);
           return;
@@ -183,24 +179,27 @@ for (const failure of [
         expect(retire).not.toHaveBeenCalled();
         expect(generate).toHaveBeenCalledTimes(1);
         if (result.status !== 'ready') throw Error('missing protected result');
-        const source = await owned.readSource(
-          result,
-          result.references[0]!,
-          () => true,
-          controller.signal,
-        );
+        const press = () =>
+          owned.readSource(
+            result,
+            result.references[0]!,
+            () => true,
+            controller.signal,
+          );
+        // The first press finds the lock that the app missed; the next opens.
+        if (failure === 'native-generation')
+          expect(await press()).toEqual({ status: 'unavailable' });
+        const source = await press();
+        if (failure === 'source-removed') {
+          expect(source.status).toBe('missing');
+          return;
+        }
         expect(source.status).toBe('available');
         expect(evidenceReads).toBeGreaterThan(0);
         await expectLockedPatternPress(
           f.hooks,
           index => (generation = generation.replace(/^./u, String(index))),
-          () =>
-            owned.readSource(
-              result,
-              result.references[0]!,
-              () => true,
-              controller.signal,
-            ),
+          press,
         );
         const completions = await storage.listCompletionIdentities();
         expect(completions).toHaveLength(1);
@@ -218,12 +217,7 @@ for (const failure of [
           sessions.getSnapshot().sessions.find(row => row.id === id)?.draft,
         ).toBe('Preserve this unsent draft.');
         await repository.delete('health_observation', 'weight-1');
-        const changedSource = await owned.readSource(
-          result,
-          result.references[0]!,
-          () => true,
-          controller.signal,
-        );
+        const changedSource = await press();
         expect(changedSource.status).not.toBe('available');
       } finally {
         sessions?.dispose();

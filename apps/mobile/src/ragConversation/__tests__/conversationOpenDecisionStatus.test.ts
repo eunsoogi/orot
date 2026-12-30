@@ -30,7 +30,6 @@ const options: MultiAgentWorkflowOptions<GroundedRagAnswer> = {
   initialEvidence: { items: [], coverage: [], conflicts: [] },
   tools: [],
   consent: { authorize: async () => 'authorized' },
-  revalidateEvidence: async () => true,
 };
 const event = (callId: string): ConversationToolEvent => ({
   version: 1,

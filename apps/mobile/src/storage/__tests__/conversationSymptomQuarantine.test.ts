@@ -6,14 +6,13 @@ import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import {
   healthContextFixture,
   window,
-  signal,
 } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { registerHealthContextEvidence } from '../../aiFeatures/integration/healthContextEvidence';
 import { captureSymptomSummarySources } from '../../aiFeatures/integration/symptomSummarySources';
 import { memoryRecord } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 
-test('pending symptom deletion withholds conversation text and rejects a delayed write without purging the source', async () => {
+test('pending symptom deletion withholds conversation text and keeps an answer saved after it, without purging the source', async () => {
   await withMigratedDatabase(async connection => {
     const records = createRecordRepository(connection.database);
     const symptom = {
@@ -58,9 +57,9 @@ test('pending symptom deletion withholds conversation text and rejects a delayed
       [symptom.id],
     );
     expect(await storage.read('turn')).toBeNull();
-    await expect(storage.append({ ...output, id: 'late' })).rejects.toThrow(
-      'removed',
-    );
+    await expect(
+      storage.append({ ...output, id: 'late' }),
+    ).resolves.toBeUndefined();
     expect(
       (await connection.database.execute('SELECT id FROM symptom_entries'))
         .rows,
@@ -123,9 +122,9 @@ test('quarantines ambiguous memory while allowing typed unrelated provenance wit
     );
     expect(await storage.read('typed')).not.toBeNull();
     expect(await storage.read('ambiguous')).toBeNull();
-    await expect(storage.append(value('late', ambiguous))).rejects.toThrow(
-      'removed',
-    );
+    await expect(
+      storage.append(value('late', ambiguous)),
+    ).resolves.toBeUndefined();
     expect(
       (await f.database.execute('SELECT id FROM agent_memory_records')).rows,
     ).toHaveLength(2);
@@ -176,7 +175,6 @@ test('a pending typed symptom marker fences its period despite an equivalent rep
         ],
       },
       f.registry,
-      signal,
     );
     const summary = {
       ...captured,
@@ -220,7 +218,7 @@ test('a pending typed symptom marker fences its period despite an equivalent rep
     expect(await f.storage.read(summary.id)).toBeNull();
     await expect(
       storage.append({ ...base, id: 'late', sources: captured.sources }),
-    ).rejects.toThrow('period source was removed');
+    ).resolves.toBeUndefined();
     await expect(
       f.storage.append({ ...summary, id: 'late-summary' }),
     ).rejects.toThrow('period source was removed');

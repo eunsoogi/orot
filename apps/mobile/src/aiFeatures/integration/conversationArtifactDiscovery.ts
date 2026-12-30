@@ -1,10 +1,7 @@
 import { openSavedConversationParent } from './openSavedGeneratedParent';
 import { selectedVisitContent } from './rebindConversationVisitCandidates';
-import { registerBoundCaptureAuthority } from './boundCaptureAuthority';
 import { registerConversationParentReadOwner } from './conversationParentReadOwner';
 import { registerConversationHistoryReadOwner } from './conversationHistoryReadOperation';
-import { createBoundConversationCaptureOwner } from './boundConversationCapture';
-import { createConversationCaptureOwner } from './conversationCaptureBatch';
 import type { SqlDatabase } from '@orot/storage';
 import type {
   ArtifactDiscovery,
@@ -41,18 +38,12 @@ export function createConversationArtifactDiscovery(input: {
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly data: AiFeatureLocalData;
 }) {
-  const boundCaptureOwner = createBoundConversationCaptureOwner(input);
   const read = async (
     id: string,
     signal = new AbortController().signal,
     selectedQuestions = false,
   ) => {
-    const saved = await restoreConversationArtifact({
-      ...input,
-      id,
-      signal,
-      boundCaptureOwner,
-    });
+    const saved = await restoreConversationArtifact({ ...input, id, signal });
     if (!saved) return null;
     const questions = selectedQuestions
       ? saved.visitQuestions?.candidates
@@ -80,14 +71,6 @@ export function createConversationArtifactDiscovery(input: {
       sourceStatus: saved.sourceStatus,
     };
   };
-  const capture: {
-    readonly captureOwner?: ReturnType<typeof createConversationCaptureOwner>;
-  } = {
-    captureOwner: createConversationCaptureOwner({
-      ...input,
-      boundCaptureOwner,
-    }),
-  };
   const revalidateSession = async (
     reads: Pick<typeof input.storage, 'readSessionMany'>,
     sessionId: string,
@@ -109,23 +92,9 @@ export function createConversationArtifactDiscovery(input: {
     );
   };
   const discovery = {
-    ...capture,
     read,
     readForModel: modelReader(input.database, read),
     openSaved: openSavedConversationParent.bind(null, input),
-    async revalidatePage(
-      items: readonly { readonly id: string; readonly revision: string }[],
-      signal: AbortSignal,
-    ) {
-      if (signal.aborted) return false;
-      const values = await input.storage.readMany(items.map(item => item.id));
-      return (
-        !signal.aborted &&
-        values.every((value, index) =>
-          Boolean(value && fingerprint(value) === items[index]!.revision),
-        )
-      );
-    },
     listSessions: input.storage.listSessions,
     activeSessionVersion: input.storage.activeSessionVersion,
     revalidateSession: (
@@ -142,12 +111,7 @@ export function createConversationArtifactDiscovery(input: {
       readonly limit?: number;
       readonly ids?: readonly string[];
       readonly signal: AbortSignal;
-    }) =>
-      restoreConversationSessionPage({
-        ...input,
-        ...request,
-        boundCaptureOwner,
-      }),
+    }) => restoreConversationSessionPage({ ...input, ...request }),
     async search({
       query,
       cursor: next,
@@ -229,7 +193,6 @@ export function createConversationArtifactDiscovery(input: {
         restoreConversationSessionPage({
           ...input,
           ...request,
-          boundCaptureOwner,
           readOperation: operation,
         }),
       revalidateSession: (...args) => revalidateSession(operation, ...args),
@@ -237,11 +200,5 @@ export function createConversationArtifactDiscovery(input: {
     };
   });
   registerConversationParentReadOwner(discovery, input.storage, input.data);
-  registerBoundCaptureAuthority(
-    boundCaptureOwner,
-    discovery,
-    input.storage,
-    input.registry,
-  );
   return discovery;
 }

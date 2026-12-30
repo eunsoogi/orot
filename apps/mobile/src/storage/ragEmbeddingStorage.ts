@@ -220,15 +220,8 @@ export class SqlCipherRagEmbeddingStorage implements LocalEmbeddingVectorStore {
 
   private async ensureSchema(): Promise<void> {
     if (!this.schemaReady) {
-      this.schemaReady = this.database
-        .transaction(async tx => {
-          // Fresh vector adapters reuse only the exact installed schema in
-          // their own transaction. A partial/legacy setup keeps its original
-          // migration and source-map cleanup, atomically.
-          if (await hasExactEmbeddingSchema(tx)) return;
-          await installRagEmbeddingTables(tx);
-          await installRagEmbeddingIndexes(tx);
-        })
+      this.schemaReady = installRagEmbeddingTables(this.database)
+        .then(() => this.database.transaction(installRagEmbeddingIndexes))
         .catch(error => {
           this.schemaReady = null;
           throw error;

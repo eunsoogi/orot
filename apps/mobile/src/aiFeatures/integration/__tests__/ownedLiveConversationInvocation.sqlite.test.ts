@@ -81,7 +81,6 @@ test.each(['current', 'protection-revoked', 'selection-revoked'] as const)(
             },
           },
           tools: invocation.tools,
-          revalidateEvidence: invocation.revalidateEvidence,
         },
         owner,
         current,

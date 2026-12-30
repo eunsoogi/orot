@@ -22,13 +22,7 @@ export function rejectToolEventEntry(phase: EntryFailure): never {
 }
 
 type WritePhase =
-  | EntryFailure
-  | 'setup'
-  | 'decode'
-  | 'admission'
-  | 'body'
-  | 'lineage_validation'
-  | 'settlement';
+  EntryFailure | 'setup' | 'decode' | 'admission' | 'body' | 'settlement';
 type WriteOutcome = 'started' | 'completed' | 'failed';
 
 function reportWritePhase(phase: WritePhase, event: WriteOutcome) {
@@ -40,9 +34,7 @@ function reportWritePhase(phase: WritePhase, event: WriteOutcome) {
 }
 
 /** Gate exact app-owned stage timestamps without constructing any record payload. */
-export function beginToolEventWriteStage(
-  phase: 'setup' | 'decode' | 'lineage_validation',
-) {
+export function beginToolEventWriteStage(phase: 'setup' | 'decode') {
   if (!diagnosticsEnabled()) return undefined;
   reportWritePhase(phase, 'started');
   return (outcome: Exclude<WriteOutcome, 'started'>) =>

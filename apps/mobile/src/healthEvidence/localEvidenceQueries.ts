@@ -2,18 +2,12 @@ import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
 import { availableVisitEvidence } from '../storage/visitPeriodEvidencePolicy';
 import { keptSymptom } from './usableSourceEvidence';
 import { readSelectedEvidenceRows } from './readSelectedEvidenceRows';
-import type { RecordKind, SqlExecutor } from '@orot/storage';
-import { STORAGE_TABLES } from '@orot/storage';
-import {
-  checkHealthEvidenceAbort,
-  decodeHealthEvidenceRecord,
-  type LocalHealthEvidenceRecord,
-} from './healthEvidenceRecordRow';
-export {
-  checkHealthEvidenceAbort,
-  decodeHealthEvidenceRecord,
-  type LocalHealthEvidenceRecord,
-} from './healthEvidenceRecordRow';
+import type { RecordKind, RecordMap, SqlExecutor } from '@orot/storage';
+import { parseRecord, STORAGE_TABLES } from '@orot/storage';
+
+export type LocalHealthEvidenceRecord = {
+  [K in RecordKind]: { readonly kind: K; readonly record: RecordMap[K] };
+}[RecordKind];
 
 export interface HealthEvidenceQueryOptions {
   readonly rowsPerKind?: number;
@@ -30,6 +24,14 @@ export type HealthEvidenceRecordFilter =
 export const HEALTH_EVIDENCE_RECORD_KINDS = Object.keys(
   STORAGE_TABLES,
 ) as RecordKind[];
+
+export function checkHealthEvidenceAbort(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    const error = new Error('The local evidence query was cancelled.');
+    error.name = 'AbortError';
+    throw error;
+  }
+}
 
 export function parseHealthEvidenceLimits(
   options: HealthEvidenceQueryOptions = {},
@@ -91,6 +93,31 @@ export async function queryHealthEvidenceRows<K extends RecordKind>(
   );
   const visible = result.rows.filter(row => open.has(row.id));
   return visible.slice(0, limit ?? visible.length);
+}
+
+export function decodeHealthEvidenceRecord<K extends RecordKind>(
+  kind: K,
+  row: Record<string, unknown>,
+): LocalHealthEvidenceRecord {
+  if (
+    typeof row.id !== 'string' ||
+    typeof row.payload_json !== 'string' ||
+    typeof row.payload_bytes !== 'number' ||
+    !Number.isSafeInteger(row.payload_bytes) ||
+    row.payload_bytes < 0
+  ) {
+    throw new Error(`A stored ${kind} record could not be read safely.`);
+  }
+  let record: RecordMap[K];
+  try {
+    record = parseRecord(kind, JSON.parse(row.payload_json) as unknown);
+  } catch {
+    throw new Error(`A stored ${kind} record is invalid.`);
+  }
+  if (record.id !== row.id) {
+    throw new Error(`A stored ${kind} record has a mismatched ID.`);
+  }
+  return { kind, record } as LocalHealthEvidenceRecord;
 }
 
 export function appendHealthEvidenceRows<K extends RecordKind>(

@@ -28,10 +28,6 @@ export function reportFailureOutcome(code: DailyReportFailureCode): Outcome {
     case 'consent_required':
     case 'overseas_transfer_unselected':
       return 'consent_required';
-    case 'source_revision_changed':
-    case 'source_stale':
-    case 'source_unconfirmed_after_dispatch':
-      return 'stale_evidence';
     case 'provider_output_length':
     case 'malformed_output':
       return 'invalid_output';
@@ -118,8 +114,6 @@ export function dailyGraphFailure(
       return 'consent_required';
     case 'budget_exceeded':
       return 'budget_exceeded';
-    case 'stale_evidence':
-      return 'source_unconfirmed_after_dispatch';
     case 'invalid_output':
     case 'needs_clarification':
       return 'malformed_output';

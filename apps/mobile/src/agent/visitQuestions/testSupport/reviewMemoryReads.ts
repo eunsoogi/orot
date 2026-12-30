@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../../../aiFeatures/integration/testSupport/sourcesOpen';
 import {
   AGENT_MEMORY_NAMESPACE,
   createAgentMemoryStoreView,
@@ -86,7 +87,7 @@ export async function reusable(
   { registry, items, records }: Awaited<ReturnType<typeof captureEvidence>>,
 ) {
   const signal = new AbortController().signal;
-  if (await registry.revalidateEvidence(items, signal)) return true;
+  if (await sourcesOpen(registry, items, signal)) return true;
   return database
     .transaction(tx =>
       assertRetainedRecordsCurrent(

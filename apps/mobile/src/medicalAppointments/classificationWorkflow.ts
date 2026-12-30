@@ -106,7 +106,6 @@ export async function classifyCalendarEvents(
       start + MAX_CLASSIFICATION_EVIDENCE_ITEMS,
     );
     const batch = createCalendarEvidenceBatch(
-      input.bridge,
       batchEvents,
       start,
       batchIndex,
@@ -150,7 +149,6 @@ export async function classifyCalendarEvents(
           ),
           initialEvidence: batch.evidence,
           tools: [],
-          revalidateEvidence: batch.revalidateEvidence,
         },
         { signal: input.signal },
       );

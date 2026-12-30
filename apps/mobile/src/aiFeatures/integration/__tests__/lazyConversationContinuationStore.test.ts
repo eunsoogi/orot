@@ -17,15 +17,8 @@ test('opens only on graph initialization and preserves the actual signal and pro
   const signal = new AbortController().signal;
   const options = {} as never;
   const snapshot = () => [];
-  // The original live authority is process-only and must reach the same store.
-  const authority = { capture: jest.fn(async () => undefined) };
-  await lazy.initialize(options, signal, snapshot, authority);
-  expect(persisted.initialize).toHaveBeenCalledWith(
-    options,
-    signal,
-    snapshot,
-    authority,
-  );
+  await lazy.initialize(options, signal, snapshot);
+  expect(persisted.initialize).toHaveBeenCalledWith(options, signal, snapshot);
   expect(lazy.checkpointer).toBe(persisted.checkpointer);
   expect(lazy.operationJournal).toBe(persisted.operationJournal);
   await expect(lazy.initialize(options, signal)).rejects.toThrow(

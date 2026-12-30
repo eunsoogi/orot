@@ -3,10 +3,7 @@ import {
   syntheticHealthPatternTools,
 } from '../testSupport/healthPatternToolsFixture';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
-import {
-  readCommittedHealthPatternRecommendations,
-  confirmHealthPatternRecommendationGeneration,
-} from '../../../healthEvidence/healthContext/healthPatternSummary';
+import { readCommittedHealthPatternRecommendations } from '../../../healthEvidence/healthContext/healthPatternSummary';
 import { eligibleHealthPatternPlans } from '../../../healthEvidence/healthContext/healthPatternEligibility';
 import { createRecordRepository } from '@orot/storage';
 import { compareHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
@@ -126,9 +123,6 @@ test('canonical Steps→workout cohorts publish one Steps group and exact origin
         canSelectAdditionalPlan: supportsSelectedHealthPatternPlan,
       },
     );
-    expect(await confirmHealthPatternRecommendationGeneration(prepared)).toBe(
-      true,
-    );
     expect(
       eligibleHealthPatternPlans(prepared).filter(
         item =>
@@ -190,12 +184,9 @@ test('canonical Steps→workout cohorts publish one Steps group and exact origin
       await service.openSource(result, day, { signal, isCurrent: owns }),
     ).toMatchObject({ status: 'available' });
     await records.delete('health_observation', 'step-1-0');
-    expect(await confirmHealthPatternRecommendationGeneration(prepared)).toBe(
-      false,
-    );
     expect(
       await service.openSource(result, day, { signal, isCurrent: owns }),
-    ).toMatchObject({ status: 'changed' });
+    ).toMatchObject({ status: 'missing' });
     current = false;
     expect(await chosen.reproveSourceOwner(signal)).toBe(false);
   } finally {

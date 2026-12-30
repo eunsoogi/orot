@@ -81,6 +81,7 @@ test.each([
         return outcome === 'failed'
           ? { status: 'unavailable', message: 'Synthetic failure' }
           : {
+              retainedSource: () => undefined,
               status: 'ready',
               questions: [
                 {
@@ -92,8 +93,6 @@ test.each([
                 },
               ],
               caveats: [],
-              validateSource: reference =>
-                f.prepared.revalidateEvidence([reference]),
             };
       });
       jest.mocked(conversationExecutionNative).mockReturnValue({

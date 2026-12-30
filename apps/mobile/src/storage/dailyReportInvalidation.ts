@@ -52,7 +52,7 @@ export async function invalidDailyReportStatus(tx: SqlExecutor, runId: string) {
     'SELECT id FROM symptom_summary_runs WHERE id = ?',
     [runId],
   );
-  return retained.rows.length ? ('stale' as const) : ('deleted' as const);
+  return retained.rows.length ? ('superseded' as const) : ('deleted' as const);
 }
 
 export type DailyReportCalendarCheckStatus =
@@ -68,10 +68,9 @@ export function dailyReportCalendarInvalidated(
   return status === 'invalid';
 }
 
-/** Close a run to new use, whatever the reason: a newer run, a changed source
- * or a photo that could not be proven right after saving. None of them
- * withdraws the display, so it first records that the exact saved text stays
- * readable. */
+/** Close a run to new use, whatever the reason: a newer run or a changed source.
+ * Neither withdraws the display, so it first records that the exact saved text
+ * stays readable. */
 export async function invalidateDailyReportRun(tx: SqlExecutor, runId: string) {
   await tx.execute(
     recordReportSourceEdits('generated_summary', 'SELECT ? AS id'),
@@ -82,14 +81,3 @@ export async function invalidateDailyReportRun(tx: SqlExecutor, runId: string) {
     [runId, runId],
   );
 }
-
-/** Fence a committed run whose sources a caller could not prove after commit. */
-export const dailyReportStorageInvalidator =
-  (
-    database: import('@orot/storage').SqlDatabase,
-    ensure: () => Promise<unknown>,
-  ) =>
-  async (runId: string) => {
-    await ensure();
-    await database.transaction(tx => invalidateDailyReportRun(tx, runId));
-  };

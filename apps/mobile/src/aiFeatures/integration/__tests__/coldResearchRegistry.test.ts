@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { coldResearchRegistryFixture as fixture } from '../testSupport/coldResearchRegistryFixture';
 import { restoreColdConversationRegistry } from '../restoreColdConversationRegistry';
@@ -23,9 +24,9 @@ test('restores parent/child once and repeatedly opens dependency aliases in the 
       expect(
         (await restored.readSource(dependency, f.input.signal)).status,
       ).toBe('available');
-      expect(
-        await restored.revalidateEvidence([f.childAlias], f.input.signal),
-      ).toBe(true);
+      expect(await sourcesOpen(restored, [f.childAlias], f.input.signal)).toBe(
+        true,
+      );
       expect(restored.snapshot()).toEqual(f.input.snapshot);
     }
     const concurrent = await Promise.all(
@@ -75,9 +76,9 @@ test.each(['delete', 'revision'] as const)(
       expect(
         (await restored.readSource(f.childAlias, f.input.signal)).status,
       ).not.toBe('available');
-      expect(
-        await restored.revalidateEvidence([f.childAlias], f.input.signal),
-      ).toBe(false);
+      expect(await sourcesOpen(restored, [f.childAlias], f.input.signal)).toBe(
+        false,
+      );
     } finally {
       f.db.close();
     }
@@ -99,31 +100,32 @@ test('aborting a local read prevents an otherwise unchanged research snapshot fr
     expect(
       (await restored.readSource(f.childAlias, f.input.signal)).status,
     ).not.toBe('available');
-    expect(
-      await restored.revalidateEvidence([f.childAlias], f.input.signal),
-    ).toBe(false);
+    expect(await sourcesOpen(restored, [f.childAlias], f.input.signal)).toBe(
+      false,
+    );
   } finally {
     f.db.close();
   }
 });
 
-test('missing dependency cannot be allocated or searched into the cold registry', async () => {
+test('a missing dependency keeps the alias, opens nothing and starts no search', async () => {
   const f = await fixture();
   try {
     const childOnly = new LocalEvidenceReferenceRegistry();
-    childOnly.add({
+    const alias = childOnly.add({
       reference: f.child.reference,
       content: '',
       validate: async () => true,
       readSource: async () => ({ status: 'unavailable' }),
     });
-    await expect(
-      restoreColdConversationRegistry({
-        ...f.input,
-        snapshot: childOnly.snapshot(),
-        sources: [f.child],
-      }),
-    ).rejects.toThrow();
+    const restored = await restoreColdConversationRegistry({
+      ...f.input,
+      snapshot: childOnly.snapshot(),
+      sources: [f.child],
+    });
+    expect((await restored.readSource(alias, f.input.signal)).status).not.toBe(
+      'available',
+    );
     expect(f.data.rag.search).not.toHaveBeenCalled();
   } finally {
     f.db.close();
@@ -134,32 +136,34 @@ test('multiple saved aliases for the same dependency are ambiguous, never first-
   const f = await fixture();
   try {
     f.add(f.parent);
-    await expect(
-      restoreColdConversationRegistry({
-        ...f.input,
-        snapshot: f.original.snapshot(),
-      }),
-    ).rejects.toThrow();
+    const restored = await restoreColdConversationRegistry({
+      ...f.input,
+      snapshot: f.original.snapshot(),
+    });
+    expect(
+      (await restored.readSource(f.childAlias, f.input.signal)).status,
+    ).not.toBe('available');
   } finally {
     f.db.close();
   }
 });
 
-test('mismatched protected descriptor identity fails before reader reuse', async () => {
+test('mismatched protected descriptor identity opens nothing', async () => {
   const f = await fixture();
   try {
-    await expect(
-      restoreColdConversationRegistry({
-        ...f.input,
-        sources: [f.parent, { ...f.child, revision: 'not-the-saved-revision' }],
-      }),
-    ).rejects.toThrow();
+    const restored = await restoreColdConversationRegistry({
+      ...f.input,
+      sources: [f.parent, { ...f.child, revision: 'not-the-saved-revision' }],
+    });
+    expect(
+      (await restored.readSource(f.childAlias, f.input.signal)).status,
+    ).not.toBe('available');
   } finally {
     f.db.close();
   }
 });
 
-test('an adversarial discovery cycle is rejected with a per-read path, not followed recursively', async () => {
+test('an adversarial discovery cycle ends with nothing to open, not followed recursively', async () => {
   const f = await fixture();
   try {
     // SQLite remains real; this injected discovery inconsistency isolates cycle detection from DB revision guards.
@@ -172,7 +176,10 @@ test('an adversarial discovery cycle is rejected with a per-read path, not follo
           ? { ...value, content: { ...value.content, inputSources: [f.child] } }
           : value;
       });
-    await expect(restoreColdConversationRegistry(f.input)).rejects.toThrow();
+    const restored = await restoreColdConversationRegistry(f.input);
+    expect(
+      (await restored.readSource(f.childAlias, f.input.signal)).status,
+    ).not.toBe('available');
   } finally {
     f.db.close();
   }

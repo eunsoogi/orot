@@ -1,4 +1,4 @@
-import { originalMeasuredDialogueTail } from './originalMeasuredDialogueTail';
+import type { AdmittedDialogue } from './admittedDialogueStore';
 import {
   MIN_VERBATIM_TAIL_TURNS,
   type ConversationContextPorts,
@@ -57,17 +57,10 @@ export function createConversationContextPorts(input: {
   readonly storage: PromptCheckpointStore;
   readonly session: { readonly id: string; readonly version: number };
   readonly routeKey: string;
-  /** Measured compaction belongs to the already selected original session.
-   * A later append is not another source for this in-flight turn. */
   /** A known model first measures the original whole session, not a previously compacted copy. */
   readonly fullSession?: true;
-  readonly pinned?: {
-    readonly generation: string;
-    readonly parents: readonly Pick<
-      EligiblePromptTurn,
-      'id' | 'createdAt' | 'digest'
-    >[];
-  };
+  /** The route generation that this request selected when it started. */
+  readonly generation?: string;
 
   /** The route's request budget check for the prior dialogue. */
   readonly fits: ConversationContextPorts['fits'];
@@ -81,12 +74,7 @@ export function createConversationContextPorts(input: {
     signal: AbortSignal,
   ) => Promise<ConversationSummaryOutcome>;
   /** Host-only read witness. Never place route generations in graph state. */
-  readonly observeRead?: (
-    generation: string,
-    turns: readonly EligiblePromptTurn[],
-    prefix?: PromptCheckpointPlan['tail'],
-    summary?: string,
-  ) => void;
+  readonly observeRead?: (dialogue: AdmittedDialogue) => void;
   readonly redactText?: (value: string) => string;
   readonly now?: () => Date;
 }): ConversationContextPorts {
@@ -102,10 +90,9 @@ export function createConversationContextPorts(input: {
         }))
       : turns;
   };
-  let selection: Promise<string | null> | undefined = input.pinned
-    ? Promise.resolve(input.pinned.generation)
+  let selection: Promise<string | null> | undefined = input.generation
+    ? Promise.resolve(input.generation)
     : undefined;
-  const originalTail = originalMeasuredDialogueTail(input.pinned?.parents);
   // A selection can span requests. Pin the row observed by each request,
   // including its absence, before calling the asynchronous summarizer.
   const plans = new WeakMap<
@@ -151,30 +138,38 @@ export function createConversationContextPorts(input: {
               ? read.turns
               : undefined;
         if (!turns) return unavailable(signal);
-        input.observeRead?.(generation, turns);
+        input.observeRead?.({
+          generation,
+          turns,
+          ...(read.status === 'current' && read.payloadKind === 'local_summary'
+            ? {
+                reusable: {
+                  prefix: read.prefix.entries,
+                  summary: read.payload,
+                },
+              }
+            : {}),
+        });
         return { status: 'absent', turns: project(turns) };
       }
       if (read.status === 'current') {
         const { storedRow, ...context } = read;
-        const tail = originalTail(context.tail, context.prefix.entries);
-        if (!tail) return unavailable(signal);
+        const { tail, prefix, payload } = context;
         plans.set(signal, {
           generation,
           previous: storedRow,
-          planned: plannedTurns(tail, context.prefix.count),
+          planned: plannedTurns(tail, prefix.count),
         });
-        input.observeRead?.(
+        input.observeRead?.({
           generation,
-          tail,
-          context.prefix.entries,
-          context.payload,
-        );
+          turns: tail,
+          covered: { prefix: prefix.entries, summary: payload },
+        });
         return { ...context, tail: project(tail) };
       }
       if ('turns' in read) {
-        const turns = originalTail(read.turns);
-        if (!turns) return unavailable(signal);
-        input.observeRead?.(generation, turns);
+        const { turns } = read;
+        input.observeRead?.({ generation, turns });
         plans.set(signal, {
           generation,
           previous: null,
@@ -189,12 +184,11 @@ export function createConversationContextPorts(input: {
     // request was cancelled or the archive owner retired.
     async readSession(signal) {
       const plan = plans.get(signal);
-      const read = await storage.readEligiblePromptSession(
+      const turns = await storage.readEligiblePromptSession(
         route.sessionId,
         route.version,
         signal,
       );
-      const turns = read && originalTail(read);
       if (
         turns &&
         (await stillSelected(signal)) &&
@@ -203,7 +197,7 @@ export function createConversationContextPorts(input: {
         // A short checkpoint still occupies the slot. Only the eligible
         // tail is recalculated when planning its shorter replacement.
         if (plan) plans.set(signal, { ...plan, planned: plannedTurns(turns) });
-        if (plan) input.observeRead?.(plan.generation, turns);
+        if (plan) input.observeRead?.({ generation: plan.generation, turns });
         return { status: 'absent', turns: project(turns) };
       }
       return unavailable(signal);

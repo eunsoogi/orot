@@ -28,10 +28,7 @@ export async function storeConversationVisitResultDigest(
   serialized: string,
 ) {
   await tx.execute(
-    // The derived digest has one identity. An ordinary upsert keeps native OLD/NEW
-    // mutation accounting exact; implicit REPLACE deletes are not an update.
-    `INSERT INTO conversation_visit_result_digests (artifact_id, digest) VALUES (?, ?)
-     ON CONFLICT(artifact_id) DO UPDATE SET digest = excluded.digest`,
+    'INSERT OR REPLACE INTO conversation_visit_result_digests (artifact_id, digest) VALUES (?, ?)',
     [artifactId, fingerprintText(serialized)],
   );
 }

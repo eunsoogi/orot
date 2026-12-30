@@ -46,7 +46,6 @@ function checkpointOptions(
     initialEvidence: { items: [], coverage: [], conflicts: [] },
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
 }
 
@@ -85,7 +84,7 @@ describe('multi-agent checkpoint boundaries', () => {
 
     const result = await runMultiAgentWorkflow(options, { resumeFrom: saved });
 
-    expect(result.status).toBe('stale_evidence');
+    expect(result.status).toBe('unavailable');
     expect(generate).not.toHaveBeenCalled();
   });
 
@@ -163,7 +162,7 @@ describe('multi-agent checkpoint boundaries', () => {
       const result = await runMultiAgentWorkflow(options, { resumeFrom });
 
       expect(generate).not.toHaveBeenCalled();
-      expect(result.status).toBe('stale_evidence');
+      expect(result.status).toBe('unavailable');
     },
   );
 
@@ -214,7 +213,7 @@ describe('multi-agent checkpoint boundaries', () => {
     expect(firstRunEvents).toEqual(['pending-checkpoint']);
     expect(events).toEqual(firstRunEvents);
     expect(result.checkpoint).toMatchObject({ phase: 'complete', terminal: true });
-    expect(replay.status).toBe('stale_evidence');
+    expect(replay.status).toBe('unavailable');
     expect(generate).not.toHaveBeenCalled();
   });
 });

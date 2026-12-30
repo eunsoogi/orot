@@ -33,17 +33,13 @@ export function runOfferedMediaTools<
 export function mediaToolAnswer(
   reply: Extract<ConversationMediaToolOutcome, { status: 'answer' }>,
 ) {
-  if (reply.mediaConsentCurrent?.() === false)
-    return { status: 'cancelled' as const };
-  const { text, citations, mediaConsentCurrent } = reply;
-  const guard = mediaConsentCurrent ? { mediaConsentCurrent } : {};
+  const { text, citations } = reply;
   return citations.length
     ? {
         status: 'answer' as const,
         text,
-        ...guard,
         citations,
         mediaSources: reply.mediaSources,
       }
-    : { status: 'answer' as const, text, ...guard };
+    : { status: 'answer' as const, text };
 }

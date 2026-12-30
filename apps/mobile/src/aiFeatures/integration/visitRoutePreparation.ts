@@ -27,29 +27,3 @@ export function samePreparedVisit(current: Appointment, expected: Appointment) {
     localEvidenceFingerprint(current) === localEvidenceFingerprint(expected)
   );
 }
-
-/** Local overlap adds a wait after preparation, so recheck the appointment and owner
- * after that wait and before any public-search disclosure or main-model consent. */
-export async function finishVisitPreparation(
-  context: Extract<
-    Awaited<ReturnType<typeof prepareVisitRouteContext>>,
-    { status: 'ready' }
-  >,
-  input: {
-    signal: AbortSignal;
-    beforeResearch?: () => Promise<boolean>;
-    isCurrentOwner?: () => boolean;
-  },
-): Promise<'ready' | 'cancelled' | 'refresh_required'> {
-  const current = () =>
-    !input.signal.aborted && input.isCurrentOwner?.() !== false;
-  if (input.beforeResearch && !(await input.beforeResearch()))
-    return 'cancelled';
-  if (!current()) return 'cancelled';
-  if (input.beforeResearch) {
-    const fresh = await context.revalidateEvidence([], { allowEmpty: true });
-    if (!current()) return 'cancelled';
-    if (!fresh) return 'refresh_required';
-  }
-  return 'ready';
-}

@@ -22,15 +22,14 @@ function validReference(value: unknown) {
     Object.hasOwn(ref, 'locator')
   );
 }
-/** Read private prepared inputs only between two live-owner/epoch checks. Never returns a dispatch intent or result. */
+/** Read a private prepared input of the live owner. Never returns a dispatch intent or result. */
 export function preparedConversationOperation(input: {
   database: SqlDatabase;
-  live(sql: SqlExecutor, epoch: number): Promise<boolean>;
+  live(sql: SqlExecutor): Promise<boolean>;
   row(
     sql: SqlExecutor,
     identity: WorkflowOperationIdentity,
   ): Promise<Row | undefined>;
-  valid(identity: WorkflowOperationIdentity): Promise<number | undefined>;
   /** A completed input may be reconstructed but never dispatched by this read. */
   includeCompleted?: true;
 }) {
@@ -44,20 +43,13 @@ export function preparedConversationOperation(input: {
     )
       return undefined;
     let snapshot: Row | undefined;
-    let epoch: number | undefined;
     const lookup: WorkflowOperationIdentity = {
       operationId,
       input: '',
       evidenceReferences: [],
     };
     await input.database.transaction(async sql => {
-      const current = (
-        await sql.execute(
-          'SELECT value FROM conversation_journal_epoch WHERE id = 1',
-        )
-      ).rows[0]?.value;
-      if (typeof current !== 'number' || !(await input.live(sql, current)))
-        return;
+      if (!(await input.live(sql))) return;
       const candidate = await input.row(sql, lookup);
       if (
         (candidate?.status !== 'ready' &&
@@ -72,10 +64,8 @@ export function preparedConversationOperation(input: {
       )
         return;
       snapshot = candidate;
-      epoch = current;
     });
-    if (!snapshot || epoch === undefined) return undefined;
-    let identity: WorkflowOperationIdentity;
+    if (!snapshot) return undefined;
     try {
       const refs: unknown = JSON.parse(String(snapshot.refs));
       if (
@@ -84,7 +74,7 @@ export function preparedConversationOperation(input: {
         stableJson(refs) !== snapshot.refs
       )
         return undefined;
-      identity = {
+      return {
         ...(snapshot.purpose === 'preview_review'
           ? { purpose: 'preview_review' as const }
           : {}),
@@ -95,25 +85,5 @@ export function preparedConversationOperation(input: {
     } catch {
       return undefined;
     }
-    // This callback checks the exact immutable live invocation and current source revisions;
-    // it is outside the transaction because it may itself read the protected database.
-    if ((await input.valid(identity)) !== epoch) return undefined;
-    let result: WorkflowOperationIdentity | undefined;
-    await input.database.transaction(async sql => {
-      if (!(await input.live(sql, epoch!))) return;
-      const current = await input.row(sql, identity);
-      if (
-        current?.status !== snapshot!.status ||
-        current.purpose !== snapshot!.purpose ||
-        current.revision !== snapshot!.revision ||
-        current.input !== snapshot!.input ||
-        current.refs !== snapshot!.refs ||
-        stableJson(identity.evidenceReferences) !== snapshot!.refs ||
-        identity.input !== snapshot!.input
-      )
-        return;
-      result = identity;
-    });
-    return result;
   };
 }

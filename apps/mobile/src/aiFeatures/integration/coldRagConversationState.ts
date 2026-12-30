@@ -95,10 +95,9 @@ async function captureState(
     throw new Error(
       'The selected Overview result requires a fresh protected lookup.',
     );
-  const captured = await captureConversationSources(
+  const captured = captureConversationSources(
     registry.entries.map(value => value.alias),
     input.registry,
-    input.signal,
   );
   if (input.signal.aborted)
     throw new Error('Cold provenance capture cancelled.');

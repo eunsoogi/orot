@@ -9,7 +9,6 @@ import type {
 } from '@orot/agent-runtime';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
-import { ownsEvidenceRegistryReaders } from './evidenceRegistryReadOwner';
 import { readForDisplay, readOnPress } from './openAnswerSource';
 import { stableEvidenceReference } from './stableEvidenceReference';
 
@@ -35,7 +34,6 @@ export function registerLivePersonalLocation(
   registry: LocalEvidenceReferenceRegistry,
   alias: EvidenceReference,
 ) {
-  if (!ownsEvidenceRegistryReaders(registry)) return;
   const locations = livePersonalLocations.get(registry) ?? new Set<string>();
   locations.add(stableEvidenceReference(alias));
   livePersonalLocations.set(registry, locations);
@@ -47,7 +45,6 @@ export function registerBoundToolRead(
   alias: EvidenceReference,
   binding: Binding,
 ) {
-  if (!ownsEvidenceRegistryReaders(registry)) return;
   const entries = bindings.get(registry) ?? new Map<string, Binding>();
   entries.set(stableEvidenceReference(alias), binding);
   bindings.set(registry, entries);
@@ -68,7 +65,6 @@ function prepareBoundPersonalToolSource(
   if (binding ? binding.kind !== 'personal' : !locations?.has(key))
     return undefined;
   const current = () =>
-    ownsEvidenceRegistryReaders(registry) &&
     bindings.get(registry)?.get(key) === binding &&
     (binding ? binding.current() : locations?.has(key) === true);
   if (!current()) return undefined;
@@ -91,16 +87,14 @@ export async function readVerifiedBoundToolSource(
   kind: Kind | undefined,
 ): Promise<EvidenceSourceReadResult> {
   if (signal.aborted) return { status: 'unavailable' };
-  const owned = () => ownsEvidenceRegistryReaders(registry);
-  const binding =
-    kind && owned()
-      ? bindings.get(registry)?.get(stableEvidenceReference(alias))
-      : undefined;
+  const binding = kind
+    ? bindings.get(registry)?.get(stableEvidenceReference(alias))
+    : undefined;
   if (!binding || binding.kind !== kind || !binding.current())
     return registry.readSource(alias, signal);
   try {
     const result = await binding.read(signal);
-    return !signal.aborted && owned() && binding.current()
+    return !signal.aborted && binding.current()
       ? result
       : { status: 'unavailable' };
   } catch {

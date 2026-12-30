@@ -1,7 +1,4 @@
-import {
-  healthContextFixture,
-  signal,
-} from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
+import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import { withWritePeriodCalculations } from '../writePeriodCalculationScope';
 import { assertSummaryPeriodCurrent } from '../symptomSummaryPeriods';
@@ -50,11 +47,7 @@ test('distinct window/topic/cutoff calculations preserve strict results and inva
         report: await f.read(window, [topic]),
         scope: { ...original.scope, window, topic },
       });
-      const captured = await captureConversationSources(
-        [item],
-        f.registry,
-        signal,
-      );
+      const captured = await captureConversationSources([item], f.registry);
       sources.push(
         captured.sources.find(
           (source): source is typeof original =>

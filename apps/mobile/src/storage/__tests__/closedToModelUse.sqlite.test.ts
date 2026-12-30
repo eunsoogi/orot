@@ -16,17 +16,6 @@ import {
 const { signal } = new AbortController();
 const readers = async (f: Awaited<ReturnType<typeof answersBefore>>) => {
   const { storage } = f;
-  const recheck = [];
-  for (const [i, id] of places.entries())
-    if (
-      await storage.protectedPromptHistoryIsCurrent(
-        'selected',
-        0,
-        [{ id, createdAt: turnAt(i + 1) }],
-        signal,
-      )
-    )
-      recheck.push(id);
   const ids = (turns: readonly { id: string }[] | null) =>
     turns!.map(({ id }) => id).filter(id => id !== 'base');
   return {
@@ -45,7 +34,6 @@ const readers = async (f: Awaited<ReturnType<typeof answersBefore>>) => {
     session: ids(
       await storage.readEligiblePromptSession('selected', 0, signal),
     ),
-    recheck,
   };
 };
 
@@ -60,7 +48,6 @@ test.each(
       latest: ids,
       named: ids,
       session: ids,
-      recheck: ids,
     });
     // Open answers are history as before.
     expect(await readers(f)).toEqual(same(places));

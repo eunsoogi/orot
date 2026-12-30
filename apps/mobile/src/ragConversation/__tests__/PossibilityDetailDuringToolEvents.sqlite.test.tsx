@@ -119,8 +119,6 @@ test('an open Possibilities detail keeps its body through another Conversation t
                     ...canonical.options.workflow.provider,
                     id: model.providerId,
                   },
-                  revalidateEvidence: (references, abortSignal) =>
-                    f.registry.revalidateEvidence(references, abortSignal),
                   execution: {
                     ...canonical.options.workflow.execution,
                     ...model,

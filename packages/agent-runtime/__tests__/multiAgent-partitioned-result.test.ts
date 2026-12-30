@@ -131,20 +131,6 @@ test('reports partition task rejection without exposing its private reason', asy
   expect(JSON.stringify(result)).not.toContain('Synthetic private reason');
 });
 
-test('revalidates the complete evidence before each partition and never publishes a partial result', async () => {
-  const f = partitionFixture();
-  const revalidateEvidence = jest
-    .fn()
-    .mockResolvedValueOnce(true)
-    .mockResolvedValueOnce(true)
-    .mockResolvedValue(false);
-  const result = await runMultiAgentWorkflow({ ...f.options, revalidateEvidence });
-  expect(result.status).toBe('stale_evidence');
-  expect(f.requests).toHaveLength(1);
-  expect(revalidateEvidence.mock.calls.every(([references]) => references.length === 2)).toBe(true);
-  expect(f.mergeValues).not.toHaveBeenCalled();
-});
-
 test('aborting between source groups prevents another provider call and merged acceptance', async () => {
   const f = partitionFixture();
   const controller = new AbortController();

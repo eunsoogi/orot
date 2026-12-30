@@ -167,7 +167,6 @@ function makeOptions(
         return 'authorized';
       }),
     },
-    revalidateEvidence: jest.fn(async () => true),
     ...overrides,
   };
 }

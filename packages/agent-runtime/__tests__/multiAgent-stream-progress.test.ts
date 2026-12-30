@@ -94,7 +94,6 @@ test('streams responder deltas and emits phase progress without forwarding reque
     initialEvidence: evidence,
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
   const streamEvents: unknown[] = [];
   let streamedText = '';

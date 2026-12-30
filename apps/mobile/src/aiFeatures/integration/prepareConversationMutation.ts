@@ -4,7 +4,6 @@ import {
   conversationAnswerMemoryAdmission,
 } from './conversationAnswerMemoryAdmission';
 import { conversationSaveOwner } from './conversationAnswerMemoryProviderOwner';
-import { guardConversationHistoryProvider } from './conversationHistoryProviderGuard';
 import { generatedSaveRequest } from './conversationSaveAvailability';
 
 type Input = Parameters<typeof conversationMutationExecution>[0];
@@ -96,13 +95,6 @@ export async function prepareConversationMutation(
     retained = true;
     return {
       ...mutation,
-      execution: {
-        ...mutation.execution,
-        provider: guardConversationHistoryProvider(
-          mutation.execution.provider,
-          async () => (await guard.recheck()) && guard.isCurrent(),
-        ),
-      },
       disposeAnswerMemory() {
         try {
           mutation.disposeAnswerMemory();

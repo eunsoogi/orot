@@ -2,7 +2,6 @@ import type { PhotoSelection } from '../../agent/execution/analysisPhotoAuthoriz
 import { runWithConversationPhotos } from '../../healthEvidence/conversationPhotoAnalysis';
 import type { PhotoPresentation } from '../../healthEvidence/conversationImageObservations';
 import { prepareMealRecordReader } from '../../healthEvidence/mealRecordEvidence';
-import { stableJson } from './evidenceUtils';
 import { dailyReportBaseScope } from './dailyReportConsentRequest';
 import {
   dailyReportSupplement,
@@ -45,47 +44,18 @@ async function readDailyMeals(
       require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
     const database = await openLocalAgentMemoryDatabase();
     if (signal.aborted) return undefined;
-    const selection = { ...period, limit: dailyReportMealLimit };
-    const meals = await reader(database, selection);
-    if (!meals) return undefined;
-    const snapshot = (value: typeof meals) =>
-      stableJson([
-        value.sources,
-        value.modelFacts,
-        value.omittedCount,
-        value.exclusion,
-      ]);
-    const fingerprint = snapshot(meals);
-    return {
-      meals,
-      reprove: async () => {
-        if (!meals.isCurrent) return true; // No approved meal content was read.
-        if (!meals.isCurrent() || signal.aborted) return false;
-        const current = await reader(database, selection).catch(
-          () => undefined,
-        );
-        return (
-          current?.isCurrent?.() === true && snapshot(current) === fingerprint
-        );
-      },
-    };
+    return await reader(database, { ...period, limit: dailyReportMealLimit });
   } catch {
     // Optional meal text never blocks the report. Nothing is guessed.
     return undefined;
   }
 }
 
-const endedWithReason = (value: unknown) =>
-  typeof value === 'object' &&
-  value !== null &&
-  'status' in value &&
-  value.status === 'failed';
-
 /**
  * Run a new daily report with the day's eligible Conversation images and
  * recorded meals. No extra consent prompt is shown. When images cannot be
  * used, the report continues with its other inputs and the app explains
- * the omission locally. The report's own save is gated on the live lease.
+ * the omission locally.
  */
 export async function runDailyReportWithSupplement<T>(input: {
   selected: PhotoSelection;
@@ -101,7 +71,7 @@ export async function runDailyReportWithSupplement<T>(input: {
   };
   if (Date.parse(period.fromInclusive) >= Date.parse(period.toExclusive))
     return run(undefined);
-  const mealRead = await readDailyMeals(
+  const meals = await readDailyMeals(
     selected,
     input.includesSystemCalendar,
     { ...period, knownAt: day.generationCutoff },
@@ -110,33 +80,18 @@ export async function runDailyReportWithSupplement<T>(input: {
   const build = (
     presentation: PhotoPresentation,
     observations: Parameters<typeof dailyReportSupplement>[0]['observations'],
-    live: () => boolean,
-    reprove: () => Promise<boolean>,
-  ) => {
-    // An empty photo step supplied neither a fact nor an omission. Its
-    // optional archive lease cannot retire an independently owned meal read.
-    const usesPhotos =
-      observations.length > 0 ||
-      presentation.sources.length > 0 ||
-      presentation.omission !== undefined;
-    return dailyReportSupplement({
+    photosMaySend: () => boolean,
+  ) =>
+    dailyReportSupplement({
       observations,
       presentation,
-      meals: mealRead?.meals,
+      meals,
       day,
-      current: () =>
-        !signal.aborted &&
-        (!usesPhotos || live()) &&
-        (mealRead?.meals.isCurrent?.() ?? true),
-      reprove: async () =>
-        !signal.aborted &&
-        (!usesPhotos || ((await reprove()) && live())) &&
-        (await mealRead?.reprove()) !== false &&
-        !signal.aborted,
+      maySend: () =>
+        photosMaySend() &&
+        (!meals?.modelFacts.length || meals.isCurrent?.() !== false),
     });
-  };
-  let outcome: { value: T } | undefined;
-  await runWithConversationPhotos<T>({
+  const outcome = await runWithConversationPhotos<T>({
     target: { kind: 'daily_report', mode: 'new' },
     period: { ...period, timeZone: day.identity.timeZone },
     budget: dailyReportPhotoBudget,
@@ -144,16 +99,10 @@ export async function runDailyReportWithSupplement<T>(input: {
     signal,
     isCurrent: () => !signal.aborted,
     includes: () => true,
-    generate: async (observations, _signal, presentation, live, reprove) => {
-      const value = await run(build(presentation, observations, live, reprove));
-      outcome = { value };
-      return value;
-    },
-    publish: () => true,
-    endedWithReason,
+    generate: (observations, presentation, maySend) =>
+      run(build(presentation, observations, maySend)),
   });
   if (outcome) return outcome.value;
   // The image step retired before generation: continue without images.
-  const open = () => !signal.aborted;
-  return run(build({ sources: [] }, [], open, async () => open()));
+  return run(build({ sources: [] }, [], () => true));
 }

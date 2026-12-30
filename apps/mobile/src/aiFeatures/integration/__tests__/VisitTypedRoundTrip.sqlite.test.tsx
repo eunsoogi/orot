@@ -123,6 +123,7 @@ test.each(
       .mockImplementation(async input => {
         await input.beforeResearch?.();
         return {
+          retainedSource: () => undefined,
           status: 'ready',
           questions: [
             {
@@ -135,7 +136,6 @@ test.each(
             },
           ],
           caveats: [],
-          validateSource: async () => true,
         };
       });
     jest.mocked(conversationExecutionNative).mockReturnValue({

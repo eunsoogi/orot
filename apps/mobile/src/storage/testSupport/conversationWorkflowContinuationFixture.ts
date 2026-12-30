@@ -41,7 +41,6 @@ export async function conversationWorkflowContinuationFixture(
       timeoutMs: 10000,
     },
   };
-  const validate = jest.fn(async () => true);
   // Synthetic adapter fixture does not execute a provider, authorize data, or validate graph semantics.
   const options = {
     execution,
@@ -49,7 +48,6 @@ export async function conversationWorkflowContinuationFixture(
     context: { history: [] },
     task: { taskType: 'test' },
     tools: [],
-    revalidateEvidence: validate,
   } as unknown as MultiAgentWorkflowOptions<unknown>;
   await persisted.initialize(options, new AbortController().signal);
   const state = {
@@ -84,6 +82,5 @@ export async function conversationWorkflowContinuationFixture(
     checkpoint,
     config,
     options,
-    validate,
   };
 }

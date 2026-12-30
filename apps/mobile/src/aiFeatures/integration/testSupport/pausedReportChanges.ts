@@ -8,7 +8,6 @@ import {
 import { writeMealRecordSharing } from '../../../agent/execution/mealRecordSharing';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import * as checkpoints from '../../../storage/dailyReportPreDispatchCheckpoint';
-import * as refreshes from '../dailyReportSnapshotRefresh';
 import { reportObservation } from './dailyReportFailureStageFixtures';
 import type { PausedReport, PausedReportDay } from './pausedReportDay';
 
@@ -99,19 +98,6 @@ export const supplementChanges: Record<string, PausedReportChange> = {
     ),
 };
 
-/** The records cannot be read while the refusal is decided. */
-export const recordReadFails: PausedReportChange = () => {
-  jest
-    .spyOn(refreshes, 'createDailyReportSnapshotRefresh')
-    .mockImplementation(() => {
-      throw new Error('Synthetic read failure.');
-    });
-};
-/** Ends an injected read failure and keeps the synthetic model in place. */
-export function recordsReadAgain() {
-  const refresh = refreshes.createDailyReportSnapshotRefresh;
-  if (jest.isMockFunction(refresh)) refresh.mockRestore();
-}
 export const appInactive: PausedReportChange = (_day, report) =>
   report.phase('inactive');
 /** The conversation has not been told about this lock. */

@@ -106,22 +106,7 @@ export function nativeLiveCommonConversation() {
         ) === true
       );
     },
-    claim(
-      call: LiveToolCall,
-      exactOutput: string,
-      retireSource: (retire: () => void) => (() => void) | undefined,
-    ) {
-      const retire = () => {
-        if (
-          module.retireLiveCommonConversationResult(
-            call.callId,
-            call.challengeId,
-          ) !== true
-        )
-          throw new Error('Native common result retirement unavailable');
-      };
-      const release = retireSource(retire);
-      if (!release) return;
+    claim(call: LiveToolCall, exactOutput: string) {
       try {
         if (
           module.claimLiveCommonConversationResult(
@@ -131,16 +116,17 @@ export function nativeLiveCommonConversation() {
           ) === true
         )
           return () => {
-            try {
-              retire();
-            } finally {
-              release();
-            }
+            if (
+              module.retireLiveCommonConversationResult(
+                call.callId,
+                call.challengeId,
+              ) !== true
+            )
+              throw new Error('Native common result retirement unavailable');
           };
       } catch {
         /* There is no positive result authority. */
       }
-      release();
     },
     async settle(call: LiveToolCall, exact: string | null) {
       return (

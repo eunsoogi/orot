@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../../aiFeatures/integration/testSupport/sourcesOpen';
 import { materialValues } from '../../aiFeatures/integration/materialValues';
 import { HealthObservationSchema } from '@orot/domain';
 import type { JsonObject } from '@orot/model-runtime';
@@ -137,9 +138,7 @@ test.each([
           returnedCount: 1,
         },
       ]);
-      await expect(registry.revalidateEvidence([item!], signal)).resolves.toBe(
-        true,
-      );
+      await expect(sourcesOpen(registry, [item!], signal)).resolves.toBe(true);
     } finally {
       connection.close();
     }
@@ -232,15 +231,7 @@ test('names heart rate only on a Conversation period read', () => {
   for (const tool of [
     createHealthContextTool(read, registry, 'disease'),
     createHealthContextTool(read, registry, 'visit'),
-    createHealthContextTool(
-      read,
-      registry,
-      'rag',
-      false,
-      undefined,
-      true,
-      false,
-    ),
+    createHealthContextTool(read, registry, 'rag', undefined, false, false),
   ]) {
     expect(tool.parseInput({ window })).toBeUndefined();
     expect(JSON.stringify(tool.inputSchema)).not.toContain('heartRate');

@@ -71,7 +71,6 @@ export async function probeStoreWorkflow(input: {
     const prepare = (withStore: boolean) =>
       prepareVisitQuestionContext({
         now: '2035-06-01T00:00:00Z',
-        currentTime: () => '2035-06-01T00:00:00Z',
         maxEvidenceItems: 8,
         queryService,
         repository,
@@ -153,34 +152,9 @@ export async function probeStoreWorkflow(input: {
       );
     if (!input.present && actual.result.status === 'ready')
       throw new Error('The app generated questions from deleted memory.');
-    const citations =
-      actual.result.status === 'ready'
-        ? actual.result.questions.flatMap(question => question.citations)
-        : [];
     return {
       searches,
       providerCalls: actual.calls,
-      async assertStale() {
-        // Keep Calendar unchanged so only the changed memory can invalidate this citation.
-        await repository.put('appointment', appointment);
-        try {
-          const selected =
-            await queryService.queryNextConfirmedCalendarAppointment(
-              '2035-06-01T00:00:00Z',
-            );
-          if (selected.appointment?.id !== appointment.id)
-            throw new Error('Freshness appointment control failed.');
-          if (
-            !citations.length ||
-            (await actual.prepared.revalidateEvidence(citations))
-          )
-            throw new Error(
-              'The app accepted stale reviewed-memory citations.',
-            );
-        } finally {
-          await repository.delete('appointment', appointment.id);
-        }
-      },
     };
   } finally {
     input.store.batch = originalBatch;

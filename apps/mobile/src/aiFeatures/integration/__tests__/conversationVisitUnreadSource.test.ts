@@ -23,10 +23,10 @@ const unreadCard: EvidenceCoverage = {
 
 async function createCard(unreadCoverage?: readonly EvidenceCoverage[]) {
   jest.mocked(defaultVisitQuestionRouteOperations.generate).mockResolvedValue({
+    retainedSource: () => undefined,
     status: 'ready',
     questions: [],
     caveats: [],
-    validateSource: async () => true,
     ...(unreadCoverage ? { unreadCoverage } : {}),
   });
   const turn = createConversationVisitTurn({

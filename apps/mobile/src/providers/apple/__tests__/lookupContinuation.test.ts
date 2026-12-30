@@ -13,12 +13,11 @@ import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__te
 import { serializeAppleRequest } from '../serializeRequest';
 
 test.each([
-  [reference.evidenceId, true, 'result'],
-  ['MED:54321', true, 'invalid_output'],
-  [reference.evidenceId, false, 'stale_evidence'],
+  [reference.evidenceId, 'result'],
+  ['MED:54321', 'invalid_output'],
 ] as const)(
-  'binds a new lookup ID only to current evidence (citation %s, fresh %s)',
-  async (citation, fresh, expected) => {
+  'binds a new lookup ID only to received evidence (citation %s)',
+  async (citation, expected) => {
     const search = jest.fn(async () => ({
       status: 'available' as const,
       publications: [publication],
@@ -68,7 +67,6 @@ test.each([
         constrainCitationIds: true,
         nativeToolResultMode: 'evidence_references',
       },
-      revalidateEvidence: async () => requests.length < 2 || fresh,
     });
     expect(result.status).toBe(expected);
     expect(search).toHaveBeenCalledTimes(1);

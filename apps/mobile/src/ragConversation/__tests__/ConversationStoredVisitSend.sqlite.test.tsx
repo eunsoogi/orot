@@ -70,7 +70,6 @@ function screenWithGeneration(launch: VisitLaunch) {
         visitQuestions: {
           appointment,
           review: (result as unknown as { review: never }).review,
-          validateSource: async () => true,
         },
       };
     },

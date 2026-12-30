@@ -18,16 +18,9 @@ import {
 // the installed OP-SQLite JS transaction implementation on a host SQLite worker.
 jest.mock('@op-engineering/op-sqlite', () => ({}));
 
-test.each([
-  ['exclusive', 'insert', 'first insert'],
-  ['exclusive', 'delete', 'first insert'],
-  ['exclusive', 'insert', 'after final generation read'],
-  ['exclusive', 'delete', 'after final generation read'],
-  ['raw', 'insert', 'first insert'],
-  ['raw', 'delete', 'first insert'],
-] as const)(
-  '%s connection settles report publication when a source %s is submitted at %s',
-  async (connectionMode, mutation, boundary) => {
+test.each(['insert', 'delete'] as const)(
+  'the report is committed before a source %s submitted while it is written',
+  async mutation => {
     const { database: raw, close } = openOpSqliteWorker(':memory:', false);
     let queued: Promise<unknown> | undefined;
     const events: string[] = [];
@@ -43,7 +36,6 @@ test.each([
       },
       transaction: operation =>
         raw.transaction(tx => {
-          let startedPublication = false;
           return operation({
             ...tx,
             commit() {
@@ -56,12 +48,6 @@ test.each([
               const firstInsert = query.startsWith(
                 'INSERT INTO symptom_summary_runs',
               );
-              const lastRead =
-                startedPublication &&
-                query.startsWith(
-                  'SELECT mutations, deletions FROM health_context_generation',
-                );
-              startedPublication ||= firstInsert;
               if (!armed || queued) return statement;
               const submitSourceWrite = () => {
                 const extra = { ...reportObservation, id: 'late-observation' };
@@ -85,18 +71,7 @@ test.each([
                   events.push('source statement settled'),
                 );
               };
-              if (boundary === 'first insert' && firstInsert)
-                submitSourceWrite();
-              if (boundary === 'after final generation read' && lastRead) {
-                // Submit after SQLite returned the final counters but before
-                // save resumes. Waiting for the writer here would deadlock
-                // the exclusive connection, which queues it until commit.
-                return statement.then(result => {
-                  events.push('final generation read settled');
-                  submitSourceWrite();
-                  return result;
-                });
-              }
+              if (firstInsert) submitSourceWrite();
               return statement;
             },
           });
@@ -123,15 +98,9 @@ test.each([
         await close();
       },
     };
-    const database =
-      connectionMode === 'exclusive'
-        ? agentMemoryDatabaseFacade(
-            guardCanonicalConnection(
-              canonicalFixture as unknown as DB,
-              () => {},
-            ),
-          )
-        : observed;
+    const database = agentMemoryDatabaseFacade(
+      guardCanonicalConnection(canonicalFixture as unknown as DB, () => {}),
+    );
     try {
       await prepareReportDatabase(database);
       const model = reportProvider();
@@ -153,37 +122,19 @@ test.each([
       const records = (
         await raw.execute('SELECT id FROM health_observations ORDER BY id')
       ).rows;
-      if (connectionMode === 'exclusive') {
-        expect(selectOwnedTransactions).toHaveBeenCalledTimes(1);
-        expect(result.status).toBe('completed');
-        expect(events).toEqual([
-          ...(boundary === 'after final generation read'
-            ? ['final generation read settled']
-            : []),
-          'report committed',
-          'source sent to connection',
-          'source statement settled',
-        ]);
-        expect(rows).toEqual([{ active_run_id: 'candidate' }]);
-        expect(records).toEqual(
-          mutation === 'delete'
-            ? []
-            : [{ id: 'late-observation' }, { id: reportObservation.id }],
-        );
-      } else {
-        // A bypassed connection mixes both writers in one SQL transaction.
-        // Fail closed: that transaction cannot commit any partial publication.
-        expect(result).toMatchObject({
-          status: 'failed',
-          code: 'source_unconfirmed_after_dispatch',
-        });
-        expect(events).toEqual([
-          'source sent to connection',
-          'source statement settled',
-        ]);
-        expect(rows).toEqual([]);
-        expect(records).toEqual([{ id: reportObservation.id }]);
-      }
+      expect(selectOwnedTransactions).toHaveBeenCalledTimes(1);
+      expect(result.status).toBe('completed');
+      expect(events).toEqual([
+        'report committed',
+        'source sent to connection',
+        'source statement settled',
+      ]);
+      expect(rows).toEqual([{ active_run_id: 'candidate' }]);
+      expect(records).toEqual(
+        mutation === 'delete'
+          ? []
+          : [{ id: 'late-observation' }, { id: reportObservation.id }],
+      );
     } finally {
       await close();
     }

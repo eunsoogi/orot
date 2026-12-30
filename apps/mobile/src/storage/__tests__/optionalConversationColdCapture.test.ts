@@ -61,10 +61,10 @@ test('missing cache removes stale descriptor and never attempts reconstruction',
     const signal = new AbortController().signal;
     await owner.initialize(f.options, signal);
     const cold = createConversationColdResumeStorage(f.connection.database);
-    await cold.sourceEpoch();
+    await cold.open(identity);
     await f.connection.database.execute(
-      'INSERT INTO conversation_cold_resumes VALUES (?, ?, ?, ?)',
-      ['request', 'stale private data', 'stale', 0],
+      'INSERT INTO conversation_cold_resumes VALUES (?, ?, ?)',
+      ['request', 'stale private data', 'stale'],
     );
     await owner.paused(f.state);
     expect(reconstruct).not.toHaveBeenCalled();

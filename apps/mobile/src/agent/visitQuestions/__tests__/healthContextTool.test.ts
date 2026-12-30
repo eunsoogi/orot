@@ -47,7 +47,6 @@ test('reads bounded period facts only after selection and preserves scope, cance
       visitQuestionCitationKey(item),
     )?.healthContextSource;
     expect(saved.scope.topic).toBe('measurements');
-    expect(await context.validate(saved)).toBe(true);
     const aborted = new AbortController();
     aborted.abort();
     read.mockClear();

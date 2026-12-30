@@ -123,7 +123,6 @@ export async function run(
       initialEvidence: evidence,
       tools: [],
       consent: { authorize: async () => 'authorized' as const },
-      revalidateEvidence: revalidate,
       execution: {
         operationRunId: `ranked-${kind}`,
         providerId: transport.provider.id,

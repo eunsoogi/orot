@@ -185,7 +185,6 @@ export function createWorkflowProgressFixture(
     initialEvidence: { items: [], coverage: [], conflicts: [] },
     tools: [tool],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
   return { options, snapshotReached, releaseSnapshot };
 }

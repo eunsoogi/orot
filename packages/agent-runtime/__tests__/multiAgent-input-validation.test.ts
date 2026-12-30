@@ -120,7 +120,6 @@ describe('multi-agent tool input validation', () => {
       initialEvidence: emptyEvidence,
       tools: [tool],
       consent: { authorize: async () => 'authorized' },
-      revalidateEvidence: async () => true,
     });
 
     expect(result.status).toBe('invalid_output');

@@ -128,7 +128,7 @@ export async function pausedConversationFixture(
     consent: { authorize },
     queryConsent: { authorize: async () => 'authorized' },
     externalEvidence: { search: jest.fn() },
-    ragRunner: verifiedResumeJournalRunner({ ...f, item }, async () => {}),
+    ragRunner: verifiedResumeJournalRunner({ ...f, item }),
     resolveDailyReport: dailyReport.resolve,
   });
   const send: typeof sendTurn = (prompt, history, signal, observer) =>
@@ -187,7 +187,6 @@ export async function pausedConversationFixture(
           'SELECT attempt FROM conversation_workflow_resumes',
         )
       ).rows[0]?.attempt,
-    checkpointsSincePause: async () => (await checkpoints()) - before,
     /** A later edit of a record that this answer never read. */
     editUnrelatedRecord: () =>
       f.repository.put('health_observation', {

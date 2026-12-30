@@ -6,11 +6,7 @@ import { mealModelFact } from '../../healthEvidence/mealRecordEvidence';
 import { openConversationPhotoReview } from '../../storage/conversationPhotoReview';
 import { readBetweenWrites } from '../../storage/readBetweenWrites';
 import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
-import {
-  conversationSourceItem,
-  type MealFact,
-  type VisitConversationSourcePort,
-} from './conversationEvidence';
+import type { MealFact } from './conversationEvidence';
 
 /** The cited instant only: one millisecond, half open. */
 function instant(at: string) {
@@ -39,12 +35,12 @@ async function reviewPhoto(
   // call of this run. That ends the read but says nothing about the photo.
   const review = await readBetweenWrites(
     await openLocalConversationArchiveDatabase(),
-    signal,
     () =>
       openConversationPhotoReview(
         { ...instant(source.occurredAt), timeZone: 'UTC' },
         () => !signal.aborted,
       ),
+    signal,
   );
   // Without the inventory nothing is known about the photo.
   if (!review?.owned()) throw new Error('The sent photos could not be read.');
@@ -85,6 +81,12 @@ async function current(
     ? fact
     : undefined;
 }
+
+/** Whether the cited photo or meal is still there as it was cited. A read
+ * that fails throws, because it says nothing about the source. */
+export const conversationSourceUnchanged = async (
+  source: VisitQuestionConversationSource,
+) => (await current(source)) !== undefined;
 
 /** Open metadata and an ephemeral photo loader. No image is read here:
  * a photo shows its saved label and kept description once its submission is
@@ -165,31 +167,3 @@ export async function readConversationEvidenceSource(
     },
   };
 }
-
-/** Production checks for a cited Conversation photo or recorded meal. */
-export const visitConversationSources: VisitConversationSourcePort = {
-  async exists(source) {
-    // A sent photo cannot be edited; it can only be deleted or hidden.
-    if (source.kind === 'conversation_photo')
-      return Boolean(await reviewPhoto(source));
-    const { openLocalAgentMemoryDatabase } =
-      require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
-    const { rows } = await (
-      await openLocalAgentMemoryDatabase()
-    ).execute(
-      'SELECT id FROM meal_entries WHERE id = ? AND deleted_at IS NULL',
-      [source.id],
-    );
-    return rows.length > 0;
-  },
-  async validate(source) {
-    // Propagate read failures so readRegistrySource reports unavailable and revalidateEvidence fails closed.
-    return (await current(source)) !== undefined;
-  },
-  async reload(source) {
-    const fact = await current(source);
-    return fact === undefined
-      ? undefined
-      : conversationSourceItem(source, fact ?? undefined);
-  },
-};

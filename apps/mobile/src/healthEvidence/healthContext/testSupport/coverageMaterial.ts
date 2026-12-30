@@ -63,7 +63,6 @@ export function readCoverageMaterial(
       createHealthContextReader(database),
       registry,
       feature,
-      false,
       async () => coverageWindow(size),
     );
     const batch = await tool.search({

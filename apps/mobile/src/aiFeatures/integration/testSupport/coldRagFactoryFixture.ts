@@ -92,7 +92,6 @@ export async function coldRagFactoryFixture(
   }
   const descriptor: ConversationColdResumeDescriptor = {
     version: 1,
-    sourceEpoch: 0,
     attempt: 0,
     checkpointId: 'checkpoint',
     manifest: continuationManifest(

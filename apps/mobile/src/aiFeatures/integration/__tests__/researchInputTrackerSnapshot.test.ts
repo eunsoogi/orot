@@ -30,6 +30,11 @@ async function fixture() {
     content: 'synthetic',
     validate,
     readSource,
+    retained: {
+      records: [
+        { kind: 'health_observation', id: 'synthetic-record', revision: 'v1' },
+      ],
+    },
   });
   const discoveryRead = jest.fn(async (id: string) => ({
     metadata: {
@@ -40,7 +45,9 @@ async function fixture() {
     },
   }));
   const data = {
-    researchArtifactDiscovery: async () => ({ read: discoveryRead }),
+    researchArtifactDiscovery: async () => ({
+      openSaved: discoveryRead,
+    }),
   } as unknown as AiFeatureLocalData;
   const tracker = createResearchInputTracker(
     registry,
@@ -116,15 +123,14 @@ test('protected round trip preserves exact inputs and retained research deduplic
 
 test('missing call-scope bindings block restored free-form research even for empty inputs', async () => {
   const f = await fixture();
-  await expect(f.tracker.revalidate(signal)).resolves.toBe(true);
+  expect(f.tracker.capture()).toHaveLength(1);
   const restored = createResearchInputTracker(
     f.registry,
     undefined,
     undefined,
     { snapshot: f.tracker.snapshot() },
   );
-  await expect(restored.revalidate(signal)).resolves.toBe(false);
-  await expect(restored.capture(signal)).rejects.toThrow('lineage');
+  expect(() => restored.capture()).toThrow('lineage');
   expect(restored.snapshot().incomplete).toBe(false);
   const empty = createResearchInputTracker(
     new LocalEvidenceReferenceRegistry(),
@@ -135,8 +141,7 @@ test('missing call-scope bindings block restored free-form research even for emp
     undefined,
     { snapshot: empty.snapshot() },
   );
-  await expect(coldEmpty.revalidate(signal)).resolves.toBe(false);
-  await expect(coldEmpty.capture(signal)).rejects.toThrow('lineage');
+  expect(() => coldEmpty.capture()).toThrow('lineage');
 });
 
 test('incomplete lineage is retained and cannot become complete after restoration', async () => {
@@ -151,7 +156,7 @@ test('incomplete lineage is retained and cannot become complete after restoratio
     { snapshot: tracker.snapshot() },
   );
   expect(restored.snapshot().incomplete).toBe(true);
-  await expect(restored.revalidate(signal)).resolves.toBe(false);
+  expect(() => restored.capture()).toThrow('lineage');
 });
 
 test.each([

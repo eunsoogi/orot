@@ -50,10 +50,6 @@ export function currentFileConversationAnswer(
   const selected = session.messages.find(item => item.id === userMessageId);
   if (!selected) return {};
   const earlier = session.messages.filter(item => item !== selected);
-  // The file is the answer's only source, so a deleted health record cannot
-  // withdraw an answer that is already saved.
-  if (session.pendingMessage?.withholdHealthBody && !saved)
-    return { pendingMessage: null, messages: earlier };
   const reply: DisplayMessage = {
     id: answerId,
     role: 'assistant',

@@ -1,4 +1,5 @@
 import '../../../../test-support/mocks/unlockedDevice';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { createBoundToolSourceRoutes } from '../verifiedBoundToolRead';
 import { preparePersonalSourceByResolver } from '../../../ragConversation/personalToolSourceRoute';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -143,7 +144,7 @@ test.each(['owner deleted', 'owner replaced', 'source revised'] as const)(
   },
 );
 
-test('an unrelated registry cannot borrow exact proof; custom reads and standalone revalidation remain', async () => {
+test('an unrelated registry cannot borrow exact proof; standalone reads remain', async () => {
   const f = await fixture();
   try {
     const unrelated = new LocalEvidenceReferenceRegistry();
@@ -152,20 +153,15 @@ test('an unrelated registry cannot borrow exact proof; custom reads and standalo
       unrelated.resolveToolSource(f.link, f.signal),
     ).resolves.toBeUndefined();
     expect(f.proof).not.toHaveBeenCalled();
-    const custom = jest.spyOn(f.registry, 'readSource');
     await expect(
       f.registry.resolveToolSource(f.link, f.signal),
     ).resolves.toBeDefined();
-    expect(
-      custom.mock.calls.some(([ref]) => ref.evidenceId === f.link.evidenceId),
-    ).toBe(true);
-    expect(f.proof).toHaveBeenCalledTimes(4);
+    expect(f.proof).toHaveBeenCalledTimes(2);
     expect(f.current).toHaveBeenCalledTimes(2);
-    custom.mockRestore();
     f.current.mockResolvedValue(false);
-    await expect(
-      f.registry.revalidateEvidence([f.link], f.signal),
-    ).resolves.toBe(false);
+    await expect(sourcesOpen(f.registry, [f.link], f.signal)).resolves.toBe(
+      false,
+    );
   } finally {
     f.close();
   }
@@ -185,7 +181,7 @@ test('opening a live personal locator does no SQL and leaves both detail proofs 
     expect(f.proof).not.toHaveBeenCalled();
     expect(f.read).not.toHaveBeenCalled();
     await expect(locator.read(f.signal)).resolves.toBe(f.value);
-    expect(f.proof).toHaveBeenCalledTimes(4);
+    expect(f.proof).toHaveBeenCalledTimes(2);
     expect(f.read).toHaveBeenCalledTimes(2);
     expect(f.current).toHaveBeenCalledTimes(2);
 

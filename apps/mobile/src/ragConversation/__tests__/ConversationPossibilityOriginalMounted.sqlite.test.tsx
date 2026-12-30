@@ -153,8 +153,6 @@ test.each(possibilityFixtureModes)(
                       ...canonical.options.workflow.provider,
                       id: model.providerId,
                     },
-                    revalidateEvidence: (references, abortSignal) =>
-                      f.registry.revalidateEvidence(references, abortSignal),
                     execution: {
                       ...canonical.options.workflow.execution,
                       ...model,

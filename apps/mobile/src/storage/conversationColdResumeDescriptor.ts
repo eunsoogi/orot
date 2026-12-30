@@ -8,11 +8,10 @@ export interface ConversationColdResumeDescriptor {
   manifest: ConversationResumeManifest;
   checkpointId: string;
   attempt: number;
-  sourceEpoch: number;
   request: string;
   submittedInput: string | null;
   exactInput: string;
-  /** App-owned versioned invocation and source/alias snapshots; fresh factories must validate them. */
+  /** App-owned versioned invocation and source/alias snapshots, as they were read. */
   reconstruction: JsonObject;
 }
 
@@ -38,8 +37,6 @@ export function encodeColdResume(
     !parsed.checkpointId ||
     !Number.isSafeInteger(parsed.attempt) ||
     parsed.attempt < 0 ||
-    !Number.isSafeInteger(parsed.sourceEpoch) ||
-    parsed.sourceEpoch < 0 ||
     typeof parsed.request !== 'string' ||
     typeof parsed.exactInput !== 'string' ||
     !parsed.exactInput ||

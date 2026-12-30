@@ -3,14 +3,11 @@ import {
   type ConversationMessageDelivery,
 } from './conversationMessageDelivery';
 
-/** Display receipts share the protected turn lifetime, never provider history.
- * Deletion permanently revokes this attempt, including late callbacks and save retries. */
+/** Display receipts share the protected turn lifetime, never provider history. */
 export function createConversationDeliveryRetention() {
   let delivery: ConversationMessageDelivery | undefined;
-  let revoked = false;
   return {
     retainDelivery(value: ConversationMessageDelivery) {
-      if (revoked) return;
       const next = parseConversationMessageDelivery(value);
       if (!next) return;
       // Retain first observations even if an older callback arrives after read.
@@ -25,15 +22,6 @@ export function createConversationDeliveryRetention() {
               : {}),
           }
         : next;
-    },
-    discardDelivery() {
-      revoked = true;
-      delivery = undefined;
-    },
-    withoutRevokedDelivery<T extends { delivery?: unknown }>(value: T): T {
-      return revoked && value.delivery
-        ? { ...value, delivery: undefined }
-        : value;
     },
     deliveryMetadata: () => (delivery ? { delivery } : {}),
   };

@@ -1,7 +1,6 @@
 import { commitMealDeletion, markMealDeleted } from '@orot/storage';
 import { compareHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
 import { eligibleHealthPatternPlans } from '../../../healthEvidence/healthContext/healthPatternEligibility';
-import { confirmHealthPatternRecommendationGeneration } from '../../../healthEvidence/healthContext/healthPatternSummary';
 import {
   firstMeal,
   lastMeal,
@@ -133,9 +132,6 @@ test('nothing is offered without enough meal days, and other comparisons still s
       await markMealDeleted(f.database, id, seoul(12, '00:00'));
       await commitMealDeletion(f.database, id);
     }
-    expect(await confirmHealthPatternRecommendationGeneration(before)).toBe(
-      false,
-    );
     const offered = eligibleHealthPatternPlans(await f.summarize());
     expect(offered.filter(plan => mealPlans.includes(plan))).toEqual([]);
     await expect(f.pairs(lastMeal)).rejects.toThrow('non-comparable');

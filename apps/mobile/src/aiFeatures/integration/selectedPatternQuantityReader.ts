@@ -1,4 +1,3 @@
-import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import { shiftDate } from '../../healthEvidence/healthContext/calendarDate';
 import {
   healthPatternPlanById,
@@ -14,7 +13,7 @@ import {
 } from './protectedPatternReadSnapshot';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
 import type { SqlDatabase } from '@orot/storage';
-import { readPatternScopedQuantity } from '../../healthEvidence/healthContext/readPatternScopedQuantity';
+import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
 import { healthContextDays } from '../../healthEvidence/healthContext/window';
 import type {
   HealthQuantitySeries,
@@ -92,16 +91,16 @@ export function createSelectedPatternQuantityReader(
       database,
       owner,
       input,
-      async (tx, _current, signal) => {
+      async tx => {
         const days = healthContextDays(scope.window).filter(
           day => !day.partial,
         );
         if (!days.length) return;
         return (
-          await readPatternScopedQuantity(
+          await readHealthQuantityContext(
             tx,
             days,
-            signal,
+            input.signal,
             'pattern-point-measurements',
             scope.window.dataAvailableThrough,
             false,
@@ -111,7 +110,6 @@ export function createSelectedPatternQuantityReader(
           )
         ).series;
       },
-      patternScopedSelection(plan.id, scope.window, ['quantity']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const series = snapshot.value;
@@ -156,8 +154,7 @@ export function createSelectedPatternQuantityReader(
       records,
       input,
     );
-    if (!evidence || !(await snapshot.reproveScope(input.signal)))
-      return declined;
+    if (!evidence) return declined;
     const { registry, references: ids } = evidence;
     function project(
       which: 'body' | 'pressure',
@@ -190,7 +187,6 @@ export function createSelectedPatternQuantityReader(
       status: 'ready',
       registry,
       reproveSourceOwner: snapshot.reproveSourceOwner,
-      reproveScope: snapshot.reproveScope,
       exposure: massFirst ? massSeries : pressureSeries,
       outcome: massFirst ? pressureSeries : massSeries,
     };

@@ -28,8 +28,7 @@ export async function mutateStorePersistence(input: {
   seed: Record<string, unknown>;
   original: Awaited<ReturnType<typeof probeStoreWorkflow>>;
 }) {
-  const { store, memory, identifier, namespace, foreign, seed, original } =
-    input;
+  const { store, memory, identifier, namespace, foreign, seed } = input;
   const fixture = createAgentMemoryProbeFixture(identifier);
   const key = fixture.memoryInput.memoryKey;
   let unreviewedRejected = false;
@@ -58,7 +57,6 @@ export async function mutateStorePersistence(input: {
     (await memory.getByKey(key))?.text === updatedText,
     'Store correction missed ordinary memory',
   );
-  await original.assertStale();
   const correction = await memory.getByKey(key);
   requireProbe(
     correction,
@@ -100,7 +98,6 @@ export async function mutateStorePersistence(input: {
     ...fixture.memoryInput,
     text: correctedText,
   });
-  await correctedGraph.assertStale();
   const current = await store.get([...AGENT_MEMORY_NAMESPACE], key);
   requireProbe(current, 'corrected memory disappeared before deletion');
   const beforeDelete = await probeStoreWorkflow({
@@ -114,7 +111,6 @@ export async function mutateStorePersistence(input: {
   const searches = beforeDelete.searches + correctedGraph.searches;
   await closeLocalAgentMemory();
   await runAgentMemoryProbe('restart', identifier);
-  await beforeDelete.assertStale();
   const reopened = await openLocalAgentMemoryStore(deterministicProvider);
   await reopened.delete(namespace, 'profile');
   await reopened.delete(foreign, 'profile');

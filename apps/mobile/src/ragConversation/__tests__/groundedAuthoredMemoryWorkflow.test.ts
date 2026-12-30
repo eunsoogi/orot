@@ -15,10 +15,6 @@ const input = {
 };
 
 // Run the real task and workflow against the fixture's local synthetic provider.
-jest.mock('../../aiFeatures/integration/deletionAwareEvidence', () => ({
-  revalidateWithLocalDeletionGuard: async () => true,
-}));
-
 test('restores the exact v26 schema rather than retroactively admitting new advice', () => {
   const restored = restoreConversationTask({
     taskType: ragConversationTask.taskType,

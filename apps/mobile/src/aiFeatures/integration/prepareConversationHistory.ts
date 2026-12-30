@@ -4,7 +4,7 @@ import {
   type FreshConversationHistory,
 } from './freshConversationDialogue';
 import { discoveryPromptStorage } from './conversationParentReadOwner';
-import { remoteDialogueOwner } from './remoteDialogueGuard';
+import { remoteDialogueOwner } from './remoteDialogueOwner';
 import {
   sessionBlockCost,
   sessionBlockReader,
@@ -12,19 +12,16 @@ import {
 import { conversationHistoryFits } from './conversationHistoryFits';
 import { remoteConversationDialogue } from './remoteConversationDialogue';
 import { loadConversationHistory } from './conversationHistorySources';
-import { conversationInputsAreCurrent } from './conversationEntryTargets';
-import { ConversationHistoryFailure } from './conversationHistoryFailure';
 import { createResearchInputTracker } from './researchInputTracker';
 import type { ConversationEntryContext } from './conversationIntent';
 import { explicitConversationLiteratureRoute } from './explicitConversationLiteratureRoute';
 import { optionalPossibilityLiteratureRequest } from '../../ragConversation/literatureIntent';
 
-/** Keep validated history lineage and its current-source fence together while the
- * opening response is pending. On recovery, close its speculative gate and let only
- * the guarded task proceed. History is never sent to that preview. */
+/** Read the earlier dialogue once, when the request starts. The answer rests on
+ * that text whatever happens to the records meanwhile. */
 export async function prepareConversationHistory(
   input: Parameters<typeof loadFreshConversationDialogue>[0],
-  report: Parameters<typeof conversationInputsAreCurrent>[3],
+  report: object | null | undefined,
   route?: {
     entry?: ConversationEntryContext;
     hasPhoto: boolean;
@@ -47,8 +44,7 @@ export async function prepareConversationHistory(
       route.question &&
       explicitConversationLiteratureRoute(route.question, route.entry?.intent)
     );
-  // Bind one protected reader, including for an older discovery adapter. A
-  // retry must not adopt a replacement database while a preview is pending.
+  // Bind one protected reader, including for an older discovery adapter.
   const owner =
     input.session && recoverImplicitHistory && selected
       ? await remoteDialogueOwner(selected)
@@ -74,68 +70,24 @@ export async function prepareConversationHistory(
         },
       }
     : input;
-  const readProtectedDialogue = () =>
-    loadFreshConversationDialogue(
+  let history: FreshConversationHistory =
+    (await loadFreshConversationDialogue(
       boundInput,
       recoverImplicitHistory,
       // A route with an owner applies its budget in the context workflow.
       !owner && selected ? conversationHistoryFits(selected) : undefined,
-    );
-  let history: FreshConversationHistory =
-    (await readProtectedDialogue()) ??
+    )) ??
     (await loadConversationHistory({ ...boundInput, recoverImplicitHistory }));
-  async function recoverImplicitOnce() {
-    if (
-      !recoverImplicitHistory ||
-      !history.historicalDialogueParents?.length ||
-      !history.dialogueOwnerIsCurrent ||
-      history.recoveredOwnerIsCurrent ||
-      (await history.dialogueOwnerIsCurrent())
-    )
-      return false;
-    // Retire the first batch completely. Only a fresh read from this exact
-    // protected reader may omit obsolete parents for the same active session.
-    const renewed = await readProtectedDialogue();
-    const current = renewed?.dialogueOwnerIsCurrent;
-    if (!renewed || !current || !(await current()) || input.signal.aborted)
-      throw new ConversationHistoryFailure(
-        input.signal.aborted ? 'history_cancelled' : 'history_sources_stale',
-      );
-    history = { ...renewed, recoveredOwnerIsCurrent: current };
-    return true;
-  }
-  await recoverImplicitOnce();
   const researchInputs = createResearchInputTracker(
     input.registry,
     input.data,
     input.session?.id,
   );
   const prepare = () => {
-    const currentHistory = history;
-    const recoveredOwner = currentHistory.recoveredOwnerIsCurrent;
-    const dialogueOwner = currentHistory.dialogueOwnerIsCurrent;
-    const sourcesAreCurrent = conversationInputsAreCurrent(
-      input.registry,
-      currentHistory.references,
-      input.signal,
-      report,
-    );
     return {
-      history: currentHistory,
-      guardHistory: !!(
-        currentHistory.references.length ||
-        recoveredOwner ||
-        dialogueOwner ||
-        report
-      ),
-      historyIsCurrent: async () =>
-        (await sourcesAreCurrent()) &&
-        ((await recoveredOwner?.()) ?? true) &&
-        (dialogueOwner === recoveredOwner ||
-          ((await dialogueOwner?.()) ?? true)),
+      history,
       researchInputs,
       externalResearchScope: {
-        owner: recoveredOwner,
         optionalReportLiterature:
           !route?.hasPhoto &&
           route?.entry?.entryKey !== 'restored' &&
@@ -200,27 +152,19 @@ export async function prepareConversationHistory(
             })
           : undefined;
       const prepared = prepare();
-      return {
-        ...prepared,
-        historyIsCurrent: () => prepare().historyIsCurrent(),
-        historySizing: sizing,
-      };
+      return { ...prepared, historySizing: sizing };
     },
-    // The opening never sees restored history. Reproof here can still replace
-    // its local candidate before search, mutation actions, or the first runner
-    // receive it. This shares the one readmission allowed during preparation.
-    async prepareAfterOpening(opening: {
+    /** The opening never sees restored history. A late review never holds the
+     * answer, so the two do not compete for one model for long. */
+    async waitForOpening(opening: {
       readonly done: Promise<unknown>;
       /** Resolves with the review, or earlier when the review is late. */
       readonly settledOrLate?: () => Promise<void>;
       ready(): void;
       dispose(): void;
     }) {
-      opening[history.recoveredOwnerIsCurrent ? 'dispose' : 'ready']();
-      // A combined preview is reviewed before the answer request, so the two do
-      // not compete for one model. A late review never holds the answer.
+      opening[history.recovered ? 'dispose' : 'ready']();
       await (opening.settledOrLate?.() ?? opening.done);
-      return (await recoverImplicitOnce()) ? prepare() : undefined;
     },
   };
 }

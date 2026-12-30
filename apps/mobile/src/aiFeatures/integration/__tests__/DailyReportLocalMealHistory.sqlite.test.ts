@@ -67,6 +67,7 @@ test('a real saved Daily local-nutrition line must not enter the next prompt', a
     const menu = food();
     const result = await generateDailyReportWithCalendar(
       {
+        clearGeneration: null,
         data,
         storage: reports,
         consent: dailyTestConsent(),
@@ -75,6 +76,7 @@ test('a real saved Daily local-nutrition line must not enter the next prompt', a
         resolveSelected: async () => selectedReportProvider(provider, true),
         deadlineContext: createDailyReportDeadlineContext(),
         conversationSupplement: dailyReportSupplement({
+          maySend: () => true,
           day: day.context,
           observations: [],
           presentation: { sources: [] },
@@ -106,8 +108,6 @@ test('a real saved Daily local-nutrition line must not enter the next prompt', a
             ],
             omittedCount: 0,
           },
-          current: () => true,
-          reprove: async () => true,
         }),
       },
       calendarTestRequest(),

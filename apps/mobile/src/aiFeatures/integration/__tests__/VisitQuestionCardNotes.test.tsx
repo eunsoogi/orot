@@ -28,7 +28,6 @@ import { createConversationSessions } from '../../../ragConversation/conversatio
 import type { ConversationVisitQuestions } from '../../../ragConversation/conversationVisitQuestions';
 import { OverviewVisitQuestionsEditor } from '../../../routes/overview/OverviewVisitQuestionsEditor';
 import { ConversationVisitQuestionCard } from '../ConversationVisitQuestionCard';
-import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { AiFeatureServices } from '../featureServices';
 import { restoreConversationVisitQuestions } from '../restoreConversationVisitQuestions';
 import type { VisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
@@ -83,7 +82,6 @@ async function generated(): Promise<ConversationVisitQuestions> {
   return {
     appointment,
     review: result.review as ConversationVisitQuestions['review'],
-    validateSource: async () => true,
   };
 }
 
@@ -92,7 +90,6 @@ async function restored(withNew: boolean): Promise<ConversationVisitQuestions> {
     appointmentId: appointment.id,
     ownerKey: 'owner',
     loadSaved,
-    registry: new LocalEvidenceReferenceRegistry(),
     signal,
     candidates: withNew ? [{ ...newQuestion, identity: { id: 'new' } }] : [],
     loadAppointment: async () => appointment,
@@ -133,7 +130,6 @@ async function show(place: string, visitQuestions: ConversationVisitQuestions) {
         ] as const,
         localNotices: [mealNotice, photoNotice],
         memoryStatus: 'saved' as const,
-        validateSource: async () => true,
       };
     },
   );

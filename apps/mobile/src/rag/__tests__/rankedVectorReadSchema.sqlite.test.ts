@@ -1,20 +1,108 @@
 import '../../../test-support/mocks/memoryDatabase';
 import { NativeModules } from 'react-native';
-import { installFingerprint } from '../../storage/testSupport/vectorStore';
+import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { openOpSqliteWorker } from '../../../test-support/opSqliteWorkerFixture';
 import {
-  source,
-  page,
-  probes,
-  beginsSetup,
-  gate,
-  openOwned,
-} from '../testSupport/rankedVectorReadSchemaFixture';
+  chunk,
+  installFingerprint,
+} from '../../storage/testSupport/vectorStore';
+import { createLocalE5RagService } from '../localE5RagService';
 
 jest.mock('../localE5NativeBackend', () => ({ localE5NativeBackend: {} }));
 
+const source = (id: string) => `source-${id}`;
+const page = ['a', 'b', 'c'].map(id => chunk(id, source(id)));
+const day = '2026-10-01';
+const options = {
+  ranking: {
+    lexicalWeight: 2,
+    vectorWeight: 1,
+    rrfConstant: 0,
+    candidateLimit: 2,
+  },
+};
+const probes = (sql: string) =>
+  sql.startsWith('SELECT COUNT(*) AS ready FROM main.sqlite_master');
+const beginsSetup = (sql: string) =>
+  sql.startsWith('CREATE TABLE IF NOT EXISTS rag_embedding_models');
+
+function gate() {
+  let open!: () => void;
+  const waiting = new Promise<void>(done => {
+    open = done;
+  });
+  return { waiting, open };
+}
+
+async function openOwned(ids: readonly string[]) {
+  const owner = openOpSqliteWorker(':memory:', false);
+  const sql: string[] = [];
+  const starts: number[] = [];
+  let admitted = 0;
+  let queued: (() => void) | undefined;
+  const database: SqlDatabase = {
+    execute(statement, values) {
+      sql.push(statement);
+      return owner.database.execute(statement, values);
+    },
+    transaction(operation) {
+      const index = ++admitted;
+      queued?.();
+      return owner.database.transaction(tx => {
+        starts.push(index);
+        return operation({
+          ...tx,
+          execute(statement, values) {
+            sql.push(statement);
+            return tx.execute(statement, values);
+          },
+        });
+      });
+    },
+  };
+  try {
+    await runMigrations(database);
+    for (const id of ids) {
+      await database.execute(
+        'INSERT INTO source_records (id, effective_at, recorded_at, ingested_at, payload_json) VALUES (?, ?, ?, ?, ?)',
+        [source(id), day, day, day, JSON.stringify({ id: source(id) })],
+      );
+    }
+    const embed = jest.fn(async (texts: readonly string[]) =>
+      texts.map(() => Array.from({ length: 384 }, (_, i) => (i === 0 ? 1 : 0))),
+    );
+    const rag = createLocalE5RagService(database, {
+      async prepare() {},
+      embedBatch: embed,
+      async cancel() {},
+    });
+    const search = async () =>
+      (await rag.search('consultation', page, 2, options)).map(hit => [
+        hit.chunk.id,
+        hit.lexicalRank,
+        hit.vectorRank,
+        hit.score,
+      ]);
+    return {
+      owner,
+      sql,
+      starts,
+      search,
+      embed,
+      rag,
+      queued(handler?: () => void) {
+        queued = handler;
+      },
+    };
+  } catch (error) {
+    await owner.close();
+    throw error;
+  }
+}
+
 beforeEach(installFingerprint);
 
-it('prepares private TEMP policy before concurrent branches and performs exact warm schema proofs without DDL', async () => {
+it('performs one schema proof per protected read without repeating warm setup', async () => {
   const store = await openOwned(['a', 'b', 'c']);
   try {
     await store.rag.index(page);
@@ -23,36 +111,12 @@ it('prepares private TEMP policy before concurrent branches and performs exact w
       ['b', 2, 2, 1.5],
     ];
     expect(await store.search()).toEqual(expected);
-    expect(store.tempSetupOwners).toEqual([0]);
     store.sql.length = 0;
     store.embed.mockClear();
     expect(await store.search()).toEqual(expected);
     expect(store.embed).toHaveBeenCalledTimes(1);
-    // One exact fresh-adapter proof and one for each fenced vector read.
-    expect(store.sql.filter(probes)).toHaveLength(3);
-    expect(store.sql.filter(beginsSetup)).toHaveLength(0);
-    expect(store.tempSetupOwners).toEqual([0]);
-    expect(
-      store.sql.filter(
-        sql =>
-          /^(CREATE|DROP|ALTER|PRAGMA temp_store\s*=)/iu.test(sql) &&
-          !sql.includes('rag_fts_query_'),
-      ),
-    ).toEqual([]);
-  } finally {
-    await store.owner.close();
-  }
-});
-
-it('keeps vector-only punctuation queries free of unrelated TEMP initialization', async () => {
-  const store = await openOwned(['a', 'b', 'c']);
-  try {
-    await store.rag.index(page);
-    expect(await store.search('?!')).toEqual([
-      ['a', null, 1, 1],
-      ['b', null, 2, 0.5],
-    ]);
-    expect(store.tempSetupOwners).toEqual([]);
+    expect(store.sql.filter(probes)).toHaveLength(2);
+    expect(store.sql.filter(beginsSetup)).toHaveLength(1);
   } finally {
     await store.owner.close();
   }
@@ -159,54 +223,9 @@ it('uses stock setup when a same-named index has the wrong definition', async ()
       ['a', 1, 1, 3],
       ['b', 2, 2, 1.5],
     ]);
-    // Unknown index shape never receives a positive fast-path proof. The
-    // original stock setup remains the only fallback.
-    expect(store.sql.filter(probes)).toHaveLength(6);
+    expect(store.sql.filter(probes)).toHaveLength(2);
     expect(store.sql.filter(beginsSetup)).toHaveLength(4);
   } finally {
-    await store.owner.close();
-  }
-});
-
-it('does not return a failed vector branch while the real lexical transaction is still owned', async () => {
-  const store = await openOwned(['a', 'b', 'c']);
-  const entered = gate();
-  const release = gate();
-  const failed = gate();
-  let outcome: Promise<unknown> | undefined;
-  try {
-    await store.rag.index(page);
-    store.holdAfterFtsCreate(async () => {
-      entered.open();
-      await release.waiting;
-    });
-    store.embed.mockImplementationOnce(async () => {
-      await entered.waiting;
-      failed.open();
-      throw new Error('synthetic vector failure');
-    });
-    let activeAtFailure: number | undefined;
-    outcome = store.search().then(
-      () => {
-        throw new Error('Expected vector failure');
-      },
-      error => {
-        activeAtFailure = store.active();
-        return error;
-      },
-    );
-    await failed.waiting;
-    // Allow the already signalled rejection to propagate through the actual
-    // graph. No timer changes the held native transaction's release boundary.
-    await new Promise<void>(resolve => setImmediate(resolve));
-    expect(activeAtFailure).toBeUndefined();
-    release.open();
-    expect(await outcome).toBeInstanceOf(Error);
-    expect(activeAtFailure).toBe(0);
-    expect(store.active()).toBe(0);
-  } finally {
-    release.open();
-    await outcome?.catch(() => {});
     await store.owner.close();
   }
 });

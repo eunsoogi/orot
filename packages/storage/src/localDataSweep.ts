@@ -41,7 +41,6 @@ export const restartedLocalTables: Readonly<Record<string, string>> = {
   agent_memory_recent_tap_sequence_v1: 'value = @',
   calendar_classification_generation: 'generation = @',
   conversation_artifact_generation: 'generation = @',
-  conversation_journal_epoch: 'value = @',
   conversation_session_list_total: 'listed = 0',
   health_context_generation: 'mutations = @, deletions = @',
   manual_note_recent_tap_sequence_v1: 'value = @',

@@ -1,6 +1,5 @@
 import type { AgentMemoryInput } from '@orot/agent-memory';
 import type { Appointment } from '@orot/domain';
-import type { VisitQuestionEvidenceItem } from '../taskContract';
 import { saveReviewedVisitQuestions } from '../persistence';
 import { localEvidenceFingerprint } from '../evidence';
 import {
@@ -87,21 +86,18 @@ describe('saving reviewed visit questions', () => {
     expect(store.list('visit_question')).toHaveLength(1);
   });
 
-  it('rejects stale evidence before changing the saved list', async () => {
+  it('saves a new question after its record text changed', async () => {
     const store = repository({
       appointment: [appointment],
       source_record: [sourceRecord],
       evidence_span: [{ ...evidenceSpan, text: '검사 메모 BB' }],
-      visit_question: [oldQuestion('old-a', 'appointment-1')],
     });
 
     expect(await saveReviewedVisitQuestions(input(store))).toMatchObject({
-      questions: [],
-      refused: [{ id: candidate.identity!.id, reason: 'evidence_changed' }],
+      questions: [{ questionText: candidate.questionText }],
+      refused: [],
     });
-    expect(store.list('visit_question')).toEqual([
-      oldQuestion('old-a', 'appointment-1'),
-    ]);
+    expect(store.list('visit_question')).toHaveLength(1);
   });
 
   it('rejects unsupported dates added by a user edit before replacing the saved list', async () => {
@@ -148,43 +144,17 @@ describe('saving reviewed visit questions', () => {
     expect(result.questions[0]?.questionText).toBe(dateQuestion.questionText);
   });
 
-  it('rejects a source record deleted after review before changing the saved list', async () => {
+  it('saves a new question after its source record was deleted', async () => {
     const store = repository({
       appointment: [appointment],
       evidence_span: [evidenceSpan],
-      visit_question: [oldQuestion('old-a', 'appointment-1')],
     });
 
     expect(await saveReviewedVisitQuestions(input(store))).toMatchObject({
-      questions: [],
-      refused: [{ id: candidate.identity!.id, reason: 'source_deleted' }],
+      questions: [{ questionText: candidate.questionText }],
+      refused: [],
     });
-    expect(store.list('visit_question')).toEqual([
-      oldQuestion('old-a', 'appointment-1'),
-    ]);
-  });
-
-  it('requires citations to remain current after the review screen is opened', async () => {
-    const store = repository({
-      appointment: [appointment],
-      source_record: [sourceRecord],
-      evidence_span: [evidenceSpan],
-      visit_question: [oldQuestion('old-a', 'appointment-1')],
-    });
-    const verify = async (citations: readonly VisitQuestionEvidenceItem[]) =>
-      citations.length === 0;
-
-    expect(
-      await saveReviewedVisitQuestions(
-        input(store, { revalidateEvidence: verify }),
-      ),
-    ).toMatchObject({
-      questions: [],
-      refused: [{ reason: 'evidence_changed' }],
-    });
-    expect(store.list('visit_question')).toEqual([
-      oldQuestion('old-a', 'appointment-1'),
-    ]);
+    expect(store.list('visit_question')).toHaveLength(1);
   });
 
   it('does not overwrite a list after its appointment changes during review', async () => {

@@ -14,7 +14,7 @@ import {
   publicResponse,
 } from '../testSupport/publicWebEvidenceTestSupport';
 
-test('a source deleted during a free-form web request cannot be saved in its result', async () => {
+test('a source deleted during a free-form web request is still named as its input', async () => {
   await withMigratedDatabase(async db => {
     const history = createManualHistoryRepository(db.database);
     const entry = await history.create({
@@ -76,14 +76,17 @@ test('a source deleted during a free-form web request cannot be saved in its res
     await started;
     await history.delete(entry.id);
     release();
-    await expect(pending).rejects.toThrow();
-    expect(
-      (await db.database.execute('SELECT id FROM research_artifacts')).rows,
-    ).toHaveLength(0);
+    await expect(pending).resolves.toMatchObject({
+      items: [expect.objectContaining({ sourceKind: 'external_medical' })],
+    });
+    const saved = await db.database.execute(
+      'SELECT id FROM research_artifacts',
+    );
+    expect(saved.rows).toHaveLength(1);
   });
 });
 
-test('a source removed during query consent prevents dispatch to the public provider', async () => {
+test('a source removed during query consent does not stop the public search', async () => {
   await withMigratedDatabase(async db => {
     const history = createManualHistoryRepository(db.database);
     const entry = await history.create({
@@ -125,7 +128,6 @@ test('a source removed during query consent prevents dispatch to the public prov
     });
     const web = createPublicWebEvidence({
       ...run,
-      beforeDispatch: (_query, signal) => tracker.revalidate(signal),
     })!;
     const retained = retainPublicWebResults(
       web.tool,
@@ -136,10 +138,9 @@ test('a source removed during query consent prevents dispatch to the public prov
       undefined,
       tracker.capture,
     );
-    await expect(retained.search(run.request)).rejects.toThrow(
-      'changed before public search',
-    );
-    expect(run.search).not.toHaveBeenCalled();
-    expect((await storage.search('', null, 10)).items).toEqual([]);
+    await expect(retained.search(run.request)).resolves.toMatchObject({
+      items: [expect.objectContaining({ sourceKind: 'external_medical' })],
+    });
+    expect(run.search).toHaveBeenCalledTimes(1);
   });
 });

@@ -51,7 +51,6 @@ const descriptor = (
       workflowVersion: 'synthetic-version',
     },
     attempt: 0,
-    sourceEpoch: 0,
     submittedInput: null,
     exactInput: 'synthetic exact input fixture',
     reconstruction: {

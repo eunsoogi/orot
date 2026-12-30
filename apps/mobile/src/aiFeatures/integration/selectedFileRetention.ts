@@ -16,19 +16,13 @@ export function selectedFileRetention(input: {
   readonly providerId: string;
   readonly modelId: string;
   readonly signal: AbortSignal;
-  readonly protectedCurrent: () => Promise<boolean>;
 }): ConversationRetentionBridge {
   const { observer, file, registry, signal } = input;
   return {
     onValidatedEvidence() {},
     async finish(outcome) {
       const save = observer.onRetentionCandidate;
-      if (
-        !save ||
-        outcome.status !== 'answer' ||
-        signal.aborted ||
-        !(await input.protectedCurrent())
-      )
+      if (!save || outcome.status !== 'answer' || signal.aborted)
         return { outcome, retained: false };
       try {
         await save(

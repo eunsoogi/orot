@@ -52,7 +52,6 @@ test('the protected generated picker attaches only exact completed saved compari
         type: 'conversation_turn',
         view: 'selected_health_pattern',
       });
-      expect(await selected?.recheck()).toBe(true);
       const body = await selected?.read();
       expect(JSON.parse(body!.content)).toMatchObject({
         kind: 'health_pattern',
@@ -62,10 +61,7 @@ test('the protected generated picker attaches only exact completed saved compari
       expect(body?.content).not.toMatch(
         /sourceRecordIds|references|evidenceId/,
       );
-      const held = await selected?.holdRevision();
-      expect(held?.current()).toBe(true);
       catalog.remove();
-      expect(held?.current()).toBe(false);
       expect(await selected?.read()).toBeUndefined();
     }
     const selected = await catalog.pick(catalog.rows[0]!);
@@ -82,7 +78,7 @@ test('the protected generated picker attaches only exact completed saved compari
     expect(reopened?.rows).toHaveLength(2);
     const pending = reopened && (await reopened.pick(reopened.rows[0]!));
     await f.db.execute("DELETE FROM conversation_artifacts WHERE id='pattern'");
-    expect(await pending?.recheck()).toBe(false);
+    expect(await pending?.read()).toBeUndefined();
     const remaining = await generatedMaterialSelection(database, () => owns);
     expect(remaining?.rows).toHaveLength(1);
   } finally {

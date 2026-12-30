@@ -96,7 +96,6 @@ function makeRun(events: string[]) {
     restoreEvidence: async () => evidence,
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
   const resumeFrom: MultiAgentCheckpointState = {
     operationRunId: options.execution.operationRunId,
@@ -153,7 +152,7 @@ describe('multi-agent resumed checkpoint persistence', () => {
     expect(result.status).toBe('result');
     expect(events.indexOf('pending-persisted')).toBeLessThan(events.indexOf('provider'));
     expect(providerCallsAtCompletion).toBe(1);
-    expect(replay.status).toBe('stale_evidence');
+    expect(replay.status).toBe('unavailable');
     expect((provider.generate as jest.Mock).mock.calls).toHaveLength(1);
   });
 
@@ -183,33 +182,15 @@ describe('multi-agent resumed checkpoint persistence', () => {
     expect(result.checkpoint).toMatchObject({ phase: 'complete', terminal: true });
   });
 
-  it('rejects a checkpoint that references deleted evidence before restoring or dispatching', async () => {
-    const { options, provider, resumeFrom } = makeRun([]);
-    const revalidateEvidence = jest.fn(async () => false);
-    const restoreEvidence = jest.fn(async () => evidence);
-
-    const result = await runMultiAgentWorkflow(
-      { ...options, revalidateEvidence, restoreEvidence },
-      { resumeFrom },
-    );
-
-    expect(result.status).toBe('stale_evidence');
-    expect(revalidateEvidence).toHaveBeenCalledWith([reference], expect.any(AbortSignal));
-    expect(restoreEvidence).not.toHaveBeenCalled();
-    expect(provider.generate).not.toHaveBeenCalled();
-  });
-
   it('rejects malformed saved counters before checking evidence or calling the provider', async () => {
     const { options: baseOptions, provider, resumeFrom } = makeRun([]);
-    const revalidateEvidence = jest.fn(async () => true);
     const restoreEvidence = jest.fn(async () => evidence);
-    const options = { ...baseOptions, revalidateEvidence, restoreEvidence };
+    const options = { ...baseOptions, restoreEvidence };
     const malformed = { ...resumeFrom, modelCalls: -1 };
 
     const result = await runMultiAgentWorkflow(options, { resumeFrom: malformed });
 
-    expect(result.status).toBe('stale_evidence');
-    expect(revalidateEvidence).not.toHaveBeenCalled();
+    expect(result.status).toBe('unavailable');
     expect(restoreEvidence).not.toHaveBeenCalled();
     expect(provider.generate).not.toHaveBeenCalled();
   });

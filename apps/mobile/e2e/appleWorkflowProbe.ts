@@ -88,15 +88,9 @@ function preparedContext(): Extract<
     query: '최근 수면 변화',
     evidence: collection,
     searchEvidence: async () => collection,
-    reloadPersonalEvidence: async reference =>
-      reference.evidenceId === evidence.evidenceId ? evidence : undefined,
+    retainedSource: () => undefined,
+    completeEvidence: item => item,
     loadCitedSource: async () => evidence,
-    revalidateEvidence: async references =>
-      references.every(
-        reference =>
-          visitQuestionCitationKey(reference) ===
-          visitQuestionCitationKey(evidence),
-      ),
   };
 }
 

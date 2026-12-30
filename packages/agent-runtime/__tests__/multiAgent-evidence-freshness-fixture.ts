@@ -30,7 +30,6 @@ const evidence: EvidenceBatch = {
 
 /** Creates a repeatable workflow with one approved synthetic evidence source. */
 export function makeOptions(
-  revalidateEvidence: MultiAgentWorkflowOptions<{ summary: string }>['revalidateEvidence'],
   authorize: MultiAgentWorkflowOptions<{ summary: string }>['consent']['authorize'],
   copy?: string,
   incomplete = false,
@@ -114,7 +113,6 @@ export function makeOptions(
     },
     tools: [],
     consent: { authorize },
-    revalidateEvidence,
   };
   return { options, generate };
 }

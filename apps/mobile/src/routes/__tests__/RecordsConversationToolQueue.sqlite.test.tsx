@@ -137,17 +137,11 @@ test('attributes Records entry to the shared tool write queue separately from th
     let providerFinished = 0;
     let sqlReadMs = 0;
     let sqlWriteMs = 0;
-    let fenceCalls = 0;
     let toolOwnsQueue = false;
     f.observeWorker((query, elapsed) => {
       if (!toolOwnsQueue) return;
       if (query.startsWith('SELECT')) sqlReadMs += elapsed;
       else sqlWriteMs += elapsed;
-      if (
-        query.includes('FROM json_each(?) i') &&
-        query.includes('typed_deletion_markers')
-      )
-        fenceCalls++;
     });
     f.delayWorker(async () => {
       if (toolOwnsQueue && !toolStarted) {
@@ -231,10 +225,8 @@ test('attributes Records entry to the shared tool write queue separately from th
         sqlWriteMs,
         jsTurnMs,
         providerWaitMs: providerFinished - providerStarted,
-        fenceCalls,
       }),
     );
-    expect(fenceCalls).toBe(1);
   } finally {
     toolRelease.resolve();
     providerRelease.resolve();

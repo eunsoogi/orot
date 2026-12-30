@@ -121,13 +121,15 @@ export async function performDirectPhotoSend(input: {
     const requestOwner = () => retain.current() && authorized();
     // No notification has to come first: the reason is read where it ends.
     const end = () => (authorized() ? halt() : withdraw());
-    const admitted = () =>
+    // Whose answer it is. The grant only decides what may still be sent.
+    const owned = () =>
       !signal.aborted &&
-      requestOwner() &&
+      retain.current() &&
       (action.answered() ||
         (transfer
           ? transfer.current() && lease?.current() === true
           : ownsPrompt()));
+    const admitted = () => owned() && authorized();
     // The app switcher does not end a Send. It starts its transfer in front.
     const untilFront = async () => {
       if (AppState.currentState === 'inactive' && adapter?.bridgeAvailable)
@@ -190,7 +192,7 @@ export async function performDirectPhotoSend(input: {
         return false;
       },
     });
-    if (!admitted()) return end();
+    if (!(result.status === 'answer' ? owned() : admitted())) return end();
     if (result.status === 'answer') {
       action.answer();
       const save = photoReplySave({ execution: adapter, lease, signal });
@@ -204,14 +206,14 @@ export async function performDirectPhotoSend(input: {
           action.save(() =>
             retain.commit(
               result,
-              () => allowed() && admitted(),
+              () => allowed() && owned(),
               keepCaption,
               images.length,
             ),
           ),
         ));
       if (!committed) {
-        if (!admitted()) return end();
+        if (!owned()) return end();
         return failed(t('ragConversation.photo.imageReplyNotSaved'), false);
       }
       unsubscribeOwner();

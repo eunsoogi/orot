@@ -1,7 +1,4 @@
-import {
-  createHealthContextReader,
-  HealthContextChangedError,
-} from '../reader';
+import { createHealthContextReader } from '../reader';
 import {
   expectRawParity,
   observation,
@@ -142,51 +139,42 @@ test('record, period and full deletion remove stored values in the deleting tran
   }
 });
 
-test.each(['change', 'cancel'] as const)(
-  'a %s during a stored read cannot publish a stale report',
-  async mode => {
-    const f = await quantityFixture();
-    try {
-      await f.fill();
-      const controller = new AbortController();
-      let interrupted = false;
-      const read = createHealthContextReader({
-        ...f.database,
-        transaction: work =>
-          f.database.transaction(tx =>
-            work({
-              ...tx,
-              async execute(sql, params) {
-                const result = await tx.execute(sql, params);
-                if (
-                  !interrupted &&
-                  sql.includes('missing_days AS MATERIALIZED')
-                ) {
-                  interrupted = true;
-                  if (mode === 'cancel') controller.abort();
-                  else
-                    await tx.execute(
-                      "DELETE FROM health_observations WHERE id = 'step-6'",
-                    );
-                }
-                return result;
-              },
-            }),
-          ),
-      });
-      await expect(
-        read(window, ['activity'], controller.signal),
-      ).rejects.toThrow(
-        mode === 'change' ? HealthContextChangedError : 'cancelled',
-      );
-      expect(interrupted).toBe(true);
-      const current = await read(window, ['activity']);
-      expect(current).toEqual(
-        await createHealthContextReader(f.database)(window, ['activity']),
-      );
-      await expectRawParity(f.database);
-    } finally {
-      f.close();
-    }
-  },
-);
+test('a cancel during a stored read cannot publish a stale report', async () => {
+  const f = await quantityFixture();
+  try {
+    await f.fill();
+    const controller = new AbortController();
+    let interrupted = false;
+    const read = createHealthContextReader({
+      ...f.database,
+      transaction: work =>
+        f.database.transaction(tx =>
+          work({
+            ...tx,
+            async execute(sql, params) {
+              const result = await tx.execute(sql, params);
+              if (
+                !interrupted &&
+                sql.includes('missing_days AS MATERIALIZED')
+              ) {
+                interrupted = true;
+                controller.abort();
+              }
+              return result;
+            },
+          }),
+        ),
+    });
+    await expect(read(window, ['activity'], controller.signal)).rejects.toThrow(
+      'cancelled',
+    );
+    expect(interrupted).toBe(true);
+    const current = await read(window, ['activity']);
+    expect(current).toEqual(
+      await createHealthContextReader(f.database)(window, ['activity']),
+    );
+    await expectRawParity(f.database);
+  } finally {
+    f.close();
+  }
+});

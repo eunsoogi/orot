@@ -13,9 +13,15 @@ import {
   isPatternWorkoutClock,
   readSelectedPatternWorkoutOperand,
 } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
+import {
+  healthContextDays,
+  validateHealthContextWindow,
+} from '../../healthEvidence/healthContext/window';
 import { projectSelectedPatternStepEvidence } from './selectedPatternStepEvidence';
-import type { ProtectedPatternOwner } from './protectedPatternReadSnapshot';
-import { readSelectedPatternWholeDaySnapshot } from './selectedPatternStockSnapshot';
+import {
+  readProtectedPatternSnapshot,
+  type ProtectedPatternOwner,
+} from './protectedPatternReadSnapshot';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
 import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
@@ -34,10 +40,21 @@ export function createSelectedPatternWorkoutNextStepsReader(
       selectedWorkoutSameStepsMetric(plan);
     const sameDay = plan.alignment === 'same_civil_day';
     if (!metric) return nonComparable;
-    const snapshot = await readSelectedPatternWholeDaySnapshot(
-      { database, owner, input, plan, scope, topics: ['steps', 'workout'] },
-      async (tx, current, signal, days) => {
+    const { from, to } = validateHealthContextWindow(scope.window);
+    if (
+      to - from > 57 * 86_400_000 ||
+      scope.window.typedHeartRateCategory ||
+      scope.window.doseHistory
+    )
+      return nonComparable;
+    const days = healthContextDays(scope.window).filter(day => !day.partial);
+    const snapshot = await readProtectedPatternSnapshot(
+      database,
+      owner,
+      input,
+      async (tx, current) => {
         const cutoff = scope.window.dataAvailableThrough;
+        if (!days.length) return;
         const projected = await readHealthPatternWorkoutDays(tx, days, cutoff);
         if (!current() || !projected.size) return;
         const observed = await readHealthPatternStepMembership(
@@ -60,7 +77,7 @@ export function createSelectedPatternWorkoutNextStepsReader(
           scope,
           metric,
           new Set(pairs.map(pair => pair.workoutDate)),
-          signal,
+          input.signal,
         );
         if (!workout || !current() || workout.days.length !== pairs.length)
           return;
@@ -80,7 +97,7 @@ export function createSelectedPatternWorkoutNextStepsReader(
           tx,
           scope,
           provenStepDates,
-          signal,
+          input.signal,
         );
         if (
           !steps ||
@@ -100,17 +117,13 @@ export function createSelectedPatternWorkoutNextStepsReader(
       input,
     );
     if (!evidence) return nonComparable;
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return { status: 'denied' };
     const exposure = projectSelectedPatternWorkoutEvidence(
-      database,
       workout,
       scope,
       evidence,
       snapshot,
     );
     const outcome = await projectSelectedPatternStepEvidence(
-      database,
       steps,
       scope,
       evidence,
@@ -122,7 +135,6 @@ export function createSelectedPatternWorkoutNextStepsReader(
       registry: evidence.registry,
       exposure,
       outcome,
-      reproveScope: snapshot.reproveScope,
       reproveSourceOwner: snapshot.reproveSourceOwner,
     };
   };

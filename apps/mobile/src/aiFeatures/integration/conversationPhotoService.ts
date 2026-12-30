@@ -113,10 +113,6 @@ export function bindConversationPhotoExecution(
                 !(await input.data.validateConversationPhotoInput(
                   photo.submitted,
                   request.signal,
-                )) ||
-                !(await input.registry.revalidateEvidence(
-                  evidence,
-                  request.signal,
                 ))
               )
                 return false;

@@ -12,7 +12,10 @@ import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStor
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from './featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
-import { openDailyReportDatabase } from '../openDailyReportDatabase';
+import {
+  openDailyReportDatabase,
+  openDailyReportPresentationOwner,
+} from '../openDailyReportDatabase';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { reportObservation } from './dailyReportFailureStageFixtures';
 import { window } from './healthContextPersistenceFixture';
@@ -66,6 +69,9 @@ export async function firstAnswerServices(input: {
       ))
     await repository.put('health_observation', record);
   jest.mocked(openDailyReportDatabase).mockResolvedValue(database);
+  jest
+    .mocked(openDailyReportPresentationOwner)
+    .mockResolvedValue({ database, current: () => true });
   const reader = createHealthContextReader(database);
   const data: AiFeatureLocalData = {
     ...localData([]).data,

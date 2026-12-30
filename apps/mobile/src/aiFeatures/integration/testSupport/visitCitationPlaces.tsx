@@ -1,3 +1,5 @@
+// First: it replaces native modules before anything loads them.
+import { createRetainedVisitTurnFixture } from './visitConversationParityFixture';
 import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import {
   fireEvent,
@@ -26,7 +28,6 @@ import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 import type { VisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import { shownSource } from './shownSource';
-import { createRetainedVisitTurnFixture } from './visitConversationParityFixture';
 
 const cards = ['Conversation', 'Overview'] as const;
 /** The three paths to a Visit Questions citation, with every screen on which a
@@ -54,10 +55,7 @@ export async function openCitationPlaces(
   const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.parse(now));
   const fx = await createRetainedVisitTurnFixture(kind, model);
   const [candidate] = fx.artifact.visitQuestions.candidates;
-  const live = fx.register(
-    fx.cited,
-    async s => !s.aborted && (await fx.validate(fx.cited)),
-  );
+  const live = fx.register(fx.cited);
   const question = { ...candidate!, citations: [fx.cited] } as Question;
   await saveReviewedVisitQuestions({
     appointmentId: appointment.id,
@@ -70,7 +68,6 @@ export async function openCitationPlaces(
       metadataByCitation: fx.metadata,
       memoryStatus: 'not_searched',
     },
-    revalidateEvidence: async () => true,
     now,
   });
   const restoredRegistry = new LocalEvidenceReferenceRegistry();
@@ -149,7 +146,6 @@ export async function openCitationPlaces(
           isSaved ? [] : path.questions,
           [],
         ),
-        validateSource: async () => false,
       },
     }));
     return (

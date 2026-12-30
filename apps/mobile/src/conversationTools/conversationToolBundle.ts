@@ -1,4 +1,3 @@
-import type { ScopedHealthRun } from '../healthEvidence/healthContext/scopedHealthRun';
 import {
   createSavedRecordingTranscriptTool,
   type RecordingChoiceTurn,
@@ -27,7 +26,6 @@ import type { createResearchInputTracker } from '../aiFeatures/integration/resea
 import { conversationGeneratedTools } from '../aiFeatures/integration/conversationGeneratedTools';
 import { observeLocalSearchFailures } from '../aiFeatures/integration/observeLocalSearchFailures';
 import {
-  bindFeatureEvidenceRevalidation,
   executionOptions,
   toolsFor,
 } from '../aiFeatures/integration/featureServiceExecution';
@@ -36,7 +34,6 @@ import {
 export function createConversationToolBundle(input: {
   readonly data: AiFeatureLocalData;
   readonly registry: LocalEvidenceReferenceRegistry;
-  readonly scopedRun?: ScopedHealthRun;
   readonly observer?: ConversationToolContext;
   readonly researchInputs: ReturnType<typeof createResearchInputTracker>;
   readonly externalTools?: readonly ConversationEvidenceTool[];
@@ -87,47 +84,42 @@ export function createConversationToolBundle(input: {
   const tools = offer.select([
     ...observeLocalSearchFailures(
       input.researchInputs.wrap([
-        ...toolsFor(
-          undefined,
-          input.data,
-          input.registry,
-          6,
-          true,
-          'rag',
-          input.scopedRun,
-        ).map(tool => {
-          if (
-            !turn ||
-            input.observer?.inputOrigin !== 'composer' ||
-            input.observer.expectedVoiceSelection ||
-            input.observer.photoInput
-          )
-            return tool;
-          const modelCurrent = () =>
-            input.observer?.expectedConversationModel?.isCurrent?.() !== false;
-          const { data, registry } = input;
-          // Each view extends only its own stock tool and passes others through.
-          return withOverviewHeartRateView(
-            withOverviewStepView(
-              withNextAppointmentView(
-                tool,
+        ...toolsFor(undefined, input.data, input.registry, 6, true, 'rag').map(
+          tool => {
+            if (
+              !turn ||
+              input.observer?.inputOrigin !== 'composer' ||
+              input.observer.expectedVoiceSelection ||
+              input.observer.photoInput
+            )
+              return tool;
+            const modelCurrent = () =>
+              input.observer?.expectedConversationModel?.isCurrent?.() !==
+              false;
+            const { data, registry } = input;
+            // Each view extends only its own stock tool and passes others through.
+            return withOverviewHeartRateView(
+              withOverviewStepView(
+                withNextAppointmentView(
+                  tool,
+                  data,
+                  registry,
+                  turn,
+                  modelCurrent,
+                  input.observer?.overviewVisitSelection,
+                ),
                 data,
                 registry,
                 turn,
                 modelCurrent,
-                input.observer?.overviewVisitSelection,
               ),
               data,
               registry,
               turn,
               modelCurrent,
-            ),
-            data,
-            registry,
-            turn,
-            modelCurrent,
-          );
-        }),
+            );
+          },
+        ),
         ...generated.tools.map(tool => {
           if (
             !turn ||
@@ -196,9 +188,6 @@ export function createConversationToolBundle(input: {
   return {
     tools,
     readFacts,
-    bindRevalidation() {
-      return bindFeatureEvidenceRevalidation({ registry: input.registry });
-    },
     /** Prepare only from the exact catalog and registry created for this turn.
      * The transport still owns selection, consent, and any later action guards. */
     prepareExecution(

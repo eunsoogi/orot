@@ -32,12 +32,10 @@ import {
 } from './persistenceRecords';
 import {
   acceptedQuestions,
-  createCitedEvidenceCheck,
+  assertVisitQuestionFacts,
 } from './persistenceEvidence';
-import type { RevalidateVisitEvidence } from './evidenceRevalidation';
 import {
   VisitAppointmentChangedError,
-  VisitQuestionRefusedError,
   type RefusedVisitQuestion,
 } from './saveRefusal';
 import { visitAppointmentRevision } from './visitAppointmentRevision';
@@ -60,8 +58,6 @@ export interface SaveReviewedVisitQuestionsInput {
   readonly generationQuestionIds?: readonly string[];
   /** App-written photo and meal lines of that generation, saved with it. */
   readonly generationNotices?: readonly string[];
-  /** Rechecks what the transaction cannot read, immediately before the write. */
-  readonly revalidateEvidence: RevalidateVisitEvidence;
   /** The save took an earlier memory out of AI use. Its row changed without a
    * memory write, so open lists of saved memories learn it only from here. */
   readonly onMemoryRetired?: () => void;
@@ -77,9 +73,9 @@ export interface SaveReviewedVisitQuestionsResult {
 /** Replaces only this appointment's reviewed list, then writes its source-linked memory.
  * The same transaction takes the memory of the list before out of AI use, whether
  * or not the new one can be written afterwards.
- * Only new questions are checked against the records. A saved question belongs
- * to the person: later record changes neither block it nor rewrite its sources.
- * A new question whose evidence fails is refused alone; the others are saved. */
+ * A question keeps the sources it was written from: records that changed or were
+ * deleted since neither block it nor rewrite them. A new question with a date or
+ * value that its sources do not have is refused alone; the others are saved. */
 export async function saveReviewedVisitQuestions(
   input: SaveReviewedVisitQuestionsInput,
 ): Promise<SaveReviewedVisitQuestionsResult> {
@@ -87,7 +83,6 @@ export async function saveReviewedVisitQuestions(
     throw new Error('An appointment ID is required.');
   assertVisitQuestionList(input.questions);
   const { metadataByCitation } = input.evidence;
-  const refused: RefusedVisitQuestion[] = [];
   // The transaction below rejects a saved revision that has no matching row.
   const isNew = (question: VisitQuestionCandidate) =>
     !question.identity?.expectedRevision;
@@ -96,29 +91,8 @@ export async function saveReviewedVisitQuestions(
     assertVisitQuestionWording(question);
     assertNewVisitQuestionEvidence(question, metadataByCitation);
   }
-  const offered = await acceptedQuestions(
-    input.questions,
-    refused,
-    async question => {
-      if (
-        isNew(question) &&
-        !(await input.revalidateEvidence(question.citations, {
-          allowEmpty: true,
-          atSave: true,
-        }))
-      )
-        throw new VisitQuestionRefusedError(
-          'evidence_changed',
-          'Cited evidence is no longer current. Refresh the suggestions before saving.',
-        );
-    },
-  );
-
-  // Native hashing stays outside the SQL lock. Transactional source/identity checks below remain authoritative.
-  const generations = await prepareQuestionGenerations({
-    ...input,
-    questions: offered,
-  });
+  // Native hashing stays outside the SQL lock.
+  const generations = await prepareQuestionGenerations(input);
 
   const saved = await input.repository.transaction(async (stored, sql) => {
     const writer = withoutMarkedRecords(stored, sql);
@@ -139,20 +113,15 @@ export async function saveReviewedVisitQuestions(
         'The appointment changed while the question list was under review.',
       );
     }
-    // Recheck edits against the records and the appointment read in this transaction before any prior list is replaced.
-    const check = createCitedEvidenceCheck({
-      ...{ writer, sql, metadataByCitation },
-      appointmentDate: appointment.effectiveAt,
-      manualHistory: input.repository.manualHistory,
+    const refused: RefusedVisitQuestion[] = [];
+    const accepted = acceptedQuestions(input.questions, refused, question => {
+      if (isNew(question))
+        assertVisitQuestionFacts(
+          question,
+          metadataByCitation,
+          appointment.effectiveAt,
+        );
     });
-    const refusedNow = [...refused];
-    const accepted = await acceptedQuestions(
-      offered,
-      refusedNow,
-      async question => {
-        if (isNew(question)) await check(question);
-      },
-    );
     const previous = await writer.list('visit_question');
     const existing = validateQuestionIdentities(
       previous,
@@ -161,7 +130,7 @@ export async function saveReviewedVisitQuestions(
       input.questions,
     );
     // With every question refused there is no reviewed list to put in place.
-    if (!accepted.length) return { refused: refusedNow };
+    if (!accepted.length) return { refused };
     const savedSourceDates: { sourceId: string; date: string }[] = [];
     const reviewed: VisitQuestionCreate[] = [];
     const changed: VisitQuestionCreate[] = [];
@@ -178,7 +147,7 @@ export async function saveReviewedVisitQuestions(
           position,
           now: input.now,
           metadataByCitation,
-          generation: generations[offered.indexOf(question)],
+          generation: generations[input.questions.indexOf(question)],
         });
       else if (edited) {
         assertVisitQuestionWording(question);
@@ -216,7 +185,7 @@ export async function saveReviewedVisitQuestions(
       ...{ appointment, accepted, deleted, savedSourceDates },
       memory: await review.finish(),
       questions: reviewed,
-      refused: refusedNow,
+      refused,
     };
   });
   if (!('questions' in saved))

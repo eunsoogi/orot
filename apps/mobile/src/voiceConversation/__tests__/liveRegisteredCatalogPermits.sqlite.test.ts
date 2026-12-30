@@ -56,7 +56,7 @@ test.each([
     let current = true;
     let protectedData = true;
     let missing = mode === 'missing';
-    const { reviewed, refresh, expectAllowedRead, restore } =
+    const { reviewed, expectAllowedRead, restore } =
       observeRegisteredReads(data);
     mockState.mockReset().mockImplementation(async () => {
       if (mode === 'cancelled') controller.abort();
@@ -198,7 +198,6 @@ test.each([
         } else {
           expect(result).toEqual({ status: 'consent_required' });
           expect(data.read).not.toHaveBeenCalled();
-          expect(refresh).not.toHaveBeenCalled();
           expect(reviewed.mock.calls[0]![1].request).toBe(request);
           if (missing) {
             // With a current receipt a separate read gets its own decision.

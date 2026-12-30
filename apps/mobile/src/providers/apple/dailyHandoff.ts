@@ -31,7 +31,6 @@ export function openAppleDailyHandoff(
       wire: LanguageModelRequest,
       options: LanguageModelExecutionOptions | undefined,
       current: () => boolean,
-      reprove: () => Promise<boolean>,
     ): NonNullable<AppleGenerationOptions['nativeHandoffFence']> =>
     async () => {
       const live = () =>
@@ -44,8 +43,6 @@ export function openAppleDailyHandoff(
       try {
         if (
           (acquire && !prior) ||
-          !currentWithPrior() ||
-          !(await reprove()) ||
           !currentWithPrior() ||
           isDailyAppleRequest(wire)
         )
@@ -62,7 +59,6 @@ export function openAppleDailyHandoff(
     /** Dispatch remains with the graph; Apple callback ownership uses one signal across calls. */
     forWorkflow(
       current: () => boolean,
-      reprove: (signal: AbortSignal) => Promise<boolean>,
       owner: AbortController,
     ): LanguageModelProvider {
       let parent: AbortSignal | undefined;
@@ -108,7 +104,6 @@ export function openAppleDailyHandoff(
               wire,
               options,
               () => owns() && JSON.stringify(wire) === stamp,
-              () => reprove(owner.signal),
             ),
           },
         };

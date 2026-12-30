@@ -14,7 +14,7 @@ async function fixture() {
   const journal = await createConversationOperationJournal(
     f.connection.database,
     owner,
-    async () => true,
+    () => true,
   );
   return { ...f, journal, steering: journal.steering! };
 }
@@ -30,7 +30,7 @@ test('real SQLite preserves an immutable bound payload and later queue across re
     const restored = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     expect(await restored.steering!.bind('model-1:call-1', first!)).toEqual(
       first,
@@ -76,7 +76,7 @@ test('completed journal receipt, not payload binding, marks delivery', async () 
   }
 });
 
-test.each(['stop', 'delete', 'source'] as const)(
+test.each(['stop', 'delete'] as const)(
   'protected %s fence removes queue and bound private payload',
   async mode => {
     const f = await fixture();
@@ -90,10 +90,6 @@ test.each(['stop', 'delete', 'source'] as const)(
       if (mode === 'delete')
         await f.connection.database.execute(
           "DELETE FROM conversation_requests WHERE id='request'",
-        );
-      if (mode === 'source')
-        await f.connection.database.execute(
-          'UPDATE conversation_journal_epoch SET value=value+1',
         );
       for (const table of [
         'conversation_steering',

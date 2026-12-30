@@ -21,7 +21,6 @@ const question = 'Synthetic question';
 const cases = [
   'verified',
   'validation_failed',
-  'stale_evidence',
   'interrupted',
   'no_evidence',
   'insufficient',
@@ -141,7 +140,6 @@ test.each(
           const failures = {
             consent_revoked: 'consent_required',
             validation_failed: 'validation_failed',
-            stale_evidence: 'stale_evidence',
           } as const;
           return {
             status: 'failure',

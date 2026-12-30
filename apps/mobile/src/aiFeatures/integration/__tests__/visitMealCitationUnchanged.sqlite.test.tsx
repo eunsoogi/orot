@@ -80,7 +80,7 @@ test.each(citationPathNames)(
   },
 );
 
-test('a photo citation keeps what each path said after its deletion', async () => {
+test('a deleted photo is missing on each path', async () => {
   const app = await openCitationPlaces('photo');
   try {
     for (const path of citationPathNames) {
@@ -96,38 +96,10 @@ test('a photo citation keeps what each path said after its deletion', async () =
       await view.unmount();
     }
     expect(said).toEqual({
-      'new question': 'changed',
+      'new question': 'missing',
       'restored card': 'missing',
       'saved question': 'missing',
     });
-  } finally {
-    app.close();
-  }
-});
-
-test('another source of a new question still says that it changed', async () => {
-  const app = await openCitationPlaces('meal');
-  try {
-    const { reference: meal, readSource } = app.paths['new question'];
-    const reference = app.register(
-      {
-        ...app.cited,
-        sourceId: appointment.id,
-        evidenceId: appointment.id,
-        locator: { kind: 'structured_record', recordId: appointment.id },
-      },
-      async () => false,
-    );
-    expect(reference).not.toEqual(meal);
-    const view = await render(
-      <EvidenceSourceDetailScreen
-        reference={reference}
-        readSource={readSource}
-        onBack={jest.fn()}
-      />,
-    );
-    await waitFor(() => expect(shownSource()).toBe('changed'));
-    await view.unmount();
   } finally {
     app.close();
   }

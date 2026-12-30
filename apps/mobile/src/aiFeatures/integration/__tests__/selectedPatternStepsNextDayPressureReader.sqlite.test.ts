@@ -211,7 +211,6 @@ test('Steps pair only with the next local civil day’s actual paired pressure p
     await pressure(3, 'diastolic', '02:01');
     if (original?.status !== 'ready')
       throw Error('Missing exact retained owner witness.');
-    expect(await original.reproveScope(signal)).toBe(false);
     await expect(read(plans[0]!, scope, issued)).resolves.toEqual({
       status: 'non-comparable',
     });

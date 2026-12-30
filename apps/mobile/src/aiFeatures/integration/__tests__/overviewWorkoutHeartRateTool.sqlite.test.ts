@@ -17,7 +17,7 @@ import { withOverviewHeartRateView } from '../../../conversationTools/overviewHe
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createProtectedOverviewWorkoutHeartRateSource } from '../protectedOverviewWorkoutHeartRateSource';
 import { hasHeartRateAnswerSource } from '../heartRateAnswerReuse';
-import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import type { AiFeatureLocalData } from '../localData';
 import type { JsonObject } from '@orot/model-runtime';
 
@@ -142,13 +142,7 @@ test.each([
       );
       expect(JSON.stringify(result)).not.toContain(one.toLowerCase());
       expect(hasHeartRateAnswerSource(result.items, registry)).toBe(true);
-      const reprove = () =>
-        revalidateWithLocalDeletionGuard(
-          result.items,
-          abort.signal,
-          registry.revalidateEvidence.bind(registry),
-          registry.resolve.bind(registry),
-        );
+      const reprove = () => sourcesOpen(registry, result.items, abort.signal);
       await expect(reprove()).resolves.toBe(true);
       if (narrow) {
         // The read and its reproof use the requested bounds and leave the

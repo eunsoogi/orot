@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import {
   modelWireWithoutSelectedPeriod,
   syntheticHealthPatternTools,
@@ -12,10 +13,7 @@ import { requireSelectedAi } from '../provider';
 import { createSelectedHealthPatternService } from '../selectedHealthPatternService';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { eligibleHealthPatternPlans } from '../../../healthEvidence/healthContext/healthPatternEligibility';
-import {
-  confirmHealthPatternRecommendationGeneration,
-  readCommittedHealthPatternRecommendations,
-} from '../../../healthEvidence/healthContext/healthPatternSummary';
+import { readCommittedHealthPatternRecommendations } from '../../../healthEvidence/healthContext/healthPatternSummary';
 import {
   reportObservation,
   reportProvider,
@@ -128,9 +126,7 @@ test('selected sleep/workout comparisons reprove exactly matched original source
     expect(result.outcome.observations).toHaveLength(6);
     const firstRef = result.outcome.observations[0]!.references[0]!;
     expect(result.registry.resolve(firstRef)?.evidenceId).toBe('workout-3');
-    expect(await result.registry.revalidateEvidence([firstRef], signal)).toBe(
-      true,
-    );
+    expect(await sourcesOpen(result.registry, [firstRef], signal)).toBe(true);
     const sameNight = await reader(prior, scope, {
       signal,
       isCurrent: () => active,
@@ -152,9 +148,6 @@ test('selected sleep/workout comparisons reprove exactly matched original source
         protectedDataAvailable: async () => active,
         canSelectAdditionalPlan: supportsSelectedHealthPatternPlan,
       },
-    );
-    expect(await confirmHealthPatternRecommendationGeneration(proof)).toBe(
-      true,
     );
     expect(proof).toMatchObject({
       status: 'ready',
@@ -220,13 +213,7 @@ test('selected sleep/workout comparisons reprove exactly matched original source
       status: 'changed',
     });
     await repository.delete('health_observation', 'workout-3');
-    expect(await result.reproveScope(signal)).toBe(false);
-    expect(await confirmHealthPatternRecommendationGeneration(proof)).toBe(
-      false,
-    );
-    expect(await result.registry.revalidateEvidence([firstRef], signal)).toBe(
-      false,
-    );
+    expect(await sourcesOpen(result.registry, [firstRef], signal)).toBe(false);
     active = false;
     expect(await result.reproveSourceOwner(signal)).toBe(false);
   } finally {

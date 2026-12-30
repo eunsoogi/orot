@@ -1,19 +1,8 @@
-import { assertSavableGeneratedVisitSource } from './generatedVisitQuestionValidation';
-import {
-  readVisitEvidenceSnapshots,
-  VisitEvidenceMissingError,
-} from './evidenceSourceSnapshots';
-import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import {
   comparableQuestionText,
   visitQuestionTextProblems,
 } from './questionTextRules';
-import { VisitQuestionRefusedError } from './saveRefusal';
-import { namesDeletedRecord } from '../../storage/restsOnDeletedRecord';
-import type { TranscriptEvidenceSegment } from '@orot/domain';
-import type { RecordWriter, SqlExecutor } from '@orot/storage';
-import { localEvidenceFingerprint, visitQuestionCitationKey } from './evidence';
-import type { VisitQuestionEvidenceMetadata } from './evidence';
+import { visitQuestionCitationKey } from './evidence';
 import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import type {
   VisitQuestionCandidate,
@@ -93,120 +82,5 @@ export function assertNewVisitQuestionEvidence(
         'A reviewed question refers to evidence outside the current result set.',
       );
     }
-  }
-}
-
-export async function assertCurrentVisitQuestionRecord(
-  writer: RecordWriter,
-  item: VisitQuestionEvidenceItem,
-  metadata: VisitQuestionEvidenceMetadata,
-  sql?: SqlExecutor,
-  manualHistory?: import('@orot/storage').ManualHistoryRepository,
-): Promise<void> {
-  if (item.sourceKind === 'generated_artifact')
-    return assertSavableGeneratedVisitSource(
-      item,
-      metadata,
-      sql,
-      manualHistory,
-    );
-  if (metadata.members) {
-    for (const member of metadata.members)
-      await assertCurrentVisitQuestionRecord(
-        writer,
-        member.item,
-        member.metadata,
-        sql,
-        manualHistory,
-      );
-    return;
-  }
-  if (metadata.manualHistory) {
-    const { id, revision } = metadata.manualHistory;
-    const entry = await manualHistory?.getEvidence(id, sql);
-    if (!entry || fingerprint(entry) !== revision)
-      throw new VisitQuestionRefusedError(
-        entry ? 'evidence_changed' : 'source_deleted',
-        'The cited history entry changed or was removed.',
-      );
-    // A stopped deletion has marked the entry, and its row is still there.
-    if (sql && (await namesDeletedRecord(sql, [id])))
-      throw new VisitQuestionRefusedError(
-        'source_deleted',
-        'The cited history entry is marked as deleted.',
-      );
-    return;
-  }
-  if (metadata.recordKind && metadata.evidenceRecordId) {
-    const currentEvidence = await writer.get(
-      metadata.recordKind,
-      metadata.evidenceRecordId,
-    );
-    if (
-      !currentEvidence ||
-      localEvidenceFingerprint(currentEvidence) !== item.evidenceRevision
-    ) {
-      throw new VisitQuestionRefusedError(
-        currentEvidence ? 'evidence_changed' : 'source_deleted',
-        'Cited local evidence changed while the question list was under review.',
-      );
-    }
-
-    if (metadata.recordKind === 'transcript_segment') {
-      const segment = currentEvidence as TranscriptEvidenceSegment;
-      const segments = await writer.list('transcript_segment');
-      const latestRevision = segments
-        .filter(
-          candidate =>
-            candidate.transcriptId === segment.transcriptId &&
-            candidate.segmentOrdinal === segment.segmentOrdinal,
-        )
-        .reduce((latest, candidate) => Math.max(latest, candidate.revision), 0);
-      if (segment.revision !== latestRevision) {
-        throw new VisitQuestionRefusedError(
-          'evidence_changed',
-          'A newer transcript revision replaced cited evidence during review.',
-        );
-      }
-    }
-  } else if (item.sourceKind === 'personal_record') {
-    throw new Error(
-      'The local evidence reference is missing its record identity.',
-    );
-  }
-
-  if (item.sourceKind !== 'personal_record') return;
-
-  // Use the same typed provenance resolver as search, within the save transaction.
-  const { sourceIds, snapshots } = await readVisitEvidenceSnapshots(
-    writer,
-    metadata.recordKind!,
-    {
-      evidenceId: metadata.evidenceRecordId!,
-      sourceRecordIds: metadata.sourceRecordRevisions.map(
-        source => source.sourceId,
-      ),
-      structured:
-        item.locator !== null &&
-        typeof item.locator === 'object' &&
-        'kind' in item.locator &&
-        item.locator.kind === 'structured_record',
-    },
-  ).catch(error => {
-    throw error instanceof VisitEvidenceMissingError
-      ? new VisitQuestionRefusedError('source_deleted', error.message)
-      : error;
-  });
-  const currentSourceRevisions = snapshots.map((snapshot, index) => ({
-    sourceId: sourceIds[index]!,
-    revision: localEvidenceFingerprint(snapshot),
-  }));
-  if (
-    localEvidenceFingerprint(currentSourceRevisions) !== item.sourceRevision
-  ) {
-    throw new VisitQuestionRefusedError(
-      'evidence_changed',
-      'A source record changed while the question list was under review.',
-    );
   }
 }

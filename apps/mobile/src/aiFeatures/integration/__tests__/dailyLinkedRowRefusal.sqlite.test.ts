@@ -86,7 +86,6 @@ async function scenario(database: SqlDatabase, reverse: boolean) {
       evidenceId ? { evidenceId } : { query: 'linked' },
       new AbortController().signal,
       () => true,
-      async () => true,
     );
   const anchor = (index: number) => snapshot.lineage[positions[index]!]!;
   const badIndex = reverse ? 1 : 0;
@@ -177,7 +176,6 @@ test.each(cases)(
           },
         ],
       });
-      expect(await session.recheck()).toBe(true);
       expect(await f.call(session, kind)).toEqual(empty);
       // No second evidence number was issued, even when the refused row came first.
       expect(await f.call(session, r.personalSource, 'e2')).toEqual(empty);
@@ -204,33 +202,6 @@ test.each(kinds)('all refused %s rows return no match', async kind => {
     const session = f.start();
     expect(await f.call(session, kind)).toEqual(empty);
     expect(await f.call(session, r.personalSource, 'e1')).toEqual(empty);
-    expect(await stored(database)).toEqual(before);
-    session.close();
-  } finally {
-    close();
-  }
-});
-
-test('a previously returned link still refuses when its exact parent becomes marked', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    const f = await scenario(database, false);
-    const session = f.start();
-    expect(await f.call(session, r.conversation)).toEqual({
-      items: [0, 1].map(index => ({
-        evidenceId: `e${index + 1}`,
-        index,
-        linkedAt: '2035-01-01T05:00:00.000Z',
-        via: 'o',
-      })),
-    });
-    await f.refuse(r.conversation);
-    const before = await stored(database);
-    // The original disclosure check still fails the entire subsequent lookup.
-    expect(await f.call(session, r.personalSource, 'e1')).toEqual(empty);
-    await expect(session.recheck()).rejects.toBeInstanceOf(
-      RetainedSourceInvalidError,
-    );
     expect(await stored(database)).toEqual(before);
     session.close();
   } finally {

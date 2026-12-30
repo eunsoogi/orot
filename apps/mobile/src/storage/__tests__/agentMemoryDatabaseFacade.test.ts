@@ -75,8 +75,19 @@ test.each(['table', 'index', 'transaction'] as const)(
     let shouldFail = true;
     const execute = database.execute.bind(database);
     const transaction = database.transaction.bind(database);
-    const sql = jest.spyOn(database, 'execute').mockImplementation(execute);
-    // The canonical setup installs both tables and indexes in one transaction.
+    const sql = jest
+      .spyOn(database, 'execute')
+      .mockImplementation(async (query, parameters) => {
+        if (
+          phase === 'table' &&
+          shouldFail &&
+          query.startsWith('CREATE TABLE')
+        ) {
+          shouldFail = false;
+          throw failure;
+        }
+        return execute(query, parameters);
+      });
     const tx = jest
       .spyOn(database, 'transaction')
       .mockImplementation(operation =>
@@ -85,9 +96,9 @@ test.each(['table', 'index', 'transaction'] as const)(
             ...executor,
             execute: async (query, parameters) => {
               if (
+                phase === 'index' &&
                 shouldFail &&
-                ((phase === 'table' && query.startsWith('CREATE TABLE')) ||
-                  (phase === 'index' && query.startsWith('CREATE INDEX')))
+                query.startsWith('CREATE INDEX')
               ) {
                 shouldFail = false;
                 throw failure;

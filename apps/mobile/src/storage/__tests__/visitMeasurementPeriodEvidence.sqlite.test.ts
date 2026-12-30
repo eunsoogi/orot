@@ -92,10 +92,9 @@ test.each(['edited', 'deleted'] as const)(
       const captured = await captureConversationVisitCandidates({
         target: target!,
         candidates: buildVisitQuestionCandidates([period], background, 1),
-        validate: async () => true,
+        retained: () => undefined,
         register: registerSource,
         registry,
-        signal,
       });
       await appendCapturedVisitTurn({ storage, captured });
 

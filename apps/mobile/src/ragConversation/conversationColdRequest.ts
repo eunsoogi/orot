@@ -196,13 +196,9 @@ export function createConversationColdRequest(
         const eligible = await cold
           .inspect(identity, controller.signal)
           .catch(() => undefined);
-        const changed = await cold.sourcesChanged(identity).catch(() => false);
         if (current())
           input.update(id, {
-            ...generationError(
-              changed ? 'stale_evidence' : 'unavailable',
-              request,
-            ),
+            ...generationError('unavailable', request),
             ...(!eligible
               ? {
                   messages: withoutColdRecovery(input.find(id), bubble.id),

@@ -15,7 +15,6 @@ import {
   selectedReportProvider,
 } from './dailyReportFailureStageFixtures';
 import { dailySymptomReadFixture } from './dailySymptomReadFixture';
-import { createDailyReportSnapshotRefresh } from '../dailyReportSnapshotRefresh';
 import { seedOutsideNumericProbe } from './dailyNumericAdmissionFixture';
 
 /** The production Daily reads of one synthetic day, and a run over them. */
@@ -54,6 +53,7 @@ export async function dailyReportTaskToolsFixture(
     data,
     storage: createDailyReportStorage(database),
     consent,
+    clearGeneration: null,
     now: () => '2035-01-01T12:00:00Z',
     createRunId: () => 'daily-common-tool-test',
     deadlineContext: { stage: 'workflow' as const, timedOut: false },
@@ -63,14 +63,11 @@ export async function dailyReportTaskToolsFixture(
     snapshot,
     selected,
   );
-  const refresh = createDailyReportSnapshotRefresh(database, snapshot, day, {});
   const graph = prepareDailyReportGraphFacts({
     snapshot,
     prepared,
     facts: prepared.providerFacts,
     selected,
-    current: () => true,
-    reproveAdmittedSources: refresh,
   });
   if (!graph) throw new Error('Missing checked graph seed');
   const ordinals = new Map(graph.indexes.map((from, to) => [from, to]));
@@ -82,7 +79,6 @@ export async function dailyReportTaskToolsFixture(
     day,
     data,
     current: () => true,
-    reprove: refresh,
     seed: graph.evidence,
   });
   const run = (offered = tools) =>

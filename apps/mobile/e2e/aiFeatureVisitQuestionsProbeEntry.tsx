@@ -98,17 +98,16 @@ const visitQuestionOperations: VisitQuestionRouteOperations = {
   generate: createVisitGenerationVisualRun(
     launchSettings.OROT_VISIT_GENERATION_VISUAL_STATE,
     async () => ({
+      retainedSource: () => undefined,
       status: 'ready',
       questions: syntheticQuestions,
       caveats: [],
-      validateSource: async (_reference, signal) => !signal.aborted,
     }),
   ),
   save: async ({ questions, caveats }) => ({
     questions,
     caveats,
     memoryStatus: 'saved',
-    validateSource: async (_reference, signal) => !signal.aborted,
   }),
 };
 

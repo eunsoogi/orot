@@ -38,12 +38,6 @@ export async function secondPartitionApprovalFixture() {
     ...f.options,
     execution: { ...f.options.execution, remoteProcessing: true },
     consent,
-    revalidateEvidence: async () =>
-      (
-        await connection.database.execute(
-          "SELECT id FROM source_records WHERE id = 'source-0'",
-        )
-      ).rows.length === 1,
   };
   await requests.startRequest({
     id: 'request',

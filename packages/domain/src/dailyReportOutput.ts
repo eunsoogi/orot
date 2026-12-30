@@ -39,8 +39,6 @@ export const DailyReportOutputSchema = z.strictObject({
 export const DailyReportFailureCodeSchema = z.enum([
   'invalid_context',
   'source_unavailable',
-  'source_stale',
-  'source_revision_changed',
   'provider_unavailable',
   'consent_required',
   'cancelled',

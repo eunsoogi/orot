@@ -229,7 +229,6 @@ export async function preparedConsultedRoute(
         },
       },
       tools: document ? [tool, document.tool] : [tool],
-      revalidateEvidence: f.registry.revalidateEvidence.bind(f.registry),
     },
   });
   return {

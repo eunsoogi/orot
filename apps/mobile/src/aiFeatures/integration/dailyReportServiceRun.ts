@@ -17,8 +17,9 @@ import type {
 /** Checks the selected report identity before delegating new generation. */
 export async function runDailyReport(
   input: DailyReportRunInput,
-  request: DailyReportServiceRequest,
+  original: DailyReportServiceRequest,
 ) {
+  let request = original;
   const fail = (code: DailyReportFailureCode) => {
     // A timed-out operation also aborts its child signal; keep that cleanup from logging a user cancel.
     if (!input.deadlineContext.timedOut) reportDailyWorkflowFailure(code);
@@ -101,37 +102,18 @@ export async function runDailyReport(
           )
         )
           return fail('source_unavailable');
-
-        input.deadlineContext.stage = 'report_read';
-        reportDailyModelDiagnostic('persistence', 'started');
-        let current: Awaited<ReturnType<typeof input.storage.lookup>>;
-        try {
-          current = await input.storage.lookup(calendar.context.identity);
-        } catch {
-          if (request.signal.aborted) return fail('cancelled');
-          reportDailyModelDiagnostic('persistence', 'failed');
-          return fail('report_read_failed');
-        }
-        if (request.signal.aborted) return fail('cancelled');
-        if (current.status === 'error') {
-          reportDailyModelDiagnostic('persistence', 'failed');
-          return fail('report_read_failed');
-        }
-        reportDailyModelDiagnostic('persistence', 'completed');
-        input.deadlineContext.stage = 'workflow';
-        if (
-          current.status !== 'saved' ||
-          current.runId !== existing.runId ||
-          current.revision !== existing.revision
-        )
-          return fail('source_stale');
       }
       if (request.signal.aborted) return fail('cancelled');
       reportDailyModelDiagnostic('workflow', 'result');
       return { ...existing, status: 'reused' as const };
     }
-    if (existing.status === 'stale') return fail('source_stale');
-    if (existing.status !== 'missing') return fail('source_unavailable');
+    // The saved report no longer matches its records: replace exactly that one.
+    if (existing.status === 'stale')
+      request = {
+        ...request,
+        mode: { kind: 'revise', expectedRunId: existing.runId },
+      };
+    else if (existing.status !== 'missing') return fail('source_unavailable');
   }
 
   input.deadlineContext.stage = 'workflow';

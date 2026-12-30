@@ -43,7 +43,6 @@ function cancellationOptions(
     initialEvidence: noEvidence,
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
 }
 

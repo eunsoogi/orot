@@ -137,13 +137,7 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
       ms: firstAnswerTiming(
         [
           ...trace.spans,
-          ...stages(
-            'lookup:validation',
-            'data',
-            'validation',
-            'tool_result_evidence_check',
-            'conversation_final_history_validation',
-          ),
+          ...stages('lookup:validation', 'data', 'validation'),
           ...stages(
             'preparation',
             'conversation_model_preflight',

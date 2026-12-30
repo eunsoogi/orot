@@ -1,5 +1,5 @@
 import type { EvidenceItem } from '@orot/agent-runtime';
-import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/localEvidenceIdentity';
 import { materialValues } from '../aiFeatures/integration/materialValues';
 import { t } from '../i18n';
 import {

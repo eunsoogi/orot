@@ -1,4 +1,4 @@
-import { visitConversationSources } from '../../../agent/visitQuestions/conversationSources';
+import { conversationSourceUnchanged } from '../../../agent/visitQuestions/conversationSources';
 import {
   firstJPEG,
   openPhotoAnalysis,
@@ -31,7 +31,7 @@ test.each([
     true,
   ],
   [
-    'a photo deleted meanwhile is still noticed',
+    'a photo deleted meanwhile no longer opens afterwards',
     `INSERT INTO conversation_deleted_artifacts VALUES ('photo-reply:${'1'.repeat(32)}')`,
     false,
   ],
@@ -42,11 +42,12 @@ test.each([
     await f.add('1', [firstJPEG]);
     const { metadata } = await runVisit(f);
     const source = [...metadata.values()][0]!.conversationSource!;
-    expect(await visitConversationSources.validate(source)).toBe(true);
+    expect(await conversationSourceUnchanged(source)).toBe(true);
     const writes = await writeDuringRead(f, sql);
-    expect(await visitConversationSources.validate(source)).toBe(valid);
+    expect(await conversationSourceUnchanged(source)).toBe(true);
     expect(writes).toHaveLength(1);
     await Promise.all(writes);
+    expect(await conversationSourceUnchanged(source)).toBe(valid);
   } finally {
     jest.restoreAllMocks();
     f.close();

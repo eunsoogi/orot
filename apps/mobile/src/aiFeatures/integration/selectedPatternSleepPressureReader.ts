@@ -1,4 +1,3 @@
-import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { sleepPressureOperands } from '../../healthEvidence/healthContext/healthPatternSleepPressureCohorts';
 import { readHealthPatternSleepEpisodes } from '../../healthEvidence/healthContext/healthPatternSleepAggregate';
@@ -7,7 +6,7 @@ import {
   pressureSelectors,
 } from '../../healthEvidence/healthContext/healthPatternPairedPressure';
 import { readSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
-import { readPatternScopedQuantity } from '../../healthEvidence/healthContext/readPatternScopedQuantity';
+import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -54,7 +53,7 @@ export function createSelectedPatternSleepPressureReader(
       database,
       owner,
       input,
-      async (tx, current, signal) => {
+      async (tx, current) => {
         const days = healthContextDays(scope.window);
         const episodes = await readHealthPatternSleepEpisodes(
           tx,
@@ -67,10 +66,10 @@ export function createSelectedPatternSleepPressureReader(
           day => !day.partial && waking.has(day.date),
         );
         if (!admitted.length) return;
-        const { series, truncated } = await readPatternScopedQuantity(
+        const { series, truncated } = await readHealthQuantityContext(
           tx,
           admitted,
-          signal,
+          input.signal,
           'pattern-point-measurements',
           undefined,
           false,
@@ -105,12 +104,11 @@ export function createSelectedPatternSleepPressureReader(
           scope,
           operands.sleep,
           new Set(points.map(point => point.date)),
-          signal,
+          input.signal,
         );
         if (!sleep || !current()) return;
         return { sleep, pressure, points };
       },
-      patternScopedSelection(plan.id, scope.window, ['quantity', 'sleep']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, pressure, points } = snapshot.value;
@@ -120,12 +118,8 @@ export function createSelectedPatternSleepPressureReader(
       input,
     );
     if (!evidence) return nonComparable;
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return { status: 'denied' };
     const { registry, references } = evidence;
     const exposure = await projectSelectedPatternSleepEvidence({
-      database,
-      owner,
       scope,
       operand: sleep,
       evidence,
@@ -152,7 +146,6 @@ export function createSelectedPatternSleepPressureReader(
       registry,
       exposure,
       outcome,
-      reproveScope: snapshot.reproveScope,
       reproveSourceOwner: snapshot.reproveSourceOwner,
     };
   };

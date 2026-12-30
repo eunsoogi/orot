@@ -142,14 +142,7 @@ test.each([r.conversation, r.generated])(
       const call = (
         name: string,
         args: { query: string } | { evidenceId: string },
-      ) =>
-        session.lookup(
-          name,
-          args,
-          new AbortController().signal,
-          () => true,
-          async () => true,
-        );
+      ) => session.lookup(name, args, new AbortController().signal, () => true);
       expect(await call(r.memory, { query: 'linked' })).toEqual({
         items: [{ index: 0, linkedAt: '2035-01-01T04:00:00.000Z', via: 'o' }],
       });
@@ -160,7 +153,6 @@ test.each([r.conversation, r.generated])(
       expect(await call(kind, { query: 'linked' })).toEqual(empty);
       expect(await call(r.personalSource, { evidenceId: 'e1' })).toEqual(empty);
       expect(await call(r.memorySource, { evidenceId: 'e1' })).toEqual(empty);
-      expect(await session.recheck()).toBe(true);
       expect(await rows()).toEqual(before);
       session.close();
     } finally {

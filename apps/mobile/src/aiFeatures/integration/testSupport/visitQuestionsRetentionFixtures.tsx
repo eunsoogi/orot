@@ -51,6 +51,7 @@ export function readyQuestions(): Extract<
     content: '합성 혈압 기록',
   };
   return {
+    retainedSource: () => undefined,
     status: 'ready',
     questions: [
       '혈압 변화를 확인하는 합성 질문?',
@@ -63,7 +64,6 @@ export function readyQuestions(): Extract<
       citations: [citation],
     })),
     caveats: [],
-    validateSource: async () => true,
   };
 }
 
@@ -77,7 +77,6 @@ export function createOperations(
       questions: input.questions,
       caveats: input.caveats,
       memoryStatus: 'saved' as const,
-      validateSource: async () => true,
     })),
   };
 }

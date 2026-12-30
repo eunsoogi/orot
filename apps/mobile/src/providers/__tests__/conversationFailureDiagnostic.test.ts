@@ -11,7 +11,7 @@ beforeEach(() => report.mockReset());
 test.each([
   ['The allowlisted evidence search failed.', 'workflow_search_failed'],
   [
-    'The allowlisted evidence search did not produce valid current evidence.',
+    'The allowlisted evidence search did not produce valid evidence.',
     'workflow_search_unavailable',
   ],
   ['The workflow could not complete safely.', 'workflow_exception'],

@@ -35,8 +35,8 @@ beforeEach(() => {
 
 test('a call that names one saved recording gets its transcript as evidence', () =>
   withSavedRecordings(
-    (data, database) =>
-      withRecordingCall(data, database, async ({ say }) => {
+    data =>
+      withRecordingCall(data, async ({ say }) => {
         const result = await say('request-1', { title: '무릎 재활' });
         expect(result).toEqual({
           tool: recordingToolName,
@@ -56,8 +56,8 @@ test('a call that names one saved recording gets its transcript as evidence', ()
 
 test('two matches return candidates only, until the user answers in the next request', () =>
   withSavedRecordings(
-    (data, database) =>
-      withRecordingCall(data, database, async ({ say }) => {
+    data =>
+      withRecordingCall(data, async ({ say }) => {
         const read = jest.spyOn(data, 'readCandidates');
         const asked = await say('request-1', { title: '재활 상담' });
         expect(asked.complete).toBe(false);
@@ -85,8 +85,8 @@ test('two matches return candidates only, until the user answers in the next req
 
 test('without recipient consent nothing is read, sent or asked during the call', () =>
   withSavedRecordings(
-    (data, database) =>
-      withRecordingCall(data, database, async ({ send, bridge }) => {
+    data =>
+      withRecordingCall(data, async ({ send, bridge }) => {
         mockReview.mockResolvedValue({ status: 'missing' });
         const alert = jest.spyOn(Alert, 'alert');
         const find = jest.spyOn(data, 'findSavedRecordings' as never);
@@ -113,7 +113,7 @@ test('without recipient consent nothing is read, sent or asked during the call',
 test('a deleted recording is unavailable, not empty', () =>
   withSavedRecordings(
     (data, database) =>
-      withRecordingCall(data, database, async ({ say }) => {
+      withRecordingCall(data, async ({ say }) => {
         await removeRecording(database, chosen);
         expect(await say('request-1', { title: '무릎 재활' })).toEqual({
           tool: recordingToolName,
@@ -127,8 +127,8 @@ test('a deleted recording is unavailable, not empty', () =>
 
 test('a recording without a transcript is unavailable, not empty', () =>
   withSavedRecordings(
-    (data, database) =>
-      withRecordingCall(data, database, async ({ say }) => {
+    data =>
+      withRecordingCall(data, async ({ say }) => {
         expect(await say('request-1', { title: '무릎 재활' })).toEqual({
           tool: recordingToolName,
           items: [],

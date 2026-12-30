@@ -27,12 +27,7 @@ test.each([
     const nextProposal = deferred();
     const releaseNextProposal = deferred();
     const expiresDuringNextProposal = mode === 'expiry-during-next-proposal';
-    const stock = createHealthContextTool(
-      local.read,
-      local.registry,
-      'rag',
-      true,
-    );
+    const stock = createHealthContextTool(local.read, local.registry, 'rag');
     const first = jest.fn<
       ReturnType<typeof stock.search>,
       Parameters<typeof stock.search>
@@ -146,8 +141,6 @@ test.each([
               { ...stock, id: firstId, search: first },
               { ...stock, id: secondId, search: second },
             ],
-            revalidateEvidence: (references, currentSignal) =>
-              local.registry.revalidateEvidence(references, currentSignal),
             provider: {
               ...options.workflow.provider,
               id: 'synthetic',

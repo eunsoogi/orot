@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { coldResearchRegistryFixture as fixture } from '../testSupport/coldResearchRegistryFixture';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { restoreResearchSource } from '../restoreResearchSource';
@@ -32,7 +33,6 @@ test('live research reads reuse verified dependency aliases and produce a cold-r
     const captured = await captureConversationSources(
       snapshot.entries.map(row => row.alias),
       live,
-      f.input.signal,
     );
     expect(live.snapshot()).toEqual(snapshot);
     const cold = await restoreColdConversationRegistry({
@@ -80,7 +80,7 @@ test('reuse preserves an existing reader veto instead of replacing it with a bro
     const registry = new LocalEvidenceReferenceRegistry();
     const detail = await f.discovery.read(f.parent.id);
     if (!detail) throw new Error('Missing research fixture');
-    registry.add({
+    const added = registry.add({
       reference: f.parent.reference,
       content: '',
       validate: async () => false,
@@ -95,9 +95,15 @@ test('reuse preserves an existing reader veto instead of replacing it with a bro
         },
       }),
     });
-    await expect(
-      reuseResearchInputAliases([f.parent], registry, f.data, f.input.signal),
-    ).rejects.toThrow();
+    await reuseResearchInputAliases(
+      [f.parent],
+      registry,
+      f.data,
+      f.input.signal,
+    );
+    await expect(sourcesOpen(registry, [added], f.input.signal)).resolves.toBe(
+      false,
+    );
     expect(registry.snapshot().entries).toHaveLength(1);
   } finally {
     f.db.close();
@@ -123,52 +129,6 @@ test('a cyclic discovery graph fails before waiting on its own pending alias res
     f.db.close();
   }
 });
-
-test.each(['duplicate', 'abort'])(
-  'a %s during reader capture cannot pass the final fence',
-  async mode => {
-    const f = await fixture();
-    try {
-      const registry = new LocalEvidenceReferenceRegistry();
-      await restoreResearchSource(f.parent, registry, f.data, f.input.signal);
-      let entered!: () => void, release!: () => void;
-      const started = new Promise<void>(resolve => {
-        entered = resolve;
-      });
-      const gate = new Promise<void>(resolve => {
-        release = resolve;
-      });
-      const read = f.discovery.read.bind(f.discovery);
-      jest.spyOn(f.discovery, 'read').mockImplementation(async (id, signal) => {
-        entered();
-        await gate;
-        return read(id, signal);
-      });
-      const restoring = reuseResearchInputAliases(
-        [f.parent],
-        registry,
-        f.data,
-        f.input.signal,
-      );
-      await started;
-      if (mode === 'duplicate')
-        registry.add({
-          reference: f.parent.reference,
-          content: '',
-          validate: async () => false,
-          readSource: async () => ({ status: 'unavailable' }),
-        });
-      else f.controller.abort();
-      release();
-      await expect(restoring).rejects.toThrow();
-      expect(registry.snapshot().entries).toHaveLength(
-        mode === 'duplicate' ? 2 : 1,
-      );
-    } finally {
-      f.db.close();
-    }
-  },
-);
 
 test('equal original identity does not authorize a different complete descriptor', async () => {
   const f = await fixture();

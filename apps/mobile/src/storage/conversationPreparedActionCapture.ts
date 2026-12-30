@@ -15,21 +15,14 @@ export function conversationPreparedActionCapture(
     original?: MultiAgentWorkflowOptions<unknown>;
     attempt: number;
     submittedInput: unknown;
-    recoverySourceEpoch?: number;
     evidenceBatches?: readonly EvidenceBatch[];
   },
   capture?: ConversationContinuationCapture,
-  recoverable?: () => Promise<boolean | undefined>,
 ) {
   return async (checkpoint: MultiAgentCheckpointState, signal: AbortSignal) => {
     // The first version only stages a fresh durable prepareAction checkpoint.
     // Existing approval-wait continuation keeps its prior safe-boundary contract.
-    if (
-      !capture ||
-      checkpoint.awaitingAuthorization ||
-      (await recoverable?.()) === false
-    )
-      return;
+    if (!capture || checkpoint.awaitingAuthorization) return;
     const current = read();
     if (!current.original || signal.aborted)
       throw new Error('Action owner unavailable.');
@@ -52,7 +45,6 @@ export function conversationPreparedActionCapture(
       checkpointId: tuple.checkpoint.id,
       attempt: current.attempt,
       submittedInput: current.submittedInput,
-      recoverySourceEpoch: current.recoverySourceEpoch,
       evidenceBatches: current.evidenceBatches,
     });
   };

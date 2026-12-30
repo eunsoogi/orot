@@ -191,8 +191,6 @@ export async function extractEncounterCandidates(input: {
       },
       tools,
       declaredResultTools,
-      revalidateEvidence: async (_references, currentSignal) =>
-        !currentSignal.aborted && input.isCurrent(),
     },
     { signal },
   );
@@ -206,7 +204,6 @@ export async function extractEncounterCandidates(input: {
       invalid_output: 'workflow_invalid_output',
       budget_exceeded: 'workflow_budget_exceeded',
       consent_required: 'workflow_consent_required',
-      stale_evidence: 'workflow_stale_evidence',
       cancelled: 'workflow_cancelled',
       needs_clarification: 'workflow_needs_clarification',
     } as const;
@@ -219,14 +216,10 @@ export async function extractEncounterCandidates(input: {
       /* Evidence must not replace the original extraction failure. */
     }
     const rejected = result.status === 'invalid_output' && rejectedCandidates;
-    // A transcript, selection or permission that changed is not a failed request.
+    // A permission that changed is not a failed request.
     const requestFailed =
       !rejected &&
-      !['consent_required', 'stale_evidence', 'cancelled'].includes(
-        result.status,
-      ) &&
-      !signal.aborted &&
-      (await input.isCurrent().catch(() => false)) &&
+      !['consent_required', 'cancelled'].includes(result.status) &&
       !signal.aborted;
     const ExtractionFailure = rejected
       ? InvalidEncounterCandidates

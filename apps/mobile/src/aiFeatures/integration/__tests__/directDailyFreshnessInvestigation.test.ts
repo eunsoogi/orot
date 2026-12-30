@@ -113,16 +113,13 @@ test.each([
       observer,
     );
     expect(generated).toEqual(['completed']);
-    if (change === 'unchanged') {
+    if (change !== 'lookup unavailable' && change !== 'discovery unavailable') {
       expect(result.status).toBe('answer');
       expect(retained).toHaveBeenCalledTimes(1);
-    } else if (
-      change === 'lookup unavailable' ||
-      change === 'discovery unavailable'
-    ) {
+    } else {
       expect(result).toEqual({
         status: 'failure',
-        kind: 'daily_report_retry_current',
+        kind: 'retrieval_failed',
       });
       expect(retained).not.toHaveBeenCalled();
       expect(prepareFailed).not.toHaveBeenCalled();
@@ -168,10 +165,6 @@ test.each([
           ),
         ),
       ).toHaveLength(1);
-    } else {
-      expect(result).toEqual({ status: 'failure', kind: 'stale_evidence' });
-      expect(sources).not.toHaveBeenCalled();
-      expect(retained).not.toHaveBeenCalled();
     }
   } finally {
     connection.close();

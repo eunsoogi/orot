@@ -112,7 +112,6 @@ function optionsFor(
     initialEvidence,
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
 }
 

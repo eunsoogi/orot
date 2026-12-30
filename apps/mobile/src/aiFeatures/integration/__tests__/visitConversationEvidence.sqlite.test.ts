@@ -1,5 +1,6 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { VisitQuestionCreateSchema } from '@orot/domain';
-import { visitConversationSources } from '../../../agent/visitQuestions/conversationSources';
+import { conversationSourceUnchanged } from '../../../agent/visitQuestions/conversationSources';
 import {
   decoded,
   firstJPEG,
@@ -65,14 +66,13 @@ test.each([
       expect(JSON.stringify(source)).not.toContain(photoReplyProse);
       expect(conversation.notices()).toEqual([]);
       expect(conversation.includesMeals).toBe(false);
-      expect(conversation.current()).toBe(true);
       // A saved question keeps the typed, dated citation.
       expect(
         VisitQuestionCreateSchema.shape.conversationSources.parse([source]),
       ).toEqual([source]);
-      expect(await visitConversationSources.validate(source)).toBe(true);
+      expect(await conversationSourceUnchanged(source)).toBe(true);
       await f.remove('1');
-      expect(await visitConversationSources.validate(source)).toBe(false);
+      expect(await conversationSourceUnchanged(source)).toBe(false);
       expect(f.photo.input.confirm).not.toHaveBeenCalled();
       expect(f.photo.ordinaryStart).not.toHaveBeenCalled();
     } finally {
@@ -136,7 +136,7 @@ test('meals come only through the period tool and the meal row, with time, slot 
     expect(items[0]!.content).not.toMatch(/kcal|칼로리|1인분/);
     const source = [...metadata.values()][0]!.conversationSource!;
     expect(source.kind).toBe('meal_record');
-    expect(await visitConversationSources.validate(source)).toBe(true);
+    expect(await conversationSourceUnchanged(source)).toBe(true);
   } finally {
     f.close();
   }
@@ -186,8 +186,8 @@ test('a saved question shows its photo and meal citations from the saved labels 
     ).toBe(false);
     await f.remove('1');
     const signal = new AbortController().signal;
-    expect(await registry.revalidateEvidence([cited[0]!], signal)).toBe(false);
-    expect(await registry.revalidateEvidence([cited[1]!], signal)).toBe(true);
+    expect(await sourcesOpen(registry, [cited[0]!], signal)).toBe(false);
+    expect(await sourcesOpen(registry, [cited[1]!], signal)).toBe(true);
   } finally {
     f.close();
   }

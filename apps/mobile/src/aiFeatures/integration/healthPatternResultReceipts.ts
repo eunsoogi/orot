@@ -4,7 +4,6 @@ import type {
   EvidenceSourceReadResult,
   LocalEvidenceReferenceRegistry,
 } from './evidenceRegistry';
-import { selectedPatternSleepSourceFence } from './selectedPatternMemberEvidence';
 import { decodeSavedHealthPattern } from '../../storage/savedHealthPattern';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { PatternResult, Selection } from './selectedHealthPatternTypes';
@@ -13,7 +12,6 @@ type Saved = NonNullable<RagConversationObserver['onRetentionCandidate']>;
 type Receipt = {
   registry: LocalEvidenceReferenceRegistry;
   reproveSourceOwner(signal: AbortSignal): Promise<boolean>;
-  reproveScope(signal: AbortSignal): Promise<boolean>;
   providerId: string;
   modelId: string;
 };
@@ -35,14 +33,6 @@ export function createHealthPatternResultReceipts() {
       const receipt = issued.get(result);
       if (!receipt || !result.references.includes(reference) || !current(input))
         return { status: 'changed' };
-      // The route checks protection again after the registry returns. Hold
-      // the sleep epoch through that final await so a mutation cannot expose
-      // a stale episode between validation and display.
-      const fence = selectedPatternSleepSourceFence(
-        receipt.registry,
-        reference,
-      );
-      if (fence && !fence.proof) return { status: 'unavailable' };
       try {
         if (
           !(await receipt.reproveSourceOwner(input.signal)) ||
@@ -55,14 +45,11 @@ export function createHealthPatternResultReceipts() {
         );
         return current(input) &&
           (await receipt.reproveSourceOwner(input.signal)) &&
-          current(input) &&
-          (!fence || fence.proof?.current())
+          current(input)
           ? source
           : { status: 'changed' };
       } catch {
         return { status: 'unavailable' };
-      } finally {
-        fence?.proof?.dispose();
       }
     },
     /** Only a live app-owned conversation request may supply its existing retention callback.
@@ -74,7 +61,7 @@ export function createHealthPatternResultReceipts() {
         answer: string;
         requestText: string;
       },
-    ): Promise<'saved' | 'changed' | 'failed'> {
+    ): Promise<'saved' | 'failed'> {
       const receipt = issued.get(result);
       if (
         !receipt ||
@@ -95,23 +82,14 @@ export function createHealthPatternResultReceipts() {
       if (!attachment) return 'failed';
       saving.add(result);
       try {
-        if (!(await receipt.reproveScope(input.signal)) || !current(input))
-          return 'changed';
-        const captured = await captureConversationSources(
+        const captured = captureConversationSources(
           result.references,
           receipt.registry,
-          input.signal,
         );
         const citations = result.references.map(ref =>
           captured.mapping.get(JSON.stringify(ref)),
         );
-        if (
-          citations.some(ref => ref === undefined) ||
-          !current(input) ||
-          !(await receipt.reproveScope(input.signal)) ||
-          !current(input)
-        )
-          return 'changed';
+        if (citations.some(ref => ref === undefined)) return 'failed';
         await input.onRetentionCandidate(
           {
             question: input.requestText,

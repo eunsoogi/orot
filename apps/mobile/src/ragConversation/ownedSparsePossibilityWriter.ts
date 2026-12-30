@@ -1,6 +1,6 @@
 import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
-import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/localEvidenceIdentity';
 import type { consultedPossibilityGuide } from './consultedPossibilityWire';
 import {
   ownedSparsePossibilityFacts,

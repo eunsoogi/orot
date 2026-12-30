@@ -20,7 +20,6 @@ export function bindDailyReportGraphLinkTools(input: {
   admitted: Map<number, DailyRead>;
   ordinals?: ReadonlyMap<number, number>;
   current(): boolean;
-  reprove(signal: AbortSignal): Promise<boolean>;
 }) {
   const session = dailyLinkSession(
     input.access,
@@ -29,7 +28,6 @@ export function bindDailyReportGraphLinkTools(input: {
     input.groups,
     input.admitted,
     input.ordinals,
-    input.current,
   );
   const { definitions } = offerDailyReportTools({
     toolCalling: true,
@@ -61,7 +59,6 @@ export function bindDailyReportGraphLinkTools(input: {
             request.input,
             request.signal,
             owns,
-            () => input.reprove(request.signal),
           );
           if (!checked || !owns()) return { status: 'consent_required' };
           if (typeof checked !== 'object' || Array.isArray(checked))
@@ -91,9 +88,5 @@ export function bindDailyReportGraphLinkTools(input: {
       },
     ];
   });
-  return {
-    tools,
-    current: session.recheck,
-    close: session.close,
-  };
+  return { tools, close: session.close };
 }

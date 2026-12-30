@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import {
   overviewMetricTool,
   selectedStepReader,
@@ -137,14 +138,8 @@ test('the live ordinary registry reads and restores one exact Steps comparison a
       ]);
       expect(JSON.stringify(result)).not.toContain('isolated-sensor');
       expect(JSON.stringify(result)).not.toContain('private-synthetic-steps');
-      expect(await registry.revalidateEvidence(result.items, signal)).toBe(
-        true,
-      );
-      const captured = await captureConversationSources(
-        result.items,
-        registry,
-        signal,
-      );
+      expect(await sourcesOpen(registry, result.items, signal)).toBe(true);
+      const captured = await captureConversationSources(result.items, registry);
       const storage = createConversationArtifactStorage(database);
       await storage.createSession(
         'comparison-session',
@@ -188,9 +183,7 @@ test('the live ordinary registry reads and restores one exact Steps comparison a
       expect(reopened?.answer).toBe(artifact.answer);
       generation = '00000000-0000-4000-8000-000000000002';
       compare.mockClear();
-      expect(await registry.revalidateEvidence(result.items, signal)).toBe(
-        false,
-      );
+      expect(await sourcesOpen(registry, result.items, signal)).toBe(false);
       expect(compare).not.toHaveBeenCalled();
       expect((await generationSchema()).rows).toHaveLength(1);
       await records.delete('health_observation', 'previous-private-member');

@@ -30,7 +30,6 @@ function makePair(localApple: boolean, includeNumeric = true) {
     read as never,
     new LocalEvidenceReferenceRegistry(),
     'visit',
-    false,
     async () => syntheticWindow,
   );
   const shared: EvidenceSearchTool = includeNumeric

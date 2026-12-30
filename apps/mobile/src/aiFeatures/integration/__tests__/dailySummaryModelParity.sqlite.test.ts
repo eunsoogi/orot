@@ -92,7 +92,7 @@ test('AC4: real consent check with older v2 grant leaks zero markers or IDs; v3 
   );
 });
 
-test('save boundary blocks persistence when linked memory is deleted or cloud consent is withdrawn before save', async () => {
+test('the report is saved when its linked memory is deleted or cloud consent is withdrawn while the answer is written', async () => {
   const deleted = await runDailySummaryParityCase({
     remote: true,
     extended: true,
@@ -102,11 +102,8 @@ test('save boundary blocks persistence when linked memory is deleted or cloud co
       await memories.tombstone(memoryId);
     },
   });
-  expect(deleted.outcome).toMatchObject({
-    status: 'failed',
-    code: 'source_unconfirmed_after_dispatch',
-  });
-  expect(deleted.reopened.status).toBe('missing');
+  expect(deleted.outcome.status).toBe('completed');
+  expect(deleted.reopened.status).toBe('saved');
 
   const revoked = await runDailySummaryParityCase({
     remote: true,
@@ -117,9 +114,7 @@ test('save boundary blocks persistence when linked memory is deleted or cloud co
       revoke();
     },
   });
-  expect(revoked.outcome).toMatchObject({
-    status: 'failed',
-    code: 'consent_required',
-  });
-  expect(revoked.reopened.status).toBe('missing');
+  expect(revoked.outcome.status).toBe('completed');
+  expect(revoked.reopened.status).toBe('saved');
+  expect(revoked.requests).toHaveLength(deleted.requests.length);
 });

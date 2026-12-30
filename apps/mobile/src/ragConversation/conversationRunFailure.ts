@@ -1,9 +1,7 @@
 import { reportConversationException } from '../providers/conversationFailureDiagnostic';
 import { providerDiagnostic } from '../providers/diagnostics';
-import { ContinuationSourcesChangedError } from '../storage/continuationSourcesChanged';
 import type { RagConversationOutcome } from './outcome';
 
-/** Only changed records get the text for changed records; other failures keep their own. */
 export function conversationRunFailure(
   error: unknown,
   signal: AbortSignal | undefined,
@@ -15,8 +13,6 @@ export function conversationRunFailure(
     (error instanceof Error && error.name === 'AbortError')
   )
     return { status: 'failure', kind: 'cancelled' };
-  if (error instanceof ContinuationSourcesChangedError)
-    return { status: 'failure', kind: 'stale_evidence' };
   providerDiagnostic('rag', stage, 'failed');
   return {
     status: 'failure',

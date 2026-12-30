@@ -120,7 +120,6 @@ test('uses observed local weekdays and weekends, with one citation per day and n
     expect(comparison.lower.pairs[0]?.outcomeDate).toBe('2025-03-07');
     expect(comparison.upper.pairs[0]?.outcome).toBe(0);
     await repository.delete('health_observation', 'synthetic-step-1');
-    expect(await result.reproveScope(signal)).toBe(false);
     const remaining = await read(plan, scope, input);
     if (remaining.status !== 'ready') throw Error(remaining.status);
     const reduced = compareHealthPattern(

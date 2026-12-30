@@ -22,6 +22,7 @@ import { createConversationSessionOptions } from '../conversationSessionOptions'
 import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistration';
 import { createConversationVisitToolSource } from '../conversationVisitToolSource';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { retainedRecords } from '../retainedMaterial';
 import { localData } from '../testSupport/featureServiceFixtures';
 
 test('regenerate button retains a distinct second tool turn with the same live registry', async () => {
@@ -72,6 +73,11 @@ test('regenerate button retains a distinct second tool turn with the same live r
     const prepared = {
       ...initial,
       supplementalEvidence: citation,
+      retainedSource: () =>
+        retainedRecords([
+          { kind: 'source_record', record: sourceRecord as never },
+          { kind: 'evidence_span', record: evidenceSpan as never },
+        ]),
       searchEvidence: jest.fn(async () => ({
         ...originalSearch,
         batch: { ...originalSearch.batch, items: [citation] },
@@ -133,7 +139,6 @@ test('regenerate button retains a distinct second tool turn with the same live r
                 result.questions,
                 [],
               ),
-              validateSource: async () => true,
             },
           }
         : { status: 'failure', kind: 'unavailable' };

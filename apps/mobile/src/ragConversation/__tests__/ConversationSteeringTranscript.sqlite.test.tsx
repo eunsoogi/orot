@@ -33,7 +33,7 @@ test('a real admitted instruction becomes the newest user bubble and reappears o
         sessionVersion: 0,
         operationRunId: 'run',
       },
-      async () => true,
+      () => true,
     );
     const steering = journal.steering!;
     let session = {

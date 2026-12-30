@@ -114,17 +114,19 @@ test.each(retirements)(
         await retire(f, why);
         return [firstJPEG];
       });
-      expect(await f.run()).toBe(false);
+      // A deleted photo is left out; every other change ends the photo step.
+      const deleted = why === 'delete' || why === 'hide then undo';
+      expect(await f.run()).toBe(deleted);
       expect(f.read).toHaveBeenCalledTimes(1);
       expect(f.photo.startPhotoResponse).not.toHaveBeenCalled();
-      expect(f.publish).not.toHaveBeenCalled();
+      expect(f.publish).toHaveBeenCalledTimes(deleted ? 1 : 0);
     } finally {
       f.close();
     }
   },
 );
 test.each(retirements)(
-  '%s after dispatch prevents publication and never retries',
+  '%s while the text model works keeps its answer and never retries',
   async why => {
     const f = await openPhotoAnalysis();
     try {
@@ -134,9 +136,9 @@ test.each(retirements)(
         await retire(f, why);
         return '늦은 결과';
       });
-      expect(await f.run()).toBe(false);
+      expect(await f.run()).toBe(true);
       expect(f.photo.startPhotoResponse).toHaveBeenCalledTimes(1);
-      expect(f.publish).not.toHaveBeenCalled();
+      expect(f.publish).toHaveBeenCalledWith('늦은 결과', expect.any(Object));
     } finally {
       f.close();
     }

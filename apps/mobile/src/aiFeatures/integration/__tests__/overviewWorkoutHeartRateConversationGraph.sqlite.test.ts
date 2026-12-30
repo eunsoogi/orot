@@ -120,8 +120,7 @@ test.each(['current', 'deleted', 'cancelled'] as const)(
         receipt?.result as { evidenceIds?: string[] } | undefined
       )?.evidenceIds;
       expect(citations).toHaveLength(1);
-      // The provider has already received the registered batch. A late reply still
-      // must pass the terminal source fence before the app can publish or retain it.
+      // The provider has already received the registered batch.
       if (mode === 'deleted') {
         await database.execute('DELETE FROM health_observations WHERE id = ?', [
           lane.first.id,
@@ -190,13 +189,14 @@ test.each(['current', 'deleted', 'cancelled'] as const)(
       const question = 'Overview의 운동 중 평균 심박수를 알려 주세요.';
       const result = await send(question, [], operation.signal, observer);
       expect(observedBatch).toBe(true);
-      if (mode === 'current') {
+      if (mode !== 'cancelled') {
         expect(result).toMatchObject({
           status: 'answer',
           answer: expect.stringContaining(groundedAnswer),
         });
         expect(retain).toHaveBeenCalledTimes(1);
         expect(retentionFailed).not.toHaveBeenCalled();
+        if (mode === 'deleted') return;
         const queries = lane.queryWorkoutPeriodHeartRate.mock.calls.length;
         await assertSavedHeartRateSource(f, data, groundedAnswer, [
           lane.first.id,
@@ -204,10 +204,7 @@ test.each(['current', 'deleted', 'cancelled'] as const)(
         ]);
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(queries);
       } else {
-        expect(result).toMatchObject({
-          status: 'failure',
-          kind: mode === 'deleted' ? 'stale_evidence' : 'cancelled',
-        });
+        expect(result).toMatchObject({ status: 'failure', kind: 'cancelled' });
         expect(JSON.stringify(result)).not.toContain(groundedAnswer);
         expect(retain).not.toHaveBeenCalled();
       }

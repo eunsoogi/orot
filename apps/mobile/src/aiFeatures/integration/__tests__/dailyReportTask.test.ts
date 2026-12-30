@@ -53,8 +53,8 @@ test('the Daily writer returns existing indexes, and the app attaches exactly th
   expect(task.citationsCoverResult?.({ indexes: [0] }, [])).toBe(false);
 });
 
-test.each(['local', 'mutated', 'remote', 'denied'] as const)(
-  'the selected Daily graph attaches only current original sources (%s)',
+test.each(['local', 'remote', 'denied'] as const)(
+  'the selected Daily graph attaches only the original sources (%s)',
   async mode => {
     const remote = mode === 'remote' || mode === 'denied';
     const first = {
@@ -71,15 +71,6 @@ test.each(['local', 'mutated', 'remote', 'denied'] as const)(
       contextRole: 'personal_baseline' as const,
     };
     const snapshot = { revision: 'snapshot-1', records: [first, second] };
-    let changed = false;
-    const reprove = jest.fn(async () =>
-      changed
-        ? {
-            ...snapshot,
-            records: [{ ...first, revision: 'changed-after-offer' }, second],
-          }
-        : snapshot,
-    );
     const seed = prepareDailyReportTaskEvidence({
       snapshot,
       facts: [
@@ -95,8 +86,6 @@ test.each(['local', 'mutated', 'remote', 'denied'] as const)(
           sources: [second],
         },
       ],
-      current: () => true,
-      reprove,
     });
     if (!seed) throw new Error('Missing checked fact mapping.');
     const provider = new InMemoryFakeLanguageModelProvider({
@@ -107,14 +96,7 @@ test.each(['local', 'mutated', 'remote', 'denied'] as const)(
         finishReason: 'complete',
       },
     });
-    const send = provider.generate.bind(provider);
-    const generate = jest
-      .spyOn(provider, 'generate')
-      .mockImplementation(async (...args) => {
-        const response = await send(...args);
-        changed = mode === 'mutated';
-        return response;
-      });
+    const generate = jest.spyOn(provider, 'generate');
     const authorize = jest.fn(async () =>
       mode === 'denied'
         ? ('renewal_required' as const)
@@ -156,9 +138,7 @@ test.each(['local', 'mutated', 'remote', 'denied'] as const)(
       );
     } else expect(authorize).not.toHaveBeenCalled();
     const selected = seed.facts[0]!.evidenceIds[0]!;
-    if (mode === 'mutated') {
-      expect(result.status).toBe('stale_evidence');
-    } else if (mode === 'denied') {
+    if (mode === 'denied') {
       expect(result.status).toBe('consent_required');
     } else {
       expect(result).toMatchObject({
@@ -169,6 +149,5 @@ test.each(['local', 'mutated', 'remote', 'denied'] as const)(
       expect(seed.sourcesByAlias.get(selected)).toEqual([first]);
     }
     expect(generate).toHaveBeenCalledTimes(mode === 'denied' ? 0 : 1);
-    expect(reprove).toHaveBeenCalled();
   },
 );

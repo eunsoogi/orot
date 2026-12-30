@@ -4,11 +4,7 @@ import {
   createHealthContextReader,
   type HealthContextReader,
 } from '../../healthEvidence/healthContext/reader';
-import {
-  confirmHealthPatternRecommendationGeneration,
-  readCommittedHealthPatternRecommendations,
-} from '../../healthEvidence/healthContext/healthPatternSummary';
-import type { HealthPatternRecommendationSummary } from '../../healthEvidence/healthContext/healthPatternEligibility';
+import { readCommittedHealthPatternRecommendations } from '../../healthEvidence/healthContext/healthPatternSummary';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { supportsSelectedHealthPatternPlan } from './selectedPatternQuantityReader';
 import type { ReadCommittedHealthPatternSummary } from './useCommittedHealthPatternRecommendations';
@@ -50,21 +46,12 @@ export function createPreparedHealthPatternSummaries() {
             canSelectAdditionalPlan: supportsSelectedHealthPatternPlan,
           },
         );
-        if (summary.status !== 'ready') return summary;
-        return (await confirmHealthPatternRecommendationGeneration(summary)) &&
-          current()
-          ? summary
-          : cancelled;
+        return summary.status !== 'ready' || current() ? summary : cancelled;
       } catch {
         return routeCurrent() ? unavailable : cancelled;
       }
     };
   return {
     readCommittedHealthPatternSummary,
-    async confirmPreparedHealthPatternSummary(
-      summary: HealthPatternRecommendationSummary,
-    ) {
-      return confirmHealthPatternRecommendationGeneration(summary);
-    },
   };
 }

@@ -1,8 +1,5 @@
-import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
-import { stableEvidenceReference } from './stableEvidenceReference';
 import { prepareConversationContinuation } from './prepareConversationContinuation';
 import type { ConversationColdReconstruction } from '../../storage/conversationContinuationCapture';
-import { createEvidenceRefusal } from './evidenceRefusal';
 import { captureColdRagConversationState } from './coldRagConversationState';
 import { namingReadMemories, readMemories } from './readMemories';
 import type { ConversationEntryContext } from './conversationIntent';
@@ -100,17 +97,17 @@ export function liveRagConversationCapture(
 }
 
 /** Keep the capture closure attached to the same retained owner that opens the graph store. */
-export async function prepareLiveRagContinuation(
+export function prepareLiveRagContinuation(
   observer: Parameters<typeof prepareConversationContinuation>[0],
   selected: Parameters<typeof prepareConversationContinuation>[1],
   selectedAi: Parameters<typeof prepareConversationContinuation>[2],
   state: Omit<
     Parameters<typeof liveRagConversationCapture>[0],
     'sessionId' | 'origin'
-  > & { scopedRun?: ScopedHealthRun },
+  >,
   completion: Parameters<typeof liveRagConversationCapture>[1],
 ) {
-  const continuation = await prepareConversationContinuation(
+  return prepareConversationContinuation(
     observer,
     selected,
     selectedAi,
@@ -123,35 +120,4 @@ export async function prepareLiveRagContinuation(
       completion,
     ),
   );
-  if (!continuation) return undefined;
-  const { persisted } = continuation;
-  return {
-    ...continuation,
-    ...(state.scopedRun && {
-      liveScopedAuthority: {
-        async capture(
-          identity: import('@orot/agent-runtime').WorkflowOperationIdentity,
-          tx: import('@orot/storage').SqlExecutor,
-        ) {
-          const run = state.scopedRun!;
-          const current = async (
-            borrowed: import('@orot/storage').SqlExecutor,
-          ) =>
-            run.current() &&
-            !state.signal.aborted &&
-            identity.evidenceReferences.every(
-              reference =>
-                reference.sourceKind === 'external_medical' ||
-                run.coversAlias(stableEvidenceReference(reference)),
-            ) &&
-            (await run.proveReadPrefix(borrowed));
-          return (await current(tx)) ? { current } : undefined;
-        },
-      },
-    }),
-    evidenceRefusal: createEvidenceRefusal(
-      state.registry,
-      async () => (await persisted.sourcesChanged?.()) ?? false,
-    ),
-  };
 }

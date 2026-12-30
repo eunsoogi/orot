@@ -24,7 +24,6 @@ import {
   openLocalStorage,
 } from '../storage/secureDatabase';
 import { SqlCipherAgentMemoryStorage } from '../storage/agentMemoryStorage';
-import { withLocalDeletionAwareRevalidation } from './deletionAwareEvidenceRevalidation';
 import { createPersistentDeletionWorkflow } from './testSupport/deletionAwareEvidenceTestSupport';
 import {
   evidenceFor,
@@ -40,7 +39,7 @@ jest.mock('../rag/localE5RagService', () => ({
 describe('deletion-aware persisted graph resume', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('resumes live SQLite checkpoints, preserves cancellation, and rejects deleted references after reopen', async () => {
+  it('resumes live SQLite checkpoints, preserves cancellation, and keeps the evidence of a source deleted meanwhile', async () => {
     const directory = mkdtempSync(
       join(tmpdir(), 'orot-persisted-delete-resume-'),
     );
@@ -80,20 +79,12 @@ describe('deletion-aware persisted graph resume', () => {
       cancelledSignal.abort();
       jest.mocked(openLocalStorage).mockClear();
       const cancelledProvider = providerFor([]);
-      const cancelledRevalidate = jest.fn(async () => true);
       const cancelledRestore = jest.fn(async () => evidenceFor(reference));
-      const guardedRevalidate =
-        withLocalDeletionAwareRevalidation(cancelledRevalidate);
-      await expect(
-        guardedRevalidate([reference], cancelledSignal.signal),
-      ).resolves.toBe(false);
-      expect(openLocalStorage).not.toHaveBeenCalled();
 
       const cancelledOptions = createPersistentDeletionWorkflow(
         reference,
         cancelledProvider.provider,
         liveSaver,
-        cancelledRevalidate,
         cancelledRestore,
         'live-resume-run',
       );
@@ -104,7 +95,6 @@ describe('deletion-aware persisted graph resume', () => {
         }),
       ).resolves.toMatchObject({ status: 'cancelled' });
       expect(openLocalStorage).not.toHaveBeenCalled();
-      expect(cancelledRevalidate).not.toHaveBeenCalled();
       expect(cancelledRestore).not.toHaveBeenCalled();
       expect(cancelledProvider.generate).not.toHaveBeenCalled();
       await expect(
@@ -119,12 +109,10 @@ describe('deletion-aware persisted graph resume', () => {
         }),
       ]);
       const liveRestore = jest.fn(async () => evidenceFor(reference));
-      const liveRevalidate = jest.fn(async () => true);
       const liveOptions = createPersistentDeletionWorkflow(
         reference,
         liveProvider.provider,
         liveSaver,
-        liveRevalidate,
         liveRestore,
         'live-resume-run',
       );
@@ -133,10 +121,6 @@ describe('deletion-aware persisted graph resume', () => {
           config: { configurable: { thread_id: 'live-resume-run' } },
         }),
       ).resolves.toMatchObject({ status: 'result' });
-      expect(liveRevalidate).toHaveBeenCalledWith(
-        [reference],
-        expect.any(AbortSignal),
-      );
       expect(liveRestore).toHaveBeenCalledTimes(1);
       expect(liveProvider.generate).toHaveBeenCalledTimes(1);
 
@@ -168,10 +152,6 @@ describe('deletion-aware persisted graph resume', () => {
         new SqlCipherAgentMemoryStorage(database).listRecords(),
       ).resolves.toEqual([]);
 
-      const deletedLookup = jest.spyOn(
-        repository,
-        'listDeletedSourceReferenceIds',
-      );
       const deletedSaver = new SqliteCheckpointSaver(
         createLangGraphCheckpointStorage(database),
       );
@@ -183,12 +163,10 @@ describe('deletion-aware persisted graph resume', () => {
         }),
       ]);
       const deletedRestore = jest.fn(async () => evidenceFor(reference));
-      const deletedRevalidate = jest.fn(async () => true);
       const deletedOptions = createPersistentDeletionWorkflow(
         reference,
         deletedProvider.provider,
         deletedSaver,
-        deletedRevalidate,
         deletedRestore,
         'deleted-resume-run',
       );
@@ -196,11 +174,9 @@ describe('deletion-aware persisted graph resume', () => {
         runMultiAgentWorkflow(deletedOptions, {
           config: { configurable: { thread_id: 'deleted-resume-run' } },
         }),
-      ).resolves.toMatchObject({ status: 'stale_evidence' });
-      expect(deletedLookup).toHaveBeenCalledWith([source.id, span.id]);
-      expect(deletedRevalidate).not.toHaveBeenCalled();
-      expect(deletedRestore).not.toHaveBeenCalled();
-      expect(deletedProvider.generate).not.toHaveBeenCalled();
+      ).resolves.toMatchObject({ status: 'result' });
+      expect(deletedRestore).toHaveBeenCalledTimes(1);
+      expect(deletedProvider.generate).toHaveBeenCalledTimes(1);
     } finally {
       await database.closeAsync?.();
       rmSync(directory, { recursive: true, force: true });

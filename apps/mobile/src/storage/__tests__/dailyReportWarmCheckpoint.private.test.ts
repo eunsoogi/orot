@@ -1,5 +1,4 @@
 import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
-import { readHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createDailyReportWarmCheckpoint } from '../dailyReportPreDispatchCheckpoint';
 const current = () => true;
@@ -45,20 +44,10 @@ test('declined owner is read-only; exact pause and claim remain one-use until di
     expect(await wrong.claim(current)).toBe(false);
     expect(await f.owner.claim(current)).toBe(true);
     expect(await f.owner.claim(current)).toBe(false);
-    expect(
-      await f.owner.markDispatchPossible(
-        current,
-        await readHealthContextGeneration(f.db.database),
-      ),
-    ).toBe(true);
+    expect(await f.owner.markDispatchPossible(current)).toBe(true);
     expect(await f.owner.pause(current)).toBe(false);
     expect(await f.owner.claim(current)).toBe(false);
-    expect(
-      await f.owner.markDispatchPossible(
-        current,
-        await readHealthContextGeneration(f.db.database),
-      ),
-    ).toBe(false);
+    expect(await f.owner.markDispatchPossible(current)).toBe(false);
   } finally {
     f.db.close();
   }

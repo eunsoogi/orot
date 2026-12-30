@@ -38,7 +38,7 @@ jest.mock('../rag/localE5RagService', () => ({
 describe('deletion-aware pending graph resume', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('rejects a persisted in-flight model operation before evidence callbacks after reopen', async () => {
+  it('rejects a persisted in-flight model operation before it restores evidence after reopen', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'orot-pending-resume-'));
     const databasePath = join(directory, 'local.sqlite');
     let opened = openSqliteTestDatabase(databasePath);
@@ -74,7 +74,6 @@ describe('deletion-aware pending graph resume', () => {
       jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
 
       const provider = providerFor([]);
-      const revalidate = jest.fn(async () => true);
       const restore = jest.fn(async () => evidenceFor(reference));
       const pendingSaver = new SqliteCheckpointSaver(
         createLangGraphCheckpointStorage(database),
@@ -83,7 +82,6 @@ describe('deletion-aware pending graph resume', () => {
         reference,
         provider.provider,
         pendingSaver,
-        revalidate,
         restore,
         'pending-resume-run',
       );
@@ -91,8 +89,7 @@ describe('deletion-aware pending graph resume', () => {
         runMultiAgentWorkflow(pendingOptions, {
           config: { configurable: { thread_id: 'pending-resume-run' } },
         }),
-      ).resolves.toMatchObject({ status: 'stale_evidence' });
-      expect(revalidate).not.toHaveBeenCalled();
+      ).resolves.toMatchObject({ status: 'unavailable' });
       expect(restore).not.toHaveBeenCalled();
       expect(provider.generate).not.toHaveBeenCalled();
     } finally {
@@ -139,7 +136,6 @@ describe('deletion-aware pending graph resume', () => {
       jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
 
       const provider = providerFor([]);
-      const revalidate = jest.fn(async () => true);
       const restore = jest.fn(async () => evidenceFor(reference));
       const replaySaver = new SqliteCheckpointSaver(
         createLangGraphCheckpointStorage(database),
@@ -155,7 +151,6 @@ describe('deletion-aware pending graph resume', () => {
         reference,
         provider.provider,
         replaySaver,
-        revalidate,
         restore,
         threadId,
       );
@@ -168,8 +163,7 @@ describe('deletion-aware pending graph resume', () => {
             },
           },
         }),
-      ).resolves.toMatchObject({ status: 'stale_evidence' });
-      expect(revalidate).not.toHaveBeenCalled();
+      ).resolves.toMatchObject({ status: 'unavailable' });
       expect(restore).not.toHaveBeenCalled();
       expect(provider.generate).not.toHaveBeenCalled();
     } finally {

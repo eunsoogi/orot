@@ -7,7 +7,7 @@ import { appDataReads } from '../../../conversationTools/appDataReads';
 import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { dailyReadAt, projectDailyRead } from '../dailyReportReadPolicy';
-import { dailySnapshotReadSession } from '../dailyReportReadContinuation';
+import { collectDailyReadOffers } from '../dailyReportReadContinuation';
 import { dailyReportProviderProjection } from '../dailyReportProjection';
 import { dailyReportSensorFacts } from '../dailyReportSensorFacts';
 
@@ -17,7 +17,7 @@ const calendar = createDailyReportCalendarWindow({
   requestedAt: '2035-01-01T12:00:00Z',
 });
 
-test('only a verbatim symptom can omit a duplicate personal read', async () => {
+test('only an unchanged symptom text is verbatim, and its personal read stays offered', async () => {
   if (calendar.status !== 'ready') throw new Error('Missing calendar.');
   const db = openSqliteTestDatabase(':memory:');
   try {
@@ -55,13 +55,8 @@ test('only a verbatim symptom can omit a duplicate personal read', async () => {
         signal,
         initial.text,
       );
-      const session = dailySnapshotReadSession(
-        snapshot,
-        sourceIndexes,
-        day,
-        initial.verbatim ? [0] : [],
-      );
-      return { snapshot, session, result };
+      const offers = collectDailyReadOffers(snapshot, sourceIndexes, day);
+      return { offers, result, verbatim: initial.verbatim };
     };
     const original = await sample(fact.description);
     expect(original.result).toEqual({
@@ -70,19 +65,18 @@ test('only a verbatim symptom can omit a duplicate personal read', async () => {
       sourceCount: 1,
       matchesInitialFact: true,
     });
-    expect(original.session.available.has(appDataReads.personal)).toBe(false);
-    expect(original.session.admitted.get(0)?.name).toBe(appDataReads.personal);
-    expect(original.session.matches(original.snapshot)).toBe(true);
+    expect(original.verbatim).toBe(true);
+    expect(original.offers.admitted.get(0)?.name).toBe(appDataReads.personal);
 
     const changed = await sample(fact.description + ' ' + id);
-    expect(changed.session.available.get(appDataReads.personal)).toEqual([0]);
+    expect(changed.verbatim).toBeFalsy();
+    expect(changed.offers.available.get(appDataReads.personal)).toEqual([0]);
     expect(changed.result).toEqual({
       index: 0,
       kind: 'symptom_entry',
       sourceCount: 1,
       text: expect.stringContaining('[local identifier withheld]'),
     });
-    expect(original.session.matches(changed.snapshot)).toBe(false);
   } finally {
     db.close();
   }

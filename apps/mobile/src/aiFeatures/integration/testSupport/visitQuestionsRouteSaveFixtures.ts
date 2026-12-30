@@ -1,6 +1,5 @@
 import type { Appointment } from '@orot/domain';
 import { visitQuestionCitationKey } from '../../../agent/visitQuestions/evidence';
-import type { VisitQuestionRefusalReason } from '../../../agent/visitQuestions/saveRefusal';
 import type { VisitQuestionEvidenceItem } from '../../../agent/visitQuestions/taskContract';
 
 export const appointment = {
@@ -61,25 +60,20 @@ export function sourceAlias(
   } as VisitQuestionEvidenceItem;
 }
 
-type CitedSource =
-  VisitQuestionEvidenceItem | { readonly refused: VisitQuestionRefusalReason };
-
 /** Records are ports here: `cited` is what reading the cited source answers. */
-export function preparedContext(
-  cited: CitedSource = { refused: 'source_deleted' },
-) {
+export function preparedContext(cited?: VisitQuestionEvidenceItem) {
   const metadataByCitation = new Map<string, unknown>();
   return {
     status: 'ready',
     appointment,
     evidence: { batch: { items: [] }, metadataByCitation },
     searchEvidence: jest.fn(async () => ({ batch: { items: [] } })),
-    loadCitedSource: jest.fn(async (_: VisitQuestionEvidenceItem) => {
-      if (!('refused' in cited))
-        metadataByCitation.set(visitQuestionCitationKey(cited), {
-          sourceRecordIds: [],
-        });
-      return cited;
+    loadCitedSource: jest.fn(async (item: VisitQuestionEvidenceItem) => {
+      const loaded = cited ?? item;
+      metadataByCitation.set(visitQuestionCitationKey(loaded), {
+        sourceRecordIds: [],
+      });
+      return loaded;
     }),
     saveReviewedQuestions: jest.fn(
       async (
@@ -92,9 +86,6 @@ export function preparedContext(
         refused: [],
         memoryStatus: 'saved',
       }),
-    ),
-    revalidateEvidence: jest.fn(
-      async (_items: readonly VisitQuestionEvidenceItem[]) => true,
     ),
   };
 }

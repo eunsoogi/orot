@@ -12,9 +12,9 @@ import {
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 
-test('pins the selected visit and rejects later changes without selecting the next visit', async () => {
+test('pins the selected visit without selecting the next visit', async () => {
   const dependencies = ports();
-  let selected = { ...appointment, id: 'selected-visit' };
+  const selected = { ...appointment, id: 'selected-visit' };
   const repository = {
     ...dependencies.repository,
     get: jest.fn(async () => selected),
@@ -25,7 +25,6 @@ test('pins the selected visit and rejects later changes without selecting the ne
     now,
     maxEvidenceItems: 8,
     buildChunks: async () => [],
-    currentTime: () => now,
     appointmentId: selected.id,
   });
   expect(result.status).toBe('ready');
@@ -34,9 +33,6 @@ test('pins the selected visit and rejects later changes without selecting the ne
   expect(
     dependencies.queryService.queryNextConfirmedCalendarAppointment,
   ).not.toHaveBeenCalled();
-  expect(await result.revalidateEvidence([], { allowEmpty: true })).toBe(true);
-  selected = { ...selected, note: 'changed' };
-  expect(await result.revalidateEvidence([], { allowEmpty: true })).toBe(false);
 });
 
 test('a missing selected visit never falls back to another appointment', async () => {

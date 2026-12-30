@@ -1,16 +1,13 @@
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
-import type { RecordRepository } from '@orot/storage';
 import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import type { VisitQuestionEvidenceMetadata } from './evidence';
 import { visitQuestionCitationKey } from './evidence';
 import type { HealthContextTopic } from '../../healthEvidence/healthContext/types';
-import { isBulkSensorObservation } from '../../aiFeatures/integration/providerObservationProjection';
 
 /** Bulk sensor retrieval uses the existing period-source contract so every
  * contributing row remains covered by generation/deletion and saved-source checks. */
 export async function projectVisitSensorEvidence(input: {
   collection: VisitQuestionEvidenceCollection;
-  repository: Pick<RecordRepository, 'get'>;
   periodTool?: EvidenceSearchTool;
   metadata: ReadonlyMap<string, VisitQuestionEvidenceMetadata>;
   signal?: AbortSignal;
@@ -19,29 +16,10 @@ export async function projectVisitSensorEvidence(input: {
   const topics = new Set<HealthContextTopic>();
   for (const item of input.collection.batch.items) {
     const key = visitQuestionCitationKey(item);
-    const metadata = input.collection.metadataByCitation.get(key);
-    if (
-      metadata?.recordKind !== 'health_observation' ||
-      !metadata.evidenceRecordId
-    )
-      continue;
-    const record = await input.repository.get(
-      'health_observation',
-      metadata.evidenceRecordId,
-    );
-    if (!record) throw new Error('Sensor source is no longer available.');
-    if (!isBulkSensorObservation({ kind: 'health_observation', record }))
-      continue;
+    const topic = input.collection.metadataByCitation.get(key)?.sensorTopic;
+    if (!topic) continue;
     sensorKeys.add(key);
-    const concept = record.concept.toLowerCase();
-    if (['step_count', 'workout_duration'].includes(concept))
-      topics.add('activity');
-    else if (
-      ['sleep', 'hkcategorytypeidentifiersleepanalysis'].includes(concept)
-    )
-      topics.add('sleep');
-    // The quantity reader covers arbitrary typed measurement concepts, not only UI-known vital signs.
-    else topics.add('measurements');
+    topics.add(topic);
   }
   if (!sensorKeys.size) return input.collection;
   if (!input.periodTool)

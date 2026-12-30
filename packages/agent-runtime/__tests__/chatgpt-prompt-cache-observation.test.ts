@@ -61,14 +61,12 @@ test.each([
   },
 );
 
-test.each(['revocation', 'cancellation', 'different-provider'] as const)(
+test.each(['cancellation', 'different-provider'] as const)(
   'does not observe cache in %s',
   async (mode) => {
     const { provider: base, generate } = makeProvider(['Synthetic fallback']);
     const stop = new AbortController();
-    let live = true;
     generate.mockImplementation(async () => {
-      if (mode === 'revocation') live = false;
       if (mode === 'cancellation') stop.abort();
       return providerSuccess({
         text: 'Synthetic reply',
@@ -93,13 +91,12 @@ test.each(['revocation', 'cancellation', 'different-provider'] as const)(
       provider,
       request,
       workflowOptions(provider, tool).execution,
-      { authorize: async () => 'authorized', isAuthorizationCurrent: () => live },
+      { authorize: async () => 'authorized' },
       stop.signal,
       undefined,
       undefined,
       observer,
     );
-    // The existing authorizer rejects terminal delivery on either lifetime loss.
     expect(response.status).toBe(mode === 'different-provider' ? 'response' : 'consent_required');
     expect(generate).toHaveBeenCalledTimes(1);
     expect(observer.mock.calls).toEqual([

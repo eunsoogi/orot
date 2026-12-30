@@ -74,7 +74,6 @@ test('marks only an omitted eligible same-session turn without sending its text'
       before?.protectedAuthoredSources,
     );
     expect(JSON.stringify(selected)).not.toContain('unmounted-older');
-    expect(await selected?.dialogueOwnerIsCurrent?.()).toBe(true);
     expect(await read(false)).toMatchObject({
       priorTurns: [],
       omitted: false,
@@ -201,24 +200,6 @@ test('excludes retained Overview heart-rate locator kinds from prompt history an
       false,
     );
     expect(explicit?.turns.map(turn => turn.id)).toEqual([ordinary.id]);
-    expect(
-      await storage.protectedPromptHistoryIsCurrent(
-        session.id,
-        session.version,
-        [ordinary],
-        signal,
-      ),
-    ).toBe(true);
-    for (const turn of protectedTurns) {
-      expect(
-        await storage.protectedPromptHistoryIsCurrent(
-          session.id,
-          session.version,
-          [turn],
-          signal,
-        ),
-      ).toBe(false);
-    }
   } finally {
     fixture.close();
   }

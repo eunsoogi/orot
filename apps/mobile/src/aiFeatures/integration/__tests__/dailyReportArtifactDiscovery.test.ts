@@ -138,7 +138,6 @@ test('discovers only the active daily revision and fences corrected or deleted i
     const captured = await captureConversationSources(
       toolResult.items,
       registry,
-      new AbortController().signal,
     );
     expect(captured.sources[0]).toMatchObject({
       kind: 'generated_summary',

@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../../../aiFeatures/integration/testSupport/sourcesOpen';
 import { materialValues } from '../../../aiFeatures/integration/materialValues';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
@@ -196,15 +197,15 @@ test('keeps every activity stratum in a narrowed daily result and revalidates it
     ).toBe(3);
   }
   expect(JSON.stringify(result)).not.toContain('private-synthetic-sensor');
-  expect(
-    await f.registry.revalidateEvidence(result.items, request.signal),
-  ).toBe(true);
+  expect(await sourcesOpen(f.registry, result.items, request.signal)).toBe(
+    true,
+  );
   const current = await f.read(narrow, ['measurements'], request.signal);
   f.read.mockResolvedValue({
     ...current,
     deletionGeneration: current.deletionGeneration + 1,
   });
-  expect(
-    await f.registry.revalidateEvidence(result.items, request.signal),
-  ).toBe(false);
+  expect(await sourcesOpen(f.registry, result.items, request.signal)).toBe(
+    false,
+  );
 });

@@ -59,7 +59,7 @@ test.each(['synthetic a', 'PRIVATE_UNMATCHED'])(
       );
       let restored!: Awaited<ReturnType<typeof readFilteredToolPeriod>>;
       await f.database.transaction(async tx => {
-        restored = await readFilteredToolPeriod(tx, saved, true);
+        restored = await readFilteredToolPeriod(tx, saved);
       });
       expect(restored.filterRedacted).toBe(true);
       expect(restored.report.doseHistory).toEqual(report.doseHistory);
@@ -67,7 +67,7 @@ test.each(['synthetic a', 'PRIVATE_UNMATCHED'])(
       await f.repository.delete('dose_event', 'dose-1');
       await expect(
         f.database.transaction(async tx => {
-          await readFilteredToolPeriod(tx, saved, true);
+          await readFilteredToolPeriod(tx, saved);
         }),
       ).rejects.toThrow();
     } finally {
@@ -123,7 +123,7 @@ test('a newly matching record between capture and commit fences an empty filtere
     );
     await expect(
       f.database.transaction(async tx => {
-        await readFilteredToolPeriod(tx, saved, true);
+        await readFilteredToolPeriod(tx, saved);
       }),
     ).rejects.toThrow('changed');
   } finally {

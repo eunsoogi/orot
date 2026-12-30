@@ -1,4 +1,3 @@
-import { unusableAgentMemoryIds } from './savedMemorySourceState';
 import { validAuxiliaryReviewIdentity } from './conversationReviewIdentity';
 import { createConversationSteeringStorage } from './conversationSteeringStorage';
 import type {
@@ -11,85 +10,39 @@ import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import type { ConversationContinuationIdentity } from './conversationWorkflowContinuationIdentity';
 import { preparedConversationOperation } from './conversationPreparedOperation';
 import { setupConversationOperationJournal } from './conversationOperationJournalSchema';
-import type {
-  LiveScopedJournalAuthority,
-  LiveSteeringMutationWitness,
-} from './liveScopedJournalAuthority';
-import {
-  createScopedLiveJournalState,
-  journalEpoch,
-} from './scopedLiveJournalState';
-import { createConversationOperationSettlement } from './conversationOperationSettlement';
 import { activeConversationOperationOwner } from './activeConversationOperationOwner';
 
-/** One live request/run owner; grants are deliberately not cached. A pending intent never replays. */
+/** One live request/run owner; grants are deliberately not cached. A pending
+ * intent never replays. `current` is false once the original invocation ended
+ * or changed. Records that change meanwhile do not matter: the answer is built
+ * from what was read when it started. */
 export async function createConversationOperationJournal(
   database: SqlDatabase,
   owner: ConversationContinuationIdentity & { operationRunId: string },
-  validate: (identity: WorkflowOperationIdentity) => Promise<boolean>,
-  authority?: LiveScopedJournalAuthority,
-  steeringWitness?: LiveSteeringMutationWitness,
-): Promise<
-  WorkflowOperationJournal & { readonly recoverySourceEpoch?: number }
-> {
+  current: () => boolean,
+): Promise<WorkflowOperationJournal> {
   await setupConversationOperationJournal(database);
-  const scoped =
-    authority &&
-    (await createScopedLiveJournalState(database, authority, steeringWitness));
   const keys = (identity: WorkflowOperationIdentity) => [
     owner.requestId,
     owner.operationRunId,
     identity.operationId,
   ];
-  async function live(sql: SqlExecutor, epoch: number) {
-    if ((await journalEpoch(sql)) !== epoch) return false;
-    return activeConversationOperationOwner(sql, owner);
-  }
-  async function valid(identity: WorkflowOperationIdentity) {
-    // Lazy source tables may have appeared since this request opened.
-    await setupConversationOperationJournal(database);
-    if (
-      !validAuxiliaryReviewIdentity(identity) ||
-      !identity.operationId ||
-      identity.operationId.length > 300 ||
-      typeof identity.input !== 'string' ||
-      !Array.isArray(identity.evidenceReferences)
-    )
-      return undefined;
-    const epoch = await journalEpoch(database);
-    if (epoch === undefined) return undefined;
-    try {
-      return (await validate(identity)) ? epoch : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-  /** The evidence check runs outside the transaction, because it reads the
-   * database itself. When a memory became unusable in between, because the person
-   * deleted it or its source was removed, it runs again: such a memory must not
-   * enter a new row. */
+  const live = async (sql: SqlExecutor) =>
+    current() && (await activeConversationOperationOwner(sql, owner));
+  const valid = (identity: WorkflowOperationIdentity) =>
+    validAuxiliaryReviewIdentity(identity) &&
+    !!identity.operationId &&
+    identity.operationId.length <= 300 &&
+    typeof identity.input === 'string' &&
+    Array.isArray(identity.evidenceReferences);
   async function admitted(
     identity: WorkflowOperationIdentity,
     write: (sql: SqlExecutor) => Promise<void>,
   ) {
-    for (let settled = false; !settled;) {
-      const unusable = (await unusableAgentMemoryIds(database)).size;
-      const epoch = await valid(identity);
-      if (epoch === undefined) return;
-      await database.transaction(async sql => {
-        settled = (await unusableAgentMemoryIds(sql)).size === unusable;
-        if (!settled) return;
-        if (scoped) {
-          // A same-owner scope receipt, not the current global epoch alone, admits a live operation.
-          // The callback must check the exact original receipt inside this transaction.
-          if (
-            (await scoped.inspect(sql)) !== undefined &&
-            (await activeConversationOperationOwner(sql, owner))
-          )
-            await write(sql);
-        } else if (await live(sql, epoch)) await write(sql);
-      });
-    }
+    if (!valid(identity)) return;
+    await database.transaction(async sql => {
+      if (await live(sql)) await write(sql);
+    });
   }
   async function row(sql: SqlExecutor, identity: WorkflowOperationIdentity) {
     return (
@@ -107,65 +60,25 @@ export async function createConversationOperationJournal(
     (value.purpose ?? undefined) === identity.purpose &&
     value.input === identity.input &&
     value.refs === stableJson(identity.evidenceReferences);
-  const settle = createConversationOperationSettlement({
-    admitted,
-    row,
-    matches,
-    keys,
-    scoped,
-  });
   const steering = await createConversationSteeringStorage({
     database,
     requestId: owner.requestId,
     runId: owner.operationRunId,
-    live: async (sql, epoch) =>
-      (!scoped ||
-        ((await scoped.inspect(sql)) !== undefined && scoped.recoverable)) &&
-      (await live(sql, epoch)),
-    valid: async evidenceReferences =>
-      (await valid({
-        operationId: 'steering',
-        input: '',
-        evidenceReferences,
-      })) !== undefined,
+    live,
   });
-  const readPrepared = (includeCompleted?: true) => {
-    const read = preparedConversationOperation({
-      database,
-      live,
-      row,
-      valid,
-      includeCompleted,
-    });
-    return async (operationId: string) =>
-      !scoped || (await scoped.refresh()) ? read(operationId) : undefined;
-  };
+  const prepared = { database, live, row };
   return {
-    get steering() {
-      return scoped && !scoped.recoverable ? undefined : steering;
-    },
-    refreshRecovery: scoped?.refresh,
-    disposeLiveScope: scoped?.dispose,
-    recoverySourceEpoch: scoped?.origin,
-    settle,
-    loadPrepared: readPrepared(),
-    loadRecordedInput: readPrepared(true),
+    steering,
+    loadPrepared: preparedConversationOperation(prepared),
+    loadRecordedInput: preparedConversationOperation({
+      ...prepared,
+      includeCompleted: true,
+    }),
     async loadOrCreate(identity) {
       let result: WorkflowOperationRecord = { status: 'invalidated' };
       await admitted(identity, async sql => {
         const previous = await row(sql, identity);
-        if (scoped && !scoped.recoverable) {
-          if (
-            previous &&
-            (!scoped.has(identity) || previous.status !== 'invalidated')
-          )
-            return;
-          if (await scoped.ready(identity, sql, 0))
-            result = { status: 'ready', revision: 0 };
-          return;
-        }
         if (!previous) {
-          if (scoped && !(await scoped.ready(identity, sql, 0))) return;
           await sql.execute(
             `INSERT INTO conversation_operation_journal
             (request_id, run_id, operation_id, input, refs, purpose, status, revision)
@@ -184,11 +97,7 @@ export async function createConversationOperationJournal(
             keys(identity),
           );
         } else {
-          if (
-            previous.status === 'ready' &&
-            (!scoped ||
-              (await scoped.ready(identity, sql, Number(previous.revision))))
-          )
+          if (previous.status === 'ready')
             result = { status: 'ready', revision: Number(previous.revision) };
           if (previous.status === 'pending') result = { status: 'pending' };
           if (
@@ -206,13 +115,6 @@ export async function createConversationOperationJournal(
       };
       await admitted(identity, async sql => {
         const previous = await row(sql, identity);
-        const claim = `${owner.operationRunId}:${identity.operationId}:${identity.revision + 1}`;
-        if (scoped && !scoped.recoverable) {
-          if (previous && previous.status !== 'invalidated') return;
-          if (await scoped.claim(identity, sql, claim))
-            result = { status: 'claimed', claim };
-          return;
-        }
         if (
           !previous ||
           !matches(previous, identity) ||
@@ -220,13 +122,7 @@ export async function createConversationOperationJournal(
           previous.revision !== identity.revision
         )
           return;
-        if (scoped) {
-          if (
-            !(await scoped.ready(identity, sql, identity.revision)) ||
-            !(await scoped.claim(identity, sql, claim))
-          )
-            return;
-        }
+        const claim = `${owner.operationRunId}:${identity.operationId}:${identity.revision + 1}`;
         const updated = await sql.execute(
           `UPDATE conversation_operation_journal SET status = 'pending', revision = revision + 1, claim = ?
           WHERE request_id = ? AND run_id = ? AND operation_id = ? AND status = 'ready' AND revision = ?`,
@@ -237,7 +133,25 @@ export async function createConversationOperationJournal(
       return result;
     },
     async complete(identity) {
-      return (await settle(identity)) === 'durable';
+      if (typeof identity.result !== 'string') return false;
+      let completed = false;
+      await admitted(identity, async sql => {
+        const previous = await row(sql, identity);
+        if (
+          !previous ||
+          !matches(previous, identity) ||
+          previous.status !== 'pending' ||
+          previous.claim !== identity.claim
+        )
+          return;
+        const updated = await sql.execute(
+          `UPDATE conversation_operation_journal SET status = 'completed', result = ?
+        WHERE request_id = ? AND run_id = ? AND operation_id = ? AND claim = ? AND status = 'pending'`,
+          [identity.result, ...keys(identity), identity.claim],
+        );
+        completed = updated.rowsAffected === 1;
+      });
+      return completed;
     },
   };
 }

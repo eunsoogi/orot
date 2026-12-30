@@ -1,4 +1,3 @@
-import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import {
   healthPatternPlanFor,
@@ -94,7 +93,7 @@ export function createSelectedPatternSleepWorkoutReader(
       database,
       owner,
       input,
-      async (tx, current, signal) => {
+      async (tx, current) => {
         // Compute the two comparable civil date sets before hydrating any
         // selected original records, all in the same protected read.
         const episodes = await readHealthPatternSleepEpisodes(
@@ -127,7 +126,7 @@ export function createSelectedPatternSleepWorkoutReader(
           scope,
           operands.sleep,
           wakeDates,
-          signal,
+          input.signal,
         );
         if (!sleep || !current()) return;
         const workout = await readSelectedPatternWorkoutOperand(
@@ -135,12 +134,11 @@ export function createSelectedPatternSleepWorkoutReader(
           scope,
           operands.workout,
           workoutDates,
-          signal,
+          input.signal,
         );
         if (!workout || !current()) return;
         return { sleep, workout };
       },
-      patternScopedSelection(plan.id, scope.window, ['sleep', 'workout']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, workout } = snapshot.value;
@@ -151,18 +149,13 @@ export function createSelectedPatternSleepWorkoutReader(
     );
     if (!evidence) return nonComparable;
     const { registry } = evidence;
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return { status: 'denied' };
     const sleepSeries = await projectSelectedPatternSleepEvidence({
-      database,
-      owner,
       scope,
       operand: sleep,
       evidence,
       snapshot,
     });
     const workoutSeries = projectSelectedPatternWorkoutEvidence(
-      database,
       workout,
       scope,
       evidence,
@@ -173,7 +166,6 @@ export function createSelectedPatternSleepWorkoutReader(
       status: 'ready',
       registry,
       reproveSourceOwner: snapshot.reproveSourceOwner,
-      reproveScope: snapshot.reproveScope,
       exposure: operands.following ? sleepSeries : workoutSeries,
       outcome: operands.following ? workoutSeries : sleepSeries,
     };

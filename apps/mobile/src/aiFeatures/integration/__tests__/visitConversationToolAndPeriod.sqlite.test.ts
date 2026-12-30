@@ -85,11 +85,10 @@ describe('Visit conversation tool-event E2E and meal with health period', () => 
       const genSpy = jest
         .spyOn(defaultVisitQuestionRouteOperations, 'generate')
         .mockResolvedValue({
+          retainedSource: () => undefined,
           status: 'ready',
           questions: [candidate],
           caveats: [],
-          validateSource: async ref =>
-            ref.sourceId.startsWith('meal_record:') ? fx.validate(ref) : true,
         });
       const apptSpy = jest
         .spyOn(defaultVisitQuestionRouteOperations, 'loadAppointment')

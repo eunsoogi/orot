@@ -105,6 +105,7 @@ test('real Visit shortcut commits the same inline questions after reopening SQLi
     .mockImplementation(async input => {
       await input.beforeResearch?.();
       return {
+        retainedSource: () => undefined,
         status: 'ready',
         questions: [
           {
@@ -116,7 +117,6 @@ test('real Visit shortcut commits the same inline questions after reopening SQLi
           },
         ],
         caveats: [],
-        validateSource: async () => true,
       };
     });
   jest.mocked(conversationExecutionNative).mockReturnValue({

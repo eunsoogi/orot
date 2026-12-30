@@ -156,7 +156,6 @@ export function verifiedColdDecisionHarness(
         return 'authorized';
       },
     },
-    revalidateEvidence: async () => true,
   };
   return { options, requests: generate.mock.calls, search, cancelled: [] };
 }

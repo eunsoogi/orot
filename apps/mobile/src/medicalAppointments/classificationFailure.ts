@@ -3,7 +3,10 @@ import type { ProviderErrorCode } from '@orot/model-runtime';
 import { t } from '../i18n';
 
 export interface ClassificationFailure {
-  readonly status: MultiAgentRunResult<unknown>['status'] | 'incomplete_result';
+  readonly status:
+    | MultiAgentRunResult<unknown>['status']
+    | 'incomplete_result'
+    | 'calendar_check';
   readonly providerErrorCode?: ProviderErrorCode;
   readonly batchNumber: number;
   readonly elapsedMs: number;
@@ -27,7 +30,7 @@ export function calendarCheckFailure(
   reason: CalendarCheckFailure,
 ): ClassificationFailure {
   return {
-    status: 'stale_evidence',
+    status: 'calendar_check',
     batchNumber: 0,
     elapsedMs: 0,
     calendarCheck: reason,
@@ -88,14 +91,12 @@ export function classificationFailureMessage(
     ? t(failureDetails[failure.detail])
     : failure.status === 'budget_exceeded'
       ? t('medicalAppointments.failure.budget')
-      : failure.status === 'stale_evidence'
-        ? t('medicalAppointments.failure.changed')
-        : failure.status === 'consent_required'
-          ? t('medicalAppointments.failure.consent')
-          : failure.status === 'invalid_output' ||
-              failure.status === 'incomplete_result'
-            ? t('medicalAppointments.failure.response')
-            : t('medicalAppointments.failure.provider');
+      : failure.status === 'consent_required'
+        ? t('medicalAppointments.failure.consent')
+        : failure.status === 'invalid_output' ||
+            failure.status === 'incomplete_result'
+          ? t('medicalAppointments.failure.response')
+          : t('medicalAppointments.failure.provider');
   return t('medicalAppointments.failure.summary', {
     batch: failure.batchNumber,
     seconds: Math.round(failure.elapsedMs / 1000),

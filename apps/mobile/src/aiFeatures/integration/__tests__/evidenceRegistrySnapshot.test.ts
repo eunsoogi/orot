@@ -1,5 +1,6 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { LocalEvidenceReferenceRegistry as Registry } from '../evidenceRegistry';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 
 const reference: EvidenceReference = {
   sourceKind: 'personal_record',
@@ -74,10 +75,6 @@ test('private round trip preserves exact aliases and fresh readers without invok
     evidenceId: f.first.evidenceId,
   });
   await expect(
-    restored.revalidateEvidence([f.first], new AbortController().signal),
-  ).resolves.toBe(true);
-  expect(f.ports.validate).toHaveBeenCalledTimes(1);
-  await expect(
     restored.readSource(f.second, new AbortController().signal),
   ).resolves.toMatchObject({ status: 'available' });
   expect(f.ports.readSource).toHaveBeenCalledTimes(1);
@@ -101,9 +98,6 @@ test.each([
   },
   (s: any) => {
     s.entries[0].alias.sourceRevision = 'forged';
-  },
-  (s: any) => {
-    s.entries[0].original.sourceRevision = 'changed';
   },
   (s: any) => {
     s.identifiers.sources[0][1] = 'other-source';
@@ -134,11 +128,15 @@ test.each([
   },
 );
 
-test('missing or ambiguous fresh original readers cannot restore an alias', () => {
+test('an alias without a fresh reader opens nothing, and an ambiguous reader is refused', async () => {
   const f = fixture();
-  expect(() => Registry.restore(f.snapshot, new Registry())).toThrow();
+  const restored = Registry.restore(f.snapshot, new Registry());
+  expect(restored.resolve(f.first)).toEqual(reference);
+  await expect(
+    restored.readSource(f.first, new AbortController().signal),
+  ).resolves.not.toMatchObject({ status: 'available' });
   add(f.fresh, reference);
-  expect(() => Registry.restore(f.snapshot, f.fresh)).toThrow('ambiguous');
+  expect(() => Registry.restore(f.snapshot, f.fresh)).toThrow('Ambiguous');
 });
 
 test('empty registry snapshots remain usable without inventing a source', () => {
@@ -152,6 +150,6 @@ test('restored aliases retain fresh source invalidation rather than granting val
   const restored = Registry.restore(f.snapshot, f.fresh);
   f.ports.validate.mockResolvedValue(false);
   await expect(
-    restored.revalidateEvidence([f.first], new AbortController().signal),
+    sourcesOpen(restored, [f.first], new AbortController().signal),
   ).resolves.toBe(false);
 });

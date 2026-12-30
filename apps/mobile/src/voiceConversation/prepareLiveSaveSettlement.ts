@@ -43,7 +43,7 @@ export async function prepareLiveSaveSettlement(input: {
     remoteCurrent,
     async settle(current) {
       if (!remoteCurrent() || !current()) return;
-      const release = native.claim(call, bytes, () => () => {});
+      const release = native.claim(call, bytes);
       if (!release) return;
       signal.addEventListener('abort', release, { once: true });
       try {

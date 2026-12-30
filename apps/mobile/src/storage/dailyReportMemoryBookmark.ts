@@ -99,13 +99,7 @@ export function createDailyReportBookmark(
       )
         return;
       await withWritePeriodCalculations(tx, validate =>
-        assertConversationArtifactCurrent(
-          tx,
-          database,
-          artifact,
-          false,
-          validate,
-        ),
+        assertConversationArtifactCurrent(tx, database, artifact, validate),
       );
       const reference = artifact.dailyReport;
       if (

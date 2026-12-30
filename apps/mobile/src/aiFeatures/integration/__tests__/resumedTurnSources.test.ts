@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { protectedData } from '../../../../test-support/mocks/unlockedDevice';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { createColdConversationSourceResolvers } from '../coldConversationSourceResolvers';
@@ -70,7 +71,7 @@ test('a source of a resumed turn keeps its read by identity, and reads nothing w
   expect(await f.press()).toEqual(opened);
   expect(f.readSource).not.toHaveBeenCalled();
   // A model still needs the strict check.
-  expect(await f.registry.revalidateEvidence([f.alias], signal())).toBe(false);
+  expect(await sourcesOpen(f.registry, [f.alias], signal())).toBe(false);
 });
 
 test('medical literature of a resumed turn opens while locked', async () => {

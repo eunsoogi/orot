@@ -107,27 +107,24 @@ describe('deletion-aware concurrent graph resume', () => {
         });
       });
 
-      const firstValidationStarted = deferred<void>();
-      const releaseFirstValidation = deferred<void>();
-      const firstRevalidate = jest.fn(async () => {
-        firstValidationStarted.resolve(undefined);
-        await releaseFirstValidation.promise;
-        return true;
-      });
-      const secondRevalidate = jest.fn(async () => true);
+      const firstRestoreStarted = deferred<void>();
+      const releaseFirstRestore = deferred<void>();
+      const firstRestore = async () => {
+        firstRestoreStarted.resolve(undefined);
+        await releaseFirstRestore.promise;
+        return evidenceFor(reference);
+      };
       const firstOptions = createPersistentDeletionWorkflow(
         reference,
         provider.provider,
         saver,
-        firstRevalidate,
-        async () => evidenceFor(reference),
+        firstRestore,
         threadId,
       );
       const secondOptions = createPersistentDeletionWorkflow(
         reference,
         provider.provider,
         saver,
-        secondRevalidate,
         async () => evidenceFor(reference),
         threadId,
       );
@@ -138,18 +135,18 @@ describe('deletion-aware concurrent graph resume', () => {
       const firstResume = runMultiAgentWorkflow(firstOptions, {
         config: numericConfig,
       });
-      await firstValidationStarted.promise;
+      await firstRestoreStarted.promise;
       const secondResume = runMultiAgentWorkflow(secondOptions, {
         config: stringConfig,
       });
       await settlesWithin(secondProviderStarted.promise, 500);
-      releaseFirstValidation.resolve(undefined);
+      releaseFirstRestore.resolve(undefined);
       await settlesWithin(secondProviderStarted.promise, 500);
       releaseProvider.resolve(undefined);
       const results = await Promise.all([firstResume, secondResume]);
 
       expect(provider.generate).toHaveBeenCalledTimes(1);
-      expect(results.map(result => result.status)).toContain('stale_evidence');
+      expect(results.map(result => result.status)).toContain('unavailable');
     } finally {
       await database.closeAsync?.();
       rmSync(directory, { recursive: true, force: true });

@@ -1,14 +1,5 @@
 import { readRegistrySource } from './readRegistrySource';
-import type { CapturePeriodReads } from './conversationPeriodReadLease';
-import { registerEvidenceRegistryReaders } from './evidenceRegistryReadOwner';
-import {
-  validationContext,
-  type EvidenceValidationContext,
-} from './evidenceValidationContext';
-import {
-  registerConversationCapture,
-  type ConversationCaptureCapability,
-} from './evidenceCaptureBatch';
+import type { RetainedMaterial } from './retainedMaterial';
 import {
   captureRegistry,
   restoreRegistry,
@@ -32,10 +23,11 @@ export type {
   EvidenceSourceDocument,
   EvidenceSourceReadResult,
 } from './evidenceSourceDocument';
-export type { EvidenceValidationContext } from './evidenceValidationContext';
+/** 'saved-source' only for the readback of a source link. Reuse as model
+ * evidence keeps the strict validator. */
 type ReferenceValidator = (
   signal: AbortSignal,
-  context: EvidenceValidationContext,
+  mode?: 'saved-source',
 ) => Promise<boolean>;
 export type SourceReader = (
   signal: AbortSignal,
@@ -49,22 +41,25 @@ export interface RegistryEntry {
   /** Opens the target as it is now for the person who tapped the link. No
    * model, tool or capture read uses it, and a change never refuses it. */
   readonly openSaved?: SourceReader;
+  readonly retained?: RetainedMaterial;
+  /** Opens only while the saved answer that cites it is current. */
+  readonly boundToParent?: true;
 }
 interface ReferenceRegistration {
   readonly reference: EvidenceReference;
-  readonly capture?: ConversationCaptureCapability;
   readonly validate: ReferenceValidator;
   readonly readSource: SourceReader;
   readonly openSaved?: SourceReader;
+  readonly retained?: RetainedMaterial;
+  /** Opens only while the saved answer that cites it is current. */
+  readonly boundToParent?: true;
 }
-/** Keeps raw local identifiers behind a turn-local citation that can be revalidated before use. */
+/** Keeps raw local identifiers behind a turn-local citation that opens its own source. */
 export class LocalEvidenceReferenceRegistry {
   private nextAlias = 0;
   private readonly searchChunks = new WeakMap<EvidenceChunk, EvidenceChunk>();
   private readonly entries = new Map<string, RegistryEntry>();
   readonly toolReferences = new ToolReferenceIndex();
-  /** Checks that could not read their source. They are refused like changed sources. */
-  failedReads = 0;
   private identifiers = new LocalEvidenceIdentifiers();
   /** Protected-storage snapshot only; no closures, provider payloads or network operations. */
   snapshot(): EvidenceRegistrySnapshot {
@@ -130,9 +125,10 @@ export class LocalEvidenceReferenceRegistry {
       validate: input.validate,
       readSource: input.readSource,
       ...(input.openSaved && { openSaved: input.openSaved }),
+      ...(input.retained && { retained: input.retained }),
+      ...(input.boundToParent && { boundToParent: true as const }),
     });
     this.toolReferences.add(reference);
-    registerConversationCapture(this, reference, input.capture);
     return reference;
   }
   redactText(value: string): string {
@@ -188,6 +184,13 @@ export class LocalEvidenceReferenceRegistry {
     const entry = this.entries.get(stableReference(reference));
     return entry ? { ...entry.original } : undefined;
   }
+  /** What an answer keeps of this source when it is saved. */
+  retained(reference: EvidenceReference): RetainedMaterial | undefined {
+    return this.entries.get(stableReference(reference))?.retained;
+  }
+  boundToParent(reference: EvidenceReference) {
+    return !!this.entries.get(stableReference(reference))?.boundToParent;
+  }
   /** Rehydrate a live projected alias before validating its durable source. */
   resolveToolReference(
     reference: import('@orot/agent-runtime').ToolSourceReference,
@@ -202,41 +205,17 @@ export class LocalEvidenceReferenceRegistry {
   ) {
     return resolveConversationToolSource(this, reference, signal, scope);
   }
-  /** Only a display caller can opt into a saved source. Normal reads, captures
-   * and revalidation of model evidence keep the live proof. */
+  /** Only a display caller can opt into a saved source. Normal reads keep the
+   * live proof. */
   async readSource(
     reference: EvidenceReference,
     signal: AbortSignal,
-    scope?: CapturePeriodReads | 'saved-source' | 'capture-source',
+    scope?: 'saved-source',
   ): Promise<EvidenceSourceReadResult> {
     return readRegistrySource(
-      this,
       this.entries.get(stableReference(reference)),
       signal,
       scope,
     );
   }
-  async revalidateEvidence(
-    references: readonly EvidenceReference[],
-    signal: AbortSignal,
-  ): Promise<boolean> {
-    if (references.length === 0) return false;
-    const entries = references.map(ref =>
-      this.entries.get(stableReference(ref)),
-    );
-    const context = validationContext(entries.map(entry => entry?.validate));
-    for (const entry of entries) {
-      if (!entry || signal.aborted) return false;
-      try {
-        if (!(await entry.validate(signal, context)) || signal.aborted)
-          return false;
-      } catch {
-        this.failedReads++;
-        return false;
-      }
-    }
-    return (await context.confirm()) && !signal.aborted;
-  }
 }
-
-registerEvidenceRegistryReaders(LocalEvidenceReferenceRegistry.prototype);

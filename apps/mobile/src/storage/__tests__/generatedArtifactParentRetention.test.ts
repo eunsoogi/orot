@@ -123,7 +123,6 @@ test.each(['delete', 'invalidate', 'correct', 'upgrade'] as const)(
         repository: records,
         memory: { remember } as never,
         now,
-        revalidateEvidence: async () => true,
       });
       const questionId = 'synthetic-question-1';
       expect(await records.get('visit_question', questionId)).toMatchObject({

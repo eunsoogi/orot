@@ -16,6 +16,11 @@ export function guardProviderAuthorization(
     denied = true;
     return new NativeChatModelError({ code: 'invalid_request', message: '', retryable: false });
   };
+  // The request was sent while it was allowed and its answer is here. A later
+  // withdrawal stops every further send, not this answer.
+  const received = () => {
+    denied = false;
+  };
   const current = () => {
     try {
       return isCurrent() === true;
@@ -94,11 +99,13 @@ export function guardProviderAuthorization(
       const call = enter(options?.signal);
       try {
         const result = await original.generate(request, dispatchOptions(options, call));
+        if (options?.signal?.aborted) throw fail();
         if (call.signal.aborted || !current()) {
           // A current-only fence may have no invalidation event. Retained native
           // callbacks must stop immediately, before the outer run finally ends.
           call.invalidate();
-          throw fail();
+          if (!result.ok) throw fail();
+          received();
         }
         return result;
       } finally {
@@ -109,20 +116,21 @@ export function guardProviderAuthorization(
       ? {
           async *stream(request, options) {
             const call = enter(options?.signal);
+            let complete = false;
+            const stopped = () => options?.signal?.aborted || (call.signal.aborted && !complete);
             try {
               for await (const event of original.stream!(request, dispatchOptions(options, call))) {
-                if (call.signal.aborted || !current()) {
-                  // A current-only fence may have no invalidation event. Retained native
-                  // callbacks must stop immediately, before the outer run finally ends.
-                  call.invalidate();
-                  throw fail();
-                }
+                complete ||= event.ok && event.value.type === 'completed';
+                if (stopped()) throw fail();
                 yield event;
               }
-              // A final native await can lose permission without producing an event.
+              if (stopped()) throw fail();
+              // A current-only fence may have no invalidation event. Retained native
+              // callbacks must stop immediately, before the outer run finally ends.
               if (call.signal.aborted || !current()) {
                 call.invalidate();
-                throw fail();
+                if (!complete) throw fail();
+                received();
               }
             } finally {
               call.dispose();

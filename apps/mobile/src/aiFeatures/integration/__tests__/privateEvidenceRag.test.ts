@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import {
   searchFixtureEvidence,
@@ -88,10 +89,7 @@ test('real SQLite deletion guards accept local identities while returned hits re
       );
       expect(lexical.search).toHaveBeenCalledTimes(1);
       await expect(
-        registry.revalidateEvidence(
-          evidence.items,
-          new AbortController().signal,
-        ),
+        sourcesOpen(registry, evidence.items, new AbortController().signal),
       ).resolves.toBe(false);
     },
   );

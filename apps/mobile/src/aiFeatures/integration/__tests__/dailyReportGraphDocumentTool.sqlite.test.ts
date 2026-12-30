@@ -7,7 +7,6 @@ import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthC
 import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
-import { createDailyReportSnapshotRefresh } from '../dailyReportSnapshotRefresh';
 import { prepareDailyReportFacts } from '../dailyReportPreparedFacts';
 import { dailyReportGraphDocumentFacts } from '../dailyReportGraphDocumentFacts';
 import { prepareDailyReportGraphFacts } from '../dailyReportGraphFacts';
@@ -47,6 +46,7 @@ test('the shared document tool releases only a one-use protected quote after the
     const input = {
       data,
       storage: createDailyReportStorage(database),
+      clearGeneration: null,
       consent: { authorize: async () => 'authorized' as const },
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'quote-run',
@@ -66,19 +66,11 @@ test('the shared document tool releases only a one-use protected quote after the
       signal: request.signal,
     });
     expect(JSON.stringify(local.facts)).not.toContain(preview);
-    const refresh = createDailyReportSnapshotRefresh(
-      database,
-      snapshot,
-      day.context,
-      {},
-    );
     const graph = prepareDailyReportGraphFacts({
       snapshot,
       prepared,
       selected,
       facts: local.facts,
-      current: () => true,
-      reproveAdmittedSources: refresh,
     });
     if (!graph) throw new Error('Missing seed');
     const definition = offerDailyReportTools({
@@ -88,12 +80,11 @@ test('the shared document tool releases only a one-use protected quote after the
     const bound = bindDailyReportGraphDocumentTool(
       {
         day: day.context,
-        groups: prepared.factSourceIndexes,
+        snapshot,
         admitted: local.admitted,
         seed: graph.evidence,
         data,
         current: () => true,
-        reprove: refresh,
       },
       definition,
     );
@@ -116,9 +107,7 @@ test('the shared document tool releases only a one-use protected quote after the
     };
     const plan = bound.takeContinuation(params);
     if (!plan || 'status' in plan) throw new Error('Missing protected quote');
-    expect(bound.takeContinuation(params)).toEqual({
-      status: 'stale_evidence',
-    });
+    expect(() => bound.takeContinuation(params)).toThrow('already taken');
     const result = await plan.settle(
       {
         text: JSON.stringify({

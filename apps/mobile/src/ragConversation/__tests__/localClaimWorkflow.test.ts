@@ -5,10 +5,6 @@ import { runRagConversationTurn } from '../service';
 import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
 
 // The storage deletion boundary has separate coverage; this test exercises the live workflow contract.
-jest.mock('../../aiFeatures/integration/deletionAwareEvidence', () => ({
-  revalidateWithLocalDeletionGuard: async () => true,
-}));
-
 test.each([
   ['내 수면 기록을 알려줘', false],
   ['내 기록과 문헌을 알려줘', true],

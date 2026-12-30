@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import {
   healthContextFixture as fixture,
   window,
@@ -72,10 +73,10 @@ test('a transcript correction removes its derived health fact from cache, curren
         ],
       );
     await stale('visit_question', 'unrelated-question');
-    expect(await f.registry.revalidateEvidence([f.item], signal)).toBe(true);
+    expect(await sourcesOpen(f.registry, [f.item], signal)).toBe(true);
     await stale('health_observation', 'inside');
     expect((await f.read(window, ['measurements'])).quantities).toHaveLength(0);
-    expect(await f.registry.revalidateEvidence([f.item], signal)).toBe(false);
+    expect(await sourcesOpen(f.registry, [f.item], signal)).toBe(false);
     await expect(f.storage.append(f.saved)).rejects.toThrow(
       'health period changed',
     );
@@ -152,7 +153,7 @@ test('deleting a provenance source keeps the saved period summary but retires it
     await f.repository.delete('source_record', 'period-root-source');
     expect(await f.repository.get('health_observation', 'inside')).toBeNull();
     expect(await f.storage.read(f.saved.id)).not.toBeNull();
-    expect(await f.registry.revalidateEvidence([f.item], signal)).toBe(false);
+    expect(await sourcesOpen(f.registry, [f.item], signal)).toBe(false);
   } finally {
     f.close();
   }

@@ -121,7 +121,6 @@ test.each(['source deletion', 'revision changes'] as const)(
           repository: f.repository,
           memory,
           now: new Date(current).toISOString(),
-          revalidateEvidence: async () => true,
         });
       };
       expect((await save(0)).memoryStatus).toBe('saved');

@@ -12,7 +12,7 @@ import { createHealthContextTool } from '../../conversationTools/healthContextTo
 import { ragConversationTask } from '../task';
 import { fixture as conversationFixture } from '../testSupport/conversationEnvelopeFixtures';
 
-test.each(['current', 'foreign', 'stale', 'cancelled'] as const)(
+test.each(['current', 'foreign', 'changed', 'cancelled'] as const)(
   'keeps one native evidence receipt with exact protected binding: %s',
   async mode => {
     const fixture = await visitHealthFixture();
@@ -84,7 +84,7 @@ test.each(['current', 'foreign', 'stale', 'cancelled'] as const)(
                 const batch = await tool.search(request);
                 if ('status' in batch) return batch;
                 evidenceId = batch.items[0]?.evidenceId;
-                if (mode === 'stale')
+                if (mode === 'changed')
                   await fixture.records.put('health_observation', {
                     ...fixture.observation,
                     value: { kind: 'quantity', amount: 81, unit: 'count/min' },
@@ -94,16 +94,12 @@ test.each(['current', 'foreign', 'stale', 'cancelled'] as const)(
               },
             },
           ],
-          revalidateEvidence: (references, signal) =>
-            registry.revalidateEvidence(references, signal),
         },
         { signal: controller.signal },
       );
-      if (mode === 'cancelled' || mode === 'stale') {
+      if (mode === 'cancelled') {
         expect(requests).toHaveLength(1);
-        expect(result.status).toBe(
-          mode === 'cancelled' ? 'cancelled' : 'stale_evidence',
-        );
+        expect(result.status).toBe('cancelled');
         return;
       }
       expect(requests).toHaveLength(2);

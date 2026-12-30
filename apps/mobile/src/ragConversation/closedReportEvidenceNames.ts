@@ -1,5 +1,5 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
-import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/localEvidenceIdentity';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import { withoutExactPossibilityQuotations } from './possibilityEvidenceIdentifierProse';
 import { isObject } from './taskHistory';

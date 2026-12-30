@@ -76,7 +76,6 @@ test('selected reports retain every source beyond the former admission and stora
   const prepared = await prepareDailyReportConversationEvidence(f.input);
   expect(prepared?.items).toHaveLength(25);
   expect(new Set(prepared?.items.map(item => item.evidenceId)).size).toBe(25);
-  expect(await prepared?.isCurrent()).toBe(true);
   // Exercise the shipping aggregation seam too, not only the preflight reader.
   const batch = await conversationInitialEvidence(
     {
@@ -96,8 +95,6 @@ test('selected reports retain every source beyond the former admission and stora
   );
   expect(batch.items).toEqual(prepared!.items);
   expect(batch.coverage[0]?.returnedCount).toBe(25);
-  f.change();
-  expect(await prepared?.isCurrent()).toBe(false);
 });
 
 test('cancellation still rejects a selected report without dropping its sources', async () => {

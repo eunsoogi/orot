@@ -60,18 +60,6 @@ test('a completed first partition is neither reauthorized nor dispatched when se
   expect(JSON.stringify(second.checkpoint)).not.toContain('Synthetic complete facts');
 });
 
-test('changed source revisions reject the saved approval boundary without new dispatch', async () => {
-  const f = fixture(2);
-  expect(
-    (await runMultiAgentWorkflow(f.options, { config: f.config, pause: f.pause })).status,
-  ).toBe('paused');
-  f.options.revalidateEvidence = async () => false;
-  expect((await runMultiAgentWorkflow(f.options, { config: f.config })).status).toBe(
-    'stale_evidence',
-  );
-  expect(f.requests).toHaveLength(1);
-});
-
 test('an uncertain dispatch intent cannot be replayed through an approval checkpoint', async () => {
   const f = fixture(1);
   expect(

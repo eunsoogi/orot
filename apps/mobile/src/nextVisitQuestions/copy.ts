@@ -38,7 +38,6 @@ export const nextVisitQuestionsCopy = {
     invalidResult: t('nextVisit.generation.invalidResult'),
     needsClarification: t('nextVisit.generation.needsClarification'),
     clarificationNextStep: t('nextVisit.generation.clarificationNextStep'),
-    refreshRequired: t('nextVisit.generation.refreshRequired'),
     providerUnavailable: t('nextVisit.generation.providerUnavailable'),
     consentRequired: t('nextVisit.generation.consentRequired'),
     unavailable: t('nextVisit.generation.unavailable'),

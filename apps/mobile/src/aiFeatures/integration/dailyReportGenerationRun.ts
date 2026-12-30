@@ -1,5 +1,3 @@
-import { sameDailyScopedSnapshotReceipt } from '../../healthEvidence/healthContext/dailyReportScopedProofRegistry';
-import type { LiveResultAuthority } from '@orot/agent-runtime';
 import { continueDailyReport } from './dailyReportContinue';
 import { hasDailyReportExtendedConsent } from './dailyReportConsentRequest';
 import { dailyReportLiveCommit } from './dailyReportLiveCommit';
@@ -14,12 +12,9 @@ import { createDailyReportContext } from '../../healthEvidence/healthContext/dai
 import type { DailyReportCalendarResult } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { validateDailyReportCompletion } from '../../storage/dailyReportValidation';
 import {
-  dailyReportPublicationContext,
   dailyReportResult,
   type DailyReportSelectedFacts,
 } from './dailyReportResult';
-import { settleCalendarAfterSave } from './dailyReportCalendarSettle';
-import { afterSave } from './dailyReportSupplement';
 import {
   reportDailyModelDiagnostic,
   reportDailyWorkflowFailure,
@@ -36,7 +31,13 @@ export async function generateDailyReportWithCalendar(
   external?: Awaited<ReturnType<typeof prepareReportCalendar>>,
   providerSelection = () => selectDailyReportProvider(input, request),
   readInitial = (_selected: Awaited<ReturnType<typeof providerSelection>>) =>
-    reportData.readInitialDailyReportSnapshot(input, request, calendar.context),
+    reportData.observeInitialDailyReportSnapshot(request.signal, () =>
+      input.data.readDailyReportSnapshot!(
+        calendar.context,
+        request.scope,
+        request.signal,
+      ),
+    ),
 ) {
   const fail = (code: DailyReportFailureCode) => {
     if (!input.deadlineContext.timedOut) reportDailyWorkflowFailure(code);
@@ -105,34 +106,12 @@ export async function generateDailyReportWithCalendar(
     { status: 'prepared' }
   >;
   const publish = async (
-    { selected, runId, original }: Prepared,
-    currentSelection: DailyReportSelectedFacts,
-    authority: LiveResultAuthority,
+    { runId, original: context }: Prepared,
+    selection: DailyReportSelectedFacts,
   ) => {
     if (request.signal.aborted) return fail('cancelled');
-    // A pre-dispatch reproof can have replaced the initial snapshot.
-    // Only validate and save the evidence the model actually received.
-    const { refresh, snapshot, prepared } = currentSelection;
-    // The shared runtime just re-proved all admitted sources after the existing
-    // opening settled, under the live terminal grant. Do not read them again.
-    const proven = currentSelection.proven;
-    if (!currentSelection.currentOwner()) return fail('cancelled');
-    if (
-      proven.sourceSnapshot.deletionGeneration !==
-        snapshot.sourceSnapshot.deletionGeneration &&
-      !sameDailyScopedSnapshotReceipt(snapshot, proven)
-    )
-      return fail('source_unconfirmed_after_dispatch');
-    const context = dailyReportPublicationContext(
-      prepared,
-      proven,
-      original.provider,
-      calendar.context,
-      external,
-      input.conversationSupplement,
-    );
     const report = dailyReportResult(
-      currentSelection,
+      selection,
       context,
       calendar.context,
       input.now(),
@@ -155,12 +134,12 @@ export async function generateDailyReportWithCalendar(
     if (request.signal.aborted) return fail('cancelled');
     input.deadlineContext.stage = 'save';
     reportDailyModelDiagnostic('persistence', 'started');
-    const { mode, signal } = request;
+    const { mode } = request;
     const candidate = {
       runId,
       context,
       result: { status: result.status, report: checked.report },
-      lineage: snapshot.lineage,
+      lineage: selection.snapshot.lineage,
       mode: mode.kind === 'revise' ? mode : { kind: 'initial' as const },
     };
     const saved = await persistDailyReportCandidate(
@@ -168,33 +147,16 @@ export async function generateDailyReportWithCalendar(
       candidate,
       calendar.context,
       request.signal,
-      {
-        selected,
-        // Only the atomic save can admit a new local proof after mutation drift.
-        refresh,
-        dispatchWitness: authority,
-        initialSnapshot: snapshot,
-        current: currentSelection.currentOwner,
-        additionalCurrent: currentSelection.additionalCurrent,
-        calendarCurrent: external?.snapshot.revalidate,
-      },
     );
     if (saved.status === 'failed') return fail(saved.code);
-    const invalid = await afterSave(input, runId, saved);
-    if (invalid) return fail(invalid);
-    const settled = await settleCalendarAfterSave(
-      external,
-      saved,
-      input,
-      runId,
-      signal,
-    );
-    if (settled) return fail(settled);
     if (saved.status === 'saved') await input.onReportSaved?.(runId);
-    if (!saved.publicationCurrent()) return fail('cancelled');
+    if (request.signal.aborted) return fail('cancelled');
     reportDailyModelDiagnostic('persistence', 'completed');
     reportDailyModelDiagnostic('workflow', 'result');
-    return dailyReportLiveCommit(candidate.result, runId, saved);
+    return dailyReportLiveCommit(candidate.result, runId, {
+      context,
+      status: saved.status,
+    });
   };
   const ready = await prepare();
   if (ready.status !== 'prepared') return ready;
@@ -222,18 +184,13 @@ export async function generateDailyReportWithCalendar(
         { ...input, consent },
         request,
         selected,
-        calendar,
+        calendar.context,
         runId,
         snapshot,
         prepared,
         external,
         awaitOpening,
-        async (selection, authority) => {
-          if (request.signal.aborted || !selection.currentOwner())
-            return fail('cancelled');
-          if (!authority.isCurrent()) return fail('consent_required');
-          return publish(ready, selection, authority);
-        },
+        selection => publish(ready, selection),
         extendedReadConsent,
       ),
     extendedReadConsent,

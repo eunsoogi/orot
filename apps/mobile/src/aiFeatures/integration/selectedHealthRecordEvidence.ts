@@ -19,6 +19,7 @@ import {
 import { healthOverviewFacts } from './healthOverviewFacts';
 import type { AiFeatureLocalData } from './localData';
 import { addProviderJsonEvidence } from './providerObservationEvidence';
+import { retainedRecords } from './retainedMaterial';
 
 export type SelectedHealthRecords = NonNullable<
   RagConversationObserver['selectedHealthRecords']
@@ -108,6 +109,7 @@ function registerRecords(
   const revision = fingerprint(references);
   const id = 'selected-health-records-' + revision;
   return addProviderJsonEvidence(registry, {
+    retained: retainedRecords(allRecords(initial)),
     reference: {
       sourceKind: 'personal_record',
       sourceId: id,

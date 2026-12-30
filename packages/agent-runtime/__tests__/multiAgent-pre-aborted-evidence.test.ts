@@ -58,7 +58,6 @@ function makeRun() {
       }),
     ),
   };
-  const revalidateEvidence = jest.fn(async () => true);
   const restoreEvidence = jest.fn(async () => evidence);
   const options: MultiAgentWorkflowOptions<{ summary: string }> = {
     execution: {
@@ -97,7 +96,6 @@ function makeRun() {
     restoreEvidence,
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence,
   };
   const resumeFrom: MultiAgentCheckpointState = {
     operationRunId: options.execution.operationRunId,
@@ -113,24 +111,23 @@ function makeRun() {
     pendingOperation: undefined,
     terminal: false,
   };
-  return { options, provider, revalidateEvidence, restoreEvidence, resumeFrom };
+  return { options, provider, restoreEvidence, resumeFrom };
 }
 
 describe('multi-agent evidence callbacks after cancellation', () => {
-  it('does not revalidate initial evidence when the invocation signal is already aborted', async () => {
-    const { options, provider, revalidateEvidence } = makeRun();
+  it('does not call the model when the invocation signal is already aborted', async () => {
+    const { options, provider } = makeRun();
     const controller = new AbortController();
     controller.abort();
 
     const result = await runMultiAgentWorkflow(options, { signal: controller.signal });
 
     expect(result.status).toBe('cancelled');
-    expect(revalidateEvidence).not.toHaveBeenCalled();
     expect(provider.generate).not.toHaveBeenCalled();
   });
 
-  it('does not revalidate or restore checkpoint evidence when resume starts aborted', async () => {
-    const { options, provider, revalidateEvidence, restoreEvidence, resumeFrom } = makeRun();
+  it('does not restore checkpoint evidence when resume starts aborted', async () => {
+    const { options, provider, restoreEvidence, resumeFrom } = makeRun();
     const controller = new AbortController();
     controller.abort();
 
@@ -138,38 +135,6 @@ describe('multi-agent evidence callbacks after cancellation', () => {
       resumeFrom,
       signal: controller.signal,
     });
-
-    expect(result.status).toBe('cancelled');
-    expect(revalidateEvidence).not.toHaveBeenCalled();
-    expect(restoreEvidence).not.toHaveBeenCalled();
-    expect(provider.generate).not.toHaveBeenCalled();
-  });
-
-  it('does not start evidence restoration when cancellation arrives after revalidation', async () => {
-    const { options, provider, restoreEvidence, resumeFrom } = makeRun();
-    const controller = new AbortController();
-    let resolveFreshness!: (isCurrent: boolean) => void;
-    let markRevalidationStarted!: () => void;
-    const revalidationStarted = new Promise<void>((resolve) => {
-      markRevalidationStarted = resolve;
-    });
-    const revalidateEvidence = jest.fn(
-      (_references: readonly EvidenceReference[], _signal: AbortSignal) =>
-        new Promise<boolean>((resolve) => {
-          resolveFreshness = resolve;
-          markRevalidationStarted();
-        }),
-    );
-    const pending = runMultiAgentWorkflow(
-      { ...options, revalidateEvidence },
-      { resumeFrom, signal: controller.signal },
-    );
-
-    await revalidationStarted;
-    resolveFreshness(true);
-    // Abort after the freshness observer settles but before resume restoration resumes.
-    queueMicrotask(() => controller.abort());
-    const result = await pending;
 
     expect(result.status).toBe('cancelled');
     expect(restoreEvidence).not.toHaveBeenCalled();

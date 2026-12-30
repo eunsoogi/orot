@@ -37,10 +37,9 @@ test('saving a selected question updates only its owning conversation message', 
     status: 'answer',
     answer: '질문을 준비했어요.',
     citations: [],
-    visitQuestions: { appointment, review, validateSource: async () => true },
+    visitQuestions: { appointment, review },
   }));
   const message = store.getSnapshot().sessions[0]!.messages[1]!;
-  const savedValidator = jest.fn(async () => true);
   const save = jest.fn(async input => ({
     questions: input.questions.map((question: typeof candidate) => ({
       ...question,
@@ -48,7 +47,6 @@ test('saving a selected question updates only its owning conversation message', 
     })),
     caveats: [],
     memoryStatus: 'saved' as const,
-    validateSource: savedValidator,
   }));
   function View() {
     const current = store.getSnapshot().sessions[0]!.messages[1]!;
@@ -99,11 +97,6 @@ test('saving a selected question updates only its owning conversation message', 
   const committed =
     store.getSnapshot().sessions[0]!.messages[1]!.visitQuestions!;
   expect(committed.appointment).toEqual(appointment);
-  await committed.validateSource(
-    candidate.citations[0]!,
-    new AbortController().signal,
-  );
-  expect(savedValidator).toHaveBeenCalled();
   await rendered.rerender(<View />);
   // Another save would change nothing, so it is not offered.
   expect(screen.getByTestId('inline-visit-save')).toBeDisabled();
@@ -112,7 +105,7 @@ test('saving a selected question updates only its owning conversation message', 
   store.dispose();
 });
 
-test('saved generated references and unchecked aliases retain live validation', async () => {
+test('saved generated references keep their stored source beside an unsaved alias', async () => {
   const original = citation({
     sourceKind: 'generated_artifact',
     sourceId: 'turn',
@@ -139,29 +132,17 @@ test('saved generated references and unchecked aliases retain live validation', 
     [],
     () => `q-${++index}`,
   );
-  let fresh = true;
-  const originalValidator = jest.fn(
-    async (ref, signal: AbortSignal) =>
-      !signal.aborted &&
-      fresh &&
-      (ref.sourceId === alias.sourceId || ref.sourceId === other.sourceId),
-  );
   store.setDraft(1, '질문');
   await store.send(1, async () => ({
     status: 'answer',
     answer: '준비',
     citations: [],
-    visitQuestions: { appointment, review, validateSource: originalValidator },
+    visitQuestions: { appointment, review },
   }));
   const save = jest.fn(input =>
     saveVisitQuestionRoute(input, async () => ({
-      prepareUpcomingVisitQuestionContext: async options => {
+      prepareUpcomingVisitQuestionContext: async () => {
         const context = { ...preparedContext(), appointment };
-        context.revalidateEvidence.mockImplementation(async items =>
-          Boolean(
-            await options.validateGeneratedArtifact?.(items[0]!, {} as never),
-          ),
-        );
         return context as never;
       },
     })),
@@ -199,12 +180,6 @@ test('saved generated references and unchecked aliases retain live validation', 
   const visit = store.getSnapshot().sessions[0]!.messages[1]!.visitQuestions!;
   const durable = visit.review.items[0]!.question.citations[0]!;
   expect(durable.sourceId).toBe('turn');
-  expect(
-    await visit.validateSource(durable, new AbortController().signal),
-  ).toBe(true);
-  expect(await visit.validateSource(other, new AbortController().signal)).toBe(
-    true,
-  );
   await rendered.rerender(<View />);
   await fireEvent.press(screen.getByTestId('inline-visit-select-1'));
   await rendered.rerender(<View />);
@@ -216,15 +191,5 @@ test('saved generated references and unchecked aliases retain live validation', 
     ).not.toBe(visit.review),
   );
   expect(screen.queryByText('질문을 저장했어요.')).toBeNull();
-  fresh = false;
-  expect(
-    await visit.validateSource(durable, new AbortController().signal),
-  ).toBe(false);
-  expect(await visit.validateSource(other, new AbortController().signal)).toBe(
-    false,
-  );
-  const aborted = new AbortController();
-  aborted.abort();
-  expect(await visit.validateSource(durable, aborted.signal)).toBe(false);
   store.dispose();
 });

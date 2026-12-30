@@ -185,7 +185,6 @@ test('first and last workout clocks each group exact next-day paired pressure by
     await repository.delete('health_observation', 'test-cuff-diastolic-3');
     if (original?.status !== 'ready')
       throw Error('Missing protected owner proof');
-    expect(await original.reproveScope(signal)).toBe(false);
     await expect(read(plans[0]!, scope, issued)).resolves.toEqual({
       status: 'non-comparable',
     });

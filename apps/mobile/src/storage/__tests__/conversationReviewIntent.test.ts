@@ -13,7 +13,7 @@ test('auxiliary pending intent permits new task steering but cannot be re-claime
         sessionVersion: 0,
         operationRunId: 'run',
       },
-      async () => true,
+      () => true,
     );
     const request = {
       messages: [
@@ -92,8 +92,8 @@ test('auxiliary pending intent permits new task steering but cannot be re-claime
 });
 
 // The auxiliary exemption is live-only, not a new permission to retain or dispatch private data.
-test.each(['stop', 'source', 'epoch'] as const)(
-  'review intent preserves %s fences',
+test.each(['stop', 'record change'] as const)(
+  'a sent review after a %s',
   async mode => {
     const f = await conversationWorkflowContinuationFixture();
     try {
@@ -106,7 +106,7 @@ test.each(['stop', 'source', 'epoch'] as const)(
       const journal = await createConversationOperationJournal(
         f.connection.database,
         owner,
-        async () => true,
+        () => true,
       );
       const identity = {
         operationId: 'model-1:call-2',
@@ -138,32 +138,13 @@ test.each(['stop', 'source', 'epoch'] as const)(
           'interrupted',
           'user-stopped',
         );
-      else if (mode === 'source') {
+      else {
         await f.connection.database.execute(
           "INSERT INTO source_records (id, ingested_at, payload_json) VALUES ('synthetic-source', '2026-11-14T00:00:00Z', '{}')",
         );
         await f.connection.database.execute(
           "DELETE FROM source_records WHERE id='synthetic-source'",
         );
-      } else {
-        const racing = await createConversationOperationJournal(
-          f.connection.database,
-          owner,
-          async () => {
-            await f.connection.database.execute(
-              'UPDATE conversation_journal_epoch SET value=value+1',
-            );
-            return true;
-          },
-        );
-        expect(
-          await racing.complete({
-            ...identity,
-            claim: claim.claim,
-            result: 'late',
-          }),
-        ).toBe(false);
-        return;
       }
       expect(
         await journal.complete({
@@ -171,10 +152,12 @@ test.each(['stop', 'source', 'epoch'] as const)(
           claim: claim.claim,
           result: 'late',
         }),
-      ).toBe(false);
-      expect(await journal.loadOrCreate(identity)).toEqual({
-        status: 'invalidated',
-      });
+      ).toBe(mode !== 'stop');
+      expect(await journal.loadOrCreate(identity)).toEqual(
+        mode === 'stop'
+          ? { status: 'invalidated' }
+          : { status: 'completed', result: 'late' },
+      );
     } finally {
       f.connection.close();
     }
@@ -198,7 +181,7 @@ test('old-schema pending task remains blocking after purpose migration', async (
         sessionVersion: 0,
         operationRunId: 'run',
       },
-      async () => true,
+      () => true,
     );
     expect(
       (

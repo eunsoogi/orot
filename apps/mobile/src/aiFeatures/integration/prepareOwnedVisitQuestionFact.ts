@@ -111,7 +111,6 @@ export async function prepareOwnedVisitQuestionFact(input: {
         appointmentId: appointment.id,
         ownerKey: sessionId + ':' + turnId,
         candidates: questions,
-        registry,
         loadAppointment,
         loadSaved: id => loadSaved(registry, id),
         signal: demand,
@@ -123,14 +122,6 @@ export async function prepareOwnedVisitQuestionFact(input: {
         review.review.items.some(item => item.origin !== 'candidate')
       )
         return;
-      for (const item of review.review.items) {
-        for (const citation of item.question.citations)
-          if (
-            !(await confirm(demand)) ||
-            !(await review.validateSource(citation, demand))
-          )
-            return;
-      }
       // Edit and reorder actions can change the displayed review without replacing the retained turn.
       if (!(await confirm(demand))) return;
       const displayedQuestions = owner.orderQuestions(

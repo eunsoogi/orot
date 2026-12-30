@@ -36,7 +36,6 @@ type Mode =
   | 'noncoverage'
   | 'proof_false'
   | 'deadline'
-  | 'stale'
   | 'refuse'
   | 'no_fit'
   | 'unknown_count'
@@ -52,7 +51,6 @@ export async function mounted(mode: Mode) {
   const originals = new Map<string, LanguageModelResponse>();
   let scouts = 0,
     reads = 0;
-  let current = true;
   const dispatch = (
     request: LanguageModelRequest,
     requestId: string,
@@ -125,7 +123,6 @@ export async function mounted(mode: Mode) {
     async retireToolCallback(requestId, callId) {
       expect(originals.get(requestId)?.toolCalls[0]?.id).toBe(callId);
       sequence.push('drain:' + callId);
-      if (callId === 'call:2' && mode === 'stale') current = false;
       return callId === 'call:2' && mode === 'deadline' ? 'deadline' : 'drained';
     },
   };
@@ -213,11 +210,6 @@ export async function mounted(mode: Mode) {
           : [{ ...coverage, returnedCount: 1 }],
       conflicts: [],
     },
-    revalidateEvidence: async (refs) =>
-      current &&
-      refs.every(
-        (ref) => ref.evidenceId === item.evidenceId || ref.evidenceId === other.evidenceId,
-      ),
     execution: {
       operationRunId: 'synthetic-staged-completion',
       providerId: provider.id,

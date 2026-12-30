@@ -78,7 +78,6 @@ export async function prepareInitialStagedLocalRead<T>(
           executionLimits: budget.executionLimits,
         };
       },
-      revalidateEvidence: options.revalidateEvidence,
     });
     const result = JSON.parse(await read.invoke({ detail: 'summary' })) as
       { status: 'result'; batch: EvidenceBatch } | { status: 'unavailable' };

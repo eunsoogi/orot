@@ -2,7 +2,6 @@ import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceDa
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { createArchivedCitationService } from '../archivedCitationService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { restoreColdConversationRegistry } from '../restoreColdConversationRegistry';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import type { actualSendRetentionFixture } from './actualSendRetentionFixture';
 
@@ -51,16 +50,6 @@ export async function assertSavedHeartRateSource(
   const original = await archive.read(opened.owner, opened.reference, signal);
   expect(original).toMatchObject({ status: 'available' });
   if (workouts) {
-    // A historical citation only attests to the stored workout rows.
-    // It cannot validate the original native aggregate for cold execution.
-    await expect(
-      restoreColdConversationRegistry({
-        sources: saved!.sources,
-        snapshot: registry.snapshot(),
-        signal,
-        data,
-      }),
-    ).rejects.toThrow('Cold source changed or is unavailable.');
     expect(turn?.sourceStatus).toBe('unknown');
     if (
       source.status !== 'available' ||

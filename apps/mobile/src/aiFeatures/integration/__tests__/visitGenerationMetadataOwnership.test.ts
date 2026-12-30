@@ -1,6 +1,5 @@
 import { savedVisitQuestionNotice } from '../savedVisitQuestionNotice';
 import { restoreConversationVisitQuestions } from '../restoreConversationVisitQuestions';
-import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { generateInlineVisitReview } from '../../../nextVisitQuestions/inlineVisitGeneration';
 import {
   inlineReviewSelection,
@@ -39,7 +38,6 @@ test('cold-restored candidates cannot borrow another saved question generation c
     appointmentId: appointment.id,
     ownerKey: 'owner',
     loadSaved,
-    registry: new LocalEvidenceReferenceRegistry(),
     signal: new AbortController().signal,
     candidates: [candidate],
     loadAppointment: async () => appointment,

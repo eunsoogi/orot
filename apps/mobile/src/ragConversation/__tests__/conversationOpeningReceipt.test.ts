@@ -83,13 +83,12 @@ test('opening replay and subsequent provider observations preserve the first rea
   );
 });
 
-test.each(['cancelled', 'newer_request', 'withheld', 'empty'])(
+test.each(['cancelled', 'newer_request', 'empty'])(
   'rejects %s opening without a false read',
   state => {
     const f = setup();
     if (state === 'cancelled') f.stop();
     if (state === 'newer_request') f.changePending({ id: 99 });
-    if (state === 'withheld') f.changePending({ withholdHealthBody: true });
     f.opening(state === 'empty' ? '  ' : undefined);
     expect(f.session().messages[0].delivery?.readAt).toBeUndefined();
     expect(f.session().pendingMessage?.initialResponse?.source).toBe('receipt');

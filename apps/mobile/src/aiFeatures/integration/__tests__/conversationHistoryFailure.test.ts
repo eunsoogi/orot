@@ -12,11 +12,10 @@ const cases = [
   'history_page_unavailable',
   'history_turn_unavailable',
   'history_session_changed',
-  'history_sources_stale',
   'history_cancelled',
 ] as const;
 
-// Synthetic missing/stale boundaries remain failures; only closed reason codes reach diagnostics.
+// Synthetic missing boundaries remain failures; only closed reason codes reach diagnostics.
 test.each(cases)(
   'preserves %s without logging private history or changing the failure result',
   async code => {
@@ -39,7 +38,6 @@ test.each(cases)(
       }),
       activeSessionVersion: async () =>
         code === 'history_session_changed' ? 2 : 1,
-      revalidateSession: async () => code !== 'history_sources_stale',
     };
     const pending = conversationHistorySources({
       session: { id: 'synthetic-session', version: 1 },

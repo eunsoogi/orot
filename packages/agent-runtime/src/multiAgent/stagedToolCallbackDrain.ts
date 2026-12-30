@@ -2,9 +2,6 @@ import { readLiveScoutGrant } from './modelToolOffers';
 import { availableEvidenceTools } from './initialEvidenceSearch';
 import { ToolMessage } from '@langchain/core/messages';
 import type { LanguageModelResponse } from '@orot/model-runtime';
-import { referencesFromBatch } from './evidence';
-import { revalidateCurrentEvidence } from './modelCallFreshness';
-import { canonicalJson } from './protocol';
 import { canceled, stop, type RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { observeUntilAbort } from './operationObservation';
@@ -109,9 +106,6 @@ export async function drainStagedToolCallback<T>(
       return false;
     }
     if (!matchesStagedToolCallback(context, state, callback)) return failed();
-    const referenceKey = () => canonicalJson(referencesFromBatch(context.currentEvidence));
-    const references = referenceKey();
-    if (!(await revalidateCurrentEvidence(context, 'not_started'))) return false;
     // Exact returned ToolMessage proves the original search passed its own
     // per-query authorization. If the route has an enduring recipient grant,
     // reprove that same offer-time witness, not a newly substituted grant.
@@ -142,11 +136,7 @@ export async function drainStagedToolCallback<T>(
       return false;
     }
     if (outcome.kind !== 'value' || outcome.value !== 'drained') return failed();
-    if (referenceKey() !== references) {
-      stop(context, 'Evidence changed while the native read was being closed.', 'stale_evidence');
-      return false;
-    }
-    return (await revalidateCurrentEvidence(context, 'not_started')) && externalCurrent();
+    return externalCurrent();
   };
   const settled = await (callback.draining ??= drain());
   if (settled && pending.get(context) === callback) {

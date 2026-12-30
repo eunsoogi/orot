@@ -3,7 +3,7 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { captureConversationSources } from './captureConversationSources';
 import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
 
-/** Prior retained inputs must be revalidated before any draft prose is exposed. */
+/** Draft prose that builds on retained turns waits for its complete answer. */
 export function conversationStreamObservers(
   observer: RagConversationObserver | undefined,
   hasRetainedInputs: boolean,
@@ -48,7 +48,7 @@ export function conversationStreamObservers(
             if (!observer?.onPreviewBoundary || !observer.onPreviewPrepared)
               return;
             const boundary = await observer.onPreviewBoundary();
-            // Unknown multimodal, tool and external inputs cannot be proven current after relaunch.
+            // Multimodal, tool and external inputs are not kept with a draft.
             if (
               input.request.messages.some(
                 message =>
@@ -85,11 +85,7 @@ export function conversationStreamObservers(
                 reviewState,
               }),
             );
-            const captured = await captureConversationSources(
-              references,
-              registry,
-              signal,
-            );
+            const captured = captureConversationSources(references, registry);
             if (signal.aborted)
               throw new Error('Conversation preview was cancelled.');
             await observer.onPreviewPrepared(boundary, {

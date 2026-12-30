@@ -113,16 +113,13 @@ test.each(['removed', 'duplicate', 'quarantined', 'other-request'])(
   },
 );
 
-test.each([false, true])(
-  're-pause keeps the current draft and never reveals withheld body (%s)',
-  withheld => {
+test('re-pause keeps the current draft', () => {
     const pending = {
       ...session,
       pendingMessage: {
         id: -2,
         content: 'newer draft',
         activity: '',
-        withholdHealthBody: withheld,
       },
     };
     const messages = coldPausedMessages(
@@ -134,12 +131,11 @@ test.each([false, true])(
     expect(messages).toHaveLength(2);
     expect(messages[1]).toMatchObject({
       id: -2,
-      content: withheld ? '' : 'newer draft',
+      content: 'newer draft',
       incomplete: true,
       coldResume: { attempt: 2 },
     });
     expect(messages[1]?.retainedTurnId).toBeUndefined();
-    if (withheld) expect(messages[1]?.citations).toEqual([]);
     const other = coldPausedMessages(
       { ...pending, pendingMessage: { ...pending.pendingMessage, id: 99 } },
       -2,
@@ -147,5 +143,4 @@ test.each([false, true])(
       owner,
     );
     expect(other[1]?.content).toBe('old preview');
-  },
-);
+});

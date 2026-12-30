@@ -112,7 +112,6 @@ function workflowOptions(initialEvidence: EvidenceBatch, output?: string) {
     initialEvidence,
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
   return options;
 }

@@ -1,4 +1,3 @@
-import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import { readHealthPatternSleepEpisodes } from '../../healthEvidence/healthContext/healthPatternSleepAggregate';
@@ -45,7 +44,7 @@ export function createSelectedPatternSleepWeekPartsReader(
       database,
       owner,
       input,
-      async (tx, current, signal) => {
+      async (tx, current) => {
         const episodes = await readHealthPatternSleepEpisodes(
           tx,
           healthContextDays(window),
@@ -67,11 +66,10 @@ export function createSelectedPatternSleepWeekPartsReader(
           scope,
           metric,
           new Set(episodes.map(episode => episode.wakeDate)),
-          signal,
+          input.signal,
         );
         return operand && { operand, mode };
       },
-      patternScopedSelection(plan.id, scope.window, ['sleep']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { operand, mode } = snapshot.value;
@@ -88,9 +86,6 @@ export function createSelectedPatternSleepWeekPartsReader(
       evidence.current,
       mode === 'episode'
         ? selectedSleepNightReceipt({
-            database,
-            owner,
-            scope,
             operand,
             evidence,
             snapshot,
@@ -98,13 +93,10 @@ export function createSelectedPatternSleepWeekPartsReader(
         : undefined,
     );
     if (!series) return { status: 'non-comparable' };
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return { status: 'denied' };
     return {
       status: 'ready',
       registry: evidence.registry,
       reproveSourceOwner: snapshot.reproveSourceOwner,
-      reproveScope: snapshot.reproveScope,
       exposure: series,
       outcome: series,
     };

@@ -1,4 +1,3 @@
-import { createConversationColdResumeStorage } from '../../storage/conversationColdResumeStorage';
 import { runContinuableConversationWorkflow } from '../conversationWorkflowContinuation';
 import { secondPartitionApprovalFixture } from '../testSupport/secondPartitionApprovalFixture';
 
@@ -46,24 +45,8 @@ test('an outdated second partition ends once and a restart does not continue it'
         },
       },
     );
-    expect(result.status).toBe('stale_evidence');
-    expect(f.requests).toHaveLength(1);
-    expect(await checkpoints()).toBe(waiting + 1);
-
-    // A process that disappears here leaves the request active. The next start only interrupts it.
-    await f.requestsStore.interruptRecoveredRequests();
-    expect(await f.requestsStore.listInterruptedRequests('session', 0)).toEqual(
-      [expect.objectContaining({ interruptionReason: 'process-interrupted' })],
-    );
-    expect(
-      await createConversationColdResumeStorage(database).open({
-        requestId: 'request',
-        sessionId: 'session',
-        sessionVersion: 0,
-      }),
-    ).toBeUndefined();
-    expect(await checkpoints()).toBe(waiting + 1);
-    expect(f.requests).toHaveLength(1);
+    expect(result.status).toBe('result');
+    expect(f.requests).toHaveLength(2);
   } finally {
     f.connection.close();
   }

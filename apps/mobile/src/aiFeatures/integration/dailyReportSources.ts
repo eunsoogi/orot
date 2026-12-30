@@ -17,8 +17,11 @@ import { dailyReportCitationPresentation } from './dailyReportCitationPresentati
 type Feature = ReturnType<typeof createDailyReportFeature>;
 type Lookup = Awaited<ReturnType<Feature['lookup']>>;
 /** `presentation` lists the links after a press and `saved-source` opens one.
- * `probe` lists them without a press. A model tool passes no mode. */
-type DailyReportSourceMode = 'presentation' | 'probe' | 'saved-source';
+ * `probe` lists them without a press. A model tool passes no mode.
+ * `as-saved` cites the report that an answer just made, whatever happened to
+ * its records since. */
+type DailyReportSourceMode =
+  'presentation' | 'probe' | 'saved-source' | 'as-saved';
 type DailyReportSourceStatus = 'current' | 'stale' | 'deleted' | 'unavailable';
 
 function lookupStatus(
@@ -51,19 +54,21 @@ export function createDailyReportSourceResolver(input: {
     revision: number,
     signal: AbortSignal,
     mode?: DailyReportSourceMode,
-    // A caller that has just proven this exact revision, with no awaited work
-    // since, may pass that result instead of repeating the same full source
-    // reproof back to back. The read below is still bracketed by `after`.
-    proven?: Lookup,
+    // A caller that has just read this exact revision may pass that result.
+    known?: Lookup,
   ) => {
     const target = { identity, runId, revision };
     // Both UI steps (listing links and reopening a selected original) must
     // be independent of Calendar. New model evidence keeps the strict lookup.
     const lookup = () =>
       mode
-        ? input.report.lookup(identity, signal, 'saved-source')
+        ? input.report.lookup(
+            identity,
+            signal,
+            mode === 'as-saved' ? 'overview-presentation' : 'saved-source',
+          )
         : input.report.lookup(identity);
-    const before = proven ?? (await lookup());
+    const before = known ?? (await lookup());
     const beforeStatus = lookupStatus(before, target);
     if (signal.aborted) return { status: 'unavailable' as const };
     if (beforeStatus !== 'current') return { status: beforeStatus };
@@ -71,7 +76,11 @@ export function createDailyReportSourceResolver(input: {
     const data = await input.data();
     const discovery = await data.summaryArtifactDiscovery?.(input.registry);
     const detail = mode
-      ? await discovery?.read(runId, signal, 'saved-source')
+      ? await discovery?.read(
+          runId,
+          signal,
+          mode === 'as-saved' ? mode : 'saved-source',
+        )
       : await discovery?.read(runId, signal);
     const after = await lookup();
     const afterStatus = lookupStatus(after, target);
@@ -96,7 +105,7 @@ export function createDailyReportSourceResolver(input: {
     const sources = [
       ...new Map(links.map(source => [stableJson(source), source!])).values(),
     ];
-    if (!mode || after.status !== 'saved')
+    if (!mode || mode === 'as-saved' || after.status !== 'saved')
       return { status: 'current' as const, sources };
     const verifiedOwner = after.presentationOwner;
     const dataOwner = data.isCurrentDatabase;
@@ -192,7 +201,7 @@ export function createDailyReportSourceRouting(
   const resolve = createDailyReportSourceResolver({ ...input, display });
   const dailyReportSources: typeof resolve = (...request) => {
     const [, , , signal, mode] = request;
-    return !mode || mode === 'probe'
+    return !mode || mode === 'probe' || mode === 'as-saved'
       ? resolve(...request)
       : readOnPress(signal, () => resolve(...request), {
           status: 'unavailable' as const,

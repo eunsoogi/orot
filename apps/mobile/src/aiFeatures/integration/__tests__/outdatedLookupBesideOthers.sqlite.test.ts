@@ -55,7 +55,7 @@ test.each([
   30_000,
 );
 
-test('a lookup of one medication that found nothing ends Continue once it is taken', async () => {
+test('a lookup of one medication that found nothing keeps Continue once it is taken', async () => {
   const f = await healthLookupApp('claude', {
     topic: 'medications',
     medicationName: '합성약',
@@ -72,7 +72,7 @@ test('a lookup of one medication that found nothing ends Continue once it is tak
 
     await lookupRecords.medications.added(f);
     const app = await f.launch();
-    expect(await f.ready(app)).toBe(false);
+    expect(await f.ready(app)).toBe(true);
     app.store.dispose();
   } finally {
     f.close();

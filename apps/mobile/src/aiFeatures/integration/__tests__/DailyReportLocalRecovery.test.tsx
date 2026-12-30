@@ -76,6 +76,7 @@ test.each([
           f.scope.current().window,
           f.candidate.runId,
           new AbortController().signal,
+          null,
         ),
       ).toBe(true);
       view = await render(

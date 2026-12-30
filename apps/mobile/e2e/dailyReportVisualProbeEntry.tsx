@@ -99,7 +99,7 @@ export function DailyReportVisualProbe({
                   entry.dailyReport.runId !== target.runId ||
                   entry.dailyReport.revision !== reportRevision
                 )
-                  return { status: 'failure', kind: 'stale_evidence' };
+                  return { status: 'failure', kind: 'unavailable' };
                 return {
                   status: 'answer',
                   answer: '합성 보고서 대화 연결을 확인했어요.',

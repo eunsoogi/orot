@@ -76,7 +76,7 @@ export async function prepareLiveRagConversationEntry(input: {
         kind: 'consent_required' as const,
       },
     };
-  const scope = { current: report?.isCurrent, entryContext: entry };
+  const scope = { entryContext: entry };
   const opening = start(selected, request, observer, consent, signal, scope);
   onOpening(opening);
   onStage('data');
@@ -105,8 +105,7 @@ export async function prepareLiveRagConversationEntry(input: {
     { entry, hasPhoto: !!photo, question: request },
     selected,
   );
-  const prepared =
-    (await preparedHistory.prepareAfterOpening(opening)) ?? preparedHistory;
+  await preparedHistory.waitForOpening(opening);
   return {
     status: 'ready' as const,
     target,
@@ -116,7 +115,6 @@ export async function prepareLiveRagConversationEntry(input: {
     opening,
     data,
     photoEvidence,
-    prepared,
     preparedHistory,
   };
 }

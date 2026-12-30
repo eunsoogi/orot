@@ -15,7 +15,7 @@ import {
   prepareReportDatabase,
   reportObservation,
 } from '../testSupport/dailyReportFailureStageFixtures';
-import { dailySnapshotReadSession } from '../dailyReportReadContinuation';
+import { collectDailyReadOffers } from '../dailyReportReadContinuation';
 import { dailyReportProviderProjection } from '../dailyReportProjection';
 import { dailyReportSensorFacts } from '../dailyReportSensorFacts';
 
@@ -191,33 +191,21 @@ test.each(['verbatim', 'redacted', 'alias-collision'] as const)(
         true,
       );
       expect(fact?.verbatim).toBe(mode === 'verbatim');
-      const proved =
-        fact &&
-        hasCompleteDailyObservationProjection(
-          fact,
-          sourceIndexes[0]!.length,
-          facts[0]?.sensorSummary?.sampleCount,
-        );
-      const session = dailySnapshotReadSession(
+      expect(
+        !!fact &&
+          hasCompleteDailyObservationProjection(
+            fact,
+            sourceIndexes[0]!.length,
+            facts[0]?.sensorSummary?.sampleCount,
+          ),
+      ).toBe(mode === 'verbatim');
+      const { admitted, available } = collectDailyReadOffers(
         base,
         sourceIndexes,
         day,
-        proved ? [0] : [],
       );
-      expect(session.available.get(appDataReads.health)).toEqual(
-        mode === 'verbatim' ? undefined : [0],
-      );
-      // The canonical read stays bound for already authorized links. The
-      // consultative proof is not replayed across source revisions.
-      expect(session.admitted.get(0)?.name).toBe(appDataReads.health);
-      expect(session.matches(base)).toBe(true);
-      if (proved) {
-        await repository.put('health_observation', {
-          ...reportObservation,
-          value: { kind: 'quantity', amount: 77, unit: 'count/min' },
-        });
-        expect(session.matches(await read())).toBe(false);
-      }
+      expect(available.get(appDataReads.health)).toEqual([0]);
+      expect(admitted.get(0)?.name).toBe(appDataReads.health);
     } finally {
       db.close();
     }

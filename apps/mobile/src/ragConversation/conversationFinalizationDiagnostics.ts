@@ -9,8 +9,6 @@ type Boundary =
   | 'conversation_activity_flush'
   | 'conversation_stop_fence'
   | 'conversation_lifetime_settle'
-  | 'conversation_final_history_validation'
-  | 'conversation_retention_capture'
   | 'conversation_save';
 
 /** Fixed opt-in boundaries contain no identifiers, content, values or exception text.
@@ -37,31 +35,6 @@ export async function observeConversationFinalization<T>(
     conversationBoundary(stage, 'completed');
     return value;
   } catch (error) {
-    conversationBoundary(stage, 'failed');
-    throw error;
-  }
-}
-
-/** False means rejected, not merely that the read promise returned. Keep Stop distinct. */
-export async function observeConversationFinalHistory(
-  work: () => Promise<boolean>,
-  signal: AbortSignal,
-): Promise<'current' | 'rejected' | 'cancelled'> {
-  const stage = 'conversation_final_history_validation';
-  conversationBoundary(stage, 'started');
-  try {
-    const current = await work();
-    if (signal.aborted) {
-      conversationBoundary(stage, 'cancelled');
-      return 'cancelled';
-    }
-    conversationBoundary(stage, current ? 'completed' : 'failed');
-    return current ? 'current' : 'rejected';
-  } catch (error) {
-    if (signal.aborted) {
-      conversationBoundary(stage, 'cancelled');
-      return 'cancelled';
-    }
     conversationBoundary(stage, 'failed');
     throw error;
   }

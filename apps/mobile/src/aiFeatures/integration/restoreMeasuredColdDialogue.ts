@@ -2,9 +2,10 @@ import type { JsonObject } from '@orot/model-runtime';
 import type { ColdRagCompletion } from './coldRagCompletion';
 import {
   parseColdDialogueParents,
-  createColdPromptDialogueGuard,
+  assertColdPromptDialogue,
 } from './coldPromptDialogue';
-import { remoteDialogueOwner } from './remoteDialogueGuard';
+import { remoteDialogueOwner } from './remoteDialogueOwner';
+import { eligiblePromptTurnDigest } from '../../storage/conversationPromptTurns';
 import {
   projectPromptTurns,
   conversationRetentionHistoryOptions,
@@ -17,16 +18,14 @@ import {
 } from '../../ragConversation/conversationMeasuredContext';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { stableJson } from './evidenceUtils';
 
 type Selected = Parameters<typeof remoteDialogueOwner>[0];
 type Execution = Parameters<
   typeof createMeasuredConversationHistoryOwner
 >[0]['execution'];
 
-/** Reconstruct selected dialogue from the current committed prefix and exact
- * protected verbatim tail, never the stored provider journal input. The original
- * invocation context remains immutable. */
+/** Reconstruct the dialogue that the request read when it was asked, from its
+ * own saved copy. The original invocation context remains immutable. */
 export async function restoreMeasuredColdDialogue(input: {
   completion: unknown;
   context: JsonObject;
@@ -68,53 +67,66 @@ export async function restoreMeasuredColdDialogue(input: {
   )
     throw new Error('Cold measured dialogue unavailable.');
   const tail = parents.slice(proof.covered);
-  const rows = await storage.readProtectedPromptHistory(
-    lease.id,
-    lease.version,
-    tail.map(({ id }) => id),
-    signal,
-    false,
+  if (tail.length !== completion.priorDialogue.length)
+    throw new Error('Cold measured dialogue unavailable.');
+  // The stored turns only name the exact text again, so that a longer summary
+  // can still be kept for later requests while they are unchanged.
+  const stored = new Map(
+    (
+      await storage.readEligiblePromptSession(
+        lease.id,
+        lease.version,
+        signal,
+        lease.requestId,
+      )
+    )?.map(turn => [turn.id, turn]),
   );
-  if (
-    !rows ||
-    stableJson(rows.map(({ id, createdAt }) => ({ id, createdAt }))) !==
-      stableJson(tail)
-  )
-    throw new Error('Cold measured dialogue changed.');
+  const rows = tail.map((parent, index) => {
+    const turn = { ...parent, ...completion.priorDialogue[index]! };
+    const same = stored.get(parent.id);
+    return same &&
+      registry.redactText(same.question) === turn.question &&
+      registry.redactText(same.answer) === turn.answer
+      ? same
+      : { ...turn, digest: eligiblePromptTurnDigest(turn) };
+  });
   const projected = projectPromptTurns({ registry }, rows);
-  if (
-    stableJson(projected.priorTurns) !== stableJson(completion.priorDialogue) ||
-    stableJson(projected.reports) !== stableJson(completion.priorUserReports)
-  )
-    throw new Error('Cold measured dialogue projection changed.');
   let history: FreshConversationHistory = {
     ...projected,
     historicalDialogueParents: parents,
     remoteDialogue: proof,
+    admittedDialogue: {
+      generation: proof.generation,
+      turns: rows,
+      ...(summary
+        ? {
+            covered: {
+              summary,
+              prefix: parents.slice(0, proof.covered).map(parent => ({
+                ...parent,
+                digest: stored.get(parent.id)?.digest ?? '',
+              })),
+            },
+          }
+        : {}),
+      ...(!summary && completion.priorDialogueOmitted
+        ? { cut: true as const }
+        : {}),
+    },
     priorDialogueSummary: summary,
     omitted: completion.priorDialogueOmitted === true,
     // Absent in older captures: do not invent a notice for quiet closures.
     noticeOmitted: completion.priorDialogueNoticeOmitted === true,
     excludedQuestions: [],
   };
-  const current = await createColdPromptDialogueGuard(completion, data, lease, {
+  await assertColdPromptDialogue(completion, {
+    data,
+    lease,
     selected,
     context: measuredDialogueContext(context, history) as JsonObject,
   });
-  if (!current || !(await current(signal, parents)))
-    throw new Error('Cold measured dialogue owner changed.');
-  history = {
-    ...history,
-    dialogueOwnerIsCurrent: () => current(signal, parents),
-  };
   return {
     current: () => history,
-    currentGuard: async (active: AbortSignal, expected?: typeof parents) =>
-      !active.aborted &&
-      (!expected ||
-        stableJson(expected) ===
-          stableJson(history.historicalDialogueParents)) &&
-      history.dialogueOwnerIsCurrent!(),
     workflow(execution: Execution) {
       const conversationHistorySizing = measuredContextOwner(
         context,

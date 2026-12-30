@@ -1,3 +1,4 @@
+import { retainedRecords } from './retainedMaterial';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import type { SourceReader } from './evidenceRegistry';
@@ -95,6 +96,7 @@ export const answerFigureReaders = (
   open?: OpenAnswerRecords,
 ) => ({
   ...(open && { openSaved: open(records) }),
+  retained: retainedRecords(records),
   validate: revalidate,
   async readSource(signal: AbortSignal): Promise<EvidenceSourceReadResult> {
     return (await revalidate(signal))

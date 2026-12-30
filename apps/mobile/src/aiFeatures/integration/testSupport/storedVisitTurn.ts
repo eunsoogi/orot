@@ -109,7 +109,6 @@ export function visitTurnLaunch(database: SqlDatabase) {
       return restoreConversationVisitQuestions({
         ...turn.visitQuestions,
         ownerKey: 'session:turn',
-        registry,
         signal,
         loadAppointment: async () =>
           await records.get('appointment', appointment.id),

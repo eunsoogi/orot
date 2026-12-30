@@ -1,4 +1,3 @@
-import { hasExactEmbeddingSchema } from '../ragEmbeddingSchemaShape';
 import type { SqlDatabase } from '@orot/storage';
 import { SqlCipherRagEmbeddingStorage } from '../ragEmbeddingStorage';
 import {
@@ -20,50 +19,6 @@ describe('VectorStore candidate and revision boundaries', () => {
     close = opened.close;
   });
   afterEach(() => close());
-
-  it('fresh vector owners reuse the exact installed schema without dispatching warm DDL', async () => {
-    const selected = chunk();
-    await store(database).vectors.addVectors([[1, 0]], [document(selected)]);
-    const statements: string[] = [];
-    const observed: SqlDatabase = {
-      execute(sql, parameters) {
-        statements.push(sql);
-        return database.execute(sql, parameters);
-      },
-      transaction(operation) {
-        return database.transaction(tx =>
-          operation({
-            ...tx,
-            execute(sql, parameters) {
-              statements.push(sql);
-              return tx.execute(sql, parameters);
-            },
-          }),
-        );
-      },
-    };
-    await store(observed).vectors.addVectors([[1, 0]], [document(selected)]);
-    expect(
-      await store(observed).vectors.similaritySearchVectorWithScore([1, 0], 1, {
-        candidates: [selected],
-      }),
-    ).toEqual([[document(selected), 1]]);
-    expect(
-      statements.filter(sql => /^(CREATE|DROP|ALTER)/iu.test(sql.trim())),
-    ).toEqual([]);
-    // A real missing schema member requires the original installer, not a
-    // cache keyed only by database identity or a matching table name.
-    await database.execute('DROP INDEX rag_embeddings_model_idx');
-    expect(await hasExactEmbeddingSchema(database)).toBe(false);
-    statements.length = 0;
-    await new SqlCipherRagEmbeddingStorage(observed).prepare();
-    expect(
-      statements.some(sql =>
-        sql.startsWith('CREATE INDEX IF NOT EXISTS rag_embeddings_model_idx'),
-      ),
-    ).toBe(true);
-    expect(await hasExactEmbeddingSchema(database)).toBe(true);
-  });
 
   it('rejects unbounded searches and never reads vectors outside the supplied candidate page', async () => {
     const { vectors } = store(database);

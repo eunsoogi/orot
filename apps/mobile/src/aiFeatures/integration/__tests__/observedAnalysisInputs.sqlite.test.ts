@@ -79,16 +79,16 @@ test.each(['owner', 'durable owner', 'grant', 'port'] as const)(
   },
 );
 
-test('a Visit meal tool loses its publication proof when the meal grant is revoked', async () => {
+test('a Visit meal tool sends nothing more when the meal grant is revoked', async () => {
   const f = await openPhotoAnalysis();
   try {
     await f.approve('meal');
     await addMeal(f);
     const { items, conversation } = await runVisit(f);
     expect(items[0]?.content).toContain('김치찌개');
-    expect(conversation.current()).toBe(true);
+    expect(conversation.maySend()).toBe(true);
     await f.settings.authority.revoke();
-    expect(conversation.current()).toBe(false);
+    expect(conversation.maySend()).toBe(false);
   } finally {
     f.close();
   }

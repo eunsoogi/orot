@@ -1,5 +1,5 @@
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
-import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
+import { callModelWithEvidence } from '../src/multiAgent/evidenceModelCall';
 import { callModel } from '../src/multiAgent/modelCall';
 import type { RuntimeContext } from '../src/multiAgent/runtimeContext';
 import type { ExecutionConsentPort } from '../src/multiAgent/contracts';
@@ -36,7 +36,6 @@ function fixture(authorize: ExecutionConsentPort['authorize']) {
       },
       photoInput: { evidenceIds: ['e1'], consent: { authorize } },
       consent: { authorize: async () => 'authorized' },
-      revalidateEvidence: async () => true,
     },
   } as unknown as RuntimeContext<unknown>;
   return { context, request, signal };
@@ -47,7 +46,7 @@ beforeEach(() => jest.mocked(callModel).mockClear());
 test('local photo processing requires explicit consent on the actual payload', async () => {
   const authorize = jest.fn().mockResolvedValue('authorized');
   const f = fixture(authorize);
-  await callModelWithEvidenceFreshness(f.context, f.request);
+  await callModelWithEvidence(f.context, f.request);
   expect(authorize).toHaveBeenCalledWith(
     expect.objectContaining({ payload: f.request, remoteProcessing: false, signal: f.signal }),
   );
@@ -56,14 +55,14 @@ test('local photo processing requires explicit consent on the actual payload', a
 
 test('denial or payload mutation during approval prevents the provider call', async () => {
   const denied = fixture(async () => 'renewal_required');
-  expect(await callModelWithEvidenceFreshness(denied.context, denied.request)).toEqual({
+  expect(await callModelWithEvidence(denied.context, denied.request)).toEqual({
     status: 'consent_required',
   });
   const changed = fixture(async () => {
     changed.request.messages[0]!.content = 'changed';
     return 'authorized';
   });
-  expect(await callModelWithEvidenceFreshness(changed.context, changed.request)).toEqual({
+  expect(await callModelWithEvidence(changed.context, changed.request)).toEqual({
     status: 'consent_required',
   });
   expect(callModel).not.toHaveBeenCalled();

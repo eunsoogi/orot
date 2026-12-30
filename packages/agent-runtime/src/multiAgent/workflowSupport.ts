@@ -193,7 +193,7 @@ export async function restoreRunEvidence<TResult>(
   state: WorkflowState,
   signal: AbortSignal,
 ): Promise<MultiAgentWorkflowOptions<TResult>['initialEvidence'] | undefined> {
-  // Resume only after current source revisions match; checkpoint references never restore content.
+  // Checkpoint references never restore content.
   const refs = state.evidenceReferences;
   const verified = isVerifiedPendingActionRecovery(options, state);
   if (!verified && !(await recoverCommittedAction(state, options, signal))) return undefined;
@@ -201,10 +201,6 @@ export async function restoreRunEvidence<TResult>(
   // metadata too; never replace its result with a fabricated unsearched batch.
   if (!options.restoreEvidence && !options.restoreEvidenceBatches)
     return refs.length === 0 ? { items: [], coverage: [], conflicts: [] } : undefined;
-  if (refs.length > 0) {
-    const freshness = await observeUntilAbort(options.revalidateEvidence(refs, signal), signal);
-    if (freshness.kind !== 'value' || !freshness.value) return undefined;
-  }
   if (options.restoreEvidenceBatches) return restoreOrderedEvidenceBatches(options, refs, signal);
   const restoration = await observeUntilAbort(options.restoreEvidence!(refs, signal), signal);
   if (restoration.kind !== 'value') return undefined;

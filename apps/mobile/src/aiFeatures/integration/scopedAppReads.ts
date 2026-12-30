@@ -15,7 +15,7 @@ import { stableJson } from './evidenceUtils';
 
 type Owner = Pick<
   MultiAgentWorkflowOptions,
-  'execution' | 'provider' | 'tools' | 'revalidateEvidence'
+  'execution' | 'provider' | 'tools'
 >;
 type Kind = EvidenceSearchTool['sourceKind'];
 const policies = new Map<string, Kind>([
@@ -116,7 +116,7 @@ function admitted(
 export function bindScopedAppReads(
   owner: Owner,
 ): readonly EvidenceSearchTool[] {
-  const { execution, provider, revalidateEvidence } = owner;
+  const { execution, provider } = owner;
   const identity = () =>
     stableJson([
       // The runtime also supports guided request_evidence on text providers.
@@ -159,7 +159,6 @@ export function bindScopedAppReads(
           signal === request.signal &&
           owner.execution === execution &&
           owner.provider === provider &&
-          owner.revalidateEvidence === revalidateEvidence &&
           initial === identity() &&
           request.operationRunId === execution.operationRunId &&
           key === requestIdentity() &&
@@ -187,9 +186,7 @@ export function bindScopedAppReads(
         const result = await search.call(tool, request, runtime);
         if (!current()) throw new Error('Local evidence owner retired.');
         if ('status' in result) return result;
-        // Do not release a stale alias, a different source class or a batch that
-        // changed while its owning registry was checking the original revisions.
-        const stamp = stableJson(result);
+        // Do not release a different source class or an item without identity.
         if (
           scopedEvidenceItems(result.items, request, kind).length !==
             result.items.length ||
@@ -199,13 +196,9 @@ export function bindScopedAppReads(
               !item.evidenceId ||
               !item.sourceRevision ||
               !item.evidenceRevision,
-          ) ||
-          (result.items.length &&
-            !(await revalidateEvidence(result.items, signal))) ||
-          !current() ||
-          stamp !== stableJson(result)
+          )
         )
-          throw new Error('Local evidence references retired.');
+          throw new Error('Local evidence references are invalid.');
         return result;
       },
     };

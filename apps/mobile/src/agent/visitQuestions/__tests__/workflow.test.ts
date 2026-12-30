@@ -65,12 +65,6 @@ describe('visit-question shared workflow', () => {
       expect.any(AbortSignal),
       undefined,
     );
-    expect(prepared.revalidateEvidence).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        prepared.initialEvidence,
-        prepared.supplementalEvidence,
-      ]),
-    );
     expect(requests).toHaveLength(2);
     route.expectRoute(
       ['prepareResponder', 'invokeResponder'],

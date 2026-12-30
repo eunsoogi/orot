@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
 import { createRecordRepository } from '@orot/storage';
@@ -98,7 +99,7 @@ test.each(['conversation', 'summary'] as const)(
       expect((await registry.readSource(link, signal())).status).toBe(
         'available',
       );
-      expect(await registry.revalidateEvidence([link], signal())).toBe(true);
+      expect(await sourcesOpen(registry, [link], signal())).toBe(true);
       const savedQuestion = await records.get('visit_question', 'question');
       if (!savedQuestion) throw new Error('Missing saved question');
       // A changed saved identity still shows; only its link is unusable.
@@ -133,9 +134,9 @@ test.each(['conversation', 'summary'] as const)(
           status: 'ready',
           questions: [{ questionText: '이전 결과를 확인할까요?' }],
         });
-        expect(await registry.revalidateEvidence([link], signal())).toBe(false);
+        expect(await sourcesOpen(registry, [link], signal())).toBe(false);
         await hide(0);
-        expect(await registry.revalidateEvidence([link], signal())).toBe(true);
+        expect(await sourcesOpen(registry, [link], signal())).toBe(true);
       }
       // The parent is deleted, and the deletion announced, during the read.
       const untrack = await trackVisitQuestionRemovals(connection.database);
@@ -153,7 +154,7 @@ test.each(['conversation', 'summary'] as const)(
       await load();
       race.mockRestore();
       untrack();
-      expect(await registry.revalidateEvidence([link], signal())).toBe(false);
+      expect(await sourcesOpen(registry, [link], signal())).toBe(false);
       const after = await load();
       expect(after).toMatchObject({
         status: 'ready',

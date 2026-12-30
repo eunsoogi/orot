@@ -59,12 +59,6 @@ test('legacy research with an unidentifiable deleted contributor is quarantined 
       ),
     ).toEqual({ status: 'unavailable', reason: 'unverifiable_legacy_period' });
     expect(
-      await reopened.revalidatePage(
-        [{ id: 'research-1', revision: 'old-revision' }],
-        new AbortController().signal,
-      ),
-    ).toBe(false);
-    expect(
       (
         await f.database.execute(
           'SELECT artifact_id FROM research_artifact_periods WHERE artifact_id=1',

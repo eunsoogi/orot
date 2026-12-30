@@ -63,24 +63,6 @@ test.each([false, true])(
   },
 );
 
-test.each([false, true])(
-  'rejects source changes after standard search, native=%s',
-  async (native) => {
-    const run = standardSearchFixture(native);
-    const result = await runMultiAgentWorkflow(
-      {
-        ...run.options,
-        // Initial evidence is empty; reject only once the search has returned a real source revision.
-        revalidateEvidence: async (references) => references.length === 0,
-      },
-      { config: run.config },
-    );
-    expect(result.status).toBe('stale_evidence');
-    expect(run.search).toHaveBeenCalledTimes(1);
-    expect(run.requests).toHaveLength(native ? 1 : 2);
-  },
-);
-
 test.each([false, true])('preserves combined duplicate checks, native=%s', async (native) => {
   const run = standardSearchFixture(native);
   const batch = await run.tool.search({

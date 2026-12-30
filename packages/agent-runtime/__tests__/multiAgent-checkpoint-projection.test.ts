@@ -36,7 +36,6 @@ const evidence: EvidenceBatch = {
 
 function workflowOptions(
   provider: LanguageModelProvider,
-  revalidateEvidence: MultiAgentWorkflowOptions['revalidateEvidence'],
   restoreEvidence: NonNullable<MultiAgentWorkflowOptions['restoreEvidence']>,
 ): MultiAgentWorkflowOptions<{ summary: string }> {
   return {
@@ -75,13 +74,12 @@ function workflowOptions(
     initialEvidence: { items: [], coverage: [], conflicts: [] },
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence,
     restoreEvidence,
   };
 }
 
 describe('multi-agent checkpoint projection', () => {
-  it('projects restored references before freshness checks and checkpoint output', async () => {
+  it('projects restored references before checkpoint output', async () => {
     const privateValue = 'SYNTHETIC_RESTORED_TRANSCRIPT';
     const provider: LanguageModelProvider = {
       kind: 'language-model',
@@ -104,9 +102,8 @@ describe('multi-agent checkpoint projection', () => {
           finishReason: 'complete',
         }),
     };
-    const revalidateEvidence = jest.fn(async () => true);
     const restoreEvidence = jest.fn(async () => evidence);
-    const options = workflowOptions(provider, revalidateEvidence, restoreEvidence);
+    const options = workflowOptions(provider, restoreEvidence);
     const unsafeReference = {
       ...reference,
       rawTranscript: privateValue,
@@ -126,8 +123,6 @@ describe('multi-agent checkpoint projection', () => {
     };
 
     const result = await runMultiAgentWorkflow(options, { resumeFrom: saved });
-
-    expect(revalidateEvidence).toHaveBeenCalledWith([reference], expect.any(AbortSignal));
     expect(restoreEvidence).toHaveBeenCalledWith([reference], expect.any(AbortSignal));
     expect(result.status).toBe('result');
     expect(result.checkpoint.evidenceReferences).toEqual([reference]);

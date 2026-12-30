@@ -1,3 +1,4 @@
+import { retainedFixtureSpan } from './retainedFixtureSpan';
 import { createComposerPreparedVisitReceipt } from '../../../ragConversation/composerPreparedVisitReceipt';
 import type { DisplayMessage } from '../../../ragConversation/conversationDisplayMessage';
 import {
@@ -68,7 +69,7 @@ export function generatedVisitFixtureResult(visit = appointment) {
       status: 'ready',
       questions: candidates,
       caveats: [],
-      validateSource: async () => true,
+      retainedSource: retainedFixtureSpan,
     },
   } as unknown as Parameters<
     typeof prepareConversationVisitRetention
@@ -87,7 +88,6 @@ export function createGeneratedVisitDisplay(current: () => boolean) {
       visitQuestions: {
         appointment,
         review: { ...review, items },
-        validateSource: async () => true,
       },
     },
   ];

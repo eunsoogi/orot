@@ -56,12 +56,10 @@ function fixture(id: string, sourceKind: EvidenceSearchTool['sourceKind']) {
     },
     budget: EVIDENCE_WORKFLOW_BUDGET,
   };
-  const validate = jest.fn(async () => true);
   const owner = {
     provider,
     execution,
     tools: [tool],
-    revalidateEvidence: validate,
   };
   const request: EvidenceSearchRequest = {
     operationRunId: execution.operationRunId,
@@ -78,24 +76,20 @@ function fixture(id: string, sourceKind: EvidenceSearchTool['sourceKind']) {
     controller,
     search,
     batch,
-    validate,
     scope,
     read: () => bindScopedAppReads(owner)[0]!,
   };
 }
 
 describe.each(cases)('%s', (id, kind) => {
-  test('allows only the owning operation and validates the returned evidence', async () => {
-    const { read, request, batch, validate, search } = fixture(id, kind);
+  test('allows only the owning operation', async () => {
+    const { read, request, batch, search } = fixture(id, kind);
     const tool = read();
     await expect(
       tool.search({ ...request, operationRunId: 'another' }),
     ).rejects.toThrow();
     expect(search).not.toHaveBeenCalled();
     await expect(tool.search(request)).resolves.toEqual(batch);
-    expect(validate).toHaveBeenCalledWith(batch.items, request.signal);
-    validate.mockResolvedValue(false);
-    await expect(tool.search(request)).rejects.toThrow('references retired');
   });
   test('rejects a mismatched source kind or a widened time window', async () => {
     const { owner, batch, request, read, search } = fixture(id, kind);
@@ -132,7 +126,7 @@ describe.each(cases)('%s', (id, kind) => {
     );
     expect(search).not.toHaveBeenCalled();
     await expect(readPeriod({ timeRange: range })).rejects.toThrow(
-      'references retired',
+      'references are invalid',
     );
     await expect(scopedSources.search(request)).rejects.toThrow('unavailable');
     await expect(
@@ -144,7 +138,9 @@ describe.each(cases)('%s', (id, kind) => {
     batch.items[0]!.effectiveTime = '2030-01-01T01:30:00Z';
     await expect(readPeriod({ timeRange: subRange })).resolves.toEqual(batch);
     batch.items[0]!.sourceKind = 'external_medical';
-    await expect(read().search(request)).rejects.toThrow('references retired');
+    await expect(read().search(request)).rejects.toThrow(
+      'references are invalid',
+    );
   });
   test('withholds the descriptor for Daily, an absent category, or an external handler', () => {
     const { owner, scope, search } = fixture(id, kind);
@@ -179,22 +175,13 @@ describe.each(cases)('%s', (id, kind) => {
     ).toEqual([]);
     expect(search).not.toHaveBeenCalled();
   });
-  test('revocation during search and cancellation during revision proof discard the result', async () => {
-    const { read, request, scope, search, batch, validate } = fixture(id, kind);
+  test('revocation during a local search discards its result', async () => {
+    const { read, request, scope, search, batch } = fixture(id, kind);
     search.mockImplementationOnce(async () => {
       scope.dataCategories.length = 0;
       return batch;
     });
     await expect(read().search(request)).rejects.toThrow('owner retired');
-    expect(validate).not.toHaveBeenCalled();
-    const next = fixture(id, kind);
-    next.validate.mockImplementationOnce(async () => {
-      next.controller.abort();
-      return true;
-    });
-    await expect(next.read().search(next.request)).rejects.toThrow(
-      'references retired',
-    );
   });
   test('a catalog declaration cannot replace a current recipient grant', () => {
     const { owner, request } = fixture(id, kind);

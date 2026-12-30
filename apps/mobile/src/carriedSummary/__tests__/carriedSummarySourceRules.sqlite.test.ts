@@ -2,7 +2,7 @@ import '../../../test-support/mocks/conversationExecution';
 import { dailyReportModelStatements } from '../../aiFeatures/integration/dailyReportMealNutrition';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { readCarriedTurn } from '../../storage/carriedSummaryTurns';
-import { createDailyReportStorage } from '../../storage/dailyReportStorage';
+import { invalidateDailyReportRun } from '../../storage/dailyReportInvalidation';
 import { syntheticCall } from '../testSupport/syntheticCall';
 import {
   later,
@@ -143,7 +143,7 @@ const removals: readonly [string, Step, Step][] = [
   [
     'its day closes without an edited record',
     f => f.daily(),
-    f => createDailyReportStorage(f.database).invalidate('daily-1'),
+    f => f.database.transaction(tx => invalidateDailyReportRun(tx, 'daily-1')),
   ],
   ['its visit is deleted', f => f.visitQuestions(), deleteVisit],
 ];

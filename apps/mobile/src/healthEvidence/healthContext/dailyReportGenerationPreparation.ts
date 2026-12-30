@@ -31,10 +31,7 @@ async function structuralStamp(tx: SqlExecutor) {
 
 /** Cache structural setup only for the exact admitted connection, not source
  * contents, their generation or a previous authorization decision. */
-export function dailyReportGenerationPreparation(
-  database: SqlDatabase,
-  withinSave?: SqlExecutor,
-) {
+export function dailyReportGenerationPreparation(database: SqlDatabase) {
   let staged: string | undefined;
   let epoch: ReturnType<typeof acquireProtectedReadEpoch>;
   return {
@@ -87,8 +84,6 @@ export function dailyReportGenerationPreparation(
       operation: (tx: SqlExecutor) => Promise<void>,
       current: () => boolean = () => true,
     ) {
-      // Storage owns the write transaction and has already prepared its schema.
-      if (withinSave) return operation(withinSave);
       try {
         await database.transaction(operation);
         if (current() && staged && epoch?.current())

@@ -27,7 +27,6 @@ test.each([
   'foreign',
   'body_leak',
   'invalid_body',
-  'retired',
   'opaque_source',
 ] as const)(
   'owned report binds independent typed IDs without modifying prose or retries (%s)',
@@ -37,7 +36,7 @@ test.each([
       Awaited<ReturnType<typeof runRagConversationTurn>> | undefined;
     const schemas: string[] = [];
     const failures = new Set(
-      'foreign retired body_leak invalid_body refusal unknown_counter_sdk_limit'.split(
+      'foreign body_leak invalid_body refusal unknown_counter_sdk_limit'.split(
         ' ',
       ),
     );
@@ -203,10 +202,6 @@ test.each([
             ...options,
             workflow: {
               ...options.workflow,
-              revalidateEvidence: async (...args) => {
-                if (mode === 'retired' && finals > 0) return false;
-                return options.workflow.revalidateEvidence(...args);
-              },
             },
           },
           invocation,

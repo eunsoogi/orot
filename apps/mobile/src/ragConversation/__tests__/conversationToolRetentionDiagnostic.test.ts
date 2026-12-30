@@ -38,9 +38,7 @@ test.each([
     expect(report.mock.calls[1]).toEqual([
       'storage',
       'tool_event_capture',
-      failure instanceof RetainedSourceInvalidError
-        ? 'stale_evidence'
-        : 'failed',
+      'failed',
     ]);
     expect(JSON.stringify(report.mock.calls)).not.toContain('private');
   },

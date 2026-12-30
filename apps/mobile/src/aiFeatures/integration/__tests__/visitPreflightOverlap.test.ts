@@ -126,27 +126,10 @@ test('denied public-search consent is not bypassed by local overlap', async () =
   );
 });
 
-test('revalidates the prepared appointment after opening before any outbound consent', async () => {
+test('an owner change before the opening settles cannot dispatch research', async () => {
   const f = setup();
   await f.prepared.promise;
-  jest.mocked(f.context.revalidateEvidence).mockResolvedValue(false);
-  f.opening.resolve();
-  expect(await f.result).toMatchObject({ status: 'refresh_required' });
-  expect(f.context.revalidateEvidence).toHaveBeenCalledWith([], {
-    allowEmpty: true,
-  });
-  expect(f.consent).not.toHaveBeenCalled();
-  expect(f.search).not.toHaveBeenCalled();
-  expect(runVisitQuestionWorkflow).not.toHaveBeenCalled();
-});
-
-test('an owner change during appointment revalidation cannot dispatch research', async () => {
-  const f = setup();
-  await f.prepared.promise;
-  jest.mocked(f.context.revalidateEvidence).mockImplementation(async () => {
-    f.supersede();
-    return true;
-  });
+  f.supersede();
   f.opening.resolve();
   expect(await f.result).toEqual({ status: 'cancelled' });
   expect(f.consent).not.toHaveBeenCalled();

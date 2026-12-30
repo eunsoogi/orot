@@ -158,10 +158,10 @@ export function createMountedVisitBackgroundSetup(count: number) {
           3,
         );
         return {
+          retainedSource: () => undefined,
           status: 'ready',
           questions: candidates.map(({ identity: _id, ...rest }) => rest),
           caveats: [],
-          validateSource: async () => true,
         };
       });
 

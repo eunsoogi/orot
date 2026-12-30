@@ -20,8 +20,8 @@ export function retainedVisitInputs(
       read().resolveSelectedAi(display, report),
     confirmConsent: request => read().confirmConsent(request),
     resolveSource: reference => read().resolveSource(reference),
-    registerVisitQuestionSource: (reference, validate) =>
-      read().registerVisitQuestionSource(reference, validate),
+    registerVisitQuestionSource: (...args) =>
+      read().registerVisitQuestionSource(...args),
     loadSavedVisitQuestions: appointmentId =>
       read().loadSavedVisitQuestions(appointmentId),
     operations: {

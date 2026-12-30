@@ -1,4 +1,3 @@
-import { bindScopedPersonalMemoryReader } from '../../healthEvidence/scopedPersonalEvidenceRead';
 import type { OverviewMetricLocalData } from './overviewStepChangeEvidence';
 import { createProtectedNextAppointmentSource } from './conversationNextAppointment';
 import {
@@ -19,7 +18,6 @@ import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData'
 import type { LocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import type { LocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
-import { createLiveHealthProofLease } from '../../healthEvidence/healthContext/liveHealthProofLease';
 import {
   isCurrentLocalAgentMemoryDatabase,
   openLocalAgentMemoryDatabase,
@@ -44,10 +42,6 @@ export interface AiFeatureLocalData
   >['readOverviewStepSource'];
   readonly nextAppointmentSource?: ReturnType<
     typeof createProtectedNextAppointmentSource
-  >;
-  /** Lend currentness only for the existing staged Live health source read. */
-  readonly borrowLiveHealthProof?: ReturnType<
-    typeof createLiveHealthProofLease
   >;
   /** Checks the protected original and source generation; this does not authorize a new transmission. */
   validateConversationPhotoInput?(
@@ -128,10 +122,6 @@ async function openDefault(): Promise<AiFeatureLocalData> {
     // guarded projection; unrelated startup/restore never needs that port.
     ...createCurrentProtectedOverviewSources(database),
     nextAppointmentSource: createProtectedNextAppointmentSource(current),
-    borrowLiveHealthProof: createLiveHealthProofLease(
-      database,
-      isCurrentLocalAgentMemoryDatabase,
-    ),
     repository,
     isCurrentDatabase: current,
     ...createConversationHistoryWrites(database),
@@ -139,7 +129,9 @@ async function openDefault(): Promise<AiFeatureLocalData> {
     memoryStorage,
     ...createLocalEvidenceData(database),
     loadMemoryRecords: async () =>
-      (await memoryStorage.load(true)).filter(providerVisiblePersistedMemory),
+      (await memoryStorage.listRecords()).filter(
+        providerVisiblePersistedMemory,
+      ),
     summaryArtifactDiscovery: registry => summaryDiscovery(data, registry),
     ...createConversationLocalAccess(
       database,
@@ -169,7 +161,6 @@ async function openDefault(): Promise<AiFeatureLocalData> {
     },
   };
   registerConversationReadOperation(data, summaryDiscovery);
-  bindScopedPersonalMemoryReader(data);
   openedData = data;
   return data;
 }

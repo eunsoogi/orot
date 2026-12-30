@@ -95,11 +95,7 @@ export async function captureMeasurementPeriodSource(
   const report = await read(scope.window, [scope.topic]);
   const registry = new LocalEvidenceReferenceRegistry();
   const item = registerHealthContextEvidence({ registry, read, scope, report });
-  const { sources } = await captureEvidenceSources(
-    [item],
-    registry,
-    new AbortController().signal,
-  );
+  const { sources } = captureEvidenceSources([item], registry);
   const source = sources[0]!;
   if (!isPeriodSummarySource(source))
     throw new Error('Expected a measurement period source.');

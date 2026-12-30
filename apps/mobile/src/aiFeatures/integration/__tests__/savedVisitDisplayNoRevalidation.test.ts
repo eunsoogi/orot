@@ -3,7 +3,6 @@ import { healthObservation } from '../../../../../../packages/storage/__tests__/
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
-import { HealthContextChangedError } from '../../../healthEvidence/healthContext/healthContextChangedError';
 import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
 import type { HealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { generateInlineVisitReview } from '../../../nextVisitQuestions/inlineVisitGeneration';
@@ -46,7 +45,7 @@ const expectSaved = async (
 };
 
 const busy: HealthContextReader = async () => {
-  throw new HealthContextChangedError('synthetic concurrent commit');
+  throw new Error('synthetic concurrent commit');
 };
 
 test('(1) health commits overlapping every period read do not fail the saved list', async () => {

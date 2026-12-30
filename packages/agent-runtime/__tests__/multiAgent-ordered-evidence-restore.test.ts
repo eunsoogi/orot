@@ -38,22 +38,20 @@ const page = (id: string): EvidenceBatch => ({
 function fixture() {
   const batches = [page('1'), page('2')];
   const restore = jest.fn(async () => batches);
-  const validate = jest.fn(async () => true);
   const fallback = jest.fn();
   const options = {
     execution: {
       allowedScope: { sourceKinds: ['generated_artifact'] },
       budget: DEFAULT_MULTI_AGENT_BUDGET,
     },
-    revalidateEvidence: validate,
     restoreEvidenceBatches: restore,
     restoreEvidence: fallback,
   } as unknown as MultiAgentWorkflowOptions<unknown>;
   const state = { evidenceReferences: batches.flatMap((batch) => batch.items) } as WorkflowState;
-  return { batches, restore, validate, fallback, options, state };
+  return { batches, restore, fallback, options, state };
 }
 
-test('ordered page coverage remains exact while each page and accumulated references pass validation', async () => {
+test('ordered page coverage remains exact when saved pages are restored', async () => {
   const f = fixture();
   const result = await restoreRunEvidence(f.options, f.state, new AbortController().signal);
   expect(result).toEqual({
@@ -62,7 +60,6 @@ test('ordered page coverage remains exact while each page and accumulated refere
     conflicts: [],
   });
   expect(result?.coverage.map((value) => value.returnedCount)).toEqual([1, 1]);
-  expect(f.validate).toHaveBeenCalledTimes(1);
   expect(f.fallback).not.toHaveBeenCalled();
 });
 
@@ -103,20 +100,6 @@ test.each(['count', 'scope', 'duplicate', 'order', 'budget', 'missing', 'extra-b
   },
 );
 
-test('source veto and abort precede any protected batch restoration', async () => {
-  const f = fixture();
-  f.validate.mockResolvedValue(false);
-  expect(
-    await restoreRunEvidence(f.options, f.state, new AbortController().signal),
-  ).toBeUndefined();
-  expect(f.restore).not.toHaveBeenCalled();
-  f.validate.mockResolvedValue(true);
-  const controller = new AbortController();
-  controller.abort();
-  expect(await restoreRunEvidence(f.options, f.state, controller.signal)).toBeUndefined();
-  expect(f.restore).not.toHaveBeenCalled();
-});
-
 test.each(['before', 'after'] as const)(
   'zero-reference cancellation %s scheduling never dispatches the batch adapter',
   async (when) => {
@@ -132,6 +115,5 @@ test.each(['before', 'after'] as const)(
     expect(await result).toBeUndefined();
     await Promise.resolve();
     expect(f.restore).not.toHaveBeenCalled();
-    expect(f.validate).not.toHaveBeenCalled();
   },
 );

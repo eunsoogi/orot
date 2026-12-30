@@ -70,8 +70,6 @@ export async function conversation(
           saved.caveats,
           () => 'new-question',
         ),
-        validateSource: (reference, signal) =>
-          registry.revalidateEvidence([reference], signal),
       },
     }));
     const ports = await installSavedQuestionSave(f);

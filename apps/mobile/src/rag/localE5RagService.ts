@@ -207,8 +207,6 @@ export function createLocalE5RagService(
         filters: options.filters,
         ranking: options.ranking,
         removalReader: storage,
-        prepareCandidateRetrievers: searchQuery =>
-          textSearch.prepare(searchQuery),
         createLexicalRetriever: request =>
           new LocalLexicalRetriever({
             ...request,

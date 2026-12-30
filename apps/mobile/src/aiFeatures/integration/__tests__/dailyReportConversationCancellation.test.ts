@@ -62,34 +62,12 @@ test('a report without cited evidence cannot fall back to an ordinary conversati
         revision: 1,
       },
     }),
-  ).resolves.toEqual({ status: 'failure', kind: 'stale_evidence' });
+  ).resolves.toEqual({
+    status: 'failure',
+    kind: 'generated_report_unavailable',
+  });
   expect(selectedAi).not.toHaveBeenCalled();
   expect(ragRunner).not.toHaveBeenCalled();
-});
-
-test('withholds the answer when the selected report changes during retention', async () => {
-  let reportCurrent = true;
-  const answer = {
-    status: 'answer' as const,
-    answer: 'Synthetic prior revision answer',
-    citations: [],
-  };
-  await expect(
-    finishRagConversation({
-      outcome: answer,
-      publicSearch: { status: 'unavailable' },
-      retention: {
-        onValidatedEvidence: () => {},
-        finish: async () => {
-          reportCurrent = false;
-          return { outcome: answer, retained: false };
-        },
-      },
-      signal: new AbortController().signal,
-      continuation: false,
-      reportIsCurrent: async () => reportCurrent,
-    }),
-  ).resolves.toEqual({ status: 'failure', kind: 'stale_evidence' });
 });
 
 test('keeps an atomically saved answer if cancellation rejects the post-commit report read', async () => {
@@ -112,10 +90,6 @@ test('keeps an atomically saved answer if cancellation rejects the post-commit r
       },
       signal: controller.signal,
       continuation: false,
-      reportIsCurrent: async () => {
-        controller.abort();
-        throw new Error('Artifact discovery was cancelled.');
-      },
     }),
   ).resolves.toEqual(outcome);
 });

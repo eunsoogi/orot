@@ -44,13 +44,8 @@ export async function restoreConversationSummarySource(
         reference: source.reference,
         content: '',
         readSource: read,
-        validate: async (current, context) =>
-          (
-            await read(
-              current,
-              context.savedSource ? 'saved-source' : undefined,
-            )
-          ).status === 'available',
+        validate: async (current, scope) =>
+          (await read(current, scope)).status === 'available',
       }),
     ),
   };

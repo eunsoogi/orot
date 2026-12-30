@@ -408,8 +408,7 @@ use stored values without waiting for a Calendar permission result or reading
 a native range. `saved-source` is explicit at the presentation boundary.
 It retains the local report identity, revision, ownership, deletion and
 lineage checks. Archived links recheck the selected protected row. Normal
-artifact discovery, model use, capture and evidence revalidation do not
-inherit this display mode. New synchronization still requires access.
+artifact discovery, model use and capture do not inherit this display mode. New synchronization still requires access.
 
 ### Synthetic comparison
 

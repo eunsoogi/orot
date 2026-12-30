@@ -45,7 +45,7 @@ test('a material gap cannot authorize even a scout-ready result', async () => {
   expect(out.result.status).toBe('needs_clarification');
 });
 
-test.each(['deadline', 'stale', 'no_fit', 'unknown_count'] as const)(
+test.each(['deadline', 'no_fit', 'unknown_count'] as const)(
   'does not dispatch after %s',
   async (mode) => {
     const out = await mounted(mode);

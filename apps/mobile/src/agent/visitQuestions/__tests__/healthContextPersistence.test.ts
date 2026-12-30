@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../../../aiFeatures/integration/testSupport/sourcesOpen';
 import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { restoreVisitQuestionHealthContext } from '../../../aiFeatures/integration/savedVisitQuestionHealthContext';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
@@ -18,7 +19,6 @@ test('stores a fixed computed source and restores a readable original without ra
     expect(f.prepared.evidence.batch.items).toHaveLength(0);
     expect(f.prepared.healthContextTool?.id).toBe('local-health-context');
     expect(f.buildChunks).not.toHaveBeenCalled();
-    expect(await f.prepared.revalidateEvidence([f.item])).toBe(true);
     await f.save();
     const row = (await f.records.list('visit_question'))[0]!;
     expect(row.healthContextSources).toHaveLength(1);
@@ -32,10 +32,7 @@ test('stores a fixed computed source and restores a readable original without ra
       registry,
     );
     expect(
-      await registry.revalidateEvidence(
-        [restored],
-        new AbortController().signal,
-      ),
+      await sourcesOpen(registry, [restored], new AbortController().signal),
     ).toBe(true);
     expect(restored.content).toContain('health_context:');
     // The normal source action must read the computed period, not query a synthetic ID as a SourceRecord.
@@ -46,10 +43,10 @@ test('stores a fixed computed source and restores a readable original without ra
       async () =>
         ({ readHealthContext: f.read, repository: { querySource } }) as never,
     );
-    const displayed = service.registerVisitQuestionSource(
-      { ...raw, content: restored.content },
-      async () => true,
-    );
+    const displayed = service.registerVisitQuestionSource({
+      ...raw,
+      content: restored.content,
+    });
     expect(
       await registry.readSource(displayed, new AbortController().signal),
     ).toMatchObject({
@@ -62,34 +59,28 @@ test('stores a fixed computed source and restores a readable original without ra
   }
 });
 
-test('rechecks a new question inside the transaction and retains the existing list when health facts change after preflight', async () => {
+test('saves a new question with the value that was read although the record changed before the save', async () => {
   const f = await visitHealthFixture();
   try {
     await f.save();
+    await f.records.put('health_observation', {
+      ...f.observation,
+      value: { kind: 'quantity', amount: 81, unit: 'count/min' },
+    });
     expect(
       await f.save({
         questions: [
           {
             ...f.question,
             identity: { id: 'new-question' },
-            // The value the period had until the preflight below changed it.
             questionText: '최근 심박수 72회/분의 변화를 어떻게 확인할까요?',
           },
         ],
-        revalidateEvidence: async () => {
-          await f.records.put('health_observation', {
-            ...f.observation,
-            value: { kind: 'quantity', amount: 81, unit: 'count/min' },
-          });
-          return true;
-        },
       }),
     ).toMatchObject({
-      questions: [],
-      refused: [{ id: 'new-question', reason: 'unsupported_value' }],
+      questions: [{ id: 'new-question' }],
+      refused: [],
     });
-    expect(await f.records.list('visit_question')).toHaveLength(1);
-    expect(await f.prepared.revalidateEvidence([f.item])).toBe(false);
     const source = (await f.records.list('visit_question'))[0]!
       .healthContextSources![0]!;
     await expect(
@@ -176,10 +167,7 @@ test('reopens saved period questions with current original sources and keeps the
     const citations = restored.questions[0]!.citations;
     expect(citations).toHaveLength(1);
     expect(
-      await registry.revalidateEvidence(
-        citations,
-        new AbortController().signal,
-      ),
+      await sourcesOpen(registry, citations, new AbortController().signal),
     ).toBe(true);
     expect(
       await registry.readSource(citations[0]!, new AbortController().signal),

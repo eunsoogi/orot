@@ -52,7 +52,6 @@ export async function showGeneratedVisitQuestion(
     readonly loadSaved: Parameters<typeof visitReplyCard>[1]['loadSaved'];
     readonly runTurn: RunTurn;
     readonly select: readonly number[];
-    readonly failed?: () => boolean;
   },
 ) {
   const { f, store, services, access } = input;
@@ -99,22 +98,6 @@ export async function showGeneratedVisitQuestion(
   };
   let view = await draw['At a Glance']();
   await pressWhenEnabled('overview-artifact-visit-questions-create');
-  if (input.failed) {
-    await waitFor(() => {
-      expect(input.failed!()).toBe(true);
-      expect(
-        store
-          .getSnapshot()
-          .sessions.every(session => !session.busy && !session.preparingSend),
-      ).toBe(true);
-    });
-    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
-    return {
-      saveButton: 'inline-visit-save',
-      unmount: () => view.unmount(),
-      redraw: () => Promise.resolve(),
-    };
-  }
   await screen.findByTestId(`inline-visit-select-${input.select[0]}`);
   if (surface === 'Conversation') {
     await view.unmount();

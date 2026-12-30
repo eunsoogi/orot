@@ -33,19 +33,6 @@ const ruleLines = {
   rationale_not_korean: 'visitQuestions.rule.rationaleNotKorean',
 } as const satisfies Record<VisitQuestionTextProblem, string>;
 
-function refusalLine(
-  reason: VisitQuestionRefusalReason,
-  edited: boolean,
-): string {
-  if (reason === 'source_deleted')
-    return t('visitQuestions.refused.sourceDeleted');
-  // The person did not write an unsupported value into an unedited question:
-  // the records it was made from no longer hold that value.
-  return reason === 'unsupported_value' && edited
-    ? t('visitQuestions.refused.unsupportedValue')
-    : t('visitQuestions.refused.evidenceChanged');
-}
-
 function brokenRules<T extends NextVisitEvidenceReference>(
   entries: readonly ReviewedQuestion<T>[],
   entry: ReviewedQuestion<T>,
@@ -82,9 +69,9 @@ export function reviewProblems<T extends NextVisitEvidenceReference>(
 } {
   const broken = entries.map(entry => brokenRules(entries, entry));
   return {
-    lines: entries.map(({ refusal, original }, index) => [
+    lines: entries.map(({ refusal }, index) => [
       ...broken[index]!.map(problem => t(ruleLines[problem])),
-      ...(refusal ? [refusalLine(refusal, Boolean(original))] : []),
+      ...(refusal ? [t('visitQuestions.refused.unsupportedValue')] : []),
     ]),
     blocked: entries.some(
       ({ selected }, index) => selected && broken[index]!.length > 0,
@@ -107,8 +94,7 @@ export function editedReviewEntry<
   const sameWording = (wording: QuestionWording) =>
     wording.questionText === question.questionText &&
     wording.rationale === question.rationale;
-  const keepsRefusal =
-    refusal && (refusal !== 'unsupported_value' || sameWording(entry.question));
+  const keepsRefusal = refusal && sameWording(entry.question);
   return {
     ...rest,
     question,

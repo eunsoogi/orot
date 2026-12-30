@@ -17,9 +17,6 @@ export type DailyReportFailureCode =
   | 'busy'
   | 'source_read_failed'
   | 'source_unavailable'
-  | 'source_stale'
-  | 'source_revision_changed'
-  | 'source_unconfirmed_after_dispatch'
   | 'report_read_failed'
   | 'provider_unavailable'
   | 'provider_catalog_refresh_required'
@@ -96,20 +93,9 @@ export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
   /** New-report Conversation images and meals, bound to their own stores. */
   readonly conversationSupplement?: import('./dailyReportSupplement').DailyReportSupplement;
   readonly data: LocalEvidenceData;
-  readonly readScopedInitialSnapshot?: ReturnType<
-    typeof import('../../healthEvidence/healthContext/dailyReportScopedSnapshot').createDailyScopedSnapshotOwner
-  >['read'];
-  /** DB-owned, generation-local proof refresh; custom readers remain strict. */
-  readonly prepareSnapshotRefresh?: (
-    ...args: Parameters<
-      typeof import('./dailyReportSnapshotRefresh').createDailyReportSnapshotRefresh
-    > extends [unknown, ...infer A]
-      ? A
-      : never
-  ) => ReturnType<
-    typeof import('./dailyReportSnapshotRefresh').createDailyReportSnapshotRefresh
-  >;
   readonly storage: ReturnType<typeof createDailyReportStorage>;
+  /** `storage.clearGeneration()` before this run read anything. */
+  readonly clearGeneration: number | null;
   /** Told once about each report that was newly saved. It never rejects. */
   readonly onReportSaved?: (runId: string) => Promise<void>;
   readonly deadlineContext: DailyReportDeadlineContext;
@@ -141,7 +127,6 @@ export type DailyReportModelFailureCode = Extract<
   | 'provider_refused'
   | 'provider_output_length'
   | 'budget_exceeded'
-  | 'source_revision_changed'
   | 'source_read_failed'
   | 'partial_stream'
   | 'malformed_output'
@@ -152,8 +137,6 @@ export type DailyReportModelFailureCode = Extract<
  * can positively bind the exact route and send an on-device-only request. */
 export interface DailyReportNativeDocumentOwner {
   current(): boolean;
-  /** Retained through persistence after the callback has closed. */
-  sourceCurrent?(): boolean;
   retire(): void;
 }
 export type DailyReportOpenNativeDocumentOwner = (input: {

@@ -59,7 +59,7 @@ test.each([
     const before = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     expect(await before.loadOrCreate(op)).toEqual({
       status: 'ready',
@@ -69,13 +69,13 @@ test.each([
     const after = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     expect(await after.loadPrepared!(op.operationId)).toEqual(op);
     const denied = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => false,
+      () => false,
     );
     expect(await denied.loadPrepared!(op.operationId)).toBeUndefined();
     const selected = {

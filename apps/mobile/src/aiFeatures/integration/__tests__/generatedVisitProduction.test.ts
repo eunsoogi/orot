@@ -70,7 +70,7 @@ test.each(generatedVisitModes)(
       const services = createAiFeatureServices(consent, {
         loadLocalData: async () => data,
       });
-      const generated = await services.generatedArtifactTools!();
+      await services.generatedArtifactTools!();
       const production = prepareGeneratedVisitProductionProvider(
         connection.database,
         guided,
@@ -157,9 +157,6 @@ test.each(generatedVisitModes)(
         );
       if (result.status !== 'ready') throw new Error('No generated question');
       const source = result.questions[0]!.citations[0]!;
-      expect(
-        await result.validateSource(source, new AbortController().signal),
-      ).toBe(true);
       expect(services.resolveSource(source)).toMatchObject({
         sourceKind: 'generated_artifact',
         sourceId: 'uncited-turn',
@@ -167,9 +164,6 @@ test.each(generatedVisitModes)(
       expect(JSON.stringify(requests)).not.toContain('private-turn');
       expect(JSON.stringify(requests)).not.toContain('uncited-turn');
       expect(result.questions[0]?.generatedArtifactContext).toHaveLength(2);
-      expect(
-        await generated.validate([source], new AbortController().signal),
-      ).toBe(true);
       const records = createRecordRepository(connection.database);
       await records.put('appointment', prepared.appointment);
       const saved = await saveVisitQuestionRoute(
@@ -179,30 +173,17 @@ test.each(generatedVisitModes)(
           caveats: [],
           expectedSavedQuestions: [],
           resolveSource: services.resolveSource,
-          validateGeneratedArtifact: async (reference, signal) =>
-            generated.validate([reference], signal),
         },
         async () => ({
-          prepareUpcomingVisitQuestionContext: async options => {
+          prepareUpcomingVisitQuestionContext: async () => {
             const evidence = {
               batch: { items: [], coverage: [], conflicts: [] },
               metadataByCitation: new Map(),
               memoryStatus: 'no_matching_current_memory' as const,
             };
-            const revalidateEvidence = async (
-              items: (typeof result.questions)[number]['citations'],
-            ) =>
-              (
-                await Promise.all(
-                  items.map(item =>
-                    options.validateGeneratedArtifact!(item, {} as never),
-                  ),
-                )
-              ).every(Boolean);
             return {
               ...prepared,
               evidence,
-              revalidateEvidence,
               saveReviewedQuestions: (
                 reviewed: readonly import('../../../agent/visitQuestions/taskContract').VisitQuestionCandidate[],
               ) =>
@@ -216,7 +197,6 @@ test.each(generatedVisitModes)(
                   evidence,
                   repository: records,
                   now: '2026-10-07T04:00:00.000Z',
-                  revalidateEvidence,
                 }),
             } as never;
           },
@@ -240,9 +220,6 @@ test.each(generatedVisitModes)(
       await storage.deleteSession('session');
       expect(await records.get('visit_question', questionId)).toEqual(kept);
       await storage.deleteSession('uncited-session');
-      expect(
-        await generated.validate([source], new AbortController().signal),
-      ).toBe(false);
       expect(await records.get('visit_question', questionId)).toEqual(kept);
     });
   },

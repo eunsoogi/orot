@@ -1,10 +1,8 @@
 import { installNativeModule } from '../../../test-support/installNativeModule';
-import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
-import { beginConversationSave } from '../conversationSaveDiagnostic';
 
 function gate() {
   let arrive!: () => void;
@@ -113,8 +111,6 @@ test.each(['success', 'rollback', 'off'] as const)(
         stage('admission', 'completed'),
         stage('authority', 'started'),
         stage('authority', 'completed'),
-        stage('lineage', 'started'),
-        stage('lineage', 'completed'),
         stage('persist', 'started'),
         stage('persist', 'completed'),
         stage('settlement', 'started'),
@@ -140,41 +136,6 @@ test.each(['success', 'rollback', 'off'] as const)(
       settlement.release();
       restoreDiagnostics();
       sqlite.close();
-    }
-  },
-);
-
-test.each([
-  [80, 'lineage_period_majority'],
-  [20, 'lineage_period_seen'],
-] as const)(
-  'classifies nested periods once without making overlapping spans: %d',
-  (period, classification) => {
-    const report = jest.fn();
-    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
-    let clock = 0;
-    const mock = jest.spyOn(performance, 'now').mockImplementation(() => clock);
-    try {
-      const span = beginConversationSave()!;
-      span.advance('lineage');
-      for (let index = 0; index < 2; index++) {
-        const end = span.beginPeriod();
-        clock += period / 2;
-        end();
-      }
-      clock = 100;
-      span.advance('persist');
-      expect(report.mock.calls).toEqual([
-        stage('prepare', 'started'),
-        stage('prepare', 'completed'),
-        stage('lineage', 'started'),
-        stage(classification, 'completed'),
-        stage('lineage', 'completed'),
-        stage('persist', 'started'),
-      ]);
-    } finally {
-      mock.mockRestore();
-      restoreDiagnostics();
     }
   },
 );

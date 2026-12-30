@@ -1,4 +1,3 @@
-import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
 import { bindScopedAppReadsWithResults } from './scopedAppReads';
 import type { DeclaredResultTool } from '../../conversationTools/declaredToolResults';
 import { appDataReads } from '../../conversationTools/appDataReads';
@@ -10,7 +9,6 @@ import {
 import { providerDiagnostic } from '../../providers/diagnostics';
 import type {
   EvidenceLocalDays,
-  EvidenceReference,
   EvidenceSearchTool,
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
@@ -38,16 +36,10 @@ export function toolsFor(
   localResultLimit?: number,
   healthOverview = false,
   feature: 'disease' | 'rag' = 'disease',
-  scopedRun?: ScopedHealthRun,
 ) {
   // Every feature that offers these lookups gets the private index from here.
   const rag = privateEvidenceRagForTurn(data.rag, registry);
-  const healthContext = bindHealthContextTool(
-    data,
-    registry,
-    feature,
-    scopedRun,
-  );
+  const healthContext = bindHealthContextTool(data, registry, feature);
   return [
     ...(healthContext ? [healthContext] : []),
     createLocalEvidenceSearchTool({
@@ -81,7 +73,6 @@ export function toolsFor(
           // Ordinary raw search never sends reviewed-memory items. Keep the
           // cross-store identifier scan, but materialize only its own sources.
           feature === 'rag' && request.input.view !== 'health_overview',
-          scopedRun,
         );
         // Overview selection is SQL-ordered by topic and does not use embedding ranking.
         if (request.input.view === 'health_overview')
@@ -102,7 +93,6 @@ export function toolsFor(
           data,
           registry,
           request.signal,
-          scopedRun,
         );
         return next;
       },
@@ -110,7 +100,7 @@ export function toolsFor(
     // Conversation only, and last so existing tool positions stay stable:
     // imported documents are reachable without guessing their words.
     ...(feature === 'rag'
-      ? [createConversationDocumentTool(data, registry, scopedRun)]
+      ? [createConversationDocumentTool(data, registry)]
       : []),
   ] as const;
 }
@@ -180,33 +170,6 @@ export function executionOptions(input: {
         : input.tools,
     declaredResultTools: input.declaredResultTools,
     consent: input.consent,
-    revalidateEvidence: bindFeatureEvidenceRevalidation(input),
   };
   return { ...options, ...bindScopedAppReadsWithResults(options) };
-}
-
-/** Reprove source ownership with the same registry and external validator. */
-export function bindFeatureEvidenceRevalidation(
-  input: Pick<Parameters<typeof executionOptions>[0], 'registry' | 'external'>,
-) {
-  return (
-    references: readonly EvidenceReference[],
-    signal: AbortSignal,
-  ): Promise<boolean> => {
-    if (signal.aborted) return Promise.resolve(false);
-    // A completed empty lookup has no source revision to invalidate. Coverage
-    // and task grounding still decide whether this evidence can support an answer.
-    if (references.length === 0) return Promise.resolve(true);
-    const external = references.filter(
-      reference => reference.sourceKind === 'external_medical',
-    );
-    if (external.some(reference => !input.external?.validates(reference)))
-      return Promise.resolve(false);
-    const local = references.filter(
-      reference => reference.sourceKind !== 'external_medical',
-    );
-    return local.length
-      ? input.registry.revalidateEvidence(local, signal)
-      : Promise.resolve(true);
-  };
 }

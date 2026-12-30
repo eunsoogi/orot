@@ -44,7 +44,7 @@ const earlier = {
   effectiveDate: { status: 'known', date: '2026-11-24' },
 } as const;
 
-test('rejects superseded local evidence after dispatch', async () => {
+test('shows and saves the answer when its record is corrected after dispatch', async () => {
   const fixture = openSqliteTestDatabase(':memory:');
   const { database } = fixture;
   const reduceMotion = jest
@@ -55,8 +55,6 @@ test('rejects superseded local evidence after dispatch', async () => {
     createHeldLocalSynthesis(opening, answer);
   try {
     await prepareBorrowedDatabase(database);
-    // The graph must revalidate the original evidence against the same real
-    // SQLite rows the composer read, not against permissive mock answers.
     jest
       .mocked(openLocalStorage)
       .mockResolvedValue(createRecordRepository(database));
@@ -193,16 +191,13 @@ test('rejects superseded local evidence after dispatch', async () => {
       await act(async () => release());
       await waitFor(() =>
         expect(settled).toHaveBeenCalledWith(
-          expect.objectContaining({
-            status: 'failure',
-            kind: 'stale_evidence',
-          }),
+          expect.objectContaining({ status: 'answer' }),
         ),
       );
       expect(proof).toHaveBeenCalledTimes(1);
       expect(generate).toHaveBeenCalledTimes(dispatches);
       expect(external).not.toHaveBeenCalled();
-      expect(screen.queryByText(answer)).toBeNull();
+      expect(await screen.findByText(answer, { exact: false })).toBeTruthy();
       expect(screen.getByText(archived)).toBeTruthy();
       const { rows } = await database.execute(
         'SELECT id FROM conversation_requests WHERE session_id = ? AND question = ?',
@@ -210,11 +205,10 @@ test('rejects superseded local evidence after dispatch', async () => {
       );
       expect(rows).toHaveLength(1);
       const requestId = String(rows[0]?.id);
-      expect(await storage.read(requestId)).toBeNull();
       const presentation = await storage.readSessionPresentationMany(owner, 0, [
         requestId,
       ]);
-      expect(JSON.stringify(presentation)).not.toContain(answer);
+      expect(JSON.stringify(presentation)).toContain(answer);
     } finally {
       release();
       await view.unmount();

@@ -52,20 +52,15 @@ test('a setup certified on one connection is not reused by another connection wi
     );
     const certified = await schemaCookie(first.connection.database);
 
-    // The second database keeps its epoch row but loses a journal guard, and
+    // The second database loses a journal guard, and
     // its cookie is made equal to the first connection's certified cookie.
     const other = second.connection.database;
-    await other.execute('UPDATE conversation_journal_epoch SET value = 3');
     await other.execute(`DROP TRIGGER ${REQUEST_GUARD}`);
     await other.execute(`PRAGMA schema_version = ${certified}`);
     expect(await hasTrigger(other, REQUEST_GUARD)).toBe(false);
 
     await setupConversationOperationJournal(facade(other).db);
     expect(await hasTrigger(other, REQUEST_GUARD)).toBe(true);
-    expect(
-      (await other.execute('SELECT value FROM conversation_journal_epoch'))
-        .rows,
-    ).toEqual([{ value: 3 }]);
   } finally {
     first.connection.close();
     second.connection.close();

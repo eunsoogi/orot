@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../../../aiFeatures/integration/testSupport/sourcesOpen';
 import { materialValues } from '../../../aiFeatures/integration/materialValues';
 import { projectHealthContext } from '../projection';
 import { healthContextDays } from '../window';
@@ -136,12 +137,12 @@ test('passes actual dose events and a known absent schedule through SQLite, the 
     expect(content.statisticSemantics).toHaveProperty('useEvidence');
     expect(aliased.content).not.toContain('medication-1');
     expect(
-      await registry.revalidateEvidence([item], new AbortController().signal),
+      await sourcesOpen(registry, [item], new AbortController().signal),
     ).toBe(true);
     // A previously issued period alias must reject a changed dose history.
     await f.records.delete('dose_event', 'second-taken');
     expect(
-      await registry.revalidateEvidence([item], new AbortController().signal),
+      await sourcesOpen(registry, [item], new AbortController().signal),
     ).toBe(false);
   } finally {
     f.close();

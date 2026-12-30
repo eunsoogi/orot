@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { protectedSqlRead } from '../../../storage/guardedMutationBoundary';
@@ -130,7 +131,13 @@ test('paired projection keeps overlapping, non-ASCII and repeated identifiers by
     reference: origin,
     content: raw,
     validate: async () => current,
-    readSource: async () => ({ status: 'unavailable' as const }),
+    readSource: async () =>
+      current
+        ? {
+            status: 'available' as const,
+            document: { sourceKind: 'personal_record' as const, records: [] },
+          }
+        : { status: 'changed' as const },
   };
   const before = new LocalEvidenceReferenceRegistry();
   const item = before.add(input);
@@ -147,11 +154,11 @@ test('paired projection keeps overlapping, non-ASCII and repeated identifiers by
   expect(after.snapshot()).toEqual(before.snapshot());
   expect(() => before.localSearchChunk(paired.chunk)).toThrow('outside');
   expect(
-    await after.revalidateEvidence([paired.item], new AbortController().signal),
+    await sourcesOpen(after, [paired.item], new AbortController().signal),
   ).toBe(true);
   current = false;
   expect(
-    await after.revalidateEvidence([paired.item], new AbortController().signal),
+    await sourcesOpen(after, [paired.item], new AbortController().signal),
   ).toBe(false);
   const rawLater = raw + ' 신규 용어';
   expect(after.redactText(rawLater)).toContain('신규 용어');

@@ -1,5 +1,5 @@
 import { prepareLiveRagConversationEntry } from './prepareLiveRagConversationEntry';
-import { withScopedRagRequest } from './scopedRagRequest';
+import { withRagRequest } from './withRagRequest';
 import { overviewConsultedConversationRunner as overviewRunner } from './overviewConsultedPossibility';
 import { historyHasDurableContext } from './freshConversationDialogue';
 import { startPreparedRagOpening as start } from './preparedOpeningConsent';
@@ -31,12 +31,11 @@ export function createRagConversationService(
     observer?: import('../../ragConversation/service').RagConversationObserver,
     entry?: ConversationEntryContext,
   ): Promise<import('../../ragConversation/service').RagConversationOutcome> {
-    return withScopedRagRequest(
+    return withRagRequest(
       question,
       parentSignal,
       observer,
-      entry,
-      async ({ request, photo, signal, scopedRun }) => {
+      async ({ request, photo, signal }) => {
         const consent = background.consent(deps.consent, observer);
         const queryConsent = background.consent(deps.queryConsent, observer);
         let opening: ReturnType<typeof start> | undefined;
@@ -68,7 +67,6 @@ export function createRagConversationService(
             opening: activeOpening,
             data,
             photoEvidence,
-            prepared,
             preparedHistory,
           } = preparedEntry;
           const external = conversationExternalEvidence({
@@ -77,8 +75,8 @@ export function createRagConversationService(
             consent,
             queryConsent,
             observer,
-            researchInputs: prepared.researchInputs,
-            ...prepared.externalResearchScope,
+            researchInputs: preparedHistory.researchInputs,
+            ...preparedHistory.externalResearchScope,
           });
           const searchPlan = await planSearch({
             external,
@@ -93,10 +91,9 @@ export function createRagConversationService(
               selectedAi,
               {
                 registry,
-                tracker: prepared.researchInputs,
+                tracker: preparedHistory.researchInputs,
                 external,
                 signal,
-                scopedRun,
               },
               () => ({
                 history: currentHistory(),
@@ -112,9 +109,8 @@ export function createRagConversationService(
           const bundle = createConversationToolBundle({
             data,
             registry,
-            scopedRun,
             observer,
-            researchInputs: prepared.researchInputs,
+            researchInputs: preparedHistory.researchInputs,
             externalTools: external.tools,
             selected,
             captureOverviewDailyReportProtection,
@@ -127,7 +123,7 @@ export function createRagConversationService(
             consent,
             external,
           });
-          const { historySizing, history, historyIsCurrent, guardHistory } =
+          const { historySizing, history } =
             await preparedHistory.forExecution(baseExecution);
           const currentHistory = historySizing?.current ?? (() => history);
           const retention = createConversationRunRetention({
@@ -142,8 +138,6 @@ export function createRagConversationService(
             signal,
           });
           stage = 'workflow';
-          if (!(await historyIsCurrent()))
-            return { status: 'failure', kind: 'retrieval_failed' };
           const mutation = await prepareConversationMutation(signal, {
             baseExecution,
             readFacts: bundle.readFacts,
@@ -193,8 +187,6 @@ export function createRagConversationService(
                 ...run.conversationRunWorkflow(
                   activeOpening.bindFinal?.(mutation.execution) ??
                     mutation.execution,
-                  historyIsCurrent,
-                  guardHistory,
                   searchPlan,
                 ),
                 initialSearch: searchPlan.initialSearch,
@@ -218,13 +210,10 @@ export function createRagConversationService(
             observer,
             generated: bundle.generated,
             localRetrievalFailed: bundle.localRetrievalFailed,
-            historyIsCurrent,
-            evidenceRefusal: searchPlan.continuation?.evidenceRefusal,
             publicSearch: searchPlan.currentSearch,
             skipPublicSearchNotice: !request || searchPlan.skipNotice,
             retention,
             signal,
-            reportIsCurrent: report?.isCurrent,
           });
         } catch (error) {
           return ragConversationFailure(error, signal, stage);

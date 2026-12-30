@@ -3,7 +3,6 @@ import { getRagConversationFailureCopy } from './copy';
 import { generationError } from './conversationError';
 import { oversizedHealthRecords } from './selectedSourceNotices';
 import {
-  conversationEvidenceRejectsDraft,
   type RagConversationFailureKind,
   type RagConversationOutcome,
 } from './outcome';
@@ -66,9 +65,7 @@ export function conversationFailureReporter(
       kind === 'required_evidence_tool_missing' ||
       kind === 'provider_refused' ||
       kind === 'protected_memory_not_saved' ||
-      (typeof failure !== 'string'
-        ? conversationEvidenceRejectsDraft(failure)
-        : kind === 'stale_evidence')
+      (typeof failure !== 'string' && failure.discardUnverifiedDraft)
     ) {
       const { pendingMessage: pending, messages } = find(id);
       const opening = pending?.initialResponse;
@@ -80,7 +77,6 @@ export function conversationFailureReporter(
         kind !== 'protected_memory_not_saved' &&
         kind !== 'generated_report_unavailable' &&
         pending &&
-        !pending.withholdHealthBody &&
         opening &&
         opening.source !== 'receipt'
       )
@@ -147,12 +143,8 @@ export function retainPartial(
               id: session.pendingMessage?.id ?? nextId(),
               role: 'assistant',
               content,
-              initialResponse: session.pendingMessage?.withholdHealthBody
-                ? undefined
-                : session.pendingMessage?.initialResponse,
-              previousOutputs: session.pendingMessage?.withholdHealthBody
-                ? undefined
-                : session.pendingMessage?.previousOutputs,
+              initialResponse: session.pendingMessage?.initialResponse,
+              previousOutputs: session.pendingMessage?.previousOutputs,
               activity,
               incomplete: true,
               toolMessageId: session.pendingMessage?.toolMessageId,

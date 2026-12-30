@@ -20,71 +20,23 @@ test('an unchanged schema reuses the committed setup without a catalog probe or 
     const reused = db.take();
     expect(reused.transactions).toBe(0);
     expect(catalogProbes(reused.statements)).toBe(0);
-    expect(reused.statements).toEqual([
-      'PRAGMA schema_version',
-      'SELECT id FROM conversation_journal_epoch WHERE id = 1',
-    ]);
+    expect(reused.statements).toEqual(['PRAGMA schema_version']);
     expect(await triggerNames(f.connection.database)).toEqual(guards);
   } finally {
     f.connection.close();
   }
 });
 
-test('a deleted epoch singleton is repaired even though the cookie did not move', async () => {
+test('a dropped guard reruns the full setup', async () => {
   const f = await conversationWorkflowContinuationFixture();
   try {
     const db = recording(f.connection.database);
-    await setupConversationOperationJournal(db.facade);
-    await f.connection.database.execute(
-      'UPDATE conversation_journal_epoch SET value = 7 WHERE id = 1',
-    );
-    await setupConversationOperationJournal(db.facade);
-    // An existing epoch is never overwritten by a reused setup.
-    expect(
-      (
-        await f.connection.database.execute(
-          'SELECT value FROM conversation_journal_epoch',
-        )
-      ).rows,
-    ).toEqual([{ value: 7 }]);
-
-    await f.connection.database.execute(
-      'DELETE FROM conversation_journal_epoch',
-    );
-    db.take();
-    await setupConversationOperationJournal(db.facade);
-    expect(db.take().transactions).toBe(1);
-    expect(
-      (
-        await f.connection.database.execute(
-          'SELECT id, value FROM conversation_journal_epoch',
-        )
-      ).rows,
-    ).toEqual([{ id: 1, value: 0 }]);
-  } finally {
-    f.connection.close();
-  }
-});
-
-test('a lazily opened source table or a dropped guard reruns the full setup', async () => {
-  const f = await conversationWorkflowContinuationFixture();
-  try {
-    const db = recording(f.connection.database);
-    await setupConversationOperationJournal(db.facade);
-    await f.connection.database.execute(
-      'CREATE TABLE IF NOT EXISTS research_artifacts (id INTEGER PRIMARY KEY, snapshot_json TEXT, search_text TEXT)',
-    );
     await setupConversationOperationJournal(db.facade);
     const guards = await triggerNames(f.connection.database);
-    expect(guards).toEqual(
-      expect.arrayContaining([
-        'journal_source_research_artifacts_UPDATE',
-        'journal_source_research_artifacts_DELETE',
-      ]),
-    );
+    expect(guards).toContain('journal_conversation_requests_removed');
 
     await f.connection.database.execute(
-      'DROP TRIGGER journal_source_research_artifacts_DELETE',
+      'DROP TRIGGER journal_conversation_requests_removed',
     );
     await setupConversationOperationJournal(db.facade);
     expect(await triggerNames(f.connection.database)).toEqual(guards);

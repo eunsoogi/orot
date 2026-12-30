@@ -14,7 +14,7 @@ export function sendHeldRecording(key: string, current: () => boolean) {
     },
     pin: {
       name: 'Synthetic recording',
-      hold: async () => undefined,
+      check: async () => true,
       retire: () => {},
       current: () => true,
     },

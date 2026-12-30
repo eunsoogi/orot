@@ -44,7 +44,6 @@ const cases = [
   ['empty-mirror', 'ready'],
   ['foreign-nested-id', 'rejected_output'],
   ['unsafe-without-mirror', 'rejected_output'],
-  ['retired', 'refresh_required'],
   ['declined', 'consent_required'],
 ] as const;
 
@@ -90,7 +89,6 @@ test.each(scenarios)(
         'ordinary-visit',
         'foreign-nested-id',
         'unsafe-without-mirror',
-        'retired',
       ].includes(mode)
     )
       delete final.citations;
@@ -108,10 +106,6 @@ test.each(scenarios)(
       question.rationale = '지금 약을 중단하세요.';
 
     const requests: ApiHttpRequest[] = [];
-    let current = true;
-    jest
-      .mocked(prepared.revalidateEvidence)
-      .mockImplementation(async () => current);
     const transport: ApiHttpStreamTransport = async function* (request) {
       const index = requests.push(request);
       if (mode === 'rate-limited' && index === 2) {
@@ -136,7 +130,6 @@ test.each(scenarios)(
         type: 'response.created',
         response: { id: responseId },
       });
-      if (mode === 'retired' && index === 2) current = false;
       const output =
         index === 1
           ? [

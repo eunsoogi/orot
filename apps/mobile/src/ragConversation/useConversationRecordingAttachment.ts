@@ -78,19 +78,10 @@ export function useConversationRecordingAttachment(
   ) => {
     const { row, pin } = choice;
     return held.send(choice, onSend, {
-      async ready() {
-        const witness = await pin.hold();
-        const allowed =
-          witness?.current() &&
-          (await currentRecordingProtection()) &&
-          witness.current();
-        witness?.dispose();
-        return allowed === true;
-      },
+      ready: pin.check,
       observe: (signal, isCurrent) => ({
         selectedRecordingTranscript: {
           sourceId: row.key,
-          holdRevision: pin.hold,
           signal,
           isCurrent,
         },

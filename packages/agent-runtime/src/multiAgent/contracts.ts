@@ -107,7 +107,7 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   /** Explicitly identify non-factual conversation/clarification values. Only uncited, locally
    * valid results may bypass evidence coverage; required source kinds remain mandatory. */
   isEvidenceIndependentResult?(value: JsonValue, input: TaskResponderInput): boolean;
-  /** A task may validate a mixed result despite incomplete coverage; citations still bind and revalidate normally. */
+  /** A task may validate a mixed result despite incomplete coverage; citations still bind normally. */
   acceptsIncompleteEvidence?(value: JsonValue, input: TaskResponderInput): boolean;
   /** Continue a non-native research cycle with incomplete results for task-specific final validation. */
   readonly allowIncompleteEvidenceResearch?: boolean;
@@ -192,11 +192,6 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
     signal: AbortSignal,
   ) => Promise<ReadonlyMap<string, () => boolean>>;
   readonly consent: ExecutionConsentPort;
-  readonly revalidateEvidence: (
-    references: readonly EvidenceReference[],
-    signal: AbortSignal,
-    boundary?: 'publication',
-  ) => Promise<boolean>;
   readonly operationJournal?: import('./workflowOperationJournal').WorkflowOperationJournal;
   readonly journalVerifiedModelDecisions?: boolean; // Store only closed model replay decisions.
   readonly checkpointer?: BaseCheckpointSaver;

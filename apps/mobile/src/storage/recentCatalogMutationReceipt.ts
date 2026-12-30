@@ -75,51 +75,12 @@ function relevant(table: Watched, row: 'OLD' | 'NEW') {
   return '1';
 }
 
-/** The exact stock event definitions also attest derived revision increases. */
-export function recentCatalogMutationEvents(present: ReadonlySet<unknown>) {
-  const events: {
-    table: string;
-    event: (typeof operations)[number];
-    guard: string;
-    name: string;
-    sql: string;
-  }[] = [];
-  for (const { table, triggers } of plan) {
-    if (!present.has(table)) continue;
-    if (
-      table === 'symptom_entries' &&
-      (!present.has('legacy_symptom_deleted') ||
-        !present.has('symptom_summary_periods'))
-    )
-      continue;
-    for (const [index, operation] of operations.entries()) {
-      const guard =
-        operation === 'INSERT'
-          ? relevant(table, 'NEW')
-          : operation === 'DELETE'
-            ? relevant(table, 'OLD')
-            : `(${relevant(table, 'OLD')}) OR (${relevant(table, 'NEW')})`;
-      events.push({
-        table,
-        event: operation,
-        guard,
-        name: triggers[index]!,
-        sql: `CREATE TRIGGER IF NOT EXISTS ${triggers[index]} AFTER ${operation}
-        ON ${table} WHEN ${guard} BEGIN
-        UPDATE ${journal} SET revision=revision+1 WHERE singleton=1; END`,
-      });
-    }
-  }
-  return events;
-}
-export const recentCatalogMutationTableSql = `CREATE TABLE IF NOT EXISTS ${journal} (singleton INTEGER PRIMARY KEY
-    CHECK(singleton=1), revision INTEGER NOT NULL)`;
-
 /** The singleton contains no record identifiers, bodies, or provider inputs.
  * Available tables get source-owner triggers before publication. Optional
  * tables that appear later leave proof unavailable until their schema is enrolled. */
 export async function setupRecentCatalogMutationReceipt(tx: SqlExecutor) {
-  await tx.execute(recentCatalogMutationTableSql);
+  await tx.execute(`CREATE TABLE IF NOT EXISTS ${journal} (singleton INTEGER PRIMARY KEY
+    CHECK(singleton=1), revision INTEGER NOT NULL)`);
   await tx.execute(`INSERT OR IGNORE INTO ${journal} VALUES (1,0)`);
   const { rows } = await tx.execute(
     `SELECT name FROM sqlite_master
@@ -128,8 +89,27 @@ export async function setupRecentCatalogMutationReceipt(tx: SqlExecutor) {
     [JSON.stringify(watched)],
   );
   const installed = new Set(rows.map(row => row.name));
-  for (const event of recentCatalogMutationEvents(installed))
-    if (!installed.has(event.name)) await tx.execute(event.sql);
+  for (const { table, triggers } of plan) {
+    if (!installed.has(table)) continue;
+    if (
+      table === 'symptom_entries' &&
+      (!installed.has('legacy_symptom_deleted') ||
+        !installed.has('symptom_summary_periods'))
+    )
+      continue;
+    for (const [index, operation] of operations.entries()) {
+      if (installed.has(triggers[index]!)) continue;
+      const guard =
+        operation === 'INSERT'
+          ? relevant(table, 'NEW')
+          : operation === 'DELETE'
+            ? relevant(table, 'OLD')
+            : `(${relevant(table, 'OLD')}) OR (${relevant(table, 'NEW')})`;
+      await tx.execute(`CREATE TRIGGER IF NOT EXISTS ${triggers[index]} AFTER ${operation}
+        ON ${table} WHEN ${guard} BEGIN
+        UPDATE ${journal} SET revision=revision+1 WHERE singleton=1; END`);
+    }
+  }
 }
 
 /** A missing/changed schema is unknown, never a claim that the catalog

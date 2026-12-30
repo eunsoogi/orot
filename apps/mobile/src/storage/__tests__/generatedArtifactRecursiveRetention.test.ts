@@ -61,7 +61,6 @@ test.each([
         },
         repository: records,
         now,
-        revalidateEvidence: async () => true,
       });
       const questionId = 'synthetic-question-1';
       const question = await records.get('visit_question', questionId);

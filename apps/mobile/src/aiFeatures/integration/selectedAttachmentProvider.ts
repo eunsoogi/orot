@@ -12,7 +12,6 @@ import {
   selectedFileSelection,
 } from './selectedFileProvider';
 import { guardSelectedRecordingProvider } from './selectedRecordingProvider';
-import type { HoldRecordingRevision } from './recordingRevisionHold';
 import { resolveConversationSelection } from './conversationVoiceSelection';
 
 /** Bind the selected source and originally authorized owner at native handoff. */
@@ -21,46 +20,32 @@ export function resolveSelectedAttachmentProvider(input: {
   readonly file?: SelectedLocalFile;
   readonly current: () => boolean;
   readonly selectedAi: RagConversationServiceDependencies['selectedAi'];
-  readonly holdRevision?: HoldRecordingRevision;
-  readonly verifyParent: () => Promise<boolean>;
 }) {
-  const { observer, file, current, selectedAi, holdRevision, verifyParent } =
-    input;
+  const { observer, file, current, selectedAi } = input;
   return resolveConversationSelection(observer, async () => {
     const resolved = file ? selectedFileSelection(file) : await selectedAi();
     const fileCurrent = () => !file || selectedFileRouteCurrent(file);
+    // The source may only go to the recipient that the user picked it for.
+    const recipientUnchanged = async () => {
+      if (!(await currentRecordingProtection())) return false;
+      const latest = await selectedAi();
+      return (
+        latest.provider.capabilities.toolCalling &&
+        sameRecordingRecipient(
+          recordingSelectionRecipient(resolved),
+          recordingSelectionRecipient(latest),
+        )
+      );
+    };
     const provider = guardSelectedRecordingProvider(
       resolved.provider,
-      file?.protectedCurrent ?? currentRecordingProtection,
+      file?.protectedCurrent ?? recipientUnchanged,
       () =>
         current() &&
         fileCurrent() &&
-        (!holdRevision ||
+        (Boolean(file) ||
           !isOnDeviceAppDataProvider(resolved.provider.id) ||
           resolved.onDeviceSelectionWitness?.isCurrent() === true),
-      file
-        ? async () =>
-            (await file.protectedCurrent())
-              ? {
-                  current: () => current() && fileCurrent(),
-                  dispose() {},
-                }
-              : undefined
-        : holdRevision &&
-            (async () => {
-              if (!(await verifyParent())) return;
-              const latest = await selectedAi();
-              if (
-                !latest.provider.capabilities.toolCalling ||
-                !sameRecordingRecipient(
-                  recordingSelectionRecipient(resolved),
-                  recordingSelectionRecipient(latest),
-                ) ||
-                !current()
-              )
-                return;
-              return holdRevision();
-            }),
     );
     return { ...resolved, provider, option: { ...resolved.option, provider } };
   });

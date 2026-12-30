@@ -4,6 +4,7 @@ import {
   type EvidenceIdentifierSnapshot,
 } from './evidenceIdentifiers';
 import type { RegistryEntry } from './evidenceRegistry';
+import type { RetainedMaterial } from './retainedMaterial';
 import { stableEvidenceReference, stable } from './stableEvidenceReference';
 
 /** Raw source identities belong only in protected storage, never graph channels or provider input.
@@ -15,6 +16,7 @@ export interface EvidenceRegistrySnapshot {
   readonly entries: readonly {
     readonly alias: EvidenceReference;
     readonly original: EvidenceReference;
+    readonly retained?: RetainedMaterial;
   }[];
 }
 
@@ -31,12 +33,19 @@ export function captureRegistry(
     version: 1,
     nextAlias,
     identifiers,
-    entries: [...entries.values()].map(({ alias, original }) => ({
+    entries: [...entries.values()].map(({ alias, original, retained }) => ({
       alias,
       original,
+      ...(retained && { retained }),
     })),
   });
 }
+
+const goneSource: Pick<RegistryEntry, 'validate' | 'readSource' | 'openSaved'> =
+  {
+    validate: async () => false,
+    readSource: async () => ({ status: 'missing' }),
+  };
 
 /** Construct a complete isolated plan before mutating any registry; no reader is invoked. */
 export function restoreRegistry(
@@ -93,9 +102,11 @@ export function restoreRegistry(
     const matches = [...fresh.values()].filter(
       entry => stable(copy(entry.original)) === stable(original),
     );
-    if (matches.length !== 1)
-      throw new Error('Exact fresh source reader unavailable or ambiguous.');
-    const entry = matches[0];
+    if (matches.length > 1) throw new Error('Ambiguous source reader.');
+    // The answer continues from what it read, also when the source changed or
+    // was deleted since. Such a source can only not be opened any more.
+    const entry = matches[0] ?? goneSource;
+    const retained = row.retained ?? matches[0]?.retained;
     entries.push([
       alias,
       {
@@ -104,6 +115,7 @@ export function restoreRegistry(
         validate: entry.validate,
         readSource: entry.readSource,
         ...(entry.openSaved && { openSaved: entry.openSaved }),
+        ...(retained && { retained }),
       },
     ]);
   }

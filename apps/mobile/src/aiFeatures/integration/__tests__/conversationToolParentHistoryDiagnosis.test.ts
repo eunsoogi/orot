@@ -3,6 +3,7 @@ import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage
 import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
+import { retainedMemory } from '../retainedMaterial';
 import { captureConversationToolSources } from '../captureConversationToolSources';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionStorage } from '../conversationSessionStorage';
@@ -37,6 +38,7 @@ test('a tool with an unavailable memory parent restores as metadata without pois
         evidenceId: memory.id,
       },
       content: '',
+      retained: retainedMemory(memory),
       validate: async () => true,
       readSource: async () => ({
         status: 'available',

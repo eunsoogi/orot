@@ -87,7 +87,6 @@ export function run({
         // The run deadline is a separate, opt-in control of finite library callers.
         budget: { ...execution.budget, timeoutMs: null },
       },
-      revalidateEvidence: async () => current,
       consent: { authorize: async () => 'authorized' as const },
     },
     { signal: control.signal, ...(preview ? { onTaskStreamEvent } : {}) },

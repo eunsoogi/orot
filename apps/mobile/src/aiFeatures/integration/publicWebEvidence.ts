@@ -49,10 +49,6 @@ export function createPublicWebEvidence(input: {
   readonly restoredReferences?: ProtectedExternalReferences;
   /** Optional conversation research may proceed with an explicit retrieval gap. */
   readonly recoverUnavailable?: boolean;
-  readonly beforeDispatch?: (
-    query: string,
-    signal: AbortSignal,
-  ) => Promise<boolean>;
 }) {
   const { selected, consent } = input;
   const savedSearch = selected.provider.searchPublicWeb?.bind(
@@ -136,13 +132,6 @@ export function createPublicWebEvidence(input: {
           )
             throw new Error('Prepared public search is no longer available.');
           consumed = true;
-          if (
-            input.beforeDispatch &&
-            !(await input.beforeDispatch(query, request.signal))
-          )
-            throw new Error(
-              'A local research input changed before public search.',
-            );
           if (request.signal.aborted)
             throw new Error('Public web search was cancelled.');
           if (!isExecutionConsentCurrent(consent, outbound))

@@ -4,7 +4,7 @@ import { executionLimit } from './executionLimits';
 import { observeModelStage } from './modelStageDiagnostics';
 import { nativeReportContext } from './nativeReportContext';
 import type { ModelCallOutcome } from './modelCall';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { callModelWithEvidence } from './evidenceModelCall';
 import { buildAdmittedStagedFinal, usesStructuredStagedAdmission } from './stagedFinalAdmission';
 import { buildTaskRequest } from './requests';
 import { adaptStagedConsultedRequest, hasStagedConsultedProof } from './stagedConsultedFinal';
@@ -112,7 +112,7 @@ async function runTaskCorrection<TResult>(
       phase: 'revised_response',
     });
   }
-  const correctionOutcome = await callModelWithEvidenceFreshness(context, wire, onCorrectionText);
+  const correctionOutcome = await callModelWithEvidence(context, wire, onCorrectionText);
   if (!correctionOutcome) {
     return { ...completeState(), modelCalls: correctionState.modelCalls };
   }

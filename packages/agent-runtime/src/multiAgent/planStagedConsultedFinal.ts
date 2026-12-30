@@ -70,8 +70,7 @@ export async function planStagedConsultedFinal<TResult>(
     if (!prepared) return { input: closed };
     if (prepared === 'insufficient') {
       const evidence =
-        research.canRequestEvidence &&
-        (await beginOwnedConsultedResearch(context, state, input.evidence));
+        research.canRequestEvidence && beginOwnedConsultedResearch(context, state, input.evidence);
       if (!evidence) return { input: closed };
       const allowed = new Set(
         context.options.tools

@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
+import { sourcesOpen } from '../../aiFeatures/integration/testSupport/sourcesOpen';
 import { screen } from '@testing-library/react-native';
 import {
   addNight,
@@ -27,7 +28,7 @@ async function expectSavedEvidenceChanged(f: Fixture) {
   if (saved.status !== 'ready') throw new Error('Saved question unavailable.');
   const { signal } = new AbortController();
   const [citation] = saved.questions[0]!.citations;
-  expect(await registry.revalidateEvidence([citation!], signal)).toBe(false);
+  expect(await sourcesOpen(registry, [citation!], signal)).toBe(false);
 }
 
 /** The turn completed and the conversation holds both questions, whatever the
@@ -93,7 +94,7 @@ describe.each(visitModelKinds)('%s', model => {
   );
 
   test.each([true, false])(
-    'refuses a new question whose own records changed (saved question: %s)',
+    'shows a new question whose own records changed (saved question: %s)',
     async savedQuestion => {
       let before: unknown;
       await pressCreateVisitQuestions({
@@ -109,8 +110,8 @@ describe.each(visitModelKinds)('%s', model => {
           if (savedQuestion) await expectSavedEvidenceChanged(f);
         },
         async afterCreate({ f }) {
-          await visitCard.failedGeneration(savedQuestion);
-          expect(screen.queryByText(generated)).toBeNull();
+          await visitCard.generated(generated);
+          expect(screen.queryByText('결과를 준비하지 못했어요.')).toBeNull();
           expect(await f.records.list('visit_question')).toEqual(before);
         },
       });

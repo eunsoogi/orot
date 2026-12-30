@@ -7,7 +7,7 @@ import { loadOverviewMetrics } from '../../../routes/overview/metricLoader';
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
 import { readSelectedOverviewStepChange } from '../../../routes/overview/selectedOverviewStepChange';
 import { captureConversationSources } from '../captureConversationSources';
-import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
@@ -160,21 +160,11 @@ test('ordinary Workouts Recent Changes follows the displayed source total, compl
       /older-selected|workout-sensor|partial-selected/,
     );
     const guarded = (items: typeof result.items) =>
-      revalidateWithLocalDeletionGuard(
-        items,
-        signal,
-        registry.revalidateEvidence.bind(registry),
-        registry.resolve.bind(registry),
-        {
-          openRecords: async () => records,
-          openMemoryDatabase: async () => database,
-        },
-      );
+      sourcesOpen(registry, items, signal);
     await expect(guarded(result.items)).resolves.toBe(true);
     const { sources } = await captureConversationSources(
       result.items,
       registry,
-      signal,
     );
     const [captured] = sources;
     if (!captured || !('records' in captured))

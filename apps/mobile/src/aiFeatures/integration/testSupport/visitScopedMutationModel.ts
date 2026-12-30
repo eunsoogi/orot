@@ -1,16 +1,14 @@
 import type { LanguageModelProvider } from '@orot/model-runtime';
-/** Synthetic host transport boundary only. Wait for an actual model request
- * carrying tool evidence before committing the real stock mutation. */
+/** Changes the records once, while the model answers a request that carries
+ * the health records it asked for. */
 export function scopeMutationAfterHealthRead(
   provider: LanguageModelProvider,
   mutate: () => Promise<unknown>,
-  onPostMutationDispatch: () => void,
 ): LanguageModelProvider {
   let performed = false;
   return {
     ...provider,
     async generate(request) {
-      if (performed) onPostMutationDispatch();
       const result = await provider.generate(request);
       if (
         !performed &&

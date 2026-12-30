@@ -114,7 +114,6 @@ async function expectContinuation({
     transport,
   )!;
 
-  const revalidateEvidence = jest.fn(async () => true);
   const batch = {
     items: [{ ...record, content }],
     conflicts: [],
@@ -182,7 +181,6 @@ async function expectContinuation({
       },
       consent: { authorize },
       tools: [tool],
-      revalidateEvidence,
     },
   };
   const outcome = await runRagConversationTurn(options);
@@ -197,7 +195,6 @@ async function expectContinuation({
   }
   expect(sent).toHaveLength(2);
   expect(authorize).toHaveBeenCalledTimes(2);
-  expect(revalidateEvidence).toHaveBeenCalled();
   expect(sent.map(payload => payload.model)).toEqual([modelId, modelId]);
   for (const [request] of authorize.mock.calls)
     expect(request).toMatchObject({

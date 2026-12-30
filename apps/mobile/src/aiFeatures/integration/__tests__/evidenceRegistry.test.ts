@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 
@@ -58,7 +59,7 @@ describe('LocalEvidenceReferenceRegistry', () => {
     ).resolves.toMatchObject({ status: 'available' });
     expect(readSource).toHaveBeenCalledTimes(1);
     await expect(
-      registry.revalidateEvidence([item], new AbortController().signal),
+      sourcesOpen(registry, [item], new AbortController().signal),
     ).resolves.toBe(true);
   });
 
@@ -80,16 +81,14 @@ describe('LocalEvidenceReferenceRegistry', () => {
     expect(chunk.metadata.sourceId).toBe(item.sourceId);
     expect(chunk.metadata.evidenceId).toBe(item.evidenceId);
     await expect(
-      registry.revalidateEvidence(
+      sourcesOpen(
+        registry,
         [referenceOnly(item)],
         new AbortController().signal,
       ),
     ).resolves.toBe(false);
     await expect(
-      registry.revalidateEvidence(
-        [originalReference],
-        new AbortController().signal,
-      ),
+      sourcesOpen(registry, [originalReference], new AbortController().signal),
     ).resolves.toBe(false);
   });
 });

@@ -1,5 +1,4 @@
 import { createGuardedSqlQuery } from './guardedSqlQuery';
-import { observeScopedMutationControl } from './scopedMutationControl';
 import type { NativeSettledTransaction } from './nativeTransactionSettlement';
 import { createProtectedDatabaseMetadataWrite } from './protectedDatabaseMetadataWrite';
 import {
@@ -96,9 +95,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     owner?: GuardedTransactionScope,
     possibleAggregateReceipt = false,
     searchIndexOnly = false,
-    scopedStatement?: string | null,
   ): R => {
-    observeScopedMutationControl(epoch.ownerIdentity, scopedStatement);
     const advance = () => {
       epoch.mutation++;
       if (!searchIndexOnly) epoch.recordMutation++;

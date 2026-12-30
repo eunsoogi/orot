@@ -25,12 +25,7 @@ export type MultiAgentRunResult<TResult> =
       readonly checkpoint: MultiAgentCheckpointState;
     }
   | {
-      readonly status:
-        | 'unavailable'
-        | 'invalid_output'
-        | 'budget_exceeded'
-        | 'consent_required'
-        | 'stale_evidence';
+      readonly status: 'unavailable' | 'invalid_output' | 'budget_exceeded' | 'consent_required';
       readonly reason: string;
       readonly providerErrorCode?: ProviderErrorCode;
       /** A provider emitted text before failing; no partial content is retained. */

@@ -1,5 +1,5 @@
 import { executionLimit } from './executionLimits';
-import { deferEvidenceAdapter } from './modelCallFreshness';
+import { deferEvidenceAdapter } from './evidenceModelCall';
 import type { EvidenceBatch, EvidenceReference } from './evidenceContracts';
 import type { MultiAgentWorkflowOptions } from './contracts';
 import { observeUntilAbort } from './operationObservation';

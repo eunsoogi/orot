@@ -95,7 +95,7 @@ test.each(unusable)(
       await answerCitingQuestion(store.database, 'visit-9');
       if (cited !== 'a resting heart rate kept from AI')
         await change?.(store.records, row);
-      // Every lookup sends a result, and the result passes its last check.
+      // Every lookup sends a result.
       for (const { text, count } of await everyLookup(true)) {
         expect(text).not.toContain(marker);
         expect(text).not.toContain(answerMarker);
@@ -106,25 +106,6 @@ test.each(unusable)(
     }
   },
 );
-
-test('a symptom deletion between the lookup and its use refuses the result', async () => {
-  const store = await lookupCallStore();
-  try {
-    const { record } = await saveCitingQuestion(
-      store.records,
-      'a typed symptom',
-      'visit-9',
-    );
-    const lookup = await conversationLookup('in the cloud');
-    const items = await lookup.read(marker);
-    expect(items.some(({ content }) => content.includes(marker))).toBe(true);
-    expect(await lookup.current(items)).toBe(true);
-    await interruptDeletion(store.records, record.id);
-    expect(await lookup.current(items)).toBe(false);
-  } finally {
-    store.close();
-  }
-});
 
 test.each(['corrected', 'deleted'])(
   'a question over an entered history entry is returned until it is %s',
@@ -143,7 +124,6 @@ test.each(['corrected', 'deleted'])(
       const lookup = await conversationLookup('in the cloud');
       const items = await lookup.read(marker);
       expect(items.some(({ content }) => content.includes(marker))).toBe(true);
-      expect(await lookup.current(items)).toBe(true);
 
       if (change === 'deleted')
         expect(await history.delete(entry.id)).toBe(true);
@@ -155,7 +135,6 @@ test.each(['corrected', 'deleted'])(
           details: 'Synthetic details',
           correctionNote: 'Synthetic correction',
         });
-      expect(await lookup.current(items)).toBe(false);
       const after = await (
         await conversationLookup('in the cloud')
       ).read(marker);

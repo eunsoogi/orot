@@ -25,7 +25,6 @@ async function saved(extraReconstruction: Record<string, string> = {}) {
     manifest,
     checkpointId: f.checkpoint.id,
     attempt: 0,
-    sourceEpoch: await store.sourceEpoch(),
     request: f.options.request,
     submittedInput: null,
     exactInput: continuationInput(f.options),
@@ -67,10 +66,9 @@ test('a new store opens exact protected data and only one fresh validator can cl
     const first = createConversationColdResumeStorage(f.connection.database);
     const second = createConversationColdResumeStorage(f.connection.database);
     expect(await first.open(identity)).toEqual(f.descriptor);
-    const validate = jest.fn(async () => true);
     const results = await Promise.allSettled([
-      first.claim(f.descriptor, new AbortController().signal, validate),
-      second.claim(f.descriptor, new AbortController().signal, validate),
+      first.claim(f.descriptor, new AbortController().signal),
+      second.claim(f.descriptor, new AbortController().signal),
     ]);
     expect(
       results.filter(result => result.status === 'fulfilled'),
@@ -88,14 +86,7 @@ test('a new store opens exact protected data and only one fresh validator can cl
   }
 });
 
-test.each([
-  'source',
-  'stop',
-  'delete',
-  'input',
-  'checkpoint',
-  'pending',
-] as const)(
+test.each(['stop', 'delete', 'input', 'checkpoint', 'pending'] as const)(
   '%s changes during reconstruction prevent activation or replay',
   async change => {
     const f = await saved();
@@ -103,10 +94,6 @@ test.each([
       await expect(
         f.store.claim(f.descriptor, new AbortController().signal, async () => {
           const db = f.connection.database;
-          if (change === 'source')
-            await db.execute(
-              'UPDATE conversation_journal_epoch SET value = value + 1',
-            );
           if (change === 'stop')
             await f.requests.interruptRequest(
               'request',
@@ -167,43 +154,6 @@ test('cancelled validation, changed descriptor and unsupported reconstruction do
   }
 });
 
-test('a real protected source update erases reconstruction data through the journal epoch', async () => {
-  const f = await saved();
-  try {
-    await f.connection.database.execute(
-      "INSERT INTO agent_memory_records (id, record_json) VALUES ('synthetic', '{}')",
-    );
-    await f.connection.database.execute(
-      "UPDATE agent_memory_records SET record_json = '{\"changed\":true}' WHERE id = 'synthetic'",
-    );
-    expect(
-      (
-        await f.connection.database.execute(
-          'SELECT * FROM conversation_cold_resumes',
-        )
-      ).rows,
-    ).toEqual([]);
-    expect(await f.store.open(identity)).toBeUndefined();
-  } finally {
-    f.connection.close();
-  }
-});
-
-test('a source mutation after snapshot capture prevents a stale descriptor from being saved', async () => {
-  const f = await saved();
-  try {
-    await f.connection.database.execute(
-      "UPDATE conversation_requests SET status = 'active'",
-    );
-    await f.connection.database.execute(
-      'UPDATE conversation_journal_epoch SET value = value + 1',
-    );
-    await expect(f.store.save(f.descriptor)).rejects.toThrow('unavailable');
-  } finally {
-    f.connection.close();
-  }
-});
-
 test.each(['checkpoint', 'pending writes'])(
   'same-attempt save cannot adopt changed %s',
   async kind => {
@@ -242,6 +192,43 @@ test('restores a large protected reconstruction without dropping its payload', a
     expect(f.descriptor.reconstruction.retainedEvidence).toHaveLength(
       2_100_000,
     );
+  } finally {
+    f.connection.close();
+  }
+});
+
+test('an answer that waits in a database of an earlier build can still continue after a record changes', async () => {
+  const f = await saved();
+  const db = f.connection.database;
+  try {
+    // The earlier build counted every record change and dropped waiting work.
+    await db.execute(`CREATE TABLE conversation_journal_epoch
+      (id INTEGER PRIMARY KEY, value INTEGER NOT NULL)`);
+    await db.execute('INSERT INTO conversation_journal_epoch VALUES (1, 0)');
+    await db.execute(
+      'ALTER TABLE conversation_cold_resumes ADD COLUMN epoch INTEGER NOT NULL DEFAULT 0',
+    );
+    await db.execute(`CREATE TRIGGER cold_resume_epoch_changed
+      AFTER UPDATE OF value ON conversation_journal_epoch BEGIN
+      DELETE FROM conversation_cold_resumes; END`);
+    await db.execute(`CREATE TRIGGER journal_source_conversation_artifact_sessions_UPDATE
+      AFTER UPDATE ON conversation_artifact_sessions BEGIN
+      UPDATE conversation_journal_epoch SET value = value + 1 WHERE id = 1; END`);
+
+    const updated = createConversationColdResumeStorage(db);
+    expect(await updated.open(identity)).toEqual(f.descriptor);
+    await db.execute(
+      'UPDATE conversation_artifact_sessions SET hidden = hidden',
+    );
+    expect(await updated.open(identity)).toEqual(f.descriptor);
+    await updated.claim(
+      f.descriptor,
+      new AbortController().signal,
+      async () => true,
+    );
+    expect(
+      (await db.execute('SELECT status FROM conversation_requests')).rows,
+    ).toEqual([{ status: 'active' }]);
   } finally {
     f.connection.close();
   }

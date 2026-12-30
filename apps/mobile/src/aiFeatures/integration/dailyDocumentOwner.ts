@@ -5,18 +5,16 @@ import type {
   DailyReportOpenNativeDocumentOwner,
 } from './dailyReportTypes';
 
-type ProveAtHandoff = (signal: AbortSignal) => Promise<boolean>;
 const workflowProviders = new WeakMap<
   DailyReportNativeDocumentOwner,
-  (reprove: ProveAtHandoff) => LanguageModelProvider | undefined
+  () => LanguageModelProvider | undefined
 >();
 
 /** A matching provider ID or caller-supplied owner cannot open this transport. */
 export function dailyDocumentWorkflowProvider(
   owner: DailyReportNativeDocumentOwner,
-  reprove: ProveAtHandoff,
 ) {
-  return workflowProviders.get(owner)?.(reprove);
+  return workflowProviders.get(owner)?.();
 }
 
 /** Only the stock on-device bridge can carry the native protection generation.
@@ -31,26 +29,27 @@ export function dailyDocumentOwner(
     if (!runId || selected.remoteProcessing || !witness) return;
     const handoff = openDailyDocumentHandoff(selected, runId);
     if (!handoff) return;
-    const sourceCurrent = () =>
-      witness.isCurrent() && databaseCurrent(day) && handoff.current();
-    if (!sourceCurrent()) return;
     const controller = new AbortController();
+    const current = () =>
+      !controller.signal.aborted &&
+      witness.isCurrent() &&
+      databaseCurrent(day) &&
+      handoff.current();
+    if (!current()) return;
     const retire = () => controller.abort();
     const unsubscribe = witness.subscribe(retire);
-    const current = () => !controller.signal.aborted && sourceCurrent();
     let workflowOpened = false;
     const owner: DailyReportNativeDocumentOwner = {
       current,
-      sourceCurrent,
       retire() {
         retire();
         unsubscribe();
       },
     };
-    workflowProviders.set(owner, reprove => {
+    workflowProviders.set(owner, () => {
       if (workflowOpened || !current()) return;
       workflowOpened = true;
-      return handoff.forWorkflow(current, reprove, controller);
+      return handoff.forWorkflow(current, controller);
     });
     return owner;
   };

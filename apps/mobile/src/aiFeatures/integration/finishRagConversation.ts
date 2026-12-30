@@ -5,7 +5,6 @@ import {
 import { appendConversationAppNotice } from '../../ragConversation/conversationA2UIAppNotices';
 import { t } from '../../i18n';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
-import type { EvidenceRefusal } from './evidenceRefusal';
 import type { createConversationRetentionBridge } from './conversationRetentionBridge';
 import {
   publicSearchNotice,
@@ -25,12 +24,7 @@ export async function finishRagConversation(input: {
   retention: ReturnType<typeof createConversationRetentionBridge>;
   signal: AbortSignal;
   continuation: boolean;
-  reportIsCurrent?: () => Promise<boolean>;
-  /** Tells changed records from records that could not be read. */
-  evidenceRefusal?: Pick<EvidenceRefusal, 'cause'>;
   skipPublicSearchNotice?: boolean;
-  /** A saved answer that keeps no source has nothing that can go stale. */
-  keepRetained?: boolean;
 }): Promise<RagConversationOutcome> {
   const annotated =
     input.outcome.status === 'answer' &&
@@ -52,28 +46,8 @@ export async function finishRagConversation(input: {
   if (photos && annotated !== input.outcome)
     rememberRoutedPossibilityPhotos(annotated, photos);
   const finished = await input.retention.finish(annotated);
-  // Retention can await a transaction after the workflow's last report check.
-  const reportCurrent = !input.signal.aborted
-    ? await input.reportIsCurrent?.().catch(error => {
-        // A cancelled read cannot undo an answer whose storage transaction won.
-        if (input.signal.aborted) return false;
-        throw error;
-      })
-    : undefined;
   if (input.signal.aborted && !finished.retained)
     return { status: 'failure', kind: 'cancelled' };
-  if (
-    reportCurrent === false &&
-    !input.signal.aborted &&
-    !(input.keepRetained && finished.retained)
-  )
-    return {
-      status: 'failure',
-      kind:
-        (await input.evidenceRefusal?.cause()) === 'unreadable'
-          ? 'retrieval_failed'
-          : 'stale_evidence',
-    };
   if (
     input.continuation &&
     finished.outcome.status === 'answer' &&

@@ -16,10 +16,8 @@ import {
   captureVisitConversationEvidenceSource,
   isVisitConversationEvidenceReference,
 } from './visitConversationArtifactSource';
-import { carryCapturedToolPeriod } from './scopedConversationPeriodCapture';
-import { bindScopedFilteredCapture } from '../../storage/scopedFilteredToolProof';
-import { bindScopedToolCapture } from '../../storage/scopedToolWriter';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { issuedHealthReport } from './healthContextEvidence';
 
 /** Capture source lineage locally; never persist a search input, result text, or opaque locator. */
 export async function captureConversationToolSources(
@@ -43,12 +41,8 @@ export async function captureConversationToolSources(
         references.push(source);
         continue;
       }
-      const captured = await observeCapturedToolSource(source.sourceKind, () =>
-        captureConversationSources(
-          [alias],
-          registry,
-          new AbortController().signal,
-        ),
+      const captured = observeCapturedToolSource(source.sourceKind, () =>
+        captureConversationSources([alias], registry),
       );
       const research = captured.sources[0];
       if (
@@ -71,12 +65,8 @@ export async function captureConversationToolSources(
       event.toolName === visitConversationToolId &&
       isVisitConversationEvidenceReference(alias, registry)
     ) {
-      const retained = await observeCapturedToolSource(source.sourceKind, () =>
-        captureVisitConversationEvidenceSource(
-          alias,
-          registry,
-          new AbortController().signal,
-        ),
+      const retained = observeCapturedToolSource(source.sourceKind, () =>
+        captureVisitConversationEvidenceSource(alias, registry),
       );
       const ref = retained.original;
       const projected: ToolSourceReference = {
@@ -107,12 +97,8 @@ export async function captureConversationToolSources(
       );
       continue;
     }
-    const captured = await observeCapturedToolSource(source.sourceKind, () =>
-      captureConversationSources(
-        [alias],
-        registry,
-        new AbortController().signal,
-      ),
+    const captured = observeCapturedToolSource(source.sourceKind, () =>
+      captureConversationSources([alias], registry),
     );
     const dependency = captured.sources[0];
     if (!dependency) throw new Error('Tool source is unavailable.');
@@ -126,21 +112,13 @@ export async function captureConversationToolSources(
       isPeriodSummarySource(dependency) &&
       dependency.scope.window.doseHistory?.medicationName !== undefined
     ) {
-      const document = await registry.readSource(
-        alias,
-        new AbortController().signal,
-      );
-      if (
-        !storage ||
-        document.status !== 'available' ||
-        document.document.sourceKind !== 'health_context_period'
-      )
+      const report = issuedHealthReport(registry, alias);
+      if (!storage || !report)
         throw new Error('Filtered tool source is unavailable.');
-      bindScopedFilteredCapture(dependency, document.document.report);
       const saved = await storage.captureFilteredToolPeriod(
         dependency.reference,
-        document.document.scope,
-        document.document.report,
+        dependency.scope,
+        report,
       );
       const ref = saved.reference;
       references.push({
@@ -170,7 +148,7 @@ export async function captureConversationToolSources(
             type: (ref.locator as { type: string }).type,
           }
         : null;
-    const projectedDependency = {
+    dependencies.push({
       ...dependency,
       reference: {
         ...projected,
@@ -178,15 +156,7 @@ export async function captureConversationToolSources(
         effectiveTime: null,
         reviewState: 'unknown' as const,
       },
-    };
-    if (
-      isPeriodSummarySource(dependency) &&
-      isPeriodSummarySource(projectedDependency)
-    )
-      carryCapturedToolPeriod(dependency, projectedDependency);
-    dependencies.push(projectedDependency);
+    });
   }
-  const projectedEvent = { ...event, sources: references };
-  bindScopedToolCapture(projectedEvent, dependencies, sessionId);
-  return { event: projectedEvent, dependencies };
+  return { event: { ...event, sources: references }, dependencies };
 }

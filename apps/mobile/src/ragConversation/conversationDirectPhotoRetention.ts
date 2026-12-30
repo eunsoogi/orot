@@ -125,18 +125,13 @@ export function createConversationDirectPhotoRetention(
           readonly text: string;
           readonly citations?: readonly EvidenceReference[];
           readonly mediaSources?: import('../aiFeatures/integration/conversationMediaToolSource').MediaSources;
-          readonly mediaConsentCurrent?: () => boolean;
         },
         admitted: () => boolean,
         keepCaption = false,
         photoCount?: number,
       ) {
         const { text, citations } = reply;
-        const ownsReply = () =>
-          current() &&
-          ownsPending() &&
-          admitted() &&
-          reply.mediaConsentCurrent?.() !== false;
+        const ownsReply = () => current() && ownsPending() && admitted();
         if (writing || saved || !ownsReply()) return false;
         writing = true;
         answerCreatedAt ??= new Date().toISOString();

@@ -158,13 +158,7 @@ export async function assertToolLineage(
   tx: SqlExecutor,
   database: SqlDatabase,
   lineage: ReturnType<typeof decodeToolLineage>,
-  requireGeneration: boolean,
   validatePeriod?: ReadOnlyPeriodValidation,
-  validateFiltered?: (
-    tx: SqlExecutor,
-    source: FilteredToolPeriod,
-    required: boolean,
-  ) => Promise<void>,
 ) {
   const regular = lineage.sources.flatMap(source =>
     isExternalToolResearch(source)
@@ -178,18 +172,13 @@ export async function assertToolLineage(
     tx,
     database,
     { ...lineage, sources: regular },
-    requireGeneration,
     validatePeriod,
   );
   for (const source of lineage.sources) {
     if (visitTool.isVisitToolSource(source))
       await visitTool.assertVisitToolSourceCurrent(tx, source);
     else if ('kind' in source && source.kind === 'filtered_medication_period')
-      await (validateFiltered ?? readFilteredToolPeriod)(
-        tx,
-        source,
-        requireGeneration,
-      );
+      await readFilteredToolPeriod(tx, source);
   }
 }
 

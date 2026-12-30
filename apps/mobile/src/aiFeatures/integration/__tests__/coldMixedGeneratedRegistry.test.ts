@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { coldMixedGeneratedFixture as fixture } from '../testSupport/coldMixedGeneratedFixture';
 import { restoreColdConversationRegistry } from '../restoreColdConversationRegistry';
 import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';
@@ -20,14 +21,11 @@ test('mixed conversation and research reads retain exact owner aliases through r
         (await restored.readSource(read.document.sources[0]!, f.input.signal))
           .status,
       ).toBe('available');
-      expect(await restored.revalidateEvidence([f.alias], f.input.signal)).toBe(
-        true,
-      );
+      expect(await sourcesOpen(restored, [f.alias], f.input.signal)).toBe(true);
       expect(restored.snapshot()).toEqual(f.input.snapshot);
     }
     expect(
-      (await captureConversationSources([f.alias], restored, f.input.signal))
-        .sources,
+      (await captureConversationSources([f.alias], restored)).sources,
     ).toEqual([f.conversation]);
     const values = await Promise.all(
       [1, 2].map(() => restored.readSource(f.alias, f.input.signal)),
@@ -59,7 +57,7 @@ test.each(['conversation', 'research'] as const)(
       expect(
         (await restored.readSource(f.alias, f.input.signal)).status,
       ).not.toBe('available');
-      expect(await restored.revalidateEvidence([f.alias], f.input.signal)).toBe(
+      expect(await sourcesOpen(restored, [f.alias], f.input.signal)).toBe(
         false,
       );
     } finally {
@@ -89,19 +87,20 @@ test('missing mixed dependency fails without generating a substitute alias', asy
   }
 });
 
-test('changed protected conversation revision and cancellation never return saved prose', async () => {
+test('a changed conversation revision or a cancellation never opens saved prose', async () => {
   const f = await fixture();
   try {
-    await expect(
-      restoreColdConversationRegistry({
-        ...f.input,
-        sources: [
-          f.parent,
-          f.child,
-          { ...f.conversation, revision: 'different' },
-        ],
-      }),
-    ).rejects.toThrow();
+    const changed = await restoreColdConversationRegistry({
+      ...f.input,
+      sources: [
+        f.parent,
+        f.child,
+        { ...f.conversation, revision: 'different' },
+      ],
+    });
+    expect((await changed.readSource(f.alias, f.input.signal)).status).not.toBe(
+      'available',
+    );
     const restored = await restoreColdConversationRegistry(f.input);
     f.controller.abort();
     expect(

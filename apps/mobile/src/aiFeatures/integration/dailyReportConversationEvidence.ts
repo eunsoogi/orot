@@ -9,10 +9,9 @@ import {
   providerObservationEvidence,
 } from './providerObservationEvidence';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
-import { stableJson } from './evidenceUtils';
 import type { AiFeatureLocalData } from './localData';
 
-/** Pin only cited local facts, and check the report head and source revisions on every dispatch. */
+/** Reads the selected report and its cited local facts once, at the start. */
 export async function prepareDailyReportConversationEvidence(input: {
   report: NonNullable<ConversationEntryContext['dailyReport']>;
   resolve: ReturnType<typeof createDailyReportSourceResolver>;
@@ -20,14 +19,12 @@ export async function prepareDailyReportConversationEvidence(input: {
   loadLocalData: () => Promise<AiFeatureLocalData>;
   signal: AbortSignal;
 }) {
-  const read = () =>
-    input.resolve(
-      input.report.identity,
-      input.report.runId,
-      input.report.revision,
-      input.signal,
-    );
-  const initial = await read();
+  const initial = await input.resolve(
+    input.report.identity,
+    input.report.runId,
+    input.report.revision,
+    input.signal,
+  );
   if (input.signal.aborted)
     return reportTargetFailure('report_target_cancelled');
   if (initial.status !== 'current')
@@ -76,7 +73,10 @@ export async function prepareDailyReportConversationEvidence(input: {
       value: providerRecordFacts(result.document.records),
       prefix: 'health_overview: ',
       readSource: signal => input.registry.readSource(source, signal),
-      validate: signal => input.registry.revalidateEvidence([source], signal),
+      validate: async signal =>
+        (await input.registry.readSource(source, signal)).status ===
+        'available',
+      retained: input.registry.retained(source),
     });
     items.push(item);
     const row = result.document.records.find(
@@ -84,23 +84,5 @@ export async function prepareDailyReportConversationEvidence(input: {
     );
     if (row) rows.set(item.evidenceId, row);
   }
-  const projected = providerObservationEvidence(items, rows, input.registry);
-  const expected = stableJson(originals);
-  const isCurrent = async () => {
-    if (input.signal.aborted) return false;
-    const latest = await read();
-    if (latest.status === 'unavailable') input.registry.failedReads++;
-    return (
-      latest.status === 'current' &&
-      stableJson(
-        latest.sources.map(source => input.registry.resolve(source)),
-      ) === expected &&
-      (items.length === 0 ||
-        (await input.registry.revalidateEvidence(items, input.signal))) &&
-      !input.signal.aborted
-    );
-  };
-  return (await isCurrent())
-    ? { items: projected, isCurrent }
-    : reportTargetFailure('report_target_recheck');
+  return { items: providerObservationEvidence(items, rows, input.registry) };
 }

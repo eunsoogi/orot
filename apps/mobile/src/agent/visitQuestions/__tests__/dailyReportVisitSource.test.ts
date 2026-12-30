@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../../../aiFeatures/integration/testSupport/sourcesOpen';
 import {
   HealthObservationSchema,
   VisitQuestionCreateSchema,
@@ -142,7 +143,8 @@ test.each(['edit', 'delete'] as const)(
       };
       expect(restored.items).toHaveLength(1);
       expect(
-        await registry.revalidateEvidence(
+        await sourcesOpen(
+          registry,
           restored.items,
           new AbortController().signal,
         ),
@@ -184,7 +186,8 @@ test.each(['edit', 'delete'] as const)(
         }),
       ).toEqual({ status: 'saved' });
       expect(
-        await registry.revalidateEvidence(
+        await sourcesOpen(
+          registry,
           restored.items,
           new AbortController().signal,
         ),

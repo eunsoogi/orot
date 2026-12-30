@@ -1,5 +1,4 @@
 import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
-import { RetainedSourceInvalidError } from '../retainedSourceError';
 import { observeToolSourceBinding } from '../toolSourceBindingDiagnostic';
 
 const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
@@ -8,7 +7,6 @@ test('classifies only app-owned stages and bounded outcomes without sending resu
   const report = jest.fn<void, [string, string, string]>();
   setDiagnostics({ enabled: true, report });
   const privateValue = { payload: 'SYNTHETIC_PRIVATE_IDENTIFIER' };
-  const stale = new RetainedSourceInvalidError('SYNTHETIC_PRIVATE_REASON');
   const failed = new Error('SYNTHETIC_PRIVATE_SQL');
   await expect(
     observeToolSourceBinding('tool_event_bind_owner', async () => privateValue),
@@ -18,18 +16,12 @@ test('classifies only app-owned stages and bounded outcomes without sending resu
   ).resolves.toBeUndefined();
   await expect(
     observeToolSourceBinding('tool_event_bind_restore', async () => {
-      throw stale;
-    }),
-  ).rejects.toBe(stale);
-  await expect(
-    observeToolSourceBinding('tool_event_bind_restore', async () => {
       throw failed;
     }),
   ).rejects.toBe(failed);
   expect(report.mock.calls).toEqual([
     ['storage', 'tool_event_bind_owner', 'completed'],
     ['storage', 'tool_event_bind_owner', 'unavailable'],
-    ['storage', 'tool_event_bind_restore', 'stale_evidence'],
     ['storage', 'tool_event_bind_restore', 'failed'],
   ]);
 });

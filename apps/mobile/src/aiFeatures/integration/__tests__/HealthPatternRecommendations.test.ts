@@ -105,7 +105,6 @@ function example(
       readCommittedHealthPatternSummary: async () => ({
         status: 'unavailable',
       }),
-      confirmPreparedHealthPatternSummary: async () => current,
     },
   );
   const recommend = (isCurrent = () => current) =>

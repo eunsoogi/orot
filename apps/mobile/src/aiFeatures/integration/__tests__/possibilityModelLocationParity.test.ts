@@ -1,4 +1,3 @@
-import * as deletionAwareEvidence from '../deletionAwareEvidence';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import {
   freshRoutedPossibilityVersion,
@@ -16,11 +15,6 @@ import {
 
 type Selected = ReturnType<typeof requireSelectedAi>;
 
-beforeEach(() => {
-  jest
-    .spyOn(deletionAwareEvidence, 'revalidateWithLocalDeletionGuard')
-    .mockImplementation((refs, sig, revalidate) => revalidate(refs, sig));
-});
 afterEach(() => jest.restoreAllMocks());
 
 test('same 8K window and capabilities give identical version, steps, and result', async () => {

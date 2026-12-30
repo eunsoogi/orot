@@ -20,22 +20,17 @@ export const diseaseScopeMutationModes = [
   'outside-edit',
   'outside',
   'inside',
-  'aba',
   'inside-add',
   'inside-delete',
   'other-turn',
   'saved-memory',
-  'unknown-schema',
 ] as const;
-/** Mutate the actual persisted selected source after a real pending model call. */
+/** One change of the records while a model call is pending. */
 export async function mutateDiseaseScope(
   db: SqlDatabase,
   mode: (typeof diseaseScopeMutationModes)[number],
   writes: Awaited<ReturnType<typeof prepareUnrelatedReportWrites>>,
 ) {
-  const before = await db.execute(
-    'SELECT value FROM conversation_journal_epoch WHERE id = 1',
-  );
   const repository = createRecordRepository(db);
   expect(await repository.get('health_observation', inside.id)).toEqual(inside);
   if (mode === 'outside') {
@@ -60,8 +55,6 @@ export async function mutateDiseaseScope(
     await repository.delete('health_observation', inside.id);
   } else if (mode === 'other-turn') await writes.turn();
   else if (mode === 'saved-memory') await writes.memory();
-  else if (mode === 'unknown-schema')
-    await db.execute('CREATE TABLE synthetic_unknown_scope (id TEXT)');
   else if (mode !== 'unchanged') {
     const changed = {
       ...inside,
@@ -71,30 +64,5 @@ export async function mutateDiseaseScope(
     expect(await repository.get('health_observation', inside.id)).toEqual(
       changed,
     );
-    if (mode === 'aba') {
-      await repository.put('health_observation', inside);
-      expect(await repository.get('health_observation', inside.id)).toEqual(
-        inside,
-      );
-    }
-  }
-  const after = await db.execute(
-    'SELECT value FROM conversation_journal_epoch WHERE id = 1',
-  );
-  const rows = await db.execute(
-    'SELECT status, input, refs, result, claim FROM conversation_operation_journal',
-  );
-  if (mode === 'unchanged') expect(after.rows).toEqual(before.rows);
-  else if (Number(after.rows[0]?.value) > Number(before.rows[0]?.value)) {
-    expect(
-      rows.rows.every(
-        row =>
-          row.status === 'invalidated' &&
-          row.input === null &&
-          row.refs === null &&
-          row.result === null &&
-          row.claim === null,
-      ),
-    ).toBe(true);
   }
 }

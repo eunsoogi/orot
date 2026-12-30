@@ -1,8 +1,4 @@
 import {
-  conversationRequestCompleteSql,
-  conversationCompletionInsertSql,
-} from './scopedCanonicalWriterStatements';
-import {
   decodeConversationRecoveryReason,
   type ConversationRecoveryReason,
 } from '../ragConversation/conversationExecutionLease';
@@ -95,12 +91,14 @@ export async function commitConversationRequest(
     );
     return;
   }
-  await tx.execute(conversationRequestCompleteSql, [value.id]);
-  await tx.execute(conversationCompletionInsertSql, [
-    value.id,
-    value.sessionId,
-    value.id,
-  ]);
+  await tx.execute(
+    "UPDATE conversation_requests SET status = 'completed' WHERE id = ? AND status = 'active'",
+    [value.id],
+  );
+  await tx.execute(
+    'INSERT OR IGNORE INTO conversation_completions (request_id, session_id, message_id) VALUES (?, ?, ?)',
+    [value.id, value.sessionId, value.id],
+  );
 }
 /** Text-only checkpoint: attachment and transmitted OCR references require a separate input contract.
  * Checkpoints cannot resurrect a hidden, removed, or replaced session lease.

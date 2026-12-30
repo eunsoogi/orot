@@ -82,13 +82,10 @@ test.each(['admitted', 'out-of-scope', 'source-changed'] as const)(
       const { rows } = await db.database.execute(
         'SELECT identity_key FROM daily_report_heads',
       );
-      if (mode !== 'admitted') {
+      if (mode === 'out-of-scope') {
         expect(result).toMatchObject({
           status: 'failed',
-          code:
-            mode === 'out-of-scope'
-              ? 'malformed_output'
-              : 'source_revision_changed',
+          code: 'malformed_output',
         });
         expect(rows).toHaveLength(0);
         return;

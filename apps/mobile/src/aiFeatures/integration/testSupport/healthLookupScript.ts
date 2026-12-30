@@ -32,6 +32,7 @@ export function lookupScript(first: Lookup) {
   let cites = true;
   let looked = false;
   let before = () => {};
+  let answering = () => {};
   return {
     looked: () => looked,
     /** The next question makes the model look something up again. */
@@ -45,6 +46,10 @@ export function lookupScript(first: Lookup) {
     },
     beforeLookup(run: () => void) {
       before = run;
+    },
+    /** While the model writes an answer, before that answer arrives. */
+    beforeAnswer(run: () => void) {
+      answering = run;
     },
     reply(body: string) {
       if (!looked && body.includes(healthTool)) {
@@ -74,6 +79,7 @@ export function lookupScript(first: Lookup) {
           },
         } as ToolCall;
       }
+      answering();
       const cited =
         cites && body.match(/\\*"evidenceId\\*":\\*"(e\d+)\\*"/u)?.[1];
       return JSON.stringify({

@@ -73,6 +73,13 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
     return { db, repository, storage };
   };
   let live = await start();
+  let approved = true;
+  const consent = {
+    authorize: async () =>
+      approved ? ('authorized' as const) : ('renewal_required' as const),
+    isAuthorizationCurrent: () => approved,
+    subscribeAuthorizationInvalidation: () => () => {},
+  };
   jest
     .spyOn(coldServices, 'createColdConversationServices')
     .mockImplementation(dependencies =>
@@ -91,7 +98,7 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
   };
   /** One run of the app over what the file holds. */
   const launch = async () => {
-    const services = conversationServices(live as never);
+    const services = conversationServices(live as never, {}, consent);
     const options = services.conversationSessionOptions();
     const store = sessions.createConversationSessions(options);
     await store.synchronizeModel();
@@ -143,6 +150,10 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
     },
     launch,
     count,
+    /** The person withdraws the consent to send records to the model. */
+    withdrawConsent() {
+      approved = false;
+    },
     model: script,
     bodies,
     /** The model requests after a point, without the names of this one run. */

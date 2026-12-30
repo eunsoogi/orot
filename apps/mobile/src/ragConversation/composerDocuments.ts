@@ -96,14 +96,17 @@ export function createComposerDocuments() {
   const retire = (document: ComposerDocument) => {
     if (!holds(document) || document.retired) return;
     document.retired = true;
-    document.sending?.abort();
+    // An admitted Send already read its source and finishes with that.
+    if (!document.admitted) document.sending?.abort();
     publish();
   };
   /** A deletion without IDs may concern every source. */
   const deleted = (document: ComposerDocument, ids?: ReadonlySet<string>) => {
     switch (document.kind) {
       case 'recording':
-        if (!ids || ids.has(document.row.key)) drop([document]);
+        if (ids && !ids.has(document.row.key)) return;
+        if (document.admitted && running(document)) retire(document);
+        else drop([document]);
         return;
       case 'material':
         // It may cite what is gone; the next Send says why it cannot go.
@@ -116,9 +119,8 @@ export function createComposerDocuments() {
           return;
         }
         pin
-          .hold()
-          .then(witness => {
-            witness?.dispose();
+          .check()
+          .then(() => {
             if (pin.retired()) retire(document);
           })
           .catch(() => {});
@@ -188,7 +190,9 @@ export function createComposerDocuments() {
       controller.abort();
       if (document.sending !== controller) return;
       document.sending = undefined;
-      if (answered && holds(document)) drop([document]);
+      document.admitted = false;
+      const gone = document.kind === 'recording' && document.retired;
+      if ((answered || gone) && holds(document)) drop([document]);
       else publish();
     },
   };

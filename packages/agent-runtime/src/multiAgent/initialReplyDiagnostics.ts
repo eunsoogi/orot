@@ -10,7 +10,6 @@ export type InitialReplyOutcome =
   | 'budget_exceeded'
   | 'timeout'
   | 'cancelled'
-  | 'stale_evidence'
   | 'failed';
 export type InitialReplyObserver = (
   stage: InitialReplyStage,

@@ -1,6 +1,7 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/deviceKeychain';
 import '../../../../test-support/mocks/viewAnswerDatabase';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import type { FileTurnModel } from '../testSupport/selectedFileTurnModels';
 import { viewConversation } from '../testSupport/viewAnswerFixture';
 import {
@@ -63,9 +64,7 @@ test.each(cases)(
       }
       expect(JSON.stringify(app.shown())).toBe(shown);
       // Showing it to the person does not let a model use it again.
-      expect(await app.registry.revalidateEvidence([cited!], signal)).toBe(
-        false,
-      );
+      expect(await sourcesOpen(app.registry, [cited!], signal)).toBe(false);
 
       await conversation.changeView(view, 'delete');
       expect(await app.press(cited!)).toBe('missing');

@@ -67,7 +67,7 @@ export function stageSpans(
     if (item.stage !== name) continue;
     if (item.outcome === 'started') starts.push(item.at);
     else if (
-      ['completed', 'failed', 'cancelled', 'stale_evidence'].includes(
+      ['completed', 'failed', 'cancelled'].includes(
         item.outcome,
       )
     ) {

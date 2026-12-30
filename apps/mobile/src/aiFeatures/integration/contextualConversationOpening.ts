@@ -35,7 +35,6 @@ export function startContextualConversationOpening(input: {
   allowedScope?: MultiAgentExecutionIdentity['allowedScope'];
   signal: AbortSignal;
   isCurrent?: () => boolean;
-  isEvidenceCurrent?: () => Promise<boolean>;
   diagnosticFeature?: OpeningDiagnosticAttribution;
   reportOutput?: true;
   allowA2UIPresentation?: boolean;
@@ -114,7 +113,6 @@ export function startContextualConversationOpening(input: {
       request: input.request,
       signal: controller.signal,
       validate: validateInitialConversationResponse,
-      isCurrent: input.isEvidenceCurrent,
     });
     const openingCurrent =
       !prepared || (await prepared.source.isCurrent(controller.signal));
@@ -151,11 +149,7 @@ export function startContextualConversationOpening(input: {
         reportOpening('opening_delivery', 'completed', input.diagnosticFeature);
       }
     } else if (text) {
-      reportOpening(
-        'opening_delivery',
-        controller.signal.aborted ? 'cancelled' : 'stale_evidence',
-        input.diagnosticFeature,
-      );
+      reportOpening('opening_delivery', 'cancelled', input.diagnosticFeature);
     }
   })()
     .catch(() =>
@@ -178,7 +172,6 @@ export function startRagConversationOpening(
   observer: RagConversationObserver | undefined,
   consent: ExecutionConsentPort,
   signal: AbortSignal,
-  isEvidenceCurrent?: () => Promise<boolean>,
   allowA2UIPresentation = false,
   ordinaryComposer = false,
   reportOutput?: true,
@@ -193,8 +186,7 @@ export function startRagConversationOpening(
     lease &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
-    !observer.expectedVoiceSelection &&
-    !isEvidenceCurrent
+    !observer.expectedVoiceSelection
       ? {
           input: request,
           requestId,
@@ -214,7 +206,6 @@ export function startRagConversationOpening(
     observer,
     consent,
     signal,
-    isEvidenceCurrent,
     allowA2UIPresentation,
     authoredContext,
     ...(reportOutput ? { reportOutput } : {}),

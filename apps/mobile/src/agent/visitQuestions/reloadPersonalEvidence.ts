@@ -8,7 +8,7 @@ import { savedSpanId } from './savedSpanReference';
 import type {
   VisitQuestionEvidenceRepository,
   VisitQuestionChunkBuilder,
-} from './evidenceRevalidation';
+} from './visitEvidencePorts';
 
 /** Reloads only indexed row identities for a reviewed citation; saving never reranks the library. */
 export async function reloadPersonalVisitEvidence(

@@ -152,16 +152,7 @@ test('a later transcript correction makes the saved summary stale, keeps the dat
     expect(
       await repository.transcripts.listForRecording(source.id),
     ).toHaveLength(2);
-    // Reuse refuses the stale summary instead of showing it as current.
-    expect((await run()).result).toEqual({
-      status: 'failed',
-      code: 'source_stale',
-    });
-
-    const regenerated = await run({
-      kind: 'revise',
-      expectedRunId: 'synthetic-run-1',
-    });
+    const regenerated = await run();
     expect(regenerated.result.status).toBe('completed');
     expect(regenerated.input).toContain(CORRECTED);
     expect(regenerated.input).not.toContain(SPOKEN);

@@ -1,8 +1,10 @@
+import { retainedMembers } from './retainedMaterial';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import type { SqlDatabase } from '@orot/storage';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
-import { acquireIndependentReadEpoch } from '../../storage/protectedReadEpoch';
-import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import type {
+  EvidenceSourceReadResult,
+  LocalEvidenceReferenceRegistry,
+} from './evidenceRegistry';
 import { countTurns } from '../../healthEvidence/workInTurns';
 import { fingerprint } from './evidenceUtils';
 
@@ -26,36 +28,17 @@ type Group = Readonly<{
   records: readonly Member[];
   references: ReadonlyMap<string, EvidenceReference>;
   reproveSourceOwner(signal: AbortSignal): Promise<boolean>;
-  reproveMembership?(signal: AbortSignal): Promise<boolean>;
 }>;
-
-const sleepReadFences = new WeakMap<
-  LocalEvidenceReferenceRegistry,
-  Map<string, SqlDatabase>
->();
 
 const turnsByRegistry = new WeakMap<
   LocalEvidenceReferenceRegistry,
   ReturnType<typeof countTurns>
 >();
 
-/** Only exact sleep aliases issued by this reader carry a route-spanning fence. */
-export function selectedPatternSleepSourceFence(
-  registry: LocalEvidenceReferenceRegistry,
-  reference: EvidenceReference,
-) {
-  const id = registry.resolve(reference)?.evidenceId;
-  const database = id && sleepReadFences.get(registry)?.get(id);
-  return database
-    ? { proof: acquireIndependentReadEpoch(database) }
-    : undefined;
-}
-
 /** The existing exact contributor alias contract: one complete aggregate
- * witness, never a sample. Every original record has its own reproof and
+ * witness, never a sample. Every original record has its own reader and
  * remains available through the source pill and ordinary capture path. */
 export function registerSelectedPatternMemberGroup(
-  database: SqlDatabase,
   registry: LocalEvidenceReferenceRegistry,
   group: Group,
 ): EvidenceReference | undefined {
@@ -78,36 +61,27 @@ export function registerSelectedPatternMemberGroup(
     group.ids.map((id, index) => [id, originals[index]!.evidenceRevision]),
   ]);
   const id = group.idPrefix + revision;
-  const reproveMembership = group.reproveMembership;
-  if (reproveMembership) {
-    let fences = sleepReadFences.get(registry);
-    if (!fences) sleepReadFences.set(registry, (fences = new Map()));
-    fences.set(id, database);
-  }
   const turns = turnsByRegistry.get(registry) ?? countTurns();
   turnsByRegistry.set(registry, turns);
-  const reproveMembers = async (signal: AbortSignal) => {
-    // A result can prove more than 100 days in a row.
+  // The person opens the records that the result counted. One that changed or
+  // is gone since says so instead of showing another set.
+  const readSource = async (
+    signal: AbortSignal,
+  ): Promise<EvidenceSourceReadResult> => {
+    if (!(await group.reproveSourceOwner(signal)))
+      return { status: 'unavailable' };
+    // A result can cite more than 100 days in a row.
     if (turns.due()) await turns.take();
     turns.add(exact.length);
-    return !signal.aborted && registry.revalidateEvidence(exact, signal);
+    for (const reference of exact) {
+      const member = await registry.readSource(reference, signal);
+      if (member.status !== 'available') return member;
+    }
+    return {
+      status: 'available',
+      document: { sourceKind: 'personal_record', records },
+    };
   };
-  async function validateSleep(
-    signal: AbortSignal,
-    proof: NonNullable<ReturnType<typeof acquireIndependentReadEpoch>>,
-  ) {
-    return (
-      !!reproveMembership &&
-      !signal.aborted &&
-      proof.current() &&
-      (await group.reproveSourceOwner(signal)) &&
-      (await reproveMembers(signal)) &&
-      (await reproveMembership(signal)) &&
-      (await group.reproveSourceOwner(signal)) &&
-      proof.current() &&
-      !signal.aborted
-    );
-  }
   return registry.add({
     reference: {
       sourceKind: 'personal_record',
@@ -121,42 +95,8 @@ export function registerSelectedPatternMemberGroup(
       locator: { kind: group.locatorKind, version: 1 },
     },
     content: group.content,
-    // The registry calls this again after opening a source. A newly
-    // contributing row can leave every prior member valid, so reprove the
-    // same episode membership under a fresh epoch before accepting the open.
-    async validate(signal) {
-      if (!reproveMembership) return reproveMembers(signal);
-      const proof = acquireIndependentReadEpoch(database);
-      if (!proof) return false;
-      try {
-        return (
-          (await validateSleep(signal, proof)) &&
-          proof.current() &&
-          !signal.aborted
-        );
-      } finally {
-        proof.dispose();
-      }
-    },
-    async readSource(signal) {
-      const proof = acquireIndependentReadEpoch(database);
-      if (!proof) return { status: 'unavailable' };
-      try {
-        const current = reproveMembership
-          ? await validateSleep(signal, proof)
-          : (await group.reproveSourceOwner(signal)) &&
-            (await reproveMembers(signal)) &&
-            proof.current() &&
-            !signal.aborted;
-        if (!current || !proof.current() || signal.aborted)
-          return { status: 'changed' };
-        return {
-          status: 'available',
-          document: { sourceKind: 'personal_record', records },
-        };
-      } finally {
-        proof.dispose();
-      }
-    },
+    retained: retainedMembers(registry, exact),
+    readSource,
+    validate: async signal => !signal.aborted,
   });
 }

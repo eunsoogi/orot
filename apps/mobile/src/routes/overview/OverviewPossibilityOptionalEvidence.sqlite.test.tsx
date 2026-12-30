@@ -60,7 +60,6 @@ describe('Disease Possibility optional evidence fallback and cross-model consist
         selected: {} as PhotoSelection,
         signal: controller.signal,
         run: runText,
-        stale: value => value,
       });
       expect(runText).toHaveBeenCalledTimes(1);
       expect(result.status).toBe('answer');
@@ -145,8 +144,6 @@ describe('Disease Possibility optional evidence fallback and cross-model consist
             generate,
           },
           tools: [externalTool],
-          revalidateEvidence: (refs, sig) =>
-            f.registry.revalidateEvidence(refs, sig),
           execution: {
             ...canonical.options.workflow.execution,
             providerId: 'sample',
