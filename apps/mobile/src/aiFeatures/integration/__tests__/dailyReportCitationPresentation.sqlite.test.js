@@ -69,7 +69,11 @@ test('groups only proven retained observations and preserves every backing revis
       },
       { providerId: 'local', modelId: 'fixture' },
     );
-    const facts = dailyReportSensorFacts(values, records).facts;
+    const facts = dailyReportSensorFacts(
+      values,
+      records,
+      context.identity.timeZone,
+    ).facts;
     const observations = facts.map(({ text, sourceReferences }) => ({
       text,
       sourceReferences,

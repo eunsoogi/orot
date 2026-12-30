@@ -69,6 +69,7 @@ test('links old medication identity without pretending it occurred today, and pr
     const facts = dailyReportFacts(
       result.values,
       result.sourceSnapshot.records,
+      'UTC',
     );
     expect(facts[0]?.text).toContain('Synthetic medicine');
     const action = dailyReportActions(

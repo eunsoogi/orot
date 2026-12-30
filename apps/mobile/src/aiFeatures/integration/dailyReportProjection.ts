@@ -2,6 +2,7 @@ import { readableHealthMaterial } from './readableHealthMaterial';
 import type { LocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
 import type { ProviderObservationSummary } from './providerObservationProjection';
+import type { SensorFactSummary } from './dailyReportSensorFacts';
 import { LocalEvidenceIdentifiers } from './evidenceIdentifiers';
 
 /** Provider-facing text uses ephemeral aliases even for IDs embedded in free text. */
@@ -18,10 +19,7 @@ export async function dailyReportProviderFacts(
 export async function dailyReportProviderProjection(
   data: Pick<LocalEvidenceData, 'findIdentifiers'>,
   values: readonly LocalHealthEvidenceRecord[],
-  facts: readonly {
-    modelText: string;
-    sensorSummary?: ProviderObservationSummary;
-  }[],
+  facts: readonly ({ modelText: string } & SensorFactSummary)[],
   signal: AbortSignal,
   identifierPlaceholder?: string,
   proveProjection = false,
@@ -69,7 +67,7 @@ export async function dailyReportProviderProjection(
           ? null
           : identifiers.redact(raw.unit, identifierPlaceholder, noteMatch);
       return {
-        text: compactSensorSummary({ ...raw, concept, unit }),
+        text: compactSensorSummary({ ...raw, concept, unit }, fact.timeZone),
         verbatim,
       };
     }
@@ -91,7 +89,10 @@ const implicitSensorLimits = new Set([
 
 /** Stable Daily-only wire. The shared prompt specifies the constant meanings;
  * specific limitations, values, scope, label and all local citations survive. */
-function compactSensorSummary(summary: ProviderObservationSummary): string {
+function compactSensorSummary(
+  summary: ProviderObservationSummary,
+  timeZone: string,
+): string {
   const { concept, unit, sourceLabel, sampleCount, period, statistics, sleep } =
     summary;
   const limitations = summary.limitations.filter(
@@ -119,5 +120,5 @@ function compactSensorSummary(summary: ProviderObservationSummary): string {
     ...(sleep ? { sleep } : {}),
     ...(limitations.length ? { limitations } : {}),
   };
-  return JSON.stringify(readableHealthMaterial(facts));
+  return JSON.stringify(readableHealthMaterial(facts, timeZone));
 }
