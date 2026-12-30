@@ -3,6 +3,7 @@ import {
   type LanguageModelRequest,
 } from '@orot/model-runtime';
 import type { SqlDatabase } from '@orot/storage';
+import { markSettingsOnlyExecutionConsent } from '../../../agent/execution/settingsOnlyExecutionConsent';
 import {
   conversationToolDeclarations,
   conversationToolIds as ids,
@@ -53,6 +54,10 @@ export function rememberingModel(input: {
   readonly marksInAnswer?: true;
   /** Answers the permission question before each request to the model. */
   readonly authorize?: () => Promise<'authorized'>;
+  /** Permission comes only from Settings, as in the app; no turn ever asks. */
+  readonly settingsConsent?: true;
+  /** The model writes its answer in parts and stops here after the first one. */
+  readonly onStreaming?: () => Promise<void>;
   readonly database: SqlDatabase;
   readonly storage: ReturnType<typeof createConversationArtifactStorage>;
 }) {
@@ -99,13 +104,30 @@ export function rememberingModel(input: {
     });
   });
   const onDevice = providerId === apple.provider.id;
+  const { onStreaming } = input;
   const provider = {
     ...apple.provider,
     id: providerId,
     generate,
+    ...(onStreaming && {
+      async *stream(sent: LanguageModelRequest) {
+        const reply = await generate(sent);
+        if (!reply.ok) throw new Error('This model always answers.');
+        const { text } = reply.value;
+        yield providerSuccess({
+          type: 'text_delta' as const,
+          text: text.slice(0, -4),
+        });
+        await onStreaming();
+        yield providerSuccess({
+          type: 'completed' as const,
+          response: reply.value,
+        });
+      },
+    }),
     capabilities: {
       ...apple.provider.capabilities,
-      streaming: false,
+      streaming: onStreaming !== undefined,
       toolCalling: !input.marksInAnswer,
     },
   };
@@ -116,6 +138,7 @@ export function rememberingModel(input: {
         ? ('renewal_required' as const)
         : ((await input.authorize?.()) ?? ('authorized' as const)),
   };
+  if (input.settingsConsent) markSettingsOnlyExecutionConsent(consent);
   const search = jest.fn();
   const registry = new LocalEvidenceReferenceRegistry();
   const selectedAi = async () => ({

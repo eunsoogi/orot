@@ -1,10 +1,11 @@
 import { AppState } from 'react-native';
 import { openAcceptedPhotoExecution } from './openAcceptedPhotoExecution';
+import { appLeft } from './photoReplySave';
 
 type Lease = Awaited<ReturnType<typeof openAcceptedPhotoExecution>>;
 
 /** Opens the optional background time of one photo transfer in front. An app that
- * became inactive meanwhile, such as in the app switcher, tries again on return.
+ * was left meanwhile, also only for the app switcher, tries again on return.
  * Resolves to false when the transfer must not start. */
 export async function preparePhotoTransfer({
   single,
@@ -21,8 +22,7 @@ export async function preparePhotoTransfer({
   let lease: Lease;
   for (;;) {
     lease = await openAcceptedPhotoExecution(execution);
-    if (AppState.currentState !== 'inactive' || !adapter?.bridgeAvailable)
-      break;
+    if (!appLeft() || !adapter?.bridgeAvailable) break;
     lease?.close();
     await untilFront();
     if (signal.aborted) return false;

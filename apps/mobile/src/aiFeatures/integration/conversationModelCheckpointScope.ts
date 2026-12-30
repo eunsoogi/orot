@@ -4,7 +4,8 @@ import { isSettingsOnlyExecutionConsent } from '../../agent/execution/useInferen
 import { isDecisionFreePreviewPreparation } from '../../ragConversation/conversationRequestPreview';
 import type { ConversationEntryContext } from './conversationIntent';
 
-/** Only the actual ordinary live service attaches this stock candidate port. */
+/** Only the actual live service attaches this stock candidate port. Its permission comes from
+ * Settings and never asks, so a typed report also goes on after the app is left. */
 export function modelCheckpointScope(
   signal: AbortSignal,
   consent: ExecutionConsentPort,
@@ -18,7 +19,11 @@ export function modelCheckpointScope(
       !context.dailyReport &&
       !context.reportRequest &&
       !context.typedPossibilityReport);
-  return { signal, settingsConsent: ordinary && !photo ? consent : undefined };
+  return {
+    signal,
+    settingsConsent: photo ? undefined : consent,
+    showsOpening: ordinary && !photo,
+  };
 }
 
 export function isKnownModelCheckpointScope(

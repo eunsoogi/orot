@@ -85,7 +85,7 @@ test('arbitrary callback, mismatched preview capability, cloned consent or no sc
   }
 });
 
-test('photo input and typed Visit or Daily never opt into model checkpoint-only mode', async () => {
+test('typed Visit and Daily go on after the app is left, and photo input stays conservative', async () => {
   const f = await setup();
   for (const scope of [
     modelCheckpointScope(f.signal, f.consent, {
@@ -96,7 +96,12 @@ test('photo input and typed Visit or Daily never opt into model checkpoint-only 
       intent: 'daily-report',
       entryKey: 'test',
     }),
-    modelCheckpointScope(f.signal, f.consent, undefined, { synthetic: true }),
   ])
-    expect(f.invoke(f.observer, scope).onModelApprovalWait).toBeUndefined();
+    expect(f.invoke(f.observer, scope).onModelApprovalWait?.(true)).toBe(
+      'checkpoint-only',
+    );
+  const photo = modelCheckpointScope(f.signal, f.consent, undefined, {
+    synthetic: true,
+  });
+  expect(f.invoke(f.observer, photo).onModelApprovalWait).toBeUndefined();
 });

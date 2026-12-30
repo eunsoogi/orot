@@ -78,7 +78,8 @@ test('OS expiry preserves completed tools and marks only running tools interrupt
         message.activity?.includes('iOS 백그라운드 실행 시간이'),
       ),
     ).toBe(true);
-    expect(session.draft).toBe('Synthetic question');
+    expect(session.messages[0]?.content).toBe('Synthetic question');
+    expect(session.draft).toBe('');
     expect(sender).toHaveBeenCalledTimes(1);
     expect(
       (await storage.readToolTurns('retained-1'))[0]?.toolEvents.map(

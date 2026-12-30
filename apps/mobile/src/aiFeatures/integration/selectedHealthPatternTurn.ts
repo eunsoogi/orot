@@ -53,6 +53,7 @@ export function selectedHealthPatternTurn(input: Input): ConversationSender {
     const outcome = await input.service.launch(input.question, {
       signal,
       isCurrent: current,
+      beforeModelRequest: observer.beforeModelRequest,
       async publish(result, authority) {
         const linked = createLinkedAbortController(authority.signal);
         const publishSignal = linked.controller.signal;

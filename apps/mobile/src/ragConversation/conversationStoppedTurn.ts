@@ -125,7 +125,11 @@ export function showStoppedConversationTurn(input: {
       // The retained assistant activity already presents the interruption once.
       input.status === 'interrupted' ? '' : undefined,
       true,
-      input.turn.restorePromptToComposer,
+      // Only the person's own Stop hands the question back. After any other end
+      // it stays in the conversation, which says why and can go on from there.
+      input.status === 'interrupted'
+        ? false
+        : input.turn.restorePromptToComposer,
     );
   else input.update(input.id, { busy: false });
 }

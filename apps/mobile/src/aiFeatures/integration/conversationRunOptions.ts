@@ -60,10 +60,20 @@ export function conversationRunInvocation(
   selection: { providerId: string; modelId: string },
   scope:
     | AbortSignal
-    | { signal: AbortSignal; settingsConsent?: ExecutionConsentPort },
+    | {
+        signal: AbortSignal;
+        settingsConsent?: ExecutionConsentPort;
+        /** A typed report shows its own progress instead of an opening. */
+        showsOpening?: boolean;
+      },
 ) {
-  const { signal, settingsConsent } =
-    'signal' in scope ? scope : { signal: scope, settingsConsent: undefined };
+  const {
+    signal,
+    settingsConsent,
+    showsOpening = Boolean(settingsConsent),
+  } = 'signal' in scope
+    ? scope
+    : { signal: scope, settingsConsent: undefined, showsOpening: false };
   const onApprovalWait = observer?.onApprovalWait;
   const checkpointOnly = isKnownModelCheckpointScope(
     settingsConsent,
@@ -83,7 +93,7 @@ export function conversationRunInvocation(
     onToolEvent: observer?.onToolEvent,
     backgroundStatusForLease: observer?.backgroundStatusForLease,
     onReviewedInitialToolOpening:
-      settingsConsent && !observer?.photoInput
+      showsOpening && !observer?.photoInput
         ? observer?.onReviewedOpening
         : undefined,
     ...conversationStreamObservers(observer, retained, registry, selection),

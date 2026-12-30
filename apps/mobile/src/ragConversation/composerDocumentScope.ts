@@ -29,9 +29,13 @@ export function ownComposerDocumentScope({
   const { activeId, sessions } = store.getSnapshot();
   const session = sessions.find(item => item.id === id);
   return (
-    enabled &&
     modelRevision !== undefined &&
-    activeId === id &&
+    // A running Send goes on behind another screen or conversation, and while
+    // the app is away. Its request, its source and its consent still end it.
+    (sending ||
+      (enabled &&
+        activeId === id &&
+        ownsAttachment(store.directPhotoDrafts, entry, purpose))) &&
     !!session &&
     !session.quarantined &&
     (!ordinary ||
@@ -47,7 +51,6 @@ export function ownComposerDocumentScope({
       (!session.busy &&
         !session.preparingSend &&
         !store.directPhotoDrafts.read(id) &&
-        store.photoDrafts.get(id).status === 'empty')) &&
-    ownsAttachment(store.directPhotoDrafts, entry, purpose)
+        store.photoDrafts.get(id).status === 'empty'))
   );
 }

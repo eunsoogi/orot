@@ -2,6 +2,7 @@ import { AppState } from 'react-native';
 import { conversationExecutionNative } from './conversationExecutionNative';
 import { createConversationPhotoImageSend } from '../aiFeatures/integration/sendConversationPhotoImage';
 import type { conversationDirectPhotoPorts } from './conversationDirectPhotoPorts';
+import { appLeft } from './photoReplySave';
 
 type Ports = typeof conversationDirectPhotoPorts;
 
@@ -16,9 +17,9 @@ export function sendReviewedDirectPhotoGroup(input: {
   readonly signal: AbortSignal;
   /** Ends the transfer because the selection, account or consent changed. */
   readonly withdraw: () => void;
-  /** Ends the Send because the app was left or the device locked. */
+  /** Ends the Send because the protection of its photos is not proved. */
   readonly stop: () => void;
-  /** Waits while the app is only inactive, such as in the app switcher. */
+  /** Waits while the person is away from the app. */
   readonly untilFront: () => Promise<void>;
   readonly admitted: () => boolean;
   readonly prepare: () => boolean | Promise<boolean>;
@@ -46,17 +47,19 @@ export function sendReviewedDirectPhotoGroup(input: {
     (AppState.currentState === 'active' &&
       protection?.bridgeAvailable === true);
   const confirmProtection = async () => {
-    await untilFront();
-    if (images.length === 1) return true;
-    try {
-      if (
-        active() &&
-        (await protection?.protectedDataAvailable()) === true &&
-        active()
-      )
-        return true;
-    } catch {
-      // Unknown protection has the same terminal effect as explicit loss.
+    for (;;) {
+      await untilFront();
+      if (images.length === 1) return true;
+      let available = false;
+      try {
+        available = (await protection?.protectedDataAvailable()) === true;
+      } catch {
+        // Unknown protection has the same terminal effect as explicit loss.
+      }
+      if (available && active()) return true;
+      // The person left again during the check, so it starts again on return.
+      if (input.signal.aborted || !protection?.bridgeAvailable || !appLeft())
+        break;
     }
     stop();
     return false;

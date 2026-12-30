@@ -42,7 +42,8 @@ export async function proposeConversationTemplate(input: {
     (observer.inputOrigin !== 'composer' && !voiceHandoff) ||
     observer.photoInput ||
     !observer.retentionRequestId ||
-    !owner?.current() ||
+    !owner ||
+    !(owner.routing ?? owner).current() ||
     !observer.onTaskStreamEvent ||
     signal.aborted ||
     !admission.current() ||
@@ -52,8 +53,6 @@ export async function proposeConversationTemplate(input: {
   )
     return;
   const authority = owner.routing ?? owner;
-  const relatedRoute = () =>
-    admission.current() || admission.retainedRouteCurrent?.() === true;
   const linked = createLinkedAbortController(signal);
   const prelude = {
     combinedOpening: false,
@@ -69,7 +68,7 @@ export async function proposeConversationTemplate(input: {
   try {
     const current = () =>
       !linked.controller.signal.aborted &&
-      relatedRoute() &&
+      admission.current() &&
       authority.current();
     unwatch = authority.watch(() => {
       ownerChanged = true;

@@ -22,7 +22,7 @@ export type ComposerDocumentScope = {
 };
 
 /** One kind of attachment as this mounted composer sees it. The choice belongs
- * to the app; the pickers and the Sends that this composer started end with it. */
+ * to the app, and so does its Send; only the pickers end with this composer. */
 export function useComposerDocument<Kind extends ComposerDocumentKind>(
   kind: Kind,
   scope: ComposerDocumentScope,
@@ -40,7 +40,9 @@ export function useComposerDocument<Kind extends ComposerDocumentKind>(
       sending?: boolean;
       ordinary?: boolean;
     }) =>
-      mounted.current &&
+      (options?.sending
+        ? store.selectionUnchanged?.() !== false
+        : mounted.current) &&
       ownComposerDocumentScope({
         store,
         id,
@@ -59,10 +61,9 @@ export function useComposerDocument<Kind extends ComposerDocumentKind>(
     mounted.current = true;
     return () => {
       mounted.current = false;
-      stop();
     };
-  }, [stop, store, id]);
-  /** Ends this Send with the composer that started it. */
+  }, [store, id]);
+  /** The person's own Stop in this composer also ends this Send. */
   const track = useCallback((controller: AbortController) => {
     sends.current.add(controller);
     return () => {
