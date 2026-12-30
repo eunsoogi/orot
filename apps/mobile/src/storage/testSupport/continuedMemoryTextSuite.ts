@@ -8,14 +8,12 @@ import { kept } from './savedMemoryFile';
 // call. Each test file runs one part, so that they run beside each other.
 const every = Object.keys(states) as State[];
 
-/** Its search found the deleted memory too, but the answer did not receive it.
- * A memory on an existing record is left out: its deletion ends every saved
- * context, as each change of a watched record does. */
+/** Its search found the deleted memory too, but the answer did not receive it. */
 export function describeContinuedFromAnotherMemory(withSnapshot: boolean) {
   describe.each([withSnapshot])(
     'an answer from another memory continues after its pause, snapshot: %s',
     snapshot => {
-      test.each(every.filter(state => state !== 'built on an existing record'))(
+      test.each(every)(
         '%s',
         async state => {
           const swept = await textLeftByDeletionAt(
@@ -35,11 +33,11 @@ export function describeContinuedFromAnotherMemory(withSnapshot: boolean) {
   );
 }
 
-/** The deletion makes the continued answer outdated. It ends once instead of
- * waiting again, and the text goes with it (#4448). */
+/** The continued answer ends once instead of waiting again, and the text of the
+ * deleted memory goes with it (#4448). */
 export function describeContinuedFromDeletedMemory(withSnapshot: boolean) {
   describe.each([withSnapshot])(
-    'an answer that read the deleted memory ends after it continues, snapshot: %s',
+    'an answer that read the deleted memory ends once after it continues, snapshot: %s',
     snapshot => {
       test.each([
         'built on a deleted record',
@@ -56,7 +54,6 @@ export function describeContinuedFromDeletedMemory(withSnapshot: boolean) {
             left: [],
             written: [],
           });
-          expect(swept.outcomes).toContain('stale_evidence');
           expect(swept.outcomes).not.toContain('paused');
           expect(swept.deletions).toBeGreaterThan(50);
         },

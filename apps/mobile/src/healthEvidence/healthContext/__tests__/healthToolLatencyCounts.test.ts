@@ -24,10 +24,10 @@ const expectedFirstCall = {
   transactions: 2,
   readTransactions: 1,
   topicReads: 1,
-  sqlStatements: 21,
-  generationReads: 10,
+  sqlStatements: 13,
+  generationReads: 2,
   calendarEnumerations: 1,
-  cacheDecisions: { new_key: 5, committed_hit: 5 },
+  cacheDecisions: { new_key: 5 },
   aggregateStatements: {
     medications: 1,
     // The combined pass covers activity and measurements.

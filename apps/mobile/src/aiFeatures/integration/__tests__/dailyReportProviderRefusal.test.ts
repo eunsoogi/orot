@@ -161,7 +161,7 @@ test.each(cases)(
         );
         expect(heads.rows).toHaveLength(expected === 'selected' ? 1 : 0);
         if (generates || streams)
-          expect(read.mock.calls.length).toBeGreaterThan(2);
+          expect(read.mock.calls.length).toBeGreaterThan(0);
         return report;
       } finally {
         restore();

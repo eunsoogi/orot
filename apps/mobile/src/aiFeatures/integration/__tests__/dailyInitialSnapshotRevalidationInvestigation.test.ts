@@ -75,12 +75,10 @@ test.each(['unchanged', 'unrelated next day', 'included edit'] as const)(
       }
       expect(result.status).toBe('completed');
       expect(generate).toHaveBeenCalledTimes(1);
-      if (change === 'included edit') {
-        const wire = JSON.stringify(generate.mock.calls[0]![0]);
-        expect(wire).toContain('90');
-        if (result.status === 'completed')
-          expect(result.report.observations[0]?.text).toContain('90');
-      }
+      // The report is about the records that were read at its start.
+      expect(JSON.stringify(generate.mock.calls[0]![0])).toContain('72');
+      if (result.status === 'completed')
+        expect(result.report.observations[0]?.text).toContain('72');
     } finally {
       connection.close();
     }

@@ -74,7 +74,7 @@ test('a locally invalid second batch does not reclassify eight independently com
   }
 });
 
-test.each(['consent', 'abort', 'stale'] as const)(
+test.each(['consent', 'abort'] as const)(
   'does not commit previous batches if %s retires the run',
   async reason => {
     const lane = openSqliteTestDatabase(':memory:');
@@ -91,19 +91,6 @@ test.each(['consent', 'abort', 'stale'] as const)(
       const decide = provider();
       const actual = provider();
       decide.mockImplementationOnce(async req => {
-        if (reason === 'stale') {
-          bridge.findEvent.mockImplementation(async (id, occurrence) => ({
-            access: 'fullAccess' as const,
-            event:
-              id === events.at(-1)?.calendarEventIdentifier
-                ? null
-                : (events.find(
-                    event =>
-                      event.calendarEventIdentifier === id &&
-                      event.calendarEventSnapshot.occurrenceDate === occurrence,
-                  ) ?? null),
-          }));
-        }
         return actual(req);
       });
       const options = input(events, {

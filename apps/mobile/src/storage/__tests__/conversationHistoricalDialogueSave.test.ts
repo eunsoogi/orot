@@ -46,10 +46,8 @@ test('save checks copied historical ownership without recalculating historical m
     const parent = { ...artifact('parent'), sources: f.saved.sources };
     await storage.append(parent);
     await storage.append(artifact('foreign', 'other'));
-    const previous = calculations;
-    expect(previous).toBeGreaterThan(0);
     await storage.append({ ...artifact('child'), ...context('parent') });
-    expect(calculations).toBe(previous);
+    expect(calculations).toBe(0);
     expect(
       (
         await f.database.execute(

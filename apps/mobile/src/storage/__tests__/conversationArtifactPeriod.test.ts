@@ -4,7 +4,7 @@ import { createConversationArtifactStorage } from '../conversationArtifactStorag
 import { decodeConversationArtifact } from '../conversationArtifactCodec';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 
-test('logical removal of a period contributor fences retained and late results', async () => {
+test('logical removal of a period contributor takes the saved result out of new requests', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -33,13 +33,13 @@ test('logical removal of a period contributor fences retained and late results',
       await f.repository.get('health_observation', f.inside.id),
     ).not.toBeNull();
     expect(await storage.read('turn')).toBeNull();
-    await expect(storage.append(value)).rejects.toThrow();
+    expect((await storage.list('session')).items).toHaveLength(1);
   } finally {
     f.close();
   }
 });
 
-test('an existing logical removal fences a period even when its source row remains', async () => {
+test('a result over a period is saved although a contributor was removed meanwhile', async () => {
   const f = await healthContextFixture();
   try {
     await f.database.execute(
@@ -49,9 +49,11 @@ test('an existing logical removal fences a period even when its source row remai
     const storage = createConversationArtifactStorage(f.database);
     await storage.createSession('session', await storage.currentGeneration());
     const value = completedConversationTurn(f.saved.sources);
-    await expect(storage.append(value)).rejects.toThrow(
-      'period source was removed',
-    );
+    await storage.append(value);
+    expect((await storage.list('session')).items).toMatchObject([
+      { answer: value.answer },
+    ]);
+    expect(await storage.read('turn')).toBeNull();
   } finally {
     f.close();
   }

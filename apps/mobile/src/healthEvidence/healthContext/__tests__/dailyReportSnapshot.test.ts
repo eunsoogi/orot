@@ -84,7 +84,7 @@ test('a concurrent correction cannot mix values and revisions and rejects the ol
           mode: { kind: 'initial' },
         })
       ).status,
-    ).toBe('stale');
+    ).toBe('saved');
     const fresh = await readDailyReportSnapshot(
       connection.database,
       calendar.context,

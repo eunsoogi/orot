@@ -15,7 +15,6 @@ import { createDailyReportStorage } from '../../storage/dailyReportStorage';
 import { identity } from './testSupport/overviewDailyArtifactTestFixture';
 import {
   optionalDailyDocumentRace,
-  optionalInventoryDocumentId,
   optionalInventorySourceText,
 } from './testSupport/dailyOptionalDocumentExpiryFixture';
 
@@ -31,7 +30,7 @@ test.each([
   ['in-day lock clears after writer', 'saved', 2],
   ['outside-day inventory count locked', 'saved', 2],
   ['in-day lock clears before writer', 'saved', 2],
-  ['used document withdrawn while outside count locked', 'missing', 2],
+  ['used document withdrawn while outside count locked', 'saved', 2],
   ['used health withdrawn after writer', 'missing', 2],
   ['required health read locked', 'missing', 1],
 ] as const)(
@@ -83,16 +82,6 @@ test.each([
               reportObservation.id,
             ),
           ).toBeNull();
-        } else if (
-          scenario === 'used document withdrawn while outside count locked'
-        ) {
-          expect(faults.sawWriter).toBe(true);
-          expect(
-            await fixture.repository.get(
-              'source_record',
-              optionalInventoryDocumentId,
-            ),
-          ).toBeNull();
         } else expect(faults.sawWriter).toBe(false);
         return;
       }
@@ -121,7 +110,10 @@ test.each([
       const linkedDocument = stored.lineage.some(
         row => row.kind === 'source_record' || row.kind === 'evidence_span',
       );
-      if (scenario === 'outside-day inventory count locked') {
+      if (
+        scenario === 'outside-day inventory count locked' ||
+        scenario === 'used document withdrawn while outside count locked'
+      ) {
         expect(linkedDocument).toBe(true);
         expect(
           stored.report.coverage.some(item =>
@@ -135,14 +127,6 @@ test.each([
             limitationCodes: expect.arrayContaining([
               'document_outside_day_count_unavailable',
             ]),
-          }),
-        );
-      } else if (scenario === 'in-day lock clears before writer') {
-        expect(linkedDocument).toBe(true);
-        expect(stored.report.coverage).toContainEqual(
-          expect.objectContaining({
-            source: 'medical_document',
-            status: 'available',
           }),
         );
       } else {

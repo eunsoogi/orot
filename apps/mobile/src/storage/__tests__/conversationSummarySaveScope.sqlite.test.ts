@@ -84,13 +84,12 @@ test('saving a generated-summary reply does not list historical summaries; compl
     expect(work).toEqual({ browsing: 0, projected: 0, save: 1 });
 
     // Removal of this exact original keeps the committed reply for display. A
-    // new answer cannot use it, and it cannot be saved again.
+    // new answer cannot use it.
     await database.execute('DELETE FROM symptom_summary_runs WHERE id = ?', [
       citation.sourceId,
     ]);
     expect(await store.readCommittedCompletion(identity)).toBe(answer);
     expect(await store.read(checkpoint.id)).toBeNull();
-    await expect(store.append(value)).rejects.toThrow();
     expect(await store.readCommittedCompletion(identity)).toBe(answer);
   } finally {
     close();

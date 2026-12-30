@@ -2,11 +2,11 @@ import {
   validateEvidenceBatch,
   DEFAULT_MULTI_AGENT_BUDGET,
 } from '@orot/agent-runtime';
-import type { RecordRepository } from '@orot/storage';
 import type { EvidenceItem, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { HealthObservation } from '@orot/domain';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { projectVisitSensorEvidence } from '../providerSensorEvidence';
+import { sensorPeriodTopic } from '../sensorPeriodTopic';
 import {
   visitQuestionCitationKey,
   type VisitQuestionEvidenceMetadata,
@@ -31,6 +31,7 @@ function fixture(record: HealthObservation) {
     sourceDates: [],
     recordKind: 'health_observation',
     evidenceRecordId: record.id,
+    sensorTopic: sensorPeriodTopic(record),
   };
   const collection: VisitQuestionEvidenceCollection = {
     batch: { items: [item], coverage: [], conflicts: [] },
@@ -40,10 +41,6 @@ function fixture(record: HealthObservation) {
   return {
     item,
     collection,
-    repository: { get: jest.fn(async () => record) } as unknown as Pick<
-      RecordRepository,
-      'get'
-    >,
   };
 }
 

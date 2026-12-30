@@ -1,5 +1,4 @@
 import { answerFromMemory } from './answerFromMemory';
-import { secret } from './deletedMemoryText';
 import { timeLimit } from './deletionPositions';
 import { endDuringPause } from './endDuringPause';
 import { textLeftByDeletionAt } from './lateMemoryWrites';
@@ -10,9 +9,9 @@ const { copyFileSync } = require('node:fs') as {
 };
 const state = 'built on an existing record';
 
-/** The source can go between the last check of the evidence and a write. The
- * memory stays listed, so what an answer saved before is no leak yet. Nothing new
- * may be saved, and all of it must go when the person deletes the memory. */
+/** The source can go at any moment of an answer. The memory stays listed, so what
+ * the answer saved is no leak yet. All of it must go when the person deletes the
+ * memory. */
 export const testErasedWithoutSource = (
   ...cases: (readonly [
     'answer' | 'pause',
@@ -34,60 +33,44 @@ export const testErasedWithoutSource = (
     timeLimit(240_000),
   );
 
-/** A paused answer that read the memory ends once when it continues without the
- * source. It neither waits again nor sends the memory. */
+/** A paused answer that read the memory continues with it, whether or not the
+ * source is still there. It ends once and leaves no text of its own. */
 export const testContinuedWithoutSource = (withSnapshot: boolean) =>
   test.each([withSnapshot])(
-    'a continued answer gives the model no memory whose source is gone, snapshot: %s',
+    'a continued answer ends once when the source of its memory is gone, snapshot: %s',
     async snapshot => {
-      let sent: string[] = [];
-      let sentBefore: number | undefined;
-      let withSource = 0;
+      let sourceGone = false;
       let continuedWithout = 0;
-      const withoutSource: string[] = [];
       const swept = await textLeftByDeletionAt(
         state,
         async (database, type) => {
-          sent = [];
-          sentBefore = undefined;
-          const outcome = await answerFromMemory('continue', {
+          sourceGone = false;
+          return answerFromMemory('continue', {
             snapshot,
-            sent,
             whilePaused: async () => {
-              if (sentBefore !== undefined) continuedWithout += 1;
+              if (sourceGone) continuedWithout += 1;
             },
           })(database, type);
-          withSource += sent
-            .slice(0, sentBefore)
-            .filter(input => input.includes(secret)).length;
-          if (sentBefore !== undefined)
-            withoutSource.push(
-              ...sent.slice(sentBefore).filter(input => input.includes(secret)),
-            );
-          return outcome;
         },
         {
           sourceOnly: true,
           meanwhile: async () => {
-            sentBefore = sent.length;
+            sourceGone = true;
             return [];
           },
         },
       );
-      expect(swept).toMatchObject({ outcome: 'result', left: [], written: [] });
-      expect(swept.outcomes).toContain('stale_evidence');
-      expect(swept.outcomes).not.toContain('paused');
-      // The model does get the memory while its source exists.
-      expect(withSource).toBeGreaterThan(0);
-      expect(withoutSource).toEqual([]);
+      expect(swept).toMatchObject({ left: [], written: [] });
+      // Without its source a memory is not read; one that was read is used.
+      expect([...swept.outcomes].sort()).toEqual(['not read', 'result']);
       expect(continuedWithout).toBeGreaterThan(10);
     },
     timeLimit(240_000),
   );
 
 /** Until a pause has named the memories it read, nothing protects its request.
- * That must also hold when the source went first and the snapshot was refused
- * for it, whenever the person deletes the memory. */
+ * That must also hold when the source went first, whenever the person deletes
+ * the memory. */
 export const testEndDuringPauseWithoutSource = () =>
   test.each([true, false])(
     'a request that ends while its pause is saved without the source keeps no text, snapshot: %s',

@@ -5,7 +5,6 @@ import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { createDailyReportFeature } from '../dailyReportFeature';
-import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import { prepareDailyAppleOwnerFixture } from '../testSupport/dailyAppleOwnerFixture';
 import { selectDailyAppleProvider } from '../testSupport/dailyReadAppleProvider';
 import {
@@ -20,6 +19,7 @@ import {
   outsideNumericProbeId,
 } from '../testSupport/dailyNumericAdmissionFixture';
 import { materialConceptWord } from '../materialWords';
+import { giveDailyReportDatabase } from '../testSupport/dailyReportOpeners';
 
 jest.mock('../openDailyReportDatabase');
 
@@ -49,10 +49,7 @@ test.each(numericProbeCases)(
           ...zone,
           timeZone: 'UTC',
         });
-      jest.mocked(openDailyReportDatabase).mockImplementation(async capture => {
-        capture?.(() => true);
-        return database;
-      });
+      giveDailyReportDatabase(database);
       jest.spyOn(bridge, 'getAvailability').mockResolvedValue({
         status: 'available',
         contextWindowTokens: 8192,

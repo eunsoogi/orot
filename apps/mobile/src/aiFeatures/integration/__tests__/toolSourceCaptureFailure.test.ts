@@ -46,7 +46,7 @@ test.each([
           : kind === 'reviewed_memory'
             ? 'tool_capture_memory'
             : 'tool_capture_generated',
-        'other',
+        kind === 'generated_artifact' ? 'tool_generated_identity' : 'other',
       ],
     ]);
     expect(JSON.stringify(report.mock.calls)).not.toContain('private');

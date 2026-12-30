@@ -173,11 +173,11 @@ test.each(models)(
         const origTx = reportTx.reportCalendarTransaction;
         const spy = jest
           .spyOn(reportTx, 'reportCalendarTransaction')
-          .mockImplementation((database, label, work) => {
+          .mockImplementation((database, work) => {
             txCount += 1;
             if (txCount === failAt)
               return Promise.reject(new Error('SQLITE_BUSY'));
-            return origTx(database, label, work);
+            return origTx(database, work);
           });
         const view = await render(
           <EvidenceSourceDetailScreen

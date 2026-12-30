@@ -121,10 +121,7 @@ test('an unrelated later import does not invalidate a saved daily report or its 
         runId: 'new-run',
         mode: { kind: 'revise', expectedRunId: 'daily' },
       }),
-    ).toEqual({ status: 'stale' });
-    expect((await discovery.read('daily'))?.metadata.revision).toBe(
-      before.items[0]!.revision,
-    );
+    ).toMatchObject({ status: 'saved' });
     expect(
       await discovery.revalidatePage(
         [{ id: 'daily', revision: before.items[0]!.revision }],

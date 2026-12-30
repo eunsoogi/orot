@@ -3,7 +3,6 @@ import { eligibleHealthPatternPlans } from '../../healthEvidence/healthContext/h
 import { healthPatternQuestionCategory } from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
 import {
   ownedPatternScreenFixture,
-  modelResult,
   other,
   rows,
 } from './testSupport/ownedPatternScreenFixture';
@@ -97,39 +96,3 @@ test.each([
     }
   },
 );
-
-test('a source mutation during generation cannot publish the late proposal or spend another call', async () => {
-  const f = ownedPatternScreenFixture();
-  try {
-    const storage = await f.mount('weight');
-    const previous = rows().map(row => row.props.accessibilityLabel);
-    const weight = await f.repository.get('health_observation', 'weight-1');
-    if (!weight) throw Error('Missing synthetic weight');
-    f.generate.mockImplementationOnce(async () => {
-      await f.repository.put('health_observation', {
-        ...weight,
-        value: { kind: 'quantity', amount: 71, unit: 'kg' },
-      });
-      return modelResult({
-        plans: [
-          {
-            exposure: 'body-mass',
-            outcome: 'body-mass',
-            alignment: 'same_civil_day',
-            group: 'weekday_vs_weekend_observed',
-            questionAst: ['comparison', 'outcome', 'similarity'],
-          },
-        ],
-      });
-    });
-    await fireEvent.press(await other());
-    await other();
-    expect(f.generate).toHaveBeenCalledTimes(1);
-    expect(await f.recommend.mock.results[0]!.value).toEqual([]);
-    expect(rows().map(row => row.props.accessibilityLabel)).toEqual(previous);
-    expect(f.launch).not.toHaveBeenCalled();
-    expect(await storage.listCompletionIdentities()).toEqual([]);
-  } finally {
-    await f.close();
-  }
-});

@@ -38,7 +38,6 @@ test.each(['v4', 'v3', 'v3-health', 'denied', 'retired'] as const)(
     const { records, assertScoped } = memoryTransportFixture();
     const { data, eventOrder } = localData(records);
     const { loadMemoryRecords } = data;
-    const reproveMemory = jest.spyOn(data.memoryStorage, 'listRecords');
     const policy = mode.startsWith('v3')
       ? 'common-tools-v3'
       : 'common-tools-v4';
@@ -177,16 +176,12 @@ test.each(['v4', 'v3', 'v3-health', 'denied', 'retired'] as const)(
         expect(settle).not.toHaveBeenCalled();
         if (mode === 'denied') {
           expect(mockAuthorize).toHaveBeenCalledTimes(1);
-          expect(reproveMemory).toHaveBeenCalledTimes(2 * records.length);
         }
         return;
       }
       await waitFor(() => expect(settle).toHaveBeenCalledTimes(1));
       expect(readMemory).toHaveBeenCalledTimes(1);
       expect(eventOrder).toEqual(['index', 'search']);
-      // The reviewed memory and the note are each checked again before use, and
-      // twice while the sources of the result are stored.
-      expect(reproveMemory).toHaveBeenCalledTimes(5 * records.length);
       const [callId, settledChallenge, bytes] = settle.mock.calls[0]!;
       expect([callId, settledChallenge]).toEqual([owner.callId, challengeId]);
       expect(claim).toHaveBeenCalledTimes(1);

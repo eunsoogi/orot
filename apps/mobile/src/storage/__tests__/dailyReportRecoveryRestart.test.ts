@@ -45,7 +45,7 @@ test('file restart exposes no execution and explicit resume preserves exactly on
   }
 });
 
-test.each(['cancel', 'authorization', 'date', 'model', 'generation'] as const)(
+test.each(['cancel', 'authorization', 'date', 'model'] as const)(
   'invalid %s identity cannot resurrect a staged candidate',
   async mode => {
     const c = openSqliteTestDatabase(':memory:');
@@ -59,10 +59,6 @@ test.each(['cancel', 'authorization', 'date', 'model', 'generation'] as const)(
         status: 'staged',
       });
       if (mode === 'cancel') await recovery.cancel(candidate.runId);
-      if (mode === 'generation')
-        await c.database.execute(
-          'UPDATE health_context_generation SET mutations = mutations + 1',
-        );
       const changed = {
         ...witness,
         identity: { ...witness.identity },

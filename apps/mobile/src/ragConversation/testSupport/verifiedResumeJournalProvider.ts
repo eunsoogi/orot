@@ -14,8 +14,6 @@ export function verifiedResumeJournalProvider(input: {
   failure?: 'invalid citation' | 'repairable envelope';
   rejectedCandidate: string;
   beforeFirstTerminal?: () => Promise<void>;
-  /** The whole answer has arrived, but the stream is still open. */
-  afterFirstTerminal?: () => Promise<void>;
 }) {
   const {
     descriptor,
@@ -72,7 +70,6 @@ export function verifiedResumeJournalProvider(input: {
           toolCalls: [],
         },
       } as const);
-      if (first) await input.afterFirstTerminal?.();
     },
   };
   return {

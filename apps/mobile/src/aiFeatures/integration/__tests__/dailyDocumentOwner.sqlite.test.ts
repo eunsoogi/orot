@@ -9,7 +9,6 @@ import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createDailyReportFeature } from '../dailyReportFeature';
-import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
 import {
   expectDailyOwnerReadReceipts,
@@ -19,6 +18,7 @@ import {
   reportObservation,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { giveDailyReportDatabase } from '../testSupport/dailyReportOpeners';
 
 jest.mock('../openDailyReportDatabase');
 
@@ -84,10 +84,7 @@ test.each([
       jest
         .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
         .mockReturnValue({ ...options, timeZone: 'UTC' });
-      jest.mocked(openDailyReportDatabase).mockImplementation(async capture => {
-        capture?.(() => current);
-        return database;
-      });
+      giveDailyReportDatabase(database, () => current);
       selectDailyAppleProvider();
       const feature = createDailyReportFeature(
         { authorize: async () => 'renewal_required' },

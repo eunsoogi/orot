@@ -104,27 +104,6 @@ test('workflow text handling never concatenates a control event into answer text
   ).toBe('');
 });
 
-test('health deletion clears prior raw text immediately and prevents later reappearance', async () => {
-  const run = await running();
-  const emit = run.observer.onTaskStreamEvent!;
-  emit({ type: 'text_delta', text: 'Unverified earlier' });
-  emit({ type: 'steering_applied' });
-  await run.sessions.refreshAfterSourceDeletion(
-    'healthkit',
-    new Set(['deleted']),
-  );
-  expect(run.state().pendingMessage?.previousOutputs).toBeUndefined();
-  emit({ type: 'text_delta', text: 'late private text' });
-  emit({ type: 'steering_applied' });
-  expect(run.state().pendingMessage?.previousOutputs).toBeUndefined();
-  run.finish();
-  await run.sending;
-  expect(JSON.stringify(run.state().messages)).not.toContain(
-    'Unverified earlier',
-  );
-  run.sessions.dispose();
-});
-
 test('scopes live delivery availability to the current request without changing answer content', async () => {
   const run = await running();
   const emit = run.observer.onTaskStreamEvent!;

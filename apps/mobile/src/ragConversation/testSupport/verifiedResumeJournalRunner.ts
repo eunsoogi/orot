@@ -5,7 +5,10 @@ import { runRagConversationTurn } from '../service';
 /** The real runner over one cited record. */
 export function verifiedResumeJournalRunner(
   f: Awaited<ReturnType<typeof healthContextFixture>>,
+  /** The first answer is complete, but its request has not finished yet. */
+  afterFirstTurn: () => Promise<void> = async () => {},
 ) {
+  let first = true;
   const chunk = f.registry.toSearchChunk(f.item, '합성 측정 기록', {
     status: 'unreviewed',
   });
@@ -13,7 +16,7 @@ export function verifiedResumeJournalRunner(
     ReturnType<typeof runRagConversationTurn>,
     Parameters<typeof runRagConversationTurn>
   >(async (options, invocation) => {
-    return runRagConversationTurn(
+    const outcome = await runRagConversationTurn(
       {
         ...options,
         loadCurrentEvidence: async () => ({
@@ -41,6 +44,11 @@ export function verifiedResumeJournalRunner(
       },
       invocation,
     );
+    if (first) {
+      first = false;
+      await afterFirstTurn();
+    }
+    return outcome;
   });
 }
 

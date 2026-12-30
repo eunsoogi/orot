@@ -67,11 +67,12 @@ test('Daily keeps the shown report while it reads again', async () => {
   const generation = refreshHold();
   let withdrawn = false;
   let readFailed = false;
+  let answering = false;
   // Only the card's own reads are held; generation reads pass through.
   jest
     .spyOn(feature, 'lookup')
     .mockImplementation(async (reportIdentity, signal, mode) => {
-      if (mode !== 'overview-presentation')
+      if (mode !== 'overview-presentation' || answering)
         return lookup(reportIdentity, signal, mode);
       await read.wait();
       if (readFailed) return { status: 'error' };
@@ -82,7 +83,12 @@ test('Daily keeps the shown report while it reads again', async () => {
   const sendImpl = send.getMockImplementation()!;
   send.mockImplementation(async (...args) => {
     await generation.wait();
-    return sendImpl(...args);
+    answering = true;
+    try {
+      return await sendImpl(...args);
+    } finally {
+      answering = false;
+    }
   });
   const view = await render(
     <Mounted

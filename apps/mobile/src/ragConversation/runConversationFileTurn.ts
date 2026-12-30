@@ -195,7 +195,7 @@ export async function runConversationFileTurn(input: {
                 { status: 'unavailable' }
               : answer.status === 'failure'
                 ? answer.kind === 'cancelled'
-                  ? { status: 'cancelled' }
+                  ? interrupted()
                   : { status: 'failure', kind: answer.kind }
                 : { status: 'failure', kind: 'unavailable' };
       return answer;

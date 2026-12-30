@@ -8,7 +8,6 @@ import * as apple from '../../../providers/apple/nativeBridge';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { selectDailyAppleProvider } from '../testSupport/dailyReadAppleProvider';
 import { createDailyReportFeature } from '../dailyReportFeature';
-import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import {
   dailyFixtureLinkArgs,
   dailyFixtureLinkId,
@@ -25,6 +24,7 @@ import {
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
 import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
 import { materialConceptWord } from '../materialWords';
+import { giveDailyReportDatabase } from '../testSupport/dailyReportOpeners';
 jest.mock('../openDailyReportDatabase');
 afterEach(() => {
   jest.restoreAllMocks();
@@ -55,10 +55,7 @@ test.each(['allow', 'save-error', 'cancel-after', 'protection-change'])(
       jest
         .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
         .mockReturnValue({ ...zone, timeZone: 'UTC' });
-      jest.mocked(openDailyReportDatabase).mockImplementation(async capture => {
-        capture?.(() => true);
-        return database;
-      });
+      giveDailyReportDatabase(database);
       let cancel = () => {};
       const ask = jest.spyOn(Alert, 'alert');
       const bridge = apple.appleFoundationModelsNativeBridge;

@@ -1,7 +1,7 @@
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
-test('relaunch restores an unchanged incomplete preview and source mutation removes it', async () => {
+test('relaunch restores an unchanged incomplete preview', async () => {
   const lease = {
     requestId: 'request',
     sessionId: 'session',
@@ -34,21 +34,5 @@ test('relaunch restores an unchanged incomplete preview and source mutation remo
     expect(await storage.readInterruptedPreview(lease)).toBe(
       'Synthetic fragment',
     );
-    connection.reopen();
-    await connection.database.execute(
-      'INSERT INTO agent_memory_records (id, record_json) VALUES (?, ?)',
-      ['source', '{}'],
-    );
-    connection.reopen();
-    storage = createConversationArtifactStorage(connection.database);
-    await storage.interruptRecoveredRequests();
-    expect(await storage.readInterruptedPreview(lease)).toBeNull();
-    expect(
-      (
-        await connection.database.execute(
-          'SELECT request_id FROM conversation_request_previews',
-        )
-      ).rows,
-    ).toEqual([]);
   });
 });

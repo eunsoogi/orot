@@ -1,6 +1,11 @@
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { createBoundedVisitQuestionChunkBuilder } from '../../../agent/visitQuestions/boundedEvidenceChunks';
-import { mapRagHitToVisitQuestionEvidence } from '../../../agent/visitQuestions/evidence';
+import {
+  mapRagHitToVisitQuestionEvidence,
+  retainedVisitSource,
+  visitQuestionCitationKey,
+  type VisitQuestionEvidence,
+} from '../../../agent/visitQuestions/evidence';
 import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
@@ -37,9 +42,7 @@ export function createMountedVisitBackgroundSetup(count: number) {
   let backgroundItems: Awaited<
     ReturnType<typeof readPriorAiResultsInPagesOfEight>
   >['background'] = [];
-  let citationItems: Awaited<
-    ReturnType<typeof seedPriorAiResultsForVisit>
-  >['citationItems'] = [];
+  let cited: VisitQuestionEvidence[] = [];
   let registerSource: Awaited<
     ReturnType<typeof readPriorAiResultsInPagesOfEight>
   >['registerSource'];
@@ -68,11 +71,8 @@ export function createMountedVisitBackgroundSetup(count: number) {
         lexicalRank: null,
         vectorRank: null,
       }));
-      citationItems = await Promise.all(
-        hits.map(
-          async hit =>
-            (await mapRagHitToVisitQuestionEvidence(repository, hit)).item,
-        ),
+      cited = await Promise.all(
+        hits.map(hit => mapRagHitToVisitQuestionEvidence(repository, hit)),
       );
       const buildChunks = createBoundedVisitQuestionChunkBuilder(
         async () => evidenceData,
@@ -151,14 +151,21 @@ export function createMountedVisitBackgroundSetup(count: number) {
       .mockImplementation(async input => {
         await input.beforeResearch?.();
         expect(backgroundItems).toHaveLength(count);
-        expect(citationItems).toHaveLength(3);
+        expect(cited).toHaveLength(3);
         const candidates = buildVisitQuestionCandidates(
-          citationItems,
+          cited.map(({ item }) => item),
           backgroundItems,
           3,
         );
         return {
-          retainedSource: () => undefined,
+          retainedSource: citation =>
+            retainedVisitSource(
+              cited.find(
+                ({ item }) =>
+                  visitQuestionCitationKey(item) ===
+                  visitQuestionCitationKey(citation),
+              )?.metadata,
+            ),
           status: 'ready',
           questions: candidates.map(({ identity: _id, ...rest }) => rest),
           caveats: [],

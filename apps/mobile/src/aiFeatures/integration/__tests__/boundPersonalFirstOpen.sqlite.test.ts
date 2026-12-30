@@ -157,7 +157,7 @@ test('an unrelated registry cannot borrow exact proof; standalone reads remain',
       f.registry.resolveToolSource(f.link, f.signal),
     ).resolves.toBeDefined();
     expect(f.proof).toHaveBeenCalledTimes(2);
-    expect(f.current).toHaveBeenCalledTimes(2);
+    expect(f.current).toHaveBeenCalledTimes(1);
     f.current.mockResolvedValue(false);
     await expect(sourcesOpen(f.registry, [f.link], f.signal)).resolves.toBe(
       false,

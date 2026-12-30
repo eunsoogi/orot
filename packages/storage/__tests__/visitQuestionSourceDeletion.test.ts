@@ -102,10 +102,12 @@ test('a question that outlived its source accepts no other change and does not c
 
       await records.delete('visit_question', question.id);
       await expect(records.put('visit_question', question)).rejects.toThrow(refused);
-      // A new question cannot cite the deleted source either.
-      await expect(
-        records.put('visit_question', { ...question, id: 'new-question' }),
-      ).rejects.toThrow(refused);
+      // A question that was being written when its source went is still saved,
+      // and it stays out of every new use.
+      const late = { ...question, id: 'new-question' };
+      await records.put('visit_question', late);
+      expect(await records.get('visit_question', late.id)).toEqual(late);
+      expect(await visitRecordOutlivedSource(database, 'visit_question', late.id)).toBe(true);
     },
   );
 });

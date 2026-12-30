@@ -135,7 +135,11 @@ test.each([
       await pending;
       if (boundary === 'silent-lock-after-sql')
         expect(checkedDispatchRow).toBe(true);
-      if (boundary === 'current' || boundary === 'continued-background') {
+      if (
+        boundary === 'current' ||
+        boundary === 'deletion' ||
+        boundary === 'continued-background'
+      ) {
         expect(begin).toHaveBeenCalledTimes(2);
         expect(generate.mock.calls.length).toBeGreaterThan(0);
         expect(

@@ -165,7 +165,7 @@ test('an accepted photo-only send does not consume or send the newly edited draf
   expect(f.session().draft).toBe('A newer synthetic question');
 });
 
-test('a completed native reply is never published or saved after its grant retires during the local write', async () => {
+test('a completed native reply is shown and saved when its grant retires during the local write', async () => {
   let release!: () => void;
   let start!: () => void;
   const writing = new Promise<void>(resolve => {
@@ -193,11 +193,10 @@ test('a completed native reply is never published or saved after its grant retir
   await waitFor(() =>
     expect(screen.queryByTestId('conversation-photo-preview')).toBeNull(),
   );
-  expect(screen.queryByText('합성 이미지 설명')).toBeNull();
+  expect(await screen.findByText('합성 이미지 설명')).toBeTruthy();
   expect(
     (await f.storage.listTimeline('selected', 0, undefined, 10, true)).items,
-  ).toEqual([]);
-  expect(f.session().savedHistoryDisplay).toEqual([]);
+  ).toHaveLength(1);
   expect(f.start).toHaveBeenCalledTimes(1);
 });
 

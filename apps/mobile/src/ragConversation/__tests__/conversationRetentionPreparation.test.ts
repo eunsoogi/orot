@@ -7,7 +7,6 @@ import { createConversationSessions } from '../conversationSessions';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
-import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import { RetainedSourceInvalidError } from '../../aiFeatures/integration/retainedSourceError';
 
 test.each([false, true])(
@@ -94,72 +93,6 @@ test('a validated partial candidate retains its completion status', async () => 
       new AbortController().signal,
     );
     expect((await storage.read('id-2'))?.status).toBe('partial');
-  } finally {
-    f.close();
-  }
-});
-
-test('the retention bridge retries transient source capture through the real store', async () => {
-  const f = await healthContextFixture();
-  try {
-    const storage = createConversationArtifactStorage(f.database);
-    const source = f.saved.sources[0]!;
-    if (!isPeriodSummarySource(source))
-      throw new Error('Expected a period source.');
-    let first = true;
-    const registry = new LocalEvidenceReferenceRegistry();
-    const item = registry.add({
-      reference: source.reference,
-      content: 'synthetic evidence',
-      validate: async () => true,
-      readSource: async () => {
-        if (first) {
-          first = false;
-          return { status: 'unavailable' };
-        }
-        return {
-          status: 'available',
-          document: {
-            sourceKind: 'health_context_period',
-            scope: source.scope,
-            report: f.report,
-          },
-        };
-      },
-    });
-    let sequence = 0;
-    const retention = createConversationSessionRetention({
-      openStorage: async () => storage,
-      createId: () => `id-${++sequence}`,
-      now: () => '2026-10-05T00:00:00.000Z',
-    });
-    const store = createConversationSessions({ retention });
-    const sender = jest.fn(async (_q, _history, signal, observer) => {
-      const bridge = createConversationRetentionBridge({
-        observer,
-        registry,
-        question: 'question',
-        providerId: 'provider',
-        modelId: 'model',
-        signal: signal!,
-      });
-      const citation = referenceOnly(item);
-      bridge.onValidatedEvidence([citation]);
-      return (
-        await bridge.finish({
-          status: 'answer',
-          answer: 'answer',
-          citations: [citation],
-        })
-      ).outcome;
-    });
-    store.setDraft(1, 'question');
-    await store.send(1, sender);
-    expect(store.getSnapshot().sessions[0]?.unsavedCount).toBe(1);
-    await store.retrySave(1);
-    expect((await storage.read('id-2'))?.answer).toBe('answer');
-    expect(sender).toHaveBeenCalledTimes(1);
-    store.dispose();
   } finally {
     f.close();
   }

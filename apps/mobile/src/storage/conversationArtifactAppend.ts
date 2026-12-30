@@ -1,5 +1,4 @@
-import { reportCalendarTransaction } from './reportCalendarTransactionTiming';
-import type { SqlDatabase } from '@orot/storage';
+import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import { readConversationGeneration } from './conversationGeneration';
 import {
   decodeConversationArtifact,
@@ -8,6 +7,7 @@ import {
 } from './conversationArtifactCodec';
 import { appendConversationSourceRows } from './conversationArtifactSourceRows';
 import { enqueueStatementMemory } from './userStatementMemoryJobs';
+import { assertTreatmentAttribution } from '../treatmentContext/attribution';
 import { appendTreatmentTaskCard } from './conversationTaskCards';
 import { assertConversationNotCancelled } from './conversationArtifactCancellation';
 import { commitConversationRequest } from './conversationRequestStorage';
@@ -32,8 +32,6 @@ export function createConversationArtifactAppend(
   database: SqlDatabase,
   ensure: () => Promise<void>,
 ) {
-  const transaction = (work: Parameters<SqlDatabase['transaction']>[0]) =>
-    reportCalendarTransaction(database, 'report_calendar_conversation', work);
   async function attempt(
     serialize: () => string,
     signal: AbortSignal | undefined,
@@ -53,7 +51,7 @@ export function createConversationArtifactAppend(
         await createSymptomSummaryStorage(database).prepareRetentionGuards();
       assertConversationNotCancelled(signal);
       diagnostic?.advance('admission');
-      await transaction(async tx => {
+      await database.transaction(async tx => {
         diagnostic?.advance('authority');
         let callbackOutcome: 'completed' | 'failed' = 'completed';
         try {
@@ -101,6 +99,15 @@ export function createConversationArtifactAppend(
             }
             return;
           }
+          // Who made a diagnosis or a plan is a statement of the saved text, so
+          // it still has to match the record that it names.
+          if (decoded.treatmentContext)
+            await assertTreatmentAttribution(
+              tx,
+              createManualHistoryRepository(database),
+              decoded.treatmentContext,
+              decoded.sources,
+            );
           await tx.execute(
             'INSERT INTO conversation_artifacts (id, session_id, created_at, result_json) VALUES (?, ?, ?, ?)',
             [decoded.id, decoded.sessionId, decoded.createdAt, serialized],

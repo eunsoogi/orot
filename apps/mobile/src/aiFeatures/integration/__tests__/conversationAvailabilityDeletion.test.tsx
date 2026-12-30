@@ -40,7 +40,7 @@ async function mount() {
   return { store, id, session, removeHealth };
 }
 
-test('withholds an obsolete inventory result when its read finishes after deletion', async () => {
+test('shows an inventory answer whose read finishes after a deletion', async () => {
   const { store, id, session, removeHealth } = await mount();
   const { data } = localData([]);
   Object.assign(data.manualHistory, { listEvidence: async () => [] });
@@ -62,10 +62,10 @@ test('withholds an obsolete inventory result when its read finishes after deleti
   await act(async () => removeHealth());
   await act(async () => resolve(inventory));
   await waitFor(() => expect(session().busy).toBe(false));
-  expect(session().messages.filter(item => item.role === 'assistant')).toEqual(
-    [],
-  );
-  expect(session().draft).toBe('What health records can you see?');
+  expect(
+    session().messages.filter(item => item.role === 'assistant'),
+  ).toHaveLength(1);
+  expect(session().draft).toBe('');
 });
 
 test('removes a previously displayed inventory answer and retains an independent answer', async () => {

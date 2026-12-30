@@ -20,7 +20,7 @@ test.each([
   'retired session',
   'stopped',
 ] as const)(
-  'only an implicit restored composer read can renew before first search: %s',
+  'the answer uses the dialogue read when it started: %s',
   async mode => {
     const f = await quarantinedHistoryFixture();
     const controller = new AbortController();
@@ -102,27 +102,18 @@ test.each([
         );
       openingReleased();
       const outcome = await response;
-      if (mode === 'ordinary') {
+      if (mode === 'stopped') {
+        expect(outcome).toMatchObject({ status: 'failure' });
+        expect(runner).not.toHaveBeenCalled();
+      } else {
         expect(outcome).toMatchObject({ status: 'answer' });
         expect(runner).toHaveBeenCalledTimes(1);
         const request = runner.mock.calls[0]?.[0];
-        expect(request?.validatedPriorTurns).toEqual([
-          {
-            question: 'Synthetic safe question',
-            answer: 'Synthetic safe answer',
-          },
-        ]);
-        expect(request?.priorDialogueOmitted).toBe(true);
-        expect(JSON.stringify(request?.previousMessages)).not.toContain(
-          'Synthetic older question',
-        );
-      } else {
-        expect(outcome).toMatchObject({ status: 'failure' });
-        expect(runner).not.toHaveBeenCalled();
+        expect(
+          request?.validatedPriorTurns?.map(turn => turn.question),
+        ).toEqual(['Synthetic older question', 'Synthetic safe question']);
       }
-      expect(recheck).toHaveBeenCalledTimes(
-        mode === 'ordinary' || mode === 'retired session' ? 2 : 1,
-      );
+      expect(recheck).toHaveBeenCalledTimes(1);
       expect(ready).toHaveBeenCalledTimes(1);
       expect(generate).not.toHaveBeenCalled();
       expect(provider.search).not.toHaveBeenCalled();

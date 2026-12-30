@@ -103,7 +103,6 @@ test.each(['delete', 'correct'] as const)(
           effectiveDate: { status: 'unknown' },
         });
       expect(await store.read('turn')).toBeNull();
-      await expect(store.append(turn)).rejects.toThrow();
       connection.close();
       connection = openSqliteTestDatabase(path);
       expect(

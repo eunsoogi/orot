@@ -88,7 +88,7 @@ test('deleting a recording still removes a conversation that depends on its obse
   }
 });
 
-test('saves one completed output idempotently and removes it when an input is deleted', async () => {
+test('saves one completed output idempotently, also after an input is deleted', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -110,8 +110,10 @@ test('saves one completed output idempotently and removes it when an input is de
     expect(await storage.read('turn-1')).toEqual(value);
     expect((await storage.list('session-1')).items).toHaveLength(1);
     await f.repository.delete('health_observation', f.inside.id);
+    // It is no source for a new request, and the person keeps it.
     expect(await storage.read('turn-1')).toBeNull();
-    await expect(storage.append(value)).rejects.toThrow();
+    await storage.append(value);
+    expect((await storage.list('session-1')).items).toHaveLength(1);
   } finally {
     f.close();
   }

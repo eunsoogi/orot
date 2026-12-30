@@ -3,6 +3,7 @@ import {
   authorizeAnalysisPhotos,
   type PhotoSelection,
 } from '../agent/execution/analysisPhotoAuthorization';
+import { keepSettingsConsent } from '../agent/execution/settingsConsentAuthorization';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { openConversationPhotoReview } from '../storage/conversationPhotoReview';
 import type { PhotoPeriod } from '../storage/conversationStoredPhotoLinks';
@@ -52,7 +53,7 @@ export function consentWithPhotoGrant(
   consent: ExecutionConsentPort,
   maySend: () => boolean,
 ): ExecutionConsentPort {
-  return {
+  return keepSettingsConsent(consent, {
     authorize: async request =>
       maySend() ? consent.authorize(request) : ('renewal_required' as const),
     isAuthorizationCurrent: request =>
@@ -60,7 +61,7 @@ export function consentWithPhotoGrant(
     subscribeAuthorizationInvalidation: (request, invalidated) =>
       consent.subscribeAuthorizationInvalidation?.(request, invalidated) ??
       (() => undefined),
-  };
+  });
 }
 
 /**

@@ -32,13 +32,7 @@ function Mounted(props: OverviewDailyReportOwner) {
 
 // The report service and Conversation writer share one real synthetic database.
 const body = 'overview-artifact-daily-report-body';
-const modes = [
-  'clean',
-  'transient capture',
-  'deleted before retry',
-  'lookup unavailable',
-  'discovery unavailable',
-] as const;
+const modes = ['clean', 'lookup unavailable', 'discovery unavailable'] as const;
 test.each(
   [false, true].flatMap(remoteProcessing =>
     modes.map(mode => ({ mode, remoteProcessing })),
@@ -94,30 +88,6 @@ test.each(
       end: jest.fn(),
       subscribe: () => () => undefined,
     });
-    const originalRead = f.registry.readSource.bind(f.registry);
-    const repositoryRead = jest.spyOn(f.data.repository, 'readRecord');
-    let injected = false;
-    let captureResult: string | undefined;
-    let captureRef: Parameters<typeof originalRead>[0] | undefined;
-    const capture = jest
-      .spyOn(f.registry, 'readSource')
-      .mockImplementation(async (ref, ...args) => {
-        if (
-          !injected &&
-          f.registry.resolve(ref)?.sourceId === reportObservation.id
-        ) {
-          injected = true;
-          captureRef = ref;
-          if (mode === 'transient capture' || mode === 'deleted before retry')
-            repositoryRead.mockRejectedValueOnce(
-              new Error('Synthetic temporary record read failure'),
-            );
-          const result = await originalRead(ref, ...args);
-          captureResult = result.status;
-          return result;
-        }
-        return originalRead(ref, ...args);
-      });
     const record = await f.repository.get(
       'health_observation',
       reportObservation.id,
@@ -138,19 +108,12 @@ test.each(
         expect(f.services.sendRagMessage).toHaveBeenCalledTimes(1);
         expect(session().busy).toBe(false);
         if (early) return;
-        expect(injected).toBe(true);
         expect(
           session().messages.some(
             message => message.role === 'assistant' && !message.incomplete,
           ),
         ).toBe(true);
       });
-      if (!early) {
-        expect(capture).toHaveBeenCalled();
-        expect(captureResult).toBe(
-          mode === 'clean' ? 'available' : 'unavailable',
-        );
-      }
       const saved = await f.reportStorage.lookup(identity);
       if (saved.status !== 'saved')
         throw new Error('Expected the same committed Daily report');
@@ -168,12 +131,6 @@ test.each(
       expect(
         await f.repository.get('health_observation', reportObservation.id),
       ).toEqual(record);
-      if (!early) {
-        if (!captureRef) throw new Error('Missing actual captured alias');
-        expect(
-          await originalRead(captureRef, new AbortController().signal),
-        ).toMatchObject({ status: 'available' });
-      }
       const expectedArtifact = [{ id: expect.any(String), run: saved.runId }];
       const artifacts = async () =>
         (
@@ -206,29 +163,10 @@ test.each(
         expect(screen.getByTestId(body)).toBeVisible();
         expect(f.services.sendRagMessage).toHaveBeenCalledTimes(2);
         expect(finalRequests()).toHaveLength(1);
-      } else if (mode === 'clean') {
+      } else {
         expect(session().error).toBe('');
         expect(await artifacts()).toEqual(expectedArtifact);
         expect(await screen.findByTestId(body)).toBeVisible();
-      } else {
-        expect(session().error).toBe('답변을 저장하지 못했어요.');
-        expect(session().unsavedCount).toBe(1);
-        expect(await artifacts()).toEqual([]);
-        if (mode === 'deleted before retry') {
-          expect(
-            await f.repository.delete(
-              'health_observation',
-              reportObservation.id,
-            ),
-          ).toBe(true);
-        }
-        await act(() => store.retrySave(session().id));
-        const after = await artifacts();
-        expect(session().unsavedCount).toBe(0);
-        expect(f.services.sendRagMessage).toHaveBeenCalledTimes(1);
-        expect(finalRequests()).toHaveLength(1);
-        expect(after).toEqual(expectedArtifact);
-        expect(session().error).toBe('');
       }
     } finally {
       await view.unmount();

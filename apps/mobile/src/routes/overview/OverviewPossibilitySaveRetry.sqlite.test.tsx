@@ -144,9 +144,8 @@ test.each([
       const {
         items: [saved],
       } = await storage.list('selected');
-      const exact = saved && (await storage.read(saved.id));
-      expect(Boolean(exact?.possibilityOriginal)).toBe(kind === 'strict');
-      expect(Boolean(exact?.possibilityOverviewOriginal)).toBe(
+      expect(Boolean(saved?.possibilityOriginal)).toBe(kind === 'strict');
+      expect(Boolean(saved?.possibilityOverviewOriginal)).toBe(
         kind === 'display-only',
       );
       const [after] = assistant();

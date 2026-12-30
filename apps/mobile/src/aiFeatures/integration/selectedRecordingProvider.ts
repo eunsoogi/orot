@@ -44,13 +44,14 @@ export function guardSelectedRecordingProvider(
   return {
     ...provider,
     async generate(request, options) {
-      if (!(await admitted()) || options?.signal?.aborted) return stale();
+      if (!(await admitted()) || options?.signal?.aborted || !current())
+        return stale();
       return provider.generate(request, options);
     },
     ...(provider.stream
       ? {
           async *stream(request, options) {
-            if (!(await admitted()) || options?.signal?.aborted) {
+            if (!(await admitted()) || options?.signal?.aborted || !current()) {
               yield stale();
               return;
             }

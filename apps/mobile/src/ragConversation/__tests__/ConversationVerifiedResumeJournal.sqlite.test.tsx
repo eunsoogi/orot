@@ -81,12 +81,7 @@ test.each(
               await releaseProvider.wait;
             },
           }
-        : {
-            async afterFirstTerminal() {
-              atFence.open();
-              await holdFence.wait;
-            },
-          }),
+        : {}),
       failure:
         mode === 'invalid citation' || mode === 'repairable envelope'
           ? mode
@@ -117,7 +112,10 @@ test.each(
     const sessions = createConversationSessions(
       createConversationSessionOptions(ports),
     );
-    const run = verifiedResumeJournalRunner(f);
+    const run = verifiedResumeJournalRunner(f, async () => {
+      atFence.open();
+      await holdFence.wait;
+    });
     const sendTurn = createRagConversationService({
       ...ports,
       consent,

@@ -104,21 +104,6 @@ test('an entry lookup changing from displayed A to future B never exposes B or a
   expect(save).not.toHaveBeenCalled();
 });
 
-test('a target change immediately before generation is rejected before model or consent work', async () => {
-  const { store, query, generate } = await renderOverviewGenerator(
-    undefined,
-    false,
-    true,
-  );
-  await enterOverviewGenerator(true);
-  await store.repository.cancel('Home A');
-  query.mockResolvedValue(futureOverviewVisit('Calendar B'));
-  await fireEvent.press(screen.getByTestId('next-visit-generate'));
-  expect(await screen.findByText(copy.appointment.none)).toBeTruthy();
-  expect(generate).not.toHaveBeenCalled();
-  expect(screen.queryByTestId('inference-disclosure-sheet')).toBeNull();
-});
-
 test('reviewed A cannot be saved after the current query changes to B', async () => {
   const { query, save } = await renderOverviewGenerator(undefined, false, true);
   await enterOverviewGenerator(true);

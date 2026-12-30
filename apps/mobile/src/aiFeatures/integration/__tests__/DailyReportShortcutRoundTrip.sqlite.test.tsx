@@ -16,6 +16,7 @@ import {
   type LanguageModelExecutionOptions,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
+import { giveDailyReportDatabase } from '../testSupport/dailyReportOpeners';
 
 jest.mock('../openDailyReportDatabase');
 
@@ -70,7 +71,7 @@ test('real Daily shortcut keeps verified receipt and durable reopen after a tran
   const consent = { authorize: jest.fn(async () => 'authorized' as const) };
   const feature = await createMountedShortcutRoundTrip(async database => {
     const repository = await seedReportObservation(database);
-    jest.mocked(openDailyReportDatabase).mockResolvedValue(database);
+    giveDailyReportDatabase(database);
     const data = reportRoundTripData(database, repository);
     const dependencies = reportRoundTripDependencies(provider, data);
     return {

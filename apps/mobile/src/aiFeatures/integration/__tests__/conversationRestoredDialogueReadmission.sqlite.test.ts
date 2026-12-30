@@ -22,10 +22,9 @@ test.each([
   'targeted possibility',
   'selected report',
   'retired owner',
-  'second retirement',
   'cancelled',
 ] as const)(
-  'readmits only safe restored dialogue before a first composer dispatch: %s',
+  'answers with the dialogue it read when a turn goes away before the first dispatch: %s',
   async mode => {
     const f = await quarantinedHistoryFixture();
     const sessions = createConversationSessions();
@@ -76,12 +75,6 @@ test.each([
               'DELETE FROM conversation_artifacts WHERE id = ?',
               ['older'],
             );
-        } else if (mode === 'second retirement') {
-          expect(result?.turns.map(item => item.id)).toEqual(['newer']);
-          await f.database.execute(
-            'DELETE FROM conversation_artifacts WHERE id = ?',
-            ['newer'],
-          );
         }
         return result;
       });
@@ -127,32 +120,28 @@ test.each([
         },
         entry,
       );
-      const resumes = mode === 'ordinary' || mode === 'consumed daily task';
+      const resumes =
+        mode === 'ordinary' ||
+        mode === 'consumed daily task' ||
+        mode === 'targeted possibility';
       if (resumes) {
         expect(outcome).toMatchObject({
           status: 'answer',
-          answer: expect.stringContaining(
-            '확인할 수 없는 일부 이전 대화는 답변에 반영하지 않았어요.',
-          ),
+          answer: expect.stringContaining('Synthetic safe current answer'),
         });
         expect(runner).toHaveBeenCalledTimes(1);
         expect(runner.mock.calls[0]?.[0]).toMatchObject({
-          priorDialogueOmitted: true,
           validatedPriorTurns: [
+            {
+              question: 'Synthetic older question',
+              answer: expect.any(String),
+            },
             {
               question: 'Synthetic safe question',
               answer: 'Synthetic safe answer',
             },
           ],
         });
-        expect(runner.mock.calls[0]?.[0].previousMessages).toEqual([
-          { role: 'user', content: 'Synthetic safe question' },
-          {
-            role: 'assistant',
-            content:
-              '이전 AI 답변은 현재 출처를 다시 확인하기 전에는 사용할 수 없어요.',
-          },
-        ]);
         expect(await f.storage.read('older')).toBeNull();
         expect((await f.storage.read('newer'))?.answer).toBe(
           'Synthetic safe answer',
@@ -161,13 +150,7 @@ test.each([
         expect(outcome).toMatchObject({ status: 'failure' });
         expect(runner).not.toHaveBeenCalled();
       }
-      expect(read).toHaveBeenCalledTimes(
-        mode === 'selected report'
-          ? 0
-          : mode === 'targeted possibility' || mode === 'cancelled'
-            ? 1
-            : 2,
-      );
+      expect(read).toHaveBeenCalledTimes(mode === 'selected report' ? 0 : 1);
       expect(generate).not.toHaveBeenCalled();
       expect(provider.search).not.toHaveBeenCalled();
     } finally {

@@ -90,7 +90,9 @@ test.each(['source', 'session'] as const)(
       } else {
         await f.repository.delete('health_observation', f.inside.id);
         await retention.retry();
-        expect(await storage.read('turn')).toMatchObject({ answer: 'answer' });
+        expect((await storage.list('session')).items).toMatchObject([
+          { id: 'turn', answer: 'answer' },
+        ]);
       }
     } finally {
       f.close();

@@ -76,7 +76,11 @@ it.each([
     });
     const ragRunner = jest.fn(runRagConversationTurn);
     const send = createRagConversationService({
-      consent: fake.consent,
+      consent: {
+        ...fake.consent,
+        isAuthorizationCurrent: () => true,
+        subscribeAuthorizationInvalidation: () => () => {},
+      },
       queryConsent: { authorize: async () => 'authorized' },
       externalEvidence: { search: outer },
       loadLocalData: async () => ({

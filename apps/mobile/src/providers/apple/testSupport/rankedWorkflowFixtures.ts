@@ -104,7 +104,6 @@ export async function run(
   options: {
     output?: JsonValue;
     task?: TaskResponderContract<unknown>;
-    current?: boolean;
     controller?: AbortController;
     beforeReply?: () => void;
   } = {},
@@ -114,7 +113,6 @@ export async function run(
     options.output ?? supported,
     options.beforeReply,
   );
-  const revalidate = jest.fn(async () => options.current !== false);
   const result = await runMultiAgentWorkflow(
     {
       request: '내가 먹는 약은?',
@@ -135,5 +133,5 @@ export async function run(
     },
     { signal: options.controller?.signal },
   );
-  return { result, revalidate, calls: transport.calls() };
+  return { result, calls: transport.calls() };
 }

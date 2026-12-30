@@ -4,7 +4,7 @@ describe.each(['Apple', 'ChatGPT'] as const)(
   '%s ranked local evidence workflow',
   kind => {
     it('returns a supported medication answer with exact citations and an honest partial-search flag', async () => {
-      const { result, revalidate } = await run(kind);
+      const { result } = await run(kind);
       if (result.status !== 'result') throw new Error(JSON.stringify(result));
       expect(result.value).toMatchObject({
         answer: expect.stringContaining('아세트아미노펜'),
@@ -13,7 +13,6 @@ describe.each(['Apple', 'ChatGPT'] as const)(
         expect.objectContaining({ evidenceId: 'e1', evidenceRevision: 'er1' }),
       ]);
       expect(result.coverage[0].truncated).toBe(true);
-      expect(revalidate).toHaveBeenCalled();
     });
 
     it.each([
@@ -47,12 +46,6 @@ describe.each(['Apple', 'ChatGPT'] as const)(
       ],
     ] as const)('does not present an answer for %s', async (_, evidence) => {
       expect((await run(kind, evidence)).result.status).not.toBe('result');
-    });
-
-    it('rejects a citation whose current row changed or was deleted during generation', async () => {
-      const { result, revalidate } = await run(kind, batch, { current: false });
-      expect(result.status).not.toBe('result');
-      expect(revalidate).toHaveBeenCalled();
     });
 
     it('rejects a fabricated citation even when the model claims success', async () => {

@@ -120,13 +120,15 @@ test.each([
         targets[0]!,
         controller.signal,
       );
-      expect(result.status).toBe(action === 'save' ? 'saved' : 'unavailable');
+      // The report stays what the model answered, whatever was deleted since.
+      const saves = action === 'save' || action === 'delete';
+      expect(result.status).toBe(saves ? 'saved' : 'unavailable');
       expect(generate).toHaveBeenCalledTimes(1);
       expect(authorize).toHaveBeenCalledTimes(authorized);
       const rows = await db.execute(
         'SELECT run_id FROM daily_report_revisions',
       );
-      expect(rows.rows).toHaveLength(action === 'save' ? 1 : 0);
+      expect(rows.rows).toHaveLength(saves ? 1 : 0);
     } finally {
       f.db.close();
     }

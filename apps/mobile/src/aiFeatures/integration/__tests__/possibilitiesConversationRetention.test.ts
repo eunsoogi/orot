@@ -137,12 +137,6 @@ test('retains follow-up lineage and restores the exploration intent from SQLite'
     invalidateSession = sessionId;
     sessions.setDraft(activeId, '다른 기록과 비교해 주세요');
     await sessions.send(activeId, send);
-    expect(
-      sessions
-        .getSnapshot()
-        .sessions.find(session => session.id === activeId)
-        ?.messages.filter(message => message.role === 'assistant'),
-    ).toHaveLength(21);
     expect(await storage.read(followup!.id)).toBeNull();
     sessions.dispose();
     connection.reopen();

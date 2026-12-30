@@ -31,7 +31,9 @@ test.each(['abort', 'generation'] as const)(
             },
           });
         });
-      await expect(scope.readToolTurnsSnapshot('session', 0)).rejects.toThrow();
+      const read = scope.readToolTurnsSnapshot('session', 0);
+      if (mode === 'abort') await expect(read).rejects.toThrow();
+      else expect((await read).items).toEqual([]);
       expect(injected).toBe(true);
       expect(
         (

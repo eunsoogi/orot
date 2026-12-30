@@ -103,7 +103,7 @@ test.each(['current', 'no witness', 'replaced'] as const)(
       releaseSql.release();
       await stage(providerEntered.wait);
       expect(authorize).toHaveBeenCalledTimes(1);
-      expect(sourceReads).toBe(mode === 'replaced' ? 4 : 3);
+      expect(sourceReads).toBe(mode === 'replaced' ? 2 : 1);
       expect(resolveSelected).toHaveBeenCalledTimes(
         mode === 'replaced' ? 2 : 1,
       );

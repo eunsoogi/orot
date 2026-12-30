@@ -40,7 +40,7 @@ export function dailyReportStorageLookup(
   calendarReader?: ReportCalendarReader,
 ) {
   const transaction = (work: Parameters<SqlDatabase['transaction']>[0]) =>
-    reportCalendarTransaction(database, 'report_calendar_daily', work);
+    reportCalendarTransaction(database, work);
   return async function lookup(
     identity: DailyReportIdentity,
     signal?: AbortSignal,

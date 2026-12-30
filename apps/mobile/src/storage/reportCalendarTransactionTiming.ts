@@ -1,7 +1,6 @@
 import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 
-type Feature = 'report_calendar_daily' | 'report_calendar_conversation';
 const scopes = new WeakMap<SqlExecutor, () => () => void>();
 
 function instant() {
@@ -36,7 +35,6 @@ export function beginReportCalendarProof(
  * a subset of callback time; the remainder is not a SQL CPU measurement. */
 export function reportCalendarTransaction(
   database: SqlDatabase,
-  feature: Feature,
   work: Parameters<SqlDatabase['transaction']>[0],
 ) {
   const sink = timingSink();
@@ -97,7 +95,7 @@ export function reportCalendarTransaction(
         return;
       for (const [stage, time] of phases) {
         try {
-          sink.report(feature, stage, String(Math.floor(time)));
+          sink.report('report_calendar_daily', stage, String(Math.floor(time)));
         } catch {
           // The opt-in diagnostic sink is never an authority or a storage failure.
         }

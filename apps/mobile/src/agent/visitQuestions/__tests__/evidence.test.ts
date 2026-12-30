@@ -125,6 +125,12 @@ describe('visit question evidence mapping', () => {
       recordKind: 'evidence_span',
       evidenceRecordId: 'span-1',
       evidenceSpanId: 'span-1',
+      retained: {
+        records: [
+          expect.objectContaining({ kind: 'evidence_span', id: 'span-1' }),
+          expect.objectContaining({ kind: 'source_record', id: 'source-1' }),
+        ],
+      },
     });
   });
 

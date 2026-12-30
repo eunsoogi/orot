@@ -2,9 +2,9 @@ import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationRequestPreview } from '../conversationRequestPreview';
 
-// Real SQLite storage owns atomicity/deletion fences; only the adapter return is delayed.
+// Real SQLite storage owns atomicity; only the adapter return is delayed.
 test.each(['unchanged', 'insert', 'delete'])(
-  'coalesced preview preserves persisted content or source deletion (%s)',
+  'a coalesced preview keeps its whole text while records change (%s)',
   async mutation => {
     await withMigratedDatabase(async connection => {
       const store = createConversationArtifactStorage(connection.database);
@@ -79,7 +79,7 @@ test.each(['unchanged', 'insert', 'delete'])(
       expect(calls).toBe(2);
       await store.interruptRecoveredRequests();
       expect(await store.readInterruptedPreview(lease)).toBe(
-        mutation === 'unchanged' ? 'first' + '.'.repeat(200) : null,
+        'first' + '.'.repeat(200),
       );
       expect(await store.listCompletionIdentities()).toEqual([]);
     });

@@ -162,8 +162,6 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
       counts: {
         schemaStatements: trace.counts.get('sql:schema') ?? 0,
         dailyReportLookups: trace.counts.get('lookup:daily-report') ?? 0,
-        dailySourceReproofs:
-          trace.counts.get('lookup:daily-source-reproof') ?? 0,
         healthContextReads: trace.counts.get('tool:health-context') ?? 0,
       },
       schemaCookieChanged,
@@ -197,7 +195,6 @@ test.each(
         // Missing head before generation (bridge and run), then the saved
         // revision: bridge proof, artifact read and latest, resolver after.
         expect(run.counts.dailyReportLookups).toBe(6);
-        expect(run.counts.dailySourceReproofs).toBe(4);
       }
     }
     if (printProfile) {

@@ -101,10 +101,7 @@ test('the update closes earlier results over a corrected sentence once, and dele
       before,
       once,
     );
-    expect(Object.keys(gone).sort()).toEqual([
-      'conversation_journal_epoch',
-      'recent_catalog_revision_v1',
-    ]);
+    expect(Object.keys(gone).sort()).toEqual(['recent_catalog_revision_v1']);
     expect(carried_summary).toHaveLength(1);
     expect(carried_summary_sources?.length).toBeGreaterThan(0);
 

@@ -73,15 +73,17 @@ test.each(['save', 'cancel', 'delete', 'revoke'] as const)(
         savedStatus: 'missing',
       });
       if (action !== 'save') await reopened.invalidate(action);
+      // A deleted source does not take back the report made from it.
+      const saves = action === 'save' || action === 'delete';
       const afterRestart = createDailyRecoveryNativeSession(store);
       expect(await afterRestart.resume()).toMatchObject({
-        status: action === 'save' ? 'saved' : 'unavailable',
-        savedStatus: action === 'save' ? 'saved' : 'missing',
+        status: saves ? 'saved' : 'unavailable',
+        savedStatus: saves ? 'saved' : 'missing',
       });
       const repeated = await afterRestart.resume();
       expect(repeated).toMatchObject({
         status: 'unavailable',
-        savedRevision: action === 'save' ? 1 : null,
+        savedRevision: saves ? 1 : null,
       });
     } finally {
       db.close();

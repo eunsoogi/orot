@@ -18,7 +18,6 @@ test.each([
   'deleted-with-valid-neighbor',
   'session-deleted',
   'aborted',
-  'owner-revoked-during-consent',
   'abort-during-consent',
 ] as const)(
   'isolates unrelated history while preserving selected %s guards',
@@ -68,9 +67,7 @@ test.each([
           'UPDATE conversation_artifacts SET result_json = ? WHERE id = ?',
           ['{}', 'selected'],
         );
-      const races =
-        state === 'owner-revoked-during-consent' ||
-        state === 'abort-during-consent';
+      const races = state === 'abort-during-consent';
       if (
         state === 'deleted' ||
         state === 'deleted-with-valid-neighbor' ||
@@ -107,9 +104,7 @@ test.each([
       const fixture = publicEvidenceFixture();
       if (races)
         fixture.authorize.mockImplementation(async () => {
-          if (state === 'owner-revoked-during-consent')
-            await storage.deleteSession('session');
-          else controller.abort();
+          controller.abort();
           return 'authorized';
         });
       const ragRunner = jest.fn(runRagConversationTurn);

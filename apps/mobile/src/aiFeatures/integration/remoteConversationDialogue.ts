@@ -143,7 +143,9 @@ export async function remoteConversationDialogue(
         result.status !== 'unavailable' && result.summaryRequests > 0;
     }
   }
-  if (result.status === 'ready' && result.context.summary && owner.isCurrent())
+  // Also a summary that this answer could not use yet: a later request goes on
+  // from it instead of asking the model for the same turns again.
+  if (result.status !== 'unavailable' && owner.isCurrent())
     await own?.commit(signal);
   const read = snapshot as AdmittedDialogue | undefined;
   const admitted = conversationContextHistory(result);

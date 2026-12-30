@@ -130,7 +130,9 @@ test('rejects fabricated period values of a new question without replacing a sav
       questions: [{ questionText: f.questionText }],
       refused: [],
     });
-    expect(await f.records.list('visit_question')).toHaveLength(2);
+    expect(await f.records.list('visit_question')).toMatchObject([
+      { questionText: f.questionText },
+    ]);
   } finally {
     f.close();
   }

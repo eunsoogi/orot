@@ -77,7 +77,7 @@ test('catalog deletion retires the mounted saved daily report and preserves its 
     expect(
       (await listRecentMaterial(f.database)).map(item => item.id),
     ).not.toContain(row.id);
-    await screen.findByRole('alert');
+    await screen.findByText('아직 오늘의 일일 요약이 없어요.');
     expect(
       screen.queryByTestId('overview-artifact-daily-report-body'),
     ).toBeNull();

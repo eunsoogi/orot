@@ -124,29 +124,22 @@ describe.each(lanes)('opening a recording again with %s', lane => {
   );
 
   describe.each(lengths)('%i segments', count => {
-    test.each([
-      ['a usable answer', undefined],
-      ['a failed request', requestFails],
-      ['an unreadable answer', unreadable],
-    ])(
-      'a transcript corrected during %s keeps the general text',
-      async (_, reply) => {
-        const panel = await openReviewPanel(lane, count);
-        try {
-          panel.answerWith(async (_call, normal) => {
-            const answer = await (reply ?? normal)();
-            await correctTranscript(panel);
-            return answer;
-          });
-          await panel.press('start');
-          expectStatus('unavailable');
-          await reopenWithoutSending(panel);
-          expectStatus(count === 8 ? 'unavailable' : 'idle');
-          expect(await fixture.rows()).toEqual([]);
-        } finally {
-          await panel.close();
-        }
-      },
-    );
+    test('a transcript corrected during the request keeps the general text', async () => {
+      const panel = await openReviewPanel(lane, count);
+      try {
+        panel.answerWith(async (_call, normal) => {
+          const answer = await normal();
+          await correctTranscript(panel);
+          return answer;
+        });
+        await panel.press('start');
+        expectStatus('unavailable');
+        await reopenWithoutSending(panel);
+        expectStatus(count === 8 ? 'unavailable' : 'idle');
+        expect(await fixture.rows()).toEqual([]);
+      } finally {
+        await panel.close();
+      }
+    });
   });
 });

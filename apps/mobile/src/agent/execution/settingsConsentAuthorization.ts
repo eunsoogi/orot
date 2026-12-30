@@ -16,6 +16,10 @@ import {
   mealRecordsMayGo,
   subscribeMealRecordSharing,
 } from './mealRecordSharing';
+import {
+  isSettingsOnlyExecutionConsent,
+  markSettingsOnlyExecutionConsent,
+} from './settingsOnlyExecutionConsent';
 import { overseasTransferSelected } from './overseasTransferSelection';
 import {
   sameSettingsIdentity,
@@ -59,6 +63,19 @@ const scopeCheckers = new WeakMap<
   ExecutionConsentPort,
   (request: ScopeCheckInput) => Promise<boolean>
 >();
+
+/** A port that only narrows `original` answers the same scope check and still
+ * can never show a decision UI. */
+export function keepSettingsConsent(
+  original: ExecutionConsentPort,
+  narrowed: ExecutionConsentPort,
+) {
+  const check = scopeCheckers.get(original);
+  if (check) scopeCheckers.set(narrowed, check);
+  if (isSettingsOnlyExecutionConsent(original))
+    markSettingsOnlyExecutionConsent(narrowed);
+  return narrowed;
+}
 
 /** Read-only check of whether the saved consent grant covers a given scope
  * without dispatching a request or opening any prompt. For local models,

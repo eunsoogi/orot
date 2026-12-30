@@ -218,16 +218,12 @@ test.each([
           retry: Boolean(screen.queryByText('답변 저장 다시 시도')),
         }).toEqual({
           durable:
-            scenario === 'release' || scenario === 'native-wrapper'
-              ? expect.stringContaining(answer)
-              : null,
+            scenario === 'stop' || scenario === 'persistent'
+              ? null
+              : expect.stringContaining(answer),
           red: scenario === 'persistent',
           retry: scenario === 'persistent',
         });
-        if (scenario === 'revision')
-          expect(
-            screen.getByText('원본을 확인할 수 없어 답변을 저장하지 못했어요.'),
-          ).toBeTruthy();
         expect(generate).toHaveBeenCalledTimes(dispatches);
         expect(external).not.toHaveBeenCalled();
       } finally {

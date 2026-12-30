@@ -6,7 +6,10 @@ import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import { pressAlertButton } from '../../../test-support/pressAlertButton';
 import { captureConversationToolSources } from '../../aiFeatures/integration/captureConversationToolSources';
-import type { SaveCall } from '../../aiFeatures/integration/testSupport/rememberingModel';
+import {
+  modelReply,
+  type SaveCall,
+} from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { conversationToolIds as ids } from '../../conversationTools/conversationToolDeclarations';
 import { t } from '../../i18n';
 import { conversationExecutionNative } from '../conversationExecutionNative';
@@ -204,7 +207,11 @@ describe('approved statement and past health history saves across departure, loc
       expect(r.whileAwayMessages.slice(0, r.messagesBefore.length)).toEqual(
         r.messagesBefore,
       );
-      expect(r.last?.content).toBe(saved());
+      // After a return the turn goes on, and a history save is then told in the
+      // model's own answer, as without a departure.
+      if (save === 'history' && (change === 'leave' || change === 'lock'))
+        expect(r.last?.content).toContain(modelReply);
+      else expect(r.last?.content).toBe(saved());
       expect(r.last?.incomplete).toBeFalsy();
       expect(r.error).toBe('');
     },

@@ -63,8 +63,7 @@ export async function expectDensePatternSourceProof(
     await repository.put('health_observation', original);
     await expect(readFirst()).resolves.toMatchObject({ status: 'available' });
 
-    // Same time and stage leaves the union duration unchanged. The source
-    // still changes because its exact contributing membership has grown.
+    // A record that arrived after the reading is no part of its source.
     const inserted = 'new-member-in-existing-episode';
     const insert = () =>
       repository.put('health_observation', {
@@ -74,7 +73,7 @@ export async function expectDensePatternSourceProof(
       });
     await expectHeldSleepDelivery(readFirst, setProtection, ['route']);
     await insert();
-    await expect(readFirst()).resolves.toMatchObject({ status: 'changed' });
+    await expect(readFirst()).resolves.toMatchObject({ status: 'available' });
     await repository.delete('health_observation', inserted);
     await expect(readFirst()).resolves.toMatchObject({ status: 'available' });
   }

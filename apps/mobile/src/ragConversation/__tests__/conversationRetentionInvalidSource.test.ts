@@ -48,7 +48,9 @@ test('a saved again answer is kept when its source was deleted after a temporary
     await store.retrySave(1);
     expect(store.getSnapshot().sessions[0]?.unsavedCount).toBe(0);
     expect(store.getSnapshot().sessions[0]?.error).toBe('');
-    expect(await storage.read('id-2')).toMatchObject({ answer: 'answer' });
+    expect((await storage.list('id-1')).items).toMatchObject([
+      { id: 'id-2', answer: 'answer' },
+    ]);
     store.dispose();
   } finally {
     f.close();

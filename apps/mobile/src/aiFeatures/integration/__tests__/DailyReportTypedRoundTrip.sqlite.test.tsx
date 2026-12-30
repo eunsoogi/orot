@@ -17,6 +17,7 @@ import {
   type LanguageModelRequest,
 } from '@orot/model-runtime';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
+import { giveDailyReportDatabase } from '../testSupport/dailyReportOpeners';
 
 jest.mock('../openDailyReportDatabase');
 jest.mock('../conversationNativeSelectionWitness', () => ({
@@ -90,7 +91,7 @@ test('typed Daily request renders its report and preserves it after durable reop
   const consent = { authorize: jest.fn(async () => 'authorized' as const) };
   const feature = await createMountedShortcutRoundTrip(async database => {
     const repository = await seedReportObservation(database);
-    jest.mocked(openDailyReportDatabase).mockResolvedValue(database);
+    giveDailyReportDatabase(database);
     const data = reportRoundTripData(database, repository);
     const dependencies = reportRoundTripDependencies(provider, data);
     return {

@@ -10,14 +10,9 @@ import { localData } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { loadConversationHistory } from '../conversationHistorySources';
 
-test.each([
-  [1, 'deleted'],
-  [2, 'deleted'],
-  [1, 'revised'],
-  [2, 'revised'],
-] as const)(
-  'does not send %s call after retained history is %s',
-  async (call, change) => {
+test.each([1, 2])(
+  'an earlier answer edited before call %s leaves the request with the history it read',
+  async call => {
     await withMigratedDatabase(async db => {
       const storage = createConversationArtifactStorage(db.database);
       await storage.createSession('session', await storage.currentGeneration());
@@ -134,33 +129,21 @@ test.each([
         pending.then(outcome => JSON.stringify(outcome)),
       ]);
       expect(start).toBe('consent');
-      if (change === 'deleted') await storage.deleteSession('session');
-      else {
-        const original = await storage.read('turn');
-        if (!original) throw new Error('Missing synthetic turn');
-        await db.database.execute(
-          'UPDATE conversation_artifacts SET result_json = ? WHERE id = ?',
-          [
-            JSON.stringify({
-              ...original,
-              answer: 'REVISED_SYNTHETIC_HISTORY',
-            }),
-            'turn',
-          ],
-        );
-      }
+      const original = await storage.read('turn');
+      if (!original) throw new Error('Missing synthetic turn');
+      await db.database.execute(
+        'UPDATE conversation_artifacts SET result_json = ? WHERE id = ?',
+        [
+          JSON.stringify({ ...original, answer: 'REVISED_SYNTHETIC_HISTORY' }),
+          'turn',
+        ],
+      );
       release();
-      const outcome = await pending;
-      expect(outcome.status).not.toBe('answer');
-      if (generate.mock.calls.length >= call)
-        expect(JSON.stringify(generate.mock.calls[call - 1]![0])).not.toContain(
-          'SYNTHETIC_PRIVATE_HISTORY',
-        );
-      expect(generate).toHaveBeenCalledTimes(call - 1);
-      if (call === 2)
-        expect(JSON.stringify(generate.mock.calls[0]![0])).toContain(
-          'SYNTHETIC_PRIVATE_HISTORY',
-        );
+      await expect(pending).resolves.toMatchObject({ status: 'answer' });
+      const sent = JSON.stringify(generate.mock.calls);
+      expect(sent).toContain('SYNTHETIC_PRIVATE_HISTORY');
+      expect(sent).not.toContain('REVISED_SYNTHETIC_HISTORY');
+      expect(generate).toHaveBeenCalledTimes(call);
     });
   },
 );

@@ -158,10 +158,14 @@ test.each(['on-device', 'PCC', 'unavailable', 'revoked'] as const)(
               'The document lists 37 synthetic items.',
             ),
           });
+        } else if (mode === 'revoked') {
+          // The answer had arrived before the file was given up.
+          expect(result).toMatchObject({ status: 'answer' });
+          expect(retain).toHaveBeenCalledTimes(1);
         } else {
           expect(result.status).toBe('failure');
           expect(retain).not.toHaveBeenCalled();
-          if (mode !== 'revoked') expect(captured).toHaveLength(0);
+          expect(captured).toHaveLength(0);
         }
       } finally {
         stream.mockRestore();

@@ -208,42 +208,39 @@ test('a length refusal of the answer keeps the existing error and is not retried
     expect(postText(http.requests[1]!).priorDialogueSummary).toBe(summaryText);
   });
 });
-test.each(['delete', 'stop'])(
-  'a %s during authorization prevents dispatch of the prepared prefix',
-  async mode => {
-    await connectTextVendor(vendor, smallWindow);
-    await withLongTurns(async (_, target, db) => {
-      const controller = new AbortController();
-      let authorizationInterrupted = false;
-      const http = syntheticConversation(target, [answer], {
-        authorize: async request => {
-          if (!request.payload.responseFormat) {
-            authorizationInterrupted = true;
-            if (mode === 'stop') controller.abort();
-            else
-              await db.execute(
-                'DELETE FROM conversation_artifacts WHERE id=?',
-                ['turn-1'],
-              );
-          }
-          return 'authorized';
-        },
-      });
-      const outcome = await http.send({}, controller.signal);
-      expect(authorizationInterrupted).toBe(true);
-      expect(await checkpointCount(db)).toBe(0);
-      expect(http.requests).toHaveLength(0);
-      if (mode === 'stop')
-        expect(outcome).toMatchObject({ status: 'failure', kind: 'cancelled' });
-      else {
-        // Never substitute history after its protected sizing operation began.
-        expect(outcome).toMatchObject({ status: 'failure' });
-        const { rows } = await db.execute(
-          'SELECT id FROM conversation_artifacts WHERE id=?',
-          ['turn-1'],
-        );
-        expect(rows).toHaveLength(0);
-      }
+test('Stop during authorization prevents dispatch of the prepared prefix', async () => {
+  await connectTextVendor(vendor, smallWindow);
+  await withLongTurns(async (_, target, db) => {
+    const controller = new AbortController();
+    const http = syntheticConversation(target, [answer], {
+      authorize: async request => {
+        if (!request.payload.responseFormat) controller.abort();
+        return 'authorized';
+      },
     });
-  },
-);
+    const outcome = await http.send({}, controller.signal);
+    expect(controller.signal.aborted).toBe(true);
+    expect(outcome).toMatchObject({ status: 'failure', kind: 'cancelled' });
+    expect(await checkpointCount(db)).toBe(0);
+    expect(http.requests).toHaveLength(0);
+  });
+});
+test('an earlier turn deleted during authorization leaves this answer with the dialogue it read', async () => {
+  await connectTextVendor(vendor, smallWindow);
+  await withLongTurns(async (_, target, db) => {
+    const http = syntheticConversation(target, [summarize, answer], {
+      authorize: async request => {
+        if (!request.payload.responseFormat)
+          await db.execute('DELETE FROM conversation_artifacts WHERE id=?', [
+            'turn-1',
+          ]);
+        return 'authorized';
+      },
+    });
+    expect(await http.send()).toMatchObject({ status: 'answer' });
+    expect(http.requests).toHaveLength(2);
+    expect(postText(http.requests[1]!).priorDialogueSummary).toBe(summaryText);
+    // The summary covers a turn that is gone, so no later request reuses it.
+    expect(await checkpointCount(db)).toBe(0);
+  });
+});

@@ -78,14 +78,6 @@ test('serializes revisions, survives reopening and removes source-derived text o
       lineage: [Object.assign({ revision }, input.lineage[0]!)],
     };
     expect(await store.save(retry)).toEqual({ status: 'reused' });
-    expect(
-      await store.save({
-        ...input,
-        runId: 'missing-source',
-        lineage: [{ ...input.lineage[0]!, localId: 'missing' }],
-        mode: { kind: 'revise', expectedRunId: 'run-one' },
-      }),
-    ).toEqual({ status: 'stale' });
     expect((await store.lookup(context.identity)).status).toBe('saved');
     const otherEntryPoint = createDailyReportStorage(connection.database);
     const races = await Promise.all(

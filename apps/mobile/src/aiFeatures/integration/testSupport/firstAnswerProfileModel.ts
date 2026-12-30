@@ -5,7 +5,6 @@ import type {
 } from '@orot/model-runtime';
 import { appleFoundationModelsNativeBridge } from '../../../providers/apple/nativeBridge';
 import * as lookupModule from '../../../storage/dailyReportStorageLookup';
-import * as invalidation from '../../../storage/dailyReportInvalidation';
 import { window } from './healthContextPersistenceFixture';
 import { stockConversationTemplateTransport } from './stockConversationTemplateTransport';
 import type { Trace } from './firstAnswerProfileTrace';
@@ -115,12 +114,6 @@ export function installFirstAnswerModel(trace: Trace) {
       return (...lookupArgs: Parameters<typeof lookup>) =>
         trace.span('lookup:daily-report', () => lookup(...lookupArgs));
     });
-  const reproof = invalidation.dailyReportSourcesChanged;
-  jest
-    .spyOn(invalidation, 'dailyReportSourcesChanged')
-    .mockImplementation((...args) =>
-      trace.span('lookup:daily-source-reproof', () => reproof(...args)),
-    );
   return {
     answerText: () => answerText,
     toolCalls: () => toolCalls,

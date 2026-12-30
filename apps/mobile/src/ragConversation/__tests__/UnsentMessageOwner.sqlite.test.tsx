@@ -125,6 +125,15 @@ async function isBack(sent: number, reason = sent ? interrupted : notSent) {
   expect(f.draftsElsewhere()).toEqual([]);
 }
 
+/** The answer that had already arrived is shown, and the message stays sent. */
+async function isAnswered() {
+  expect(await screen.findByText(photoReply)).toBeTruthy();
+  expect(screen.queryByText(interrupted)).toBeNull();
+  expect(input().props.value).toBe('');
+  expect(preview()).toBeNull();
+}
+const received = (moment: Moment) => moment === 'answer before it is saved';
+
 const onDevice = { providerId: 'apple-foundation-models', modelId: 'system' };
 const cloud = {
   providerId: 'chatgpt-plan:other:synthetic',
@@ -157,7 +166,9 @@ describe.each(moments)('a model is saved during: %s', moment => {
     await f.synchronize();
     if (first === 'the screen') await save();
     await release();
-    await isBack(sent);
+    // Another model opens another conversation; the same one keeps this answer.
+    if (received(moment) && choice === 'same') await isAnswered();
+    else await isBack(sent);
     expect(start).toHaveBeenCalledTimes(sent);
   });
 });
@@ -184,7 +195,9 @@ test.each(
     how === 'consent withdrawn' && moment === 'consent check'
       ? t('ragConversation.photo.imageSettingsRequired')
       : undefined;
-  await isBack(sent, reason);
+  // What was sent while it was allowed is answered; nothing more is sent.
+  if (received(moment)) await isAnswered();
+  else await isBack(sent, reason);
   expect(start).toHaveBeenCalledTimes(sent);
 });
 

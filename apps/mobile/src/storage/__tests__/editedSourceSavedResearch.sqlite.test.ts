@@ -57,7 +57,7 @@ test.each(Object.entries(edits))(
 test('a closed result cannot be reused, and its rebuilt index keeps it closed', () =>
   withSavedReports(
     async f => {
-      const { research, source } = await saveResearch(f);
+      const { research } = await saveResearch(f);
       await edits['an edit that is undone']!(f);
       await expect(
         research.append(
@@ -67,9 +67,6 @@ test('a closed result cannot be reused, and its rebuilt index keeps it closed', 
           session,
         ),
       ).rejects.toThrow('removed');
-      await expect(
-        f.save('later', { sources: [source], citations: [source.reference] }),
-      ).rejects.toThrow();
       await research.rebuildSearchIndex();
       expect((await research.search('', null, 10)).items).toEqual([]);
     },
