@@ -39,7 +39,14 @@ export async function dietScreenFixture(today = '2026-12-07') {
     onBack: jest.fn(async () => true),
     onHome: jest.fn(async () => true),
   };
-  return { ...fake, repository, session, actions, close: connection.close };
+  return {
+    ...fake,
+    repository,
+    session,
+    actions,
+    database: connection.database,
+    close: connection.close,
+  };
 }
 
 export function DietProviders({

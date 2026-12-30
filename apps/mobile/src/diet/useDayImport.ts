@@ -6,7 +6,11 @@ import type { DietRepository } from './dietRepository';
 import type { DietRouteActions } from './dietRouteActions';
 import type { DietNoticeContent } from './DietNotice';
 import { openDietReview, reviewNotOpenedNotice } from './dietReviewOpening';
-import type { DietReview, DietSession } from './dietSession';
+import type {
+  DayReviewIncomplete,
+  DietReview,
+  DietSession,
+} from './dietSession';
 import type { DietJobAccess } from './useDietJobAccess';
 import type { useDayLifecycle } from './useDayLifecycle';
 
@@ -20,6 +24,7 @@ type Stage = Pick<
   'drafts' | 'ids' | 'registered'
 > & {
   failed: FailedDayPhoto[];
+  incompleteClassification?: DayReviewIncomplete;
 };
 
 // Keep successful originals owned by the panel until Registration accepts them.
@@ -100,6 +105,9 @@ export function useDayImport(input: {
       drafts: stage.drafts,
       registered: stage.registered,
       failures: stage.failed.map(() => 'failed' as const),
+      ...(stage.incompleteClassification && {
+        incompleteClassification: stage.incompleteClassification,
+      }),
     };
     if (openDietReview(session, actions, review)) return;
     // The panel keeps the files and offers to open the same review again.
@@ -120,6 +128,7 @@ export function useDayImport(input: {
     photos: DayPhoto[],
     signal: AbortSignal,
     registered = 0,
+    incompleteClassification?: DayReviewIncomplete,
   ) {
     if (signal.aborted || !active() || !photos.length) return;
     input.saving();
@@ -154,6 +163,9 @@ export function useDayImport(input: {
         failed: remaining,
         ids: [...(old?.ids ?? []), ...next.ids],
         registered: (old?.registered ?? registered) + next.registered,
+        // Original-copy retry cannot change which photos the classifier checked.
+        incompleteClassification:
+          old?.incompleteClassification ?? incompleteClassification,
       };
       setFailed(remaining);
       if (remaining.length) input.finished(false);
