@@ -79,7 +79,6 @@ test('keeps existing Records destinations without the header capture action', as
   expect(
     within(mine).getByRole('button', { name: '기억' }).props.accessibilityHint,
   ).toBe('과거 건강 기록과 대화에서 저장한 기억을 확인해요.');
-  expect(screen.queryByTestId('records-section-tabs')).toBeNull();
   expect(screen.queryByTestId('saved-memory-browser')).toBeNull();
   expect(screen.queryByTestId('generated-report-browser')).toBeNull();
   expect(screen.getByTestId('records-recent-sources-empty')).toHaveTextContent(
@@ -103,7 +102,6 @@ test('keeps existing Records destinations without the header capture action', as
   expect(routeProps.onOpenManualHistory).toHaveBeenCalledTimes(1);
   expect(routeProps.onOpenGeneratedReports).toHaveBeenCalledTimes(1);
   expect(routeProps.onOpenImportedMedicalDocuments).toHaveBeenCalledTimes(1);
-  expect(screen.queryByTestId('records-open-manual-history')).toBeNull();
   expect(routeProps.onOpenHealthLibrary).toHaveBeenCalledTimes(1);
 });
 

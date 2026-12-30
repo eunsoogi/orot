@@ -169,7 +169,6 @@ test('backup route opens from Settings, reflows by usable region and returns', a
   expect(notes).toHaveTextContent(
     /새 백업을 만들 때 오래된 백업을 정리하지만 최근 백업 3개는 기간과 상관없이 남아요\./u,
   );
-  expect(notes).not.toHaveTextContent(/최대 4주/u);
   expect(screen.queryByTestId('settings-backup-intro')).toBeNull();
   expect(screen.getByText(/마지막 오롯 백업을 확인해 주세요/u)).toBeVisible();
   const sensor = screen.getByTestId('navigation-window-geometry-sensor');

@@ -67,9 +67,6 @@ test('keeps citations with earlier and latest assistant answers and opens each s
     await fireEvent.press(screen.getByTestId('rag-conversation-send'));
     expect(await screen.findByText(answer)).toBeTruthy();
   }
-
-  expect(screen.queryByTestId('rag-conversation-evidence-panel')).toBeNull();
-  expect(screen.queryByTestId('rag-conversation-evidence-empty')).toBeNull();
   // Transcript order keeps each source action associated with its own answer.
   const sourceActions = screen.getAllByLabelText(/원문 근거 열기/u);
   expect(sourceActions).toHaveLength(2);

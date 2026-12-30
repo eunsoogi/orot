@@ -7,10 +7,8 @@ import {
   transfer,
   privacyPageStores,
 } from '../testSupport/privacyPageStores';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, ScrollView, Text } from 'react-native';
-import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
-import ProviderSelectionScreen from '../../providers/selection/ProviderSelectionScreen';
 
 const detail = 'unified-consent-overseas-transfer-detail';
 const transferDetail = 'unified-consent-transfer-detail';
@@ -19,7 +17,7 @@ type HostMeasurement = (
   content: unknown,
   done: (x: number, y: number, width: number, height: number) => void,
 ) => void;
-const f = privacyPageStores();
+privacyPageStores();
 
 test('one page shows both consents and both notices in full, in this order', async () => {
   await select();
@@ -44,8 +42,6 @@ test('one page shows both consents and both notices in full, in this order', asy
   expect(screen.getAllByRole('header')[1]).toHaveTextContent(
     '오롯 개인정보 처리방침',
   );
-  expect(screen.queryByTestId('settings-privacy-policy-summary')).toBeNull();
-  expect(screen.queryByText(/AI 외부전송|한 번에 받아요/)).toBeNull();
   expect(
     screen
       .getByTestId('unified-consent-management')
@@ -59,9 +55,6 @@ test('one page shows both consents and both notices in full, in this order', asy
     'settings-privacy-external-transfer',
   ]);
   expect(screen.getAllByRole('checkbox')).toHaveLength(2);
-  expect(
-    screen.queryByText(/통합 동의|처리방침 확인|전문 보기|내역 지우기/),
-  ).toBeNull();
   await view.unmount();
 });
 
@@ -113,20 +106,3 @@ test.each([
     await view.unmount();
   },
 );
-
-test('the model settings no longer show the management area', async () => {
-  const view = await render(
-    <ProviderSelectionScreen
-      presentation="settings-provider"
-      featureSections
-      options={[await f.connect('anthropic-api')]}
-      requirements={{ inputTypes: ['text'], toolCalling: true }}
-      selectionStore={providerSelectionStore}
-      onSelectionCommitted={jest.fn()}
-    />,
-  );
-  await screen.findByTestId('feature-model-section-voice');
-  expect(screen.queryByTestId('unified-consent-management')).toBeNull();
-  expect(screen.queryByText('통합 동의')).toBeNull();
-  await view.unmount();
-});

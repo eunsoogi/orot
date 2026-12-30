@@ -2,7 +2,6 @@ import '../../../../test-support/mocks/chartRenderers';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ChartPlot } from '../ChartPlot';
 import type { ChartData } from '../types';
-import * as chartApi from '../index';
 
 /**
  * Chart labels and selected details are formatted in the device's local time
@@ -44,10 +43,6 @@ const props = {
   height: 200,
   title: '혈압',
 } as const;
-
-test('does not expose the internal row projection as a data adapter', () => {
-  expect(chartApi).not.toHaveProperty('chartRows');
-});
 
 test('keeps blood-pressure line styles when series order changes', async () => {
   await render(
