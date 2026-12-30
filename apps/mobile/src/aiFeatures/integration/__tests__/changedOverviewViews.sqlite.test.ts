@@ -24,18 +24,23 @@ const points: readonly [ChangePoint, requests: number, error: string][] = [
 afterEach(() => jest.restoreAllMocks());
 
 /** Every view keeps the protection: what a turn used and the person then
- * deletes or edits is not sent again, saved or usable as a source. Every view
- * is edited and deleted once, and every model meets every point. */
-test.each(
+ * deletes or edits is not sent again, saved or usable as a source. The view's
+ * own check runs before the write, and the stored rows are checked at it, so
+ * every view is edited and deleted once at each. Every model meets every point. */
+const changes = Object.keys(overviewViews).flatMap(view =>
+  (['delete', 'edit'] as const).map(how => ({ view, how })),
+);
+const rows = (at: typeof points) =>
   pairRows(
-    Object.keys(overviewViews).flatMap(view =>
-      (['delete', 'edit'] as const).map(how => [view, how] as const),
-    ),
+    changes,
     fileTurnModels.flatMap(kind =>
-      points.map(([point, count, error]) => ({ kind, point, count, error })),
+      at.map(([point, count, error]) => ({ kind, point, count, error })),
     ),
-  ).map(([[view, how], row]) => ({ view, how, ...row })),
-)(
+  ).map(([change, row]) => ({ ...change, ...row }));
+test.each([
+  ...rows(points.filter(([point]) => point !== 'write')),
+  ...rows(points.filter(([point]) => point === 'write')),
+])(
   'a record changes before: $point, $view, $how, $kind',
   async ({ view, how, kind, point, count, error }) => {
     const conversation = await viewConversation(kind);
