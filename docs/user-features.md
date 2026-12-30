@@ -300,7 +300,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › 시작하기` | `apps/mobile/src/onboarding/__tests__/FirstRunOnboardingGeometry.test.tsx` |
 | `any screen › button › 식단 기록 공유 끄기` | `apps/mobile/src/routes/__tests__/SettingsDietRecordSharingSection.test.tsx` |
 | `any screen › button › 식단 내보내기` | `apps/mobile/src/diet/__tests__/mealPhotoLossScreens.test.tsx` |
-| `any screen › button › 식단 사진 전송 동의하기` | `apps/mobile/src/diet/__tests__/mealPhotoOverseasTransfer.sqlite.test.tsx` |
 | `any screen › button › 식단 탭` | `apps/mobile/src/navigation/__tests__/NavigationMeasuredShortRail.test.tsx` |
 | `any screen › button › 식사 {meals}개, 사진 {photos}장 내보내기` | `apps/mobile/src/diet/__tests__/DietDeletePlace.test.tsx` |
 | `any screen › button › 식사 사진 {index}/{count}` | `apps/mobile/src/diet/__tests__/MealDetailPhotoPreviewAccessibility.test.tsx` |
@@ -767,7 +766,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `root records › button › 파일에서 의료 문서 가져오기` | `apps/mobile/src/routes/__tests__/RecordsReadDiagnosticFallback.sqlite.test.tsx` |
 | `root settings › button › #settings-open-permissions-and-sync` | `apps/mobile/src/routes/__tests__/SettingsBackupRouteAdaptive.test.tsx` |
 | `root settings › button › 개인정보` | `apps/mobile/__tests__/AppProviderSelectionNavigation.test.tsx` |
-| `root settings › button › 개인정보 처리방침` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
 | `root settings › button › 권한 및 동기화` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
 | `root settings › button › 기능별 모델` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
 | `root settings › button › 기억` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
@@ -851,17 +849,12 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `settings-privacy-consent › checkbox › #unified-consent-privacy-policy-checkbox` | `apps/mobile/src/routes/__tests__/SettingsDietRoute.sqlite.test.tsx` |
 | `settings-privacy-policy › link › #privacy-notice-link-*` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
 | `settings-provider › button › {provider} 모델 새로고침` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
-| `settings-provider › button › 개인정보 국외 이전 안내 전문 보기` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
-| `settings-provider › button › 개인정보 처리방침 전문 보기` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-provider › button › 도구 호출 모델` | `apps/mobile/src/routes/__tests__/OwnedRecentMemory.test.tsx` |
 | `settings-provider › button › 모델` | `apps/mobile/src/routes/__tests__/OwnedRecentMemory.test.tsx` |
 | `settings-provider › button › 목소리` | `apps/mobile/src/routes/__tests__/OwnedRecentMemory.test.tsx` |
 | `settings-provider › button › 목소리 언어` | `apps/mobile/src/routes/__tests__/OwnedRecentMemory.test.tsx` |
-| `settings-provider › button › 외부 전송 동의 내역 지우기` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-provider › button › 저장` | `apps/mobile/src/routes/__tests__/SettingsReactRailBack.test.tsx` |
 | `settings-provider › button › 제공자` | `apps/mobile/src/routes/__tests__/OwnedRecentMemory.test.tsx` |
-| `settings-provider › checkbox › #unified-consent-overseas-transfer-checkbox` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
-| `settings-provider › checkbox › #unified-consent-privacy-policy-checkbox` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `sheet AppearanceEditor › button › 설정하고 시작하기` | `apps/mobile/src/assistantAppearance/__tests__/AppearanceEditorPresentation.test.tsx` |
 | `sheet AppearanceEditor › button › 저장` | `apps/mobile/src/assistantAppearance/__tests__/AppearanceEditorPresentation.test.tsx` |
 | `sheet AppearanceEditor › button › 취소` | `apps/mobile/src/assistantAppearance/__tests__/AppearanceEditorPresentation.test.tsx` |
@@ -917,22 +910,14 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `sheet FullTextModal › button › 닫기` | `apps/mobile/src/voiceSettings/__tests__/LiveToolsConsentRequired.sqlite.test.tsx` |
 | `sheet FullTextModal › link › #privacy-notice-link-*` | `apps/mobile/src/agent/execution/__tests__/OverseasTransferSheetChoice.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › #inference-disclosure-close` | `apps/mobile/src/agent/execution/__tests__/InferenceDisclosureLayout.test.tsx` |
-| `sheet InferenceDisclosureSheet › button › #inference-disclosure-group-*` | `apps/mobile/src/calendarModelSettings/__tests__/calendarModelSelection.test.tsx` |
-| `sheet InferenceDisclosureSheet › button › #inference-disclosure-vendor-line` | `apps/mobile/src/diet/__tests__/mealPhotoOverseasTransfer.sqlite.test.tsx` |
-| `sheet InferenceDisclosureSheet › button › API 사용료가 따로 발생할 수 있어요. 기능별 모델의 통합 동의에서 지울 수 있어요.` | `apps/mobile/src/routes/__tests__/SettingsReviewedVoicePreferences.sqlite.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › {item} 전체 보기` | `apps/mobile/src/agent/execution/__tests__/dailyReportScopeUpgrade.sqlite.test.tsx` |
-| `sheet InferenceDisclosureSheet › button › 개인정보 국외 이전 안내 전문 보기` | `apps/mobile/src/diet/__tests__/mealPhotoOverseasTransfer.sqlite.test.tsx` |
-| `sheet InferenceDisclosureSheet › button › 계속 적용돼요. 모델 설정에서 철회할 수 있어요.` | `apps/mobile/src/calendarModelSettings/__tests__/calendarModelSelection.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › 동의` | `apps/mobile/src/agent/execution/__tests__/dailyReportScopeUpgrade.sqlite.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › 동의 없이 요약하기` | `apps/mobile/src/agent/execution/__tests__/dailyReportScopeUpgrade.sqlite.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › 동의 없이 저장` | `apps/mobile/src/providers/selection/__tests__/InactiveSearchAuthorityReview.test.tsx` |
-| `sheet InferenceDisclosureSheet › button › 동의하고 요약하기` | `apps/mobile/src/aiFeatures/integration/__tests__/dailyReportConversationNoUpgradeSheet.sqlite.test.tsx` |
-| `sheet InferenceDisclosureSheet › button › 새 검색 동의 없이 저장` | `apps/mobile/src/routes/__tests__/SettingsVoiceReopen.sqlite.test.tsx` |
 | `sheet InferenceDisclosureSheet › button › 취소` | `apps/mobile/src/voiceSettings/__tests__/RestoredVoiceConsentPresentation.sqlite.test.tsx` |
-| `sheet InferenceDisclosureSheet › button › 통합 동의` | `apps/mobile/src/voiceSettings/__tests__/VoiceSavedModelDraft.test.tsx` |
 | `sheet InferenceDisclosureSheet › checkbox › 전체 동의` | `apps/mobile/src/agent/execution/__tests__/dailyReportScopeUpgrade.sqlite.test.tsx` |
+| `sheet InferenceDisclosureSheet › control › 동의` | `apps/mobile/src/calendarModelSettings/__tests__/calendarModelSelection.test.tsx` |
 | `sheet InferenceDisclosureSheet › control › 취소` | `apps/mobile/src/calendarModelSettings/__tests__/calendarModelSelection.test.tsx` |
-| `sheet InferenceDisclosureSheet › control › 통합 동의` | `apps/mobile/src/calendarModelSettings/__tests__/calendarModelSelection.test.tsx` |
 | `sheet MealFoodEditor › button › #diet-food-editor-back` | `apps/mobile/src/diet/__tests__/mealFoodLegacySharing.sqlite.test.tsx` |
 | `sheet MealFoodEditor › button › #diet-food-search-close` | `apps/mobile/src/diet/__tests__/DietFoodSearchKeyboardPlacement.test.tsx` |
 | `sheet MealFoodEditor › button › 1인분` | `apps/mobile/src/diet/__tests__/mealFoodLegacySharing.sqlite.test.tsx` |
@@ -1855,7 +1840,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `diet.day.startHint` | `apps/mobile/src/diet/__tests__/dayClassificationPause.test.tsx` |
 | `diet.day.summary` | none |
 | `diet.day.today` | `apps/mobile/src/diet/__tests__/mealPhotoLossScreens.test.tsx` |
-| `diet.day.unavailable` | `apps/mobile/src/diet/__tests__/dayClassificationInterruption.test.tsx` |
+| `diet.day.unavailable` | `apps/mobile/src/diet/__tests__/DayClassification.test.tsx` |
 | `diet.day.unselected` | none |
 | `diet.day.unsupported` | `apps/mobile/src/diet/__tests__/DayClassificationInline.test.tsx` |
 | `diet.day.unsure` | none |
@@ -2114,7 +2099,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `diet.undoAccessibility` | `apps/mobile/src/diet/__tests__/DietDeletePlace.test.tsx` |
 | `diet.week.dayWithMeals` | `apps/mobile/src/diet/__tests__/mealPhotoLossScreens.test.tsx` |
 | `disclosureGroup.calendar` | `apps/mobile/src/calendarModelSettings/__tests__/calendarModelSelection.test.tsx` |
-| `disclosureGroup.calendarLine` | `apps/mobile/src/calendarModelSettings/__tests__/calendarModelSelection.test.tsx` |
+| `disclosureGroup.calendarLine` | `apps/mobile/src/agent/execution/__tests__/InferenceDisclosureFullText.test.tsx` |
 | `disclosureGroup.calendarTargetLine` | `apps/mobile/src/providers/selection/__tests__/SavedWebSearchRoundTrip.test.tsx` |
 | `disclosureGroup.callAudioLine` | `apps/mobile/src/voiceSettings/__tests__/LiveToolsConsentRequired.sqlite.test.tsx` |
 | `disclosureGroup.callLine` | none |
@@ -3115,8 +3100,8 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `modelSettings.confirmVoice` | `apps/mobile/src/voiceSettings/__tests__/VoiceSettingsApiKeyProviders.test.tsx` |
 | `modelSettings.consentAnalysisPhotos` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentSingleTap.test.tsx` |
 | `modelSettings.consentCalendarData` | `apps/mobile/src/agent/execution/__tests__/InferenceDisclosureFullText.test.tsx` |
-| `modelSettings.consentContinuing` | `apps/mobile/src/providers/selection/__tests__/PrivateCloudComputeDisclosure.test.tsx` |
-| `modelSettings.consentConversationData` | `apps/mobile/src/providers/selection/__tests__/PrivateCloudComputeDisclosure.test.tsx` |
+| `modelSettings.consentContinuing` | `apps/mobile/src/voiceSettings/__tests__/LiveToolsConsentRequired.sqlite.test.tsx` |
+| `modelSettings.consentConversationData` | `apps/mobile/src/agent/execution/__tests__/SettingsVendorNotice.test.tsx` |
 | `modelSettings.consentDailySummaryData` | `apps/mobile/src/agent/execution/__tests__/SettingsVendorNotice.test.tsx` |
 | `modelSettings.consentDayPhotos` | `apps/mobile/src/diet/__tests__/mealPhotoWithdrawalFailure.sqlite.test.tsx` |
 | `modelSettings.consentJointCalendar` | `apps/mobile/src/providers/selection/__tests__/SavedWebSearchRoundTrip.test.tsx` |
@@ -3132,7 +3117,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `modelSettings.consentMealRecordsTitle` | `apps/mobile/src/routes/__tests__/SettingsDietRecordSharingSection.test.tsx` |
 | `modelSettings.currentSelection` | none |
 | `modelSettings.dailySummaryUpgradeDecline` | `apps/mobile/src/agent/execution/__tests__/dailyReportScopeUpgrade.sqlite.test.tsx` |
-| `modelSettings.dailySummaryUpgradeNote` | `apps/mobile/src/aiFeatures/integration/__tests__/dailyReportConversationNoUpgradeSheet.sqlite.test.tsx` |
+| `modelSettings.dailySummaryUpgradeNote` | none |
 | `modelSettings.dailySummaryUpgradeTitle` | `apps/mobile/src/agent/execution/__tests__/dailyReportScopeUpgrade.sqlite.test.tsx` |
 | `modelSettings.decisionsNotice` | none |
 | `modelSettings.decisionsUnavailable` | none |
@@ -3602,7 +3587,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `provider.pcc.privacy` | `apps/mobile/src/providers/selection/__tests__/PrivateCloudComputeDisclosure.test.tsx` |
 | `provider.pcc.processing` | `apps/mobile/src/voiceSettings/__tests__/VoiceSettingsApiKeyProviders.test.tsx` |
 | `provider.pcc.quotaExceeded` | none |
-| `provider.pcc.recipient` | `apps/mobile/src/providers/selection/__tests__/PrivateCloudComputeDisclosure.test.tsx` |
+| `provider.pcc.recipient` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentSingleTap.test.tsx` |
 | `provider.pcc.unavailable` | none |
 | `provider.pcc.unsupportedOS` | `apps/mobile/src/providers/selection/__tests__/ChatGPTDisplayCatalog.test.tsx` |
 | `provider.selection.appleDisabled` | `apps/mobile/src/aiFeatures/integration/__tests__/modelPlatformUnavailablePresentation.test.tsx` |
@@ -4823,7 +4808,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `unifiedConsent.privacyPolicyViewFull` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
 | `unifiedConsent.privacyPolicyViewFullLabel` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
 | `unifiedConsent.sectionDescription` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
-| `unifiedConsent.sectionTitle` | `apps/mobile/src/routes/__tests__/SettingsChatGPTRefreshAuth.test.tsx` |
+| `unifiedConsent.sectionTitle` | `apps/mobile/src/routes/__tests__/SettingsDietRoute.sqlite.test.tsx` |
 | `visitCard.clarification` | `apps/mobile/src/nextVisitQuestions/__tests__/clarificationReview.test.tsx` |
 | `visitCard.doneEditing` | `apps/mobile/src/nextVisitQuestions/__tests__/VisitQuestionReadingOrder.test.tsx` |
 | `visitCard.down` | `apps/mobile/src/nextVisitQuestions/__tests__/VisitQuestionReadingOrder.test.tsx` |

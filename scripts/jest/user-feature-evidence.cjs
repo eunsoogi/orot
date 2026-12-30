@@ -106,13 +106,14 @@ const componentName = ({ type }) => {
 /**
  * Check whether the element is in a part that is hidden from people, such as a root tab that stays
  * mounted behind another one. Host elements always carry their latest properties; React parents may not.
- * With `isText`, a part inside a labelled element is only silent: the label speaks for what is drawn.
+ * With `isDrawn`, for text that is drawn, a part inside a labelled element is only silent: the label
+ * speaks for it.
  */
-function isHidden(instance, isText) {
+function isHidden(instance, isDrawn) {
   let hidden = false;
   for (let node = instance; node?.props; node = node.parent)
     if (node.props.accessibilityElementsHidden === true) hidden = true;
-    else if (isText && node.props.accessibilityLabel) hidden = false;
+    else if (isDrawn && node.props.accessibilityLabel) hidden = false;
   return hidden;
 }
 
@@ -183,14 +184,15 @@ function createRecorder() {
     /** Record one committed host element. */
     host(instance) {
       const { type, props } = instance;
-      if (!isHidden(instance, true)) collectStrings(props, (value) => strings.add(value));
+      if (isHidden(instance)) return;
+      collectStrings(props, (value) => strings.add(value));
       const handlers = Object.keys(props).filter(
         (key) => ACTION_HANDLER.test(key) && typeof props[key] === 'function',
       );
       const role = props.accessibilityRole ?? props.role;
       const items = Array.isArray(props.actions) && props.onAction ? props.actions : null;
       const isText = instance.children.some((child) => typeof child.text === 'string');
-      if ((!handlers.length && !isText) || isHidden(instance)) return;
+      if (!handlers.length && !isText) return;
       const found = screenOf(instance.unstable_fiber);
       const screen = found?.screen;
       // The navigation bar surrounds every route, so only its body proves that a screen has content.

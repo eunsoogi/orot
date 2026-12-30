@@ -178,7 +178,7 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `packages/storage` | 7258 |
 | `packages/storage (tests)` | 10056 |
 | `repository root` | 656 |
-| `scripts` | 37686 |
+| `scripts` | 37687 |
 | `scripts (tests)` | 65056 |
 | `vendor` | 10329 |
 | `vendor (tests)` | 874 |
