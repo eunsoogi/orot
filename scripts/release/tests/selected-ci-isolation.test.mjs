@@ -4,7 +4,7 @@ import { collectJobsForMainValidation, latestMainValidationRuns } from '../ci.mj
 import { validateCandidate } from '../policy.mjs';
 import { sourceSha, validContext } from './fixtures.mjs';
 
-const fullPath = '.github/workflows/e2e-test.yml';
+const integrationPath = '.github/workflows/integration-test.yml';
 const selectedPath = '.github/workflows/e2e-selected.yml';
 
 function diagnostic(conclusion) {
@@ -20,9 +20,9 @@ function diagnostic(conclusion) {
   };
 }
 
-// Historical selected-workflow runs cannot replace the scheduled main E2E receipt for the same SHA.
+// Historical selected-workflow runs cannot replace the Integration Test run on main for the same SHA.
 for (const conclusion of ['success', 'failure', 'skipped', 'cancelled']) {
-  test(`selected ${conclusion} run cannot satisfy scheduled main E2E evidence`, () => {
+  test(`selected ${conclusion} run cannot satisfy the Integration Test evidence`, () => {
     const context = validContext();
     const collect = (runs) =>
       collectJobsForMainValidation(sourceSha, runs, (id) => {
@@ -38,28 +38,28 @@ for (const conclusion of ['success', 'failure', 'skipped', 'cancelled']) {
       }).valid,
       true,
     );
-    const withoutFull = combined.filter((run) => run.path !== fullPath);
+    const withoutIntegration = combined.filter((run) => run.path !== integrationPath);
     const missing = validateCandidate({
       ...context,
-      ciRuns: latestMainValidationRuns(sourceSha, withoutFull),
-      ciJobs: collect(withoutFull),
+      ciRuns: latestMainValidationRuns(sourceSha, withoutIntegration),
+      ciJobs: collect(withoutIntegration),
     });
     assert.equal(missing.valid, false);
     assert.match(
       missing.errors.join('\n'),
-      /scheduled main E2E receipt is missing for the exact release target SHA/,
+      /Integration Test has no run on main for the exact release target SHA/,
     );
   });
 }
 
-test('release rejects a legacy full-path push run even if it claims every required job passed', () => {
+test('release rejects an Integration Test push run even if it claims every required job passed', () => {
   const context = validContext();
   const manual = context.ciRuns.map((run) =>
-    run.path === fullPath ? { ...run, event: 'push' } : run,
+    run.path === integrationPath ? { ...run, event: 'push' } : run,
   );
   assert.equal(validateCandidate({ ...context, ciRuns: manual }).valid, false);
   assert.equal(
-    latestMainValidationRuns(sourceSha, manual).some((run) => run.path === fullPath),
+    latestMainValidationRuns(sourceSha, manual).some((run) => run.path === integrationPath),
     false,
   );
 });
@@ -67,7 +67,7 @@ test('release rejects a legacy full-path push run even if it claims every requir
 test('a candidate dispatch on a PR branch cannot become main release evidence', () => {
   const candidate = {
     id: 10001,
-    path: fullPath,
+    path: integrationPath,
     event: 'workflow_dispatch',
     head_branch: 'eunsoogi/issue-216-validation-policy',
     head_sha: sourceSha,

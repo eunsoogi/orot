@@ -46,11 +46,11 @@ test('requires the root and iOS version sources, main, and candidate SHA to agre
   assert.match(sourceMismatch.errors.join(' '), /workflow candidate SHA/);
 });
 
-test('accepts static-check pushes alongside the nightly full E2E schedule', () => {
+test('accepts static-check pushes alongside the daily Integration Test schedule', () => {
   const context = validContext({
     ciRuns: validContext().ciRuns.map((run) => ({
       ...run,
-      event: run.path === '.github/workflows/e2e-test.yml' ? 'schedule' : 'push',
+      event: run.path === '.github/workflows/integration-test.yml' ? 'schedule' : 'push',
     })),
   });
   const result = validateCandidate(context);
@@ -58,11 +58,11 @@ test('accepts static-check pushes alongside the nightly full E2E schedule', () =
   assert.deepEqual(result.errors, []);
 });
 
-test('requires the nightly E2E receipt for the exact release target after main advances', () => {
+test('requires Integration Test for the exact release target after main advances', () => {
   const nextMainSha = 'b'.repeat(40);
   const previousRuns = validContext().ciRuns.map((run) => ({
     ...run,
-    head_sha: run.path === '.github/workflows/e2e-test.yml' ? sourceSha : nextMainSha,
+    head_sha: run.path === '.github/workflows/integration-test.yml' ? sourceSha : nextMainSha,
   }));
   const currentRuns = latestMainValidationRuns(nextMainSha, previousRuns);
   const context = validContext({
@@ -74,8 +74,8 @@ test('requires the nightly E2E receipt for the exact release target after main a
   const result = validateCandidate(context);
 
   assert.equal(result.valid, false);
-  assert.match(result.errors.join(' '), /scheduled main E2E receipt/);
-  assert.match(result.errors.join(' '), /nightly run on this commit/);
+  assert.match(result.errors.join(' '), /Integration Test has no run on main/);
+  assert.match(result.errors.join(' '), /start it by hand on main/);
 });
 
 test('requires exactly one successful trusted workflow run for the exact main commit', () => {
