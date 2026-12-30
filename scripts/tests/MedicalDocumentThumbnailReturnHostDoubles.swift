@@ -87,6 +87,12 @@ enum MedicalDocumentFileStore {
     }
 }
 
+/// The synthetic document that the Gallery UI test imports and opens.
+func galleryDocument() -> (String, String, Data) {
+    let path = "scripts/ci/fixtures/synthetic-medical-document.png"
+    return try! ("gallery", "png", Data(contentsOf: URL(fileURLWithPath: path)))
+}
+
 @MainActor func verifySceneThumbnailRegression(_ document: Host, _ actualPDF: Original) async {
     document.phaseForHost(false)
     check("scene-keeps-painted", document.view.image != nil && reads(actualPDF.id) == 1, "settled preview stays")

@@ -38,7 +38,6 @@ enum OverviewWidgetSlotUITestConditions {
         XCTAssertEqual(sample["liftAboveMarker"] as? Bool, true)
         XCTAssertTrue(try matches(expected, frames: painted, grid: Drag.rect(sample, "grid")), "Painted slot does not match \(expected): \(painted)")
         assertOrder(app, expected)
-        Drag.capture(app, name: name, testCase: testCase)
     }
 
     /// Two fingers that land together must never pick a card up. XCUITest cannot add a finger to a hold that already began.

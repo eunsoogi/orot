@@ -153,7 +153,6 @@ enum ReminderJourneyObservation {
         XCTAssertTrue(UITestConditions.exists(alert))
         let text = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
         XCTAssertTrue(text.localizedCaseInsensitiveContains("notification") || text.contains("알림"), text)
-        capture(springboard, "actual-notification-permission", testCase: testCase)
         let allow = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "허용"])).firstMatch
         XCTAssertTrue(allow.exists && allow.isHittable)
         allow.tap()
@@ -164,7 +163,7 @@ enum ReminderJourneyObservation {
         XCTAssertTrue(UITestConditions.exists(scheduled))
     }
 
-    static func tapActualNotification(_ app: XCUIApplication, cold: Bool, testCase: XCTestCase) throws {
+    static func tapActualNotification(_ app: XCUIApplication, cold: Bool) throws {
         if cold {
             app.terminate()
         } else {
@@ -190,7 +189,6 @@ enum ReminderJourneyObservation {
         guard readiness == .completed else { return }
         XCTAssertTrue(banner.appIcon.exists && banner.appIcon.label == "오롯", springboard.debugDescription)
         XCTAssertTrue(body.isHittable)
-        capture(springboard, cold ? "cold-os-notification" : "running-os-notification", testCase: testCase)
         body.tap()
         let foreground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [foreground], on: [app]), .completed)
@@ -218,14 +216,12 @@ enum ReminderJourneyObservation {
         // This ten-second diagnostic cap preserves a non-completing predicate; it is not a Settings timing guarantee.
         let readiness = XCTWaiter.wait(for: [changed], timeout: 10.0)
         recordSwitchValue(toggle, stage: "high-contrast-observation-end", result: readiness, testCase: testCase)
-        capture(settings, "actual-system-increase-contrast", testCase: testCase)
         app.activate()
         // Collect the actual fresh receipt before assertions so an off state or predicate timeout remains observable.
         let receipt = try fresh(app, stage: "high-contrast-system", testCase: testCase)
         XCTAssertEqual(receipt.contrast, 2)
         XCTAssertTrue(receipt.systemDarkerColors)
         XCTAssertEqual(receipt.contrastStrategy, "system-accessibility-setting")
-        capture(app, "actual-high-contrast-application", testCase: testCase)
         XCTAssertEqual(readiness, .completed)
     }
 
@@ -236,13 +232,6 @@ enum ReminderJourneyObservation {
         let waitDetails = result.map { "\nwaitCompleted=\($0 == .completed)\nwaitTimedOut=\($0 == .timedOut)\nwaitResult=\($0.rawValue)" } ?? ""
         let attachment = XCTAttachment(string: "value=\(String(reflecting: value))\ntype=\(valueType)" + waitDetails)
         attachment.name = stage + "-switch-value"
-        attachment.lifetime = .keepAlways
-        testCase.add(attachment)
-    }
-
-    static func capture(_ app: XCUIApplication, _ name: String, testCase: XCTestCase) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
         attachment.lifetime = .keepAlways
         testCase.add(attachment)
     }

@@ -68,10 +68,6 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
             XCTAssertFalse(save.frame.intersects(cancel.frame))
             XCTAssertFalse(save.frame.intersects(root.toolbar.frame))
             XCTAssertFalse(cancel.frame.intersects(root.toolbar.frame))
-            let attachment = XCTAttachment(screenshot: app.screenshot())
-            attachment.name = "synthetic-photo-review-duo"
-            attachment.lifetime = .keepAlways
-            add(attachment)
             save.tap()
         } else {
             tap(app, "medical-document-save")
