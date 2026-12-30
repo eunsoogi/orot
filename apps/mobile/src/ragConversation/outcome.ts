@@ -19,6 +19,8 @@ export type RagConversationFailureKind =
   | 'apple_model_not_ready'
   | 'provider_internal'
   | 'provider_context_limit'
+  /** The selected records exceeded the app's existing pre-dispatch size check. */
+  | 'selected_health_records_too_large'
   | 'provider_response_malformed'
   | 'provider_output_length'
   | 'required_evidence_tool_missing'

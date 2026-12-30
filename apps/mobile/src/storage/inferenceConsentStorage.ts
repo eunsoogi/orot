@@ -3,6 +3,7 @@ import { settingsConsentAuthority } from './settingsConsentAuthority';
 import { settingsConsentRepository } from './settingsConsentRepository';
 import { mealMenuAutoAnalysisStore } from '../diet/mealMenuAutoAnalysisSetting';
 import { unifiedConsentChoicesStore } from './unifiedConsentChoices';
+import { writeMealRecordSharing } from '../agent/execution/mealRecordSharing';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
 import {
@@ -48,16 +49,18 @@ export function createInferenceConsentStorage(
       });
       return found;
     },
-    async save(digest, stillValid) {
-      requireDigest(digest);
+    async save(digest, stillValid, more = []) {
+      const digests = [digest, ...more];
+      digests.forEach(requireDigest);
       await ensure();
       await database.transaction(async tx => {
         if (!stillValid())
           throw new Error('Consent changed before persistence');
-        await tx.execute(
-          'INSERT OR IGNORE INTO inference_consent_receipts (digest) VALUES (?)',
-          [digest],
-        );
+        for (const each of digests)
+          await tx.execute(
+            'INSERT OR IGNORE INTO inference_consent_receipts (digest) VALUES (?)',
+            [each],
+          );
         if (!stillValid())
           throw new Error('Consent changed during persistence');
       });
@@ -84,7 +87,7 @@ const load = () =>
 
 export const inferenceConsentReceipts: InferenceConsentReceipts = {
   has: async digest => (await load()).has(digest),
-  save: async (digest, valid) => (await load()).save(digest, valid),
+  save: async (digest, valid, more) => (await load()).save(digest, valid, more),
   clear: async () => (await load()).clear(),
 };
 
@@ -117,6 +120,7 @@ export async function resetInferenceConsentReceipts() {
   await attempt(async () => (await settingsConsentRepository()).clear());
   // Off before its receipts go: a consent given later never restarts sending by itself.
   await attempt(() => mealMenuAutoAnalysisStore.write(false));
+  await attempt(() => writeMealRecordSharing(false));
   await attempt(() => inferenceConsentReceipts.clear());
   if (failures.length) throw failures[0];
   finishConsentReset();

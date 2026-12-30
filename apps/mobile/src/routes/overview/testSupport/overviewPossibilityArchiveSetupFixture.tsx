@@ -85,8 +85,16 @@ export function holdPossibilitySendModel(
   return { ...store, getSnapshot: () => pendingSnapshot };
 }
 
+/** A model that is still being checked is no reason against a creation. */
+export function expectPossibilityUndecided() {
+  expect(screen.getByTestId('overview-create-possibility')).toBeEnabled();
+  expect(
+    screen.queryByTestId('overview-possibility-create-blocked'),
+  ).toBeNull();
+}
+
 export function expectPossibilitySourcesDuringModelSetup(citation: string) {
   expect(screen.getByTestId(citation)).toBeEnabled();
-  expect(screen.getByTestId('overview-create-possibility')).toBeDisabled();
+  expectPossibilityUndecided();
   expect(screen.getByTestId('possibility-live-settled')).toBeVisible();
 }

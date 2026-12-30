@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { useState, type ReactNode } from 'react';
 import { AppButton } from '../../../layout/AppButton';
@@ -75,7 +76,7 @@ export async function confirmModel(kind: FileTurnModel, modelLabel: string) {
     ).toBe(true),
   );
   const disclosure = screen.queryByTestId('inference-disclosure-allow');
-  if (disclosure) await fireEvent.press(disclosure);
+  if (disclosure) await agreeOnDisclosureSheet();
   await screen.findByTestId('open-same-model-settings');
   return Boolean(disclosure);
 }

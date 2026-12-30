@@ -53,6 +53,11 @@ test.each(['complete', 'stream'] as const)(
     const adapter = createApiKeyLanguageModelProvider({
       descriptor,
       modelId: 'synthetic',
+      catalogModel: {
+        id: 'synthetic',
+        displayName: 'Synthetic',
+        reportOutputMaximum: 23_456,
+      },
       modelDisplayName: 'Synthetic',
       requestKey: async () => 'synthetic-key',
       transport: http.transport,

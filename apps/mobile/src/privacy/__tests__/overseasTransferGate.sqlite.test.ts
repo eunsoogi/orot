@@ -62,14 +62,12 @@ test('a row selected for the previous draft sends nothing under the current noti
   const path = paths['remote model']!;
   await storeGrant(path);
   selection.openNotice('2026-12-29-draft-2');
-  await unifiedConsentChoicesStore.choose({ privacyPolicy: true });
   await selection.choose(true);
   expect(await requestsFor(path)).toBeGreaterThan(0);
   const before = await storedGrants();
 
   selection.openNotice();
   expect(await unifiedConsentChoicesStore.read()).toEqual({
-    privacyPolicy: false,
     overseasTransfer: false,
   });
   expect(await requestsFor(path)).toBe(0);

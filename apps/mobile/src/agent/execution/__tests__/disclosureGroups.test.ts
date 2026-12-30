@@ -1,7 +1,5 @@
-import { t } from '../../../i18n';
 import { conversationTransmissionCopy } from '../conversationTransmissionDisclosure';
-import { disclosureNoticeLine, groupDisclosure } from '../disclosureGroups';
-import { inferenceConsentCopy } from '../inferenceConsentCopy';
+import { groupDisclosure } from '../disclosureGroups';
 import type {
   DisclosureKind,
   DisclosureParagraph,
@@ -104,47 +102,4 @@ test('every combination keeps every full text exactly once', () => {
     const shown = grouped(held).flatMap(({ texts }) => texts);
     expect([...shown].sort()).toEqual(held.map(({ text }) => text).sort());
   }
-});
-
-test('a short call scope is its own line, and an unknown notice has no line', () => {
-  const text = t('modelSettings.liveVoiceConsentScope');
-  expect(grouped([{ kind: 'call-only', text }])).toEqual([
-    { id: 'conversation', title: '대화와 기록', line: text, texts: [] },
-  ]);
-  expect(disclosureNoticeLine(t('modelSettings.consentContinuing'))).toBe(
-    '계속 적용돼요. 모델 설정에서 철회할 수 있어요.',
-  );
-  expect(
-    disclosureNoticeLine(t('modelSettings.liveResponsesConsentNotice')),
-  ).toBe(
-    'API 사용료가 따로 발생할 수 있어요. 기능별 모델의 통합 동의에서 지울 수 있어요.',
-  );
-  expect(disclosureNoticeLine('새 안내')).toBeUndefined();
-});
-
-test('the consent before one request uses the same titles over its own categories', () => {
-  const { groups } = inferenceConsentCopy({
-    providerId: 'synthetic',
-    recipient: 'Synthetic',
-    consentScope: {
-      purpose: 'record_conversation',
-      dataCategories: [
-        'health_records',
-        'public_web_results',
-        'meal_records',
-        'conversation',
-        'calendar_title_time',
-      ],
-      policyVersion: 'synthetic',
-    },
-  } as unknown as Parameters<typeof inferenceConsentCopy>[0]);
-  expect(groups.map(({ title, line }) => [title, line])).toEqual([
-    ['대화와 기록', '건강, 복약, 활동, 수면, 증상 기록, 질문과 대화'],
-    [
-      '식단 기록',
-      '식단 기록(식사 시각, 끼니, 메뉴 이름만 전송하며 식단 사진은 제외)',
-    ],
-    ['검색', '공개 웹검색 자료'],
-    ['캘린더', '향후 1년의 일정 제목과 시각'],
-  ]);
 });

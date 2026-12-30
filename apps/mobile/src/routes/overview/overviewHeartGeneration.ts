@@ -9,14 +9,22 @@ import {
   externalHealthMetricReadBudget,
 } from '../../healthkit/executeHealthMetricRead';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
+import type { AnsweredWorkout } from './overviewWorkoutReadTypes';
 
 export type OverviewHeartWorkoutSnapshot = Readonly<{
   workout: WorkoutPeriodResult;
+  answered?: AnsweredWorkout | undefined;
   retire: () => void;
   recoveryOwnerCurrent?: () => boolean;
   snapshotCurrent?: () => boolean;
   retryWorkout?: () => Promise<OverviewHeartWorkoutSnapshot | undefined>;
 }>;
+
+/** Withhold an unproved value; it owns no receipt to retire. */
+export const retiredWorkout: OverviewHeartWorkoutSnapshot = {
+  workout: unavailableOverviewWorkout,
+  retire: () => undefined,
+};
 
 /** Join the ordinary and workout reads once under their parent's generation.
  * Only a producer’s own independently authorized result can be published. */
@@ -61,6 +69,7 @@ export function createOverviewHeartGeneration(
     result: NonNullable<Awaited<typeof workout>>,
   ): OverviewHeartWorkoutSnapshot => ({
     workout: result.result,
+    answered: result.answered,
     retire,
     recoveryOwnerCurrent: result.recoveryOwnerCurrent,
     snapshotCurrent: result.snapshotCurrent,

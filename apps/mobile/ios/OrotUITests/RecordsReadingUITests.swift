@@ -91,12 +91,12 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [background]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [background], on: [app]), .completed)
         app.activate()
         let foreground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningForeground
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [foreground]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [foreground], on: [app]), .completed)
         assertHistoricalOriginal(app)
 
         // Foreground may already show the right text. Re-enter after the detail
@@ -123,7 +123,7 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             browser.exists && !original.exists
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [returned]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [returned], on: [browser, original]), .completed)
         let row = app.buttons[identifier]
         _ = try XCTUnwrap(FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll"))
         XCTAssertTrue(row.isHittable && row.isEnabled)

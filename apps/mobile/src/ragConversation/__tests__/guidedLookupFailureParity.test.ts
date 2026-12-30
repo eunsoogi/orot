@@ -57,6 +57,11 @@ function adapter(route: Route, outputs: readonly Reply[]) {
     const provider = createApiKeyLanguageModelProvider({
       descriptor: apiKeyProviderDescriptor(route)!,
       modelId: 'synthetic-model',
+      catalogModel: {
+        id: 'synthetic-model',
+        displayName: 'Synthetic',
+        reportOutputMaximum: 23_456,
+      },
       modelDisplayName: 'Synthetic',
       requestKey: async () => 'synthetic-key',
       transport: async () => {

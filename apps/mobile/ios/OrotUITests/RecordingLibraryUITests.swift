@@ -161,7 +161,7 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
             let adjacent = gap >= -1 && gap <= 12
             return fitsLane && adjacent && row.isHittable && play.isHittable
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [lane, row, play]), .completed, app.debugDescription)
         XCTAssertFalse(UITestConditions.element(app, "saved-recordings-selection-summary").exists)
     }
 

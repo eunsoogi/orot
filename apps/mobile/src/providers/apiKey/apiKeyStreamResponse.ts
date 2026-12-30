@@ -3,6 +3,8 @@ import {
   providerFailure,
   providerSuccess,
   type LanguageModelProvider,
+  type LanguageModelRequest,
+  type ProviderResult,
 } from '@orot/model-runtime';
 import {
   ApiConnectionError,
@@ -35,6 +37,11 @@ type ApiKeyStreamOptions = {
   readonly requestKey: () => Promise<string | null>;
   readonly credentialCurrent?: () => boolean;
   readonly streamTransport?: ApiHttpStreamTransport;
+  readonly prepareRequest?: (
+    request: LanguageModelRequest,
+    signal: AbortSignal | undefined,
+    current: () => boolean,
+  ) => Promise<ProviderResult<LanguageModelRequest>>;
 };
 
 /** Uses the selected credential epoch and the same failure categories as generate.
@@ -46,6 +53,7 @@ export function streamApiKeyResponse(
     requestKey,
     credentialCurrent,
     streamTransport = nativeApiHttpStreamTransport,
+    prepareRequest,
   }: ApiKeyStreamOptions,
   wire: ApiKeyStreamWire,
   document?: SelectedApiDocument,
@@ -80,6 +88,14 @@ export function streamApiKeyResponse(
         });
         return;
       }
+      const prepared = prepareRequest
+        ? await prepareRequest(request, signal, current)
+        : providerSuccess(request);
+      if (!current()) throw new ApiConnectionError('cancelled');
+      if (!prepared.ok) {
+        yield prepared;
+        return;
+      }
       const readFrame = createSseFrameReader();
       const decoder = wire.createDecoder();
       let started = false;
@@ -95,7 +111,7 @@ export function streamApiKeyResponse(
         }
       };
       for await (const packet of streamTransport(
-        wire.request(key, modelId, request, document),
+        wire.request(key, modelId, prepared.value, document),
         signal,
         transportOptions,
       )) {

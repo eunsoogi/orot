@@ -1,6 +1,6 @@
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import type { ModelCallOutcome } from './modelCall';
-import { restoreCutReply } from './replyOutputLimit';
+import { restoreCutReply } from './replyEnding';
 import { decodeTaskResponse } from './taskResponseDecoding';
 
 type VerifiedModelDecision =

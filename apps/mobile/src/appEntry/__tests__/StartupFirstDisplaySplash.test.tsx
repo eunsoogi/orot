@@ -5,6 +5,7 @@ import { startupMigrationProgress } from '../../storage/startupMigrationProgress
 import { useContext, useEffect } from 'react';
 import { Text } from 'react-native';
 import { useAppRuntimeActive } from '../AppRuntimeActivation';
+import { observeColdOverviewForTest } from '../coldOverviewTrace';
 import {
   StartupInitialEntry,
   StartupOverviewCanonicalEntry,
@@ -145,14 +146,21 @@ test('a startup entry failure shows recovery instead of the splash', async () =>
 
 test('a startup that never settles cannot hold the splash forever', async () => {
   jest.useFakeTimers();
+  const mark = jest.fn();
+  const stop = observeColdOverviewForTest(mark, () => 0);
   await render(tree({ summary: 'ready' }));
   await admitOverview();
   await act(() => jest.advanceTimersByTime(startupSplashCeilingMs - 1));
   expect(splash()).toBeVisible();
+  const expired = expect.objectContaining({ outcome: 'expired' });
+  expect(mark).not.toHaveBeenCalledWith(expired);
   await act(() => jest.advanceTimersByTime(1));
   expect(splash()).toBeNull();
   expect(screen.getByText('first overview')).toBeVisible();
   expect(screen.queryByTestId('startup-recovery-surface')).toBeNull();
   // Elapsed time never approves readiness for unrelated startup workers.
   expect(activated).not.toHaveBeenCalled();
+  // The record says that the ceiling, not the stored values, ended the splash.
+  expect(mark).toHaveBeenCalledWith(expired);
+  stop();
 });

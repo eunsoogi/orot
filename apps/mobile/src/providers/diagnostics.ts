@@ -5,8 +5,6 @@ import { invalidOutputDiagnostic } from './invalidOutputDiagnostic';
 import { staleEvidenceDiagnostic } from './staleEvidenceDiagnostic';
 import { NativeModules } from 'react-native';
 
-import { optionalSettingsManagerModule } from '../native/settingsManagerModule';
-
 import type { Feature, Stage, Outcome } from './diagnosticTypes';
 
 type ProviderDiagnosticsBridge = {
@@ -24,6 +22,9 @@ type ProviderDiagnosticsBridge = {
     monotonicMs: number,
   ): void;
   readProcessWitness?(): Promise<unknown>;
+  /** Resolves once the first At a Glance frame is on the screen. Only a build
+   * that keeps the record of the latest starts has it. */
+  awaitFirstDisplay?(): Promise<unknown>;
 };
 
 type ScopedOptIn =
@@ -43,21 +44,19 @@ function readBridge(): ProviderDiagnosticsBridge | undefined {
   }
 }
 
-/** Keep the existing launch opt-ins separate; keyboard, sync timing and cold trace are native independent scopes. */
+/** Keep the existing launch opt-ins separate; keyboard and sync timing are native independent scopes.
+ * The startup trace needs no switch: every build that keeps the record receives it. */
 export function readProviderDiagnosticsBridge(
   scope: ScopedOptIn = 'enabled',
 ): ProviderDiagnosticsBridge | undefined {
   try {
     const bridge = readBridge();
     if (!bridge) return;
-    if (scope === 'coldOverview') {
-      const manager = optionalSettingsManagerModule();
-      const settings = manager?.settings ?? manager?.getConstants?.().settings;
-      return settings?.OROT_COLD_OVERVIEW_TRACE === 'enabled' &&
-        typeof bridge.report === 'function'
+    if (scope === 'coldOverview')
+      return typeof bridge.report === 'function' &&
+        typeof bridge.awaitFirstDisplay === 'function'
         ? bridge
         : undefined;
-    }
     return bridge[scope] === true ? bridge : undefined;
   } catch {
     return undefined;

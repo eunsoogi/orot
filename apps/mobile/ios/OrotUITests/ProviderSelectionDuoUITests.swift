@@ -119,7 +119,7 @@ extension RootNavigationUITests {
             let frame = app.frame
             return frame.width > frame.height && abs(frame.width - portraitWidth) > 0.5
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [landscape]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [landscape], on: [app]), .completed, app.debugDescription)
         NavigationUITestConditions.route(app, markers: ["settings-provider-screen"])
         try verifyProviderSelectionLayout(app)
         capture(app, "provider-selection-duo-landscape")

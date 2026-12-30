@@ -3,13 +3,7 @@ import {
   openPhotoAnalysis,
 } from '../testSupport/conversationPhotoAnalysisFixture';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
-import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
-import {
-  appleFoundationModelsProvider,
-  applePrivateCloudComputeProvider,
-} from '../../providers/apple';
-import { bindAppleImageInput } from '../../providers/apple/imageInput';
-import { imageInputPort } from '../../providers/imageInputPort';
+import { appleAnalysisFixture } from '../testSupport/conversationPhotoRouteFixture';
 import { conversationReceiptSelection } from '../../aiFeatures/integration/conversationReceiptSelection';
 import { isCurrentLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
@@ -24,7 +18,8 @@ test.each(['text', 'direct', 'meal'] as const)(
       // The reopened Settings row holds exactly its own named choice.
       const saved = before?.permissions.flatMap(row => row.dataCategories);
       expect(saved).not.toContain('sent_conversation_image');
-      expect(saved?.includes('meal_records')).toBe(mode === 'meal');
+      // Meal records are always named; only the switch decides if they are sent.
+      expect(saved).toContain('meal_records');
       await f.add('1', [firstJPEG]);
       for (const kind of [
         'daily_report',
@@ -169,30 +164,17 @@ test('account invalidation inside the adapter closes the final gap before native
 test.each(['on-device', 'private-cloud-compute'] as const)(
   'the exact %s route stays on its own boundary',
   async route => {
-    const apple = appleImageInputFixture({
-      reply: async req => ({
-        text: JSON.stringify([
-          req.jpegBase64s[0] === firstJPEG ? '손등의 붉은 부위' : null,
-        ]),
-      }),
-    });
+    const {
+      apple,
+      original,
+      selected,
+      retire: retireSelection,
+    } = appleAnalysisFixture(route, async req => ({
+      text: JSON.stringify([
+        req.jpegBase64s[0] === firstJPEG ? '손등의 붉은 부위' : null,
+      ]),
+    }));
     const local = route === 'on-device';
-    const original = local ? apple.onDevice : apple.privateCloud;
-    const provider = local
-      ? appleFoundationModelsProvider
-      : applePrivateCloudComputeProvider;
-    imageInputPort(provider, original.recipient);
-    bindAppleImageInput(() => apple.native);
-    let current = true;
-    const selected = {
-      ...original,
-      provider,
-      option: { ...original.option, provider },
-      onDeviceSelectionWitness: {
-        isCurrent: () => current,
-        subscribe: () => () => {},
-      },
-    };
     const f = await openPhotoAnalysis({}, selected);
     try {
       await f.add('1', [firstJPEG]);
@@ -232,7 +214,7 @@ test.each(['on-device', 'private-cloud-compute'] as const)(
       if (local) {
         expect(settingsConsentRepository).not.toHaveBeenCalled();
         f.read.mockImplementationOnce(async () => {
-          current = false;
+          retireSelection();
           return [firstJPEG];
         });
         expect(await f.run({ selected: observed })).toBe(false);

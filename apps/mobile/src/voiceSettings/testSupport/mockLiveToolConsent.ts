@@ -12,6 +12,9 @@ jest.mock('../voiceSettingsStore', () => ({
     // The integrated call hydrates settings explicitly and does not observe live mutations.
     load: jest.fn(),
     subscribe: () => () => {},
+    // The model settings refuse an incomplete store.
+    save: jest.fn(),
+    discoverModels: jest.fn(),
     accountStatus: jest.fn(),
     accountRevisionMatches: jest.fn(),
     loadMenuResponsesCatalogProof: jest.fn(),

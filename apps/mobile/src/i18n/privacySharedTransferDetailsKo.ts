@@ -8,7 +8,7 @@ export const privacyNoticeSharedLeadKo = {
   localOnlyLead:
     '기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않습니다. 외부 검색이나 클라우드 백업 등 별도로 켠 기능은 아래 설명에 따라 정보를 전송할 수 있습니다.',
   unifiedConsentLead:
-    '개인정보 처리방침 확인과 국외 이전 동의는 통합 동의에서 각각 선택합니다. 이 문서를 읽는 것만으로는 동의가 저장되지 않습니다.',
+    '국외 이전 동의는 모델 설정을 저장할 때 외부 전송 동의 화면에서 선택합니다. 이 문서를 읽는 것만으로는 동의가 저장되지 않습니다.',
   featureTransferHeading: '기능에 따라 달라지는 전송 내용',
 } as const;
 
@@ -40,7 +40,7 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'public-search-paths',
     title: '검색',
     summary:
-      '의학 문헌 검색은 별도 동의 시 기기 내 모델을 사용해도 EMBL-EBI의 Europe PMC로 검색어를 보낼 수 있습니다. 공개 웹 검색은 ChatGPT 또는 {searchApis}의 웹 검색 기능을 통해 처리합니다. 두 검색의 수신처는 다를 수 있습니다.',
+      '의학 문헌 검색은 동의한 경우 기기 내 모델을 사용해도 EMBL-EBI의 Europe PMC로 검색어를 보낼 수 있습니다. 공개 웹 검색은 ChatGPT 또는 {searchApis}의 웹 검색 기능을 통해 처리합니다. 두 검색의 수신처는 다를 수 있습니다.',
   },
   {
     id: 'voice-calls',
@@ -52,7 +52,7 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'consent-receipts',
     title: '동의 내역',
     summary:
-      '동의 확인용 해시값과 계속 허용한 서비스·모델·수신자·계정 연결 구분값·목적·자료 종류·출처 유형을 저장합니다. 통합 동의에서 고른 처리방침 확인과 국외 이전 선택도 문서 버전과 함께 저장합니다. 동의 내역에는 전송 원문과 기록 ID를 저장하지 않습니다. 동의 내역을 지우면 식사 등록 시 메뉴 사진 자동 분석도 꺼집니다.',
+      '동의 확인용 해시값과 계속 허용한 서비스·모델·수신자·계정 연결 구분값·목적·자료 종류·출처 유형을 저장합니다. 국외 이전 동의 여부도 문서 버전과 함께 저장합니다. 동의 내역에는 전송 원문과 기록 ID를 저장하지 않습니다. 동의를 철회하면 식사 등록 시 메뉴 사진 자동 분석도 꺼집니다.',
   },
   {
     id: 'conversation-and-menu-photos',

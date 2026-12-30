@@ -114,3 +114,36 @@ test('forged web revisions and exhausted restored sequence are rejected without 
   expect(next.authorize).not.toHaveBeenCalled();
   expect(next.search).not.toHaveBeenCalled();
 });
+
+/** Partial read-only presentation must not import a damaged protected workflow snapshot. */
+test.each([
+  { title: 'a'.repeat(257), url: 'https://example.org/long-title' },
+  { title: 'Unsafe', url: 'file:///synthetic/unsafe' },
+])(
+  'a protected snapshot cannot restore a page that was never admitted: %p',
+  async bad => {
+    const run = publicEvidenceFixture();
+    const web = createPublicWebEvidence(run)!;
+    await web.tool.search(run.request);
+    const snapshot = web.snapshot();
+    const original = snapshot.references[0]!;
+    expect(() =>
+      protectedExternalReferences('public-web', {
+        ...snapshot,
+        references: [
+          {
+            ...original,
+            locator: {
+              ...(original.locator as object),
+              sources: [
+                { title: 'Valid', url: 'https://example.org/valid' },
+                bad,
+              ],
+            },
+          },
+        ],
+      }),
+    ).toThrow('provenance');
+    expect(run.search).toHaveBeenCalledTimes(1);
+  },
+);

@@ -28,5 +28,15 @@ export function createFeatureSelectors(
     isCurrent?: () => boolean,
     kind: 'report' | 'report-membership' = 'report',
   ) => selectedAi({ kind, signal, isCurrent });
-  return { selectedAi, selectedAiForReport };
+  // Readiness/identity checks keep existing cached membership. Only a real
+  // send or resume owns the cancellable mandatory output metadata lookup.
+  const selectConversationDispatch = (signal?: AbortSignal) =>
+    signal
+      ? selectedAi({
+          kind: 'conversation-output',
+          basePurpose: 'conversation-text',
+          signal,
+        })
+      : selectedAi('conversation-text');
+  return { selectedAi, selectedAiForReport, selectConversationDispatch };
 }

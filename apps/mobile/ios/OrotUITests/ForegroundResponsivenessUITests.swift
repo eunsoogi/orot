@@ -85,7 +85,7 @@ final class ForegroundResponsivenessUITests: OrotFailFastTestCase {
     private func waitForSeededApp(_ app: XCUIApplication, overview: XCUIElement) throws {
         let sync = UITestConditions.element(app, "onboarding-sync-later")
         let limit = min(deadline, Date(timeIntervalSinceNow: 180))
-        guard FixtureSetupUITestConditions.wait(in: app, cancelled: { Date() >= limit }, until: { overview.exists || sync.exists }) else {
+        guard FixtureSetupUITestConditions.wait(in: app, on: [overview, sync], cancelled: { Date() >= limit }, until: { overview.exists || sync.exists }) else {
             throw JourneyFailure.startup("no seeded screen: the seed failed or the limit passed")
         }
     }
@@ -134,7 +134,7 @@ final class ForegroundResponsivenessUITests: OrotFailFastTestCase {
         let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [background]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [background], on: [app]), .completed)
         app.activate()
         UITestConditions.waitForForeground(app)
     }

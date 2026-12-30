@@ -5,17 +5,18 @@ import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
 import { disclosedFileTransfer } from './selectedFileConsentScope';
 import { canReuseConsent, consentRevision } from './consentRevision';
-import { overseasTransferSelected } from './overseasTransferSelection';
 import { useEffect, useRef } from 'react';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
 import { apiCredentialMutation } from '../../voiceSettings/voiceConsentIdentity';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 import type { SettingsSearchChoices } from './settingsSearchGrants';
 import { useModelSettingsServices } from './ModelSettingsServices';
-import { useSettingsConsentReadServices } from './SettingsConsentReadServices';
 import type { ProviderSelectionStore } from '../../providers/selection/types';
-import { useSettingsDisclosure } from './useSettingsDisclosure';
+import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
+import { useUnifiedConsent } from './useUnifiedConsent';
+import type { JointCalendarReview } from './prepareJointCalendarReview';
 import { disclosureFor } from './modelSettingsDisclosure';
+import type { DisclosureKind } from './settingsDisclosureSummary';
 export { disclosureFor } from './modelSettingsDisclosure';
 import { apiKeyCredentialMutation } from '../../providers/apiKey/apiKeyCredentialMutation';
 
@@ -29,13 +30,13 @@ export function useModelSettingsReview(
   store: ProviderSelectionStore,
   settingsPhotoReview = false,
 ) {
-  const { reuseApproval, prepareJointCalendarReview, reviewMealPhotos } =
-    useModelSettingsServices();
-  const transferSelected =
-    useSettingsConsentReadServices().overseasTransferSelected ??
-    overseasTransferSelected;
-  const { reviewDisclosure, disclosureSheet, cancelDisclosure } =
-    useSettingsDisclosure();
+  const {
+    addedToStoredConsent,
+    reuseApproval,
+    prepareJointCalendarReview,
+    reviewMealPhotos,
+  } = useModelSettingsServices();
+  const { ask, disclosureSheet, cancelDisclosure } = useUnifiedConsent();
   const latest = useRef({ owner, key });
   latest.current = { owner, key };
   const pending = useRef<AbortController | null>(null);
@@ -53,9 +54,11 @@ export function useModelSettingsReview(
     commit: (
       isCurrent: () => boolean,
       reviewed: ReviewedModelInputs,
+      /** Save only the choice; the search it can use was not agreed to. */
+      withoutConsent?: boolean,
     ) => Promise<void>,
     // Only the canonical Conversation save includes selected-file transfer in the unified sheet.
-    offered: Pick<ReviewedModelInputs, 'mealGeneration'> & {
+    offered: {
       readonly reviewSelectedFile?: boolean;
       readonly saveLocal?: (
         current: () => boolean,
@@ -81,7 +84,6 @@ export function useModelSettingsReview(
       offered.reviewSelectedFile && enabled && slot === 'conversation'
         ? disclosedFileTransfer(option)
         : undefined;
-    const selectedFileDisclosed = selectedFile !== undefined;
     const revision = consentRevision();
     const controller = new AbortController();
     pending.current = controller;
@@ -97,8 +99,52 @@ export function useModelSettingsReview(
       apiKeyCatalogOptionCurrent(option) &&
       isConversationResponsesOptionCurrent(option);
     try {
-      const calendar =
-        enabled && slot === 'conversation'
+      const settings =
+        enabled && settingsPhotoReview && slot === 'conversation';
+      // Fold selected PDF/TXT file transfer into the unified disclosure and single-tap grant.
+      const reviewed = {
+        directPhoto: settings && canDiscloseDirectPhoto(option),
+        analysisPhotos: settings && canDiscloseAnalysisPhoto(option),
+        selectedFile,
+      };
+      const mealPhotos = settings
+        ? ((await reviewMealPhotos?.(option, store)) ?? null)
+        : null;
+      if (!current()) return false;
+      const disclosureWith = (
+        joined?: JointCalendarReview,
+        added?: readonly DisclosureKind[],
+      ) =>
+        enabled
+          ? disclosureFor(
+              slot,
+              option,
+              search,
+              joined,
+              reviewed.directPhoto,
+              reviewed,
+              // Its photo texts are parts of their own on the same sheet.
+              mealPhotos && { paragraphs: [], menu: mealPhotos.menu },
+              added,
+            )
+          : null;
+      const approved =
+        disclosureWith() !== null &&
+        (await reuseApproval?.(
+          {
+            slot,
+            option,
+            search,
+            photoDisclosed: reviewed.directPhoto,
+            selectedFileDisclosed: selectedFile !== undefined,
+            signal: controller.signal,
+            isCurrent: current,
+          },
+          store,
+        )) === true;
+      // One write can store both when both are missing; otherwise each keeps its own.
+      const joint =
+        enabled && slot === 'conversation' && !approved && current()
           ? await prepareJointCalendarReview?.(
               option,
               search,
@@ -107,99 +153,76 @@ export function useModelSettingsReview(
               store,
             )
           : null;
-      if (!current() || (calendar && !calendar.isCurrent())) return false;
-      const settings =
-        enabled && settingsPhotoReview && slot === 'conversation';
-      const photoDisclosed = settings && canDiscloseDirectPhoto(option);
-      const analysisPhotos = settings && canDiscloseAnalysisPhoto(option);
-      // Fold selected PDF/TXT file transfer into the unified disclosure and single-tap grant.
-      const reviewed = {
-        directPhoto: photoDisclosed,
-        analysisPhotos,
-        selectedFile,
-      };
-      // Retain a saved meal permission; only Diet Settings can newly offer it.
-      const mealGeneration =
-        settings && option.privacyBoundary === 'selected-context-remote'
-          ? offered.mealGeneration
+      const calendar =
+        joint && !(await joint.alreadyApproved()) ? joint : undefined;
+      const isCurrent = () => current() && (!calendar || calendar.isCurrent());
+      if (!isCurrent()) return false;
+      const added =
+        enabled && slot === 'conversation' && !approved
+          ? await addedToStoredConsent?.(option, controller.signal, store)
           : undefined;
-      const mealRecords = mealGeneration !== undefined;
-      const mealPhotos = settings
-        ? ((await reviewMealPhotos?.(option, store)) ?? null)
-        : null;
-      if (!current()) return false;
-      const disclosure =
-        enabled &&
-        disclosureFor(
-          slot,
-          option,
-          search,
-          calendar ?? undefined,
-          photoDisclosed,
-          reviewed,
-          mealPhotos,
-        );
-      const approved =
-        disclosure &&
-        (await reuseApproval?.(
-          {
-            slot,
-            option,
-            search,
-            photoDisclosed,
-            mealRecords,
-            selectedFileDisclosed,
+      if (!isCurrent()) return false;
+      const summary = disclosureWith(calendar, added);
+      const photoParts = ((await mealPhotos?.parts()) ?? []).map(part => ({
+        ...part,
+        grant: (live: () => boolean) =>
+          part.grant(live).catch(async (error: unknown) => {
+            // One tap, one result: the model stored with these photos does not count either.
+            if (!approved)
+              await Promise.allSettled(
+                (calendar ? [slot, 'calendar' as const] : [slot]).map(each =>
+                  settingsConsentAuthority(each).suspend(),
+                ),
+              );
+            throw error;
+          }),
+      }));
+      const answer = enabled
+        ? await ask({
+            own: [
+              ...(summary
+                ? // The choice and its consent are one write, made below.
+                  [
+                    {
+                      section: slot,
+                      summary,
+                      missing: !approved,
+                      grant: async () => undefined,
+                    },
+                  ]
+                : []),
+              ...photoParts,
+            ],
+            // Without a transfer of its own only optional consents are asked.
+            sends:
+              disclosureFor(slot, option, undefined, undefined, false) !== null,
+            saving: slot,
+            confirmed: settings
+              ? { providerId: option.provider.id, modelId: option.modelId }
+              : undefined,
+            calendarJoined: calendar !== undefined,
             signal: controller.signal,
-            isCurrent: current,
-          },
-          store,
-        )) &&
-        (!calendar || (await calendar.alreadyApproved())) &&
-        !(await mealPhotos?.needed());
-      const unchanged = () =>
-        current() && (!calendar || calendar.isCurrent()) ? 'unchanged' : false;
-      if (approved && (await transferSelected().catch(() => false)))
-        return unchanged();
-      const saveLocal =
-        slot === 'conversation' &&
-        !calendar &&
-        !photoDisclosed &&
-        !analysisPhotos &&
-        !mealRecords &&
-        !selectedFileDisclosed &&
-        option.privacyBoundary === 'on-device' &&
-        search?.medical &&
-        !search.web
-          ? offered.saveLocal
-          : undefined;
-      const decision = disclosure
-        ? await reviewDisclosure(disclosure, controller.signal, !!saveLocal)
-        : 'approve';
-      if (
-        !current() ||
-        (calendar && !calendar.isCurrent()) ||
-        decision === 'cancel'
-      )
-        return false;
-      if (decision === 'keep-local') {
-        if (!saveLocal) return false;
-        const saved = await saveLocal(current);
+            isCurrent,
+            store,
+          })
+        : { agreed: true, grant: async () => undefined };
+      if (!answer || !isCurrent()) return false;
+      if (approved) {
+        // The grants of this choice stay as they are.
+        await answer.grant(current);
+        return isCurrent() ? 'unchanged' : false;
+      }
+      if (!answer.agreed) {
+        const saved = offered.saveLocal
+          ? await offered.saveLocal(current)
+          : await commit(current, {}, true).then(() => true as const);
         return current() ? saved : false;
       }
-      // The sheet only asked for the overseas transfer row; the grants stay as they are.
-      if (approved) return unchanged();
-      const written = disclosure
-        ? {
-            ...reviewed,
-            mealRecords,
-            mealGeneration,
-          }
-        : {};
+      const written = summary ? reviewed : {};
       if (calendar) await calendar.commit(written);
       else await commit(current, written);
       // The same tap, after the choice it belongs to was saved.
-      if (mealPhotos && !(await mealPhotos.grant(current)))
-        throw new Error('Meal photo consent was not saved');
+      await answer.grant(current);
       // The joint writer already settled; a later Calendar-only change must not strand the Conversation picker.
       return current();
     } finally {

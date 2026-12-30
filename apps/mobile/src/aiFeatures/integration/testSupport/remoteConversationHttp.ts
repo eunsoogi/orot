@@ -63,10 +63,10 @@ export function catalogEntry(vendor: Vendor, id: string, limit: unknown) {
   return vendor.id === 'anthropic-api'
     ? {
         data: [
-          syntheticAnthropicModel(
-            id,
-            limit === undefined ? {} : { max_input_tokens: limit },
-          ),
+          syntheticAnthropicModel(id, {
+            max_tokens: 23_456,
+            ...(limit === undefined ? {} : { max_input_tokens: limit }),
+          }),
         ],
       }
     : {

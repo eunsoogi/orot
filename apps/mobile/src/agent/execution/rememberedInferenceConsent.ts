@@ -6,7 +6,12 @@ import { consentPermissionKey } from './consentPermissionKey';
 
 export interface InferenceConsentReceipts {
   has(digest: string): Promise<boolean>;
-  save(digest: string, stillValid: () => boolean): Promise<void>;
+  /** More digests of the same decision are stored with the first or not at all. */
+  save(
+    digest: string,
+    stillValid: () => boolean,
+    more?: readonly string[],
+  ): Promise<void>;
   clear(): Promise<void>;
 }
 

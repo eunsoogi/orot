@@ -6,7 +6,8 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         continueAfterFailure = false
     }
 
-    /// Verifies the real privacy route, explicit receipt action, and measured Duo content lane.
+    /// The real privacy page over a consent that is stored in the app's own database: one page, its
+    /// overseas notice, the withdrawal, and the measured Duo content lane.
     @MainActor
     func testConsentConfirmationAndClearedStateSurviveDuoReflow() throws {
         let app = XCUIApplication()
@@ -16,6 +17,10 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
             UITestConditions.terminateStandaloneApp(app)
         }
         XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["-OROT_TEST_SCENARIO", "external-consent", "-OROT_EXTERNAL_CONSENT", "stored-overseas"]
+        app.launch()
+        XCTAssertTrue(UITestConditions.element(app, "external-consent-stored").waitForAppearance(), app.debugDescription)
+        app.terminate()
         app.launchArguments = [
             "-OROT_TEST_PROFILE", "core",
             "-OROT_TEST_UI_GEOMETRY", "YES",
@@ -42,56 +47,66 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         UITestConditions.scrollTo(policy, in: app)
         policy.tap()
         NavigationUITestConditions.route(app, markers: ["settings-privacy-policy-title"])
+        capture(app, "folded")
         try verifyPrivacyPanels(app)
-        XCTAssertFalse(
-            UITestConditions.element(app, "inference-consent-clear").exists,
-            "Privacy policy screen must stay read-only",
+
+        let row = UITestConditions.element(app, "unified-consent-overseas-transfer-checkbox")
+        XCTAssertEqual(row.label, "필수, 개인정보 국외 이전 동의")
+        XCTAssertTrue(row.isHittable && row.isEnabled)
+        app.buttons["개인정보 국외 이전 동의 전체 보기"].tap()
+        let heading = UITestConditions.element(app, "settings-privacy-external-transfer-title")
+        let scroll = UITestConditions.element(app, "settings-privacy-scroll")
+        let shown = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in heading.isHittable && heading.frame.minY < scroll.frame.midY },
+            object: nil,
         )
+        XCTAssertEqual(UITestConditions.wait(for: [shown], on: [heading]), .completed, app.debugDescription)
+        capture(app, "overseas-notice")
 
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["settings-title"])
-        let featureModels = UITestConditions.element(app, "settings-open-provider")
-        UITestConditions.scrollTo(featureModels, in: app)
-        featureModels.tap()
-        NavigationUITestConditions.route(app, markers: ["settings-provider-screen"])
-
-        let clear = UITestConditions.element(app, "inference-consent-clear")
-        UITestConditions.scrollTo(clear, in: app)
-        XCTAssertTrue(clear.exists && clear.isHittable)
         let initialWidth = app.windows.firstMatch.frame.width
-        clear.tap()
-
-        let confirmation = app.alerts["외부 전송 동의 내역을 지울까요?"]
-        XCTAssertTrue(UITestConditions.exists(confirmation), app.debugDescription)
-        XCTAssertTrue(confirmation.staticTexts[
-            "저장된 동의 내역을 지우고 진행 중인 자동 승인을 무효화해요. 진료 기록이나 다른 앱 자료는 삭제되지 않아요. 다음 외부 전송 전에 모델 설정에서 다시 동의해 주세요.",
-        ].exists)
-
+        let confirmation = untick(app, row)
         XCUIDevice.shared.orientation = .landscapeLeft
         waitForWindowWidthChange(app, from: initialWidth)
         XCTAssertTrue(confirmation.exists, "The explicit choice must remain open during reflow")
         confirmation.buttons["취소"].tap()
-        XCTAssertTrue(clear.exists && clear.isEnabled)
+        XCTAssertTrue(row.exists && row.isEnabled)
         XCTAssertFalse(UITestConditions.element(app, "inference-consent-cleared").exists)
 
-        UITestConditions.scrollTo(clear, in: app)
-        XCTAssertTrue(clear.isHittable, "The clear action must remain reachable after reflow")
-        clear.tap()
-        let secondConfirmation = app.alerts["외부 전송 동의 내역을 지울까요?"]
-        XCTAssertTrue(UITestConditions.exists(secondConfirmation), app.debugDescription)
-        secondConfirmation.buttons["동의 내역 지우기"].tap()
-
+        untick(app, row).buttons["동의 철회"].tap()
         let cleared = UITestConditions.element(app, "inference-consent-cleared")
-        let clearCompleted = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in cleared.exists && clear.isEnabled },
+        let withdrawn = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in cleared.exists && !row.isEnabled },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [clearCompleted]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [withdrawn], on: [cleared, row]), .completed, app.debugDescription)
 
         let landscapeWidth = app.windows.firstMatch.frame.width
         XCUIDevice.shared.orientation = .portrait
         waitForWindowWidthChange(app, from: landscapeWidth)
-        XCTAssertTrue(cleared.exists, "The completed receipt state must survive reflow")
+        XCTAssertTrue(cleared.exists, "The completed withdrawal must survive reflow")
+        capture(app, "withdrawn")
+    }
+
+    /// Presses the ticked row and reads the question that comes before the withdrawal.
+    @MainActor
+    private func untick(_ app: XCUIApplication, _ row: XCUIElement) -> XCUIElement {
+        let scroll = UITestConditions.element(app, "settings-privacy-scroll")
+        for _ in 0 ..< 12 where !row.isHittable {
+            scroll.swipeDown(velocity: .fast)
+        }
+        XCTAssertTrue(row.isHittable, "The row must remain reachable after reflow")
+        row.tap()
+        let confirmation = app.alerts["외부 전송 동의를 철회할까요?"]
+        XCTAssertTrue(UITestConditions.exists(confirmation), app.debugDescription)
+        XCTAssertTrue(confirmation.staticTexts[
+            "국외 이전 동의와 저장된 외부 전송 동의를 모두 철회하고, 진행 중인 자동 승인을 무효화해요. 진료 기록이나 다른 앱 자료는 삭제되지 않아요. 다음 외부 전송 전에 모델 설정에서 다시 동의해 주세요.",
+        ].exists)
+        return confirmation
+    }
+
+    @MainActor
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        NavigationGeometryUITestConditions.captureScreen(app, name: "privacy-policy-\(name)", testCase: self)
     }
 
     /// Checks horizontal viewport containment while allowing vertical scroll overflow.
@@ -133,6 +148,6 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
             predicate: NSPredicate { _, _ in abs(app.windows.firstMatch.frame.width - width) > 1 },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [app.windows.firstMatch]), .completed, app.debugDescription)
     }
 }

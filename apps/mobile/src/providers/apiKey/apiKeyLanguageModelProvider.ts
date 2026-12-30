@@ -1,7 +1,10 @@
 import {
   declaredPositiveReportMaximum,
   providerFailure,
+  providerSuccess,
   type LanguageModelProvider,
+  type LanguageModelRequest,
+  type ProviderResult,
 } from '@orot/model-runtime';
 import type {
   ApiHttpTransport,
@@ -21,6 +24,7 @@ import { bindApiDocument } from './apiKeyDocumentMedia';
 import { bindApiPhoto, apiPublicSearch } from './apiKeyMedia';
 import { streamApiKeyResponse } from './apiKeyStreamResponse';
 import { checkResponseSchemas } from './responseSchemaCheck';
+import { selectedModelOutputMaximum } from './selectedModelOutputMaximum';
 
 export interface ApiKeyProviderOptions {
   readonly descriptor: ApiKeyProviderDescriptor;
@@ -30,6 +34,11 @@ export interface ApiKeyProviderOptions {
   /** Returns the current key for one request, or `null` after disconnect or change. */
   readonly requestKey: () => Promise<string | null>;
   readonly credentialCurrent?: () => boolean;
+  /** Existing selected model metadata read, bound to the credential and dispatch owner. */
+  readonly resolveDeclaredOutputMaximum?: (
+    signal: AbortSignal | undefined,
+    current: () => boolean,
+  ) => Promise<ProviderResult<number>>;
   readonly transport?: ApiHttpTransport;
   readonly streamTransport?: ApiHttpStreamTransport;
 }
@@ -52,6 +61,23 @@ export function createApiKeyLanguageModelProvider(
   const { reportOutputMaximum } = declaredPositiveReportMaximum(
     model?.reportOutputMaximum,
   );
+  // The Messages wire requires a real selected-model maximum even for an
+  // ordinary answer. Resolve it from the same credential-bound catalog, not
+  // an app default. A caller's explicit control remains an explicit request.
+  const prepareRequest = async (
+    request: LanguageModelRequest,
+    signal: AbortSignal | undefined,
+    current: () => boolean,
+  ): Promise<ProviderResult<LanguageModelRequest>> => {
+    if (request.maxOutputTokens !== undefined) return providerSuccess(request);
+    const maximum = await selectedModelOutputMaximum(options, signal, current);
+    if (!maximum.ok) return maximum;
+    return providerSuccess(
+      maximum.value === undefined
+        ? request
+        : { ...request, maxOutputTokens: maximum.value },
+    );
+  };
   // A document exists only on the provider bound to one file question; the
   // ordinary operations are built without one and cannot reach it.
   const operations = (
@@ -62,7 +88,7 @@ export function createApiKeyLanguageModelProvider(
     ...(descriptor.capabilities.streaming && descriptor.wire.stream
       ? {
           stream: streamApiKeyResponse(
-            options,
+            { ...options, prepareRequest },
             descriptor.wire.stream,
             document,
           ),
@@ -83,10 +109,24 @@ export function createApiKeyLanguageModelProvider(
           retryable: false,
         });
       if (execution?.signal?.aborted) return fail('cancelled');
+      const current = () =>
+        !execution?.signal?.aborted && options.credentialCurrent?.() !== false;
       let response;
       try {
+        const prepared = await prepareRequest(
+          request,
+          execution?.signal,
+          current,
+        );
+        if (!current()) return fail('cancelled');
+        if (!prepared.ok) return prepared;
         const pending = transport(
-          descriptor.wire.generateRequest(apiKey, modelId, request, document),
+          descriptor.wire.generateRequest(
+            apiKey,
+            modelId,
+            prepared.value,
+            document,
+          ),
           execution?.signal,
         );
         execution?.onTransportDispatch?.();

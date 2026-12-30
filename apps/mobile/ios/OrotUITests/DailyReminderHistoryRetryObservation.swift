@@ -89,7 +89,7 @@ enum DailyReminderHistoryRetryObservation {
         let tappedAt = Int64(Date().timeIntervalSince1970 * 1000)
         notification.tap()
         let foreground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [foreground]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [foreground], on: [app]), .completed)
         return tappedAt
     }
 
@@ -124,7 +124,7 @@ enum DailyReminderHistoryRetryObservation {
         let sent = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             (snapshot(marker)?.sends ?? 0) > 0 && !retry.exists && !progress.exists
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [sent]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [sent], on: [marker, retry, progress]), .completed, app.debugDescription)
         let dispatch = try XCTUnwrap(snapshot(marker))
         XCTAssertEqual(dispatch.visitOwner, before.visitOwner, marker.label)
         XCTAssertEqual(dispatch.historyOwner, before.historyOwner, marker.label)
@@ -159,7 +159,7 @@ enum DailyReminderHistoryRetryObservation {
             // start and settlement belonging to the post-tap read qualify.
             return visitPhase(value, tappedAt: tappedAt) == .postTapSettled
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [visitSettled]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [visitSettled], on: [marker]), .completed, app.debugDescription)
         let observed = try XCTUnwrap(snapshot(marker))
         let visit = try XCTUnwrap(observed.visit)
         let settled = try XCTUnwrap(visit.settled)
@@ -226,7 +226,7 @@ extension DailyReminderDeliveryUITests {
         let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             ["notDetermined", "authorized", "denied", "unavailable", "error"].contains(UITestConditions.text(status))
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [loaded]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [loaded], on: [status]), .completed, app.debugDescription)
         XCTAssertEqual(UITestConditions.text(status), "notDetermined")
         let request = app.buttons["notification-permission-request"]
         XCTAssertTrue(request.exists && request.isEnabled && request.isHittable, app.debugDescription)
@@ -243,6 +243,6 @@ extension DailyReminderDeliveryUITests {
         let authorized = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             UITestConditions.text(status) == "authorized"
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [authorized]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [authorized], on: [status]), .completed, app.debugDescription)
     }
 }

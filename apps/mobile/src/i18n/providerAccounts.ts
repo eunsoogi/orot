@@ -72,7 +72,6 @@ export const providerAccountsKo = {
     '저장이 끝날 때까지 이 화면을 유지해 주세요.',
   'provider.selection.saveInProgressConfirm': '확인',
   'provider.selection.confirmApple': '이 기기에서 처리하도록 선택',
-  'provider.selection.confirmRemote': '원격 처리에 동의하고 선택 저장',
   'provider.selection.cancel': '취소',
   'provider.selection.unavailableProvider': '현재 사용할 수 없어요.',
   'provider.selection.appleStatusError':

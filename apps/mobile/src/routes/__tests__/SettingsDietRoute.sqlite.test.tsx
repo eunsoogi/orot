@@ -148,7 +148,7 @@ test.each(['compact', 'measured Duo'] as const)(
       expect(
         screen.getByTestId('settings-diet-menu-auto-status'),
       ).toHaveTextContent(
-        '모델 설정에서 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
+        '모델 설정에서 메뉴 분류 모델을 선택해 저장하고 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
       );
       await fireEvent.press(
         await screen.findByRole('button', { name: '모델 설정 열기' }),
@@ -162,9 +162,15 @@ test.each(['compact', 'measured Duo'] as const)(
       await back();
       await screen.findByTestId(title);
       await back();
-      await fireEvent.press(await screen.findByTestId(privacy));
+      const row = await screen.findByTestId(privacy);
+      expect(row).toHaveProp('accessibilityLabel', '개인정보 처리방침');
+      await fireEvent.press(row);
+      await screen.findByTestId('unified-consent-management');
+      expect(controller.getSnapshot().currentRoute.name).toBe(
+        'settings-privacy-policy',
+      );
       expect(
-        await screen.findByTestId('settings-privacy-policy-summary'),
+        screen.getByTestId('settings-privacy-policy-summary'),
       ).toBeVisible();
       expect(
         screen.getByTestId('settings-privacy-external-transfer'),

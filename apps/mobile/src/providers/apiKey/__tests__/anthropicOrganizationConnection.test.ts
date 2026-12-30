@@ -82,13 +82,18 @@ test('one submitted key verifies immutable default and persists only the same cr
     ],
   ).toBe(workspace);
   expect(
-    scoped.wire.search?.request('synthetic-key', 'model', 'synthetic').headers[
-      'anthropic-workspace-id'
-    ],
+    scoped.wire.search?.request('synthetic-key', 'model', 'synthetic', 23_456)
+      .headers['anthropic-workspace-id'],
   ).toBe(workspace);
   expect(
-    scoped.wire.photoRequest?.('synthetic-key', 'model', 'synthetic', [])
-      .headers['anthropic-workspace-id'],
+    scoped.wire.photoRequest?.(
+      'synthetic-key',
+      'model',
+      'synthetic',
+      [],
+      undefined,
+      23_456,
+    ).headers['anthropic-workspace-id'],
   ).toBe(workspace);
 });
 

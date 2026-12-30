@@ -84,6 +84,11 @@ function run(
   const provider = createApiKeyLanguageModelProvider({
     descriptor,
     modelId: 'synthetic-model',
+    catalogModel: {
+      id: 'synthetic-model',
+      displayName: 'Synthetic Model',
+      reportOutputMaximum: 23456,
+    },
     modelDisplayName: 'Synthetic Model',
     requestKey: async () => 'synthetic-shared-key-123',
     transport: http.transport,

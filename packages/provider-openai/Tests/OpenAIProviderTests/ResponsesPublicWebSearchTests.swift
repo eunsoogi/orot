@@ -42,9 +42,9 @@ final class ResponsesPublicWebSearchTests: XCTestCase {
 
     func testOptedInSearchReturnsCitationsWithoutReusableContinuationHistory() throws {
         var normalizer = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
-        try addSearch(&normalizer, id: "ws_1")
-        _ = try normalizer.consume(frame("response.output_text.delta", ["delta": "A public explanation."]))
-        let event = try normalizer.consume(completion())
+        try PublicWebSearchTestSupport.addSearch(&normalizer, id: "ws_1")
+        _ = try normalizer.consume(PublicWebSearchTestSupport.frame("response.output_text.delta", ["delta": "A public explanation."]))
+        let event = try normalizer.consume(PublicWebSearchTestSupport.completion())
         guard case let .completed(result) = event else { return XCTFail("Expected completed public search") }
         XCTAssertEqual(result.text, "A public explanation.")
         XCTAssertEqual(result.webSearch?.callCount, 1)
@@ -55,18 +55,18 @@ final class ResponsesPublicWebSearchTests: XCTestCase {
 
     func testOrdinaryPrivateResponseStillRejectsHostedSearch() {
         var normalizer = ResponsesEventNormalizer(requestID: nil)
-        XCTAssertThrowsError(try addSearch(&normalizer, id: "ws_1"))
-        XCTAssertThrowsError(try normalizer.consume(completion()))
+        XCTAssertThrowsError(try PublicWebSearchTestSupport.addSearch(&normalizer, id: "ws_1"))
+        XCTAssertThrowsError(try normalizer.consume(PublicWebSearchTestSupport.completion()))
     }
 
     func testAdditionalSearchRequestsAreAllowedButDuplicateIdentitiesFail() throws {
         var normalizer = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
-        try addSearch(&normalizer, id: "ws_1")
-        try addSearch(&normalizer, id: "ws_2")
-        try addSearch(&normalizer, id: "ws_3")
+        try PublicWebSearchTestSupport.addSearch(&normalizer, id: "ws_1")
+        try PublicWebSearchTestSupport.addSearch(&normalizer, id: "ws_2")
+        try PublicWebSearchTestSupport.addSearch(&normalizer, id: "ws_3")
         var duplicate = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
-        try addSearch(&duplicate, id: "ws_1")
-        XCTAssertThrowsError(try addSearch(&duplicate, id: "ws_1"))
+        try PublicWebSearchTestSupport.addSearch(&duplicate, id: "ws_1")
+        XCTAssertThrowsError(try PublicWebSearchTestSupport.addSearch(&duplicate, id: "ws_1"))
     }
 
     func testLargePublicTextAndAdditionalCitationsRemainComplete() throws {
@@ -87,7 +87,7 @@ final class ResponsesPublicWebSearchTests: XCTestCase {
         XCTAssertEqual(result?.callCount, 12)
         XCTAssertEqual(result?.citations.count, 16)
         var normalizer = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
-        let delta = try normalizer.consume(frame("response.output_text.delta", ["delta": text]))
+        let delta = try normalizer.consume(PublicWebSearchTestSupport.frame("response.output_text.delta", ["delta": text]))
         guard case let .textDelta(value) = delta else { return XCTFail("Expected intact text") }
         XCTAssertEqual(value, text)
     }
@@ -99,23 +99,23 @@ final class ResponsesPublicWebSearchTests: XCTestCase {
         ]
         for patch in invalid {
             var normalizer = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
-            _ = try normalizer.consume(frame("response.output_text.delta", ["delta": "A public explanation."]))
-            XCTAssertThrowsError(try normalizer.consume(completion(citationPatch: patch)))
+            _ = try normalizer.consume(PublicWebSearchTestSupport.frame("response.output_text.delta", ["delta": "A public explanation."]))
+            XCTAssertThrowsError(try normalizer.consume(PublicWebSearchTestSupport.completion(citationPatch: patch)))
         }
         var normalizer = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
-        _ = try normalizer.consume(frame("response.output_text.delta", ["delta": "A public explanation."]))
-        XCTAssertThrowsError(try normalizer.consume(completion(annotations: [])))
+        _ = try normalizer.consume(PublicWebSearchTestSupport.frame("response.output_text.delta", ["delta": "A public explanation."]))
+        XCTAssertThrowsError(try normalizer.consume(PublicWebSearchTestSupport.completion(annotations: [])))
     }
 
     func testPublicSearchRejectsFunctionCallsButUsesFinalAnnotatedBody() throws {
         var normalizer = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
-        XCTAssertThrowsError(try normalizer.consume(frame("response.output_item.added", [
+        XCTAssertThrowsError(try normalizer.consume(PublicWebSearchTestSupport.frame("response.output_item.added", [
             "item": ["type": "function_call", "id": "private-call"],
         ])))
         var mismatched = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
-        _ = try mismatched.consume(frame("response.output_text.delta", ["delta": "Different text"]))
-        try addSearch(&mismatched, id: "ws_1")
-        let event = try mismatched.consume(completion())
+        _ = try mismatched.consume(PublicWebSearchTestSupport.frame("response.output_text.delta", ["delta": "Different text"]))
+        try PublicWebSearchTestSupport.addSearch(&mismatched, id: "ws_1")
+        let event = try mismatched.consume(PublicWebSearchTestSupport.completion())
         guard case let .completed(result) = event else { return XCTFail("Expected final public evidence") }
         XCTAssertEqual(result.text, "A public explanation.")
         XCTAssertEqual(result.webSearch?.citations.count, 1)
@@ -123,9 +123,9 @@ final class ResponsesPublicWebSearchTests: XCTestCase {
 
     func testCompletedCallMayOmitActionWhenPublicCitationsAreValid() throws {
         var normalizer = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
-        try addSearch(&normalizer, id: "ws_1")
-        _ = try normalizer.consume(frame("response.output_text.delta", ["delta": "A public explanation."]))
-        let event = try normalizer.consume(completion(action: nil))
+        try PublicWebSearchTestSupport.addSearch(&normalizer, id: "ws_1")
+        _ = try normalizer.consume(PublicWebSearchTestSupport.frame("response.output_text.delta", ["delta": "A public explanation."]))
+        let event = try normalizer.consume(PublicWebSearchTestSupport.completion(action: nil))
         guard case let .completed(result) = event else { return XCTFail("Expected completed public search") }
         XCTAssertEqual(result.webSearch?.callCount, 1)
         XCTAssertEqual(result.webSearch?.citations, [
@@ -137,70 +137,31 @@ final class ResponsesPublicWebSearchTests: XCTestCase {
 
     func testOmittedActionCannotBypassStatusIdentityScopeOrCitationChecks() throws {
         let invalidFrames = [
-            completion(annotations: [], action: nil),
-            completion(action: nil, status: "in_progress"),
-            completion(action: nil, status: NSNull()),
-            completion(action: nil, id: "unobserved"),
-            completion(action: nil, id: ""),
-            completion(citationPatch: ["url": "file:///private/source"], action: nil),
+            PublicWebSearchTestSupport.completion(annotations: [], action: nil),
+            PublicWebSearchTestSupport.completion(action: nil, status: "in_progress"),
+            PublicWebSearchTestSupport.completion(action: nil, status: NSNull()),
+            PublicWebSearchTestSupport.completion(action: nil, id: "unobserved"),
+            PublicWebSearchTestSupport.completion(action: nil, id: ""),
+            PublicWebSearchTestSupport.completion(citationPatch: ["url": "file:///private/source"], action: nil),
         ]
         for completionFrame in invalidFrames {
             var normalizer = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
-            try addSearch(&normalizer, id: "ws_1")
-            _ = try normalizer.consume(frame("response.output_text.delta", ["delta": "A public explanation."]))
+            try PublicWebSearchTestSupport.addSearch(&normalizer, id: "ws_1")
+            _ = try normalizer.consume(PublicWebSearchTestSupport.frame("response.output_text.delta", ["delta": "A public explanation."]))
             XCTAssertThrowsError(try normalizer.consume(completionFrame))
         }
         var privateResponse = ResponsesEventNormalizer(requestID: nil)
-        _ = try privateResponse.consume(frame("response.output_text.delta", ["delta": "A public explanation."]))
-        XCTAssertThrowsError(try privateResponse.consume(completion(action: nil)))
+        _ = try privateResponse.consume(PublicWebSearchTestSupport.frame("response.output_text.delta", ["delta": "A public explanation."]))
+        XCTAssertThrowsError(try privateResponse.consume(PublicWebSearchTestSupport.completion(action: nil)))
     }
 
     func testExplicitMalformedOrUnknownActionsRemainInvalid() throws {
         let actions: [Any] = [NSNull(), "search", [], ["type": NSNull()], ["type": "not_supported"], ["query": "synthetic"]]
         for action in actions {
             var normalizer = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
-            try addSearch(&normalizer, id: "ws_1")
-            _ = try normalizer.consume(frame("response.output_text.delta", ["delta": "A public explanation."]))
-            XCTAssertThrowsError(try normalizer.consume(completion(action: action)))
+            try PublicWebSearchTestSupport.addSearch(&normalizer, id: "ws_1")
+            _ = try normalizer.consume(PublicWebSearchTestSupport.frame("response.output_text.delta", ["delta": "A public explanation."]))
+            XCTAssertThrowsError(try normalizer.consume(PublicWebSearchTestSupport.completion(action: action)))
         }
-    }
-
-    private func addSearch(_ normalizer: inout ResponsesEventNormalizer, id: String) throws {
-        _ = try normalizer.consume(frame("response.output_item.added", [
-            "output_index": id == "ws_1" ? 0 : 1,
-            "item": ["type": "web_search_call", "id": id, "status": "in_progress"],
-        ]))
-    }
-
-    private func completion(
-        citationPatch: [String: Any] = [:],
-        annotations: [[String: Any]]? = nil,
-        action: Any? = ["type": "search"],
-        status: Any = "completed",
-        id: String = "ws_1",
-    ) -> ResponsesSSEFrame {
-        var citation: [String: Any] = [
-            "type": "url_citation", "url": "https://example.org/source", "title": "Synthetic public source",
-            "start_index": 0, "end_index": 10,
-        ]
-        citation.merge(citationPatch) { _, new in new }
-        var call: [String: Any] = ["type": "web_search_call", "id": id, "status": status]
-        // Assigning nil removes the key, while NSNull preserves an explicit JSON null.
-        call["action"] = action
-        return frame("response.completed", ["response": [
-            "status": "completed", "output": [
-                call,
-                ["type": "message", "content": [[
-                    "type": "output_text", "text": "A public explanation.", "annotations": annotations ?? [citation],
-                ]]],
-            ],
-        ]])
-    }
-
-    private func frame(_ type: String, _ fields: [String: Any]) -> ResponsesSSEFrame {
-        var object = fields
-        object["type"] = type
-        let data = try! JSONSerialization.data(withJSONObject: object)
-        return ResponsesSSEFrame(event: type, data: String(decoding: data, as: UTF8.self))
     }
 }

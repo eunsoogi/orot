@@ -4,12 +4,12 @@ import {
 } from '../../appEntry/coldOverviewTrace';
 import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
-import type { DiscardedWorkoutChart } from './overviewWorkoutChartDiscard';
-import { unavailableOverviewWorkout } from './readOverviewHeartWorkout';
 import {
-  appendDefaultOverviewArtifacts,
-  coalesceOverviewHeartSelection,
+  retiredWorkout,
+  type OverviewHeartWorkoutSnapshot,
+} from './overviewHeartGeneration';
+import type { DiscardedWorkoutChart } from './overviewWorkoutChartDiscard';
+import {
   defaultOverviewMetrics,
   saveOverviewMetricSelection,
   type OverviewMetric,
@@ -22,13 +22,11 @@ import {
 } from './useDeferredOverviewSteps';
 import type { OverviewMetricProjection } from './metricProjection';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
+import { shownOverviewWidgets } from './shownOverviewWidgets';
+import { useStoredWorkoutAnswer } from './useStoredWorkoutAnswer';
 import { useOverviewWorkoutSectionRetry } from './useOverviewWorkoutSectionRetry';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
-const retiredWorkout: OverviewHeartWorkoutSnapshot = {
-  workout: unavailableOverviewWorkout,
-  retire: () => undefined,
-};
 export function useOverviewDisplayState(
   activeRead: { current: AbortController | undefined },
   focused: boolean,
@@ -57,6 +55,7 @@ export function useOverviewDisplayState(
   const [state, setState] = useState<
     'loading' | 'ready' | 'refreshing' | 'stale' | 'failed'
   >('loading');
+  const [workoutAnswer, showAnswer] = useStoredWorkoutAnswer(heart, state);
   const selectionGeneration = useRef(0);
   const hasSnapshot = useRef(false);
   const mergedSteps = useDeferredOverviewSteps(
@@ -93,12 +92,7 @@ export function useOverviewDisplayState(
         if (read && attempt !== undefined) armColdOverviewSteps(read.plan);
         setSelection(snapshot.selection);
         // Admitted slots survive withdrawal of protected values.
-        setWidgets(
-          snapshot.widgets ??
-            appendDefaultOverviewArtifacts(
-              coalesceOverviewHeartSelection(snapshot.selection),
-            ),
-        );
+        setWidgets(shownOverviewWidgets(snapshot));
         setStepRequest(existing =>
           !read
             ? undefined
@@ -123,13 +117,14 @@ export function useOverviewDisplayState(
         bloodPressureEmpty: snapshot.chart.bloodPressureEmpty,
         ownerCurrent: prove?.ownerCurrent,
       }));
+      showAnswer(snapshot.workoutAnswer);
       if (attempt !== undefined)
         markColdOverview('ordinary', 'publication', 'completed', attempt);
       setQuantityTruncated(snapshot.chart.quantityTruncated);
       hasSnapshot.current = true;
       setState('ready');
     },
-    [],
+    [showAnswer],
   );
   const publishLocalMetric = useCallback(
     (
@@ -179,13 +174,14 @@ export function useOverviewDisplayState(
       }
       if (keepWorkoutReceipt !== 'paint') setHeart(undefined);
       setChart({ metrics: {} });
+      showAnswer(undefined);
       setStepRequest(undefined);
       setUnconfirmedSteps(false);
       setSettledSteps(undefined);
       setQuantityTruncated(false);
       setState('loading');
     },
-    [activeRead],
+    [activeRead, showAnswer],
   );
   const discardOrdinaryChart = useCallback(
     (pending?: DiscardedWorkoutChart) => {
@@ -234,6 +230,7 @@ export function useOverviewDisplayState(
     stepsStatus,
     quantityTruncated,
     heart,
+    workoutAnswer,
     setHeart,
     heartReceipt,
     state,

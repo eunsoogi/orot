@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 // View-only boundary; actual grant persistence and revocation use dedicated SQLite service tests.
 import '../../../../test-support/mocks/safeArea';
 import '../../../../test-support/mocks/modelSettingsSave';
@@ -166,9 +167,7 @@ it('allows explicit replacement of an unavailable saved model without automatic 
   await fireEvent.press(screen.getByTestId('provider-option-0'));
   await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
   expect(storage.save).not.toHaveBeenCalled();
-  await fireEvent.press(
-    await screen.findByTestId('inference-disclosure-allow'),
-  );
+  await agreeOnDisclosureSheet();
   expect(storage.save).toHaveBeenCalledTimes(1);
   expect(committed).toHaveBeenCalledTimes(1);
   expect(storage.clear).not.toHaveBeenCalled();

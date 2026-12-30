@@ -68,18 +68,29 @@ export function OverviewHeartReadingValue({
         {pending ? (
           // Before the delay keep the row's height but show and read nothing.
           <View
-            style={display === 'reserved' && styles.reserved}
+            style={[
+              !primary && styles.pendingLine,
+              display === 'reserved' && styles.reserved,
+            ]}
             accessibilityElementsHidden={display === 'reserved'}
             importantForAccessibility={
               display === 'reserved' ? 'no-hide-descendants' : 'auto'
             }
           >
+            {/* The line of the value to come, so nothing below moves with it. */}
+            {!primary && (
+              <Text accessible={false} style={overview.heartSupportingNumber}>
+                {' '}
+              </Text>
+            )}
             {/* Without a label the skeleton is not an accessibility element. */}
-            <OverviewReadingSkeleton
-              metric={metric}
-              large={primary}
-              label={loadingLabel ? t('healthRecords.loading') : undefined}
-            />
+            <View style={!primary && styles.overLine}>
+              <OverviewReadingSkeleton
+                metric={metric}
+                large={primary}
+                label={loadingLabel ? t('healthRecords.loading') : undefined}
+              />
+            </View>
           </View>
         ) : (
           <Text
@@ -132,6 +143,8 @@ const styles = StyleSheet.create({
   featured: { gap: appSpacing.xs },
   subrow: { gap: appSpacing.xs },
   reserved: { opacity: 0 },
+  pendingLine: { minWidth: 54 },
+  overLine: { ...StyleSheet.absoluteFill, justifyContent: 'center' },
   mark: { color: appColors.secondary },
   readingLine: {
     flexDirection: 'row',

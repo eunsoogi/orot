@@ -64,6 +64,7 @@ test.each([
   'granted',
   'native-catalog-rejected',
   'missing',
+  'withdrawn-before-call',
   'earlier-agreement',
   'mismatched',
   'stale',
@@ -116,6 +117,8 @@ test.each([
           password: JSON.stringify({ ...value, recipient: 'Another service' }),
         });
       }
+      // The voice consent stays; only the consent of the tool model is gone.
+      if (mode === 'withdrawn-before-call') await settings.responses.revoke();
       alert.mockClear();
       const witness = {
         backendModel: tools.identity.modelId,
@@ -163,7 +166,12 @@ test.each([
           native.openLiveCall.mock.calls[0]!;
         expect(model).toBe(liveVoiceModelId);
         expect(commonToolsRegistration?.tools).toEqual(
-          ['missing', 'earlier-agreement', 'mismatched'].includes(mode)
+          [
+            'missing',
+            'withdrawn-before-call',
+            'earlier-agreement',
+            'mismatched',
+          ].includes(mode)
             ? undefined
             : liveCommonCatalog('common-tools-v4').manifest.tools,
         );
@@ -217,6 +225,12 @@ test.each([
         assertNoInlineLiveToolReview(alert, onSend);
       } finally {
         await view.unmount();
+      }
+      if (mode === 'withdrawn-before-call') {
+        // The next save asks on one sheet, and the tools have a consent again.
+        await saveIntegratedVoicePair(true);
+        expect(screen.queryByTestId('inference-disclosure-sheet')).toBeNull();
+        expect(await settings.responses.current()).not.toBeNull();
       }
     } finally {
       alert.mockRestore();

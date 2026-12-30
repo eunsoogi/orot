@@ -13,7 +13,7 @@ enum ReminderJourneyObservation {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             onboarding.exists || settings.exists || back.exists
         }, object: nil)
-        guard UITestConditions.wait(for: [ready]) == .completed else {
+        guard UITestConditions.wait(for: [ready], on: [onboarding, settings, back]) == .completed else {
             throw NSError(domain: "ReminderAppearancePreparation", code: 1)
         }
         // The editor marker is shared with Settings; never overwrite a restored edit route.
@@ -104,30 +104,34 @@ enum ReminderJourneyObservation {
     }
 
     static func fresh(_ app: XCUIApplication, after: Date = Date(), stage: String, testCase: XCTestCase,
-                      matching: (Receipt) -> Bool = { _ in true }) throws -> Receipt
+                      matching: @escaping (Receipt) -> Bool = { _ in true }) throws -> Receipt
     {
         let marker = UITestConditions.element(app, "reminder-os-observation")
         XCTAssertTrue(UITestConditions.exists(marker))
-        while true {
-            // Propagate an actual AX error immediately rather than hiding it as a missing receipt.
-            let text = try marker.snapshot().label
-            let data = Data(text.utf8)
+        /// One look: nil keeps waiting. An actual AX error or a failed observation is final and is thrown to the caller.
+        func look() throws -> (receipt: Receipt, data: Data)? {
+            let data = try Data(marker.snapshot().label.utf8)
             let status = try JSONSerialization.jsonObject(with: data) as? [String: Any]
             if status?["status"] as? String == "failed" {
                 throw NSError(domain: "ReminderObservation", code: 1, userInfo: [NSLocalizedDescriptionKey: "Actual OS observation failed"])
             }
-            if status?["status"] as? String == "observed" {
-                let receipt = try JSONDecoder().decode(Receipt.self, from: data)
-                if receipt.atMs > after.timeIntervalSince1970 * 1000, matching(receipt) {
-                    let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
-                    attachment.name = stage + "-actual-os-requests"
-                    attachment.lifetime = .keepAlways
-                    testCase.add(attachment)
-                    return receipt
-                }
-            }
-            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+            guard status?["status"] as? String == "observed" else { return nil }
+            let receipt = try JSONDecoder().decode(Receipt.self, from: data)
+            return receipt.atMs > after.timeIntervalSince1970 * 1000 && matching(receipt) ? (receipt, data) : nil
         }
+        var outcome: Result<(receipt: Receipt, data: Data)?, Error> = .success(nil)
+        let observed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            outcome = Result { try look() }
+            guard case .success(nil) = outcome else { return true }
+            return false
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [observed], on: [marker]), .completed)
+        let found = try XCTUnwrap(outcome.get(), "No new OS observation in \(stage)")
+        let attachment = XCTAttachment(data: found.data, uniformTypeIdentifier: "public.json")
+        attachment.name = stage + "-actual-os-requests"
+        attachment.lifetime = .keepAlways
+        testCase.add(attachment)
+        return found.receipt
     }
 
     static func assertPending(_ app: XCUIApplication, id: String, start: Date, stage: String, testCase: XCTestCase) throws {
@@ -168,7 +172,7 @@ enum ReminderJourneyObservation {
         }
         let expected: XCUIApplication.State = cold ? .notRunning : .runningBackground
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == expected }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [app]), .completed)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let banner = deliveredBanner(in: springboard, bodyText: "준비할 내용을 확인해 보세요.")
         let body = banner.body
@@ -189,7 +193,7 @@ enum ReminderJourneyObservation {
         capture(springboard, cold ? "cold-os-notification" : "running-os-notification", testCase: testCase)
         body.tap()
         let foreground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [foreground]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [foreground], on: [app]), .completed)
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "appointments-title")))
     }
 

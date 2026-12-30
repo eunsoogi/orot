@@ -13,10 +13,7 @@ import {
 } from '../../privacy/testSupport/overseasTransferPaths';
 import { settingsConsentSlots } from '../../storage/settingsConsentStorage';
 import { launchDatabase } from '../../storage/testSupport/launchedDatabaseFixture';
-import {
-  createUnifiedConsentChoicesStore,
-  unifiedConsentChoicesStore,
-} from '../../storage/unifiedConsentChoices';
+import { unifiedConsentChoicesStore } from '../../storage/unifiedConsentChoices';
 import { restoreFromBackup } from '../testSupport/plainSqliteBackup';
 
 // The gate reads its real store here, not the shared "already selected" setup.
@@ -33,6 +30,7 @@ const consentTables = [
   'settings_inference_grants',
   'settings_joint_activation_receipts',
   'meal_menu_auto_analysis',
+  'meal_record_sharing',
 ];
 const digest = 'd'.repeat(64);
 /** One row for each consent or standing instruction the tables can hold. */
@@ -49,6 +47,7 @@ const everyConsent = [
   ),
   "INSERT INTO settings_joint_activation_receipts VALUES ('voice-model-active')",
   `INSERT INTO meal_menu_auto_analysis VALUES (1, 'on', '${digest}')`,
+  'INSERT INTO meal_record_sharing VALUES (1, NULL)',
 ];
 
 async function edit<T>(
@@ -94,7 +93,7 @@ test('a restore removes every stored transfer consent and leaves every other tab
     const { placed, report } = await restoreFromBackup(filename);
     expect(await contents(placed)).toEqual({
       ...before,
-      // The acknowledgment of the policy stays.
+      // What an earlier version stored about the policy stays.
       unified_consent_choices: [
         {
           singleton: 1,
@@ -109,15 +108,10 @@ test('a restore removes every stored transfer consent and leaves every other tab
       meal_menu_auto_analysis: [
         { singleton: 1, state: 'off', granted_digest: null },
       ],
+      meal_record_sharing: [],
     });
     expect(Object.keys(before).length).toBeGreaterThan(consentTables.length);
     expect(report.consentsRemoved).toBe(true);
-    await edit(placed, async database => {
-      const read = (version?: string) =>
-        createUnifiedConsentChoicesStore(database, version).read();
-      expect((await read()).privacyPolicy).toBe(true);
-      expect((await read('synthetic-later-notice')).privacyPolicy).toBe(false);
-    });
   });
 });
 

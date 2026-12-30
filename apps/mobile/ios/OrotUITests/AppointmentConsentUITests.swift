@@ -34,7 +34,7 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
         ClassificationConsentUITestSupport.openSettingsChoice(app, testCase: self)
         guard ClassificationConsentUITestSupport.assertSettingsControls(app) else { return }
         tap(app, "provider-selection-confirm")
-        tap(app, "inference-disclosure-allow")
+        ExternalConsentUITestConditions.approve(app)
         XCTAssertTrue(node(app, "calendar-current-model").waitForAppearance())
         tap(app, "classification-close-settings")
         let expandedWidth = page.frame.width
@@ -187,9 +187,14 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
             guard ClassificationConsentUITestSupport.assertExternalConsentControls(app) else { return }
             let disclosure = node(app, "inference-disclosure-recipient")
             XCTAssertTrue(UITestConditions.text(disclosure).contains("OpenAI API"))
-            let scope = node(app, "inference-disclosure-scope")
-            XCTAssertFalse(UITestConditions.text(scope).contains("SENTINEL_CALENDAR_EVENT_IDENTIFIER"))
             NavigationGeometryUITestConditions.captureScreen(app, name: dark ? "settings-classification-consent-dark" : "settings-classification-consent-light", testCase: self)
+            tap(app, "inference-disclosure-transfer-detail")
+            let scope = node(app, "inference-disclosure-scope")
+            XCTAssertTrue(scope.waitForAppearance())
+            XCTAssertFalse(UITestConditions.text(scope).contains("SENTINEL_CALENDAR_EVENT_IDENTIFIER"))
+            let close = node(app, "privacy-notice-modal-close-inference-disclosure")
+            XCTAssertTrue(ExternalConsentUITestConditions.waitUntilPressable(close), app.debugDescription)
+            close.tap()
             tap(app, "inference-disclosure-cancel")
             tap(app, "provider-selection-cancel")
             tap(app, "classification-close-settings")
@@ -233,6 +238,6 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
             predicate: NSPredicate { _, _ in abs(element.frame.width - width) > 1 },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [element]), .completed)
     }
 }

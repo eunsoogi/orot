@@ -9,7 +9,6 @@ export function getExternalMedicalEvidenceCopy() {
     search: t('externalMedicalEvidence.search'),
     loading: t('externalMedicalEvidence.loading'),
     selectResult: t('externalMedicalEvidence.selectResult'),
-    consent: t('externalMedicalEvidence.consent'),
     consentRequired: t('externalMedicalEvidence.consentRequired'),
     empty: t('externalMedicalEvidence.empty'),
     unavailable: t('externalMedicalEvidence.unavailable'),

@@ -5,9 +5,8 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react-native';
-import { AppState, StyleSheet, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   createUnifiedConsentChoicesStore,
@@ -21,7 +20,8 @@ jest.mock('../overseasTransferSelection', () =>
   jest.requireActual('../overseasTransferSelection'),
 );
 
-const row = 'inference-disclosure-overseas-transfer';
+const id = (part: string) => `inference-disclosure-${part}`;
+const row = id('overseas-transfer');
 let connection: ReturnType<typeof openSqliteTestDatabase>;
 let choose: jest.SpyInstance;
 beforeEach(() => {
@@ -37,107 +37,151 @@ afterEach(() => {
   connection.close();
 });
 
-const box = () => screen.getByTestId(`${row}-checkbox`);
-const checked = () => box().props.accessibilityState?.checked;
-const allow = () => screen.getByTestId('inference-disclosure-allow');
-const needed = '국외 이전 동의를 선택해야 승인할 수 있어요.';
-/** The line at the approve button and the hint of that button say the same. */
+const get = (part: string) => screen.getByTestId(id(part));
+const press = (part: string) => fireEvent.press(get(part));
+const allow = () => get('allow');
+const checked = () =>
+  ['all', 'transfer', 'overseas-transfer'].map(
+    part => get(`${part}-checkbox`).props.accessibilityState?.checked,
+  );
+const hint = '필수 항목을 모두 선택해야 동의할 수 있어요.';
 function expectWaiting(waiting: boolean) {
-  const footer = within(screen.getByTestId('inference-disclosure-decision'));
-  expect(footer.queryAllByText(needed)).toHaveLength(waiting ? 1 : 0);
-  expect(allow().props.accessibilityHint).toBe(waiting ? needed : undefined);
+  expect(allow().props.accessibilityHint).toBe(waiting ? hint : undefined);
   expect(allow().props.accessibilityState?.disabled).toBe(waiting);
 }
 const stored = async () =>
   (await unifiedConsentChoicesStore.read()).overseasTransfer;
-async function open() {
+async function open(summary = tallestConsent(false)) {
   const onDecision = jest.fn();
   const view = await render(
-    <InferenceDisclosureSheet
-      summary={tallestConsent(false)}
-      onDecision={onDecision}
-    />,
+    <InferenceDisclosureSheet summary={summary} onDecision={onDecision} />,
   );
   return { onDecision, view };
 }
+const settled = () => screen.findByTestId(`${row}-checkbox`);
 
-test('the sheet offers the unselected row, and approval waits for it', async () => {
+test('every item starts unticked, and approval waits for all of them', async () => {
   const { onDecision, view } = await open();
-  await waitFor(() => expect(checked()).toBe(false));
-  expect(box().props.accessibilityRole).toBe('checkbox');
-  expect(
-    within(box()).getByText('(필수) 개인정보 국외 이전 동의'),
-  ).toBeTruthy();
-  expect(screen.queryByText(/\(선택\)/)).toBeNull();
+  await settled();
+  expect(checked()).toEqual([false, false, false]);
   expectWaiting(true);
-  expect(screen.queryAllByRole('switch')).toHaveLength(0);
-  const detail = screen.getByTestId(`${row}-detail`);
-  for (const target of [box(), detail])
-    expect(
-      StyleSheet.flatten(target.props.style)?.minHeight,
-    ).toBeGreaterThanOrEqual(44);
-  expect(allow()).toBeDisabled();
   await fireEvent.press(allow());
   expect(onDecision).not.toHaveBeenCalled();
 
-  // Reading the full text selects nothing.
-  await fireEvent.press(detail);
-  expect(
-    screen.getByTestId('privacy-notice-modal-document-overseas'),
-  ).toBeTruthy();
+  // One item is not enough; the last one also ticks 전체 동의.
+  await press('transfer-checkbox');
+  expect(checked()).toEqual(['mixed', true, false]);
+  expectWaiting(true);
+  await press('overseas-transfer-checkbox');
+  expect(checked()).toEqual([true, true, true]);
+  expectWaiting(false);
+  await press('all-checkbox');
+  expect(checked()).toEqual([false, false, false]);
+  // A mixed 전체 동의 ticks the rest.
+  await press('transfer-checkbox');
+  await press('all-checkbox');
+  expect(checked()).toEqual([true, true, true]);
+
+  // Reading either full text changes no tick.
+  await press('overseas-transfer-detail');
   await fireEvent.press(
     screen.getByTestId('privacy-notice-modal-close-overseas'),
   );
-  expect(checked()).toBe(false);
+  await press('transfer-detail');
+  await fireEvent.press(
+    screen.getByTestId('privacy-notice-modal-close-inference-disclosure'),
+  );
+  expect(checked()).toEqual([true, true, true]);
+  expect(choose).not.toHaveBeenCalled();
 
-  await fireEvent.press(box());
-  expect(checked()).toBe(true);
-  expectWaiting(false);
-  await fireEvent.press(box());
-  expectWaiting(true);
-  await fireEvent.press(box());
-  expect(await stored()).toBe(false);
+  // The overseas choice is stored before the consent of the feature.
+  onDecision.mockImplementation(() =>
+    expect(choose.mock.results[0]?.type).toBe('return'),
+  );
   await fireEvent.press(allow());
   await waitFor(() => expect(onDecision).toHaveBeenCalledWith(true));
   expect(onDecision).toHaveBeenCalledTimes(1);
   expect(await stored()).toBe(true);
   await view.unmount();
 
-  // The next consent, of any feature, does not ask for the row again.
+  // The next consent, of any feature, asks only for its own item, unticked again.
   const next = await open();
-  await waitFor(() => expect(allow()).toBeEnabled());
-  expect(screen.queryByTestId(row)).toBeNull();
-  expectWaiting(false);
+  await act(async () => {});
+  expect(screen.queryByTestId(`${row}-checkbox`)).toBeNull();
+  expect(get('transfer-checkbox').props.accessibilityState?.checked).toBe(
+    false,
+  );
+  expectWaiting(true);
+  await press('all-checkbox');
   await fireEvent.press(allow());
   expect(next.onDecision).toHaveBeenCalledWith(true);
   expect(choose).toHaveBeenCalledTimes(1);
 });
 
-test('closing the sheet stores nothing, whether the row was ticked or not', async () => {
+test('a raised notice version asks for the overseas item again', async () => {
+  await unifiedConsentChoicesStore.choose({ overseasTransfer: true });
+  await connection.database.execute(
+    "UPDATE unified_consent_choices SET notice_version = 'synthetic-old'",
+  );
+  await open();
+  expect(await settled()).toBeTruthy();
+});
+
+test('unticking, cancelling and closing withdraw nothing that is stored', async () => {
+  await unifiedConsentChoicesStore.choose({ overseasTransfer: true });
+  choose.mockClear();
   const { onDecision } = await open();
-  await waitFor(() => expect(checked()).toBe(false));
-  await fireEvent.press(box());
-  await fireEvent.press(screen.getByTestId('inference-disclosure-cancel'));
+  await act(async () => {});
+  await press('all-checkbox');
+  await press('all-checkbox');
+  await press('transfer-checkbox');
+  await press('transfer-checkbox');
+  await press('cancel');
+  await fireEvent(get('modal'), 'requestClose');
+  expect(onDecision.mock.calls).toEqual([[false], [false]]);
+  expect(choose).not.toHaveBeenCalled();
+  expect(await stored()).toBe(true);
+});
+
+test('closing a sheet with every item ticked stores nothing', async () => {
+  const { onDecision } = await open();
+  await settled();
+  await press('all-checkbox');
+  await press('cancel');
   expect(onDecision).toHaveBeenCalledWith(false);
   expect(choose).not.toHaveBeenCalled();
   expect(await stored()).toBe(false);
 });
 
-test('a row that could not be saved approves nothing and says so', async () => {
+test('a choice that could not be saved approves nothing and says so', async () => {
   const { onDecision } = await open();
-  await waitFor(() => expect(checked()).toBe(false));
+  await settled();
   choose.mockRejectedValueOnce(new Error('Synthetic lock'));
-  await fireEvent.press(box());
+  await press('all-checkbox');
   await fireEvent.press(allow());
   expect(await screen.findByRole('alert')).toHaveTextContent(
     '선택을 저장하지 못했어요. 다시 눌러 주세요.',
   );
-  expect(checked()).toBe(false);
+  expect(checked()).toEqual(['mixed', true, false]);
+  expectWaiting(true);
   expect(onDecision).not.toHaveBeenCalled();
-  await fireEvent.press(box());
+  await press('overseas-transfer-checkbox');
   expect(screen.queryByRole('alert')).toBeNull();
   await fireEvent.press(allow());
   await waitFor(() => expect(onDecision).toHaveBeenCalledWith(true));
+});
+
+test('a second consent in the same sheet starts without a tick', async () => {
+  const { view } = await open();
+  await settled();
+  await press('all-checkbox');
+  await view.rerender(
+    <InferenceDisclosureSheet
+      summary={tallestConsent(true)}
+      onDecision={jest.fn()}
+    />,
+  );
+  expect(checked()).toEqual([false, false, false]);
 });
 
 test('leaving the app, returning and a lock keep the tick and the open full text', async () => {
@@ -147,12 +191,12 @@ test('leaving the app, returning and a lock keep the tick and the open full text
     return { remove: jest.fn() };
   });
   await open();
-  await waitFor(() => expect(checked()).toBe(false));
-  await fireEvent.press(box());
-  await fireEvent.press(screen.getByTestId(`${row}-detail`));
+  await settled();
+  await press('all-checkbox');
+  await press('overseas-transfer-detail');
   for (const phase of ['inactive', 'background', 'active'] as const) {
     await act(async () => listeners.forEach(notify => notify(phase)));
-    expect(checked()).toBe(true);
+    expect(checked()).toEqual([true, true, true]);
     expect(allow()).toBeEnabled();
     expect(
       screen.getByTestId('privacy-notice-modal-document-overseas'),

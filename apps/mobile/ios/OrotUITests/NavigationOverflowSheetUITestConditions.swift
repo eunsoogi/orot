@@ -50,7 +50,7 @@ extension NavigationPageActionUITestConditions {
         }, object: nil)
         // The focused recording probe already captures the first miss. Fail that journey if the rail never returns.
         let result = lookupDiagnostics == nil
-            ? UITestConditions.wait(for: [ready])
+            ? UITestConditions.wait(for: [ready], on: [direct, overflow])
             : XCTWaiter.wait(for: [ready], timeout: 8)
         guard result == .completed else {
             XCTFail("Page action \(id) and its overflow did not become hittable: \(result)")

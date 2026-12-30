@@ -1,7 +1,7 @@
+import { openDisclosureFullText } from '../testSupport/consentSheet';
 import { render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import InferenceDisclosureModalPanel from '../InferenceDisclosureModalPanel';
-import { openDisclosureRows } from '../testSupport/openDisclosureRows';
+import InferenceDisclosureSheet from '../InferenceDisclosureSheet';
 import { disclosureFor } from '../useModelSettingsReview';
 import type { ProviderSelectionOption } from '../../../providers/selection/types';
 
@@ -54,48 +54,37 @@ const sheet = (id: string) =>
         insets: { top: 0, right: 0, bottom: 0, left: 0 },
       }}
     >
-      <InferenceDisclosureModalPanel
-        onDecision={jest.fn()}
-        canRemember={false}
-        calendar={false}
+      <InferenceDisclosureSheet
         summary={summaryFor(id)}
-        overseas={{ row: null, approvable: true, approve: jest.fn() }}
+        onDecision={jest.fn()}
       />
     </SafeAreaProvider>,
   );
 
-it('the settings consent sheet shows one folded "주의" line after the groups for Gemini', async () => {
+it('the consent sheet keeps one short "주의" line and the whole caution in the full view', async () => {
   await sheet('gemini-api');
-  const box = screen.getByTestId('inference-disclosure-vendor-notice');
   const line = '무료 등급 키로 보낸 내용은 Google이 읽고 쓸 수 있어요.';
-  expect(box).toHaveTextContent(line);
-  const button = screen.getByTestId('inference-disclosure-vendor-line');
-  expect(button.props.accessibilityLabel).toBe(`주의, ${line}`);
-  expect(button.props.accessibilityState.expanded).toBe(false);
+  const box = screen.getByTestId('inference-disclosure-vendor-line');
+  expect(box).toHaveTextContent(line, { exact: true });
+  expect(box.props.accessibilityLabel).toBe(`주의, ${line}`);
   expect(box.props.accessibilityLiveRegion).toBeUndefined();
-  await openDisclosureRows();
-  expect(screen.getByText(selectionFreeTier)).toBeTruthy();
+  expect(screen.queryByText(selectionFreeTier)).toBeNull();
+  // Directly under the recipient, before the first tick.
   const tree = JSON.stringify(screen.toJSON());
-  const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
-  expect(at('inference-disclosure-vendor-notice')).toBeGreaterThan(
-    at('inference-disclosure-scope'),
-  );
-  const summaryNotice = summaryFor('gemini-api').notice;
-  expect(screen.getAllByText(summaryNotice)).toHaveLength(1);
-  const summaryIndex = tree.indexOf(JSON.stringify(summaryNotice));
-  expect(summaryIndex).toBeGreaterThan(
-    at('inference-disclosure-vendor-notice'),
-  );
-  expect(at('inference-disclosure-allow')).toBeGreaterThan(summaryIndex);
-  expect(screen.getByTestId('inference-disclosure-allow')).toBeEnabled();
+  const at = (id: string) =>
+    tree.indexOf(`"testID":"inference-disclosure-${id}"`);
+  expect(at('vendor-line')).toBeGreaterThan(at('recipient'));
+  expect(at('vendor-line')).toBeLessThan(at('all-checkbox'));
+  await openDisclosureFullText();
+  expect(
+    screen.getByTestId('inference-disclosure-vendor-notice'),
+  ).toHaveTextContent(selectionFreeTier, { exact: true });
 });
 
 it.each(['anthropic-api', 'openai-api-decisions'])(
   'the settings consent sheet has no caution box for %s',
   async id => {
     await sheet(id);
-    expect(
-      screen.queryByTestId('inference-disclosure-vendor-notice'),
-    ).toBeNull();
+    expect(screen.queryByTestId('inference-disclosure-vendor-line')).toBeNull();
   },
 );

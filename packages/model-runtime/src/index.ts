@@ -26,10 +26,13 @@ export type {
   NativeContextTokenCounter,
   NativeContextTokenSource,
 } from './contextTokens';
-export type {
-  PublicWebSearch,
-  PublicWebSearchRequest,
-  PublicWebSearchResponse,
+export {
+  isPublicWebUrl,
+  normalizePublicWebPage,
+  type PublicWebSearch,
+  type PublicWebSearchRequest,
+  type PublicWebSearchResponse,
+  type PublicWebSource,
 } from './publicWebSearch';
 export { createExternalTelemetrySink, sanitizeTelemetryEvent } from './telemetryPrivacy';
 export type { ExternalTelemetryOptions } from './telemetryPrivacy';

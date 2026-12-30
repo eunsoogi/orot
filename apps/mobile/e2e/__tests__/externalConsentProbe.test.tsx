@@ -1,6 +1,15 @@
 import '../../test-support/mocks/safeArea';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { ExternalConsentProbe } from '../externalConsentProbeEntry';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { openDisclosureFullText } from '../../src/agent/execution/testSupport/consentSheet';
+import {
+  attached,
+  ordinary,
+} from '../../src/navigation/testSupport/physicalRailHarness';
+import { unifiedConsentChoicesStore } from '../../src/storage/unifiedConsentChoices';
+import {
+  ExternalConsentProbe,
+  StoredOverseasConsent,
+} from '../externalConsentProbeEntry';
 import { selectTestRoute } from '../testRoute';
 
 jest.mock('../../src/agent/polyfills', () => ({}));
@@ -18,20 +27,48 @@ test.each([
   ['all-groups', 6, 0],
   ['all-groups-with-vendor', 6, 1],
   ['voice-tools', 1, 0],
+  ['literature', 1, 0],
 ])(
   '%s shows the production consent and closes on Cancel',
   async (consent, groups, vendorLines) => {
     await render(
       <ExternalConsentProbe settings={{ OROT_EXTERNAL_CONSENT: consent }} />,
     );
-    await screen.findByTestId('inference-disclosure-allow');
-    expect(screen.getAllByTestId(/^inference-disclosure-group-/)).toHaveLength(
-      groups,
+    // Before the navigation is measured the full text could open without its close control.
+    expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull();
+    await fireEvent(
+      screen.getByTestId('navigation-window-geometry-sensor', {
+        includeHiddenElements: true,
+      }),
+      'geometryChange',
+      { nativeEvent: attached('right', ordinary) },
     );
+    await screen.findByTestId('inference-disclosure-allow');
     expect(
       screen.queryAllByTestId('inference-disclosure-vendor-line'),
     ).toHaveLength(vendorLines);
+    await openDisclosureFullText();
+    expect(screen.getAllByTestId(/^inference-disclosure-group-/)).toHaveLength(
+      groups,
+    );
     await fireEvent.press(screen.getByTestId('inference-disclosure-cancel'));
     expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull();
   },
 );
+
+test('the stored overseas consent of the next launch is written before it is reported', async () => {
+  let finish!: () => void;
+  const choose = jest
+    .spyOn(unifiedConsentChoicesStore, 'choose')
+    .mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          finish = resolve;
+        }),
+    );
+  await render(<StoredOverseasConsent />);
+  expect(choose.mock.calls).toEqual([[{ overseasTransfer: true }]]);
+  expect(screen.queryByTestId('external-consent-stored')).toBeNull();
+  await act(async () => finish());
+  expect(screen.getByTestId('external-consent-stored')).toBeTruthy();
+});

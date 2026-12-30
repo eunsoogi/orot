@@ -101,6 +101,14 @@ export async function readChatGPTConsentCredential() {
   };
 }
 
+/** Signed out, or never linked to a consent. A failed read rejects, and a sign-in that is
+ * still running or an identity that cannot be read is not an answer. */
+export async function chatGPTAccountUnlinked() {
+  const mutation = chatGPTCredentialMutation.capture();
+  const state = await credential.reviewPresentationState();
+  return Boolean(state && state.kind !== 'active' && mutation?.());
+}
+
 /** Explicit settings consent may initialize a legacy account only from absent metadata. */
 export async function initializeChatGPTConsentCredential(
   stillValid: () => Promise<boolean>,

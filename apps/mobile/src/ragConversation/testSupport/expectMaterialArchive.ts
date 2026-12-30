@@ -14,10 +14,10 @@ import { createConversationArtifactDiscovery } from '../../aiFeatures/integratio
 import { createSummaryArtifactDiscovery } from '../../aiFeatures/integration/summaryArtifactDiscovery';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';
-import { createRagConversationService } from '../../aiFeatures/integration/ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
-import { runRagConversationTurn } from '../service';
+import { materialConversationService } from './materialConversationService';
+export { materialConversationService } from './materialConversationService';
 import type { generatedMaterialSelection } from '../generatedMaterialSelection';
 type Catalog = NonNullable<
   Awaited<ReturnType<typeof generatedMaterialSelection>>
@@ -72,49 +72,6 @@ export function materialArchiveGeneration(answer = '저장된 자료') {
   });
 }
 
-/** The production conversation service with a synthetic model. A test may
- * change the model between requests. */
-export function materialConversationService({
-  fake,
-  data,
-  generate,
-  model = { recipient: fake.selected.recipient, toolCalling: true },
-  ragRunner = runRagConversationTurn,
-}: {
-  fake: ReturnType<typeof publicEvidenceFixture>;
-  data: ReturnType<typeof materialArchiveData>['data'];
-  generate: ReturnType<typeof materialArchiveGeneration>;
-  model?: { recipient: string; toolCalling: boolean };
-  ragRunner?: typeof runRagConversationTurn;
-}) {
-  return createRagConversationService({
-    consent: {
-      ...fake.consent,
-      isAuthorizationCurrent: () => true,
-      subscribeAuthorizationInvalidation: () => () => {},
-    },
-    queryConsent: { authorize: async () => 'authorized' },
-    externalEvidence: { search: jest.fn() },
-    loadLocalData: async () => data,
-    selectedAi: async () => ({
-      ...fake.selected,
-      recipient: model.recipient,
-      provider: {
-        ...fake.selected.provider,
-        generate,
-        capabilities: {
-          ...fake.selected.provider.capabilities,
-          toolCalling: model.toolCalling,
-          streaming: false,
-          structuredOutput: false,
-        },
-      },
-    }),
-    registry: new LocalEvidenceReferenceRegistry(),
-    ragRunner,
-  });
-}
-
 export async function expectMaterialArchive(
   database: SqlDatabase,
   selection: NonNullable<Awaited<ReturnType<Catalog['pick']>>>,
@@ -155,7 +112,6 @@ export async function expectMaterialArchive(
       ...selection,
       signal,
       isCurrent: () => !signal.aborted,
-      confirm: async () => true,
     },
     onRetentionCandidate: async candidate => {
       try {

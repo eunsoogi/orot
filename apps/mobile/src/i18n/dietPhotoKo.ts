@@ -56,7 +56,9 @@ export const dietPhotoKo = {
   'diet.day.startHint': '선택한 날짜의 사진에서 음식 사진을 바로 분류합니다',
   'diet.day.summary': '응답 {count}장 선택 {selected}장 음식 아님 {other}장',
   'diet.day.today': '오늘 사진 분류',
-  'diet.day.unavailable': '분류 모델과 전송 동의를 다시 확인해 주세요.',
+  'diet.day.modelUnavailable': '분류 모델과 전송 동의를 다시 확인해 주세요.',
+  'diet.day.unavailable':
+    '분류 모델 설정에서 모델을 다시 선택해 저장해 주세요. 전송 동의가 필요하면 저장할 때 확인해요.',
   'diet.day.unselected': '분류 모델을 먼저 골라 주세요.',
   'diet.day.unsupported': '선택한 분류 모델은 사진을 볼 수 없어요.',
   'diet.day.unsure': '판단 어려움',

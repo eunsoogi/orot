@@ -44,6 +44,8 @@ export function VoiceSettingsPanel({
     reviewed: [reviewedTool, setReviewedTool],
     revision: preferencesRevision,
     reloadPreferences,
+    pickSpeech,
+    pickTool,
   } = useVoiceSettingsDrafts();
   const revision = catalog.revision;
   const knownPair =
@@ -61,7 +63,7 @@ export function VoiceSettingsPanel({
     revision,
   );
   // Show the proven pair despite partial cache; only new models require fresh discovery.
-  const savedBackend = saved ? restoredToolModel(saved) : undefined;
+  const savedBackend = saved && restoredToolModel(saved);
   const preview =
     savedBackend && (!catalog.fresh || !catalog.toolIds.includes(savedBackend))
       ? savedBackend
@@ -123,8 +125,9 @@ export function VoiceSettingsPanel({
   const pairedSave = useOpenAiVoicePairSave({
     active: active && !failedLoad && !busy,
     pair,
-    commonTools: voicePair?.commonTools,
     commit: voicePair?.commit,
+    covered: voicePair?.covered,
+    store: voice,
     preferences:
       preferences?.revision === revision
         ? preferences.draft?.preferences
@@ -148,36 +151,33 @@ export function VoiceSettingsPanel({
     failedLoad ||
     pairedSave.busy ||
     savedPreferenceWrite.busy ||
-    (apiDraft ? !pair && !savedPreferenceWrite.onlyPreferences : !draftDirty);
+    !draftDirty ||
+    (apiDraft && !pair && !savedPreferenceWrite.onlyPreferences);
   const saving =
     pairedSave.busy || selection.saving || savedPreferenceWrite.busy;
   useEffect(() => {
     onFeatureBusy?.(draftDirty, saving);
   }, [draftDirty, saving, onFeatureBusy]);
-  const { saveLabel, requestSave, inline } = useVoiceSettingsSavePresentation({
-    active,
-    featureSection,
-    saveDisabled,
-    failedLoad,
-    blockedField,
-    apiDraft,
-    saving,
-    selection,
-    pairedSave,
-    preferenceSave: savedPreferenceWrite.onlyPreferences
-      ? savedPreferenceWrite.save
-      : undefined,
-  });
+  const { saveLabel, requestSave, inline, disclosureSheet, consentError } =
+    useVoiceSettingsSavePresentation({
+      active,
+      featureSection,
+      saveDisabled,
+      failedLoad,
+      blockedField,
+      apiDraft,
+      saving,
+      selection,
+      pairedSave,
+      preferenceSave: savedPreferenceWrite.onlyPreferences
+        ? savedPreferenceWrite.save
+        : undefined,
+    });
   const choose: ComponentProps<typeof VoiceModelChoices>['onChoose'] = (
     nextMode,
     id,
   ) => {
-    if (nextMode === 'openai-api' && revision !== null)
-      setSpeechRevision(revision);
-    else if (nextMode === 'local') {
-      setSpeechRevision(undefined);
-      setTool(undefined);
-    }
+    pickSpeech(nextMode, revision);
     selection.choose(nextMode, id);
   };
   const { apiOptions, choices, compactDetails, tools } =
@@ -200,11 +200,9 @@ export function VoiceSettingsPanel({
         canEditPreferences: voice === voiceSettingsStore,
         savedPreferencesEditable: savedPreferenceWrite.editable,
         pairedSave,
-        saveDisabled,
         tool,
         setPrefs,
-        setTool,
-        requestSave,
+        setTool: pickTool,
         choose,
         compact: Boolean(featureSection),
       },
@@ -213,7 +211,7 @@ export function VoiceSettingsPanel({
     <VoiceSettingsPresentation
       section={featureSection}
       active={active}
-      overlay={pairedSave.disclosureSheet}
+      overlay={disclosureSheet}
       compactDetails={compactDetails}
       compact={{
         catalog,
@@ -239,6 +237,7 @@ export function VoiceSettingsPanel({
         message:
           savedPreferenceWrite.error ||
           pairedSave.error ||
+          consentError ||
           (featureSection && failedLoad ? '' : message),
         onSave: requestSave,
       }}

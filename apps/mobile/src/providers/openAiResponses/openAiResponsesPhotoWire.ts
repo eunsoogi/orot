@@ -1,16 +1,29 @@
-import { captureDirectPhotoGroup } from '@orot/model-runtime';
+import {
+  captureDirectPhotoGroup,
+  readTerminalGenerationLimit,
+  type ProviderError,
+} from '@orot/model-runtime';
 import { createSseFrameReader, parseStreamJson } from '../apiKey/apiKeySse';
 import type {
   ApiHttpRequest,
   ApiHttpStreamTransport,
 } from '../apiKey/apiKeyProviderTypes';
 import { isRecord } from '../apiKey/wireJson';
-import { ApiConnectionError } from '../apiKey/apiKeyHttp';
+import {
+  ApiConnectionError,
+  ApiContextRefusalError,
+  contextRefusalError,
+  providerErrorFor,
+} from '../apiKey/apiKeyHttp';
+import { incompleteResponsesFailure } from './openAiResponsesTerminal';
+import {
+  isOpenAiResponsesHttpContextRefusal,
+  responsesStreamFailure,
+} from './openAiResponsesFailure';
 
 import { isResponsesCatalogModelId } from './openAiResponsesIdentity';
 
 const endpoint = 'https://api.openai.com/v1/responses';
-const maxOutputChars = 12_000;
 
 export function responsesPhotoRequest(
   key: string,
@@ -40,7 +53,6 @@ export function responsesPhotoRequest(
       model,
       store: false,
       stream: true,
-      max_output_tokens: 1024,
       input: [
         {
           role: 'user',
@@ -69,7 +81,6 @@ function completedPhotoText(event: Record<string, unknown>): string | null {
   )
     return null;
   const parts: string[] = [];
-  let chars = 0;
   let answer = false;
   for (const item of response.output) {
     if (!isRecord(item)) return null;
@@ -90,8 +101,6 @@ function completedPhotoText(event: Record<string, unknown>): string | null {
         typeof part.text !== 'string'
       )
         return null;
-      chars += part.text.length;
-      if (chars > maxOutputChars || parts.length >= 128) return null;
       parts.push(part.text);
     }
   }
@@ -104,11 +113,16 @@ export async function readResponsesPhoto(
   signal: AbortSignal,
   current: () => boolean,
   /** The service replied, but with an error or without a usable final text. */
-  onErrorReply?: () => void,
+  onErrorReply?: (error: ProviderError) => void,
 ): Promise<string | null> {
   if (signal.aborted || !current()) return null;
-  const reject = () => {
-    onErrorReply?.();
+  const unavailable: ProviderError = {
+    code: 'provider_unavailable',
+    message: 'The Responses API replied without a menu.',
+    retryable: false,
+  };
+  const reject = (error: ProviderError = unavailable) => {
+    onErrorReply?.(error);
     return null;
   };
   const frame = createSseFrameReader();
@@ -118,8 +132,17 @@ export async function readResponsesPhoto(
   for await (const packet of transport(request, signal)) {
     if (signal.aborted || !current()) return null;
     if (packet.type === 'httpError') {
-      onErrorReply?.();
-      throw new ApiConnectionError(
+      let json: unknown;
+      try {
+        json = JSON.parse(packet.body);
+      } catch {
+        /* A malformed error body does not establish a context refusal. */
+      }
+      if (isOpenAiResponsesHttpContextRefusal(packet.status, json)) {
+        reject(contextRefusalError());
+        throw new ApiContextRefusalError();
+      }
+      const error = new ApiConnectionError(
         packet.status === 401 || packet.status === 403
           ? 'invalid-key'
           : packet.status === 429
@@ -128,6 +151,8 @@ export async function readResponsesPhoto(
               ? 'invalid-request'
               : 'unavailable',
       );
+      reject(providerErrorFor(error.kind, 'OpenAI API'));
+      throw error;
     }
     if (packet.type === 'failure') return null;
     if (packet.type === 'end') return terminal ?? null;
@@ -159,12 +184,35 @@ export async function readResponsesPhoto(
         if (!text) return reject();
         terminal = text;
       }
-      if (
-        event.type === 'response.failed' ||
-        event.type === 'response.incomplete' ||
-        event.type === 'error'
-      )
+      if (event.type === 'response.failed' || event.type === 'error') {
+        const failure = responsesStreamFailure(event, responseId);
+        return reject(
+          failure instanceof ApiContextRefusalError
+            ? contextRefusalError()
+            : unavailable,
+        );
+      }
+      if (event.type === 'response.incomplete') {
+        const response = event.response;
+        if (
+          isRecord(response) &&
+          response.status === 'incomplete' &&
+          responseId !== undefined &&
+          response.id === responseId
+        ) {
+          const failure = incompleteResponsesFailure(response);
+          if (
+            !failure.ok &&
+            readTerminalGenerationLimit(failure.error) === 'generation_length'
+          )
+            return reject({
+              code: 'output_length_limit',
+              message: 'The selected model ended its output early.',
+              retryable: false,
+            });
+        }
         return reject();
+      }
     }
   }
   return null;

@@ -12,6 +12,7 @@ import {
   reportRoutes,
   type ReportRoute,
 } from '../../aiFeatures/integration/testSupport/reportRoutes';
+import type { CutReply } from '../../aiFeatures/integration/testSupport/cutReply';
 import { runRagConversationTurn } from '../service';
 import { evidenceWorkflow, lookup, reply } from './streamedEvidenceFixture';
 
@@ -30,7 +31,7 @@ export const goodReply = (answer: Answer) =>
 
 /** The reply to one answer request. `full` fills the window after some text and
  * `refused` is a request that was itself too large. */
-export type Attempt = string | ToolCall | 'full' | 'refused';
+export type Attempt = string | ToolCall | CutReply | 'full' | 'refused';
 
 /** One Conversation turn through the shipping service and the real adapter of the
  * route. `attempts` answer the requests that follow the lookup, in order. */

@@ -10,6 +10,7 @@ import type { OverviewDailyReportOwner } from './overviewDailyPublication';
 export type { OverviewDailyReportOwner } from './overviewDailyPublication';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
+import { useHeldDailyAnalysis } from './useHeldDailyAnalysis';
 import { useOverviewDailyAnalysis } from './useOverviewDailyAnalysis';
 import { dailyRefusalRead } from './useDailyAnalysisPress';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
@@ -165,35 +166,40 @@ export function useOverviewDailyReportArtifact(
       session &&
       canSelectConversationChoice(store, session, overviewChoiceOptions),
     );
-  const { busy, create, refused, scopeUpgradeSheet } = useOverviewDailyAnalysis(
-    {
-      store,
-      session,
-      send: services.sendRagMessage,
-      todayKey,
-      canCreate,
-      canAct,
-      ask,
-      saved: savedSummaryKey(read),
-      refusalRead: dailyRefusalRead(
-        read.status === 'saved' || read.status === 'unavailable'
-          ? read
-          : undefined,
-        services.overviewDailyEligibility,
-        ownerValid,
-      ),
-      // Every card but a failed one shows why nothing starts.
-      explained: read.status !== 'error' && read.status !== 'loading',
-      failedDate,
-      refresh,
-      settled: () => {
-        if (!canAccess()) return;
-        abort();
-        refresh();
-      },
-      scopeUpgradeServices: services.dailyReportScopeUpgrade,
-    },
-  );
+  const readAgain = () => {
+    if (!canAccess()) return;
+    abort();
+    refresh();
+  };
+  const { busy, create, refused } = useOverviewDailyAnalysis({
+    store,
+    session,
+    send: services.sendRagMessage,
+    todayKey,
+    canCreate,
+    canAct,
+    ask,
+    saved: savedSummaryKey(read),
+    refusalRead: dailyRefusalRead(
+      read.status === 'saved' || read.status === 'unavailable'
+        ? read
+        : undefined,
+      services.overviewDailyEligibility,
+      ownerValid,
+    ),
+    // Every card but a failed one shows why nothing starts.
+    explained: read.status !== 'error' && read.status !== 'loading',
+    failedDate,
+    refresh,
+    settled: readAgain,
+  });
+  const { undecided, held, hold } = useHeldDailyAnalysis({
+    ...{ store, session, todayKey, read, localRecords, create, failedDate },
+    presentable: canPresentAction(),
+    present: canAct(),
+    ready: canCreate,
+    settled: readAgain,
+  });
   if (!canAccess() && !(active && canPresent())) return undefined;
   const allowedBody =
     (read.status === 'saved' || read.status === 'unavailable') &&
@@ -209,12 +215,12 @@ export function useOverviewDailyReportArtifact(
               ? { status: 'error' }
               : read
         }
-        busy={busy}
-        disabled={!canCreate}
+        busy={busy || held}
+        disabled={!(canCreate || undecided)}
         blocked={
           canCreate ? undefined : overviewWidgetBlocked(store, session, canAct)
         }
-        onCreate={create}
+        onCreate={canCreate ? create : hold}
         refused={refused}
         openDetail={input.openDetail}
         dailyReportSources={dailyReportSources}
@@ -231,7 +237,6 @@ export function useOverviewDailyReportArtifact(
             : undefined
         }
       />
-      {scopeUpgradeSheet}
     </>
   );
 }

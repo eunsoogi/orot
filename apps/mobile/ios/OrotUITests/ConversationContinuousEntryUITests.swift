@@ -56,7 +56,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             input.isHittable && input.frame.maxY <= app.keyboards.firstMatch.frame.minY
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [input, app.keyboards.firstMatch]), .completed)
         XCTAssertTrue(input.isHittable)
         XCTAssertLessThanOrEqual(input.frame.maxY, app.keyboards.firstMatch.frame.minY)
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "conversation-choices-divider").count, 1)
@@ -91,7 +91,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
             receipt.exists && receipt.label.contains("Jan 2, 2035")
         }, object: nil)
         // Wait on the existing shared minute tick. Only the selected messages receive the advanced display time.
-        XCTAssertEqual(UITestConditions.wait(for: [aged]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [aged], on: [receipt]), .completed)
         XCTAssertEqual(question.frame.minY - history.frame.minY, originalQuestionY, accuracy: 1)
         XCTAssertEqual(answer.frame.minY - history.frame.minY, originalAnswerY, accuracy: 1)
         try assertTimestamps(in: app, user: "Jan 2, 2035", assistant: "12:01 AM", phase: "submission-aged", reveal: false)
@@ -144,7 +144,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             input.isHittable && input.frame.maxY <= app.keyboards.firstMatch.frame.minY
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [input, app.keyboards.firstMatch]), .completed)
         XCTAssertEqual(input.value as? String, "Synthetic bottom tab keyboard")
         XCTAssertTrue(input.isHittable)
         XCTAssertLessThanOrEqual(input.frame.maxY, app.keyboards.firstMatch.frame.minY)
@@ -158,7 +158,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         app.buttons["retention-probe-refresh"].tap()
         let label = app.staticTexts["retention-probe-status"]
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", expected), object: label)
-        XCTAssertEqual(UITestConditions.wait(for: [expectation]), .completed, label.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [expectation], on: [label]), .completed, label.debugDescription)
     }
 
     private func composerOwner(in app: XCUIApplication) -> String? {
@@ -166,7 +166,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         let owner = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .notRunning || (status.exists && (status.label.contains("composer:ready") || status.label.contains("composer:unavailable")))
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [owner]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [owner], on: [app, status]), .completed)
         guard status.exists, status.label.contains("composer:ready") else {
             XCTFail("The continuous fixture did not restore a composer owner")
             return nil
@@ -182,14 +182,14 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
             history.exists && history.isEnabled && history.isHittable && app.frame.contains(history.frame) &&
                 (!keyboard.exists || history.frame.maxY <= keyboard.frame.minY + 1)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [actionReady]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [actionReady], on: [history, keyboard]), .completed)
         history.tap()
         let page = UITestConditions.element(app, "conversation-read-only-transcript")
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in page.exists && !keyboard.exists }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [settled], on: [page, keyboard]), .completed)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !page.exists && !keyboard.exists }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [returned]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [returned], on: [page, keyboard]), .completed)
     }
 
     private func send(_ app: XCUIApplication, question: String = "Synthetic retention question", closeKeyboardForTimestamp: Bool = false) throws -> Bool {
@@ -232,7 +232,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         let error = UITestConditions.element(app, "rag-conversation-error")
         // A terminal error prevents a preview from appearing for this request.
         let outcome = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in partial.exists || error.exists || app.state == .notRunning }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [outcome]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [outcome], on: [partial, error, app]), .completed)
         guard app.state != .notRunning else {
             XCTFail("Application terminated before the synthetic preview")
             return false

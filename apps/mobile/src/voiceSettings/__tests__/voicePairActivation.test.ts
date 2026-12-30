@@ -19,6 +19,7 @@ function fixture() {
   let didReachRead: (() => void) | undefined;
   let authorizationRead = false;
   let endAfterActiveWrite = false;
+  const settled: (string | undefined)[] = [];
   let record: StoredVoiceSettings = {
     apiKey: 'synthetic test key',
     credentialEpoch: pair.credentialEpoch,
@@ -45,7 +46,9 @@ function fixture() {
     enqueue: task => task(),
     settle: async () => {},
     currentRevision: () => revision,
-    beginMutation: () => () => {},
+    beginMutation: () => () => {
+      settled.push(record.effectiveResponsesGeneration);
+    },
     readSelection: async () => selected,
     readPairActive: async () => {
       authorizationRead = true;
@@ -55,6 +58,7 @@ function fixture() {
   return {
     pair,
     adapter,
+    settled,
     current: () => revision === 5 && stillMounted,
     loseOwnerAfterFinalWrite() {
       endAfterActiveWrite = true;
@@ -190,5 +194,22 @@ test('revocation during the final device reread cannot display the pair active',
   await expect(displayed).resolves.toMatchObject({
     mode: 'openai-api',
     pairAwaitingActivation: true,
+  });
+});
+
+test('readers hear when the pair becomes readable, and when that write fails', async () => {
+  const f = fixture();
+  await f.stage();
+  expect(f.settled).toEqual([undefined]);
+  await expect(
+    f.adapter.activateVoicePair(f.pair, 5, f.current),
+  ).rejects.toThrow();
+  expect(f.settled).toEqual([undefined, undefined]);
+  f.publish();
+  await expect(f.adapter.loadCommittedVoicePair()).rejects.toThrow();
+  await f.adapter.activateVoicePair(f.pair, 5, f.current);
+  expect(f.settled.at(-1)).toBe(f.pair.responsesGeneration);
+  expect(await f.adapter.loadCommittedVoicePair()).toMatchObject({
+    pair: f.pair,
   });
 });

@@ -29,7 +29,17 @@ const models: ApiHttpResponse = {
   json: { data: [row], has_more: false },
 };
 /** Scripted organization connection discovery reused by mounted account tests. */
-export function workspaceConnectionReplies(scoped: boolean): ApiHttpResponse[] {
+export function workspaceConnectionReplies(
+  scoped: boolean,
+  declaredMaximum: number | null = 2048,
+): ApiHttpResponse[] {
+  const inventory = {
+    ...models,
+    json: {
+      data: [{ ...row, max_tokens: declaredMaximum ?? undefined }],
+      has_more: false,
+    },
+  };
   return scoped
     ? [
         {
@@ -58,14 +68,18 @@ export function workspaceConnectionReplies(scoped: boolean): ApiHttpResponse[] {
             has_more: false,
           },
         },
-        models,
+        inventory,
       ]
-    : [models];
+    : [inventory];
 }
 
-export async function connected(scoped: boolean) {
+export async function connected(
+  scoped: boolean,
+  declaredMaximum: number | null = 2048,
+) {
   const store = createApiKeyCredentialStore(descriptor);
-  const connection = syntheticApiHttp(...workspaceConnectionReplies(scoped));
+  const replies = workspaceConnectionReplies(scoped, declaredMaximum);
+  const connection = syntheticApiHttp(...replies);
   expect(
     await connectApiKey(store, key, { transport: connection.transport }),
   ).toEqual({
@@ -74,6 +88,7 @@ export async function connected(scoped: boolean) {
   });
   const credential = (await store.consentCredential())!;
   expect(credential.anthropicWorkspace).toEqual(scoped ? identity : undefined);
-  const model = descriptor.wire.parseModels(models.json, true)!.models[0]!;
+  const model = descriptor.wire.parseModels(replies.at(-1)!.json, true)!
+    .models[0]!;
   return { store, credential, model };
 }

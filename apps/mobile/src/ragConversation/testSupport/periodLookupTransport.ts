@@ -150,6 +150,11 @@ export function periodLookupTransport(
   const provider = createApiKeyLanguageModelProvider({
     descriptor: apiKeyProviderDescriptor(id)!,
     modelId: 'synthetic-model',
+    catalogModel: {
+      id: 'synthetic-model',
+      displayName: 'Synthetic',
+      reportOutputMaximum: 23_456,
+    },
     modelDisplayName: 'Synthetic',
     requestKey: async () =>
       claude ? syntheticAnthropicKey : syntheticGeminiKey,

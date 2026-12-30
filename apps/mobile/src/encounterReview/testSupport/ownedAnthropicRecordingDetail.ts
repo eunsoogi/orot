@@ -46,6 +46,30 @@ export const anthropicEncounter = {
   providerId: 'anthropic-api',
   modelId: 'claude-synthetic-recording',
 } as const;
+/** Check the exact scoped transcript wire payload, including its declared output maximum. */
+export function serializedTranscriptBlock(init: RequestInit | undefined) {
+  if (typeof init?.body !== 'string') throw new Error('Expected JSON request');
+  const body = JSON.parse(init.body) as {
+    model: string;
+    max_tokens: number;
+    messages: { role: string; content: { type: string; text?: string }[] }[];
+  };
+  expect(body.model).toBe(anthropicEncounter.modelId);
+  expect(body.max_tokens).toBe(23_456);
+  const blocks = body.messages.flatMap(({ role, content }) =>
+    role === 'user' ? content : [],
+  );
+  const matching = blocks.flatMap(block => {
+    if (block.type !== 'text' || !block.text?.startsWith('{')) return [];
+    const value: unknown = JSON.parse(block.text);
+    if (typeof value !== 'object' || value === null || !('segments' in value))
+      return [];
+    return [value.segments];
+  });
+  expect(matching).toHaveLength(1);
+  return matching[0];
+}
+
 const recipient = 'Anthropic Claude API';
 
 /** An isolated, already reviewed Settings grant for exactly recording transcripts. */

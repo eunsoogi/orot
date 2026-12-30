@@ -33,12 +33,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      selection_complete: ${{ steps.select.outputs.selection_complete }}
-      typecheck: ${{ steps.select.outputs.typecheck }}
-      unit_tests: ${{ steps.select.outputs.unit_tests }}
-      host_regressions: ${{ steps.select.outputs.host_regressions }}
-      deletion_sweep: ${{ steps.sweep.outputs.deletion_sweep }}-${{ steps.sweep.outputs.equal_files }}
-      mobile_mode: ${{ steps.mobile.outputs.mobile_mode }}
+      selection_complete: ${{ steps.scope.outputs.selection_complete }}
+      typecheck: ${{ steps.scope.outputs.typecheck }}
+      unit_tests: ${{ steps.scope.outputs.unit_tests }}
+      host_regressions: ${{ steps.scope.outputs.host_regressions }}
+      deletion_sweep: ${{ steps.scope.outputs.deletion_sweep }}
+      mobile_mode: ${{ steps.scope.outputs.mobile_mode }}
+      mobile_lanes: ${{ steps.scope.outputs.mobile_lanes }}
       # Reruns of failed jobs keep the attempt that made the plan.
       mobile_plan: ci-mobile-plan-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -46,35 +47,13 @@ jobs:
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with: { node-version-file: .nvmrc }
-      - uses: ./.github/actions/change-record
-        with: { compute: 'true' }
-      - name: Select checks for changed paths
-        id: select
-        env:
-          SELECT_SWIFT_HOST: 'true'
-          FORCE_SWIFT_HOST: ${{ vars.OROT_FORCE_SWIFT_HOST }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/ci/select-changed-paths.mjs
-      - name: Select how the deletion sweeps run
-        id: sweep
-        env: { OROT_FULL_DELETION_SWEEP: '${{ vars.OROT_FULL_DELETION_SWEEP }}' }
-        run: node scripts/ci/select-deletion-sweep.mjs
-      # The complete suite is the default. Only a tracked, qualifying report can permit less.
-      - name: Plan mobile tests
-        id: mobile
-        if: ${{ steps.select.outputs.unit_tests == 'true' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          OROT_FULL_MOBILE_TESTS: ${{ vars.OROT_FULL_MOBILE_TESTS }}
-        run: node scripts/ci/run-mobile-selection.mjs plan artifacts/mobile-plan
-      - name: Publish the disposition of every mobile test
-        if: ${{ steps.select.outputs.unit_tests == 'true' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - name: Select checks and mobile tests
+        id: scope
+        uses: ./.github/actions/select-unit-scope
         with:
-          name: ci-mobile-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/mobile-plan/
-          if-no-files-found: error
-          retention-days: 30
+          force-swift-host: ${{ vars.OROT_FORCE_SWIFT_HOST }}
+          full-deletion-sweep: ${{ vars.OROT_FULL_DELETION_SWEEP }}
+          full-mobile-tests: ${{ vars.OROT_FULL_MOBILE_TESTS }}
 
   # Keep typecheck and unit results separate; policy contracts run in Policy Check.
   typecheck:
@@ -132,37 +111,48 @@ jobs:
 
   mobile_shard_1:
     needs: selection
-    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' }}
+    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && contains(needs.selection.outputs.mobile_lanes, 'mobile-1') }}
     uses: ./.github/workflows/unit-test-lane.yml
     with:
       lane: mobile-1
       deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
-      # A selected run uses this one job; the other four shards stay unallocated.
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
 
   mobile_shard_2:
     needs: selection
-    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && needs.selection.outputs.mobile_mode != 'selected' }}
+    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && contains(needs.selection.outputs.mobile_lanes, 'mobile-2') }}
     uses: ./.github/workflows/unit-test-lane.yml
-    with: { lane: mobile-2, deletion_sweep: '${{ needs.selection.outputs.deletion_sweep }}' }
+    with:
+      lane: mobile-2
+      deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
+      mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
 
   mobile_shard_3:
     needs: selection
-    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && needs.selection.outputs.mobile_mode != 'selected' }}
+    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && contains(needs.selection.outputs.mobile_lanes, 'mobile-3') }}
     uses: ./.github/workflows/unit-test-lane.yml
-    with: { lane: mobile-3, deletion_sweep: '${{ needs.selection.outputs.deletion_sweep }}' }
+    with:
+      lane: mobile-3
+      deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
+      mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
 
   mobile_shard_4:
     needs: selection
-    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && needs.selection.outputs.mobile_mode != 'selected' }}
+    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && contains(needs.selection.outputs.mobile_lanes, 'mobile-4') }}
     uses: ./.github/workflows/unit-test-lane.yml
-    with: { lane: mobile-4, deletion_sweep: '${{ needs.selection.outputs.deletion_sweep }}' }
+    with:
+      lane: mobile-4
+      deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
+      mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
 
   mobile_shard_5:
     needs: selection
-    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && needs.selection.outputs.mobile_mode != 'selected' }}
+    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && contains(needs.selection.outputs.mobile_lanes, 'mobile-5') }}
     uses: ./.github/workflows/unit-test-lane.yml
-    with: { lane: mobile-5, deletion_sweep: '${{ needs.selection.outputs.deletion_sweep }}' }
+    with:
+      lane: mobile-5
+      deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
+      mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
 
   unit_packages:
     needs: selection
@@ -195,6 +185,7 @@ jobs:
           SELECTION_COMPLETE: ${{ needs.selection.outputs.selection_complete }}
           UNIT_SELECTED: ${{ needs.selection.outputs.unit_tests }}
           MOBILE_MODE: ${{ needs.selection.outputs.mobile_mode }}
+          MOBILE_LANES: ${{ needs.selection.outputs.mobile_lanes }}
           MOBILE_SHARD_1: ${{ needs.mobile_shard_1.result }}
           MOBILE_SHARD_2: ${{ needs.mobile_shard_2.result }}
           MOBILE_SHARD_3: ${{ needs.mobile_shard_3.result }}
@@ -210,13 +201,15 @@ jobs:
         if: ${{ needs.selection.outputs.mobile_mode == 'selected' }}
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with: { name: '${{ needs.selection.outputs.mobile_plan }}', path: artifacts/mobile-plan }
-      - name: Download the selected results
-        if: ${{ needs.selection.outputs.mobile_mode == 'selected' }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with: { name: '${{ needs.mobile_shard_1.outputs.results }}', path: artifacts/mobile-lane }
       - name: Require a result for every mobile test
         if: ${{ needs.selection.outputs.mobile_mode == 'selected' }}
-        run: node scripts/ci/run-mobile-selection.mjs verify artifacts/mobile-plan/plan.json artifacts/mobile-lane
+        uses: ./.github/actions/verify-selected-mobile
+        with:
+          mobile-1: ${{ needs.mobile_shard_1.outputs.results }}
+          mobile-2: ${{ needs.mobile_shard_2.outputs.results }}
+          mobile-3: ${{ needs.mobile_shard_3.outputs.results }}
+          mobile-4: ${{ needs.mobile_shard_4.outputs.results }}
+          mobile-5: ${{ needs.mobile_shard_5.outputs.results }}
 
   # Publishes per-test maps on main, paired PR comparisons and the audit of complete main runs.
   mobile_shadow_pilot:
@@ -226,7 +219,8 @@ jobs:
     permissions: { contents: read, actions: read }
     uses: ./.github/workflows/mobile-shadow-pilot.yml
     with:
-      shards_succeeded: ${{ needs.mobile_shard_1.result == 'success' && needs.mobile_shard_2.result == 'success' && needs.mobile_shard_3.result == 'success' && needs.mobile_shard_4.result == 'success' && needs.mobile_shard_5.result == 'success' }}
+      mobile_mode: ${{ needs.selection.outputs.mobile_mode }}
+      shards_succeeded: ${{ needs.selection.outputs.mobile_mode == 'full' && needs.mobile_shard_1.result == 'success' && needs.mobile_shard_2.result == 'success' && needs.mobile_shard_3.result == 'success' && needs.mobile_shard_4.result == 'success' && needs.mobile_shard_5.result == 'success' }}
 
   # Pure Swift unit regressions use a Mac runner, not a separate test level.
   host_regressions:

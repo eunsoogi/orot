@@ -3,7 +3,7 @@ import { VoiceModelChoices } from './VoiceModelChoices';
 import { OpenAiVoicePairForm } from './OpenAiVoicePairForm';
 import { SavedLiveVoicePreferences } from './SavedLiveVoicePreferences';
 import { VoicePairPreferences } from './VoicePairPreferences';
-import { LiveToolsConsentStatus } from './LiveToolsConsentStatus';
+import { LiveToolsStatus } from './LiveToolsStatus';
 import { OpenAiVoiceToolOptions } from './OpenAiVoiceToolOptions';
 import type { useVoiceCatalog } from './useVoiceCatalog';
 import type { useOpenAiVoicePairSave } from './useOpenAiVoicePairSave';
@@ -32,14 +32,12 @@ type Pair = {
   canEditPreferences: boolean;
   savedPreferencesEditable: boolean;
   pairedSave: ReturnType<typeof useOpenAiVoicePairSave>;
-  saveDisabled: boolean;
   tool?: { revision: number; model: LiveResponsesBackend };
   setPrefs: (value: {
     revision: number;
     draft: LiveVoicePreferencesDraft | null;
   }) => void;
   setTool: (value: { revision: number; model: LiveResponsesBackend }) => void;
-  requestSave: () => void;
   choose: ComponentProps<typeof VoiceModelChoices>['onChoose'];
   compact: boolean;
 };
@@ -68,11 +66,9 @@ export function buildVoiceSettingsOptions({
     savedPreferencesEditable,
     preferencesRevision,
     pairedSave,
-    saveDisabled,
     tool,
     setPrefs,
     setTool,
-    requestSave,
     choose,
     compact,
   } = pair;
@@ -108,15 +104,7 @@ export function buildVoiceSettingsOptions({
         featureRows={compact}
         busy={busy || pairedSave.busy}
         override={livePreferences}
-        status={
-          <LiveToolsConsentStatus
-            revision={revision}
-            unavailableOffline={!catalog.fresh}
-            showReview={!compact}
-            reviewDisabled={saveDisabled}
-            onReview={requestSave}
-          />
-        }
+        status={<LiveToolsStatus revision={revision} />}
         onDraftChange={draft => setPrefs({ revision, draft })}
       />
     );
