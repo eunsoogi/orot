@@ -53,9 +53,6 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
         let keyboardExists = keyboard.exists
         let keyboardFrame = keyboardExists ? String(describing: keyboard.frame) : "unavailable"
         let observationFinishedAt = Date().timeIntervalSince1970
-        let screenshotStartedAt = Date().timeIntervalSince1970
-        let initialScreenshot = XCTAttachment(screenshot: app.screenshot())
-        let screenshotFinishedAt = Date().timeIntervalSince1970
         let observation = """
         observation startedAtUnixSeconds=\(observationStartedAt) finishedAtUnixSeconds=\(observationFinishedAt)
         orientation=\(XCUIDevice.shared.orientation.rawValue)
@@ -65,7 +62,6 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
         composer exists=\(composerExists) frame=\(composerFrame)
         input exists=\(inputExists)
         keyboard count=\(keyboardCount) exists=\(keyboardExists) frame=\(keyboardFrame)
-        screenshot startedAtUnixSeconds=\(screenshotStartedAt) finishedAtUnixSeconds=\(screenshotFinishedAt)
         """
         // Preserve the launch-time window sample as diagnostic evidence; React Native may attach history after this snapshot.
         XCTContext.runActivity(named: "Visit preparation initial native geometry") { activity in
@@ -73,9 +69,6 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
             details.name = "visit-preparation-action-geometry"
             details.lifetime = .keepAlways
             activity.add(details)
-            initialScreenshot.name = "visit-preparation-action-screen"
-            initialScreenshot.lifetime = .keepAlways
-            activity.add(initialScreenshot)
         }
         XCTAssertTrue(historyExists && inputExists, observation)
         // The action is registered after React Native mounts, so keep its canonical wait before asserting its properties.
@@ -114,7 +107,6 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
         }
         XCTAssertEqual(readyHistoryOwnerWindowCount, 1, readinessObservation)
         XCTAssertTrue(readyPrepareExists && readyPrepareEnabledValue == true, readinessObservation)
-        RecordingFixtureUITestConditions.capture(app, "visit-preparation-action-before-scroll", testCase: self)
         // Largest text puts the action behind the floating composer. Each measured drag stays on the transcript beside it.
         XCTAssertNotNil(reveal(prepare, in: app, history: history))
         let postScrollObservationStartedAt = Date().timeIntervalSince1970
@@ -135,7 +127,6 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
             XCTFail(postScrollObservation)
         }
         XCTAssertFalse(UITestConditions.element(app, "inline-visit-review").exists)
-        RecordingFixtureUITestConditions.capture(app, "visit-preparation-before-explicit-action", testCase: self)
 
         prepare.tap()
         let answer = UITestConditions.element(app, "rag-conversation-answer-body")
@@ -167,10 +158,10 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
             "inline-visit-save",
         ]
         // Opening the card leaves its long question above the screen; the order must hold there and with the question on screen.
-        let orderAfterEdit = try accessibilityOrder(expectedAccessibilityOrder, of: history, in: app, stage: "after-edit")
+        let orderAfterEdit = try accessibilityOrder(expectedAccessibilityOrder, of: history, stage: "after-edit")
         XCTAssertEqual(orderAfterEdit, expectedAccessibilityOrder)
         XCTAssertNotNil(reveal(question, in: app, history: history, towardTop: true))
-        let observedAccessibilityOrder = try accessibilityOrder(expectedAccessibilityOrder, of: history, in: app, stage: "question-revealed")
+        let observedAccessibilityOrder = try accessibilityOrder(expectedAccessibilityOrder, of: history, stage: "question-revealed")
         XCTAssertEqual(observedAccessibilityOrder, expectedAccessibilityOrder)
         // Record one native sample so an invalid AX frame is distinct from real row placement.
         let (questionFrame, priorityFrame, rationaleFrame) = (question.frame, priority.frame, rationale.frame)
@@ -181,11 +172,9 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
         XCTAssertLessThanOrEqual(rationaleFrame.maxY, editFrame.minY + 1, geometry)
         XCTAssertLessThanOrEqual(editFrame.maxX, selectionFrame.minX + 1, geometry)
         XCTAssertLessThanOrEqual(selectionFrame.maxY, saveFrame.minY + 1, geometry)
-        RecordingFixtureUITestConditions.capture(app, "visit-preparation-question-at-accessibility-xxxl", testCase: self)
 
         revealAndTap(question, in: app, history: history, towardTop: true)
         ConversationComposerDockUITestConditions.waitForVisibleKeyboard(in: app)
-        RecordingFixtureUITestConditions.capture(app, "visit-preparation-question-focused-at-accessibility-xxxl", testCase: self)
         // The complete long question is taller than the space above the keyboard; its editor must stay on screen.
         XCTAssertTrue(question.frame.intersects(history.frame), question.debugDescription)
         let focused = app.textViews.matching(NSPredicate(format: "identifier == %@ AND hasKeyboardFocus == true", "next-visit-question-text-0"))
@@ -199,13 +188,12 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
         XCTAssertLessThanOrEqual(editorAboveComposer.maxY, composer.frame.minY + 1)
         XCTAssertTrue(focused.firstMatch.exists, "Scrolling the focused editor must not end editing")
         XCTAssertLessThanOrEqual(composer.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
-        RecordingFixtureUITestConditions.capture(app, "visit-preparation-question-keyboard-at-accessibility-xxxl", testCase: self)
     }
 
     /// Read the prepared block's interactive sequence and keep each frame, so list order can be compared with screen order.
     /// The tagged review view has no children of its own, so read from the transcript that holds every target.
     @MainActor
-    private func accessibilityOrder(_ identifiers: [String], of transcript: XCUIElement, in app: XCUIApplication, stage: String) throws -> [String] {
+    private func accessibilityOrder(_ identifiers: [String], of transcript: XCUIElement, stage: String) throws -> [String] {
         let observed = try AccessibilityReadingOrder.elements(in: transcript.snapshot(), matching: identifiers)
             .map { (identifier: $0.identifier, frame: $0.frame) }
         let details = XCTAttachment(string: observed.map { "\($0.identifier) \($0.frame)" }.joined(separator: "\n"))
@@ -213,7 +201,6 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
         details.lifetime = .keepAlways
         add(details)
         print("OROT_VISIT_ACCESSIBILITY_ORDER stage=\(stage) \(observed)")
-        RecordingFixtureUITestConditions.capture(app, "visit-preparation-order-\(stage)", testCase: self)
         let order = observed.map(\.identifier)
         XCTAssertEqual(AccessibilityReadingOrder.miscounted(identifiers, in: order), [], "Each control must appear once before its order counts: \(stage)")
         return order

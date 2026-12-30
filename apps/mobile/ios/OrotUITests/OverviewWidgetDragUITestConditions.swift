@@ -240,11 +240,4 @@ enum OverviewWidgetDragUITestConditions {
         let value = try XCTUnwrap(sample[key] as? [String: Double], key)
         return try CGRect(x: XCTUnwrap(value["x"]), y: XCTUnwrap(value["y"]), width: XCTUnwrap(value["width"]), height: XCTUnwrap(value["height"]))
     }
-
-    static func capture(_ app: XCUIApplication, name: String, testCase: XCTestCase) {
-        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        testCase.add(attachment)
-    }
 }

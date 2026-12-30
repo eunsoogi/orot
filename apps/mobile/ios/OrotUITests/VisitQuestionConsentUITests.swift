@@ -79,10 +79,6 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [changed], on: [priority]), .completed, app.debugDescription)
         try assertRenderedPriority(priority, in: app)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "synthetic-cited-questions-explicit-priority"
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 
     /// The synthetic provider is local; reviewed questions use the app's encrypted storage and survive a process restart.

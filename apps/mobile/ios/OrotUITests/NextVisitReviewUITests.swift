@@ -46,7 +46,6 @@ final class NextVisitReviewUITests: OrotFailFastTestCase {
         tap(app, "next-visit-probe-complete-generation")
         try reveal(app, "next-visit-caveat-conflicting_records")
         top(app)
-        capture(app, "edit-questions-light")
         try reveal(app, "next-visit-source-0-0")
         tap(app, "next-visit-source-0-0")
         UITestConditions.value(node(app, "next-visit-source-content"), equals: "합성 기록에서 가져온 예시 문장입니다.")
@@ -60,14 +59,11 @@ final class NextVisitReviewUITests: OrotFailFastTestCase {
         try savedQuestion(app)
         try reveal(app, "next-visit-saved-edit")
         top(app)
-        capture(app, "saved-questions-light")
         _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self)
         XCTAssertTrue(node(app, "next-visit-title").exists)
-        capture(app, "saved-questions-dark")
         try reveal(app, "next-visit-saved-edit")
         tap(app, "next-visit-saved-edit")
         top(app)
-        capture(app, "edit-questions-dark")
         _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self)
         top(app)
         // A short edit still opens the keyboard before cancel and the viewport restoration check.
@@ -80,7 +76,6 @@ final class NextVisitReviewUITests: OrotFailFastTestCase {
         try captureViewport(app, container: scroll, viewport: viewport, stage: "restored")
         XCTAssertEqual(viewport.frame.height, initialViewport.height, accuracy: 0.5)
         try NavigationUITestConditions.scrollToBottom(app, "next-visit-questions-scroll")
-        capture(app, "saved-questions-bottom-clear")
         tap(app, "next-visit-probe-tools")
         tap(app, "next-visit-probe-reload-screen")
         try savedQuestion(app)
@@ -180,10 +175,8 @@ final class NextVisitReviewUITests: OrotFailFastTestCase {
         XCTAssertTrue(save.exists && save.isHittable)
         guard save.exists, save.isHittable, app.keyboards.firstMatch.exists else { return }
         XCTAssertLessThanOrEqual(save.frame.maxY, keyboardTop)
-        capture(app, "visit-questions-keyboard-save-action")
         save.tap()
         UITestConditions.value(node(app, "next-visit-save-message"), equals: "검토한 질문을 이 예약에 저장했어요.")
-        capture(app, "visit-questions-after-save")
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["next-visit-probe-home"])
     }
@@ -194,7 +187,7 @@ final class NextVisitReviewUITests: OrotFailFastTestCase {
         let saved = app.staticTexts["next-visit-saved-question-text-0"]
         FormUITestConditions.reveal(saved, in: app, scrollID: "next-visit-questions-scroll", requireHittable: false)
         XCTAssertTrue(node(app, "next-visit-saved-list").exists)
-        try RenderedTextUITestConditions.verify(saved, equals: "검토해 수정한 합성 질문?", in: app, testCase: self)
+        try RenderedTextUITestConditions.verify(saved, equals: "검토해 수정한 합성 질문?", in: app)
     }
 
     @MainActor
@@ -225,14 +218,6 @@ final class NextVisitReviewUITests: OrotFailFastTestCase {
     @MainActor
     private func top(_ app: XCUIApplication) {
         FormUITestConditions.reveal(node(app, "next-visit-title"), in: app, scrollID: "next-visit-questions-scroll", towardTop: true)
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 
     @MainActor

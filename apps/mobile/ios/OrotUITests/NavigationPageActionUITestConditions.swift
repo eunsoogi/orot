@@ -75,10 +75,6 @@ enum NavigationPageActionUITestConditions {
         }
         if !exists || !hittable || !keyboardExists {
             _ = NavigationUITestConditions.observationSnapshot(app, testCase: testCase, attachmentName: "keyboard-action-failure-native")
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "keyboard-action-failure-screen"
-            screenshot.lifetime = .keepAlways
-            testCase.add(screenshot)
             let hierarchy = XCTAttachment(string: app.debugDescription)
             hierarchy.name = "keyboard-action-failure-hierarchy"
             hierarchy.lifetime = .keepAlways

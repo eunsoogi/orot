@@ -94,7 +94,7 @@ extension NavigationGeometryUITestConditions {
 
     /// An edge-swipe route has no bar to measure. Its content must still match the published window frame.
     @MainActor
-    static func captureEdgeSwipeBoundary(_ app: XCUIApplication, region: XCUIElement, name: String, testCase: XCTestCase) throws -> CGRect {
+    static func captureEdgeSwipeBoundary(_ app: XCUIApplication, region: XCUIElement, testCase: XCTestCase) throws -> CGRect {
         let content = UITestConditions.element(app, "navigation-content-region")
         XCTAssertTrue(content.exists && !content.frame.isEmpty)
         let marker = UITestConditions.element(app, "navigation-test-observation")
@@ -113,7 +113,6 @@ extension NavigationGeometryUITestConditions {
         XCTAssertEqual(UITestConditions.wait(for: [ready], on: [marker, content]), .completed, "Native content must match its reported window frame")
         let measured = content.frame
         try NavigationUITestConditions.panelSnapshot(app, frames: ["content": measured, "backRegion": region.frame], testCase: testCase)
-        captureScreen(app, name: name, testCase: testCase)
         return measured
     }
 

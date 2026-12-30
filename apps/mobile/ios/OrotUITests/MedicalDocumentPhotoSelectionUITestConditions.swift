@@ -17,10 +17,6 @@ enum MedicalDocumentPhotoSelectionUITestConditions {
         bounds.name = "photo-picker-candidates"
         bounds.lifetime = .keepAlways
         testCase.add(bounds)
-        let screenshot = XCTAttachment(screenshot: picker.screenshot())
-        screenshot.name = "photo-picker-before-selection"
-        screenshot.lifetime = .keepAlways
-        testCase.add(screenshot)
         let visible = candidates.filter { $0.hittable && !$0.frame.isEmpty }.sorted {
             if $0.frame.minY != $1.frame.minY {
                 return $0.frame.minY < $1.frame.minY

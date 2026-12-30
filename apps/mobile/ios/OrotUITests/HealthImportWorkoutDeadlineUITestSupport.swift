@@ -45,7 +45,6 @@ extension HealthImportUITests {
         XCTAssertTrue(ordinary.isHittable && workout.isHittable)
         XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
         XCTAssertEqual(retry.count, 0)
-        capture(app, "overview-workout-heart-after-retry")
     }
 
     /// The real deadline must end the first capture before the one user-triggered retry can publish.

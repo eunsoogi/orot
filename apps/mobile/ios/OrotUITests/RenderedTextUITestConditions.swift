@@ -16,17 +16,12 @@ enum RenderedTextUITestConditions {
     }
 
     /// Static text may have no activation point. Check its exact accessible text and actual rendered pixels instead of inferring visibility from hittability.
-    static func verify(_ element: XCUIElement, equals expected: String, in app: XCUIApplication, testCase: XCTestCase) throws {
+    static func verify(_ element: XCUIElement, equals expected: String, in app: XCUIApplication) throws {
         XCTAssertTrue(element.exists)
-        try verify(sample(element, in: app), equals: expected, attachmentName: "rendered-synthetic-review-question", testCase: testCase)
+        try verify(sample(element, in: app), equals: expected)
     }
 
-    static func verify(_ sample: Sample, equals expected: String, accessibleText: String? = nil, ocrAlternative: String? = nil, attachmentName: String, testCase: XCTestCase) throws {
-        let screenshot = sample.screenshot
-        let attachment = XCTAttachment(screenshot: screenshot)
-        attachment.name = attachmentName
-        attachment.lifetime = .keepAlways
-        testCase.add(attachment)
+    static func verify(_ sample: Sample, equals expected: String, accessibleText: String? = nil, ocrAlternative: String? = nil) throws {
         // A receipt can add spoken context around the text actually painted on screen.
         if let accessibleText {
             XCTAssertEqual(sample.text.split(whereSeparator: \.isWhitespace), accessibleText.split(whereSeparator: \.isWhitespace))

@@ -131,15 +131,10 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         func assertPaint(_ stage: String, _ frames: (CGRect, CGRect, RenderedTextUITestConditions.Sample)) throws {
             let (shellFrame, transcriptFrame, glyph) = frames
             let bounds = shellFrame.insetBy(dx: 1, dy: 1)
-            try RenderedTextUITestConditions.verify(glyph, equals: expected, attachmentName: stage, testCase: self)
+            try RenderedTextUITestConditions.verify(glyph, equals: expected)
             XCTAssertTrue(bounds.contains(glyph.frame), "\(stage): glyph frame \(glyph.frame), bubble frame \(bounds)")
             XCTAssertTrue(transcriptFrame.contains(bounds), "\(stage): bubble must remain inside its transcript lane")
         }
-        // Keep the post-return image even if the initial OCR or geometry fails.
-        let returnAttachment = XCTAttachment(screenshot: returned.2.screenshot)
-        returnAttachment.name = "bubble-after-foreground"
-        returnAttachment.lifetime = .keepAlways
-        add(returnAttachment)
         try assertPaint("bubble-first-native-paint", first)
         try assertPaint("bubble-after-foreground-verified", returned)
 

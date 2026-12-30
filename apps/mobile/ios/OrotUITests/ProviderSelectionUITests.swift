@@ -36,7 +36,6 @@ final class ProviderSelectionUITests: OrotFailFastTestCase {
         back(app)
         cleared(app)
         reset(app)
-        capture(app, "synthetic-auth-return-without-implicit-selection")
     }
 
     @MainActor
@@ -62,10 +61,9 @@ final class ProviderSelectionUITests: OrotFailFastTestCase {
         summary(app, "selectionCallback=called; synthetic=provider-selection; realAccount=unverified")
         app.terminate()
         app.launch()
-        try ProviderAuthUITestDiagnostics.selectionSummary(app, scroll: selectionPage(app), expected: "현재 선택: Synthetic ChatGPT model", testCase: self)
+        try ProviderAuthUITestDiagnostics.selectionSummary(app, scroll: selectionPage(app), expected: "현재 선택: Synthetic ChatGPT model")
         XCTAssertTrue(UITestConditions.text(node(app, "provider-selection-probe-summary")).contains("selectionCallback=not-called-on-load"))
         reset(app)
-        capture(app, "synthetic-explicit-selection-restored-from-keychain")
     }
 
     @MainActor
@@ -86,7 +84,7 @@ final class ProviderSelectionUITests: OrotFailFastTestCase {
         value(app, "provider-selection-sign-out-response", "failed:authentication_required")
         try message(app, "ChatGPT 계정 1의 앱 저장 인증 정보를 삭제했고 갱신 토큰 폐기를 확인했어요. 브라우저 세션 상태는 확인되지 않아요.")
         let unavailable = "이전에 선택한 AI를 사용할 수 없어요. 자동으로 다른 AI를 고르지 않았습니다."
-        try ProviderAuthUITestDiagnostics.selectionSummary(app, scroll: selectionPage(app), expected: "현재 선택: gpt-synthetic " + unavailable, testCase: self)
+        try ProviderAuthUITestDiagnostics.selectionSummary(app, scroll: selectionPage(app), expected: "현재 선택: gpt-synthetic " + unavailable)
         // Preserve the original stable observation window after the open response is cancelled.
         try await Task.sleep(for: .milliseconds(500))
         value(app, "provider-selection-sign-out-response", "failed:authentication_required")
@@ -99,11 +97,10 @@ final class ProviderSelectionUITests: OrotFailFastTestCase {
         FormUITestConditions.reveal(node(app, "chatgpt-account-details"), in: app, scroll: node(app, "provider-selection-screen"))
         tap(app, "chatgpt-account-details")
         XCTAssertTrue(UITestConditions.exists(node(app, "chatgpt-account-status")))
-        try ProviderAuthUITestDiagnostics.selectionSummary(app, scroll: selectionPage(app), expected: "현재 선택: gpt-synthetic " + unavailable, testCase: self)
+        try ProviderAuthUITestDiagnostics.selectionSummary(app, scroll: selectionPage(app), expected: "현재 선택: gpt-synthetic " + unavailable)
         tap(app, "chatgpt-account-action")
         try message(app, "로그인을 확인했어요. 모델 목록을 확인하려면 다시 눌러 주세요.")
         XCTAssertTrue(UITestConditions.exists(node(app, "chatgpt-account-sign-out")))
-        capture(app, "synthetic-sign-out-reopened-and-relogin-confirmed")
         back(app)
         reset(app)
     }
@@ -234,17 +231,8 @@ final class ProviderSelectionUITests: OrotFailFastTestCase {
             // A button has a native activation point; its adjacent symbol is not part of the title's text oracle.
             XCTAssertTrue(target.isHittable && app.frame.contains(target.frame), app.debugDescription)
             XCTAssertEqual(UITestConditions.text(target), text)
-            capture(app, "visible-exact-provider-action-title")
         } else {
-            try RenderedTextUITestConditions.verify(target, equals: text, in: app, testCase: self)
+            try RenderedTextUITestConditions.verify(target, equals: text, in: app)
         }
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

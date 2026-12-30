@@ -239,11 +239,4 @@ enum ReminderJourneyObservation {
         attachment.lifetime = .keepAlways
         testCase.add(attachment)
     }
-
-    static func capture(_ app: XCUIApplication, _ name: String, testCase: XCTestCase) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        testCase.add(attachment)
-    }
 }

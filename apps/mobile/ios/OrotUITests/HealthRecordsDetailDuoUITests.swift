@@ -20,7 +20,7 @@ extension HealthImportDuoUITests {
             try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
             try HealthRecordsBoundaryUITestConditions.tap(app, identifier: "records-open-health-library", owners: [.init(identifier: "navigation-route-scroll")], testCase: self)
             NavigationUITestConditions.route(app, markers: ["health-records-title"])
-            try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["health-records-scroll"], name: "health-library-\(size)", testCase: self)
+            try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["health-records-scroll"], testCase: self)
             try HealthRecordsBoundaryUITestConditions.tap(app, identifier: "health-record-filter-heart_rate", owners: [.init(identifier: "health-records-scroll"), .init(identifier: "health-record-category-filter", horizontal: true)], testCase: self)
             XCTAssertTrue(healthDetailNode(app, "health-record-filter-heart_rate").isSelected)
             XCTAssertFalse(healthDetailNode(app, "health-record-category-blood_pressure").exists)
@@ -30,7 +30,7 @@ extension HealthImportDuoUITests {
             XCTAssertTrue(healthDetailNode(app, "health-record-period-year").isSelected)
             // Only the page loader supplies these nine session-only measurements; no personal HealthKit read is requested.
             UITestConditions.value(healthDetailNode(app, "health-record-row-0-value"), equals: "60 count/min")
-            try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["health-records-detail-scroll"], name: "health-detail-\(size)", testCase: self)
+            try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["health-records-detail-scroll"], testCase: self)
             if largeText {
                 XCTAssertGreaterThan(try NavigationGeometryUITestConditions.snapshot(app).fontScale, 1)
             }
@@ -43,7 +43,7 @@ extension HealthImportDuoUITests {
             XCTAssertTrue(healthDetailNode(app, "privacy-health-information").exists)
             XCTAssertTrue(healthDetailNode(app, "settings-permissions-and-sync-title").exists)
             // Observe entry and return without changing Health Data settings or starting a sync.
-            try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], name: "health-data-entry-\(size)", testCase: self)
+            try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], testCase: self)
             XCTAssertFalse(libraryIsActive(app, departing: "settings-permissions-and-sync-scroll"))
             try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             waitForLibraryReturn(app, departing: "settings-permissions-and-sync-scroll")
@@ -115,7 +115,6 @@ extension HealthImportDuoUITests {
         period.tap()
         XCTAssertTrue(period.isSelected, app.debugDescription)
         UITestConditions.value(value, equals: "72 count/min")
-        captureHealthDetail(app, "health-record-detail-light")
 
         let portraitWidth = layout.frame.width
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -131,7 +130,6 @@ extension HealthImportDuoUITests {
         )
         XCTAssertTrue(period.isSelected, app.debugDescription)
         XCTAssertTrue(value.exists, app.debugDescription)
-        captureHealthDetail(app, "health-record-detail-dark")
     }
 
     /// Medication history preserves its period on Duo and speaks a familiar source name.
@@ -194,7 +192,6 @@ extension HealthImportDuoUITests {
         XCTAssertTrue(primary.frame.contains(secondary.frame), app.debugDescription)
         XCTAssertLessThanOrEqual(abs(primary.frame.minY - secondary.frame.minY), 1, app.debugDescription)
         XCTAssertFalse(healthDetailNode(app, "health-records-medication-detail-layout-secondary").exists, app.debugDescription)
-        captureHealthDetail(app, "medication-history-landscape")
         let landscapeWidth = app.windows.firstMatch.frame.width
         XCUIDevice.shared.orientation = .portrait
         waitForHealthDetailWidthChange(app.windows.firstMatch, from: landscapeWidth)
@@ -232,13 +229,5 @@ extension HealthImportDuoUITests {
             object: nil,
         )
         XCTAssertEqual(UITestConditions.wait(for: [changed], on: [element]), .completed)
-    }
-
-    @MainActor
-    private func captureHealthDetail(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

@@ -51,24 +51,24 @@ function SettingsScrollIndicatorProbe() {
             />
             <View style={styles.controls}>
               <Button
-                testID="health-scroll-capture-start"
-                title="Start capture"
+                testID="health-scroll-sampling-start"
+                title="Start sampling"
                 onPress={() => {
-                  NativeModules.OrotTestControl.startHealthScrollCapture()
-                    .then(() => setResult('recording'))
+                  NativeModules.OrotTestControl.startHealthScrollSampling()
+                    .then(() => setResult('sampling'))
                     .catch(() => setResult('error'));
                 }}
               />
               <Button
-                testID="health-scroll-capture-stop"
-                title="Stop capture"
+                testID="health-scroll-sampling-stop"
+                title="Stop sampling"
                 onPress={() => {
-                  NativeModules.OrotTestControl.stopHealthScrollCapture()
+                  NativeModules.OrotTestControl.stopHealthScrollSampling()
                     .then((value: string) => setResult(value))
                     .catch(() => setResult('error'));
                 }}
               />
-              <Text testID="health-scroll-capture-result">{result}</Text>
+              <Text testID="health-scroll-sampling-result">{result}</Text>
             </View>
           </View>
         ) : (

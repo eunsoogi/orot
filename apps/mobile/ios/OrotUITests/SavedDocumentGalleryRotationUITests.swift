@@ -19,7 +19,6 @@ extension SavedDocumentNavigationUITests {
         let portraitWidth = scroll.frame.width
         let photoLabel = first.label
         assertRenderedCatalogPhoto(first, in: app, scroll: scroll)
-        captureCatalog(app, "gallery-thumbnail-portrait")
 
         XCUIDevice.shared.orientation = .landscapeLeft
         let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -32,7 +31,6 @@ extension SavedDocumentNavigationUITests {
         XCTAssertTrue(photo.waitForAppearance() && photo.isHittable, app.debugDescription)
         XCTAssertEqual(photos.count, 1)
         assertRenderedCatalogPhoto(photo, in: app, scroll: scroll)
-        captureCatalog(app, "gallery-thumbnail-landscape")
 
         photo.tap()
         XCTAssertTrue(UITestConditions.element(app, "medical-document-source-original-image").waitForAppearance())

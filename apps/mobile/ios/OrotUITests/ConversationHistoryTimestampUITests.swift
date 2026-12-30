@@ -63,8 +63,6 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
             equals: visible,
             accessibleText: value.flatMap { $0.isEmpty ? nil : $0 } ?? spoken,
             ocrAlternative: nil,
-            attachmentName: "saved-history-\(name)-timestamp",
-            testCase: self,
         )
         return ["fixture": name, "messageId": messageId, "label": label, "value": value as Any? ?? NSNull()]
     }
