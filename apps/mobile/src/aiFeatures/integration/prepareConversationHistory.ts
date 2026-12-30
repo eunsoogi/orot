@@ -1,3 +1,4 @@
+import { createMeasuredConversationHistoryOwner } from './measuredConversationHistory';
 import {
   loadFreshConversationDialogue,
   type FreshConversationHistory,
@@ -163,6 +164,16 @@ export async function prepareConversationHistory(
             option: selected?.option,
           });
       const block = await sessionContext?.();
+      const windows = [
+        selected?.option?.contextWindowTokens,
+        execution.provider.capabilities.contextWindowTokens,
+      ].filter((value): value is number => value !== undefined);
+      const window =
+        windows.length &&
+        windows.every(value => Number.isSafeInteger(value) && value > 0)
+          ? Math.min(...windows)
+          : undefined;
+      const measured = window !== undefined;
       if (owner && selected)
         history = await remoteConversationDialogue(
           boundInput,
@@ -171,9 +182,29 @@ export async function prepareConversationHistory(
           execution,
           owner,
           block ? sessionBlockCost(block) : 0,
+          measured ? { defer: true } : undefined,
         );
       if (sessionContext) history = { ...history, sessionContext };
-      return prepare();
+      const sizing =
+        owner && selected && measured
+          ? createMeasuredConversationHistoryOwner({
+              request: boundInput,
+              selected,
+              execution,
+              owner,
+              window: window!,
+              current: () => history,
+              accept: value => {
+                history = value;
+              },
+            })
+          : undefined;
+      const prepared = prepare();
+      return {
+        ...prepared,
+        historyIsCurrent: () => prepare().historyIsCurrent(),
+        historySizing: sizing,
+      };
     },
     // The opening never sees restored history. Reproof here can still replace
     // its local candidate before search, mutation actions, or the first runner

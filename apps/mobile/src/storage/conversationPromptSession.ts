@@ -25,7 +25,7 @@ import {
 
 export * from './conversationPromptTurns';
 
-function validInput(input: PromptCheckpointInput) {
+export function validPromptCheckpointInput(input: PromptCheckpointInput) {
   const { prefix } = input;
   return (
     typeof input.sessionId === 'string' &&
@@ -102,7 +102,7 @@ export function createConversationPromptCheckpoints(
       signal: AbortSignal,
       plan?: PromptCheckpointPlan,
     ): Promise<PromptCheckpointPublication> {
-      if (!validInput(input)) return 'invalid';
+      if (!validPromptCheckpointInput(input)) return 'invalid';
       if (signal.aborted) return 'cancelled';
       if (!(await ready())) return 'owner_changed';
       // Assigned inside the transaction callback; keep the declared unions.

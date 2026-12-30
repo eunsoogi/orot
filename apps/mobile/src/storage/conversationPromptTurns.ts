@@ -161,7 +161,7 @@ export function parsePromptPrefixEntries(
 }
 
 export function promptPrefixMatches(
-  turns: readonly EligiblePromptTurn[],
+  turns: readonly PromptPrefixEntry[],
   entries: readonly PromptPrefixEntry[],
 ) {
   return (
