@@ -51,6 +51,7 @@ jest.mock('../recordingTranscriptPin', () => ({
       retire: () => {
         live = false;
       },
+      check: async () => current() && mockSourceReady(),
     };
   },
 }));
@@ -67,17 +68,24 @@ jest.mock('../generatedMaterialSelection', () => ({
     pick: async () => ({
       preview: mockMaterial,
       identity: () => ({}),
-      read: async () => 'Synthetic result',
+      read: async () =>
+        current() && (await mockSourceReady())
+          ? { content: 'Synthetic result' }
+          : undefined,
       retired: () => false,
-      recheck: async () => current() && mockSourceReady(),
     }),
   }),
 }));
 jest.mock('../pinHealthRecords', () => ({
   ...jest.requireActual('../pinHealthRecords'),
-  pinHealthRecords: (_db: unknown, records: unknown) => ({
+  pinHealthRecords: (
+    _db: unknown,
+    records: unknown,
+    current: () => boolean,
+  ) => ({
     records,
     retired: () => false,
+    check: async () => current() && mockSourceReady(),
   }),
 }));
 jest.mock('../healthRecordBrowser', () => ({

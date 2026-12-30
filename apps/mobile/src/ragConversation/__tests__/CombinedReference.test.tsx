@@ -2,6 +2,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
@@ -13,9 +14,10 @@ import {
   expectGeneratedMaterialAttachment,
   expectRecordingAttachment,
 } from '../testSupport/expectComposerAttachment';
-const mockRecheck = jest.fn(async () => true);
-let mockSupported = false;
-const mockRead = jest.fn();
+const mockSaved = { content: 'Synthetic result' };
+const mockRead = jest.fn<Promise<typeof mockSaved | undefined>, []>(
+  async () => undefined,
+);
 const mockRemove = jest.fn();
 const mockRow = { kind: 'visit_questions', savedAt: '2090-01-01T00:00:00Z' };
 let mockAvailable = true;
@@ -32,8 +34,9 @@ jest.mock('../generatedMaterialSelection', () => ({
     remove: mockRemove,
     pick: async (preview: typeof mockRow) => ({
       preview,
-      ...(mockSupported ? { read: mockRead } : {}),
-      ...{ retired: () => false, recheck: mockRecheck },
+      identity: () => ({}),
+      read: mockRead,
+      retired: () => false,
     }),
   }),
 }));
@@ -73,7 +76,7 @@ jest.mock('../useConversationDirectPhoto', () => ({
 jest.mock('../../voiceConversation/ConversationVoiceEntry', () => ({
   ConversationVoiceEntry: () => null,
 }));
-it('opens both protected lists on one draft and blocks unsupported material sends', async () => {
+it('opens both protected lists on one draft and does not send material that cannot be read', async () => {
   const send = jest.fn();
   const view = await renderDraft(send);
   try {
@@ -107,7 +110,7 @@ it('opens both protected lists on one draft and blocks unsupported material send
       expect(screen.queryByText(/생성 자료는 아직 전송/)).toBeNull();
       expect(send).not.toHaveBeenCalled();
       await fireEvent.press(screen.getByTestId('rag-conversation-send'));
-      expect(mockRecheck).toHaveBeenCalledTimes(index + 1);
+      expect(mockRead).toHaveBeenCalledTimes(index + 1);
       expect(send).not.toHaveBeenCalled();
       await fireEvent.press(
         screen.getByRole('button', { name: /^선택한 생성 자료 제거/ }),
@@ -120,8 +123,11 @@ it('opens both protected lists on one draft and blocks unsupported material send
   }
 });
 it('passes the exact selection to the stock sender only after a send tap', async () => {
-  mockSupported = true;
-  const send = jest.fn(async () => ({ status: 'unavailable' as const }));
+  mockRead.mockReset().mockResolvedValueOnce(mockSaved);
+  const send = jest.fn<
+    ReturnType<ConversationScreenProps['onSend']>,
+    Parameters<ConversationScreenProps['onSend']>
+  >(async () => ({ status: 'unavailable' }));
   const view = await renderDraft(send);
   try {
     await fireEvent.changeText(
@@ -136,19 +142,15 @@ it('passes the exact selection to the stock sender only after a send tap', async
       await screen.findByTestId('conversation-material-selection'),
     ).toBeVisible();
     expect(send).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('rag-conversation-send'));
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0]).toContainEqual(
-      expect.objectContaining({
-        inputOrigin: 'composer',
-        selectedMaterial: expect.objectContaining({
-          read: mockRead,
-        }),
-      }),
-    );
     expect(mockRead).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('rag-conversation-send'));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    const sent = send.mock.calls[0]?.[3];
+    expect(sent?.inputOrigin).toBe('composer');
+    // The question uses what the Send read; it does not read again.
+    expect(await sent?.selectedMaterial?.read()).toBe(mockSaved);
+    expect(mockRead).toHaveBeenCalledTimes(1);
   } finally {
-    mockSupported = false;
     await view.unmount();
   }
 });

@@ -7,7 +7,7 @@ import {
 import { ConversationScreen } from '../ConversationScreen';
 import { ReferencePickerEnabled } from '../ConversationReferenceActions';
 
-const mockRecheck = jest.fn(async () => true);
+const mockRead = jest.fn(async () => undefined);
 const mockRemove = jest.fn();
 const mockRow = { kind: 'visit_questions', savedAt: '2090-01-01T00:00:00Z' };
 jest.mock('../generatedMaterialSelection', () => ({
@@ -17,7 +17,7 @@ jest.mock('../generatedMaterialSelection', () => ({
     pick: async () => ({
       preview: mockRow,
       retired: () => false,
-      recheck: mockRecheck,
+      read: mockRead,
     }),
   }),
 }));
@@ -72,7 +72,7 @@ jest.mock('../../voiceConversation/ConversationVoiceEntry', () => {
   };
 });
 
-it('opens both protected lists on one draft and blocks unsupported material sends', async () => {
+it('opens both protected lists on one draft and does not send material that cannot be read', async () => {
   const send = jest.fn();
   const view = await render(
     <ReferencePickerEnabled.Provider value>
@@ -114,7 +114,7 @@ it('opens both protected lists on one draft and blocks unsupported material send
     ).toBeVisible();
     expect(send).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('rag-conversation-send'));
-    expect(mockRecheck).toHaveBeenCalledTimes(1);
+    expect(mockRead).toHaveBeenCalledTimes(1);
     expect(send).not.toHaveBeenCalled();
     await fireEvent.press(
       screen.getByRole('button', { name: /^선택한 생성 자료 제거/ }),

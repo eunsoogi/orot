@@ -7,6 +7,6 @@ export async function pinRecordingTranscript() {
     retire: () => {
       live = false;
     },
-    hold: async () => (live ? { current, dispose: () => {} } : undefined),
+    check: async () => live,
   };
 }

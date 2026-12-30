@@ -73,7 +73,8 @@ jest.mock('../generatedMaterialSelection', () => ({
       pick: async () => ({
         preview: row,
         retired: () => false,
-        recheck: async () => true,
+        identity: () => ({}),
+        read: async () => ({ content: 'Synthetic result' }),
       }),
     };
   },

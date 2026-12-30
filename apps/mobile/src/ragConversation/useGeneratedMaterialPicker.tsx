@@ -155,12 +155,11 @@ export function useGeneratedMaterialPicker(scope: ComposerDocumentScope) {
     intercept(onSend: ConversationScreenProps['onSend']) {
       if (!document) return !!page;
       if (documents.running(document)) return true;
-      const { choice, retired } = document;
+      const { retired } = document;
       // Report a blocked selection only on Send; the draft stays thumbnail-only.
-      if (retired || !choice.read) {
+      if (retired) {
         if (!store.directPhotoDrafts.paused())
           Alert.alert(t('ragConversation.material.blocked'));
-        if (!retired) readNow(document).catch(() => {});
       } else if (!current()) held.refuse();
       else dispatch(document, onSend).catch(() => {});
       return true;
