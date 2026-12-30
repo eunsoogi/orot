@@ -14,7 +14,7 @@ import { operationRunId } from './featureRunIdentity';
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import { isolateSelectedRecordingTurn as isolate } from './selectedRecordingConversation';
 import { ragConversationFailure } from './ragConversationFailure';
-import { createConversationRetentionBridge } from './conversationRetentionBridge';
+import { createConversationRunRetention } from './conversationRunRetention';
 import * as run from './conversationRunOptions';
 import type { ConversationEntryContext } from './conversationIntent';
 import { spokenPossibilityFollowup } from './conversationEntryLanes';
@@ -99,7 +99,7 @@ export function createRagConversationService(
                 scopedRun,
               },
               () => ({
-                history,
+                history: currentHistory(),
                 entryContext: entry,
                 reportReferences: report?.items ?? [],
                 localRetrievalFailed: bundle.localRetrievalFailed(),
@@ -127,17 +127,18 @@ export function createRagConversationService(
             consent,
             external,
           });
-          const { history, historyIsCurrent, guardHistory } =
+          const { historySizing, history, historyIsCurrent, guardHistory } =
             await preparedHistory.forExecution(baseExecution);
-          const retention = createConversationRetentionBridge({
+          const currentHistory = historySizing?.current ?? (() => history);
+          const retention = createConversationRunRetention({
             observer,
             registry,
-            question: request,
-            ...(photo ? { submittedInput: photo.submitted } : {}),
-            providerId: selected.provider.id,
-            modelId: selected.modelId,
-            entryContext: entry,
-            ...run.conversationRetentionHistoryOptions(history),
+            request,
+            photo,
+            selected,
+            entry,
+            history,
+            currentHistory,
             signal,
           });
           stage = 'workflow';
@@ -154,6 +155,7 @@ export function createRagConversationService(
             observer,
             question: request,
             history,
+            currentHistory,
             remoteMemory: !searchPlan.literatureOnly && (entry ?? true),
           });
           if (mutation.missingTarget) return mutation.missingTarget;
@@ -181,6 +183,8 @@ export function createRagConversationService(
               targetVisitEvidence: target.evidence,
               dailyReportEvidence: report?.items,
               history,
+              currentHistory,
+              historySizing,
               retention,
               rag: data.rag,
               search: searchPlan.eager,
@@ -209,7 +213,8 @@ export function createRagConversationService(
               outcome,
               mutation.memorySaved(),
             ),
-            priorDialogueOmitted: history.noticeOmitted ?? history.omitted,
+            priorDialogueOmitted:
+              currentHistory().noticeOmitted ?? currentHistory().omitted,
             observer,
             generated: bundle.generated,
             localRetrievalFailed: bundle.localRetrievalFailed,

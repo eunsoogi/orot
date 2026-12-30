@@ -73,11 +73,7 @@ export function nativeHistoryPorts(
         const room = local.budget - (await tokens({ turns: latest }));
         // The summary's own framing: an empty summary string as it is sent.
         const framing = await tokens({ summary: '', turns: [] });
-        const summaryTokens = Math.min(
-          room - framing,
-          Math.floor(local.budget / 2),
-          local.bound.maxOutputTokens,
-        );
+        const summaryTokens = Math.min(room - framing, local.maxSummaryTokens);
         return { room, summaryTokens };
       } catch {
         return local.summaryRoom(latest);

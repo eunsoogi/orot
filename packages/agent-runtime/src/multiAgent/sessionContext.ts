@@ -7,7 +7,10 @@ import type { RuntimeContext } from './runtimeContext';
 export type SessionContextReader = () => Promise<string | undefined>;
 
 /** Put the text right after the instructions, before any earlier turn. */
-function withText(request: LanguageModelRequest, text: string): LanguageModelRequest {
+export function withSessionContextText(
+  request: LanguageModelRequest,
+  text: string,
+): LanguageModelRequest {
   const first = request.messages.findIndex((message) => message.role !== 'system');
   const at = first < 0 ? request.messages.length : first;
   const prefix = request.conversationPrefix;
@@ -40,6 +43,11 @@ function reader<TResult>({ options, modelCallPurpose }: RuntimeContext<TResult>)
     : options.sessionContext;
 }
 
+/** A transient read for request planning; never part of a stored request identity. */
+export async function readSessionContextForRequest<TResult>(context: RuntimeContext<TResult>) {
+  return { text: context.signal.aborted ? undefined : await reader(context)?.() };
+}
+
 /** Ask for approval of the exact request that is sent, with the session's fixed
  * text in it. The text is read again for each request and is never part of the
  * journal or a checkpoint, so a deleted source leaves no copy there. If it went
@@ -50,6 +58,7 @@ export async function authorizeWithSessionContext<TResult>(
   consent: ExecutionConsentPort,
   signal: AbortSignal,
   providerOwnedReport: boolean,
+  captured?: { readonly text: string | undefined },
 ): Promise<{ request: LanguageModelRequest; grant: ModelAuthorizationResult }> {
   const { execution, provider } = context.options;
   const read = reader(context);
@@ -64,9 +73,9 @@ export async function authorizeWithSessionContext<TResult>(
       providerOwnedReport,
     ),
   });
-  const text = signal.aborted ? undefined : await read?.();
-  if (!text) return authorize(request);
-  const approved = await authorize(withText(request, text));
+  const text = signal.aborted ? undefined : captured ? captured.text : await read?.();
+  if (!text || (captured && (await read?.()) !== text)) return authorize(request);
+  const approved = await authorize(withSessionContextText(request, text));
   return approved.grant.status !== 'authorized' || (await read?.()) === text
     ? approved
     : authorize(request);

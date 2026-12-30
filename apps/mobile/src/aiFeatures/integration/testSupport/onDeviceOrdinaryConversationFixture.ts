@@ -29,6 +29,7 @@ const answerResult = JSON.stringify({
 export function ordinaryConversation(
   target: Awaited<ReturnType<typeof longSession>>,
   options: {
+    readonly window?: number;
     /** Summary text for a summary request; a short fixed text by default. */
     readonly summary?: (request: LanguageModelRequest) => string;
     /** Selected option override, for example Private Cloud Compute. */
@@ -37,20 +38,22 @@ export function ordinaryConversation(
     ) => ReturnType<typeof onDeviceModel>['option'];
   } = {},
 ) {
-  const model = onDeviceModel();
+  const model = onDeviceModel(options.window);
   const answers: LanguageModelRequest[] = [];
   const summaries: LanguageModelRequest[] = [];
-  model.generate.mockImplementation(async (request: LanguageModelRequest) => {
-    const summary = isSummaryRequest(request);
-    (summary ? summaries : answers).push(request);
-    return providerSuccess({
-      text: summary
-        ? (options.summary?.(request) ?? 'Synthetic covered summary.')
-        : answerResult,
-      finishReason: 'complete',
-      toolCalls: [],
-    });
-  });
+  model.modelGenerate.mockImplementation(
+    async (request: LanguageModelRequest) => {
+      const summary = isSummaryRequest(request);
+      (summary ? summaries : answers).push(request);
+      return providerSuccess({
+        text: summary
+          ? (options.summary?.(request) ?? 'Synthetic covered summary.')
+          : answerResult,
+        finishReason: 'complete',
+        toolCalls: [],
+      });
+    },
+  );
   const option = options.select?.(model.option) ?? model.option;
   const authorize = jest.fn(async () => 'authorized' as const);
   const services = createAiFeatureServices(
@@ -75,6 +78,8 @@ export function ordinaryConversation(
   return {
     authorize,
     summaries,
+    answers,
+    model,
     async send() {
       const before = summaries.length;
       const outcome = await services.sendRagMessage(

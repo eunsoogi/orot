@@ -102,6 +102,8 @@ export function conversationRunRequest(input: {
   readonly targetVisitEvidence?: Rag.RagConversationRunOptions['targetVisitEvidence'];
   readonly dailyReportEvidence?: Rag.RagConversationRunOptions['dailyReportEvidence'];
   readonly history: Parameters<typeof dialogue.admittedDialogueSummary>[0];
+  readonly currentHistory?: () => import('./freshConversationDialogue').FreshConversationHistory;
+  readonly historySizing?: Rag.RagConversationRunOptions['historySizing'];
   readonly retention: ReturnType<typeof createConversationRetentionBridge>;
   readonly rag: Rag.RagConversationRunOptions['rag'];
   readonly search: DefaultPublicSearchResult;
@@ -126,6 +128,7 @@ export function conversationRunRequest(input: {
         input.entryContext?.directOverviewPossibilityRequest,
       targetVisitEvidence: input.targetVisitEvidence,
       dailyReportEvidence: input.dailyReportEvidence,
+      historySizing: input.historySizing,
       previousMessages: input.history.messages,
       validatedPriorTurns: input.history.priorTurns,
       ...dialogue.admittedDialogueSummary(input.history),
@@ -133,7 +136,7 @@ export function conversationRunRequest(input: {
       onValidatedEvidence: references =>
         input.retention.onValidatedEvidence([
           ...references,
-          ...input.history.sources,
+          ...(input.currentHistory?.() ?? input.history).sources,
           ...(input.dailyReportEvidence ?? []),
         ]),
       loadCurrentEvidence: emptyConversationSnapshot,
@@ -182,9 +185,7 @@ function observeReceiptStage(
 ) {
   try {
     providerDiagnostic('rag', stage, outcome);
-  } catch {
-    // Diagnostics cannot change a send, consent decision, or receipt.
-  }
+  } catch {}
 }
 export function observeConversationReceiptTiming(send: RagSend): RagSend {
   if (!receiptDiagnosticsEnabled()) return send;
