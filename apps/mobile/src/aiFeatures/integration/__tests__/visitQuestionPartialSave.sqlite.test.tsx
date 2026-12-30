@@ -1,5 +1,5 @@
 import '../testSupport/mockVisitSaveOwners';
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { watchAppSwitches } from '../../../routes/overview/testSupport/overviewAppSwitches';
 import { visitModelKinds } from '../../../routes/overview/testSupport/syntheticVisitReplies';
@@ -147,6 +147,11 @@ describe.each(visitSaveSurfaces)('%s', surface => {
         expect(problemLines(1)).toEqual([unsupportedLine]);
         expect(screen.getByDisplayValue(typed)).toBeVisible();
         expect(screen.queryByText(screenVisitChanged)).toBeNull();
+        // The text is still the refused one.
+        await fireEvent.press(
+          screen.getByTestId('next-visit-question-priority-1'),
+        );
+        expect(problemLines(1)).toEqual([unsupportedLine]);
         await typeInto('text', 1, quoted);
         expect(problemLines(1)).toEqual([]);
         await press();
