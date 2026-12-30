@@ -41,6 +41,13 @@ test('a pull request that changes related code runs every database call', () => 
     'packages/storage/__tests__/sqliteTestDatabase.ts',
     'packages/agent-runtime/src/index.ts',
     'scripts/ci/run-test-suite.sh',
+    // The choice of the sweep runs through these.
+    'scripts/ci/check-scope.mjs',
+    'scripts/ci/change-record.mjs',
+    // These define tables at every start of the app.
+    'apps/mobile/src/assistantAppearance/appearanceSchema.ts',
+    'apps/mobile/src/diet/mealMenuAutoAnalysisSetting.ts',
+    'apps/mobile/src/replyNotifications/replyNotificationLedger.ts',
     'pnpm-lock.yaml',
   ])
     assert.deepEqual(
