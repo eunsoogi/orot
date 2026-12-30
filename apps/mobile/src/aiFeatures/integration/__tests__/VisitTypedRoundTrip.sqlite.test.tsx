@@ -10,7 +10,6 @@ import {
 } from '../testSupport/stockConversationTemplateTransport';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
-import { openSavedGeneratedReportReferences } from '../../../memory/openSavedGeneratedReportReferences';
 import { t } from '../../../i18n';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import {

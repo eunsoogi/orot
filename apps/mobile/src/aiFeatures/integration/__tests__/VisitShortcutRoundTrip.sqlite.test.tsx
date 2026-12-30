@@ -5,7 +5,6 @@ import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRo
 import { apple, selectionStore } from '../testSupport/featureServiceFixtures';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
-import { openSavedGeneratedReportReferences } from '../../../memory/openSavedGeneratedReportReferences';
 import { t } from '../../../i18n';
 import { roundTripVisitTurn } from '../testSupport/roundTripVisitTurn';
 
