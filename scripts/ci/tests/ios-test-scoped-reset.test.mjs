@@ -129,6 +129,7 @@ test('fresh creation, visit preparation, migration, document import, backup and 
     'OrotUITests/ConversationA2UIAccessibilityUITests/testVoiceOverReadsCompletedReplyInOrder',
     'OrotUITests/ConversationComposerDockUITests/testFailureKeepsComposerReachable',
     'OrotUITests/ConversationComposerDockUITests/testCompactContinuousConversationRetainsEarlierTurns',
+    'OrotUITests/ConversationComposerDockUITests/testNoticeStaysReadableOverScrolledMessages',
     'OrotUITests/RecordsReadingUITests/testCompactSavedMemoryAndSummaryRemainReadableAtLargeText',
     'OrotUITests/RecordsReadingUITests/testHistoricalMemoryReopensSameOriginalAfterForegroundReturn',
     // The visit-preparation UI fixture keeps its synthetic conversation in a fresh app container.
