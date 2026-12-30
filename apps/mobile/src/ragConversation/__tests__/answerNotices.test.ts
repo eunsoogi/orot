@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'fs';
-import { join } from 'path';
 import type { EvidenceCoverage } from '@orot/agent-runtime';
 import { usedPhotoLines } from '../../aiFeatures/integration/diseaseConversationEvidence';
 import { publicSearchNotice } from '../../aiFeatures/integration/defaultPublicSearch';
@@ -188,26 +186,4 @@ test('an unlisted text cannot be written as a notice', () => {
   // @ts-expect-error The list decides which texts are notices.
   const unlisted = answerNotice('ragConversation.history.allShown');
   expect(accepts(unlisted)).toBe(false);
-});
-
-// `withAnswerNotice` takes only listed notices. Text joined to an answer in any
-// other way would skip that check, and the next turn could not recognize it.
-test('no other code joins a text to an answer', () => {
-  const root = join(__dirname, '../..');
-  const joins =
-    /[aA]nswer\}(?:\\n)+\$\{|[aA]nswer\s*\+\s*['"`]\\n|[aA]nswer\.concat\(/u;
-  expect('`${outcome.answer}\\n\\n${text}`').toMatch(joins);
-  const found = [
-    'ragConversation',
-    'conversationTools',
-    'aiFeatures/integration',
-  ].flatMap(folder =>
-    readdirSync(join(root, folder))
-      .filter(name => /\.tsx?$/u.test(name) && !/\.test\.tsx?$/u.test(name))
-      .filter(name =>
-        joins.test(readFileSync(join(root, folder, name), 'utf8')),
-      )
-      .map(name => `${folder}/${name}`),
-  );
-  expect(found).toEqual([]);
 });

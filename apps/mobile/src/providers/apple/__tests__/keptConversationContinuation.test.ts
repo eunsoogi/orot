@@ -70,8 +70,11 @@ const notice = answerNotice('ragConversation.literature.historicalEvidence');
 
 test('reads the layout that the app writes for a saved exchange', () => {
   const { messages } = writtenRequest([{ question, answer }], 'next question');
-  expect(messages[2]!.content).toContain('"previousConversation"');
-  expect(messages[2]!.content).toContain('"questionFromPreviousConversation"');
+  expect(messages[2]).toMatchObject({
+    content: expect.stringMatching(
+      /"previousConversation".*"questionFromPreviousConversation":0/u,
+    ),
+  });
 });
 
 describe('continues when the saved exchange is what this session answered', () => {
