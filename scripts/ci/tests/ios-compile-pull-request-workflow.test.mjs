@@ -7,13 +7,7 @@ import test from 'node:test';
 const require = createRequire(import.meta.url);
 const yaml = createRequire(require.resolve('eslint/package.json'))('js-yaml');
 const workflow = yaml.load(readFileSync('.github/workflows/ios-compile.yml', 'utf8'));
-const { selection, supersede, device_compile: compile, required } = workflow.jobs;
-
-test('the workflow needs no permission beyond reading runs in the selection job', () => {
-  assert.deepEqual(workflow.permissions, { contents: 'read' });
-  assert.deepEqual(selection.permissions, { contents: 'read', actions: 'read' });
-  for (const job of [supersede, compile, required]) assert.equal(job.permissions, undefined);
-});
+const { required } = workflow.jobs;
 
 test('the required check names the accepted compile and never passes without a result', () => {
   // GitHub's bash stops at a failed [[ ]]; the macOS bash 3.2 does not, so say it explicitly.

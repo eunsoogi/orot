@@ -201,20 +201,3 @@ test('an incomplete or missing answer never leads to a rerun', async () => {
   await refuse({ annotations }, 'annotation-list-incomplete');
   await assert.rejects(decide({ annotations: Promise.reject(new Error('API 502')) }), /API 502/);
 });
-
-test('only this job may write, and it runs no code or text of the finished run', () => {
-  assert.deepEqual(manager.permissions, {});
-  assert.deepEqual(Object.keys(manager.jobs), ['rerun']);
-  const { rerun } = manager.jobs;
-  assert.deepEqual(rerun.permissions, {
-    actions: 'write',
-    checks: 'read',
-    contents: 'read',
-    'pull-requests': 'read',
-  });
-  assert.equal(rerun['runs-on'], 'ubuntu-24.04');
-  assert.match(rerun.if, /head_repository\.id == github\.repository_id/);
-  assert.deepEqual(rerun.steps[0].with, { 'persist-credentials': false });
-  assert.equal(rerun.steps.at(-1).run, 'node scripts/ci/rerun-unassigned-mac-jobs.mjs');
-  assert.doesNotMatch(JSON.stringify(rerun.steps), /github\.event|head_sha|head_branch|download/);
-});

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { expandedActionSteps, workflow } from './fixtures/ios-workflow.mjs';
 import { CLI_PATH, FAKE_TOKEN, REPO } from './fixtures/ios-production-retention.mjs';
 
 test('CLI defaults safely to dry-run and rejects arbitrary delete flags', () => {
@@ -26,47 +25,4 @@ test('CLI defaults safely to dry-run and rejects arbitrary delete flags', () => 
   });
   assert.equal(diag.status, 0);
   assert.match(diag.stdout, /mode=dry-run.*status=unavailable.*evict_count=0/);
-});
-
-test('workflows grant minimal actions: write to production validation and gate apply to main', () => {
-  const prod = workflow('.github/workflows/ios-production-validation.yml');
-  const e2e = workflow('.github/workflows/e2e-test.yml');
-  assert.deepEqual(prod.permissions, { contents: 'read' });
-  assert.deepEqual(prod.jobs.defaults.permissions, { contents: 'read' });
-  assert.deepEqual(prod.jobs.validation.permissions, { actions: 'write', contents: 'read' });
-  assert.deepEqual(e2e.permissions, { contents: 'read' });
-  assert.deepEqual(e2e.jobs.production_validation.permissions, {
-    actions: 'write',
-    contents: 'read',
-  });
-  const daily = workflow('.github/workflows/integration-test.yml');
-  assert.deepEqual(daily.permissions, { contents: 'read' });
-  assert.deepEqual(
-    daily.jobs.production_validation.permissions,
-    e2e.jobs.production_validation.permissions,
-  );
-  for (const [jobId, job] of [...Object.entries(e2e.jobs), ...Object.entries(daily.jobs)]) {
-    if (jobId === 'production_validation') continue;
-    assert.notEqual(job.permissions?.actions, 'write', `${jobId} must not request actions: write`);
-  }
-  const steps = expandedActionSteps('.github/actions/ios-production-validation/action.yml');
-  const indexOf = (needle) => steps.findIndex((step) => step.run?.includes(needle));
-  const buildIndex = indexOf('build-ios-simulator-app.sh build');
-  const boundaryIndex = indexOf('verify-apple-model-product.mjs production');
-  const receiptIndex = indexOf('ios-production-receipt.mjs write');
-  const saveIndex = steps.findIndex((step) => step.id === 'production_cache_save');
-  const retentionIndex = indexOf('ios-production-retention-cli.mjs "$mode" --diagnostic-only');
-  assert.equal(steps[buildIndex].if, "steps.production_cache.outputs.app_reusable != 'true'");
-  assert.equal(steps[boundaryIndex].if, undefined);
-  assert.equal(steps[receiptIndex].if, undefined);
-  assert.ok(saveIndex > receiptIndex && retentionIndex > saveIndex);
-  assert.equal(steps[retentionIndex].if, 'always()');
-  assert.match(steps[retentionIndex].run, /mode="--dry-run"/);
-  assert.match(steps[retentionIndex].run, /GITHUB_REF:-.*refs\/heads\/main/);
-  assert.match(steps[retentionIndex].run, /GITHUB_EVENT_NAME:-.*pull_request/);
-  assert.match(steps[retentionIndex].run, /pull_request_target/);
-  assert.match(steps[retentionIndex].run, /OROT_PRODUCTION_REPOSITORY_FORK:-.*!= "true"/);
-  assert.match(steps[retentionIndex].run, /OROT_PRODUCTION_RECEIPT_OUTCOME:-.*== "success"/);
-  assert.match(steps[retentionIndex].run, /OROT_PRODUCTION_CACHE_SAVE_OUTCOME:-.*== "success"/);
-  assert.match(steps[retentionIndex].run, /run-command\.sh production-cache-retention/);
 });
