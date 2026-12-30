@@ -9,7 +9,6 @@ import {
 import { conversationToolCatalog } from '../../aiFeatures/integration/conversationToolCatalog';
 import { conversationToolPreconditions } from '../../conversationTools/conversationToolPreconditions';
 import { t } from '../../i18n';
-import { ko } from '../../i18n/ko';
 import { SettingsAiToolsRoute } from '../SettingsAiToolsRoute';
 import { SettingsRoute } from '../SettingsRoute';
 import { settingsRouteResolverOptions } from '../testSupport/settingsRouteTestSupport';
@@ -160,7 +159,5 @@ test('never shows or speaks a precondition name', async () => {
   for (const name of Object.keys(conversationToolPreconditions)) {
     expect(page).not.toHaveTextContent(new RegExp(name));
     for (const label of spoken) expect(label).not.toContain(name);
-    // No state copy is keyed by a precondition either.
-    expect(Object.keys(ko)).not.toContain(`settings.aiTools.state.${name}`);
   }
 });

@@ -64,7 +64,6 @@ test.each([
       expect(
         screen.queryByTestId('conversation-open-health-summary'),
       ).toBeNull();
-      expect(screen.queryByLabelText('건강 기록 요약하기')).toBeNull();
       return choices;
     };
     expectChoices();

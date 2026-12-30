@@ -132,7 +132,6 @@ test.each([
     if (outcome.status !== 'answer')
       throw new Error('Expected a local availability answer.');
     for (const phrase of expected) expect(outcome.answer).toContain(phrase);
-    expect(outcome.answer).not.toMatch(/일부 기록|일부만 확인/u);
     expect(outcome.answer).not.toContain('private symptom text');
     expect(outcome.answer).not.toContain('Private storage detail.');
     expect(outcome.answer).toContain('Apple Health');

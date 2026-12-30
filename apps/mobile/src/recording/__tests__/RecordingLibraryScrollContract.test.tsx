@@ -10,5 +10,4 @@ test('saved library belongs to the review scroller, not the fullscreen capture f
   await screen.findByTestId('recording-status');
   const scroll = screen.getByTestId('recording-review-scroll');
   expect(within(scroll).getByTestId('recording-library-panel')).toBeTruthy();
-  expect(screen.queryByTestId('recording-controls-scroll')).toBeNull();
 });

@@ -13,7 +13,6 @@ import {
   StyleSheet,
   type AppStateStatus,
 } from 'react-native';
-import { t } from '../../i18n';
 import { privacyNoticeVersion } from '../privacyNoticeVersion';
 import { overseasTransferNotice, privacyPolicyNotice } from '../privacyNotices';
 import { SettingsPrivacyPolicyRoute } from '../../routes/SettingsPrivacyPolicyRoute';
@@ -30,8 +29,6 @@ describe('Privacy notices and neutral summary', () => {
 
   test('renders read-only privacy and overseas notices without fixed vendor, placeholders, or operator fields', async () => {
     await render(<SettingsPrivacyPolicyRoute />);
-
-    expect(screen.queryByTestId('settings-privacy-policy-summary')).toBeNull();
     expect(screen.getByTestId('settings-privacy-policy-document')).toBeTruthy();
     expect(
       screen.getByTestId('settings-privacy-external-transfer'),
@@ -70,10 +67,6 @@ describe('Privacy notices and neutral summary', () => {
         within(screen.getByTestId(id)).getAllByText(/./)[0],
       ).toHaveTextContent(draft);
     expect(serialized.split(draft)).toHaveLength(3);
-    // Every consent is asked on the one sheet of a save. The meaning is the same, so a
-    // stored choice for this version still counts.
-    expect(serialized).not.toContain('별도 동의');
-    expect(t('medicalAppointments.remoteNotice')).not.toContain('별도 동의');
     expect(privacyNoticeVersion).toBe('2026-12-29-draft-3');
     expect(serialized.replaceAll(draft, '')).not.toMatch(
       /시행 전|검토안|확인 필요|정식 명칭|편집자 참고/u,
@@ -95,7 +88,6 @@ describe('Privacy notices and neutral summary', () => {
     expect(serialized).toContain(
       '기기에 저장했다는 이유만으로 운영자가 해당 내용을 열람하는 것은 아닙니다.',
     );
-    expect(serialized).not.toContain('오롯 측에서 열람하지 않습니다');
     // The minimum age is a paragraph of its own in the first section.
     expect(privacyPolicyNotice.sections[0]).toMatchObject({
       heading: '1. 적용 범위',

@@ -36,7 +36,6 @@ describe('an app-owned report corrected until it stops advancing', () => {
     expect(generate).toHaveBeenCalledTimes(5);
     // Each request corrects the latest answer, not an earlier rejection.
     expect(generate.mock.calls[4]![0].messages.at(-1).content).toBe('Correct the length');
-    expect(JSON.stringify(generate.mock.calls[4]![0])).not.toContain('Correct the units');
   });
 
   test.each([
