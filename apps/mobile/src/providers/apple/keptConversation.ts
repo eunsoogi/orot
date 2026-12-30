@@ -5,6 +5,12 @@ import type {
 } from '@orot/model-runtime';
 import { asideText, type KeptAside } from './keptAside';
 import {
+  historyInput,
+  record,
+  savedExchange,
+  type SavedExchange,
+} from './keptInput';
+import {
   hasEvidence,
   keptAnswer,
   type KeptBase,
@@ -23,7 +29,8 @@ interface Kept {
    * needs evidence. The next answer then rebuilds unless a lookup followed.
    * `cut` reached the output limit: only the same request, sent once more, continues. */
   phase: 'running' | 'stopped' | 'cut' | 'lookup' | 'answered';
-  reply: ReadonlySet<string>;
+  /** What the saved conversation must have added for this session to continue. */
+  exchange?: SavedExchange;
 }
 
 export interface KeptAttempt {
@@ -91,7 +98,7 @@ export function createKeptConversation(newSession: () => string) {
         drop();
         return;
       }
-      const { history, identity } = parts;
+      const { history, identity, question } = parts;
       const same =
         !lean &&
         kept?.conversation === conversation &&
@@ -100,7 +107,7 @@ export function createKeptConversation(newSession: () => string) {
           ? kept.phase === (repeated ? 'cut' : 'lookup') &&
             sameHistory(kept.history, history)
           : kept.phase === 'answered' &&
-            appendsReply(kept.history, history, kept.reply));
+            appendsExchange(kept.history, history, kept.exchange));
       const continued = same
         ? parts.wire(kept!.session, kept!.base)
         : undefined;
@@ -121,7 +128,6 @@ export function createKeptConversation(newSession: () => string) {
         base,
         history,
         phase: 'running',
-        reply: new Set(),
       };
       kept = current;
       return {
@@ -137,7 +143,9 @@ export function createKeptConversation(newSession: () => string) {
             current.phase = 'lookup';
           else if (response?.finishReason === 'complete') {
             current.phase = 'answered';
-            current.reply = new Set(texts(response.structuredOutput));
+            const answer = ownAnswer(response.structuredOutput);
+            if (question !== undefined && answer !== undefined)
+              current.exchange = { question, answer };
           } else drop();
         },
       };
@@ -149,28 +157,29 @@ export function createKeptConversation(newSession: () => string) {
 const sameHistory = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((block, index) => block === b[index]);
 
-/** The first saved exchange also adds the header that describes the blocks. */
-function appendsReply(
+/** The first saved exchange also adds the header that describes the blocks. A
+ * header with a summary or an omission holds something this session never read.
+ * Only the saved question and answer are compared: any other value of a reply,
+ * such as its kind or a copied part of the question, can match by chance. */
+function appendsExchange(
   before: readonly string[],
   after: readonly string[],
-  reply: ReadonlySet<string>,
+  own: SavedExchange | undefined,
 ) {
-  if (after.length !== Math.max(before.length, 1) + 1) return false;
+  if (!own || after.length !== Math.max(before.length, 1) + 1) return false;
   if (!sameHistory(before, after.slice(0, before.length))) return false;
-  const added = after[after.length - 1]!;
-  try {
-    // The app may add a notice on a new line below the validated answer.
-    return texts(JSON.parse(added.slice(added.indexOf('{')))).some(text =>
-      [...reply].some(own => text === own || text.startsWith(`${own}\n`)),
-    );
-  } catch {
-    return false;
-  }
+  if (!before.length && historyInput(after[0]!).length) return false;
+  const saved = savedExchange(after[after.length - 1]!);
+  if (saved?.question !== own.question) return false;
+  const answer = saved.answer.trim();
+  // The app may add a notice as a new paragraph below the validated answer.
+  return answer === own.answer || answer.startsWith(`${own.answer}\n\n`);
 }
 
-/** Every string value, without the names of the fields. */
-function texts(value: unknown): string[] {
-  if (typeof value === 'string') return value.trim() ? [value.trim()] : [];
-  if (typeof value !== 'object' || value === null) return [];
-  return Object.values(value).flatMap(texts);
+/** The answer text of a complete Conversation reply, and nothing else of it. */
+function ownAnswer(reply: unknown) {
+  const envelope = record(reply);
+  const answer =
+    envelope?.type === 'result' ? record(envelope.value)?.answer : undefined;
+  return typeof answer === 'string' ? answer.trim() || undefined : undefined;
 }

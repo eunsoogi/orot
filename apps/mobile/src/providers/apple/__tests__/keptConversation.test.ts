@@ -66,7 +66,7 @@ test('a session that stays busy after a stopped answer is replaced once', async 
   const packets = await kept.stream(request, shown, busy, reply(second.answer));
   expect(packets.at(-1)).toMatchObject({
     type: 'completed',
-    response: { structuredOutput: { text: second.answer } },
+    response: reply(second.answer),
   });
   expect(kept.sessions()).toEqual(['session-1', 'session-1', 'session-2']);
   // A second failure ends the request, so the app is never left waiting.

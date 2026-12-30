@@ -10,6 +10,13 @@ export interface StandingInput {
 
 const turnLine = 'user: ';
 
+/** The person's words of this turn, without the app's own fields. */
+export function turnQuestion(lines: readonly string[]) {
+  const line = lines.find(text => text.startsWith(turnLine));
+  const question = line === undefined ? undefined : json(line)?.question;
+  return typeof question === 'string' ? question : undefined;
+}
+
 export function standingInput(lines: readonly string[]): StandingInput {
   const turn = lines.findIndex(line => line.startsWith(turnLine));
   const body = turn < 0 ? undefined : json(lines[turn]!);
@@ -71,15 +78,26 @@ export const historyRule =
  * stands in for assistant prose are covered by `historyRule`. */
 export function historyInput(block: string): readonly string[] {
   const body = json(block);
-  if (!body) return [block];
-  if (typeof body.historyLayout === 'string') {
+  if (typeof body?.historyLayout === 'string') {
     const { priorDialogueSummary, priorDialogueOmitted } = body;
     return priorDialogueSummary || priorDialogueOmitted
       ? [JSON.stringify({ priorDialogueSummary, priorDialogueOmitted })]
       : [];
   }
-  const messages = record(body.previousConversation)?.messages;
-  const entries = record(body.priorDialogue)?.entries;
+  const exchange = savedExchange(block);
+  return [exchange ? JSON.stringify(exchange) : block];
+}
+
+export interface SavedExchange {
+  readonly question: string;
+  readonly answer: string;
+}
+
+/** The one question and answer of a saved block. Undefined for any other shape. */
+export function savedExchange(block: string): SavedExchange | undefined {
+  const body = json(block);
+  const messages = record(body?.previousConversation)?.messages;
+  const entries = record(body?.priorDialogue)?.entries;
   const said = Array.isArray(messages) ? messages.map(record) : [];
   const answered = Array.isArray(entries) ? entries.map(record) : [];
   const [first] = answered;
@@ -91,8 +109,8 @@ export function historyInput(block: string): readonly string[] {
     typeof question !== 'string' ||
     said.filter(message => message?.role === 'user').length > 1
   )
-    return [block];
-  return [JSON.stringify({ question, answer: first.answer })];
+    return;
+  return { question, answer: first.answer };
 }
 
 function json(line: string) {
@@ -103,7 +121,7 @@ function json(line: string) {
   }
 }
 
-function record(value: unknown): Record<string, unknown> | undefined {
+export function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;

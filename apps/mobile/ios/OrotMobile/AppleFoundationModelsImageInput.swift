@@ -72,6 +72,9 @@ enum AppleFoundationModelsImageInput {
             guard #available(iOS 27.0, *) else {
                 throw appleFoundationModelsFailure("APPLE_MODEL_UNAVAILABLE", "Apple image input requires iOS 27.", "unsupportedOS")
             }
+            if route == "on-device" {
+                appleModelUsedOutsideKeptConversation()
+            }
             let attachments = photos.map { Attachment<ImageAttachmentContent>($0) }
             let session = route == "private-cloud-compute"
                 ? LanguageModelSession(model: PrivateCloudComputeLanguageModel(), instructions: instructions)

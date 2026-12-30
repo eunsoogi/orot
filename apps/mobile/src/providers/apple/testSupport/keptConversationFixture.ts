@@ -76,8 +76,24 @@ export function conversationRequest(
       name: 'Answer',
       schema: {
         type: 'object',
-        properties: { text: { type: 'string', description: 'The reply.' } },
-        required: ['text'],
+        properties: {
+          type: { type: 'string', enum: ['result'] },
+          value: {
+            type: 'object',
+            properties: {
+              answerKind: {
+                type: 'string',
+                enum: ['conversation', 'grounded', 'prior_output'],
+              },
+              answer: { type: 'string', description: 'The reply.' },
+              authoredMemorySpan: { type: 'string' },
+            },
+            required: ['answerKind', 'answer'],
+            additionalProperties: false,
+          },
+          citations: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['type', 'value', 'citations'],
         additionalProperties: false,
       },
     },
@@ -85,9 +101,17 @@ export function conversationRequest(
   };
 }
 
-export const reply = (text: string): LanguageModelResponse => ({
+/** A complete reply in the envelope that the Conversation task asks for. */
+export const reply = (
+  answer: string,
+  fields: { readonly authoredMemorySpan?: string } = {},
+): LanguageModelResponse => ({
   text: '',
-  structuredOutput: { text },
+  structuredOutput: {
+    type: 'result',
+    value: { answerKind: 'conversation', answer, ...fields },
+    citations: [],
+  },
   toolCalls: [],
   finishReason: 'complete',
 });

@@ -108,6 +108,7 @@ import Foundation
                     let text = try await AppleFoundationModelsMock.shared.respond(request)
                 #else
                     // This profile is selected before generation and never retries a refused request.
+                    appleModelUsedOutsideKeptConversation()
                     let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
                     let session = LanguageModelSession(model: model, instructions: instructions)
                     let options = GenerationOptions(temperature: request["temperature"] as? Double, maximumResponseTokens: request["maxOutputTokens"] as? Int)

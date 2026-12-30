@@ -6,6 +6,7 @@ import {
   standingInput,
   standingText,
   turnInput,
+  turnQuestion,
   type StandingInput,
 } from './keptInput';
 import { answerOrLookup, lookupRule, otherTools } from './keptLookup';
@@ -36,6 +37,7 @@ export const hasEvidence = ({ messages }: LanguageModelRequest) =>
 export interface KeptAnswer {
   /** Saved earlier exchanges in append order, exactly as the request has them. */
   readonly history: readonly string[];
+  readonly question: string | undefined;
   /** The instructions and tool declarations of the session. */
   readonly identity: string;
   readonly base: Omit<KeptBase, 'asides'>;
@@ -89,6 +91,7 @@ export function keptAnswer(
   ];
   return {
     history,
+    question: turnQuestion(turn),
     identity: JSON.stringify([wire.instructions, wire.nativeTools]),
     base: { format: formatLines, standing: standingInput(turn) },
     wire(session, base) {
