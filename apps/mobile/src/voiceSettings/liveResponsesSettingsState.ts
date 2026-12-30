@@ -59,14 +59,15 @@ export function captureLiveResponsesOwner() {
     consentRevision() === reset;
 }
 
-/** Every owner whose change can invalidate a loaded Live settings result. */
+/** Every owner whose change can invalidate a loaded Live settings result.
+ * `settled` also reports the end of an account or voice choice write. */
 export function observeLiveResponsesSettings(current: () => boolean) {
-  return (listener: () => void) => {
+  return (listener: () => void, settled?: () => void) => {
     const stops = [
       liveResponsesAuthority().subscribe(listener),
       liveAudioAuthority().subscribe(listener),
-      apiCredentialMutation.subscribe(listener),
-      voiceSelectionMutation.subscribe(listener),
+      apiCredentialMutation.subscribe(listener, settled),
+      voiceSelectionMutation.subscribe(listener, settled),
     ];
     if (!current()) listener();
     return () => stops.forEach(stop => stop());

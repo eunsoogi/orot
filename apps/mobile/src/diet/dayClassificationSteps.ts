@@ -2,7 +2,7 @@ import { classifyDay, dayConsent, dayModel } from './classifyDayPhotos';
 import {
   dayProblems,
   inlineOutcomeForScan,
-  unavailableInline,
+  consentMissingInline,
   type DayErrorReason,
   type DayScanInfo,
 } from './dayClassificationState';
@@ -111,6 +111,6 @@ export async function prepareDayClassification(input: {
   const consented = await run(() => dayConsent().has(model), Boolean);
   if (input.signal.aborted) return { status: 'aborted' as const };
   if (!consented)
-    return { status: 'stop' as const, model, info, stop: unavailableInline };
+    return { status: 'stop' as const, model, info, stop: consentMissingInline };
   return { status: 'ready' as const, model, info };
 }

@@ -78,7 +78,7 @@ export async function checkDailyReportScopeUpgrade(
     providerId: editor.saved.providerId,
     modelId: editor.saved.modelId,
     recipient: editor.recipient,
-    title: t('modelSettings.dailySummaryUpgradeTitle'),
+    additionTitle: t('modelSettings.dailySummaryUpgradeTitle'),
     subtitle: '',
     ...disclosedInformation([
       {
@@ -90,7 +90,6 @@ export async function checkDailyReportScopeUpgrade(
       },
     ]),
     notice: t('modelSettings.dailySummaryUpgradeNote'),
-    approveLabel: t('modelSettings.dailySummaryUpgradeApprove'),
     cancelLabel: t('modelSettings.dailySummaryUpgradeDecline'),
   };
   return {

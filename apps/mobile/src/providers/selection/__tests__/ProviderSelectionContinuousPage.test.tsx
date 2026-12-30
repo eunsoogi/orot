@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 import '../../../../test-support/mocks/hiddenSymbols';
 import '../../../../test-support/mocks/safeArea';
 import '../../../../test-support/mocks/modelSettingsSave';
@@ -114,20 +115,20 @@ test.each<ProviderSelectionPresentation>([
       expect(
         content.getByTestId('provider-selection-confirmation-privacy'),
       ).toHaveTextContent(providerSelectionText.remotePrivacy);
-      return;
+    } else {
+      expect(
+        content.queryByTestId('provider-selection-confirmation-privacy'),
+      ).toBeNull();
     }
-    expect(
-      content.queryByTestId('provider-selection-confirmation-privacy'),
-    ).toBeNull();
     await fireEvent.press(confirm);
     const disclosure = within(
       await screen.findByTestId('inference-disclosure-sheet'),
     );
     expect(
       disclosure.getByTestId('inference-disclosure-recipient'),
-    ).toHaveTextContent(t('nextVisit.recipient.chatgpt'));
+    ).toHaveTextContent(`${t('nextVisit.recipient.chatgpt')}, Europe PMC`);
     expect(save).not.toHaveBeenCalled();
-    await fireEvent.press(disclosure.getByTestId('inference-disclosure-allow'));
+    await agreeOnDisclosureSheet();
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   },
 );
@@ -157,7 +158,10 @@ test('retains the saved choice on cancel and keeps failed saves recoverable in t
   expect(save).not.toHaveBeenCalled();
   await fireEvent.press(page.getByTestId('provider-option-1'));
   await fireEvent.press(page.getByTestId('provider-selection-confirm'));
-  expect(page.getByText(providerSelectionText.storageSaveError)).toBeTruthy();
+  await agreeOnDisclosureSheet();
+  expect(
+    await page.findByText(providerSelectionText.storageSaveError),
+  ).toBeTruthy();
   expect(
     page.getByTestId('provider-option-1').props.accessibilityState,
   ).toMatchObject({
@@ -165,6 +169,7 @@ test('retains the saved choice on cancel and keeps failed saves recoverable in t
   });
   expect(onSelectionCommitted).not.toHaveBeenCalled();
   await fireEvent.press(page.getByTestId('provider-selection-confirm'));
+  await agreeOnDisclosureSheet();
   await waitFor(() => expect(onSelectionCommitted).toHaveBeenCalledTimes(1));
   expect(save).toHaveBeenCalledTimes(2);
   expect(save).toHaveBeenLastCalledWith({
@@ -221,9 +226,9 @@ test('keeps confirmation disabled until the explicit save settles without duplic
   );
   const page = within(screen.getByTestId('provider-selection-screen'));
   await fireEvent.press(page.getByTestId('provider-option-1'));
-  const pendingSave = fireEvent.press(
-    page.getByTestId('provider-selection-confirm'),
-  );
+  await fireEvent.press(page.getByTestId('provider-selection-confirm'));
+  await agreeOnDisclosureSheet();
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   await waitFor(() =>
     expect(page.getByTestId('provider-selection-confirm')).toBeDisabled(),
   );
@@ -232,11 +237,8 @@ test('keeps confirmation disabled until the explicit save settles without duplic
   await fireEvent.press(page.getByTestId('provider-selection-confirm'));
   expect(save).toHaveBeenCalledTimes(1);
   expect(onSelectionCommitted).not.toHaveBeenCalled();
-  await act(async () => {
-    finishSave?.();
-    await pendingSave;
-  });
-  expect(onSelectionCommitted).toHaveBeenCalledTimes(1);
+  await act(async () => finishSave?.());
+  await waitFor(() => expect(onSelectionCommitted).toHaveBeenCalledTimes(1));
   expect(
     page.getByTestId('provider-option-1').props.accessibilityState,
   ).toMatchObject({ selected: true });

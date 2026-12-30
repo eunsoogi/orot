@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../../agent/execution/testSupport/consentSheet';
 import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { mealRecordPermissions } from '../../../agent/execution/conversationSettingsPermissions';
@@ -6,7 +10,6 @@ import { productionSettingsConsentReadServices } from '../../../agent/execution/
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { SettingsDietRecordSharingSection } from '../../../routes/SettingsDietRecordSharingSection';
 import { providerSelectionStore } from '../keychainSelectionStore';
-import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 // This fixture mounts the section directly; production Settings supplies the focused route.
 jest.mock('@react-navigation/native', () => ({
@@ -48,8 +51,8 @@ test('Diet owns explicit meal review, durable switch and revocation, with no mod
     const set = (next: boolean) =>
       fireEvent(view.getByTestId(toggle), 'valueChange', next);
     await set(true);
-    await view.findByTestId('inference-disclosure-scope');
-    await openDisclosureRows();
+    await view.findByTestId('inference-disclosure-recipient');
+    await openDisclosureFullText();
     expect(view.getByTestId('inference-disclosure-scope')).toHaveTextContent(
       /식사 시각, 끼니, 메뉴 이름.*글로만.*사진이나 대화 사진을 보내지 않아요/,
     );
@@ -57,9 +60,7 @@ test('Diet owns explicit meal review, durable switch and revocation, with no mod
     await fireEvent.press(view.getByTestId('inference-disclosure-cancel'));
     expect(await reloaded.read('conversation')).toEqual(old);
     await set(true);
-    await fireEvent.press(
-      await view.findByTestId('inference-disclosure-allow'),
-    );
+    await agreeOnDisclosureSheet();
     await waitFor(() =>
       expect(view.getByTestId(toggle)).toHaveProp('value', true),
     );

@@ -77,7 +77,7 @@ export function UnifiedConsentNoticeRows({
 }
 
 /** One selectable notice. Its full text opens from a separate button. */
-export function NoticeChoiceRow({
+function NoticeChoiceRow({
   title,
   subtitle,
   checked,

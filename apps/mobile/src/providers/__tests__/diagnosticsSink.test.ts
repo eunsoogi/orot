@@ -60,17 +60,21 @@ test.each([
   },
 );
 
-test('cold trace remains separate and missing native module fails closed', () => {
+test('cold trace needs the startup record, not a setting, and fails closed', () => {
   const bridge = { enabled: false, report };
-  NativeModules.SettingsManager = { settings: {} };
   NativeModules.OrotProviderDiagnostics = bridge;
-  expect(readProviderDiagnosticsBridge('coldOverview')).toBeUndefined();
+  // A setting of an earlier build does not switch on what this build lacks.
   NativeModules.SettingsManager = {
     getConstants: () => ({ settings: { OROT_COLD_OVERVIEW_TRACE: 'enabled' } }),
   };
-  expect(readProviderDiagnosticsBridge('coldOverview')).toBe(bridge);
+  expect(readProviderDiagnosticsBridge('coldOverview')).toBeUndefined();
+  NativeModules.SettingsManager = { settings: {} };
+  const recording = { ...bridge, awaitFirstDisplay: jest.fn() };
+  NativeModules.OrotProviderDiagnostics = recording;
+  expect(readProviderDiagnosticsBridge('coldOverview')).toBe(recording);
   expect(readProviderDiagnosticsBridge()).toBeUndefined();
   delete NativeModules.OrotProviderDiagnostics;
   expect(readProviderDiagnosticsBridge('coldOverview')).toBeUndefined();
+  expect(recording.awaitFirstDisplay).not.toHaveBeenCalled();
   expect(report).not.toHaveBeenCalled();
 });

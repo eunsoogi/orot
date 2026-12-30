@@ -30,6 +30,7 @@ export type AppNavigationRoute =
   | 'settings-display-mode'
   | 'settings-diet'
   | 'settings-privacy'
+  | 'settings-privacy-consent'
   | 'settings-privacy-policy'
   | 'settings-data-sources'
   | 'settings-ai-tools'

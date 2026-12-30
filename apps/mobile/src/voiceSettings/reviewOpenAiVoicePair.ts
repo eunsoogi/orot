@@ -1,13 +1,5 @@
-import {
-  liveVoiceModelId,
-  liveVoiceProviderId,
-  liveVoiceRecipient,
-} from '../agent/execution/liveVoiceSettingsIdentity';
-import {
-  disclosedInformation,
-  type SettingsDisclosureSummary,
-} from '../agent/execution/settingsDisclosureSummary';
-import { t } from '../i18n';
+import { liveVoiceModelId } from '../agent/execution/liveVoiceSettingsIdentity';
+import type { SettingsDisclosureSummary } from '../agent/execution/settingsDisclosureSummary';
 import {
   reviewLiveResponsesAggregate,
   type ReviewedLiveResponsesAggregate,
@@ -49,10 +41,9 @@ export function selectOpenAiVoicePair(input: {
   });
 }
 
-/** Consent is a pair intake boundary. No stage or store write runs on a single Allow. */
+/** One save asks once: the one sheet names the call audio and the tool model together. */
 export async function reviewOpenAiVoicePair(input: {
   readonly pair: OpenAiVoicePair;
-  readonly commonTools?: true;
   readonly signal: AbortSignal;
   readonly current: () => boolean;
   readonly review: (
@@ -69,25 +60,9 @@ export async function reviewOpenAiVoicePair(input: {
   const { pair, signal, review, commit } = input;
   const current = () => !signal.aborted && input.current();
   if (!current()) return false;
-  if (!input.commonTools) {
-    const speech = await review(
-      {
-        providerId: liveVoiceProviderId,
-        modelId: pair.speechModel,
-        recipient: liveVoiceRecipient,
-        subtitle: t('modelSettings.liveVoiceConsentTitle'),
-        ...disclosedInformation([
-          { kind: 'call-only', text: t('modelSettings.liveVoiceConsentScope') },
-        ]),
-        notice: t('modelSettings.liveVoiceConsentNotice'),
-      },
-      signal,
-    );
-    if (!speech || !current()) return false;
-  }
   const reviewedAggregate = await reviewLiveResponsesAggregate({
     backend: pair.backendModel,
-    commonTools: input.commonTools,
+    commonTools: true,
     signal,
     current,
     confirm: review,

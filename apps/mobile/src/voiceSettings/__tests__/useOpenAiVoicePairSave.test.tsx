@@ -5,7 +5,6 @@ import { useOpenAiVoicePairSave } from '../useOpenAiVoicePairSave';
 function fixture() {
   return {
     active: true,
-    commonTools: true as const,
     pair: {
       speechModel: liveModel,
       backendModel: 'gpt-6-luna' as const,

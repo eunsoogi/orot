@@ -44,10 +44,15 @@ export const mealPhotoVendors = Object.keys(vendors) as MealPhotoVendor[];
 export function mealPhotoVendorDouble() {
   /** Photos of every request that reached a vendor. */
   const requests: string[][] = [];
-  let sending: MealPhotoVendor = 'anthropic-api';
+  /** The vendor of each request, in the same order. */
+  const receivers: MealPhotoVendor[] = [];
   const network = jest
     .spyOn(globalThis, 'fetch')
-    .mockImplementation(async (_url, init) => {
+    .mockImplementation(async (url, init) => {
+      const receiver = String(url).includes('anthropic')
+        ? 'anthropic-api'
+        : 'gemini-api';
+      receivers.push(receiver);
       const body = String(init?.body ?? '');
       const photos = [...body.matchAll(/"data":\s*"([^"]+)"/g)].map(
         match => match[1]!,
@@ -59,13 +64,12 @@ export function mealPhotoVendorDouble() {
       return {
         status: 200,
         headers: new Headers(),
-        json: async () => vendors[sending].reply(text),
+        json: async () => vendors[receiver].reply(text),
       } as unknown as Response;
     });
 
   /** Saves a synthetic key and returns the model its account catalog lists. */
   async function connect(vendor: MealPhotoVendor, epoch = 'a'.repeat(64)) {
-    sending = vendor;
     const descriptor = apiKeyProviderDescriptor(vendor)!;
     await setGenericPassword(
       'api-key-credential',
@@ -84,5 +88,5 @@ export function mealPhotoVendorDouble() {
     return option;
   }
 
-  return { requests, connect, restore: () => network.mockRestore() };
+  return { requests, receivers, connect, restore: () => network.mockRestore() };
 }

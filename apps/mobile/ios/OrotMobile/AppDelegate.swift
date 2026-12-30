@@ -102,9 +102,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         let delegate = ReactNativeDelegate()
         let factory = RCTReactNativeFactory(delegate: delegate)
         delegate.dependencyProvider = RCTAppDependencyProvider()
-
-        reactNativeDelegate = delegate
-        reactNativeFactory = factory
+        (reactNativeDelegate, reactNativeFactory) = (delegate, factory)
+        ColdOverviewTrace.shared.appLaunched()
 
         return true
     }
@@ -136,6 +135,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidEnterBackground(_ scene: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         OrotSetCanonicalStartupProtected(false)
+        ColdOverviewTrace.shared.leftForeground()
         foregroundDiagnosticEpoch = nil
         if NativeForegroundDiagnostics.enabled {
             NativeForegroundDiagnostics.observe(.background, window: window, scene: scene)
@@ -241,6 +241,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             in: window,
             launchOptions: appDelegate.launchOptions,
         )
+        ColdOverviewTrace.shared.sceneConnected(window: window, factory: factory)
     }
 
     func scene(_: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {

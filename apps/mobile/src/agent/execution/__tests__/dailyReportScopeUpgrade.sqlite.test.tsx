@@ -21,14 +21,13 @@ test('AC3, AC7 & AC12: approving appends v3 rows after unchanged earlier rows an
     );
     expect(check.status).toBe('prompt');
     if (check.status !== 'prompt') throw new Error('Expected prompt');
-    expect(check.summary.title).toBe('하루 요약에 쓰는 자료 추가 동의');
+    expect(check.summary.additionTitle).toBe('하루 요약에 쓰는 자료 추가 동의');
     expect(check.summary.information).toBe(
       '하루 요약을 만들 때 가져온 진료 문서의 제목, 날짜, 본문에서 읽은 텍스트도 OpenAI API의 GPT-6-Luna로 전송합니다. 그날 기록과 연결된 검토한 기억, 저장한 AI 요약, 저장한 대화 답변, 저장한 조사 결과는 내용 없이 연결 여부와 시각만 전송합니다.',
     );
     expect(check.summary.notice).toBe(
       '동의하지 않아도 하루 요약은 지금 범위로 만들어요. 나중에 모델 설정에서 동의할 수 있어요.',
     );
-    expect(check.summary.approveLabel).toBe('동의하고 요약하기');
     expect(check.summary.cancelLabel).toBe('동의 없이 요약하기');
 
     expect(await check.approve(() => true)).toBe(true);

@@ -7,6 +7,9 @@ RCT_EXTERN_METHOD(isDatabaseKeyBackupEligible : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(databaseFileState : (NSString *)name location : (NSString *)location resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(setDatabaseAsideWithoutKey : (NSString *)name location : (NSString *)
+                      location resolver : (RCTPromiseResolveBlock)
+                          resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(prepareRecordingsForBackup : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 #if OROT_BACKUP_PROBE_TEST || OROT_TESTS

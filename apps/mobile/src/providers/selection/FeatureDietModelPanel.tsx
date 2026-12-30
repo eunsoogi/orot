@@ -73,12 +73,10 @@ export function FeatureDietModelPanel({
     !menu && focused,
     baseOptions,
   );
-  const { confirm, consent } = useMealPhotoConsent({
-    use: menu ? 'menu' : 'day',
+  const { confirm, disclosureSheet } = useMealPhotoConsent(
+    menu ? 'menu' : 'day',
     focused,
-    blocked: Boolean(pending) || saving || section.disabled,
-    onFailed: () => setSaveError(true),
-  });
+  );
   const epoch = useRef(0);
   const activeRequest = useRef(false);
   const mounted = useRef(false);
@@ -226,7 +224,7 @@ export function FeatureDietModelPanel({
         onEngage={section.onEngage}
         apiKeyCatalog={apiKeyCatalog}
       />
-      {consent}
+      {disclosureSheet}
       {saveError ? (
         <AppText accessibilityRole="alert">
           {t('provider.selection.storageSaveError')}

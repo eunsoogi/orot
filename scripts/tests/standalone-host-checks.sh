@@ -40,6 +40,9 @@ repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 "$repository_root/scripts/tests/ui-test-conditions-host.sh"
 "$repository_root/scripts/tests/residual-ui-deadlines-host.sh"
 
+# The record of the latest starts: its names, its file and what changed in a widget.
+"$repository_root/scripts/tests/cold-overview-host.sh"
+
 # The installed and patched Keychain and SQLCipher packages, so dependencies must be installed.
 # The app ships OpenSSL 3, so SQLCipher is linked with the same major version.
 "$repository_root/scripts/tests/keychain-query-host.sh"
