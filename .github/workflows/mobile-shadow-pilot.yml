@@ -3,6 +3,9 @@ name: Mobile shadow selection pilot
 on:
   workflow_call:
     inputs:
+      mobile_mode:
+        required: true
+        type: string
       shards_succeeded:
         required: true
         type: boolean
@@ -83,13 +86,17 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          MOBILE_MODE: ${{ inputs.mobile_mode }}
         run: |
           shard_args=()
-          for file in artifacts/mobile-shards/*/jest-sanitized.json; do
-            if [[ -f "$file" ]]; then
-              shard_args+=(--shard-result "$file")
-            fi
-          done
+          # Five selected lanes are not an authoritative full execution.
+          if node scripts/ci/run-mobile-selection.mjs full-evidence artifacts/mobile-shards; then
+            for file in artifacts/mobile-shards/*/jest-sanitized.json; do
+              if [[ -f "$file" ]]; then
+                shard_args+=(--shard-result "$file")
+              fi
+            done
+          fi
           node scripts/ci/run-mobile-shadow-pilot.mjs compare \
             --map .cache/mobile-test-map/map.json \
             --base "$PR_BASE_SHA" \
@@ -106,6 +113,7 @@ jobs:
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          MOBILE_MODE: ${{ inputs.mobile_mode }}
         run: node scripts/ci/run-mobile-selection.mjs observe artifacts/mobile-shards artifacts/mobile-pass-evidence artifacts/mobile-shadow-pilot/reuse-comparison.json
 
       - name: Upload recorded passes

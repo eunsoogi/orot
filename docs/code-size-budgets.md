@@ -64,7 +64,7 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 
 | Area | Lines |
 | --- | ---: |
-| `.github` | 4314 |
+| `.github` | 4440 |
 | `apps/mobile` | 2493 |
 | `apps/mobile (tests)` | 54152 |
 | `apps/mobile/ios` | 51634 |
@@ -178,7 +178,7 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `packages/storage` | 7259 |
 | `packages/storage (tests)` | 10056 |
 | `repository root` | 656 |
-| `scripts` | 37692 |
-| `scripts (tests)` | 65114 |
+| `scripts` | 37955 |
+| `scripts (tests)` | 65446 |
 | `vendor` | 10988 |
 | `vendor (tests)` | 874 |

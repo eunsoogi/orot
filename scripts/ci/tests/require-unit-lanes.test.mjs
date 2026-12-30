@@ -31,9 +31,10 @@ test('requires every selected lane; accepts an explicit verified no-op', () => {
   assert.notEqual(check('false', { UNIT_PACKAGES: 'success' }).status, 0);
 });
 
-test('a selected mobile run needs its one job and proves the other shards were never started', () => {
+test('a selected mobile run requires every planned lane and skips only explicitly empty lanes', () => {
   const selected = {
     MOBILE_MODE: 'selected',
+    MOBILE_LANES: 'mobile-1',
     ...Object.fromEntries(otherShards.map((lane) => [lane, 'skipped'])),
   };
   assert.equal(check('true', selected).status, 0);
@@ -51,6 +52,18 @@ test('a selected mobile run needs its one job and proves the other shards were n
         0,
         `${lane} ${result}`,
       );
+  for (const id of [1, 2, 3, 4, 5]) {
+    const lanes = Array.from({ length: id }, (_, i) => `mobile-${i + 1}`).join(' ');
+    const outcomes = Object.fromEntries(
+      [1, 2, 3, 4, 5].map((lane) => [`MOBILE_SHARD_${lane}`, lane <= id ? 'success' : 'skipped']),
+    );
+    assert.equal(
+      check('true', { MOBILE_MODE: 'selected', MOBILE_LANES: lanes, ...outcomes }).status,
+      0,
+    );
+  }
+  for (const roster of ['', 'mobile-1 mobile-1', 'mobile-6', 'mobile-10'])
+    assert.notEqual(check('true', { ...selected, MOBILE_LANES: roster }).status, 0);
   // Skipped shards without a selected plan are lost shards.
   assert.notEqual(check('true', { ...selected, MOBILE_MODE: 'full' }).status, 0);
   for (const mode of ['', 'partial'])
