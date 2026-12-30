@@ -14,6 +14,7 @@ import {
   recordViews,
   viewFixtures,
 } from '../testSupport/viewAnswerRecords';
+import { pairRows } from '../../../../test-support/pairRows';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -71,13 +72,14 @@ const cases: Record<
 };
 
 test.each(
-  kinds.flatMap(kind =>
+  pairRows(
     Object.keys(cases).flatMap(name =>
       (['first sources', 'other sources'] as const).map(
-        half => [half, name, kind] as const,
+        half => [half, name] as const,
       ),
     ),
-  ),
+    kinds,
+  ).map(([row, kind]) => [...row, kind] as const),
 )(
   'the %s of saved answers after a restart when %s: %s',
   async (half, name, kind) => {
@@ -117,13 +119,12 @@ test.each(
 );
 
 test.each(
-  kinds.flatMap(kind =>
+  pairRows(
     Object.entries(earlierResultViews).flatMap(([view, { tool }]) =>
-      (['edit', 'delete'] as const).map(
-        how => [view, how, kind, tool] as const,
-      ),
+      (['edit', 'delete'] as const).map(how => [view, how, tool] as const),
     ),
-  ),
+    kinds,
+  ).map(([[view, how, tool], kind]) => [view, how, kind, tool] as const),
 )(
   'an earlier AI result opens after a restart as the answer used it, and is missing once deleted: %s, %s, %s',
   async (view, how, kind, tool) => {

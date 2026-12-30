@@ -20,6 +20,7 @@ import {
   typedPossibilityEntry,
   type PossibilityApp,
 } from '../testSupport/possibilityServiceFixture';
+import { pairRows } from '../../../../test-support/pairRows';
 
 type World = Awaited<ReturnType<typeof possibilityServiceFixture>>;
 type Name = 'ChatGPT account' | 'Anthropic API';
@@ -91,32 +92,29 @@ async function reopenedAnswer(
   return outcome.answer;
 }
 
-describe.each(Object.entries(failures))(
-  'a later web search that ends with %s',
-  (_code, failure) => {
-    test.each(Object.entries(runs))(
-      'leaves the same saved answer for every model, %s',
-      async (_when, run) => {
-        const answers: string[] = [];
-        for (const name of ['ChatGPT account', 'Anthropic API'] as const)
-          await withMigratedDatabase(async ({ database }) => {
-            const world = await possibilityServiceFixture(database);
-            await world.start();
-            const { outcome, apps } = await run(world, name, failure);
-            // The failed search is never sent again.
-            expect(
-              apps.reduce((sum, app) => sum + app.search.mock.calls.length, 0),
-            ).toBe(2);
-            answers.push(await reopenedAnswer(database, outcome, apps.at(-1)!));
-          });
+test.each(
+  pairRows(Object.entries(failures), Object.entries(runs)).map(
+    ([[code, failure], [when, run]]) => [code, when, failure, run] as const,
+  ),
+)(
+  'a later web search that ends with %s leaves the same saved answer for every model, %s',
+  async (_code, _when, failure, run) => {
+    const answers: string[] = [];
+    for (const name of ['ChatGPT account', 'Anthropic API'] as const)
+      await withMigratedDatabase(async ({ database }) => {
+        const world = await possibilityServiceFixture(database);
+        await world.start();
+        const { outcome, apps } = await run(world, name, failure);
+        // The failed search is never sent again.
         expect(
-          count(answers[0]!, publicSearchNotice('later_unavailable')),
-        ).toBe(1);
-        expect(answers[0]).not.toContain(publicSearchNotice('unavailable'));
-        expect(answers[0]).not.toContain(literature);
-        expect(answers[1]).toBe(answers[0]);
-      },
-    );
+          apps.reduce((sum, app) => sum + app.search.mock.calls.length, 0),
+        ).toBe(2);
+        answers.push(await reopenedAnswer(database, outcome, apps.at(-1)!));
+      });
+    expect(count(answers[0]!, publicSearchNotice('later_unavailable'))).toBe(1);
+    expect(answers[0]).not.toContain(publicSearchNotice('unavailable'));
+    expect(answers[0]).not.toContain(literature);
+    expect(answers[1]).toBe(answers[0]);
   },
 );
 

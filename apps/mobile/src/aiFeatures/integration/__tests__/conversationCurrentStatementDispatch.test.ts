@@ -2,6 +2,7 @@ import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { conversationMutationExecution } from '../conversationMutationExecution';
 import { createConversationSummaryIntegration } from '../conversationSummaryIntegration';
+import { pairRows } from '../../../../test-support/pairRows';
 const statement = 'I keep a separate drawing journal for each project.';
 const cue = statement + ' Please remember this.';
 const session = { id: 'synthetic-memory-session', version: 3 };
@@ -137,11 +138,7 @@ function setup(
     reads,
   };
 }
-test.each(
-  [APPLE_PROVIDER_ID, 'synthetic-tools'].flatMap(providerId =>
-    reportKind.map(kind => [providerId, kind] as const),
-  ),
-)(
+test.each(pairRows([APPLE_PROVIDER_ID, 'synthetic-tools'], reportKind))(
   'on %s a request to remember a statement reaches the model with every save, also after the %s original',
   async (providerId, kind) => {
     const f = setup(kind, providerId);

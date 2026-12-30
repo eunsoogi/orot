@@ -46,16 +46,13 @@ describe.each(models)('spoken saves on %s', providerId => {
   );
 });
 
-test.each(tools)(
-  'claims no save when the original changes: %s',
-  async tool => {
-    const result = await speak(tool, 'anthropic-api', {
-      meanwhile: original => original.change(),
-    });
-    expect(result.saved).toEqual([]);
-    expect(result.outcome).not.toHaveProperty('committedAnswerMemory', true);
-  },
-);
+test.each(tools)('claims no save when the original changes: %s', async tool => {
+  const result = await speak(tool, 'anthropic-api', {
+    meanwhile: original => original.change(),
+  });
+  expect(result.saved).toEqual([]);
+  expect(result.outcome).not.toHaveProperty('committedAnswerMemory', true);
+});
 
 // Nothing on screen has to be answered, so leaving the app ends no save.
 test.each(tools)('saves also when the app is left: %s', async tool => {

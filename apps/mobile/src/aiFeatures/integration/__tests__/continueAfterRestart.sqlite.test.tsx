@@ -14,6 +14,7 @@ import {
 } from '../testSupport/endedAppScreen';
 import { fileTurnModels } from '../testSupport/selectedFileTurnModels';
 import { viewAnswer } from '../testSupport/viewAnswerReplies';
+import { pairRows } from '../../../../test-support/pairRows';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -24,10 +25,11 @@ const asked: readonly [string, InterruptedAsk][] = [
   ['typed, and records were read', afterRead],
 ];
 const cases = [
-  ...places.flatMap(place =>
-    asked.flatMap(([name, ask]) =>
-      fileTurnModels.map(kind => [place, name, kind, ask, false] as const),
-    ),
+  ...pairRows(
+    asked.flatMap(row => fileTurnModels.map(kind => [...row, kind] as const)),
+    places,
+  ).map(
+    ([[name, ask, kind], place]) => [place, name, kind, ask, false] as const,
   ),
   ...places.map(
     place =>
@@ -97,11 +99,7 @@ test.each(cases)(
   },
 );
 
-test.each(
-  (['composer', 'shortcut'] as const).flatMap(origin =>
-    fileTurnModels.map(kind => [origin, kind] as const),
-  ),
-)(
+test.each(pairRows(['composer', 'shortcut'] as const, fileTurnModels))(
   'the model gets exactly what it would have got without the restart, from the %s: %s',
   async (origin, kind) => {
     const whole = await endedApp(kind);

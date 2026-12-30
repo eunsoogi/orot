@@ -12,6 +12,7 @@ import {
   type SaveInterruption,
   type SaveMoment,
 } from '../testSupport/approvedSaveMomentFixture';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const installExecution = mockNativeModulePerTest('ConversationExecutionModule');
 const models = [
@@ -45,19 +46,18 @@ afterEach(() => {
 });
 
 describe('approved generated saves across departure and lock moments', () => {
-  const matrix = tools.flatMap(tool =>
-    (
-      ['in-write', 'after-commit'] as const satisfies readonly SaveMoment[]
-    ).flatMap(moment =>
+  const matrix = pairRows(
+    tools.flatMap(tool =>
       (
-        ['leave', 'lock'] as const satisfies readonly SaveInterruption[]
-      ).flatMap(interruption =>
-        models.map(
-          providerId => [tool, moment, interruption, providerId] as const,
+        ['in-write', 'after-commit'] as const satisfies readonly SaveMoment[]
+      ).flatMap(moment =>
+        (['leave', 'lock'] as const satisfies readonly SaveInterruption[]).map(
+          interruption => [tool, moment, interruption] as const,
         ),
       ),
     ),
-  );
+    models,
+  ).map(([row, providerId]) => [...row, providerId] as const);
 
   it.each(matrix)(
     '%s stores once and reports saved on %s %s (%s)',

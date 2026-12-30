@@ -2,9 +2,14 @@ import type { DisplayMessage } from './conversationDisplayMessage';
 import type { VoiceMarkerPresentation } from './ConversationHistoryProps';
 import type { VoiceEndTaskCard } from '../storage/conversationTaskCardCodec';
 
-export type VoiceEndMarkerCard = VoiceMarkerPresentation & { readonly task: VoiceEndTaskCard };
+export type VoiceEndMarkerCard = VoiceMarkerPresentation & {
+  readonly task: VoiceEndTaskCard;
+};
 type Key = { readonly createdAt: string; readonly id: string };
-type MarkerGroup = { restored: VoiceEndMarkerCard[]; current: VoiceEndMarkerCard[] };
+type MarkerGroup = {
+  restored: VoiceEndMarkerCard[];
+  current: VoiceEndMarkerCard[];
+};
 
 function marker(card: VoiceMarkerPresentation): card is VoiceEndMarkerCard {
   return card.task.kind === 'voice_end';
