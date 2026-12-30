@@ -125,3 +125,26 @@ test('an unfinished heart reading is looked for only on the drawn days', async (
     expect(await validBefore()).toBe(now.getTime() + 1);
   });
 });
+
+test('the daily totals read the rows of the time index only without the wider one', async () => {
+  await startRead(async (_, statements, database) => {
+    const [sql, binds] = statements.find(([text]) =>
+      text.includes('sensor_counts'),
+    )!;
+    const plan = async () =>
+      (await database.execute(`EXPLAIN QUERY PLAN ${sql}`, binds)).rows.map(
+        row => `${row.detail}`,
+      );
+    expect((await plan()).join()).toContain(
+      'SEARCH r USING INDEX health_context_observation_covering',
+    );
+    const { rows } = await database.execute(sql, binds);
+    // An earlier or partly restored database can be without it.
+    await database.execute('DROP INDEX health_context_observation_covering');
+    const narrow = sql.replace(
+      ' INDEXED BY health_context_observation_covering',
+      '',
+    );
+    expect((await database.execute(narrow, binds)).rows).toEqual(rows);
+  });
+});

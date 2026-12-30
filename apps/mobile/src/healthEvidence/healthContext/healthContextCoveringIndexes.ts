@@ -40,18 +40,35 @@ export const healthObservationIntervalCoveringIndex = {
   definition: `health_context_heart_covering ON health_observations (${heart.join(', ')})`,
 };
 
+/** The rows `r` as the named index lists them. Without the index, for example
+ * before its first creation, `undefined`: naming it would fail the read. */
+export async function observationsThrough(executor: SqlExecutor, name: string) {
+  const { rows } = await executor.execute(
+    `SELECT name FROM sqlite_master WHERE type = 'index' AND name = '${name}'`,
+  );
+  return rows.length === 1
+    ? `health_observations r INDEXED BY ${name}`
+    : undefined;
+}
+
+/** The rows `r` of a read over a few days that shows more than it compares.
+ * SQLite prefers the narrow time index and then opens every row; this one
+ * opens only the rows whose text the read asks for. */
+export const healthObservationDays = (executor: SqlExecutor) =>
+  observationsThrough(executor, 'health_context_observation_covering');
+
 /** The rows `r` of a read that asks for one concept without a lower start
  * bound. Left alone, SQLite seeks these by time and decodes every older record
  * of every kind; this index reads only the entries of the asked concept.
  * Put the start and end keys first in WHERE: SQLite checks conditions in their
  * written order, so older entries then end in the index without a row read. */
 export async function healthObservationIntervals(executor: SqlExecutor) {
-  const { rows } = await executor.execute(
-    `SELECT name FROM sqlite_master WHERE type = 'index' AND name = '${healthObservationIntervalCoveringIndex.name}'`,
+  return (
+    (await observationsThrough(
+      executor,
+      healthObservationIntervalCoveringIndex.name,
+    )) ?? 'health_observations r'
   );
-  return rows.length === 1
-    ? `health_observations r INDEXED BY ${healthObservationIntervalCoveringIndex.name}`
-    : 'health_observations r';
 }
 
 /** First uncached reports otherwise fetch and parse every admitted payload even
