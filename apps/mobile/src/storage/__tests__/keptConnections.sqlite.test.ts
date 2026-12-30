@@ -116,6 +116,23 @@ test('what is temporary is gone on the kept connection', () =>
     expect(connections.opened()).toBe(1);
   }));
 
+test('the counts of the last write are those of a new connection', () =>
+  withSeed(async ({ file, renew, connections }) => {
+    for (let use = 0; use < 2; use++) {
+      renew();
+      await connections.use(file('run'), async database => {
+        const created = await database.execute('CREATE TEMP TABLE b (id)');
+        expect(created.rowsAffected).toBe(0);
+        const { rows } = await database.execute(
+          'SELECT changes() AS changed, last_insert_rowid() AS inserted',
+        );
+        expect(rows).toEqual([{ changed: 0, inserted: 0 }]);
+        await database.execute("INSERT INTO a VALUES ('one'), ('two')");
+      });
+    }
+    expect(connections.opened()).toBe(1);
+  }));
+
 test('each use has its own database, and a late call of an earlier one fails', () =>
   withSeed(async ({ file, renew, connections }) => {
     let earlier: SqlDatabase | undefined;

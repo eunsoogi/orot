@@ -51,6 +51,16 @@ const settings = [
   'locking_mode',
 ];
 
+/** A statement that changes no rows, such as a CREATE, reports the count of the
+ * last one that did, also of an earlier use. These put that count and the last
+ * inserted row back to 0, as on a new connection. */
+const countsAsNew = [
+  'CREATE TEMP TABLE counts (id INTEGER PRIMARY KEY)',
+  'INSERT INTO temp.counts VALUES (0)',
+  'DELETE FROM temp.counts WHERE id = 1',
+  'DROP TABLE temp.counts',
+];
+
 interface Kept {
   database: SqlDatabase;
   close(): void;
@@ -149,6 +159,7 @@ export function keptConnections(seed: string) {
       // A table takes its indexes and triggers with it, so they go first.
       for (const { type, name } of [...rows].reverse())
         await database.execute(`DROP ${type} temp."${name}"`);
+      for (const sql of countsAsNew) await database.execute(sql);
       const clean =
         (await settingsOf(database)) === connection.fresh &&
         cookieOf(path) === seedCookie;
