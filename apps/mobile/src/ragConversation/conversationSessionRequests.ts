@@ -193,8 +193,7 @@ export function createConversationSessionRequests(
             outcome.status === 'failure' ? outcome : 'unavailable';
           if (endedOnItsOwn(failure, returnedInput))
             return cancel(id, true, 'interrupted');
-          fail(failure, undefined, retained?.toolMessageId);
-          return;
+          return fail(failure, undefined, retained?.toolMessageId);
         }
         if (outcome.status === 'answer')
           lifetime.answered(
