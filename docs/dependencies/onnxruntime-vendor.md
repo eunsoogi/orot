@@ -21,8 +21,7 @@ blob and tree hashes and checks the filesystem's executable modes. It rejects
 missing, changed, additional, or symlinked files, including ignored files.
 This is content-addressed provenance verification, not a new GPG signature audit.
 
-The required policy-test job runs `onnx-vendor-integrity.test.mjs`, including
-mutation regressions and Xcode product-linkage checks. The quality inventory
+The quality inventory
 verifies the complete package before excluding exactly these upstream paths
 from local lint/format tools. The pre-existing general vendor LOC exclusion is
 unchanged; it does not waive this integrity gate. Do not format or patch files

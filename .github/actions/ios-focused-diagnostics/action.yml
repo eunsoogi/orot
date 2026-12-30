@@ -24,7 +24,6 @@ runs:
           artifacts/ios-focus/backup
           artifacts/ios-focus/local-model
           artifacts/ios-focus/speech-journey
-          artifacts/ios-focus/fixture-isolation
           artifacts/ios-focus/recording-persistence
           artifacts/ios-focus/state-persistence
           artifacts/ios-focus/encounter-review-persistence

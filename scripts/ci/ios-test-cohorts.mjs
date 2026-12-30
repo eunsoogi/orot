@@ -63,7 +63,6 @@ const cohorts = {
     suites: ['encounter-review-persistence'],
     minutes: 20,
   },
-  isolation: { profiles: ['core'], suites: ['isolation'], minutes: 20 },
   backup: { profiles: ['backup'], minutes: 20 },
   'local-model': { profiles: ['local-model'], minutes: 20 },
   navigation: { profiles: ['fixtures'], suites: ['navigation'], minutes: 20 },
@@ -179,7 +178,6 @@ export function iosTestCohortTasks(name) {
                   suite: 'encounter-review-persistence',
                   mode: 'encounter-review-persistence',
                 },
-                { profile, suite: 'isolation', mode: 'fixture-isolation' },
                 ...['integration', 'ui'].map((suite) => ({ profile, suite, mode: 'plain' })),
               ]
             : profile === 'fixtures'

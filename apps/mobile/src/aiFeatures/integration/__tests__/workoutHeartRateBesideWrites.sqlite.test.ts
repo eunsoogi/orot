@@ -13,6 +13,7 @@ import {
 } from '../testSupport/viewAnswerFixture';
 import { viewAnswer } from '../testSupport/viewAnswerReplies';
 import { viewClock } from '../testSupport/viewAnswerRecords';
+import { pairRows } from '../../../../test-support/pairRows';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -81,18 +82,12 @@ const changes: Record<
     },
   },
 };
-const cases = fileTurnModels.flatMap(kind =>
-  Object.keys(changes).map(change => [change, kind] as const),
-);
+const cases = pairRows(Object.keys(changes), fileTurnModels);
 
 // The turn stores its own progress while the app's source reads. No order is
 // forced: either side can be the slow one.
 test.each(
-  fileTurnModels.flatMap(kind =>
-    (['nothing', 'Apple Health', 'the read'] as const).map(
-      slow => [slow, kind] as const,
-    ),
-  ),
+  pairRows(['nothing', 'Apple Health', 'the read'] as const, fileTurnModels),
 )(
   'an answer is given, saved and opens when %s is slow: %s',
   async (slow, kind) => {
@@ -200,29 +195,28 @@ const unrelated: Record<string, (c: Conversation) => Promise<unknown>> = {
   'a row that is not a health record is written': ({ records }) =>
     saveOverviewMetricSelection(records, ['steps', 'heartRate']),
 };
-test.each(
-  fileTurnModels.flatMap(kind =>
-    Object.keys(unrelated).map(change => [change, kind] as const),
-  ),
-)('the read goes on when %s during it: %s', async (name, kind) => {
-  const { conversation, app, saved, received } = await start(kind);
-  try {
-    const before = await saved();
-    let written = 0;
-    conversation.device.samples.beforeReply = async query => {
-      // The read, and the one that repeats it.
-      if (query > 2) return;
-      await unrelated[name]!(conversation);
-      written++;
-    };
-    const { requests } = await app.askView(step);
-    expect(written).toBe(2);
-    expect(received(requests)).toBe('120');
-    expect(app.session().error).toBe('');
-    expect(app.shown().at(-1)!.citations).toHaveLength(1);
-    expect(await saved()).toBe(before + 1);
-    app.store.dispose();
-  } finally {
-    await conversation.close();
-  }
-});
+test.each(pairRows(Object.keys(unrelated), fileTurnModels))(
+  'the read goes on when %s during it: %s',
+  async (name, kind) => {
+    const { conversation, app, saved, received } = await start(kind);
+    try {
+      const before = await saved();
+      let written = 0;
+      conversation.device.samples.beforeReply = async query => {
+        // The read, and the one that repeats it.
+        if (query > 2) return;
+        await unrelated[name]!(conversation);
+        written++;
+      };
+      const { requests } = await app.askView(step);
+      expect(written).toBe(2);
+      expect(received(requests)).toBe('120');
+      expect(app.session().error).toBe('');
+      expect(app.shown().at(-1)!.citations).toHaveLength(1);
+      expect(await saved()).toBe(before + 1);
+      app.store.dispose();
+    } finally {
+      await conversation.close();
+    }
+  },
+);

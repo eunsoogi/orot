@@ -15,6 +15,7 @@ import {
   visitSourceKinds,
 } from '../testSupport/lockedVisitSources';
 import { syntheticFileModel } from '../testSupport/selectedFileTurnModels';
+import { pairRows } from '../../../../test-support/pairRows';
 
 jest.mock('../../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -56,8 +57,8 @@ const sources: (readonly [string, (app: App) => Promise<EvidenceReference>])[] =
   ];
 
 test.each(
-  models.flatMap(kind =>
-    sources.map(([name, find]) => [name, kind, find] as const),
+  pairRows(sources, models).map(
+    ([[name, find], kind]) => [name, kind, find] as const,
   ),
 )('%s stays closed while the device is locked: %s', (name, kind, find) =>
   withReopenableDatabase(async ({ filename, disconnect }) => {

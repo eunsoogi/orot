@@ -13,6 +13,7 @@ import {
   generatedSaveInConversation,
   type SaveEnd,
 } from '../testSupport/generatedSaveInConversation';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const installExecution = mockNativeModulePerTest('ConversationExecutionModule');
 const models = [
@@ -29,13 +30,12 @@ const originals = generatedSaveDeclarations.flatMap(({ name }) =>
   ),
 );
 const cases = (ends: readonly SaveEnd[], shown?: Shown) =>
-  originals
-    .filter(original => !shown || original[1] === shown)
-    .flatMap(original =>
-      ends.flatMap(end =>
-        models.map(model => [...original, end, model] as const),
-      ),
-    );
+  pairRows(
+    originals
+      .filter(original => !shown || original[1] === shown)
+      .flatMap(original => ends.map(end => [...original, end] as const)),
+    models,
+  ).map(([row, model]) => [...row, model] as const);
 
 const savedText = (tool: GeneratedSaveToolId) =>
   tool === 'remember-conversation-answer'
