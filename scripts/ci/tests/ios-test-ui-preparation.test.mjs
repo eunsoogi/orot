@@ -11,7 +11,6 @@ import { readIosHostPreparationObservations } from '../ios-test-ui-preparation-r
 // All executables and result nodes below are synthetic CLI fixtures, not integration or hosted acceptance evidence.
 function fixture({
   github = true,
-  screenshotFailure = false,
   state = 'Booted',
   selectedDeveloper = 'provided',
   hostFailure = false,
@@ -46,7 +45,6 @@ if(name==='xcodebuild'){if(${hostFailure})process.exit(65);fs.mkdirSync(args[arg
 if(name==='open'){if(args.length!==2||args[0]!=='-a'||args[1]!==${JSON.stringify(join(developer, '../Applications/DeviceHub.app'))})throw new Error('Unsupported GUI launch argument');process.exit(${guiFailure ? 1 : 0});}
 if(args[0]==='xcresulttool')console.log(${JSON.stringify(JSON.stringify(report))});
 else if(args[1]==='list'&&args[2]==='-j')console.log(JSON.stringify({runtimes:[{identifier:${JSON.stringify(spec.runtime)},buildversion:${JSON.stringify(spec.runtimeBuild)},isAvailable:true}],devices:{[${JSON.stringify(spec.runtime)}]:[{udid:${JSON.stringify(owner.udid)},name:${JSON.stringify(owner.name)},deviceTypeIdentifier:${JSON.stringify(spec.device)},state:${JSON.stringify(state)}}]}}));
-else if(args[1]==='io'){if(${screenshotFailure})process.exit(1);fs.writeFileSync(args.at(-1),Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64'));}
 else console.log('synthetic fixture diagnostic');
 `;
   for (const name of ['xcrun', 'xcodebuild', 'open', 'vm_stat', 'sysctl', 'ps'])
@@ -123,7 +121,7 @@ test('prepares the genuine host case once on the owned destination without anoth
       );
       assert.ok(
         !value.calls.some((call) =>
-          ['boot', 'shutdown', 'delete'].some((action) => call.args.includes(action)),
+          ['boot', 'shutdown', 'delete', 'io'].some((action) => call.args.includes(action)),
         ),
       );
       assert.deepEqual(
@@ -135,7 +133,6 @@ test('prepares the genuine host case once on the owned destination without anoth
       assert.equal(report.guiApplication, 'DeviceHub');
       assert.equal(report.targetedGuiLaunch, 'unsupported');
       assert.equal(report.guiLaunch, 'opened');
-      assert.equal(report.screenshot, 'captured');
       assert.ok(Number.isFinite(report.elapsedMonotonicMs));
       assert.ok(report.elapsedMonotonicMs >= 0);
       assert.ok(!('accessibilityReady' in report));
@@ -153,19 +150,6 @@ test('an unavailable optional GUI launch stays diagnostic and cannot invent Acce
     assert.equal(report.guiLaunch, 'unavailable');
     assert.ok(!('accessibilityReady' in report));
     assert.equal(value.calls.filter((call) => call.name === 'open').length, 1);
-  } finally {
-    rmSync(value.root, { recursive: true, force: true });
-  }
-});
-
-test('an unavailable optional screenshot cannot manufacture readiness or prevent actual XCUI execution', () => {
-  const value = fixture({ screenshotFailure: true });
-  try {
-    assert.equal(value.outcome.status, 0, value.outcome.stderr);
-    const report = JSON.parse(readFileSync(join(value.output, 'ui-bootstrap.json')));
-    assert.equal(report.screenshot, 'unavailable');
-    assert.equal(report.hostConnectionVerified, true);
-    assert.ok(!('accessibilityReady' in report));
   } finally {
     rmSync(value.root, { recursive: true, force: true });
   }

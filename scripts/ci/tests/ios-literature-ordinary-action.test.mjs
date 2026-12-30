@@ -29,8 +29,8 @@ test('ordinary literature opening requires measured dock clearance before tappin
   }
   assert.doesNotMatch(ordinary, /UITestConditions\.scrollTo\(open, in: app\)/);
   assert.ok(ordinary.includes('synthetic-article-opened'));
-  assert.ok(ordinary.includes('literature-recovered-'));
-  assert.ok(ordinary.includes('literature-cancelled-'));
+  assert.ok(ordinary.includes('recovered synthetic'));
+  assert.ok(ordinary.includes('XCTAssertFalse(title.exists)'));
   const largeText = source.slice(source.indexOf('// Compare the same supplied title'));
   assert.ok(largeText.includes('LiteratureActionReveal.reveal(open, in: app, dock: search)'));
   assert.ok(largeText.includes('open.frame.height, 44'));

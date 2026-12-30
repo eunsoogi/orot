@@ -198,7 +198,7 @@ test('the shipped helpers read the recorded question order and start drags besid
 
 test('the prepared question journey reads a complete order from the transcript', () => {
   const journey = read('ConversationVisitPreparationUITests');
-  assert.equal(journey.match(/of: history, in: app, stage: "/gu)?.length, 2);
+  assert.equal(journey.match(/of: history, stage: "/gu)?.length, 2);
   assert.ok(journey.includes('AccessibilityReadingOrder.elements(in: transcript.snapshot()'));
   assert.ok(journey.includes('AccessibilityReadingOrder.miscounted(identifiers, in: order), []'));
   assert.ok(journey.includes('"next-visit-question-rationale-0",'));
