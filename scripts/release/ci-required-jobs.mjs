@@ -21,13 +21,14 @@ export const REQUIRED_CI_JOBS_BY_WORKFLOW = {
   '.github/workflows/ios-compile.yml': ['iOS app compile'],
 };
 
-// Nightly E2E remains trusted release evidence, but its results are no longer PR branch-protection checks.
+// E2E remains trusted release evidence, but its results are not PR branch-protection checks.
 export const TRUSTED_CI_WORKFLOW_PATHS = [
   ...Object.keys(REQUIRED_CI_JOBS_BY_WORKFLOW),
   '.github/workflows/e2e-test.yml',
 ];
 
-// Only the daily main schedule can provide full E2E evidence for a release target.
+// Only a scheduled main run can provide full E2E evidence for a release target. E2E Test has no
+// schedule any more, so no new commit can meet this until the owner decides on other evidence.
 export function isAcceptedCiWorkflowEvent(path, event) {
   if (!TRUSTED_CI_WORKFLOW_PATHS.includes(path)) return false;
   if (path === '.github/workflows/e2e-test.yml') return event === 'schedule';

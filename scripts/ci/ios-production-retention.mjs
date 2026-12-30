@@ -5,14 +5,20 @@ export const PRODUCTION_CACHE_PREFIX = 'orot-ios-production-v1-';
 export const PRODUCTION_CACHE_REF = 'refs/heads/main';
 export const PRODUCTION_CACHE_CONSUMER_WORKFLOWS = Object.freeze([
   '.github/workflows/e2e-test.yml',
+  '.github/workflows/integration-test.yml',
   '.github/workflows/ios-production-validation.yml',
 ]);
+/** The run that holds the job which cleans up. The third consumer runs only inside one of these. */
+const CALLER_WORKFLOWS = [
+  '.github/workflows/e2e-test.yml',
+  '.github/workflows/integration-test.yml',
+];
 const NON_CONSUMER_NAMES = (
   'cancel-stale-ios-focused.yml code-quality.yml duplication-report.yml ios-calendar-tests.yml ' +
   'ios-candidate.yml ios-compile.yml ios-debug-tests.yml ios-focused-selection.yml ios-focused.yml ' +
   'ios-full-selection.yml ios-navigation-tests.yml ios-oauth-build.yml ios-oauth-execution.yml ' +
   'ios-question-tests.yml ios-recording-tests.yml ios-release-tests.yml ios-required-statuses.yml ' +
-  'ios-swift-host-regressions.yml ios-test-completeness.yml ios-test-products-build.yml mobile-shadow-pilot.yml policy-check.yml release.yml ' +
+  'ios-speech-integration.yml ios-swift-host-regressions.yml ios-test-completeness.yml ios-test-products-build.yml mobile-shadow-pilot.yml policy-check.yml release.yml ' +
   'rerun-unassigned-mac-jobs.yml unit-test-lane.yml unit-test.yml version-pr.yml'
 ).split(' ');
 export const VERIFIED_NON_CONSUMER_WORKFLOWS = Object.freeze(
@@ -65,9 +71,7 @@ export function classifyActiveRuns(activeRuns, expectedRepository, currentRunId,
     const status = run?.status ?? 'unknown';
     const path = run?.path;
     const isSelf =
-      validSelfId &&
-      String(run?.id) === String(currentRunId) &&
-      path === '.github/workflows/e2e-test.yml';
+      validSelfId && String(run?.id) === String(currentRunId) && CALLER_WORKFLOWS.includes(path);
     if (isSelf && selfRuns.length === 0) selfRuns.push({ id: run.id, path, status });
     else if (PRODUCTION_CACHE_CONSUMER_WORKFLOWS.includes(path)) {
       blockingRuns.push({

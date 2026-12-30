@@ -225,8 +225,8 @@ jobs:
   # Pure Swift unit regressions use a Mac runner, not a separate test level.
   host_regressions:
     needs: selection
-    # The nightly E2E run already covers this suite daily.
-    if: ${{ !cancelled() && github.event_name != 'schedule' && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}
+    # The daily run always includes this suite, because no other daily workflow does.
+    if: ${{ !cancelled() && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}
     name: Swift host regressions
     runs-on: xcode-27
     timeout-minutes: 15
