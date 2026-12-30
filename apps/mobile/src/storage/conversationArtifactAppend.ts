@@ -57,23 +57,26 @@ export function createConversationArtifactAppend(
         let callbackOutcome: 'completed' | 'failed' = 'completed';
         try {
           assertConversationNotCancelled(signal);
-          const deletedArtifact = await tx.execute(
-            'SELECT id FROM conversation_deleted_artifacts WHERE id = ? LIMIT 1',
-            [decoded.id],
-          );
-          if (deletedArtifact.rows.length)
-            throw new Error('The conversation output was removed.');
-          const sessions = await tx.execute(
-            'SELECT generation, version FROM conversation_artifact_sessions WHERE id = ? AND hidden = 0',
-            [decoded.sessionId],
-          );
-          if (
-            !sessions.rows.length ||
-            sessions.rows[0]?.generation !==
-              (await readConversationGeneration(tx)) ||
-            sessions.rows[0]?.version !== expectedSessionVersion
-          )
-            throw new Error('Conversation session was removed.');
+          const assertAuthority = async () => {
+            const deletedArtifact = await tx.execute(
+              'SELECT id FROM conversation_deleted_artifacts WHERE id = ? LIMIT 1',
+              [decoded.id],
+            );
+            if (deletedArtifact.rows.length)
+              throw new Error('The conversation output was removed.');
+            const sessions = await tx.execute(
+              'SELECT generation, version FROM conversation_artifact_sessions WHERE id = ? AND hidden = 0',
+              [decoded.sessionId],
+            );
+            if (
+              !sessions.rows.length ||
+              sessions.rows[0]?.generation !==
+                (await readConversationGeneration(tx)) ||
+              sessions.rows[0]?.version !== expectedSessionVersion
+            )
+              throw new Error('Conversation session was removed.');
+          };
+          await assertAuthority();
           const checkMedia = () => {
             if (mediaCurrent && (!mediaCurrent() || signal?.aborted))
               throw new Error('Media turn retired.');
@@ -124,6 +127,17 @@ export function createConversationArtifactAppend(
           assertConversationNotCancelled(signal);
           await commitConversationRequest(tx, decoded, expectedSessionVersion);
           await enqueueStatementMemory(tx, decoded);
+          // The save's own writes must leave its conversation and request in place.
+          if (decoded.status === 'complete') {
+            await assertAuthority();
+            await commitConversationRequest(
+              tx,
+              decoded,
+              expectedSessionVersion,
+              'verify-completed',
+            );
+          }
+          assertConversationNotCancelled(signal);
           if (mediaCurrent) {
             checkMedia();
             tx.commit();

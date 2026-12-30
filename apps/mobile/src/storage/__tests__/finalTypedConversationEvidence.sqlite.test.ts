@@ -30,10 +30,7 @@ test('parks same-handle mutation through SQLite commit and excludes a second WAL
     };
     const cancellation = new AbortController();
     host.hooks.afterCallback = () => {
-      // Cancellation delivered after the callback cannot jump ahead of COMMIT.
-      expect(
-        host.sibling.prepare('SELECT status FROM conversation_requests').get(),
-      ).toEqual({ status: 'completed' });
+      // A cancellation this late no longer splits the save: all of it commits.
       cancellation.abort();
     };
     host.hooks.beforeCommit = () => {
