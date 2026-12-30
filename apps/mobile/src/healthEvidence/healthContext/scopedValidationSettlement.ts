@@ -1,72 +1,70 @@
-import { proveWithSettledScopedEpoch } from './scopedEvidenceSettlement';
+import type { SqlExecutor } from '@orot/storage';
 
 type Stamp = Readonly<{
   owner: object;
-  epoch: number;
-  signal: AbortSignal;
   live(): boolean;
-  settledEpoch(): number | undefined;
-  waitForSettlement(signal: AbortSignal): Promise<boolean>;
+  /** One exclusive transaction of the same native owner. */
+  borrow(operation: (tx: SqlExecutor) => Promise<void>): Promise<void>;
+  /** Reprove the original evidence under its original event witness. */
+  prove(tx: SqlExecutor): Promise<boolean>;
 }>;
 type Current = () => boolean;
 const stamps = new WeakMap<Current, Stamp>();
 
-/** Only a positively proved original, non-borrowed native read registers a
- * settlement capability. A boolean validator alone cannot grant it. */
+/** Only a positively proved original native read registers a settlement
+ * capability. A boolean validator alone cannot grant it. */
 export function registerScopedValidationStamp(current: Current, stamp: Stamp) {
   stamps.set(current, stamp);
 }
 
-/** Recheck the complete existing local validation, not just a final digest,
- * when a genuinely advanced native epoch invalidates its final stamp. */
+/** A stamp holds only until the next committed record of any kind. When one
+ * has lapsed, reprove every original together in one exclusive transaction:
+ * no writer can lapse the first while the last is still being read, so this
+ * answers once instead of chasing an ongoing sync. */
+export async function confirmScopedStamps(
+  checks: readonly Current[],
+): Promise<boolean> {
+  if (checks.every(check => check())) return true;
+  const issued = checks.flatMap(check => stamps.get(check) ?? []);
+  const unissued = checks.filter(check => !stamps.has(check));
+  const first = issued[0];
+  const live = () =>
+    unissued.every(check => check()) && issued.every(stamp => stamp.live());
+  if (!first || issued.some(stamp => stamp.owner !== first.owner) || !live())
+    return false;
+  let proved = false;
+  try {
+    await first.borrow(async tx => {
+      for (const stamp of issued) if (!(await stamp.prove(tx))) return;
+      proved = true;
+    });
+  } catch {
+    return false;
+  }
+  return proved && live();
+}
+
+/** Run the complete local validation at most twice. A write during the first
+ * pass may also have changed a source without a stamp, so the second pass
+ * reads them all again and then reproves the lapsed stamps together. */
 export async function settleScopedValidation(input: {
   sameSources(): boolean;
-  validate(final: (checks: readonly Current[]) => boolean): Promise<boolean>;
+  validate(
+    final: (checks: readonly Current[]) => boolean | Promise<boolean>,
+  ): Promise<boolean>;
 }): Promise<boolean> {
-  let rejected: readonly Current[] = [];
-  const validate = async () => {
-    rejected = [];
-    if (!input.sameSources()) return false;
-    let final: readonly Current[] = [];
-    const result = await input.validate(checks => {
-      final = checks;
-      rejected = checks.filter(check => !check());
-      return rejected.length === 0;
-    });
-    if (result) rejected = final.filter(check => !check());
-    return result && !rejected.length && input.sameSources();
-  };
-  if (await validate()) return true;
-  if (!rejected.length || !input.sameSources()) return false;
-  const original = rejected.map(check => stamps.get(check));
-  const first = original[0];
-  if (!first || original.some(stamp => !stamp || stamp.owner !== first.owner))
-    return false;
-  const live = () =>
-    input.sameSources() && original.every(stamp => stamp?.live())
-      ? ('current' as const)
-      : ('changed' as const);
-  const previous = Math.max(...original.map(stamp => stamp!.epoch));
-  const status = await proveWithSettledScopedEpoch({
-    signal: first.signal,
-    initialEpoch: previous,
-    mayWait: true,
-    live,
-    settledEpoch: first.settledEpoch,
-    waitForSettlement: first.waitForSettlement,
-    async attempt(epoch) {
-      if (epoch <= previous) return 'unavailable';
-      if (await validate()) return 'current';
-      if (
-        !rejected.length ||
-        rejected.some(check => {
-          const stamp = stamps.get(check);
-          return !stamp || stamp.owner !== first.owner || !stamp.live();
-        })
-      )
-        return 'changed';
-      return 'unavailable';
-    },
+  if (!input.sameSources()) return false;
+  let checks: readonly Current[] = [];
+  const same = () => checks.every(check => check());
+  const first = await input.validate(value => {
+    checks = value;
+    return same();
   });
-  return status === 'current';
+  if (!input.sameSources()) return false;
+  if (first && same()) return true;
+  // Something other than a lapsed stamp refused the evidence.
+  if (same()) return false;
+  if (!checks.every(check => check() || stamps.get(check)?.live()))
+    return false;
+  return (await input.validate(confirmScopedStamps)) && input.sameSources();
 }

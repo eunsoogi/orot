@@ -40,7 +40,9 @@ export function createVisitHealthContextCapture(
       : undefined;
     if (
       checked &&
-      (checked.status !== 'current' || !checked.report || !checked.current?.())
+      (checked.status !== 'current' ||
+        !checked.report ||
+        !checked.commitCurrent?.())
     )
       return undefined;
     const report = checked?.report ?? (await current());
