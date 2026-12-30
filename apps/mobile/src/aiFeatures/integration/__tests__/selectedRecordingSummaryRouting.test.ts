@@ -74,6 +74,14 @@ it('refuses a memory command with an attachment and sends a typed one to the sel
     memoryQuestion,
     [],
     controller.signal,
-    { ...session, memoryCommand: true, suppressContextualOpening: true },
+    // The stated fact is saved, and nothing on screen is offered with it.
+    {
+      ...session,
+      reportBookmark: undefined,
+      possibilityBookmark: undefined,
+      archivedAnswerMemoryTarget: null,
+      memoryCommand: true,
+      suppressContextualOpening: true,
+    },
   );
 });
