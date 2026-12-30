@@ -7,7 +7,7 @@ import {
   TRUSTED_CI_WORKFLOW_PATHS,
 } from '../ci-required-jobs.mjs';
 
-test('release gate separates 18 protected checks from the trusted nightly E2E run', () => {
+test('release gate separates 18 protected checks from the trusted Integration Test run', () => {
   const expected = {
     '.github/workflows/code-quality.yml': [
       'Maintained file inventory',
@@ -33,11 +33,11 @@ test('release gate separates 18 protected checks from the trusted nightly E2E ru
   assert.deepEqual(REQUIRED_CI_JOBS_BY_WORKFLOW, expected);
   assert.deepEqual(TRUSTED_CI_WORKFLOW_PATHS, [
     ...Object.keys(expected),
-    '.github/workflows/e2e-test.yml',
+    '.github/workflows/integration-test.yml',
   ]);
   assert.deepEqual(REQUIRED_CI_JOBS, Object.values(expected).flat());
   assert.equal(REQUIRED_CI_JOBS.length, 18);
-  assert.equal(REQUIRED_CI_JOBS_BY_WORKFLOW['.github/workflows/e2e-test.yml'], undefined);
+  assert.equal(REQUIRED_CI_JOBS_BY_WORKFLOW['.github/workflows/integration-test.yml'], undefined);
   assert.equal(new Set(REQUIRED_CI_JOBS).size, REQUIRED_CI_JOBS.length);
 });
 
