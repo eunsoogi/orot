@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { pairRows } from '../../../test-support/pairRows';
 import type { SqlDatabase } from '@orot/storage';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { listRecentMaterial } from '../../generatedReports/catalog';
@@ -94,12 +95,15 @@ test.each(currentVersions)(
     }),
 );
 
-describe.each(currentVersions)('%s current version', (_name, change) => {
-  test.each([
+test.each(
+  pairRows(currentVersions, [
     'DELETE FROM symptom_summary_runs WHERE id IN',
     'DELETE FROM daily_report_revisions',
     'owner lost',
-  ])('a deletion that stops at "%s" deletes no version', fault =>
+  ]).map(([[name, change], fault]) => [name, fault, change] as const),
+)(
+  '%s current version: a deletion that stops at "%s" deletes no version',
+  (_name, fault, change) =>
     withReopenableDatabase(async f => {
       await savedDays(f.database);
       await change(f.database, third);
@@ -139,8 +143,7 @@ describe.each(currentVersions)('%s current version', (_name, change) => {
       f.reopen();
       expect(await contents()).toEqual(before);
     }),
-  );
-});
+);
 
 test('a result built on an older version goes or stays by the same rule as one built on the current version', () =>
   withReopenableDatabase(async f => {

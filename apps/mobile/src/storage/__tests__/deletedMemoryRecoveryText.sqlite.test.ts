@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { pairRows } from '../../../test-support/pairRows';
 import { captureColdRagConversationState } from '../../aiFeatures/integration/coldRagConversationState';
 import { coldRagFactoryFixture } from '../../aiFeatures/integration/testSupport/coldRagFactoryFixture';
 import { starts } from '../testSupport/freshStarts';
@@ -25,13 +26,7 @@ import {
 const every = Object.keys(readings) as Reading[];
 const epoch = 'SELECT value FROM conversation_journal_epoch';
 
-test.each(
-  every.flatMap(reading =>
-    (['interrupted', 'completed'] as const).map(
-      status => [reading, status] as const,
-    ),
-  ),
-)(
+test.each(pairRows(every, ['interrupted', 'completed'] as const))(
   'deleting a memory erases the recovery data of what read it: %s, %s',
   (reading, status) =>
     starts(async database => {
