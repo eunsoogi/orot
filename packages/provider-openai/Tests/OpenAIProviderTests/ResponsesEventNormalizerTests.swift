@@ -3,6 +3,21 @@ import Foundation
 import XCTest
 
 final class ResponsesEventNormalizerTests: XCTestCase {
+    func testOnlyCompletedTerminalReturnsACompletedResponse() throws {
+        var normalizer = ResponsesEventNormalizer(requestID: "req_fixture")
+        let delta = try normalizer.consume(frame("response.output_text.delta", #"{"type":"response.output_text.delta","delta":"Hello"}"#))
+        XCTAssertEqual(delta, .textDelta("Hello"))
+        XCTAssertNil(try normalizer.consume(ResponsesSSEFrame(event: nil, data: "[DONE]")))
+        XCTAssertFalse(normalizer.completed)
+
+        let completed = try normalizer.consume(frame("response.completed", #"{"type":"response.completed","response":{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"Hello"}]}]}}"#))
+        XCTAssertEqual(completed, .completed(ChatGPTResponsesResult(
+            text: "Hello",
+            continuationItems: [#"{"content":[{"text":"Hello","type":"output_text"}],"type":"message"}"#],
+        )))
+        XCTAssertTrue(normalizer.completed)
+    }
+
     func testTopLevelErrorEventsPreserveProviderSpecificCodesAndParameters() {
         let cases = [
             ("subscription_sharing_usage_limit_exceeded", "model"),
