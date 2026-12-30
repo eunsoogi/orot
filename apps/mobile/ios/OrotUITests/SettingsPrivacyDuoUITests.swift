@@ -42,17 +42,22 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         let transfer = UITestConditions.element(app, Page.transfer)
         Page.readBothNotices(app, testCase: self)
 
+        // The first withdrawal and its relaunch need no other window size, so they come before the reflow.
+        Page.withdraw(app, Page.transfer, thenTransfer: false, overseas: true)
+        Page.relaunch(app)
+        try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
+        Page.openPolicy(app)
+        Page.assertRows(app, transfer: false, overseas: true)
+        Page.capture(app, "external-ai-withdrawn", testCase: self)
+
         let initialWidth = app.windows.firstMatch.frame.width
         let confirmation = Page.untick(app, Page.overseas)
         XCUIDevice.shared.orientation = .landscapeLeft
         waitForWindowWidthChange(app, from: initialWidth)
         XCTAssertTrue(confirmation.exists, "The explicit choice must remain open during reflow")
         confirmation.buttons["취소"].tap()
-        XCTAssertTrue(row.exists && row.isEnabled && transfer.isEnabled)
+        XCTAssertTrue(row.exists && row.isEnabled && !transfer.isEnabled)
         XCTAssertFalse(UITestConditions.element(app, "inference-consent-cleared").exists)
-
-        Page.withdraw(app, Page.transfer, thenTransfer: false, overseas: true)
-        Page.capture(app, "external-ai-withdrawn", testCase: self)
 
         Page.withdraw(app, Page.overseas, thenTransfer: false, overseas: false)
         let cleared = UITestConditions.element(app, "inference-consent-cleared")

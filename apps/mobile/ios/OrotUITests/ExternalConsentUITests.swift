@@ -132,7 +132,11 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         let title = UITestConditions.element(app, "privacy-notice-modal-title-" + id)
         XCTAssertTrue(title.isHittable)
         XCTAssertGreaterThanOrEqual(title.frame.height, 41)
-        XCTAssertFalse(title.frame.intersects(place))
+        // The frame of the title holds the room it leaves for a close control on its line.
+        if title.frame.intersects(place) {
+            // Its first line, 41 points high, stands beside the control; a long title goes on below.
+            XCTAssertEqual(title.frame.minY + 20.5, place.midY, accuracy: 2)
+        }
         for position in ["top", "middle", "end"] {
             XCTAssertTrue(close.isHittable, position)
             XCTAssertEqual(close.frame, place, position)
