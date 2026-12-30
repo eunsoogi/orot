@@ -172,7 +172,7 @@ test('history lookup reuses latest verified compile when an older ancestor faile
 test('history lookup fails closed when the latest completed ancestor failed', async () => {
   const [latestFailed, olderReal] = ['3'.repeat(40), '4'.repeat(40)];
   const runs = [
-    makeRun({ id: 501, head_sha: latestFailed, conclusion: 'timed_out' }),
+    makeRun({ id: 501, head_sha: latestFailed, conclusion: 'cancelled' }),
     makeRun({ id: 502, head_sha: olderReal, updated_at: iso(-1000) }),
   ];
   const { queried, read } = makeHistoryRead(runs);

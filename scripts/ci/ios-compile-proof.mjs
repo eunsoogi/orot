@@ -125,8 +125,8 @@ export async function verifyCompile(run, commit, read, now) {
   return cur.id === run.id && cur.run_attempt === run.run_attempt && trustedRun(cur, commit, now);
 }
 
-// Walk contiguous same-fingerprint ancestors from newest to oldest; skip pending, cancelled or absent
-// runs and stop at a failure boundary so newer successes can still be verified without looking past it.
+// Walk contiguous same-fingerprint ancestors from newest to oldest; skip pending/absent runs and
+// stop at a failure boundary so newer successes can still be verified without looking past it.
 export async function matchHistory(ancestors, runs, key, read, start, opts = {}) {
   const { compute = fingerprint, currentRunId = null, maxProbes = 5 } = opts;
   const trusted = runs.filter(
@@ -142,9 +142,7 @@ export async function matchHistory(ancestors, runs, key, read, start, opts = {})
         (b.run_number ?? 0) - (a.run_number ?? 0) ||
         b.id - a.id,
     );
-    // A newer push ends an older main run, so a cancelled one says nothing about its compile.
-    if (!bySha.length || bySha[0].status !== 'completed' || bySha[0].conclusion === 'cancelled')
-      continue;
+    if (!bySha.length || bySha[0].status !== 'completed') continue;
     if (bySha[0].conclusion !== 'success') {
       if (!candidates.length) return miss('prior-compile-not-successful');
       break;
