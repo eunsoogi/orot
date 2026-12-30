@@ -526,3 +526,5 @@ probe. Hosted E2E keeps seven extraction/read cases, four picker completion case
 and actual document user journeys; its completeness does not attest this separate
 security inventory. Product encryption/protection, required PR checks and branch
 protection are unchanged. Real physical-device locked-state behavior is separate.
+
+Run-only line for the hosted check of fda268ff5.
