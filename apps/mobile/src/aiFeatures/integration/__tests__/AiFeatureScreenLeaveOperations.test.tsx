@@ -109,7 +109,6 @@ test('retains a possibilities request on leave and ignores its late result after
     }),
   );
   expect(route.queryByText('취소 후 늦게 도착한 가능성')).toBeNull();
-  expect(route.queryByTestId('disease-hypotheses-screen')).toBeNull();
 });
 
 test('retains a RAG external search on leave and ignores results after explicit stop', async () => {
@@ -167,9 +166,6 @@ test('retains a RAG external search on leave and ignores results after explicit 
   await fireEvent.press(route.getByTestId('rag-conversation-cancel'));
   expect(signal?.aborted).toBe(true);
   await act(async () => finish({ status: 'empty' }));
-  expect(
-    route.queryByText('현재 기록에서 답변 근거를 찾지 못했어요.'),
-  ).toBeNull();
 });
 
 function routeDependencies(

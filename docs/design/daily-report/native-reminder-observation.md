@@ -54,7 +54,7 @@ runner that these opt-in values arrived;
 a skipped test is not a pass. The test backgrounds the running app in warm mode
 and terminates it in cold mode, waits for the real SpringBoard banner, taps it,
 and checks the report preparation screen. Preserve its scheduled-state,
-banner, and preparation screenshots and accessibility attachments. A visible
+banner, and preparation receipts and accessibility attachments. A visible
 banner or scheduled status alone is not proof of a successful tap and route.
 
 After the runner finishes, use a new `RESULT_JSON` path and the same selected

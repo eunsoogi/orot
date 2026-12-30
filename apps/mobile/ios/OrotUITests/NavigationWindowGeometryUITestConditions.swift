@@ -179,10 +179,6 @@ enum NavigationWindowGeometryUITestConditions {
         XCTAssertEqual(available.minX - window.minX, actual.width + 24, accuracy: 0.5)
         XCTAssertEqual(actual.midX - window.minX, (available.minX - window.minX) / 2, accuracy: 0.5)
         XCTAssertEqual(available.maxX, viewport.maxX, accuracy: 0.5, "The former opposite reservation must be released")
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "observed-left-window-navigation"
-        screenshot.lifetime = .keepAlways
-        testCase.add(screenshot)
     }
 
     /// Checks received and committed UIKit geometry, including active reservations and usable regions.

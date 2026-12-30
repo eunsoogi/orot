@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 enum ProviderAuthUITestDiagnostics {
     /// The native summary combines title, model, and status with layout newlines in one accessible label.
-    static func selectionSummary(_ app: XCUIApplication, scroll: XCUIElement, expected: String, testCase: XCTestCase) throws {
+    static func selectionSummary(_ app: XCUIApplication, scroll: XCUIElement, expected: String) throws {
         let summary = scroll.descendants(matching: .any).matching(identifier: "provider-selection-current").firstMatch
         XCTAssertTrue(UITestConditions.exists(summary), app.debugDescription)
         FormUITestConditions.reveal(summary, in: app, scroll: scroll, requireHittable: false, windowResolver: {
@@ -13,7 +13,7 @@ enum ProviderAuthUITestDiagnostics {
         })
         let actual = UITestConditions.text(summary)
         XCTAssertEqual(actual.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " "), expected)
-        try RenderedTextUITestConditions.verify(summary, equals: actual, in: app, testCase: testCase)
+        RenderedTextUITestConditions.verify(summary, equals: actual, in: app)
     }
 
     /// Prove the tagged page and the exact message share one window before every measured gesture.

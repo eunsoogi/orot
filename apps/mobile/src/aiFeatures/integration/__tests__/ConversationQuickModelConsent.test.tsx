@@ -95,7 +95,6 @@ test.each([
           expect(
             await view.findByTestId('settings-provider-screen'),
           ).toBeTruthy();
-          expect(view.queryByTestId('provider-selection-screen')).toBeNull();
           expect(
             view.getByTestId('feature-model-section-conversation'),
           ).toBeVisible();

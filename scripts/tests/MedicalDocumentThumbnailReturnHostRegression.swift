@@ -161,16 +161,17 @@ func syntheticPDF() -> Data {
         await roundTrip(locked)
         check("unlock-retries-read", locked.view.image != nil && reads(noRead.id) == 1, "fresh exact read after unlock")
 
-        for (ext, type) in [("jpg", UTType.jpeg), ("png", UTType.png)] {
-            let file = write(newID(), ext, synthetic(type, shade: 0.2))
+        let samples = [("jpg", "jpg", synthetic(.jpeg, shade: 0.2)), ("png", "png", synthetic(.png, shade: 0.2)), galleryDocument()]
+        for (name, ext, bytes) in samples {
+            let file = write(newID(), ext, bytes)
             let host = await shown(file)
-            check("\(ext)-first-entry", host.view.image != nil && reads(file.id) == 1, "reads \(reads(file.id))")
+            check("\(name)-first-entry", host.view.image != nil && !host.view.isHidden && reads(file.id) == 1, "reads \(reads(file.id))")
             await roundTrip(host)
-            check("\(ext)-single-return", host.view.image != nil && reads(file.id) == 1, "reads \(reads(file.id))")
+            check("\(name)-single-return", host.view.image != nil && reads(file.id) == 1, "reads \(reads(file.id))")
             for _ in 0 ..< 5 {
                 await roundTrip(host)
             }
-            check("\(ext)-repeated-returns", host.view.image != nil && reads(file.id) == 1, "reads \(reads(file.id))")
+            check("\(name)-repeated-returns", host.view.image != nil && reads(file.id) == 1, "reads \(reads(file.id))")
         }
         await verifySceneThumbnailRegression(document, actualPDF)
         await verifyViewerRouteRetirement()

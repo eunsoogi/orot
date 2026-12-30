@@ -112,19 +112,18 @@ enum ReminderJourneyForm {
         target.tap()
     }
 
-    static func inspectControls(_ app: XCUIApplication, id: String, name: String, testCase: XCTestCase) {
+    static func inspectControls(_ app: XCUIApplication, id: String) {
         for identifier in ["appointment-reminder-\(id)-60", "appointment-reminder-\(id)-1440", "appointment-reminder-off-\(id)"] {
             let button = UITestConditions.element(app, identifier)
             FormUITestConditions.reveal(button, in: app, scrollID: "appointments-scroll")
             XCTAssertTrue(button.exists && button.isHittable)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
-            ReminderJourneyObservation.capture(app, name + "-" + identifier, testCase: testCase)
         }
     }
 
-    static func inspectSelectedAppointment(_ app: XCUIApplication, name: String, testCase: XCTestCase) {
+    static func inspectSelectedAppointment(_ app: XCUIApplication, name: String) {
         for text in [clinic, note] {
-            guard let element = selectedAppointmentContent(app, text: text, name: name, testCase: testCase) else { return }
+            guard let element = selectedAppointmentContent(app, text: text, name: name) else { return }
             XCTAssertTrue(UITestConditions.exists(element))
             FormUITestConditions.reveal(element, in: app, scrollID: "navigation-route-scroll", towardTop: text == clinic)
             XCTAssertEqual(element.label, text)
@@ -134,13 +133,12 @@ enum ReminderJourneyForm {
             XCTAssertTrue(geometry?.contains(element.frame) == true)
             XCTAssertTrue(element.isHittable)
             XCTAssertTrue(app.frame.insetBy(dx: 0, dy: 1).intersects(element.frame))
-            ReminderJourneyObservation.capture(app, name + "-preparation-content", testCase: testCase)
         }
         XCTAssertTrue(UITestConditions.element(app, "appointments-columns-secondary").exists)
     }
 
     /// A complete same-label, same-frame ancestor chain represents one rendered region; select its unique leaf.
-    private static func selectedAppointmentContent(_ app: XCUIApplication, text: String, name: String, testCase: XCTestCase) -> XCUIElement? {
+    private static func selectedAppointmentContent(_ app: XCUIApplication, text: String, name: String) -> XCUIElement? {
         let route = UITestConditions.element(app, "appointments-columns-secondary")
         let scroll = UITestConditions.element(app, "navigation-route-scroll")
         guard route.exists, scroll.exists else { XCTFail("The appointment detail must exist before content enumeration"); return nil }
@@ -168,7 +166,6 @@ enum ReminderJourneyForm {
             attachment.lifetime = .keepAlways
             activity.add(attachment)
         }
-        ReminderJourneyObservation.capture(app, name + "-before-preparation-scroll", testCase: testCase)
         // Counts 0...n-1 require one root containing every match and one successively nested child at each depth.
         // Separate branches, distinct text regions and multiple leaves cannot satisfy this complete-chain invariant.
         let sameRegion = records.allSatisfy { record in record.label == text && records.allSatisfy { $0.frame == record.frame } }

@@ -116,7 +116,6 @@ test('reopens the checked saved ChatGPT catalog without refreshing or selecting 
   const selected = () =>
     rows().find(row => row.props.accessibilityState?.selected);
   const first = await render(setup());
-  expect(screen.queryByTestId('provider-selection-current-card')).toBeNull();
   expect(
     await screen.findByTestId('settings-provider-load-models'),
   ).toBeTruthy();

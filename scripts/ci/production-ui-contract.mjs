@@ -159,6 +159,8 @@ export function productionTestRun(input, probe, dailyReport = false, overviewUpg
       TestHostPath: input.runnerPath,
       TestBundlePath: input.bundlePath,
       UITargetAppPath: input.productionAppPath,
+      // Xcode takes pictures of UI tests on its own unless this is set.
+      SystemAttachmentLifetime: 'keepNever',
       DependentProductPaths: [
         input.productionAppPath,
         input.runnerPath,

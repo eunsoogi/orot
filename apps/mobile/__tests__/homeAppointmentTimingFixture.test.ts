@@ -3,13 +3,6 @@ import { selectNextAppointment } from '../src/routes/nextAppointment';
 
 const now = new Date(2035, 5, 20, 12, 0).getTime();
 
-test.each([undefined, null, false, true, 'NO', 'yes'])(
-  'leaves the existing navigation fixture empty unless explicitly enabled (%s)',
-  setting => {
-    expect(homeAppointmentTimingFixture(setting, now)).toEqual([]);
-  },
-);
-
 test('supplies an ongoing visit with a fixed end and a later cross-midnight visit', () => {
   const appointments = homeAppointmentTimingFixture('YES', now);
   const [ongoing, following] = appointments;

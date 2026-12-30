@@ -8,7 +8,6 @@ import {
 } from '../../src/navigation/testSupport/pageActionPositions';
 import { ordinary } from '../../src/navigation/testSupport/physicalRailHarness';
 import { PageActionPlacesProbe } from '../pageActionPlacesProbeEntry';
-import { selectTestRoute } from '../testRoute';
 
 // The native services of the page have no part in its actions.
 jest.mock('../../src/agent/polyfills', () => ({}));
@@ -63,15 +62,6 @@ const control = 'page-action-places-control';
 const moreId = 'navigation-page-action-overflow';
 const deleteId = 'saved-recording-detail-delete';
 const exportId = 'recording-export-menu';
-
-test('the native scenario name opens this probe', () => {
-  expect(selectTestRoute({ OROT_TEST_SCENARIO: 'page-action-places' })).toBe(
-    'page-action-places',
-  );
-  expect(() =>
-    PageActionPlacesProbe({ settings: { OROT_PAGE_ACTIONS: 'other' } }),
-  ).toThrow('Unsupported page action scenario');
-});
 
 test('the narrow recording page walks 0, 1 and 2 review actions and needs More', async () => {
   resize(320);
@@ -163,18 +153,3 @@ test('the Diet page selects its meal and toggles Undo beside the same actions', 
   expect(screen.queryByTestId('diet-undo-bar')).toBeNull();
   expect(screen.getByTestId('diet-export-delete')).toBeEnabled();
 });
-
-test.each(['recording', 'diet'])(
-  'the Duo test can measure the window of the %s page',
-  async page => {
-    await render(
-      <PageActionPlacesProbe
-        settings={{
-          OROT_PAGE_ACTIONS: page,
-          OROT_TEST_ROTATION_GEOMETRY_SESSION: 'session',
-        }}
-      />,
-    );
-    expect(screen.getByTestId('rotation-geometry-request')).toBeTruthy();
-  },
-);

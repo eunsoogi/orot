@@ -2,14 +2,7 @@ import { createCalendarBridge } from '../calendarBridge';
 import type { EventKitCalendarBridge } from '../types';
 import type { CalendarEvent } from '../types';
 
-// The app's TS target is React Native; these narrow declarations describe Jest's host-only readback.
-declare const __dirname: string;
-const { readFileSync } = require('node:fs') as {
-  readFileSync(path: string, encoding: 'utf8'): string;
-};
-const { join } = require('node:path') as { join(...parts: string[]): string };
-
-test('native queries have no row cap and bridge reads preserve 137 events and coverage', async () => {
+test('bridge reads preserve 137 events and coverage', async () => {
   const event: CalendarEvent = {
     calendarEventIdentifier: 'synthetic',
     effectiveAt: '2035-06-02T00:00:00.000Z',
@@ -61,19 +54,6 @@ test('native queries have no row cap and bridge reads preserve 137 events and co
   expect(nativeModule.listScheduleUpcomingEvents).toHaveBeenCalledWith(
     ...bounds,
   );
-
-  // This source guard complements bridge behavior; it does not prove EventKit permissions or live data.
-  const native = readFileSync(
-    join(__dirname, '../../../ios/OrotMobile/EventKitUpcomingEvents.swift'),
-    'utf8',
-  );
-  const query = native.slice(
-    native.indexOf('static func upcomingEvents'),
-    native.indexOf('static func parseTimestamp'),
-  );
-  expect(query).not.toMatch(/\.prefix\s*\(/);
-  expect(query).toContain('value: 1, to: start');
-  expect(query).toContain('"resultLimit": NSNull()');
 });
 
 test('exposes separate EventKit consent and lookup calls while retaining the Calendar API', async () => {

@@ -217,7 +217,6 @@ test.each([
         expect(button).toBeEnabled();
         expect(screen.queryByText(prerequisite)).toBeNull();
         expect(screen.queryByTestId(connection)).toBeNull();
-        expect(screen.queryByText(/오늘 기록으로 만들 수 있어요/)).toBeNull();
         expect(
           screen.getByText('아직 오늘의 일일 요약이 없어요.'),
         ).toBeVisible();

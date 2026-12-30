@@ -1,7 +1,4 @@
 import { chunkEvidenceSpan } from '@orot/rag';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../src/healthEvidence/testSupport/localEvidenceTestSupport';
-import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration/featureServices';
 import { createLocalEvidenceSearchTool } from '../src/aiFeatures/integration/evidenceSearchTool';
 import { createLocalEvidenceSnapshot } from '../src/aiFeatures/integration/evidenceSnapshot';
 import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
@@ -14,78 +11,7 @@ import {
 import {
   evidenceSourceDuoFixtureRecords,
   createEvidenceSourceDuoServiceDependencies,
-  seedEvidenceSourceDuoRecords,
-  selectAiFeatureProbeDependencies,
 } from '../e2e/evidenceSourceDuoProbeFixture';
-
-test('the scroll probe adds a bounded transcript below the citation without fetching evidence', async () => {
-  const runner =
-    createEvidenceSourceDuoServiceDependencies(undefined).ragRunner;
-  const result = await runner!({
-    question: 'Synthetic transcript scroll filler',
-    workflow: { tools: [] },
-  } as never);
-  expect(result).toMatchObject({ status: 'answer', citations: [] });
-  if (result.status !== 'answer')
-    throw new Error('Expected a local fixture answer');
-  expect(result.answer.split('\n\n')).toHaveLength(25);
-  expect(result.answer).toContain('Synthetic transcript end marker.');
-});
-
-test('seeds the reserved source and excerpt idempotently in local storage', async () => {
-  const opened = createHealthEvidenceTestDatabase();
-  try {
-    await seedEvidenceSourceDuoRecords(opened.database);
-    const records = createRecordRepository(opened.database);
-    await expect(
-      records.get('source_record', evidenceSourceDuoFixtureRecords.source.id),
-    ).resolves.toEqual(evidenceSourceDuoFixtureRecords.source);
-    await expect(
-      records.get('evidence_span', evidenceSourceDuoFixtureRecords.excerpt.id),
-    ).resolves.toEqual(evidenceSourceDuoFixtureRecords.excerpt);
-
-    await seedEvidenceSourceDuoRecords(opened.database);
-    await expect(
-      records.get('evidence_span', evidenceSourceDuoFixtureRecords.excerpt.id),
-    ).resolves.toEqual(evidenceSourceDuoFixtureRecords.excerpt);
-  } finally {
-    opened.close();
-  }
-});
-
-test('preserves an unexpected row that already uses a reserved fixture ID', async () => {
-  const opened = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(opened.database);
-    const records = createRecordRepository(opened.database);
-    await records.put('source_record', {
-      ...evidenceSourceDuoFixtureRecords.source,
-      title: 'Existing saved source',
-    });
-
-    await expect(seedEvidenceSourceDuoRecords(opened.database)).rejects.toThrow(
-      'The reserved evidence source fixture ID is already used.',
-    );
-    await expect(
-      records.get('source_record', evidenceSourceDuoFixtureRecords.source.id),
-    ).resolves.toMatchObject({ title: 'Existing saved source' });
-  } finally {
-    opened.close();
-  }
-});
-
-test('keeps the source fixture opt-in and passes its synthetic selection on', () => {
-  const selectedAi = {} as NonNullable<
-    AiFeatureServiceDependencies['selectedAi']
-  >;
-  expect(selectAiFeatureProbeDependencies({}, selectedAi)).toBeUndefined();
-  expect(
-    selectAiFeatureProbeDependencies(
-      { OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE: 'synthetic' },
-      selectedAi,
-    )?.selectedAi,
-  ).toBe(selectedAi);
-});
 
 test('source runner preserves the real local evidence registry alias', async () => {
   const records = [

@@ -45,8 +45,8 @@ extension SavedDocumentNavigationUITests {
         let dock = try XCTUnwrap(window["dockControls"] as? [String: Any])
         XCTAssertEqual(dock["contentSizeCategory"] as? String, textSize)
 
-        // The tile's accessible name can outlive clipped text. Retain the real
-        // catalog image for visual wrap review and verify exact source titles after taps.
+        // The tile's accessible name can outlive clipped text. Verify
+        // the exact source titles after taps.
         for index in [1, 0] {
             let document = "synthetic-catalog-document-\(index)"
             documentResults[index] = "failed"
@@ -58,10 +58,6 @@ extension SavedDocumentNavigationUITests {
                 XCTAssertTrue(tile.isHittable && tile.isEnabled, "\(document) tile-hit-target")
                 XCTAssertTrue(tile.label.hasPrefix(expected + ","), "\(document) tile-title")
                 XCTAssertTrue(scroll.frame.insetBy(dx: -1, dy: -1).contains(tile.frame), "\(document) tile-viewport")
-                let screenshot = XCTAttachment(screenshot: app.screenshot())
-                screenshot.name = "imported-catalog-large-text-source-\(index)"
-                screenshot.lifetime = .keepAlways
-                add(screenshot)
                 tile.tap()
 
                 let title = UITestConditions.element(app, "medical-document-source-title")
