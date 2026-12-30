@@ -33,7 +33,7 @@ const grow = ({ x, y, width, height }: Frame): Frame => ({
 });
 
 /** The host only knows the supplied native layout and the actual rendered
- * style contract. A viewport screenshot/real UIView frame is a separate gate. */
+ * style contract. A real UIView frame is a separate gate. */
 function measuredTile(gridWidth: number, height: number): Frame {
   const style = tileStyle();
   const x = I18nManager.isRTL

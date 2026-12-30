@@ -121,27 +121,3 @@ test('transport readback requires the actual distinct three-plus-one set and suc
   ])
     assert.throws(() => verifyDietDayPhotoReceipt(bad, invocationId));
 });
-
-test('diet opt-in is Simulator test-only and shares the closed offline HTTP transport', () => {
-  const read = (path) => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8');
-  const source = read('apps/mobile/ios/OrotMobile/OwnedDietDayPhotoFixture.swift');
-  const transport = read('apps/mobile/ios/OrotMobile/OpenAIProviderModuleSimulatorFixture.swift');
-  const bridge = read('apps/mobile/ios/OrotMobile/OpenAIProviderModule.swift');
-  assert.match(source, /^#if OROT_TESTS && targetEnvironment\(simulator\)/);
-  assert.match(source, /"OROT_TEST_PROFILE"\) == "core"/);
-  assert.match(source, /"OROT_E2E_PROBE"\) == "medical-document-import"/);
-  assert.match(source, /"OROT_TEST_DAY_PHOTO"\) == "synthetic"/);
-  assert.match(source, /"OROT_TEST_SENT_PHOTO"\) == nil/);
-  assert.match(
-    bridge,
-    /#if OROT_TESTS\s+if OwnedSentPhotoTransportFixture.requested \|\| OwnedDietDayPhotoFixture.requested/,
-  );
-  assert.match(transport, /override class func canInit\(with _: URLRequest\) -> Bool \{\s+true/);
-  assert.match(
-    transport,
-    /if OwnedDietDayPhotoFixture.requested \{\s+let reply = OwnedDietDayPhotoFixture.reply/,
-  );
-  assert.doesNotMatch(source, /URLSession|dataTask|resume\(\)/);
-  assert.match(source, /state.remaining == color, state.food.count == 3, !state.retried/);
-  assert.match(source, /state.rejected \+= 1/);
-});

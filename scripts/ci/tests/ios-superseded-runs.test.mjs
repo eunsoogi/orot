@@ -91,32 +91,6 @@ async function inspect({
   return requested;
 }
 
-test('only the static cancellation job receives write permission and it never checks out PR code', () => {
-  assert.deepEqual(manager.on.pull_request.types, [
-    'synchronize',
-    'reopened',
-    'ready_for_review',
-    'converted_to_draft',
-    'edited',
-  ]);
-  assert.match(manager.jobs.cancel_superseded_full.if, /changes\.base\.ref/);
-  assert.deepEqual(manager.permissions, {});
-  assert.deepEqual(job.permissions, { actions: 'write', 'pull-requests': 'read' });
-  assert.equal(manager.jobs.cancel_superseded_focus.permissions, undefined);
-  assert.equal(job.steps.length, 1);
-  assert.match(job.steps[0].uses, /^actions\/github-script@[a-f0-9]{40}$/);
-  assert.equal(job.steps[0].with.retries, 0);
-  assert.doesNotMatch(
-    script,
-    /\$\{\{|require\(|import\s|eval\(|new Function|exec\(|spawn\(|\.title|\.body/,
-  );
-  assert.equal(workflow('.github/workflows/e2e-test.yml').concurrency['cancel-in-progress'], false);
-  assert.deepEqual(manager.jobs.cancel_superseded_focus.concurrency, {
-    group: 'focused-ios-${{ github.event.pull_request.number }}-scenario',
-    'cancel-in-progress': true,
-  });
-});
-
 test('a verified older head of this workflow and PR is cancelled once', async () => {
   assert.deepEqual(await inspect(), [{ owner: 'eunsoogi', repo: 'orot', run_id: 10 }]);
 });

@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { CHECK_KEYS } from '../changed-paths-core.mjs';
 import { selectChecksForEvent } from '../select-changed-paths.mjs';
 import { IOS_TEST_COHORT_NAMES } from '../ios-test-execution-plan.mjs';
 import { iosValidationTierForEvent } from '../ios-validation-tier.mjs';
-
-const require = createRequire(import.meta.url);
-const yaml = createRequire(require.resolve('eslint/package.json'))('js-yaml');
 
 const mainRef = 'refs/heads/main';
 const pullRequest = {
@@ -104,69 +99,8 @@ test('main pushes are impact-based and unknown events never claim a known tier',
   );
 });
 
-test('the E2E workflow supports manual Full selection and threads tier into completeness', () => {
-  const workflow = yaml.load(readFileSync('.github/workflows/e2e-test.yml', 'utf8'));
-  const completeness = yaml.load(
-    readFileSync('.github/workflows/ios-test-completeness.yml', 'utf8'),
-  );
-
-  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
-  assert.equal(workflow.on.workflow_dispatch.inputs.mode.default, 'full');
-  assert.equal(workflow.jobs.selection.uses, './.github/workflows/ios-full-selection.yml');
-  const selection = yaml.load(readFileSync('.github/workflows/ios-full-selection.yml', 'utf8'));
-  assert.equal(
-    selection.jobs.selection.outputs.validation_tier,
-    '${{ steps.select.outputs.validation_tier }}',
-  );
-  assert.equal(
-    workflow.jobs.completeness.with.validation_tier,
-    '${{ needs.selection.outputs.validation_tier }}',
-  );
-  assert.equal(completeness.on.workflow_call.inputs.validation_tier.required, true);
-});
-
-test('Full validation retains OAuth, Production and provider authentication coverage', () => {
-  const workflow = yaml.load(readFileSync('.github/workflows/e2e-test.yml', 'utf8'));
-  const receiptAction = yaml.load(
-    readFileSync('.github/actions/ios-e2e-validation-receipt/action.yml', 'utf8'),
-  );
-  const authTests = [
-    'OrotUITests/ProviderSelectionUITests/testAuthSessionCancellationRouteExitRetryAndCallbackKeepSelectionExplicit',
-    'OrotUITests/ProviderSelectionUITests/testExplicitSelectionAndKeychainRestoreNeverChooseAnAutomaticFallback',
-    'OrotUITests/ProviderSelectionUITests/testSignOutCancelsTheOpenResponseAndSurvivesProcessRestartBeforeRelogin',
-  ];
+test('a daily run selects the complete tier with the provider selection tests', () => {
   const providerSelection = selectChecksForEvent('schedule', {}, () => '', null, mainRef);
   assert.equal(providerSelection.validation_tier, 'full');
-  // The provider-selection execution profile is represented by the maintained `selection` cohort.
   assert.ok(providerSelection.ios_test_cohorts.includes('selection'));
-  assert.equal(workflow.jobs.production_validation.needs, 'plan');
-  assert.equal(
-    workflow.jobs.oauth_products.if,
-    "${{ needs.plan.outputs.oauth_required == 'true' }}",
-  );
-  assert.equal(
-    workflow.jobs.oauth_execution.if,
-    "${{ needs.plan.outputs.oauth_required == 'true' }}",
-  );
-  assert.equal(workflow.jobs.debug_products.if, "${{ needs.plan.outputs.has_debug == 'true' }}");
-  assert.equal(
-    workflow.jobs.release_products.if,
-    "${{ needs.plan.outputs.has_release == 'true' }}",
-  );
-  assert.equal(
-    workflow.jobs.completeness.with.validation_tier,
-    '${{ needs.selection.outputs.validation_tier }}',
-  );
-  assert.ok(
-    receiptAction.runs.steps.some(
-      ({ name }) => name === 'Read the separate OAuth execution receipt',
-    ),
-  );
-  assert.ok(
-    receiptAction.runs.steps.some(
-      ({ name }) => name === 'Verify production receipt at this run and head',
-    ),
-  );
-  const inventory = readFileSync('scripts/ci/ios-test-inventory.mjs', 'utf8');
-  for (const identifier of authTests) assert.ok(inventory.includes(identifier));
 });

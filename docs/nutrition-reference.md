@@ -59,7 +59,7 @@ The new manifest pins the new hashes and counts; commit only the manifest and co
 
 The data version is `kr-food-<latest portal modification date>`. The tests do not download anything:
 
-- `nutrition-reference-bundle.test.mjs` checks the manifest pins, attribution, and limits, and that no data file is tracked.
+- `nutrition-reference-bundle.test.mjs` checks the attribution of a build that bundles only some datasets.
 - `nutrition-reference-download.test.mjs` exercises download, verification, caching, failure, and fixture mode with a fake `fetch`.
 - The refine and search tests use small synthetic data.
 

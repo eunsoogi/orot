@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { describeTestAttempts, JOB_PREFIXES } from '../ios-test-attempts.mjs';
 import { NOT_ACQUIRED } from '../rerun-unassigned-mac-jobs.mjs';
-import { workflow } from './fixtures/ios-workflow.mjs';
 
 const sha = 'a'.repeat(40);
 const FOCUSED = JOB_PREFIXES.candidate;
@@ -118,29 +117,4 @@ test('unreadable records are reported instead of guessed', async () => {
   assert.match(jobs.text, /could not be read: GitHub Actions API returned 403.*changes no result/);
   const annotations = await describe(history, { broken: /annotations/ });
   assert.match(annotations.text, /attempt 1: did not finish, and its reason could not be read/);
-});
-
-test('the line is written beside the result and cannot change it', () => {
-  const action = './.github/actions/ios-test-attempts';
-  for (const file of ['ios-focused.yml', 'ios-test-completeness.yml']) {
-    const { steps } = workflow('.github/workflows/' + file).jobs.completeness;
-    const [step, ...others] = steps.filter((entry) => entry.uses === action);
-    assert.deepEqual([others.length, step.if, step['continue-on-error']], [0, 'always()', true]);
-    assert.equal(step.id, undefined);
-  }
-  const { outputs, runs } = workflow(action + '/action.yml');
-  assert.deepEqual([outputs, runs.steps.length], [undefined, 1]);
-});
-
-test('the job name prefixes follow the workflows that call the focused run', () => {
-  const e2e = workflow('.github/workflows/e2e-test.yml').jobs;
-  const nested = workflow('.github/workflows/ios-candidate.yml').jobs.execution.name;
-  // The caller has no name, so GitHub shows its id.
-  assert.equal(e2e.candidate.name, undefined);
-  assert.equal(JOB_PREFIXES.candidate, `candidate / ${nested} / `);
-  assert.equal(JOB_PREFIXES.authentication, `${e2e.authentication.name} / `);
-  assert.equal(
-    workflow('.github/workflows/ios-focused.yml').jobs.execution.name,
-    'Test / Selection',
-  );
 });

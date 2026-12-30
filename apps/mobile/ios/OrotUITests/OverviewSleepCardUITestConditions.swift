@@ -31,16 +31,11 @@ enum OverviewSleepCardUITestConditions {
         }
     }
 
-    /// Check the readings a revealed Home card shows and keep one screenshot of it.
-    static func captureCard(_ card: XCUIElement, in app: XCUIApplication, testCase: XCTestCase) {
-        // The heart panel has its own journeys; here its screenshot records the revealed layout.
+    /// Check the readings a revealed Home card shows. The heart panel has its own journeys.
+    static func verifyCard(_ card: XCUIElement, in app: XCUIApplication) {
         if card.identifier != "overview-heart-panel" {
             XCTAssertEqual(card.identifier, "overview-metric-sleep")
             verifyStages(in: card, app: app)
         }
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "\(card.identifier)-readability"
-        attachment.lifetime = .keepAlways
-        testCase.add(attachment)
     }
 }

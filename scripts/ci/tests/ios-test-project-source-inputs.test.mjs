@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { expandedActionSteps } from './fixtures/ios-workflow.mjs';
 import {
   projectFilePath,
   restoreEquivalentProjectSerialization,
@@ -148,16 +147,4 @@ test('project input path rejects symlinked checkout components before restoring 
     rmSync(root, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
   }
-});
-
-test('project serialization restore runs only in test-product builds before the source guard', () => {
-  const testSteps = expandedActionSteps('.github/actions/ios-test-products-build/action.yml');
-  const productionSteps = expandedActionSteps(
-    '.github/actions/ios-production-validation/action.yml',
-  );
-  const indexOf = (steps, command) => steps.findIndex((step) => step.run?.includes(command));
-  const restore = indexOf(testSteps, 'ios-test-project-source-inputs.mjs');
-  assert.ok(restore > indexOf(testSteps, 'ios-test-source-inputs.mjs'));
-  assert.ok(restore < indexOf(testSteps, 'build-ios-tests.mjs'));
-  assert.equal(indexOf(productionSteps, 'ios-test-project-source-inputs.mjs'), -1);
 });

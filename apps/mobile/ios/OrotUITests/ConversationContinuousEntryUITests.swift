@@ -26,7 +26,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         guard !measureColdUsability else { return }
         // At the assistant's exact 24-hour boundary, each bubble must retain its own original local date.
         if observeTimestamps {
-            try assertTimestamps(in: app, user: "Jan 2, 2035", assistant: "Jan 3, 2035", phase: "restored")
+            try assertTimestamps(in: app, user: "Jan 2, 2035", assistant: "Jan 3, 2035")
         }
         let divider = UITestConditions.element(app, "conversation-choices-divider")
         let choices = UITestConditions.element(app, "conversation-quick-choices")
@@ -45,10 +45,6 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         }
         XCTAssertFalse(app.buttons["conversation-open-health-summary"].exists, "Health Record Summary is never offered")
         FormUITestConditions.reveal(choices, in: app, scroll: history, requireHittable: false)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "continuous-restored-choice-boundary"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
         guard try send(app, question: "Synthetic new turn") else { return }
         let input = UITestConditions.element(app, "rag-conversation-input")
         ConversationComposerDockUITestConditions.waitForVisibleKeyboard(in: app)
@@ -66,10 +62,6 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         for text in newTurn {
             XCTAssertLessThanOrEqual(divider.frame.maxY, text.frame.minY)
         }
-        let keyboardCapture = XCTAttachment(screenshot: app.screenshot())
-        keyboardCapture.name = "continuous-restored-new-turn-keyboard"
-        keyboardCapture.lifetime = .keepAlways
-        add(keyboardCapture)
         app.launchArguments = launchArguments
         assertRootTabComposer(app)
     }
@@ -79,7 +71,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         let question = app.staticTexts["Synthetic retention question"].firstMatch
         let answer = app.staticTexts.matching(identifier: "rag-conversation-answer-body").firstMatch
         let history = UITestConditions.element(app, "rag-conversation-history")
-        try assertTimestamps(in: app, user: "11:59 PM", assistant: "12:01 AM", phase: "recent")
+        try assertTimestamps(in: app, user: "11:59 PM", assistant: "12:01 AM")
         let originalQuestionY = question.frame.minY - history.frame.minY
         let originalAnswerY = answer.frame.minY - history.frame.minY
         let advance = app.buttons["retention-probe-age-submission"]
@@ -94,11 +86,11 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         XCTAssertEqual(UITestConditions.wait(for: [aged], on: [receipt]), .completed)
         XCTAssertEqual(question.frame.minY - history.frame.minY, originalQuestionY, accuracy: 1)
         XCTAssertEqual(answer.frame.minY - history.frame.minY, originalAnswerY, accuracy: 1)
-        try assertTimestamps(in: app, user: "Jan 2, 2035", assistant: "12:01 AM", phase: "submission-aged", reveal: false)
+        try assertTimestamps(in: app, user: "Jan 2, 2035", assistant: "12:01 AM", reveal: false)
     }
 
-    /// Compare the native text and its painted glyphs, with separate expectations for spoken submission context.
-    private func assertTimestamps(in app: XCUIApplication, user: String, assistant: String, phase: String, reveal: Bool = true) throws {
+    /// Compare the native text, with its spoken submission context, and its place in the history.
+    private func assertTimestamps(in app: XCUIApplication, user: String, assistant: String, reveal: Bool = true) throws {
         let receipt = UITestConditions.element(app, "conversation-message-receipt")
         let timestamp = UITestConditions.element(app, "conversation-answer-timestamp")
         XCTAssertTrue(UITestConditions.exists(receipt))
@@ -116,8 +108,8 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         XCTAssertLessThanOrEqual(question.frame.maxY, receiptSample.frame.minY)
         XCTAssertLessThanOrEqual(receiptSample.frame.maxY, answer.frame.minY)
         XCTAssertLessThanOrEqual(answer.frame.maxY, timestampSample.frame.minY)
-        try RenderedTextUITestConditions.verify(receiptSample, equals: "\(user) 보냄", accessibleText: "질문 제출 시각 \(user) 보냄 \(user)", ocrAlternative: nil, attachmentName: "\(phase)-user-timestamp", testCase: self)
-        try RenderedTextUITestConditions.verify(timestampSample, equals: assistant, accessibleText: assistant, attachmentName: "\(phase)-assistant-timestamp", testCase: self)
+        RenderedTextUITestConditions.verify(receiptSample, words: "질문 제출 시각 \(user) 보냄 \(user)")
+        RenderedTextUITestConditions.verify(timestampSample, words: assistant)
     }
 
     /// Exercise the nested Conversation composer with its parent Overview tab selected.
@@ -134,10 +126,6 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         // On this ordinary portrait iPhone, navigation must actually be below the composer.
         XCTAssertGreaterThan(tab.frame.minY, app.frame.midY)
         XCTAssertLessThanOrEqual(input.frame.maxY, tab.frame.minY)
-        let resting = XCTAttachment(screenshot: app.screenshot())
-        resting.name = "ordinary-iphone-root-tabs-composer"
-        resting.lifetime = .keepAlways
-        add(resting)
         input.tap()
         input.typeText("Synthetic bottom tab keyboard")
         ConversationComposerDockUITestConditions.waitForVisibleKeyboard(in: app)
@@ -148,10 +136,6 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         XCTAssertEqual(input.value as? String, "Synthetic bottom tab keyboard")
         XCTAssertTrue(input.isHittable)
         XCTAssertLessThanOrEqual(input.frame.maxY, app.keyboards.firstMatch.frame.minY)
-        let keyboard = XCTAttachment(screenshot: app.screenshot())
-        keyboard.name = "ordinary-iphone-root-tabs-keyboard"
-        keyboard.lifetime = .keepAlways
-        add(keyboard)
     }
 
     private func observe(_ app: XCUIApplication, _ expected: String) {

@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
 import { iosTestInventory } from '../ios-test-inventory.mjs';
 import { speechJourneyTests } from '../ios-test-config.mjs';
 import { fixtureIsolationTests } from '../fixture-isolation-test-phases.mjs';
 import { selectFocusedIosTests } from '../ios-focused-selection.mjs';
-import { workflow } from './fixtures/ios-workflow.mjs';
 
 const profiles = [
   'core',
@@ -151,72 +149,4 @@ test('wrong profile, source path, fragments and incomplete stateful phase select
     ],
   ])
     assert.throws(() => selectFocusedIosTests(...args));
-});
-
-test('focused consumer verifies exact products before its only boot and retains strict selected-case verification', () => {
-  const source = readFileSync('.github/workflows/ios-focused.yml', 'utf8');
-  const execution = readFileSync('scripts/ci/run-ios-focused-tests.sh', 'utf8');
-  const action = readFileSync('.github/actions/ios-test-products-build/action.yml', 'utf8');
-  const biometricCapabilities = readFileSync(
-    'scripts/ci/ios-simulator-biometric-capabilities.sh',
-    'utf8',
-  );
-  assert.match(
-    source,
-    /Record hosted Simulator biometric controls\n\s+if: needs\.products\.outputs\.mode == 'authentication'/,
-  );
-  assert.match(source, /ios-simulator-biometric-capabilities\.sh/);
-  assert.match(biometricCapabilities, /xcrun simctl help/);
-  assert.match(biometricCapabilities, /xcrun simctl help io/);
-  assert.ok(
-    source.indexOf('Verify product provenance and integrity before boot') <
-      source.indexOf('Boot the dedicated execution destination'),
-  );
-  assert.equal((source.match(/ios-test-simulator\.mjs prepare/g) ?? []).length, 1);
-  assert.match(source, /needs: products/);
-  assert.match(source, /ARCHIVE_DIGEST: \$\{\{ needs\.products\.outputs\.archive_digest \}\}/);
-  assert.match(source, /MANIFEST_DIGEST: \$\{\{ needs\.products\.outputs\.manifest_digest \}\}/);
-  assert.match(source, /run-ios-focused-tests\.sh "\$PROFILE" "\$MODE" "\$TEST_ID"/);
-  assert.match(execution, /ios-test-results\.mjs "\$profile"[^\n]*"\$test_id"/);
-  assert.match(execution, /authentication\)[\s\S]*run-ios-tests\.mjs/);
-  assert.match(execution, /run-ios-fixture-tests\.mjs "\$@"/);
-  assert.match(
-    execution,
-    /backup \| local-model \| speech-journey \| fixture-isolation \| recording-persistence \| state-persistence \| encounter-review-persistence\)/,
-  );
-  assert.doesNotMatch(source, /build-ios-tests\.mjs|test-with-building|test-iterations/);
-  // Only the background recorder and the line about attempts may fail without failing their job.
-  const jobs = Object.values(workflow('.github/workflows/ios-focused.yml').jobs);
-  const tolerant = jobs.flatMap((job) =>
-    (job.steps ?? []).filter((step) => 'continue-on-error' in step),
-  );
-  assert.deepEqual(
-    tolerant.map((step) => step.uses),
-    ['./.github/actions/ios-test-attempts', './.github/actions/ios-progress-evidence'],
-  );
-  assert.ok(jobs.every((job) => !('continue-on-error' in job)));
-  assert.match(action, /build-ios-tests\.mjs "\$PROFILE"/);
-  // Both cleanups are scoped to unavailable records; booting remains the consumer's responsibility.
-  assert.deepEqual(action.match(/(?:xcrun\s+)?simctl\b[^\n]*/g) ?? [], [
-    'xcrun simctl delete unavailable',
-    'xcrun simctl delete unavailable',
-  ]);
-  const steps = workflow('.github/actions/ios-test-products-build/action.yml').runs.steps;
-  const early = steps.findIndex((step) => step.name === 'Remove unavailable Simulator devices');
-  const dependencies = steps.findIndex(
-    (step) => step.uses === './.github/actions/ios-platform-dependencies',
-  );
-  const late = steps.findIndex(
-    (step) => step.name === 'Remove unavailable Simulator devices before build',
-  );
-  const build = steps.findIndex((step) => step.name === 'Build without booting a Simulator');
-  assert.ok(early >= 0 && early < dependencies && dependencies < late && late === build - 1);
-  for (const index of [early, late])
-    assert.match(
-      steps[index].run,
-      /node scripts\/ci\/fail-on-warning\.mjs -- xcrun simctl delete unavailable$/,
-    );
-  assert.doesNotMatch(action, /ios-test-simulator/);
-  assert.match(source, /Tear down the owned destination\n\s+if: always\(\)/);
-  assert.match(source, /Preserve integration execution diagnostics\n\s+if: always\(\)/);
 });

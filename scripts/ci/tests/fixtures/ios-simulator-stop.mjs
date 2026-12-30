@@ -97,7 +97,7 @@ else if(args[1]==='runtime')console.log(JSON.stringify({one:{runtimeIdentifier:$
   );
   const lastCommand = {
     at: '2026-12-26T05:29:12.000Z',
-    arguments: ['io', owner.udid, 'screenshot'],
+    arguments: ['bootstatus', owner.udid, '-b'],
   };
   writeFileSync(join(evidence, 'simulator-commands.jsonl'), JSON.stringify(lastCommand) + '\n');
   const outcome = spawnSync(

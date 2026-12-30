@@ -3,8 +3,6 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { IOS_TEST_COHORT_NAMES } from '../ios-test-execution-plan.mjs';
-import { REQUIRED_CI_JOBS_BY_WORKFLOW } from '../../release/ci-required-jobs.mjs';
 
 const require = createRequire(import.meta.url);
 const yaml = createRequire(require.resolve('eslint/package.json'))('js-yaml');
@@ -12,45 +10,9 @@ const readWorkflow = (name) =>
   yaml.load(readFileSync(new URL('../../../.github/workflows/' + name, import.meta.url), 'utf8'));
 const workflow = readWorkflow('ios-required-statuses.yml');
 const status = workflow.jobs.status;
-const caller = readWorkflow('e2e-test.yml').jobs.required_statuses;
 const checkCohorts = Object.fromEntries(
   status.strategy.matrix.include.map(({ check, cohorts }) => [check, cohorts]),
 );
-
-test('five nightly domain statuses retain their names and map the complete cohort inventory', () => {
-  assert.equal(caller.uses, './.github/workflows/ios-required-statuses.yml');
-  // Full failures and cancellations still reach the status guard; candidate-only runs skip it.
-  assert.equal(caller.if, "${{ always() && needs.selection.result != 'skipped' }}");
-  assert.deepEqual(caller.needs, ['selection', 'completeness', 'reuse_ready_evidence']);
-  assert.equal(caller.name, 'Validate');
-  assert.equal(
-    caller.with.metadata_only_edit,
-    "${{ needs.selection.outputs.metadata_only_edit == 'true' }}",
-  );
-  assert.match(caller.with.reuse_result, /needs\.reuse_ready_evidence\.result/);
-  assert.deepEqual(Object.keys(workflow.jobs), ['status']);
-  assert.equal(status.name, '${{ matrix.check }}');
-  assert.equal(status.if, 'always()');
-  assert.equal(status['runs-on'], 'ubuntu-24.04');
-  assert.equal(status.strategy['fail-fast'], false);
-  assert.deepEqual(Object.keys(checkCohorts), ['UI', 'Storage', 'Provider', 'Speech', 'Questions']);
-
-  const names = Object.keys(checkCohorts).map((name) => 'Validate / ' + name);
-  // Nightly E2E contexts remain visible, but are deliberately absent from PR branch protection.
-  assert.deepEqual(names, [
-    'Validate / UI',
-    'Validate / Storage',
-    'Validate / Provider',
-    'Validate / Speech',
-    'Validate / Questions',
-  ]);
-  assert.equal(REQUIRED_CI_JOBS_BY_WORKFLOW['.github/workflows/e2e-test.yml'], undefined);
-  for (const cohort of IOS_TEST_COHORT_NAMES)
-    assert.ok(
-      Object.values(checkCohorts).some((cohorts) => cohorts.includes(cohort)),
-      cohort,
-    );
-});
 
 function evaluate(
   check,

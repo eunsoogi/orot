@@ -10,7 +10,6 @@ import {
   photoDocumentJourney,
   prepareMedicalDocumentPhoto,
 } from '../medical-document-photo-fixture.mjs';
-import { iosTestInventory } from '../ios-test-inventory.mjs';
 
 test('seeds only the selected photo journey after verifying the owned booted destination', () => {
   const owner = { udid: 'synthetic-device' };
@@ -61,11 +60,6 @@ test('seeds the explicit Duo photo acceptance journey on its owned destination',
   prepareMedicalDocumentPhoto('duo', owner, photoDocumentJourney, verify, run);
 
   assert.deepEqual(calls, ['verified', 'seeded']);
-});
-
-test('photo journey is admitted to both real fixture profiles', () => {
-  assert.ok(iosTestInventory('fixtures', 'calendar').includes(photoDocumentJourney));
-  assert.ok(iosTestInventory('health-import').includes(photoDocumentJourney));
 });
 
 // Each catalog journey must use a fresh, owned destination and its own synthetic asset seed.

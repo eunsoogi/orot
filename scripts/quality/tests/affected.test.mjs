@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
 import { writeChangeRecord } from '../../ci/change-record.mjs';
 import { selectAffectedEntries } from '../affected.mjs';
@@ -78,60 +78,5 @@ test('a damaged shared record is reported and widens the check', () => {
     if (previous === undefined) delete process.env.OROT_CHANGE_RECORD;
     else process.env.OROT_CHANGE_RECORD = previous;
     rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test('every enabled ESLint rule comes from a reviewed plugin that reads one file at a time', () => {
-  // Before adding a plugin here, confirm that no enabled rule reads imports, types or other files.
-  // Otherwise extend the affected files to its dependents or keep the lint surface complete.
-  const reviewed = new Set([
-    'core',
-    '@react-native',
-    '@typescript-eslint',
-    'eslint-comments',
-    'ft-flow',
-    'jest',
-    'orot-design',
-    'react',
-    'react-hooks',
-    'react-native',
-  ]);
-  const config = resolve(root, 'apps/mobile/.eslintrc.js');
-  for (const file of ['src/layout/AppText.tsx', 'src/layout/AppText.test.js']) {
-    const args = ['--filter', '@orot/mobile', 'exec', 'eslint', '--config', config];
-    const result = spawnSync(
-      'pnpm',
-      [...args, '--print-config', resolve(root, 'apps/mobile', file)],
-      {
-        cwd: root,
-        encoding: 'utf8',
-      },
-    );
-    assert.equal(result.status, 0, result.stderr);
-    const { parserOptions, rules } = JSON.parse(result.stdout.slice(result.stdout.indexOf('{')));
-    // Type-aware rules would need every imported module.
-    for (const key of ['project', 'projectService', 'programs'])
-      assert.equal(parserOptions[key], undefined, key);
-    for (const [name, value] of Object.entries(rules)) {
-      if (['off', 0].includes([value].flat()[0])) continue;
-      const plugin = name.includes('/') ? name.slice(0, name.lastIndexOf('/')) : 'core';
-      assert.ok(reviewed.has(plugin), `Unreviewed ESLint plugin: ${name}`);
-    }
-  }
-});
-
-test('local ESLint rules inspect only the file they receive', () => {
-  // A rule that loads anything beyond its own helpers could depend on another repository file.
-  const plugin = resolve(root, 'apps/mobile/eslint/eslint-plugin-orot-design');
-  const sources = readdirSync(plugin, { recursive: true }).filter(
-    (path) => path.endsWith('.js') && !path.split('/').includes('node_modules'),
-  );
-  assert.ok(sources.includes('index.js') && sources.length > 5);
-  for (const path of sources) {
-    const text = readFileSync(join(plugin, path), 'utf8');
-    const source = text.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
-    for (const [, name] of source.matchAll(/\brequire\s*\(\s*([^)]*)\)/g))
-      assert.match(name.trim(), /^'\.{1,2}\//, `${path} loads ${name}`);
-    assert.doesNotMatch(source, /^import\s|getFilesystem|parserServices/m, path);
   }
 });

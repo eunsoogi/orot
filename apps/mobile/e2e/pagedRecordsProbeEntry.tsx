@@ -24,7 +24,7 @@ const hourMs = 60 * 60 * 1000;
 const fixtureNow = Date.now();
 const settingsManager = NativeModules.SettingsManager as
   TestEntrySettingsManager | undefined;
-const captureLibraryScroll =
+const samplesLibraryScroll =
   (settingsManager?.settings ?? settingsManager?.getConstants?.()?.settings)
     ?.OROT_TEST_HEALTH_LIBRARY_SCROLL === 'YES';
 // Classification still uses the actual selected model; only Calendar and session storage are synthetic.
@@ -95,7 +95,7 @@ function PagedRecordsProbeEntry() {
         loadAppointments={loadAppointments}
         loadHealthObservationPage={loadPage}
       />
-      {captureLibraryScroll && <HealthLibraryCaptureControls />}
+      {samplesLibraryScroll && <HealthLibrarySamplingControls />}
       <Text
         testID="health-pagination-requests"
         style={styles.observation}
@@ -107,29 +107,29 @@ function PagedRecordsProbeEntry() {
   );
 }
 
-/** The isolated capture control stays on the left, away from the menu and rail under test. */
-function HealthLibraryCaptureControls() {
+/** The isolated sampling control stays on the left, away from the menu and rail under test. */
+function HealthLibrarySamplingControls() {
   const [result, setResult] = useState('idle');
-  const recording = result === 'recording';
+  const sampling = result === 'sampling';
   return (
-    <View style={styles.captureControls}>
+    <View style={styles.samplingControls}>
       <Button
-        testID="health-library-scroll-capture"
-        title={recording ? 'Stop capture' : 'Start capture'}
+        testID="health-library-scroll-sampling"
+        title={sampling ? 'Stop sampling' : 'Start sampling'}
         onPress={async () => {
           try {
             const control = NativeModules.OrotTestControl;
             setResult(
-              recording
-                ? await control.stopHealthScrollCapture()
-                : await control.startHealthScrollCapture(),
+              sampling
+                ? await control.stopHealthScrollSampling()
+                : await control.startHealthScrollSampling(),
             );
           } catch {
             setResult('error');
           }
         }}
       />
-      <Text testID="health-library-scroll-capture-result">{result}</Text>
+      <Text testID="health-library-scroll-sampling-result">{result}</Text>
     </View>
   );
 }
@@ -137,7 +137,7 @@ function HealthLibraryCaptureControls() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   observation: { position: 'absolute', top: 0, left: 0, fontSize: 1 },
-  captureControls: { position: 'absolute', left: 12, bottom: 100, width: 132 },
+  samplingControls: { position: 'absolute', left: 12, bottom: 100, width: 132 },
 });
 
 AppRegistry.registerComponent(appName, () => PagedRecordsProbeEntry);

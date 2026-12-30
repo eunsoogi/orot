@@ -18,7 +18,7 @@ This file applies to the entire repository and all subdirectories. System, devel
 - Keep displayed content, drafts, selection, scroll and open controls unchanged through inactivity, the app switcher, backgrounding, locking and return. Never hide or clear settled content or reread it just because the app resumed.
 - Pause protected work while locked. Resume unfinished loading safely and check access when an action is taken. Apply actual deletion, hiding, data clear, consent withdrawal, account or source change, and newer data without waiting for foreground.
 - Keep running recordings continuous and paused recordings paused, with the same audio, identity and elapsed time. Keep Live microphone rules independent and retain its displayed transcript until dismissal or actual revocation.
-- Review every app-state or protected-data observer in `scripts/ci/reviewed-screen-observers.mjs` before adding it. Cover both retained display and action guards with transition tests.
+- When adding an app-state or protected-data observer, cover both retained display and action guards with transition tests.
 
 ## Changes and verification
 

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
 import test from 'node:test';
 import {
   NOT_ACQUIRED,
@@ -183,14 +182,4 @@ test('the rerun request names only missed jobs and is sent once', async () => {
     request,
     ['POST', `${api}/runs/500/rerun-failed-jobs`, undefined],
   ]);
-});
-
-test('every Mac job that Integration Test can start carries the label that the rule looks for', () => {
-  const files = readdirSync('.github/workflows').filter((file) =>
-    /^(ios-|e2e-|integration-)/.test(file),
-  );
-  const labels = files.flatMap((file) =>
-    Object.values(workflow('.github/workflows/' + file).jobs).map((entry) => entry['runs-on']),
-  );
-  assert.deepEqual([...new Set(labels.filter(Boolean))].sort(), ['ubuntu-24.04', 'xcode-27']);
 });

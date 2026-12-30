@@ -34,4 +34,4 @@ The vertical scroll indicator follows the same split at the trailing edge. A scr
 
 Earlier calendar probes omitted the enclosing shell. They could verify colors/text but not the persistent clipping boundary. The first common implementation additionally keyed edge behavior to scene-owned scrolling, missing child-owned scrollers. Regression tests now exercise both ownership modes, side/bottom navigation, resize/keyboard transitions, and preserve edited state.
 
-Component geometry tests are synthetic. Native observation must identify the source/bundle revision and runtime; it does not prove all Duo window configurations or real keyboard interactions. No private data or screenshots belong in this document.
+Component geometry tests are synthetic. Native observation must identify the source/bundle revision and runtime; it does not prove all Duo window configurations or real keyboard interactions. No private data belongs in this document.

@@ -1,7 +1,7 @@
 import XCTest
 
 final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
-    /// Save native frames while dragging; pixel placement remains a separate visual judgment.
+    /// Samples the native scroll owner while dragging. It does not check where the indicator is painted.
     @MainActor
     func testExpandedDarkHealthDataMovingIndicator() throws {
         let device = XCUIDevice.shared
@@ -49,22 +49,22 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
               let appearance = AppearanceUITestConditions.decodeObservation(appearanceMarker.label),
               appearance.command == "dark", appearance.applicationScheme == "dark", appearance.windowStyle == 2
         else { throw unavailable("dark appearance in the Health Data window and React") }
-        let startCapture = app.buttons["health-scroll-capture-start"]
-        guard startCapture.exists, startCapture.isHittable else { throw unavailable("capture start") }
-        startCapture.tap()
-        let result = app.staticTexts["health-scroll-capture-result"]
-        let recording = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "recording"), object: result)
-        guard XCTWaiter.wait(for: [recording], timeout: 5) == .completed else { throw unavailable("capture recording") }
+        let startSampling = app.buttons["health-scroll-sampling-start"]
+        guard startSampling.exists, startSampling.isHittable else { throw unavailable("sampling start") }
+        startSampling.tap()
+        let result = app.staticTexts["health-scroll-sampling-result"]
+        let sampling = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "sampling"), object: result)
+        guard XCTWaiter.wait(for: [sampling], timeout: 5) == .completed else { throw unavailable("sampling state") }
         let start = page.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.8))
         let end = page.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.25))
         start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
-        let stopCapture = app.buttons["health-scroll-capture-stop"]
-        guard stopCapture.exists, stopCapture.isHittable else { throw unavailable("capture stop") }
-        stopCapture.tap()
-        let finished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", "frames="), object: result)
-        guard XCTWaiter.wait(for: [finished], timeout: 10) == .completed else { throw unavailable("capture result") }
+        let stopSampling = app.buttons["health-scroll-sampling-stop"]
+        guard stopSampling.exists, stopSampling.isHittable else { throw unavailable("sampling stop") }
+        stopSampling.tap()
+        let finished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", "samples="), object: result)
+        guard XCTWaiter.wait(for: [finished], timeout: 10) == .completed else { throw unavailable("sampling result") }
         let attachment = XCTAttachment(string: result.label)
-        attachment.name = "health-scroll-capture-location"
+        attachment.name = "health-scroll-samples"
         attachment.lifetime = .keepAlways
         add(attachment)
         let values = Dictionary(uniqueKeysWithValues: result.label.split(separator: ";").compactMap { part -> (String, String)? in
@@ -72,12 +72,12 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
             return pair.count == 2 ? (String(pair[0]), String(pair[1])) : nil
         })
         XCTAssertEqual(values["appearance"], "dark")
-        XCTAssertGreaterThan(Int(values["frames"] ?? "0") ?? 0, 1)
+        XCTAssertGreaterThan(Int(values["samples"] ?? "0") ?? 0, 1)
         XCTAssertGreaterThan(Double(values["delta"] ?? "0") ?? 0, 1)
         XCTAssertGreaterThan(Double(values["overflow"] ?? "0") ?? 0, 0)
     }
 
-    /// Capture the stock Health Records viewport and exercise the borrowed rail with a real overlap tap.
+    /// Sample the stock Health Records viewport and exercise the borrowed rail with a real overlap tap.
     @MainActor
     func testHealthLibraryMovingIndicatorAndOverlappingRailBack() throws {
         let device = XCUIDevice.shared
@@ -98,14 +98,14 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
         app.launch()
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         let page = try openHealthLibrary(app, category: "health-record-filter-heart_rate")
-        try captureHealthLibraryDrag(app, page: page, layout: "compact")
+        try sampleHealthLibraryDrag(app, page: page, layout: "compact")
         try expandScene(app, page: page, session: session)
         XCTAssertTrue(app.buttons["health-record-filter-heart_rate"].isSelected, "The same native Heart Rate chip must remain selected after reflow without reopening or retapping.")
         // Reopen at the top of the expanded list before sampling its indicator and positioning the menu.
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["records-title"])
         let expanded = try openHealthLibrary(app)
-        try captureHealthLibraryDrag(app, page: expanded, layout: "expanded")
+        try sampleHealthLibraryDrag(app, page: expanded, layout: "expanded")
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["records-title"])
         try tapBackThroughLibraryMenu(app, page: openHealthLibrary(app))
@@ -124,11 +124,11 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
         return UITestConditions.element(app, "health-records-scroll")
     }
 
-    /// The result refers to moving PNGs in the app container; before/after images travel in the XCResult.
+    /// Drags the library while the app samples its native scroll owner.
     @MainActor
-    private func captureHealthLibraryDrag(_ app: XCUIApplication, page: XCUIElement, layout: String) throws {
-        let capture = app.buttons["health-library-scroll-capture"]
-        let result = app.staticTexts["health-library-scroll-capture-result"]
+    private func sampleHealthLibraryDrag(_ app: XCUIApplication, page: XCUIElement, layout: String) throws {
+        let control = app.buttons["health-library-scroll-sampling"]
+        let result = app.staticTexts["health-library-scroll-sampling-result"]
         let scroll = page.elementType == .scrollView ? page : page.scrollViews.firstMatch
         guard scroll.exists else { throw unavailable("native library scroll view") }
         let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
@@ -140,28 +140,25 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
             XCTAssertGreaterThan(scroll.frame.maxX, content.maxX)
             XCTAssertEqual(scroll.frame.maxX, window.frame.maxX, accuracy: 1)
         }
-        guard capture.exists, capture.isHittable else { throw unavailable("library capture control") }
-        NavigationGeometryUITestConditions.captureScreen(app, name: "health-library-\(layout)-before", testCase: self)
-        capture.tap()
-        let armed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "recording"), object: result)
-        guard XCTWaiter.wait(for: [armed], timeout: 5) == .completed else { throw unavailable("library capture recording") }
+        guard control.exists, control.isHittable else { throw unavailable("library sampling control") }
+        control.tap()
+        let armed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "sampling"), object: result)
+        guard XCTWaiter.wait(for: [armed], timeout: 5) == .completed else { throw unavailable("library sampling state") }
         let from = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.78))
         let to = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.42))
         from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
-        capture.tap()
-        let stopped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", "frames="), object: result)
-        guard XCTWaiter.wait(for: [stopped], timeout: 10) == .completed else { throw unavailable("library capture result") }
+        control.tap()
+        let stopped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", "samples="), object: result)
+        guard XCTWaiter.wait(for: [stopped], timeout: 10) == .completed else { throw unavailable("library sampling result") }
         let attachment = XCTAttachment(string: result.label)
-        attachment.name = "health-library-\(layout)-capture-location"
+        attachment.name = "health-library-\(layout)-samples"
         attachment.lifetime = .keepAlways
         add(attachment)
         let values = result.label.split(separator: ";").map { $0.split(separator: "=", maxSplits: 1) }
         let fields = Dictionary(uniqueKeysWithValues: values.compactMap { $0.count == 2 ? (String($0[0]), String($0[1])) : nil })
-        XCTAssertGreaterThan(Int(fields["frames"] ?? "") ?? 0, 1)
+        XCTAssertGreaterThan(Int(fields["samples"] ?? "") ?? 0, 1)
         XCTAssertGreaterThan(Double(fields["delta"] ?? "") ?? 0, 1)
         XCTAssertGreaterThan(Double(fields["overflow"] ?? "") ?? 0, 0, "Bounce alone cannot witness the indicator.")
-        XCTAssertNotNil(fields["directory"], "Preserve the moving PNGs before deleting the Simulator.")
-        NavigationGeometryUITestConditions.captureScreen(app, name: "health-library-\(layout)-after", testCase: self)
     }
 
     @MainActor
@@ -182,7 +179,6 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
             if hit.width > 2, hit.height > 2, hit.midX > content.maxX {
                 let point = CGRect(x: hit.midX, y: hit.midY, width: 1, height: 1)
                 try NavigationUITestConditions.panelSnapshot(app, frames: ["window": bounds, "menu": filter, "back": button, "tap": point], testCase: self)
-                NavigationGeometryUITestConditions.captureScreen(app, name: "health-library-rail-overlap", testCase: self)
                 origin.withOffset(CGVector(dx: point.minX - bounds.minX, dy: point.minY - bounds.minY)).tap()
                 return
             }

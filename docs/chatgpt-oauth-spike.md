@@ -23,7 +23,7 @@ The harness UI copy stays in Korean regardless of the Simulator's preferred lang
 
 The lifecycle display is evidence to collect, not a guarantee of background execution. iOS can suspend an app after the browser handoff. Record whether Safari reached the loopback page, whether the listener responded before and after returning to Orot, and the observed `active`, `inactive`, and `background` transitions. A listener callback received after the app resumes does not prove the process was continuously running in the background.
 
-Use a human-operated ChatGPT login and consent only after the Simulator is showing the provider screen. Do not save screenshots, logs, or reports containing callback URLs, codes, tokens, email addresses, or other account data. Record the Simulator device and OS, the callback/lifecycle outcome, whether the direct-plan scope was returned, and whether `/v1/models` returned HTTP 200. If permission is denied, the app stops before requesting the catalog.
+Use a human-operated ChatGPT login and consent only after the Simulator is showing the provider screen. Do not take screenshots, and do not save logs or reports containing callback URLs, codes, tokens, email addresses, or other account data. Record the Simulator device and OS, the callback/lifecycle outcome, whether the direct-plan scope was returned, and whether `/v1/models` returned HTTP 200. If permission is denied, the app stops before requesting the catalog.
 
 ## Recorded Simulator run (2026-10-04)
 

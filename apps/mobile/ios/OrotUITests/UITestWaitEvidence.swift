@@ -7,16 +7,11 @@ enum UITestWaitEvidence {
     /// The attachments belong to the running case, so its result keeps them without a reference to the case.
     static func keep() {
         XCTContext.runActivity(named: "Screen at the end of the wait") { activity in
-            // The whole screen also shows a system alert that covers the app.
-            let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-            screen.name = "wait-limit-screen"
             let app = XCUIApplication()
             let elements = XCTAttachment(string: "Application state \(app.state.rawValue)\n" + visibleElements(app))
             elements.name = "wait-limit-visible-elements"
-            for attachment in [screen, elements] {
-                attachment.lifetime = .keepAlways
-                activity.add(attachment)
-            }
+            elements.lifetime = .keepAlways
+            activity.add(elements)
         }
     }
 

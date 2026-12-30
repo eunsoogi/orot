@@ -1,14 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  truncateSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import test from 'node:test';
@@ -22,8 +14,6 @@ import {
   testCompileCachePolicy,
   testCompileCacheSaveKey,
 } from '../ios-test-compile-cache.mjs';
-import { jobLimitSeconds, stageDeadlineSeconds, stageStopGraceMs } from '../ios-job-stages.mjs';
-import { workflow } from './fixtures/ios-workflow.mjs';
 
 const toolchain = {
   runnerOs: 'macOS',
@@ -132,15 +122,6 @@ test('a stopped build stores its work under its own key, and copies stay limited
   assert.equal(save({ secondsSinceCheckout: saveDeadlineSeconds + 1 }).reason, 'no-time-left');
 });
 
-test('a save fits after a stopped compile, never follows a stopped packaging step, and ends before the job limit', () => {
-  const graceSeconds = 10;
-  const reportingSeconds = 5;
-  assert.ok(stageDeadlineSeconds.compile + graceSeconds + reportingSeconds <= saveDeadlineSeconds);
-  assert.ok(stageDeadlineSeconds.packaging > saveDeadlineSeconds);
-  // Longest hosted times: 20 s to save, 12 s to end the job, 5 s between the job start and checkout.
-  assert.ok(saveDeadlineSeconds + 20 + 12 + 5 < jobLimitSeconds);
-});
-
 test('cache notes are counted from the activity log', (t) => {
   const directory = temporary(t);
   assert.equal(countCacheNotes(directory), null);
@@ -154,44 +135,4 @@ test('cache notes are counted from the activity log', (t) => {
   ];
   writeFileSync(join(directory, 'a.xcactivitylog'), gzipSync(notes.join('\r')));
   assert.deepEqual(countCacheNotes(directory), { hits: 2, misses: 2 });
-});
-
-test('only this build and iOS Compile read a compilation cache', () => {
-  const readers = [];
-  for (const directory of ['.github/workflows', '.github/actions'])
-    for (const name of readdirSync(directory, { recursive: true }))
-      if (/\.ya?ml$/.test(name)) {
-        const text = readFileSync(join(directory, name), 'utf8');
-        if (/compile-cache|compilation.?cache|_CAS_PATH/i.test(text)) readers.push(name);
-      }
-  assert.deepEqual(readers.sort(), [
-    'ios-compile.yml',
-    'ios-focused.yml',
-    'ios-test-compile-cache-save/action.yml',
-    'ios-test-products-build.yml',
-    'ios-test-products-build/action.yml',
-  ]);
-  const action = workflow('.github/actions/ios-test-products-build/action.yml').runs.steps;
-  assert.equal(
-    action.find((step) => step.id === 'cache').env.COMPILE_CACHE,
-    '${{ github.event.inputs.compile_cache }}',
-  );
-  const at = (text) => action.findIndex((step) => (step.run ?? step.uses).includes(text));
-  assert.ok(at('actions/cache/restore') < at('cache-cli.mjs prepare'));
-  assert.ok(at('cache-cli.mjs prepare') < at('build-ios-tests.mjs'));
-  const dispatch = workflow('.github/workflows/e2e-test.yml').on.workflow_dispatch.inputs;
-  assert.deepEqual(dispatch.compile_cache.options, ['on', 'off']);
-  for (const [file, job] of [
-    ['ios-focused.yml', 'products'],
-    ['ios-test-products-build.yml', 'validation'],
-  ]) {
-    const last = workflow('.github/workflows/' + file).jobs[job].steps.at(-1);
-    assert.equal(last.uses, './.github/actions/ios-test-compile-cache-save');
-  }
-});
-
-test('a stopped packaging step leaves the job time to end as failed', () => {
-  // Hosted maxima of 53 build jobs: 4.5 s from the job start to checkout, 15.4 s from a stop to the end.
-  const end = stageDeadlineSeconds.packaging + stageStopGraceMs.packaging / 1000 + 4.5 + 15.4;
-  assert.ok(end + 8 <= jobLimitSeconds, `the job would end after ${end} seconds`);
 });

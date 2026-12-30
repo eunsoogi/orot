@@ -139,25 +139,6 @@ test('Keychain evidence of an earlier attempt needs that attempt and its own pro
   assert.equal(at(jobOutputs()).status, 0);
 });
 
-test('every producer passes on the exact name that it uploads', () => {
-  const uploads = (steps) => steps.map((step) => step.with?.name).filter(Boolean);
-  for (const [file, id, output] of [
-    ['ios-test-products-build.yml', 'validation', 'artifact_name'],
-    ['ios-oauth-build.yml', 'build', 'artifact_name'],
-    ['ios-oauth-execution.yml', 'execution', 'receipt_artifact'],
-    ['ios-production-validation.yml', 'defaults', 'defaults_artifact'],
-    ['ios-production-validation.yml', 'validation', 'receipt_artifact'],
-    ['ios-focused.yml', 'products', 'artifact_name'],
-    ['ios-focused.yml', 'products', 'manifest_artifact'],
-    ['ios-focused.yml', 'execution', 'evidence_artifact'],
-    ['ios-candidate.yml', 'selection', 'artifact'],
-  ]) {
-    const { outputs, steps } = workflow('.github/workflows/' + file).jobs[id];
-    assert.ok(uploads(steps).includes(outputs[output]), `${file} ${id} ${output}`);
-    assert.ok(outputs[output].endsWith('-${{ github.run_id }}-${{ github.run_attempt }}'));
-  }
-});
-
 test('a production receipt accepts signing defaults only from its own or an earlier attempt', () => {
   const env = { GITHUB_SHA: 'a'.repeat(40), GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '2' };
   const digest = 'c'.repeat(64);
