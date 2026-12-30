@@ -24,7 +24,7 @@ import {
   HEALTH_PATTERN_PROJECTION,
   type HealthPatternSeries,
 } from '../../healthEvidence/healthContext/healthPatternPairing';
-import type { HealthPatternQuestionOwner } from './selectedHealthPatternService';
+import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 
 const mass = { concept: 'body_mass', unit: 'kg' } as const;
 const systolic = { concept: 'blood pressure systolic', unit: 'mmHg' } as const;

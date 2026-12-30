@@ -1,4 +1,4 @@
-import type { ReturnedInput } from './conversationReturnedInput';
+import { endedOnItsOwn, type ReturnedInput } from './conversationReturnedInput';
 import { beginWarmDispatchTurn as beginTurn } from './conversationWarmDispatchReservation';
 import { hasShownUnsavedAnswer } from './conversationShownAnswerExpiry';
 import { reportFenceFailure } from './hasUncommittedTurn';
@@ -191,12 +191,7 @@ export function createConversationSessionRequests(
         if (outcome.status === 'failure' || outcome.status === 'unavailable') {
           const failure =
             outcome.status === 'failure' ? outcome : 'unavailable';
-          // Nobody stopped this request, so its question is not taken back.
-          if (
-            failure !== 'unavailable' &&
-            failure.kind === 'cancelled' &&
-            !returnedInput?.prepared()
-          )
+          if (endedOnItsOwn(failure, returnedInput))
             return cancel(id, true, 'interrupted');
           fail(failure, undefined, retained?.toolMessageId);
           return;

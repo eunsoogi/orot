@@ -13,11 +13,11 @@ import { conversationModelDiagnostics } from '../../providers/conversationModelD
 import type { ConversationEntryContext } from './conversationIntent';
 import type { RagConversationMessage } from '../../ragConversation/task';
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import type {
-  ExecutionConsentPort,
-  MultiAgentBudget,
-} from '@orot/agent-runtime';
-import { isKnownModelCheckpointScope } from './conversationModelCheckpointScope';
+import type { MultiAgentBudget } from '@orot/agent-runtime';
+import {
+  isKnownModelCheckpointScope,
+  type ModelCheckpointScope,
+} from './conversationModelCheckpointScope';
 export { modelCheckpointScope } from './conversationModelCheckpointScope';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -58,22 +58,13 @@ export function conversationRunInvocation(
   retained: boolean,
   registry: LocalEvidenceReferenceRegistry,
   selection: { providerId: string; modelId: string },
-  scope:
-    | AbortSignal
-    | {
-        signal: AbortSignal;
-        settingsConsent?: ExecutionConsentPort;
-        /** A typed report shows its own progress instead of an opening. */
-        showsOpening?: boolean;
-      },
+  scope: AbortSignal | ModelCheckpointScope,
 ) {
   const {
     signal,
     settingsConsent,
     showsOpening = Boolean(settingsConsent),
-  } = 'signal' in scope
-    ? scope
-    : { signal: scope, settingsConsent: undefined, showsOpening: false };
+  }: ModelCheckpointScope = 'signal' in scope ? scope : { signal: scope };
   const onApprovalWait = observer?.onApprovalWait;
   const checkpointOnly = isKnownModelCheckpointScope(
     settingsConsent,

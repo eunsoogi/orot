@@ -21,7 +21,7 @@ import {
   type ProtectedPatternOwner,
   readProtectedPatternSnapshot,
 } from './protectedPatternReadSnapshot';
-import type { HealthPatternQuestionOwner } from './selectedHealthPatternService';
+import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 
 const nonComparable = { status: 'non-comparable' } as const;
 
