@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AppRegistry, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppRegistry, StyleSheet, Text, View } from 'react-native';
 import App from '../App';
 import { name as appName } from '../app.json';
 import { t } from '../src/i18n';
@@ -35,17 +35,16 @@ async function seed(everyWidget: boolean) {
 export function registerRouteResponsiveness(
   settings: Readonly<Record<string, unknown>>,
 ) {
-  // The first display is filmed from its first frame, so a tap starts the App.
-  const filmed = settings.OROT_TEST_FIRST_DISPLAY === 'YES';
   function RouteResponsivenessEntry() {
-    const [state, setState] = useState<
-      'loading' | 'seeded' | 'ready' | 'failed'
-    >('loading');
+    const [state, setState] = useState<'loading' | 'ready' | 'failed'>(
+      'loading',
+    );
     const marker = useRef<ComponentRef<typeof Text>>(null);
     useEffect(() => {
       let stop: (() => void) | undefined;
       let mounted = true;
-      seed(filmed)
+      // `FirstDisplayFilm` films a page that has every widget.
+      seed(settings.OROT_TEST_FIRST_DISPLAY != null)
         .then(openLocalStorage)
         .then(repository => {
           if (!mounted) return;
@@ -58,7 +57,7 @@ export function registerRouteResponsiveness(
             receipt =>
               marker.current?.setNativeProps({ accessibilityLabel: receipt }),
           );
-          setState(filmed ? 'seeded' : 'ready');
+          setState('ready');
         })
         .catch(() => setState('failed'));
       return () => {
@@ -81,15 +80,6 @@ export function registerRouteResponsiveness(
           </Text>
         </View>
       </>
-    ) : state === 'seeded' ? (
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setState('ready')}
-        style={styles.start}
-        testID="first-display-start"
-      >
-        <Text>{state}</Text>
-      </Pressable>
     ) : (
       <Text testID="route-responsiveness-seed">{state}</Text>
     );
@@ -100,5 +90,4 @@ export function registerRouteResponsiveness(
 const styles = StyleSheet.create({
   marker: { position: 'absolute', left: 0, top: 0 },
   markerText: { fontSize: 1 },
-  start: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

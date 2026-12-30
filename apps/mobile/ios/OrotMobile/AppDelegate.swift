@@ -242,6 +242,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             launchOptions: appDelegate.launchOptions,
         )
         ColdOverviewTrace.shared.sceneConnected(window: window, factory: factory)
+        #if OROT_TESTS
+            FirstDisplayFilm.startIfRequested(window: window, factory: factory)
+        #endif
     }
 
     func scene(_: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
