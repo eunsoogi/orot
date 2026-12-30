@@ -95,6 +95,34 @@ export async function preloadSchemaCatalog(tx: SqlExecutor): Promise<void> {
   known.set(tx, stored);
 }
 
+const conditionalDefinition =
+  /^\s*(?:CREATE|DROP) (?:UNIQUE )?(TABLE|INDEX|TRIGGER) IF (NOT )?EXISTS (?:main\.)?([a-z_][a-z0-9_]*)\b/iu;
+
+/** A start repeats some 700 `CREATE … IF NOT EXISTS` for objects that exist and
+ * `DROP … IF EXISTS` for absent ones, one native round trip each. Within one
+ * setup transaction the preloaded catalog already answers them. Any other
+ * schema statement ends the shortcut, so SQLite decides again from there. */
+export function skipInstalledDefinitions(tx: SqlExecutor): SqlExecutor {
+  let verified: boolean | undefined;
+  const wrapped: SqlExecutor = {
+    async execute(sql, binds) {
+      const [, type, create, name] = conditionalDefinition.exec(sql) ?? [];
+      const stored = known.get(wrapped);
+      if (
+        name &&
+        stored?.catalogComplete &&
+        stored.entries.get(name)?.type === (create && type?.toLowerCase())
+      ) {
+        verified ??= (await readSchemaVersion(tx)) === stored.version;
+        if (verified) return { rows: [], rowsAffected: 0 };
+      }
+      if (/^\s*(CREATE|DROP|ALTER)\b/iu.test(sql)) verified = false;
+      return tx.execute(sql, binds);
+    },
+  };
+  return wrapped;
+}
+
 /** Return matching catalog objects from the current transaction's validated
  * snapshot if `PRAGMA schema_version` still matches. Returns undefined when
  * no complete snapshot is active so callers fall back to a live SQL read. */

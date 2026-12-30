@@ -8,6 +8,7 @@ import {
   type SqlExecutor,
 } from '@orot/storage';
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
+import { healthObservationIntervals } from '../../healthEvidence/healthContext/healthContextCoveringIndexes';
 import { overviewAsleepIntervalCondition } from './overviewAsleepInterval';
 import { overviewQuantityConcept } from './overviewQuantityMetric';
 import { overviewMetricWindow } from './overviewMetricWindow';
@@ -57,14 +58,15 @@ async function captureOverviewMovingEdges(
   const cutoff = localQueryTimestampKey(now.toISOString());
   const edge = localQueryTimestampKey(midnight.toISOString());
   const current = currentEvidenceCondition('health_observation');
+  const observations = await healthObservationIntervals(tx);
   const { rows } = await tx.execute(
     `SELECT ${facets
       .map(facet => {
         const { condition } = movingOverviewFacets[facet];
-        return `(SELECT r.effective_at FROM health_observations r
+        return `(SELECT r.effective_at FROM ${observations}
         WHERE ${current} AND ${at} >= ? AND ${at} < ? AND (${condition})
         ORDER BY ${at} LIMIT 1) AS ${facet}_next,
-        EXISTS(SELECT 1 FROM health_observations r
+        EXISTS(SELECT 1 FROM ${observations}
         WHERE ${current} AND (${condition})
           AND ${at} < ? AND ${end} >= ?) AS ${facet}_ongoing`;
       })

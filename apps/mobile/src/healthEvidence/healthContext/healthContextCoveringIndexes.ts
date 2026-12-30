@@ -40,6 +40,18 @@ export const healthObservationIntervalCoveringIndex = {
   definition: `health_context_heart_covering ON health_observations (${heart.join(', ')})`,
 };
 
+/** The rows `r` of a read that asks for one concept without a lower start
+ * bound. Left alone, SQLite seeks these by time and decodes every older record
+ * of every kind; this index reads only the entries of the asked concept. */
+export async function healthObservationIntervals(executor: SqlExecutor) {
+  const { rows } = await executor.execute(
+    `SELECT name FROM sqlite_master WHERE type = 'index' AND name = '${healthObservationIntervalCoveringIndex.name}'`,
+  );
+  return rows.length === 1
+    ? `health_observations r INDEXED BY ${healthObservationIntervalCoveringIndex.name}`
+    : 'health_observations r';
+}
+
 /** First uncached reports otherwise fetch and parse every admitted payload even
  * after the timestamp seek. These scalar-only covering indexes let SQLite read
  * the same query inputs from its own index pages, not a retained report cache.

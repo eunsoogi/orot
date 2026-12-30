@@ -1,4 +1,7 @@
-import { useInitialOverviewAllHistoryAbsence } from './useInitialOverviewAllHistoryAbsence';
+import {
+  useInitialOverviewAllHistoryAbsence,
+  useStoredHistoryAbsence,
+} from './useInitialOverviewAllHistoryAbsence';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import type { StartupOverviewCommittedGroup } from '../../appEntry/startupOverviewSettlement';
 import { createContext, useContext, useLayoutEffect, useState } from 'react';
@@ -209,7 +212,9 @@ export function OverviewRetainedDashboard({
   readonly checkSources: boolean;
   readonly children: ReactNode;
 }) {
-  const eligibility = useInitialOverviewAllHistoryAbsence(checkSources);
+  const stored = useStoredHistoryAbsence();
+  const eligibility =
+    useInitialOverviewAllHistoryAbsence(checkSources) ?? stored;
   return (
     <OverviewAllHistoryEligibility.Provider value={eligibility}>
       <View style={[styles.dashboard, hidden && styles.hidden]}>

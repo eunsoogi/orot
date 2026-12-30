@@ -11,6 +11,7 @@ import {
   localQueryTimestampKeyExpression,
 } from '@orot/storage';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { healthObservationIntervals } from '../../healthEvidence/healthContext/healthContextCoveringIndexes';
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
 import { readOverviewMetricSnapshot } from './metricReadCancellation';
 import { readOverviewChartHealthContext } from '../../healthEvidence/healthContext/healthContextReport';
@@ -93,7 +94,7 @@ export async function projectOverviewMetricSnapshot(
     const sources = await tx.execute(
       `SELECT DISTINCT w.period, json_extract(r.payload_json, '$.provenance.source.sourceIdentifier') AS identifier,
         COALESCE(json_extract(r.payload_json, '$.provenance.source.productType'), json_extract(r.payload_json, '$.provenance.source.device.model'), '') AS device
-       FROM health_observations r JOIN (SELECT 'previous' AS period, ? AS start_key, ? AS end_key UNION ALL SELECT 'recent', ?, ?) w
+       FROM ${await healthObservationIntervals(tx)} JOIN (SELECT 'previous' AS period, ? AS start_key, ? AS end_key UNION ALL SELECT 'recent', ?, ?) w
          ON ${at} < w.end_key AND ${end} > w.start_key
        WHERE ${currentEvidenceCondition('health_observation')}
          AND ${overviewAsleepIntervalCondition}`,

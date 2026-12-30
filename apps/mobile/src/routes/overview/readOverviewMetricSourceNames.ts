@@ -4,11 +4,12 @@ import {
   type SqlExecutor,
 } from '@orot/storage';
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
+import { healthObservationIntervals } from '../../healthEvidence/healthContext/healthContextCoveringIndexes';
 import { workoutDurationSqlAmount } from '../../healthkit/workoutDurationAggregation';
 import { overviewAsleepIntervalCondition } from './overviewAsleepInterval';
 import type { overviewMetricWindow } from './overviewMetricWindow';
 
-export function readOverviewMetricSourceNames(
+export async function readOverviewMetricSourceNames(
   tx: SqlExecutor,
   window: ReturnType<typeof overviewMetricWindow>,
   scope: 'sleep' | 'bodyMass' | 'workouts' | undefined,
@@ -46,6 +47,7 @@ export function readOverviewMetricSourceNames(
       ],
     );
   const sleepOnly = scope === 'sleep';
+  const observations = await healthObservationIntervals(tx);
   return tx.execute(
     `SELECT * FROM (
     WITH ${
@@ -53,7 +55,7 @@ export function readOverviewMetricSourceNames(
         ? ''
         : `quantity_sources AS (
       SELECT DISTINCT ${sourceFields}
-      FROM health_observations r WHERE ${current}
+      FROM ${observations} WHERE ${current}
         AND json_extract(r.payload_json, '$.concept') IN ('heart_rate', 'body_mass', 'weight', 'step_count', 'workout_duration')
         AND ${at} >= ? AND ${at} < ?
         AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
@@ -68,7 +70,7 @@ export function readOverviewMetricSourceNames(
     ),`
     } sleep_candidates AS (
       SELECT ${sourceFields}, r.effective_at AS measured_at, ${at} AS at_key
-      FROM health_observations r WHERE ${current}
+      FROM ${observations} WHERE ${current}
         AND ${overviewAsleepIntervalCondition}
         AND ${at} < ? AND ${end} > ?
     ), ranked_sleep AS (
