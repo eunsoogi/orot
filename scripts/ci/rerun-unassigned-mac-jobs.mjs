@@ -69,7 +69,7 @@ function runProblem(run, { runId, attempt }) {
 }
 
 /**
- * A rerun joins the concurrency group of its pull request and cancels what runs there. So an
+ * A rerun joins the concurrency group of its pull request or of main and cancels what runs there. So an
  * outdated run must stay finished, or it would end the checks of the newest commit. A run started by
  * hand cancels nothing and may test something else than a newer one, so only its commit counts.
  */
@@ -83,7 +83,10 @@ async function outdated(run, read) {
   if (!Array.isArray(runs) || total !== runs.length || !runs.some(({ id }) => id === run.id))
     return 'run-list-incomplete';
   if (runs.some(({ id }) => id > run.id)) return 'newer-run';
-  return run.event === 'pull_request' ? outdatedPullRequest(run, read) : null;
+  if (run.event === 'pull_request') return outdatedPullRequest(run, read);
+  if (run.event !== 'push') return null;
+  const main = await read('branches/main');
+  return main.commit?.sha === run.head_sha ? null : 'newer-commit';
 }
 
 async function outdatedPullRequest(run, read) {
