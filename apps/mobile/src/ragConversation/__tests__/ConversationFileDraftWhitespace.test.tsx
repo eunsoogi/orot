@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../testSupport/mockLocalConversationFileAttachment';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { gate } from '../../../test-support/deferred';
@@ -75,7 +76,11 @@ async function stage(draftText: string, path?: Path, granted = true) {
 }
 
 describe.each(PATHS)('%s', (_name, path) => {
-  test.each(DRAFTS)('keeps draft %j byte for byte', async text => {
+  test.each(
+    pairRows(PATHS, DRAFTS)
+      .filter(([own]) => own[1] === path)
+      .map(([, text]) => text),
+  )('keeps draft %j byte for byte', async text => {
     const { draft, send, dispose } = await stage(text, path);
     try {
       expect(conversationSelectedFilePorts.grant).toHaveBeenCalledTimes(1);

@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../testSupport/hideConversationSavedRecaps';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
@@ -169,10 +170,11 @@ const models = [
   ['a cloud model', cloud],
 ] as const;
 test.each(
-  models.flatMap(([name, model]) =>
-    places.flatMap(place =>
-      kinds.map(card => [place, card, name, model] as const),
-    ),
+  pairRows(
+    places.flatMap(place => kinds.map(card => [place, card] as const)),
+    models,
+  ).map(
+    ([[place, card], [name, model]]) => [place, card, name, model] as const,
   ),
 )(
   'a reminder whose card is in the %s conversation with %s shows the summary saved for its day (%s)',

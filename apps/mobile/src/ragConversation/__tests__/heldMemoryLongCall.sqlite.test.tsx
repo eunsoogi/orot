@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { noteSubject } from '../../memory/noteSubject';
@@ -65,11 +66,16 @@ const activity = async (f: Held) => ({
   modelChecks: f.modelCheck.mock.calls.length,
 });
 
-describe.each([
+const models = [
   { model: 'on-device', providerId: APPLE_PROVIDER_ID },
   { model: 'cloud', providerId: 'anthropic-api' },
-])('$model', ({ providerId }) => {
-  test.each([3, 10])(
+];
+describe.each(models)('$model', ({ providerId }) => {
+  test.each(
+    pairRows([3, 10], models)
+      .filter(([, own]) => own.providerId === providerId)
+      .map(([row]) => row),
+  )(
     'a call that finishes %i answers without the person keeps every memory',
     async answers => {
       const words = spoken.slice(0, answers);

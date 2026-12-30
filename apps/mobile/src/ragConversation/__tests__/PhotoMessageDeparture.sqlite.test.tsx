@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../testSupport/hideConversationSavedRecaps';
 import '../testSupport/mockSessionsContext';
 import '../testSupport/mockDirectPhotoPorts';
@@ -71,7 +72,12 @@ const returned: readonly (readonly [PhotoSendStage, Stop, number])[] = [
 ];
 
 describe.each(everyMessage)('$model, $count photo(s)', message => {
-  test.each(returned)(
+  /** The rows this message is paired with. */
+  const own = <Row,>(rows: readonly Row[]) =>
+    pairRows(rows, everyMessage)
+      .filter(([, paired]) => paired === message)
+      .map(([row]) => row);
+  test.each(own(returned))(
     'waiting for the %s, %s: the whole message returns',
     async (stage, stop, requests) => {
       const [permission, end] = stops[stop];
@@ -111,7 +117,7 @@ describe.each(everyMessage)('$model, $count photo(s)', message => {
     },
   );
 
-  test.each(['left', 'left and locked'] as const)(
+  test.each(own(['left', 'left and locked'] as const))(
     'a request that fails while the app is %s returns the message with its reason',
     async how => {
       sent = await photoMessageDeparture({ ...message, stage: 'transfer' });

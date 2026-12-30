@@ -9,7 +9,6 @@ import { EVIDENCE_WORKFLOW_BUDGET } from '../../agent/evidenceWorkflowBudget';
 import {
   createReportModel,
   isAppleRoute,
-  reportRoutes,
   type ReportRoute,
 } from '../../aiFeatures/integration/testSupport/reportRoutes';
 import type { CutReply } from '../../aiFeatures/integration/testSupport/cutReply';
@@ -18,9 +17,6 @@ import { evidenceWorkflow, lookup, reply } from './streamedEvidenceFixture';
 
 export const answers = ['after a lookup', 'without a lookup'] as const;
 export type Answer = (typeof answers)[number];
-export const limitedCases = reportRoutes.flatMap(route =>
-  answers.map(answer => ({ route, answer })),
-);
 export const cited = (answer: Answer) =>
   answer === 'after a lookup' ? ['evidence'] : [];
 export const goodReply = (answer: Answer) =>

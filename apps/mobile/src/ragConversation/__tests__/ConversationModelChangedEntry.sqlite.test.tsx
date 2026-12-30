@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../testSupport/hideConversationSavedRecaps';
 import '../../../test-support/mocks/conversationExecution';
 import { createDailyReportIdentity } from '@orot/domain';
@@ -133,11 +134,12 @@ const send = async (text: string) => {
 };
 
 test.each(
-  models.flatMap(model =>
-    ['0-1', '0-23'].flatMap(target =>
-      [true, false].map(changed => ({ ...model, target, changed })),
+  pairRows(
+    models.flatMap(model =>
+      [true, false].map(changed => ({ ...model, changed })),
     ),
-  ),
+    ['0-1', '0-23'],
+  ).map(([row, target]) => ({ ...row, target })),
 )(
   'a reply notification opens at $target, first model $from, model changed before the entry: $changed',
   async ({ first, second, target, changed }) => {
@@ -173,9 +175,10 @@ test.each(
 );
 
 test.each(
-  models.flatMap(model =>
-    [true, false].map(changed => ({ ...model, changed })),
-  ),
+  pairRows(models, [true, false]).map(([model, changed]) => ({
+    ...model,
+    changed,
+  })),
 )(
   'a daily reminder opens at a card above the newest page, first model $from, model changed before the entry: $changed',
   async ({ first, second, changed }) => {

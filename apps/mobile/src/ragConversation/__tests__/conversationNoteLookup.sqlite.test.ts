@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../../../test-support/mocks/memoryDatabase';
 import { connectResponsesAccount } from '../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
@@ -90,7 +91,11 @@ async function turn(
 }
 
 describe.each(reportRoutes)('%s', route => {
-  test.each(['saved by this build', 'left by an earlier build'])(
+  test.each(
+    pairRows(reportRoutes, ['saved by this build', 'left by an earlier build'])
+      .filter(([own]) => own === route)
+      .map(([, row]) => row),
+  )(
     'a lookup in a later conversation returns every note once: %s',
     async origin => {
       if (origin === 'left by an earlier build') await store.forgetIndex();

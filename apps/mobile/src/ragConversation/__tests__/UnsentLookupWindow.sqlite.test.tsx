@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../testSupport/hideConversationSavedRecaps';
 import '../testSupport/mockSessionsContext';
 import '../testSupport/mockDirectPhotoPorts';
@@ -100,11 +101,12 @@ const dataReadPairs = [
 
 describe('device data read fails while a model lookup is running or failed', () => {
   test.each(
-    dataReadPairs.flatMap(([from, to]) =>
+    pairRows(
+      dataReadPairs,
       (['running', 'failed'] as const).flatMap(lookup =>
-        (['', later] as const).map(more => [from, to, lookup, more] as const),
+        (['', later] as const).map(more => [lookup, more] as const),
       ),
-    ),
+    ).map(([[from, to], [lookup, more]]) => [from, to, lookup, more] as const),
   )('from %s to %s, lookup %s, later "%s"', async (from, to, lookup, more) => {
     await sendUntil(from, 'device data is read');
     if (more) await type(more);

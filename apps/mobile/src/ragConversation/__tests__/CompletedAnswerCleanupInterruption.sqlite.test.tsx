@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import { act, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
@@ -58,15 +59,20 @@ function expectPublished(
   expect(view?.replies[0]?.retained).toBe(view?.replies[0]?.tool);
 }
 
-describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', provider => {
-  test.each([
-    'conversation_photo_flush',
-    'conversation_preview_flush',
-    'conversation_activity_flush',
-    'conversation_lifetime_settle',
-  ])(
-    'a native lock at the live finalization boundary %s preserves the committed turn',
-    async stage => {
+describe('a live answer', () => {
+  test.each(
+    pairRows(
+      [
+        'conversation_photo_flush',
+        'conversation_preview_flush',
+        'conversation_activity_flush',
+        'conversation_lifetime_settle',
+      ],
+      [APPLE_PROVIDER_ID, 'anthropic-api'],
+    ),
+  )(
+    'a native lock at the live finalization boundary %s preserves the committed turn: %s',
+    async (stage, provider) => {
       let os!: ReturnType<typeof departingApp>;
       jest
         .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')

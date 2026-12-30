@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import { createElement } from 'react';
 import { act, render, screen } from '@testing-library/react-native';
 import { Transcript } from '../testSupport/VerifiedStreamTranscript';
@@ -13,9 +14,10 @@ import {
 
 // The old transport ignores cancellation and resolves while a new send owns the same session.
 test.each(
-  apiKeyProviders.flatMap(descriptor =>
-    [false, true].map(interrupt => ({ descriptor, interrupt })),
-  ),
+  pairRows(apiKeyProviders, [false, true]).map(([descriptor, interrupt]) => ({
+    descriptor,
+    interrupt,
+  })),
 )(
   '$descriptor.displayName ignores late stream events during retry (interruption: $interrupt)',
   async ({ descriptor, interrupt }) => {

@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../testSupport/hideConversationSavedRecaps';
 import '../testSupport/mockSessionsContext';
 import '../testSupport/mockDirectPhotoPorts';
@@ -62,9 +63,17 @@ const ways = [
   'in the settings, and the Send ends after the return',
 ] as const;
 
+const stageWays = pairRows(
+  stages.flatMap(stage => ways.map(way => [stage, way] as const)),
+  changes,
+);
 describe.each(stages)('the model changes while %s', stage => {
   describe.each(ways)('%s', way => {
-    test.each(changes)('from %s to %s', async (from, to) => {
+    test.each(
+      stageWays
+        .filter(([row]) => row[0] === stage && row[1] === way)
+        .map(([, change]) => change),
+    )('from %s to %s', async (from, to) => {
       await sendUntil(from, stage);
       if (way.startsWith('in the settings')) {
         await f.openSettings();

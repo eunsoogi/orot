@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../testSupport/hideConversationSavedRecaps';
 import {
   act,
@@ -33,10 +34,9 @@ import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitRev
 
 const followup = '이 검사는 어떻게 진행하는지 궁금해. 질문으로 만들어줘.';
 test.each(
-  (['apple', 'pcc', 'chatgpt'] as const).flatMap(route =>
-    (['shortcut', 'ordinary-after-shortcut', 'none'] as const).map(
-      prior => [route, prior] as const,
-    ),
+  pairRows(
+    ['apple', 'pcc', 'chatgpt'] as const,
+    ['shortcut', 'ordinary-after-shortcut', 'none'] as const,
   ),
 )(
   '%s adapter keeps visit follow-up bound to the active card: prior=%s',

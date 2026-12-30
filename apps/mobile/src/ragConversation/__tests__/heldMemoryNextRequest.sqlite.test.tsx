@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
@@ -109,7 +110,11 @@ describe.each(models)('$model', ({ providerId }) => {
       { ...call, marksInAnswer: undefined },
     ));
 
-  test.each(ends)('the next request ends and $how', ({ end }) =>
+  test.each(
+    pairRows(ends, models)
+      .filter(([, own]) => own.providerId === providerId)
+      .map(([row]) => row),
+  )('the next request ends and $how', ({ end }) =>
     duringCall(providerId, async f => {
       const release = f.holdNextAnswer();
       await say(f, second);

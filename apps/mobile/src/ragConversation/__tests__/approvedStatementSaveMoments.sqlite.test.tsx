@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../../../test-support/mocks/conversationExecution';
 import { act } from '@testing-library/react-native';
 import { Alert } from 'react-native';
@@ -172,13 +173,17 @@ async function runMountedStatementSave(
 }
 
 const cases = (moments: readonly SaveMoment[], changes: readonly Change[]) =>
-  (['current', 'prior', 'history'] as const).flatMap(save =>
-    moments.flatMap(moment =>
-      changes.flatMap(change =>
-        models.map(provider => [save, moment, change, provider] as const),
+  pairRows(
+    (['current', 'prior', 'history'] as const).flatMap(save =>
+      moments.flatMap(moment =>
+        changes.map(change => [save, moment, change] as const),
       ),
     ),
-  );
+    models,
+  ).map(([row, provider]) => [...row, provider] as const);
+const run = (
+  ...[save, moment, change, provider]: ReturnType<typeof cases>[number]
+) => runMountedStatementSave(provider, { ...saves[save], moment, change });
 const saved = () => t('historyDisplay.savedConversationMemory');
 
 describe('approved statement and past health history saves across departure, lock, stop and expiry', () => {
@@ -187,19 +192,15 @@ describe('approved statement and past health history saves across departure, loc
     ...cases(['after-commit'], ['stop', 'expire']),
   ])(
     '%s saves once without away writes on %s %s (%s)',
-    async (save, moment, change, provider) => {
-      const r = await runMountedStatementSave(provider, {
-        ...saves[save],
-        moment,
-        change,
-      });
+    async (...row) => {
+      const r = await run(...row);
       expect(r.hit).toBe(1);
       expect(r.awayCommits).toBe(0);
       // A write that the departure undid is not repeated until the return.
-      expect(r.whileAwayNotes).toBe(moment === 'in-write' ? 0 : 1);
+      expect(r.whileAwayNotes).toBe(row[1] === 'in-write' ? 0 : 1);
       expect(r.notesAfter).toBe(1);
       // A stop really ends the stored request before the save is confirmed.
-      if (change === 'stop') expect(r.requestRow).toBe('interrupted');
+      if (row[2] === 'stop') expect(r.requestRow).toBe('interrupted');
       // Leaving or locking does not erase already-displayed messages.
       expect(r.whileAwayMessages.slice(0, r.messagesBefore.length)).toEqual(
         r.messagesBefore,
@@ -213,12 +214,8 @@ describe('approved statement and past health history saves across departure, loc
 
   it.each(cases(['in-write'], ['stop', 'expire']))(
     '%s stores nothing on %s %s (%s)',
-    async (save, moment, change, provider) => {
-      const r = await runMountedStatementSave(provider, {
-        ...saves[save],
-        moment,
-        change,
-      });
+    async (...row) => {
+      const r = await run(...row);
       expect(r.hit).toBe(1);
       expect(r.whileAwayNotes).toBe(0);
       expect(r.notesAfter).toBe(0);
@@ -227,7 +224,7 @@ describe('approved statement and past health history saves across departure, loc
         content: '',
         incomplete: true,
         activity:
-          change === 'stop'
+          row[2] === 'stop'
             ? getRagConversationCopy().progressCancelled
             : t('conversationInterruption.lease-denied'),
       });

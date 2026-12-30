@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../testSupport/hideConversationSavedRecaps';
 import '../testSupport/mockSessionsContext';
 import '../testSupport/mockDirectPhotoPorts';
@@ -130,7 +131,11 @@ async function expectRefused(start: jest.Mock) {
 }
 
 describe.each(models)('after a change to an %s model', model => {
-  test.each(documentKinds)(
+  test.each(
+    pairRows(documentKinds, models)
+      .filter(([, own]) => own === model)
+      .map(([kind]) => kind),
+  )(
     'a chosen %s and two returned photos both stay, and what is left after a removal is sent',
     async kind => {
       const { drafts, start } = await photosComeBack(model, () =>

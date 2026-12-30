@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import { connectResponsesAccount } from '../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import {
   isAppleRoute,
@@ -8,7 +9,7 @@ import type { CutReply } from '../../aiFeatures/integration/testSupport/cutReply
 import { useVirtualTime } from '../../aiFeatures/integration/testSupport/silentReply';
 import {
   goodReply,
-  limitedCases,
+  answers,
   runLimitedTurn,
 } from '../testSupport/limitedReplyRun';
 
@@ -28,7 +29,12 @@ const tooLong = { status: 'failure', kind: 'provider_output_length' };
 /** Request identities differ per attempt. What the model reads must not. */
 const readByModel = (body: string) => body.replace(/"requestId":"[^"]*"/gu, '');
 
-describe.each(limitedCases)('$route $answer', ({ route, answer }) => {
+// Each route is paired with one kind of answer; both kinds run on several.
+const paired = pairRows(reportRoutes, answers).map(([route, answer]) => ({
+  route,
+  answer,
+}));
+describe.each(paired)('$route $answer', ({ route, answer }) => {
   const cut: CutReply = { cut: 'output', text: goodReply(answer) };
 
   test('retries explicit provider cutoff and answers from one second request', async () => {

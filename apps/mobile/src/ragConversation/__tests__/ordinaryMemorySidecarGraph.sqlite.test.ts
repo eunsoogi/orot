@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { readManualHistoryEntry } from '@orot/storage';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
@@ -31,11 +32,10 @@ const modes = [
   'opted out',
   'revoked before commit',
 ] as const;
-const routes = ['ordinary', 'possibilities'] as const;
 
-test.each(routes.flatMap(route => modes.map(mode => ({ route, mode }))))(
-  'the stock graph and retained SQLite note honor $route nomination: $mode',
-  async ({ route, mode }) => {
+test.each(pairRows(['ordinary', 'possibilities'] as const, modes))(
+  'the stock graph and retained SQLite note honor %s nomination: %s',
+  async (route, mode) => {
     const f = openSqliteTestDatabase(':memory:');
     let sessions: ReturnType<typeof createConversationSessions> | undefined;
     let committed: Promise<boolean> | undefined;

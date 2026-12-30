@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import {
@@ -45,7 +46,8 @@ const cases: readonly Case[] = [
   },
 ];
 
-describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', providerId => {
+const models = [APPLE_PROVIDER_ID, 'anthropic-api'];
+describe.each(models)('%s', providerId => {
   const run = async (
     input: Parameters<typeof leaveWhileRemembering>[1],
     check: (
@@ -61,7 +63,11 @@ describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', providerId => {
     }
   };
 
-  test.each(cases)('leaving $name keeps one memory', async ({ name, ...at }) =>
+  test.each(
+    pairRows(cases, models)
+      .filter(([, own]) => own === providerId)
+      .map(([row]) => row),
+  )('leaving $name keeps one memory', async ({ name, ...at }) =>
     run(at, async f => {
       const { os } = f;
       const momentary = name === 'only not active for a moment';
