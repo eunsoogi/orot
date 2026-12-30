@@ -21,6 +21,7 @@ import {
   type KeptMealRead,
 } from '../testSupport/visitMealChanges';
 import { withLockedDailyReport } from '../testSupport/withLockedDailyReport';
+import { pairRows } from '../../../../test-support/pairRows';
 
 jest.mock('../../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -56,11 +57,7 @@ const editSlot = async () =>
   );
 
 test.each(
-  dailyMealFormats.flatMap(format =>
-    (Object.keys(keptMealReads) as KeptMealRead[]).map(
-      read => [format, read] as const,
-    ),
-  ),
+  pairRows(dailyMealFormats, Object.keys(keptMealReads) as KeptMealRead[]),
 )(
   'an edited meal kept as %s is unavailable, never missing or left out, after a failed read of %s',
   (format, read) =>

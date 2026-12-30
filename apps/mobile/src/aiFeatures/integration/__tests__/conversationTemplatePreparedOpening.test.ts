@@ -7,13 +7,10 @@ import {
   fixture,
   question,
 } from '../testSupport/conversationTemplateProposalFixture';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const adapters = ['chatgpt', 'claude', 'gemini', 'apple', 'pcc'] as const;
-test.each(
-  adapters.flatMap(route =>
-    (['ALLOW', 'DENY'] as const).map(verdict => [route, verdict] as const),
-  ),
-)(
+test.each(pairRows(adapters, ['ALLOW', 'DENY'] as const))(
   'the %s selection uses one owned proposal and an independently reviewed opening: %s',
   async (route, verdict) => {
     const f = fixture(
