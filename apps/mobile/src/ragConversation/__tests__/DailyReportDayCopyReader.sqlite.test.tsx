@@ -85,6 +85,7 @@ test.each([1, 2])(
             read={{ status: 'saved', value: saved }}
             busy={false}
             disabled={false}
+            regeneration={() => true}
             onCreate={jest.fn()}
             dailyReportSources={undefined}
             canAct={() => true}

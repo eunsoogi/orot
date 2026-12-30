@@ -29,6 +29,7 @@ test.each([
           read={read}
           busy={busy}
           disabled={false}
+          regeneration={() => true}
           onCreate={jest.fn()}
           dailyReportSources={undefined}
           canAct={() => true}

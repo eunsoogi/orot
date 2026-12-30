@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { formatDate } from '../../i18n';
 import { SavedDailyReportSources } from '../../generatedReports/SavedDailyReportSources';
 import * as dailyIdentity from '../../aiFeatures/integration/dailyReportTodayIdentity';
+import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { OverviewDailyReportNativeBody } from './OverviewDailyReportNativeBody';
 
 const timeZone = 'Asia/Seoul';
@@ -138,15 +139,13 @@ test('the retained Daily detail hides retired report source actions and ignores 
     subscribe,
     epoch: () => 1,
   } as unknown as Props['sharedPublication'];
-  const store = {
-    getSnapshot: () => ({ activeId: 1 }),
-  } as unknown as Props['store'];
+  const store = createConversationSessions();
   const onOpenSource = jest.fn(() => null);
   const props: Props = {
     lease,
     sharedPublication,
     store,
-    sessionId: 1,
+    sessionId: store.getSnapshot().activeId,
     sessionCurrent: () => true,
     isCurrent: () => true,
     confirmProtection: async () => true,
@@ -181,6 +180,7 @@ test('the retained Daily detail hides retired report source actions and ignores 
     expect(screen.getByTestId(title)).toBeEnabled();
     expect(screen.queryByText('저장됨')).toBeNull();
   } finally {
+    store.dispose();
     today.mockRestore();
     AppState.currentState = restorePhase;
   }
