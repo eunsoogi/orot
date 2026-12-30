@@ -29,7 +29,7 @@ export function InferenceDisclosureFullText({
   readonly title: string;
 }) {
   const recipients = (
-    <View style={[styles.card, styles.section]} key="recipients">
+    <View style={styles.section} key="recipients">
       <Text accessibilityRole="header" style={styles.sectionTitle}>
         {t('medicalAppointments.inferenceDisclosure.recipient')}
       </Text>
@@ -60,7 +60,7 @@ export function InferenceDisclosureFullText({
   const information = (
     <View
       key="information"
-      style={[styles.card, styles.section]}
+      style={styles.section}
       testID="inference-disclosure-scope"
     >
       <Text accessibilityRole="header" style={styles.sectionTitle}>
@@ -104,7 +104,7 @@ export function InferenceDisclosureFullText({
       {content.addition
         ? [information, recipients, vendor]
         : [recipients, vendor, information]}
-      <View style={[styles.card, styles.section]}>
+      <View style={styles.section}>
         {content.notices.map(notice => (
           <Text key={notice} style={styles.text}>
             {notice}

@@ -12,6 +12,7 @@ import { ClassificationReaderWindowBody } from '../../medicalAppointments/Classi
 import { ScheduleEventSheet } from '../../calendar/ScheduleEventSheet';
 import { ArchivedPairedDetailModal } from '../../ragConversation/ArchivedPairedDetailModal';
 import { ConversationA2UIModalView } from '../../ragConversation/ConversationA2UIModalView';
+import { FullTextModal } from '../../privacy/FullTextModal';
 import { PublicToolSourceSheet } from '../../ragConversation/PublicToolSourceSheet';
 import { OverviewDailyReportDetail } from '../../routes/overview/OverviewDailyReportDetail';
 import { AppText } from '../AppText';
@@ -109,6 +110,13 @@ const windows: Record<string, readonly [ReactElement, string, number]> = {
       close={none}
       body={{ id: 'a', component: 'Text', variant: 'body', text: '합성 내용' }}
     />,
+    row,
+    1,
+  ],
+  'full text': [
+    <FullTextModal id="synthetic" visible onClose={none}>
+      {text}
+    </FullTextModal>,
     row,
     1,
   ],

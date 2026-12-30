@@ -1,5 +1,11 @@
-import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { useState, type RefObject } from 'react';
+import {
+  Linking,
+  Pressable,
+  StyleSheet,
+  View,
+  type HostInstance,
+} from 'react-native';
 import { t } from '../i18n';
 import type {
   PrivacyNoticeDocumentContent,
@@ -10,10 +16,12 @@ import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 import { AppText as Text } from '../layout/AppText';
-import { settingsListColors } from '../routes/settingsListColors';
+import { settingsTextSurface } from '../routes/settingsListColors';
 
 interface PrivacyNoticeDocumentProps {
   readonly document: PrivacyNoticeDocumentContent;
+  /** The title, for a page that scrolls to it. */
+  readonly headingRef?: RefObject<HostInstance | null>;
   readonly testID?: string;
 }
 
@@ -24,6 +32,7 @@ interface PrivacyNoticeDocumentProps {
  */
 export function PrivacyNoticeDocument({
   document,
+  headingRef,
   testID,
 }: PrivacyNoticeDocumentProps) {
   const [failedLinkId, setFailedLinkId] = useState<string | null>(null);
@@ -36,7 +45,12 @@ export function PrivacyNoticeDocument({
   return (
     <View style={styles.container} testID={testID}>
       <Text style={styles.body}>{document.draftStatus}</Text>
-      <Text accessibilityRole="header" style={styles.documentTitle}>
+      <Text
+        accessibilityRole="header"
+        ref={headingRef}
+        style={styles.documentTitle}
+        testID={testID ? `${testID}-title` : undefined}
+      >
         {document.title}
       </Text>
       <Text style={styles.leadHighlight}>{document.localOnlyLead}</Text>
@@ -128,11 +142,8 @@ function NoticeLinkButton({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: settingsListColors.row,
-    borderRadius: appRadii.card,
+    ...settingsTextSurface,
     gap: appSpacing.md,
-    paddingHorizontal: appSpacing.lg,
-    paddingVertical: appSpacing.md,
   },
   documentTitle: {
     color: appColors.text,

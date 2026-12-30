@@ -1,6 +1,6 @@
 import '../src/agent/polyfills';
 import { useEffect, useState } from 'react';
-import { AppRegistry } from 'react-native';
+import { AppRegistry, Text } from 'react-native';
 import { name as appName } from '../app.json';
 import InferenceDisclosureSheet from '../src/agent/execution/InferenceDisclosureSheet';
 import type { SettingsDisclosureSummary } from '../src/agent/execution/settingsDisclosureSummary';
@@ -9,6 +9,7 @@ import {
   tallestConsent,
   voiceToolsConsent,
 } from '../src/agent/execution/testSupport/tallestConsent';
+import { unifiedConsentChoicesStore } from '../src/storage/unifiedConsentChoices';
 
 type Settings = Readonly<Record<string, unknown>>;
 
@@ -35,8 +36,21 @@ export function ExternalConsentProbe({ settings }: { settings: Settings }) {
   ) : null;
 }
 
+/** Stores the overseas consent of a synthetic person, for the settings of the next launch. */
+export function StoredOverseasConsent() {
+  const [stored, setStored] = useState(false);
+  useEffect(() => {
+    unifiedConsentChoicesStore
+      .choose({ overseasTransfer: true })
+      .then(() => setStored(true));
+  }, []);
+  return stored ? <Text testID="external-consent-stored">stored</Text> : null;
+}
+
 export function registerExternalConsentProbe(settings: Settings) {
-  AppRegistry.registerComponent(appName, () => () => (
-    <ExternalConsentProbe settings={settings} />
-  ));
+  AppRegistry.registerComponent(appName, () =>
+    settings.OROT_EXTERNAL_CONSENT === 'stored-overseas'
+      ? StoredOverseasConsent
+      : () => <ExternalConsentProbe settings={settings} />,
+  );
 }

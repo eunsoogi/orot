@@ -2,14 +2,12 @@ import '../../../test-support/mocks/navigationLeaveRegistration';
 import { mealPhotoSettingsFixture } from '../testSupport/mealPhotoSettingsFixture';
 import {
   fireEvent,
-  render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
 import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { appleFoundationModelsProvider } from '../../providers/apple';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
-import { SettingsPrivacyConsentRoute } from '../../routes/SettingsPrivacyConsentRoute';
 import {
   inferenceConsentReceipts,
   resetInferenceConsentReceipts,
@@ -141,23 +139,22 @@ test('a meal photo consent that fails with the Conversation save shows the error
   await view.unmount();
 });
 
-test('the unselected overseas row stops the photos, and selecting it in the privacy settings is enough', async () => {
-  await agreeTo(await f.connect('anthropic-api'));
+test('a missing overseas consent stops the photos, and the next save asks for it although nothing else is missing', async () => {
+  const claude = await f.connect('anthropic-api');
+  await agreeTo(claude);
   const before = await receipts();
   await f.addMeal('row');
   await unifiedConsentChoicesStore.choose({ overseasTransfer: false });
   expect(await f.findMenu('row', 'manual')).toBe('consent_required');
   expect(f.requests).toEqual([]);
 
-  const row = 'unified-consent-overseas-transfer-checkbox';
-  const view = await render(
-    <SettingsPrivacyConsentRoute onOpenPrivacyPolicy={jest.fn()} />,
-  );
-  await waitFor(() => expect(screen.getByTestId(row)).toBeEnabled());
-  await fireEvent.press(screen.getByTestId(row));
-  await waitFor(async () =>
-    expect(await f.findMenu('row', 'manual')).toBe('ready'),
-  );
+  const view = await askFor(claude);
+  expect(
+    screen.getByTestId('inference-disclosure-overseas-transfer-checkbox'),
+  ).toHaveProp('accessibilityState', { checked: false, disabled: false });
+  await f.allow();
+  await waitFor(() => expect(screen.queryByTestId(saveModels)).toBeNull());
+  expect(await f.findMenu('row', 'manual')).toBe('ready');
   expect(f.requests).toHaveLength(1);
   expect(await receipts()).toEqual(before);
   await view.unmount();

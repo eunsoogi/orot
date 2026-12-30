@@ -13,10 +13,7 @@ import {
 } from '../../privacy/testSupport/overseasTransferPaths';
 import { settingsConsentSlots } from '../../storage/settingsConsentStorage';
 import { launchDatabase } from '../../storage/testSupport/launchedDatabaseFixture';
-import {
-  createUnifiedConsentChoicesStore,
-  unifiedConsentChoicesStore,
-} from '../../storage/unifiedConsentChoices';
+import { unifiedConsentChoicesStore } from '../../storage/unifiedConsentChoices';
 import { restoreFromBackup } from '../testSupport/plainSqliteBackup';
 
 // The gate reads its real store here, not the shared "already selected" setup.
@@ -96,7 +93,7 @@ test('a restore removes every stored transfer consent and leaves every other tab
     const { placed, report } = await restoreFromBackup(filename);
     expect(await contents(placed)).toEqual({
       ...before,
-      // The acknowledgment of the policy stays.
+      // What an earlier version stored about the policy stays.
       unified_consent_choices: [
         {
           singleton: 1,
@@ -115,12 +112,6 @@ test('a restore removes every stored transfer consent and leaves every other tab
     });
     expect(Object.keys(before).length).toBeGreaterThan(consentTables.length);
     expect(report.consentsRemoved).toBe(true);
-    await edit(placed, async database => {
-      const read = (version?: string) =>
-        createUnifiedConsentChoicesStore(database, version).read();
-      expect((await read()).privacyPolicy).toBe(true);
-      expect((await read('synthetic-later-notice')).privacyPolicy).toBe(false);
-    });
   });
 });
 

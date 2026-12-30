@@ -71,7 +71,7 @@ export const modelSettingsKo = {
   'modelSettings.liveResponsesConsentTitle':
     '음성 대화에 OpenAI Responses를 사용할까요?',
   'modelSettings.liveResponsesConsentNotice':
-    '기존 OpenAI API 계정을 사용하며 음성 통화와 별도로 API 사용료가 발생할 수 있어요. 모든 외부 전송 동의는 설정 > 개인정보에서 한 번에 철회할 수 있어요.',
+    '기존 OpenAI API 계정을 사용하며 음성 통화와 별도로 API 사용료가 발생할 수 있어요. 모든 외부 전송 동의는 설정 > 개인정보 처리방침에서 한 번에 철회할 수 있어요.',
   'modelSettings.liveVoiceUnselected': '선택',
   'modelSettings.voiceChooseSpeechToSave': '저장할 음성 모델을 선택해 주세요.',
   'modelSettings.voiceChooseToolToSave':
@@ -102,7 +102,7 @@ export const modelSettingsKo = {
   'modelSettings.liveVoiceLanguageHindi': '힌디어',
   'modelSettings.liveVoiceLanguageJapanese': '일본어',
   'modelSettings.consentContinuing':
-    '모델 선택을 확인하면 이 계정과 모델의 위 전송 범위에 계속 동의합니다. 같은 범위의 새 기록도 포함하며 채팅이나 통화마다 다시 묻지 않습니다. 설정 > 개인정보에서 철회할 수 있고 계정, 모델 또는 전송 범위가 바뀌면 다시 동의해야 합니다. 공개 검색의 별도 수신자에게는 이 동의가 적용되지 않습니다.',
+    '모델 선택을 확인하면 이 계정과 모델의 위 전송 범위에 계속 동의합니다. 같은 범위의 새 기록도 포함하며 채팅이나 통화마다 다시 묻지 않습니다. 설정 > 개인정보 처리방침에서 철회할 수 있고 계정, 모델 또는 전송 범위가 바뀌면 다시 동의해야 합니다. 공개 검색의 별도 수신자에게는 이 동의가 적용되지 않습니다.',
 
   'modelSettings.decisionsUnavailable':
     '이 앱에서 OpenAI API 분류 모델을 사용할 수 없어요.',

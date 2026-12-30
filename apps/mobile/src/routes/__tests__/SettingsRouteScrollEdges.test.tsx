@@ -10,7 +10,8 @@ import { Linking, StyleSheet } from 'react-native';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import ProviderSelectionScreen from '../../providers/selection/ProviderSelectionScreen';
 import { SettingsBackupRoute } from '../SettingsBackupRoute';
-import { SettingsPrivacyRoute } from '../SettingsPrivacyRoute';
+import { SettingsPermissionList } from '../SettingsPermissionList';
+import { SettingsPrivacyPolicyRoute } from '../SettingsPrivacyPolicyRoute';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
 
 jest.mock('../../backup/useICloudBackup', () => ({
@@ -62,16 +63,17 @@ test('backup and privacy keep OS Settings as a user action inside the existing p
   expect(settings).toHaveBeenCalledTimes(1);
   await backup.unmount();
 
-  const privacy = await render(page(<SettingsPrivacyRoute />));
+  const privacy = await render(page(<SettingsPrivacyPolicyRoute />));
   const scroll = screen.getByTestId('settings-privacy-scroll');
   expectRightEdge('settings-privacy-scroll', 20);
   expect(settings).toHaveBeenCalledTimes(1);
-  await privacy.rerender(page(<SettingsPrivacyRoute />, bottom));
+  await privacy.rerender(page(<SettingsPrivacyPolicyRoute />, bottom));
   expect(screen.getByTestId('settings-privacy-scroll')).toBe(scroll);
   expect(StyleSheet.flatten(scroll.props.style)?.marginRight).toBeUndefined();
-  await fireEvent.press(
-    within(scroll).getByTestId('privacy-open-system-settings'),
-  );
+  await privacy.unmount();
+
+  await render(page(<SettingsPermissionList />));
+  await fireEvent.press(screen.getByTestId('privacy-open-system-settings'));
   expect(settings).toHaveBeenCalledTimes(2);
 });
 
