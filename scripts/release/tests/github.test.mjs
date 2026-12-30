@@ -23,14 +23,14 @@ function run(id, path, overrides = {}) {
   };
 }
 
-test('selects the newest permitted main run and keeps the latest scheduled E2E attempt', () => {
+test('selects the newest permitted main run and keeps the latest Integration Test run', () => {
   const runs = [
     run(1, '.github/workflows/code-quality.yml'),
     run(2, '.github/workflows/code-quality.yml', {
       event: 'workflow_dispatch',
       conclusion: 'failure',
     }),
-    run(3, '.github/workflows/e2e-test.yml', { event: 'schedule' }),
+    run(3, '.github/workflows/integration-test.yml', { event: 'schedule' }),
     run(4, '.github/workflows/unit-test.yml', { event: 'pull_request' }),
     run(5, '.github/workflows/policy-check.yml', { head_sha: 'b'.repeat(40) }),
     run(6, '.github/workflows/other.yml', { head_branch: 'release' }),
@@ -39,8 +39,8 @@ test('selects the newest permitted main run and keeps the latest scheduled E2E a
       event: 'workflow_dispatch',
       head_branch: 'feature',
     }),
-    run(9, '.github/workflows/e2e-test.yml', { event: 'workflow_dispatch' }),
-    run(11, '.github/workflows/e2e-test.yml', {
+    run(9, '.github/workflows/integration-test.yml', { event: 'workflow_dispatch' }),
+    run(11, '.github/workflows/integration-test.yml', {
       event: 'schedule',
       status: 'queued',
       conclusion: null,
@@ -54,26 +54,27 @@ test('selects the newest permitted main run and keeps the latest scheduled E2E a
   );
 });
 
-test('release evidence accepts scheduled E2E on main and excludes pushes, dispatches and diagnostics', () => {
-  assert.equal(isAcceptedCiWorkflowEvent('.github/workflows/e2e-test.yml', 'schedule'), true);
-  assert.equal(
-    isAcceptedCiWorkflowEvent('.github/workflows/e2e-test.yml', 'workflow_dispatch'),
-    false,
-  );
-  assert.equal(isAcceptedCiWorkflowEvent('.github/workflows/e2e-test.yml', 'push'), false);
-  assert.equal(isAcceptedCiWorkflowEvent('.github/workflows/e2e-test.yml', 'pull_request'), false);
+test('release evidence accepts Integration Test by schedule or by hand and no other start', () => {
+  const path = '.github/workflows/integration-test.yml';
+  assert.equal(isAcceptedCiWorkflowEvent(path, 'schedule'), true);
+  assert.equal(isAcceptedCiWorkflowEvent(path, 'workflow_dispatch'), true);
+  assert.equal(isAcceptedCiWorkflowEvent(path, 'push'), false);
+  assert.equal(isAcceptedCiWorkflowEvent(path, 'pull_request'), false);
+  assert.equal(isAcceptedCiWorkflowEvent(path, 'workflow_run'), false);
   assert.equal(
     isAcceptedCiWorkflowEvent('.github/workflows/e2e-selected.yml', 'workflow_dispatch'),
     false,
   );
   assert.equal(isAcceptedCiWorkflowEvent('.github/workflows/code-quality.yml', 'push'), true);
+  // The daily schedules of the other workflows still prove nothing for a release.
+  assert.equal(isAcceptedCiWorkflowEvent('.github/workflows/unit-test.yml', 'schedule'), false);
 });
 
 test('collects jobs only from each selected main validation run', () => {
   const runs = [
     run(1, '.github/workflows/code-quality.yml'),
     run(2, '.github/workflows/code-quality.yml', { run_number: 2 }),
-    run(3, '.github/workflows/e2e-test.yml', { event: 'schedule' }),
+    run(3, '.github/workflows/integration-test.yml', { event: 'schedule' }),
   ];
   const jobs = collectJobsForMainValidation(sourceSha, runs, (id) => [{ name: `run-${id}` }]);
   assert.deepEqual(jobs, [
@@ -84,7 +85,7 @@ test('collects jobs only from each selected main validation run', () => {
     },
     {
       name: 'run-3',
-      workflow_path: '.github/workflows/e2e-test.yml',
+      workflow_path: '.github/workflows/integration-test.yml',
       workflow_run_id: 3,
     },
   ]);

@@ -391,7 +391,7 @@ Core의 `state-persistence`는 명시적인 fresh-install 단계에서 실제 SQ
 
 CI의 공개 E2E 실행은 `main`에서 매일 09:47 KST로 예약된 nightly Full workflow와 `main`에서 수동으로 시작하는 Full workflow입니다. PR, push, 다른 브랜치의 수동 dispatch는 Mac E2E 실행을 시작하지 않습니다. 단일 사례의 개발 확인은 로컬 명령으로 수행하며, 수동 Full과 집중 결과는 release 증거로 사용할 수 없습니다.
 
-Full E2E의 현재 계획은 28개 cohort에 207개의 고유 XCTest 사례를 각각 한 번씩 배정합니다. 두 Keychain authentication 사례는 별도 suite와 receipt로 기록합니다. 세 문서 가져오기 여정은 여러 profile에서 사용되더라도 전체 계획에서는 한 번만 배정합니다. 정확한 현재 identifier와 cohort 분배는 [iOS 실행 계획](../scripts/ci/ios-test-execution-plan.mjs)과 [inventory](../scripts/ci/ios-test-inventory.mjs)에 있습니다. PR과 main push는 Mac E2E runner를 시작하지 않으며, release 증거는 exact main SHA의 성공한 nightly 실행만 인정합니다.
+Full E2E의 현재 계획은 28개 cohort에 207개의 고유 XCTest 사례를 각각 한 번씩 배정합니다. 두 Keychain authentication 사례는 별도 suite와 receipt로 기록합니다. 세 문서 가져오기 여정은 여러 profile에서 사용되더라도 전체 계획에서는 한 번만 배정합니다. 정확한 현재 identifier와 cohort 분배는 [iOS 실행 계획](../scripts/ci/ios-test-execution-plan.mjs)과 [inventory](../scripts/ci/ios-test-inventory.mjs)에 있습니다. PR과 main push는 Mac E2E runner를 시작하지 않으며, E2E 실행은 release 증거로 쓰지 않습니다. release 조건은 [release 검증 안내](releasing.md#integration-test-evidence)에 있습니다.
 
 실제 실행·초기화 driver는 Apple 도구를 호출하기 전에 새 `simctl list -j` 응답의 runtime과 기기 정보를 함께 확인합니다. Simulator를 변경하지 않는 cohort 조정기는 소유권 계약만 확인하며 같은 상태 조회를 중복 실행하지 않습니다. fixture의 초기화·삭제 전 검증 결과를 다음 변경까지 캐시하지 않습니다. Simulator 명령은 시작·종료 시점과 소요 시간·종료 상태를 stderr에 남기며, stdout을 사용하는 기존 호출 결과와 분리합니다. UI 위치는 같은 판정이나 제스처 준비 안에서 한 번 읽고, 다음 판정이나 제스처 뒤에는 다시 관측합니다. 이 변경의 실제 시간 절감 여부는 동일한 검증 범위의 실행 자료로 판단합니다.
 
@@ -411,7 +411,7 @@ Production의 signing defaults 검증은 별도 20분 선행 작업에서 기존
 
 Full E2E graph의 각 독립 Mac 작업에는 최대 20분의 GitHub Actions 하드리밋을 적용합니다. Questions의 Conversation은 composer·화면 모드 전환 메서드를, Accessibility는 키보드·큰 글자 메서드를 완전한 단위로 나누어 실행합니다. 모든 28개 cohort를 실행하고 auth suite를 별도 job으로 마친 뒤 전체 receipt를 검증합니다. 빌드·Simulator 준비·테스트·정리를 포함한 작업 시간이며, 취소나 미실행은 통과로 집계하지 않습니다.
 
-`E2E Test`는 `47 0 * * *` UTC schedule과 수동 `workflow_dispatch`로 실행됩니다. Schedule은 기본 브랜치인 `main`에서 매일 09:47 KST로 예약된 Full 검증을 시작하며, 수동 Full dispatch도 `main`에서만 실행합니다. GitHub가 예약 실행을 몇 시간 늦게 시작하므로 실제 시작은 04:00~08:00 UTC(13:00~17:00 KST)를 목표로 합니다. 다른 브랜치는 명시적으로 candidate 모드를 선택한 경우에만 제한된 Mac 검증을 시작합니다. PR이나 main push는 E2E를 시작하지 않습니다. PR의 16개 필수 검사는 Code Quality, Unit Test, Policy Check 범위이며 E2E는 필수 검사에 포함하지 않습니다. release workflow는 대상 main SHA의 성공한 nightly Full 결과만 받아들입니다.
+`E2E Test`는 `47 0 * * *` UTC schedule과 수동 `workflow_dispatch`로 실행됩니다. Schedule은 기본 브랜치인 `main`에서 매일 09:47 KST로 예약된 Full 검증을 시작하며, 수동 Full dispatch도 `main`에서만 실행합니다. GitHub가 예약 실행을 몇 시간 늦게 시작하므로 실제 시작은 04:00~08:00 UTC(13:00~17:00 KST)를 목표로 합니다. 다른 브랜치는 명시적으로 candidate 모드를 선택한 경우에만 제한된 Mac 검증을 시작합니다. PR이나 main push는 E2E를 시작하지 않습니다. PR의 16개 필수 검사는 Code Quality, Unit Test, Policy Check 범위이며 E2E는 필수 검사에 포함하지 않습니다. release workflow는 E2E 결과를 읽지 않습니다.
 
 Full E2E의 cohort 및 build job들은 기존 concurrency 그룹 안에서 실행합니다. Keychain authentication job은 네 제품 producer와 28개 cohort executor가 끝난 뒤 실행해 다섯 개 macOS 슬롯 안에서 이어집니다. 이 job이 만든 run·attempt별 focused artifact는 Full receipt에 검증되어 두 Keychain 관측과 실제 Face ID 입력 근거를 기록합니다.
 
@@ -427,7 +427,7 @@ cohort의 한 단계나 독립 fixture 사례가 실패하면 원래 로그와 �
 
 원래 55개 요구사항과 revision-scoped coverage evidence는 [iOS 검증 목록](ios-validation.md)에 보존합니다. 현재 full plan의 정확한 사례와 cohort는 [iOS 실행 계획](../scripts/ci/ios-test-execution-plan.mjs)과 [inventory](../scripts/ci/ios-test-inventory.mjs)에 정의합니다. Full receipt는 같은 workflow run·attempt의 cohort 결과와 별도 Keychain authentication receipt를 검증하며, 다른 실행의 결과를 Full 성공으로 재사용하지 않습니다.
 
-Release 검증은 해당 workflow가 실행된 정확한 main SHA에 대해 성공한 nightly Full E2E를 요구합니다. main이 앞서 나가면 새 SHA의 nightly 실행이 성공할 때까지 release가 실패합니다. 이전 SHA 또는 이전 attempt 결과를 새 SHA 증거로 재사용하지 않습니다.
+Release 검증은 해당 workflow가 실행된 정확한 main SHA에서 가장 최근 `Integration Test`가 성공했을 것을 요구합니다. 매일 예약된 실행과 `main`에서 사람이 시작한 실행을 모두 인정합니다. main이 앞서 나가면 새 SHA의 `Integration Test`가 성공할 때까지 release가 실패합니다. UI·E2E 실행은 개발 증거이며 Release가 읽지 않습니다. 이전 SHA 결과를 새 SHA 증거로 재사용하지 않습니다.
 
 ## PR 검사와 Full E2E
 
@@ -435,7 +435,7 @@ PR의 정적 분석, 타입 검사, 단위 테스트는 계속 실행하지만 E
 
 Full E2E 내부의 Validate 결과는 전체 workflow의 성공을 구성하지만 PR branch protection 필수 상태는 아닙니다. 현재 PR 필수 검사 16개는 Code Quality, Unit Test, Policy Check에 속합니다. Full receipt는 현재 cohort plan의 모든 관측, OAuth 실행, 별도 Keychain authentication 결과와 Face ID 입력 근거가 성공했을 때만 생성됩니다.
 
-`Code Quality`·`Policy Check`·`Unit Test`는 PR과 main push에서 실행합니다. `E2E Test`는 `main`의 매일 09:47 KST schedule과 수동 `workflow_dispatch`만 사용하며 PR이나 push에서는 시작하지 않습니다. PR에서 E2E 필수 상태를 기다리지 않고, release workflow는 exact target SHA의 성공한 nightly E2E receipt를 요구합니다.
+`Code Quality`·`Policy Check`·`Unit Test`는 PR과 main push에서 실행합니다. `E2E Test`는 `main`의 매일 09:47 KST schedule과 수동 `workflow_dispatch`만 사용하며 PR이나 push에서는 시작하지 않습니다. PR에서 E2E 필수 상태를 기다리지 않고, release workflow는 E2E 대신 exact target SHA의 성공한 `Integration Test`를 요구합니다.
 
 ### 모바일 테스트 실행 시간
 
@@ -495,7 +495,7 @@ workflow나 `scripts/ci`가 비교 범위에 포함된 PR은 공유 영향이 �
 
 화면 전환 시간은 `ios/fixtures`의 `ForegroundResponsivenessUITests` 한 사례로 측정합니다. 여섯 화면을 실제 라우터로 오가며 합성 운동 200건 쓰기를 끈 실행과 켠 실행을 같은 데이터로 비교하고, 첨부한 `route-responsiveness-summary`에 실행 뒤 첫 표시, 이동, 백그라운드 복귀를 나눠 적습니다. 한 실행은 화면을 한 바퀴만 돌아 재방문은 재지 않습니다. 시간은 손을 뗀 뒤 저장된 내용을 처음 누를 수 있는 프레임까지입니다. `writer` 열이 `overlapped`인 행만 쓰기와 겹친 표본이며 `missed`는 비교에 쓰지 않습니다. 측정 결과에는 시간 합격 기준이 없습니다. 관측기는 테스트 제품에서 `OROT_TEST_ROUTE_RESPONSIVENESS=YES`로 실행할 때만 켜집니다.
 
-PR 상태 변경과 제목·본문 수정, main push는 E2E를 시작하지 않습니다. `main`의 수동 Full 실행은 동일한 검증 graph를 실행하지만 release 증거가 되지는 않습니다. 실패·누락·취소·오래된 결과가 있으면 nightly Full receipt와 release 검증은 실패하며, 다음 일일 schedule의 exact main SHA 결과를 기다려야 합니다.
+PR 상태 변경과 제목·본문 수정, main push는 E2E를 시작하지 않습니다. `main`의 수동 Full 실행은 동일한 검증 graph를 실행하지만 release 증거가 되지는 않습니다. 실패·누락·취소·오래된 결과가 있으면 Full receipt 검증은 실패합니다. Release는 이 결과를 읽지 않습니다.
 
 ## Separate protected-document security integration
 
