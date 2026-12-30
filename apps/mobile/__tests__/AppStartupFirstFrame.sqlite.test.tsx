@@ -1,18 +1,18 @@
 import '../test-support/startupSavedReportAppMocks';
 import { act, screen, within } from '@testing-library/react-native';
-import { insertMeal, type SqlDatabase } from '@orot/storage';
 import { appointment } from '../src/nextVisitQuestions/testSupport/fixtures';
-import {
-  food,
-  hash,
-  mealWith,
-  photo,
-} from '../../../packages/storage/__tests__/mealStorageSupport';
+import { food } from '../../../packages/storage/__tests__/mealStorageSupport';
 import { t } from '../src/i18n';
 import { openLocalDietRepository } from '../src/diet/localDietRepository';
 import { overviewWidgetChoices } from '../src/routes/overview/metricSelection';
 import { gate } from '../test-support/deferred';
 import { drawn, startupArchive, step } from '../test-support/startupArchiveApp';
+import {
+  eatToday,
+  forgetAll,
+  meal,
+  photos,
+} from '../test-support/startupRecords';
 
 // The own reads beside the charts do not answer, or fail; what is drawn comes
 // from the snapshot of the charts.
@@ -33,33 +33,7 @@ jest.mock('../src/routes/overview/overviewAllHistoryPresence', () => ({
 
 jest.setTimeout(60_000);
 
-const photos = [photo('meal', 0, hash('1'))];
-const meal = () => ({
-  ...mealWith('meal', photos),
-  occurredAt: new Date().toISOString(),
-  menuItems: [food()],
-});
-const eatToday = (database: SqlDatabase) =>
-  insertMeal(database, meal(), photos);
-const everyRecord = [
-  'encounters',
-  'health_observations',
-  'manual_history_entries',
-  'medication_assertions',
-  'medication_definitions',
-  'dose_events',
-  'symptom_entries',
-  'appointments',
-  'meal_entries',
-  'evidence_spans',
-  'source_records',
-  'visit_briefs',
-];
-async function forgetAll(database: SqlDatabase) {
-  for (const table of everyRecord)
-    await database.execute(`DELETE FROM ${table}`);
-}
-
+const visitQuestions = 'overview-artifact-visit-questions';
 const everyWidget = [
   'overview-metric-tile-sleep',
   'overview-metric-tile-heartRate',
@@ -71,8 +45,9 @@ const everyWidget = [
   'overview-metric-tile-health-summary',
   'overview-artifact-daily-report',
   'overview-next-visit-panel',
-  'overview-artifact-visit-questions',
+  visitQuestions,
 ];
+const missing = () => everyWidget.filter(id => !screen.queryByTestId(id));
 
 /** What the first frame shows, after which nothing may change on its own. */
 const states = {
@@ -103,12 +78,15 @@ test.each(['value', 'empty', 'error'] as const)(
     try {
       const { view, pass } = await app.start(undefined);
       states[state === 'empty' ? 'empty' : 'value']();
-      expect(everyWidget.filter(id => !screen.queryByTestId(id))).toEqual([]);
+      // Questions belong to a visit; the page without one does not offer them.
+      const absent = state === 'empty' ? [visitQuestions] : [];
+      expect(missing()).toEqual(absent);
       const first = drawn('overview-metric-workoutHeartRate');
       for (const ms of [40, 400, 10_000]) {
         await pass(ms);
         expect(drawn('overview-metric-workoutHeartRate')).toBe(first);
       }
+      expect(missing()).toEqual(absent);
       await view.unmount();
     } finally {
       await app.finish();

@@ -36,11 +36,14 @@ export async function startupArchive({
   widgets = ['heartRate', 'steps', 'possibilities'],
   visits = [],
   prepare,
+  chartsFail = false,
 }: {
   readonly widgets?: readonly OverviewWidgetChoice[];
   readonly visits?: Appointment[];
   /** Change the saved records before the first start. */
   readonly prepare?: (database: SqlDatabase) => Promise<void>;
+  /** The saved charts cannot be read. */
+  readonly chartsFail?: boolean;
 } = {}) {
   const phase = AppState.currentState;
   AppState.currentState = 'active';
@@ -66,6 +69,7 @@ export async function startupArchive({
       publish: (value: SelectedOverviewSnapshot) => void,
     ) => {
       await new Promise(resolve => setTimeout(resolve, chartMs));
+      if (chartsFail) throw new Error('Synthetic chart read');
       const value = await readStoredOverview(database, now, settleSteps);
       if (signal.aborted) return 'discarded' as const;
       publish(value);
@@ -92,7 +96,12 @@ export async function startupArchive({
   return {
     lane,
     /** Start the App and stop at the first frame without the splash. */
-    async start(answerMs: number | undefined, mean = 120) {
+    async start(
+      answerMs: number | undefined,
+      mean = 120,
+      /** What the system reports once the window is there. */
+      shown?: () => Promise<void>,
+    ) {
       lane.queryWorkoutPeriodHeartRate.mockImplementation(async period => {
         await new Promise<void>(resolve => {
           if (answerMs !== undefined) setTimeout(resolve, answerMs);
@@ -106,6 +115,7 @@ export async function startupArchive({
           loadRecordings={async () => []}
         />,
       );
+      await shown?.();
       const pass = (ms: number) =>
         act(async () => jest.advanceTimersByTimeAsync(ms));
       while (
