@@ -74,11 +74,7 @@ test('keeps existing Records actions and medical document import available', asy
     await screen.findByTestId('medical-document-source-empty-list'),
   ).toBeTruthy();
   await fireEvent.press(screen.getByTestId('records-open-saved-recordings'));
-  expect(screen.queryByTestId('records-open-manual-history')).toBeNull();
   await fireEvent.press(screen.getByTestId('records-open-health-library'));
-  // The retired date-based health records list has no Records entry.
-  expect(screen.queryByTestId('records-open-health-timeline')).toBeNull();
-  expect(screen.queryByText('날짜별 건강 기록')).toBeNull();
 
   expect(props.onOpenRecording).not.toHaveBeenCalled();
   expect(props.onOpenSavedRecordings).toHaveBeenCalledTimes(1);

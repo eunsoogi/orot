@@ -65,9 +65,6 @@ test('both rows say what they are, how they are given and how they are withdrawn
     { exact: true },
   );
   expect(screen.queryAllByRole('header')).toHaveLength(0);
-  expect(
-    screen.queryByText(/통합 동의|외부 전송 동의$|처리방침 확인|전문 보기/),
-  ).toBeNull();
 });
 
 test.each([

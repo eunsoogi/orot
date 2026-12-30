@@ -60,7 +60,7 @@ export function classifyPath(path) {
       path,
       kind: 'excluded',
       reason: 'Immutable upstream ONNX 1.24.2 source; never reformat.',
-      validation: 'scripts/ci/tests/onnx-vendor-integrity.test.mjs',
+      validation: 'scripts/ci/verify-onnx-vendor.mjs',
     };
   const excluded = policyValue(policy.excludedPaths, path);
   if (excluded) {

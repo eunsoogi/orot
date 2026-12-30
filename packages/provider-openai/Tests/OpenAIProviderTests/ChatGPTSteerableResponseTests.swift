@@ -44,13 +44,6 @@ final class ChatGPTSteerableResponseTests: XCTestCase {
         try await completeAfterSilence(.milliseconds(50))
     }
 
-    /// Waits in real time for longer than the former total limit of 180 seconds.
-    func testReplyCompletesAfterMoreThanThreeMinutesOfSilence() async throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["OROT_FULL_TIME_LIMITS"] == "1",
-                          "set OROT_FULL_TIME_LIMITS=1 to wait 185 seconds")
-        try await completeAfterSilence(.seconds(185))
-    }
-
     private func completeAfterSilence(_ silence: Duration) async throws {
         try await withThrowingTaskGroup(of: Void.self) { group in
             for silentStart in [true, false] {

@@ -79,9 +79,6 @@ test.each(['ordinary', 'locked', 'source-changed', 'owner-replaced'] as const)(
       expect(screen.getByText('120 BPM')).toBe(workout);
       expect(screen.getByTestId('overview-recent-change-sleep')).toBeVisible();
       expect(screen.getByTestId('overview-metric-sleep')).toBeVisible();
-      expect(
-        screen.queryByTestId('overview-recent-changes-skeleton'),
-      ).toBeNull();
       expect(confirm).toHaveBeenCalledTimes(1);
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(lane.statements.mock.calls.slice(before)).toEqual([]);

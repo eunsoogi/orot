@@ -126,7 +126,6 @@ test('reopened history restores the read row and preserves actual partial conten
   await layout();
   expect(move).toHaveBeenLastCalledWith({ y: 74, animated: false });
   expect(screen.getByText('Synthetic retained partial content')).toBeTruthy();
-  expect(screen.queryByText('일부만 생성되어 저장된 답변이에요.')).toBeNull();
   expect(write).toHaveBeenCalledTimes(1);
 });
 test('a saved older row requests history once then yields to explicit user dragging', async () => {

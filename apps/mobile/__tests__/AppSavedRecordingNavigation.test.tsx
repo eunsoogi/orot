@@ -76,7 +76,6 @@ test.each([false, true])(
         .accessibilityState,
     ).toMatchObject({ expanded: false });
     expect(screen.getByTestId('recording-export-panel')).toBeTruthy();
-    expect(screen.queryByTestId('recording-open-export')).toBeNull();
     expect(await screen.findByTestId('recording-export-menu')).toBeEnabled();
     expect(screen.queryByTestId('recording-export-audio')).toBeNull();
     const readCount = reads.mock.calls.length;

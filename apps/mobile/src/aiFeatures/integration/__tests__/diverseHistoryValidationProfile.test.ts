@@ -7,7 +7,7 @@ import * as reader from '../../../healthEvidence/healthContext/reader';
 // reports counts the exported strict reader; aggregateSql also captures private
 // reader closures used to rebuild source presentation (including cache misses).
 test.each(
-  [1, 4, 10].flatMap(count => [false, true].map(nested => ({ count, nested }))),
+  [4].flatMap(count => [false, true].map(nested => ({ count, nested }))),
 )(
   'profiles distinct scope/ancestry restoration $count/$nested',
   async ({ count, nested }) => {

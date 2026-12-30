@@ -10,6 +10,7 @@ import {
   healthQuestions,
 } from '../testSupport/healthQuestionRun';
 import { reportRoutes } from '../testSupport/reportRoutes';
+import { pairRows } from '../../../../test-support/pairRows';
 
 connectResponsesAccount();
 beforeEach(() => {
@@ -21,8 +22,9 @@ afterEach(() => jest.restoreAllMocks());
 
 const kinds = Object.keys(healthQuestions) as (keyof typeof healthQuestions)[];
 
-describe.each(kinds)('%s', kind => {
-  test.each(reportRoutes)('gives %s the named days of every kind', route =>
+test.each(pairRows(kinds, reportRoutes))(
+  '%s gives %s the named days of every kind',
+  (kind, route) =>
     withMigratedDatabase(async ({ database }) => {
       await seedCoverageRecords(database, 'short');
       const { outcome, bodies } = await askAboutHealth(
@@ -45,5 +47,4 @@ describe.each(kinds)('%s', kind => {
           `"recordCoverage":${JSON.stringify(row.recordCoverage)}`,
         );
     }),
-  );
-});
+);
