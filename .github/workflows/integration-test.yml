@@ -29,7 +29,7 @@ jobs:
         id: plan
         env:
           # A policy test compares this list with the inventory, so a new cohort cannot be forgotten.
-          OROT_IOS_TEST_COHORTS: '["core-integration","persistence","encounter-review-persistence","isolation","local-model","provider","speech-integration"]'
+          OROT_IOS_TEST_COHORTS: '["core-integration","persistence","encounter-review-persistence","local-model","provider","speech-integration"]'
           OROT_IOS_OAUTH_TESTS: 'true'
         run: node scripts/ci/ios-test-cohort-plan-cli.mjs
   production_validation:

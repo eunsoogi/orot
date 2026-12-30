@@ -30,12 +30,37 @@ final class MedicalDocumentImportTests: XCTestCase {
         XCTAssertTrue(result.sections[1].text.contains("Synthetic second page"))
         XCTAssertThrowsError(
             try MedicalDocumentTextExtractor.extract(
-                data: imageOnlyPDF(),
+                data: pdfDocument(pages: ["Synthetic scanned page"], scanned: true),
                 fileExtension: "pdf",
                 recognizePageText: { _ in " \n" }, // Synthetic OCR miss; no real recognition runs here.
             ),
         ) { error in
             XCTAssertEqual((error as? MedicalDocumentExtractionFailure)?.code, "EMPTY_DOCUMENT")
+        }
+    }
+
+    /// Vision fails in host programs on hosted Macs, so only this case reads with the real recognizer.
+    func testScannedPDFIsReadByRealOCRAndABlankPageRefusesIt() throws {
+        let readScan = { (pages: [String]) in
+            try MedicalDocumentTextExtractor.extract(
+                data: self.pdfDocument(pages: pages, scanned: true), fileExtension: "pdf",
+            )
+        }
+        // A bare "unknownError" does not say what failed, so a failure names the whole error.
+        let describe = { (error: Error) in
+            let error = error as NSError
+            return "domain \(error.domain), code \(error.code), \(error.localizedDescription), \(error)"
+        }
+        do {
+            let result = try readScan(["Synthetic checkup 120", "검진 결과 정상"])
+            XCTAssertEqual(result.sections.map(\.pageNumber), [1, 2])
+            XCTAssertTrue(result.sections[0].text.contains("Synthetic checkup 120"), result.sections[0].text)
+            XCTAssertTrue(result.sections[1].text.contains("검진"), result.sections[1].text)
+        } catch {
+            XCTFail(describe(error))
+        }
+        XCTAssertThrowsError(try readScan(["Synthetic checkup 120", ""])) { error in
+            XCTAssertEqual(error as? MedicalDocumentExtractionFailure, .unreadablePDFPages([2]), describe(error))
         }
     }
 
@@ -56,10 +81,7 @@ final class MedicalDocumentImportTests: XCTestCase {
     }
 
     func testCoordinatedSourceReadReturnsSelectedFileBytes() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("medical-document-coordinated-read-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try temporaryRoot("medical-document-coordinated-read")
         let url = root.appendingPathComponent("provider-note.txt")
         let bytes = Data("Synthetic provider-backed note".utf8)
         try bytes.write(to: url)
@@ -68,10 +90,7 @@ final class MedicalDocumentImportTests: XCTestCase {
     }
 
     func testCoordinatedSourceReadUsesProviderAccessorURL() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("medical-document-accessor-read-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try temporaryRoot("medical-document-accessor-read")
         let selectedURL = root.appendingPathComponent("selected-name.txt")
         let accessorURL = root.appendingPathComponent("materialized-name.txt")
         let selectedBytes = Data("Synthetic selected URL".utf8)
@@ -88,38 +107,23 @@ final class MedicalDocumentImportTests: XCTestCase {
     }
 
     func testCoordinatedSourceReadRejectsCoordinatorAndAccessorFailures() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("medical-document-coordinated-failure-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try temporaryRoot("medical-document-coordinated-failure")
         let selectedURL = root.appendingPathComponent("selected-name.txt")
         let missingAccessorURL = root.appendingPathComponent("missing-materialized-file.txt")
 
-        XCTAssertThrowsError(
-            try MedicalDocumentCoordinatedFileReader.read(
-                at: selectedURL,
-                coordinator: RejectingFileCoordinator(),
-            ),
-        )
-        XCTAssertThrowsError(
-            try MedicalDocumentCoordinatedFileReader.read(
-                at: selectedURL,
-                coordinator: NoAccessorFileCoordinator(),
-            ),
-        )
-        XCTAssertThrowsError(
-            try MedicalDocumentCoordinatedFileReader.read(
-                at: selectedURL,
-                coordinator: RedirectingFileCoordinator(accessorURL: missingAccessorURL),
-            ),
-        )
+        let coordinators: [MedicalDocumentFileCoordination] = [
+            RejectingFileCoordinator(),
+            NoAccessorFileCoordinator(),
+            RedirectingFileCoordinator(accessorURL: missingAccessorURL),
+        ]
+        for coordinator in coordinators {
+            let read = { try MedicalDocumentCoordinatedFileReader.read(at: selectedURL, coordinator: coordinator) }
+            XCTAssertThrowsError(try read(), "\(coordinator)")
+        }
     }
 
     func testSecurityScopedReadBalancesAccessAroundCoordinatedSnapshot() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("medical-document-scope-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try temporaryRoot("medical-document-scope")
         let url = root.appendingPathComponent("SyntheticProviderDocument.txt")
         let bytes = Data("Synthetic provider document".utf8)
         try bytes.write(to: url)
@@ -196,33 +200,31 @@ final class MedicalDocumentImportTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("\(orphanID).txt").path))
     }
 
-    private func pdfDocument(pages: [String]) -> Data {
+    /// A scanned page is an image of its text, so it has no selectable text. Empty text is a blank page.
+    private func pdfDocument(pages: [String], scanned: Bool = false) -> Data {
         let bounds = CGRect(x: 0, y: 0, width: 612, height: 792)
         return UIGraphicsPDFRenderer(bounds: bounds).pdfData { renderer in
             for page in pages {
+                let drawText = {
+                    page.draw(at: CGPoint(x: 40, y: 92), withAttributes: [.font: UIFont(name: "Helvetica", size: 36)!])
+                }
                 renderer.beginPage()
-                page.draw(
-                    at: CGPoint(x: 30, y: 40),
-                    withAttributes: [.font: UIFont.systemFont(ofSize: 14)],
-                )
+                guard scanned else { drawText(); continue }
+                UIGraphicsImageRenderer(size: bounds.size).image { _ in
+                    UIColor.white.setFill()
+                    UIRectFill(bounds)
+                    drawText()
+                }.draw(in: bounds)
             }
         }
     }
 
-    private func imageOnlyPDF() -> Data {
-        let bounds = CGRect(x: 0, y: 0, width: 612, height: 792)
-        let image = UIGraphicsImageRenderer(size: bounds.size).image { _ in
-            UIColor.white.setFill()
-            UIRectFill(CGRect(origin: .zero, size: bounds.size))
-            ("Synthetic scanned page" as NSString).draw(
-                at: CGPoint(x: 30, y: 40),
-                withAttributes: [.font: UIFont.systemFont(ofSize: 14)],
-            )
-        }
-        return UIGraphicsPDFRenderer(bounds: bounds).pdfData { renderer in
-            renderer.beginPage()
-            image.draw(in: bounds)
-        }
+    private func temporaryRoot(_ name: String) throws -> URL {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(name)-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return root
     }
 }
 
