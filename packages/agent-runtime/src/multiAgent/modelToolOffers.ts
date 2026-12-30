@@ -50,6 +50,8 @@ export async function prepareModelToolOffers<T>(
       request: LanguageModelRequest;
       current?: () => boolean;
       accepts?: (response: LanguageModelResponse) => Promise<boolean>;
+      /** Whether a scout answer, which has no tool call, picks an external read. */
+      picksExternal: (response: LanguageModelResponse) => Promise<boolean>;
     }
   | undefined
 > {
@@ -62,34 +64,35 @@ export async function prepareModelToolOffers<T>(
     options.tools.filter((tool) => tool.execution === 'external_read_only').map((tool) => tool.id),
   );
   const checked = [...names].filter((name) => external.has(name));
-  const accepts = (allowed: ReadonlySet<string>) => async (response: LanguageModelResponse) => {
-    if (response.toolCalls.some((call) => external.has(call.name) && !allowed.has(call.name)))
-      return false;
-    if (scout) {
-      try {
-        const choice = await parseJsonOutput(response);
-        const selected = scout.format && closedNativeScoutTool(choice);
-        if (
-          selected &&
-          (!scout.names.includes(selected) || (external.has(selected) && !allowed.has(selected)))
-        )
-          return false;
-        if (
-          choice &&
-          typeof choice === 'object' &&
-          'tool' in choice &&
-          typeof choice.tool === 'string' &&
-          external.has(choice.tool) &&
-          !allowed.has(choice.tool)
-        )
-          return false;
-      } catch {
-        /* The existing scout parser rejects malformed output. */
-      }
+  const picked = async (response: LanguageModelResponse) => {
+    if (!scout) return {};
+    try {
+      const choice = await parseJsonOutput(response);
+      const closed = (scout.format && closedNativeScoutTool(choice)) || undefined;
+      const named =
+        choice && typeof choice === 'object' && 'tool' in choice && typeof choice.tool === 'string'
+          ? choice.tool
+          : undefined;
+      return { closed, named };
+    } catch {
+      /* The existing scout parser rejects malformed output. */
+      return {};
     }
-    return true;
   };
-  if (!checked.length) return { request, accepts: accepts(new Set()) };
+  const picksExternal = async (response: LanguageModelResponse) => {
+    const { closed, named } = await picked(response);
+    return [closed, named].some((name) => name !== undefined && external.has(name));
+  };
+  const accepts = (allowed: ReadonlySet<string>) => async (response: LanguageModelResponse) => {
+    const permitted = (name: string) => !external.has(name) || allowed.has(name);
+    const { closed, named } = await picked(response);
+    return (
+      response.toolCalls.every((call) => permitted(call.name)) &&
+      (closed === undefined || (scout!.names.includes(closed) && permitted(closed))) &&
+      (named === undefined || permitted(named))
+    );
+  };
+  if (!checked.length) return { request, picksExternal, accepts: accepts(new Set()) };
   const admitted = await options
     .refreshExternalToolOffers?.(checked, signal)
     .catch(() => undefined);
@@ -104,13 +107,14 @@ export async function prepareModelToolOffers<T>(
   const retained = checked.filter(live);
   const current = () => !signal.aborted && retained.every(live);
   const denied = new Set(checked.filter((id) => !retained.includes(id)));
-  if (!denied.size) return { request, current, accepts: accepts(new Set(retained)) };
+  if (!denied.size) return { request, current, picksExternal, accepts: accepts(new Set(retained)) };
   const tools = request.tools?.filter((tool) => !denied.has(tool.name));
   if (request.toolChoice === 'required' && !tools?.length) return;
   const narrowed = { ...request };
   if (request.toolChoice === 'none' && !tools?.length) delete narrowed.toolChoice;
   return {
     current,
+    picksExternal,
     accepts: accepts(new Set(retained)),
     request: {
       ...narrowed,

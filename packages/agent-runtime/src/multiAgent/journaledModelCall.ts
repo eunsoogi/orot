@@ -51,7 +51,12 @@ export async function journaledModelCall<TResult>(
   const currentRequest = currentConversationRequest(context.activeConversationTask, initialRequest);
   const offer = options.refreshExternalToolOffers
     ? await prepareModelToolOffers(options, currentRequest, signal)
-    : { request: currentRequest, current: undefined, accepts: undefined };
+    : {
+        request: currentRequest,
+        current: undefined,
+        accepts: undefined,
+        picksExternal: undefined,
+      };
   if (!offer)
     return signal.aborted
       ? { status: 'cancelled', providerStop: 'not_started' }
@@ -70,8 +75,9 @@ export async function journaledModelCall<TResult>(
     if (offer.accepts && !(await offer.accepts(outcome.response)))
       return { status: 'unavailable', errorCode: 'invalid_request' };
     // A finished answer is kept after a withdrawal; a tool it asks for is not run.
-    if (outcome.response.toolCalls.length && confirmOffer?.() === false)
-      return { status: 'consent_required' };
+    const asksForTool =
+      outcome.response.toolCalls.length > 0 || (await offer.picksExternal?.(outcome.response));
+    if (asksForTool && confirmOffer?.() === false) return { status: 'consent_required' };
     if (live && offer.current && options.task?.retireStagedNativeCallback)
       bindLiveScoutGrant(outcome.response, offer.current);
     return outcome;
