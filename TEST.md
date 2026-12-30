@@ -84,9 +84,16 @@ is removed. Otherwise keep the existing assertion and report the smallest
 uncovered change.
 
 Preserve native assertions and their surface. A source registration, mocked
-component, screenshot, or displayed state MUST NOT replace a required native
+component, or displayed state MUST NOT replace a required native
 result, real hit test, or system interaction. Focused checks prove only their
 selected cases.
+
+Tests, probes, and verification scripts MUST NOT take, record, attach, or upload
+pictures of the screen, also not for manual use or after a failure. Evidence is
+an assertion on state, accessibility, geometry, or a native result, with text or
+JSON receipts where a value must be kept. A pull request, issue, or review MUST
+NOT ask for a picture as evidence. The `screen-capture-code` policy test rejects
+new capture code; camera, photo, and recording features of the app are outside it.
 
 ## Keep execution boundaries distinct
 
@@ -156,8 +163,8 @@ heavy native operation at a time by default; the parent MAY adjust this based
 on observed capacity. These local limits MUST NOT change hosted CI scheduling.
 
 Before shutting down or deleting a task-created Simulator, verify its exact
-UDID, ownership, and active use. Preserve required results, screenshots, logs,
-and build provenance outside the device first. Do not stop or delete a device
+UDID, ownership, and active use. Preserve required results, logs, and
+build provenance outside the device first. Do not stop or delete a device
 still used or reserved by another active task. A transfer MUST name a new
 active owner; possible future reuse is not a transfer. At task completion, an
 owner MUST shut down and delete task-created devices after preservation unless
