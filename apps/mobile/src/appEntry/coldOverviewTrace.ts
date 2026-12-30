@@ -31,10 +31,10 @@ function getSink() {
   if (closed) return;
   if (testSink) return testSink;
   if (!bridgeRead) {
-    bridgeRead = true;
     try {
       const native = readProviderDiagnosticsBridge('coldOverview');
       if (!native) return;
+      bridgeRead = true;
       let wasActive = AppState.currentState === 'active';
       const phase = subscribeToAppStateChanges(value => {
         if (value === 'active') wasActive = true;

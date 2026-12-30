@@ -201,15 +201,15 @@ final class NavigationSelectionGlassTests: OrotFailFastTestCase {
         window.isHidden = false
         defer { window.isHidden = true }
         let first = bar(selected: 0)
-        window.rootViewController?.view.addSubview(first)
-        first.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(30))
+        _ = try await attach(first, to: window)
+        first.removeFromSuperview()
+        // The app attaches and lays out the bar again while it starts; the same tab never travels.
+        first.frame.size.width = 250
+        let resting = try await attach(first, to: window)
+        XCTAssertNil(resting.layer.animation(forKey: "navigation-droplet"))
         first.removeFromSuperview()
         let replacement = bar(selected: 2)
-        window.rootViewController?.view.addSubview(replacement)
-        replacement.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(30))
-        let selection = try XCTUnwrap(replacement.contentView.subviews.compactMap { $0 as? NavigationSelectionGlass }.first)
+        let selection = try await attach(replacement, to: window)
         if UIAccessibility.isReduceMotionEnabled {
             XCTAssertNil(selection.layer.animation(forKey: "navigation-droplet"))
         } else {
@@ -222,13 +222,17 @@ final class NavigationSelectionGlassTests: OrotFailFastTestCase {
         otherWindow.rootViewController = UIViewController()
         otherWindow.isHidden = false
         defer { otherWindow.isHidden = true }
-        let independent = bar(selected: 1)
-        otherWindow.rootViewController?.view.addSubview(independent)
-        independent.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(30))
-        let independentSelection = try XCTUnwrap(independent.contentView.subviews.compactMap { $0 as? NavigationSelectionGlass }.first)
+        let independentSelection = try await attach(bar(selected: 1), to: otherWindow)
         XCTAssertNil(independentSelection.layer.animation(forKey: "navigation-droplet"))
         XCTAssertEqual(NavigationSelectionHistory.last.object(forKey: window)?.id, "tab-2")
+    }
+
+    @MainActor
+    private func attach(_ bar: NavigationRootGlassBar, to window: UIWindow) async throws -> NavigationSelectionGlass {
+        window.rootViewController?.view.addSubview(bar)
+        bar.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(30))
+        return try XCTUnwrap(bar.contentView.subviews.compactMap { $0 as? NavigationSelectionGlass }.first)
     }
 
     @MainActor

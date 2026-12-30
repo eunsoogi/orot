@@ -132,7 +132,8 @@
                 context.translateBy(x: 0, y: CGFloat(size.height))
                 context.scaleBy(x: 1, y: -1)
                 UIGraphicsPushContext(context)
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
+                // The display may still show the splash that the app has just removed.
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: pictures.isEmpty)
                 UIGraphicsPopContext()
             }
             return pixels
