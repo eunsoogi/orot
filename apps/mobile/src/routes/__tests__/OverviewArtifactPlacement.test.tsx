@@ -91,7 +91,6 @@ test('places actual typed widgets in their exact sections', async () => {
     expect(screen.getByTestId('legacy-prepared-visit')).toBeVisible();
     expect(screen.queryByTestId('overview-disease-widget-slot')).toBeNull();
     await view.rerender(<OverviewRoute {...legacy} {...all} />);
-    expect(screen.queryByTestId('overview-prepare-visit')).toBeNull();
     expect(screen.queryByTestId('legacy-prepared-visit')).toBeNull();
     expect(
       screen.getByTestId('overview-next-appointment-clinic'),

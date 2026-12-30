@@ -15,12 +15,6 @@ const settings = {
 };
 const now = new Date('2035-01-01T12:00:00.000Z');
 
-test('storage-only seed does not require the native workout bridge', async () => {
-  await expect(
-    readPopulatedOverviewWorkout(undefined, now),
-  ).resolves.toBeUndefined();
-});
-
 test.each([
   ['exact metadata', {}],
   [

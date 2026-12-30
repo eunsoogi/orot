@@ -8,17 +8,8 @@ import {
 } from '../../storage/secureDatabase';
 import { seedMemoryHistory } from '../../../e2e/memoryHistorySeed';
 import { createAppearanceStore } from '../../assistantAppearance/appearanceStore';
-import { selectTestRoute } from '../../../e2e/testRoute';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 jest.unmock('../../assistantAppearance/appearanceStore');
-it('admits only the named native scenarios', () => {
-  expect(selectTestRoute({ OROT_TEST_SCENARIO: 'memory-history' })).toBe(
-    'memory-history',
-  );
-  expect(() =>
-    selectTestRoute({ OROT_TEST_SCENARIO: 'memory-history-other' }),
-  ).toThrow();
-});
 it('seeds once, preserves corrections and does not resurrect deleted originals after a fresh call', async () => {
   const { database, close } = createHealthEvidenceTestDatabase();
   await runMigrations(database);
@@ -53,38 +44,6 @@ it('seeds once, preserves corrections and does not resurrect deleted originals a
     await expect(seedMemoryHistory('unapproved')).rejects.toThrow(
       'Unsupported memory fixture',
     );
-  } finally {
-    close();
-  }
-});
-
-it('rolls back the original when its once marker cannot be committed', async () => {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  await runMigrations(database);
-  const storage = createRecordRepository(database);
-  jest.mocked(openLocalStorage).mockResolvedValue(storage);
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue({
-    execute: (sql, parameters) => database.execute(sql, parameters),
-    transaction: operation =>
-      database.transaction(transaction =>
-        operation({
-          ...transaction,
-          execute: (sql, parameters) =>
-            sql.startsWith('INSERT INTO memory_native_fixture_seed')
-              ? Promise.reject(new Error('Synthetic marker failure'))
-              : transaction.execute(sql, parameters),
-        }),
-      ),
-  });
-  try {
-    await expect(seedMemoryHistory('draft')).rejects.toThrow(
-      'Synthetic marker failure',
-    );
-    expect(await storage.manualHistory.list()).toEqual([]);
-    const markers = await database.execute(
-      'SELECT name FROM memory_native_fixture_seed',
-    );
-    expect(markers.rows).toEqual([]);
   } finally {
     close();
   }

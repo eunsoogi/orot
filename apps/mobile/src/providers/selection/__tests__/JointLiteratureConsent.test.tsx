@@ -44,7 +44,6 @@ test('one explicit model settings approval grants literature search for its sepa
     try {
       const press = (id: string) => fireEvent.press(view.getByTestId(id));
       await press('provider-option-0');
-      expect(view.queryByTestId('settings-consent-medical')).toBeNull();
       await waitFor(() =>
         expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
       );

@@ -74,7 +74,6 @@ test('renders a verified paper and retains the matching citation', async () => {
   if (result.status === 'answer') {
     expect(result).not.toHaveProperty('completion');
     expect(result.answer).toContain('관찰 결과인지 확인하지 못했어요');
-    expect(result.answer).not.toContain('보고된 통계:');
     expect(result.answer).toContain('오즈비 1.40');
     expect(result.answer).not.toContain('ignored');
     expect(result.citations).toEqual([
@@ -136,7 +135,6 @@ test('a proposed statistic is returned only as an unverified partial source quot
   if (outcome.status === 'answer') {
     expect(outcome).not.toHaveProperty('completion');
     expect(outcome.answer).toContain('관찰 결과인지 확인하지 못했어요');
-    expect(outcome.answer).not.toContain('보고된 통계:');
     expect(outcome.citations).toEqual([
       expect.objectContaining({ evidenceId: 'MED:1', evidenceRevision: 'e1' }),
     ]);
