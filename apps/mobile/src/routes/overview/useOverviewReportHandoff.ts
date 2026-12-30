@@ -15,8 +15,7 @@ export function useOverviewReportHandoff(
   const possibilitySettled =
     health.possibilitySettled &&
     !(
-      (startup.possibilityReceipt === 'ready' ||
-        startup.possibilityReceipt === 'verified-empty') &&
+      startup.possibilityReceipt === 'ready' &&
       health.possibilitySettledWithoutArchiveLease
     );
   useLayoutEffect(() => {
