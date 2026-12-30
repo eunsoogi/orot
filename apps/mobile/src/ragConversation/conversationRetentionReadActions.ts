@@ -77,3 +77,18 @@ export function createConversationRetentionReadActions(
     },
   };
 }
+
+/** Retention actions that a conversation session can run without. */
+export type OptionalRetention =
+  | 'reserveWarmTurn'
+  | 'beginSession'
+  | 'saveTaskCard'
+  | 'discardUnpublished'
+  | 'readExplicitPriorVoiceContext'
+  | EarlierRead
+  | 'readCommittedCompletion'
+  | 'adoptTurn'
+  | 'releaseAdoptedTurn'
+  | 'prepareInitialPossibilityHide'
+  | 'readmitExactPossibilityRollback'
+  | 'attachListed';

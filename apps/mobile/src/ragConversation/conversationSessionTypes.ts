@@ -18,18 +18,7 @@ export type ConversationSessions = ReturnType<
 export type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 type Retention = ReturnType<typeof createConversationSessionRetention>;
 type OptionalRetention =
-  | 'reserveWarmTurn'
-  | 'beginSession'
-  | 'saveTaskCard'
-  | 'discardUnpublished'
-  | 'readExplicitPriorVoiceContext'
-  | import('./conversationRetentionReadActions').EarlierRead
-  | 'readCommittedCompletion'
-  | 'adoptTurn'
-  | 'releaseAdoptedTurn'
-  | 'prepareInitialPossibilityHide'
-  | 'readmitExactPossibilityRollback'
-  | 'attachListed';
+  import('./conversationRetentionReadActions').OptionalRetention;
 export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   readonly possibilityRollback?: ConversationPossibilityRollbackPort;
   /** Drop model context kept for the open conversation when it closes or changes. */
