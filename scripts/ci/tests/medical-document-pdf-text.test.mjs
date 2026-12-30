@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 
-// PDFKit and Vision exist only on Apple platforms, so the Linux policy runner skips this check.
+// PDFKit exists only on Apple platforms, so the Linux policy runner skips this check.
 // The Swift host regressions job starts the same script on a Mac.
 test(
   'medical document PDF extraction OCRs image-only pages and refuses unread pages',

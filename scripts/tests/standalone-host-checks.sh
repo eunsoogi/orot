@@ -34,8 +34,8 @@ repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 # One second request for a transcript page on the ChatGPT plan after a cut reply. No network.
 "$repository_root/scripts/tests/selected-encounter-page-repeat-host.sh"
 
-# The production PDF text extractor on synthetic pages: PDFKit text, OCR of image-only pages by Vision,
-# and refusal of a page that nothing can read.
+# The production PDF text extractor on synthetic pages: PDFKit text, scripted recognition of image-only
+# pages, and refusal of a page that nothing can read.
 "$repository_root/scripts/tests/medical-document-pdf-text-host.sh"
 
 # The production request for calendar decisions against a loopback server: redirects, a too large
