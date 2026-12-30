@@ -16,6 +16,18 @@ const terminal = () =>
   screen.queryByTestId('ai-feature-source-missing') ??
   screen.queryByTestId('ai-feature-source-changed');
 
+/** Supplies the real detail header receipt, not the enclosing route layout. */
+export async function revealSourceDetailHeader() {
+  const header =
+    screen.queryByTestId('ai-feature-source-content-start') ??
+    screen.queryByTestId('ai-feature-source-heading');
+  if (!header) return false;
+  await fireEvent(header, 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width: 280, height: 18 } },
+  });
+  return true;
+}
+
 /** Mounts the source and supplies the same layout receipt as the native
  * heading or sheet. These host fixtures exercise the real SQLite read, not
  * the production fallback timer (covered by EvidenceSourceDetailPresentation).
@@ -24,15 +36,7 @@ const terminal = () =>
 async function press(source: ReactElement) {
   const view = await render(source);
   // A parent may already have settled without opening the detail at all.
-  if (!terminal()) {
-    const header =
-      screen.queryByTestId('ai-feature-source-content-start') ??
-      screen.queryByTestId('ai-feature-source-heading');
-    if (header)
-      await fireEvent(header, 'layout', {
-        nativeEvent: { layout: { x: 0, y: 0, width: 280, height: 18 } },
-      });
-  }
+  if (!terminal()) await revealSourceDetailHeader();
   expect(terminal()).toBeTruthy();
   return view;
 }
