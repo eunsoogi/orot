@@ -19,7 +19,8 @@ type ShownChanges = {
 const ShownChangesContext = createContext<ShownChanges | null>(null);
 
 /** An undo ends after its time, but not on an answer that is on the screen: a
- * line that the person sees changes only for a change of the item itself. */
+ * line that the person sees changes only for a change of the item itself, or when
+ * the person pressed its undo too late. */
 const whileShown = (
   shown: ShownChanges['lines'],
   found: ShownChanges['lines'],
@@ -31,11 +32,24 @@ const whileShown = (
         requestId,
         lines.map(line => {
           const seen = before?.find(({ id }) => id === line.id);
-          return line.expired && seen?.state === line.state ? seen : line;
+          return line.expired && !line.undoFailed && seen?.state === line.state
+            ? seen
+            : line;
         }),
       ];
     }),
   );
+
+/** Lines of an answer that left the screen are drawn from the store again. */
+const linesOnScreen = (
+  shown: ShownChanges['lines'],
+  requestIds: readonly string[],
+): ShownChanges['lines'] => {
+  const left = [...shown].filter(([requestId]) =>
+    requestIds.includes(requestId),
+  );
+  return left.length === shown.size ? shown : new Map(left);
+};
 
 export const useShownChanges = () => useContext(ShownChangesContext);
 
@@ -61,22 +75,20 @@ export function ConversationChangesProvider({
   const key = JSON.stringify(requestIds);
   const [lines, setLines] = useState<ShownChanges['lines']>(new Map());
   const latest = useRef(0);
-  const read = useCallback(
-    async (afterUndo = false) => {
-      const ids = JSON.parse(key) as string[];
-      const reading = ++latest.current;
-      if (!ids.length) return;
-      try {
-        const { database, readConversationChanges } = await openChanges();
-        const found = await readConversationChanges(database, ids);
-        if (reading === latest.current)
-          setLines(shown => (afterUndo ? found : whileShown(shown, found)));
-      } catch {
-        // The device protects its data, or the app has not made this table yet.
-      }
-    },
-    [key],
-  );
+  const read = useCallback(async () => {
+    const ids = JSON.parse(key) as string[];
+    const reading = ++latest.current;
+    setLines(shown => linesOnScreen(shown, ids));
+    if (!ids.length) return;
+    try {
+      const { database, readConversationChanges } = await openChanges();
+      const found = await readConversationChanges(database, ids);
+      if (reading === latest.current)
+        setLines(shown => whileShown(shown, found));
+    } catch {
+      // The device protects its data, or the app has not made this table yet.
+    }
+  }, [key]);
   useEffect(() => {
     const reads = latest;
     const shown = new Set(JSON.parse(key) as string[]);
@@ -103,7 +115,7 @@ export function ConversationChangesProvider({
         // The store writes the outcome into the line, also when it failed.
         await undoConversationChange(database, id, removeKeptMemory);
       } finally {
-        await read(true);
+        await read();
       }
     },
     [read],

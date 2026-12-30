@@ -14,8 +14,12 @@ export const OpenChangedItemContext = createContext<
   ((item: NonNullable<ConversationChange['opens']>) => void) | undefined
 >(undefined);
 
+const undoneTooLate = (change: ConversationChange) =>
+  change.undoFailed && !change.undoable;
+
 function changeWords(change: ConversationChange) {
   if (change.state === 'undone') return t('conversationChange.undone');
+  if (undoneTooLate(change)) return t('conversationChange.undoFailed');
   if (change.reason) return t(`conversationChange.reason.${change.reason}`);
   const words = t(
     `conversationChange.${change.item}.${change.action}.${change.state}`,
@@ -96,7 +100,7 @@ function ChangeRow({
           />
         ) : null}
       </View>
-      {change.undoFailed ? (
+      {change.undoFailed && change.undoable ? (
         <AppText accessibilityRole="alert" style={styles.words}>
           {t('conversationChange.undoFailed')}
         </AppText>

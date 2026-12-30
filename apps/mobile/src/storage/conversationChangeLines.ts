@@ -22,6 +22,8 @@ export type ConversationChange = {
   readonly action: 'save' | 'change' | 'forget';
   readonly state: 'done' | 'failed' | 'undone';
   readonly undoable: boolean;
+  /** The last undo failed. When the change is no longer undoable, the undo came
+   * too late, and the line says only that. */
   readonly undoFailed: boolean;
   /** Why nothing was changed, when the app knows more than that it failed. */
   readonly reason?: FixedItem['reason'] | 'unclear';
@@ -47,6 +49,9 @@ type LineResult =
 
 const now = () => Date.now();
 const expired = (at: number) => at - conversationChangeUndoMs;
+/** `undo_failed` of an undo that can be tried again, and of one that cannot. */
+const failedForNow = 1;
+const failedForGood = 2;
 
 /** Writes one status line. Without a result the line says that it failed. */
 export async function writeChangeLine(
@@ -101,15 +106,16 @@ export async function readConversationChanges(
 ): Promise<ReadonlyMap<string, readonly ConversationChange[]>> {
   const { rows } = await sql.execute(
     `SELECT id, request_id, item, action, state, reason, item_kind, item_id, undoable, undo_failed, changed_at,
-       CASE WHEN action = 'forget' THEN json_extract(copy_json, '$.text') END AS removed
+       CASE WHEN action = 'forget' AND undoable = 1 AND changed_at > ? THEN json_extract(copy_json, '$.text') END AS removed
      FROM conversation_changes
      WHERE request_id IN (SELECT value FROM json_each(?)) ORDER BY position`,
-    [JSON.stringify(requestIds)],
+    [expired(at), JSON.stringify(requestIds)],
   );
   const shown = new Map<string, ConversationChange[]>();
   for (const row of rows) {
     const over = Number(row.changed_at) <= expired(at);
     const undoable = row.undoable === 1 && !over;
+    const tooLate = row.undo_failed === failedForGood;
     const reason = row.reason as NonNullable<ConversationChange['reason']>;
     const request = String(row.request_id);
     const lines = shown.get(request) ?? [];
@@ -120,7 +126,7 @@ export async function readConversationChanges(
       action: row.action as ConversationChange['action'],
       state: row.state as ConversationChange['state'],
       undoable,
-      undoFailed: undoable && row.undo_failed === 1,
+      undoFailed: tooLate || (undoable && row.undo_failed === failedForNow),
       ...(over && { expired: true as const }),
       ...(reason && { reason }),
       ...((reason === 'recording' || reason === 'document') && {
@@ -130,6 +136,7 @@ export async function readConversationChanges(
         },
       }),
       ...(row.state === 'done' &&
+        !tooLate &&
         row.action !== 'forget' &&
         row.item_id !== null && {
           opens: { kind: String(row.item_kind), id: String(row.item_id) },
@@ -191,8 +198,12 @@ export async function undoConversationChange(
   } catch {
     await database
       .execute(
-        'UPDATE conversation_changes SET undo_failed = 1 WHERE id = ? AND undoable = 1',
-        [id],
+        `UPDATE conversation_changes SET
+           undo_failed = CASE WHEN undoable = 1 AND changed_at > ?2 THEN ${failedForNow} ELSE ${failedForGood} END,
+           copy_json = CASE WHEN undoable = 1 AND changed_at > ?2 THEN copy_json END,
+           undoable = CASE WHEN changed_at > ?2 THEN undoable ELSE 0 END
+         WHERE id = ?1 AND state = 'done'`,
+        [id, expired(now())],
       )
       .catch(() => undefined);
   }

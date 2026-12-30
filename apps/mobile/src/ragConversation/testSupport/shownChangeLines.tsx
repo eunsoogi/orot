@@ -1,0 +1,47 @@
+import type { SqlDatabase } from '@orot/storage';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import * as secureDatabase from '../../storage/secureDatabase';
+import { ConversationChangeRows } from '../ConversationChangeRows';
+import { ConversationChangesProvider } from '../ConversationChangesProvider';
+import { settle } from './leaveWhileRemembering';
+
+/** Every status line with the names of its buttons, oldest first. */
+export const shownLines = () =>
+  screen.queryAllByTestId('conversation-change').map(line =>
+    within(line)
+      .getAllByText(/\S/)
+      .map(text => [text.props.children].flat().join(''))
+      .join(' | '),
+  );
+
+/** Draws the status lines of these answers from the store, as an app that has
+ * just started does. Needs a mock of the secure database. */
+export async function shownChangeLines(
+  database: SqlDatabase,
+  requestIds: readonly string[],
+) {
+  jest
+    .spyOn(secureDatabase, 'openLocalAgentMemoryDatabase')
+    .mockResolvedValue(database);
+  const view = await render(
+    <ConversationChangesProvider requestIds={requestIds}>
+      {requestIds.map(id => (
+        <ConversationChangeRows key={id} requestId={id} />
+      ))}
+    </ConversationChangesProvider>,
+  );
+  await settle();
+  return {
+    lines: shownLines,
+    async press(name: string) {
+      await fireEvent.press(view.getByRole('button', { name }));
+      await settle();
+    },
+    close: () => view.unmount(),
+  };
+}

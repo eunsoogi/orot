@@ -9,6 +9,8 @@ import {
   undoConversationChange,
 } from '../../storage/conversationChangeLines';
 import { storedSaveOriginal } from '../../storage/testSupport/storedSaveOriginals';
+import { conversationChangeUndoMs } from '../../storage/conversationChangeExpiry';
+import { shownChangeLines } from '../testSupport/shownChangeLines';
 import { createConversationSessions } from '../conversationSessions';
 import { handleExplicitDailyReportBookmark } from '../explicitDailyReportBookmark';
 
@@ -225,5 +227,21 @@ describe.each([
         [id],
       );
       expect(rows).toHaveLength(1);
+    }));
+
+  test('an undo in the bubble after seven days says that it failed', () =>
+    typedSave(tool, async save => {
+      save.send();
+      await save.settled(['done']);
+      const { database, id } = save.original;
+      const bubble = await shownChangeLines(database, [id]);
+      expect(bubble.lines()).toEqual(['기억에 저장했어요 | 실행 취소']);
+      const later = Date.now() + conversationChangeUndoMs + 1;
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
+      await bubble.press('실행 취소');
+      expect(bubble.lines()).toEqual(['실행 취소하지 못했어요']);
+      expect(await save.rows()).toBe(1);
+      await bubble.close();
+      clock.mockRestore();
     }));
 });

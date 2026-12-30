@@ -1,7 +1,10 @@
 import { listSavedMemories } from '@orot/agent-memory';
 import { createRecordRepository } from '@orot/storage';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
-import { conversationChangeUndoMs } from '../conversationChangeExpiry';
+import {
+  conversationChangeUndoMs,
+  expireConversationChanges,
+} from '../conversationChangeExpiry';
 import { undoConversationChange } from '../conversationChangeLines';
 import {
   change,
@@ -44,8 +47,56 @@ describe('the kept copy', () => {
     expect(line.removedText).toBeUndefined();
     expect(await undoConversationChange(f.database, line.id)).toBe(false);
     expect(await f.memories()).toEqual([]);
+    expect(await copies()).toBe(0);
     await f.say('안녕하세요.', [save('안녕', '안녕')]);
     expect(await copies()).toBe(0);
+  });
+
+  test.each([
+    ['still stored', false],
+    ['already removed', true],
+  ])('an undo that comes too late says so: copy %s', async (_, removed) => {
+    const text = '저는 우유를 싫어해요.';
+    const added = await f.say(text, [save(text, text)]);
+    const at = Date.now() + conversationChangeUndoMs + 1;
+    jest.spyOn(Date, 'now').mockReturnValue(at);
+    if (removed) await expireConversationChanges(f.database);
+    for (const { lines, requestId } of [removal, added]) {
+      expect(await undoConversationChange(f.database, lines[0].id)).toBe(false);
+      const [line] = await f.lines(requestId);
+      expect(line).toMatchObject({
+        state: 'done',
+        undoable: false,
+        undoFailed: true,
+      });
+      expect(line.removedText).toBeUndefined();
+      expect(line.opens).toBeUndefined();
+    }
+    expect(await f.memories()).toEqual([text]);
+    expect(await copies()).toBe(0);
+  });
+
+  test('an undo that failed in time can be tried again until its time is over', async () => {
+    const [{ id }] = removal.lines;
+    await f.database.execute(
+      "CREATE TRIGGER refuse BEFORE INSERT ON manual_history_entries BEGIN SELECT RAISE(ABORT, 'synthetic'); END",
+    );
+    expect(await undoConversationChange(f.database, id)).toBe(false);
+    const [line] = await f.lines(removal.requestId);
+    expect(line).toMatchObject({ undoable: true, undoFailed: true });
+    expect(line.removedText).toBe('메트포르민을 먹어요.');
+    const at = Date.now() + conversationChangeUndoMs + 1;
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(at);
+    // Nobody pressed it again, so the line only says what was done.
+    expect((await f.lines(removal.requestId))[0]).toMatchObject({
+      state: 'done',
+      undoable: false,
+      undoFailed: false,
+    });
+    clock.mockRestore();
+    await f.database.execute('DROP TRIGGER refuse');
+    expect(await undoConversationChange(f.database, id)).toBe(true);
+    expect(await f.memories()).toEqual(['메트포르민을 먹어요.']);
   });
 
   test('goes when everything is deleted', async () => {

@@ -212,5 +212,5 @@ test('the end of an undo leaves the open answer as it is', async () => {
   // It can no longer be taken back, and the row then says so.
   await f.press('실행 취소');
   expect(await f.savedNotes()).toEqual([other]);
-  expect(f.lines()).toEqual(['기록을 삭제했어요']);
+  expect(f.lines()).toEqual(['실행 취소하지 못했어요']);
 });

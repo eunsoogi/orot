@@ -1,16 +1,11 @@
-import {
-  act,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { activeSessionExecution } from './continuousSessionFixture';
 import { conversationInApp } from './conversationInApp';
 import { settle } from './leaveWhileRemembering';
+import { shownLines } from './shownChangeLines';
 import { submitPossibilityFixture as submit } from './semanticPossibilityBookmarkFixture';
 
 type InApp = Parameters<typeof conversationInApp>[1];
@@ -56,14 +51,7 @@ export async function tellInApp(
       });
       await settle();
     },
-    /** Every status line with the names of its buttons, oldest first. */
-    lines: () =>
-      screen.queryAllByTestId('conversation-change').map(line =>
-        within(line)
-          .getAllByText(/\S/)
-          .map(text => [text.props.children].flat().join(''))
-          .join(' | '),
-      ),
+    lines: shownLines,
     /** Presses the newest button with this name. */
     async press(name: string) {
       await fireEvent.press(screen.getAllByRole('button', { name }).at(-1)!);
