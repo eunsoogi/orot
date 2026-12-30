@@ -22,8 +22,14 @@ test('prepared input is returned only while ready, never for dispatched or compl
     );
     await journal.loadOrCreate(prepared);
     expect(await journal.loadPrepared!(prepared.operationId)).toEqual(prepared);
+    expect(await journal.loadRecordedInput!(prepared.operationId)).toEqual(
+      prepared,
+    );
     const claim = await journal.begin({ ...prepared, revision: 0 });
     expect(await journal.loadPrepared!(prepared.operationId)).toBeUndefined();
+    expect(
+      await journal.loadRecordedInput!(prepared.operationId),
+    ).toBeUndefined();
     if (claim.status !== 'claimed') throw new Error('Expected claim');
     await journal.complete({
       ...prepared,
@@ -31,6 +37,9 @@ test('prepared input is returned only while ready, never for dispatched or compl
       result: 'result',
     });
     expect(await journal.loadPrepared!(prepared.operationId)).toBeUndefined();
+    expect(await journal.loadRecordedInput!(prepared.operationId)).toEqual(
+      prepared,
+    );
   } finally {
     f.connection.close();
   }

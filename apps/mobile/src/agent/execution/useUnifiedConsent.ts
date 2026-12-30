@@ -54,6 +54,7 @@ export function useUnifiedConsent() {
         agreed: true,
         async grant(current) {
           await consent.grant(current);
+          // Ticked again on this sheet; the stored choice already says the same.
           if (selected) return;
           if (!current()) throw new Error('Settings decision cancelled');
           await settleMealRecordSharing();

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useModelSettingsServices } from '../agent/execution/ModelSettingsServices';
 import { useUnifiedConsent } from '../agent/execution/useUnifiedConsent';
 import { t } from '../i18n';
+import { finishEarlierWithdrawals } from '../storage/inferenceConsentStorage';
 
 /** The voice saves that write no new pair ask on the same one sheet as every other save. */
 export function useVoiceSaveConsent(active: boolean) {
@@ -28,6 +29,7 @@ export function useVoiceSaveConsent(active: boolean) {
       operation.current = controller;
       setError('');
       try {
+        await finishEarlierWithdrawals();
         const answer = await ask({
           saving: keepsPair ? null : 'voice',
           sends: keepsPair,

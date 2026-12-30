@@ -45,7 +45,11 @@ export async function prepareDailyReportFacts(
   const conflicts = conflictingDailyReportIndexes(snapshot.values);
   const incomparable = incomparableDailyReportIndexes(snapshot.values);
   const sources = dailyReportPrimarySourceRecords(snapshot);
-  const local = dailyReportSensorFacts(snapshot.values, sources);
+  const local = dailyReportSensorFacts(
+    snapshot.values,
+    sources,
+    calendar.context.identity.timeZone,
+  );
   const rawRequired = new Set([...conflicts, ...incomparable]);
   const required = local.sourceIndexes.flatMap((members, index) =>
     members.some(member => rawRequired.has(member)) ? [index] : [],

@@ -197,5 +197,6 @@ export const coreTests = [
   'OrotUITests/PageActionDeletePlaceUITests/testVoiceOverReadsPageActionsInOrderAndKeepsFocusOnDelete',
   // The external transfer consent fits on one page with every group it can name.
   'OrotUITests/ExternalConsentUITests/testTallestConsentFitsOnePageOnAnOrdinaryIPhone',
+  'OrotUITests/ExternalConsentUITests/testStoredConsentRowsAreReadAndWithdrawnOnAnOrdinaryIPhone',
   'OrotUITests/FormScrollGeometryUITests/testFormGestureBoundaries',
 ];

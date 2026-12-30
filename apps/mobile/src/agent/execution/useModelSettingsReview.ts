@@ -13,6 +13,7 @@ import type { SettingsSearchChoices } from './settingsSearchGrants';
 import { useModelSettingsServices } from './ModelSettingsServices';
 import type { ProviderSelectionStore } from '../../providers/selection/types';
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
+import { finishEarlierWithdrawals } from '../../storage/inferenceConsentStorage';
 import { useUnifiedConsent } from './useUnifiedConsent';
 import type { JointCalendarReview } from './prepareJointCalendarReview';
 import { disclosureFor } from './modelSettingsDisclosure';
@@ -84,7 +85,7 @@ export function useModelSettingsReview(
       offered.reviewSelectedFile && enabled && slot === 'conversation'
         ? disclosedFileTransfer(option)
         : undefined;
-    const revision = consentRevision();
+    let revision = consentRevision();
     const controller = new AbortController();
     pending.current = controller;
     const unsubscribe = credential?.subscribe(() => controller.abort());
@@ -99,6 +100,8 @@ export function useModelSettingsReview(
       apiKeyCatalogOptionCurrent(option) &&
       isConversationResponsesOptionCurrent(option);
     try {
+      await finishEarlierWithdrawals();
+      revision = consentRevision();
       const settings =
         enabled && settingsPhotoReview && slot === 'conversation';
       // Fold selected PDF/TXT file transfer into the unified disclosure and single-tap grant.

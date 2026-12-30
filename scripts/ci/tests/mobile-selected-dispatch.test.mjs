@@ -21,7 +21,7 @@ const fixture = (selected = [...long, ...testFiles.slice(0, 382)], tests = testF
     schemaVersion: 1,
     revision,
     mode: 'selected',
-    counts: { run: run.size, reuse: 0, skip: tests.length - run.size },
+    counts: { run: run.size, skip: tests.length - run.size },
     tests: Object.fromEntries(
       tests.map((file) => [
         file,
@@ -149,7 +149,17 @@ test('malformed/foreign plan, inventory changes, invalid counts/dispositions and
     withPlan({ dispatch: null }),
     withPlan({ mode: 'full' }),
     withPlan({ counts: { ...plan.counts, run: 401 } }),
-    withPlan({ tests: { ...plan.tests, [path(4000)]: { action: 'reuse' } } }),
+    withPlan({
+      tests: {
+        ...plan.tests,
+        [path(4000)]: {
+          action: 'reuse',
+          reason: 'identical-inputs',
+          runId: 11,
+          headSha: 'b'.repeat(40),
+        },
+      },
+    }),
     withPlan({ dispatch: { ...plan.dispatch, lanes: { ...plan.dispatch.lanes, 'mobile-2': [] } } }),
   ])
     assert.notEqual(selectedDispatchProblems({ ...invalid, artifacts }).length, 0);

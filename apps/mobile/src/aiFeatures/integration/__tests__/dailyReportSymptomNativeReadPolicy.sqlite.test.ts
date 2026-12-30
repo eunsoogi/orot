@@ -34,6 +34,7 @@ test('only a verbatim symptom can omit a duplicate personal read', async () => {
       const { facts, sourceIndexes } = dailyReportSensorFacts(
         snapshot.values,
         snapshot.sourceSnapshot.records,
+        day.identity.timeZone,
       );
       const [initial] = await dailyReportProviderProjection(
         data,
@@ -49,6 +50,7 @@ test('only a verbatim symptom can omit a duplicate personal read', async () => {
         read,
         snapshot,
         sourceIndexes,
+        day,
         data,
         signal,
         initial.text,

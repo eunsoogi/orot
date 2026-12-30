@@ -75,6 +75,11 @@ extension RealtimeVoiceCall {
                         event["session"] = session
                         managedResponses = LiveResponsesToolBridge(admission: managedAdmission, registry: registry, attribution: continuationAudioAttribution, sendBatch: { [weak self] batch in
                             self?.socket.sendTicketedToolBatch(batch) == true
+                        }, sendControl: { [weak self] frame in
+                            guard let self, id == identifier, liveSocketEpoch == epoch, ready, liveIsCurrent(),
+                                  mayKeepConnection(), managedAdmission.backendAllowed(), id == identifier, liveSocketEpoch == epoch else { return false }
+                            socket.send(frame)
+                            return true
                         }) { [weak self] in
                             guard let self, liveSocketEpoch == epoch else { return }
                             if socket.discardManagedToolFrames() {

@@ -1,3 +1,4 @@
+import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
 import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
 import { callModel } from '../src/multiAgent/modelCall';
 import type { RuntimeContext } from '../src/multiAgent/runtimeContext';
@@ -19,7 +20,7 @@ function fixture(authorize: ExecutionConsentPort['authorize']) {
     timedOut: () => false,
     currentEvidence: { items: [], coverage: [], conflicts: [] },
     options: {
-      provider: {},
+      provider: new InMemoryFakeLanguageModelProvider({ id: 'provider' }),
       execution: {
         operationRunId: 'run',
         providerId: 'provider',

@@ -22,7 +22,11 @@ import { combineCheckedEvidencePages } from './checkedEvidencePages';
 import { searchToolStatus } from './coveragePolicy';
 import { executionLimit } from './executionLimits';
 import { exceedsEvidenceCapacity } from './evidenceCapacity';
-import { advancesNativeEvidence, nativeReadObservation } from './nativeReadProgress';
+import {
+  advancesNativeEvidence,
+  nativeReadObservation,
+  rememberCompletedConversationRead,
+} from './nativeReadProgress';
 
 export const unchangedNativeReadResult = {
   status: 'unchanged',
@@ -154,7 +158,10 @@ export async function settleNativeEvidenceRead<TResult>(
     sourceKind: tool.sourceKind,
   });
   rememberAcceptedStagedRead(context, state, normalizedInput, batch);
-  if (toolStatus === 'completed') reportAcceptedSearch(context);
+  if (toolStatus === 'completed') {
+    rememberCompletedConversationRead(context, tool.id, batch);
+    reportAcceptedSearch(context);
+  }
   finishToolEvent(context, toolStatus, next);
   context.currentEvidence = combined;
   if (observation) (context.checkedNativeObservations ??= new Set()).add(observation);

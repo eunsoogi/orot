@@ -25,7 +25,6 @@ const vendor = apiKeyProviders[1]!;
 const notice = t('ragConversation.conversation.priorDialogueOmitted');
 const summarize = reply(vendor, summaryText);
 const answer = reply(vendor);
-
 test('a legacy visible subset and a new process use the same complete eligible session and checkpoint', async () => {
   const report = jest.spyOn(diagnostics, 'providerDiagnostic');
   try {
@@ -90,7 +89,6 @@ test('a legacy visible subset and a new process use the same complete eligible s
     report.mockRestore();
   }
 });
-
 test('a retained identity with a different question cannot re-enter through a summary or the verbatim tail', async () => {
   await connectTextVendor(vendor, smallWindow);
   await withLongTurns(async (_, target, db) => {
@@ -105,7 +103,6 @@ test('a retained identity with a different question cannot re-enter through a su
     }
   });
 });
-
 test('switching to a larger model discards the old summary, as do provider and key changes', async () => {
   await withLongTurns(async (_, target, db) => {
     await connectTextVendor(vendor, smallWindow);
@@ -151,7 +148,6 @@ test('switching to a larger model discards the old summary, as do provider and k
     expect(await checkpointCount(db)).toBe(0);
   });
 });
-
 test.each(['denied', 'offline', 'empty', 'declined by provider'])(
   'summary %s keeps the tail and adds only the existing notice',
   async mode => {
@@ -194,7 +190,6 @@ test.each(['denied', 'offline', 'empty', 'declined by provider'])(
     });
   },
 );
-
 test('a length refusal of the answer keeps the existing error and is not retried', async () => {
   await connectTextVendor(vendor, smallWindow);
   await withLongTurns(async (_, target) => {
@@ -213,16 +208,17 @@ test('a length refusal of the answer keeps the existing error and is not retried
     expect(postText(http.requests[1]!).priorDialogueSummary).toBe(summaryText);
   });
 });
-
 test.each(['delete', 'stop'])(
   'a %s during authorization prevents dispatch of the prepared prefix',
   async mode => {
     await connectTextVendor(vendor, smallWindow);
     await withLongTurns(async (_, target, db) => {
       const controller = new AbortController();
+      let authorizationInterrupted = false;
       const http = syntheticConversation(target, [answer], {
         authorize: async request => {
           if (!request.payload.responseFormat) {
+            authorizationInterrupted = true;
             if (mode === 'stop') controller.abort();
             else
               await db.execute(
@@ -234,14 +230,19 @@ test.each(['delete', 'stop'])(
         },
       });
       const outcome = await http.send({}, controller.signal);
+      expect(authorizationInterrupted).toBe(true);
       expect(await checkpointCount(db)).toBe(0);
-      if (mode === 'stop') {
+      expect(http.requests).toHaveLength(0);
+      if (mode === 'stop')
         expect(outcome).toMatchObject({ status: 'failure', kind: 'cancelled' });
-        expect(http.requests).toHaveLength(0);
-      } else {
-        expect(http.requests).toHaveLength(1);
-        expect(postText(http.requests[0]!).priorDialogueOmitted).toBe(true);
-        expect(http.requests[0]!.body).not.toContain('turn-1"');
+      else {
+        // Never substitute history after its protected sizing operation began.
+        expect(outcome).toMatchObject({ status: 'failure' });
+        const { rows } = await db.execute(
+          'SELECT id FROM conversation_artifacts WHERE id=?',
+          ['turn-1'],
+        );
+        expect(rows).toHaveLength(0);
       }
     });
   },

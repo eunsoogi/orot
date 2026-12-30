@@ -254,11 +254,11 @@ Checks that stay complete are the inventory, Source LOC, duplication, `Lint / Sh
 
 ## Selected mobile tests and same-PR reuse (#4278)
 
-The tracked qualification record activates selection; reuse stays off. No selected pull request run has been measured yet, so there is no speedup to report. The conditions are in [development.md](development.md#선택된-모바일-테스트).
+The tracked qualification record activates selection. Same-PR mobile test pass reuse was permanently removed in #4923. No selected pull request run has been measured yet, so there is no speedup to report. The conditions are in [development.md](development.md#선택된-모바일-테스트).
 
 **Evidence.** Only comparisons that record the current selector version count. The selector changed in #4358, so the count restarted: at 2026-12-22 09:55 UTC it was 0 of 200. The earlier sample stays excluded. Its first selector had missed three failures. By 2026-12-29 the current selector had [538 completed comparisons](https://github.com/eunsoogi/orot/issues/4276#issuecomment-8174140111) with no missed failure. It selected fewer tests in 22 of them (4.1%).
 
-**Expected saving.** #4358 recalculated 86 earlier pull request runs with the current selector. 81 of them need the complete suite and five select 2.9% to 7.0% of it, so 94.5% of all test files would still run. Before setup and planning cost, that limits the average saving to about 5.5% of mobile test time. Most pull requests would see no difference. Reuse has no estimate, because no run has proposed it.
+**Expected saving.** #4358 recalculated 86 earlier pull request runs with the current selector. 81 of them need the complete suite and five select 2.9% to 7.0% of it, so 94.5% of all test files would still run. Before setup and planning cost, that limits the average saving to about 5.5% of mobile test time. Most pull requests would see no difference. Reuse is not an available optimization.
 
 **Added scheduled cost**, estimated from GitHub job records of 2026-12-19 to 2026-12-22:
 
@@ -270,7 +270,7 @@ The tracked qualification record activates selection; reuse stays off. No select
 
 The daily runs add about 16 Linux hours and 6 Mac hours in 30 days. For comparison, `iOS Compile` alone used 131 to 643 Mac minutes a day in that period, and the two nightly E2E runs that started 34 Mac jobs used 649 and 681. The larger risk is allocation: 11 of 249 compile jobs never received a Mac, seven of them on 2026-12-22, when the wait was 20 minutes or more for one job in ten. A daily compile without a Mac fails on `main` but blocks no pull request. The same failure in `Release` blocks publication until it is rerun. The nightly E2E build targets the Simulator, so it does not replace this device compile.
 
-**Reuse inputs.** Reuse compares each test's import closure, all shared files, the base commit and the runtime. On `cffbfb009`, 3,961 of 4,238 tests had inputs that this can list; the other 277 always run. The closure was checked against the executed-line map from the same commit. Of 468,120 recorded test and file pairs, one attributed source file was outside its test's closure: `dietUndo.ts`, whose module-level lines the map does not show as executed for that test. That is consistent with a timer left by an earlier test in the same Jest worker.
+**Removed reuse-only overhead (#4923).** The independently checked historical sample contained 538 comparisons from 236 PRs; only 15 runs could match earlier inputs and one proposed reuse under a superseded version. In six recent PR jobs, the reuse observation and pass-artifact upload used 15.096–20.239 s of timestamped job-log intervals (median 17.447 s), all proposed zero, and uploaded 143,193–238,113 bytes per pass artifact. [Report and run links](https://github.com/eunsoogi/orot/issues/4923#issuecomment-8213763795). These are existing step costs, not measured end-to-end savings. The selector version, qualification record, map, and main rollback evidence remain unchanged; validation still counts actual selected execution, not earlier passes.
 
 ## Mobile shard workers and transform cache (#4468)
 

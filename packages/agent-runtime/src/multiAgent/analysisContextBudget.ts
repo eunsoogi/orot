@@ -146,10 +146,16 @@ function analysisOutputReserve(request: LanguageModelRequest): number | undefine
 function fitsAnalysisWindow(request: LanguageModelRequest, window: number): boolean {
   const reserve = analysisOutputReserve(request);
   if (reserve === undefined) return false;
+  return estimatedRequestInputTokens(request) + ENVELOPE_RESERVE + reserve <= window;
+}
+
+/** A conservative estimate of the whole request, before any answer-room
+ * policy. No evidence, tool declarations, response schema, or message is cut. */
+export function estimatedRequestInputTokens(request: LanguageModelRequest): number {
   const messages = estimatedMessagesTokens(request.messages);
   const contract = { ...request };
   Reflect.deleteProperty(contract, 'messages');
-  return messages + estimatedJsonTokens(contract) + ENVELOPE_RESERVE + reserve <= window;
+  return messages + estimatedJsonTokens(contract);
 }
 
 /** A local estimate refused this request before the next outbound provider call. */

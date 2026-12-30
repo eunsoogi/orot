@@ -77,10 +77,12 @@ function facts(text: string) {
       ingestedAt: INGESTED,
     },
   ];
-  return dailyReportFacts(values(text), sources);
+  return dailyReportFacts(values(text), sources, reportZone);
 }
 
-const shown = (instant: string) => formatDateTime(new Date(instant));
+const reportZone = 'Asia/Seoul';
+const shown = (instant: string) =>
+  formatDateTime(new Date(instant), reportZone);
 const derived = t('evidenceValue.enumLabels.origin.derived');
 
 test('transcript model input keeps its exact model-facing wording', () => {

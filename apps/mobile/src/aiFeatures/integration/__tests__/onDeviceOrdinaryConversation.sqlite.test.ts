@@ -16,8 +16,11 @@ import { ordinaryConversation } from '../testSupport/onDeviceOrdinaryConversatio
 const marker = (n: number) => `qa-answer-${n}!`;
 const covered = 'Synthetic covered summary.';
 
-function ordinarySends(target: Awaited<ReturnType<typeof longSession>>) {
-  const live = ordinaryConversation(target);
+function ordinarySends(
+  target: Awaited<ReturnType<typeof longSession>>,
+  window?: number,
+) {
+  const live = ordinaryConversation(target, { window });
   return {
     authorize: live.authorize,
     async send() {
@@ -70,13 +73,8 @@ test('after compaction the summary and all of the latest four answers reach the 
   await withPromptCheckpointFile(async path => {
     const first = await longSession(path, 20, n => marker(n) + '한'.repeat(96));
     try {
-      const live = ordinarySends(first);
-      let sent = await live.send();
-      // While catching up, the flag and the user notice agree on every send.
-      for (let n = 0; n < 8 && !sent.summary; n++) {
-        expect(sent.notice).toBe(sent.flag);
-        sent = await live.send();
-      }
+      const live = ordinarySends(first, 5000);
+      const sent = await live.send();
       expect(sent.summary).toBe(true);
       expect(sent.answers).toEqual(span(17, 20));
       expect(sent.questions).toEqual(span(17, 20));

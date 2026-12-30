@@ -81,6 +81,9 @@ test('unchanged scoped operation remains durable and exactly replayable', async 
     const completion = await f.begin();
     expect(await f.journal.settle!(completion)).toBe('durable');
     expect(await f.journal.refreshRecovery!()).toBe(true);
+    expect(await f.journal.loadRecordedInput!(identity.operationId)).toEqual(
+      identity,
+    );
     expect(await f.journal.loadOrCreate(identity)).toEqual({
       status: 'completed',
       result: completion.result,
@@ -102,6 +105,9 @@ test('erased durable claim settles only in original running graph, once, never r
     expect(await f.journal.settle!(completion)).toBe('live-only');
     expect(await f.journal.settle!(completion)).toBe('denied');
     expect(await f.journal.loadPrepared!(identity.operationId)).toBeUndefined();
+    expect(
+      await f.journal.loadRecordedInput!(identity.operationId),
+    ).toBeUndefined();
     expect(await f.journal.loadOrCreate(identity)).toEqual({
       status: 'invalidated',
     });

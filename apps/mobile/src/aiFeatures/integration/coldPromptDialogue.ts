@@ -43,9 +43,9 @@ export const coldSessionLease = ({
   requestId,
 });
 
-/** The block is not in the saved request. It is read again under the rights of
- * the restored execution. */
-export async function withColdSessionBlock<T>(
+/** Refresh selected window metadata independently of whether history was measured.
+ * Protected session text is read again under the restored execution rights. */
+export async function withColdSelectedContext<T>(
   options: MultiAgentWorkflowOptions<T>,
   {
     data,
@@ -63,7 +63,11 @@ export async function withColdSessionBlock<T>(
     execution: options.execution,
     option,
   });
-  return sessionContext ? { ...options, sessionContext } : options;
+  return {
+    ...options,
+    conversationWindowTokens: option?.contextWindowTokens,
+    ...(sessionContext ? { sessionContext } : {}),
+  };
 }
 
 export type ColdDialogueCurrent = (

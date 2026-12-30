@@ -27,6 +27,19 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
             continuationDelegation != nil
         }
 
+        // Set only by the current native bridge before enqueue; digest of the declared-wire name projection.
+        private(set) var declaredProjection: Data?
+        func bindDeclaredProjection(_ digest: Data) -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            guard phase == .claimed, declaredProjection == nil else { return false }
+            declaredProjection = digest; return true
+        }
+
+        func canStartDeclaredResult() -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            return phase == .claimed && completion != nil && deadlineAt.map { DispatchTime.now() < $0 } == true
+        }
+
         private var phase = Phase.pending
         private struct Resolver: @unchecked Sendable { let call: (Bool) -> Void }
         private var completion: Resolver?
@@ -35,10 +48,8 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
         private var deadlineAt: DispatchTime?
 
         fileprivate init(call: String, challenge: String, resultKind: ResultKind, continuationDelegation: String?) {
-            self.call = call
-            self.challenge = challenge
-            self.resultKind = resultKind
-            self.continuationDelegation = continuationDelegation
+            self.call = call; self.challenge = challenge
+            self.resultKind = resultKind; self.continuationDelegation = continuationDelegation
         }
 
         /// True once any frame was given to the socket, even if its receipt never came.
@@ -93,11 +104,8 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
             let settled = last && !requiresWireReceipt
             let callback = settled ? completion : nil
             if settled {
-                completion = nil
-                queueRetirement = nil
-                deadline?.cancel()
-                deadline = nil
-                self.deadlineAt = nil
+                completion = nil; queueRetirement = nil
+                deadline?.cancel(); deadline = nil; self.deadlineAt = nil
             }
             lock.unlock()
             callback?.call(true)
@@ -109,11 +117,8 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
             guard phase == .awaitingWire, let deadlineAt, DispatchTime.now() < deadlineAt else { lock.unlock(); return false }
             phase = .finished
             let callback = completion
-            completion = nil
-            queueRetirement = nil
-            deadline?.cancel()
-            deadline = nil
-            self.deadlineAt = nil
+            completion = nil; queueRetirement = nil
+            deadline?.cancel(); deadline = nil; self.deadlineAt = nil
             lock.unlock()
             callback?.call(true)
             return true
@@ -125,11 +130,8 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
             let callback = completion
             let observer = queueRetirement
             let partial = phase == .output || phase == .awaitingWire
-            completion = nil
-            queueRetirement = nil
-            deadline?.cancel()
-            deadline = nil
-            deadlineAt = nil
+            completion = nil; queueRetirement = nil
+            deadline?.cancel(); deadline = nil; deadlineAt = nil
             phase = .retired
             lock.unlock()
             DispatchQueue.main.async {

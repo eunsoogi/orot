@@ -13,6 +13,7 @@ import { createNavigationController } from '../src/navigation';
 import { useNavigationGeometry } from '../src/navigation/NavigationGeometryProvider';
 import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter';
 import { createNavigationRootTabs } from '../src/navigation/rootTabs';
+import { inferenceConsentReceipts } from '../src/storage/inferenceConsentStorage';
 import { unifiedConsentChoicesStore } from '../src/storage/unifiedConsentChoices';
 
 type Settings = Readonly<Record<string, unknown>>;
@@ -62,12 +63,14 @@ function ProbedConsent({ build }: { build: (typeof consents)[string] }) {
   ) : null;
 }
 
-/** Stores the overseas consent of a synthetic person, for the settings of the next launch. */
-export function StoredOverseasConsent() {
+/** Stores both consents of a synthetic person, for the settings of the next launch. The
+ * receipt belongs to no account, model or scope, so it lets nothing be sent. */
+export function StoredConsents() {
   const [stored, setStored] = useState(false);
   useEffect(() => {
-    unifiedConsentChoicesStore
-      .choose({ overseasTransfer: true })
+    inferenceConsentReceipts
+      .save('0'.repeat(64), () => true)
+      .then(() => unifiedConsentChoicesStore.choose({ overseasTransfer: true }))
       .then(() => setStored(true));
   }, []);
   return stored ? <Text testID="external-consent-stored">stored</Text> : null;
@@ -75,8 +78,8 @@ export function StoredOverseasConsent() {
 
 export function registerExternalConsentProbe(settings: Settings) {
   AppRegistry.registerComponent(appName, () =>
-    settings.OROT_EXTERNAL_CONSENT === 'stored-overseas'
-      ? StoredOverseasConsent
+    settings.OROT_EXTERNAL_CONSENT === 'stored-consents'
+      ? StoredConsents
       : () => <ExternalConsentProbe settings={settings} />,
   );
 }

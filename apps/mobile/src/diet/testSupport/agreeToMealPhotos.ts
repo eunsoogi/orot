@@ -24,10 +24,11 @@ export async function agreeToMealPhotos(
   const { view, saved } = await f.chooseConversation(option);
   await f.confirm();
   await f.sheet();
-  // The row was already selected, so the sheet does not ask for it.
+  // An earlier overseas choice does not stand for this new consent.
   expect(
-    screen.queryByTestId('inference-disclosure-overseas-transfer-checkbox'),
-  ).toBeNull();
+    screen.getByTestId('inference-disclosure-overseas-transfer-checkbox').props
+      .accessibilityState.checked,
+  ).toBe(false);
   await f.allow();
   await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
   await view.unmount();

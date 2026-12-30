@@ -20,12 +20,12 @@ test('core UI navigation and recording evidence have separate jobs without split
     return tasks[0];
   });
   const actual = tasks.flatMap((task) => task.identifiers);
-  assert.equal(actual.length, 18);
-  assert.equal(new Set(actual).size, 18);
+  assert.equal(actual.length, 19);
+  assert.equal(new Set(actual).size, 19);
   assert.deepEqual(actual.slice().sort(), iosTestInventory('core', 'ui').slice().sort());
   assert.deepEqual(
     tasks.map((task) => task.identifiers.length),
-    [10, 8],
+    [11, 8],
   );
   assert.deepEqual(
     new Set(tasks[1].identifiers.map((identifier) => identifier.split('/')[1])),
@@ -51,8 +51,8 @@ test('independent feature suites have distinct jobs and preserve all registered 
   );
   // Debug shares eight import journeys with Release, while the full graph schedules each case once.
   const uniqueOriginal = [...new Set(original)];
-  assert.equal(original.length, 346);
-  assert.equal(uniqueOriginal.length, 338);
+  assert.equal(original.length, 347);
+  assert.equal(uniqueOriginal.length, 339);
   assert.equal(actual.length, uniqueOriginal.length);
   assert.equal(new Set(actual).size, actual.length);
   assert.deepEqual(actual.slice().sort(), uniqueOriginal.slice().sort());

@@ -141,7 +141,7 @@ test.each([
   },
 );
 
-test('unselecting the row withdraws every photo consent', async () => {
+test('withdrawing external AI withdraws every photo consent and leaves the row selected', async () => {
   const option = await agreeToMealPhotos(f);
   const target = {
     providerId: option.provider.id,
@@ -152,13 +152,10 @@ test('unselecting the row withdraws every photo consent', async () => {
   expect(await recorded()).toBe(true);
   await resetInferenceConsentReceipts();
   expect(await unifiedConsentChoicesStore.read()).toMatchObject({
-    overseasTransfer: false,
+    overseasTransfer: true,
   });
   expect(await recorded()).toBe(false);
   expect(await f.grants.read('conversation')).toBeNull();
-  // Selecting the row again brings no consent back.
-  await choose(true);
-  expect(await recorded()).toBe(false);
   expect(await f.sortDay()).toEqual([]);
   expect(f.requests).toEqual([]);
 });

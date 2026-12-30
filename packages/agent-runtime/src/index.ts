@@ -121,7 +121,11 @@ export {
   type ConversationToolStatus,
   type ToolSourceReference,
 } from './multiAgent/toolEvents';
-export { declaredResultTurn, type DeclaredResultTurn } from './multiAgent/declaredResultTurn';
+export {
+  declaredResultTurn,
+  MAX_DECLARED_RESULTS_PER_TURN,
+  type DeclaredResultTurn,
+} from './multiAgent/declaredResultTurn';
 export type {
   LocalAppointmentQueryResult,
   LocalMemoryHit,
