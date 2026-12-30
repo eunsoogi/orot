@@ -159,7 +159,8 @@ export function createConversationPromptCheckpoints(
     },
 
     /** Return the route's checkpoint with the exact uncompressed tail, or the
-     * whole eligible session. A mismatched checkpoint is removed, not reused.
+     * whole eligible session. An active measured route may request the raw
+     * projection without skipping the same transactional checkpoint retirement.
      * One of another session is left for a request that still needs it. */
     async readPromptCheckpoint(
       sessionId: string,
@@ -167,64 +168,82 @@ export function createConversationPromptCheckpoints(
       routeKey: string,
       signal: AbortSignal,
       requestId?: string,
+      fullSession?: { readonly generation: string },
     ): Promise<PromptCheckpointRead> {
       if (signal.aborted) return { status: 'cancelled' };
       if (!(await ready())) return { status: 'owner_changed' };
       let result: PromptCheckpointRead = { status: 'cancelled' };
-      await database.transaction(async tx => {
-        if (signal.aborted) return;
-        const turns = await readEligiblePromptTurns(
-          tx,
-          sessionId,
-          version,
-          requestId,
-        );
-        if (!turns || !isCurrent()) {
-          result = { status: 'owner_changed' };
-          return;
-        }
-        const { rows } = await tx.execute(promptCheckpointReadSql, [
-          sessionId,
-          routeKey,
-        ]);
-        const row = rows[0];
-        if (!row) {
-          result = { status: 'absent', turns };
-          return;
-        }
-        const entries = parsePromptPrefixEntries(row.covered_json);
-        if (await coversAnotherSession(tx, sessionId, entries, requestId)) {
-          result = { status: 'absent', turns };
-          return;
-        }
-        if (
-          row.session_version !== version ||
-          !entries ||
-          entries.length !== row.covered_count ||
-          (row.payload_kind !== 'local_summary' &&
-            row.payload_kind !== 'provider_compaction') ||
-          typeof row.payload !== 'string' ||
-          typeof row.created_at !== 'string' ||
-          !promptPrefixMatches(turns, entries)
-        ) {
-          await tx.execute(
-            `DELETE FROM ${table} WHERE session_id=? AND route_key=?`,
-            [sessionId, routeKey],
-          );
-          result = { status: 'stale', turns };
-          return;
-        }
-        result = {
-          status: 'current',
-          storedRow: row,
-          payloadKind: row.payload_kind,
-          payload: row.payload,
-          prefix: { count: entries.length, entries },
-          tail: turns.slice(entries.length),
-        };
+      const route = { sessionId, version, routeKey };
+      const unavailable = (): PromptCheckpointRead => ({
+        status: signal.aborted ? 'cancelled' : 'owner_changed',
       });
-      if (signal.aborted) return { status: 'cancelled' };
-      return isCurrent() ? result : { status: 'owner_changed' };
+      await database
+        .transaction(async tx => {
+          if (signal.aborted) return;
+          const turns = await readEligiblePromptTurns(
+            tx,
+            sessionId,
+            version,
+            requestId,
+          );
+          if (
+            !turns ||
+            !isCurrent() ||
+            (fullSession &&
+              (await promptRouteGeneration(tx, route)) !==
+                fullSession.generation)
+          ) {
+            result = unavailable();
+            return;
+          }
+          const { rows } = await tx.execute(promptCheckpointReadSql, [
+            sessionId,
+            routeKey,
+          ]);
+          const row = rows[0];
+          const entries = row && parsePromptPrefixEntries(row.covered_json);
+          if (
+            !row ||
+            (await coversAnotherSession(tx, sessionId, entries, requestId))
+          ) {
+            result = { status: 'absent', turns };
+            return;
+          }
+          if (
+            row.session_version !== version ||
+            !entries ||
+            entries.length !== row.covered_count ||
+            (row.payload_kind !== 'local_summary' &&
+              row.payload_kind !== 'provider_compaction') ||
+            typeof row.payload !== 'string' ||
+            typeof row.created_at !== 'string' ||
+            !promptPrefixMatches(turns, entries)
+          ) {
+            if (signal.aborted || !isCurrent()) throw interrupted;
+            await tx.execute(
+              `DELETE FROM ${table} WHERE session_id=? AND route_key=?`,
+              [sessionId, routeKey],
+            );
+            if (signal.aborted || !isCurrent()) throw interrupted;
+            tx.commit();
+            result = { status: 'stale', turns };
+            return;
+          }
+          result = {
+            status: 'current',
+            storedRow: row,
+            payloadKind: row.payload_kind,
+            payload: row.payload,
+            prefix: { count: entries.length, entries },
+            tail: turns.slice(entries.length),
+            ...(fullSession ? { fullSession: turns } : {}),
+          };
+        })
+        .catch(error => {
+          if (error !== interrupted) throw error;
+          result = unavailable();
+        });
+      return !signal.aborted && isCurrent() ? result : unavailable();
     },
   };
 }

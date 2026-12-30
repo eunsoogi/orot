@@ -53,14 +53,8 @@ export async function planConversationWire<TResult>(
 ): Promise<{ request: LanguageModelRequest; session?: { readonly text: string | undefined } }> {
   const { options } = context;
   const window = selectedWindow(context);
-  if (
-    !options.conversationReply ||
-    context.modelCallPurpose ||
-    context.correctingNativeRead ||
-    window === undefined
-  )
+  if (!options.conversationReply || context.modelCallPurpose || context.correctingNativeRead)
     return { request };
-  const session = await readSessionContextForRequest(context);
   const task = context.activeConversationTask;
   const closed =
     options.conversationReply &&
@@ -75,10 +69,13 @@ export async function planConversationWire<TResult>(
   // reconstructed sizing to invalidate the otherwise identical bound request.
   const readRecorded =
     options.operationJournal?.loadRecordedInput ?? options.operationJournal?.loadPrepared;
-  if (identity && readRecorded) {
-    const prior = await readRecorded(identity.operationId);
+  const prior = identity && readRecorded ? await readRecorded(identity.operationId) : undefined;
+  // An unknown current capacity never creates a new size plan, but it must not
+  // discard a previously prepared, exactly reconstructed final request.
+  if (!prior && window === undefined) return { request };
+  const session = await readSessionContextForRequest(context);
+  if (identity && prior) {
     if (
-      prior &&
       prior.operationId === identity.operationId &&
       !prior.purpose &&
       canonicalJson(prior.evidenceReferences) === canonicalJson(identity.evidenceReferences)
@@ -95,8 +92,9 @@ export async function planConversationWire<TResult>(
         return { request: closed, session };
       }
     }
-    if (prior) return { request, session };
+    return { request, session };
   }
+  if (window === undefined) return { request, session };
   const owner = options.conversationHistorySizing;
   let candidate: Awaited<ReturnType<NonNullable<typeof owner>['prepare']>> | undefined;
   let candidateBase: LanguageModelRequest | undefined;

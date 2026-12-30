@@ -7,6 +7,7 @@ import {
 } from '../../../storage/testSupport/closedAnswers';
 import { turnsIn } from '../testSupport/closedAnswerRoutes';
 import {
+  closedSummaryAppleRoom,
   isSummaryRequest,
   laterTurns,
   longConversation,
@@ -19,6 +20,13 @@ test.each(withSummary)(
     const f = await longConversation('research missing', model);
     try {
       await f.send();
+      if (model === 'apple') {
+        const [full, floor] = await f.measuredWires();
+        expect(full!.tools).toBeGreaterThan(0);
+        expect(full!.tokens).toBeGreaterThan(closedSummaryAppleRoom);
+        expect(floor!.tools).toBe(full!.tools);
+        expect(floor!.tokens).toBeLessThan(closedSummaryAppleRoom);
+      }
       const { rows } = await f.db.execute(
         'SELECT * FROM conversation_prompt_checkpoints',
       );
@@ -47,6 +55,27 @@ test.each(withSummary)(
     }
   },
 );
+
+test('apple: fitting history stays verbatim without starting a summary', async () => {
+  const f = await longConversation(
+    'research missing',
+    'apple',
+    undefined,
+    undefined,
+    0,
+  );
+  try {
+    const sent = await f.send();
+    const [full] = await f.measuredWires();
+    expect(full!.tools).toBeGreaterThan(0);
+    expect(full!.tokens).toBeLessThanOrEqual(closedSummaryAppleRoom);
+    expect(sent.some(isSummaryRequest)).toBe(false);
+    expect(turnsIn(sent.join(), places)).toEqual(places);
+    expect(await f.stored()).toEqual([]);
+  } finally {
+    f.end();
+  }
+});
 
 test.each(
   withSummary.flatMap(model =>

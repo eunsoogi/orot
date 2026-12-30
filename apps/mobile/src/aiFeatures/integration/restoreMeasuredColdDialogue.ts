@@ -142,7 +142,6 @@ export async function restoreMeasuredColdDialogue(input: {
       );
       return {
         conversationHistorySizing,
-        conversationWindowTokens: selected.option?.contextWindowTokens,
       };
     },
     completion() {

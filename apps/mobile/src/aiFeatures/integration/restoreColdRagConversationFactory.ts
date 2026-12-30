@@ -188,7 +188,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     routedAnalysis,
     registry,
   });
-  options = await dialogue.withColdSessionBlock(restored.options, {
+  options = await dialogue.withColdSelectedContext(restored.options, {
     data,
     lease,
     option: selected.option,

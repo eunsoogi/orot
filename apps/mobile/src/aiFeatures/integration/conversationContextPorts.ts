@@ -134,24 +134,26 @@ export function createConversationContextPorts(input: {
       selection ??= storage.selectPromptRoute(route, signal);
       const generation = await selection;
       if (!generation || signal.aborted) return unavailable(signal);
-      if (input.fullSession) {
-        const turns = await storage.readEligiblePromptSession(
-          route.sessionId,
-          route.version,
-          signal,
-        );
-        if (!turns || !(await stillSelected(signal)))
-          return unavailable(signal);
-        input.observeRead?.(generation, turns);
-        return { status: 'absent', turns: project(turns) };
-      }
       const read = await storage.readPromptCheckpoint(
         route.sessionId,
         route.version,
         route.routeKey,
         signal,
+        undefined,
+        input.fullSession ? { generation } : undefined,
       );
       if (!(await stillSelected(signal))) return unavailable(signal);
+      if (input.fullSession) {
+        const turns =
+          read.status === 'current'
+            ? read.fullSession
+            : 'turns' in read
+              ? read.turns
+              : undefined;
+        if (!turns) return unavailable(signal);
+        input.observeRead?.(generation, turns);
+        return { status: 'absent', turns: project(turns) };
+      }
       if (read.status === 'current') {
         const { storedRow, ...context } = read;
         const tail = originalTail(context.tail, context.prefix.entries);
