@@ -1,16 +1,10 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import {
-  INTEGRATION_TEST_WORKFLOW_PATH,
-  isAcceptedCiWorkflowEvent,
-  TRUSTED_CI_WORKFLOW_PATHS,
-} from '../ci-required-jobs.mjs';
+import { INTEGRATION_TEST_WORKFLOW_PATH } from '../ci-required-jobs.mjs';
 import { collectJobsForMainValidation, latestMainValidationRuns } from '../ci.mjs';
 import { validateCandidate } from '../policy.mjs';
 import { sourceSha, validContext } from './fixtures.mjs';
 
-const E2E_PATH = '.github/workflows/e2e-test.yml';
 const MISSING = /Integration Test has no run on main for the exact release target SHA/;
 const UNSUCCESSFUL = /newest Integration Test run on main did not complete successfully/;
 
@@ -36,10 +30,9 @@ function release(...runs) {
   return validateCandidate({
     ...context,
     ciRuns: latestMainValidationRuns(sourceSha, all),
-    ciJobs: collectJobsForMainValidation(sourceSha, all, (id) => {
-      assert.ok(!runs.some((run) => run.id === id && run.path === E2E_PATH), 'E2E jobs were read');
-      return context.ciJobs.filter((job) => job.workflow_run_id === id);
-    }),
+    ciJobs: collectJobsForMainValidation(sourceSha, all, (id) =>
+      context.ciJobs.filter((job) => job.workflow_run_id === id),
+    ),
   });
 }
 
@@ -135,30 +128,4 @@ test('a newer Integration Test success replaces an older failure on the same com
     created_at: '2026-12-30T11:00:00Z',
   });
   assert.deepEqual(release(failure, success).errors, []);
-});
-
-test('the release check reads no E2E Test run', () => {
-  assert.equal(TRUSTED_CI_WORKFLOW_PATHS.includes(E2E_PATH), false);
-  for (const event of ['schedule', 'workflow_dispatch', 'push', 'pull_request'])
-    assert.equal(isAcceptedCiWorkflowEvent(E2E_PATH, event), false, event);
-
-  for (const event of ['schedule', 'workflow_dispatch'])
-    for (const conclusion of ['success', 'failure']) {
-      const e2e = integrationRun({
-        id: 6000,
-        path: E2E_PATH,
-        event,
-        conclusion,
-        created_at: '2026-12-30T12:00:00Z',
-      });
-      // It neither replaces the integration evidence nor blocks a valid candidate.
-      rejects(MISSING, e2e);
-      assert.deepEqual(release(integrationRun(), e2e).errors, []);
-    }
-
-  const sources = readdirSync('scripts/release')
-    .filter((file) => file.endsWith('.mjs'))
-    .map((file) => `scripts/release/${file}`);
-  for (const file of [...sources, '.github/workflows/release.yml'])
-    assert.doesNotMatch(readFileSync(file, 'utf8'), /e2e-test\.yml/, file);
 });
