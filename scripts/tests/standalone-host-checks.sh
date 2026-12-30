@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Starts every host check that has a script of its own. native-swift-regressions-host.sh starts this
-# list on the Mac job, and native-swift-host-inventory.test.mjs fails when a *-host.sh is missing here.
+# list on the Mac job, so add each new *-host.sh here.
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 
 # Recording export copies with the shared protected-file guard: on a host that cannot
