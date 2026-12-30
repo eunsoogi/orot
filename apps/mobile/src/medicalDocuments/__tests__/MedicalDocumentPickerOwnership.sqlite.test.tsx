@@ -33,7 +33,11 @@ const scenarios = [
   'settled retired save',
   'failed late cleanup',
 ] as const;
-const cases = pairRows(sources, scenarios);
+const cases = [
+  ...pairRows(sources, scenarios),
+  // Only a saved document shows the title of its source.
+  ['files', 'successful save'],
+] as const;
 
 test.each(cases)(
   '%s keeps medical import inside its owner (%s)',

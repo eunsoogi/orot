@@ -1,5 +1,4 @@
 import '../../../test-support/mocks/safeArea';
-import { pairRows } from '../../../test-support/pairRows';
 import { act } from '@testing-library/react-native';
 import { overlaps } from '../../layout/testSupport/measuredLayout';
 import {
@@ -24,9 +23,10 @@ const lines: Record<TopActionWindow, Record<TopActionScale, number>> = {
 /** The owner keeps the pinned glass header of the Schedule (2026-12-24). That is an
  * exception for the header only: its buttons are where every screen has them. */
 test.each(
-  pairRows<TopActionWindow, TopActionScale>(
-    Object.keys(topActionWindows) as TopActionWindow[],
-    [1, 0.823, 3.571],
+  (Object.keys(topActionWindows) as TopActionWindow[]).flatMap(on =>
+    ([1, 0.823, 3.571] as const).map(
+      scale => [on, scale] as [TopActionWindow, TopActionScale],
+    ),
   ),
 )(
   'the Schedule on %s, text %s, keeps its pinned header and has its buttons on the shared line',
