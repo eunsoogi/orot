@@ -53,6 +53,9 @@ extension RealtimeVoiceCall {
             fail(.liveTransportFailed)
             return
         }
+        if let bridge = managedResponses, bridge.settleDeclaredToolSetting(event) {
+            return
+        }
         switch type {
         case "session.started":
             guard let startID = liveStartID, !paused,
