@@ -2,7 +2,7 @@
 
 Each area of the repository has a budget of code lines (#4907, #4908). `CI, release, and quality gate tests` fails a pull request that adds lines beyond a budget and states no reason.
 
-- **Measure**: lines of tracked text files that hold more than white space or a comment. `Format check` requires the formatted form of every maintained file, so the count is the one after the formatter. In Markdown only a comment that starts a line is left out.
+- **Measure**: lines of tracked text files that hold more than white space or a comment. `Format check` requires the formatted form of every maintained file, so the count is the one after the formatter. The TypeScript parser finds the comments of scripts. In every other language each line is read alone: only a line that is a whole comment is left out, and a comment over several lines counts.
 - **Areas**: each folder of `apps/mobile/src`, the native code in `apps/mobile/ios`, the rest of `apps/mobile`, each package, `scripts`, and every other top-level folder. Tests and test support are counted beside each area as `(tests)`.
 - **Left out**: images and models, the dependency lock files by their exact paths, the record files directly in `docs/code-size-changes/`, and the rows of the tables in this file and in [user-features.md](user-features.md). The other text of both files counts.
 - **Budget**: the baseline in the table below plus every recorded change in `docs/code-size-changes/`. The table never changes. Each pull request adds its own file, so two pull requests that raise the same area merge without a conflict, and nobody rewrites a number when `main` moves.
@@ -64,10 +64,10 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 
 | Area | Lines |
 | --- | ---: |
-| `.github` | 4309 |
+| `.github` | 4314 |
 | `apps/mobile` | 2492 |
 | `apps/mobile (tests)` | 54075 |
-| `apps/mobile/ios` | 51632 |
+| `apps/mobile/ios` | 51634 |
 | `apps/mobile/ios (tests)` | 39521 |
 | `apps/mobile/src/agent` | 18889 |
 | `apps/mobile/src/agent (tests)` | 28505 |
@@ -172,13 +172,13 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `packages/provider-apple` | 785 |
 | `packages/provider-apple (tests)` | 903 |
 | `packages/provider-openai` | 7129 |
-| `packages/provider-openai (tests)` | 6779 |
+| `packages/provider-openai (tests)` | 6778 |
 | `packages/rag` | 1371 |
 | `packages/rag (tests)` | 2030 |
 | `packages/storage` | 7258 |
 | `packages/storage (tests)` | 10056 |
 | `repository root` | 656 |
-| `scripts` | 37762 |
-| `scripts (tests)` | 65086 |
-| `vendor` | 10329 |
+| `scripts` | 37689 |
+| `scripts (tests)` | 65109 |
+| `vendor` | 10988 |
 | `vendor (tests)` | 874 |

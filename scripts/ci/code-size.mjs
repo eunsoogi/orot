@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import ts from 'typescript';
 import {
   BASELINE_PATH,
   CHANGES_FOLDER,
@@ -16,7 +17,6 @@ import {
   total,
   UNSTATED,
 } from './code-size-budgets.mjs';
-import { withoutComments } from './code-comments.mjs';
 import { checkoutFiles, commitFiles, git } from './repository-files.mjs';
 import { LIST_PATH, listEdits, parseList } from './user-feature-list.mjs';
 
@@ -38,6 +38,27 @@ const TEST_FOLDER =
   /(?:^|\/)(?:tests?|Tests|__tests__|__mocks__|__fixtures__|fixtures|testSupport|test-support|e2e|\w+Tests|OrotTestSupport)\//;
 const TEST_FILE = /\.(?:test|spec|bench)\.[^/]+$/;
 
+const SCRIPT = /^\.[cm]?[jt]sx?$/;
+/**
+ * The other languages have no parser here, so each line is read alone and only a line that is a whole
+ * comment is left out. A comment over several lines counts: that costs a line, but a mark inside a
+ * text can never hide the lines after it.
+ */
+const COMMENT_LINES = [
+  [
+    /^\.(?:swift|mm?|h|hpp|cc?|cpp|strings|jsonc|clang-format|swiftformat)$/,
+    /^\s*(?:\/\/.*|\/\*(?:(?!\*\/).)*\*\/\s*)$/,
+  ],
+  [
+    /^\.(?:xml|plist|storyboard|entitlements|xcprivacy|xcscheme|xcworkspacedata|md)$/,
+    /^\s*<!--(?:(?!-->).)*-->\s*$/,
+  ],
+  [
+    /^(?:\.(?:sh|rb|py|ya?ml|properties|env|gitignore|editorconfig|xcfilelist|gitattributes)|Podfile|Gemfile)$/,
+    /^\s*#/,
+  ],
+];
+
 /** One area per app source folder, package and top-level tree; tests are counted beside each. */
 export function areaOf(path) {
   const [top, second, third, fourth, ...rest] = path.split('/');
@@ -55,14 +76,35 @@ const USAGE =
   'Usage: code-size.mjs report | check [--base <commit>] [--pr <number>] | ' +
   'draft <feature-name> --pr <number> [--stage <issue>] [--reason "#<issue>: <text>"]';
 const KEEP_TESTS = 'Never delete a test for this.';
+const blank = (text) => text.replace(/\S/g, '');
+
+/** Blank the comments of TypeScript or JavaScript: everything its parser finds between two tokens. */
+function withoutScriptComments(text, path) {
+  if (!/\/[/*]/.test(text)) return text;
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
+  let [code, end] = ['', 0];
+  const visit = (node) => {
+    const parts = node.getChildren(file).filter((part) => !ts.isJSDoc(part));
+    // A JSX comment is wrapped in braces: {/* reason */}
+    const isEmpty = ts.isJsxExpression(node) && !node.expression;
+    if (parts.length && !isEmpty) return parts.forEach(visit);
+    const start = isEmpty ? node.end : node.getStart(file);
+    code += blank(text.slice(end, start)) + text.slice(start, node.end);
+    end = node.end;
+  };
+  visit(file);
+  return code;
+}
+
 /**
  * Count lines that hold more than white space or a comment. `Format check` already requires the
  * formatted form of every maintained file, so joining lines by hand cannot lower the number.
  */
 export function countCodeLines(text, path) {
-  return withoutComments(text, path)
-    .split(/\r\n|\r|\n/)
-    .filter((line) => line.trim()).length;
+  const extension = extname(path) || basename(path);
+  const code = SCRIPT.test(extension) ? withoutScriptComments(text, path) : text;
+  const comment = COMMENT_LINES.find(([files]) => files.test(extension))?.[1];
+  return code.split(/\r\n|\r|\n/).filter((line) => line.trim() && !comment?.test(line)).length;
 }
 
 /** Count the given files per area. `files` lists a checkout or a commit. */
