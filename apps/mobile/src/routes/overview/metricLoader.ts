@@ -1,3 +1,7 @@
+import {
+  observeColdOverviewGroup as group,
+  traceColdOverviewChart,
+} from '../../appEntry/coldOverviewGroups';
 import { bindOverviewComparisonSource } from './overviewComparisonSource';
 import { makeOverviewStepReadPlan } from './overviewStepReadPlan';
 import { overviewMetricSourceNames } from './overviewMetricSourceNames';
@@ -69,7 +73,13 @@ export async function projectOverviewMetricSnapshot(
             window,
             'overview-workouts',
           )
-        : readOverviewChartHealthContext(tx, window, presentation, sleepOnly)));
+        : readOverviewChartHealthContext(
+            tx,
+            window,
+            presentation,
+            sleepOnly,
+            traceColdOverviewChart(),
+          )));
   const quantityTruncated = report.limitations.includes(
     'quantity_sensor_series_limit_reached',
   );
@@ -77,7 +87,9 @@ export async function projectOverviewMetricSnapshot(
   const end = localQueryTimestampKeyExpression(
     "json_extract(r.payload_json, '$.endedAt')",
   );
-  const names = await readOverviewMetricSourceNames(tx, window, scope);
+  const names = await group('sources', () =>
+    readOverviewMetricSourceNames(tx, window, scope),
+  );
   const complete = report.days.filter(day => !day.partial);
   const previous = complete.slice(-14, -7);
   const recent = complete.slice(-7);
@@ -91,19 +103,21 @@ export async function projectOverviewMetricSnapshot(
     previous.some(day => asleepDates.has(day.date)) &&
     recent.some(day => asleepDates.has(day.date))
   ) {
-    const sources = await tx.execute(
-      `SELECT DISTINCT w.period, json_extract(r.payload_json, '$.provenance.source.sourceIdentifier') AS identifier,
+    const sources = await group('sleep', async () =>
+      tx.execute(
+        `SELECT DISTINCT w.period, json_extract(r.payload_json, '$.provenance.source.sourceIdentifier') AS identifier,
         COALESCE(json_extract(r.payload_json, '$.provenance.source.productType'), json_extract(r.payload_json, '$.provenance.source.device.model'), '') AS device
        FROM ${await healthObservationIntervals(tx)} JOIN (SELECT 'previous' AS period, ? AS start_key, ? AS end_key UNION ALL SELECT 'recent', ?, ?) w
        WHERE ${at} < w.end_key AND ${end} > w.start_key
          AND ${currentEvidenceCondition('health_observation')}
          AND ${overviewAsleepIntervalCondition}`,
-      [
-        previous[0]!.fromInclusive,
-        previous.at(-1)!.toExclusive,
-        recent[0]!.fromInclusive,
-        recent.at(-1)!.toExclusive,
-      ].map(localQueryTimestampKey),
+        [
+          previous[0]!.fromInclusive,
+          previous.at(-1)!.toExclusive,
+          recent[0]!.fromInclusive,
+          recent.at(-1)!.toExclusive,
+        ].map(localQueryTimestampKey),
+      ),
     );
     const sourceSet = (period: string) =>
       sources.rows
@@ -124,12 +138,14 @@ export async function projectOverviewMetricSnapshot(
   for (const metric of scope ? [scope] : overviewMetrics) {
     if (isOverviewDerivedHeartRate(metric)) {
       if (selection.includes(metric)) {
-        const derived = await projectOverviewDerivedHeartRate(
-          tx,
-          report,
-          metric,
-          undefined,
-          presentation,
+        const derived = await group('heartRate', () =>
+          projectOverviewDerivedHeartRate(
+            tx,
+            report,
+            metric,
+            undefined,
+            presentation,
+          ),
         );
         if (derived) results[metric] = derived;
       }
@@ -191,12 +207,14 @@ export async function projectOverviewMetricSnapshot(
     if (result) {
       const sleepEpisode =
         metric === 'sleep' && sleepTime && selection.includes('sleep')
-          ? await readOverviewSleepEpisode(
-              tx,
-              sleepTime,
-              window,
-              undefined,
-              presentation,
+          ? await group('sleep', () =>
+              readOverviewSleepEpisode(
+                tx,
+                sleepTime,
+                window,
+                undefined,
+                presentation,
+              ),
             )
           : undefined;
       const projection = sleepEpisode ? { ...result, sleepEpisode } : result;
@@ -209,7 +227,9 @@ export async function projectOverviewMetricSnapshot(
   const { bloodPressure, ...bloodPressureEmpty } = selection.includes(
     'bloodPressure',
   )
-    ? await readOverviewBloodPressure(tx, report, window)
+    ? await group('bloodPressure', () =>
+        readOverviewBloodPressure(tx, report, window),
+      )
     : {};
   if (bloodPressure) results.bloodPressure = bloodPressure;
   for (const metric of Object.values(results))

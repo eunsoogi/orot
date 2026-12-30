@@ -1,4 +1,5 @@
 import { subscribeToAppStateChanges } from './appForeground';
+import { watchJavaScriptThread } from './coldOverviewThreadWatch';
 import { javaScriptStartedAt } from './javaScriptStart';
 import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import { AppState } from 'react-native';
@@ -21,6 +22,7 @@ let hasDeferredPlan = false;
 let bridgeRead = false;
 let awaitFirstDisplay: (() => Promise<unknown>) | undefined;
 let stopPhaseObservation: (() => void) | undefined;
+let answer: Promise<void> | undefined;
 let attempt = 0;
 let origin: number | undefined;
 let clock = () => performance.now();
@@ -46,6 +48,14 @@ function getSink() {
       awaitFirstDisplay = () => native.awaitFirstDisplay!();
       sink = receipt =>
         native.report('cold_overview', receipt.lane, JSON.stringify(receipt));
+      watchJavaScriptThread(
+        (from, to) => {
+          const id = ++attempt;
+          emit(sink!, 'entry', 'blocked', 'started', id, from);
+          emit(sink!, 'entry', 'blocked', 'completed', id, to);
+        },
+        () => !closed && !revealed,
+      );
     } catch {
       return;
     }
@@ -59,11 +69,12 @@ function emit(
   stage: Stage,
   outcome: Outcome,
   id: number,
+  at?: number,
 ) {
   if (closed || (revealed && lane !== 'deferredSteps')) return;
   try {
     // A process-local receipt contains no source, statement, value, or path.
-    const now = clock();
+    const now = at ?? clock();
     origin ??= now;
     write({
       lane,
@@ -135,7 +146,7 @@ function answerFirstDisplay() {
   if (!write || testSink || !wait) return;
   awaitFirstDisplay = undefined;
   // A failed observation must not reach the revealed scene.
-  Promise.resolve()
+  answer = Promise.resolve()
     .then(wait)
     .then(() =>
       write({
@@ -149,6 +160,9 @@ function answerFirstDisplay() {
     )
     .catch(() => {});
 }
+
+/** Ends when a touch could be answered, or at once in a start without a trace. */
+export const firstDisplayAnswered = () => answer ?? Promise.resolve();
 
 /** The ceiling removed the splash before the stored values were in place. */
 export function expireColdOverviewSplash() {
