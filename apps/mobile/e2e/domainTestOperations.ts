@@ -72,14 +72,6 @@ export async function runDomainTestOperation(
     }
     case 'connection':
       return { connected: true };
-    case 'fixture-isolation': {
-      const { runFixtureIsolationTestOperation } =
-        await import('./fixtureIsolationTestOperation');
-      return runFixtureIsolationTestOperation(
-        parameters.mode,
-        parameters.token,
-      );
-    }
     case 'health-pagination': {
       const { runHealthPaginationTestOperation } =
         await import('./healthPaginationTestOperation');

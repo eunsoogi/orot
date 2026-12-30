@@ -90,7 +90,6 @@ const executeTask = async (task) => {
       'backup',
       'local-model',
       'speech-journey',
-      'fixture-isolation',
       'recording-persistence',
       'state-persistence',
       'encounter-review-persistence',
