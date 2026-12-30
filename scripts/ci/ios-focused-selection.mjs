@@ -2,7 +2,6 @@ import { iosTestConfig, speechJourneyTests } from './ios-test-config.mjs';
 import { iosTestCohortTasks, iosTestTaskNeedsUiPreparation } from './ios-test-cohorts.mjs';
 import { iosTestExecutionPlan } from './ios-test-execution-plan.mjs';
 import { iosTestInventory } from './ios-test-inventory.mjs';
-import { fixtureIsolationTests } from './fixture-isolation-test-phases.mjs';
 import { recordingPersistenceTests } from './recording-persistence-test-phases.mjs';
 import { statePersistenceTests } from './state-persistence-test-phases.mjs';
 import { encounterReviewPersistenceTests } from './encounter-review-persistence-test-phases.mjs';
@@ -78,27 +77,6 @@ export function selectFocusedIosTests(profileInput, scenarioFile, scenarioName) 
     throw new Error(
       'Recording persistence focus requires the complete group/recording-persistence phases',
     );
-  if (profile === 'core' && scenarioName === 'group/isolation') {
-    if (scenarioFile !== 'scripts/ci/fixture-isolation-test-phases.mjs')
-      throw new Error('Fixture isolation focus requires its exact phase driver');
-    return {
-      profile,
-      configuration,
-      mode: 'fixture-isolation',
-      suite: 'isolation',
-      fixtureSuite: 'all',
-      identifiers: fixtureIsolationTests.slice(),
-      identifier: '',
-      prepareUi: iosTestTaskNeedsUiPreparation({
-        mode: 'fixture-isolation',
-        suite: 'isolation',
-        identifiers: fixtureIsolationTests,
-      }),
-      expectedCount: fixtureIsolationTests.length,
-    };
-  }
-  if (fixtureIsolationTests.includes(scenarioName))
-    throw new Error('Fixture isolation focus requires the complete group/isolation phases');
   if (profile === 'speech' && scenarioName === 'group/journey') {
     if (scenarioFile !== 'scripts/ci/speech-journey-test-phases.mjs')
       throw new Error('Speech journey focus requires its exact phase driver');
