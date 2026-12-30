@@ -112,6 +112,7 @@ export function dailyScopedEvidenceReceipt(input: {
  * part of the selected snapshot. Only the mutation counter/revision drift. */
 export function dailyReportStrictProjection(
   snapshot: DailyReportSnapshotResult,
+  includeDeletionFence = true,
 ) {
   return stableJson({
     ...snapshot,
@@ -119,6 +120,9 @@ export function dailyReportStrictProjection(
       ...snapshot.sourceSnapshot,
       revision: null,
       mutationGeneration: null,
+      deletionGeneration: includeDeletionFence
+        ? snapshot.sourceSnapshot.deletionGeneration
+        : null,
     },
   });
 }

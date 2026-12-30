@@ -114,15 +114,57 @@ export async function readRecentAgentMemoryTapSchema(tx: SqlExecutor) {
   );
 }
 
+/** Previous canonical owners enrolled only Recent-eligible rows. Model reads
+ * can also consume restored or linked memories that do not belong to Recent.
+ * Enroll missing physical rows before publication without changing eligibility,
+ * source records, or an existing stamp. A new counter value cannot resurrect
+ * a retired receipt even if the source row survived. Unknown catalogs or
+ * unproved counters retain strict original-read admission. */
+async function enrollMissingMemoryIncarnations(tx: SqlExecutor) {
+  const missing = `EXISTS (SELECT 1 FROM ${sourceTable} m
+    WHERE NOT EXISTS (SELECT 1 FROM ${recentAgentMemoryTapTable} r WHERE r.id=m.id))`;
+  const { rows } = await tx.execute(
+    `SELECT s.value FROM ${sequence} s WHERE s.singleton=1
+      AND typeof(s.value)='integer' AND s.value>0 AND ${missing}
+      AND NOT EXISTS (SELECT 1 FROM ${recentAgentMemoryTapTable} r WHERE r.stamp>s.value)`,
+  );
+  const value = rows[0]?.value;
+  if (
+    rows.length !== 1 ||
+    typeof value !== 'number' ||
+    !Number.isSafeInteger(value) ||
+    value >= Number.MAX_SAFE_INTEGER
+  )
+    return;
+  const advanced = await tx.execute(
+    `UPDATE ${sequence} SET value=value+1 WHERE singleton=1 AND value=?`,
+    [value],
+  );
+  if (advanced.rowsAffected !== 1)
+    throw new Error('Memory incarnation enrollment lost its sequence.');
+  const enrolled = await tx.execute(
+    `INSERT INTO ${recentAgentMemoryTapTable} (id,stamp)
+      SELECT m.id,? FROM ${sourceTable} m WHERE NOT EXISTS
+        (SELECT 1 FROM ${recentAgentMemoryTapTable} r WHERE r.id=m.id)`,
+    [value + 1],
+  );
+  if (!enrolled.rowsAffected)
+    throw new Error('Memory incarnation enrollment lost its source rows.');
+}
+
 /** Exact primary setup only. Unknown partial/opaque schemas are never repaired here. */
 export async function installRecentAgentMemoryTapSchema(tx: SqlExecutor) {
   const result = await readRecentAgentMemoryTapSchema(tx);
-  if (result.rows.length !== 0) return;
+  if (result.rows.length !== 0) {
+    if (hasRecentAgentMemoryTapMembers(result.rows))
+      await enrollMissingMemoryIncarnations(tx);
+    return;
+  }
   for (const [, statement] of tables) await tx.execute(statement);
   await tx.execute(`INSERT INTO ${sequence} VALUES (1,1)`);
   await tx.execute(
     `INSERT INTO ${recentAgentMemoryTapTable} (id,stamp)
-      SELECT id,1 FROM ${sourceTable} WHERE recent_metadata_version=1 AND recent_legacy_pending=0`,
+      SELECT id,1 FROM ${sourceTable}`,
   );
   for (const [, statement] of triggers) await tx.execute(statement);
 }

@@ -36,12 +36,16 @@ export function createDailyReportLiveProof(
     } catch (error) {
       if (!currentOwner() || signal.aborted) throw error;
       proof = await refresh.inspectAfterDispatch(signal);
-      changed ||= proof.status === 'mismatch';
+      changed ||=
+        proof.status === 'mismatch' &&
+        (!('relevantChange' in proof) || proof.relevantChange);
       return proof.status === 'equivalent' ? proof.snapshot : null;
     }
     if (proof.status === 'unavailable' && currentOwner() && !signal.aborted)
       proof = await refresh.inspectAfterDispatch(signal);
-    changed ||= proof.status === 'mismatch';
+    changed ||=
+      proof.status === 'mismatch' &&
+      (!('relevantChange' in proof) || proof.relevantChange);
     return proof.status === 'equivalent' ? proof.snapshot : null;
   };
   const revalidate = (signal: AbortSignal) =>

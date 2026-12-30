@@ -24,7 +24,7 @@ test.each([
   ['denied', 2, 0, 0, 'consent_required'],
   ['cancelled', 2, 0, 0, 'cancelled'],
   ['malformed', 4, 1, 0, 'malformed_output'],
-  ['changed', 4, 1, 0, 'source_unconfirmed_after_dispatch'],
+  ['changed', 4, 1, 0, 'source_revision_changed'],
   ['refused', 3, 1, 0, 'provider_refused'],
   ['oversized', 2, 0, 0, 'budget_exceeded'],
   ['unavailable', 0, 0, 0, 'provider_unavailable'],

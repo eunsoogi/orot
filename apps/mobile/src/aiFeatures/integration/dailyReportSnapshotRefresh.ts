@@ -21,6 +21,8 @@ export function createDailyReportSnapshotRefresh(
   scopedOwner?: ReturnType<typeof createDailyScopedSnapshotOwner>,
 ) {
   const expected = dailyReportStrictProjection(original);
+  // Only for failure classification: a global deletion fence is not positive evidence that an admitted record changed. The strict authority check below still includes it.
+  const expectedEvidence = dailyReportStrictProjection(original, false);
   const scopeIdentity = stableJson([calendar, scope]);
   const omission = dailyDocumentOmissionFor(original);
   const inspect = async (
@@ -67,7 +69,12 @@ export function createDailyReportSnapshotRefresh(
       return { status: 'unavailable' as const };
     return dailyReportStrictProjection(current) === expected
       ? { status: 'equivalent' as const, snapshot: current }
-      : { status: 'mismatch' as const, snapshot: current };
+      : {
+          status: 'mismatch' as const,
+          snapshot: current,
+          relevantChange:
+            dailyReportStrictProjection(current, false) !== expectedEvidence,
+        };
   };
   const read = async (signal: AbortSignal) => {
     // Called only by the existing pre-dispatch restart. Fresh admission must

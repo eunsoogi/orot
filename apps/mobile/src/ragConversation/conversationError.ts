@@ -30,7 +30,10 @@ export const requestError = (
 export const generationError = (
   kind: RagConversationFailureKind,
   owner?: Pick<PendingTurn, 'requestIntent'>,
-) => requestError(getRagConversationFailureCopy(kind), 'generation', owner);
+) => ({
+  ...requestError(getRagConversationFailureCopy(kind), 'generation', owner),
+  generationFailureKind: kind,
+});
 
 /** Restoring, deleting or reading a conversation belongs to no single request. */
 export const sessionError = (error: string) => requestError(error, 'session');
@@ -72,13 +75,18 @@ export function completionNotice(
     : {};
 }
 
-/** A failed generation is the actionable terminal result. Secondary
- * tool-event persistence cannot replace it after finalization. */
+/** A positively changed source is the actionable terminal result. Secondary
+ * tool-event persistence cannot replace that specific reason after finalization. */
 export function unresolvedToolActivityWarning(
   session: ConversationSession,
   owner?: Pick<PendingTurn, 'requestIntent'>,
 ) {
-  if (session.error && session.errorKind === 'generation') return;
+  if (
+    session.error &&
+    session.errorKind === 'generation' &&
+    session.generationFailureKind === 'stale_evidence'
+  )
+    return;
   return requestError(
     t('ragConversation.conversation.toolActivitySaveFailed'),
     'activity',
