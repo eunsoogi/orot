@@ -9,7 +9,11 @@ import {
   type ReactNode,
 } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { finishColdOverview, markColdOverview } from './coldOverviewTrace';
+import {
+  expireColdOverviewSplash,
+  finishColdOverview,
+  markColdOverview,
+} from './coldOverviewTrace';
 import {
   StartupOverviewSelectedReportPreparation,
   type StartupOverviewReportOwner,
@@ -146,6 +150,9 @@ export function StartupOverviewCanonicalEntry({
   // for the next wake, so a recovery notice must not cover the shown scene.
   const [expired, setExpired] = useState(false);
   const failed = entry === 'failed' && settling && !expired;
+  useLayoutEffect(() => {
+    if (expired) expireColdOverviewSplash();
+  }, [expired]);
   useEffect(() => {
     // Only the visible splash counts toward the ceiling; a shown failure keeps
     // its Retry until the user acts, and Retry starts a fresh ceiling.

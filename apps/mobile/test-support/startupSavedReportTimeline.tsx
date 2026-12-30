@@ -7,6 +7,7 @@ import { createAppointmentStore } from './appointmentStore';
 import * as AppAi from '../src/routes/AppConversationScene';
 import { appearanceStore } from '../src/assistantAppearance/appearanceStore';
 import { observeColdOverviewForTest } from '../src/appEntry/coldOverviewTrace';
+import { installNativeModule } from './installNativeModule';
 import { saveOverviewWidgetSelection } from '../src/routes/overview/metricSelection';
 import { readSelectedOverviewProjection } from '../src/routes/overview/selectedOverviewSnapshot';
 import { useOverviewMetrics } from '../src/routes/overview/useOverviewMetrics';
@@ -38,6 +39,9 @@ export type StartupTimelineScenario = SavedReadDelays & {
   /** The selected model's live conversation is another one than the
    * conversation whose saved reports the startup read showed. */
   readonly liveModelId?: string;
+  /** `kept` runs the startup record over a stand-in of its native part, and
+   * `none` runs without it. Otherwise the marks go into the timeline. */
+  readonly record?: 'kept' | 'none';
 };
 
 /** Host the configured App over a seeded synthetic archive and record the
@@ -49,7 +53,12 @@ export async function recordStartupTimeline(scenario: StartupTimelineScenario) {
   const controller = new AbortController();
   const seeded = await seedStartupSavedReport(scenario.seed, controller.signal);
   const { database } = seeded;
-  const { events, log } = createTimelineLog(() => performance.now());
+  const { events, log: write } = createTimelineLog(() => performance.now());
+  const log = (event: string) => {
+    write(event);
+    // The splash is gone; a touch is answered when this thread is free again.
+    if (event === 'splash hidden') setTimeout(() => write('thread free'), 0);
+  };
   jest.mocked(secure.openLocalAgentMemoryDatabase).mockResolvedValue(database);
   jest
     .mocked(secure.isCurrentLocalAgentMemoryDatabase)
@@ -75,13 +84,23 @@ export async function recordStartupTimeline(scenario: StartupTimelineScenario) {
     retry: jest.fn(),
     save: jest.fn(),
   });
-  const stopTrace = observeColdOverviewForTest(
-    receipt => {
-      if (receipt.lane === 'entry' || receipt.stage === 'admission')
-        log(`trace ${receipt.lane} ${receipt.stage} ${receipt.outcome}`);
-    },
-    () => performance.now(),
-  );
+  const receipts: string[] = [];
+  const stopTrace = scenario.record
+    ? installNativeModule('OrotProviderDiagnostics', {
+        report: (_feature: string, _lane: string, receipt: string) =>
+          receipts.push(receipt),
+        // Without this method the app has no record to write to.
+        ...(scenario.record === 'kept' && {
+          awaitFirstDisplay: () => wait(),
+        }),
+      })
+    : observeColdOverviewForTest(
+        receipt => {
+          if (receipt.lane === 'entry' || receipt.stage === 'admission')
+            log(`trace ${receipt.lane} ${receipt.stage} ${receipt.outcome}`);
+        },
+        () => performance.now(),
+      );
   const liveModel = scenario.liveModelId
     ? { providerId: 'sample', modelId: scenario.liveModelId }
     : seeded.model;
@@ -141,6 +160,7 @@ export async function recordStartupTimeline(scenario: StartupTimelineScenario) {
   );
   return {
     events,
+    receipts,
     /** Wait until the Possibility card shows a settled live result. */
     async settle(timeout = 20_000) {
       await waitFor(

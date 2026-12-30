@@ -446,6 +446,13 @@
 		A73D00000000000000000001 /* ProviderDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73D00000000000000000001 /* ProviderDiagnostics.swift */; };
 		4A4600310000000000000002 /* HealthSyncPhaseDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A4600310000000000000001 /* HealthSyncPhaseDiagnostics.swift */; };
 		A43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift */; };
+		9870774B0EA5486C02BEA502 /* ColdOverviewBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B569B89A9CA6CB394A06B845 /* ColdOverviewBridge.swift */; };
+		2390ECA2C095A2BC3D218E55 /* ColdOverviewDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01BB3D4DF7BDE5F8F17DA717 /* ColdOverviewDisplay.swift */; };
+		94372D695F83868197E268FE /* ColdOverviewHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D362E9CEC482AFD018D46E1E /* ColdOverviewHistory.swift */; };
+		111367DE3462E2079191E53C /* ColdOverviewLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B7F1C3409EB7660156F31F9 /* ColdOverviewLaunch.swift */; };
+		3A10426C407EE3F70B7ABE8C /* ColdOverviewMounts.mm in Sources */ = {isa = PBXBuildFile; fileRef = FC3518F5859381E8AFF0333B /* ColdOverviewMounts.mm */; };
+		D0722931FEF778AFE4614571 /* ColdOverviewRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 870C4E3BBF98F29F8299B60B /* ColdOverviewRecord.swift */; };
+		14189A45896BCC47740E82B2 /* ColdOverviewWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35C03896D359DD882D7B08EB /* ColdOverviewWidgets.swift */; };
 		A73D00000000000000000002 /* ProcessDiagnosticWitness.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73D00000000000000000002 /* ProcessDiagnosticWitness.swift */; };
 		A62F00000000000000000006 /* AppleFoundationModelsSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000006 /* AppleFoundationModelsSession.swift */; };
 		A62F00000000000000000007 /* AppleFoundationModelsMock.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000007 /* AppleFoundationModelsMock.swift */; };
@@ -1162,6 +1169,14 @@
 		B73D00000000000000000001 /* ProviderDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderDiagnostics.swift; path = OrotMobile/ProviderDiagnostics.swift; sourceTree = "<group>"; };
 		4A4600310000000000000001 /* HealthSyncPhaseDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthSyncPhaseDiagnostics.swift; path = OrotMobile/HealthSyncPhaseDiagnostics.swift; sourceTree = "<group>"; };
 		B43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColdOverviewTrace.swift; path = OrotMobile/ColdOverviewTrace.swift; sourceTree = "<group>"; };
+		B569B89A9CA6CB394A06B845 /* ColdOverviewBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColdOverviewBridge.swift; path = OrotMobile/ColdOverviewBridge.swift; sourceTree = "<group>"; };
+		01BB3D4DF7BDE5F8F17DA717 /* ColdOverviewDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColdOverviewDisplay.swift; path = OrotMobile/ColdOverviewDisplay.swift; sourceTree = "<group>"; };
+		D362E9CEC482AFD018D46E1E /* ColdOverviewHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColdOverviewHistory.swift; path = OrotMobile/ColdOverviewHistory.swift; sourceTree = "<group>"; };
+		9B7F1C3409EB7660156F31F9 /* ColdOverviewLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColdOverviewLaunch.swift; path = OrotMobile/ColdOverviewLaunch.swift; sourceTree = "<group>"; };
+		FC3518F5859381E8AFF0333B /* ColdOverviewMounts.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = ColdOverviewMounts.mm; path = OrotMobile/ColdOverviewMounts.mm; sourceTree = "<group>"; };
+		870C4E3BBF98F29F8299B60B /* ColdOverviewRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColdOverviewRecord.swift; path = OrotMobile/ColdOverviewRecord.swift; sourceTree = "<group>"; };
+		35C03896D359DD882D7B08EB /* ColdOverviewWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColdOverviewWidgets.swift; path = OrotMobile/ColdOverviewWidgets.swift; sourceTree = "<group>"; };
+		4B5B70217B46546E751F90E4 /* ColdOverviewMounts.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = ColdOverviewMounts.h; path = OrotMobile/ColdOverviewMounts.h; sourceTree = "<group>"; };
 		B73D00000000000000000002 /* ProcessDiagnosticWitness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProcessDiagnosticWitness.swift; path = OrotMobile/ProcessDiagnosticWitness.swift; sourceTree = "<group>"; };
 		B62F00000000000000000006 /* AppleFoundationModelsSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsSession.swift; path = OrotMobile/AppleFoundationModelsSession.swift; sourceTree = "<group>"; };
 		B62F00000000000000000007 /* AppleFoundationModelsMock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsMock.swift; path = OrotMobile/AppleFoundationModelsMock.swift; sourceTree = "<group>"; };
@@ -1467,6 +1482,14 @@
 				B73D00000000000000000001 /* ProviderDiagnostics.swift */,
 				4A4600310000000000000001 /* HealthSyncPhaseDiagnostics.swift */,
 				B43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift */,
+				B569B89A9CA6CB394A06B845 /* ColdOverviewBridge.swift */,
+				01BB3D4DF7BDE5F8F17DA717 /* ColdOverviewDisplay.swift */,
+				D362E9CEC482AFD018D46E1E /* ColdOverviewHistory.swift */,
+				9B7F1C3409EB7660156F31F9 /* ColdOverviewLaunch.swift */,
+				FC3518F5859381E8AFF0333B /* ColdOverviewMounts.mm */,
+				870C4E3BBF98F29F8299B60B /* ColdOverviewRecord.swift */,
+				35C03896D359DD882D7B08EB /* ColdOverviewWidgets.swift */,
+				4B5B70217B46546E751F90E4 /* ColdOverviewMounts.h */,
 				B73D00000000000000000002 /* ProcessDiagnosticWitness.swift */,
 				B62F00000000000000000008 /* AppleFoundationModelsMock.m */,
 				B62F00000000000000000007 /* AppleFoundationModelsMock.swift */,
@@ -2195,6 +2218,7 @@
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
 				4D3A2F000000000000002001 /* Build nutrition reference database */,
+				ABB690EDA23ECACF22A06E0B /* Write build commit */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				00EEFC60759A1932668264C0 /* [CP] Embed Pods Frameworks */,
 				E235C05ADACE081382539298 /* [CP] Copy Pods Resources */,
@@ -2329,6 +2353,23 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		ABB690EDA23ECACF22A06E0B /* Write build commit */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../../../scripts/ci/write-build-commit.sh",
+			);
+			name = "Write build commit";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/BuildCommit.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"$SRCROOT/../../../scripts/ci/write-build-commit.sh\"\n";
+		};
 		4D3A2F000000000000002001 /* Build nutrition reference database */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -2587,6 +2628,13 @@
 				A73D00000000000000000001 /* ProviderDiagnostics.swift in Sources */,
 				4A4600310000000000000002 /* HealthSyncPhaseDiagnostics.swift in Sources */,
 				A43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift in Sources */,
+				9870774B0EA5486C02BEA502 /* ColdOverviewBridge.swift in Sources */,
+				2390ECA2C095A2BC3D218E55 /* ColdOverviewDisplay.swift in Sources */,
+				94372D695F83868197E268FE /* ColdOverviewHistory.swift in Sources */,
+				111367DE3462E2079191E53C /* ColdOverviewLaunch.swift in Sources */,
+				3A10426C407EE3F70B7ABE8C /* ColdOverviewMounts.mm in Sources */,
+				D0722931FEF778AFE4614571 /* ColdOverviewRecord.swift in Sources */,
+				14189A45896BCC47740E82B2 /* ColdOverviewWidgets.swift in Sources */,
 				A73D00000000000000000002 /* ProcessDiagnosticWitness.swift in Sources */,
 				A62F00000000000000000008 /* AppleFoundationModelsMock.m in Sources */,
 				A62F00000000000000000007 /* AppleFoundationModelsMock.swift in Sources */,
