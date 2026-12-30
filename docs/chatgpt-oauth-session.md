@@ -18,14 +18,13 @@ Transient refresh errors preserve the stored credentials. Terminal unusable-toke
 
 ## Verification
 
-Run the provider and harness cancellation-state tests:
+Run the provider tests:
 
 ```sh
 swift test --package-path packages/provider-openai
-swift test --package-path packages/provider-openai/ios-spike
 ```
 
-The provider tests use synthetic token fixtures and a stub HTTP transport. They cover validated sign-in persistence, account-identity mismatch, twelve simultaneous refresh callers on one client, refresh serialization across separate clients sharing one credential store, rejection of sign-in completion after sign-out, transient refresh failure, terminal `invalid_grant`, sign-out cleanup after revocation failure, explicit refresh of an unexpired token, and cancellation preservation for a delayed `/v1/models` request. The spike support tests cover cancellation messaging before and after persistence, including the final message after cancelling a delayed model request. Neither suite contacts OpenAI or proves Keychain behavior on iOS.
+The provider tests use synthetic token fixtures and a stub HTTP transport. They cover validated sign-in persistence, account-identity mismatch, twelve simultaneous refresh callers on one client, refresh serialization across separate clients sharing one credential store, rejection of sign-in completion after sign-out, transient refresh failure, terminal `invalid_grant`, sign-out cleanup after revocation failure, explicit refresh of an unexpired token, and cancellation preservation for a delayed `/v1/models` request. They do not contact OpenAI or prove Keychain behavior on iOS.
 
 In the standalone harness, cancellation text also tracks whether authorization has already been stored. Cancelling the model-list request reports that the saved account remains available; cancelling before persistence reports that credentials were not saved.
 

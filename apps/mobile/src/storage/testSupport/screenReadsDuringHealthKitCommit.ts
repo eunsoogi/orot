@@ -97,7 +97,7 @@ export async function openScreenReadStore(
     () => {},
   ) as unknown as SqlDatabase & DB;
   await prepareBorrowedDatabase(database);
-  await ensureHealthContextGeneration(database);
+  await database.transaction(ensureHealthContextGeneration);
   const repository = bindProtectedLocalRepositories(
     createRecordRepository(database),
     database,

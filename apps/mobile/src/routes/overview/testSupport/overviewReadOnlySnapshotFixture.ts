@@ -107,7 +107,7 @@ export function countedReadonlyOpen(filename: string) {
 
 export async function seed(db: SqlDatabase) {
   await prepareBorrowedDatabase(db);
-  await ensureHealthContextGeneration(db);
+  await db.transaction(ensureHealthContextGeneration);
   const records = createRecordRepository(db);
   await saveOverviewMetricSelection(records, ['sleep', 'heartRate']);
   await records.put(
