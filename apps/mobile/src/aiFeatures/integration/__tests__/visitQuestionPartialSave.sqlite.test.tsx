@@ -22,6 +22,7 @@ import {
 } from '../testSupport/visitQuestionSaveRecords';
 import { saveGeneratedVisitQuestions } from '../testSupport/visitQuestionSaveScene';
 import { visitSaveSurfaces } from '../testSupport/visitQuestionSaveSurface';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const quoted = '심박수 71회/분 기록은 다음 진료에서 어떻게 설명할까요?';
 const quotingTexts = [questionTexts[0]!, quoted, questionTexts[2]!];
@@ -110,13 +111,17 @@ async function saveTwoOfThree(place: Place) {
 
 // At a Glance runs once for each model below, 'account' included.
 const otherSurfaces = visitSaveSurfaces.filter(name => name !== 'At a Glance');
-describe.each(otherSurfaces)('%s', surface => {
-  test.each(recordChanges)('saves every question when %s', (_how, change) =>
-    saveAllThree({ surface }, change),
-  );
-  test('saves the other questions when one is refused', () =>
-    saveTwoOfThree({ surface }));
-});
+test.each(
+  pairRows(otherSurfaces, recordChanges).map(
+    ([surface, change]) => [surface, ...change] as const,
+  ),
+)('%s: saves every question when %s', (surface, _how, change) =>
+  saveAllThree({ surface }, change),
+);
+test.each(otherSurfaces)(
+  '%s: saves the other questions when one is refused',
+  surface => saveTwoOfThree({ surface }),
+);
 
 describe.each(visitSaveSurfaces)('%s', surface => {
   test('stores nothing when the only question is refused, and keeps it', async () => {
@@ -197,11 +202,14 @@ describe.each(visitSaveSurfaces)('%s', surface => {
   });
 });
 
-describe.each(visitModelKinds)('%s', model => {
-  const place = { surface: 'At a Glance', model } as const;
-  test.each(recordChanges)('saves every question when %s', (_how, change) =>
-    saveAllThree(place, change),
-  );
-  test('saves the other questions when one is refused', () =>
-    saveTwoOfThree(place));
-});
+test.each(
+  pairRows(visitModelKinds, recordChanges).map(
+    ([model, change]) => [model, ...change] as const,
+  ),
+)('%s: saves every question when %s', (model, _how, change) =>
+  saveAllThree({ surface: 'At a Glance', model }, change),
+);
+test.each(visitModelKinds)(
+  '%s: saves the other questions when one is refused',
+  model => saveTwoOfThree({ surface: 'At a Glance', model }),
+);

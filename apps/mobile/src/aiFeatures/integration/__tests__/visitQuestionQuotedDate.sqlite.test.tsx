@@ -12,6 +12,7 @@ import {
 } from '../testSupport/visitQuestionSaveRecords';
 import { saveGeneratedVisitQuestions } from '../testSupport/visitQuestionSaveScene';
 import { visitSaveSurfaces } from '../testSupport/visitQuestionSaveSurface';
+import { pairRows } from '../../../../test-support/pairRows';
 
 type Scene = Parameters<typeof saveGeneratedVisitQuestions>[0];
 type Place = Pick<Scene, 'surface' | 'model'>;
@@ -90,12 +91,16 @@ async function expectSavedAsGenerated(place: Place) {
   expect(current).not.toBe(generated);
 }
 
-describe.each(visitSaveSurfaces)('%s', surface => {
-  test.each(deletions)(
-    'saves a question when the record of the day it names %s',
-    (_how, change) => expectSaved({ surface }, change),
-  );
+test.each(
+  pairRows(visitSaveSurfaces, deletions).map(
+    ([surface, deletion]) => [surface, ...deletion] as const,
+  ),
+)(
+  '%s: saves a question when the record of the day it names %s',
+  (surface, _how, change) => expectSaved({ surface }, change),
+);
 
+describe.each(visitSaveSurfaces)('%s', surface => {
   test('saves a question that names a day with a record after a new row, over the period as generated', () =>
     expectSavedAsGenerated({ surface }));
 });

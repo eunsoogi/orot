@@ -21,6 +21,7 @@ import {
   type SelectableModel,
 } from '../testSupport/closedAnswerRoutes';
 import { installPhotoOriginalBridge } from '../testSupport/conversationNativeFixtures';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const lookup = 'local-conversation-artifacts';
 const question = '지난번 답을 알려 주세요.';
@@ -201,26 +202,25 @@ const cases = selectableModels.flatMap(model =>
     what => [model, what] as const,
   ),
 );
-describe.each(cases)('%s: %s', (model, what) => {
-  const photo = what === 'a question with a photo';
-
-  test.each([
+test.each(
+  pairRows(cases, [
     'built on an answer of a hidden conversation',
     'cited record edited',
     'record of the cited period edited',
     'cited summary built on an answer of a hidden conversation',
     'cited research built on an answer of a hidden conversation',
-  ] as const)('Continue after a restart: %s', async reason => {
-    for (const close of [false, true]) {
-      const f = await pausedAfterLookup(model, reason, photo);
-      try {
-        if (close) await f.closeNow();
-        const { sent, result } = await f.resume();
-        expect(turnsIn(sent.join(), places)).toEqual(['own']);
-        expect(result).toMatchObject({ status: 'completed' });
-      } finally {
-        f.end();
-      }
+  ] as const).map(([[model, what], reason]) => [model, what, reason] as const),
+)('%s: %s: Continue after a restart: %s', async (model, what, reason) => {
+  const photo = what === 'a question with a photo';
+  for (const close of [false, true]) {
+    const f = await pausedAfterLookup(model, reason, photo);
+    try {
+      if (close) await f.closeNow();
+      const { sent, result } = await f.resume();
+      expect(turnsIn(sent.join(), places)).toEqual(['own']);
+      expect(result).toMatchObject({ status: 'completed' });
+    } finally {
+      f.end();
     }
-  });
+  }
 });

@@ -3,6 +3,7 @@ import { connectResponsesAccount } from '../../../providers/openAiResponses/test
 import { runExternalVisit } from '../testSupport/externalVisitRun';
 import { daily, pattern, possibility } from '../testSupport/externalReportRuns';
 import { externalProviders } from '../testSupport/externalProviderAdapters';
+import { pairRows } from '../../../../test-support/pairRows';
 
 connectResponsesAccount();
 let network: jest.SpyInstance;
@@ -17,9 +18,7 @@ afterEach(() => {
 });
 
 const sizes = ['short', 'dense'] as const;
-const cases = externalProviders.flatMap(vendor =>
-  sizes.map(size => [vendor, size] as const),
-);
+const cases = pairRows(externalProviders, sizes);
 
 test.each(cases)(
   'Daily Summary with %s: a %s day is reported, saved and reopened',
