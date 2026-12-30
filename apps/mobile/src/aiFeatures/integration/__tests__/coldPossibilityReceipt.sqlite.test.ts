@@ -22,6 +22,7 @@ import { createHealthContextReader } from '../../../healthEvidence/healthContext
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { createConversationTurnRetention } from '../../../ragConversation/conversationTurnRetention';
+import { decodeConversationArtifact } from '../../../storage/conversationArtifactCodec';
 import { resumeColdRagConversation } from '../resumeColdRagConversation';
 import { createConversationColdResumeStorage } from '../../../storage/conversationColdResumeStorage';
 
@@ -143,7 +144,18 @@ test.each([
       expect(result.outcome.status).toBe('answer');
       expect(generate).toHaveBeenCalledTimes(1);
       expect(onRetentionCandidate).toHaveBeenCalledTimes(1);
-      const stored = await reopened.read(identity.requestId);
+      const stored = decodeConversationArtifact(
+        String(
+          (
+            await coldDatabase.execute(
+              'SELECT result_json FROM conversation_artifacts WHERE id = ?',
+              [identity.requestId],
+            )
+          ).rows[0]?.result_json,
+        ),
+      );
+      if (mode !== 'deleted evidence')
+        expect(await reopened.read(identity.requestId)).toEqual(stored);
       expect(stored).toMatchObject({
         id: identity.requestId,
         sessionId: identity.sessionId,

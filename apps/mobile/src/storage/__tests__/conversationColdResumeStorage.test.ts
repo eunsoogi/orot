@@ -66,9 +66,10 @@ test('a new store opens exact protected data and only one fresh validator can cl
     const first = createConversationColdResumeStorage(f.connection.database);
     const second = createConversationColdResumeStorage(f.connection.database);
     expect(await first.open(identity)).toEqual(f.descriptor);
+    const validate = jest.fn(async () => true);
     const results = await Promise.allSettled([
-      first.claim(f.descriptor, new AbortController().signal),
-      second.claim(f.descriptor, new AbortController().signal),
+      first.claim(f.descriptor, new AbortController().signal, validate),
+      second.claim(f.descriptor, new AbortController().signal, validate),
     ]);
     expect(
       results.filter(result => result.status === 'fulfilled'),

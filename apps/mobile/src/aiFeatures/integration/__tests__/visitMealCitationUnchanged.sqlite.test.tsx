@@ -1,7 +1,6 @@
 import '../../../../test-support/mocks/safeArea';
 import '../../../../test-support/mocks/unlockedDevice';
 import { render, screen, waitFor } from '@testing-library/react-native';
-import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { EvidenceSourceDetailScreen } from '../EvidenceSourceDetailScreen';
 import {

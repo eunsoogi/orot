@@ -1,4 +1,3 @@
-import { visitAppointmentRevision } from '../../../agent/visitQuestions/visitAppointmentRevision';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { assignFixtureQuestionIds } from '../testSupport/visitQuestionFixtureIdentity';
 import {
@@ -15,8 +14,7 @@ import { createAiFeatureServices } from '../featureServices';
 import { localData, consent } from '../testSupport/featureServiceFixtures';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import * as contextLoader from '../visitQuestionsContextLoader';
-import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
-import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
+import { saveQuestionsOfPreparedVisit } from '../testSupport/savedQuestionOnResearch';
 import { selectedOption } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { visitQuestionToolOffer } from '../../../agent/visitQuestions/visitToolOffer';
 import { onDeviceReportRoute } from '../testSupport/onDeviceReportRoute';
@@ -166,42 +164,11 @@ test.each(generatedVisitModes)(
       expect(result.questions[0]?.generatedArtifactContext).toHaveLength(2);
       const records = createRecordRepository(connection.database);
       await records.put('appointment', prepared.appointment);
-      const saved = await saveVisitQuestionRoute(
-        {
-          appointment: prepared.appointment,
-          questions: assignFixtureQuestionIds(result.questions),
-          caveats: [],
-          expectedSavedQuestions: [],
-          resolveSource: services.resolveSource,
-        },
-        async () => ({
-          prepareUpcomingVisitQuestionContext: async () => {
-            const evidence = {
-              batch: { items: [], coverage: [], conflicts: [] },
-              metadataByCitation: new Map(),
-              memoryStatus: 'no_matching_current_memory' as const,
-            };
-            return {
-              ...prepared,
-              evidence,
-              saveReviewedQuestions: (
-                reviewed: readonly import('../../../agent/visitQuestions/taskContract').VisitQuestionCandidate[],
-              ) =>
-                saveReviewedVisitQuestions({
-                  appointmentId: prepared.appointment.id,
-                  expectedSavedQuestions: [],
-                  expectedAppointmentRevision: visitAppointmentRevision(
-                    prepared.appointment,
-                  ),
-                  questions: reviewed,
-                  evidence,
-                  repository: records,
-                  now: '2026-10-07T04:00:00.000Z',
-                }),
-            } as never;
-          },
-        }),
-      );
+      const saved = await saveQuestionsOfPreparedVisit({
+        ...{ prepared, records },
+        questions: assignFixtureQuestionIds(result.questions),
+        resolveSource: services.resolveSource,
+      });
       expect(saved.questions).toHaveLength(3);
       const questionId = 'synthetic-question-0';
       expect(await records.get('visit_question', questionId)).toMatchObject({
