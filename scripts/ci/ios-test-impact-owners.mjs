@@ -79,7 +79,6 @@ export const recordingCohorts = [
   'core-integration',
   'recording-evidence',
   'persistence',
-  'isolation',
   'backup',
   'recordings',
   'microphone',

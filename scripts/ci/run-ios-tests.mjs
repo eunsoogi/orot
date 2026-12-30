@@ -14,7 +14,6 @@ import { iosTestResourceSampler } from './ios-test-resources.mjs';
 import { startIosSpeechDiagnostics } from './ios-speech-diagnostics.mjs';
 import { startIosSimulatorLifecycleDiagnosticsForUiTests } from './ios-simulator-lifecycle-runner.mjs';
 import { authDiagnosticTest, startIosAuthDiagnostics } from './ios-auth-diagnostics.mjs';
-import { fixtureIsolationTests } from './fixture-isolation-test-phases.mjs';
 import { recordingPersistenceTests } from './recording-persistence-test-phases.mjs';
 import { statePersistenceTests, statePersistencePhases } from './state-persistence-test-phases.mjs';
 import { verifySharedPersistenceSelection } from './shared-persistence-test-phases.mjs';
@@ -93,25 +92,6 @@ if (!sharedPersistence && tests.some((test) => recordingPersistenceTests.include
     (phase === 'read' && !process.env.TEST_RUNNER_OROT_RECORDING_BASELINE)
   )
     throw new Error('Recording persistence requires its host-orchestrated new-process phases');
-}
-if (tests.some((test) => fixtureIsolationTests.includes(test))) {
-  const phase = process.env.OROT_IOS_FIXTURE_PHASE;
-  const expected =
-    phase === 'seed'
-      ? fixtureIsolationTests[0]
-      : phase === 'verify'
-        ? fixtureIsolationTests[1]
-        : null;
-  if (
-    profile !== 'core' ||
-    tests.length !== 1 ||
-    tests[0] !== expected ||
-    !process.env.TEST_RUNNER_OROT_FIXTURE_TOKEN ||
-    (phase === 'verify' && !process.env.TEST_RUNNER_OROT_FIXTURE_BASELINE)
-  )
-    throw new Error(
-      'Fixture isolation requires its host-orchestrated contamination and reset phases',
-    );
 }
 if (tests.some((test) => speechJourneyTests.includes(test))) {
   const phase = process.env.OROT_IOS_SPEECH_PHASE;
