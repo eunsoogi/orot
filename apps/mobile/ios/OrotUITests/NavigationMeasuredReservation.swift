@@ -92,12 +92,9 @@ extension NavigationGeometryUITestConditions {
         }
     }
 
-    /// Measure the Back rail where the route has one. An edge-swipe route must still match its published content frame.
+    /// An edge-swipe route has no bar to measure. Its content must still match the published window frame.
     @MainActor
-    static func captureBackBoundary(_ app: XCUIApplication, name: String, testCase: XCTestCase) throws -> CGRect? {
-        guard case let .edgeSwipe(region) = try NavigationUITestConditions.backPresentation(app) else {
-            return try captureBoundary(app, navigationID: "navigation-back", name: name, testCase: testCase)
-        }
+    static func captureEdgeSwipeBoundary(_ app: XCUIApplication, region: XCUIElement, name: String, testCase: XCTestCase) throws -> CGRect {
         let content = UITestConditions.element(app, "navigation-content-region")
         XCTAssertTrue(content.exists && !content.frame.isEmpty)
         let marker = UITestConditions.element(app, "navigation-test-observation")
@@ -114,9 +111,10 @@ extension NavigationGeometryUITestConditions {
             }
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [ready], on: [marker, content]), .completed, "Native content must match its reported window frame")
-        try NavigationUITestConditions.panelSnapshot(app, frames: ["content": content.frame, "backRegion": region.frame], testCase: testCase)
+        let measured = content.frame
+        try NavigationUITestConditions.panelSnapshot(app, frames: ["content": measured, "backRegion": region.frame], testCase: testCase)
         captureScreen(app, name: name, testCase: testCase)
-        return nil
+        return measured
     }
 
     /// Compares native root and contextual rail/control frames in window coordinates.
