@@ -1,3 +1,4 @@
+import { rowsOf } from '../../../test-support/rowsOf';
 import { liveStoredSaveCall } from '../testSupport/liveStoredSaveCall';
 import { screen, waitFor } from '@testing-library/react-native';
 import { generatedSaveDeclarations } from '../../conversationTools/generatedSaveDeclarations';
@@ -43,7 +44,7 @@ const interruptions: LiveSaveInterruptions<Call> = {
 };
 
 describe.each(Object.keys(interruptions))('%s', reason => {
-  test.each(tools)(
+  test.each(rowsOf(Object.keys(interruptions), reason, tools))(
     'leaves nothing saved and claims nothing: %s',
     async tool => {
       await liveStoredSaveCall(tool, async call => {

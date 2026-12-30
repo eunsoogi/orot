@@ -1,3 +1,4 @@
+import { pairRows } from '../../../../test-support/pairRows';
 import { externalReportOutputRequest } from '@orot/model-runtime';
 import { getGenericPassword } from 'react-native-keychain';
 import { resolveSettingsConsentTarget } from '../../../agent/execution/settingsConsentOwner';
@@ -154,10 +155,9 @@ test.each(failureCases)(
 );
 
 test.each(
-  (['report', 'conversation-output'] as const).flatMap(kind =>
-    (['cancel', 'key', 'selection', 'selection-aba'] as const).map(
-      mode => [kind, mode] as const,
-    ),
+  pairRows(
+    ['report', 'conversation-output'] as const,
+    ['cancel', 'key', 'selection', 'selection-aba'] as const,
   ),
 )(
   '%s discards late selected metadata after %s and never lends it to the next request',

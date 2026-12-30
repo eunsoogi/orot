@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { rowsOf } from '../../../test-support/rowsOf';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import {
@@ -94,7 +95,7 @@ const changes: readonly [string, Step][] = [
 ];
 
 describe.each(routeNames)('%s', route => {
-  test.each(changes)(
+  test.each(rowsOf(routeNames, route, changes))(
     'the summary goes when a record that only the replaced version cites is %s',
     (_name, change) =>
       withCarriedSummary(routes[route], async f => {

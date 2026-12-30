@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import { liveSpokenSaveCall } from '../testSupport/liveSpokenSaveCall';
 import { act, screen, waitFor } from '@testing-library/react-native';
 import { DeviceEventEmitter, type AppStateStatus } from 'react-native';
@@ -206,31 +207,29 @@ const endings: Record<string, (call: Call) => Promise<unknown>> = {
   'local data is cleared': () => act(async () => notifyLocalDataCleared()),
 };
 
-test.each(
-  Object.keys(endings).flatMap(name =>
-    away.map(phase => [name, phase] as const),
-  ),
-)('a muted call ends for good: %s, %s', (ending, phase) =>
-  answered(async call => {
-    const { stopRealtimeCall, closeLiveCall } = call.native;
-    const ended = () => [
-      stopRealtimeCall.mock.calls.length,
-      closeLiveCall.mock.calls.length,
-    ];
-    // Only the person's own end lets the service close the call in order.
-    const once = ending === 'the person ends it' ? [0, 1] : [1, 0];
-    await mute(call);
-    await leave(call, phase);
-    expect(ended()).toEqual([0, 0]);
-    await endings[ending]!(call);
-    expect(ended()).toEqual(once);
-    await move(call, 'active');
-    // The call screen is gone, so nothing there can open the microphone.
-    expect(screen.queryByTestId('voice-call-resume')).toBeNull();
-    expect(screen.queryByTestId('voice-transcript-line')).toBeNull();
-    expect(ended()).toEqual(once);
-    expect(call.native.resumeRealtimeCall).not.toHaveBeenCalled();
-  }),
+test.each(pairRows(Object.keys(endings), away))(
+  'a muted call ends for good: %s, %s',
+  (ending, phase) =>
+    answered(async call => {
+      const { stopRealtimeCall, closeLiveCall } = call.native;
+      const ended = () => [
+        stopRealtimeCall.mock.calls.length,
+        closeLiveCall.mock.calls.length,
+      ];
+      // Only the person's own end lets the service close the call in order.
+      const once = ending === 'the person ends it' ? [0, 1] : [1, 0];
+      await mute(call);
+      await leave(call, phase);
+      expect(ended()).toEqual([0, 0]);
+      await endings[ending]!(call);
+      expect(ended()).toEqual(once);
+      await move(call, 'active');
+      // The call screen is gone, so nothing there can open the microphone.
+      expect(screen.queryByTestId('voice-call-resume')).toBeNull();
+      expect(screen.queryByTestId('voice-transcript-line')).toBeNull();
+      expect(ended()).toEqual(once);
+      expect(call.native.resumeRealtimeCall).not.toHaveBeenCalled();
+    }),
 );
 
 test.each(away)(

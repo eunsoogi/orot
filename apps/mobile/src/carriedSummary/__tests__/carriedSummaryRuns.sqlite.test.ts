@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { rowsOf } from '../../../test-support/rowsOf';
 import { selectedTextProvider } from '../../providers/testSupport/selectedTextProvider';
 import { noteCarriedReport } from '../../storage/carriedSummaryStore';
 import {
@@ -16,6 +17,19 @@ import {
 } from '../testSupport/carriedSummaryHarness';
 
 const earlier = ['앞선 요약 문장입니다.'];
+
+const unusable: [string, () => Promise<string>][] = [
+  ['is not JSON', async () => '요약을 쓸 수 없어요.'],
+  ['has no claim', async () => summaryAnswer()],
+  ['has a claim that is no text', async () => '{"claims":["문장입니다.",3]}'],
+  ['is one claim over the size', async () => summaryAnswer('가'.repeat(9000))],
+  [
+    'fails',
+    async () => {
+      throw new Error('Synthetic model failure.');
+    },
+  ],
+];
 
 describe.each(routeNames)('%s', route => {
   const run = (
@@ -121,42 +135,30 @@ describe.each(routeNames)('%s', route => {
       expect(f.input().reports).toHaveLength(2);
     }));
 
-  test.each([
-    ['is not JSON', async () => '요약을 쓸 수 없어요.'],
-    ['has no claim', async () => summaryAnswer()],
-    ['has a claim that is no text', async () => '{"claims":["문장입니다.",3]}'],
-    [
-      'is one claim over the size',
-      async () => summaryAnswer('가'.repeat(9000)),
-    ],
-    [
-      'fails',
-      async () => {
-        throw new Error('Synthetic model failure.');
-      },
-    ],
-  ])('when the answer %s, report and earlier summary stay', (_name, answer) =>
-    run(async f => {
-      await f.earlierSummary();
-      f.respond(answer);
-      const { result } = await f.daily();
-      await settle();
-      expect(result.status).toBe('completed');
-      expect(f.requests).toHaveLength(1);
-      expect(await f.summary()).toEqual(earlier);
-      // The same failed request is not sent again on return.
-      f.leaveApp();
-      f.enterApp();
-      await settle();
-      expect(f.requests).toHaveLength(1);
-      // Its report goes into the summary of the next one.
-      f.respond(() => summaryAnswer('다음 요약입니다.'));
-      await f.possibility();
-      await settle();
-      expect(f.requests).toHaveLength(2);
-      expect(f.input().reports).toHaveLength(2);
-      expect(await f.summary()).toEqual(['다음 요약입니다.']);
-    }),
+  test.each(rowsOf(routeNames, route, unusable))(
+    'when the answer %s, report and earlier summary stay',
+    (_name, answer) =>
+      run(async f => {
+        await f.earlierSummary();
+        f.respond(answer);
+        const { result } = await f.daily();
+        await settle();
+        expect(result.status).toBe('completed');
+        expect(f.requests).toHaveLength(1);
+        expect(await f.summary()).toEqual(earlier);
+        // The same failed request is not sent again on return.
+        f.leaveApp();
+        f.enterApp();
+        await settle();
+        expect(f.requests).toHaveLength(1);
+        // Its report goes into the summary of the next one.
+        f.respond(() => summaryAnswer('다음 요약입니다.'));
+        await f.possibility();
+        await settle();
+        expect(f.requests).toHaveLength(2);
+        expect(f.input().reports).toHaveLength(2);
+        expect(await f.summary()).toEqual(['다음 요약입니다.']);
+      }),
   );
 
   test('a turn after the last report is only in the input of the next summary', () =>

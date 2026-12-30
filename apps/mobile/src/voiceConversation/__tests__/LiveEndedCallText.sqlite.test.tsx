@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import {
   away,
   connected,
@@ -33,11 +34,10 @@ const endings: Record<string, Step> = {
     await call.rerender();
   },
 };
-const rows = Object.keys(endings).flatMap(name =>
-  away.flatMap(phase =>
-    [true, false].map(isMuted => ({ name, phase, isMuted })),
-  ),
-);
+const rows = pairRows(
+  Object.keys(endings),
+  away.flatMap(phase => [true, false].map(isMuted => ({ phase, isMuted }))),
+).map(([name, row]) => ({ name, ...row }));
 
 test.each(rows)(
   'a call that ends while the app is $phase: $name, muted $isMuted',

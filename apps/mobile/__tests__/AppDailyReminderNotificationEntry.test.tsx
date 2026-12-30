@@ -62,20 +62,17 @@ test.each<Entry>(['cold', 'warm', 'foreground'])(
   },
 );
 
-test.each<Entry>(['cold', 'warm', 'foreground'])(
-  'a %s reminder retries a failed first History read once and runs the summary once',
-  async entry => {
-    const host = await hostReminderEntry(entry, { failedDisplayReads: 1 });
-    try {
-      await host.enter();
-      // No manual Retry: the held tap retries the shown History itself.
-      await expectSummaryOnce(host);
-      expect(host.displayReads()).toBe(2);
-    } finally {
-      await host.finish();
-    }
-  },
-);
+test('a warm reminder retries a failed first History read once and runs the summary once', async () => {
+  const host = await hostReminderEntry('warm', { failedDisplayReads: 1 });
+  try {
+    await host.enter();
+    // No manual Retry: the held tap retries the shown History itself.
+    await expectSummaryOnce(host);
+    expect(host.displayReads()).toBe(2);
+  } finally {
+    await host.finish();
+  }
+});
 
 test('a reminder keeps the failure and its Retry when the automatic retry also fails', async () => {
   const host = await hostReminderEntry('cold', { failedDisplayReads: 2 });

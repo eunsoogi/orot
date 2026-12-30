@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { observeSharedDatabase } from '../../storage/sharedDatabaseDiagnostics';
@@ -24,9 +25,7 @@ const modes = [
   'unknown owner',
   'failed acknowledgement',
 ] as const;
-const cases = (['files', 'photos'] as const).flatMap(source =>
-  modes.map(mode => [source, mode] as const),
-);
+const cases = pairRows(['files', 'photos'] as const, modes);
 
 test.each(cases)(
   '%s settles an owned document save (%s)',

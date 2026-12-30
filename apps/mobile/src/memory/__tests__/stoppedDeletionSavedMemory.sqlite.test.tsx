@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { pairRows } from '../../../test-support/pairRows';
 // Before the storage helpers, because it replaces the modules that they load.
 import {
   openApp,
@@ -36,9 +37,10 @@ beforeEach(() => {
 
 const stops = ['step 2 fails', 'closed between the steps'] as const;
 const builds = ['this build', 'an earlier build'] as const;
-const cases = kinds.flatMap(kind =>
-  stops.flatMap(stop => builds.map(build => [kind, stop, build] as const)),
-);
+const cases = pairRows(
+  kinds,
+  stops.flatMap(stop => builds.map(build => [stop, build] as const)),
+).map(([kind, row]) => [kind, ...row] as const);
 
 /** Memories over the source that is deleted, over the one that stays, over
  * both, over the first memory, and one that the person deletes. */

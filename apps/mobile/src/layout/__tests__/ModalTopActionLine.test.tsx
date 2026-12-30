@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import {
   fireEvent,
   render,
@@ -201,13 +202,11 @@ async function openWindow(name: string) {
   return view;
 }
 
-/** Records and Settings: safe top 59 or 82 and 23, 16 or 63 pt to the buttons. A
- * sheet away from the top of the window has no safe top and counts from its own
- * edges, also when it is narrower than the window. */
+/** Records and Settings: safe top 59 or 82 and 23, 16 or 63 pt to the buttons. A sheet
+ * away from the window top has no safe top and counts from its own edges. */
 const sizes = [
   [390, 59, 1, 82],
   [390, 59, 0.823, 75],
-  [390, 59, 3.571, 122],
   [320, 59, 1, 82],
   [669, 82, 1, 105],
   [669, 82, 0.823, 98],
@@ -216,11 +215,13 @@ const sizes = [
   [560, 0, 3.571, 63],
 ] as const;
 
-test.each(
-  Object.keys(windows).flatMap(name =>
-    sizes.map(size => [name, ...size] as const),
+test.each([
+  // The largest text leaves each window the least room.
+  ...Object.keys(windows).map(name => [name, 390, 59, 3.571, 122] as const),
+  ...pairRows(Object.keys(windows), sizes).map(
+    ([name, size]) => [name, ...size] as const,
   ),
-)(
+])(
   'the buttons of the %s at width %s, safe top %s and text size %s are on the line of Settings',
   async (name, width, top, fontScale, y) => {
     mockWindow = { width, height: 844, fontScale, scale: 3 };

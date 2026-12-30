@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { isDeletionStopped } from '../../storage/stoppedSourceDeletions';
 import { launch } from '../../storage/testSupport/deletedMemoryText';
@@ -22,11 +23,10 @@ beforeEach(() => {
 
 const stops = ['step 2 fails', 'closed between the steps'] as const;
 const openings = ['start', 'list'] as const;
-const cases = kinds.flatMap(kind =>
-  stops.flatMap(stop =>
-    openings.map(opening => [kind, stop, opening] as const),
-  ),
-);
+const cases = pairRows(
+  kinds,
+  stops.flatMap(stop => openings.map(opening => [stop, opening] as const)),
+).map(([kind, row]) => [kind, ...row] as const);
 
 test.each(cases)(
   'a stopped deletion of a %s (%s) is finished by the next %s',

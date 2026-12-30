@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/safeArea';
+import { pairRows } from '../../../test-support/pairRows';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import {
   AppState,
@@ -163,18 +164,17 @@ const endings: Record<string, Step> = {
 };
 const phases = ['active', 'inactive', 'background'] as const;
 
-test.each(
-  Object.keys(endings).flatMap(name =>
-    phases.map(phase => [name, phase] as const),
-  ),
-)('a local call ends: %s, app %s', async (name, phase) => {
-  const call = await localCall();
-  const lines = call.lines();
-  if (phase !== 'active') await call.move('inactive');
-  if (phase === 'background') await call.move('background');
-  await endings[name]!(call);
-  await expectEnded(call, name.includes('model') ? call.lines() : lines);
-});
+test.each(pairRows(Object.keys(endings), phases))(
+  'a local call ends: %s, app %s',
+  async (name, phase) => {
+    const call = await localCall();
+    const lines = call.lines();
+    if (phase !== 'active') await call.move('inactive');
+    if (phase === 'background') await call.move('background');
+    await endings[name]!(call);
+    await expectEnded(call, name.includes('model') ? call.lines() : lines);
+  },
+);
 
 const connecting: Record<string, Step> = {
   'background, then native ends it': async call => {

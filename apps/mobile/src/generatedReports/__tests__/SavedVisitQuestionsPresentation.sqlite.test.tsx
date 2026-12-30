@@ -75,6 +75,16 @@ test('saved Visit Questions use the shared read-only question card after their s
     });
     const row = (await reader.list()).find(r => r.kind === 'visit_questions')!;
     expect(row.id).toBe('appointment');
+    const detail = await reader.read(row, new AbortController().signal);
+    expect(detail?.visitQuestions).toEqual([
+      {
+        id: 'question',
+        questionText: '이전 대화를 확인할까요?',
+        rationale: '저장된 대화의 내용을 확인해요.',
+        priority: 'routine',
+      },
+    ]);
+    expect(detail?.paragraphs).toEqual([]);
     jest.mocked(openGeneratedReportReader).mockResolvedValue(reader);
     const openCitation = jest.fn();
     const view = await render(

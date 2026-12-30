@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/safeArea';
+import { pairRows } from '../../../test-support/pairRows';
 import {
   act,
   fireEvent,
@@ -149,9 +150,7 @@ const retry = () =>
 const close = () =>
   fireEvent.press(screen.getByTestId('conversation-personal-source-close'));
 const tree = () => JSON.stringify(screen.toJSON());
-const cases = reports.flatMap(report =>
-  ['on-device', 'cloud'].map(model => [report, model] as const),
-);
+const cases = pairRows(reports, ['on-device', 'cloud']);
 
 test.each(cases)(
   'a photo of a %s possibility report opens after the unlock: %s',

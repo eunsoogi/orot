@@ -2,6 +2,7 @@ import '../../../test-support/mocks/localAndMemoryStorage';
 import '../testSupport/mockSelectedProvider';
 import '../testSupport/mockReviewPermission';
 import '../../../test-support/mocks/conversationExecution';
+import { rowsOf } from '../../../test-support/rowsOf';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { bindTranscriptCorrectionVisibility } from '../../storage/transcriptCorrectionVisibility';
@@ -34,11 +35,19 @@ async function correctTranscript(panel: Panel) {
   expect(rows.some(({ revision }) => revision === 2)).toBe(true);
 }
 
+const corrected = lengths.flatMap(count => [
+  [count, 'a usable answer', undefined] as const,
+  [count, 'a failed request', requestFails] as const,
+  [count, 'an unreadable answer', unreadable] as const,
+]);
+
 describe.each(lanes)('opening a recording again with %s', lane => {
-  test.each([
-    ['a failed request', requestFails],
-    ['an unreadable answer', unreadable],
-  ])('a short one names %s again', async (_, reply) => {
+  test.each(
+    rowsOf(lanes, lane, [
+      ['a failed request', requestFails],
+      ['an unreadable answer', unreadable],
+    ] as const),
+  )('a short one names %s again', async (_, reply) => {
     const panel = await openReviewPanel(lane, 8);
     try {
       panel.answerWith(reply);
@@ -83,10 +92,12 @@ describe.each(lanes)('opening a recording again with %s', lane => {
     }
   });
 
-  test.each([
-    [8, 'unavailable'],
-    [9, 'saved'],
-  ] as const)(
+  test.each(
+    rowsOf(lanes, lane, [
+      [8, 'unavailable'],
+      [9, 'saved'],
+    ] as const),
+  )(
     'an earlier saved review keeps its reopened state (%i segments)',
     async (count, reopened) => {
       const panel = await openReviewPanel(lane, count);
@@ -107,7 +118,7 @@ describe.each(lanes)('opening a recording again with %s', lane => {
     },
   );
 
-  test.each(lengths)(
+  test.each(rowsOf(lanes, lane, lengths))(
     'candidates that do not match the transcript keep their text (%i segments)',
     async count => {
       const panel = await openReviewPanel(lane, count);
@@ -123,14 +134,10 @@ describe.each(lanes)('opening a recording again with %s', lane => {
     },
   );
 
-  describe.each(lengths)('%i segments', count => {
-    test.each([
-      ['a usable answer', undefined],
-      ['a failed request', requestFails],
-      ['an unreadable answer', unreadable],
-    ])(
-      'a transcript corrected during %s keeps the general text',
-      async (_, reply) => {
+  describe('a corrected transcript', () => {
+    test.each(rowsOf(lanes, lane, corrected))(
+      '%i segments: a transcript corrected during %s keeps the general text',
+      async (count, _, reply) => {
         const panel = await openReviewPanel(lane, count);
         try {
           panel.answerWith(async (_call, normal) => {

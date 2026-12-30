@@ -1,3 +1,4 @@
+import { pairRows } from '../../../../test-support/pairRows';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { mockKeychain } from '../testSupport/mockApiKeychain';
 import { installDisplayTransitions } from '../../../../test-support/displayTransitions';
@@ -55,10 +56,9 @@ const states = [
 ] as const;
 
 test.each(
-  states.flatMap(([state, reply, lines]) =>
-    ([false, true] as const).map(
-      offline => [state, offline, reply, lines] as const,
-    ),
+  pairRows(states, [false, true]).map(
+    ([[state, reply, lines], offline]) =>
+      [state, offline, reply, lines] as const,
   ),
 )(
   'retains %s while a replacement fails (network=%s)',

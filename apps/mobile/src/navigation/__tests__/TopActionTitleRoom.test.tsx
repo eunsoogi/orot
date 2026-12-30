@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/safeArea';
+import { pairRows } from '../../../test-support/pairRows';
 import { View } from 'react-native';
 import { PageHeading } from '../../layout/PageHeading';
 import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
@@ -42,7 +43,8 @@ function Page({ count, title }: { count: number; title: string }) {
 
 // Side insets of 40, then 44 pt and 8 pt for each of the buttons, leave the rest.
 test.each(
-  ([1, 0.823, 3.571] as const).flatMap(scale =>
+  pairRows<TopActionScale, readonly [boolean, number, number, number]>(
+    [1, 0.823, 3.571],
     [
       [true, 3, 368, 120],
       [true, 3, 367, 119],
@@ -50,8 +52,8 @@ test.each(
       [false, 4, 367, 119],
       // The recording review with its four buttons on the narrowest phone.
       [false, 4, 320, 72],
-    ].map(row => [scale, ...row] as [TopActionScale, boolean, number, number]),
-  ),
+    ],
+  ).map(([scale, row]) => [scale, ...row] as const),
 )(
   'text %s, Settings %s, %s buttons at width %s: the title is never under a button',
   async (scale, settings, count, width) => {
@@ -93,8 +95,9 @@ test.each(
 );
 
 test.each(
-  (Object.keys(topActionWindows) as TopActionWindow[]).flatMap(on =>
-    ([1, 0.823, 3.571] as const).map(scale => [on, scale] as const),
+  pairRows(
+    Object.keys(topActionWindows) as TopActionWindow[],
+    [1, 0.823, 3.571] as const,
   ),
 )(
   'the review of an imported document on %s, text %s, has Settings where Records has it without a review',

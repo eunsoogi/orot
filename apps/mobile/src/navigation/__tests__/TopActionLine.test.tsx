@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/safeArea';
+import { pairRows } from '../../../test-support/pairRows';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet, View } from 'react-native';
 import { PageHeading } from '../../layout/PageHeading';
@@ -45,21 +46,16 @@ const lines: Record<TopActionWindow, Record<TopActionScale, number>> = {
   'iPhone 320': { 1: 82, 0.823: 75, 3.571: 122 },
   'Duo in portrait': { 1: 105, 0.823: 98, 3.571: 145 },
 };
-const cases = (Object.keys(lines) as TopActionWindow[]).flatMap(on =>
-  ([1, 0.823, 3.571] as const).flatMap(scale =>
-    [true, false].flatMap(settings =>
-      [1, 2, 3].flatMap(count =>
-        ['기록', undefined].map(title => ({
-          on,
-          scale,
-          settings,
-          count,
-          title,
-        })),
-      ),
+const cases = pairRows(
+  (Object.keys(lines) as TopActionWindow[]).flatMap(on =>
+    ([1, 0.823, 3.571] as const).map(scale => ({ on, scale })),
+  ),
+  [true, false].flatMap(settings =>
+    [1, 2, 3].flatMap(count =>
+      ['기록', undefined].map(title => ({ settings, count, title })),
     ),
   ),
-);
+).map(([place, shown]) => ({ ...place, ...shown }));
 
 /** Every screen that registers its buttons is drawn by this one rule. */
 test.each(cases)(

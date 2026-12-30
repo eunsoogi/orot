@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import {
   away,
   connected,
@@ -14,7 +15,7 @@ const end = { reason: 'system_end_action' };
 const phases = ['active', ...away] as const;
 
 test.each(
-  phases.flatMap(phase => [false, true].map(muted => ({ phase, muted }))),
+  pairRows(phases, [false, true]).map(([phase, muted]) => ({ phase, muted })),
 )(
   'owned system End preserves the Live transcript and ends without error ($phase, muted $muted)',
   ({ phase, muted }) =>

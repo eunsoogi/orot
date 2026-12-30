@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { rowsOf } from '../../../test-support/rowsOf';
 import {
   later,
   memoryMarker,
@@ -58,7 +59,7 @@ const kinds: readonly [
 ];
 
 describe.each(routeNames)('%s', route => {
-  test.each(kinds)(
+  test.each(rowsOf(routeNames, route, kinds))(
     'a saved %s writes the summary from the one before it, the report and the turns since',
     (_name, make, entry) =>
       withCarriedSummary(routes[route], async f => {

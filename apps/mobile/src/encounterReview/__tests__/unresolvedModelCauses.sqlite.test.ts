@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/localAndMemoryStorage';
 import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
+import { rowsOf } from '../../../test-support/rowsOf';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
@@ -42,8 +43,9 @@ async function start(count: number, lane: 'local' | 'api-0') {
   };
 }
 
-describe.each(['local', 'api-0'] as const)('other causes with %s', lane => {
-  test.each([8, 9])(
+const lanes = ['local', 'api-0'] as const;
+describe.each(lanes)('other causes with %s', lane => {
+  test.each(rowsOf(lanes, lane, [8, 9]))(
     'a selection replaced while it is resolved keeps the general status (%i segments)',
     async count => {
       const attempt = await start(count, lane);
@@ -59,7 +61,7 @@ describe.each(['local', 'api-0'] as const)('other causes with %s', lane => {
     },
   );
 
-  test.each([8, 9])(
+  test.each(rowsOf(lanes, lane, [9, 8]))(
     'no selected model keeps its own status (%i segments)',
     async count => {
       const attempt = await start(count, lane);

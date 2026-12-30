@@ -2,6 +2,7 @@ import '../../../test-support/mocks/localAndMemoryStorage';
 import '../testSupport/mockSelectedProvider';
 import '../testSupport/mockReviewPermission';
 import '../../../test-support/mocks/conversationExecution';
+import { pairRows } from '../../../test-support/pairRows';
 import * as conflicts from '../../agent/encounter/conflicts';
 import * as sessions from '../../agent/encounter/reviewSession';
 import * as display from '../settledEncounterDisplay';
@@ -89,11 +90,16 @@ const longSteps: [string, Hook][] = [
   ],
 ];
 
-describe.each([
+const steps = [
   ...shortSteps.map(step => [8, ...step] as const),
   ...longSteps.map(step => [9, ...step] as const),
-])('%i segments, permission withdrawn while %s', (count, _step, hook) => {
-  test.each(remoteLanes)('%s drops the answer', async lane => {
+];
+
+test.each(
+  pairRows(steps, remoteLanes).map(([step, lane]) => [...step, lane] as const),
+)(
+  '%i segments, permission withdrawn while %s: the answer is dropped',
+  async (count, _step, hook, lane) => {
     const panel = await openReviewPanel(lane, count);
     try {
       const revoke = jest.fn(() => panel.authority.revoke());
@@ -117,8 +123,8 @@ describe.each([
     } finally {
       await panel.close();
     }
-  });
-});
+  },
+);
 
 test.each([
   ['plan', 8, shortSteps[0]![1]],
@@ -170,11 +176,11 @@ test.each(lanes)(
 
 describe('a short recording whose search lost its permission', () => {
   test.each(
-    remoteLanes.flatMap(lane => [
-      [lane, 'before the request', 'revoked'] as const,
-      [lane, 'with a usable answer', undefined] as const,
-      [lane, 'with a failed request', requestFails] as const,
-    ]),
+    pairRows(remoteLanes, [
+      ['before the request', 'revoked'],
+      ['with a usable answer', undefined],
+      ['with a failed request', requestFails],
+    ] as const).map(([lane, row]) => [lane, ...row] as const),
   )('%s, %s: opens again without naming a failed request', async (...row) => {
     const [lane, , how] = row;
     const panel = await openReviewPanel(

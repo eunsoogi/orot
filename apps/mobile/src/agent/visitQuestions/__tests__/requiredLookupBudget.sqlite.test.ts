@@ -1,3 +1,4 @@
+import { pairRows } from '../../../../test-support/pairRows';
 import { appleNativeFailure } from '@orot/provider-apple';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import {
@@ -108,11 +109,9 @@ test.each(['read', 'missing-tool'] as const)(
 );
 
 test.each(
-  (['apple', 'shared'] as const).flatMap(transport =>
-    visitCivilDateCases.map(
-      ([name, zone, now, from, to, expected]) =>
-        [transport, name, zone, now, from, to, expected] as const,
-    ),
+  pairRows(['apple', 'shared'] as const, visitCivilDateCases).map(
+    ([transport, [name, zone, now, from, to, expected]]) =>
+      [transport, name, zone, now, from, to, expected] as const,
   ),
 )(
   'direct Visit checks the local civil period before the %s transport read (%s)',

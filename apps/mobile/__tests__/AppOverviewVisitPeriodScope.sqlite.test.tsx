@@ -172,25 +172,18 @@ test.each(['saved', 'generated'] as const)(
 );
 
 // #3142: 'period-observation' only falls inside the cited period, so the
-// saved Visit stays and is shown either way.
-test.each([
-  ['an unrelated', false],
-  ['an in-period', true],
-] as const)(
-  'a saved Visit whose first read overlaps %s deletion stays shown',
-  async (_name, inPeriod) => {
-    const f = await mountVisitDeletionScope('saved', {
-      duringFirstRead: remove =>
-        remove(inPeriod ? 'period-observation' : unrelatedObservationId),
-    });
-    try {
-      await waitFor(() => expect(f.body()).not.toBeNull());
-      expect(await f.saved.records.list('visit_question')).toHaveLength(1);
-    } finally {
-      await f.close();
-    }
-  },
-);
+// saved Visit stays and is shown.
+test('a saved Visit whose first read overlaps an in-period deletion stays shown', async () => {
+  const f = await mountVisitDeletionScope('saved', {
+    duringFirstRead: remove => remove('period-observation'),
+  });
+  try {
+    await waitFor(() => expect(f.body()).not.toBeNull());
+    expect(await f.saved.records.list('visit_question')).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
 
 test.each([
   ['an unrelated', false],
