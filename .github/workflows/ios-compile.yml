@@ -15,10 +15,10 @@ on:
 permissions:
   contents: read
 
-# Isolate main commits because push events can be delivered out of order.
+# A newer main commit ends the older run. Scheduled, manual and release runs stay alone.
 # Pull requests supersede by job instead, because only a job knows whether the compile inputs differ.
 concurrency:
-  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.run_id) || (github.event_name == 'schedule' && github.run_id) || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: true
 
 env:

@@ -25,6 +25,7 @@ import {
   readShownPossibilityObservations,
   seedReviewedMemorySource,
 } from '../testSupport/possibilityProofBoundaryFixture';
+import { pairRows } from '../../../../test-support/pairRows';
 
 jest.setTimeout(90_000);
 
@@ -39,7 +40,7 @@ const kinds: readonly UnprovableKind[] = [
 ];
 const entries: readonly Entry[] = ['shortcut', 'button', 'typed'];
 
-test.each(kinds.flatMap(kind => entries.map(entry => [kind, entry] as const)))(
+test.each(pairRows(kinds, entries))(
   'unprovable complete report (%s) via %s stays a card without proof immediately and after reopen',
   async (kind, entry) => {
     await withReopenableDatabase(async conn => {

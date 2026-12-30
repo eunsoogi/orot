@@ -12,6 +12,7 @@ import {
 } from '../testSupport/endedAppScreen';
 import { fileTurnModels } from '../testSupport/selectedFileTurnModels';
 import { viewAnswer } from '../testSupport/viewAnswerReplies';
+import { pairRows } from '../../../../test-support/pairRows';
 
 type App = Awaited<ReturnType<typeof endedApp>>;
 type Launched = Awaited<ReturnType<App['launch']>>;
@@ -129,10 +130,11 @@ const ends: readonly [
   ],
 ];
 
-const cases = places.flatMap(place =>
-  ends.flatMap(([name, ...rest]) =>
-    fileTurnModels.map(kind => [name, place, kind, ...rest] as const),
-  ),
+const cases = pairRows(
+  places.flatMap(place => ends.map(end => [place, end] as const)),
+  fileTurnModels,
+).map(
+  ([[place, [name, ...rest]], kind]) => [name, place, kind, ...rest] as const,
 );
 test.each(cases)(
   '%s, in the %s conversation: %s',

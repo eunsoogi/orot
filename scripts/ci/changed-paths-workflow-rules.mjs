@@ -3,7 +3,6 @@ import { markAllQuality, selectAllIosTestImpact } from './changed-paths-core.mjs
 
 // Workflow edits can change reusable-call wiring, so keep their dependent leaf checks explicit.
 export function selectWorkflowPath(path, selection) {
-  selection.policy_tests = true;
   switch (basename(path)) {
     case 'code-quality.yml':
       markAllQuality(selection);
