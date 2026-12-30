@@ -126,12 +126,12 @@ test('the losses of main come from its newest finished run that the base contain
 
 test('a lane that ran again leaves out the records of its earlier attempt', (t) => {
   const { root, write } = folder(t);
-  const record = (testFile) => JSON.stringify({ testFile, actions: [testFile] });
+  const record = (testFile) => JSON.stringify({ testFile, actions: [], unnamed: [] });
   write({
     'ci-mobile-1-99-1/user-features/features-1.ndjson': record('failed'),
     'ci-mobile-1-99-2/user-features/features-1.ndjson': record('again'),
     'ci-mobile-2-99-1/user-features/features-1.ndjson': record('kept'),
   });
-  const names = readRecords(root, (action) => action).map(({ testFile }) => testFile);
+  const names = readRecords(root).map(({ testFile }) => testFile);
   assert.deepEqual(names.sort(), ['again', 'kept']);
 });

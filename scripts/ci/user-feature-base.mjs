@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -33,14 +33,29 @@ export async function withCommit(root, commit, paths, read) {
   }
 }
 
+/** Look for the file of the component that opens a sheet, or for the commit that removed it. */
+function sheetQuery(root, commit, sheet) {
+  const pattern = `(function|const|class) ${sheet}[^A-Za-z0-9_]`;
+  const found = spawnSync(
+    'git',
+    ['-C', root, 'grep', '-lE', pattern, commit, '--', 'apps/mobile/src'],
+    { encoding: 'utf8' },
+  ).stdout;
+  const files = found.split('\n').filter(Boolean);
+  if (!files.length) return [`-G${pattern}`, commit, '--', 'apps/mobile/src'];
+  return [commit, '--', ...files.map((file) => file.slice(commit.length + 1))];
+}
+
 /** Name the commit, and with it the pull request, that last changed what the problem is about. */
 export function originOf(root, commit, problem) {
   const [, item, test] = /^\w+: (.+?) (?:is |names a missing test, (.+)$)/.exec(problem) ?? [];
   const sheet = /^sheet (\w+)$/.exec(item)?.[1];
   let query = [`-S'${item?.replace(/^root /, '')}'`, commit, '--', 'apps/mobile/src'];
-  if (sheet) query = [commit, '--', `*/${sheet}.tsx`];
   if (test) query = ['--diff-filter=D', commit, '--', test];
+  const [, path] = / in (apps\/\S+)$/.exec(item) ?? [];
+  if (path) query = [commit, '--', path];
   try {
+    if (sheet) query = sheetQuery(root, commit, sheet);
     return git(root, 'log', '-1', '--format=%s', ...query).trim();
   } catch {
     // The search has a time limit. The warning is still right without a name.

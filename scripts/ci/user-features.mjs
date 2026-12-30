@@ -15,6 +15,7 @@ import {
   sourceProblems,
   updateList,
 } from './user-feature-list.mjs';
+import { readAppSource } from './user-feature-source.mjs';
 
 // Tests run the command on a temporary repository.
 const ROOT = process.env.USER_FEATURES_ROOT ?? fileURLToPath(new URL('../../', import.meta.url));
@@ -54,20 +55,14 @@ export function unionMembers(path, name) {
 }
 
 /** Every route, root tab and sheet that the app source declares. */
-export function declaredScreens(root = ROOT) {
+export function declaredScreens(root = ROOT, sheets = productSource(root).sheets) {
   const source = join(root, SOURCE);
   const routes = unionMembers(join(source, 'routes/appNavigationRoute.ts'), 'AppNavigationRoute');
   const tabs = readFileSync(join(source, 'navigation/rootTabs.ts'), 'utf8');
-  const files = checkoutFiles(root);
-  const sheets = [...files.paths]
-    .filter((path) => /^apps\/mobile\/src\/.*\.tsx$/.test(path))
-    .filter((path) => !/\/(?:__tests__|testSupport)\/|\.test\.|\/NavigationModal\.tsx$/.test(path))
-    .filter((path) => /<(?:Navigation)?Modal\b/.test(files.readFile(path)))
-    .map((path) => `sheet ${path.split('/').at(-1).replace('.tsx', '')}`);
   return [
     ...routes.filter((name) => name !== 'root'),
     ...[...tabs.matchAll(/^ {4}id: '(\w+)'/gm)].map(([, id]) => `root ${id}`),
-    ...sheets,
+    ...sheets.map((name) => `sheet ${name}`),
   ].sort();
 }
 
@@ -88,39 +83,76 @@ async function catalogKeys(root) {
   }
 }
 
-function productSource() {
-  const files = checkoutFiles(ROOT);
+const isProduct = (path) =>
+  /^apps\/mobile\/(?:App\.tsx$|src\/)/.test(path) &&
+  !/\/(?:__tests__|testSupport)\/|\.test\./.test(path);
+const readFiles = (root, isWanted) => {
+  const files = checkoutFiles(root);
   return [...files.paths]
-    .filter((path) => /^apps\/mobile\/(?:App\.tsx$|src\/.*\.tsx?$)/.test(path))
-    .filter((path) => !/\/(?:__tests__|testSupport)\/|\.test\./.test(path))
-    .map((path) => files.readFile(path))
-    .join('\n');
+    .filter((path) => /^apps\/mobile\/.*\.tsx?$/.test(path) && isWanted(path))
+    .map((path) => ({ path, text: files.readFile(path) }));
+};
+const productSource = (root) => readAppSource(readFiles(root, isProduct));
+/** What tests write themselves, to tell their stand-ins from controls of the app. */
+const testSource = (root, { handed }) =>
+  readAppSource(
+    readFiles(root, (path) => !isProduct(path)).filter(({ text }) => /testID/i.test(text)),
+    { strict: true, handed },
+  );
+
+/** Give the recorded actions the names that the list uses, and keep those that have none. */
+function nameActions(record, resolveAction) {
+  const names = record.actions.map(resolveAction);
+  const unnamed = record.actions.filter((_, at) => names[at] === undefined);
+  return { ...record, actions: [...new Set(names)].filter(Boolean), unnamed };
+}
+
+const recordFiles = (directory) =>
+  readdirSync(directory, { recursive: true }).filter((path) =>
+    /(?:^|\/)features-\d+\.ndjson$/.test(path),
+  );
+const parseRecords = (path) =>
+  readFileSync(path, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+
+/**
+ * Name the actions in the record files that have no names yet. Each lane does this, because the job
+ * that compares the lanes has no dependencies to read the source with, and fails for raw records.
+ */
+function nameRecords(directory) {
+  const raw = recordFiles(directory)
+    .map((path) => ({ path: join(directory, path), records: parseRecords(join(directory, path)) }))
+    .filter(({ records }) => records.some(({ unnamed }) => !unnamed));
+  if (!raw.length) return;
+  const product = productSource(ROOT);
+  const resolveAction = createActionResolver(product, testSource(ROOT, product));
+  for (const { path, records } of raw) {
+    const named = records.map((record) =>
+      record.unnamed ? record : nameActions(record, resolveAction),
+    );
+    writeFileSync(path, named.map((record) => `${JSON.stringify(record)}\n`).join(''));
+  }
 }
 
 /** Read the records of a run. A job that ran again replaces the folder of its earlier attempt. */
-export function readRecords(directory, resolveAction) {
+export function readRecords(directory) {
   const latest = new Map();
-  const files = readdirSync(directory, { recursive: true })
-    .map((path) => {
-      const [, lane = '', attempt = 0] = /^([^/]+)-(\d+)\//.exec(path) ?? [];
-      return { path, lane, attempt: Number(attempt) };
-    })
-    .filter(({ path }) => /(?:^|\/)features-\d+\.ndjson$/.test(path));
+  const files = recordFiles(directory).map((path) => {
+    const [, lane = '', attempt = 0] = /^([^/]+)-(\d+)\//.exec(path) ?? [];
+    return { path, lane, attempt: Number(attempt) };
+  });
   for (const { lane, attempt } of files) latest.set(lane, Math.max(attempt, latest.get(lane) ?? 0));
   return files
     .filter(({ lane, attempt }) => attempt === latest.get(lane))
-    .flatMap(({ path }) => readFileSync(join(directory, path), 'utf8').trim().split('\n'))
-    .map((line) => JSON.parse(line))
-    .map((record) => ({
-      ...record,
-      actions: [...new Set(record.actions.map(resolveAction))].filter(Boolean),
-    }));
+    .flatMap(({ path }) => parseRecords(join(directory, path)));
 }
 
-const declared = async (root) => ({
-  screens: declaredScreens(root),
-  texts: await catalogKeys(root),
-});
+const declared = async (root) => {
+  const { sheets, unreadable } = productSource(root);
+  return { screens: declaredScreens(root, sheets), texts: await catalogKeys(root), unreadable };
+};
 
 /** Print the problems, name where those of main come from, and fail for the others. */
 function report(problems, { base, stage, known, origin }) {
@@ -189,12 +221,13 @@ async function main(args) {
     options: { base: { type: 'string' } },
   });
   const [command, directory, output] = positionals;
+  if (command === 'name' && directory) return nameRecords(resolve(directory));
   const base = values.base && git(ROOT, 'merge-base', values.base, 'HEAD').trim();
   if (command === 'check-source') return checkSource(base);
   if (!['check-run', 'update'].includes(command) || !directory)
     throw new Error(
-      'Usage: user-features.mjs check-source [--base <commit>] | update <records> | ' +
-        'check-run <records> [<output folder>] [--base <commit>]',
+      'Usage: user-features.mjs check-source [--base <commit>] | name <records> | ' +
+        'update <records> | check-run <records> [<output folder>] [--base <commit>]',
     );
   const path = join(ROOT, LIST_PATH);
   const text = readFileSync(path, 'utf8');
@@ -202,7 +235,8 @@ async function main(args) {
   const listed = { screens: [...list.screens.keys()], texts: [...list.texts.keys()] };
   // The job that checks a test run has no installed dependencies to read the declarations with.
   const source = command === 'update' ? await declared(ROOT) : listed;
-  const records = readRecords(resolve(directory), createActionResolver(productSource()));
+  nameRecords(resolve(directory));
+  const records = readRecords(resolve(directory));
   const evidence = indexRecords(records, new Set(source.screens));
   if (!evidence.ran.size) throw new Error(`No test recorded its features in ${directory}`);
   const next = updateList(list, source, evidence, (test) => existsSync(join(ROOT, test)));

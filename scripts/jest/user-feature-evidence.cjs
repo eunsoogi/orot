@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { maskIdentifier } = require('./user-feature-identifier.cjs');
 
 // Jest setup file that records what one test file puts on the screen: the screens, the actions a
 // person can take on them and the catalog texts. It is active only when OROT_USER_FEATURE_DIR is
@@ -91,10 +92,7 @@ function createActionNamer(catalog) {
   return (label, testID) => {
     const text = label && (exact.get(label) ?? patterns.find((entry) => entry[2](label))?.[1]);
     if (text) return text;
-    // Row identifiers carry record keys after the feature name; keep only the feature name.
-    const id =
-      typeof testID === 'string' ? testID.replace(/[:/].*$|[-_.]?\w*\d[\w:.-]*$/u, '') : '';
-    return id ? `#${id}` : null;
+    return typeof testID === 'string' && testID ? `#${maskIdentifier(testID)}` : null;
   };
 }
 

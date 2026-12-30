@@ -69,6 +69,8 @@ if [[ "$is_mobile_shard" == true ]]; then
     node scripts/ci/run-mobile-selection.mjs receipt "$OROT_MOBILE_PLAN" "$lane" "$raw_jest_json" "$artifact_dir/jest-sanitized.json" "$artifact_dir/selected-lane.json" || receipt_status=$?
   fi
   rm -f "$raw_jest_json"
+  # The job that compares the lanes has no dependencies to read the source with, so it fails for records without names.
+  if [[ -d "$OROT_USER_FEATURE_DIR" ]]; then node scripts/ci/user-features.mjs name "$OROT_USER_FEATURE_DIR" || true; fi
 fi
 rm -rf "$artifact_dir/test-map/linemaps"
 

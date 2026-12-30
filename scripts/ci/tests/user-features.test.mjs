@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import {
-  createActionResolver,
   evidenceFindings,
   indexRecords,
   parseList,
@@ -54,6 +53,13 @@ test('new items are reported without failing', () => {
   });
 });
 
+test('an action whose identifier the source does not explain fails', () => {
+  const unnamed = ['diet › button › #soup'];
+  assert.deepEqual(findings({ ...COMPLETE, unnamed }).lost, [
+    'actions: diet › button › #soup is shown by diet.test, but no identifier of the source explains it',
+  ]);
+});
+
 test('the source comparison needs every screen, key and named test', () => {
   const list = parseList(LIST);
   const source = { screens: ['diet'], texts: ['diet.add', 'diet.old'] };
@@ -70,6 +76,11 @@ test('the source comparison needs every screen, key and named test', () => {
     ],
   );
   assert.equal(sourceProblems(list, source, () => false).length, 3);
+  const unread = { ...source, unreadable: ['make(id) in a.tsx'] };
+  assert.deepEqual(
+    sourceProblems(list, unread, () => true),
+    ['source: make(id) in a.tsx is written in a way that the feature list cannot read'],
+  );
 });
 
 test('an update keeps references that hold and picks the most specific test otherwise', () => {
@@ -143,13 +154,17 @@ test('the recorder names actions by catalog text and never by personal data', ()
     host('View', press, 'Add meal');
     host('View', { ...press, accessibilityLabel: '3 meals' });
     host('View', { ...press, accessibilityLabel: 'Kim', testID: 'meal-row-12' });
+    host('View', { ...press, accessibilityLabel: 'Kim', testID: 'meal-row-12-open' });
+    host('View', { ...press, accessibilityLabel: 'Kim', testID: 'a2ui-김-3:9f-open' });
     host('View', { ...press, accessibilityLabel: 'Kim' });
     // The native switch reports only its change.
     host('RCTSwitch', { accessibilityRole: 'switch', accessibilityLabel: 'min', onChange() {} });
   });
   assert.deepEqual(result.screens, ['diet']);
   assert.deepEqual(result.actions, [
-    'diet › button › #meal-row',
+    'diet › button › #a2ui-*-open',
+    'diet › button › #meal-row-*',
+    'diet › button › #meal-row-*-open',
     'diet › button › Add meal',
     'diet › button › {count} meals',
     'diet › switch › min',
@@ -198,25 +213,6 @@ test('the recorder skips a hidden root tab and names a sheet by the component th
   assert.deepEqual(result.actions, ['sheet MealEditor › button › Add meal']);
   const part = shown(({ host }) => host('View', press, 'Add meal', null));
   assert.deepEqual(part.actions, ['any screen › button › Add meal']);
-});
-
-test('identifiers are named as product code writes them, without record keys', () => {
-  const source =
-    'testID="meal-save" testID={`meal-row-${id}`} testID={`meal-row-${id}-open`} tab = "diet" ' +
-    'testID={`${testID}-tick`}';
-  const resolveAction = createActionResolver(source);
-  for (const [seen, name] of [
-    ['Add', 'Add'],
-    ['#meal-save', '#meal-save'],
-    ['#meal-row', '#meal-row-*'],
-    ['#meal-row-soup', '#meal-row-*'],
-    ['#meal-save-tick', '#meal-save-tick'],
-    ['#meal-row-soup-open', '#meal-row-*-open'],
-  ])
-    assert.equal(resolveAction(`diet › button › ${seen}`), `diet › button › ${name}`);
-  // A stand-in that only a test draws is not an action of the app.
-  for (const standIn of ['#simulated-chart', '#save', '#diet', '#diet-tick', '#own-tick'])
-    assert.equal(resolveAction(`diet › button › ${standIn}`), null);
 });
 
 test('the declared screens include routes, account routes, tabs and sheets', () => {

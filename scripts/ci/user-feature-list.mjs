@@ -1,3 +1,7 @@
+import { createRequire } from 'node:module';
+import { GIVEN } from './user-feature-source.mjs';
+
+const { maskIdentifier } = createRequire(import.meta.url)('../jest/user-feature-identifier.cjs');
 /** Path of the checked-in list, shared by the check, the update and the size measure. */
 export const LIST_PATH = 'docs/user-features.md';
 const NONE = 'none';
@@ -64,9 +68,11 @@ export function indexRecords(records, screens) {
     texts: (item) => [item],
   };
   const evidence = { ran: new Set(), screens: new Map(), actions: new Map(), texts: new Map() };
+  evidence.unnamed = new Map();
   const breadth = new Map();
   for (const record of records) {
     evidence.ran.add(record.testFile);
+    for (const action of record.unnamed ?? []) evidence.unnamed.set(action, record.testFile);
     for (const { kind } of TABLES)
       for (const item of record[kind])
         for (const name of namesOf[kind](item)) {
@@ -86,7 +92,9 @@ export function indexRecords(records, screens) {
 
 /** Compare the list with what the source declares; this needs no test run. */
 export function sourceProblems(list, source, exists) {
-  const problems = [];
+  const problems = (source.unreadable ?? []).map(
+    (use) => `source: ${use} is written in a way that the feature list cannot read`,
+  );
   const compare = (kind, declared, listed) => {
     for (const item of declared)
       if (!listed.includes(item)) problems.push(`${kind}: ${item} is missing from the list`);
@@ -127,6 +135,10 @@ export function listEdits(before, after) {
 export function evidenceFindings(list, evidence) {
   const lost = [];
   const news = [];
+  for (const [action, test] of evidence.unnamed)
+    lost.push(
+      `actions: ${action} is shown by ${test}, but no identifier of the source explains it`,
+    );
   const placed = placedActions([...list.actions.keys(), ...evidence.actions.keys()]);
   for (const { kind } of TABLES) {
     for (const [item, test] of list[kind]) {
@@ -160,44 +172,79 @@ export function updateList(list, source, evidence, exists) {
   return next;
 }
 
+/** A form of an identifier as a pattern. A given identifier is read back, because it names the row. */
+function patternOf(form) {
+  const escaped = (text) => maskIdentifier(text).replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+  return new RegExp(
+    `^${form.map((part) => (typeof part === 'string' ? escaped(part) : '(.+)')).join('')}$`,
+  );
+}
+
+/** Build a function that finds the name of a recorded identifier in what the source can write. */
+function identifierNamer({ forms, names }) {
+  const words = new Set(names);
+  for (const form of forms) if (form.length === 1 && form[0] !== GIVEN) words.add(form[0]);
+  const exact = new Map();
+  for (const word of words) {
+    const seen = maskIdentifier(word);
+    exact.set(seen, exact.has(seen) ? seen : word);
+  }
+  const patterns = forms
+    .filter((form) => form.length > 1)
+    .map((form) => ({ form, pattern: patternOf(form) }));
+  const size = (name) => name.replace(/\*/g, '').length;
+  const found = new Map();
+  const nameOf = (id) => {
+    if (exact.has(id)) return exact.get(id);
+    let best = null;
+    // The name with the most text tells apart the most controls.
+    for (const { form, pattern } of patterns) {
+      const values = pattern.exec(id)?.slice(1);
+      const name = values && fill(form, values);
+      if (name && (!best || size(name) > size(best))) best = name;
+    }
+    return best;
+  };
+  const fill = (form, values) => {
+    let isKnown = true;
+    const parts = form.map((part, at) => {
+      if (typeof part === 'string') return part;
+      const value = values.shift();
+      if (part === GIVEN) {
+        const name = resolve(value);
+        if (!name) isKnown = false;
+        return name;
+      }
+      // Without a text before it, the value is the name of the row when the source writes it.
+      return at === 0 && exact.has(value) ? exact.get(value) : '*';
+    });
+    return isKnown && parts.join('');
+  };
+  function resolve(id) {
+    if (!found.has(id)) found.set(id, nameOf(id));
+    return found.get(id);
+  }
+  // Values that follow each other are one value, because either can hold the text between them.
+  return (id) => resolve(id)?.replace(/\*(?:[-_.:]?\*)+/g, '*') ?? null;
+}
+
 /**
  * Build a function that names an action by the identifier in product code. A row identifier such as
  * `meal-row-${id}` becomes `#meal-row-*`, because its ending belongs to one record. The function
- * returns null for an identifier that only a test uses: its stand-ins are not features.
+ * returns null for an identifier that only a test writes: its stand-ins are not features. It returns
+ * undefined for one that neither explains, so that no control of the app is left out unnoticed.
  */
-export function createActionResolver(source) {
-  const literals = new Set([...source.matchAll(/(['"])([\w:.-]+)\1/g)].map(([, , id]) => id));
-  const templates = [...source.matchAll(/`([\w.-]{3,}[-_.:])\$\{[^`]*`/g)]
-    .map(([template, start]) => {
-      const end = /\}([\w:.-]*)`$/.exec(template)?.[1] ?? '';
-      return { start, end, name: `#${start}*${end}` };
-    })
-    .sort((a, b) => b.start.length + b.end.length - (a.start.length + a.end.length));
-  const endings = new Set([...source.matchAll(/`\$\{[^`{}]+\}(-[\w-]+)`/g)].map(([, end]) => end));
-  // A single word is also ordinary text of the source, so it must be written as an identifier there.
-  const isWritten = (id) =>
-    /\W/.test(id)
-      ? literals.has(id)
-      : ['="', ": '"].some((use) => source.includes(`estID${use}${id}`));
-  // A shared row adds its own ending to the identifier that a screen gives it.
-  const isExtended = (id) =>
-    [...endings].some((end) => {
-      const given = id.endsWith(end) ? id.slice(0, -end.length) : '';
-      return given.includes('-') && isWritten(given);
-    });
-  const resolveId = (id) => {
-    if (isWritten(id) || isExtended(id) || source.includes(`}${id}\``)) return `#${id}`;
-    // The recorder already drops an ending that holds digits.
-    const matches = ({ start, end }) =>
-      (id.startsWith(start) && id.endsWith(end)) || (!end && start.slice(0, -1) === id);
-    // Some code joins the name to a record key with a plus sign.
-    return templates.find(matches)?.name ?? (source.includes(`${id}-' +`) ? `#${id}-*` : null);
-  };
-  const resolved = new Map();
+export function createActionResolver(product, tests = { forms: [], names: [] }) {
+  const ofProduct = identifierNamer(product);
+  const ofAny = identifierNamer({
+    forms: [...product.forms, ...tests.forms],
+    names: [...product.names, ...tests.names],
+  });
   return (action) => {
     const id = /^.+? › \w+ › #(.+)$/.exec(action)?.[1];
     if (!id) return action;
-    if (!resolved.has(id)) resolved.set(id, resolveId(id));
-    return resolved.get(id) && action.slice(0, -id.length - 1) + resolved.get(id);
+    const name = ofProduct(id);
+    if (name) return `${action.slice(0, -id.length)}${name}`;
+    return ofAny(id) ? null : undefined;
   };
 }
