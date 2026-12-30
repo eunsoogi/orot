@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { t } from '../../i18n';
-import { AppText as Text } from '../../layout/AppText';
+import { DocumentText as Text } from '../../layout/DocumentText';
 import { ApiKeyVendorNotices } from '../../providers/apiKey/ApiKeyVendorNotices';
 import type { DisclosureContent } from './disclosureContent';
 import { disclosureStyles as styles } from './InferenceDisclosureStyles';

@@ -15,7 +15,7 @@ import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
-import { AppText as Text } from '../layout/AppText';
+import { DocumentText as Text } from '../layout/DocumentText';
 import { settingsTextSurface } from '../routes/settingsListColors';
 
 interface PrivacyNoticeDocumentProps {

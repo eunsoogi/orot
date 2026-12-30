@@ -5,12 +5,12 @@ import { t } from '../i18n';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
-import { AppText as Text } from '../layout/AppText';
 import {
   appFontSizes,
   appLineHeights,
   appTypography,
 } from '../layout/appTypography';
+import { DocumentText as Text } from '../layout/DocumentText';
 import { moveAccessibilityFocus } from '../layout/moveAccessibilityFocus';
 import { PageHeading } from '../layout/PageHeading';
 import { settingsPageInsets } from '../layout/settingsPagePresentation';
