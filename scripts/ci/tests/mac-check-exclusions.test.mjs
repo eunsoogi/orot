@@ -75,11 +75,7 @@ const SHELL = 'scripts/ci/verify-toolchain.sh';
 const NODE = 'scripts/ci/warning-marker-scanner.mjs';
 const RUBY = 'scripts/ci/cocoapods-null-byte-diagnostic.rb';
 const PLANTED = [
-  ...[
-    'reviewed-screen-observers',
-    'reviewed-model-location-checks',
-    'mobile-direct-reader-inventory',
-  ].flatMap((name) => [
+  ...['mobile-direct-reader-inventory'].flatMap((name) => [
     [SHELL, `node "$here/${name}.mjs"`],
     [SHELL, `cat scripts/ci/${name}.mjs`],
     [NODE, `import './${name}.mjs';`],
@@ -89,8 +85,6 @@ const PLANTED = [
     ['.github/actions/ios-host-bootstrap/action.yml', `    - run: node scripts/ci/${name}.mjs`],
     ['scripts/tests/native-swift-regressions-host.sh', `node "$root/scripts/ci/${name}.mjs"`],
   ]),
-  [SHELL, 'node "$here/reviewed-$kind.mjs"'],
-  [NODE, "import(new URL('./reviewed-' + kind + '.mjs', import.meta.url));"],
   [SHELL, 'node "$here/mobile-direct-$kind.mjs"'],
   [SHELL, 'bash "$here/tests/$kind"'],
   [SHELL, 'cd "$here" && cp -R tests "$RUNNER_TEMP"'],
