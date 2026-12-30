@@ -111,6 +111,7 @@ final class ChatGPTResponsesClientTests: XCTestCase {
                 return XCTFail("Expected incomplete error, got \(error).")
             }
             XCTAssertEqual(diagnostics.reason, "max_output_tokens")
+            XCTAssertEqual(diagnostics.requestID, "req_fixture")
         }
     }
 
