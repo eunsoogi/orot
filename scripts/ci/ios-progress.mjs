@@ -41,19 +41,19 @@ const finishedPollMs = 1_000;
 export function readCommand(program, args, timeoutMs = commandTimeoutMs) {
   const started = performance.now();
   return new Promise((accept) => {
-    const finish = (output) => {
+    const finish = (output, failure = null) => {
       clearTimeout(timer);
-      accept({ output, elapsedMs: Math.round(performance.now() - started) });
+      accept({ output, failure, elapsedMs: Math.round(performance.now() - started) });
     };
     const child = execFile(program, args, { encoding: 'utf8' }, (error, stdout) =>
-      finish(error ? null : stdout),
+      error ? finish(null, error.message) : finish(stdout),
     );
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
       child.stdout?.destroy();
       child.stderr?.destroy();
       child.unref();
-      finish(null);
+      finish(null, `no answer within ${timeoutMs} ms`);
     }, timeoutMs);
   });
 }

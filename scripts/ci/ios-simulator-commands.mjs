@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { readStages } from './ios-job-stages.mjs';
+import { readCommand } from './ios-progress.mjs';
 
 const commandsPath = (env) =>
   env.OROT_JOB_STAGES ? join(dirname(env.OROT_JOB_STAGES), 'simulator-commands.jsonl') : null;
@@ -49,4 +50,19 @@ export function runIosSimulatorCommand(args, options = {}) {
     );
     if (!failure) recordSimulatorCommand(args);
   }
+}
+
+/**
+ * Run a Simulator command that only adds a diagnostic, and go on without it after `timeoutMs`. It does not wait for
+ * the killed command, because a busy Mac can take minutes to reap one. Return whether it succeeded in time.
+ */
+export async function tryIosSimulatorCommand(args, timeoutMs) {
+  const operation = { operation: 'simctl', arguments: args };
+  const report = (entry) =>
+    console.error(JSON.stringify({ ...operation, timestamp: new Date().toISOString(), ...entry }));
+  report({ phase: 'started' });
+  const { output, failure, elapsedMs } = await readCommand('xcrun', ['simctl', ...args], timeoutMs);
+  report({ phase: 'finished', elapsedMs, failure });
+  if (failure === null) recordSimulatorCommand(args);
+  return output !== null;
 }
