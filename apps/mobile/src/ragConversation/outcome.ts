@@ -35,8 +35,6 @@ export type RagConversationFailureKind =
   | 'stale_evidence'
   | 'visit_no_appointment'
   | 'visit_saved_unavailable'
-  | 'authored_memory_not_saved'
-  | 'answer_memory_not_saved'
   | 'protected_memory_not_saved'
   | 'generated_report_unavailable'
   | 'health_summary_section_unverified'
@@ -69,12 +67,15 @@ export type RagConversationOutcome =
       /** The transaction accepted a complete report that only display may use. */
       readonly committedOverviewPossibilityOriginal?: true;
       readonly committedRecordingCitations?: CommittedConversationCitations;
-      readonly proactiveMemory?: true;
-      readonly replyPreferenceSpan?: string;
-      readonly authoredRoutineSpan?: string;
+      /** What the model proposes to keep, change or remove. Never shown. */
+      readonly changes?: readonly import('../memory/conversationChangeText').ProposedConversationChange[];
       /** Only the host’s committed local answer bookmark can set this receipt. */
       readonly committedAnswerMemory?: true;
       readonly alreadySavedAnswerMemory?: true;
+      /** The app could not keep the answer or report that the person asked for. */
+      readonly unsavedAnswerMemory?: true;
+      /** The list identity of what the app just kept, for its status line. */
+      readonly keptMemory?: string;
       /** The user named a stored original to save and there is none. */
       readonly missingSaveTarget?: true;
       readonly a2uiPresentation?: import('./conversationA2UI').ConversationA2UINode;
@@ -112,6 +113,16 @@ export type RagConversationOutcome =
       readonly visitQuestionRecovery?: VisitQuestionPreflightRecovery;
     }
   | { readonly status: 'unavailable' };
+
+/** The app itself wrote this answer, after it handled a request to keep an
+ * answer or a report. It rests on no source. */
+export const answersKeepRequest = (outcome: RagConversationOutcome) =>
+  outcome.status === 'answer' &&
+  Boolean(
+    outcome.committedAnswerMemory ||
+    outcome.alreadySavedAnswerMemory ||
+    outcome.unsavedAnswerMemory,
+  );
 
 /** Evidence rejection is terminal for opaque UI drafts, not for independent reviews. */
 export function conversationEvidenceRejectsDraft(

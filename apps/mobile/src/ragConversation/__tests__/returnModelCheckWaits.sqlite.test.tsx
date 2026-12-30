@@ -107,31 +107,6 @@ test.each(cases)(
     }),
 );
 
-test.each([APPLE_PROVIDER_ID, 'anthropic-api'])(
-  'the check after a return waits for a held memory (%s)',
-  async providerId => {
-    const f = await leaveWhileRemembering(providerId, {
-      writing: app => app.leave(),
-    });
-    try {
-      const checks = f.modelCheck.mock.calls.length;
-      expect(f.session()).toMatchObject({ busy: false, memoryHeld: true });
-      await f.happens(f.os.lock);
-      await f.happens(f.os.open);
-      await f.cover(true);
-      await f.happens(() => {});
-      await f.cover(false);
-      await f.happens(() => {});
-      expect(f.modelCheck).toHaveBeenCalledTimes(checks);
-      await f.happens(f.os.unlock);
-      expect(await f.savedNotes()).toEqual([preference]);
-      expect(f.modelCheck).toHaveBeenCalledTimes(checks + 1);
-    } finally {
-      await f.close();
-    }
-  },
-);
-
 test.each(cases)(
   'a model that the person changed is checked at once ($providerId, history read $read)',
   ({ providerId, read }) =>

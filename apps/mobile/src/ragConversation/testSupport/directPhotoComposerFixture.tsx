@@ -5,8 +5,6 @@ import {
   type ChatGPTPlanNativeEvent,
 } from '@orot/provider-openai';
 import { type ReactNode, useSyncExternalStore } from 'react';
-import { createOrdinaryConversationMemoryEnrollmentStore } from '../../storage/ordinaryConversationMemoryEnrollment';
-import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
 import { t } from '../../i18n';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -33,7 +31,6 @@ export async function directPhotoComposerFixture({
   storeDirectPhoto,
   isEntryCurrent = () => true,
   ownsDraftRoute,
-  enableOrdinaryMemory = false,
   seed,
   entryChoices,
   photoAnswer = '합성 이미지 설명',
@@ -49,7 +46,6 @@ export async function directPhotoComposerFixture({
   storeDirectPhoto?: StoreDirectPhoto;
   isEntryCurrent?: () => boolean;
   ownsDraftRoute?: () => boolean;
-  enableOrdinaryMemory?: boolean;
   seed?: (
     storage: ReturnType<typeof createConversationArtifactStorage>,
   ) => Promise<void>;
@@ -63,33 +59,12 @@ export async function directPhotoComposerFixture({
   const storage = createConversationArtifactStorage(f.database);
   await storage.createSession('selected', await storage.currentGeneration());
   await seed?.(storage);
-  const enroll = createOrdinaryConversationMemoryEnrollmentStore(f.database);
-  const deviceEpoch = 'a'.repeat(64);
-  const permission = enableOrdinaryMemory
-    ? await enroll.replace(await enroll.read(), deviceEpoch, () => true)
-    : undefined;
-  const memoryCapture = jest.fn(async () =>
-    permission?.enabled
-      ? {
-          database: f.database,
-          deviceEpoch,
-          generation: permission.generation,
-          isCurrent: () => true,
-        }
-      : undefined,
-  );
-  const memorySave = jest.fn(saveOrdinaryConversationMemoryNote);
+  /** What the app does with a stored answer, such as keeping a memory. */
+  const onAnswerStored = jest.fn(async () => {});
   const strict = jest.fn();
   const createOptions = () =>
     ({
       mediaTools,
-      ordinaryMemory: permission?.enabled
-        ? {
-            capture: memoryCapture,
-            save: (receipt, source, current) =>
-              memorySave(receipt, source, true, current),
-          }
-        : undefined,
       readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(
         async () => storage,
       ),
@@ -104,6 +79,7 @@ export async function directPhotoComposerFixture({
         openStorage: async () => storage,
         createId: () => 'unexpected',
         now: () => date,
+        onAnswerStored,
       }),
     }) satisfies NonNullable<Parameters<typeof createConversationSessions>[0]>;
   const store = createConversationSessions(createOptions());
@@ -225,9 +201,7 @@ export async function directPhotoComposerFixture({
     store,
     createOptions,
     storage,
-    optedIn: permission?.enabled === true,
-    memoryCapture,
-    memorySave,
+    onAnswerStored,
     close: () => {
       store.dispose();
       f.close();

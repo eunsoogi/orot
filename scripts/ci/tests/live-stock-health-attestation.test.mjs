@@ -50,16 +50,13 @@ test('the v4 read catalog is the exact regenerated declaration list, in policy o
     assert.deepEqual(Object.keys(read).sort(), ['description', 'name', 'parameters']);
 });
 
-test('the save catalog is the exact regenerated list of statement and stored-original saves', () => {
+test('the save catalog is the exact regenerated list of the change tool and stored-original saves', () => {
   const result = expectedSaveFile(root);
   assert.equal(result.current, result.expected);
   assert.deepEqual(
     JSON.parse(liveSaveCatalogBytes(root)).map(({ name }) => name),
     [
-      'save-ordinary-conversation-memory',
-      'save-past-health-history',
-      'remember-prior-user-statement',
-      'remember-current-user-statement',
+      'change-memories-and-records',
       'remember-conversation-answer',
       'remember-daily-report',
       'remember-possibilities-report',

@@ -5,8 +5,8 @@ import Foundation
 /// final response without dropping the call or deleting its current tools.
 @MainActor
 enum LiveVoiceInterruptedDeclaredResults {
-    private static let noSave = #"{"tool":"save-past-health-history","status":"nothing_to_save"}"#
-    private static let declined = #"{"tool":"save-past-health-history","status":"not_saved"}"#
+    private static let noSave = #"{"tool":"change-memories-and-records","status":"nothing_to_save"}"#
+    private static let declined = #"{"tool":"change-memories-and-records","status":"not_saved"}"#
     private static let read = LiveVoiceInterruptedToolsHostRegression.found
 
     private static func setting(_ frame: [String: Any]) -> String? {
@@ -63,7 +63,7 @@ enum LiveVoiceInterruptedDeclaredResults {
             let value = varied ? "synthetic statement \(index)" : "synthetic statement"
             let arguments = reordered
                 ? (index == 1 ? #"{"query":"synthetic","view":"health_overview"}"# : #"{"view":"health_overview","query":"synthetic"}"#)
-                : (outsideConsent ? "{\"query\":\"\(value)\"}" : "{\"userMessage\":\"\(value)\"}")
+                : (outsideConsent ? "{\"query\":\"\(value)\"}" : HostVoiceCall.change(value))
             guard round(voice, index: index, arguments: arguments, result: result,
                         tool: outsideConsent ? HostVoiceCall.read : HostVoiceCall.save) else { return false }
             if index < count, voice.toolFrames.count != before + 2 {
@@ -142,7 +142,7 @@ enum LiveVoiceInterruptedDeclaredResults {
         let voice = HostVoiceCall()
         defer { voice.stop() }
         for index in 1 ... 3 {
-            guard round(voice, index: index, arguments: #"{"userMessage":"synthetic statement"}"#, result: declined),
+            guard round(voice, index: index, arguments: HostVoiceCall.change("synthetic statement"), result: declined),
                   voice.toolFrames.count == index * 2,
                   Array(voice.toolFrames.suffix(2)) == ["f\(index): \(declined)", "continue"],
                   output(voice, id: "f\(index)") as? [String: String] == ["tool": HostVoiceCall.save, "status": "not_saved"] else { return false }
@@ -173,7 +173,7 @@ enum LiveVoiceInterruptedDeclaredResults {
         let voice = HostVoiceCall()
         defer { voice.stop() }
         for index in 1 ... 2 {
-            guard round(voice, index: index, arguments: #"{"userMessage":"synthetic statement"}"#, result: noSave) else { return false }
+            guard round(voice, index: index, arguments: HostVoiceCall.change("synthetic statement"), result: noSave) else { return false }
         }
         guard let off = voice.wire.frames.last(where: { setting($0) == "none" }),
               let command = off["event_id"] as? String, output(voice, id: "f2") == nil else { return false }

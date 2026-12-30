@@ -39,6 +39,8 @@ export type ConversationTurnRetentionInput = {
     event: import('@orot/agent-runtime').ConversationToolEvent;
     dependencies: import('../storage/conversationToolLineage').ToolLineage;
   }>;
+  /** Runs once after an answer is stored, also after a retried save. */
+  readonly onAnswerStored?: import('../memory/conversationMemoryPort').ApplyConversationChanges;
   readonly onToolEventStored?: (
     event: import('@orot/agent-runtime').ConversationToolEvent,
     sessionId: string,

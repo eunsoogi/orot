@@ -75,8 +75,7 @@ final class HostVoiceWire: RealtimeVoiceSocketTask {
 final class HostVoiceCall {
     typealias Owner = LiveResponsesAdmission.Owner
     static let read = "local-personal-records"
-    static let save = "save-past-health-history"
-
+    static let save = "change-memories-and-records"
     let wire = HostVoiceWire(), app = HostVoiceApp()
     let audio = HostVoiceAudio()
     private let pins = LiveCommonV3SourcePins()
@@ -188,7 +187,7 @@ final class HostVoiceCall {
     }
 
     func toolCall(_ delegation: String, _ id: String, _ name: String = HostVoiceCall.read, arguments: String? = nil, echo: Bool = false) {
-        let arguments = arguments ?? (name == Self.save ? #"{"userMessage":"Synthetic statement."}"# : #"{"query":"synthetic"}"#)
+        let arguments = arguments ?? (name == Self.save ? Self.change("Synthetic statement.") : #"{"query":"synthetic"}"#)
         nested(delegation, ["type": "response.output_item.done",
                             "item": ["type": "function_call", "call_id": id, "name": name, "arguments": arguments]], echo: echo)
     }

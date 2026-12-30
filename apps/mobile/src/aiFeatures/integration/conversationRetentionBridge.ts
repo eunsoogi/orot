@@ -13,6 +13,7 @@ import { storePairedDetails } from '../../ragConversation/archivedPairedDetailsL
 import { storeConversationA2UILayout } from '../../ragConversation/conversationA2UIArchive';
 import { observeConversationFinalization as finalize } from '../../ragConversation/conversationFinalizationDiagnostics';
 import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
+import { answersKeepRequest } from '../../ragConversation/outcome';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import {
   createDocumentExcerptRun,
@@ -36,12 +37,10 @@ export function createConversationRetentionBridge(
     async finish(outcome) {
       const history = input.currentHistory?.() ?? input;
       const retainedPhotos = routedPossibilityPhotos(outcome);
-      if (
-        outcome.status === 'answer' &&
-        (outcome.committedAnswerMemory || outcome.alreadySavedAnswerMemory)
-      )
-        return { outcome, retained: false };
-      const admitted = references;
+      // The app wrote this reply after a request to keep something. It is
+      // stored like any other answer, so its status line is still there later.
+      const keeps = answersKeepRequest(outcome);
+      const admitted = keeps ? [] : references;
       if (outcome.status === 'answer' && admitted) {
         // The admitted set also covers validated dialogue inherited from saved turns.
         outcome = {
@@ -142,7 +141,7 @@ export function createConversationRetentionBridge(
               : undefined;
           const entry = input.entryContext;
           const own = isUsersOwnRequest(input.observer);
-          const allowAuthoredSpan =
+          const allowChanges =
             !input.submittedInput &&
             own &&
             (!entry ||
@@ -167,21 +166,10 @@ export function createConversationRetentionBridge(
               submittedInput: input.submittedInput,
             }),
             answer: outcome.answer,
-            ...(outcome.proactiveMemory === true &&
-              !input.submittedInput &&
-              (own ||
-                (input.observer?.inputOrigin !== 'shortcut' &&
-                  (!entry || entry.intent === 'conversation'))) && {
-                proactiveMemory: true as const,
-              }),
-            ...(outcome.replyPreferenceSpan &&
-              allowAuthoredSpan && {
-                replyPreferenceSpan: outcome.replyPreferenceSpan,
-              }),
-            ...(outcome.authoredRoutineSpan &&
-              allowAuthoredSpan && {
-                authoredRoutineSpan: outcome.authoredRoutineSpan,
-              }),
+            // Also when the model proposed nothing: "기억해" is still carried out.
+            ...(allowChanges && !keeps && { changes: outcome.changes ?? [] }),
+            ...(outcome.keptMemory && { keptMemory: outcome.keptMemory }),
+            ...(outcome.unsavedAnswerMemory && { keptMemory: null }),
             providerId: input.providerId,
             modelId: input.modelId,
             ...(entry?.intent === 'possibilities' && {

@@ -1,6 +1,6 @@
 import {
   older,
-  press,
+  savedTexts,
   questionAndAnswer,
   saves,
   tool,
@@ -8,7 +8,7 @@ import {
   type Events,
 } from '../testSupport/spokenAnswerCall';
 import { liveStoredSaveCall } from '../testSupport/liveStoredSaveCall';
-import { act, screen, waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 import { generatedSaveDeclarations } from '../../conversationTools/generatedSaveDeclarations';
 import { fakeCallCaptions } from '../testSupport/fakeCallCaptions';
 import {
@@ -43,29 +43,14 @@ test.each<[string, Events]>([
       call.show(messages);
     },
   ],
-  [
-    'when the assistant only spoke about an earlier save',
-    async (c, call) => {
-      await c.user('저장해 줘');
-      await call.ask('earlier');
-      await call.confirmation();
-      await press('cancel');
-      await saves(call, 'not_saved');
-      await c.assistant('저장하지 않았어요.');
-      await c.user('저장해 줘');
-    },
-  ],
 ])('a call saves the stored answer %s', (_name, events) =>
   withCall(async (call, captions) => {
     await events(captions, call);
     await call.ask('first');
-    await call.confirmation();
-    expect(screen.getByText(older)).toBeTruthy();
-    await press('save');
     await waitFor(() =>
       expect(call.results().at(-1)).toEqual({ tool, status: 'saved' }),
     );
-    expect(await call.original.saved()).toEqual([call.original.id]);
+    expect(await savedTexts(call)).toEqual([older]);
   }),
 );
 
@@ -88,12 +73,11 @@ test.each<[string, Events]>([
       call.native.readLiveCallCaptions.mockRejectedValue(new Error('closed'));
     },
   ],
-])('a call never offers the older stored answer after %s', (_name, events) =>
+])('a call never keeps the older stored answer after %s', (_name, events) =>
   withCall(async (call, captions) => {
     await events(captions, call);
     await call.ask('first');
     await saves(call, 'nothing_to_save');
-    expect(screen.queryByTestId('voice-action-save')).toBeNull();
     expect(await call.original.saved()).toEqual([]);
   }),
 );
@@ -104,8 +88,6 @@ test.each(others)(
     await liveStoredSaveCall(other, async call => {
       await questionAndAnswer(fakeCallCaptions(call));
       await call.ask('first');
-      await call.confirmation();
-      await press('save');
       await waitFor(() =>
         expect(call.results()).toEqual([{ tool: other, status: 'saved' }]),
       );

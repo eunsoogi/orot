@@ -106,7 +106,7 @@ struct LiveNativeToolRegistryHostRegression {
             preconditionFailure("current admission registers the stock tool")
         }
         precondition(registry.eligible.map(\.rawValue) == LiveCommonToolCatalog.v3.names, "eligible table")
-        precondition(registry.allows("local-health-context") && registry.allows("save-past-health-history") &&
+        precondition(registry.allows("local-health-context") && registry.allows("change-memories-and-records") &&
             !registry.allows("public-web-search"), "allows")
         precondition(registry.configuration(for: admission()) != nil, "current configuration matches")
         precondition(registry.configuration(for: admission(allowed: false)) == nil, "backend not allowed")

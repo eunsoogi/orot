@@ -13,7 +13,7 @@ import {
 } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
-import { saveConversationHealthHistory } from '../../storage/conversationHealthHistory';
+import { earlierConversationNote } from '../../storage/testSupport/earlierConversationNote';
 import { searchReviewedMemoryFromStore } from '../../agent/visitQuestions/reviewedMemorySearch';
 import { mapMemoryHitToVisitQuestionEvidence } from '../../agent/visitQuestions/evidence';
 import {
@@ -49,11 +49,11 @@ it('returns explicit local notes and their corrections in every lookup path, and
     "INSERT INTO conversation_requests VALUES (?, ?, 0, ?, 'active')",
     [requestId, sessionId, question],
   );
-  const source = await saveConversationHealthHistory(
-    f.database,
-    { requestId, sessionId, sessionVersion: 0, question, localOnly: true },
-    new AbortController().signal,
-  );
+  const source = await earlierConversationNote(f.database, {
+    requestId,
+    sessionId,
+    text: phrase,
+  });
   const storage = new SqlCipherAgentMemoryStorage(f.database);
   const embedder = {
     embed: async (texts: string[]) => texts.map(() => new Float32Array([1, 0])),

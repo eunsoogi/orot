@@ -6,7 +6,6 @@ import type { PendingTurn } from './conversationSessionTypes';
 
 /** Dispose only request-owned resources; a removed session cannot be revived. */
 export function createConversationRequestDisposal(input: {
-  ordinaryMemory?: { discard: (id: number) => void; dispose: () => void };
   steering?: { clear: (id: number) => void; dispose: () => void };
   controllers: Map<number, AbortController>;
   pendingTurns: Map<number, PendingTurn>;
@@ -29,7 +28,6 @@ export function createConversationRequestDisposal(input: {
       id: number,
       turn?: Parameters<typeof input.lifetime.stopForOwnedHide>[1],
     ) {
-      input.ordinaryMemory?.discard(id);
       input.steering?.clear(id);
       const exact = Boolean(turn && input.lifetime.stopForOwnedHide(id, turn));
       input.saveRecovery.suspend(id, exact ? turn : undefined);
@@ -49,7 +47,6 @@ export function createConversationRequestDisposal(input: {
       return exact;
     },
     dispose() {
-      input.ordinaryMemory?.dispose();
       input.steering?.dispose();
       input.saveRecovery.dispose();
       input.controllers.forEach((controller, id) => {

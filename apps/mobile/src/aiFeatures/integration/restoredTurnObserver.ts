@@ -7,12 +7,6 @@ import { createEmptyConversation } from '../../ragConversation/conversationEmpty
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { prependSavedHistoryDisplay } from '../../ragConversation/conversationSavedHistoryDisplay';
-import { completedMemorySource } from '../../ragConversation/ordinaryConversationCompletionSource';
-import {
-  beginOrdinaryConversationMemoryTask,
-  type OrdinaryConversationMemoryPort,
-} from '../../ragConversation/ordinaryConversationMemoryTask';
-import { ordinaryMemoryTurn } from '../../ragConversation/ordinaryMemoryTurn';
 import type { ConversationColdResumeDescriptor } from '../../storage/conversationColdResumeDescriptor';
 import { conversationSavedHistoryDisplayOption } from './conversationSavedHistoryDisplayOption';
 import type { AiFeatureLocalData } from './localData';
@@ -103,12 +97,9 @@ async function answerBefore(input: {
 /** What a tap would supply, to see whether the question could go on. It holds
  * no owner and no approval, so it can never send or save anything. */
 export async function offeredTurnObserver(
-  input: Input & {
-    readonly database: SqlDatabase;
-    readonly memory?: OrdinaryConversationMemoryPort;
-  },
+  input: Input & { readonly database: SqlDatabase },
 ): Promise<RagConversationObserver> {
-  const { descriptor, data, signal } = input;
+  const { descriptor, signal } = input;
   const { requestId, sessionId, sessionVersion, providerId, modelId } =
     descriptor.manifest;
   const { rows } = await input.database.execute(
@@ -116,34 +107,13 @@ export async function offeredTurnObserver(
     [requestId],
   );
   const createdAt = String(rows[0]?.created_at);
-  const { inputOrigin, spokenRequest } = readTurnOrigin(descriptor, data);
   const model = { providerId, modelId };
-  const none = async () => {};
-  const retained = { onRetentionCandidate: none };
-  const task =
-    (inputOrigin === 'composer' || spokenRequest) && input.memory
-      ? beginOrdinaryConversationMemoryTask(
-          input.memory,
-          descriptor.request,
-          signal,
-        )
-      : undefined;
   return {
-    ...ordinaryMemoryTurn(task)(
-      {
-        ordinaryMemorySource: () =>
-          completedMemorySource(
-            { sessionId, sessionVersion, turnId: requestId, createdAt },
-            descriptor.request,
-          ),
-      },
-      retained,
-    ),
+    onRetentionCandidate: async () => {},
     retentionRequestId: requestId,
     retentionSession: { id: sessionId, version: sessionVersion },
     retentionRequestCreatedAt: createdAt,
     conversationScope: `offer:${requestId}`,
-    confirmHistorySave: async () => false,
     expectedConversationModel: model,
     // Without the app's own bridge a tap has no owner for a save either.
     ...(conversationExecutionNative()?.bridgeAvailable

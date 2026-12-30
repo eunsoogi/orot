@@ -8,7 +8,6 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { SettingsAutomaticMemorySection } from '../SettingsAutomaticMemorySection';
-import { readOrdinaryConversationMemorySettings } from '../../storage/ordinaryConversationMemoryDeviceOwner';
 
 const mockEnable = jest.fn(async () => true);
 let mockMutation: () => void;
@@ -23,41 +22,29 @@ jest.mock('../../storage/nativeProtectedData', () => ({
     },
   }),
 }));
-jest.mock('../../storage/ordinaryConversationMemoryDeviceOwner', () => {
-  const port = {
-    subscribe(listener: () => void) {
-      mockMutation = listener;
-      return () => {};
-    },
-    openOwner: jest.fn(async () => ({ enable: mockEnable })),
-    readSettings: jest.fn(async () => 'off'),
-  };
-  return {
-    subscribeOrdinaryMemorySettings: port.subscribe,
-    openOrdinaryConversationMemoryOwner: port.openOwner,
-    readOrdinaryConversationMemorySettings: port.readSettings,
-    authoredRoutineMemoryDeviceOwner: port,
-    authoredNoteMemoryDeviceOwner: port,
-    visitQuestionsLinkMemoryDeviceOwner: port,
-  };
-});
+const mockRead = jest.fn(async () => 'off');
+const mockPort = {
+  subscribe(listener: () => void) {
+    mockMutation = listener;
+    return () => {};
+  },
+  openOwner: async () => ({ enable: mockEnable }),
+  readSettings: () => mockRead(),
+};
+jest.mock('../../storage/conversationMemorySwitch', () => ({
+  conversationMemorySwitchOwner: mockPort,
+}));
+jest.mock('../../storage/ordinaryConversationMemoryDeviceOwner', () => ({
+  visitQuestionsLinkMemoryDeviceOwner: mockPort,
+}));
 
 test.each([
-  ['settings-automatic-memory-toggle', false, false, undefined],
-  ['settings-routine-memory-toggle', true, false, undefined],
-  ['settings-authored-note-memory-toggle', false, true, undefined],
-  [
-    'settings-visit-questions-link-memory-toggle',
-    false,
-    false,
-    'visit-questions-link',
-  ],
+  ['settings-automatic-memory-toggle', 'conversation'],
+  ['settings-visit-questions-link-memory-toggle', 'visit-questions-link'],
 ] as const)(
   '%s retains the settled value but retires old callbacks',
-  async (memoryToggle, routine, general, scope) => {
-    const read = jest
-      .mocked(readOrdinaryConversationMemorySettings)
-      .mockClear();
+  async (memoryToggle, scope) => {
+    const read = mockRead.mockClear();
     const enable = mockEnable.mockClear();
     let active = true;
     const listeners = new Set<() => void>();
@@ -80,12 +67,7 @@ test.each([
         return { remove: jest.fn() };
       });
     const view = await render(
-      <SettingsAutomaticMemorySection
-        ownership={ownership}
-        routine={routine}
-        general={general}
-        scope={scope}
-      />,
+      <SettingsAutomaticMemorySection ownership={ownership} scope={scope} />,
     );
     try {
       await waitFor(() =>

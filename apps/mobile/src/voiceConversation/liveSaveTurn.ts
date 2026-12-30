@@ -9,7 +9,7 @@ import {
   ragConversationTask,
   type GroundedRagAnswer,
 } from '../ragConversation/task';
-import { statementSaveDeclaration } from '../conversationTools/statementSaveDeclarations';
+import { changeDeclaration } from '../conversationTools/changeDeclaration';
 import type { LiveSpokenRequests } from './liveSpokenRequests';
 import { ownedLiveTurnCatalog } from './ownedLiveConversationDeclarations';
 import type { LiveCommonTurn } from './liveCommonConversationRun';
@@ -23,8 +23,8 @@ type Native = NonNullable<ReturnType<typeof nativeLiveCommonConversation>>;
 type Workflow = MultiAgentWorkflowOptions<GroundedRagAnswer>;
 
 /** Admit one registered save. Native attests the whole catalog of the call;
- * the turn carries no read and no writer of its own. A save of the user's own
- * words is bound to the line the app finalized, a save of a stored original to
+ * the turn carries no read and no writer of its own. A change from the user's
+ * own words is bound to the line the app finalized, a save of a stored original to
  * no words at all. */
 export function liveSaveTurn(input: {
   readonly batch: LiveCommonBatch;
@@ -40,7 +40,7 @@ export function liveSaveTurn(input: {
   const { batch, call, data, native, nativeRetirement, registration } = input;
   const owns = () => input.owns(call);
   const declaration = registration.tools.find(tool => tool.name === call.name);
-  const saysWords = Boolean(statementSaveDeclaration(call.name));
+  const saysWords = call.name === changeDeclaration.name;
   const spoken = saysWords
     ? input.spoken?.finalize(batch.owner, nativeRetirement)
     : undefined;

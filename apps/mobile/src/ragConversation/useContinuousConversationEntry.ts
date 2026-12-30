@@ -13,7 +13,7 @@ const routeReturn = 'restart-interrupted-initial-page';
 /** A request is under way from its Send on, also while the Send is still being
  * checked: a second check of the model would take that Send back. */
 const occupiedConversation = (session?: ConversationSession) =>
-  Boolean(session?.preparingSend || session?.busy || session?.memoryHeld);
+  Boolean(session?.preparingSend || session?.busy);
 
 /** Reconcile the active model on route return, then apply an entry only after same-id restoration settles. */
 export function useContinuousConversationEntry(

@@ -8,8 +8,8 @@ import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/eviden
 import { executionOptions } from '../aiFeatures/integration/featureServiceExecution';
 import { prepareConversationMutation } from '../aiFeatures/integration/prepareConversationMutation';
 import { conversationToolIds as ids } from '../conversationTools/conversationToolDeclarations';
-import type { confirmHistorySave } from '../ragConversation/confirmHistorySave';
 import type { RagConversationObserver } from '../ragConversation/conversationObserver';
+import { savedBookmarkId } from '../memory/savedBookmarkIds';
 import type { GroundedRagAnswer } from '../ragConversation/task';
 import { UnwrittenSaveError } from '../storage/unwrittenSave';
 import {
@@ -18,7 +18,8 @@ import {
 } from './liveGeneratedTargets';
 import type { LiveCallSaves } from './liveCallSaves';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
-import { bindLiveSaveConfirmation } from './liveSaveConfirmation';
+import { admitLiveSave } from './liveSaveAdmission';
+import { noteKeptOnCall } from './noteKeptOnCall';
 import { runLiveHeardAnswerSave } from './runLiveHeardAnswerSave';
 
 /** One admitted save call and the store the app opened for it. */
@@ -55,6 +56,14 @@ function storedOriginal(toolId: string, observer: RagConversationObserver) {
   }
 }
 
+const bookmarkKinds = {
+  [ids.answer]: 'answer',
+  [ids.dailyReport]: 'report',
+  [ids.healthSummary]: 'report',
+  [ids.possibilities]: 'conversation_disease_possibilities',
+  [ids.visitQuestions]: 'visit_questions',
+} as const;
+
 const receipts = new Set<string>([
   'saved',
   'already_saved',
@@ -62,17 +71,16 @@ const receipts = new Set<string>([
 ]);
 
 /** Save the original a call refers to: the answer just heard, or a stored one
- * through the same action, proof and terminal receipt as a typed request. The app resolves the original, the
- * user approves it on screen, and every path reports what really happened. */
+ * through the same action, proof and terminal receipt as a typed request. The app
+ * resolves the original, and every path reports what really happened. */
 export async function runLiveStoredSave(input: {
   readonly graph: OwnedLiveGraphToolOptions<GroundedRagAnswer>;
   readonly save: LiveStoredSave;
-  readonly confirm?: typeof confirmHistorySave;
   readonly conversation?: LiveConversation;
   readonly protectedDataAvailable: () => Promise<boolean>;
   readonly saves: LiveCallSaves;
 }): Promise<LiveStoredSaveResult> {
-  const { graph, conversation, confirm, saves } = input;
+  const { graph, conversation, saves } = input;
   const { uncertain } = saves;
   const { call, data } = input.save;
   const { workflow, signal } = graph;
@@ -88,15 +96,14 @@ export async function runLiveStoredSave(input: {
         : 'nothing_to_save',
     );
   const lease = conversation?.store.savedReportLease(conversation.sessionId);
-  if (!conversation || !confirm) return settled('not_saved');
+  if (!conversation) return settled('not_saved');
   if (!lease) return settled('nothing_to_save');
   const { provider, execution } = workflow;
   const { modelId, recipient, remoteProcessing } = execution;
   const model = { providerId: provider.id, modelId };
-  const approval = bindLiveSaveConfirmation({
+  const admission = admitLiveSave({
     signal,
     current: () => graph.current() && graph.utterance.current(),
-    confirm,
     protectedDataAvailable: input.protectedDataAvailable,
   });
   let targets: ReturnType<typeof liveGeneratedTargets> | undefined;
@@ -105,8 +112,9 @@ export async function runLiveStoredSave(input: {
   let dispatched = false;
   let committed = false;
   let original: string | undefined;
+  let keptIdentity: string | undefined;
   try {
-    if (!(await approval.reprove())) return settled('not_saved');
+    if (!(await admission.reprove())) return settled('not_saved');
     targets = liveGeneratedTargets(
       conversation,
       {
@@ -114,11 +122,10 @@ export async function runLiveStoredSave(input: {
         // A call has no retained request; its challenge identifies the save.
         retentionRequestId: 'live-save:' + call.challengeId,
         expectedVoiceSelection: model,
-        confirmHistorySave: approval.confirmHistorySave,
         templateProposalOwner: {
           ...model,
-          current: approval.current,
-          recheck: async check => !check.aborted && (await approval.reprove()),
+          current: admission.current,
+          recheck: async check => !check.aborted && (await admission.reprove()),
           watch(retire) {
             const aborted = () => retire();
             signal.addEventListener('abort', aborted, { once: true });
@@ -127,13 +134,17 @@ export async function runLiveStoredSave(input: {
         },
       },
       signal,
-      approval.current,
+      admission.current,
     );
     const { observer } = targets;
     const id = storedOriginal(call.name, observer);
     if (!id)
-      return settled(approval.current() ? 'nothing_to_save' : 'not_saved');
+      return settled(admission.current() ? 'nothing_to_save' : 'not_saved');
     original = JSON.stringify([call.name, id]);
+    keptIdentity = savedBookmarkId(
+      bookmarkKinds[call.name as keyof typeof bookmarkKinds],
+      id,
+    );
     if (uncertain.has(original)) return settled('unknown');
     const registry = new LocalEvidenceReferenceRegistry();
     const selected = {
@@ -182,10 +193,10 @@ export async function runLiveStoredSave(input: {
     const { execution: bound } = prepared;
     if (!('actions' in bound)) return settled('not_saved');
     const action = bound.actions.find(item => item.id === call.name);
-    if (!action || !approval.current()) return settled('not_saved');
+    if (!action || !admission.current()) return settled('not_saved');
     await runOwnedLiveGraphTool({
       ...graph,
-      current: approval.current,
+      current: admission.current,
       workflow: {
         ...workflow,
         confirmTerminalLocalAction: bound.confirmTerminalLocalAction,
@@ -205,7 +216,7 @@ export async function runLiveStoredSave(input: {
             },
           },
         ],
-        beforeLocalAction: approval.guard(workflow.beforeLocalAction),
+        beforeLocalAction: admission.guard(workflow.beforeLocalAction),
       },
     });
   } catch {
@@ -213,13 +224,22 @@ export async function runLiveStoredSave(input: {
   } finally {
     prepared?.disposeAnswerMemory();
     targets?.close();
-    approval.dispose();
   }
-  if (prepared && receipts.has(prepared.memorySaved())) return settled('saved');
-  // An interruption skips the final readback, but the writer returned only
-  // after its commit, so the original is stored.
-  if (committed && signal.aborted) return settled('saved');
-  if (!dispatched || !original) return settled('not_saved');
-  uncertain.add(original);
-  return settled('unknown');
+  const saved =
+    (prepared && receipts.has(prepared.memorySaved())) ||
+    // An interruption skips the final readback, but the writer returned only
+    // after its commit, so the original is stored.
+    (committed && signal.aborted);
+  const unknown = !saved && dispatched && original;
+  if (unknown) uncertain.add(unknown);
+  const outcome = saved ? 'saved' : unknown ? 'unknown' : 'not_saved';
+  await noteKeptOnCall(
+    input.save,
+    conversation,
+    outcome,
+    prepared?.memorySaved() === 'already_saved'
+      ? undefined
+      : (prepared?.keptMemory() ?? keptIdentity),
+  );
+  return settled(outcome);
 }

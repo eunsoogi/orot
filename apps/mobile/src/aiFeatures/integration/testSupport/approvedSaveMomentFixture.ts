@@ -17,7 +17,7 @@ import { generatedSaveTurn } from './generatedSaveTurn';
 export type { SaveMoment };
 export type SaveInterruption = 'leave' | 'lock' | 'stop' | 'expire';
 
-/** Runs one or more approved generated-save turns while injecting a departure,
+/** Runs one or more generated-save turns while injecting a departure,
  * lock, stop, or expiry at the exact write or post-commit moment. */
 export async function runApprovedGeneratedSaveMoment(input: {
   readonly tool: GeneratedSaveToolId;
@@ -144,7 +144,6 @@ export async function runApprovedGeneratedSaveMoment(input: {
             };
           },
         },
-        confirmHistorySave: async () => true,
         ...held.observer,
       };
       const capture = captureGeneratedBookmarks(view.store, 1, undefined);

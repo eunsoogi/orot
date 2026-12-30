@@ -11,6 +11,7 @@ export const localNoteRange = (row: string) =>
   `${row}.id >= '${localConversationMemoryIdPrefix}' AND ${row}.id < '${localConversationMemoryIdPrefix.slice(0, -1)}' || char(59)`;
 
 const removedSessions = 'conversation_artifact_removed_sessions';
+const changeSources = 'conversation_change_sources';
 const required = [
   'conversation_artifact_sessions',
   'conversation_artifact_generation',
@@ -30,6 +31,12 @@ export const notesWithoutConversation = (tables: ReadonlySet<unknown>) =>
        UNION
        SELECT entry_id FROM ordinary_conversation_memory_notes
          WHERE ${visibleConversationOwner(tables, 'session_id')}
+       ${
+         tables.has(changeSources)
+           ? `UNION SELECT entry_id FROM ${changeSources}
+         WHERE ${visibleConversationOwner(tables, 'session_id')}`
+           : ''
+       }
        UNION
        SELECT h.id FROM manual_history_entries h
          JOIN sourced ON h.supersedes_id = sourced.id
@@ -46,7 +53,7 @@ export const notesWithoutConversation = (tables: ReadonlySet<unknown>) =>
 export async function listNotesWithoutConversation(
   sql: SqlExecutor,
 ): Promise<string[]> {
-  const names = [...required, removedSessions];
+  const names = [...required, changeSources, removedSessions];
   const { rows: found } = await sql.execute(
     `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${names.map(() => '?').join(', ')})`,
     names,

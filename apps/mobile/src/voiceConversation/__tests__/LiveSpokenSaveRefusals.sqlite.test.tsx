@@ -1,9 +1,8 @@
 import { liveSpokenSaveCall } from '../testSupport/liveSpokenSaveCall';
-import { act, screen, waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 import { conversationToolIds as ids } from '../../conversationTools/conversationToolDeclarations';
-import { emitFakeLiveSystemCall } from '../testSupport/fakeLiveCommonNative';
+import { heldWrite, interruptWrite } from '../testSupport/aroundLiveSaveWrite';
 import {
-  approve,
   liveSaveInterruptions,
   press,
   type LiveSaveInterruptions,
@@ -11,111 +10,86 @@ import {
 import { cancelFakeLiveChallenge } from '../testSupport/muteAndResumeLiveCall';
 
 type Call = Parameters<Parameters<typeof liveSpokenSaveCall>[0]>[0];
-const tool = ids.currentStatement;
+const tool = ids.changes;
 const statement = '저는 매일 아침에 삼십 분씩 걸어요.';
 const request = `${statement} 이거 기억해 줘`;
 const saved = { tool, status: 'saved' };
 
+// Native proves the run right before the write, so the next test ends it there.
 const interruptions: LiveSaveInterruptions<Call> = {
   ...liveSaveInterruptions,
-  'the user kept talking': [
-    async call => {
-      await call.say(`${request}. 아니 잠깐만`);
-      await approve();
-    },
-    [],
-  ],
-  'another conversation': [
-    async call => {
-      call.openAnotherConversation();
-      await approve();
-    },
-    [],
-  ],
+  'another conversation': [async call => call.openAnotherConversation(), []],
 };
 
-test.each(Object.keys(interruptions))(
-  'leaves nothing saved and claims nothing: %s',
-  async reason => {
-    const [interrupt, statuses] = interruptions[reason]!;
-    await liveSpokenSaveCall(async call => {
-      await call.say(request);
-      await call.ask(tool, { statement }, 'first');
-      await call.confirmation(statement);
-      await interrupt(call);
-      await waitFor(() =>
-        expect(call.results()).toEqual(
-          statuses.map(status => ({ tool, status })),
-        ),
-      );
-      await waitFor(() =>
-        expect(screen.queryByTestId('voice-action-save')).toBeNull(),
-      );
-      expect(call.writes).toEqual([]);
-      expect(await call.saved()).toEqual([]);
-    });
-  },
-);
-
-test('a background call declines without asking', async () => {
+test.each(
+  Object.keys(interruptions).filter(reason => reason !== 'another run'),
+)('a write that the call no longer owns stores nothing: %s', async reason => {
+  const [interrupt] = interruptions[reason]!;
   await liveSpokenSaveCall(async call => {
-    await call.say(request);
-    await act(async () => {
-      emitFakeLiveSystemCall(call.callId, true);
-      call.transition('background');
-    });
-    await call.ask(tool, { statement }, 'first');
-    await waitFor(() =>
-      expect(call.results()).toEqual([{ tool, status: 'not_saved' }]),
+    const write = heldWrite();
+    call.interruptNextWrite(next =>
+      interruptWrite(next, 'before the commit', write.hold),
     );
-    await act(async () => call.transition('active'));
-    expect(screen.queryByTestId('voice-action-save')).toBeNull();
-    expect(call.writes).toEqual([]);
+    await call.say(request);
+    await call.change({ from: statement }, 'first');
+    await write.started;
+    await interrupt(call);
+    await act(async () => write.release());
+    await waitFor(() => expect(call.writes).toHaveLength(1));
+    await act(async () => {});
+    expect(await call.saved()).toEqual([]);
+    expect(call.results()).not.toContainEqual(saved);
   });
 });
+
+test('a run that native no longer owns writes nothing', () =>
+  liveSpokenSaveCall(async call => {
+    call.native.isLiveCommonConversationToolCurrent.mockImplementation(
+      () => false,
+    );
+    await call.say(request);
+    await call.change({ from: statement }, 'first');
+    await act(async () => {});
+    expect(call.writes).toEqual([]);
+    expect(call.results()).not.toContainEqual(saved);
+  }));
 
 test('a repeated or late event of a finished save writes nothing again', async () => {
   await liveSpokenSaveCall(async call => {
     await call.say(request);
-    await call.ask(tool, { statement }, 'first');
-    await call.confirmation(statement);
-    await approve();
+    await call.change({ from: statement }, 'first');
     await waitFor(() => expect(call.results()).toEqual([saved]));
     // The same native event again, then a new event for the same words.
-    await call.ask(tool, { statement }, 'first');
-    expect(screen.queryByTestId('voice-action-save')).toBeNull();
+    await call.change({ from: statement }, 'first');
     expect(call.writes).toHaveLength(1);
-    await call.ask(ids.statedMemory, { userMessage: statement }, 'second');
-    await call.confirmation(statement);
-    await approve();
+    await call.change({ from: statement }, 'second');
     await waitFor(() =>
       expect(call.results()).toEqual([
         saved,
-        { tool: ids.statedMemory, status: 'saved' },
+        { tool, status: 'nothing_to_save' },
       ]),
     );
     expect((await call.saved()).map(entry => entry.text)).toEqual([statement]);
     // After the call closes, no event can start another save.
     await press('voice-call-end');
-    await call.ask(tool, { statement }, 'third');
+    await call.change({ from: statement }, 'third');
     expect(call.results()).toHaveLength(2);
     expect(await call.saved()).toHaveLength(1);
   });
 });
 
-test('a write without a receipt is reported as unknown and never repeated on the call', async () => {
+test('a write without a receipt is reported as unknown', async () => {
   await liveSpokenSaveCall(async call => {
     call.loseNextReceipt();
     await call.say(request);
-    await call.ask(tool, { statement }, 'first');
-    await call.confirmation(statement);
-    await approve();
-    const unknown = { tool, status: 'unknown' };
-    await waitFor(() => expect(call.results()).toEqual([unknown]));
-    await call.ask(tool, { statement }, 'second');
-    await waitFor(() => expect(call.results()).toEqual([unknown, unknown]));
-    expect(screen.queryByTestId('voice-action-save')).toBeNull();
-    expect(call.writes).toHaveLength(1);
+    await call.change({ from: statement }, 'first');
+    await waitFor(() =>
+      expect(call.results()).toEqual([{ tool, status: 'unknown' }]),
+    );
+    // Asking again finds the stored words, so they are never kept twice.
+    await call.change({ from: statement }, 'second');
+    await waitFor(() => expect(call.results()).toHaveLength(2));
+    expect(await call.saved()).toHaveLength(1);
   });
 });
 
@@ -129,9 +103,7 @@ test.each(['finishes', 'cancels'] as const)(
         () => new Promise(resolve => (settle = resolve)),
       );
       await call.say(request);
-      await call.ask(tool, { statement }, 'first');
-      await call.confirmation(statement);
-      await approve();
+      await call.change({ from: statement }, 'first');
       await waitFor(() => expect(call.results()).toEqual([saved]));
       await press('voice-call-mute');
       expect(call.native.pauseRealtimeCall).toHaveBeenCalledWith(call.callId);
@@ -146,7 +118,6 @@ test.each(['finishes', 'cancels'] as const)(
       expect(call.reports()).toEqual(
         outcome === 'cancels' ? [['first', 'saved']] : [],
       );
-      expect(call.writes).toHaveLength(1);
       expect((await call.saved()).map(entry => entry.text)).toEqual([
         statement,
       ]);

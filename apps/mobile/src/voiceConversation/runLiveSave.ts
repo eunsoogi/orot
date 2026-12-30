@@ -1,9 +1,9 @@
-import { runLiveSpokenSave, type LiveSpokenSave } from './runLiveSpokenSave';
+import { runLiveChange, type LiveChange } from './runLiveChange';
 import { runLiveStoredSave, type LiveStoredSave } from './runLiveStoredSave';
 
-/** A save that carries transcript lines keeps the user's own words; any other
+/** A call that carries transcript lines is about the user's own words; any other
  * save keeps a stored original. */
-export type LiveSave = LiveStoredSave & Partial<Pick<LiveSpokenSave, 'lines'>>;
+export type LiveSave = LiveStoredSave & Partial<Pick<LiveChange, 'lines'>>;
 
 type Input = Omit<Parameters<typeof runLiveStoredSave>[0], 'save'>;
 
@@ -13,6 +13,6 @@ export function runLiveSave({
 }: Input & { readonly save: LiveSave }) {
   const { lines, ...call } = save;
   return lines
-    ? runLiveSpokenSave({ ...input, save: { ...call, lines } })
+    ? runLiveChange({ ...input, save: { ...call, lines } })
     : runLiveStoredSave({ ...input, save: call });
 }

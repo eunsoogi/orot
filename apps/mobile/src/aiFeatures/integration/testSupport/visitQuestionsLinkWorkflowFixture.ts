@@ -86,7 +86,6 @@ export async function runVisitLinkWorkflow(
   );
   if (opts.enabled ?? true) expect(await owner.enable(() => true)).toBe(true);
   const displayed = displayedVisitQuestionsBookmarkTarget(f.message)!;
-  const confirmHistorySave = jest.fn(async () => true);
   let protectCalls = 0;
   const generate = jest.fn(async () =>
     providerSuccess({
@@ -141,7 +140,6 @@ export async function runVisitLinkWorkflow(
     observer: {
       inputOrigin: 'composer',
       retentionSession: { id: 'selected', version: 0 },
-      confirmHistorySave,
       expectedConversationModel: { ...selection, isCurrent: () => true },
       templateProposalOwner: {
         ...selection,
@@ -196,7 +194,6 @@ export async function runVisitLinkWorkflow(
     storage,
     mutation,
     outcome,
-    confirmHistorySave,
     generate,
     actions,
   };

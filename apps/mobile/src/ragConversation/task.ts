@@ -43,6 +43,7 @@ export interface RagConversationMessage {
 }
 export interface GroundedRagAnswer extends LocalClaimAnswer {
   readonly answer: string;
+  readonly changes?: readonly import('../memory/conversationChangeText').ProposedConversationChange[];
   readonly proactiveMemory?: true;
   readonly replyPreferenceSpan?: string;
   readonly authoredRoutineSpan?: string;

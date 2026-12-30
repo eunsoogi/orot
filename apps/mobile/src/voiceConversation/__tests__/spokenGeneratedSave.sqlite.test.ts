@@ -32,7 +32,6 @@ describe.each(models)('spoken saves on %s', providerId => {
     'saves exactly the stored original and then says so: %s',
     async (tool, request) => {
       const result = await speak(tool, providerId, { request });
-      expect(result.confirm).toHaveBeenCalledTimes(1);
       expect(result.saved).toEqual([result.id]);
       expect(result.outcome).toMatchObject({ committedAnswerMemory: true });
       expect(result.answer).toContain(
@@ -47,8 +46,8 @@ describe.each(models)('spoken saves on %s', providerId => {
   );
 });
 
+// Leaving the app no longer ends a spoken save: nothing waits for an answer.
 test.each<[string, Options]>([
-  ['the user declines', { approve: false }],
   ['the original changes', { meanwhile: original => original.change() }],
   [
     'the app leaves the foreground',
@@ -62,7 +61,6 @@ test.each<[string, Options]>([
   for (const tool of tools) {
     const result = await speak(tool, 'anthropic-api', options);
     expect([tool, result.saved]).toEqual([tool, []]);
-    expect(result.confirm).toHaveBeenCalledTimes(1);
     expect(result.answer).toBeUndefined();
     AppState.currentState = 'active';
   }

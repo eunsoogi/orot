@@ -1,4 +1,3 @@
-import { screen } from '@testing-library/react-native';
 import { openLiveSaveCall, type LiveSaveCall } from './openLiveSaveCall';
 import {
   generatedSaveDeclaration,
@@ -18,7 +17,6 @@ export async function liveStoredSaveCall(
       readonly original: StoredSaveOriginal;
       show(messages: StoredSaveOriginal['messages']): void;
       ask(challenge: string): Promise<void>;
-      confirmation(): Promise<void>;
       setLease(lease: { id: string; version: number } | undefined): void;
     },
   ) => Promise<void>,
@@ -40,10 +38,6 @@ export async function liveStoredSaveCall(
           show,
           setLease,
           ask: challenge => call.ask(tool, { target: targets[0] }, challenge),
-          async confirmation() {
-            expect(await screen.findByTestId('voice-action-save')).toBeTruthy();
-            expect(await original.saved()).toEqual([]);
-          },
         }),
     );
   } finally {

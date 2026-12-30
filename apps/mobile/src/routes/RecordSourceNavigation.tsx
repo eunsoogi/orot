@@ -8,6 +8,7 @@ import {
   carryCatalogRowOwner,
   recentRemovalSelection,
 } from '../generatedReports/catalogRowOwner';
+import { replyFocus } from '../replyNotifications/replyFocus';
 import type { AppRouteContentProps } from './AppProps';
 import {
   createContext,
@@ -22,6 +23,9 @@ import {
   RecordingSelectionProvider,
   useOptionalRecordingSelection,
 } from '../recording/RecordingSelectionContext';
+
+/** The detail route also shows one symptom record, under this prefix. */
+export const symptomDetail = 'symptom-entry:';
 
 const Context = createContext<{
   readonly sources: ReadonlyMap<string, string>;
@@ -207,6 +211,28 @@ export function useRecordNav(
           if (route) sources.select(route.key, memoryId, owner);
         }
       : undefined,
+    /** A changed record or memory, from the status line of an answer. */
+    openChangedItem({
+      kind,
+      id,
+    }: {
+      readonly kind: string;
+      readonly id: string;
+    }) {
+      const route = isCurrent() && actions.push('saved-memory-detail');
+      if (route)
+        sources?.select(
+          route.key,
+          kind === 'bookmark'
+            ? id
+            : `${kind === 'symptom_entry' ? symptomDetail : 'manual-history:'}${id}`,
+        );
+    },
+    /** The message that a memory comes from, at its place in the conversation. */
+    openConversationMessage(messageId: string) {
+      if (isCurrent() && actions.push('conversation-follow-up'))
+        replyFocus.set({ messageId, question: true });
+    },
     openDocument: sources
       ? (sourceId: string, owner?: () => boolean) => {
           if (!isCurrent() || owner?.() === false) return;

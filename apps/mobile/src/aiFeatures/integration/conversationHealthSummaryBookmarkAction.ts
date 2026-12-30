@@ -16,6 +16,7 @@ import { templateOwnerSaveHooks } from '../../ragConversation/conversationApprov
 import type { GroundedRagAnswer } from '../../ragConversation/task';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
+import { savedBookmarkId } from '../../memory/savedBookmarkIds';
 import { UnwrittenSaveError } from '../../storage/unwrittenSave';
 import { t } from '../../i18n';
 import { reportBookmarkAvailable } from './conversationSaveAvailability';
@@ -33,18 +34,17 @@ export function conversationHealthSummaryBookmarkAction(
   const ordinary = observer?.reportBookmark;
   const possibility = !ordinary ? observer?.possibilityBookmark : undefined;
   const bookmark = ordinary ?? possibility;
-  const confirm = observer?.confirmHistorySave;
   let committed = false;
   let approved: { signal: AbortSignal; operation?: Operation } | undefined;
   if (
     !reportBookmarkAvailable(observer, expectedRunId) ||
     !observer ||
-    !bookmark ||
-    !confirm
+    !bookmark
   )
     return {
       actions: [] as LocalActionTool[],
       committed: () => false,
+      kept: undefined,
       confirmTerminal: undefined,
     };
   const daily = ordinary?.kind === 'daily-report';
@@ -130,17 +130,6 @@ export function conversationHealthSummaryBookmarkAction(
           return false;
         if (
           (possibility && !(await possibility.confirmProtected())) ||
-          !current(signal) ||
-          !(await confirm(
-            t(
-              daily
-                ? 'savedMemory.generatedReportDaily'
-                : possibility
-                  ? 'savedMemory.bookmarkDiseasePossibilities'
-                  : 'savedMemory.generatedReportHealthSummary',
-            ),
-            signal,
-          )) ||
           !current(signal)
         )
           return false;
@@ -243,5 +232,13 @@ export function conversationHealthSummaryBookmarkAction(
       },
     },
   ];
-  return { actions, committed: () => committed, confirmTerminal };
+  return {
+    actions,
+    committed: () => committed,
+    kept: savedBookmarkId(
+      possibility ? 'conversation_disease_possibilities' : 'report',
+      bookmark.artifactId,
+    ),
+    confirmTerminal,
+  };
 }

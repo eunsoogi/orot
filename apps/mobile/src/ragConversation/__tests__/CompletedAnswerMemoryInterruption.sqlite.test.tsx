@@ -17,7 +17,10 @@ import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integrat
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessions } from '../conversationSessions';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
-import { leaveWhileRemembering } from '../testSupport/leaveWhileRemembering';
+import {
+  leaveWhileRemembering,
+  preference,
+} from '../testSupport/leaveWhileRemembering';
 import { Transcript, at } from '../testSupport/savedHistoryDisplayFixture';
 import { t } from '../../i18n';
 
@@ -26,8 +29,10 @@ const stopped = t('conversationInterruption.protected-data');
 const searchNotice = t('externalMedicalEvidence.publicSearchUnavailableNotice');
 const completeAnswer = `${modelReply}\n\n${searchNotice}`;
 const exactBody = { normalizer: (text: string) => text };
-const memoryRows = async (db: SqlDatabase) =>
-  (await db.execute('SELECT * FROM ordinary_conversation_memory_notes')).rows;
+const kept = async (database: SqlDatabase) =>
+  (await createManualHistoryRepository(database).list()).map(
+    note => note.details,
+  );
 
 const requestRows = async (database: SqlDatabase) =>
   (
@@ -68,7 +73,7 @@ function reducedMotion() {
 }
 describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', providerId => {
   beforeEach(reducedMotion);
-  test('a lock during the real detached memory write cannot stop an already committed and displayed answer', async () => {
+  test('a lock during the write of a memory loses neither the stored answer nor the memory', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'orot-memory-lock-'));
     const path = join(directory, 'history.sqlite');
     const activity = gate();
@@ -81,19 +86,17 @@ describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', providerId => {
       f = await leaveWhileRemembering(providerId, {
         databasePath: path,
         // Keep the real tool-activity flush open, not the answer commit.
-        options: fixture => ({
-          retention: createConversationSessionRetention({
-            openStorage: async () => ({
-              ...fixture.storage,
-              async appendToolEvent(event) {
-                activityEntered++;
-                await activity.wait;
-                return fixture.storage.appendToolEvent(event);
-              },
-            }),
-            now: () => at(1),
-            createId: () => `synthetic-completed-memory-${++nextId}`,
+        retention: fixture => ({
+          openStorage: async () => ({
+            ...fixture.storage,
+            async appendToolEvent(event) {
+              activityEntered++;
+              await activity.wait;
+              return fixture.storage.appendToolEvent(event);
+            },
           }),
+          now: () => at(1),
+          createId: () => `synthetic-completed-memory-${++nextId}`,
         }),
         // Actual stock save was started; lock before its pending commit.
         writing: app => {
@@ -123,21 +126,18 @@ describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', providerId => {
           interruption_reason: null,
         },
       ]);
-      expect(await f.savedNotes()).toEqual([]);
-      expect(await memoryRows(f.database)).toEqual([]);
+      expect(await kept(f.database)).toEqual([preference]);
       const lockedView = visibleAnswer(f);
       const providerCalls = f.model.generate.mock.calls.length;
       expect(providerCalls).toBeGreaterThan(0);
       const lockedActivity = await f.activity();
       await f.happens(f.os.open);
       expect(await f.activity()).toEqual(lockedActivity);
-      expect(await memoryRows(f.database)).toEqual([]);
       await f.happens(f.os.unlock);
       await f.happens(activity.release);
       await f.answered();
-      expect(await Promise.all(f.settlements)).toEqual([false]);
-      expect(await f.savedNotes()).toEqual([]);
-      expect(await memoryRows(f.database)).toEqual([]);
+      expect(await Promise.all(f.settlements)).toEqual([true]);
+      expect(await kept(f.database)).toEqual([preference]);
       expect(await requestRows(f.database)).toEqual(before);
       expect(await f.storage.listCompletionIdentities()).toEqual(identities);
       expect(f.model.generate.mock.calls).toHaveLength(providerCalls);
@@ -183,10 +183,7 @@ describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', providerId => {
         const reopened = await storage.readCommittedCompletion(identity);
         expect(reopened).toBe(completeAnswer);
         expect(await requestRows(connection.database)).toEqual(before);
-        expect(await memoryRows(connection.database)).toEqual([]);
-        expect(
-          await createManualHistoryRepository(connection.database).list(),
-        ).toEqual([]);
+        expect(await kept(connection.database)).toEqual([preference]);
       } finally {
         await cold?.unmount();
         fresh.dispose();
@@ -208,7 +205,7 @@ describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', providerId => {
     }
   }, 20000);
 
-  test('a lock before the real terminal answer still presents interruption and writes no ordinary memory', async () => {
+  test('a lock before the real terminal answer still presents interruption and keeps no memory', async () => {
     let leasesAtLock = 0;
     const f = await leaveWhileRemembering(providerId, {
       heldAnswer: true,
@@ -234,7 +231,6 @@ describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', providerId => {
       expect(node).toHaveTextContent(stopped);
       expect(await f.storage.listCompletionIdentities()).toEqual([]);
       expect(await f.savedNotes()).toEqual([]);
-      expect(await memoryRows(f.database)).toEqual([]);
       await f.happens(f.os.comeBack);
       expect(screen.getByText(stopped)).toBeVisible();
       expect(await f.savedNotes()).toEqual([]);

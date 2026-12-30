@@ -51,21 +51,16 @@ test('tools run again in the background only after the release', () =>
   mutedAway(async call => {
     const ask = async (challenge: string) => {
       await call.say(`${statement} 이거 기억해 줘`, 'observed-' + challenge);
-      await call.ask(ids.currentStatement, { statement }, challenge);
+      await call.change({ from: statement }, challenge);
     };
     await ask('while-muted');
     expect(call.results()).toEqual([]);
     await released(call);
     await ask('after-the-release');
-    // As on a call that was never muted: a save cannot be confirmed while away.
     await waitFor(() =>
-      expect(call.results()).toEqual([
-        { tool: ids.currentStatement, status: 'not_saved' },
-      ]),
+      expect(call.results()).toEqual([{ tool: ids.changes, status: 'saved' }]),
     );
-    await move(call, 'active');
-    await ask('back-in-front');
-    await call.confirmation(statement);
+    expect(await call.saved()).toHaveLength(1);
   }));
 
 const endings: Record<string, (call: Call) => unknown> = {

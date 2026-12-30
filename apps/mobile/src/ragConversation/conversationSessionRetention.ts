@@ -29,6 +29,7 @@ export function createConversationSessionRetention(input: {
     event: ConversationToolEvent;
     dependencies: ToolLineage;
   }>;
+  onAnswerStored?: import('../memory/conversationMemoryPort').ApplyConversationChanges;
   onToolEventStored?: (
     event: ConversationToolEvent,
     sessionId: string,

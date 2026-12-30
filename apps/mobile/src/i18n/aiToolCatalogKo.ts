@@ -56,18 +56,9 @@ export const aiToolCatalogKo = {
   'settings.aiTools.tool.literature.name': '의학 문헌 검색',
   'settings.aiTools.tool.literature.description':
     '공개 의학 문헌을 찾아요. 검색어가 문헌 검색 서비스로 보내져요.',
-  'settings.aiTools.tool.ordinaryMemory.name': '대화 중 기억 제안',
-  'settings.aiTools.tool.ordinaryMemory.description':
-    '지금 말한 습관이나 선호를 기억으로 남길지 제안해요.',
-  'settings.aiTools.tool.statedMemory.name': '말한 내용 원문 저장',
-  'settings.aiTools.tool.statedMemory.description':
-    '기억해 달라고 한 말을 원문 그대로 기억에 저장해요.',
-  'settings.aiTools.tool.priorStatement.name': '앞서 말한 내용 기억',
-  'settings.aiTools.tool.priorStatement.description':
-    '대화 앞부분에서 말한 내용을 기억으로 저장해요.',
-  'settings.aiTools.tool.currentStatement.name': '지금 말한 내용 기억',
-  'settings.aiTools.tool.currentStatement.description':
-    '지금 말한 내용을 기억으로 저장해요.',
+  'settings.aiTools.tool.changes.name': '기억과 기록 바꾸기',
+  'settings.aiTools.tool.changes.description':
+    '직접 말한 내용을 기억이나 기록에 저장하고, 달라진 내용은 고치거나 지워요.',
   'settings.aiTools.tool.answer.name': '답변 기억',
   'settings.aiTools.tool.answer.description':
     '바로 앞 답변을 기억으로 저장해요.',

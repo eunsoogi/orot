@@ -1,21 +1,21 @@
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { createManualHistoryRepository } from '@orot/storage';
-import { Alert } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { captureConversationToolSources } from '../../aiFeatures/integration/captureConversationToolSources';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import {
   rememberingModel,
-  type SaveCall,
+  savedWords,
+  type ModelToolCall,
 } from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
+import { installFirstWriteSchema } from '../../storage/firstWriteSchema';
 import { openLocalStorage } from '../../storage/secureDatabase';
+import { applyChangesIn } from '../../memory/conversationMemoryPort';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
 import { entryIntentSender } from '../entryIntentSender';
 import { departingApp } from './departingApp';
-import { ordinaryMemoryEnrollmentFixture } from './ordinaryMemoryPlanFixture';
 
 const at = '2026-11-26T00:00:00.000Z';
 /** What the person said in the completed answer before the one that waits. */
@@ -32,16 +32,15 @@ const settle = async () => {
 };
 
 /** One answer of the real session, service, journal and encrypted-store schema.
- * The model, the permission answers and the OS phase are synthetic. The person
- * leaves the app at the chosen decision. */
-export async function leaveAtDecision(input: {
+ * The model, the permission answers and the OS phase are synthetic. The model
+ * makes `calls`, answers and proposes to keep the question. The person leaves
+ * the app at the request after every call was made: a cloud model asks for
+ * permission there; an on-device model does not, so the app is left while it
+ * still makes the last call. */
+export async function leaveAtRequest(input: {
   readonly remoteProcessing: boolean;
   readonly question: string;
-  readonly calls: readonly SaveCall[];
-  /** `model`: the request after every call was made. A cloud model asks for permission there; an
-   * on-device model does not, so the app is left while it still makes the last call.
-   * `save`: the save dialog with this ordinal; earlier dialogs are accepted. */
-  readonly leaveAt: 'model' | { readonly save: number };
+  readonly calls: readonly ModelToolCall[];
 }) {
   const f = await healthContextFixture(
     undefined,
@@ -54,7 +53,10 @@ export async function leaveAtDecision(input: {
   jest.mocked(openLocalStorage).mockResolvedValue(f.repository);
   const storage = createConversationArtifactStorage(f.database);
   const notes = createManualHistoryRepository(f.database);
-  const calls: SaveCall[] = [];
+  // The app creates its tables at the start, before anything is written.
+  await storage.currentGeneration();
+  await f.database.transaction(installFirstWriteSchema);
+  const calls: ModelToolCall[] = [];
   let made = 0;
   let asked = 0;
   let decide = () => {};
@@ -72,13 +74,12 @@ export async function leaveAtDecision(input: {
       ? 'chatgpt-plan:owner:synthetic'
       : APPLE_PROVIDER_ID,
     calls,
+    changes: [savedWords(input.question)],
     data: { manualHistory: notes },
-    database: f.database,
     storage,
     async authorize() {
       if (
         !input.remoteProcessing ||
-        input.leaveAt !== 'model' ||
         !input.calls.length ||
         made < input.calls.length ||
         asked
@@ -93,27 +94,9 @@ export async function leaveAtDecision(input: {
     },
     onCall: ordinal => {
       made = ordinal;
-      if (
-        !input.remoteProcessing &&
-        input.leaveAt === 'model' &&
-        made === input.calls.length
-      )
-        app.leave();
+      if (!input.remoteProcessing && made === input.calls.length) app.leave();
     },
   });
-  const alert = jest
-    .spyOn(Alert, 'alert')
-    .mockImplementation((_title, _message, buttons) => {
-      asked += 1;
-      decide = () => buttons?.[1]?.onPress?.();
-      if (input.leaveAt !== 'model' && asked === input.leaveAt.save)
-        app.leave();
-      else decide();
-    });
-  const { capture } = await ordinaryMemoryEnrollmentFixture(
-    f.database,
-    'nominated',
-  );
   const lease = await storage.continuousSession(
     model.model,
     'synthetic-waiting-session',
@@ -140,6 +123,7 @@ export async function leaveAtDecision(input: {
       openStorage: async () => storage,
       createId: () => `synthetic-turn-${++sequence}`,
       now: () => at,
+      onAnswerStored: applyChangesIn(async () => f.database),
       captureToolSources: (event, sessionId) =>
         captureConversationToolSources(
           event,
@@ -154,11 +138,6 @@ export async function leaveAtDecision(input: {
       taskCards: [],
       nextCursor: null,
     }),
-    ordinaryMemory: {
-      capture,
-      save: (captured, source, current) =>
-        saveOrdinaryConversationMemoryNote(captured, source, true, current),
-    },
   });
   sessions.setRootConversationVisible(true);
   await sessions.synchronizeModel();
@@ -174,7 +153,6 @@ export async function leaveAtDecision(input: {
   };
   const close = () => {
     sessions.dispose();
-    alert.mockRestore();
     f.close();
   };
   try {
@@ -192,7 +170,7 @@ export async function leaveAtDecision(input: {
       app.left,
       pending.then(() => {
         throw new Error(
-          `The answer never waited for this decision: ${JSON.stringify({
+          `The answer never waited for this request: ${JSON.stringify({
             steps: model.steps,
             offered: model.offered,
             error: session().error,
@@ -206,7 +184,6 @@ export async function leaveAtDecision(input: {
       return {
         checkpoints: (await checkpoints()) - before,
         requests: model.steps.filter(step => step === 'model').length,
-        saves: model.steps.filter(step => step === 'save').length,
         asked,
         shown: session().messages.map(message => message.content),
         busy: session().busy,
@@ -230,8 +207,6 @@ export async function leaveAtDecision(input: {
         ).rows[0];
       },
       savedNotes: async () => (await notes.list()).map(note => note.details),
-      savedAnswers: async () =>
-        (await storage.listSavedConversationAnswers()).length,
       close,
     };
   } catch (error) {

@@ -19,7 +19,6 @@ import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';
 import {
   noIO,
   onDevice,
-  prior,
   remote,
   textData,
   type textRequests,
@@ -28,7 +27,7 @@ import {
 
 type Input = Parameters<typeof conversationMutationExecution>[0];
 export type TextOfferInput = (typeof textRequests)[string] &
-  Pick<Input, 'standingAuthoredNote' | 'remoteMemory'> & {
+  Pick<Input, 'remoteMemory'> & {
     withoutToolCalling?: boolean;
     syntheticProviderId?: string;
     /** The entry the request came through. Conversation when absent. */
@@ -50,7 +49,6 @@ export async function prepareTextOffer(request: TextOfferInput) {
   const data = {
     ...textData(),
     ...request.readers,
-    confirmAuthoredMemoryTerminal: noIO,
   };
   const registry = new LocalEvidenceReferenceRegistry();
   const base = request.remote ? remote() : onDevice;
@@ -135,14 +133,10 @@ export async function prepareTextOffer(request: TextOfferInput) {
     question,
     readFacts: bundle.readFacts,
     remoteMemory: request.remoteMemory,
-    standingAuthoredNote: request.standingAuthoredNote,
     history: {
       priorTurns: [],
       references: [],
       historicalDialogueParents: request.priorAnswer ? [{ id: 'answer' }] : [],
-      protectedAuthoredSources: request.priorStatement
-        ? [{ id: 'prior', createdAt: '2026-01-01T00:00:00Z', question: prior }]
-        : [],
     } as never,
     ...(request.visitAdmission
       ? {

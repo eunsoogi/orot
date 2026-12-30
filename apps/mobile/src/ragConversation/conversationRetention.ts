@@ -33,9 +33,10 @@ export interface ConversationRetentionCandidate {
     | ArchivedPairedDetailsLayout
     | ArchivedConversationRichTextLayout
     | ArchivedConversationWeightedCardsLayout;
-  readonly proactiveMemory?: true;
-  readonly replyPreferenceSpan?: string;
-  readonly authoredRoutineSpan?: string;
+  readonly changes?: readonly import('../memory/conversationChangeText').ProposedConversationChange[];
+  /** The list identity of an answer or a report that this request kept, or null
+   * when it could not be kept. It is not stored with the answer either. */
+  readonly keptMemory?: string | null;
   readonly providerId: string;
   readonly modelId: string;
   /** Preserve the selected exploration mode without persisting route identifiers. */
@@ -71,8 +72,7 @@ export function withoutLiveMemoryAdvice(
   return {
     ...candidate,
     mediaCurrent: undefined,
-    proactiveMemory: undefined,
-    replyPreferenceSpan: undefined,
-    authoredRoutineSpan: undefined,
+    changes: undefined,
+    keptMemory: undefined,
   };
 }

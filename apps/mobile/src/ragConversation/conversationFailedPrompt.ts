@@ -76,7 +76,6 @@ export function conversationFailureReporter(
       // exact save fails, keep only the authoritative failure, not its opening.
       // Other failures still retain independently reviewed, non-receipt text.
       if (
-        kind !== 'answer_memory_not_saved' &&
         kind !== 'protected_memory_not_saved' &&
         kind !== 'generated_report_unavailable' &&
         pending &&

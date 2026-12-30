@@ -2,7 +2,6 @@ import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/deviceKeychain';
 import '../../../../test-support/mocks/viewAnswerDatabase';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import { endedApp } from '../testSupport/endedApp';
 import {
   askedAfterRead,
@@ -98,39 +97,28 @@ test.each(cases)(
   },
 );
 
-/** Each question with one save that the app offers for it. */
-const offered = [
-  ['typed', question, 'composer', conversationToolIds.currentStatement],
-  ['suggested', question, 'shortcut', conversationToolIds.statedMemory],
-  [
-    'typed, with automatic memory on',
-    '앞으로 답변은 간결하게 받고 싶어요.',
-    'composer',
-    conversationToolIds.ordinaryMemory,
-  ],
-] as const;
 test.each(
-  offered.flatMap(([name, ...rest]) =>
-    fileTurnModels.map(kind => [name, kind, ...rest] as const),
+  (['composer', 'shortcut'] as const).flatMap(origin =>
+    fileTurnModels.map(kind => [origin, kind] as const),
   ),
 )(
-  'the model gets exactly what it would have got without the restart, %s: %s',
-  async (_name, kind, text, origin, save) => {
-    const automaticMemory = save === conversationToolIds.ordinaryMemory;
-    const whole = await endedApp(kind, { automaticMemory });
+  'the model gets exactly what it would have got without the restart, from the %s: %s',
+  async (origin, kind) => {
+    const whole = await endedApp(kind);
     let expected: string | undefined;
     try {
       const app = await whole.launch();
-      await app.askText(text, origin);
+      await app.askText(question, origin);
       expected = app.requests.at(-1);
-      expect(app.toolNames.at(-1)).toContain(save);
+      // The request also lets the model propose what to keep.
+      expect(expected).toContain('In changes, keep lasting');
     } finally {
       await whole.close();
     }
     jest.restoreAllMocks();
-    const f = await endedApp(kind, { automaticMemory });
+    const f = await endedApp(kind);
     try {
-      const ask = askedBeforeFirstRequest(text, origin);
+      const ask = askedBeforeFirstRequest(question, origin);
       const { app, view } = await restartedScreen(f, ask);
       await waitFor(() => expect(continueButton()).not.toBeNull());
       await fireEvent.press(continueButton()!);

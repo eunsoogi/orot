@@ -14,15 +14,23 @@ const payload = (question: string) => {
   )?.trim();
 };
 
+/** A password, a credential or a code. It is neither kept nor sent for keeping. */
+export const holdsSecret = (text: string): boolean =>
+  /비밀|복구\s*(?:코드|구문)|인증\s*코드|토큰\s*값/u.test(text) ||
+  /\b(?:password|passphrase|api[ _-]*key|secret|credential|access[ _-]*token|refresh[ _-]*token|recovery[ _-]*(?:code|phrase)|otp|pin|sk-(?:proj-)?[\w-]{10,}|gh[pousr]_[\w]{10,})\b/iu.test(
+    text,
+  );
+
 /** Do not turn raw secrets, opt-outs, hypothetical or quoted content into durable memory.
  * This is a conservative text classifier, not proof that general prose contains no sensitive values. */
 export function isEligibleConversationMemorySource(text: string): boolean {
   return (
     Boolean(text.trim()) &&
-    !/[?？`<>「」“”"]|https?:\/\/|예를\s*들|만약|가정(?:하|이|이라)|인용|기억하지|저장하지|기록하지|비밀|비밀번호|비밀\s*키|복구\s*(?:코드|구문)|인증\s*코드|토큰\s*값/iu.test(
+    !holdsSecret(text) &&
+    !/[?？`<>「」“”"]|https?:\/\/|예를\s*들|만약|가정(?:하|이|이라)|인용|기억하지|저장하지|기록하지/iu.test(
       text,
     ) &&
-    !/\b(?:password|passphrase|api[ _-]*key|secret|credential|access[ _-]*token|refresh[ _-]*token|recovery[ _-]*(?:code|phrase)|otp|pin|sk-(?:proj-)?[\w-]{10,}|gh[pousr]_[\w]{10,}|(?:never|not|don't)\s+(?:retain|preserve|memorize|archive|log|record|store|remember|save)|hypothetical|suppose|imagine|if|for example)\b/iu.test(
+    !/\b(?:(?:never|not|don't)\s+(?:retain|preserve|memorize|archive|log|record|store|remember|save)|hypothetical|suppose|imagine|if|for example)\b/iu.test(
       text,
     )
   );
@@ -72,34 +80,6 @@ export function hasConversationMemoryCommand(question: string): boolean {
     Boolean(currentStatementReminder(question)) ||
     payload(question) !== undefined
   );
-}
-
-/** Identify the end of the existing colon control label, without selecting a
- * statement. A post-model source check can then prove exactly what was omitted. */
-export function protectedMemoryControlPrefixEnd(message: string): number {
-  const matched = commandPrefix.exec(message);
-  if (!matched?.[1]) return 0;
-  const end = matched[0].length - matched[1].length;
-  // The explicit past-history label has a separate legacy action. Do not
-  // erase that choice or reinterpret it through this source-span exception.
-  return /과거 건강 기록|past health history/iu.test(message.slice(0, end))
-    ? 0
-    : end;
-}
-
-/** Keep the exact pre-existing action grammar as a distinct evidence lane. */
-export function legacyConversationHistoryIntent(
-  question: string,
-): string | undefined {
-  const match =
-    /^(?:과거 건강 기록으로 저장해(?:\s*줘)?|save (?:this )?as past health history)\s*[:：]\s*([\s\S]+)$/iu.exec(
-      question.trim(),
-    );
-  const legacy = match?.[1] ?? commandSuffix.exec(question.trim())?.[1];
-  const text = legacy?.trim();
-  return text && text.length <= 900 && !isHistoryPointer(text)
-    ? text
-    : undefined;
 }
 
 /** Only a complete current-message command authorizes a local write without a fresh review. */

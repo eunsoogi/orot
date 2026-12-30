@@ -45,6 +45,12 @@ The source integration and deterministic lifecycle probe do not satisfy the stil
 
 The root lint, typecheck, and unit-test commands include `@orot/agent-memory`. The `core` profile runs `HermesDomainIntegrationTests` against the real Hermes and SQLCipher boundaries, and `PersistenceUITests/testRemovedMemoryAndHybridEvidenceDoNotReturnAfterRelaunch` checks deletion after a new app process. These tests retain synthetic text and deterministic embedding fixtures; they do not prove provider inference or Korean semantic quality. Follow the development guide for preparation and execution.
 
+## Changes proposed in a conversation
+
+The final answer of any model may carry `changes`: memories and records to add, change or remove. No extra model request is made. The app checks each proposal against the user's own message (`memory/conversationChangeText.ts`) and carries it out after the answer is stored (`storage/conversationChanges.ts`), so a failed change never fails the answer. A shortened sentence is kept only when negation, doubt, dates and amounts are the same; otherwise the user's own words are stored. A voice call uses one tool, `change-memories-and-records`, with the same writer.
+
+`conversation_changes` holds one status line for each change and, for at most seven days, the earlier content that an undo needs. No list, search, lookup or export reads that copy. `conversation_change_sources` links each entry to the user message it comes from. One switch, `storage/conversationMemorySwitch.ts`, decides whether changes that nobody asked for are made. It starts off only for a person who had turned off one of the three earlier switches.
+
 ## User-stated memory and legacy history
 
 Completed answers enqueue eligible user-statement source identities atomically with the protected answer. A foreground local worker uses the existing on-device embedder after answer retention, without another remote model call. It retries queued work on later completions or Memory entry. Batches are bounded to ten sources; embedding failure leaves the original and pending identity intact. A stopped or partial answer does not create automatic statement memory.

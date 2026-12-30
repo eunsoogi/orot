@@ -1,7 +1,7 @@
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { readConversationProcessIdentity } from '../../ragConversation/conversationProcessIdentity';
 import { conversationActionRecoveryFixture } from '../testSupport/conversationActionRecoveryFixture';
-import { saveConversationHealthHistory } from '../conversationHealthHistory';
+import { committedEarlierSave } from '../testSupport/earlierConversationNote';
 import { createConversationActionRecoveryClaim } from '../conversationActionRecoveryClaim';
 
 const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
@@ -10,7 +10,7 @@ const signal = new AbortController().signal;
 
 async function fixture(owner = { attempt: 0, claimed: 0 as 0 | 1 }) {
   const f = await conversationActionRecoveryFixture(owner);
-  await saveConversationHealthHistory(f.db, f.input, signal);
+  await committedEarlierSave(f.db);
   const store = createConversationActionRecoveryClaim(f.db);
   setExecution({
     processIdentity: async () => '22222222-2222-4222-8222-222222222222',

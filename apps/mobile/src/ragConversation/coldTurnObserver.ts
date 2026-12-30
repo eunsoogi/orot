@@ -10,7 +10,6 @@ import type {
 import { proposalOwnerScope } from './conversationTemplateOwner';
 import type { createConversationTurnActivity } from './conversationTurnActivity';
 import type { Turn } from './conversationLifetimeEntry';
-import { completedMemorySource } from './ordinaryConversationCompletionSource';
 import type { RagConversationObserver } from './service';
 
 type Cold = NonNullable<ConversationColdRequestInput['cold']>;
@@ -51,7 +50,7 @@ export const coldToolAdapters = (cold: Cold, requestId: string) => ({
 });
 
 /** The observer of a continued question: what the sent one had, for the saves
- * and the automatic memory too, in whichever conversation it belongs to. */
+ * too, in whichever conversation it belongs to. */
 export function coldTurnObserver(
   input: ConversationColdRequestInput & { readonly cold: Cold },
   {
@@ -73,17 +72,10 @@ export function coldTurnObserver(
     readonly activity: ReturnType<typeof createConversationTurnActivity>;
     readonly recovery: NonNullable<Awaited<ReturnType<Cold['inspect']>>>;
   },
-) {
+): RagConversationObserver {
   const { cold, retention } = input;
   const { signal } = controller;
-  const { origin, model } = recovery;
-  const { question } = request;
-  const memory = input.ordinaryMemory?.begin(
-    id,
-    question,
-    signal,
-    origin?.spokenRequest ? 'spoken' : origin?.inputOrigin === 'composer',
-  );
+  const { model } = recovery;
   const saving = input.saveRecovery.observer(id, turn, request, current);
   const execution = input.lifetime.executionObserver(controller);
   /** Independent of the app being in front and of the end of the request. */
@@ -111,21 +103,8 @@ export function coldTurnObserver(
           },
         })
       : undefined;
-  const observer: RagConversationObserver = {
-    ...(memory?.wrap(
-      {
-        ordinaryMemorySource: () =>
-          completedMemorySource(
-            {
-              ...identity,
-              turnId: identity.requestId,
-              createdAt: turn.requestCreatedAt,
-            },
-            question,
-          ),
-      },
-      saving,
-    ) ?? saving),
+  return {
+    ...saving,
     ...execution,
     onApprovedSave: approvedSaveOf(execution, request, controller),
     ...requestIdentityObserver(retention, turn, id),
@@ -137,6 +116,4 @@ export function coldTurnObserver(
     onSteeringReady: store => input.steering?.bind(id, store, current),
     conversationScope: input.conversationScope(id),
   };
-  observer.onOrdinaryMemoryModel?.(ownerAlive);
-  return { observer, memory };
 }

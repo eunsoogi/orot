@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import { saveConversationHealthHistory } from '../../storage/conversationHealthHistory';
+import { earlierConversationNote } from '../../storage/testSupport/earlierConversationNote';
 import { launch } from '../../storage/testSupport/deletedMemoryText';
 import { starts } from '../../storage/testSupport/freshStarts';
 import {
@@ -195,11 +195,11 @@ test('the memory of a note saved from a conversation does not return with it', (
       question: '기억해 줘: 합성 메모예요.',
     };
     await w.chat.startRequest({ ...request, id: 'remember', createdAt: at });
-    await saveConversationHealthHistory(
-      db,
-      { ...request, requestId: 'remember', localOnly: true },
-      new AbortController().signal,
-    );
+    await earlierConversationNote(db, {
+      requestId: 'remember',
+      sessionId: 'session',
+      text: '합성 메모예요.',
+    });
     await w.drain();
     expect(await w.state()).toEqual(usable);
     // Nothing reads the memory between the deletion and its undo.

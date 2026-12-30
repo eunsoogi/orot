@@ -15,12 +15,7 @@ import {
   STORAGE_TYPE,
 } from 'react-native-keychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  authoredNoteMemoryDeviceOwner,
-  authoredRoutineMemoryDeviceOwner,
-  captureOrdinaryConversationMemoryAdmission,
-  visitQuestionsLinkMemoryDeviceOwner,
-} from '../../storage/ordinaryConversationMemoryDeviceOwner';
+import { visitQuestionsLinkMemoryDeviceOwner } from '../../storage/ordinaryConversationMemoryDeviceOwner';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { SettingsMemoryRoute } from '../SettingsMemoryRoute';
 
@@ -82,7 +77,7 @@ function setupHarness() {
   };
 }
 
-test('default-off, disclosure alert, device-only write, scope isolation, reopen, and revocation', async () => {
+test('default-off, disclosure alert, device-only write, reopen, and revocation', async () => {
   const h = setupHarness();
   const alertSpy = jest.spyOn(Alert, 'alert');
   const owner = { isCurrent: () => true, subscribe: () => () => {} };
@@ -99,7 +94,7 @@ test('default-off, disclosure alert, device-only write, scope isolation, reopen,
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(h.write).not.toHaveBeenCalled();
 
-    // Enabling Visit link writes device-only Keychain and does not authorize other scopes.
+    // Enabling Visit link writes device-only Keychain.
     await fireEvent(toggle, 'valueChange', true);
     await waitFor(() =>
       expect(screen.getByTestId(`${visitId}-toggle`)).toHaveProp('value', true),
@@ -115,14 +110,6 @@ test('default-off, disclosure alert, device-only write, scope isolation, reopen,
     const captured =
       await visitQuestionsLinkMemoryDeviceOwner.captureAdmission();
     expect(captured?.scope).toBe('visit-questions-link');
-    expect(await captureOrdinaryConversationMemoryAdmission()).toBeUndefined();
-    // The routine switch starts on by itself, not through this permission.
-    expect(
-      (await authoredRoutineMemoryDeviceOwner.captureAdmission())?.scope,
-    ).toBe('authored-routine');
-    expect(
-      await authoredNoteMemoryDeviceOwner.captureAdmission(),
-    ).toBeUndefined();
 
     // Reopen preserves ON state.
     await view.unmount();

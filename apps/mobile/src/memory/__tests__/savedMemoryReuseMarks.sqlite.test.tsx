@@ -14,7 +14,7 @@ import { installConsentFingerprint } from '../../../test-support/consentFingerpr
 import { appDataReads } from '../../conversationTools/appDataReads';
 import { t } from '../../i18n';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
-import { saveConversationHealthHistory } from '../../storage/conversationHealthHistory';
+import { earlierConversationNote } from '../../storage/testSupport/earlierConversationNote';
 import { date } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { HistoryMemoryDetail } from '../HistoryMemoryDetail';
 import { SavedMemorySwipeRow } from '../SavedMemorySwipeRow';
@@ -75,11 +75,11 @@ async function sayNote(id: string, words_: string) {
   const question = '기억해 줘: ' + words_;
   const request = { sessionId, sessionVersion: 0, question };
   await store.storage.startRequest({ ...request, id, createdAt: date });
-  await saveConversationHealthHistory(
-    store.database,
-    { ...request, requestId: id, localOnly: true },
-    new AbortController().signal,
-  );
+  await earlierConversationNote(store.database, {
+    requestId: id,
+    sessionId,
+    text: words_,
+  });
 }
 
 /** The two steps of the app's own background job. */

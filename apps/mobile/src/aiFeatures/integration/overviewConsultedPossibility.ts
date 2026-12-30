@@ -10,7 +10,6 @@ import type {
 } from '../../ragConversation/service';
 import { optInOverviewOwnedReadPossibility } from '../../ragConversation/routedPossibilityExperimentOwners';
 import { bindOverviewConsultedHealthRead } from '../../ragConversation/overviewConsultedHealthRead';
-import { isProvenEmptyPastHistoryAction } from './pastHistoryActionCandidates';
 import { analysisInputOwner } from './analysisInputOwner';
 import { guardConversationHistoryProvider } from './conversationHistoryProviderGuard';
 import {
@@ -128,12 +127,8 @@ function bindOverviewConsultedPossibility(
       !invocation?.signal
     )
       return run(options, invocation);
-    // A staged report still cannot advertise writes. Only the existing binder
-    // can prove its own empty action harmless to omit; valid/unknown stay legacy.
-    if (
-      workflow.actions?.some(action => !isProvenEmptyPastHistoryAction(action))
-    )
-      return run(options, invocation);
+    // A staged report cannot advertise writes.
+    if (workflow.actions?.length) return run(options, invocation);
     const tools = bindOverviewConsultedHealthRead(workflow);
     if (!tools) return run(options, invocation);
     let retired = false;

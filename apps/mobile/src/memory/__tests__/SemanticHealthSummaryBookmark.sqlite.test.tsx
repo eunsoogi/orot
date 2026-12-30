@@ -45,7 +45,6 @@ test.each([
     AppState.currentState = 'active';
     const restore = installReceiptFixturePlatform(() => {});
     const restoreExecution = installConversationExecution();
-    const confirmHistorySave = jest.fn(async () => true);
     const search = jest.fn();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     try {
@@ -171,7 +170,6 @@ test.each([
                 signal,
                 {
                   ...observer,
-                  confirmHistorySave,
                   suppressContextualOpening: true,
                   expectedConversationModel: model,
                   templateProposalOwner: currentModelOwner(model),
@@ -207,7 +205,6 @@ test.each([
           expect(observedTarget).not.toHaveBeenCalled();
           expect(generate).not.toHaveBeenCalled();
           expect(readback).not.toHaveBeenCalled();
-          expect(confirmHistorySave).not.toHaveBeenCalled();
         } else {
           await waitFor(() => expect(observedOutcome).toHaveBeenCalledTimes(1));
           expect(observedTarget).toHaveBeenCalledWith(reply.id);
@@ -227,7 +224,6 @@ test.each([
             await screen.findByText('보고서 링크를 기억에 보관했어요.'),
           ).toBeTruthy();
           expect(screen.queryByText('Untrusted model confirmation')).toBeNull();
-          expect(confirmHistorySave).toHaveBeenCalledTimes(1);
         }
         expect(search).not.toHaveBeenCalled();
         expect(

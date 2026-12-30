@@ -5,7 +5,6 @@ import { reportFenceFailure } from './hasUncommittedTurn';
 import { finishConversationLiveRequest } from './finishConversationLiveRequest';
 import { liveConversationObservers } from './conversationLiveObservers';
 import { createConversationFileTurnRetention as createFileTurn } from './conversationFileTurnRetention';
-import { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import { createConversationSteeringOwner } from './conversationSteeringOwner';
 import { createConversationColdRequest } from './conversationColdRequest';
 import * as turnActivity from './conversationTurnActivity';
@@ -34,12 +33,10 @@ export function createConversationSessionRequests(
   execution?: S.ConversationSessionOptions['execution'],
   photo?: Parameters<typeof startRetainedRequest>[0]['photo'],
   cold?: S.ConversationSessionOptions['coldResume'],
-  memoryPort?: S.ConversationSessionOptions['ordinaryMemory'],
   activeSelection?: (id: number) => number | undefined,
 ) {
   const steering = createConversationSteeringOwner(find, update);
   const app = { execution, activeSelection, find, update };
-  const ordinaryMemory = createConversationOrdinaryMemoryOwner(memoryPort, app);
   let messageId = 0;
   const saveRecovery = createConversationRequestSaveRecovery(update, find);
   const controllers = new Map<number, AbortController>();
@@ -70,20 +67,12 @@ export function createConversationSessionRequests(
     lifetime,
     saveRecovery,
     steering,
-    ordinaryMemory,
   };
   const preparePreview = bindPreview(find, update);
-  const stop = createConversationStopHandler({ ...ownership, retainPartial });
-  const cancel = (...args: Parameters<typeof stop>) => {
-    ordinaryMemory.discardRequest(args[0]);
-    return stop(...args);
-  };
+  const cancel = createConversationStopHandler({ ...ownership, retainPartial });
   return {
     cancel,
-    steer(id: number) {
-      ordinaryMemory.discardRequest(id);
-      return steering.submit(id);
-    },
+    steer: (id: number) => steering.submit(id),
     clearSteering: steering.clear,
     reserveUserMessageId: () => ++messageId,
     discardOpenings: saveRecovery.discardOpenings,
@@ -115,7 +104,7 @@ export function createConversationSessionRequests(
       const { question, userMessageId } = request;
       const fail = failureReporter(find, update, request, retainPartial, id);
       const history = conversationHistoryPayload(session.messages, question);
-      const { controller, snapshot, memory, current } =
+      const { controller, snapshot, current } =
         requestStart.beginConversationRequestOwner(ownership, {
           id,
           start,
@@ -123,7 +112,6 @@ export function createConversationSessionRequests(
           cancel,
           returnedInput,
         });
-      let memoryShown = false;
       let activity: turnActivity.ConversationTurnActivity | undefined;
       let retained: Awaited<ReturnType<typeof beginTurn>>;
       let preview: ReturnType<typeof requestPreview> | undefined;
@@ -178,7 +166,6 @@ export function createConversationSessionRequests(
             retained,
             preview,
             photoInput,
-            memory,
           }),
           ...fileTurn?.observer,
         });
@@ -217,10 +204,6 @@ export function createConversationSessionRequests(
           find,
           update,
         });
-        if (outcome.status === 'answer' && request.committed && memory) {
-          memoryShown = true;
-          memory.show();
-        }
       } catch {
         const interrupted =
           retention && !retained && session.messages.at(-1)?.id === visitRetryOf
@@ -228,7 +211,6 @@ export function createConversationSessionRequests(
             : undefined;
         if (current()) fail('unavailable', undefined, undefined, interrupted);
       } finally {
-        if (!memoryShown) memory?.discard();
         await finishConversationLiveRequest(ownership, {
           id,
           controller,

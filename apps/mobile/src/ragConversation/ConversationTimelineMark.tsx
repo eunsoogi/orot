@@ -93,6 +93,7 @@ function EarlierConversationCard({
   const readQuote = store?.readEarlierVoiceQuote;
   return (
     <ConversationVoiceEndMarker
+      changesOf={card.id}
       task={card.task}
       deleteTarget={{
         id: card.id,

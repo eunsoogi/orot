@@ -78,6 +78,11 @@ export function commitMealDeletion(database: SqlDatabase, mealId: string): Promi
 export function commitMealDeletionsMarkedBefore(
   database: SqlDatabase,
   markedAtOrBefore: string,
+  /** Meals that another owner can still bring back. They stay marked. */
+  held: readonly string[] = [],
 ): Promise<string[]> {
-  return commit(database, 'm.deleted_at <= ?', [markedAtOrBefore]);
+  return commit(database, 'm.deleted_at <= ? AND m.id NOT IN (SELECT value FROM json_each(?))', [
+    markedAtOrBefore,
+    JSON.stringify(held),
+  ]);
 }

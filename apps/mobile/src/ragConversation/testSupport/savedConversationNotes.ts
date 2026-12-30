@@ -9,19 +9,11 @@ import {
 } from '../../memory/userStatementMemoryProcessing';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import { saveConversationHealthHistory } from '../../storage/conversationHealthHistory';
-import {
-  createOrdinaryConversationMemoryEnrollmentStore,
-  type LocalConversationMemoryScope,
-} from '../../storage/ordinaryConversationMemoryEnrollment';
-import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
+import { applyConversationChanges } from '../../storage/conversationChanges';
 
 const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
-
-const live = () => true;
-const deviceEpoch = 'a'.repeat(64);
 
 /** One synthetic app database on disk that the production writers fill, and
  * that a test can close and open again. */
@@ -85,47 +77,25 @@ export async function savedConversationNotes() {
       connection.close();
       await open();
     },
-    /** A turn after which the app saved a note by itself, under its switch. */
-    async automatic(
-      scope: LocalConversationMemoryScope,
-      sessionId: string,
-      requestId: string,
-      question: string,
-    ) {
+    /** A turn after which the app kept the sentence by itself. */
+    async automatic(sessionId: string, requestId: string, question: string) {
       const createdAt = await ask(sessionId, requestId, question);
       await answer(sessionId, requestId, question, createdAt);
-      const enrollment = createOrdinaryConversationMemoryEnrollmentStore(
-        database,
-        scope,
-      );
-      const receipt = await enrollment.replace(
-        await enrollment.read(),
-        deviceEpoch,
-        live,
-      );
       const save = () =>
-        saveOrdinaryConversationMemoryNote(
-          {
-            database,
-            scope,
-            deviceEpoch,
-            generation: receipt!.generation,
-            isCurrent: live,
-          },
-          { requestId, sessionId, sessionVersion: 0, question, createdAt },
-          true,
-          live,
-        );
-      return { saved: await save(), save };
+        applyConversationChanges(database, { requestId, sessionId, question }, [
+          { item: 'memory', action: 'save', from: question, text: question },
+        ]);
+      return { results: await save(), save };
     },
-    /** A turn whose sentence the person confirmed as a note. */
-    async confirmed(sessionId: string, requestId: string, statement: string) {
+    /** A turn in which the person asked to keep the sentence. */
+    async asked(sessionId: string, requestId: string, statement: string) {
       const question = '기억해 줘: ' + statement;
-      await ask(sessionId, requestId, question);
-      return saveConversationHealthHistory(
+      const createdAt = await ask(sessionId, requestId, question);
+      await answer(sessionId, requestId, question, createdAt);
+      return applyConversationChanges(
         database,
-        { requestId, sessionId, sessionVersion: 0, question, localOnly: true },
-        new AbortController().signal,
+        { requestId, sessionId, question },
+        [],
       );
     },
     /** What an earlier build left: notes that were never put into the index. */

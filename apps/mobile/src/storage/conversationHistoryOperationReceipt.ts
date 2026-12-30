@@ -1,5 +1,14 @@
 import type { SqlExecutor, SqlTransaction } from '@orot/storage';
-import type { ConversationHistorySave } from './conversationHealthHistory';
+import type { ConversationActionIdentity } from './conversationActionReceipt';
+
+/** One save that an answer of an earlier version of the app made. */
+export interface ConversationHistorySave {
+  readonly requestId: string;
+  readonly sessionId: string;
+  readonly sessionVersion: number;
+  readonly operation?: ConversationActionIdentity;
+  readonly approvedSource?: { readonly requestId: string };
+}
 
 const table = 'conversation_history_operation_receipts';
 const source = (i: ConversationHistorySave) =>
@@ -132,20 +141,4 @@ export async function additionalHistoryOperation(
       ),
     existing: false,
   };
-}
-
-export async function insertHistoryOperationReceipt(
-  tx: SqlTransaction,
-  input: ConversationHistorySave,
-  id: string,
-) {
-  await tx.execute(`INSERT INTO ${table} VALUES (?, ?, ?, ?, ?, ?, ?)`, [
-    input.requestId,
-    input.operation!.operationRunId,
-    input.operation!.operationKey,
-    input.sessionId,
-    input.sessionVersion,
-    source(input),
-    id,
-  ]);
 }

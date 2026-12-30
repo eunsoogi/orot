@@ -17,7 +17,7 @@ const tool = 'remember-conversation-answer';
 const providerId = 'chatgpt-plan:synthetic';
 const modelId = apple.modelId;
 const owner = { id: 'synthetic-archive-session', version: 0 };
-const answer = 'Private synthetic answer shown only in the local preview.';
+const answer = 'Private synthetic answer kept only on this device.';
 const currentQuestion =
   'Could you keep your previous reply available for later?';
 const original = {
@@ -41,7 +41,6 @@ const archiveRow = {
 
 test.each([
   'saved',
-  'declined',
   'deleted source',
   'protected store unavailable',
   'route retired before dispatch',
@@ -94,11 +93,6 @@ test.each([
         protectedDataAvailable: async () => protectedReady,
         subscribe: () => () => {},
       });
-      const confirmHistorySave = jest.fn(async () => {
-        if (scenario === 'deleted source')
-          await f.repository.delete('health_observation', f.inside.id);
-        return scenario !== 'declined';
-      });
       const consent = {
         authorize: jest.fn(async () => {
           if (scenario === 'route retired before dispatch') shown = false;
@@ -132,6 +126,8 @@ test.each([
           current.id,
         ])
           expect(serialized).not.toContain(privateValue);
+        if (scenario === 'deleted source')
+          await f.repository.delete('health_observation', f.inside.id);
         return providerSuccess({
           text: 'Untrusted claim that this memory has been saved.',
           finishReason: 'tool_calls' as const,
@@ -188,7 +184,6 @@ test.each([
           // Prior normal prompt and visible display-only archive stay separate.
           retainedHistory: [{ id: earlier.id, question: earlier.question }],
           suppressContextualOpening: true,
-          confirmHistorySave,
           expectedConversationModel: { providerId, modelId },
           templateProposalOwner: {
             providerId,
@@ -221,18 +216,12 @@ test.each([
         ).toBe(answer);
       } else {
         expect(result).not.toHaveProperty('committedAnswerMemory');
-        if (scenario === 'declined' || scenario === 'deleted source')
+        if (scenario === 'deleted source')
           expect(result).toMatchObject({
-            status: 'failure',
-            kind: 'answer_memory_not_saved',
+            status: 'answer',
+            unsavedAnswerMemory: true,
           });
       }
-      if (
-        scenario === 'protected store unavailable' ||
-        scenario === 'route retired before dispatch'
-      )
-        expect(confirmHistorySave).not.toHaveBeenCalled();
-      else expect(confirmHistorySave).toHaveBeenCalledTimes(1);
     } finally {
       f.close();
     }

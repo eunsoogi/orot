@@ -1,5 +1,4 @@
 import type { SqlDatabase } from '@orot/storage';
-import type { OrdinaryConversationMemoryPort } from '../../ragConversation/ordinaryConversationMemoryTask';
 import type { ConversationColdResumeDescriptor } from '../../storage/conversationColdResumeDescriptor';
 import type { ConversationContinuationIdentity } from '../../storage/conversationWorkflowContinuationIdentity';
 import { openConversationRecovery } from '../../storage/openConversationRecovery';
@@ -14,7 +13,6 @@ import { readTurnOrigin } from './savedTurnOrigin';
 export function coldSavedRequests(
   dependencies: RagConversationServiceDependencies,
   openDatabase: () => Promise<SqlDatabase>,
-  memory?: OrdinaryConversationMemoryPort,
 ) {
   async function restorable(
     identity: ConversationContinuationIdentity,
@@ -61,7 +59,6 @@ export function coldSavedRequests(
           database: await openDatabase(),
           descriptor: saved,
           dependencies,
-          memory,
           signal,
         }))
       )

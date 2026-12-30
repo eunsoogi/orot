@@ -2,15 +2,17 @@ import { mockDevice } from '../../storage/testSupport/mockStoredSaveServices';
 import { act, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
-import { pressAlertButton } from '../../../test-support/pressAlertButton';
-import { t } from '../../i18n';
+import { removeKeptMemory } from '../../memory/removeKeptMemory';
+import { readSavedBookmarkRemovalCatalog } from '../../memory/savedBookmarkRemoval';
+import {
+  readConversationChanges,
+  undoConversationChange,
+} from '../../storage/conversationChangeLines';
 import { storedSaveOriginal } from '../../storage/testSupport/storedSaveOriginals';
 import { createConversationSessions } from '../conversationSessions';
 import { handleExplicitDailyReportBookmark } from '../explicitDailyReportBookmark';
 
 const command = 'Save this report.';
-const saved = [t('savedMemory.generatedReportSaved')];
-const unavailable = [t('savedMemory.generatedReportUnavailable')];
 
 /** The typed save command over a stored original in a real database, with the
  * app phase and the native protected-data answer under the test's control. */
@@ -49,24 +51,31 @@ async function openTypedSave(tool: Parameters<typeof storedSaveOriginal>[0]) {
       })),
     };
   });
-  const notices = () =>
-    alert.mock.calls.filter(call => !call[2]).map(([title]) => title);
+  /** The status lines in the bubble of the report, oldest first. */
+  const told = async () => {
+    const { rows } = await original.database.execute(
+      "SELECT 1 FROM sqlite_master WHERE name = 'conversation_changes'",
+    );
+    if (!rows.length) return [];
+    const lines = await readConversationChanges(original.database, [
+      original.id,
+    ]);
+    return (lines.get(original.id) ?? []).map(line => line.state);
+  };
   return {
     original,
     app,
     protection,
-    notices,
+    told,
     alert,
     draft: () => snapshot().sessions.find(row => row.id === id)!.draft,
-    send: () => handleExplicitDailyReportBookmark({ store, id }),
-    /** Send the command; only a Daily Summary asks before it saves. */
-    async sendAndConfirm() {
-      alert.mockClear();
-      expect(handleExplicitDailyReportBookmark({ store, id })).toBe(true);
-      if (tool === 'remember-daily-report') await pressAlertButton(alert, 1);
+    send: () =>
+      expect(handleExplicitDailyReportBookmark({ store, id })).toBe(true),
+    /** The app tells the result in the bubble and never in a dialog. */
+    async settled(expected: string[]) {
+      await waitFor(async () => expect(await told()).toEqual(expected));
+      expect(alert).not.toHaveBeenCalled();
     },
-    settled: (expected: string[]) =>
-      waitFor(() => expect(notices()).toEqual(expected)),
     /** Every link row, also one that no list would show. */
     async rows() {
       const { rows } = await original.connection.execute(
@@ -106,7 +115,7 @@ describe.each([
             answer = resolve;
           }),
       );
-      await save.sendAndConfirm();
+      save.send();
       await waitFor(() => expect(save.protection).toHaveBeenCalledTimes(1));
       expect(await save.rows()).toBe(0);
       await act(async () => {
@@ -114,11 +123,11 @@ describe.each([
         save.app.move('background');
         answer(true);
       });
-      await save.settled(saved);
+      await save.settled(['done']);
       expect(await save.original.saved()).toEqual([save.original.id]);
       await act(async () => save.app.move('active'));
       expect(await save.rows()).toBe(1);
-      expect(save.notices()).toEqual(saved);
+      expect(await save.told()).toEqual(['done']);
       expect(save.draft()).toBe('');
     }));
 
@@ -153,15 +162,15 @@ describe.each([
         const write = jest.fn(storage[writer] as (input: never) => unknown);
         mockDevice.bookmarks = { ...storage, [writer]: write };
         save.protection.mockImplementation(answer);
-        await save.sendAndConfirm();
-        await save.settled(unavailable);
+        save.send();
+        await save.settled(['failed']);
         expect(write).not.toHaveBeenCalled();
         expect(await save.rows()).toBe(0);
         expect(save.draft()).toBe(command);
 
         save.protection.mockResolvedValue(true);
-        await save.sendAndConfirm();
-        await save.settled(saved);
+        save.send();
+        await save.settled(['failed', 'done']);
         expect(await save.rows()).toBe(1);
         expect(save.draft()).toBe('');
       }),
@@ -175,16 +184,46 @@ describe.each([
         locked ||= (await save.rows()) > 0;
         return !locked;
       });
-      await save.sendAndConfirm();
-      await save.settled(unavailable);
+      save.send();
+      await save.settled(['failed']);
       expect(locked).toBe(true);
       expect(await save.rows()).toBe(0);
       expect(save.draft()).toBe(command);
 
       save.protection.mockReset().mockResolvedValue(true);
-      await save.sendAndConfirm();
-      await save.settled(saved);
+      save.send();
+      await save.settled(['failed', 'done']);
       expect(await save.original.saved()).toEqual([save.original.id]);
       expect(await save.rows()).toBe(1);
+    }));
+
+  test('the undo in the bubble removes the link and keeps the report', () =>
+    typedSave(tool, async save => {
+      save.send();
+      await save.settled(['done']);
+      const { database, storage, id } = save.original;
+      mockDevice.bookmarks = {
+        ...storage,
+        listSavedBookmarkRemovalCatalog: () =>
+          readSavedBookmarkRemovalCatalog(
+            database,
+            () => true,
+            storage.listSavedGeneratedReportReferences,
+            storage.listSavedConversationAnswers,
+            () => true,
+          ),
+      };
+      const [line] = (await readConversationChanges(database, [id])).get(id)!;
+      expect(line).toMatchObject({ undoable: true });
+      expect(
+        await undoConversationChange(database, line!.id, removeKeptMemory),
+      ).toBe(true);
+      expect(await save.told()).toEqual(['undone']);
+      expect(await save.rows()).toBe(0);
+      const { rows } = await database.execute(
+        'SELECT 1 FROM conversation_artifacts WHERE id = ?',
+        [id],
+      );
+      expect(rows).toHaveLength(1);
     }));
 });

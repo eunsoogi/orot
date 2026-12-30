@@ -1,7 +1,4 @@
-import {
-  captureConversationMemoryOwner,
-  captureConversationTemplateOwner,
-} from './conversationTemplateOwner';
+import { captureConversationTemplateOwner } from './conversationTemplateOwner';
 import type { RagConversationObserver } from './conversationObserver';
 import type { ContinuousConversationStore } from './conversationSelectionReady';
 import type {
@@ -136,10 +133,6 @@ export function createConversationWarmAdmission(
               model,
               signal,
               observer,
-            );
-          if (model && options.captureTemplateSelection)
-            observer?.onOrdinaryMemoryModel?.(
-              captureConversationMemoryOwner(store, options, model, observer),
             );
           return sender(question, history, signal, {
             ...observer,

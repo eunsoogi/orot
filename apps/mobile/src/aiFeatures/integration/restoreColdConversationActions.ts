@@ -58,6 +58,7 @@ export async function restoreColdConversationActions(
       execution: input.baseExecution,
       dispose() {},
       saved: () => 'not_attempted' as const,
+      kept: () => undefined,
     };
   if (
     !Array.isArray(contracts) ||
@@ -103,6 +104,7 @@ export async function restoreColdConversationActions(
     execution,
     dispose: mutation.disposeAnswerMemory,
     saved: mutation.memorySaved,
+    kept: mutation.keptMemory,
   };
 }
 

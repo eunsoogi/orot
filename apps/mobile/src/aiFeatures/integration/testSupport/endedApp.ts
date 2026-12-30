@@ -1,8 +1,6 @@
 import type { SqlDatabase } from '@orot/storage';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionAdapter } from '../../../ragConversation/conversationExecutionLease';
-import type { OrdinaryConversationMemoryPort } from '../../../ragConversation/ordinaryConversationMemoryTask';
-import { ordinaryMemoryEnrollmentFixture } from '../../../ragConversation/testSupport/ordinaryMemoryPlanFixture';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import * as fence from '../../../storage/conversationRequestFence';
 import { installFirstWriteSchema } from '../../../storage/firstWriteSchema';
@@ -12,7 +10,7 @@ import { createColdConversationServices } from '../coldConversationServices';
 import type { AiFeatureLocalData } from '../localData';
 import * as service from '../ragConversationService';
 import { currentModelOwner } from './currentModelOwner';
-import { saveData, storedRequests } from './endedAppStorage';
+import { storedRequests } from './endedAppStorage';
 import type { FileTurnModel } from './selectedFileTurnModels';
 import { viewConversation } from './viewAnswerFixture';
 
@@ -27,7 +25,7 @@ const { createRagConversationService } = service;
  * end; the next launch reads what is in the file. Nothing real is stopped. */
 export async function endedApp(
   kind: FileTurnModel,
-  { earlierResults = false, automaticMemory = false } = {},
+  { earlierResults = false } = {},
 ) {
   let running = true;
   let dependencies!: Dependencies;
@@ -35,7 +33,6 @@ export async function endedApp(
   const now: Changed<Dependencies> = {};
   const current = <Key extends keyof Dependencies>(name: Key) =>
     now[name] ?? dependencies[name];
-  let ordinaryMemory: OrdinaryConversationMemoryPort | undefined;
   const c = await viewConversation(kind, {
     earlierResults,
     session: () => ({
@@ -43,9 +40,7 @@ export async function endedApp(
       coldResume: createColdConversationServices(
         new Proxy(dependencies, { get: (_, name) => current(name as never) }),
         async () => c.database,
-        ordinaryMemory,
       ),
-      ordinaryMemory,
     }),
     connect(opened) {
       const own = new Proxy(opened, {
@@ -61,13 +56,6 @@ export async function endedApp(
   const database: SqlDatabase = c.database;
   // The app creates its tables before the first launch can ask anything.
   await database.transaction(installFirstWriteSchema);
-  if (automaticMemory) {
-    const allowed = await ordinaryMemoryEnrollmentFixture(database, 'enrolled');
-    ordinaryMemory = {
-      capture: allowed.capture,
-      save: jest.fn(async () => true),
-    };
-  }
   const listeners = new Set<Listener>();
   const leases = new Set<string>();
   let phase: 'active' | 'background' = 'active';
@@ -141,7 +129,7 @@ export async function endedApp(
     jest.setSystemTime(Date.now() + 1000);
     const app = await c.launch();
     launched.push(app.store);
-    Object.assign(app.data, saveData(database), local);
+    Object.assign(app.data, local);
     return {
       ...app,
       askText(...asked: Parameters<typeof app.askText>) {

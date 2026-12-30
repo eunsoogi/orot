@@ -26,9 +26,12 @@ import { t } from '../../i18n';
 import { ConversationScreen } from '../ConversationScreen';
 import { ConversationSessionsProvider } from '../ConversationSessionsContext';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
+import { tellReportBookmark } from '../tellReportBookmark';
 import type { ReadSavedHistoryDisplay } from '../conversationSavedHistoryDisplay';
 
 jest.mock('../../memory/openSavedGeneratedReportReferences');
+jest.mock('../tellReportBookmark');
+const told = jest.mocked(tellReportBookmark);
 
 const dates = ['2035-01-01', '2035-01-02'];
 const readTwoReports: ReadSavedHistoryDisplay = async () => ({
@@ -68,6 +71,7 @@ async function chooseReport(
     async () => !locked,
   );
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  told.mockReset().mockResolvedValue();
   let finishSave = () => {};
   const bookmarkDailyReport = jest.fn(
     async (_input: { artifactId: string; current: () => boolean }) => {
@@ -133,6 +137,10 @@ async function chooseReport(
     await act(async () => finishSave());
     return {
       titles: alert.mock.calls.map(([title]) => title),
+      told: told.mock.calls.map(([, report, saved]) => [
+        report.artifactId,
+        saved,
+      ]),
       choices: alert.mock.calls[0]?.[2]?.map(({ text }) => text),
       saved: bookmarkDailyReport.mock.calls.map(([call]) => call.artifactId),
       draft: input().props.value as string,
@@ -157,8 +165,9 @@ const leaveLockAndReturn = (app: Phases) =>
   );
 const picker = t('savedMemory.generatedReportDaily');
 const chosen = {
-  // Choosing the date is the only question; the next text is the result.
-  titles: [picker, t('savedMemory.generatedReportSaved')],
+  // Choosing the date is the only question; the bubble tells the result.
+  titles: [picker],
+  told: [[`answer-${dates[1]}`, true]],
   choices: [...dates, t('savedMemory.close')],
   saved: [`answer-${dates[1]}`],
   draft: '',
@@ -186,7 +195,7 @@ describe.each(everyModel)('%s model', (_, providerId) => {
       await chooseReport(providerId, 'on a locked device', leaveLockAndReturn),
     ).toEqual({
       ...chosen,
-      titles: [picker, t('savedMemory.generatedReportUnavailable')],
+      told: [[`answer-${dates[1]}`, false]],
       saved: [],
       draft: command,
     });
@@ -195,6 +204,6 @@ describe.each(everyModel)('%s model', (_, providerId) => {
   test('an edited request still retires the open choice', async () => {
     expect(
       await chooseReport(providerId, 'after an edit', leaveLockAndReturn),
-    ).toEqual({ ...chosen, titles: [picker], saved: [], draft: command });
+    ).toEqual({ ...chosen, told: [], saved: [], draft: command });
   });
 });

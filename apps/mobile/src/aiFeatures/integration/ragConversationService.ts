@@ -212,6 +212,7 @@ export function createRagConversationService(
             outcome: finish.answerMemoryOutcome(
               outcome,
               mutation.memorySaved(),
+              mutation.keptMemory(),
             ),
             priorDialogueOmitted:
               currentHistory().noticeOmitted ?? currentHistory().omitted,

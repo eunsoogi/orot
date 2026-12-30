@@ -29,6 +29,7 @@ export function describeConversationToolRequest(input: {
     feature: input.observer?.liveSaveCurrent ? 'voice-call' : 'conversation',
     model: {
       toolCalling: input.selected?.provider.capabilities.toolCalling === true,
+      ...(input.observer?.liveSaveCurrent && { speechOnly: true as const }),
     },
     searchConsent: input.searchConsent ?? [],
   };

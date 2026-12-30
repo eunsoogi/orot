@@ -9,6 +9,8 @@ import {
   ConversationObservedVoiceQuote,
   type ReadObservedVoiceQuote,
 } from './ConversationObservedVoiceQuote';
+import { ConversationChangeRows } from './ConversationChangeRows';
+import { useShownChanges } from './ConversationChangesProvider';
 import { t } from '../i18n';
 import { conversationDeletionCopy as copy } from '../i18n/conversationDeletionKo';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -26,7 +28,10 @@ export function ConversationVoiceEndMarker({
   task,
   readObserved,
   deleteTarget,
+  changesOf,
 }: {
+  /** The marker, which holds what the call changed for the person. */
+  readonly changesOf?: string;
   readonly readObserved?: ReadObservedVoiceQuote;
   readonly task: VoiceEndTaskCard;
   readonly deleteTarget?: VoiceCallDeletionTarget;
@@ -36,6 +41,8 @@ export function ConversationVoiceEndMarker({
   const canDeleteSession = Boolean(
     deleteTarget && handlers?.onRequestDeleteSession,
   );
+  const shown = useShownChanges();
+  const changed = Boolean(changesOf && shown?.lines.get(changesOf)?.length);
   const hasActions = canDeleteCall || canDeleteSession;
   const title = t('ragConversation.voice.endCall');
   const duration = t('ragConversation.voice.endedDuration', {
@@ -44,8 +51,10 @@ export function ConversationVoiceEndMarker({
   });
   return (
     <View
-      accessible={!readObserved && !hasActions}
-      accessibilityRole={readObserved || hasActions ? undefined : 'text'}
+      accessible={!readObserved && !hasActions && !changed}
+      accessibilityRole={
+        readObserved || hasActions || changed ? undefined : 'text'
+      }
       accessibilityLabel={`${title}, ${duration}`}
       testID="conversation-voice-end-marker"
       style={styles.card}
@@ -57,6 +66,7 @@ export function ConversationVoiceEndMarker({
         {readObserved ? (
           <ConversationObservedVoiceQuote read={readObserved} />
         ) : null}
+        <ConversationChangeRows requestId={changesOf} />
         {hasActions && deleteTarget ? (
           <View style={styles.actions}>
             {canDeleteCall ? (

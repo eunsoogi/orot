@@ -23,26 +23,14 @@ function mockPreference(value: 'unavailable' | 'on' | 'off') {
 }
 
 test.each([
-  ['settings-automatic-memory', false, false, undefined],
-  ['settings-routine-memory', true, false, undefined],
-  ['settings-authored-note-memory', false, true, undefined],
-  [
-    'settings-visit-questions-link-memory',
-    false,
-    false,
-    'visit-questions-link',
-  ],
+  ['settings-automatic-memory', 'conversation'],
+  ['settings-visit-questions-link-memory', 'visit-questions-link'],
 ] as const)(
   '%s never announces unknown as Off or offers a secondary action',
-  async (id, routine, general, scope) => {
+  async (id, scope) => {
     const { enable, revoke, read } = mockPreference('unavailable');
     await render(
-      <SettingsAutomaticMemorySection
-        ownership={ownership}
-        routine={routine}
-        general={general}
-        scope={scope}
-      />,
+      <SettingsAutomaticMemorySection ownership={ownership} scope={scope} />,
     );
 
     expect(await screen.findByTestId(`${id}-status`)).toHaveProp(

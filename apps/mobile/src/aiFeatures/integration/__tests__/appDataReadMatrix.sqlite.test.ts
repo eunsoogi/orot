@@ -6,7 +6,7 @@ import { createConversationToolBundle } from '../../../conversationTools/convers
 import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { generatedSaveDeclarations } from '../../../conversationTools/generatedSaveDeclarations';
-import { statementSaveDeclarations } from '../../../conversationTools/statementSaveDeclarations';
+import { changeDeclaration } from '../../../conversationTools/changeDeclaration';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { registeredLiveConversationTools } from '../../../voiceConversation/liveConversationToolPolicy';
 import { createDailyReportService } from '../dailyReportService';
@@ -34,7 +34,7 @@ test('inventory parity holds across text chat, Live v4, and Daily policy', async
   const asked = [...catalog, conversationToolIds.recordingTranscript];
   expect([...registeredLiveConversationTools]).toEqual([
     ...asked,
-    ...statementSaveDeclarations.map(({ name }) => name),
+    changeDeclaration.name,
     ...generatedSaveDeclarations.map(({ name }) => name),
   ]);
   expect(Object.keys(dailyReadPolicy).sort()).toEqual([...catalog].sort());

@@ -3,8 +3,8 @@ import {
   latestConversationPossibilityArtifact,
 } from './semanticReportBookmarkSender';
 import { openSavedGeneratedReportReferences } from '../memory/openSavedGeneratedReportReferences';
-import { confirmHistorySave } from './confirmHistorySave';
 import { conversationExecutionNative } from './conversationExecutionNative';
+import { tellReportBookmark } from './tellReportBookmark';
 import { explicitReportBookmarkCommand } from './explicitReportBookmarkCommand';
 import { Alert, AppState } from 'react-native';
 import {
@@ -107,17 +107,6 @@ export function handleExplicitDailyReportBookmark(
     !namedDaily &&
     !adjacent &&
     latestConversationPossibilityArtifact(store, id);
-  const notice = (
-    kind: 'generatedReportSaved' | 'generatedReportUnavailable',
-  ) =>
-    Alert.alert(
-      t(
-        kind === 'generatedReportSaved'
-          ? 'savedMemory.generatedReportSaved'
-          : 'savedMemory.generatedReportUnavailable',
-      ),
-    );
-  const confirmation = new AbortController();
   const capture = captureReportBookmarkOwner({
     store,
     sessionId: id,
@@ -125,19 +114,11 @@ export function handleExplicitDailyReportBookmark(
     // Leaving or locking the app changes neither the question on screen nor
     // the report the person chose, so it never retires the request.
     parkDisplay: () => true,
-    onLost: () => confirmation.abort(),
   });
-  const confirmDaily = () =>
-    confirmHistorySave(
-      t('savedMemory.generatedReportDaily'),
-      confirmation.signal,
-    );
   const save = async (target: {
     readonly artifactId: string;
     readonly kind?: 'daily-report' | 'conversation-possibility';
     readonly runId?: string;
-    /** The person already chose this report in the picker. */
-    readonly picked?: true;
   }) => {
     const current = () => {
       const active = selectedSession(owner);
@@ -166,7 +147,15 @@ export function handleExplicitDailyReportBookmark(
               )),
       );
     };
-    // A confirmed save may finish behind the app, but never on a locked device.
+    const told = (saved = false) =>
+      tellReportBookmark(
+        target.kind === 'conversation-possibility'
+          ? 'conversation_disease_possibilities'
+          : 'report',
+        { artifactId: target.artifactId, sessionId: lease!.id },
+        saved,
+      );
+    // A requested save may finish behind the app, but never on a locked device.
     const confirmProtected = async () =>
       current() &&
       (await conversationExecutionNative()?.protectedDataAvailable()) ===
@@ -177,17 +166,8 @@ export function handleExplicitDailyReportBookmark(
       return;
     }
     try {
-      if (
-        target.kind === 'daily-report' &&
-        !target.picked &&
-        !(await confirmDaily())
-      )
-        return;
-      // Leaving the report or changing the draft while the question was open
-      // retires the save, so a late press writes nothing.
-      if (!current()) return;
       if (!(await confirmProtected())) {
-        if (current()) notice('generatedReportUnavailable');
+        if (current()) await told();
         return;
       }
       const bookmarks = await openSavedGeneratedReportReferences();
@@ -207,15 +187,16 @@ export function handleExplicitDailyReportBookmark(
             : await bookmarks.bookmarkHealthSummary(parameters);
       if (!current()) return;
       if (saved) store.setDraft(id, '');
-      notice(saved ? 'generatedReportSaved' : 'generatedReportUnavailable');
+      // The save is settled, so a line that fails to write never denies it.
+      await told(saved).catch(() => undefined);
     } catch {
-      if (current()) notice('generatedReportUnavailable');
+      if (current()) await told().catch(() => undefined);
     } finally {
       capture.close();
     }
   };
-  const saveDaily = (target: DailyTarget, picked?: true) =>
-    save({ ...target, kind: 'daily-report', picked });
+  const saveDaily = (target: DailyTarget) =>
+    save({ ...target, kind: 'daily-report' });
   if (adjacent) save(adjacent);
   else if (possibility)
     save({ artifactId: possibility, kind: 'conversation-possibility' });
@@ -228,7 +209,7 @@ export function handleExplicitDailyReportBookmark(
         ...selected.map(target => ({
           text: target.date,
           onPress: () => {
-            saveDaily(target, true);
+            saveDaily(target);
           },
         })),
         {
@@ -241,7 +222,7 @@ export function handleExplicitDailyReportBookmark(
     );
   else {
     capture.close();
-    notice('generatedReportUnavailable');
+    Alert.alert(t('savedMemory.generatedReportUnavailable'));
   }
   return true;
 }

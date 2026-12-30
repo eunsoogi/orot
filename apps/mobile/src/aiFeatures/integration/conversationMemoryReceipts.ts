@@ -9,12 +9,7 @@ type Confirm = NonNullable<
 export type ConversationMemoryReceipt =
   | MemoryAttempt
   | 'already_saved'
-  | 'authored-not-saved'
-  /** The user asked to remember something and the model called no save. */
-  | 'command-not-saved'
   | 'generated-report'
-  /** A committed past health history save whose turn stopped before final reply. */
-  | 'history-saved'
   /** The save of a stored report was refused before anything was written. */
   | 'report-not-saved';
 
@@ -49,26 +44,17 @@ export function composeConversationTerminalConfirm(
   return async offer => (handlers[offer.toolId] ?? fallback)?.(offer);
 }
 
-/** Separate approval outcomes cannot mask a proven storage commit. An already
- * approved report has dedicated copy; authored and prior-answer share local copy. */
+/** Separate outcomes cannot mask a proven storage commit. */
 export function settleConversationMemoryReceipt({
-  authored = 'not_attempted',
   priorAnswer = 'not_attempted',
   reportCommitted,
   reportRefused = false,
-  historyCommitted = false,
 }: {
-  authored?: MemoryAttempt;
   priorAnswer?: MemoryAttempt | 'already_saved';
   reportCommitted: boolean;
   reportRefused?: boolean;
-  historyCommitted?: boolean;
 }): ConversationMemoryReceipt {
   if (reportCommitted) return 'generated-report';
-  if (authored === 'saved' || priorAnswer === 'saved') return 'saved';
-  if (priorAnswer === 'already_saved') return 'already_saved';
-  if (priorAnswer === 'not_saved') return 'not_saved';
-  if (authored === 'not_saved') return 'authored-not-saved';
-  if (historyCommitted) return 'history-saved';
+  if (priorAnswer !== 'not_attempted') return priorAnswer;
   return reportRefused ? 'report-not-saved' : 'not_attempted';
 }

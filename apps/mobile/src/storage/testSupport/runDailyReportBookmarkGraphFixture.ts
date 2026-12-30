@@ -17,9 +17,6 @@ import type { GroundedRagAnswer } from '../../ragConversation/task';
 /** Replaces the manual action simulation with the real shared model/action loop. */
 export async function runDailyReportBookmarkGraphFixture(
   observer: RagConversationObserver,
-  confirmHistorySave: NonNullable<
-    RagConversationObserver['confirmHistorySave']
-  >,
   signal: AbortSignal,
 ) {
   const target = { target: 'preceding_daily_report' };
@@ -74,7 +71,6 @@ export async function runDailyReportBookmarkGraphFixture(
     selected,
     observer: {
       ...observer,
-      confirmHistorySave,
       templateProposalOwner:
         observer.templateProposalOwner ?? currentModelOwner(selected.selection),
     },

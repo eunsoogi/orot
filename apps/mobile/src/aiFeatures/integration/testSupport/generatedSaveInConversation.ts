@@ -160,7 +160,6 @@ export async function generatedSaveInConversation(input: {
           ...observer,
           inputOrigin: 'composer',
           suppressContextualOpening: true,
-          confirmHistorySave: async () => true,
           ...(live && {
             retainedHistory: retainedHistoryTurns(original.messages, ''),
             archivedAnswerMemoryTarget: undefined,

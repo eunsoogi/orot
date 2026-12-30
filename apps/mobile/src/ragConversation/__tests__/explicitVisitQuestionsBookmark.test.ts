@@ -2,9 +2,12 @@ import { Alert, AppState } from 'react-native';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import { createConversationSessions } from '../conversationSessions';
 import { composerSendWithReportBookmark } from '../composerReportBookmarkSend';
+import { tellReportBookmark } from '../tellReportBookmark';
 import { displayedVisitQuestionsBookmarkTarget } from '../visitQuestionsBookmarkTarget';
 
 jest.mock('../../memory/openSavedGeneratedReportReferences');
+jest.mock('../tellReportBookmark');
+const told = jest.mocked(tellReportBookmark);
 
 const live = {
   id: 20,
@@ -74,6 +77,7 @@ test.each(['saved', 'replaced', 'cold'] as const)(
         savedHistoryDisplay,
       })),
     }));
+    told.mockReset().mockResolvedValue();
     const send = jest.fn();
     const save = jest.fn(
       async (target: Parameters<Storage['bookmarkVisitQuestions']>[0]) =>
@@ -113,12 +117,18 @@ test.each(['saved', 'replaced', 'cold'] as const)(
             displayed: displayedVisitQuestionsBookmarkTarget(generated),
           }),
         );
-        expect(alert).toHaveBeenCalledWith('보고서 링크를 기억에 보관했어요.');
+        expect(told).toHaveBeenCalledWith(
+          'visit_questions',
+          {
+            artifactId: 'synthetic-visit-original',
+            sessionId: 'synthetic-session',
+          },
+          true,
+        );
+        expect(alert).not.toHaveBeenCalled();
       } else {
         expect(save).not.toHaveBeenCalled();
-        expect(alert).not.toHaveBeenCalledWith(
-          '보고서 링크를 기억에 보관했어요.',
-        );
+        expect(told).not.toHaveBeenCalled();
         if (mode === 'cold') {
           expect(open).not.toHaveBeenCalled();
           expect(alert).toHaveBeenCalledWith('원본 보고서를 확인할 수 없어요.');

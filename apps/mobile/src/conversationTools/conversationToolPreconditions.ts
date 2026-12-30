@@ -7,9 +7,11 @@ export type ConversationToolExclusionReason =
   /** The selected model cannot call tools, so it gets none. */
   | 'model-cannot-call-tool'
   /** The consent that covers this search recipient is absent. */
-  | 'consent-absent';
+  | 'consent-absent'
+  /** The model writes its answer, and the answer itself carries the changes. */
+  | 'answer-carries-it';
 
-/** The two facts a tool can require, each with the reason a missing fact
+/** The three facts a tool can require, each with the reason a missing fact
  * gives. They describe the model and the search consent, never a route, a
  * feature or what the request carries. */
 export const conversationToolPreconditions = Object.freeze({
@@ -17,6 +19,8 @@ export const conversationToolPreconditions = Object.freeze({
   'tool-calling-model': 'model-cannot-call-tool',
   /** The Conversation tab's search consent covers this tool's recipient. */
   'search-consent': 'consent-absent',
+  /** The model only speaks, so no written answer can carry a change. */
+  'speech-only-model': 'answer-carries-it',
 } as const satisfies Record<string, ConversationToolExclusionReason>);
 
 export type ConversationToolPrecondition =

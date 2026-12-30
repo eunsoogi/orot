@@ -57,7 +57,6 @@ test.each([APPLE_PROVIDER_ID, 'chatgpt-plan:owner:synthetic'])(
     });
     const { sendRagMessage, generate } = rememberingModel({
       providerId,
-      database: f.database,
       storage: f.storage,
     });
     const Conversation = withLocalDataClearRemount(() => (

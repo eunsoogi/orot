@@ -2,6 +2,7 @@ import { currentConversationMessages } from './currentConversationMessages';
 import { Alert } from 'react-native';
 import { t } from '../i18n';
 import { openSavedGeneratedReportReferences } from '../memory/openSavedGeneratedReportReferences';
+import { tellReportBookmark } from './tellReportBookmark';
 import type { ConversationSessions } from './conversationSessions';
 import type { ConversationSession } from './conversationSessionTypes';
 import {
@@ -53,14 +54,6 @@ export function handleExplicitVisitQuestionsBookmark(
     return false;
   const session = currentSession();
   if (!session || session.busy || session.preparingSend) return true;
-  const notice = (kind: 'saved' | 'unavailable') =>
-    Alert.alert(
-      t(
-        kind === 'saved'
-          ? 'savedMemory.generatedReportSaved'
-          : 'savedMemory.generatedReportUnavailable',
-      ),
-    );
   const tail = visibleTail(session);
   const lease = store.savedReportLease(id);
   const artifactId = !tail?.savedHistoryDisplayOnly && tail?.retainedTurnId;
@@ -87,7 +80,8 @@ export function handleExplicitVisitQuestionsBookmark(
     !target ||
     store.photoDrafts.get(id).status !== 'empty'
   ) {
-    notice('unavailable');
+    // No report is on screen, so there is no bubble that could say it.
+    Alert.alert(t('savedMemory.generatedReportUnavailable'));
     return true;
   }
   const inFlight = pending.get(store) ?? new Set<number>();
@@ -99,6 +93,18 @@ export function handleExplicitVisitQuestionsBookmark(
     sessionId: id,
     current: owner.current,
   });
+  const told = (saved: boolean) =>
+    tellReportBookmark(
+      'visit_questions',
+      {
+        artifactId:
+          target.kind === 'archive'
+            ? tail.voiceTimelineOrder!.id
+            : target.artifactId,
+        sessionId: lease.id,
+      },
+      saved,
+    );
   let retired = false;
   const current = () => {
     const now = currentSession();
@@ -142,9 +148,10 @@ export function handleExplicitVisitQuestionsBookmark(
       }
       if (!current()) return;
       if (saved) store.setDraft(id, '');
-      notice(saved ? 'saved' : 'unavailable');
+      // The save is settled, so a line that fails to write never denies it.
+      await told(saved).catch(() => undefined);
     } catch {
-      if (current()) notice('unavailable');
+      if (current()) await told(false).catch(() => undefined);
     } finally {
       unsubscribe();
       capture.close();

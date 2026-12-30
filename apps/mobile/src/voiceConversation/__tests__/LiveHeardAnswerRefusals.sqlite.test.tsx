@@ -1,14 +1,12 @@
 import {
   questionAndAnswer,
   saves,
-  shown,
-  spoken,
   withCall,
   type Call,
 } from '../testSupport/spokenAnswerCall';
-import { screen, waitFor } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
+import { heldWrite, interruptWrite } from '../testSupport/aroundLiveSaveWrite';
 import {
-  approve,
   liveSaveInterruptions,
   type LiveSaveInterruptions,
 } from '../testSupport/liveSaveInterruptions';
@@ -18,17 +16,11 @@ import {
 const interruptions: LiveSaveInterruptions<Call> = {
   ...liveSaveInterruptions,
   'a deleted conversation': [
-    async call => {
-      await call.original.storage.deleteSession(call.original.session.id);
-      await approve();
-    },
+    call => call.original.storage.deleteSession(call.original.session.id),
     ['unknown'],
   ],
   'an expired conversation version': [
-    async call => {
-      await call.original.expireSession();
-      await approve();
-    },
+    call => call.original.expireSession(),
     ['unknown'],
   ],
 };
@@ -38,14 +30,19 @@ test.each(Object.keys(interruptions))(
   reason =>
     withCall(async (call, captions) => {
       const [interrupt, statuses] = interruptions[reason]!;
+      const write = heldWrite();
+      const { storage } = call.original;
+      storage.saveHeardCallAnswer = interruptWrite(
+        storage.saveHeardCallAnswer,
+        'before the commit',
+        write.hold,
+      );
       await questionAndAnswer(captions);
       await call.ask('first');
-      await shown(spoken);
+      await write.started;
       await interrupt(call);
+      await act(async () => write.release());
       await saves(call, ...statuses);
-      await waitFor(() =>
-        expect(screen.queryByTestId('voice-action-save')).toBeNull(),
-      );
       expect(await call.original.saved()).toEqual([]);
     }),
 );

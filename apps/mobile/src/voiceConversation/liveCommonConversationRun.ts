@@ -20,9 +20,7 @@ export type {
 export function liveCommonConversationRun(
   resolvePort: () => LiveCommonConversationPort | undefined,
   ownerCurrent: () => boolean,
-  confirm?: typeof import('../ragConversation/confirmHistorySave').confirmHistorySave,
   conversation?: LiveConversation,
-  reportUnsaved?: () => void, // Nothing was saved and the call cannot say so.
 ) {
   let id: string | undefined;
   let active: object | undefined;
@@ -131,7 +129,6 @@ export function liveCommonConversationRun(
           !operation.signal.aborted &&
           ownerCurrent() &&
           port.current();
-        let unsaved = false;
         const reportSave = turn.save && saves.begin(turn.save.call.challengeId);
         let outcome: LiveSaveOutcome = 'not_saved';
         const execute = async () => {
@@ -147,7 +144,6 @@ export function liveCommonConversationRun(
               ? await runLiveSave({
                   graph,
                   save: turn.save,
-                  confirm,
                   conversation,
                   protectedDataAvailable,
                   saves,
@@ -155,11 +151,9 @@ export function liveCommonConversationRun(
               : await runLiveConversationTurn(
                   graph,
                   turn.mutation,
-                  confirm,
                   protectedDataAvailable,
                 ));
           if (result?.status === 'stored_save') outcome = result.outcome;
-          unsaved = outcome === 'not_saved';
           if (
             // A graph fallback after a denied read is never a wire result.
             turn.blockedRead?.() ||
@@ -198,7 +192,6 @@ export function liveCommonConversationRun(
         };
         const complete = (delivered: boolean) => {
           if (!delivered) reportSave?.(outcome);
-          if (unsaved && !delivered) reportUnsaved?.();
           turn.nativeRetirement?.removeEventListener('abort', retireOperation);
           if (active !== attachOwner || task !== operation) return;
           task = undefined;

@@ -80,3 +80,10 @@ final class HostVoiceApp: VoiceSystemCallPort {
         method_setImplementation(method, imp_implementationWithBlock(shared))
     }()
 }
+
+extension HostVoiceCall {
+    /// The arguments that keep these words of the user.
+    static func change(_ words: String) -> String {
+        #"{"action":"save","item":"memory","target":"","from":"\#(words)","text":"\#(words)"}"#
+    }
+}

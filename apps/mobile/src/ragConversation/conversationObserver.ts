@@ -71,33 +71,6 @@ export type RagConversationObserver = Pick<
     reason?: ConversationCheckpointPauseReason,
   ) => Promise<boolean>;
   readonly onExecutionState?: (state: 'working' | 'local' | 'decision') => void;
-  /** Confirm an ambiguous model-selected user statement locally; never authorizes provider transfer. */
-  readonly confirmHistorySave?: (
-    text: string,
-    signal: AbortSignal,
-  ) => Promise<boolean>;
-  /** Opt-in is from the composer dispatch, never inferred from typed route or model output. */
-  /** Exact standing local enrollment for a fresh human composer, not model policy. */
-  readonly authorizeStandingAuthoredMemory?: (
-    statement: string,
-    signal: AbortSignal,
-  ) => Promise<
-    | import('../storage/standingAuthoredMemoryApproval').StandingAuthoredMemoryApproval
-    | undefined
-  >;
-  /** Pre-dispatch capability advertisement only; the protected writer separately rechecks. */
-  readonly hasStandingAuthoredNote?: (
-    allowMixedLocalNote?: boolean,
-  ) => Promise<boolean>;
-  readonly bindOrdinaryMemorySidecar?: (
-    operationRunId: string,
-    owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
-  ) => import('@orot/agent-runtime').LocalActionTool | undefined;
-  /** Whether this send still has its model, account and conversation, also when it started while
-   * the app was away. Its memory is saved only while this is true. */
-  readonly onOrdinaryMemoryModel?: (sameOwner: () => boolean) => void;
-  /** Whether `bindOrdinaryMemorySidecar` can bind now, without binding. */
-  readonly ordinaryMemorySidecarReady?: () => boolean;
   readonly inputOrigin?: 'composer' | 'shortcut';
   /** A voice turn: the request is the app's transcript of what the user said. */
   readonly spokenRequest?: true;

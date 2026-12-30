@@ -1,6 +1,7 @@
 import { liveSpokenSaveCall } from '../testSupport/liveSpokenSaveCall';
 import { act, screen, waitFor } from '@testing-library/react-native';
 import { DeviceEventEmitter } from 'react-native';
+import { heldWrite, interruptWrite } from '../testSupport/aroundLiveSaveWrite';
 import { conversationToolIds as ids } from '../../conversationTools/conversationToolDeclarations';
 import { t } from '../../i18n';
 import {
@@ -9,7 +10,6 @@ import {
   emitFakeLiveSystemCall,
 } from '../testSupport/fakeLiveCommonEvents';
 import {
-  approve,
   leaveForBackground,
   press,
   returnFromBackground,
@@ -131,22 +131,23 @@ test.each([false, true])(
     }),
 );
 
-test('late words of the person do not end the save that is being decided', () =>
+test('late words of the person do not end a save that is being written', () =>
   open(async call => {
+    const write = heldWrite();
+    call.interruptNextWrite(next =>
+      interruptWrite(next, 'before the commit', write.hold),
+    );
     await call.say(`${statement} 이거 기억해 줘`);
-    await call.ask(ids.currentStatement, { statement }, 'first');
-    await call.confirmation(statement);
+    await call.change({ from: statement }, 'first');
+    await write.started;
     await leaveForBackground(call);
     await returnFromBackground(call);
     await late(call, 'user', 'observed-3', '고마워');
-    await approve();
+    await act(async () => write.release());
     await waitFor(() =>
-      expect(call.results()).toEqual([
-        { tool: ids.currentStatement, status: 'saved' },
-      ]),
+      expect(call.results()).toEqual([{ tool: ids.changes, status: 'saved' }]),
     );
     expect(await call.saved()).toHaveLength(1);
-    // The transcript is back once the decision is made.
     expect(lines().at(-1)).toBe('나: 고마워');
   }));
 

@@ -5,7 +5,9 @@ import { MealDetailRoute } from '../diet/MealDetailRoute';
 import { MealReviewRoute } from '../diet/MealReviewRoute';
 import { RecordsMaterialDestination } from './RecordsMaterialDestination';
 import { SavedMemoryDetail } from '../memory/SavedMemoryDetail';
-import { useRecordNav } from './RecordSourceNavigation';
+import { OpenMemorySourceContext } from '../memory/MemorySourceButton';
+import { symptomDetail, useRecordNav } from './RecordSourceNavigation';
+import { LegacySymptomData } from './LegacySymptomData';
 import { MedicalDocumentDestination } from './MedicalDocumentDestination';
 import { useIsFocused } from '@react-navigation/native';
 import { RecordingReviewRoute } from './RecordingReviewRoute';
@@ -123,13 +125,19 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
         />
       );
     case 'saved-memory-detail':
-      return (
-        <SavedMemoryDetail
-          memoryId={sourceId}
-          selectedOwner={recordNav.sourceOwner}
-          active={active}
-          ownership={actions.ownership}
-        />
+      return sourceId?.startsWith(symptomDetail) ? (
+        <LegacySymptomData only={sourceId.slice(symptomDetail.length)} />
+      ) : (
+        <OpenMemorySourceContext.Provider
+          value={recordNav.openConversationMessage}
+        >
+          <SavedMemoryDetail
+            memoryId={sourceId}
+            selectedOwner={recordNav.sourceOwner}
+            active={active}
+            ownership={actions.ownership}
+          />
+        </OpenMemorySourceContext.Provider>
       );
     case 'medical-documents':
     case 'medical-document-detail':

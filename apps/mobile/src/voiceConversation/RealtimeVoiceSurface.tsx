@@ -1,7 +1,8 @@
-import { LiveActionConfirmation } from './LiveActionConfirmation';
-import type { ComponentProps } from 'react';
+import { ConversationChangeRows } from '../ragConversation/ConversationChangeRows';
+import { ConversationChangesProvider } from '../ragConversation/ConversationChangesProvider';
 import { t } from '../i18n';
 import { liveModel } from '../voiceSettings/liveVoicePreferences';
+import { callRequestId } from './liveSaveAdmission';
 import { VoiceCallIdentity } from './VoiceCallIdentity';
 import { VoiceConversationScreen } from './VoiceConversationScreen';
 import { VoiceConversationControl } from './VoiceConversationControl';
@@ -14,7 +15,6 @@ function renderCallIdentity(compact: boolean) {
 
 /** Keep stop reachable through the native voice overlay. */
 export function RealtimeVoiceSurface({
-  decision,
   visible,
   state,
   status,
@@ -28,7 +28,6 @@ export function RealtimeVoiceSurface({
   resume,
   onDismiss,
 }: {
-  decision?: ComponentProps<typeof LiveActionConfirmation>['decision'];
   visible: boolean;
   state: VoiceState;
   status: string;
@@ -42,13 +41,19 @@ export function RealtimeVoiceSurface({
   resume: () => void;
   onDismiss: () => void;
 }) {
+  const callId = state.identity?.turnId;
   return (
     <>
       <VoiceConversationScreen
         key={state.identity?.turnId ?? 'idle'}
-        confirmation={
-          visible && decision ? (
-            <LiveActionConfirmation decision={decision} />
+        changes={
+          visible && callId ? (
+            <ConversationChangesProvider requestIds={[callRequestId(callId)]}>
+              <ConversationChangeRows
+                requestId={callRequestId(callId)}
+                onCall
+              />
+            </ConversationChangesProvider>
           ) : undefined
         }
         manualFinish={false}

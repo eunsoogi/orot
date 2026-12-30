@@ -1,23 +1,19 @@
 import { liveStoredSaveCall } from '../testSupport/liveStoredSaveCall';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { waitFor } from '@testing-library/react-native';
 import { mockDevice } from '../../storage/testSupport/mockStoredSaveServices';
 import { generatedSaveDeclarations } from '../../conversationTools/generatedSaveDeclarations';
 
 const tools = generatedSaveDeclarations.map(({ name }) => name);
 
 test.each(tools)(
-  'a call saves exactly the stored original after the on-screen approval: %s',
+  'a call saves exactly the stored original at once: %s',
   async tool => {
     await liveStoredSaveCall(tool, async call => {
       await call.ask('first');
-      await call.confirmation();
-      expect(call.results()).toEqual([]);
-      await fireEvent.press(screen.getByTestId('voice-action-save'));
       await waitFor(() =>
         expect(call.results()).toEqual([{ tool, status: 'saved' }]),
       );
       expect(await call.original.saved()).toEqual([call.original.id]);
-      expect(screen.queryByTestId('voice-action-save')).toBeNull();
     });
   },
 );
@@ -38,7 +34,6 @@ test.each(tools)(
       await waitFor(() =>
         expect(call.results()).toEqual([{ tool, status: 'nothing_to_save' }]),
       );
-      expect(screen.queryByTestId('voice-action-save')).toBeNull();
       expect(await call.original.saved()).toEqual([]);
     });
   },
@@ -56,8 +51,6 @@ test('a write without a receipt is reported as unknown and never repeated on the
     );
     mockDevice.bookmarks = { ...storage, bookmarkHealthSummary: write };
     await call.ask('first');
-    await call.confirmation();
-    await fireEvent.press(screen.getByTestId('voice-action-save'));
     await waitFor(() =>
       expect(call.results()).toEqual([{ tool, status: 'unknown' }]),
     );
@@ -68,29 +61,6 @@ test('a write without a receipt is reported as unknown and never repeated on the
         { tool, status: 'unknown' },
       ]),
     );
-    expect(screen.queryByTestId('voice-action-save')).toBeNull();
     expect(write).toHaveBeenCalledTimes(1);
-  });
-});
-
-test('a save the user declined can be asked for again and then saved once', async () => {
-  const tool = 'remember-conversation-answer';
-  await liveStoredSaveCall(tool, async call => {
-    await call.ask('first');
-    await call.confirmation();
-    await fireEvent.press(screen.getByTestId('voice-action-cancel'));
-    await waitFor(() => expect(call.results()).toHaveLength(1));
-    await call.ask('second');
-    await call.confirmation();
-    // The confirmation shows the stored answer itself, not call speech.
-    expect(screen.getByText('Stored synthetic answer')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('voice-action-save'));
-    await waitFor(() =>
-      expect(call.results()).toEqual([
-        { tool, status: 'not_saved' },
-        { tool, status: 'saved' },
-      ]),
-    );
-    expect(await call.original.saved()).toEqual([call.original.id]);
   });
 });

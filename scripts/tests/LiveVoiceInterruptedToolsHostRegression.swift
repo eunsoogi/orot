@@ -7,7 +7,7 @@ import Foundation
 @MainActor
 struct LiveVoiceInterruptedToolsHostRegression {
     static let found = #"{"tool":"local-personal-records","items":[],"complete":true}"#
-    static let unsaved = #"{"tool":"save-past-health-history","status":"not_saved"}"#
+    static let unsaved = #"{"tool":"change-memories-and-records","status":"not_saved"}"#
 
     enum Calls: String, CaseIterable {
         case none = "no call", read = "one read", save = "one save", two = "two calls"

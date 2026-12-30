@@ -1,11 +1,11 @@
 import Foundation
 
-/// The saves of the user's own words, then of a stored Conversation original.
-/// The model proposes words or names an opaque target; the app finds them in its
-/// own record, confirms them on screen and writes them.
+/// The changes of memories and records from the user's own words, then the saves of
+/// a stored Conversation original. The model proposes words or names an opaque
+/// target; the app finds them in its own record and writes them at once.
 extension LiveCommonToolCatalog {
     static var saves: [[String: Any]] {
-        verified(saveBytes, digest: saveDigest, count: 9)
+        verified(saveBytes, digest: saveDigest, count: 6)
     }
 
     static func isSave(_ name: String) -> Bool {
@@ -23,48 +23,41 @@ extension LiveCommonToolCatalog {
 
     // BEGIN GENERATED LIVE SAVE CATALOG
     // Generated from the stock Conversation save declarations; do not edit.
-    private static let saveDigest = "dcfd75ab1631aa8d4e204daabc03d80ca12b218f75e91721f6e01f166e366ee4"
+    private static let saveDigest = "00b862541e02ea41c977517c2dc68c3be90dbaf1dcf7f9c4cec89efd461c3817"
     private static let saveBytes =
-        "W3siZGVzY3JpcHRpb24iOiJPcHRpb25hbGx5IG5vbWluYXRlIGEgcmVwbHkgcHJlZmVyZW5jZSBvciBkYWlseSByb3V0aW5l" +
-        "IHRoZSB1c2VyIG1lbnRpb25zIGluIHBhc3NpbmcsIGNvcGllZCB3b3JkIGZvciB3b3JkOyBuZXZlciB3aGVuIHRoZXkgYXNr" +
-        "IHRvIHJlbWVtYmVyIG9yIHNhdmUgc29tZXRoaW5nLiIsIm5hbWUiOiJzYXZlLW9yZGluYXJ5LWNvbnZlcnNhdGlvbi1tZW1v" +
-        "cnkiLCJwYXJhbWV0ZXJzIjp7ImFkZGl0aW9uYWxQcm9wZXJ0aWVzIjpmYWxzZSwicHJvcGVydGllcyI6eyJzdGF0ZW1lbnQi" +
-        "OnsidHlwZSI6InN0cmluZyJ9fSwicmVxdWlyZWQiOlsic3RhdGVtZW50Il0sInR5cGUiOiJvYmplY3QifX0seyJkZXNjcmlw" +
-        "dGlvbiI6IlNhdmUgcGFzdCBoZWFsdGggaGlzdG9yeSB3aGVuIHRoZSB1c2VyIGFza3MgdG8gcmVtZW1iZXIgaXQsIGNvcHlp" +
-        "bmcgb25lIGNvbXBsZXRlIG1lc3NhZ2Ugb2YgdGhlaXJzIHdvcmQgZm9yIHdvcmQuIiwibmFtZSI6InNhdmUtcGFzdC1oZWFs" +
-        "dGgtaGlzdG9yeSIsInBhcmFtZXRlcnMiOnsiYWRkaXRpb25hbFByb3BlcnRpZXMiOmZhbHNlLCJwcm9wZXJ0aWVzIjp7InVz" +
-        "ZXJNZXNzYWdlIjp7InR5cGUiOiJzdHJpbmcifX0sInJlcXVpcmVkIjpbInVzZXJNZXNzYWdlIl0sInR5cGUiOiJvYmplY3Qi" +
-        "fX0seyJkZXNjcmlwdGlvbiI6IlVzZSB3aGVuIHRoZSB1c2VyIGV4cGxpY2l0bHkgYXNrcyB0byByZW1lbWJlciBzb21ldGhp" +
-        "bmcgdGhleSBzYWlkIGluIGFuIGVhcmxpZXIgbWVzc2FnZTsgY29weSB0aGF0IGNvbXBsZXRlIG1lc3NhZ2Ugd29yZCBmb3Ig" +
-        "d29yZC4iLCJuYW1lIjoicmVtZW1iZXItcHJpb3ItdXNlci1zdGF0ZW1lbnQiLCJwYXJhbWV0ZXJzIjp7ImFkZGl0aW9uYWxQ" +
-        "cm9wZXJ0aWVzIjpmYWxzZSwicHJvcGVydGllcyI6eyJ1c2VyTWVzc2FnZSI6eyJ0eXBlIjoic3RyaW5nIn19LCJyZXF1aXJl" +
-        "ZCI6WyJ1c2VyTWVzc2FnZSJdLCJ0eXBlIjoib2JqZWN0In19LHsiZGVzY3JpcHRpb24iOiJVc2Ugd2hlbiB0aGUgdXNlciBl" +
-        "eHBsaWNpdGx5IGFza3MgdG8gcmVtZW1iZXIgYSBmYWN0LCBwbGFuLCBnb2FsIG9yIHByZWZlcmVuY2Ugc3RhdGVkIGluIHRo" +
-        "aXMgc2FtZSBtZXNzYWdlOyBjb3B5IHRoYXQgb25lIGNvbXBsZXRlIHNlbnRlbmNlIHdvcmQgZm9yIHdvcmQuIiwibmFtZSI6" +
-        "InJlbWVtYmVyLWN1cnJlbnQtdXNlci1zdGF0ZW1lbnQiLCJwYXJhbWV0ZXJzIjp7ImFkZGl0aW9uYWxQcm9wZXJ0aWVzIjpm" +
-        "YWxzZSwicHJvcGVydGllcyI6eyJzdGF0ZW1lbnQiOnsidHlwZSI6InN0cmluZyJ9fSwicmVxdWlyZWQiOlsic3RhdGVtZW50" +
-        "Il0sInR5cGUiOiJvYmplY3QifX0seyJkZXNjcmlwdGlvbiI6IlVzZSB3aGVuIHRoZSB1c2VyIGFza3MgdG8gcmVtZW1iZXIg" +
-        "b3Igc2F2ZSB0aGUgYXNzaXN0YW50J3MgcHJldmlvdXMgYW5zd2VyOyBib29rbWFya3MgdGhhdCBhbnN3ZXIsIG5vdCBhbnl0" +
-        "aGluZyB0aGUgdXNlciBzYWlkLiIsIm5hbWUiOiJyZW1lbWJlci1jb252ZXJzYXRpb24tYW5zd2VyIiwicGFyYW1ldGVycyI6" +
-        "eyJhZGRpdGlvbmFsUHJvcGVydGllcyI6ZmFsc2UsInByb3BlcnRpZXMiOnsidGFyZ2V0Ijp7ImVudW0iOlsicHJldmlvdXNf" +
-        "Y29tcGxldGVkX2Fuc3dlciJdLCJ0eXBlIjoic3RyaW5nIn19LCJyZXF1aXJlZCI6WyJ0YXJnZXQiXSwidHlwZSI6Im9iamVj" +
-        "dCJ9fSx7ImRlc2NyaXB0aW9uIjoiQm9va21hcmsgdGhlIGRhaWx5IHJlcG9ydCBqdXN0IGdpdmVuIHdoZW4gdGhlIHVzZXIg" +
-        "YXNrcyB0byBzYXZlIGl0LiIsIm5hbWUiOiJyZW1lbWJlci1kYWlseS1yZXBvcnQiLCJwYXJhbWV0ZXJzIjp7ImFkZGl0aW9u" +
-        "YWxQcm9wZXJ0aWVzIjpmYWxzZSwicHJvcGVydGllcyI6eyJ0YXJnZXQiOnsiZW51bSI6WyJwcmVjZWRpbmdfZGFpbHlfcmVw" +
-        "b3J0Il0sInR5cGUiOiJzdHJpbmcifX0sInJlcXVpcmVkIjpbInRhcmdldCJdLCJ0eXBlIjoib2JqZWN0In19LHsiZGVzY3Jp" +
-        "cHRpb24iOiJCb29rbWFyayB0aGUgZGlzZWFzZSBwb3NzaWJpbGl0aWVzIHJlcG9ydCBqdXN0IGdpdmVuIHdoZW4gdGhlIHVz" +
-        "ZXIgYXNrcyB0byBzYXZlIGl0LiIsIm5hbWUiOiJyZW1lbWJlci1wb3NzaWJpbGl0aWVzLXJlcG9ydCIsInBhcmFtZXRlcnMi" +
-        "OnsiYWRkaXRpb25hbFByb3BlcnRpZXMiOmZhbHNlLCJwcm9wZXJ0aWVzIjp7InRhcmdldCI6eyJlbnVtIjpbInByZWNlZGlu" +
-        "Z19wb3NzaWJpbGl0aWVzX3JlcG9ydCJdLCJ0eXBlIjoic3RyaW5nIn19LCJyZXF1aXJlZCI6WyJ0YXJnZXQiXSwidHlwZSI6" +
-        "Im9iamVjdCJ9fSx7ImRlc2NyaXB0aW9uIjoiQm9va21hcmsgdGhlIGhlYWx0aCBzdW1tYXJ5IGp1c3QgZ2l2ZW4gd2hlbiB0" +
-        "aGUgdXNlciBhc2tzIHRvIHNhdmUgaXQuIiwibmFtZSI6InJlbWVtYmVyLWhlYWx0aC1zdW1tYXJ5IiwicGFyYW1ldGVycyI6" +
-        "eyJhZGRpdGlvbmFsUHJvcGVydGllcyI6ZmFsc2UsInByb3BlcnRpZXMiOnsidGFyZ2V0Ijp7ImVudW0iOlsicHJlY2VkaW5n" +
-        "X2hlYWx0aF9zdW1tYXJ5Il0sInR5cGUiOiJzdHJpbmcifX0sInJlcXVpcmVkIjpbInRhcmdldCJdLCJ0eXBlIjoib2JqZWN0" +
-        "In19LHsiZGVzY3JpcHRpb24iOiJCb29rbWFyayB0aGUgdmlzaXQgcXVlc3Rpb25zIGp1c3QgZ2l2ZW4gd2hlbiB0aGUgdXNl" +
-        "ciBhc2tzIHRvIHNhdmUgdGhlbS4iLCJuYW1lIjoicmVtZW1iZXItdmlzaXQtcXVlc3Rpb25zIiwicGFyYW1ldGVycyI6eyJh" +
-        "ZGRpdGlvbmFsUHJvcGVydGllcyI6ZmFsc2UsInByb3BlcnRpZXMiOnsidGFyZ2V0Ijp7ImVudW0iOlsicHJlY2VkaW5nX3Zp" +
-        "c2l0X3F1ZXN0aW9ucyJdLCJ0eXBlIjoic3RyaW5nIn19LCJyZXF1aXJlZCI6WyJ0YXJnZXQiXSwidHlwZSI6Im9iamVjdCJ9" +
-        "fV0="
+        "W3siZGVzY3JpcHRpb24iOiJLZWVwLCBjaGFuZ2Ugb3IgcmVtb3ZlIHdoYXQgdGhlIGFwcCBzdG9yZXMgYWJvdXQgdGhlIHVz" +
+        "ZXIsIGZyb20gdGhlaXIgb3duIHdvcmRzOyBvbmUgZmFjdCBwZXIgY2FsbC4iLCJuYW1lIjoiY2hhbmdlLW1lbW9yaWVzLWFu" +
+        "ZC1yZWNvcmRzIiwicGFyYW1ldGVycyI6eyJhZGRpdGlvbmFsUHJvcGVydGllcyI6ZmFsc2UsInByb3BlcnRpZXMiOnsiYWN0" +
+        "aW9uIjp7ImVudW0iOlsic2F2ZSIsImNoYW5nZSIsImZvcmdldCJdLCJ0eXBlIjoic3RyaW5nIn0sImZyb20iOnsiZGVzY3Jp" +
+        "cHRpb24iOiJzYXZlLCBjaGFuZ2U6IGV4YWN0IHdvcmRzIGZyb20gYSBtZXNzYWdlIG9mIHRoZSB1c2VyLCBub3cgb3IgZWFy" +
+        "bGllci4gRWxzZSBcIlwiLiIsInR5cGUiOiJzdHJpbmcifSwiaXRlbSI6eyJkZXNjcmlwdGlvbiI6InJlY29yZCBvbmx5IGZv" +
+        "ciB0aGVpciBoZWFsdGggcmVjb3Jkcy4iLCJlbnVtIjpbIm1lbW9yeSIsInJlY29yZCJdLCJ0eXBlIjoic3RyaW5nIn0sInRh" +
+        "cmdldCI6eyJkZXNjcmlwdGlvbiI6ImNoYW5nZSwgZm9yZ2V0OiBldmlkZW5jZUlkIG9mIHRoZSBpdGVtLCBvciB3b3JkcyBv" +
+        "bmx5IGl0IGhhcy4gRWxzZSBcIlwiLiIsInR5cGUiOiJzdHJpbmcifSwidGV4dCI6eyJkZXNjcmlwdGlvbiI6InNhdmUsIGNo" +
+        "YW5nZTogc2hvcnQgc2VudGVuY2UgdGhhdCBzdGFuZHMgYWxvbmUsIGFkZHMgbm90aGluZyBhbmQga2VlcHMgbmVnYXRpb24s" +
+        "IGRvdWJ0LCBkYXRlcyBhbmQgYW1vdW50cy4gRWxzZSBcIlwiLiIsInR5cGUiOiJzdHJpbmcifX0sInJlcXVpcmVkIjpbImFj" +
+        "dGlvbiIsIml0ZW0iLCJ0YXJnZXQiLCJmcm9tIiwidGV4dCJdLCJ0eXBlIjoib2JqZWN0In19LHsiZGVzY3JpcHRpb24iOiJV" +
+        "c2Ugd2hlbiB0aGUgdXNlciBhc2tzIHRvIHJlbWVtYmVyIG9yIHNhdmUgdGhlIGFzc2lzdGFudCdzIHByZXZpb3VzIGFuc3dl" +
+        "cjsgYm9va21hcmtzIHRoYXQgYW5zd2VyLCBub3QgYW55dGhpbmcgdGhlIHVzZXIgc2FpZC4iLCJuYW1lIjoicmVtZW1iZXIt" +
+        "Y29udmVyc2F0aW9uLWFuc3dlciIsInBhcmFtZXRlcnMiOnsiYWRkaXRpb25hbFByb3BlcnRpZXMiOmZhbHNlLCJwcm9wZXJ0" +
+        "aWVzIjp7InRhcmdldCI6eyJlbnVtIjpbInByZXZpb3VzX2NvbXBsZXRlZF9hbnN3ZXIiXSwidHlwZSI6InN0cmluZyJ9fSwi" +
+        "cmVxdWlyZWQiOlsidGFyZ2V0Il0sInR5cGUiOiJvYmplY3QifX0seyJkZXNjcmlwdGlvbiI6IkJvb2ttYXJrIHRoZSBkYWls" +
+        "eSByZXBvcnQganVzdCBnaXZlbiB3aGVuIHRoZSB1c2VyIGFza3MgdG8gc2F2ZSBpdC4iLCJuYW1lIjoicmVtZW1iZXItZGFp" +
+        "bHktcmVwb3J0IiwicGFyYW1ldGVycyI6eyJhZGRpdGlvbmFsUHJvcGVydGllcyI6ZmFsc2UsInByb3BlcnRpZXMiOnsidGFy" +
+        "Z2V0Ijp7ImVudW0iOlsicHJlY2VkaW5nX2RhaWx5X3JlcG9ydCJdLCJ0eXBlIjoic3RyaW5nIn19LCJyZXF1aXJlZCI6WyJ0" +
+        "YXJnZXQiXSwidHlwZSI6Im9iamVjdCJ9fSx7ImRlc2NyaXB0aW9uIjoiQm9va21hcmsgdGhlIGRpc2Vhc2UgcG9zc2liaWxp" +
+        "dGllcyByZXBvcnQganVzdCBnaXZlbiB3aGVuIHRoZSB1c2VyIGFza3MgdG8gc2F2ZSBpdC4iLCJuYW1lIjoicmVtZW1iZXIt" +
+        "cG9zc2liaWxpdGllcy1yZXBvcnQiLCJwYXJhbWV0ZXJzIjp7ImFkZGl0aW9uYWxQcm9wZXJ0aWVzIjpmYWxzZSwicHJvcGVy" +
+        "dGllcyI6eyJ0YXJnZXQiOnsiZW51bSI6WyJwcmVjZWRpbmdfcG9zc2liaWxpdGllc19yZXBvcnQiXSwidHlwZSI6InN0cmlu" +
+        "ZyJ9fSwicmVxdWlyZWQiOlsidGFyZ2V0Il0sInR5cGUiOiJvYmplY3QifX0seyJkZXNjcmlwdGlvbiI6IkJvb2ttYXJrIHRo" +
+        "ZSBoZWFsdGggc3VtbWFyeSBqdXN0IGdpdmVuIHdoZW4gdGhlIHVzZXIgYXNrcyB0byBzYXZlIGl0LiIsIm5hbWUiOiJyZW1l" +
+        "bWJlci1oZWFsdGgtc3VtbWFyeSIsInBhcmFtZXRlcnMiOnsiYWRkaXRpb25hbFByb3BlcnRpZXMiOmZhbHNlLCJwcm9wZXJ0" +
+        "aWVzIjp7InRhcmdldCI6eyJlbnVtIjpbInByZWNlZGluZ19oZWFsdGhfc3VtbWFyeSJdLCJ0eXBlIjoic3RyaW5nIn19LCJy" +
+        "ZXF1aXJlZCI6WyJ0YXJnZXQiXSwidHlwZSI6Im9iamVjdCJ9fSx7ImRlc2NyaXB0aW9uIjoiQm9va21hcmsgdGhlIHZpc2l0" +
+        "IHF1ZXN0aW9ucyBqdXN0IGdpdmVuIHdoZW4gdGhlIHVzZXIgYXNrcyB0byBzYXZlIHRoZW0uIiwibmFtZSI6InJlbWVtYmVy" +
+        "LXZpc2l0LXF1ZXN0aW9ucyIsInBhcmFtZXRlcnMiOnsiYWRkaXRpb25hbFByb3BlcnRpZXMiOmZhbHNlLCJwcm9wZXJ0aWVz" +
+        "Ijp7InRhcmdldCI6eyJlbnVtIjpbInByZWNlZGluZ192aXNpdF9xdWVzdGlvbnMiXSwidHlwZSI6InN0cmluZyJ9fSwicmVx" +
+        "dWlyZWQiOlsidGFyZ2V0Il0sInR5cGUiOiJvYmplY3QifX1d"
     // END GENERATED LIVE SAVE CATALOG
 }
 
@@ -81,10 +74,7 @@ extension LiveNativeToolRegistry {
         case artifactPersonalSource = "artifact-personal-source"
         case artifactReviewedMemorySource = "artifact-reviewed-memory-source"
         case savedRecordingTranscript = "local-saved-recording-transcript"
-        case saveOrdinaryConversationMemory = "save-ordinary-conversation-memory"
-        case savePastHealthHistory = "save-past-health-history"
-        case rememberPriorUserStatement = "remember-prior-user-statement"
-        case rememberCurrentUserStatement = "remember-current-user-statement"
+        case changeMemoriesAndRecords = "change-memories-and-records"
         case rememberConversationAnswer = "remember-conversation-answer"
         case rememberDailyReport = "remember-daily-report"
         case rememberPossibilitiesReport = "remember-possibilities-report"
@@ -101,19 +91,20 @@ extension LiveNativeToolRegistry {
                 "Read only the one saved recording the user names. When several match, ask which one and wait for the answer."
             case .publicWebSearch, .medicalSearch:
                 "Select only app-owned public topics. Never pass personal records, transcripts or identifiers to search."
-            case .saveOrdinaryConversationMemory, .savePastHealthHistory,
-                 .rememberPriorUserStatement, .rememberCurrentUserStatement:
-                "Save what will matter in later conversations: a concern the user is following, a plan, a preference, " +
-                    "or something they ask to come back to. The app's settings and confirmations decide whether it is " +
-                    "saved. To keep something the user said on this call, pass their own complete sentence, word for " +
-                    "word and in their language, without the request to remember it. Never summarize, translate or add to it. " +
-                    "The app compares it with its own transcript and asks the user to confirm on screen. Say it was " +
-                    "saved only when status is saved; for any other status, say it was not saved or could not be " +
-                    "confirmed, and never call the tool again for unknown."
+            case .changeMemoriesAndRecords:
+                "Without being asked, keep what the user says about themselves that will matter later: conditions, " +
+                    "allergies, medicines, family history, operations, preferences, habits and plans. Never keep " +
+                    "questions, guesses, passwords, identification numbers or anything you said yourself. When the " +
+                    "user says that something changed, change that item; when it is no longer true or they ask to " +
+                    "forget it, use forget. In from, copy the user's own words from this call. The app compares " +
+                    "them with its own transcript, writes at once and shows the result, so never ask for permission " +
+                    "or read the result aloud unless the user asked for it. Say it was done only when status is " +
+                    "saved. For not_saved, ask which item they mean when several fit; for nothing_to_save, go on; " +
+                    "for unknown, say it could not be confirmed and never call the tool again for it."
             case .rememberConversationAnswer, .rememberDailyReport, .rememberPossibilitiesReport,
                  .rememberHealthSummary, .rememberVisitQuestions:
                 "A tool that remembers an answer, report, summary or question list keeps the last answer or result already stored in the open conversation, " +
-                    "not something said on this call. The app asks the user to confirm on screen. Say it was saved " +
+                    "not something said on this call. The app writes it at once. Say it was saved " +
                     "only when status is saved. For nothing_to_save, say there is nothing to save; for not_saved, " +
                     "say it was not saved; for unknown, say it could not be confirmed and do not call the tool again."
             default:

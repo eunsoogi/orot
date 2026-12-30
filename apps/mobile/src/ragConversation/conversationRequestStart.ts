@@ -12,7 +12,6 @@ import {
   type ConversationActivityTracker,
 } from './conversationActivity';
 import { bindRequestCancel } from './conversationRequestIdentity';
-import type { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import { confirmedQuickChoiceId } from './conversationQuickChoicePreview';
 import { t } from '../i18n';
 import { getRagConversationCopy } from './copy';
@@ -138,13 +137,7 @@ export function prepareConversationRequest(
       activity: copy.loading,
     },
   };
-  const authored =
-    typeof prompt === 'object'
-      ? ('spoken' as const)
-      : restorePromptToComposer && !hasPhoto;
-  const memoryMode =
-    confirmedChoice === undefined ? authored : ('quick-choice' as const);
-  return { request, responseId, change, copy, memoryMode };
+  return { request, responseId, change, copy };
 }
 
 /** The optimistic request and its controller are attached together before publishing activity. */
@@ -155,7 +148,6 @@ export function beginConversationRequestOwner(
     snapshots: Map<number, ConversationActivityTracker>;
     find: (id: number) => ConversationSession;
     update: (id: number, changes: Partial<ConversationSession>) => void;
-    ordinaryMemory: ReturnType<typeof createConversationOrdinaryMemoryOwner>;
   },
   input: {
     id: number;
@@ -166,20 +158,15 @@ export function beginConversationRequestOwner(
   },
 ) {
   const { id, start, onOwner, cancel, returnedInput } = input;
-  const { request, responseId, change, memoryMode } = start;
-  const { question, userMessageId } = request;
-  const { controllers, pendingTurns, snapshots, ordinaryMemory, find, update } =
-    owner;
-  const currentFile = Boolean(request.localFileDraft);
+  const { request, responseId, change } = start;
+  const { userMessageId } = request;
+  const { controllers, pendingTurns, snapshots, find, update } = owner;
   const controller = new AbortController();
   const { signal } = controller;
   const snapshot = createConversationActivity(id, responseId, userMessageId);
   snapshots.set(id, snapshot);
   controllers.set(id, controller);
   pendingTurns.set(id, request);
-  const memory = currentFile
-    ? undefined
-    : ordinaryMemory.begin(id, question, signal, memoryMode);
   onOwner?.(bindRequestCancel(controllers, id, controller, cancel));
   const current = () => controllers.get(id) === controller && !signal.aborted;
   bindReturnedInput(
@@ -191,5 +178,5 @@ export function beginConversationRequestOwner(
     patch => update(id, patch),
   );
   update(id, { ...change, requestActivity: snapshot.getSnapshot() });
-  return { controller, snapshot, memory, current };
+  return { controller, snapshot, current };
 }

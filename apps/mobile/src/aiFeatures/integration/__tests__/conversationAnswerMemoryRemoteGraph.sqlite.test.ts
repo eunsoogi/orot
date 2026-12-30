@@ -16,8 +16,7 @@ const modelId = 'synthetic-model';
 const sessionId = 'private-test-session';
 const sourceId = 'private-test-artifact';
 const currentId = 'private-test-request';
-const originalAnswer =
-  'Private synthetic answer only for the local approval sheet.';
+const originalAnswer = 'Private synthetic answer that stays on this device.';
 const currentQuestion = 'Remember the previous answer.';
 const target = { target: 'previous_completed_answer' };
 const toolId = 'remember-conversation-answer';
@@ -67,14 +66,12 @@ test.each(['chatgpt-plan:synthetic', 'synthetic-tools'])(
         openConversationArtifactStorage: async () => storage,
       } as AiFeatureLocalData;
       const unwatch = jest.fn();
-      const confirm = jest.fn(async () => true);
       const observer = {
         inputOrigin: 'composer',
         expectedConversationModel: { providerId, modelId },
         retentionSession: { id: sessionId, version: 0 },
         retentionRequestId: currentId,
         retainedHistory: [{ id: sourceId, question: prior.question }],
-        confirmHistorySave: confirm,
         templateProposalOwner: {
           providerId,
           modelId,
@@ -176,7 +173,6 @@ test.each(['chatgpt-plan:synthetic', 'synthetic-tools'])(
       ).finally(mutation.disposeAnswerMemory);
       expect(generate).toHaveBeenCalledTimes(1);
       expect(consent.authorize).toHaveBeenCalledTimes(1);
-      expect(confirm).toHaveBeenCalledWith(originalAnswer, expect.anything());
       expect(opening).not.toHaveBeenCalled();
       expect(unwatch).toHaveBeenCalledTimes(1);
       expect(mutation.memorySaved()).toBe('saved');
@@ -210,7 +206,6 @@ test.each(['chatgpt-plan:synthetic', 'synthetic-tools'])(
       });
       expect(selectedAi).not.toHaveBeenCalled();
       expect(generate).toHaveBeenCalledTimes(1);
-      expect(confirm).toHaveBeenCalledTimes(1);
     } finally {
       box.close();
     }

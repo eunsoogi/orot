@@ -8,14 +8,34 @@ export const interruptWrite =
   <Input extends unknown[], Result>(
     write: (...input: Input) => Promise<Result>,
     moment: WriteMoment,
-    interrupt: () => void,
+    interrupt: () => unknown,
   ) =>
   async (...input: Input) => {
-    if (moment === 'before the commit') interrupt();
+    if (moment === 'before the commit') await interrupt();
     const result = await write(...input);
     if (moment === 'after the commit') interrupt();
     return result;
   };
+
+/** Stops one write right before it starts, until the test lets it go on. */
+export function heldWrite() {
+  let reached = () => {};
+  let release = () => {};
+  const started = new Promise<void>(resolve => {
+    reached = resolve;
+  });
+  const open = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  return {
+    hold() {
+      reached();
+      return open;
+    },
+    started,
+    release: () => release(),
+  };
+}
 
 const bookmarks = {
   'remember-daily-report': 'bookmarkDailyReport',
@@ -29,7 +49,7 @@ export function interruptStoredWrite(
   storage: StoredSaveOriginal['storage'],
   tool: GeneratedSaveToolId,
   moment: WriteMoment,
-  interrupt: () => void,
+  interrupt: () => unknown,
 ) {
   if (tool === 'remember-conversation-answer') {
     const prepare = storage.prepareAnswerMemory;

@@ -59,36 +59,6 @@ const sessionOfLease = (
       session => lease && retention?.activeLease(session.id)?.id === lease.id,
     )?.id;
 
-/** Whether the model, account and saved conversation of this send are still the same, wherever
- * the app is. Every later send checks the model again, so a memory that waits for the person
- * cannot depend on the number of that check. An owner that cannot be proved never counts. */
-export function captureConversationMemoryOwner(
-  store: ContinuousConversationStore,
-  options: ConversationSessionOptions,
-  model: Model,
-  observer?: RagConversationObserver,
-): () => boolean {
-  const lease = observer?.retentionSession;
-  const requestId = observer?.retentionRequestId;
-  const id = sessionOfLease(store, options, lease);
-  const proof =
-    lease &&
-    requestId &&
-    options.captureTemplateSelection?.({ ...model, lease, requestId });
-  if (!lease || !proof || id === undefined) return () => false;
-  return () => {
-    const latest = options.retention?.activeLease(id);
-    const session = store.getSnapshot().sessions.find(item => item.id === id);
-    return (
-      proof.sameChoice() &&
-      !!session &&
-      !session.leaseRefreshRequired &&
-      latest?.id === lease.id &&
-      latest.version === lease.version
-    );
-  };
-}
-
 /** Bind one retained send without changing how its provider or OS lease was admitted. */
 export function captureConversationTemplateOwner(
   store: ContinuousConversationStore,

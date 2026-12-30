@@ -9,7 +9,7 @@ import { createReplyNotificationLedger } from '../../replyNotifications/replyNot
 import { pendingSymptomDeletions } from '../../routes/legacySymptomDeletion';
 import { storeCalendarAccess } from '../calendarAccessRecord';
 import { continuousConversationStorage } from '../continuousConversationStorage';
-import { bindConversationActionReceipt } from '../conversationActionReceipt';
+import { setupConversationActionReceipts } from '../conversationActionReceipt';
 import { setupConversationActionRecoveryClaims } from '../conversationActionRecoveryClaimSchema';
 import { setupConversationActionRecovery } from '../conversationActionRecoverySchema';
 import { setupConversationAnswerMemory } from '../conversationAnswerMemoryStore';
@@ -109,18 +109,7 @@ export const firstWrites: [
     'a saved action receipt',
     database =>
       database.transaction(async tx => {
-        await bindConversationActionReceipt(
-          tx,
-          {
-            operationRunId: 'run',
-            operationKey: 'tool-1',
-            requestId: 'request',
-            sessionId: 'selected',
-            sessionVersion: 0,
-            sourceRequestId: 'request',
-          },
-          false,
-        );
+        await setupConversationActionReceipts(tx);
         await setupHistoryOperationReceipts(tx);
       }),
   ],

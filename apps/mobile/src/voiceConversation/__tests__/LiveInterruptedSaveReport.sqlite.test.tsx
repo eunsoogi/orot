@@ -3,23 +3,23 @@ import { liveStoredSaveCall } from '../testSupport/liveStoredSaveCall';
 import {
   questionAndAnswer,
   savedTexts,
-  shown,
   spoken,
   withCall,
 } from '../testSupport/spokenAnswerCall';
-import { act, screen, waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 import { conversationToolIds as ids } from '../../conversationTools/conversationToolDeclarations';
 import { generatedSaveDeclarations } from '../../conversationTools/generatedSaveDeclarations';
 import {
+  heldWrite,
   interruptStoredWrite,
   interruptTransaction,
   interruptWrite,
   type WriteMoment,
 } from '../testSupport/aroundLiveSaveWrite';
-import { approve, press } from '../testSupport/liveSaveInterruptions';
+import { press } from '../testSupport/liveSaveInterruptions';
 import { cancelFakeLiveChallenge } from '../testSupport/muteAndResumeLiveCall';
 
-const tool = ids.currentStatement;
+const tool = ids.changes;
 const statement = '저는 매일 아침에 삼십 분씩 걸어요.';
 const request = `${statement} 이거 기억해 줘`;
 const moments: WriteMoment[] = ['before the commit', 'after the commit'];
@@ -37,27 +37,28 @@ const interruptions: Record<string, (call: Call) => Promise<unknown>> = {
 
 async function askToSave(call: Call, challenge = 'first') {
   await call.say(request);
-  await call.ask(tool, { statement }, challenge);
-  await call.confirmation(statement);
+  await call.change({ from: statement }, challenge);
 }
 
 test.each(Object.keys(interruptions))(
-  'an open confirmation is reported as not saved and starts over: %s',
+  'a save that ends before its write is reported as not saved and can start over: %s',
   async name => {
     await liveSpokenSaveCall(async call => {
+      const write = heldWrite();
+      call.interruptNextWrite(next =>
+        interruptWrite(next, 'before the commit', write.hold),
+      );
       await askToSave(call);
+      await write.started;
       await interruptions[name]!(call);
+      await act(async () => write.release());
       await waitFor(() =>
         expect(call.reports()).toEqual([['first', 'not_saved']]),
       );
-      expect(screen.queryByTestId('voice-action-save')).toBeNull();
       expect(call.results()).toEqual([]);
       expect(await call.saved()).toEqual([]);
       if (name === 'the user mutes') return;
-      // The model may ask again, and only a new approval stores the words.
       await askToSave(call, 'second');
-      expect(await call.saved()).toEqual([]);
-      await approve();
       await waitFor(() =>
         expect(call.results()).toEqual([{ tool, status: 'saved' }]),
       );
@@ -77,7 +78,6 @@ test.each(moments)(
         ),
       );
       await askToSave(call);
-      await approve();
       const stored = moment === 'after the commit';
       await waitFor(() =>
         expect(call.reports()).toEqual([
@@ -101,8 +101,6 @@ test.each(moments)(
       );
       await questionAndAnswer(captions);
       await call.ask('first');
-      await shown(spoken);
-      await approve();
       const stored = moment === 'after the commit';
       await waitFor(() =>
         expect(call.reports()).toEqual([
@@ -124,8 +122,6 @@ describe.each(moments)('a stored original interrupted right %s', moment => {
           cancelFakeLiveChallenge(call.callId, 'first'),
         );
         await call.ask('first');
-        await call.confirmation();
-        await approve();
         const stored = moment === 'after the commit';
         await waitFor(() =>
           expect(call.reports()).toEqual([
@@ -152,17 +148,13 @@ test.each([
       );
       interruptTransaction(call.original.connection, statementText, interrupt);
       await call.ask('first');
-      await call.confirmation();
-      await approve();
       await waitFor(() => expect(call.reports()).toHaveLength(1));
       expect(interrupt).toHaveBeenCalledTimes(1);
       expect(call.reports()).toEqual([['first', 'not_saved']]);
       expect(await call.original.saved()).toEqual([]);
       expect(call.results()).toEqual([]);
-      // The same call may ask again, and only a new approval stores it.
+      // The same call may ask again.
       await call.ask('second');
-      await call.confirmation();
-      await approve();
       await waitFor(() =>
         expect(call.results()).toEqual([{ tool: ids.answer, status: 'saved' }]),
       );
@@ -176,7 +168,7 @@ test('a save that never started is reported as not saved', async () => {
   await liveSpokenSaveCall(async call => {
     await call.say(request);
     // The app refuses arguments it did not declare, so nothing runs.
-    await call.ask(tool, { statement, extra: 'synthetic' }, 'first');
+    await call.ask(tool, { from: statement, extra: 'synthetic' }, 'first');
     expect(call.reports()).toEqual([]);
     await act(async () => cancelFakeLiveChallenge(call.callId, 'first'));
     expect(call.reports()).toEqual([['first', 'not_saved']]);
@@ -192,22 +184,21 @@ test('a write without a receipt is the only one reported as unknown', async () =
       throw new Error('Synthetic loss after the commit');
     });
     await askToSave(call);
-    await approve();
     await waitFor(() => expect(call.reports()).toEqual([['first', 'unknown']]));
   });
 });
 
 // The commit and the cancellation race at every early point of the save.
 test.each([0, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144])(
-  'exactly one answer matches the store when native cancels %i turns after the approval',
+  'exactly one answer matches the store when native cancels %i turns after the request',
   async turns => {
     await liveSpokenSaveCall(async call => {
-      await askToSave(call);
+      await call.say(request);
       await act(async () => {
-        const approved = approve();
+        const asked = call.change({ from: statement }, 'first');
         for (let turn = 0; turn < turns; turn++) await Promise.resolve();
         cancelFakeLiveChallenge(call.callId, 'first');
-        await approved;
+        await asked;
       });
       const answers = () => [
         ...call.results().map(value => (value as { status: string }).status),

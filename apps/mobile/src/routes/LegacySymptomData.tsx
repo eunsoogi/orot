@@ -63,16 +63,19 @@ export function createLegacySymptomStore(
   };
 }
 
-/** Retains access to old source data without restoring entry or editing. */
+/** Retains access to old source data without restoring entry or editing. With
+ * an ID it is the page of that one record, opened from a conversation. */
 export function LegacySymptomData({
   openStore = openLegacySymptomStore,
+  only,
 }: {
+  readonly only?: string;
   readonly openStore?: () => Promise<LegacySymptomStore>;
 }) {
   const [entries, setEntries] = useState<readonly SymptomEntry[] | null>(null);
   const [pending, setPending] = useState<readonly string[]>([]);
   const [error, setError] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(only !== undefined);
   const [busy, setBusy] = useState(false);
   const deleting = useRef(false);
   const [revision, setRevision] = useState(0);
@@ -85,7 +88,7 @@ export function LegacySymptomData({
       .then(async store => Promise.all([store.list(), store.pending()]))
       .then(([result, pendingIds]) => {
         if (active) {
-          setEntries(result);
+          setEntries(only ? result.filter(({ id }) => id === only) : result);
           setPending(pendingIds);
           if (pendingIds.length) setExpanded(true);
         }
@@ -96,7 +99,7 @@ export function LegacySymptomData({
     return () => {
       active = false;
     };
-  }, [openStore, revision]);
+  }, [openStore, only, revision]);
 
   const remove = async (id: string) => {
     if (deleting.current) return;
@@ -144,7 +147,7 @@ export function LegacySymptomData({
         <Text accessibilityRole="alert">{t('legacySymptom.error')}</Text>
       )}
       {error && <AppButton title={t('legacySymptom.retry')} onPress={reload} />}
-      {entries && entries.length > 0 && (
+      {!only && entries && entries.length > 0 && (
         <AppButton
           title={
             expanded ? t('legacySymptom.collapse') : t('legacySymptom.show')

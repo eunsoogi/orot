@@ -1,3 +1,4 @@
+import { MemorySourceButton } from './MemorySourceButton';
 import { traceSavedMemoryDeletion } from './savedMemoryDeletionDiagnostics';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -205,6 +206,7 @@ export function HistoryMemoryDetail({
               }}
               onDelete={() => mutate()}
             />
+            <MemorySourceButton entryId={record.id} />
             {getDraft(key) ? (
               <AppButton
                 title={t('manualHistory.form.correctTitle')}

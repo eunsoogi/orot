@@ -15,7 +15,7 @@ import { captureNativeConversationSelectionWitness } from './conversationNativeS
 import { createConversationSessionOptions } from './conversationSessionOptions';
 import { openSummaryStorage } from './symptomSummaryPersistence';
 import { restoreHealthSummary } from './restoreHealthSummary';
-import { appOrdinaryConversationMemory } from './appOrdinaryConversationMemory';
+import { applyAppConversationChanges } from '../../memory/conversationMemoryPort';
 type DailyReportInput = Parameters<typeof createConversationDailyReport>[0];
 /** Wire typed conversation turns to their template owners. Health Record
  * Summary was removed: saved summaries are only restored for reading here,
@@ -25,7 +25,8 @@ export function createConversationSummaryIntegration(input: {
   dailyReportSources?: DailyReportInput['sources'];
   coldResume?: import('../../ragConversation/conversationSessionTypes').ConversationSessionOptions['coldResume'];
   consent: MultiAgentWorkflowOptions['consent'];
-  ordinaryMemory?: boolean;
+  /** Whether the app's own database is used, not data that a test supplies. */
+  keepsChanges?: boolean;
   dependencies: AiFeatureServiceDependencies;
   loadData: () => Promise<AiFeatureLocalData>;
   selectedAi: () => Promise<ReturnType<typeof requireSelectedAi>>;
@@ -49,8 +50,8 @@ export function createConversationSummaryIntegration(input: {
     conversationSessionOptions: () =>
       createConversationSessionOptions({
         loadLocalData: input.loadData,
-        ordinaryMemory: input.ordinaryMemory
-          ? appOrdinaryConversationMemory
+        applyChanges: input.keepsChanges
+          ? applyAppConversationChanges
           : undefined,
         coldResume: input.coldResume,
         registry: input.registry,
@@ -103,28 +104,15 @@ export function createConversationSummaryIntegration(input: {
         (typed || originalObserver?.spokenRequest === true) &&
         (namesStoredOriginal(question) ||
           intent.hasConversationMemoryCommand(question));
-      const reminder = memoryCommand
-        ? intent.currentStatementReminder(question)
-        : undefined;
-      if (reminder) {
-        if (!reminder.statement || operationSignal.aborted)
-          return {
-            status: 'failure',
-            kind: operationSignal.aborted
-              ? 'cancelled'
-              : 'protected_memory_not_saved',
-            discardUnverifiedDraft: true,
-          } as const;
-        return input.sendRagMessage(question, [], signal, {
-          ...originalObserver,
-          reportBookmark: undefined,
-          possibilityBookmark: undefined,
-          retainedHistory: undefined,
-          archivedAnswerMemoryTarget: null,
-          memoryCommand: true,
-          suppressContextualOpening: true,
-        });
-      }
+      // A password to remember never reaches a model.
+      if (memoryCommand && intent.holdsSecret(question))
+        return {
+          status: 'failure',
+          kind: operationSignal.aborted
+            ? 'cancelled'
+            : 'protected_memory_not_saved',
+          discardUnverifiedDraft: true,
+        } as const;
       const scopedMemory = await rememberHealthSummarySection({
         question,
         protectedRequest: memoryCommand,

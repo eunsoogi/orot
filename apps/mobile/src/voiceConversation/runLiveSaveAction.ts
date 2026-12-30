@@ -5,23 +5,23 @@ import {
 } from '@orot/agent-runtime';
 import { t } from '../i18n';
 import type { GroundedRagAnswer } from '../ragConversation/task';
-import type { bindLiveSaveConfirmation } from './liveSaveConfirmation';
+import type { admitLiveSave } from './liveSaveAdmission';
 
-/** Run the one write of a call save under its on-screen approval. It reports
+/** Run the one write of a call save inside its boundary. It reports
  * success to the graph only once `saved` holds. A failure decides nothing: the
  * caller claims an outcome from its own receipt. */
 export async function runLiveSaveAction(input: {
   readonly graph: OwnedLiveGraphToolOptions<GroundedRagAnswer>;
-  readonly approval: ReturnType<typeof bindLiveSaveConfirmation>;
+  readonly admission: ReturnType<typeof admitLiveSave>;
   readonly action: LocalActionTool;
   readonly saved: () => boolean;
 }) {
-  const { graph, approval, action, saved } = input;
+  const { graph, admission, action, saved } = input;
   const { workflow } = graph;
   try {
     await runOwnedLiveGraphTool({
       ...graph,
-      current: approval.current,
+      current: admission.current,
       workflow: {
         ...workflow,
         actions: [action],
@@ -35,12 +35,10 @@ export async function runLiveSaveAction(input: {
                 },
               }
             : undefined,
-        beforeLocalAction: approval.guard(workflow.beforeLocalAction),
+        beforeLocalAction: admission.guard(workflow.beforeLocalAction),
       },
     });
   } catch {
     // The caller's receipt, not the failure, decides what may be claimed.
-  } finally {
-    approval.dispose();
   }
 }

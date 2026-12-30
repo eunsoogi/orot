@@ -1,4 +1,4 @@
-import { bindLiveSaveConfirmation } from './liveSaveConfirmation';
+import { admitLiveSave } from './liveSaveAdmission';
 import {
   canPrepareLiveActions,
   runOwnedLiveGraphTool,
@@ -6,7 +6,6 @@ import {
 } from '@orot/agent-runtime';
 import { prepareConversationMutation } from '../aiFeatures/integration/prepareConversationMutation';
 import type { GroundedRagAnswer } from '../ragConversation/task';
-import type { confirmHistorySave } from '../ragConversation/confirmHistorySave';
 
 type Graph = OwnedLiveGraphToolOptions<GroundedRagAnswer>;
 type Mutation = Parameters<typeof prepareConversationMutation>[1];
@@ -27,7 +26,6 @@ export type LiveMutation = Pick<
 export async function runLiveConversationTurn(
   graph: Graph,
   mutation: LiveMutation | undefined,
-  confirm: typeof confirmHistorySave | undefined,
   protectedDataAvailable: () => Promise<boolean>,
 ) {
   if (graph.workflow.actions?.length) return;
@@ -36,7 +34,6 @@ export async function runLiveConversationTurn(
   const { baseExecution, selected, observer } = mutation;
   // A context-free Live read cannot inherit a writer from a text conversation.
   if (
-    !confirm ||
     !observer ||
     utterance.kind !== 'app-finalized' ||
     !canPrepareLiveActions(graph) ||
@@ -50,17 +47,16 @@ export async function runLiveConversationTurn(
     selected.remoteProcessing !== workflow.execution.remoteProcessing
   )
     return;
-  const approval = bindLiveSaveConfirmation({
+  const admission = admitLiveSave({
     signal,
     current: () => graph.current() && utterance.current(),
-    confirm,
     protectedDataAvailable,
   });
-  const { current } = approval;
+  const { current } = admission;
   let prepared:
     Awaited<ReturnType<typeof prepareConversationMutation>> | undefined;
   try {
-    if (!(await approval.reprove()) || !canPrepareLiveActions(graph)) return;
+    if (!(await admission.reprove()) || !canPrepareLiveActions(graph)) return;
     prepared = await prepareConversationMutation(signal, {
       ...mutation,
       photo: undefined,
@@ -72,7 +68,6 @@ export async function runLiveConversationTurn(
           providerId: selected.provider.id,
           modelId: selected.modelId,
         },
-        confirmHistorySave: approval.confirmHistorySave,
       },
     });
     if (!current() || !('actions' in prepared.execution)) return;
@@ -82,11 +77,10 @@ export async function runLiveConversationTurn(
       workflow: {
         ...workflow,
         ...prepared.execution,
-        beforeLocalAction: approval.guard(workflow.beforeLocalAction),
+        beforeLocalAction: admission.guard(workflow.beforeLocalAction),
       },
     });
   } finally {
     prepared?.disposeAnswerMemory();
-    approval.dispose();
   }
 }

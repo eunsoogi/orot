@@ -4,7 +4,10 @@ import {
 } from './routedPossibilityPhotoAttestation';
 import { appendConversationAppNotice } from '../../ragConversation/conversationA2UIAppNotices';
 import { t } from '../../i18n';
-import type { RagConversationOutcome } from '../../ragConversation/outcome';
+import {
+  answersKeepRequest,
+  type RagConversationOutcome,
+} from '../../ragConversation/outcome';
 import type { EvidenceRefusal } from './evidenceRefusal';
 import type { createConversationRetentionBridge } from './conversationRetentionBridge';
 import {
@@ -34,8 +37,7 @@ export async function finishRagConversation(input: {
 }): Promise<RagConversationOutcome> {
   const annotated =
     input.outcome.status === 'answer' &&
-    !input.outcome.committedAnswerMemory &&
-    !input.outcome.alreadySavedAnswerMemory &&
+    !answersKeepRequest(input.outcome) &&
     !input.skipPublicSearchNotice &&
     input.publicSearch.status !== 'success'
       ? appendConversationAppNotice(

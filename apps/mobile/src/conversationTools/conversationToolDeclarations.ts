@@ -57,13 +57,23 @@ const save = <const Id extends string>(id: Id, description: string) =>
     group: 'save',
     description,
   }) as const;
+/** Offered to a model that only speaks. Every other model returns the same thing
+ * in its written answer, which costs no request. */
+const spoken = <const Id extends string>(id: Id, description: string) =>
+  ({
+    id,
+    kind: 'action',
+    requires: ['tool-calling-model', 'speech-only-model'],
+    group: 'save',
+    description,
+  }) as const;
 
 /**
  * The single source of the Conversation tools (#3895, #3938): ID, kind,
  * preconditions, Settings group, copy key and description. Every tool needs a
- * model that can call it and a search also needs its search consent; nothing
- * else changes the list. Each tool definition takes its ID and description
- * from here. Whether a request is offered a tool is decided only by
+ * model that can call it, a search also needs its search consent, and one tool
+ * is only for a model that writes no answer; nothing else changes the list.
+ * Each tool definition takes its ID and description from here. Whether a request is offered a tool is decided only by
  * `offerConversationTools` from these preconditions; the voice call policy
  * (#1131) and the Settings catalog (#3774) are derived from the same result.
  * Tests pin the declarations to the text and voice builders both ways.
@@ -82,7 +92,7 @@ export const conversationToolDeclarations = Object.freeze({
   memory: read(
     'local-reviewed-memory',
     'memory',
-    'Search the memories the user saved and reviewed.',
+    'Search the memories kept from what the user said.',
   ),
   documents: read(
     'local-medical-documents',
@@ -127,21 +137,9 @@ export const conversationToolDeclarations = Object.freeze({
     'europe-pmc-publication-search',
     'Search Europe PMC for published medical research on a topic.',
   ),
-  ordinaryMemory: save(
-    'save-ordinary-conversation-memory',
-    'Optionally nominate a reply preference or daily routine the user mentions in passing, copied word for word; never when they ask to remember or save something.',
-  ),
-  statedMemory: save(
-    'save-past-health-history',
-    'Save past health history when the user asks to remember it, copying one complete message of theirs word for word.',
-  ),
-  priorStatement: save(
-    'remember-prior-user-statement',
-    'Use when the user explicitly asks to remember something they said in an earlier message; copy that complete message word for word.',
-  ),
-  currentStatement: save(
-    'remember-current-user-statement',
-    'Use when the user explicitly asks to remember a fact, plan, goal or preference stated in this same message; copy that one complete sentence word for word.',
+  changes: spoken(
+    'change-memories-and-records',
+    'Keep, change or remove what the app stores about the user, from their own words; one fact per call.',
   ),
   answer: save(
     'remember-conversation-answer',

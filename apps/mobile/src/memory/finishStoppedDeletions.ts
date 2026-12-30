@@ -3,6 +3,7 @@ import {
   activeLocalWork,
   isClearingLocalData,
 } from '../localDataClear/localDataClearActivity';
+import { expireConversationChanges } from '../storage/conversationChangeExpiry';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { readableRecordOwner } from '../storage/readableRecordList';
 import {
@@ -63,6 +64,8 @@ export function createStoppedDeletionFinisher(ports: StoppedDeletionPorts) {
       const database = readableRecordOwner(records);
       if (!database) return;
       if (busy() || !(await available())) return;
+      // An earlier text that can no longer come back is a deletion as well.
+      await expireConversationChanges(database).catch(() => undefined);
       for (const item of await readStoppedDeletions(database)) {
         if (busy() || !(await available())) return;
         const kind: DeletionRecordKind =

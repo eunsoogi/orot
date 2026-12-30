@@ -8,7 +8,6 @@ import type { createConversationTurnRetention } from './conversationTurnRetentio
 import type { createConversationRequestSaveRecovery } from './conversationRequestSaveRecovery';
 import type { createConversationRequestLifetime } from './conversationRequestLifetime';
 import type { createConversationSteeringOwner } from './conversationSteeringOwner';
-import type { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import type { startConversationRetainedRequest } from './conversationPhotoRequestStart';
 import {
   conversationPreviewObserver,
@@ -34,9 +33,6 @@ type Owner = {
     typeof createConversationRequestSaveRecovery
   >;
   readonly steering: ReturnType<typeof createConversationSteeringOwner>;
-  readonly ordinaryMemory: ReturnType<
-    typeof createConversationOrdinaryMemoryOwner
-  >;
 };
 
 /** Keep the fresh send observer separate from cold adoption and save retry. */
@@ -52,7 +48,6 @@ export function liveConversationObservers(
     retained?: ReturnType<typeof createConversationTurnRetention>;
     preview?: ReturnType<typeof createConversationRequestPreview>;
     photoInput: Awaited<ReturnType<typeof startConversationRetainedRequest>>;
-    memory: ReturnType<Owner['ordinaryMemory']['begin']>;
   },
 ): RagConversationObserver {
   const {
@@ -65,7 +60,6 @@ export function liveConversationObservers(
     retained,
     preview,
     photoInput,
-    memory,
   } = input;
   const recovery =
     retained && owner.saveRecovery.observer(id, retained, request, current);
@@ -115,9 +109,7 @@ export function liveConversationObservers(
   return {
     ...(possibilityReceipt ? { possibilityReceipt } : {}),
     ...(preparedVisitReceipt ? { preparedVisitReceipt } : {}),
-    ...(retained && recovery
-      ? (memory?.wrap(retained, recovery) ?? recovery)
-      : {}),
+    ...(recovery || {}),
     ...(saveLocalClarification && !photoInput
       ? {
           async onLocalVisitClarification(signal: AbortSignal) {

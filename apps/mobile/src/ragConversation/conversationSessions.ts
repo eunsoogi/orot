@@ -87,7 +87,6 @@ export function createConversationSessions(
       preparation: options.photoPreparation,
     },
     options.coldResume,
-    options.ordinaryMemory,
     selectionEpoch,
   );
   const { restoration, attachExisting, history, listed, retrySave } =

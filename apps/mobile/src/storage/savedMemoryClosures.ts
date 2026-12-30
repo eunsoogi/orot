@@ -42,6 +42,17 @@ export function savedMemoryClosures(
       when: `EXISTS (SELECT 1 FROM conversation_artifact_sessions kept WHERE kept.id = OLD.session_id AND kept.hidden = 0)`,
       ...note,
     },
+    ...(present.has('conversation_change_sources')
+      ? [
+          {
+            name: 'unsourced_change',
+            table: 'conversation_change_sources',
+            event: 'DELETE' as const,
+            when: `EXISTS (SELECT 1 FROM conversation_artifact_sessions kept WHERE kept.id = OLD.session_id AND kept.hidden = 0)`,
+            ...note,
+          },
+        ]
+      : []),
     // A correction adds a new revision and keeps the row of the earlier one.
     {
       name: 'corrected_transcript',

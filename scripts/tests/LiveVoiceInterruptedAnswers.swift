@@ -122,7 +122,7 @@ enum LiveVoiceInterruptedAnswers {
         for (name, interrupt) in interruptions {
             let voice = working(HostVoiceCall.save)
             voice.holdWrites()
-            expect(!voice.settle(#"{"tool":"save-past-health-history","status":"saved"}"#) && voice.toolFrames.isEmpty, "the result is queued", voice)
+            expect(!voice.settle(#"{"tool":"change-memories-and-records","status":"saved"}"#) && voice.toolFrames.isEmpty, "the result is queued", voice)
             interrupt(voice)
             voice.report("saved", call: "f1")
             voice.wire.releaseWrites()

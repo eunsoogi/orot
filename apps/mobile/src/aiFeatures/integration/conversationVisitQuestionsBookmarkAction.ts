@@ -13,6 +13,7 @@ import {
   type ApprovedSaveSession,
 } from '../../ragConversation/carryOutApprovedSave';
 import { templateOwnerSaveHooks } from '../../ragConversation/conversationApprovedSaveLease';
+import { savedBookmarkId } from '../../memory/savedBookmarkIds';
 import { UnwrittenSaveError } from '../../storage/unwrittenSave';
 import { t } from '../../i18n';
 import { confirmStoredVisitLink } from './confirmStoredVisitLink';
@@ -38,7 +39,7 @@ type Confirm = NonNullable<
 >;
 type Operation = NonNullable<Parameters<LocalActionTool['authorize']>[2]>;
 
-/** Live additionally requires a foreground decision for this exact link. */
+/** Keeps the visit questions on screen when the person asks for it. */
 export function conversationVisitQuestionsBookmarkAction(
   observer?: RagConversationObserver,
   expectedRunId?: string,
@@ -68,6 +69,7 @@ export function conversationVisitQuestionsBookmarkAction(
     return {
       actions: [] as LocalActionTool[],
       committed: () => false,
+      kept: undefined,
       refused: () => false,
       confirmTerminal: undefined,
     };
@@ -147,18 +149,8 @@ export function conversationVisitQuestionsBookmarkAction(
           return refuse();
         const admitted = await admission.confirmDevice().catch(() => false);
         if (!ready()) return refuse();
-        // Only here the permission of the device or the person is what is missing.
-        if (
-          admitted !== true ||
-          (observer.expectedVoiceSelection &&
-            !(await observer.confirmHistorySave?.(
-              t('savedMemory.generatedReportVisitQuestions'),
-              signal,
-            )))
-        )
-          return false;
-        // A lock during the question is over; the write proves the device again.
-        if (!current(signal)) return refuse();
+        // Only here the permission of the device is what is missing.
+        if (admitted !== true) return false;
         approved = { signal, operation };
         return true;
       },
@@ -244,6 +236,7 @@ export function conversationVisitQuestionsBookmarkAction(
   return {
     actions,
     committed: () => committed,
+    kept: savedBookmarkId('visit_questions', bookmark.artifactId),
     refused: () => refused,
     confirmTerminal,
   };

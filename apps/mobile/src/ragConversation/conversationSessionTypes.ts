@@ -34,7 +34,6 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   readonly possibilityRollback?: ConversationPossibilityRollbackPort;
   readonly retryConfirmedPhotoCleanup?: () => Promise<void>;
   readonly useProtectedPromptHistory?: boolean;
-  readonly ordinaryMemory?: import('./ordinaryConversationMemoryTask').OrdinaryConversationMemoryPort;
   /** Every stored turn of every conversation, for the current one's transcript. */
   readonly readJoinedHistory?: import('./joinedHistoryDisplay').ReadJoinedHistory;
   readonly readSavedHistoryDisplay?: import('./conversationSavedHistoryDisplay').ReadSavedHistoryDisplay;
@@ -198,8 +197,6 @@ export interface ConversationSession {
   readonly directPhotoActivityId?: number;
   readonly pendingMessage: ConversationPendingMessage | null;
   readonly busy: boolean;
-  /** A memory of a finished answer waits in the app; nothing on screen shows it. */
-  readonly memoryHeld?: boolean;
   readonly preparingSend?: boolean;
   /** Display only until the exact choice becomes an owned outgoing request. */
   readonly preparingQuickChoice?: import('./conversationQuickChoicePreview').PreparingQuickChoice;

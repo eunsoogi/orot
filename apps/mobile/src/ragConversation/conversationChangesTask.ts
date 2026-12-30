@@ -1,0 +1,137 @@
+import type {
+  TaskResponderContract,
+  TaskResponderInput,
+} from '@orot/agent-runtime';
+import type { JsonObject } from '@orot/model-runtime';
+import {
+  changeFields,
+  readProposedChange,
+} from '../conversationTools/changeDeclaration';
+import {
+  proposedConversationChange,
+  type ProposedConversationChange,
+} from '../memory/conversationChangeText';
+import type { RagConversationRunOptions } from './service';
+import type { GroundedRagAnswer } from './task';
+import { isObject } from './taskHistory';
+
+type Task = TaskResponderContract<GroundedRagAnswer>;
+
+// Saved work replays the exact text it was sent with, so this has its own
+// identity on top of whichever task it extends.
+const suffix = '-changes';
+const field = 'changes';
+const maxChanges = 8;
+// Fields of earlier versions that kept one narrow kind of statement.
+const replaced = [
+  'rememberCurrentStatement',
+  'authoredMemorySpan',
+  'replyPreferenceSpan',
+  'authoredRoutineSpan',
+];
+
+/** What to keep, change or remove, for every model. It is part of the answer
+ * itself, so it costs no request, and the app alone decides about each entry.
+ * The text never varies, so it stays inside a provider's reusable prefix. */
+export const changesGuidance =
+  'In changes, keep lasting facts the user states about themselves (conditions, allergies, medicines, family history, surgery, preferences, habits, plans) without being asked, one entry each. If a stored fact changed, use change, or forget when nothing replaces it. Do the same when they ask to correct or remove an item. If they ask to remember without a fact, use what they said earlier. If you find none, or cannot tell which item they mean, ask and leave changes empty. Never keep questions, guesses, secrets, or what you or a source said. The app reports the result, so never claim it in the answer.';
+
+const changesSchema: JsonObject = {
+  type: 'array',
+  maxItems: maxChanges,
+  items: changeFields,
+};
+
+/** Only what the person wrote or said themselves can lead to a change. */
+export function takesChanges(options: RagConversationRunOptions) {
+  return (
+    (options.entryIntent ?? 'conversation') === 'conversation' &&
+    !options.typedPossibilityReport &&
+    !options.explicitPossibilityChoice &&
+    !options.photoEvidence?.length &&
+    !options.workflow.photoInput
+  );
+}
+
+function proposal(
+  value: unknown,
+  input: TaskResponderInput,
+): ProposedConversationChange | undefined {
+  const fields = readProposedChange(value);
+  const evidence =
+    fields &&
+    input.evidence.items.find(({ evidenceId }) => evidenceId === fields.target);
+  return (
+    fields &&
+    proposedConversationChange(
+      fields,
+      evidence && {
+        ids: [evidence.sourceId, evidence.evidenceId],
+        content: evidence.content,
+      },
+    )
+  );
+}
+
+export function withConversationChanges(task: Task): Task {
+  return {
+    ...task,
+    taskVersion: task.taskVersion + suffix,
+    systemPrompt: `${task.systemPrompt} ${changesGuidance}`,
+    createResultSchema(input, jsonPrompt) {
+      const schema =
+        task.createResultSchema?.(input, jsonPrompt) ?? task.resultSchema;
+      if (!isObject(schema.properties)) return schema;
+      return {
+        ...schema,
+        properties: {
+          ...Object.fromEntries(
+            Object.entries(schema.properties).filter(
+              ([name]) => !replaced.includes(name),
+            ),
+          ),
+          [field]: changesSchema,
+        },
+      } as JsonObject;
+    },
+    validateResult(value, input, citations) {
+      if (!isObject(value) || !(field in value))
+        return task.validateResult(value, input, citations);
+      const { [field]: proposed, ...answer } = value;
+      const validated = task.validateResult(
+        answer as Parameters<Task['validateResult']>[0],
+        input,
+        citations,
+      );
+      if (
+        validated.status !== 'valid' ||
+        validated.value.answerKind === 'prior_output' ||
+        !Array.isArray(proposed)
+      )
+        return validated;
+      // A malformed entry never makes a good answer invalid.
+      const changes = proposed
+        .slice(0, maxChanges)
+        .flatMap(entry => proposal(entry, input) ?? []);
+      return changes.length
+        ? { ...validated, value: { ...validated.value, changes } }
+        : validated;
+    },
+  };
+}
+
+/** The version under this text, or undefined for a task sent without it. */
+export function versionUnderChanges(version: string) {
+  return version.endsWith(suffix)
+    ? version.slice(0, -suffix.length)
+    : undefined;
+}
+
+export function restoreUnderChanges(
+  version: string,
+  restore: (version: string) => Task | undefined,
+): Task | undefined {
+  const under = versionUnderChanges(version);
+  const task = under === undefined ? undefined : restore(under);
+  return task && withConversationChanges(task);
+}

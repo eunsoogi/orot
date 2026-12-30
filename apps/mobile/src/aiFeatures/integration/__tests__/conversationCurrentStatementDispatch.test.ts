@@ -4,8 +4,6 @@ import { conversationMutationExecution } from '../conversationMutationExecution'
 import { createConversationSummaryIntegration } from '../conversationSummaryIntegration';
 const statement = 'I keep a separate drawing journal for each project.';
 const cue = statement + ' Please remember this.';
-const oldCue =
-  'The lilac project demo takes place each Friday. Please remember this.';
 const session = { id: 'synthetic-memory-session', version: 3 };
 const current = () => true;
 const signal = new AbortController().signal;
@@ -30,11 +28,7 @@ function setup(
   const select = jest.fn();
   const consent = jest.fn();
   const reads = jest.fn();
-  const sidecar = jest.fn();
-  const standing = jest.fn();
   const previousReport = { artifactId: 'old-report', lease: session, current };
-  const confirm = jest.fn(async () => false);
-  const save = jest.fn();
   const proof = {
     providerId,
     modelId,
@@ -48,9 +42,6 @@ function setup(
     templateProposalOwner: proof,
     retentionSession: session,
     retentionRequestId: 'synthetic-current-source',
-    bindOrdinaryMemorySidecar: sidecar,
-    authorizeStandingAuthoredMemory: standing,
-    confirmHistorySave: confirm,
     ...(kind === 'preceding-possibilities'
       ? {
           possibilityBookmark: {
@@ -99,9 +90,6 @@ function setup(
       photoEvidence: undefined,
       selected,
       data: {
-        saveConversationHistory: save,
-        confirmAuthoredMemoryTerminal: save,
-        recoverConversationHistoryResult: jest.fn(),
         openConversationArtifactStorage: reads,
       } as unknown as Mutation['data'],
       registry: { resolve: reads } as unknown as Mutation['registry'],
@@ -120,7 +108,6 @@ function setup(
         historicalDialogueParents: [],
       } as unknown as Mutation['history'],
       remoteMemory: true,
-      standingAuthoredNote: true,
     });
   const observed: ReturnType<typeof composedActions>[] = [];
   const forward = jest.fn(async (question, _history, _signal, owner) => {
@@ -148,10 +135,6 @@ function setup(
     select,
     consent,
     reads,
-    sidecar,
-    standing,
-    confirm,
-    save,
   };
 }
 test.each(
@@ -159,60 +142,33 @@ test.each(
     reportKind.map(kind => [providerId, kind] as const),
   ),
 )(
-  'on %s a same-turn reminder cannot select the %s original or earlier user input',
+  'on %s a request to remember a statement reaches the model with every save, also after the %s original',
   async (providerId, kind) => {
     const f = setup(kind, providerId);
-    await f.sendRagMessage(
-      cue,
-      [{ role: 'assistant', content: 'Previous synthetic reply' }],
-      signal,
-      f.observer,
-    );
+    const earlier = [
+      { role: 'assistant' as const, content: 'Previous synthetic reply' },
+    ];
+    await f.sendRagMessage(cue, earlier, signal, f.observer);
+    expect(f.forward).toHaveBeenCalledTimes(1);
     expect(f.forward).toHaveBeenCalledWith(
       cue,
-      [],
+      earlier,
       signal,
       expect.objectContaining({
         memoryCommand: true,
-        reportBookmark: undefined,
-        possibilityBookmark: undefined,
-        archivedAnswerMemoryTarget: null,
+        suppressContextualOpening: true,
       }),
     );
-    const actions = f.observed[0] ?? [];
-    expect(composedActions(f.compose(cue)).map(action => action.id)).toEqual([
-      'remember-current-user-statement',
-    ]);
-    expect(actions.map(action => action.id)).toEqual([
-      'remember-current-user-statement',
-    ]);
-    expect(
-      actions[0]?.parseInput({ statement: 'An older synthetic note.' }),
-    ).toBeUndefined();
-    await expect(
-      actions[0]?.authorize({ statement }, signal, {
-        operationRunId: 'current-request',
-        operationKey: 'tool-1',
-      }),
-    ).resolves.toBe(false);
-    expect(f.confirm).toHaveBeenCalledWith(statement, signal);
-    expect(
-      [f.select, f.consent, f.reads, f.sidecar, f.save].flatMap(
-        method => method.mock.calls,
+    // The statement itself is kept from the answer, not by one of these.
+    expect(f.observed[0]!.map(action => action.id)).toEqual(
+      composedActions(f.compose('Which day is it today?')).map(
+        action => action.id,
       ),
-    ).toEqual([]);
+    );
+    expect(f.reads).not.toHaveBeenCalled();
   },
 );
-test('legacy source grammar retains ordinary report action assembly', () => {
-  const f = setup('preceding-summary');
-  const actions = composedActions(f.compose(oldCue));
-  expect(actions.map(action => action.id)).toEqual(
-    expect.arrayContaining([
-      'remember-health-summary',
-      'remember-prior-user-statement',
-    ]),
-  );
-});
+
 test('a refused source cannot negotiate the selected Health Summary', async () => {
   const f = setup('selected-summary');
   await expect(

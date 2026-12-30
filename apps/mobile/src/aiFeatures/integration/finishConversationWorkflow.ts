@@ -34,8 +34,8 @@ export async function finishConversationWorkflow(
     return { status: 'failure', kind: 'cancelled' };
   if (
     history === 'rejected' &&
-    input.outcome.status === 'failure' &&
-    input.outcome.kind === 'answer_memory_not_saved'
+    input.outcome.status === 'answer' &&
+    input.outcome.unsavedAnswerMemory
   ) {
     // The bookmark arbiter already refused the save. Preserve that body-free
     // verdict when its original also fails the final transcript check.
@@ -81,66 +81,36 @@ export async function finishConversationWorkflow(
   );
 }
 
-/** The provider cannot create a success receipt. Render only a proven commit. */
+/** The provider cannot create a success receipt. Say only what the app proved.
+ * `kept` is the list identity of a proven save, for its status line. */
 export function answerMemoryOutcome(
   outcome: RagConversationOutcome,
   receipt: ConversationMemoryReceipt,
+  kept?: string,
 ): RagConversationOutcome {
-  // No save was called. A reply could still claim one, so say it was not
-  // saved; missing consent or any other failure stays what it is.
-  if (receipt === 'command-not-saved')
-    return outcome.status === 'answer'
-      ? answerMemoryOutcome(outcome, 'authored-not-saved')
-      : outcome;
-  if (
-    (receipt === 'not_saved' ||
-      receipt === 'authored-not-saved' ||
-      receipt === 'report-not-saved') &&
-    outcome.status === 'failure' &&
-    outcome.kind === 'cancelled'
-  )
-    return outcome;
-  if (receipt === 'not_saved' || receipt === 'authored-not-saved')
-    return {
-      status: 'failure',
-      kind:
-        receipt === 'authored-not-saved'
-          ? 'authored_memory_not_saved'
-          : 'answer_memory_not_saved',
-      discardUnverifiedDraft: true,
-    };
-  if (receipt === 'report-not-saved')
-    return {
-      status: 'failure',
-      kind: 'generated_report_unavailable',
-      discardUnverifiedDraft: true,
-    };
-  if (receipt === 'history-saved')
-    return outcome.status === 'answer'
+  if (receipt === 'not_attempted') return outcome;
+  const said = (
+    key: Parameters<typeof t>[0],
+    result: Partial<Extract<RagConversationOutcome, { status: 'answer' }>>,
+  ) =>
+    ({ status: 'answer', answer: t(key), citations: [], ...result }) as const;
+  if (receipt === 'not_saved' || receipt === 'report-not-saved')
+    return outcome.status === 'failure' && outcome.kind === 'cancelled'
       ? outcome
-      : {
-          status: 'answer',
-          answer: t('historyDisplay.savedConversationMemory'),
-          citations: [],
-          committedAnswerMemory: true,
-        };
+      : said(
+          receipt === 'not_saved'
+            ? 'historyDisplay.answerMemoryNotSaved'
+            : 'savedMemory.generatedReportUnavailable',
+          { unsavedAnswerMemory: true },
+        );
   if (receipt === 'already_saved')
-    return {
-      status: 'answer',
-      answer: t('historyDisplay.conversationMemoryAlreadySaved'),
-      citations: [],
+    return said('historyDisplay.conversationMemoryAlreadySaved', {
       alreadySavedAnswerMemory: true,
-    };
-  return receipt !== 'not_attempted'
-    ? {
-        status: 'answer',
-        answer: t(
-          receipt === 'generated-report'
-            ? 'savedMemory.generatedReportSaved'
-            : 'historyDisplay.savedConversationMemory',
-        ),
-        citations: [],
-        committedAnswerMemory: true,
-      }
-    : outcome;
+    });
+  return said(
+    receipt === 'generated-report'
+      ? 'savedMemory.generatedReportSaved'
+      : 'historyDisplay.savedConversationMemory',
+    { committedAnswerMemory: true, ...(kept && { keptMemory: kept }) },
+  );
 }

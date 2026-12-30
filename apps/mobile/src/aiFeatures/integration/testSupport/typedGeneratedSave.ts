@@ -31,7 +31,7 @@ export async function typedGeneratedSave(
   options: {
     request?: string;
     nothingStored?: boolean;
-    /** Runs after the save was offered and before it is written. */
+    /** Runs in the model's request, after the save was offered and before it is written. */
     meanwhile?: (
       original: StoredSaveOriginal,
       view: ReturnType<typeof displayedOriginal>,
@@ -41,7 +41,6 @@ export async function typedGeneratedSave(
     whileModelAnswers?: () => void;
     /** Runs the request under the leases of this app. */
     app?: ReturnType<typeof departingApp>;
-    approve?: boolean;
     spoken?: true;
     /** The proof an already mounted conversation gave this send. */
     owner?: RagConversationObserver['templateProposalOwner'];
@@ -70,12 +69,9 @@ export async function typedGeneratedSave(
       options.meanwhile?.(original, view, () => {
         ownsRun = false;
       });
-    // The visit questions link asks nothing on a typed request; there its original
-    // changes while the model answers instead of during the confirmation.
-    const asks = options.spoken || tool !== 'remember-visit-questions';
     const generate = jest.fn(async () => {
       options.whileModelAnswers?.();
-      if (!asks) await meanwhile();
+      await meanwhile();
       return providerSuccess({
         text: 'Untrusted provider prose.',
         finishReason: 'tool_calls' as const,
@@ -100,10 +96,6 @@ export async function typedGeneratedSave(
     };
     const { modelId } = apple;
     const model = { providerId, modelId };
-    const confirm = jest.fn(async () => {
-      await meanwhile();
-      return options.approve ?? true;
-    });
     const held =
       options.app &&
       (await requestInDepartingApp(
@@ -130,7 +122,6 @@ export async function typedGeneratedSave(
               current: () => ownsRun,
               recheck: async () => ownsRun,
             },
-      confirmHistorySave: confirm,
       ...held?.observer,
     };
     const consent = { authorize: async () => 'authorized' as const };
@@ -197,7 +188,6 @@ export async function typedGeneratedSave(
     await held?.settle();
     return {
       ...result,
-      confirm,
       generate,
       id: original.id,
       saved: await original.saved(),

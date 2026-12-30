@@ -23,7 +23,7 @@ export function voiceCallToolRequest(
 ): ConversationToolRequest {
   return {
     feature: 'voice-call',
-    model: { toolCalling: true },
+    model: { toolCalling: true, speechOnly: true },
     searchConsent,
   };
 }

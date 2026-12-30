@@ -6,7 +6,6 @@ import type {
 } from '../conversationIntent';
 import {
   composer,
-  noIO,
   offerPhoto,
   prior,
   textRequests,
@@ -20,7 +19,6 @@ export const owner = visit.templateProposalOwner!;
 export const cue = textRequests['composer current statement cue'].question!;
 type SaveOptions = Pick<TextOfferInput, 'question' | 'remote'> & {
   admission?: boolean;
-  prior?: boolean;
 };
 
 export function saveInput(
@@ -31,7 +29,6 @@ export function saveInput(
     observer: composer({ ...visit, ...observer }),
     question: options.question,
     visitAdmission: options.admission !== false,
-    priorStatement: options.prior,
     priorAnswer: Boolean(observer.retainedHistory),
     remoteMemory: true,
     remote: options.remote,
@@ -42,18 +39,10 @@ export function saveInput(
 const variations: readonly [Partial<RagConversationObserver>, SaveOptions][] = [
   [{ retentionSession: undefined }, {}],
   [{ retentionRequestId: undefined }, {}],
-  [{ confirmHistorySave: undefined }, {}],
   [{ templateProposalOwner: { ...owner, current: () => false } }, {}],
   [{ expectedVoiceSelection: {} } as never, {}],
   [{ memoryCommand: true }, {}],
   [{ inputOrigin: 'shortcut' }, {}],
-  [
-    {
-      ordinaryMemorySidecarReady: () => false,
-      bindOrdinaryMemorySidecar: () => undefined,
-    },
-    {},
-  ],
   [
     {
       retainedHistory: [{ id: 'answer', question: prior, answer: 'synthetic' }],
@@ -64,7 +53,6 @@ const variations: readonly [Partial<RagConversationObserver>, SaveOptions][] = [
   [{}, { question: cue }],
   [{}, { admission: false }],
   [{}, { remote: true }],
-  [{}, { prior: true }],
 ];
 
 /** Enumerate each input lazily so the probe never retains all the owner callbacks. */
@@ -134,10 +122,6 @@ export function* additionalSaveInputs() {
         possibilityBookmark: report.possibilityBookmark,
       });
     }
-    yield {
-      ...withObserver({ authorizeStandingAuthoredMemory: noIO }),
-      standingAuthoredNote: true,
-    };
     yield { ...input, withoutToolCalling: true };
     for (const context of entries) yield { ...input, remoteMemory: context };
   }

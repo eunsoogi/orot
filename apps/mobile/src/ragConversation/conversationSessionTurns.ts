@@ -33,7 +33,7 @@ export function conversationSessionTurns(
     now(): string;
   } & Pick<
     Parameters<typeof createConversationTurnRetention>[0],
-    'captureToolSources' | 'onToolEventStored'
+    'captureToolSources' | 'onToolEventStored' | 'onAnswerStored'
   >,
 ) {
   const reservations = createConversationTurnReservations(input);
@@ -62,6 +62,7 @@ export function conversationSessionTurns(
       restored,
       captureToolSources: input.captureToolSources,
       onToolEventStored: input.onToolEventStored,
+      onAnswerStored: input.onAnswerStored,
       ...adapters,
     });
     slot.turns.add(value);

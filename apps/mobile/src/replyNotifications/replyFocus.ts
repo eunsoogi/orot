@@ -5,6 +5,8 @@ type Request = {
    * shown reaches that entry, and its durable id is unique. */
   readonly sessionId?: number;
   readonly messageId: string;
+  /** The message of the person, above the answer with that ID. */
+  readonly question?: boolean;
 };
 const shownIn = (request: Request, sessionId: number) =>
   request.sessionId === undefined || request.sessionId === sessionId;
@@ -12,6 +14,7 @@ type Target = Request & { readonly generation: number };
 export type ReplyFocusHandle = {
   readonly generation: number;
   readonly messageId: string;
+  readonly question?: boolean;
   canReveal(): boolean;
   /** False while the shown conversation can still be replaced. Older pages load
    * meanwhile, but the target is not used up. */
@@ -59,6 +62,7 @@ export function useReplyFocusForSession(
     ? {
         generation: current.generation,
         messageId: current.messageId,
+        question: current.question,
         canReveal,
         settled,
         complete: () => {

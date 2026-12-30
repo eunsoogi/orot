@@ -1,5 +1,4 @@
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
-import { useLiveActionConfirmation } from './LiveActionConfirmation';
 import { bindLiveCommonConversationStartup } from './liveCommonConversationStartup';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -26,8 +25,6 @@ export function LiveConversationVoiceEntry(
   },
 ) {
   const { transport, onStatusChange } = props;
-  const { confirm, decision, notice, reportUnsaved, closeNotice } =
-    useLiveActionConfirmation();
   const commonRun = useRef<ReturnType<
     typeof bindLiveCommonConversationStartup
   > | null>(null);
@@ -55,8 +52,6 @@ export function LiveConversationVoiceEntry(
     const ownsCall = () =>
       current() && permission.current() && catalogCurrent?.() !== false;
     const common = bindLiveCommonConversationStartup({
-      confirm,
-      reportUnsaved,
       injected: props.liveCommonTools,
       conversation: { store: props.store, sessionId: props.sessionId },
       readState: () => owner.current?.getState(),
@@ -160,8 +155,6 @@ export function LiveConversationVoiceEntry(
     props.liveCommonTools,
     transport,
     permission,
-    confirm,
-    reportUnsaved,
   ]);
   useEffect(() => {
     owner.current?.revalidate();
@@ -201,7 +194,6 @@ export function LiveConversationVoiceEntry(
         return;
       }
       setTranscripts([]);
-      closeNotice();
       setVisible(true);
       session.start();
     } finally {
@@ -228,7 +220,6 @@ export function LiveConversationVoiceEntry(
   }, [status, onStatusChange]);
   return (
     <RealtimeVoiceSurface
-      decision={decision ?? notice}
       visible={visible}
       state={state}
       status={status}

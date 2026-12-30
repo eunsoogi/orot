@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { waitFor } from '@testing-library/react-native';
 import { fakeCallCaptions } from './fakeCallCaptions';
 import { liveStoredSaveCall } from './liveStoredSaveCall';
 
@@ -10,19 +10,11 @@ export type Call = Parameters<Parameters<typeof liveStoredSaveCall>[1]>[0];
 export type Captions = ReturnType<typeof fakeCallCaptions>;
 export type Events = (captions: Captions, call: Call) => Promise<unknown>;
 
-export const press = (id: 'save' | 'cancel') =>
-  fireEvent.press(screen.getByTestId(`voice-action-${id}`));
 export const saves = (call: Call, ...statuses: string[]) =>
   waitFor(() =>
     expect(call.results()).toEqual(statuses.map(status => ({ tool, status }))),
   );
-/** The exact characters on screen; text queries would trim and join spaces. */
-export const shown = async (text: string) => {
-  await screen.findByTestId('voice-action-save');
-  expect(screen.getAllByText(/\S/u).map(node => node.props.children)).toContain(
-    text,
-  );
-};
+/** The exact characters of every kept answer. */
 export const savedTexts = async ({ original }: Call) =>
   Promise.all(
     (await original.saved()).map(id =>

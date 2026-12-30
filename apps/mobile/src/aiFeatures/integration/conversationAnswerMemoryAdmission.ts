@@ -65,8 +65,6 @@ export function conversationAnswerMemoryAdmission(
       (!target ||
         Boolean(native && !native.signal.aborted && target.current())),
     ownerOnly: () => (!provider || provider.ownerOnly()) && sameTarget(),
-    ask: (question: () => Promise<boolean>) =>
-      provider ? provider.ask(question) : question(),
     setHolding: (active: boolean) => provider?.setHolding(active),
     watchOwnerLost: (listener: () => void) =>
       provider ? provider.watchOwnerLost(listener) : () => {},

@@ -66,8 +66,6 @@ export function getRagConversationFailureCopy(
     stale_evidence: 'ragConversation.failureStaleEvidence',
     visit_no_appointment: 'ragConversation.failureVisitNoAppointment',
     visit_saved_unavailable: 'ragConversation.failureVisitSavedUnavailable',
-    authored_memory_not_saved: 'historyDisplay.authoredMemoryNotSaved',
-    answer_memory_not_saved: 'historyDisplay.answerMemoryNotSaved',
     protected_memory_not_saved: 'historyDisplay.protectedMemoryNotSaved',
     generated_report_unavailable: 'savedMemory.generatedReportUnavailable',
     health_summary_section_unverified:

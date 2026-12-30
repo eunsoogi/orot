@@ -69,7 +69,6 @@ export async function expectReportBookmarkMounted(
     configurable: true,
     value: 'active',
   });
-  const confirm = jest.fn(async () => true);
   const providerId = explicitDailySaveModels[mode];
   const selection = providerId
     ? dailyBookmarkSelectionFixture(conversations, providerId)
@@ -80,7 +79,7 @@ export async function expectReportBookmarkMounted(
   >(async (_question, _history, signal, observer) => {
     if (!observer || !signal) throw new Error('Owned Composer turn is missing');
     expect(observer.reportBookmark?.artifactId).toBe(historical.id);
-    await runDailyReportBookmarkGraphFixture(observer, confirm, signal);
+    await runDailyReportBookmarkGraphFixture(observer, signal);
     return {
       status: 'answer',
       answer: 'Synthetic committed receipt',
@@ -189,7 +188,6 @@ export async function expectReportBookmarkMounted(
       bookmark.mockRestore();
     }
     expect(onSend).toHaveBeenCalledTimes(semantic ? 1 : 0);
-    expect(confirm).toHaveBeenCalledTimes(semantic ? 1 : 0);
     if (selection) expect(selection.generate).not.toHaveBeenCalled();
     await view.rerender(
       <SavedMemoryDetail

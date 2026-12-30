@@ -13,6 +13,7 @@ import {
   type SqlDatabase,
   type StoredMeal,
 } from '@orot/storage';
+import { mealsHeldForUndo } from '../storage/conversationChangeExpiry';
 import { createDietUndoStorage } from './dietUndoStorage';
 import { restoreLostMealPhotos, type LostPhotoRestore } from './lostMealPhotos';
 import type { MealPhotoFiles, MealPhotoNative } from './mealPhotoNative';
@@ -233,7 +234,11 @@ export function createDietRepository(
     commitDelete: undo.commit,
     async recover(now) {
       const database = await openDatabase();
-      await commitMealDeletionsMarkedBefore(database, now);
+      await commitMealDeletionsMarkedBefore(
+        database,
+        now,
+        await mealsHeldForUndo(database),
+      );
       await native.reconcilePhotoFiles(
         await listRetainedMealPhotoIds(database),
       );

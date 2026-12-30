@@ -1,17 +1,20 @@
 import { verifiedConversationA2UI } from './conversationA2UISelection';
+import { ConversationChangesProvider } from './ConversationChangesProvider';
 import { ConversationTimelineMark } from './ConversationTimelineMark';
 import { startsLiveTurns } from './joinedHistoryTranscript';
 import { EarlierInterruptedRequest } from './EarlierInterruptedRequest';
 import { choiceBoundary } from './conversationChoiceBoundary';
-import { conversationFocusTurnId } from './conversationReadingAnchor';
 import { ConversationChoiceBoundary } from './ConversationQuickChoices';
-import { ConversationVoiceEndMarker } from './ConversationVoiceEndMarker';
+import {
+  isFocusedMessage,
+  shownRequestIds,
+} from './conversationTranscriptRequests';
+import { ConversationVoiceEndRow } from './ConversationVoiceEndRow';
 import { conversationVoiceEndPlacement } from './conversationVoiceEndPlacement';
 import { ConversationActivityBubble } from './ConversationActivityBubble';
 import { ConversationTranscriptEntranceScope } from './ConversationTranscriptEntranceScope';
 import { conversationBubbleKey } from './conversationBubbleEntrances';
 import { ConversationTranscriptRowMeta } from './ConversationTranscriptRowMeta';
-import { voiceCallDeletionTargetForCard } from './answerDeletionTarget';
 import {
   type ComponentProps,
   type ReactNode,
@@ -80,14 +83,12 @@ export function ConversationTranscriptMessages({
     placement
       ?.get(before)
       ?.[side].map(card => (
-        <ConversationVoiceEndMarker
+        <ConversationVoiceEndRow
           key={JSON.stringify([card.id, card.revision])}
-          task={card.task}
-          readObserved={card.observedQuote}
-          deleteTarget={voiceCallDeletionTargetForCard(
-            card,
-            renderMessage.toolSourceSessionId,
-          )}
+          card={card}
+          focus={replyFocus}
+          sessionId={renderMessage.toolSourceSessionId}
+          onLayout={onLayout}
         />
       ));
   // Keep the same keyed choice block across first live append and older prepends.
@@ -171,9 +172,7 @@ export function ConversationTranscriptMessages({
     ) : (
       draw(message)
     );
-    const focused = Boolean(
-      replyFocus && conversationFocusTurnId(message) === replyFocus.messageId,
-    );
+    const focused = isFocusedMessage(messages, position, replyFocus);
     // The saved reading position belongs to the current conversation.
     const onFrame =
       onReadingLayout && !message.earlierConversation && !message.timelineMark
@@ -214,30 +213,34 @@ export function ConversationTranscriptMessages({
   if (choices && firstLive < 0) rows.push(choices);
   rows.push(...(markerRows(null, 'current') ?? []));
   return (
-    <ConversationTranscriptEntranceScope
-      availableMessages={availableMessages}
-      instructions={instructions}
-      pendingId={pendingId}
-      showPendingBubble={showPendingBubble}
-      presentation={messageProps}
-      sessionId={sessionId}
+    <ConversationChangesProvider
+      requestIds={shownRequestIds(messages, voiceEndCards)}
     >
-      {rows}
-      {!target && pendingId !== undefined ? (
-        <ConversationSteeringMessages
-          instructions={instructions}
-          restored={pendingId <= 0}
-        />
-      ) : null}
-      {showPendingBubble ? (
-        <ConversationActivityBubble
-          entranceKey={
-            pendingId === undefined || pendingId <= 0
-              ? undefined
-              : conversationBubbleKey('pending', pendingId)
-          }
-        />
-      ) : null}
-    </ConversationTranscriptEntranceScope>
+      <ConversationTranscriptEntranceScope
+        availableMessages={availableMessages}
+        instructions={instructions}
+        pendingId={pendingId}
+        showPendingBubble={showPendingBubble}
+        presentation={messageProps}
+        sessionId={sessionId}
+      >
+        {rows}
+        {!target && pendingId !== undefined ? (
+          <ConversationSteeringMessages
+            instructions={instructions}
+            restored={pendingId <= 0}
+          />
+        ) : null}
+        {showPendingBubble ? (
+          <ConversationActivityBubble
+            entranceKey={
+              pendingId === undefined || pendingId <= 0
+                ? undefined
+                : conversationBubbleKey('pending', pendingId)
+            }
+          />
+        ) : null}
+      </ConversationTranscriptEntranceScope>
+    </ConversationChangesProvider>
   );
 }
