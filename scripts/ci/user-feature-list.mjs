@@ -136,9 +136,7 @@ export function evidenceFindings(list, evidence) {
   const lost = [];
   const news = [];
   for (const [action, test] of evidence.unnamed)
-    lost.push(
-      `actions: ${action} is shown by ${test}, but no identifier of the source explains it`,
-    );
+    lost.push(`actions: ${action} is shown by ${test}, but nothing in the source explains it`);
   const placed = placedActions([...list.actions.keys(), ...evidence.actions.keys()]);
   for (const { kind } of TABLES) {
     for (const [item, test] of list[kind]) {

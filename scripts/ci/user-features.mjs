@@ -1,12 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire, registerHooks } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { checkoutFiles, commitFiles, git } from './repository-files.mjs';
+import { commitFiles, git } from './repository-files.mjs';
 import { judge, LOSSES, mainLosses, originOf, ownStage, withCommit } from './user-feature-base.mjs';
 import {
-  createActionResolver,
   evidenceFindings,
   indexRecords,
   LIST_PATH,
@@ -15,7 +14,7 @@ import {
   sourceProblems,
   updateList,
 } from './user-feature-list.mjs';
-import { readAppSource } from './user-feature-source.mjs';
+import { nameRecords, parseRecords, productSource, recordFiles } from './user-feature-names.mjs';
 
 // Tests run the command on a temporary repository.
 const ROOT = process.env.USER_FEATURES_ROOT ?? fileURLToPath(new URL('../../', import.meta.url));
@@ -80,59 +79,6 @@ async function catalogKeys(root) {
     return Object.keys(ko).sort();
   } finally {
     hooks.deregister();
-  }
-}
-
-const isProduct = (path) =>
-  /^apps\/mobile\/(?:App\.tsx$|src\/)/.test(path) &&
-  !/\/(?:__tests__|testSupport)\/|\.test\./.test(path);
-const readFiles = (root, isWanted) => {
-  const files = checkoutFiles(root);
-  return [...files.paths]
-    .filter((path) => /^apps\/mobile\/.*\.tsx?$/.test(path) && isWanted(path))
-    .map((path) => ({ path, text: files.readFile(path) }));
-};
-const productSource = (root) => readAppSource(readFiles(root, isProduct));
-/** What tests write themselves, to tell their stand-ins from controls of the app. */
-const testSource = (root, { handed }) =>
-  readAppSource(
-    readFiles(root, (path) => !isProduct(path)).filter(({ text }) => /testID/i.test(text)),
-    { strict: true, handed },
-  );
-
-/** Give the recorded actions the names that the list uses, and keep those that have none. */
-function nameActions(record, resolveAction) {
-  const names = record.actions.map(resolveAction);
-  const unnamed = record.actions.filter((_, at) => names[at] === undefined);
-  return { ...record, actions: [...new Set(names)].filter(Boolean), unnamed };
-}
-
-const recordFiles = (directory) =>
-  readdirSync(directory, { recursive: true }).filter((path) =>
-    /(?:^|\/)features-\d+\.ndjson$/.test(path),
-  );
-const parseRecords = (path) =>
-  readFileSync(path, 'utf8')
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line));
-
-/**
- * Name the actions in the record files that have no names yet. Each lane does this, because the job
- * that compares the lanes has no dependencies to read the source with, and fails for raw records.
- */
-function nameRecords(directory) {
-  const raw = recordFiles(directory)
-    .map((path) => ({ path: join(directory, path), records: parseRecords(join(directory, path)) }))
-    .filter(({ records }) => records.some(({ unnamed }) => !unnamed));
-  if (!raw.length) return;
-  const product = productSource(ROOT);
-  const resolveAction = createActionResolver(product, testSource(ROOT, product));
-  for (const { path, records } of raw) {
-    const named = records.map((record) =>
-      record.unnamed ? record : nameActions(record, resolveAction),
-    );
-    writeFileSync(path, named.map((record) => `${JSON.stringify(record)}\n`).join(''));
   }
 }
 
@@ -221,7 +167,7 @@ async function main(args) {
     options: { base: { type: 'string' } },
   });
   const [command, directory, output] = positionals;
-  if (command === 'name' && directory) return nameRecords(resolve(directory));
+  if (command === 'name' && directory) return nameRecords(ROOT, resolve(directory));
   const base = values.base && git(ROOT, 'merge-base', values.base, 'HEAD').trim();
   if (command === 'check-source') return checkSource(base);
   if (!['check-run', 'update'].includes(command) || !directory)
@@ -235,7 +181,7 @@ async function main(args) {
   const listed = { screens: [...list.screens.keys()], texts: [...list.texts.keys()] };
   // The job that checks a test run has no installed dependencies to read the declarations with.
   const source = command === 'update' ? await declared(ROOT) : listed;
-  nameRecords(resolve(directory));
+  nameRecords(ROOT, resolve(directory));
   const records = readRecords(resolve(directory));
   const evidence = indexRecords(records, new Set(source.screens));
   if (!evidence.ran.size) throw new Error(`No test recorded its features in ${directory}`);

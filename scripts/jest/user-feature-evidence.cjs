@@ -2,6 +2,12 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const {
+  ACTION_HANDLER,
+  componentName,
+  ownersOf,
+  withoutValues,
+} = require('./user-feature-owners.cjs');
 const { maskIdentifier } = require('./user-feature-identifier.cjs');
 
 // Jest setup file that records what one test file puts on the screen: the screens, the actions a
@@ -22,8 +28,6 @@ const ACTION_ROLES = new Set([
   'tab',
   'togglebutton',
 ]);
-const ACTION_HANDLER =
-  /^on(?:Press|Click|Change|ChangeText|EndEditing|ValueChange|AccessibilityAction|Refresh|\w+(?:Press|Choice|Action|Select|Toggle|Pick))$/;
 // A test may show a part of the app without the route or sheet around it.
 const ANY_SCREEN = 'any screen';
 const LETTER = /\p{L}/gu;
@@ -96,11 +100,6 @@ function createActionNamer(catalog) {
   };
 }
 
-const componentName = ({ type }) => {
-  const inner = type?.type ?? type?.render ?? type;
-  return typeof inner === 'function' ? (type.displayName ?? inner.displayName ?? inner.name) : null;
-};
-
 /**
  * Check whether the element is in a part that is hidden from people, such as a root tab that stays
  * mounted behind another one. Host elements always carry their latest properties; React parents may not.
@@ -159,9 +158,10 @@ function createRecorder() {
   const screens = new Set();
   const actions = new Map();
   const catalogs = [];
-  const addAction = (screen, kind, label, testID) => {
+  const addAction = (screen, kind, label, testID, fiber) => {
     const entry = [screen ?? ANY_SCREEN, kind, label ?? '', testID ?? ''];
-    actions.set(entry.join('\0'), entry);
+    if (!testID) entry.push(ownersOf(fiber));
+    actions.set(JSON.stringify(entry), entry);
   };
 
   return {
@@ -181,7 +181,7 @@ function createRecorder() {
     },
     /** Record one committed host element. */
     host(instance) {
-      const { type, props } = instance;
+      const { type, props, unstable_fiber: fiber } = instance;
       if (isHidden(instance)) return;
       collectStrings(props, (value) => strings.add(value));
       const handlers = Object.keys(props).filter(
@@ -191,17 +191,17 @@ function createRecorder() {
       const items = Array.isArray(props.actions) && props.onAction ? props.actions : null;
       const isText = instance.children.some((child) => typeof child.text === 'string');
       if (!handlers.length && !isText) return;
-      const found = screenOf(instance.unstable_fiber);
+      const found = screenOf(fiber);
       const screen = found?.screen;
       // The navigation bar surrounds every route, so only its body proves that a screen has content.
       if (found?.body) screens.add(screen);
       if (items) {
         for (const item of items)
-          addAction(screen, 'button', item.accessibilityLabel ?? item.label, item.testID);
+          addAction(screen, 'button', item.accessibilityLabel ?? item.label, item.testID, fiber);
       } else if (handlers.length) {
         const kind = ACTION_ROLES.has(role) ? role : type === 'TextInput' ? 'field' : 'control';
         const label = props.accessibilityLabel ?? props.placeholder ?? visibleText(instance);
-        addAction(screen, kind, label, props.testID);
+        addAction(screen, kind, label, props.testID, fiber);
       }
     },
     /** Reduce the observations to list entries; raw strings are dropped here. */
@@ -213,13 +213,17 @@ function createRecorder() {
         const matches = textMatcher(catalog[key], false);
         return matches && values.some(matches);
       });
-      const named = [...actions.values()].flatMap(([screen, kind, label, testID]) => {
+      const named = new Set();
+      const owned = new Set();
+      for (const [screen, kind, label, testID, owners] of actions.values()) {
         const name = nameAction(label, testID);
-        return name ? [`${screen} › ${kind} › ${name.replace(/[\s`]+/gu, ' ')}`] : [];
-      });
+        if (name) named.add(`${screen} › ${kind} › ${name.replace(/[\s`]+/gu, ' ')}`);
+        else owned.add(JSON.stringify([`${screen} › ${kind}`, withoutValues(owners, nameAction)]));
+      }
       return {
         screens: [...screens].sort(),
-        actions: [...new Set(named)].sort(),
+        actions: [...named].sort(),
+        owned: [...owned].sort().map((item) => JSON.parse(item)),
         texts: texts.sort(),
         read: [...read].filter((key) => !texts.includes(key)).sort(),
       };

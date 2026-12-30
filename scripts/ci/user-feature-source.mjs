@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { readElements } from './user-feature-controls.mjs';
 
 // Reads from the syntax of the app which test identifiers it can give to a control, and which
 // component opens each sheet. An identifier is a form: a list of texts and holes. The hole DATA
@@ -35,8 +36,8 @@ const joinAll = (lists) =>
 
 /**
  * Read source files, given as `{ path, text }`. The result has the `forms` of the identifiers, the
- * `names` that are written anywhere in the code, the `sheets`, and the expressions that are
- * `unreadable`. The latter must fail a check, or their controls would be missing without a word.
+ * `names` that are written anywhere in the code, the `sheets`, the `elements`, and the expressions
+ * that are `unreadable`. The latter must fail a check, or their controls would be missing without a word.
  */
 export function readAppSource(files, { strict = false, handed = [] } = {}) {
   // The job that checks a test run has no installed dependencies and never gets here.
@@ -238,5 +239,6 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
     sheets: [...sheets],
     handed: [...passed],
     unreadable: [...unreadable],
+    elements: readElements(ts, parsed),
   };
 }

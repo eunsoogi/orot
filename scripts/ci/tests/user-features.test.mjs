@@ -56,7 +56,7 @@ test('new items are reported without failing', () => {
 test('an action whose identifier the source does not explain fails', () => {
   const unnamed = ['diet › button › #soup'];
   assert.deepEqual(findings({ ...COMPLETE, unnamed }).lost, [
-    'actions: diet › button › #soup is shown by diet.test, but no identifier of the source explains it',
+    'actions: diet › button › #soup is shown by diet.test, but nothing in the source explains it',
   ]);
 });
 
