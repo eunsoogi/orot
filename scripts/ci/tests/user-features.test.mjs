@@ -112,6 +112,7 @@ function shown(build) {
   const ko = recorder.catalog({
     'a.add': 'Add meal',
     'a.count': '{count} meals',
+    'a.face': 'Visible face',
     'a.hidden': 'Hidden text',
     'a.min': 'min',
     'a.unused': 'Unused text',
@@ -158,10 +159,13 @@ test('the recorder counts a text only when it is looked up and drawn', () => {
     // A part that the test keeps hidden shows neither its texts nor its labels.
     const hidden = { props: { accessibilityElementsHidden: true } };
     recorder.text(ko['a.hidden'], { props: {}, parent: hidden });
+    // Under a label of its own, a silent part is still on the screen.
+    const labelled = { props: { accessibilityLabel: 'Soup' } };
+    recorder.text(ko['a.face'], { ...hidden, parent: labelled });
     host('View', { accessibilityLabel: ko['a.hidden'] }, null, body, hidden);
     void [ko['a.min'], ko['a.unused']];
   });
-  assert.deepEqual(result.texts, ['a.add']);
+  assert.deepEqual(result.texts, ['a.add', 'a.face']);
 });
 
 test('a text matches with any values, and a long value does not slow the search down', () => {

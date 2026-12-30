@@ -16,7 +16,7 @@ test('a comment mark inside a text or sample hides nothing after it', () => {
   const after = 'one();\ntwo();\n';
   assert.equal(countCodeLines(`const a = \`\n/*\`;\n${after}`, 'a.ts'), 4);
   assert.equal(countCodeLines(`const a = /[/*]/;\nconst b = '/*';\n${after}`, 'a.mjs'), 4);
-  assert.equal(countCodeLines(`let a = "/*"\nlet b = \"\"\"\n/*\n\"\"\"\n${after}`, 'a.swift'), 6);
+  assert.equal(countCodeLines(`let a = "/*"\nlet b = """\n/*\n"""\n${after}`, 'a.swift'), 6);
   assert.equal(countCodeLines(`\`\`\`html\n<!-- a\n\`\`\`\n${after}`, 'a.md'), 5);
   // A mark that is never closed is no comment either.
   assert.equal(countCodeLines(`Text\n<!-- a\n${after}`, 'a.md'), 4);
