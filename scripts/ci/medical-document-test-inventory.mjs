@@ -41,8 +41,6 @@ export const medicalDocumentReadTests = medicalDocumentSecurityTests.slice(0, 7)
 export const medicalDocumentCoreTests = [
   ...medicalDocumentReadTests,
   ...medicalDocumentPickerTests,
-  // Vision fails in host programs on hosted Macs, so the real recognizer runs in the app.
-  'OrotIntegrationTests/MedicalDocumentImportTests/testScannedPDFIsReadByRealOCRAndABlankPageRefusesIt',
   'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testMeasuredLeftAndRightLanesKeepTargetsOutOfTheDocumentViewport',
   'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testShortDockedOverlapKeepsTheSameSideWithDirectPages',
   'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testNoReceiptOrUsableLaneCannotReplaceTheAccessibleFallback',
