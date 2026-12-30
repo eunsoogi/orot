@@ -17,7 +17,7 @@ async function historyRetryFixture(providerId: string, heldAnswer: boolean) {
   let failures = 0;
   let reads = 0;
   const f = await leaveWhileRemembering(providerId, {
-    heldAnswer,
+    heldAnswer: heldAnswer ? true : undefined,
     options: ({ storage }) => {
       const display = conversationSavedHistoryDisplayOption(
         async () => storage,
