@@ -13,7 +13,7 @@ import * as voiceSelection from './conversationVoiceSelection';
 
 type RequestOwner = {
   request: string;
-  photo: ReturnType<typeof background.photo>;
+  photo: RagConversationObserver['photoInput'];
   signal: AbortSignal;
   scopedRun?: ScopedHealthRun;
 };
@@ -29,7 +29,7 @@ export async function withScopedRagRequest(
   work: (owner: RequestOwner) => Promise<RagConversationOutcome>,
 ): Promise<RagConversationOutcome> {
   const request = question.trim();
-  const photo = background.photo(observer);
+  const photo = observer?.photoInput;
   if (!voiceSelection.validConversationInput(request, photo))
     return { status: 'failure', kind: 'validation_failed' };
   const linked = background.scope(parentSignal, observer);
