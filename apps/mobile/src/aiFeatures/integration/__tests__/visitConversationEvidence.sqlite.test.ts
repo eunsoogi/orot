@@ -7,6 +7,8 @@ import {
   period,
   photoId,
   secondJPEG,
+  photoReplyProse,
+  wrappedPhotoReply,
 } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
 import {
   addMeal,
@@ -23,12 +25,20 @@ const attached = new Intl.DateTimeFormat('en-CA', {
 }).format(new Date(period.fromInclusive));
 
 test.each([
-  [firstJPEG, '손등의 붉은 부위'],
-  [secondJPEG, '팔의 푸른 자국'],
-])(
+  [firstJPEG, '손등의 붉은 부위', 'bare'],
+  [secondJPEG, '팔의 푸른 자국', 'bare'],
+  [firstJPEG, '손등의 붉은 부위', 'described'],
+  [secondJPEG, '팔의 푸른 자국', 'fenced'],
+] as const)(
   'new visit questions get the sent JPEG bytes and a dated, image-dependent citation without a prompt',
-  async (jpeg, observation) => {
-    const f = await openPhotoAnalysis();
+  async (jpeg, observation, form) => {
+    const f = await openPhotoAnalysis(
+      form === 'bare'
+        ? {}
+        : {
+            reply: () => wrappedPhotoReply(JSON.stringify([observation]), form),
+          },
+    );
     try {
       await f.approve();
       await f.add('1', [jpeg]);
@@ -42,6 +52,7 @@ test.each([
         ),
       );
       expect(JSON.stringify(items)).not.toContain(jpeg.slice(0, 40));
+      expect(JSON.stringify(items)).not.toContain(photoReplyProse);
       const source = [...metadata.values()][0]!.conversationSource!;
       expect(source).toEqual({
         kind: 'conversation_photo',
@@ -51,6 +62,7 @@ test.each([
         label: `대화 사진 · 첨부일 ${attached}`,
         observation,
       });
+      expect(JSON.stringify(source)).not.toContain(photoReplyProse);
       expect(conversation.notices()).toEqual([]);
       expect(conversation.includesMeals).toBe(false);
       expect(conversation.current()).toBe(true);
