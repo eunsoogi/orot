@@ -1,10 +1,6 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import { mealPhotoSettingsFixture } from '../testSupport/mealPhotoSettingsFixture';
-import {
-  fireEvent,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { appleFoundationModelsProvider } from '../../providers/apple';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';

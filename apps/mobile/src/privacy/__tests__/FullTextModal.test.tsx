@@ -6,10 +6,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
-import {
-  layoutScreen,
-  type LaidOutNode,
-} from '../../layout/testSupport/measuredLayout';
+import { layoutScreen } from '../../layout/testSupport/measuredLayout';
 import { modalGeometry } from '../../layout/testSupport/modalWindowGeometry';
 import InferenceDisclosureSheet from '../../agent/execution/InferenceDisclosureSheet';
 import { tallestConsent } from '../../agent/execution/testSupport/tallestConsent';
@@ -37,11 +34,6 @@ const ticks = () =>
       screen.getByTestId(item(`${name}-checkbox`), hidden).props
         .accessibilityState.checked,
   );
-const inScroll = (nodes: readonly LaidOutNode[], id: string) =>
-  nodes
-    .find(({ testID }) => testID === id)!
-    .parents.some(({ scrolls }) => scrolls);
-
 /** Opens the sheet of a save with one item ticked, then a full text over it. */
 async function openText(
   row: string,
@@ -92,7 +84,15 @@ describe.each(documents)('the full text of the %s row', (row, id) => {
           safeTop: 59,
           safeBottom: 34,
         });
-        expect(inScroll(nodes, close)).toBe(false);
+        const button = nodes.find(({ testID }) => testID === close)!;
+        expect(button.parents.some(({ scrolls }) => scrolls)).toBe(false);
+        expect([button.width, button.height]).toEqual([44, 44]);
+        // The document starts below it.
+        for (const node of nodes)
+          if (node.text && node.parents.some(({ scrolls }) => scrolls))
+            expect((node.drawn ?? node).y).toBeGreaterThanOrEqual(
+              button.y + 44,
+            );
       }
 
       jest
