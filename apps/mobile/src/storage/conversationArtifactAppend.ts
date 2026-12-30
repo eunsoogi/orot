@@ -5,6 +5,7 @@ import {
   serializeConversationArtifact,
   type ConversationArtifact,
 } from './conversationArtifactCodec';
+import { assertDialogueOfSession } from './conversationHistoricalDialogue';
 import { appendConversationSourceRows } from './conversationArtifactSourceRows';
 import { enqueueStatementMemory } from './userStatementMemoryJobs';
 import { assertTreatmentAttribution } from '../treatmentContext/attribution';
@@ -108,6 +109,11 @@ export function createConversationArtifactAppend(
               decoded.treatmentContext,
               decoded.sources,
             );
+          await assertDialogueOfSession(
+            tx,
+            decoded.sessionId,
+            decoded.historicalDialogueParents,
+          );
           await tx.execute(
             'INSERT INTO conversation_artifacts (id, session_id, created_at, result_json) VALUES (?, ?, ?, ?)',
             [decoded.id, decoded.sessionId, decoded.createdAt, serialized],

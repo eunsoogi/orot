@@ -16,6 +16,7 @@ import { ConversationSessionsProvider } from '../../../ragConversation/Conversat
 import * as sessions from '../../../ragConversation/conversationSessions';
 import { entryIntentSender } from '../../../ragConversation/entryIntentSender';
 import { completeCanonicalLocalStorageSetup } from '../../../storage/canonicalLocalStorageSetup';
+import { installFirstWriteSchema } from '../../../storage/firstWriteSchema';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import * as starts from '../../../storage/conversationSessionStarts';
 import { installEarlierToolPeriodInserts } from '../../../storage/testSupport/earlierToolPeriodInserts';
@@ -69,6 +70,9 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
     const repository = createRecordRepository(db);
     await completeCanonicalLocalStorageSetup(db, repository, () => true);
     const storage: Store = createConversationArtifactStorage(db);
+    await storage.currentGeneration();
+    // The setup leaves this part out for a database without an owner.
+    await db.transaction(installFirstWriteSchema);
     await storage.interruptRecoveredRequests();
     return { db, repository, storage };
   };

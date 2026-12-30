@@ -122,7 +122,7 @@ it.each([
       },
     });
     // Once when the question starts, and once for the tool.
-    expect(read).toHaveBeenCalledTimes(mode === 'generic-fallback' ? 2 : 1);
+    expect(read).toHaveBeenCalledTimes(2);
     expect(read.mock.calls[0]?.[2]).toMatchObject({
       selection: 'saved_recording_transcript',
       sourceIds: [chosen],

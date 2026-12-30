@@ -12,6 +12,7 @@ import {
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { apiKeyProviders } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
+import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
 import { installFirstWriteSchema } from '../../storage/firstWriteSchema';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { createConversationSessions } from '../conversationSessions';
@@ -38,6 +39,13 @@ export async function pausedConversationFixture(
     openSqliteTestDatabase,
   );
   // The app installs these tables and triggers at startup.
+  await completeCanonicalLocalStorageSetup(
+    f.database,
+    f.repository,
+    () => true,
+  );
+  await createConversationArtifactStorage(f.database).currentGeneration();
+  // The setup leaves this part out for a database without an owner.
   await f.database.transaction(installFirstWriteSchema);
   const unrelated = healthObservation(
     'unrelated',

@@ -162,11 +162,10 @@ export async function stageConversationActionRecovery(
     ).rows[0];
     if (old && old.payload !== payload)
       throw new Error('Action recovery stage is immutable.');
-    const reconstruction = d.reconstruction.reconstruction as {
-      readonly reads?: unknown;
-    };
+    const reconstruction = d.reconstruction.reconstruction as
+      { readonly reads?: unknown } | undefined;
     await refuseSnapshotOfUnusableMemory(sql, reconstruction);
-    const reads = reconstruction.reads as AnswerReads | undefined;
+    const reads = reconstruction?.reads as AnswerReads | undefined;
     await refuseSnapshotOfDeletedRecord(sql, reads);
     await saveWaitingReads(sql, d.manifest.requestId, reads);
     await sql.execute(

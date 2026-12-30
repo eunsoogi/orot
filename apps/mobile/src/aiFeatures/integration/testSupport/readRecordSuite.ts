@@ -54,7 +54,7 @@ async function nextRequest(
 }
 
 export function savedLookupAfterReadRecord(models: readonly SelectableModel[]) {
-  for (const topic of lookupTopics) {
+  for (const [index, topic] of lookupTopics.entries()) {
     const { found, added, edited, deleted } = lookupRecords[topic];
     continuesAfterRecordChange({
       lookup: { topic },
@@ -62,7 +62,13 @@ export function savedLookupAfterReadRecord(models: readonly SelectableModel[]) {
       changes: { added, edited },
       models,
     });
-    endsAfterReadRecordDeleted({ lookup: { topic }, found, deleted, models });
+    // Storage ends it, before any model is asked, so the models take turns.
+    endsAfterReadRecordDeleted({
+      lookup: { topic },
+      found,
+      deleted,
+      models: [models[index % models.length]!],
+    });
   }
 
   test.each(

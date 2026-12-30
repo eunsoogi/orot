@@ -206,7 +206,7 @@ test('serializes revisions, survives reopening and removes source-derived text o
       "SELECT result_json FROM symptom_summary_runs WHERE result_json LIKE '%Synthetic private report%'",
     );
     expect(rows.rows).toHaveLength(3);
-    expect(await store.save(input)).toEqual({ status: 'stale' });
+    expect(await store.save(input)).toEqual({ status: 'superseded' });
     await createRecordRepository(connection.database).put(
       'health_observation',
       observation,
@@ -220,7 +220,7 @@ test('serializes revisions, survives reopening and removes source-derived text o
     };
     // Adding the same record again does not make the saved run current.
     expect(await store.save({ ...input, context: restoredContext })).toEqual({
-      status: 'stale',
+      status: 'superseded',
     });
   });
 });

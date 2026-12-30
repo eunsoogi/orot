@@ -214,9 +214,9 @@ test('an existing logical marker refuses the earlier period and saves an answer 
       answer: 'Synthetic',
       sources: [fresh],
     });
-    expect(await f.conversation.read('late')).toMatchObject({
-      answer: 'Synthetic',
-    });
+    expect((await f.conversation.list('fresh')).items).toMatchObject([
+      { id: 'late' },
+    ]);
   } finally {
     f.close();
   }

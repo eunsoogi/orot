@@ -5,7 +5,12 @@ import type { AnswerReads } from '../../aiFeatures/integration/answerReads';
 import { saveWaitingReads } from '../conversationWaitingReads';
 import { launch } from '../testSupport/deletedMemoryText';
 import { starts } from '../testSupport/freshStarts';
-import { rowsOf, saveWork, snapshots } from '../testSupport/recoveryOfMemory';
+import {
+  owner,
+  rowsOf,
+  saveWork,
+  snapshots,
+} from '../testSupport/recoveryOfMemory';
 
 const discarded = `UPDATE conversation_journal_epoch SET value = value + 1 WHERE id = 1;
         UPDATE conversation_operation_journal
@@ -29,8 +34,14 @@ const earlierBuild = [
   ),
 ];
 
-const day = (id: string, date = '2026-10-02') =>
-  healthObservation(id, 'heart_rate', `${date}T01:00:00Z`);
+const day = (id: string, date = '2026-10-02') => {
+  const at = `${date}T01:00:00Z`;
+  return {
+    ...healthObservation(id, 'heart_rate', at),
+    recordedAt: at,
+    ingestedAt: at,
+  };
+};
 const records = (database: SqlDatabase) => createRecordRepository(database);
 const put = (database: SqlDatabase, record: ReturnType<typeof day>) =>
   records(database).put('health_observation', record);
@@ -145,7 +156,7 @@ test('a running answer keeps its work until the app starts again', () =>
       await launch(database);
       await put(database, day('read'));
       await saveWork(database, 'running', 'active', 'Other', [
-        ...snapshots['a pause']('running'),
+        owner('running', 1, false),
       ]);
       const before = await rowsOf(database, 'running');
       await remove(database, 'read');
