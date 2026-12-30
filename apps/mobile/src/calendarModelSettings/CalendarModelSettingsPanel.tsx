@@ -226,7 +226,7 @@ export function CalendarModelSettingsPanel({
       {footer ? <Text accessibilityRole="alert">{footer}</Text> : null}
       {pending ? (
         <ProviderSelectionConfirmation
-          inlineConsent={false}
+          describeTransfer={false}
           hideHelperCopy={Boolean(featureSection)}
           summaryAbove
           hasActionDock={featureCommit || hasDock}

@@ -23,7 +23,7 @@ import { overviewArtifactCopy } from './overviewArtifactCopy';
 import { OverviewDocumentNotices } from './OverviewDocumentNotices';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import { overviewWidgetBlockedCopy } from './overviewWidgetBlocked';
-import type { PossibilityCreateBlocked } from './useOverviewPossibilityGeneration';
+import type { PossibilityCreateBlocked } from './possibilityCreateBlocked';
 import type { PossibilityWithdrawal } from './overviewPossibilityWithdrawal';
 import type { ComponentProps } from 'react';
 import type { GeneratedReportDetail } from '../../generatedReports/types';
@@ -69,6 +69,8 @@ export function OverviewPossibilityArtifact({
     readonly retryRollback?: () => void;
     readonly sessionId?: number;
     readonly requestError?: PossibilityInlineError;
+    /** A press that waited for the conversation and could not start. */
+    readonly startFailure?: PossibilityInlineError | undefined;
   };
   readonly onOpenCitation?: ComponentProps<
     typeof GeneratedReportContent
@@ -111,6 +113,9 @@ export function OverviewPossibilityArtifact({
     artifact.sessionId,
     !displayOnly && !blocked,
   );
+  const requestError =
+    artifact.startFailure ??
+    (inlineErrorHosted ? artifact.requestError : undefined);
   const conversationError =
     !reload &&
     blocked !== undefined &&
@@ -188,13 +193,9 @@ export function OverviewPossibilityArtifact({
           }
         />
       )}
-      {inlineErrorHosted &&
-      !displayOnly &&
-      !blocked &&
-      artifact.requestError &&
-      !artifact.retryRollback ? (
+      {!displayOnly && !blocked && requestError && !artifact.retryRollback ? (
         <OverviewPossibilityInlineError
-          error={artifact.requestError}
+          error={requestError}
           hasVisibleReport={artifact.state === 'ready'}
         />
       ) : null}

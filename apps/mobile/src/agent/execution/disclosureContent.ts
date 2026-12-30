@@ -1,0 +1,110 @@
+import { t } from '../../i18n';
+import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
+import {
+  disclosureGroupOf,
+  disclosurePartName,
+  groupDisclosure,
+  type DisclosureGroup,
+} from './disclosureGroups';
+import {
+  disclosedModelName,
+  type SettingsDisclosureSummary,
+} from './settingsDisclosureSummary';
+
+interface DisclosureRecipient {
+  readonly name: string;
+  /** Absent for a search service, which runs no model. */
+  readonly model?: string;
+  readonly parts: readonly string[];
+}
+
+/** What a consent sheet says. */
+export interface DisclosureContent {
+  readonly itemTitle: string;
+  /** The consent only adds to a stored one, so its full text starts with what is new. */
+  readonly addition: boolean;
+  readonly subtitle?: string;
+  readonly recipients: readonly DisclosureRecipient[];
+  readonly vendorNotices?: readonly string[];
+  readonly groups: readonly DisclosureGroup[];
+  readonly notices: readonly string[];
+}
+
+const itemTitle = (literatureOnly: boolean) =>
+  t(
+    literatureOnly
+      ? 'inferenceDisclosure.literatureItem'
+      : 'inferenceDisclosure.transferItem',
+  );
+
+/** Every recipient with its model and the parts that go there, the chosen AI first. */
+function summaryRecipients(
+  { recipient, modelId, paragraphs }: SettingsDisclosureSummary,
+  rows = new Map<string, DisclosureRecipient>(),
+): readonly DisclosureRecipient[] {
+  const own = {
+    recipient: apiKeyRecipientDisplayName(recipient),
+    model: disclosedModelName(modelId),
+  };
+  const elsewhere = ({
+    kind,
+    target,
+  }: SettingsDisclosureSummary['paragraphs'][number]) =>
+    kind === 'medical' ? { recipient: 'Europe PMC', model: undefined } : target;
+  for (const paragraph of [
+    ...paragraphs.filter(value => !elsewhere(value)),
+    ...paragraphs.filter(elsewhere),
+  ]) {
+    const { recipient: name, model } = elsewhere(paragraph) ?? own;
+    const key = `${name}\n${model}`;
+    const parts = rows.get(key)?.parts ?? [];
+    const part = disclosurePartName(paragraph.kind);
+    rows.set(key, {
+      name,
+      model,
+      parts: parts.includes(part) ? parts : [...parts, part],
+    });
+  }
+  return [...rows.values()];
+}
+
+/** The rows of one model. Beside another model each row also says where it goes. */
+function targetedGroups(summary: SettingsDisclosureSummary) {
+  return groupDisclosure(summary).map(group => {
+    const paragraphs = summary.paragraphs.filter(
+      ({ kind }) => disclosureGroupOf(kind) === group.id,
+    );
+    const targets = summaryRecipients({ ...summary, paragraphs }).map(
+      ({ name, model }) => (model ? `${name} ${model}` : name),
+    );
+    return { ...group, title: `${group.title} · ${targets.join(', ')}` };
+  });
+}
+
+/** Every recipient of every model, one row for each recipient and model. */
+function jointRecipients(models: readonly SettingsDisclosureSummary[]) {
+  const rows = new Map<string, DisclosureRecipient>();
+  for (const model of models) summaryRecipients(model, rows);
+  return [...rows.values()];
+}
+
+export function summaryContent(
+  summary: SettingsDisclosureSummary,
+): DisclosureContent {
+  const { models } = summary;
+  return {
+    itemTitle:
+      summary.additionTitle ??
+      itemTitle(summary.paragraphs.every(({ kind }) => kind === 'medical')),
+    addition: summary.additionTitle !== undefined,
+    // The page title already says this one.
+    subtitle:
+      summary.subtitle === t('medicalAppointments.inferenceDisclosure.title')
+        ? undefined
+        : summary.subtitle,
+    recipients: jointRecipients(models ?? [summary]),
+    vendorNotices: summary.vendorNotices,
+    groups: models?.flatMap(targetedGroups) ?? groupDisclosure(summary),
+    notices: summary.notice.split('\n'),
+  };
+}

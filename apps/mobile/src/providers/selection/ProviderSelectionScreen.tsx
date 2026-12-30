@@ -94,7 +94,7 @@ export default function ProviderSelectionScreen({
     : null;
   const currentPendingOption = findSelectedOption(options, pendingSelection);
   const confirmationOption = currentPendingOption ?? pendingOption;
-  const { unifiedReview, confirmSelection, disclosureSheet } =
+  const { confirmSelection, disclosureSheet } =
     useConversationModelConfirmation({
       presentation,
       navigationRouteKey,
@@ -104,7 +104,6 @@ export default function ProviderSelectionScreen({
       pendingResolution,
       currentPendingOption,
       confirmationOption,
-      searchChoices: search.choices,
       mealGeneration: search.mealGeneration,
       saving,
       setSaving,
@@ -127,10 +126,9 @@ export default function ProviderSelectionScreen({
       true,
     );
     const sameTarget =
-      unifiedReview &&
       option.provider.id === savedSelection?.providerId &&
       option.modelId === savedSelection.modelId;
-    search.choose(option, sameTarget, unifiedReview);
+    search.choose(option, sameTarget);
     setPendingOption(option);
     setSaveError(false);
   };
@@ -140,13 +138,11 @@ export default function ProviderSelectionScreen({
         registerActions={registerActions}
         showSummary={!featureSections && presentation !== 'settings-provider'}
         featureLayout={featureSections}
-        inlineConsent={!unifiedReview}
-        searchChoices={unifiedReview ? undefined : search.choices}
         searchReviewStatus={search.status}
-        onSearchChoices={search.change}
+        describeTransfer={presentation !== 'settings-provider'}
+        remoteAvailable={canShowRemoteSelectionSummary(options)}
         message={selectionMessage}
         saveError={saveError}
-        remoteAvailable={canShowRemoteSelectionSummary(options)}
         resolution={pendingResolution}
         onCancel={() => {
           publishNavigationState(

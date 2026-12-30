@@ -21,6 +21,71 @@ jest.mock(
   }),
 );
 
+test('a commit keeps the shown next visit until the read after it answers', async () => {
+  const connection = openSqliteTestDatabase(':memory:');
+  try {
+    await prepareBorrowedDatabase(connection.database);
+    const repository = withAppointmentChangeEvents(
+      createAppointmentRepository(
+        createRecordRepository(connection.database),
+        connection.database,
+      ),
+    );
+    const record = await repository.create({
+      effectiveAt: new Date(Date.now() + 360_000).toISOString(),
+      clinicLabel: 'Synthetic first clinic',
+    });
+    let held = Promise.resolve();
+    const read = jest.fn(async () => {
+      await held;
+      return repository;
+    });
+    jest.mocked(defaultReminderAppointmentLoader).mockImplementation(read);
+    const runtime = createAppointmentReminderRuntime(
+      defaultReminderAppointmentLoader,
+    );
+    const loadRecordings = async () => [];
+    const view = await renderHook(() =>
+      useAppOverviewData(runtime.load, loadRecordings, true, false, false),
+    );
+    const label = () => view.result.current.nextAppointment?.clinicLabel;
+    try {
+      await waitFor(() => expect(label()).toBe('Synthetic first clinic'));
+      for (const [change, before, after] of [
+        [
+          () =>
+            repository.update(record.id, {
+              clinicLabel: 'Synthetic updated clinic',
+            }),
+          'Synthetic first clinic',
+          'Synthetic updated clinic',
+        ],
+        [
+          () => repository.cancel(record.id),
+          'Synthetic updated clinic',
+          undefined,
+        ],
+      ] as const) {
+        let release!: () => void;
+        held = new Promise<void>(resolve => {
+          release = resolve;
+        });
+        await act(async () => {
+          await change();
+        });
+        expect(label()).toBe(before);
+        expect(view.result.current.appointmentState).toBe('ready');
+        await act(async () => release());
+        await waitFor(() => expect(label()).toBe(after));
+      }
+    } finally {
+      await view.unmount();
+    }
+  } finally {
+    connection.close();
+  }
+});
+
 test('settled next visit does not query SQLite on return and honors a signalled sibling commit', async () => {
   const reader = openOpSqliteFileQueue();
   const previousPhase = AppState.currentState;

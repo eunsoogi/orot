@@ -194,7 +194,7 @@ final class WindowGeometryUITests: OrotFailFastTestCase {
             } ?? true
             return receipt?.matchesPublicUIKit == true && widthChanged && routeWidthChanged && routeMatches
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "The native sensor event and RN context must match current UIKit geometry")
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [UITestConditions.element(app, "navigation-test-observation")]), .completed, "The native sensor event and RN context must match current UIKit geometry")
         return try XCTUnwrap(receipt)
     }
 

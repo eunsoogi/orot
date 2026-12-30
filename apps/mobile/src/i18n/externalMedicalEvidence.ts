@@ -1,8 +1,6 @@
 /** Korean catalog entries for user-consented literature and public web search. */
 export const externalMedicalEvidenceKo = {
   'externalMedicalEvidence.publicSearchRecipient': '{recipient} · 공개 웹검색',
-  'externalMedicalEvidence.publicSearchRecipientDisplay':
-    '{recipient} 공개 웹검색',
   'externalMedicalEvidence.publicSearchSourceTitle': '공개 웹검색',
   'externalMedicalEvidence.publicSearchKeyUnavailable':
     '이 키에서는 웹 검색을 쓸 수 없어요.',
@@ -14,11 +12,6 @@ export const externalMedicalEvidenceKo = {
     '공개 웹검색을 사용할 수 없어 검색 결과를 반영하지 못했어요.',
   'externalMedicalEvidence.publicSearchLaterFailedNotice':
     '추가 공개 웹검색을 완료하지 못해 그 결과는 반영하지 못했어요.',
-  'externalMedicalEvidence.queryConsentCancel': '취소',
-  'externalMedicalEvidence.queryConsentTitle': '공개 의학 문헌을 찾아볼까요?',
-  'externalMedicalEvidence.queryConsentBody':
-    '아래 검색어를 Europe PMC로 전송해요. 개인 정보가 포함되어 있는지 확인해 주세요.\n\n{query}',
-  'externalMedicalEvidence.queryConsentConfirm': '이 검색어로 찾기',
   'externalMedicalEvidence.title': '외부 의료 자료',
   'externalMedicalEvidence.description':
     '검색을 누르면 입력한 검색어만 Europe PMC로 전송돼요. 앱의 건강 기록은 보내지 않아요. 문헌은 개인 기록과 별개의 참고 자료예요.',
@@ -27,8 +20,6 @@ export const externalMedicalEvidenceKo = {
   'externalMedicalEvidence.loading': '외부 문헌을 찾고 있어요.',
   'externalMedicalEvidence.selectResult':
     '검색한 문헌을 선택하면 원문 정보와 출처를 확인할 수 있어요.',
-  'externalMedicalEvidence.consent':
-    '검색어를 Europe PMC에 전송하는 데 동의해요.',
   'externalMedicalEvidence.consentRequired':
     '모델 설정에서 Europe PMC 검색어 전송에 동의한 뒤 검색해 주세요.',
   'externalMedicalEvidence.empty': '검색 결과가 없어요.',

@@ -32,7 +32,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         // The edit action is disabled until the metric read completes and its cards are rendered.
         let edit = UITestConditions.element(app, "overview-metrics-edit")
         let metricsReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in edit.isEnabled }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [metricsReady]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [metricsReady], on: [edit]), .completed)
         let pageFrame = page.frame
         XCTAssertGreaterThan(pageFrame.width, 0)
         var previousY = -CGFloat.infinity
@@ -199,7 +199,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             XCTAssertTrue(action.waitForAppearance())
             if identifier == "overview-metrics-edit" {
                 let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in action.isEnabled }, object: nil)
-                XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+                XCTAssertEqual(UITestConditions.wait(for: [ready], on: [action]), .completed)
             }
             // Frames preserve geometry checks independently of automatic target reveal.
             let frame = action.frame

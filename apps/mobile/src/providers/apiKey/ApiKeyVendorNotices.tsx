@@ -16,8 +16,8 @@ export function apiKeySelectionNotices(providerId: string): readonly string[] {
   );
 }
 
-/** The one line of a caution where the consent folds its full text. A caution without a
- * line stays fully visible. */
+/** The one line of a caution on the consent page, whose full text is in the full view.
+ * A caution without a line stays fully visible. */
 export function apiKeyNoticeLine(notice: string): string | undefined {
   return notice === t('apiKeyProvider.selectionFreeTier')
     ? t('apiKeyProvider.selectionFreeTierLine')
@@ -38,20 +38,19 @@ export function ApiKeyVendorNotices({
       accessible
       accessibilityLabel={`${t('apiKeyProvider.noticeLabel')}, ${notice}`}
       key={notice}
-      style={apiKeyNoticeStyles.box}
+      style={styles.box}
       testID={testID}
     >
       <AppSymbol
         name="exclamationmark.triangle.fill"
         color={appColors.warning}
       />
-      <Text style={apiKeyNoticeStyles.text}>{notice}</Text>
+      <Text style={styles.text}>{notice}</Text>
     </View>
   ));
 }
 
-/** The caution look, shared with the consent that folds the full text. */
-export const apiKeyNoticeStyles = StyleSheet.create({
+const styles = StyleSheet.create({
   box: {
     flexDirection: 'row',
     alignItems: 'flex-start',

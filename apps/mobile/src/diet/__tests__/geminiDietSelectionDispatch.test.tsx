@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import '../../../test-support/mocks/safeArea';
 import { providerProcessingLocation } from '@orot/model-runtime';
 import { loadCatalogDietDecisionsOption } from '../../providers/apiKey/closedDecisions/dietPhotoAdapter';
@@ -147,9 +148,7 @@ test('real Diet model save/reopen dispatches only through Gemini Decisions after
   await chooseSystemOption('diet-feature-model-model', 'Gemini Decision 2');
   expect(await dietClassificationModelStore.loadStrict()).toBeNull();
   await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
-  await fireEvent.press(
-    await screen.findByTestId('inference-disclosure-allow'),
-  );
+  await agreeOnDisclosureSheet();
   await waitFor(async () =>
     expect(await dietClassificationModelStore.loadStrict()).toEqual(selected),
   );

@@ -28,8 +28,8 @@ export function memoryReceipts(): InferenceConsentReceipts & {
   return {
     digests,
     has: async digest => digests.has(digest),
-    save: async (digest, valid) => {
-      if (valid()) digests.add(digest);
+    save: async (digest, valid, more = []) => {
+      if (valid()) for (const each of [digest, ...more]) digests.add(each);
     },
     clear: async () => digests.clear(),
   };

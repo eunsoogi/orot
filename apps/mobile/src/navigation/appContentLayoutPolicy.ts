@@ -60,6 +60,7 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'recording-review' ||
     route.name === 'settings-diet' ||
     route.name === 'settings-privacy' ||
+    route.name === 'settings-privacy-consent' ||
     route.name === 'settings-privacy-policy' ||
     route.name === 'settings-data-sources' ||
     route.name === 'settings-ai-tools' ||

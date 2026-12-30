@@ -38,13 +38,11 @@ const saveMenuModel = (option: Awaited<ReturnType<typeof f.connect>>) =>
 
 /** Every place where the person can agree again. */
 const places = {
-  async 'the offer for the saved model'() {
+  async 'the menu model that is already saved'() {
     const option = await f.connect('anthropic-api');
     await saveMenuModel(option);
-    const view = await f.openPanel('menu', option);
-    await f.press(
-      await screen.findByRole('button', { name: '식단 사진 전송 동의하기' }),
-    );
+    const view = await f.choosePanel('menu', option);
+    await f.confirm();
     return view;
   },
   async 'the menu model'() {
@@ -98,10 +96,8 @@ test('never withdrawn: a consent for another model leaves the switch on', async 
   await earlierSwitch('kept');
   const option = await f.connect('gemini-api');
   await saveMenuModel(option);
-  const view = await f.openPanel('menu', option);
-  await f.press(
-    await screen.findByRole('button', { name: '식단 사진 전송 동의하기' }),
-  );
+  const view = await f.choosePanel('menu', option);
+  await f.confirm();
   await f.sheet();
   await f.allow();
   await waitFor(async () =>
@@ -119,7 +115,7 @@ test('never withdrawn: a consent for another model leaves the switch on', async 
 
 test('receipts that cannot be read store no consent, and agreeing again works', async () => {
   await earlierSwitch('withdrawn');
-  const view = await places['the offer for the saved model']();
+  const view = await places['the menu model that is already saved']();
   await f.sheet();
   const unreadable = jest
     .mocked(inferenceConsentReceipts.has)
@@ -130,7 +126,7 @@ test('receipts that cannot be read store no consent, and agreeing again works', 
   expect(await receipts()).toEqual([]);
   await view.unmount();
 
-  const again = await places['the offer for the saved model']();
+  const again = await places['the menu model that is already saved']();
   await f.sheet();
   await f.allow();
   await waitFor(async () =>

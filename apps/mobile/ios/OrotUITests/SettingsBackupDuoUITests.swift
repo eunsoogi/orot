@@ -161,7 +161,7 @@ extension RootNavigationUITests {
             guard let observed else { return false }
             return previousWidth.map { abs(observed.windowWidth - $0) > 0.5 } ?? true
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [UITestConditions.element(app, "navigation-test-observation")]), .completed, app.debugDescription)
         return try XCTUnwrap(observed)
     }
 

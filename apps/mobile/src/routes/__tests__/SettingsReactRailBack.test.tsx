@@ -8,6 +8,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
+import { tickDisclosureItems } from '../../agent/execution/testSupport/consentSheet';
 import { Alert, AppState, StyleSheet, View } from 'react-native';
 import { selectionStore } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import type { NavigationSurfaceProps } from '../../navigation/NavigationActionBar';
@@ -164,8 +165,7 @@ test.each(['privacy', 'stay-then-discard', 'save'] as const)(
         ).toBeNull();
         if (outcome === 'save') {
           await fireEvent.press(save);
-          const allow = await screen.findByTestId('inference-disclosure-allow');
-          expect(allow).toBeEnabled();
+          await tickDisclosureItems();
           expect(persisted.save).not.toHaveBeenCalled();
           await fireEvent.press(
             screen.getByTestId('inference-disclosure-cancel'),

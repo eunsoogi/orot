@@ -39,9 +39,9 @@ final class PagedHealthRecordsUITests: OrotFailFastTestCase {
         captureNavigationObservation(app, "health-before-edge-back")
         backSwipe(list, in: app, fraction: 0.1)
         let preserved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in list.exists && list.isHittable }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [preserved]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [preserved], on: [list]), .completed, app.debugDescription)
         let underlying = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !library.isHittable }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [underlying]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [underlying], on: [library]), .completed, app.debugDescription)
         capture(app, "health-short-edge-swipe-preserves-route")
         captureNavigationObservation(app, "health-after-short-edge-back")
         backSwipe(list, in: app, fraction: 0.9)
@@ -49,7 +49,7 @@ final class PagedHealthRecordsUITests: OrotFailFastTestCase {
         let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             overview.exists && overview.isHittable && !list.exists && !library.isHittable
         }, object: nil)
-        let returnResult = UITestConditions.wait(for: [returned])
+        let returnResult = UITestConditions.wait(for: [returned], on: [overview, list, library])
         // Preserve the native gesture and route outcome before a failing assertion stops the case.
         captureNavigationObservation(app, "health-after-return-wait")
         XCTAssertEqual(returnResult, .completed, app.debugDescription)

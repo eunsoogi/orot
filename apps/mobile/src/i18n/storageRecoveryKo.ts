@@ -44,6 +44,8 @@ export const storageRecoveryKo = {
   'storageRecovery.confirm.title': '기록 없이 새로 시작할까요?',
   'storageRecovery.confirm.body':
     '빈 기록으로 새로 시작해요. 이 선택은 취소할 수 없어요. 암호 키는 그대로 두어서, 기록이 들어 있는 iCloud 백업으로 iPhone을 복원하면 그 시점의 기록을 다시 열 수 있어요. 대신 새로 시작한 뒤 남긴 기록은 복원하면 사라져요.',
+  'storageRecovery.confirm.keyMissingBody':
+    '빈 기록으로 새로 시작해요. 이 선택은 취소할 수 없어요. 이 iPhone에 남아 있는 기록 파일이 있다면 지우지 않고 따로 보관해요. 이전 iPhone의 기록은 옮겨지지 않으니, 기록이 필요하다면 이전 iPhone을 지우지 마세요. 나중에 암호화한 컴퓨터 백업으로 이 iPhone을 복원하면 그 백업 시점의 내용으로 바뀌고, 새로 시작한 뒤 남긴 기록은 사라져요.',
   'storageRecovery.confirm.action': '새로 시작하기',
   'storageRecovery.cancel': '취소',
   'storageRecovery.startFreshFailed':

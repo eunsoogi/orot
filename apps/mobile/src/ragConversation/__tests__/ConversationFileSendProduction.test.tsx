@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import '../testSupport/mockConversationFilePicker';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
@@ -75,10 +76,10 @@ async function provisionFileGrant(
     await fireEvent.press(view.getByTestId('provider-selection-confirm'));
     expect(await view.findByTestId('inference-disclosure-allow')).toHaveProp(
       'accessibilityLabel',
-      '통합 동의',
+      '동의',
     );
     expect(await fixture.reloaded.read('conversation')).toBeNull();
-    await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+    await agreeOnDisclosureSheet();
     await waitFor(() => expect(fixture.commit).toHaveBeenCalledTimes(1));
     const saved = await fixture.reloaded.read('conversation');
     expect(saved?.identity).toMatchObject({
@@ -150,7 +151,7 @@ test('one Settings consent lets later files go without another question', async 
     await pressSend();
     expect(
       await view.findByText(
-        '설정의 기능별 모델에서 대화 모델을 선택해 저장을 누른 뒤, 외부 전송 동의에서 통합 동의하세요. 또는 첨부 파일을 제거해 주세요.',
+        '설정의 기능별 모델에서 대화 모델을 선택해 저장을 누른 뒤, 외부 전송 동의 화면에서 동의하세요. 또는 첨부 파일을 제거해 주세요.',
       ),
     ).toBeTruthy();
     expect(consume).not.toHaveBeenCalled();

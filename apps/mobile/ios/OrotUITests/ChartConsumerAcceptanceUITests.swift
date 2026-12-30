@@ -25,7 +25,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         let compact = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.frame.width < 600 && app.frame.width < app.frame.height
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [compact]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [compact], on: [app]), .completed)
         let compactTitleHeight = try verifyLongNextVisit(app)
         let sleepDuration = UITestConditions.element(app, "overview-sleep-duration-core")
         _ = try XCTUnwrap(FormUITestConditions.reveal(sleepDuration, in: app, scrollID: "navigation-route-scroll",
@@ -36,7 +36,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         let expanded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.frame.width >= 600 && app.frame.width > app.frame.height
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [expanded]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [expanded], on: [app]), .completed)
         let expandedTitleHeight = try verifyLongNextVisit(app)
         XCTAssertGreaterThanOrEqual(compactTitleHeight + 1, expandedTitleHeight)
     }
@@ -190,7 +190,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             chart.exists && chart.label.hasPrefix("선택한 측정값")
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [opened]), .completed, chart.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [opened], on: [chart]), .completed, chart.debugDescription)
         UITestConditions.scrollTo(chart, in: scroll)
         for expected in ["121 mmHg", "79 mmHg", "디자인 검증용 데이터"] {
             XCTAssertTrue(chart.label.contains(expected), chart.label)
@@ -211,7 +211,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         // The selected measurement is too short for a flick inside it, so use the page behind it.
         scroll.swipeDown()
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in chart.label != latest }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, chart.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [chart]), .completed, chart.debugDescription)
         XCTAssertTrue(chart.label.contains("122 mmHg"), chart.label)
         XCTAssertTrue(chart.label.contains("78 mmHg"), chart.label)
         for (phase, expected) in [("previous-selected-systolic-value", "122"), ("previous-selected-diastolic-value", "78")] {

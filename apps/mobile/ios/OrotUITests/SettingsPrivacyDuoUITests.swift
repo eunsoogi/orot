@@ -38,6 +38,10 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         XCTAssertEqual(UITestConditions.element(app, "settings-privacy-permissions").descendants(matching: .switch).count, 0, "Permission rows describe iOS-owned controls")
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-title"])
+        let consent = UITestConditions.element(app, "settings-open-privacy-consent")
+        UITestConditions.scrollTo(consent, in: app)
+        consent.tap()
+        NavigationUITestConditions.route(app, markers: ["settings-privacy-consent-title"])
         let policy = UITestConditions.element(app, "settings-open-privacy-policy")
         UITestConditions.scrollTo(policy, in: app)
         policy.tap()
@@ -49,11 +53,7 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         )
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["settings-title"])
-        let featureModels = UITestConditions.element(app, "settings-open-provider")
-        UITestConditions.scrollTo(featureModels, in: app)
-        featureModels.tap()
-        NavigationUITestConditions.route(app, markers: ["settings-provider-screen"])
+        NavigationUITestConditions.route(app, markers: ["settings-privacy-consent-title"])
 
         let clear = UITestConditions.element(app, "inference-consent-clear")
         UITestConditions.scrollTo(clear, in: app)
@@ -86,7 +86,7 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
             predicate: NSPredicate { _, _ in cleared.exists && clear.isEnabled },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [clearCompleted]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [clearCompleted], on: [cleared, clear]), .completed, app.debugDescription)
 
         let landscapeWidth = app.windows.firstMatch.frame.width
         XCUIDevice.shared.orientation = .portrait
@@ -133,6 +133,6 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
             predicate: NSPredicate { _, _ in abs(app.windows.firstMatch.frame.width - width) > 1 },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [app.windows.firstMatch]), .completed, app.debugDescription)
     }
 }

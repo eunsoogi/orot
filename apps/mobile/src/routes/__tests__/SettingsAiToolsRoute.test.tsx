@@ -28,7 +28,7 @@ const settingsProps = {
   onOpenMemory: jest.fn(),
   onOpenDisplayMode: jest.fn(),
   onOpenNotifications: jest.fn(),
-  onOpenPrivacyPolicy: jest.fn(),
+  onOpenPrivacyConsent: jest.fn(),
 };
 
 test('Settings opens the AI tool catalog from one destination row', async () => {

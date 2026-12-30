@@ -11,7 +11,7 @@ enum OverviewWidgetSlotUITestConditions {
     static func assertHeartReading(_ app: XCUIApplication) {
         let value = UITestConditions.element(app, "overview-fixture-ordinary-heart-value")
         let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in value.exists && value.label.contains("66") }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [shown]), .completed, "The heart card must show its saved 66 BPM reading")
+        XCTAssertEqual(UITestConditions.wait(for: [shown], on: [value]), .completed, "The heart card must show its saved 66 BPM reading")
     }
 
     static func assertOrder(_ app: XCUIApplication, _ expected: [String]) {
@@ -21,7 +21,7 @@ enum OverviewWidgetSlotUITestConditions {
             last = "\(value["tiles"] ?? "none")"
             return (try? matches(expected, frames: frames(value), grid: Drag.rect(value, "grid"))) == true
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, "Expected \(expected), got \(last)")
+        XCTAssertEqual(UITestConditions.wait(for: [settled], on: [UITestConditions.element(app, "navigation-test-observation")]), .completed, "Expected \(expected), got \(last)")
     }
 
     /// Hold the card over another one, compare the painted slot while the finger is still down, then release.
@@ -49,7 +49,7 @@ enum OverviewWidgetSlotUITestConditions {
         let finished = Date().timeIntervalSince1970 * 1000
         XCTAssertGreaterThan(finished - started, 800, "The two fingers must stay longer than the 0.4 second hold")
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in (Drag.observation(app)?["atMs"] as? Double ?? 0) > finished }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [settled], on: [UITestConditions.element(app, "navigation-test-observation")]), .completed)
         let events = Drag.observation(app)?["events"] as? [[String: Any]]
         XCTAssertEqual(events?.filter { ($0["atMs"] as? Double ?? 0) >= started }.count, 0, "Two fingers started a drag")
         assertOrder(app, order)

@@ -1,3 +1,4 @@
+import { tickDisclosureItems } from '../../agent/execution/testSupport/consentSheet';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
 import type { ComponentProps } from 'react';
@@ -111,6 +112,7 @@ test.each(['allow', 'cancel'] as const)(
           await act(async () => app.move(phase));
         expect(view.getByTestId(`inference-disclosure-${choice}`)).toBeTruthy();
 
+        if (choice === 'allow') await tickDisclosureItems();
         fireEvent.press(view.getByTestId(`inference-disclosure-${choice}`));
         expect(
           await view.findByTestId('overview-artifact-daily-report-body'),
@@ -219,6 +221,7 @@ test.each(['allow', 'cancel'] as const)(
         for (const phase of ['inactive', 'background', 'active'] as const)
           await act(async () => app.move(phase));
         expect(view.getByTestId(`inference-disclosure-${choice}`)).toBeTruthy();
+        if (choice === 'allow') await tickDisclosureItems();
         fireEvent.press(view.getByTestId(`inference-disclosure-${choice}`));
         await waitFor(() => expect(beginUpdate).toHaveBeenCalledTimes(1));
         await waitFor(() => expect(sendOwnedPrompt).toHaveBeenCalledTimes(1));

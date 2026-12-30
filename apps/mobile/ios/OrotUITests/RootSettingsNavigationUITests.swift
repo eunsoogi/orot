@@ -89,7 +89,7 @@ extension RootNavigationUITests {
         )
         try verifySettingsPanels(app, expectsStacked: true)
         try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
-        XCTAssertTrue(UITestConditions.element(app, "settings-open-privacy-policy").isHittable)
+        XCTAssertTrue(UITestConditions.element(app, "settings-open-privacy-consent").isHittable)
         capture(app, "settings-duo-large-text")
     }
 
@@ -99,7 +99,7 @@ extension RootNavigationUITests {
         let app = launch(["-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES"])
         defer { app.terminate() }
         try ViewportObservation.openSettings(app, testCase: self)
-        for identifier in ["settings-open-permissions-and-sync", "settings-open-provider", "settings-open-accounts", "settings-open-privacy-policy", "settings-open-notifications", "settings-open-memory"] {
+        for identifier in ["settings-open-permissions-and-sync", "settings-open-provider", "settings-open-accounts", "settings-open-privacy-consent", "settings-open-notifications", "settings-open-memory"] {
             let control = app.buttons[identifier]
             FormUITestConditions.reveal(control, in: app, scrollID: "navigation-route-scroll")
             XCTAssertTrue(control.exists && control.isHittable)
@@ -197,7 +197,7 @@ extension RootNavigationUITests {
         XCTAssertTrue(option.isSelected)
         XCUIDevice.shared.orientation = .landscapeLeft
         let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.frame.width > app.frame.height }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [landscape]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [landscape], on: [app]), .completed)
         XCTAssertTrue(option.isSelected, "A pending provider choice must survive native reflow")
         _ = try verifyAdaptivePanels(app, prefix: "settings-provider-panels", navigationID: "navigation-back")
         tap(app, "provider-selection-confirm")
@@ -222,7 +222,7 @@ extension RootNavigationUITests {
             )
         }
 
-        for identifier in ["settings-open-permissions-and-sync", "settings-open-provider", "settings-open-accounts", "settings-open-privacy-policy", "settings-open-notifications", "settings-open-memory"] {
+        for identifier in ["settings-open-permissions-and-sync", "settings-open-provider", "settings-open-accounts", "settings-open-privacy-consent", "settings-open-notifications", "settings-open-memory"] {
             let control = app.buttons[identifier]
             XCTAssertTrue(control.exists && control.frame.height >= 44)
         }

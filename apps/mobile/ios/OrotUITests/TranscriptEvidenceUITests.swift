@@ -86,7 +86,7 @@ final class TranscriptEvidenceUITests: OrotFailFastTestCase {
         XCTAssertTrue(confirmation.waitForAppearance())
         confirmation.buttons["삭제"].tap()
         let absent = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element(app, "recording-library-item-\(source)"))
-        XCTAssertEqual(UITestConditions.wait(for: [absent]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [absent], on: [element(app, "recording-library-item-\(source)")]), .completed)
         ownedSource = nil
     }
 

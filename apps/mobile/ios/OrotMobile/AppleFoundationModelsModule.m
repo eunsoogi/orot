@@ -35,4 +35,6 @@ RCT_EXTERN_METHOD(reportRecentAttempt : (NSString *)stage outcome : (NSString *)
                       outcome attempt : (NSInteger)attempt monotonicMs : (NSInteger)monotonicMs)
 RCT_EXTERN_METHOD(readProcessWitness : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(awaitFirstDisplay : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
 @end

@@ -7,6 +7,10 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import {
+  agreeOnDisclosureSheet,
+  tickDisclosureItems,
+} from '../../../agent/execution/testSupport/consentSheet';
 import type { ComponentProps } from 'react';
 import type { FeatureLanguageModelPicker } from '../FeatureLanguageModelPicker';
 import { FeatureDietModelPanel } from '../FeatureDietModelPanel';
@@ -113,8 +117,7 @@ async function selectMenu(label: string) {
   return {
     save: () =>
       fireEvent.press(screen.getByTestId('provider-selection-confirm')),
-    consent: async () =>
-      fireEvent.press(await screen.findByTestId('inference-disclosure-allow')),
+    consent: agreeOnDisclosureSheet,
     retire: async () => {
       expect((await refresh()).options.map(row => row.modelId)).toEqual([
         'claude-other-fixture',
@@ -143,9 +146,9 @@ test('a retired menu choice cannot replace the saved selection before Save', asy
 });
 
 test('a menu choice retired during the saved-selection read cannot commit', async () => {
-  const { retire, save, consent } = await selectMenu('in-flight');
+  const { retire, save } = await selectMenu('in-flight');
   await save();
-  await screen.findByTestId('inference-disclosure-allow');
+  await tickDisclosureItems();
   const entered = deferred<void>();
   const waiting = deferred<typeof prior>();
   const load = jest
@@ -155,9 +158,11 @@ test('a menu choice retired during the saved-selection read cannot commit', asyn
       return waiting.promise;
     });
   try {
-    let saving: ReturnType<typeof consent> | undefined;
+    let saving: ReturnType<typeof fireEvent.press> | undefined;
     await act(async () => {
-      saving = consent();
+      saving = fireEvent.press(
+        screen.getByTestId('inference-disclosure-allow'),
+      );
       await entered.promise;
     });
     await retire();

@@ -57,7 +57,7 @@ extension HealthImportDuoUITests {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             self.libraryIsActive(app, departing: identifier)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [app]), .completed)
     }
 
     /// Reject a retained library behind a still-active detail/import scene; the original filter-state assertion follows return.
@@ -231,7 +231,7 @@ extension HealthImportDuoUITests {
             },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [element]), .completed)
     }
 
     @MainActor

@@ -29,6 +29,39 @@ const callAudioTarget = {
   model: liveVoiceModelId,
 } as const;
 
+/** What a call sends out, to the voice model and to the tool model. */
+export function liveResponsesDisclosure(
+  backend: LiveResponsesBackend,
+  common: boolean,
+): SettingsDisclosureSummary {
+  const shared = conversationTransmissionCopy('live-local-tools');
+  return Object.freeze({
+    providerId: liveResponsesProviderId,
+    modelId: backend,
+    recipient: liveResponsesRecipient,
+    subtitle: common
+      ? shared.subtitle
+      : t('modelSettings.liveResponsesConsentTitle'),
+    ...disclosedInformation([
+      ...(common
+        ? [
+            {
+              kind: 'call-audio' as const,
+              target: callAudioTarget,
+              text: t('modelSettings.liveConversationAudioTransmission', {
+                ...callAudioTarget,
+              }),
+            },
+          ]
+        : []),
+      shared.paragraph,
+    ]),
+    notice: common
+      ? shared.notice
+      : t('modelSettings.liveResponsesConsentNotice'),
+  });
+}
+
 /** The paired Settings save must show exactly this operation and result
  * boundary. No prior model approval can manufacture this one-use receipt. */
 export async function reviewLiveResponsesAggregate(input: {
@@ -45,33 +78,8 @@ export async function reviewLiveResponsesAggregate(input: {
   const current = () => !signal.aborted && input.current();
   if (!isLiveResponsesBackend(backend) || !current()) return;
   const common = input.commonTools === true;
-  const shared = conversationTransmissionCopy('live-local-tools');
   const allowed = await input.confirm(
-    Object.freeze({
-      providerId: liveResponsesProviderId,
-      modelId: backend,
-      recipient: liveResponsesRecipient,
-      subtitle: common
-        ? shared.subtitle
-        : t('modelSettings.liveResponsesConsentTitle'),
-      ...disclosedInformation([
-        ...(common
-          ? [
-              {
-                kind: 'call-audio' as const,
-                target: callAudioTarget,
-                text: t('modelSettings.liveConversationAudioTransmission', {
-                  ...callAudioTarget,
-                }),
-              },
-            ]
-          : []),
-        shared.paragraph,
-      ]),
-      notice: common
-        ? shared.notice
-        : t('modelSettings.liveResponsesConsentNotice'),
-    }),
+    liveResponsesDisclosure(backend, common),
     signal,
   );
   if (!allowed || !current()) return;

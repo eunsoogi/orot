@@ -28,7 +28,7 @@ test('shows concrete permission guidance and opens the iOS app settings page', a
 
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
   expect(screen.getByTestId('settings-open-accounts')).toBeTruthy();
-  expect(screen.getByTestId('settings-open-privacy-policy')).toBeTruthy();
+  expect(screen.getByTestId('settings-open-privacy-consent')).toBeTruthy();
   await fireEvent.press(
     screen.getByTestId('settings-open-permissions-and-sync'),
   );
@@ -73,7 +73,10 @@ test('shows concrete permission guidance and opens the iOS app settings page', a
     expect(screen.getByTestId('settings-title')).toBeTruthy(),
   );
   expect(screen.getByTestId('navigation-tab-settings')).toBeVisible();
-  await fireEvent.press(screen.getByTestId('settings-open-privacy-policy'));
+  await fireEvent.press(screen.getByTestId('settings-open-privacy-consent'));
+  await fireEvent.press(
+    await screen.findByTestId('settings-open-privacy-policy'),
+  );
   expect(
     await screen.findByTestId('settings-privacy-policy-title'),
   ).toHaveTextContent('개인정보 처리방침');

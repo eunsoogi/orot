@@ -91,7 +91,7 @@ test('fresh reminder setup uses the visible switch and reads the status only aft
     schedule.slice(save),
     /settings-daily-reminder-status[\s\S]*contains\(successText\)/u,
   );
-  const wait = schedule.indexOf('wait(for: [scheduled])');
+  const wait = schedule.indexOf('wait(for: [scheduled], on: [status])');
   const receipt = schedule.indexOf(
     'runActivity(named: DailyReminderHistoryRetryObservation.scheduleOutcome(',
   );
@@ -105,7 +105,7 @@ test('fresh reminder setup uses the visible switch and reads the status only aft
 test('the return observation waits for background and foreground without sleeps', () => {
   assert.match(
     source,
-    /wait\(for: \[suspended\]\).*completed[\s\S]*app\.activate\(\)[\s\S]*wait\(for: \[returned\]\).*completed/u,
+    /wait\(for: \[suspended\], on: \[app\]\).*completed[\s\S]*app\.activate\(\)[\s\S]*wait\(for: \[returned\], on: \[app\]\).*completed/u,
   );
   assert.doesNotMatch(source, /Thread\.sleep|sleep\(/u);
 });

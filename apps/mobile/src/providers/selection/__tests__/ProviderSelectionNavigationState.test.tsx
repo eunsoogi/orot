@@ -1,9 +1,11 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 import { makeAppleOption } from '../testSupport/appleOption';
 // View-only boundary; actual grant persistence and revocation use dedicated SQLite service tests.
 import '../../../../test-support/mocks/safeArea';
 import '../../../../test-support/mocks/modelSettingsSave';
 import '../testSupport/mockAppleOption';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -106,9 +108,9 @@ describe('ProviderSelectionFlow navigation state', () => {
       }),
     );
 
-    const pendingSave = fireEvent.press(
-      screen.getByTestId('provider-selection-confirm'),
-    );
+    await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
+    await agreeOnDisclosureSheet();
+    await waitFor(() => expect(finishSave).toBeDefined());
     await waitFor(() =>
       expect(onNavigationStateChange).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -119,16 +121,17 @@ describe('ProviderSelectionFlow navigation state', () => {
         }),
       ),
     );
-    finishSave?.();
-    await pendingSave;
+    await act(async () => finishSave?.());
 
-    expect(onNavigationStateChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        hasPendingSelection: false,
-        isSavingSelection: false,
-        isSigningIn: false,
-        inputRevision: 2,
-      }),
+    await waitFor(() =>
+      expect(onNavigationStateChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          hasPendingSelection: false,
+          isSavingSelection: false,
+          isSigningIn: false,
+          inputRevision: 2,
+        }),
+      ),
     );
     expect(onSelectionCommitted).toHaveBeenCalledTimes(1);
   });

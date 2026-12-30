@@ -1,16 +1,6 @@
 import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockLiveToolConsent';
-import {
-  captureDisplayTransitions,
-  exerciseDisplayTransitions,
-} from '../../../test-support/displayTransitions';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { resetInferenceConsentReceipts } from '../../storage/inferenceConsentStorage';
@@ -18,13 +8,11 @@ import { loadLiveResponsesSettings } from '../liveResponsesSettings';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 import {
   Route,
-  allow,
+  covered,
+  saveAndAgree,
   mountSaved,
   mockOtherResetOwners,
-  expectAudioNotice,
-  audioLabel,
-  toolLabel,
-  toolBody,
+  expectNoConsentNotice,
   createVoicePresentationFixture,
 } from '../testSupport/liveVoiceConsentPresentationFixture';
 
@@ -34,7 +22,7 @@ jest.mock('../../agent/execution/overseasTransferSelection', () =>
 afterEach(() => jest.restoreAllMocks());
 
 test.each(['gpt-6-sol', 'gpt-6-luna'] as const)(
-  'withdrawal for %s identifies missing voice consent and the existing review restores both grants',
+  'after a withdrawal for %s the settings say nothing and the next save asks for both consents once',
   async backend => {
     const fixture = createVoicePresentationFixture();
     try {
@@ -50,12 +38,10 @@ test.each(['gpt-6-sol', 'gpt-6-luna'] as const)(
       expect(await fixture.store.read('voice-responses')).toBeNull();
       expect(await voiceSettingsStore.loadCommittedVoicePair()).toEqual(pair);
       const view = await render(<Route backend={backend} />);
-      await expectAudioNotice();
-      await fireEvent.press(screen.getByTestId('live-tools-review'));
-      await allow();
-      await waitFor(() =>
-        expect(screen.queryByTestId('live-tools-consent-status')).toBeNull(),
-      );
+      await expectNoConsentNotice();
+      expect(await covered(backend)).toBe(false);
+      await saveAndAgree();
+      await waitFor(async () => expect(await covered(backend)).toBe(true));
       expect(await fixture.store.read('voice')).not.toBeNull();
       expect(await fixture.store.read('voice-responses')).not.toBeNull();
       expect((await fixture.choices.read()).overseasTransfer).toBe(true);
@@ -68,36 +54,23 @@ test.each(['gpt-6-sol', 'gpt-6-luna'] as const)(
   },
 );
 
-test('tools-only revocation keeps exact authorized audio wording; later voice revocation retires it', async () => {
+test('a missing tools consent is never covered, and the settings do not mention it', async () => {
   const fixture = createVoicePresentationFixture();
-  const display = captureDisplayTransitions();
   try {
     const view = await mountSaved('gpt-6-sol');
+    expect(await covered('gpt-6-sol')).toBe(true);
+    // Another tool model is another consent.
+    expect(await covered('gpt-6-luna')).toBe(false);
     await act(() => fixture.responses.revoke());
-    expect(await screen.findByText(toolLabel)).toBeVisible();
-    expect(screen.getByText(toolBody)).toBeVisible();
-    expect(screen.getByTestId('live-tools-consent-required')).toHaveProp(
-      'accessibilityLabel',
-      `${toolLabel}. ${toolBody.replace('\n', ' ')}`,
-    );
-    const notice = screen.getByTestId('live-tools-consent-required');
-    await exerciseDisplayTransitions(display, () => {
-      expect(screen.getByTestId('live-tools-consent-required')).toBe(notice);
-      expect(notice).toHaveProp(
-        'accessibilityLabel',
-        `${toolLabel}. ${toolBody.replace('\n', ' ')}`,
-      );
-    });
-    await act(() => settingsConsentAuthority('voice').revoke());
-    await expectAudioNotice();
+    await expectNoConsentNotice();
+    expect(await covered('gpt-6-sol')).toBe(false);
     await view.unmount();
   } finally {
-    display.restore();
     fixture.db.close();
   }
 });
 
-test('unavailable tool authority does not claim audio works when audio consent is absent', async () => {
+test('settings that cannot be read are the only thing the voice section reports', async () => {
   const fixture = createVoicePresentationFixture();
   try {
     const view = await mountSaved('gpt-6-sol');
@@ -107,8 +80,7 @@ test('unavailable tool authority does not claim audio works when audio consent i
         '음성 대화 도구 설정을 확인하지 못했어요. 설정을 닫았다가 다시 열어 주세요.',
       ),
     ).toBeVisible();
-    expect(screen.queryByText(/음성 대화는 도구 없이 쓸 수 있어요/)).toBeNull();
-    expect(screen.queryByTestId('live-tools-review')).toBeNull();
+    expect(await covered('gpt-6-sol')).toBe(false);
     await view.unmount();
   } finally {
     fixture.db.close();
@@ -121,7 +93,7 @@ test.each([
   'unreadable authority',
   'corrupted grant',
 ])(
-  'the retained audio mark cannot promise usable audio with %s',
+  'the retained audio mark never counts as a consent with %s',
   async scenario => {
     const fixture = createVoicePresentationFixture();
     try {
@@ -152,17 +124,8 @@ test.each([
           await settingsConsentAuthority('voice').current(),
         ).not.toBeNull();
       const view = await render(<Route backend="gpt-6-sol" />);
-      if (scenario === 'missing grant') await expectAudioNotice();
-      else {
-        expect(
-          await screen.findByText(
-            '음성 대화 동의 상태를 확인하지 못했어요. 설정을 닫았다가 다시 열어 주세요.',
-          ),
-        ).toBeVisible();
-        expect(screen.queryByText(audioLabel)).toBeNull();
-        expect(screen.queryByText(toolBody)).toBeNull();
-        expect(screen.getByTestId('live-tools-review')).toBeVisible();
-      }
+      await expectNoConsentNotice();
+      expect(await covered('gpt-6-sol')).toBe(false);
       await view.unmount();
     } finally {
       jest.restoreAllMocks();
@@ -171,7 +134,7 @@ test.each([
   },
 );
 
-test('an unselected overall transfer row never promises audio even with both exact grant markers', async () => {
+test('without the overseas transfer choice no stored voice consent counts', async () => {
   const fixture = createVoicePresentationFixture();
   try {
     const saved = await mountSaved('gpt-6-sol');
@@ -181,7 +144,8 @@ test('an unselected overall transfer row never promises audio even with both exa
     expect(await fixture.store.read('voice')).not.toBeNull();
     expect(await settingsConsentAuthority('voice').current()).not.toBeNull();
     const view = await render(<Route backend="gpt-6-sol" />);
-    await expectAudioNotice();
+    await expectNoConsentNotice();
+    expect(await covered('gpt-6-sol')).toBe(false);
     await view.unmount();
   } finally {
     fixture.db.close();

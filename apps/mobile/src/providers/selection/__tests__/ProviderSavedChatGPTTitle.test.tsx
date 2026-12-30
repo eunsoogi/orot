@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 import '../../../../test-support/mocks/safeArea';
 import '../../../../test-support/mocks/modelSettingsSave';
 import {
@@ -158,10 +159,10 @@ it('remembers a catalog title only after the existing Settings disclosure is acc
   );
   await fireEvent.press(screen.getByTestId('provider-option-0'));
   await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
-  const allow = await screen.findByTestId('inference-disclosure-allow');
+  await screen.findByTestId('inference-disclosure-allow');
   expect(store.rememberTitle).not.toHaveBeenCalled();
   expect(store.save).not.toHaveBeenCalled();
-  await fireEvent.press(allow);
+  await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(store.rememberTitle).toHaveBeenCalledWith(
       choice,

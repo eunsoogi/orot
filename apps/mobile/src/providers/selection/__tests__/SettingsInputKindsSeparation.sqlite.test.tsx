@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../../agent/execution/testSupport/consentSheet';
 import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { canDiscloseAnalysisPhoto } from '../../../agent/execution/analysisPhotoScope';
@@ -10,7 +14,6 @@ import { verifiedAnthropicSettingsCatalog } from '../testSupport/verifiedAnthrop
 import { photoSelection } from '../../apiKey/testSupport/apiKeyPhotoSelection';
 import { SettingsDietRecordSharingSection } from '../../../routes/SettingsDietRecordSharingSection';
 import { providerSelectionStore } from '../keychainSelectionStore';
-import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 // This fixture mounts the section directly; production Settings supplies the focused route.
 jest.mock('@react-navigation/native', () => ({
@@ -81,16 +84,16 @@ test.each([
         await press('provider-selection-confirm');
         expect(
           await view.findByTestId('inference-disclosure-allow'),
-        ).toHaveProp('accessibilityLabel', '통합 동의');
+        ).toHaveProp('accessibilityLabel', '동의');
         expect(view.queryAllByRole('switch')).toHaveLength(0);
-        await openDisclosureRows();
+        await openDisclosureFullText();
         const scope = view.getByTestId('inference-disclosure-scope');
         const mealCopy = /식단 기록/;
         const fileCopy = /PDF 또는 UTF-8 TXT/;
         expect(scope).not.toHaveTextContent(mealCopy);
         expect(scope).toHaveTextContent(fileCopy);
         expect(scope).not.toHaveTextContent(/사진 전송과는 별도로 허용해요/);
-        await press('inference-disclosure-allow');
+        await agreeOnDisclosureSheet();
         await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
 
         if (meals) {
@@ -105,10 +108,12 @@ test.each([
             'valueChange',
             true,
           );
+          await view.findByTestId('inference-disclosure-recipient');
+          await openDisclosureFullText();
           expect(
-            await view.findByTestId('inference-disclosure-scope'),
+            view.getByTestId('inference-disclosure-scope'),
           ).toHaveTextContent(mealCopy);
-          await press('inference-disclosure-allow');
+          await agreeOnDisclosureSheet();
           await waitFor(() =>
             expect(
               view.getByTestId('settings-diet-record-sharing-toggle'),

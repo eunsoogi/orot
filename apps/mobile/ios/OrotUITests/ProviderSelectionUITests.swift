@@ -57,8 +57,8 @@ final class ProviderSelectionUITests: OrotFailFastTestCase {
         let confirm = scroll.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", "provider-selection-confirm")).firstMatch
         FormUITestConditions.reveal(confirm, in: app, scroll: scroll, windowResolver: { _ = self.selectionPage(app); return FormWindowOwnership.resolve(app, scroll: self.node(app, "provider-selection-screen"), target: confirm) })
         XCTAssertTrue(node(app, "provider-selection-confirmation-privacy").isHittable)
-        XCTAssertTrue(confirm.isHittable)
         confirm.tap()
+        ExternalConsentUITestConditions.approve(app)
         summary(app, "selectionCallback=called; synthetic=provider-selection; realAccount=unverified")
         app.terminate()
         app.launch()
@@ -175,7 +175,7 @@ final class ProviderSelectionUITests: OrotFailFastTestCase {
         let ready = NSPredicate { _, _ in target.exists && target.isHittable && !target.frame.isEmpty && app.frame.contains(target.frame) }
         if !ready.evaluate(with: nil) {
             let condition = XCTNSPredicateExpectation(predicate: ready, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [condition]), .completed, app.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [condition], on: [target]), .completed, app.debugDescription)
         }
         target.tap()
     }

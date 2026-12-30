@@ -1,3 +1,4 @@
+import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { installOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import type { ApiHttpRequest } from '../../../providers/apiKey/apiKeyProviderTypes';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
@@ -75,4 +76,17 @@ export function installColdOverviewReportScene() {
     lock: '00000000-0000-4000-8000-000000000001',
   }));
   return fixture;
+}
+
+/** The conversation runs in one active app with its data available. */
+export function activeConversationExecution() {
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    currentPhase: () => 'active',
+    protectedDataAvailable: async () => true,
+    begin: async () => true,
+    isActive: async () => true,
+    end: () => {},
+    subscribe: () => () => {},
+  });
 }
