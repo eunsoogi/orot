@@ -14,10 +14,7 @@ import {
   type PatternPresentation,
 } from './healthPatternAnswerTask';
 import type { HealthPatternToolSource } from './healthPatternSharedTools';
-export type {
-  HealthPatternQuestionOwner,
-  SelectedHealthPatternOutcome,
-} from './selectedHealthPatternTypes';
+export type { SelectedHealthPatternOutcome } from './selectedHealthPatternTypes';
 import {
   selectionIdentity,
   type PatternAiSelector,
@@ -28,7 +25,7 @@ import {
   type SelectedHealthPatternOutcome,
 } from './selectedHealthPatternTypes';
 import { stableJson } from './evidenceUtils';
-import { admitModelRequest } from './admitModelRequest';
+import { admitSelectedModel } from './admitModelRequest';
 import { apiOptionOwner } from '../../providers/apiKey/apiKeySelectionOptions';
 import { createHealthPatternRunCause } from './healthPatternRunCause';
 import { reportHealthPatternOutcome } from './healthPatternOutcomeDiagnostic';
@@ -208,13 +205,7 @@ export function createSelectedHealthPatternService({
         let published: PatternResult | undefined;
         const publish = input.publish;
         const response = await runHealthPatternPresentation({
-          selected: {
-            ...selected,
-            provider: admitModelRequest(
-              selected.provider,
-              input.beforeModelRequest,
-            ),
-          },
+          selected: admitSelectedModel(selected, input.beforeModelRequest),
           consent,
           plan: question.plan,
           result,

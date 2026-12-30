@@ -94,11 +94,8 @@ describe('a file whose Send ends after its single-use read', () => {
 
   test('is sent once after the return when the app was left during that read', async () => {
     fileModel('external');
-    f.send.mockResolvedValueOnce({
-      status: 'answer',
-      answer: 'Synthetic answer about the file',
-      citations: [],
-    });
+    const answer = 'Synthetic answer about the file';
+    f.send.mockResolvedValueOnce({ status: 'answer', answer, citations: [] });
     let finish = () => {};
     jest.mocked(consumeVerifiedConversationFile).mockImplementationOnce(
       () =>
@@ -121,7 +118,7 @@ describe('a file whose Send ends after its single-use read', () => {
     await f.back(() => f.app.phase('active'));
     await waitFor(() => expect(f.send).toHaveBeenCalledTimes(1));
     expect(f.send.mock.calls[0]![3]).toHaveProperty('selectedLocalFile');
-    await screen.findByText('Synthetic answer about the file');
+    await screen.findByText(answer);
     expect(input().props.value).toBe('');
     expectNoNotice();
   });

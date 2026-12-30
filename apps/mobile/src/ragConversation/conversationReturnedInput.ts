@@ -104,6 +104,16 @@ export function createReturnedInput() {
 }
 export type ReturnedInput = ReturnType<typeof createReturnedInput>;
 
+/** A request that was cancelled although nobody stopped it, so its question stays in the
+ * conversation. An aborted request never comes here, and a claimed question has already returned. */
+export const endedOnItsOwn = (
+  failure: 'unavailable' | { readonly kind: string },
+  input: ReturnedInput | undefined,
+) =>
+  failure !== 'unavailable' &&
+  failure.kind === 'cancelled' &&
+  !input?.prepared();
+
 export function bindReturnedInput(
   input: ReturnedInput | undefined,
   request: PendingTurn,
