@@ -155,26 +155,32 @@ export function createVoicePairSettingsAdapter(input: {
       current: () => boolean,
     ) {
       const fresh = () => current() && revision === input.currentRevision();
-      await input.enqueue(async () => {
-        const value = await input.read();
-        const committed = await selection(value);
-        if (
-          !fresh() ||
-          committed?.voiceGeneration !== pair.voiceGeneration ||
-          committed?.responsesGeneration !== pair.responsesGeneration ||
-          !matchVoicePairDeviceCandidate(
-            value.pairCandidates,
-            committed,
-            value.credentialEpoch,
+      // Until this write the pair reads as unavailable, so its readers must read again.
+      const finishMutation = input.beginMutation();
+      try {
+        await input.enqueue(async () => {
+          const value = await input.read();
+          const committed = await selection(value);
+          if (
+            !fresh() ||
+            committed?.voiceGeneration !== pair.voiceGeneration ||
+            committed?.responsesGeneration !== pair.responsesGeneration ||
+            !matchVoicePairDeviceCandidate(
+              value.pairCandidates,
+              committed,
+              value.credentialEpoch,
+            )
           )
-        )
-          throw new Error('Voice pair commit is unavailable');
-        await input.write({
-          ...value,
-          effectiveResponsesGeneration: pair.responsesGeneration,
+            throw new Error('Voice pair commit is unavailable');
+          await input.write({
+            ...value,
+            effectiveResponsesGeneration: pair.responsesGeneration,
+          });
+          if (!fresh()) throw new Error('Voice pair owner changed');
         });
-        if (!fresh()) throw new Error('Voice pair owner changed');
-      });
+      } finally {
+        finishMutation();
+      }
     },
     /** Both reviewed targets remain invisible to the app until its commit receipt. */
     async stageVoicePair(
