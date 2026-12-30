@@ -83,8 +83,10 @@ test('the app keeps one session over a conversation and every small request of a
         );
         if (scenario.liveTurn! > 1)
           expect(payloads.filter(wire => wire.keptAside)).toHaveLength(2);
-        // A model count would make the open conversation read everything again.
-        if (scenario.liveTurn! > 1) expect(count).not.toHaveBeenCalled();
+        // A model count would make the open conversation read everything again. With
+        // five earlier turns it can summarize one, so only then is it worth that.
+        if (scenario.liveTurn! > 1 && scenario.liveTurn! < 6)
+          expect(count).not.toHaveBeenCalled();
       }
       expect(sessions.size).toBe(1);
     });

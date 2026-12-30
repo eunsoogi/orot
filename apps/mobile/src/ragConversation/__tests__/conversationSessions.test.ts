@@ -125,7 +125,7 @@ test('Stop releases the model context of the conversation at once', async () => 
   const store = createConversationSessions({ releaseLiveContext });
   const id = store.getSnapshot().activeId;
   store.setDraft(id, '합성 질문');
-  let finish!: (outcome: { status: 'cancelled' }) => void;
+  let finish!: (outcome: { status: 'unavailable' }) => void;
   const pending = store.send(
     id,
     () =>
@@ -136,7 +136,7 @@ test('Stop releases the model context of the conversation at once', async () => 
   expect(releaseLiveContext).not.toHaveBeenCalled();
   store.cancel(id);
   expect(releaseLiveContext).toHaveBeenCalledTimes(1);
-  finish({ status: 'cancelled' });
+  finish({ status: 'unavailable' });
   await pending;
   store.dispose();
 });
