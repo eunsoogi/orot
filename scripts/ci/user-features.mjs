@@ -223,7 +223,7 @@ async function main(args) {
     options: { base: { type: 'string' } },
   });
   const [command, directory, output] = positionals;
-  const base = values.base && git(ROOT, 'rev-parse', values.base).trim();
+  const base = values.base && git(ROOT, 'merge-base', values.base, 'HEAD').trim();
   if (command === 'check-source') return checkSource(base);
   if (!['check-run', 'update'].includes(command) || !directory)
     throw new Error(

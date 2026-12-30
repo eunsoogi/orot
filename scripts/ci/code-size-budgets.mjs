@@ -145,15 +145,18 @@ export function pullRequestProblems(before, after, pull) {
   return { problems, change };
 }
 
-/** Require a reason for each item that leaves the list or loses its test. */
+/** Require a reason for each item that leaves the list or loses its test, and for no other item. */
 export function itemProblems(edits, change) {
-  return [...edits].flatMap(([item, edit]) => {
+  const unneeded = [...(change?.items.keys() ?? [])].filter((item) => !edits.has(item));
+  const problems = unneeded.map((item) => `${item}: this pull request does not change it this way`);
+  const missing = [...edits].flatMap(([item, edit]) => {
     if (change?.stage && edit === 'none') return [`${item}: a stage keeps a test that shows it`];
     const stated = change?.items.get(item)?.change;
     if (stated === edit) return [];
     const text = edit === 'none' ? 'no longer names a test' : 'was removed from the list';
     return [`${item}: ${text}, with no stated reason`];
   });
+  return [...problems, ...missing];
 }
 
 /** The size report: the areas, the four totals of the record, and every stated raise. */

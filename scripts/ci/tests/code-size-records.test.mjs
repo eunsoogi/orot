@@ -106,6 +106,9 @@ test('an item leaves the list or loses its test only with a reason', (t) => {
     /texts: diet\.old: removed, #12: the notice was replaced/,
     /texts: diet\.add: none, #12: the notice was replaced/,
   );
+  const row = `| \`texts: diet.none\` | removed | ${reason} |`;
+  repo.branch('extra', { [change('extra')]: record(7, row) });
+  fails(repo.judge('extra'), /texts: diet\.none: this pull request does not change it this way/);
   repo.branch('stage', {
     [LIST]: fewer,
     [PRODUCT]: lines(19),

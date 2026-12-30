@@ -1,8 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, extname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import ts from 'typescript';
 import {
   BASELINE_PATH,
   CHANGES_FOLDER,
@@ -17,6 +16,7 @@ import {
   total,
   UNSTATED,
 } from './code-size-budgets.mjs';
+import { withoutComments } from './code-comments.mjs';
 import { checkoutFiles, commitFiles, git } from './repository-files.mjs';
 import { LIST_PATH, listEdits, parseList } from './user-feature-list.mjs';
 
@@ -38,16 +38,6 @@ const TEST_FOLDER =
   /(?:^|\/)(?:tests?|Tests|__tests__|__mocks__|__fixtures__|fixtures|testSupport|test-support|e2e|\w+Tests|OrotTestSupport)\//;
 const TEST_FILE = /\.(?:test|spec|bench)\.[^/]+$/;
 
-const SCRIPT = /^\.[cm]?[jt]sx?$/;
-const C_LIKE = /^\.(?:swift|mm?|h|hpp|cc?|cpp|strings|jsonc|clang-format|swiftformat)$/;
-const HASH = /^\.(?:sh|rb|py|ya?ml|properties|env|gitignore|editorconfig|xcfilelist)$/;
-const MARKUP = /^\.(?:xml|plist|storyboard|entitlements|xcprivacy|xcscheme|xcworkspacedata|md)$/;
-/** Quoted text or sample code, or else a comment as the first group. */
-const C_COMMENT = /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'\\?.'|(\/\/.*|\/\*[\s\S]*?\*\/)/g;
-const MARKUP_COMMENT =
-  /^ *(`{3,}|~{3,})[\s\S]*?^ *\1|`[^`\n]+`|<!\[CDATA\[[\s\S]*?\]\]>|(?<comment><!--[\s\S]*?-->)/gm;
-const HASH_NAMES = new Set(['Podfile', 'Gemfile', '.gitattributes', '.xcode.env']);
-
 /** One area per app source folder, package and top-level tree; tests are counted beside each. */
 export function areaOf(path) {
   const [top, second, third, fourth, ...rest] = path.split('/');
@@ -65,43 +55,14 @@ const USAGE =
   'Usage: code-size.mjs report | check [--base <commit>] [--pr <number>] | ' +
   'draft <feature-name> --pr <number> [--stage <issue>] [--reason "#<issue>: <text>"]';
 const KEEP_TESTS = 'Never delete a test for this.';
-const blank = (text) => text.replace(/\S/g, '');
-
-/** Blank the comments of TypeScript or JavaScript: everything its parser finds between two tokens. */
-function withoutScriptComments(text, path) {
-  if (!/\/[/*]/.test(text)) return text;
-  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
-  let [code, end] = ['', 0];
-  const visit = (node) => {
-    const parts = node.getChildren(file).filter((part) => !ts.isJSDoc(part));
-    // A JSX comment is wrapped in braces: {/* reason */}
-    const isEmpty = ts.isJsxExpression(node) && !node.expression;
-    if (parts.length && !isEmpty) return parts.forEach(visit);
-    const start = isEmpty ? node.end : node.getStart(file);
-    code += blank(text.slice(end, start)) + text.slice(start, node.end);
-    end = node.end;
-  };
-  visit(file);
-  return code;
-}
-
 /**
  * Count lines that hold more than white space or a comment. `Format check` already requires the
  * formatted form of every maintained file, so joining lines by hand cannot lower the number.
  */
 export function countCodeLines(text, path) {
-  const extension = extname(path) || basename(path);
-  let code = text;
-  if (SCRIPT.test(extension)) code = withoutScriptComments(text, path);
-  else if (C_LIKE.test(extension))
-    code = text.replace(C_COMMENT, (match, comment) => (comment ? blank(match) : match));
-  else if (MARKUP.test(extension))
-    code = text.replace(MARKUP_COMMENT, (match, ...rest) =>
-      rest.at(-1).comment ? blank(match) : match,
-    );
-  else if (HASH.test(extension) || HASH_NAMES.has(basename(path)))
-    code = text.replace(/^[ \t]*#.*/gm, '');
-  return code.split(/\r\n|\r|\n/).filter((line) => line.trim()).length;
+  return withoutComments(text, path)
+    .split(/\r\n|\r|\n/)
+    .filter((line) => line.trim()).length;
 }
 
 /** Count the given files per area. `files` lists a checkout or a commit. */

@@ -2,7 +2,7 @@
 
 Each area of the repository has a budget of code lines (#4907, #4908). `CI, release, and quality gate tests` fails a pull request that adds lines beyond a budget and states no reason.
 
-- **Measure**: lines of tracked text files that hold more than white space or a comment. `Format check` requires the formatted form of every maintained file, so the count is the one after the formatter.
+- **Measure**: lines of tracked text files that hold more than white space or a comment. `Format check` requires the formatted form of every maintained file, so the count is the one after the formatter. In Markdown only a comment that starts a line is left out.
 - **Areas**: each folder of `apps/mobile/src`, the native code in `apps/mobile/ios`, the rest of `apps/mobile`, each package, `scripts`, and every other top-level folder. Tests and test support are counted beside each area as `(tests)`.
 - **Left out**: images and models, the dependency lock files by their exact paths, the record files directly in `docs/code-size-changes/`, and the rows of the tables in this file and in [user-features.md](user-features.md). The other text of both files counts.
 - **Budget**: the baseline in the table below plus every recorded change in `docs/code-size-changes/`. The table never changes. Each pull request adds its own file, so two pull requests that raise the same area merge without a conflict, and nobody rewrites a number when `main` moves.
@@ -41,7 +41,7 @@ After later commits, run `draft` again. It updates the lines and keeps the reaso
 
 - A raise states exactly the lines beyond the budget, which are never more than the pull request adds. An area below its budget needs none.
 - A budget is lowered to the new size of the area at most. When `main` moves an area meanwhile, `draft` writes the current number.
-- An item of [user-features.md](user-features.md) that leaves the list is `removed`, and one that no longer names a test is `none`. The reason for `none` says why no test can show the item. For a changed wording, the old action is `removed` and the new one is listed.
+- An item of [user-features.md](user-features.md) that leaves the list is `removed`, and one that no longer names a test is `none`. The reason for `none` says why no test can show the item. For a changed wording, the old action is `removed` and the new one is listed. An item that the pull request leaves alone has no row.
 - A record holds nothing besides its title, the two facts and the rows, because it is not counted.
 - Tests follow the same rule. Never delete or weaken a test to stay within a budget; state the reason instead.
 - The record of a merged pull request stays as it is. A revert also adds its own record.
@@ -172,13 +172,13 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `packages/provider-apple` | 785 |
 | `packages/provider-apple (tests)` | 903 |
 | `packages/provider-openai` | 7129 |
-| `packages/provider-openai (tests)` | 6778 |
+| `packages/provider-openai (tests)` | 6779 |
 | `packages/rag` | 1371 |
 | `packages/rag (tests)` | 2030 |
 | `packages/storage` | 7258 |
 | `packages/storage (tests)` | 10056 |
 | `repository root` | 656 |
-| `scripts` | 37687 |
-| `scripts (tests)` | 65056 |
+| `scripts` | 37762 |
+| `scripts (tests)` | 65086 |
 | `vendor` | 10329 |
 | `vendor (tests)` | 874 |

@@ -25,6 +25,37 @@ test('a comment mark inside a text or sample hides nothing after it', () => {
     assert.equal(countCodeLines('const x = 1; /* a\nb\n*/\n', path), 1, path);
 });
 
+test('a comment mark in a raw text or a nested sample hides nothing after it', () => {
+  const after = 'one();\ntwo();\n';
+  const total = (path, before, end) => countCodeLines(`${before}\n${after}${end}\n`, path);
+  for (const [count, before, end] of [
+    [4, 'let a = #"\\"# + #"/*"#', 'let b = #"*/\\"#'],
+    [7, 'let a = #"""\n"""\n/*\n"""#', 'let b = "*/"'],
+    [4, 'let a = ##"x"#/*"##', 'let b = "*/"'],
+    [4, 'let a = #/"/*/#', 'let b = "*/"'],
+    // A text inside the code inside a text.
+    [4, 'let a = "\\(f("/*", (1)))"', 'let b = "*/"'],
+    [4, 'let a = #"\\#(f("/*"))"#', 'let b = "*/"'],
+    // A quotation mark in a comment or a character opens no text.
+    [3, '// it\'s """\nchar a = \'"\'; /* b\n*/', '// c'],
+  ])
+    assert.equal(total('a.swift', before, end), count, before);
+  const fence = '```';
+  for (const [count, before, end] of [
+    [8, `- ${fence}html\n  <!--\n  ${fence}`, `- ${fence}html\n  -->\n  ${fence}`],
+    [8, `> ${fence}html\n> <!--\n> ${fence}`, `> ${fence}html\n> -->\n> ${fence}`],
+    [4, 'See `` `<!-- `` below:', 'End `` -->` ``.'],
+    // Each sample ends where Markdown ends it, so the next one is still a sample.
+    [9, `- ${fence}\n  a\n  ${fence}\n\n${fence}\n<!--\n${fence}`, '-->'],
+    [9, `- ${fence}\n  a\n\nText\n${fence}\n<!--\n${fence}`, '-->'],
+    [8, `${fence}\n    ${fence}\n<!--\n${fence}a\n${fence}`, '-->'],
+    [7, `~~~\n${fence}\n<!--\n~~~`, '-->'],
+    [4, '    <!--', '-->'],
+    [1, '<!--', '--> Text'],
+  ])
+    assert.equal(total('a.md', before, end), count, before);
+});
+
 test('only the named lock files, binaries and rows of the two tables are left out', () => {
   const text = 'a\nb\n';
   const files = {
