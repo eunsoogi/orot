@@ -12,6 +12,7 @@ import {
 import { putEarlierAnswers } from '../testSupport/visitQuestionSaveRecords';
 import { saveGeneratedVisitQuestions } from '../testSupport/visitQuestionSaveScene';
 import { visitSaveSurfaces } from '../testSupport/visitQuestionSaveSurface';
+import { pairRows } from '../../../../test-support/pairRows';
 
 type Scene = Parameters<typeof saveGeneratedVisitQuestions>[0];
 type Causes = readonly (readonly [string, Omit<Scene, 'surface' | 'model'>])[];
@@ -89,14 +90,18 @@ async function expectSaved(scene: Scene) {
 
 // At a Glance runs once for each model below, 'account' included.
 const otherSurfaces = visitSaveSurfaces.filter(name => name !== 'At a Glance');
-describe.each(otherSurfaces)('%s', surface => {
-  test.each(causes)('saves a question when %s', (_cause, scene) =>
-    expectSaved({ surface, ...scene }),
-  );
-});
+test.each(
+  pairRows(otherSurfaces, causes).map(
+    ([surface, cause]) => [surface, ...cause] as const,
+  ),
+)('%s: saves a question when %s', (surface, _cause, scene) =>
+  expectSaved({ surface, ...scene }),
+);
 
-describe.each(visitModelKinds)('%s', model => {
-  test.each(causes)('saves a question when %s', (_cause, scene) =>
-    expectSaved({ surface: 'At a Glance', model, ...scene }),
-  );
-});
+test.each(
+  pairRows(visitModelKinds, causes).map(
+    ([model, cause]) => [model, ...cause] as const,
+  ),
+)('%s: saves a question when %s', (model, _cause, scene) =>
+  expectSaved({ surface: 'At a Glance', model, ...scene }),
+);

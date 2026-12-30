@@ -28,6 +28,7 @@ import { textData } from '../testSupport/conversationToolOfferRequests';
 import { selectEndlessModel } from '../testSupport/endlessModelSelection';
 import { mediaToolTurnFixture } from '../testSupport/mediaToolTurnFixture';
 import { selectedPatternServiceFixture } from '../testSupport/selectedPatternServiceFixture';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const mockProtection = jest.fn(async () => true);
 jest.mock('../../../ragConversation/conversationExecutionNative', () =>
@@ -88,8 +89,8 @@ function conversation(
 }
 
 const sides = ['on-device', 'cloud'] as const;
-const cases = endlessInputs.flatMap(([input, calls]) =>
-  sides.map(where => [input, where, calls] as const),
+const cases = pairRows(endlessInputs, sides).map(
+  ([[input, calls], where]) => [input, where, calls] as const,
 );
 
 test.each(cases)(

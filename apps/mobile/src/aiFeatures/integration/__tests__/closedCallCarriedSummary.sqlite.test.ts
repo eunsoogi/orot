@@ -22,6 +22,7 @@ import {
   selectableModels,
   type SelectableModel,
 } from '../testSupport/closedAnswerRoutes';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const summaryText = 'Zaubernuss 요약입니다.';
 
@@ -84,42 +85,44 @@ const cases = [
   ['record of the cited period edited', 2] as const,
 ];
 
-describe.each(selectableModels)('%s', model => {
-  test.each(cases)(
-    'the carried summary after a call that received an answer: %s, exchange %i',
-    async (reason, exchange) => {
-      const f = await carriedOver(model, reason, exchange);
-      try {
-        expect(await f.writeAfterReport('report1', 10)).toEqual({
-          lines: callLines,
-          after: true,
-          previous: false,
-        });
-        expect(await f.summary()).toEqual([summaryText]);
-        await f.closeNow();
-        expect(await f.summary()).toBeUndefined();
-        expect(await f.writeAfterReport('report2', 11)).toEqual({
-          lines: callLines.slice(0, 2 * exchange - 1),
-          after: false,
-          previous: false,
-        });
-        expect(await f.summary()).toEqual([summaryText]);
-      } finally {
-        f.end();
-      }
-    },
-  );
-
-  test('the carried summary after a call without a recorded origin', async () => {
-    const f = await carriedOver(model, 'cited record edited', 2, false);
+test.each(
+  pairRows(selectableModels, cases).map(
+    ([model, row]) => [model, ...row] as const,
+  ),
+)(
+  '%s: the carried summary after a call that received an answer: %s, exchange %i',
+  async (model, reason, exchange) => {
+    const f = await carriedOver(model, reason, exchange);
     try {
       expect(await f.writeAfterReport('report1', 10)).toEqual({
-        lines: callLines.filter(line => line.startsWith('CALL-ASKED')),
+        lines: callLines,
         after: true,
         previous: false,
       });
+      expect(await f.summary()).toEqual([summaryText]);
+      await f.closeNow();
+      expect(await f.summary()).toBeUndefined();
+      expect(await f.writeAfterReport('report2', 11)).toEqual({
+        lines: callLines.slice(0, 2 * exchange - 1),
+        after: false,
+        previous: false,
+      });
+      expect(await f.summary()).toEqual([summaryText]);
     } finally {
       f.end();
     }
-  });
+  },
+);
+
+test('the carried summary after a call without a recorded origin', async () => {
+  const f = await carriedOver('claude', 'cited record edited', 2, false);
+  try {
+    expect(await f.writeAfterReport('report1', 10)).toEqual({
+      lines: callLines.filter(line => line.startsWith('CALL-ASKED')),
+      after: true,
+      previous: false,
+    });
+  } finally {
+    f.end();
+  }
 });

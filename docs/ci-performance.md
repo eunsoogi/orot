@@ -222,6 +222,19 @@ The planning numbers in #4671 measure shorter parts of the stage: 306 seconds ru
 
 In run [51723382764](https://github.com/eunsoogi/orot/actions/runs/51723382764), attempt 6, `xcodebuild` finished after 185 seconds and the stall came afterwards, so a limit on `xcodebuild` alone would have missed it.
 
+**After the host test (2026-12-30).** In four stopped preparations the host test had already passed. The records show where each one waited:
+
+| Job                                                                                        | `xcodebuild` | Waited in                                              | Until the stop began | Stop took |
+| ------------------------------------------------------------------------------------------ | -----------: | ------------------------------------------------------ | -------------------: | --------: |
+| [161615879071](https://github.com/eunsoogi/orot/actions/runs/52247952423/job/161615879071) |         81 s | Screenshot                                             |                357 s |      58 s |
+| [162349434112](https://github.com/eunsoogi/orot/actions/runs/52463641300/job/162349434112) |        153 s | Screenshot                                             |                307 s |      54 s |
+| [162476763192](https://github.com/eunsoogi/orot/actions/runs/52475030199/job/162476763192) |         63 s | Screenshot                                             |                407 s |      69 s |
+| [161013529025](https://github.com/eunsoogi/orot/actions/runs/52069890598/job/161013529025) |        431 s | After `xcodebuild`, before the host result was written |                 55 s |      28 s |
+
+The screenshot was only a diagnostic without a time limit. #5039 removed it with the other development screen captures. Opening Device Hub, the diagnostic that is left there, now ends after 30 seconds, and preparation goes on without it. This removes one stall and does not show that the planned tests pass on such a slow Mac.
+
+In the three screenshot jobs `ps` did not answer during the stop. The stop then took its processes as alive and waited its whole grace period of 45 seconds. It now asks the kernel whether they and their process group are left, so the Simulator is shut down as soon as nothing is left to end.
+
 The stop cannot be guaranteed on a Mac that stops completely. In one of six stalls a timer fired 106 seconds late. A preparation that finishes before a late timer fires keeps its own result.
 
 One process reader starts before the boot and stays until the job ends, because `ps` often did not answer during a stall. Every 20 seconds it records the short process name and its accumulated CPU time for the 40 names that used the most since the last list. A process that ends between two lists loses its last seconds. The checkpoint `app-preparation` is uploaded about 3 minutes after the stage began, and `busiestSincePreparation` in its `timeline.json` adds the lists up.

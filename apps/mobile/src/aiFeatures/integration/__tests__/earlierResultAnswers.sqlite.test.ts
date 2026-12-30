@@ -9,6 +9,7 @@ import {
 } from '../testSupport/viewAnswerFixture';
 import { earlierResultViews } from '../testSupport/viewAnswerRecords';
 import { viewAnswer } from '../testSupport/viewAnswerReplies';
+import { pairRows } from '../../../../test-support/pairRows';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -19,10 +20,8 @@ const kinds: readonly FileTurnModel[] = [
 
 /** What the app says for an answer from an earlier AI result. */
 const fromEarlier = '이전에 생성된 AI 결과를 찾았어요.';
-const cases = kinds.flatMap(kind =>
-  Object.entries(earlierResultViews).map(
-    ([view, { tool }]) => [view, kind, tool] as const,
-  ),
+const cases = pairRows(Object.entries(earlierResultViews), kinds).map(
+  ([[view, { tool }], kind]) => [view, kind, tool] as const,
 );
 const start = async (kind: FileTurnModel) => {
   const conversation = await viewConversation(kind, { earlierResults: true });
