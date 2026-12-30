@@ -57,21 +57,14 @@ export function SettingsDietRecordSharingSection() {
   };
 
   const copy = t('modelSettings.consentMealRecords');
-  const unknown = value
-    ? undefined
-    : t(
-        checking
-          ? 'settings.dietRecordSharing.checking'
-          : 'settings.dietRecordSharing.unavailable',
-      );
   return (
     <SettingsMemoryControl
       title={t('modelSettings.consentMealRecordsTitle')}
       description={
         value?.kind === 'no-transfer'
           ? [t('settings.dietRecordSharing.onDevice')]
-          : unknown
-            ? [copy, unknown]
+          : !value && checking
+            ? [copy, t('settings.dietRecordSharing.checking')]
             : [copy]
       }
       testID="settings-diet-record-sharing"
@@ -92,7 +85,9 @@ export function SettingsDietRecordSharingSection() {
           ? t('settings.dietRecordSharing.saveFailed')
           : value?.kind === 'needs-consent'
             ? t('settings.dietRecordSharing.needsConsent')
-            : undefined
+            : !value && !checking
+              ? t('settings.dietRecordSharing.unavailable')
+              : undefined
       }
       error={error}
     />

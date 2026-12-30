@@ -89,4 +89,9 @@ test('an unknown state never appears as off and cannot be changed', async () => 
   const neutral = screen.getByTestId(`${id}-unavailable-toggle`);
   expect(neutral).toBeDisabled();
   expect(neutral.props.accessibilityState.checked).toBeUndefined();
+  // VoiceOver reads why there is no value.
+  expect(neutral).toHaveProp(
+    'accessibilityLabel',
+    '식단 기록 공유, 지금은 공유 상태를 확인할 수 없어요.',
+  );
 });

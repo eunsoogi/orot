@@ -1,4 +1,6 @@
+import * as Keychain from 'react-native-keychain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import {
   createMealRecordSharingStore,
   mealRecordSharingStore,
@@ -14,6 +16,8 @@ import {
   baseConversationPermissions,
   mealRecordPermissions,
 } from '../conversationSettingsPermissions';
+import { overseasTransferSelected } from '../overseasTransferSelection';
+import { saveModelSettingsConsent } from '../saveModelSettingsConsent';
 import {
   readSavedMealRecordSettings,
   type MealRecordSettingsServices,
@@ -33,7 +37,7 @@ export async function savedMealRecordSettingsFixture(earlierMealRows = 0) {
   const providerId = 'anthropic-api';
   let selected = { providerId, modelId: 'synthetic' };
   let selectionRevision = 0;
-  let epoch = 'epoch';
+  let epoch: string | null = 'epoch';
   let overseas = true;
   let unlocked = true;
   let persisted: ConsentAuthorityState | null = null;
@@ -51,16 +55,20 @@ export async function savedMealRecordSettingsFixture(earlierMealRows = 0) {
   jest.mocked(settingsConsentRepository).mockResolvedValue(repository);
   jest.mocked(settingsConsentCredential).mockImplementation(async () => {
     const captured = epoch;
-    return {
-      epoch,
-      isCurrent: () => captured === epoch,
-      subscribe: () => () => undefined,
-    };
+    return captured === null
+      ? null
+      : {
+          epoch: captured,
+          isCurrent: () => captured === epoch,
+          subscribe: () => () => undefined,
+        };
   });
+  // No account is saved unless the test says so.
+  jest.spyOn(Keychain, 'getGenericPassword').mockResolvedValue(false);
   const identity = (authorityGeneration: string) => ({
     ...selected,
     recipient: settingsConsentRecipient(selected.providerId)!,
-    credentialEpoch: epoch,
+    credentialEpoch: epoch ?? '',
     authorityGeneration,
   });
   /** Stores a consent of a new generation, as a model settings save does. */
@@ -88,21 +96,38 @@ export async function savedMealRecordSettingsFixture(earlierMealRows = 0) {
   jest
     .spyOn(mealRecordSharingStore, 'write')
     .mockImplementation((on, stillValid) => store.write(on, stillValid));
+  const liveWitness = () => {
+    const captured = selectionRevision;
+    return () => captured === selectionRevision;
+  };
+  const choose = (next: Partial<typeof selected>) => {
+    selected = { ...selected, ...next };
+    selectionRevision += 1;
+  };
+  const readSelection = jest
+    .spyOn(providerSelectionStore, 'load')
+    .mockImplementation(async () => selected);
+  jest
+    .spyOn(providerSelectionStore, 'liveWitness')
+    .mockImplementation(liveWitness);
+  const readOverseas = jest
+    .spyOn(
+      // The shared setup of the host tests replaces this module.
+      jest.requireMock<typeof import('../overseasTransferSelection')>(
+        '../overseasTransferSelection',
+      ),
+      'overseasTransferSelected',
+    )
+    .mockImplementation(async () => overseas);
   const services: MealRecordSettingsServices = {
-    selection: {
-      loadStrict: async () => selected,
-      liveWitness: () => {
-        const captured = selectionRevision;
-        return () => captured === selectionRevision;
-      },
-    },
+    selection: { loadStrict: async () => selected, liveWitness },
     protection: { confirmAvailable: async () => unlocked },
-    overseasSelected: async () => overseas,
+    overseasSelected: () => overseasTransferSelected(),
     read: {
       resolveOwner: async () => null,
       resolveTarget: async (slot, domain) => {
         const active = await authority.current();
-        return active
+        return active && epoch !== null
           ? {
               slot,
               domain,
@@ -116,6 +141,7 @@ export async function savedMealRecordSettingsFixture(earlierMealRows = 0) {
   };
   return {
     close: sql.close,
+    database: sql.database,
     authority,
     consent,
     read: () =>
@@ -123,12 +149,29 @@ export async function savedMealRecordSettingsFixture(earlierMealRows = 0) {
     stored: () => repository.read('conversation', 'model'),
     sharing: async () =>
       (await sql.database.execute('SELECT * FROM meal_record_sharing')).rows,
-    choose(next: Partial<typeof selected>) {
-      selected = { ...selected, ...next };
-      selectionRevision += 1;
-    },
+    choose,
+    readSelection,
+    readOverseas,
+    /** Saves a Conversation model with its consent, as the model settings do. */
+    saveModel: (modelId: string) =>
+      saveModelSettingsConsent({
+        slot: 'conversation',
+        selection: { providerId, modelId },
+        recipient: settingsConsentRecipient(providerId)!,
+        remote: true,
+        store: {
+          load: async () => selected,
+          save: async next => choose(next),
+          clear: async () => undefined,
+        },
+        signal: new AbortController().signal,
+        isCurrent: () => true,
+      }),
     rotateCredential() {
       epoch = 'rotated';
+    },
+    signOut() {
+      epoch = null;
     },
     selectOverseas(next: boolean) {
       overseas = next;

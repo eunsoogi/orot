@@ -1,4 +1,5 @@
 import { useModelSettingsServices } from './ModelSettingsServices';
+import { settleMealRecordSharing } from './mealRecordSharing';
 import {
   overseasTransferSelected,
   selectOverseasTransfer,
@@ -55,6 +56,7 @@ export function useUnifiedConsent() {
           await consent.grant(current);
           if (selected) return;
           if (!current()) throw new Error('Settings decision cancelled');
+          await settleMealRecordSharing();
           await selectOverseasTransfer();
         },
       };

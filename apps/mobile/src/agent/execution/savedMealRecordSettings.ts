@@ -1,6 +1,7 @@
 import { isLegacyLocalClassificationOption } from '../../providers/selection/featurePhotoSelectionPolicy';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
+import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { canReuseConsent, consentRevision } from './consentRevision';
 import { readMealRecordGrant } from './mealRecordGrant';
 import {
@@ -8,6 +9,7 @@ import {
   writeMealRecordSharing,
 } from './mealRecordSharing';
 import { overseasTransferSelected } from './overseasTransferSelection';
+import { savedAccountEpoch } from './savedAccountEpoch';
 import {
   productionSettingsConsentReadServices,
   type SettingsConsentReadServices,
@@ -72,11 +74,24 @@ export async function readSavedMealRecordSettings(
       ? { kind: 'no-transfer', isCurrent: current }
       : null;
   const grant = saved && (await readMealRecordGrant(read, saved, signal));
-  const counts =
-    Boolean(grant?.permissions.length) && (await overseasSelected());
+  // A missing consent and a missing account are answers; a failed read of either is not.
+  if (
+    saved &&
+    !grant &&
+    (!(await settingsConsentAuthority(
+      'conversation',
+    ).reviewPresentationState()) ||
+      (await savedAccountEpoch(saved.providerId)) === undefined)
+  )
+    return null;
+  const overseas = await overseasSelected();
+  // Only a usable switch reads its value, so showing the page settles nothing else.
+  if (!grant?.permissions.length || !overseas)
+    return (await unlocked())
+      ? { kind: 'needs-consent', isCurrent: current }
+      : null;
   const on = await isMealRecordSharingOn();
   if (!(await unlocked())) return null;
-  if (!grant || !counts) return { kind: 'needs-consent', isCurrent: current };
   const isCurrent = () => current() && grant.isCurrent();
   return isCurrent()
     ? {

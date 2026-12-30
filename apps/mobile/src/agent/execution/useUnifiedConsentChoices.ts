@@ -5,6 +5,7 @@ import {
   unifiedConsentChoicesStore,
   type UnifiedConsentChoices,
 } from '../../storage/unifiedConsentChoices';
+import { settleMealRecordSharing } from './mealRecordSharing';
 
 type Status = 'loading' | 'ready' | 'unreadable' | 'unsaved';
 
@@ -40,6 +41,8 @@ export function useUnifiedConsentChoices() {
     async (row: keyof UnifiedConsentChoices, selected: boolean) => {
       setChoices(current => ({ ...current, [row]: selected }));
       try {
+        if (row === 'overseasTransfer' && selected)
+          await settleMealRecordSharing();
         await unifiedConsentChoicesStore.choose({ [row]: selected });
         setStatus('ready');
       } catch {
