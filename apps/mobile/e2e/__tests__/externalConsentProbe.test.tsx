@@ -1,6 +1,10 @@
 import '../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { openDisclosureFullText } from '../../src/agent/execution/testSupport/consentSheet';
+import {
+  attached,
+  ordinary,
+} from '../../src/navigation/testSupport/physicalRailHarness';
 import { unifiedConsentChoicesStore } from '../../src/storage/unifiedConsentChoices';
 import {
   ExternalConsentProbe,
@@ -29,6 +33,15 @@ test.each([
   async (consent, groups, vendorLines) => {
     await render(
       <ExternalConsentProbe settings={{ OROT_EXTERNAL_CONSENT: consent }} />,
+    );
+    // Before the navigation is measured the full text could open without its close control.
+    expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull();
+    await fireEvent(
+      screen.getByTestId('navigation-window-geometry-sensor', {
+        includeHiddenElements: true,
+      }),
+      'geometryChange',
+      { nativeEvent: attached('right', ordinary) },
     );
     await screen.findByTestId('inference-disclosure-allow');
     expect(
