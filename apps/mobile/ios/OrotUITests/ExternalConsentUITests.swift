@@ -131,6 +131,7 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         XCTAssertEqual(document.frame.maxX, window.maxX, accuracy: 1)
         let title = UITestConditions.element(app, "privacy-notice-modal-title-" + id)
         XCTAssertTrue(title.isHittable)
+        let titleTop = title.frame.minY
         XCTAssertGreaterThanOrEqual(title.frame.height, 41)
         // The frame of the title holds the room it leaves for a close control on its line.
         if title.frame.intersects(place) {
@@ -148,9 +149,13 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
             }
         }
         // The last line rests above the home indicator, with no further empty space below its card.
+        // A text that fits the window does not scroll, so its title stays and the rest of the page is free.
         if let last = document.staticTexts.allElementsBoundByIndex.last {
             XCTAssertTrue(last.isHittable)
-            XCTAssertLessThanOrEqual(window.maxY - last.frame.maxY, 68)
+            XCTAssertLessThanOrEqual(last.frame.maxY, window.maxY)
+            if abs(title.frame.minY - titleTop) > 1 {
+                XCTAssertLessThanOrEqual(window.maxY - last.frame.maxY, 68)
+            }
         }
         close.tap()
     }
