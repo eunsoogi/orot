@@ -5,6 +5,7 @@ import type { RecordRepository } from '@orot/storage';
 import RecordingLibraryPanel from '../RecordingLibraryPanel';
 import { createRecordingLibraryService } from '../recordingLibraryService';
 import { withRecordingDeletionTiming } from '../recordingDeletionTiming';
+import { processRecordingDeletionProbe } from '../processRecordingDeletionProbe';
 import { savedSource } from '../recordingScreenSupport';
 import {
   confirmNativeDeletion,
@@ -122,6 +123,24 @@ test('the real recording screen distinguishes SQL commit from held audio cleanup
       await cleanup;
     });
     alert.mockRestore();
+    NativeModules.OrotProviderDiagnostics = previous;
+  }
+});
+
+test('no process probe exists without opt-in, and native diagnostic exceptions do not escape it', () => {
+  const previous = NativeModules.OrotProviderDiagnostics;
+  const report = jest.fn(() => {
+    throw new Error('synthetic bridge error');
+  });
+  try {
+    NativeModules.OrotProviderDiagnostics = { enabled: false, report };
+    expect(processRecordingDeletionProbe()).toBeUndefined();
+    expect(report).not.toHaveBeenCalled();
+    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    expect(() =>
+      processRecordingDeletionProbe()?.mark('confirmation-tap'),
+    ).not.toThrow();
+  } finally {
     NativeModules.OrotProviderDiagnostics = previous;
   }
 });
