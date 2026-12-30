@@ -3,7 +3,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { hostConnectionTest } from './ios-test-preparation-contract.mjs';
+import { readCommand } from './ios-progress.mjs';
 import { verifyIosTestResults } from './ios-test-results.mjs';
+
+// The host test has already passed when Device Hub opens, so this diagnostic may not use up the time of the stage.
+const guiLaunchLimitMs = 30_000;
 
 const [profile, runFile, ownerFile, directory] = process.argv.slice(2);
 if (!directory || !runFile || process.env.GITHUB_ACTIONS !== 'true')
@@ -59,14 +63,15 @@ const guiApplication = existsSync(resolve(developer, '../Applications/DeviceHub.
   : 'unavailable';
 let guiLaunch = 'unavailable';
 if (guiApplication === 'DeviceHub') {
-  try {
-    // Launch Services may initialize the hosted GUI connection. No undocumented device-selection argument or preference is used.
-    execFileSync('open', ['-a', resolve(developer, '../Applications/DeviceHub.app')]);
-    guiLaunch = 'opened';
-  } catch {
-    // A successful launch alone does not prove a selected destination or Accessibility; the original XCUI cases still decide that result.
-    console.log('IOS_UI_GUI_LAUNCH unavailable');
-  }
+  // Launch Services may initialize the hosted GUI connection. No undocumented device-selection argument or preference is used.
+  const { output } = await readCommand(
+    'open',
+    ['-a', resolve(developer, '../Applications/DeviceHub.app')],
+    guiLaunchLimitMs,
+  );
+  // A successful launch alone does not prove a selected destination or Accessibility; the original XCUI cases still decide that result.
+  if (output === null) console.log('IOS_UI_GUI_LAUNCH unavailable');
+  else guiLaunch = 'opened';
 }
 writeFileSync(
   metadata,

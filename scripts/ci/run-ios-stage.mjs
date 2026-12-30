@@ -31,6 +31,18 @@ const stallGraceMs = 45_000;
 const within = (promise, ms, late) =>
   Promise.race([promise, delay(ms, undefined, { ref: false }).then(() => late)]);
 
+/** Send a signal, or only ask with signal 0. The kernel answers at once, also when `ps` does not. */
+function signalProcess(target, signal) {
+  try {
+    process.kill(target, signal);
+    return true;
+  } catch (error) {
+    // EPERM is how macOS reports a group whose remaining members have already exited.
+    if (!['ESRCH', 'EPERM'].includes(error.code)) throw error;
+    return false;
+  }
+}
+
 /**
  * Follow every process below the stage command. `fail-on-warning.mjs` starts `xcodebuild` in another
  * process group and a build service can outlive its parent, so neither a group signal nor the current
@@ -40,12 +52,18 @@ function processFamily(root) {
   const known = new Map();
   let last = [root];
   return async () => {
-    // A busy host can fail to list its processes, or never answer; the stop must still go on.
+    // A busy host can fail to list its processes, or never answer; the stop must still go on. Only ask then
+    // whether the known processes and the stage's own group are left. Taking them as alive cost a stop that
+    // had nothing to end its whole grace period.
     const snapshot = await within(
       readProcessSnapshotAsync().catch((error) => void console.error(error)),
       processListMs,
     );
-    if (!snapshot) return last;
+    if (!snapshot) {
+      last = last.filter((pid) => signalProcess(pid, 0));
+      // The negative number stands for the group, so that its unseen members are ended too.
+      return signalProcess(-root, 0) ? [...last, -root] : last;
+    }
     const rows = snapshot.filter((row) => !row.state.startsWith('Z'));
     const belongs = known.size
       ? (row) => known.get(row.pid) === row.identity
@@ -77,13 +95,7 @@ async function endFamily(remaining, deadline) {
   while (Date.now() < killUntil) {
     const left = await remaining();
     if (!left.length) return;
-    for (const pid of left) {
-      try {
-        process.kill(pid, 'SIGKILL');
-      } catch (error) {
-        if (error.code !== 'ESRCH') throw error;
-      }
-    }
+    for (const pid of left) signalProcess(pid, 'SIGKILL');
     await delay(50);
   }
   console.error(`IOS_JOB_STAGE processes still running: ${(await remaining()).join(' ')}`);
@@ -124,14 +136,7 @@ export async function runStage(
     env: stageEnv,
   });
   const livingFamily = processFamily(child.pid);
-  const signalGroup = (signal) => {
-    try {
-      if (child.pid) process.kill(-child.pid, signal);
-    } catch (error) {
-      // EPERM is how macOS reports a group whose remaining members have already exited.
-      if (!['ESRCH', 'EPERM'].includes(error.code)) throw error;
-    }
-  };
+  const signalGroup = (signal) => child.pid && signalProcess(-child.pid, signal);
   let stopped;
   let ended;
   let abandon;

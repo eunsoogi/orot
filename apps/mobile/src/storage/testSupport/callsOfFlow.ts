@@ -22,8 +22,10 @@ export interface CallsOfFlow {
   beside: Call[];
 }
 
+/** A `;` before the end can start a second statement, which may write. One
+ * inside a text counts too: the call then runs, which is always safe. */
 const onlyReads = (sql: string) =>
-  /^\s*(?:SELECT\b|PRAGMA\s+schema_version\s*;?\s*$)/i.test(sql);
+  /^\s*(?:SELECT\b[^;]*|PRAGMA\s+schema_version\s*);?\s*$/i.test(sql);
 
 /** Digests of what the calls of many runs ask and get. IDs and times that a run
  * made get a name: an ID by the order in which the IDs of that run came up, and

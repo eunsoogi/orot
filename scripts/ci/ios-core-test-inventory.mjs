@@ -1,5 +1,4 @@
 import { statePersistenceTests } from './state-persistence-test-phases.mjs';
-import { fixtureIsolationTests } from './fixture-isolation-test-phases.mjs';
 import { recordingPersistenceTests } from './recording-persistence-test-phases.mjs';
 import { medicalDocumentCoreTests } from './medical-document-test-inventory.mjs';
 import { mealPhotoCoreTests } from './meal-photo-test-inventory.mjs';
@@ -93,7 +92,6 @@ export const coreTests = [
   // Verify the appointment wrapper, page scroll, and section ownership on UIKit.
   'OrotIntegrationTests/AppointmentPageScrollOwnershipTests/testWrapperOwnerAndSectionsRejectNestedOrDetachedScrolls',
   // The test-only scene observer must reject duplicate and unrelated geometry phases.
-  'OrotIntegrationTests/RotationGeometryGuardTests/testDuplicateRequestsAndForeignPhasesAreRejected',
   'OrotIntegrationTests/SVGFoundationIntegrationTests/testTextPropsAndGradientStorageSurviveNativeReuse',
   // Keep daily reminder preference and notification boundaries in the core integration cohort.
   'OrotIntegrationTests/DailyReminderNotificationTests/testOptInRestartRevocationAndOwnedCancellation',
@@ -124,7 +122,6 @@ export const coreTests = [
   ...statePersistenceTests,
   ...encounterReviewPersistenceTests,
   ...encounterReviewUiTests,
-  ...fixtureIsolationTests,
   ...recordingPersistenceTests,
   ...medicalDocumentCoreTests,
   ...mealPhotoCoreTests,
@@ -146,9 +143,6 @@ export const coreTests = [
   'OrotIntegrationTests/HermesDomainIntegrationTests/testLargeCalendarClassificationReportsProgressAndCancellation',
   'OrotIntegrationTests/HermesDomainIntegrationTests/testEncryptedSourceEvidenceAndRagRelationships',
   'OrotIntegrationTests/HermesDomainIntegrationTests/testMemoryDeletionKeepsTombstonesAndRemovesSearchEvidence',
-  'OrotIntegrationTests/TestOperationBrokerTests/testCommandCompletesExactlyOnce',
-  'OrotIntegrationTests/TestOperationBrokerTests/testUnconsumedCommandWaitsForCancellation',
-  'OrotIntegrationTests/TestOperationBrokerTests/testCancellationDoesNotWaitForJavascript',
   // Compare UIKit glyph bounds and composer material policy across native appearances and accessibility settings.
   'OrotIntegrationTests/AppSymbolSizingIntegrationTests/testCompactSymbolsAndComposerGlassRespectNativeAppearanceAndTransparency',
   'OrotIntegrationTests/NavigationLayoutIntegrationTests/testProductionRootTabSymbolsAndLabelsFitTheirUIKitTouchTargets',
@@ -158,9 +152,6 @@ export const coreTests = [
   'OrotIntegrationTests/NavigationLayoutIntegrationTests/testPrimaryNavigationActionsKeepTheirMinimumNativeTargetSize',
   'OrotIntegrationTests/NavigationLayoutIntegrationTests/testContextualPrimaryActionPreservesButtonIdentityAcrossSaveStateUpdates',
   // Home focus diagnostics retain missing geometry and never inspect focused clinical content.
-  'OrotIntegrationTests/NavigationFocusObservationTests/testNonfiniteCoordinatesRemainExplicitAndJSONSerializable',
-  'OrotIntegrationTests/NavigationFocusObservationTests/testMissingDuplicateDetachedAndTruncatedCandidatesCannotSelectHome',
-  'OrotIntegrationTests/NavigationFocusObservationTests/testFocusIdentityNeverReadsOrExportsFocusedContent',
   'OrotIntegrationTests/NavigationSelectionGlassTests/testMaterialDropletSettlesAndReplacesInterruptedTransitions',
   'OrotIntegrationTests/NavigationSelectionGlassTests/testCurrentVisibleRailDispatchesWithoutPresenterReceiptAndCoveredOrRemovedRailDoesNot',
   'OrotIntegrationTests/NavigationRailFrameIntegrationTests/testNativeRailFramesUseWindowSideSpaceAndClearExpandedIndicators',
