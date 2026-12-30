@@ -461,6 +461,7 @@ Full E2E 내부의 Validate 결과는 전체 workflow의 성공을 구성하지�
 `apps/mobile/src/storage`의 일부 테스트는 데이터베이스 호출마다 답변 전체를 다시 실행하면서, 그 호출 바로 앞에서 기억을 삭제합니다. 같은 결과임이 실행 중에 확인된 위치는 건너뜁니다(#4721).
 
 - **건너뛰는 조건**: 실제로 실행한 두 위치 사이의 호출이 모두 단순 읽기이고, 삭제가 있을 때와 없을 때 같은 행을 돌려줘야 합니다. 두 위치의 이후 호출과 결과도 같아야 합니다. 다르면 그 사이를 더 실행합니다. 표본만 골라 실행하지 않습니다. 규칙은 [`deletionPositions.ts`](../apps/mobile/src/storage/testSupport/deletionPositions.ts)에 있습니다.
+- **연결 재사용**: 한 반복 테스트는 파일 이름마다 SQLite 연결 하나를 계속 쓰고, 실행할 때마다 앱의 데이터베이스 객체를 새로 만듭니다. 파일은 매번 되돌리고, 임시 테이블을 지웁니다. 스키마나 연결 설정이 달라졌으면 새 연결을 엽니다. 규칙은 [`keptConnections.ts`](../apps/mobile/src/storage/testSupport/keptConnections.ts)에 있습니다.
 - **전체 실행**: `OROT_FULL_DELETION_SWEEP=1`이면 모든 위치를 실행합니다. `OROT_CHECK_EQUAL_FILES=1`을 함께 켜면 내용이 같은 파일의 확인도 매번 다시 실행하고, 짧은 실행이 잘못 건너뛸 위치가 있으면 실패합니다.
 - **CI**: [선택 스크립트](../scripts/ci/select-deletion-sweep.mjs)가 두 스위치를 따로 정합니다.
   - 매일 실행, 수동 실행, `Release`와 저장소 변수 `OROT_FULL_DELETION_SWEEP`(빈 값이나 `false`가 아닌 값)은 둘 다 켭니다.
