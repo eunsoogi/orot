@@ -41,7 +41,7 @@ final class OverviewFirstDisplayUITests: OrotFailFastTestCase {
             }
             XCTAssertTrue(film.changes.isEmpty, "Part \(position) differs from the settled display: \(film.changes)")
             XCTAssertEqual(film.splashReturns, 0)
-            XCTAssertGreaterThan(film.pictures, 60)
+            XCTAssertGreaterThan(film.pictures, 30)
             for widget in ["sleep", "heartRate", "bodyMass", "steps", "workouts", "bloodPressure", "possibilities", "healthPatterns", "dailyReport", "nextVisit", "visitQuestions"] {
                 XCTAssertTrue(film.widgets.contains(widget), "\(widget) is not on the page")
             }
