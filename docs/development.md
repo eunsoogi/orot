@@ -431,7 +431,7 @@ Release 검증은 해당 workflow가 실행된 정확한 main SHA에 대해 성�
 
 ## PR 검사와 Full E2E
 
-자동 CI는 단위·통합 테스트만 실행합니다. 화면 테스트, E2E, 화면 촬영과 녹화는 개발 중에 사람이 직접 실행하는 확인 자료이며, 머지 조건이 아닙니다.
+자동 CI는 단위·통합 테스트만 실행합니다. 화면 테스트와 E2E는 개발 중에 사람이 직접 실행하는 확인 자료이며, 머지 조건이 아닙니다.
 
 - **자동 실행 금지**: `schedule`, `push`, `pull_request`, `workflow_run`으로 화면 테스트나 E2E를 시작하거나 다시 실행하지 않습니다. `automatic-ui-test-starts.test.mjs`가 이 규칙을 지킵니다.
 - **직접 실행**: `E2E Test`를 `workflow_dispatch`로 시작합니다. `main`의 Full, Draft PR 하나의 candidate, 보관된 실행의 report 세 가지 모드가 있습니다.
