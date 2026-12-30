@@ -16,7 +16,6 @@ final class OverviewFirstDisplayUITests: OrotFailFastTestCase {
         let changes: [Change]
         let widgets: [String]
         let showsEnd: Bool
-        let momentsMs: [String: Double]
         let files: [String]
     }
 

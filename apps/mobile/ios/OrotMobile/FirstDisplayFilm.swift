@@ -20,8 +20,8 @@
             var changes: [Change] = []
             var widgets: [String] = []
             var showsEnd = false
-            /// The app's own start record, in milliseconds since the process started.
-            var momentsMs: [String: Double] = [:]
+            /// The app's own record of this start.
+            var start: ColdOverviewStart?
             /// The first and the last picture and the ones that differ, as PNG files.
             var files: [String] = []
         }
@@ -163,10 +163,8 @@
             if let page {
                 report.showsEnd = page.contentOffset.y + page.bounds.height + 1 >= page.contentSize.height + page.adjustedContentInset.bottom
             }
-            if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
-               let start = ColdOverviewHistory(applicationSupport: support).read().starts.last
-            {
-                report.momentsMs = Dictionary(uniqueKeysWithValues: start.momentsMs.map { ($0.key.rawValue, $0.value) })
+            if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+                report.start = ColdOverviewHistory(applicationSupport: support).read().starts.last
             }
             let label = UILabel(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
             label.accessibilityIdentifier = "first-display-film"

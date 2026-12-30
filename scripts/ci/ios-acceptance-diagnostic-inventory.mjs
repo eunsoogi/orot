@@ -6,8 +6,13 @@ export const systemDisplayModeTest =
 export const compactLiveVoiceSpeechDiagnostic =
   'OrotUITests/LiveVoiceStatusSpeechUITests/testVoiceOverReadsCompactLiveStatusAndControlsInOrder';
 
+/** Joins the default lists after its first pass in a hosted job (issue #4948, criterion 31). */
+export const overviewFirstDisplayTest =
+  'OrotUITests/OverviewFirstDisplayUITests/testNothingChangesAfterTheFirstDisplayOfSavedWidgets';
+
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
+  overviewFirstDisplayTest,
   // Direct HealthKit selectors require an explicitly allocated empty medication catalog.
   'OrotIntegrationTests/NativeMedicationQueryTests/testEmptyNativeMedicationDoseChangesPreserveCursor',
   'OrotIntegrationTests/NativeMedicationQueryTests/testEmptyNativeMedicationSnapshotCompletes',
@@ -108,4 +113,6 @@ export const duoAcceptanceDiagnosticTests = [
   'OrotUITests/RecordingBackgroundRecoveryUITests/testCancelAndSaveReopenExactRecordingAfterWindowReflow',
   // Compare scheduled registration on the Duo destination without running the banner journey.
   ...notificationTriggerClassDiagnosticTests,
+  // The first display must also keep still beside the Duo rail.
+  overviewFirstDisplayTest,
 ];

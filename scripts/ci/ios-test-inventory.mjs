@@ -92,7 +92,6 @@ export const fixtureTests = [
   'OrotUITests/OverviewDuoUITests/testLargeTextOverviewActionsStayWithinContentWidth',
   'OrotUITests/OverviewDuoUITests/testOverviewContentClearsBottomNavigation',
   'OrotUITests/OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
-  'OrotUITests/OverviewFirstDisplayUITests/testNothingChangesAfterTheFirstDisplayOfSavedWidgets',
   'OrotUITests/WindowGeometryUITests/testIPhoneGeometryEventsMatchUIKitAndRetainQuestionDraftAcrossSourceNavigation',
   'OrotUITests/OrientationPresentationAnchorUITests/testLandscapeTransitionRetainsQuestionDraftAndSourceRoute',
   'OrotUITests/SafeAreaNavigationUITests/testSystemInsetsAcrossHomeHealthImportRecordingAndBloodPressureLibrary',

@@ -106,7 +106,6 @@ test('fresh creation, visit preparation, migration, document import, backup and 
     'OrotUITests/OverviewDuoUITests/testLargeTextOverviewActionsStayWithinContentWidth',
     'OrotUITests/OverviewDuoUITests/testOverviewContentClearsBottomNavigation',
     'OrotUITests/OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
-    'OrotUITests/OverviewFirstDisplayUITests/testNothingChangesAfterTheFirstDisplayOfSavedWidgets',
     'OrotUITests/WindowGeometryUITests/testIPhoneGeometryEventsMatchUIKitAndRetainQuestionDraftAcrossSourceNavigation',
     'OrotUITests/OrientationPresentationAnchorUITests/testLandscapeTransitionRetainsQuestionDraftAndSourceRoute',
     // Compared launches share one seeded store that must start empty.

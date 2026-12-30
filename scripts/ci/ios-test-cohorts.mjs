@@ -104,7 +104,7 @@ const cohorts = {
     profiles: ['fixtures'],
     suites: ['navigation'],
     minutes: 20,
-    classes: ['OverviewFirstDisplayUITests', 'SafeAreaNavigationUITests', 'UnifiedImportUITests'],
+    classes: ['SafeAreaNavigationUITests', 'UnifiedImportUITests'],
   },
   ...recordingCohorts,
   ...questionCohorts,

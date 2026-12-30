@@ -5,6 +5,7 @@ import {
   compactLiveVoiceSpeechDiagnostic,
   duoAcceptanceDiagnosticTests,
   iosAcceptanceDiagnosticTests,
+  overviewFirstDisplayTest,
 } from '../ios-acceptance-diagnostic-inventory.mjs';
 import { iosTestInventory } from '../ios-test-inventory.mjs';
 import { resolveIosTestProfileSelection } from '../ios-test-profile-selection.mjs';
@@ -130,6 +131,19 @@ test('Live VoiceOver comparison requires one explicitly selected diagnostic on i
     () => resolveIosTestProfileSelection('duo', [expanded, iosTestInventory('duo')[0]]),
     /explicit single journey/,
   );
+});
+
+test('the first display film runs alone on an iPhone or a Duo and stays out of the default lists', () => {
+  for (const profile of ['core', 'duo']) {
+    assert.ok(!iosTestInventory(profile).includes(overviewFirstDisplayTest));
+    assert.doesNotThrow(() => resolveIosTestProfileSelection(profile, [overviewFirstDisplayTest]));
+    assert.throws(() =>
+      resolveIosTestProfileSelection(profile, [
+        overviewFirstDisplayTest,
+        iosTestInventory(profile)[0],
+      ]),
+    );
+  }
 });
 
 test('Health Records rail and moving-indicator evidence requires explicit Duo selection', () => {
