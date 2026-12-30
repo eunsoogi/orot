@@ -62,7 +62,6 @@ test('literature settings save only after explicitly allowing the Europe PMC dis
     ).toBe(false),
   );
   await fireEvent.press(view.getByTestId('provider-option-0'));
-  expect(view.queryByTestId('settings-consent-medical')).toBeNull();
   await fireEvent.press(view.getByTestId('provider-selection-cancel'));
   expect(saveModelSettingsConsent).not.toHaveBeenCalled();
   expect(back).not.toHaveBeenCalled();

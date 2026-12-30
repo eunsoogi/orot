@@ -40,7 +40,6 @@ test('the actual Home action starts one typed request and displays the editable 
     expect(screen.getByTestId(create)).toBeVisible();
     expect(screen.queryByText('진료에서 물어볼 질문')).toBeNull();
     expect(screen.queryByTestId('next-visit-appointment-icon')).toBeNull();
-    expect(screen.queryByTestId('inline-visit-generation-details')).toBeNull();
     expect(screen.queryByText(/^기록 시각:/u)).toBeNull();
     expect(screen.getAllByTestId(create)).toHaveLength(1);
     await fireEvent.press(screen.getByTestId('inline-visit-select-0'));

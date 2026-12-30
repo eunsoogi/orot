@@ -79,7 +79,6 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
         XCTAssertTrue(node(app, "schedule-open-appointments").exists)
         UITestConditions.value(node(app, "calendar-title"), equals: "일정")
         XCTAssertFalse(node(app, "calendar-connect").exists)
-        RecordingFixtureUITestConditions.capture(app, "default-ai-route-recovery-and-calendar-linking", testCase: self)
     }
 
     /// Inspect retained production routes in both appearances without starting a provider request.
@@ -111,15 +110,15 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
             // Overview is the single Conversation home (#2752); the retired conversation tab must stay absent.
             try NavigationUITestConditions.openTab(app, "overview", markers: ["rag-conversation-screen"])
             NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
-            try captureAppearance(app, "conversation-empty-\(suffix)")
-            try GeneratedRecordsRoutesUITestConditions.inspect(app, suffix: suffix, testCase: self)
+            try verifyRouteAttached(app, "conversation-empty-\(suffix)")
+            try GeneratedRecordsRoutesUITestConditions.inspect(app)
             try openSchedule(app)
             let classification = node(app, "open-medical-appointments")
             UITestConditions.scrollTo(classification, in: app)
             classification.tap()
             XCTAssertTrue(UITestConditions.exists(node(app, "medical-appointment-confirmation")))
             XCTAssertFalse(node(app, "medical-appointment-select-provider").exists)
-            try captureAppearance(app, "calendar-classification-\(suffix)")
+            try verifyRouteAttached(app, "calendar-classification-\(suffix)")
             try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             NavigationUITestConditions.route(app, markers: ["calendar-title"])
             // Schedule is a Records destination without root tabs; return to Records before changing the tab.
@@ -131,7 +130,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
             UITestConditions.scrollTo(modelSettings, in: app)
             modelSettings.tap()
             XCTAssertTrue(UITestConditions.exists(node(app, "settings-provider-screen")))
-            try captureAppearance(app, "model-selection-\(suffix)")
+            try verifyRouteAttached(app, "model-selection-\(suffix)")
             try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         }
         XCTAssertFalse(node(app, "inference-disclosure-sheet").exists)
@@ -171,7 +170,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
                     XCTAssertFalse(app.staticTexts["앱 저장 시각"].exists)
                     XCTAssertFalse(app.staticTexts["기록 시각"].exists)
                 }
-                try captureAppearance(app, "evidence-\(mode)-\(suffix)")
+                try verifyRouteAttached(app, "evidence-\(mode)-\(suffix)")
                 if mode == "period" {
                     // Sections are horizontal tabs. Select the actual tab before checking its rendered facts.
                     let tabs = try XCTUnwrap(node(app, "ai-feature-source-detail").scrollViews.allElementsBoundByIndex.first { $0.frame.height > 0 && $0.frame.height < 100 })
@@ -186,12 +185,12 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
                     XCTAssertTrue(weight.isHittable)
                     weight.tap()
                     XCTAssertTrue(app.staticTexts["70.5 kg"].waitForAppearance())
-                    try captureAppearance(app, "evidence-period-measurements-\(suffix)")
+                    try verifyRouteAttached(app, "evidence-period-measurements-\(suffix)")
                 }
                 if mode == "unavailable" {
                     node(app, "ai-feature-source-retry").tap()
                     XCTAssertTrue(app.staticTexts["70.5 kg"].waitForAppearance())
-                    try captureAppearance(app, "evidence-retry-recovered-\(suffix)")
+                    try verifyRouteAttached(app, "evidence-retry-recovered-\(suffix)")
                 }
                 try NavigationUITestConditions.tapNavigation(app, "navigation-back")
                 XCTAssertTrue(UITestConditions.exists(node(app, "evidence-visual-picker")))
@@ -213,8 +212,8 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func captureAppearance(_ app: XCUIApplication, _ name: String) throws {
-        // Capture only after the actual toolbar and the Overview conversation are attached to the content region.
+    private func verifyRouteAttached(_ app: XCUIApplication, _ name: String) throws {
+        // The actual toolbar and the Overview conversation must be attached to the content region.
         // On Duo the root content region starts at the window top (y = 0), so attachment is measured as
         // the scene filling the region's width inside it, not as a positive top offset.
         if name.hasPrefix("conversation-empty-") {
@@ -231,7 +230,6 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
         } else {
             _ = try NavigationUITestConditions.backPresentation(app)
         }
-        RecordingFixtureUITestConditions.capture(app, name, testCase: self)
     }
 
     @MainActor

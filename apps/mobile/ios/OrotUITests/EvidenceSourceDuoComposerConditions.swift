@@ -57,10 +57,6 @@ extension EvidenceSourceDuoUITests {
                 attachment.lifetime = .keepAlways
                 add(attachment)
             }
-            let frame = XCTAttachment(screenshot: app.screenshot())
-            frame.name = "source-journey-post-type-source-readiness-foreground"
-            frame.lifetime = .keepAlways
-            add(frame)
             XCTFail("First real keyboard after typing synthetic source did not expose matching input and enabled Send")
             throw SettledRouteError.unsatisfied
         }

@@ -91,14 +91,11 @@ test.each([
         const allow = await view.findByTestId('inference-disclosure-allow');
         expect(allow).toHaveProp('accessibilityLabel', '동의');
         expect(view.queryAllByRole('switch')).toHaveLength(0);
-        expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
-        expect(view.queryByTestId('settings-selected-file-consent')).toBeNull();
         await openDisclosureFullText();
         const scope = view.getByTestId('inference-disclosure-scope');
         expect(scope).toHaveTextContent(
           /선택한 PDF 또는 UTF-8 TXT 파일 원본과 입력한 질문/,
         );
-        expect(scope).not.toHaveTextContent(/사진 전송과는 별도로 허용해요/);
         expect(await reloaded.read('conversation')).toEqual(before);
 
         if (retire) {

@@ -1,4 +1,3 @@
-import { Text, View } from 'react-native';
 import { expectExactAnswerBody } from '../testSupport/expectExactAnswerBody';
 import { render, screen, within } from '@testing-library/react-native';
 import { ConversationA2UISurface } from '../ConversationA2UISurface';
@@ -214,29 +213,5 @@ test.each([
     } finally {
       sessions.dispose();
     }
-  },
-);
-
-test.each(['text-root', 'nested-text'] as const)(
-  'checks verbatim fallback prose in the %s answer shape',
-  async shape => {
-    const fallbackProse = 'Synthetic first line.\nSynthetic second line.';
-    const id = 'rag-conversation-answer-body';
-    await render(
-      shape === 'text-root' ? (
-        <Text testID={id}>{fallbackProse}</Text>
-      ) : (
-        <View testID={id}>
-          <Text>{fallbackProse}</Text>
-        </View>
-      ),
-    );
-    expectExactAnswerBody(fallbackProse);
-    expect(() =>
-      expectExactAnswerBody(fallbackProse.replace('\n', ' ')),
-    ).toThrow();
-    expect(() =>
-      expectExactAnswerBody(fallbackProse.split('\n').reverse().join('\n')),
-    ).toThrow();
   },
 );

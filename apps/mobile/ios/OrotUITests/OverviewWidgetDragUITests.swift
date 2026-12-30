@@ -52,7 +52,6 @@ final class OverviewWidgetDragUITests: OrotFailFastTestCase {
         // OverviewDuoUITests moves the cards with VoiceOver on an iPhone and on a closed Duo.
         let layout = try Drag.checkWidgetSlots(app, prior: nil, fixtureLanguage: "en", voiceOver: false, testCase: self)
         XCTAssertTrue(layout.paired, "An open Duo must show two columns at \(window)")
-        Drag.capture(app, name: window.width > window.height ? "open-duo-landscape" : "open-duo-portrait", testCase: self)
 
         // The page stays open while the host turns the device, and the next drag uses the new layout.
         let landscape = window.width < window.height

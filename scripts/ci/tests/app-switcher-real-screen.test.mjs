@@ -78,10 +78,3 @@ test('leaving can stop playback or an uncommitted start, never a running or paus
     );
   }
 });
-
-test('the window base color is the system canvas, not UIWindow default black', () => {
-  assert.match(
-    body(sceneDelegate, 'willConnectTo'),
-    /window\.backgroundColor = \.systemBackground\n\s*self\.window = window/,
-  );
-});

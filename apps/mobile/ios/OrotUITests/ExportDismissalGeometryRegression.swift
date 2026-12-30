@@ -54,7 +54,7 @@ enum ExportDismissalGeometryRegression {
         marker: XCUIElement,
         session: ExportDismissalGeometry.Session,
         controller: String,
-    ) throws -> XCTAttachment {
+    ) throws {
         let portraitViewport = app.frame
         XCUIDevice.shared.orientation = .landscapeLeft
         let _: String = try observe(marker) { snapshot, now in
@@ -63,9 +63,6 @@ enum ExportDismissalGeometryRegression {
             let active = try ExportDismissalGeometry.controller(snapshot: snapshot, session: session, applicationFrame: frame, nowMs: now)
             return active == controller ? active : nil
         }
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "audio-share-sheet-landscape"
-        screenshot.lifetime = .keepAlways
 
         // A replacement activity controller cannot satisfy the original sheet's reflow assertion.
         XCUIDevice.shared.orientation = .portrait
@@ -75,7 +72,6 @@ enum ExportDismissalGeometryRegression {
             let active = try ExportDismissalGeometry.controller(snapshot: snapshot, session: session, applicationFrame: frame, nowMs: now)
             return active == controller ? active : nil
         }
-        return screenshot
     }
 
     static func verify() throws {

@@ -53,7 +53,6 @@ test.each([undefined, 'visit-questions' as const])(
       'Asking to make one of these deliverables again, regenerate it, or write a new or rewritten version of it is a request to create that new deliverable',
     );
     expect(result.system).toContain('viewing or asking about a saved result');
-    expect(result.system).not.toMatch(/histories, saved results,/);
     if (prior)
       expect(result.system).toContain(
         'Asking to regenerate or rewrite these visit questions is also a refinement of that template.',

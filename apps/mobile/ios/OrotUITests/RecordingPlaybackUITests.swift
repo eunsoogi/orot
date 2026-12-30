@@ -82,7 +82,6 @@ final class RecordingPlaybackUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.text(error).contains("백업"))
         XCTAssertTrue(retained.exists)
         XCTAssertTrue(node(app, "recording-detail-duration").exists)
-        RecordingFixtureUITestConditions.capture(app, "saved-audio-missing-file-recovery", testCase: self)
     }
 
     @MainActor
@@ -115,7 +114,6 @@ final class RecordingPlaybackUITests: OrotFailFastTestCase {
         reveal(app, "recording-playback-button").tap()
         terminal(app, expected: "completed")
         absent(node(app, "recording-playback-stop"))
-        RecordingFixtureUITestConditions.capture(app, "simulated-output-route-recovered", testCase: self)
     }
 
     @MainActor

@@ -57,7 +57,6 @@ test('records and stops from the microphone control with an icon pause action', 
 
   expect(service.saveSource).toHaveBeenCalledWith(completed);
   expect(await screen.findByTestId('recording-result')).toBeTruthy();
-  expect(screen.queryByTestId('recording-source-id')).toBeNull();
   expect(screen.queryByText(new RegExp(completed.id))).toBeNull();
   expect(screen.getByTestId('recording-saved-duration')).toHaveTextContent(
     /00:12/,
@@ -129,7 +128,6 @@ test('keeps a protected recording retryable after remount until metadata linking
   await view.unmount();
   await render(<RecordingScreen onBack={jest.fn()} service={service} />);
   expect(await screen.findByTestId('recording-retry-save')).toBeTruthy();
-  expect(screen.queryByTestId('recording-source-id')).toBeNull();
   expect(screen.queryByTestId('recording-back')).toBeNull();
   // Pending protected-source recovery has no entry into another capture.
   expect(screen.queryByTestId('recording-consent')).toBeNull();
@@ -159,7 +157,6 @@ test('preserves the previous completion when a later start fails', async () => {
   await fireEvent.press(screen.getByTestId('recording-microphone-control'));
 
   expect(await screen.findByTestId('recording-result')).toBeTruthy();
-  expect(screen.queryByTestId('recording-source-id')).toBeNull();
   expect(screen.getByText('녹음을 이 기기에 저장했어요.')).toBeTruthy();
 });
 

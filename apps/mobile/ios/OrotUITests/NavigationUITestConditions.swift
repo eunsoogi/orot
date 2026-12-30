@@ -62,10 +62,6 @@ enum NavigationUITestConditions {
 
     /// Preserve the failure boundary before any further navigation or keyboard interaction.
     static func captureUnavailableRootTab(_ app: XCUIApplication, _ identifier: String, testCase: XCTestCase) -> String {
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "root-tab-unavailable-rendered"
-        screenshot.lifetime = .keepAlways
-        testCase.add(screenshot)
         let keyboard = app.keyboards.firstMatch
         let matches = app.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex
         let more = UITestConditions.element(app, "navigation-page-action-overflow")

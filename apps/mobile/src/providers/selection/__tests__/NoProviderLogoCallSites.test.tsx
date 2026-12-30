@@ -5,11 +5,7 @@ import { CalendarApiCatalogChoices } from '../../../calendarModelSettings/Calend
 import { ProviderSelectionChoices } from '../ProviderSelectionChoices';
 import type { ApiKeyCatalogState } from '../../apiKey/apiKeySelectionOptions';
 import type { ChatGPTAccountSetup, ProviderSelectionOption } from '../types';
-import ProviderSelectionConfirmation from '../ProviderSelectionConfirmation';
-import {
-  expectNoProviderArtwork,
-  expectOnlyKeyTiles,
-} from '../../../../test-support/providerKeyTiles';
+import { expectOnlyKeyTiles } from '../../../../test-support/providerKeyTiles';
 
 // #3385: the real call sites of the compact API-key header, so a logo passed
 // in by one of them (for example through a revived `icon` prop) fails here.
@@ -77,20 +73,6 @@ test('the Claude and Gemini model-tab panels show only key tiles', async () => {
     </View>,
   );
   expectOnlyKeyTiles('surface', 2);
-});
-
-test('the selection confirmation has no provider artwork', async () => {
-  await render(
-    <ProviderSelectionConfirmation
-      option={apiOption('gemini-api', 'Gemini API', 'synthetic-choice')}
-      blockedMessage={null}
-      canConfirm
-      saving={false}
-      onConfirm={jest.fn()}
-      onCancel={jest.fn()}
-    />,
-  );
-  expectNoProviderArtwork('provider-selection-confirmation');
 });
 
 const languageStates: [

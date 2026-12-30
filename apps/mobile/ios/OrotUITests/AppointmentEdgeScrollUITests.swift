@@ -22,10 +22,6 @@ extension AppointmentsUITests {
         do {
             try openAppointmentEdgeFixture(app)
         } catch {
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "appointment-edge-startup-failure"
-            screenshot.lifetime = .keepAlways
-            add(screenshot)
             throw error
         }
 
@@ -179,11 +175,6 @@ extension AppointmentsUITests {
         details.name = "appointment-edge-geometry-\(stage)"
         details.lifetime = .keepAlways
         add(details)
-        // Retain a visual observation separately; screenshots after XCTest idleness may miss a fading indicator.
-        let visual = XCTAttachment(screenshot: app.screenshot())
-        visual.name = "appointment-edge-visual-\(stage)"
-        visual.lifetime = .keepAlways
-        add(visual)
         return windowFrame
     }
 
@@ -231,10 +222,6 @@ extension AppointmentsUITests {
         let result = XCTWaiter.wait(for: [fresh], timeout: 5)
         if result != .completed {
             print("OROT_APPOINTMENT_EDGE_SAMPLE unavailable=\(unavailable)")
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "appointment-edge-native-sample-failure"
-            screenshot.lifetime = .keepAlways
-            add(screenshot)
         }
         XCTAssertEqual(result, .completed, "Require fresh same-window UIKit evidence (\(unavailable))")
         return try XCTUnwrap(outcome)

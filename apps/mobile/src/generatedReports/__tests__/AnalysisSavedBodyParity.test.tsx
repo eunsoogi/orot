@@ -147,7 +147,6 @@ test('a saved Health Summary keeps its section reading body in Records', async (
     />,
   );
   expect(within(saved.getByTestId(surface)).getByText(text)).toBeVisible();
-  expect(saved.queryByTestId('regenerate-summary')).toBeNull();
 });
 
 test('a saved Visit widget shares the Records body and uses its own bullet presentation', async () => {

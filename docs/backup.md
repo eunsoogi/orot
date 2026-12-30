@@ -216,4 +216,4 @@ Mark a check `Pending`, `Not run`, or `Unobservable` when evidence is not availa
 | M2 Direct transfer         | Record what is shown; no expected result is known                 |                                       |
 | M3 iCloud device move      | The key-missing screen is shown and no database is created        |                                       |
 
-Keep this record free of Apple Account identifiers, real health data, audio, and credentials. Save only redacted screenshots.
+Keep this record free of Apple Account identifiers, real health data, audio, and credentials. Do not take screenshots or recordings.

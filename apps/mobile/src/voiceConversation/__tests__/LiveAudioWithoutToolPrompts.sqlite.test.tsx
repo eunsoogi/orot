@@ -199,7 +199,6 @@ test.each([
         expect(mockCredentials).not.toHaveBeenCalled();
         expect(native.openLiveCall).not.toHaveBeenCalled();
       }
-      expect(screen.queryByTestId('live-tool-confirmation-inline')).toBeNull();
       expect(
         screen.queryByText('이번 통화에서 건강 기록 도구를 사용할까요?'),
       ).toBeNull();

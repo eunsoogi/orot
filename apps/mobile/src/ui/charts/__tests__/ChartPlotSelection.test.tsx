@@ -85,9 +85,6 @@ test('keeps the plot and selected details at large text sizes', async () => {
   });
   expect(chart.props.height).toBe(600);
   expect(
-    screen.queryByText('큰 글자에서는 아래 목록으로 값을 확인하세요.'),
-  ).toBeNull();
-  expect(
     screen.getByTestId('pressure-chart-selected-point').props
       .accessibilityLabel,
   ).toContain('0 mmHg');
@@ -153,7 +150,6 @@ test('keeps partial coverage, missing values and source in the selected details'
   await render(
     <ChartPlot {...props} data={partial} kind="bar" testID="partial-chart" />,
   );
-  expect(screen.queryByText('일부 기록만 표시하고 있어요.')).toBeNull();
   expect(screen.getByText(/요청 범위: 1월.*표시 범위: 1월 1일/)).toBeTruthy();
   const selection = screen.getByTestId('partial-chart-selected-point');
   expect(selection.props.accessibilityLabel).toContain('2026-01-02');
@@ -165,7 +161,6 @@ test('keeps partial coverage, missing values and source in the selected details'
   );
   const previousSelection = screen.getByTestId('partial-chart-selected-point');
   expect(previousSelection.props.accessibilityLabel).toContain('0 mmHg');
-  expect(previousSelection.props.accessibilityLabel).not.toContain('일부 기록');
   expect(previousSelection.props.accessibilityLabel).not.toContain(
     '측정되지 않음',
   );

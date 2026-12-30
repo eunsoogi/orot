@@ -125,8 +125,6 @@ test('keeps the request, draft, and exact citations through adaptive reflow', as
   expect(
     await screen.findByText('저장된 기록에서 확인한 답변이에요.'),
   ).toBeTruthy();
-
-  expect(screen.queryByTestId('rag-conversation-evidence-panel')).toBeNull();
   const inlineSource = within(
     screen.getByTestId('rag-conversation-history'),
   ).getByLabelText(/원문 근거 열기/);

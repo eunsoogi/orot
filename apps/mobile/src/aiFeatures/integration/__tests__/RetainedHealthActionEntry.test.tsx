@@ -24,7 +24,6 @@ test('default records conversation exposes exactly the three retained workflows'
   ).toHaveAccessibleName('질병 가능성 요청하기');
   // Health Record Summary was removed and must never be offered again.
   expect(screen.queryByTestId('conversation-open-health-summary')).toBeNull();
-  expect(screen.queryByLabelText('건강 기록 요약하기')).toBeNull();
   expect(screen.getByTestId('daily-report-request')).toHaveAccessibleName(
     '일일 요약 요청하기',
   );

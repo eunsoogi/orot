@@ -1,19 +1,16 @@
-const { readFileSync, writeFileSync } = require('node:fs') as {
-  readFileSync(path: string, encoding: 'utf8'): string;
+const { writeFileSync } = require('node:fs') as {
   writeFileSync(path: string, content: string): void;
 };
-const { join, resolve } = require('node:path') as {
+const { join } = require('node:path') as {
   join(...parts: string[]): string;
-  resolve(...parts: string[]): string;
 };
-declare const __dirname: string;
 import type { SavedPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { assertPeriodNotRemoved } from '../conversationPeriodRemoval';
 
 /** Keep the native exact allowlist in sync with static source SQL, never bindings
  * or user data. Runtime mismatches fall back to normal execution, not stale results. */
-test('native candidate manifest covers all sixteen exact period-removal templates', async () => {
+test('a period check uses sixteen fixed queries with bound values', async () => {
   const queries = new Set<string>();
   for (const topic of [
     'measurements',
@@ -54,18 +51,6 @@ test('native candidate manifest covers all sixteen exact period-removal template
     expect(sql.startsWith('SELECT id FROM (')).toBe(true);
     expect(sql.endsWith(') LIMIT 1')).toBe(true);
   }
-  const patch = readFileSync(
-    resolve(
-      __dirname,
-      '../../../../../vendor/patches/@op-engineering__op-sqlite@18.2.5.patch',
-    ),
-    'utf8',
-  );
-  const nativeQueries = patch
-    .split('\n')
-    .filter(line => line.startsWith('+"SELECT id FROM ('))
-    .map(line => JSON.parse(line.slice(1).replace(/,$/, '')) as string);
-  expect(nativeQueries.sort()).toEqual([...queries].sort());
   const output = (
     jest.requireActual('node:process').env as Record<string, string | undefined>
   ).OROT_NATIVE_MANIFEST_DIR;

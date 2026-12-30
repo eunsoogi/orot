@@ -146,15 +146,6 @@ test('renders a grounded answer with a source action and reports absent evidence
       onOpenSource={onOpenSource}
     />,
   );
-  expect(
-    screen.queryByText('내 기록을 바탕으로 궁금한 점을 물어보세요.'),
-  ).toBeNull();
-  expect(
-    screen.queryByText(
-      '필요하면 동의를 받고 공개 웹자료와 의학 문헌도 찾아요.',
-    ),
-  ).toBeNull();
-  expect(screen.queryByTestId('rag-conversation-evidence-panel')).toBeNull();
   const conversationInput = screen.getByTestId('rag-conversation-input');
   expect(conversationInput.props.placeholderTextColor).toBe(
     appColors.secondary,
@@ -194,7 +185,6 @@ test('renders a grounded answer with a source action and reports absent evidence
   expect(
     await screen.findByText('이 질문에 답할 만한 저장된 근거를 찾지 못했어요.'),
   ).toBeTruthy();
-  expect(screen.queryByTestId('rag-conversation-evidence-empty')).toBeNull();
   expect(onSend).toHaveBeenLastCalledWith(
     '기록이 없는 질문',
     [

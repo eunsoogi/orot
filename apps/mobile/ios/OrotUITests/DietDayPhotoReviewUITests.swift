@@ -142,10 +142,6 @@ import XCTest
         }
 
         private func capture(_ app: XCUIApplication, name: String) {
-            let image = XCTAttachment(screenshot: app.screenshot())
-            image.name = name
-            image.lifetime = .keepAlways
-            add(image)
             let hierarchy = XCTAttachment(string: app.debugDescription)
             hierarchy.name = name + "-accessibility"
             hierarchy.lifetime = .keepAlways
