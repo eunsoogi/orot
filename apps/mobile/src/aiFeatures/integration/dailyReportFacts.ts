@@ -104,10 +104,12 @@ function comparedDailyReportIndexes(
   });
 }
 
-/** Render only stored fields; the model may select facts but cannot author medical claims. */
+/** Render only stored fields; the model may select facts but cannot author medical claims.
+ * `timeZone` is the zone of the report, which can differ from the device. */
 export function dailyReportFacts(
   values: readonly LocalHealthEvidenceRecord[],
   sources: readonly DailyReportSourceRecord[],
+  timeZone: string,
 ) {
   if (values.length !== sources.length)
     throw new Error('Snapshot sources do not match values.');
@@ -179,6 +181,7 @@ export function dailyReportFacts(
       ({ detail, displayDetail, parentIndex } = dailyReportDocumentFact(
         item,
         values,
+        timeZone,
       ));
     } else if (item.kind === 'transcript_segment') {
       ({ detail, displayDetail } = dailyReportTranscriptFact(item));
@@ -226,7 +229,7 @@ export function dailyReportFacts(
       source.occurrence.startInclusive,
       source.occurrence.endExclusive,
     ]
-      .flatMap(at => (at ? [readableMoment(at)] : []))
+      .flatMap(at => (at ? [readableMoment(at, timeZone)] : []))
       .join('–');
     const origin = materialCodeWord('origin', record.provenance.origin);
     return {

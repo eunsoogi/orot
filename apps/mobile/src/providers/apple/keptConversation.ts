@@ -152,6 +152,11 @@ export function createKeptConversation(newSession: () => string) {
       };
     },
     drop,
+    /** The next answer of this conversation can continue the kept session. */
+    continues: (conversation?: string) =>
+      kept !== undefined &&
+      kept.conversation === conversation &&
+      ['lookup', 'answered', 'cut'].includes(kept.phase),
   };
 }
 

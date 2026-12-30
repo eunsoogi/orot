@@ -26,10 +26,10 @@ test('a deleted covered turn, or a different model window, never reuses the old 
   await withPromptCheckpointFile(async path => {
     const first = await longSession(path, 20);
     try {
-      await compact(onDeviceModel(), first);
+      await compact(onDeviceModel(5300), first);
 
       // A changed window is another model route: start over.
-      const larger = onDeviceModel(6144);
+      const larger = onDeviceModel(5600);
       const other = conversation(larger, first);
       await other.send();
       expect(larger.generate).toHaveBeenCalled();
@@ -40,7 +40,7 @@ test('a deleted covered turn, or a different model window, never reuses the old 
         'DELETE FROM conversation_artifacts WHERE id=?',
         ['turn-2'],
       );
-      const model = onDeviceModel();
+      const model = onDeviceModel(5300);
       const live = conversation(model, first);
       await live.send();
       const [restart] = summaryInputs(model);
@@ -61,13 +61,13 @@ test('switching away from the on-device model and back does not revive its summa
     try {
       const store = new KeychainProviderSelectionStore();
       await store.save({ providerId: APPLE_PROVIDER_ID, modelId });
-      await compact(onDeviceModel(), first, store);
+      await compact(onDeviceModel(5300), first, store);
       await store.save({
         providerId: 'chatgpt-plan:synthetic:model',
         modelId: 'model',
       });
       await store.save({ providerId: APPLE_PROVIDER_ID, modelId });
-      const model = onDeviceModel();
+      const model = onDeviceModel(5300);
       const live = conversation(model, first, store);
       await live.send();
       expect(model.generate).toHaveBeenCalled();
@@ -82,7 +82,7 @@ test('cancelling during the on-device summary sends nothing and saves no checkpo
   await withPromptCheckpointFile(async path => {
     const first = await longSession(path, 20);
     try {
-      const model = onDeviceModel();
+      const model = onDeviceModel(5300);
       const controller = new AbortController();
       model.interrupt(() => controller.abort());
       const live = conversation(model, first);

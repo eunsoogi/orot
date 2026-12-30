@@ -16,6 +16,9 @@ export interface ConversationInvocation {
 export interface LiveConversationOwner {
   /** Drop any context kept for a live conversation. Safe to call at any time. */
   readonly releaseConversation?: () => void;
+  /** The next answer of this conversation can continue context the adapter holds.
+   * Counting tokens may drop that context, so callers avoid a count they can decide without. */
+  readonly continuesConversation?: (conversation?: string) => boolean;
 }
 
 /** Invocation-local steering; acceptance is not proof the successor applied the input. */

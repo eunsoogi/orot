@@ -57,8 +57,10 @@ test('the app keeps one session over a conversation and every small request of a
       const services = await appleTurnServices(database);
       const live = APPLE_TURN_SCENARIOS.filter(s => s.liveTurn);
       const sessions = new Set<string>();
-      for (const scenario of live.slice(0, 3)) {
+      const count = jest.spyOn(transport, 'countTokens');
+      for (const scenario of live) {
         payloads.length = 0;
+        count.mockClear();
         // The measurement names the kind of answer that the app itself accepted.
         expect(await runAppleTurn(services, scenario, 1)).toMatchObject({
           status: 'answer',
@@ -81,6 +83,8 @@ test('the app keeps one session over a conversation and every small request of a
         );
         if (scenario.liveTurn! > 1)
           expect(payloads.filter(wire => wire.keptAside)).toHaveLength(2);
+        // A model count would make the open conversation read everything again.
+        if (scenario.liveTurn! > 1) expect(count).not.toHaveBeenCalled();
       }
       expect(sessions.size).toBe(1);
     });

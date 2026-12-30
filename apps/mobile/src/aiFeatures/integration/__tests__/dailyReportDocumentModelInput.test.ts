@@ -31,6 +31,7 @@ jest.mock('../dailyReportCoveragePresentation', () => ({
   limitationLabel: () => SENTINEL,
 }));
 
+const reportZone = 'Asia/Seoul';
 const IMPORTED = '2035-01-01T06:00:00.000Z';
 const document = syntheticCheckupDocument(
   undefined,
@@ -61,11 +62,12 @@ function inputs(effectiveAt?: string) {
 
 function facts(effectiveAt?: string) {
   const { values, sources } = inputs(effectiveAt);
-  return dailyReportFacts(values, sources);
+  return dailyReportFacts(values, sources, reportZone);
 }
 
 /** The moment as the app shows it; a model never reads the stored instant. */
-const shown = (instant: string) => formatDateTime(new Date(instant));
+const shown = (instant: string) =>
+  formatDateTime(new Date(instant), reportZone);
 
 test('document model input keeps its exact model-facing wording', () => {
   expect(facts().map(fact => fact.modelText)).toEqual([
@@ -92,7 +94,7 @@ test('the provider projection adds no display copy to the document model text', 
     findIdentifiers: async () => [],
   } as unknown as LocalEvidenceData;
   const { values, sources } = inputs();
-  const modelFacts = dailyReportFacts(values, sources);
+  const modelFacts = dailyReportFacts(values, sources, reportZone);
   const projected = await dailyReportProviderFacts(
     data,
     values,

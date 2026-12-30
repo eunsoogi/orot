@@ -45,21 +45,29 @@ export function boundedSummaryWindow(option: BudgetOption) {
  * carries earlier sessions. When a bounded model declares what one turn needs
  * beside history (`turnReserveTokens`), history gets at most the rest of the
  * window so it is summarized before a turn could overflow; a window smaller
- * than that reserve is not the one the declaration describes. In a small window
- * a summary may use half of the budget, so it can travel with a verbatim tail,
- * and one summary request stays within the window (`conversationSummaryFits`). */
+ * than that reserve is not the one the declaration describes. `measured` is the
+ * room that the exact request left instead. In a small window a summary may use
+ * half of the budget, so it can travel with a verbatim tail, and one summary
+ * request stays within the window (`conversationSummaryFits`). */
 export function conversationHistorySizes(
   option: BudgetOption,
   reserved = 0,
   turnReserveTokens = 0,
+  measured?: {
+    budget: number;
+    window: number;
+    summaryRoom: number;
+    nativeCount: boolean;
+  },
 ) {
-  const half = remoteConversationHistoryBudget(option);
-  const window = boundedSummaryWindow(option);
+  const window = measured?.window ?? boundedSummaryWindow(option);
   const rest =
     window !== undefined && turnReserveTokens > 0
       ? window - turnReserveTokens
       : 0;
-  const budget = (rest > 0 ? Math.min(half, rest) : half) - reserved;
+  const half = remoteConversationHistoryBudget(option);
+  const budget =
+    measured?.budget ?? (rest > 0 ? Math.min(half, rest) : half) - reserved;
   return {
     budget,
     bounded:
@@ -68,7 +76,8 @@ export function conversationHistorySizes(
         : boundedSummary(
             budget,
             window,
-            option.nativeContextAdmission === true,
+            measured?.nativeCount ?? option.nativeContextAdmission === true,
+            measured?.summaryRoom,
           ),
   };
 }
@@ -78,10 +87,15 @@ function boundedSummary(
   budget: number,
   contextWindowTokens: number,
   nativeContextAdmission: boolean,
+  measuredSummaryRoom?: number,
 ) {
-  const maxOutputTokens = Math.max(1, Math.floor(budget / 2));
+  const maxOutputTokens = Math.max(
+    1,
+    Math.floor(measuredSummaryRoom ?? budget / 2),
+  );
   return {
     budget,
+    maxSummaryTokens: maxOutputTokens,
     bound: {
       contextWindowTokens,
       maxOutputTokens,
@@ -100,7 +114,6 @@ function boundedSummary(
       const room = budget - conversationHistoryTokens({ turns: latest });
       const summaryTokens = Math.min(
         room - estimatedMessagesTokens([{ role: 'user', content: '' }]),
-        Math.floor(budget / 2),
         maxOutputTokens,
       );
       return { room, summaryTokens };
@@ -111,7 +124,7 @@ function boundedSummary(
 /** Charge each redacted piece of dialogue once as a message through the shared
  * estimator (text plus its per-message cost). Local identifiers, the new
  * request, instruction text, tools, evidence and JSON framing are not history. */
-function conversationHistoryTokens(
+export function conversationHistoryTokens(
   { summary, turns }: ConversationPromptContext,
   limit = Infinity,
 ) {

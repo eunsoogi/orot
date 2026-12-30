@@ -12,4 +12,6 @@ export class AppleOnDeviceFoundationModelsProvider extends AppleFoundationModels
     super(onDevice, 'on-device');
   }
   readonly releaseConversation = () => this.onDevice.releaseConversation?.();
+  readonly continuesConversation = (conversation?: string) =>
+    this.onDevice.continuesConversation?.(conversation) === true;
 }

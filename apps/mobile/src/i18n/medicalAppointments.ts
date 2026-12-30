@@ -75,10 +75,6 @@ export const medicalAppointmentsKo = {
     '원격 제공자를 선택하면 일정 제목과 시간은 동의 후 전송됩니다.',
   'medicalAppointments.inferenceDisclosure.selectedModel': '사용할 AI',
   'medicalAppointments.inferenceDisclosure.information': '보내는 정보',
-  'medicalAppointments.inferenceDisclosure.clearConfirmationTitle':
-    '외부 전송 동의를 철회할까요?',
-  'medicalAppointments.inferenceDisclosure.clearConfirmationBody':
-    '국외 이전 동의와 저장된 외부 전송 동의를 모두 철회하고, 진행 중인 자동 승인을 무효화해요. 진료 기록이나 다른 앱 자료는 삭제되지 않아요. 다음 외부 전송 전에 모델 설정에서 다시 동의해 주세요.',
   'medicalAppointments.inferenceDisclosure.clearConfirmAction': '동의 철회',
   'medicalAppointments.inferenceDisclosure.clearCancelAction': '취소',
   'medicalAppointments.inferenceDisclosure.clearing': '동의를 철회하고 있어요.',

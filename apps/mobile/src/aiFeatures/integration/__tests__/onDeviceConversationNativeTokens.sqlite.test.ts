@@ -48,7 +48,7 @@ const nativeHistory = (history: readonly ConversationContextTurn[]) =>
   );
 
 test('whole Korean history the estimate refuses is sent natively without a summary call', async () => {
-  const answer = () => hangul(300);
+  const answer = () => hangul(200);
   // The estimate refuses even the latest four; the native count admits all.
   expect(
     fitsRemoteConversationHistory({ turns: turns(4, answer) }, budget),
@@ -128,10 +128,12 @@ test('six ordinary Korean turns need no model count, which would drop the kept c
     const first = await longSession(path, 6, answer);
     try {
       const counter = nativeLikeTokenCounter();
-      const live = conversation(
-        onDeviceModel(window, undefined, counter),
-        first,
-      );
+      const model = onDeviceModel(window, undefined, counter);
+      Object.assign(model.option.provider, {
+        releaseConversation: jest.fn(),
+        continuesConversation: () => true,
+      });
+      const live = conversation(model, first);
       await live.send();
       expect(live.seen[0]).toMatchObject({ turns: range(1, 6) });
       expect(counter.countPieces).not.toHaveBeenCalled();

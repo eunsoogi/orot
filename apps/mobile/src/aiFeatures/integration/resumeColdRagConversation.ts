@@ -24,6 +24,7 @@ import {
   answerMemoryOutcome,
   finishConversationWorkflow,
 } from './finishConversationWorkflow';
+import { conversationRetentionHistoryOptions } from './freshConversationDialogue';
 import { assertRetainedOwner, coldRunCapture } from './coldRunSupport';
 import { restoredTurnObserver } from './restoredTurnObserver';
 import * as background from './conversationBackgroundProvider';
@@ -32,11 +33,8 @@ import {
   armPossibilityAttempt,
   type PossibilityAttempt,
 } from '../../conversationTools/possibilityOriginalReceipt';
-
 /** Explicit Continue endpoint. It never invokes send, initial retrieval, or creates another request.
- * The caller adopts the retained turn and routes returned readers only to that turn's bubble.
- * A paused result remains interrupted; calling again requires another explicit Continue action.
- * The session lifetime owns normal terminal failure and pending-save settlement, as for live sends.
+ * The retained turn owns returned readers, renewed explicit Continue, and the normal terminal/save lifetime.
  */
 export async function resumeColdRagConversation(input: {
   /** Runs every check of a tap and stops before the claim: nothing is stored
@@ -115,6 +113,12 @@ export async function resumeColdRagConversation(input: {
       providerId: factory.options.execution.providerId,
       modelId: factory.options.execution.modelId,
       entryContext: completion.entryContext ?? undefined,
+      ...(factory.currentHistory
+        ? {
+            currentHistory: () =>
+              conversationRetentionHistoryOptions(factory.currentHistory!()),
+          }
+        : {}),
       priorDialogue: completion.priorDialogue,
       ...(completion.historicalDialogueParents
         ? { historicalDialogueParents: completion.historicalDialogueParents }
@@ -211,6 +215,7 @@ export async function resumeColdRagConversation(input: {
     );
     const finished = await finishConversationWorkflow({
       outcome: answerMemoryOutcome(outcome, factory.saves.saved()),
+      priorDialogueOmitted: factory.currentHistory?.().noticeOmitted === true,
       observer,
       retention,
       signal,

@@ -1,7 +1,10 @@
 import { wholeSettingsFixture } from '../testSupport/wholeSettingsFixture';
 import { screen, waitFor } from '@testing-library/react-native';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
-import { resetInferenceConsentReceipts } from '../../storage/inferenceConsentStorage';
+import {
+  resetInferenceConsentReceipts,
+  withdrawOverseasTransfer,
+} from '../../storage/inferenceConsentStorage';
 import { unifiedConsentChoicesStore } from '../../storage/unifiedConsentChoices';
 import { dayText, menuText } from '../testSupport/mealPhotoConsentTexts';
 import {
@@ -40,6 +43,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await f.reset();
   await resetInferenceConsentReceipts();
+  await withdrawOverseasTransfer();
 });
 afterAll(() => f.end());
 

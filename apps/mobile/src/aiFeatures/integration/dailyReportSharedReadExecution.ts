@@ -119,6 +119,7 @@ async function collectProjectedDailyReads(
       read,
       ctx.fresh,
       ctx.groups,
+      ctx.day,
       ctx.data,
       ctx.signal,
       initialText,

@@ -157,6 +157,9 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   readonly lookupAnswer?: true;
   /** An ordinary answer uses the conversation presentation and correction lifecycle. */
   readonly conversationReply?: true;
+  /** Window declared by the selected model catalog for an ordinary reply. */
+  readonly conversationWindowTokens?: number;
+  readonly conversationHistorySizing?: import('./conversationHistorySizing').ConversationHistorySizingOwner;
   /** The reply is a report although its task also answers questions, see `isReportRun`. */
   readonly reportReply?: true;
   readonly onNativeToolDenial?: import('./nativeToolAdmissionDiagnostic').NativeToolDenialObserver;

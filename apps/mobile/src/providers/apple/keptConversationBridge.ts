@@ -220,6 +220,7 @@ export function keepAppleConversation(
       yield* streamed(request, second, requestId, cancel, true);
     },
     releaseConversation: release,
+    continuesConversation: kept.continues,
   };
 }
 

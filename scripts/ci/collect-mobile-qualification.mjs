@@ -41,7 +41,6 @@ async function comparisons(runId) {
       });
     return {
       selection: read('comparison.json').filter((value) => value.comparisonStatus === 'completed'),
-      reuse: read('reuse-comparison.json').filter((value) => value.complete === true),
     };
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -86,7 +85,6 @@ async function readRuns(runs) {
 /** Count each run once, using only attempts that recorded the current versions. */
 export function countComparisons(runs, versions) {
   const selection = [];
-  const reuse = [];
   const excluded = {};
   const collectionSeconds = { main: [], pullRequest: [] };
   const skip = (reason) => (excluded[reason] = (excluded[reason] ?? 0) + 1);
@@ -101,14 +99,10 @@ export function countComparisons(runs, versions) {
     );
     if (current.length) selection.push([id, head, missed(current, 'falseNegatives')]);
     else skip(found.selection.length ? 'another-selector' : 'incomplete');
-    const reused = found.reuse.filter(({ reuseVersion }) => reuseVersion === versions.reuse);
-    const proposed = Math.max(0, ...reused.map((attempt) => attempt.proposedCount));
-    if (proposed > 0) reuse.push([id, head, missed(reused, 'missed'), proposed]);
   }
   return {
     collectionSeconds,
     selection: { source: versions.selection, comparisons: selection },
-    reuse: { source: versions.reuse, comparisons: reuse },
     excluded,
   };
 }
@@ -132,7 +126,7 @@ async function main(argv) {
   };
   // Judge the measurements alone; the placeholder link still keeps the written record inactive.
   const linked = { ...record, report: `https://github.com/${REPOSITORY}/issues/1#issuecomment-1` };
-  const { reason, reuseReason } = evaluateQualification(JSON.stringify(linked), versions);
+  const { reason } = evaluateQualification(JSON.stringify(linked), versions);
   const { comparisons: selection } = record.selection;
   const misses = selection.filter(([, , missed]) => missed);
   console.log(
@@ -142,8 +136,6 @@ async function main(argv) {
         misses,
         excluded,
         reason,
-        reuse: record.reuse.comparisons.length,
-        reuseReason,
       },
       null,
       2,

@@ -96,6 +96,16 @@ test('another conversation never reads this one', async () => {
   expect(kept.read(2)).not.toContain('unrelated');
 });
 
+test('only the open conversation reports context that a token count would drop', async () => {
+  const kept = await afterFirstTurn();
+  const continues = kept.bridge.continuesConversation!;
+  expect(continues('conversation-1')).toBe(true);
+  expect(continues('conversation-2')).toBe(false);
+  expect(continues()).toBe(false);
+  kept.bridge.releaseConversation!();
+  expect(continues('conversation-1')).toBe(false);
+});
+
 test('closing the conversation releases the native session', async () => {
   const kept = await afterFirstTurn();
   kept.bridge.releaseConversation!();

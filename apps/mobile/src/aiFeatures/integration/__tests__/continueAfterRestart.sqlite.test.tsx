@@ -18,25 +18,60 @@ import { viewAnswer } from '../testSupport/viewAnswerReplies';
 
 afterEach(() => jest.restoreAllMocks());
 
+const afterRead = askedAfterRead('health_overview', 'local-personal-records');
 const asked: readonly [string, InterruptedAsk][] = [
   ['typed', askedBeforeFirstRequest()],
   ['suggested', askedBeforeFirstRequest(question, 'shortcut')],
-  [
-    'typed, and records were read',
-    askedAfterRead('health_overview', 'local-personal-records'),
-  ],
+  ['typed, and records were read', afterRead],
 ];
-const cases = places.flatMap(place =>
-  asked.flatMap(([name, ask]) =>
-    fileTurnModels.map(kind => [place, name, kind, ask] as const),
+const cases = [
+  ...places.flatMap(place =>
+    asked.flatMap(([name, ask]) =>
+      fileTurnModels.map(kind => [place, name, kind, ask, false] as const),
+    ),
   ),
-);
+  ...places.map(
+    place =>
+      [
+        place,
+        'typed after a read with window metadata unavailable on restart',
+        'cloud taking documents',
+        afterRead,
+        true,
+      ] as const,
+  ),
+];
 test.each(cases)(
   'a question of the %s conversation goes on after a restart, %s: %s',
-  async (place, _name, kind, ask) => {
+  async (place, _name, kind, ask, missingWindow) => {
     const f = await endedApp(kind);
     try {
-      const { app, view, identity } = await restartedScreen(f, ask, place);
+      const { app, view, identity } = await restartedScreen(
+        f,
+        ask,
+        place,
+        async () => {
+          if (!missingWindow) return;
+          const selected = await f.dependencies().selectedAi();
+          // A previously admitted final request exists with no declarations.
+          const { rows } = await f.database.execute(
+            "SELECT input FROM conversation_operation_journal WHERE status='ready' AND operation_id LIKE 'model-%:call-%'",
+          );
+          expect(rows).toHaveLength(1);
+          expect(
+            JSON.parse(String(rows[0]!.input)).request.tools,
+          ).toBeUndefined();
+          f.now.selectedAi = async () => {
+            const current = await f.dependencies().selectedAi();
+            expect(current.selection).toEqual(selected.selection);
+            expect(current.recipient).toBe(selected.recipient);
+            return {
+              ...current,
+              option: { ...current.option, contextWindowTokens: undefined },
+            };
+          };
+        },
+      );
       await waitFor(() => expect(continueButton()).not.toBeNull());
       expect(screen.getAllByText(question)).toHaveLength(1);
       expect(app.requests).toEqual([]);
@@ -47,6 +82,8 @@ test.each(cases)(
       });
       expect(await screen.findByText(new RegExp(viewAnswer))).toBeTruthy();
       expect(app.requests).toHaveLength(1);
+      if (missingWindow)
+        expect(JSON.parse(app.requests[0]!).tools ?? []).toEqual([]);
       await waitFor(() => expect(continueButton()).toBeNull());
       expect(screen.getAllByText(question)).toHaveLength(1);
       expect(await app.storage.read(identity.requestId)).toMatchObject({

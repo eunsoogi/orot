@@ -28,6 +28,8 @@ export function forLiveConversation(
   };
   return {
     ...provider,
+    continuesConversation: () =>
+      provider.continuesConversation?.(conversation.id) === true,
     generate: (request, options) =>
       provider.generate(request, { ...options, conversation }),
     ...(provider.stream

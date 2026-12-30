@@ -14,6 +14,7 @@ import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSumm
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
 import { presentSavedHealthPattern } from './healthPatternResultPresentation';
+import { observePatternSourceSheet } from './testSupport/healthPatternSourceSheetFixture';
 import {
   other,
   ownedPatternScreenFixture,
@@ -32,10 +33,9 @@ jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   }),
 }));
 
-const sheetId = 'conversation-personal-source-sheet';
-
 test('a meal question opens in the shared card, its pills open the meal and the night, and it reopens as saved', async () => {
   const f = ownedPatternScreenFixture();
+  const sourceSheet = observePatternSourceSheet();
   try {
     await seed(f);
     const traces: string[] = [];
@@ -73,11 +73,7 @@ test('a meal question opens in the shared card, its pills open the meal and the 
     const seen = { meal: false, sleep: false };
     const pills = screen.getAllByTestId(/^health-pattern-source-\d+$/u).length;
     for (let index = 0; index < pills && !(seen.meal && seen.sleep); index++) {
-      await fireEvent.press(
-        screen.getByTestId(`health-pattern-source-${index}`),
-      );
-      expect(await screen.findByTestId(sheetId)).toBeVisible();
-      await fireEvent(screen.getByTestId('ai-feature-source-detail'), 'layout');
+      await sourceSheet.open(index);
       await waitFor(() =>
         expect(screen.queryByTestId('ai-feature-source-loading')).toBeNull(),
       );
@@ -174,6 +170,7 @@ test('a meal question opens in the shared card, its pills open the meal and the 
     expect(unexpected).not.toHaveBeenCalled();
     expect(f.generate).toHaveBeenCalledTimes(calls);
   } finally {
+    sourceSheet.restore();
     await f.close();
   }
 });

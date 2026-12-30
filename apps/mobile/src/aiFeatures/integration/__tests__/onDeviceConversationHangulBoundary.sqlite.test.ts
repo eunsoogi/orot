@@ -10,12 +10,10 @@ import {
 import { ordinaryConversation } from '../testSupport/onDeviceOrdinaryConversationFixture';
 
 /**
- * Hangul boundaries of on-device compaction on a 4,096 window (history budget
- * 2,048) through an ordinary composer send and the real answer serializer.
- * The room is what the latest four turns leave in the history budget under
- * the shared estimator; below 256 no summary call is made. The latest four
- * questions and answers always reach the model whole, and the user notice
- * appears exactly while older turns are not represented.
+ * Hangul boundaries through the actual composer and answer serializer. Each
+ * selected window is checked against the measured complete provider wire;
+ * the fixed 255/256/257 room fixtures exercise the existing summary decision
+ * at its actual boundary. No raw turn is cut to manufacture a fitting summary.
  */
 type Mode =
   | 'over'
@@ -28,6 +26,7 @@ type Mode =
   | 'catch'
   | 'pcc';
 const BUDGET = 2048;
+const ANSWER_RESERVE = 1280;
 
 function hangulTurns(mode: Mode) {
   const size = mode === 'catch' || mode === 'partialOver' ? 12 : 6;
@@ -36,7 +35,7 @@ function hangulTurns(mode: Mode) {
   const length = (n: number) =>
     n <= size - 4
       ? mode === 'huge' && n === 1
-        ? 900
+        ? 1800
         : mode === 'catch' || mode === 'partialOver'
           ? 290
           : 240
@@ -62,7 +61,7 @@ function hangulTurns(mode: Mode) {
         ]),
       0,
     );
-  // Pad the last answer so the latest four leave exactly `room` tokens.
+  // Build neighboring tail lengths; their actual provider wire is measured below.
   if (room) turns[size - 1]!.answer += '.'.repeat(BUDGET - room - tailCost());
   return { turns, room: BUDGET - tailCost() };
 }
@@ -88,7 +87,26 @@ test.each<Mode>([
       n => turns[n - 1]!.question,
     );
     try {
+      let window =
+        mode === 'max' || mode === 'catch'
+          ? 5200
+          : mode === 'huge'
+            ? 4500
+            : 4096;
+      if (mode.startsWith('room')) {
+        // Probe under an impossible floor, then use that exact measured wire
+        // to leave the requested 255/256/257 tokens in the selected window.
+        const probe = ordinaryConversation(first, { window });
+        const observed = await probe.send();
+        expect(observed.calls).toBe(0);
+        const floor = await probe.model.measure(
+          probe.model.measuredRequests[1]!,
+        );
+        expect(floor + ANSWER_RESERVE).toBeGreaterThan(window);
+        window = floor + ANSWER_RESERVE + Number(mode.slice(4));
+      }
       const live = ordinaryConversation(first, {
+        window,
         ...(mode === 'max'
           ? { summary: request => '한'.repeat(askedSummaryCharacters(request)) }
           : {}),
@@ -124,25 +142,46 @@ test.each<Mode>([
           ).length,
         });
       }
+      if (mode.startsWith('room')) {
+        const floor = await live.model.measure(live.model.measuredRequests[1]!);
+        expect(window - ANSWER_RESERVE - floor).toBe(Number(mode.slice(4)));
+      }
       const noCall = ['over', 'partialOver', 'huge', 'room255'];
       for (const sent of stats) {
         expect(sent.outcome.status).toBe('answer');
-        expect(sent.calls).toBeLessThanOrEqual(1);
+        expect(sent.calls).toBeLessThanOrEqual(turns.length - 4);
         // The latest four questions and answers always reach the model whole.
         expect(sent.paired).toBe(4);
         if (noCall.includes(mode)) {
           expect(sent.calls).toBe(0);
-          expect(sent.notice).toBe(true);
+          expect(sent.notice).toBe(false);
+          for (const { answer } of turns) expect(sent.wire).toContain(answer);
         }
         // The notice shows exactly while no summary represents older turns.
         // Without a declared window the same rule has room for every turn.
         if (mode === 'pcc') {
           expect(sent).toMatchObject({ calls: 0, notice: false });
           for (const { answer } of turns) expect(sent.wire).toContain(answer);
-        } else expect(sent.notice).toBe(!sent.used);
+        } else if (!noCall.includes(mode)) expect(sent.notice).toBe(!sent.used);
       }
-      if (['max', 'catch', 'room256', 'room257'].includes(mode))
+      if (['max', 'catch', 'room256', 'room257'].includes(mode)) {
         expect(stats.at(-1)!.used).toBe(true);
+        // Every summary consumes the next previously unseen ordered turn,
+        // even if a single user send needs more than one bounded chunk.
+        const summarized = live.summaries.flatMap(request => {
+          const data = request.messages[1]!;
+          if (data.role !== 'user')
+            throw new Error('Unexpected summary request');
+          return JSON.parse(data.content as string).turns.map(
+            (turn: { question: string }) => turn.question,
+          ) as string[];
+        });
+        expect(summarized).toEqual(
+          turns.slice(0, summarized.length).map(turn => turn.question),
+        );
+        expect(summarized.length).toBeGreaterThan(0);
+        expect(summarized.length).toBeLessThanOrEqual(turns.length - 4);
+      }
       // On-device sends never ask for remote consent; PCC is a remote route.
       if (mode !== 'pcc') expect(live.authorize).not.toHaveBeenCalled();
     } finally {

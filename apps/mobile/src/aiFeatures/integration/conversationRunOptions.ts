@@ -22,8 +22,7 @@ export { modelCheckpointScope } from './conversationModelCheckpointScope';
 export { liveConversationTurn } from './liveConversationTurn';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import type * as PublicSearch from './defaultPublicSearch';
-import { budgetAfterPublicSearch } from './defaultPublicSearch';
+import * as PublicSearch from './defaultPublicSearch';
 import { inLiveTurn, type LiveTurn } from '../../providers/liveConversation';
 import { guardHistory } from './conversationHistoryProviderGuard';
 import { conversationStreamObservers } from './conversationStreamObservers';
@@ -47,7 +46,7 @@ export function conversationRunWorkflow<
     ...guardHistory(inLiveTurn(execution, search), current, hasHistory),
     execution: {
       ...execution.execution,
-      budget: budgetAfterPublicSearch(
+      budget: PublicSearch.budgetAfterPublicSearch(
         execution.execution.budget,
         search.eager,
         search.chargeEagerSearch,
@@ -104,6 +103,8 @@ export function conversationRunRequest(input: {
   readonly targetVisitEvidence?: Rag.RagConversationRunOptions['targetVisitEvidence'];
   readonly dailyReportEvidence?: Rag.RagConversationRunOptions['dailyReportEvidence'];
   readonly history: Parameters<typeof dialogue.admittedDialogueSummary>[0];
+  readonly currentHistory?: () => import('./freshConversationDialogue').FreshConversationHistory;
+  readonly historySizing?: Rag.RagConversationRunOptions['historySizing'];
   readonly retention: ReturnType<typeof createConversationRetentionBridge>;
   readonly rag: Rag.RagConversationRunOptions['rag'];
   readonly search: PublicSearch.DefaultPublicSearchResult;
@@ -128,6 +129,7 @@ export function conversationRunRequest(input: {
         input.entryContext?.directOverviewPossibilityRequest,
       targetVisitEvidence: input.targetVisitEvidence,
       dailyReportEvidence: input.dailyReportEvidence,
+      historySizing: input.historySizing,
       previousMessages: input.history.messages,
       validatedPriorTurns: input.history.priorTurns,
       ...dialogue.admittedDialogueSummary(input.history),
@@ -135,7 +137,7 @@ export function conversationRunRequest(input: {
       onValidatedEvidence: references =>
         input.retention.onValidatedEvidence([
           ...references,
-          ...input.history.sources,
+          ...(input.currentHistory?.() ?? input.history).sources,
           ...(input.dailyReportEvidence ?? []),
         ]),
       loadCurrentEvidence: emptyConversationSnapshot,
@@ -184,9 +186,7 @@ function observeReceiptStage(
 ) {
   try {
     providerDiagnostic('rag', stage, outcome);
-  } catch {
-    // Diagnostics cannot change a send, consent decision, or receipt.
-  }
+  } catch {}
 }
 export function observeConversationReceiptTiming(send: RagSend): RagSend {
   if (!receiptDiagnosticsEnabled()) return send;

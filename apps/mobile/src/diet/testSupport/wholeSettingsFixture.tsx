@@ -12,7 +12,10 @@ import { calendarModelStore } from '../../calendarModelSettings/calendarModelSto
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 import type { readSettingsVoicePairSelection } from '../../storage/settingsVoicePairSelection';
-import { resetInferenceConsentReceipts } from '../../storage/inferenceConsentStorage';
+import {
+  resetInferenceConsentReceipts,
+  withdrawOverseasTransfer,
+} from '../../storage/inferenceConsentStorage';
 import { initialPreferences } from '../../voiceSettings/liveVoicePreferences';
 import { useOpenAiVoicePairSave } from '../../voiceSettings/useOpenAiVoicePairSave';
 import { voicePairCovered } from '../../voiceSettings/voicePairConsentPart';
@@ -124,6 +127,7 @@ export async function wholeSettingsFixture() {
     await saveModelsAs(claude, dietClassificationModelStore);
     await saveModelsAs(gemini, mealMenuClassificationModelStore);
     await resetInferenceConsentReceipts();
+    await withdrawOverseasTransfer();
   }
   const grant = (slot: Parameters<typeof f.grants.read>[0]) =>
     f.grants.read(slot);

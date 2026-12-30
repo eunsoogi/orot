@@ -95,6 +95,7 @@ export interface AppleFoundationModelsNativeBridge {
     conversation?: AppleConversationInvocation,
   ): AsyncIterable<AppleNativeStreamPacket>;
   releaseConversation?(): void;
+  continuesConversation?(conversation?: string): boolean;
   cancel(requestId: string): void;
   retireToolCallback?(requestId: string, callId: string): Promise<unknown>;
 }

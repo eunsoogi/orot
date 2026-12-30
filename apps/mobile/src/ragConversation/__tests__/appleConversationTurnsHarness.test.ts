@@ -139,14 +139,58 @@ test('the serialized combined opening requires independent review', async () => 
         expect(measured.uncachedInputTokens).toBe(6 * payloads.length);
       }
 
-      // A short history fits by the shared estimate. A model count would make
-      // the open conversation read everything again, so none is made.
+      // Admission counts the complete shipping answer wire, not isolated
+      // history fragments. Keep the original ordered dialogue and count the
+      // exact serialized prompt once, without double-counting its exchanges.
+      // No session is kept here; a kept one is never counted (appleKeptConversationTurns).
       const count = jest.spyOn(transport, 'countTokens');
       for (const followUp of APPLE_TURN_SCENARIOS.filter(
         s => s.history.length && s.id !== 'long-conversation',
       )) {
-        await runAppleTurn(services, followUp, 1);
-        expect(count).not.toHaveBeenCalled();
+        payloads.splice(0);
+        expect((await runAppleTurn(services, followUp, 1)).status).toBe(
+          'answer',
+        );
+        const answers = payloads.filter(
+          payload => payload.nativeResponseSchema,
+        );
+        expect(answers).toHaveLength(1);
+        const prompt = answers[0]!.prompt;
+        const prompts = count.mock.calls.flatMap(([pieces]) =>
+          pieces.flatMap(piece =>
+            piece.kind === 'prompt' ? [piece.text] : [],
+          ),
+        );
+        expect(prompts.filter(text => text === prompt)).toEqual([prompt]);
+        const exchanges = prompt
+          .split('\n')
+          .filter(line => line.startsWith('app: {"previousConversation":'))
+          .map(line => JSON.parse(line.slice('app: '.length)) as unknown);
+        const expected = followUp.history.flatMap((turn, i, history) =>
+          turn.role === 'user'
+            ? [
+                {
+                  previousConversation: {
+                    startIndex: i,
+                    messages: [
+                      turn,
+                      { role: 'assistant', content: expect.any(String) },
+                    ],
+                  },
+                  priorDialogue: {
+                    indexes: [i / 2],
+                    entries: [
+                      {
+                        questionFromPreviousConversation: i,
+                        answer: history[i + 1]!.content,
+                      },
+                    ],
+                  },
+                },
+              ]
+            : [],
+        );
+        expect(exchanges).toEqual(expected);
         expect(native.counting().failed).toBe(0);
         native.take();
         await transport.drain();

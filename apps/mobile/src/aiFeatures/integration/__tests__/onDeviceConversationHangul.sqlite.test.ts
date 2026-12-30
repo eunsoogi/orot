@@ -14,14 +14,14 @@ import {
   longSession,
   onDeviceModel,
   range,
+  summaryInputs,
 } from '../testSupport/onDeviceConversationFixture';
 
 /**
- * Hangul costs three estimated tokens per character under the shared
- * estimator, so a 4,096 on-device window carries little history. These tests
- * use Hangul-cost synthetic turns and a stub Apple model: no call is spent on
- * a summary that cannot travel with the latest four turns, and a summary of
- * the length the request asks for always fits.
+ * Hangul costs three estimated tokens per character in this controlled
+ * synthetic counter. Real composer requests measure the complete wire, so an
+ * impossible floor spends no summary call and an obedient measured summary
+ * fits without cutting or misrepresenting eligible dialogue.
  */
 const hangul = (count: number) => '가'.repeat(count);
 
@@ -37,7 +37,7 @@ function shortTurn(n: number, answer = 'Synthetic short answer.') {
 
 afterEach(() => jest.restoreAllMocks());
 
-test('when the latest four Hangul turns exceed the history budget, no summary call is made on any send', async () => {
+test('when even the measured latest-four Hangul wire cannot fit, no summary call or invented omission occurs', async () => {
   await withPromptCheckpointFile(async path => {
     const first = await longSession(path, 8, () => hangul(200));
     try {
@@ -48,9 +48,12 @@ test('when the latest four Hangul turns exceed the history budget, no summary ca
       expect(model.generate).not.toHaveBeenCalled();
       for (const seen of live.seen) {
         expect(seen.summary).toBeUndefined();
-        expect(seen.omitted).toBe(true);
-        expect(seen.turns.slice(-4)).toEqual(range(5, 8));
+        expect(seen.omitted).toBe(false);
+        expect(seen.turns).toEqual(range(1, 8));
       }
+      expect(await model.measure(model.measuredRequests[1]!)).toBeGreaterThan(
+        4096 - 1280,
+      );
       expect(await checkpointCount(first.fixture.database)).toBe(0);
     } finally {
       first.fixture.close();
@@ -62,7 +65,7 @@ test('a Hangul session reaches compacted when every summary is as long as the re
   await withPromptCheckpointFile(async path => {
     const first = await longSession(path, 20, () => hangul(60));
     try {
-      const model = onDeviceModel(undefined, request =>
+      const model = onDeviceModel(4800, request =>
         hangul(askedSummaryCharacters(request)),
       );
       const live = conversation(model, first);
@@ -70,8 +73,14 @@ test('a Hangul session reaches compacted when every summary is as long as the re
         await live.send();
         if (live.seen.at(-1)!.summary !== undefined) break;
       }
-      // One summary call per request at most, each asking for a length.
-      expect(model.generate).toHaveBeenCalledTimes(live.seen.length);
+      // The full selected request must fit. Each bounded summary may consume
+      // another checked prefix, but no source turn may be summarized twice.
+      expect(model.generate).toHaveBeenCalled();
+      const covered = summaryInputs(model).flatMap(input =>
+        input.turns.map(turn => turn.question),
+      );
+      expect(covered).toEqual(range(1, covered.length));
+      expect(covered).toHaveLength(16);
       for (const request of model.requests)
         expect(askedSummaryCharacters(request)).toBeGreaterThan(0);
       const done = live.seen.at(-1)!;
@@ -80,13 +89,16 @@ test('a Hangul session reaches compacted when every summary is as long as the re
       );
       expect(done.omitted).toBe(false);
       expect(done.turns).toEqual(range(17, 20));
+      expect(await model.measure(model.answers.at(-1)!)).toBeLessThanOrEqual(
+        4800 - 1280,
+      );
     } finally {
       first.fixture.close();
     }
   });
 });
 
-test('an old Hangul turn too large for one summary request is never sent and is not cut', async () => {
+test('an old Hangul turn too large for one summary request is not cut or represented by a fabricated summary', async () => {
   await withPromptCheckpointFile(async path => {
     const first = await longSession(path, 8, n =>
       n === 1 ? hangul(1500) : hangul(30),
@@ -98,8 +110,8 @@ test('an old Hangul turn too large for one summary request is never sent and is 
       expect(model.generate).not.toHaveBeenCalled();
       for (const seen of live.seen) {
         expect(seen.summary).toBeUndefined();
-        expect(seen.omitted).toBe(true);
-        expect(seen.turns).toEqual(range(2, 8));
+        expect(seen.omitted).toBe(false);
+        expect(seen.turns).toEqual(range(1, 8));
       }
     } finally {
       first.fixture.close();
