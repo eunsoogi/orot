@@ -91,4 +91,29 @@ describe.each(visitModelKinds)('%s', model => {
       expect(sent).not.toContain('기간별 건강 기록을 함께');
     },
   );
+
+  test.each([true, false])(
+    'refuses a new question whose own records changed (saved question: %s)',
+    async savedQuestion => {
+      let before: unknown;
+      await pressCreateVisitQuestions({
+        model,
+        savedQuestion,
+        replies: [read, questions()],
+        async beforeCreate(f) {
+          before = await f.records.list('visit_question');
+        },
+        // The saved question cites the same night; it counts for the new one.
+        async afterAnswer(f) {
+          await addNight(f);
+          if (savedQuestion) await expectSavedEvidenceChanged(f);
+        },
+        async afterCreate({ f }) {
+          await visitCard.failedGeneration(savedQuestion);
+          expect(screen.queryByText(generated)).toBeNull();
+          expect(await f.records.list('visit_question')).toEqual(before);
+        },
+      });
+    },
+  );
 });

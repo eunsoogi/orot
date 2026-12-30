@@ -13,8 +13,8 @@ import { ensureHealthContextGeneration } from '../../healthEvidence/healthContex
 import { saveOverviewMetricSelection } from './metricSelection';
 import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 import { readSelectedOverviewHeartRate } from './selectedOverviewHeartRate';
-import { pairRows } from '../../../test-support/pairRows';
 
+const scenarios = ['current', 'changed', 'lock', 'period'] as const;
 const metrics = [
   {
     category: 'ordinary_average',
@@ -37,11 +37,9 @@ const metrics = [
 ] as const;
 
 test.each(
-  // Every category reads its own source; each refusal needs one category.
-  [
-    ...pairRows(metrics, ['current'] as const),
-    ...pairRows(metrics, ['changed', 'lock', 'period'] as const),
-  ].map(([metric, scenario]) => ({ ...metric, scenario })),
+  metrics.flatMap(metric =>
+    scenarios.map(scenario => ({ ...metric, scenario })),
+  ),
 )(
   'local-health-context reads the Overview $category daily mean only from its current source ($scenario)',
   async ({ category, concept, widget, prefix, scenario }) => {

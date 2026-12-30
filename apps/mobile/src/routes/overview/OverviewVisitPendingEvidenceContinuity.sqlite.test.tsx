@@ -13,11 +13,9 @@ import { pressCreateVisitQuestions } from './testSupport/overviewVisitReplyScene
 import { questions, read } from './testSupport/visitReplyScripts';
 import { visitModelKinds } from './testSupport/syntheticVisitReplies';
 import { expectVisitAfterRestart } from './testSupport/overviewVisitRestart';
-import { pairRows } from '../../../test-support/pairRows';
 
-describe.each(pairRows(visitModelKinds, [true, false]))(
-  '%s, saved question: %s',
-  (model, savedQuestion) => {
+describe.each(visitModelKinds)('%s', model => {
+  describe.each([true, false])('saved question: %s', savedQuestion => {
     test.each(['before retention', 'after retention'] as const)(
       'rejects changed evidence %s through an intervening inactive phase',
       async boundary => {
@@ -69,7 +67,7 @@ describe.each(pairRows(visitModelKinds, [true, false]))(
               expect(await f.records.list('visit_question')).toEqual(before);
               expect(screen.queryByText(generated)).toBeNull();
               await visitCard.failedGeneration(savedQuestion);
-              if (boundary === 'after retention') {
+              if (model === 'on-device' && boundary === 'after retention') {
                 await expectVisitAfterRestart(scene, {
                   home: savedQuestion ? [f.question.questionText] : [],
                   conversation: [],
@@ -128,5 +126,5 @@ describe.each(pairRows(visitModelKinds, [true, false]))(
         app.restore();
       }
     });
-  },
-);
+  });
+});

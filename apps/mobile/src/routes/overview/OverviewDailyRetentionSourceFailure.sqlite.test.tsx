@@ -24,7 +24,6 @@ import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,
 } from './useOverviewDailyReportArtifact';
-import { pairRows } from '../../../test-support/pairRows';
 
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
@@ -39,9 +38,13 @@ const modes = [
   'lookup unavailable',
   'discovery unavailable',
 ] as const;
-test.each(pairRows(modes, [false, true]))(
-  'a mounted Daily generation with an exact current original: %s, remote=%s',
-  async (mode, remoteProcessing) => {
+test.each(
+  [false, true].flatMap(remoteProcessing =>
+    modes.map(mode => ({ mode, remoteProcessing })),
+  ),
+)(
+  'a mounted Daily generation with an exact current original: $mode, remote=$remoteProcessing',
+  async ({ mode, remoteProcessing }) => {
     const f = await dailyArtifactFixture(
       ':memory:',
       identity,
