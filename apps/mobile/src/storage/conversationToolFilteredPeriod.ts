@@ -1,3 +1,12 @@
+import {
+  scopedFilteredCapture,
+  bindScopedFilteredTool,
+} from './scopedFilteredToolProof';
+import {
+  proveOwnedScopedPeriod,
+  type ScopedPeriodCheck,
+} from './scopedPeriodWriterProof';
+import { stable } from '../aiFeatures/integration/stableEvidenceReference';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SqlExecutor } from '@orot/storage';
 import type { HealthContextScope } from '../healthEvidence/healthContext/scope';
@@ -77,17 +86,37 @@ export async function captureFilteredToolPeriod(
     revision: '',
     deletionGeneration: report.deletionGeneration,
   });
-  const current = await readHealthContextReport(tx, scope.window, [
-    'medications',
-  ]);
-  if (
-    current.mutationGeneration !== report.mutationGeneration ||
-    current.deletionGeneration !== report.deletionGeneration ||
-    healthContextRevision(scope, current) !== revision
-  )
-    throw new RetainedSourceInvalidError(
-      'The tool source changed before saving.',
-    );
+  const proofs = scopedFilteredCapture(report, reference, scope);
+  const checks: ScopedPeriodCheck[] = [];
+  let current: HealthContextReport | undefined;
+  if (proofs?.length) {
+    for (const proof of proofs)
+      checks.push(
+        await proveOwnedScopedPeriod({
+          proof,
+          tx,
+          current: () => proof.run.current() && !proof.run.nativeRetired(),
+          validate(value) {
+            if (healthContextRevision(scope, value) !== revision)
+              throw new RetainedSourceInvalidError(
+                'The tool source changed before saving.',
+              );
+            current = value;
+          },
+        }),
+      );
+  } else {
+    current = await readHealthContextReport(tx, scope.window, ['medications']);
+    if (
+      current.mutationGeneration !== report.mutationGeneration ||
+      current.deletionGeneration !== report.deletionGeneration ||
+      healthContextRevision(scope, current) !== revision
+    )
+      throw new RetainedSourceInvalidError(
+        'The tool source changed before saving.',
+      );
+  }
+  if (!current) throw new Error('The tool source could not be read.');
   const projected = {
     sourceKind: reference.sourceKind,
     sourceId: reference.sourceId,
@@ -98,7 +127,7 @@ export async function captureFilteredToolPeriod(
     effectiveTime: null,
     reviewState: 'unknown' as const,
   };
-  return {
+  const result: FilteredToolPeriod = {
     kind: 'filtered_medication_period',
     reference: projected,
     scope: {
@@ -112,6 +141,12 @@ export async function captureFilteredToolPeriod(
     mutationGeneration: current.mutationGeneration,
     deletionGeneration: current.deletionGeneration,
   };
+  if (proofs?.length) {
+    if (checks.some(check => !check.current()))
+      throw new Error('The original tool period owner changed.');
+    bindScopedFilteredTool(result, proofs);
+  }
+  return result;
 }
 
 /** Rebuild the same selected result without recovering the discarded model input. */
@@ -164,4 +199,36 @@ export async function readFilteredToolPeriod(
     report: { ...report, window: redactedWindow(report.window) },
     filterRedacted: true as const,
   };
+}
+
+/** Validate the redacted stored tuple against the original selected live
+ * report and anchor; never recover or persist the discarded model filter. */
+export async function validateScopedFilteredToolPeriod(
+  tx: SqlExecutor,
+  source: FilteredToolPeriod,
+  report: HealthContextReport,
+) {
+  const filter = report.window.doseHistory?.medicationName;
+  if (
+    !filter ||
+    stable(redactedWindow(report.window)) !== stable(source.scope.window) ||
+    reportRevision(report) !== source.revision ||
+    healthContextRevision(
+      { ...source.scope, window: report.window },
+      report,
+    ) !== source.reference.evidenceRevision
+  )
+    throw new RetainedSourceInvalidError('The tool source changed.');
+  await assertPeriodNotRemoved(tx, {
+    kind: 'health_context_period',
+    reference: source.reference,
+    scope: source.scope,
+    revision: '',
+    deletionGeneration: source.deletionGeneration,
+  });
+  if (
+    (await findToolMedicationAnchor(tx, report.window, filter)) !==
+    source.anchorKey
+  )
+    throw new RetainedSourceInvalidError('The tool source was removed.');
 }

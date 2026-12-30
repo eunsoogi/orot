@@ -60,7 +60,7 @@ const idle = () =>
     expect(session.busy || Boolean(session.preparingSend)).toBe(false);
   });
 
-test('sends exactly the ticked rows after consent and keeps an openable source', async () => {
+test('sends exactly the ticked rows without another question and keeps an openable source', async () => {
   await fixture.open();
   await fireEvent.press(await screen.findByTestId(chosen));
   await fireEvent.press(
@@ -69,7 +69,6 @@ test('sends exactly the ticked rows after consent and keeps an openable source',
   await fixture.attach();
   expect(await screen.findByText('건강 기록 2개')).toBeVisible();
   expect(fixture.send).not.toHaveBeenCalled();
-  expect(fixture.boundary.confirm).not.toHaveBeenCalled();
 
   await fixture.pressSend();
   await waitFor(() => expect(fixture.generate).toHaveBeenCalledTimes(1));
@@ -78,10 +77,9 @@ test('sends exactly the ticked rows after consent and keeps an openable source',
     status: 'answer',
     answer: expect.stringContaining(syntheticAnswer),
   });
-  expect(fixture.boundary.confirm).toHaveBeenCalledWith(
-    '건강 기록 2개',
+  expect(alert).not.toHaveBeenCalled();
+  expect(fixture.authorize).toHaveBeenCalledWith(
     expect.objectContaining({ recipient: fixture.model.recipient }),
-    expect.anything(),
   );
   const wire = JSON.stringify(fixture.generate.mock.calls[0]![0].messages);
   expect(wire).toContain('selected_health_records');
@@ -140,20 +138,18 @@ test.each(['edited', 'deleted', 'announced deletion'] as const)(
   },
 );
 
-test.each(['locked', 'declined', 'unsupported'] as const)(
-  'a %s send transfers nothing and keeps the attachment',
+test.each(['locked', 'without stored consent', 'unsupported'] as const)(
+  '%s: a send transfers nothing and keeps the attachment',
   async reason => {
     await attachMass();
     if (reason === 'locked') fixture.boundary.lock();
-    if (reason === 'declined')
-      fixture.boundary.confirm.mockResolvedValue(false);
+    if (reason === 'without stored consent')
+      fixture.authorize.mockResolvedValue('renewal_required');
     if (reason === 'unsupported') fixture.model.toolCalling = false;
     await fixture.pressSend();
     await idle();
     expect(fixture.generate).not.toHaveBeenCalled();
     expect(screen.getByTestId('conversation-health-selection')).toBeVisible();
-    if (reason !== 'declined')
-      expect(fixture.boundary.confirm).not.toHaveBeenCalled();
     if (reason === 'unsupported')
       expect(alert).toHaveBeenCalledWith(
         '선택한 모델로는 이 첨부 자료를 처리할 수 없어요. 다른 모델을 선택해 주세요.',
@@ -162,30 +158,29 @@ test.each(['locked', 'declined', 'unsupported'] as const)(
   },
 );
 
-test('a changed model keeps the rows but asks consent for its own recipient', async () => {
+test('a changed model keeps the rows and needs the stored consent for its own recipient', async () => {
   await attachMass();
   fixture.model.recipient = 'Second synthetic recipient';
   await fixture.changeModel(2);
   expect(screen.getByTestId('conversation-health-selection')).toBeVisible();
   await fixture.pressSend();
   await waitFor(() => expect(fixture.generate).toHaveBeenCalledTimes(1));
-  expect(fixture.boundary.confirm).toHaveBeenCalledWith(
-    '건강 기록 1개',
+  expect(alert).not.toHaveBeenCalled();
+  expect(fixture.authorize).toHaveBeenCalledWith(
     expect.objectContaining({ recipient: 'Second synthetic recipient' }),
-    expect.anything(),
   );
   await idle();
 });
 
-test('a recipient change during consent stops the request', async () => {
+test('a recipient change during the consent check stops the request', async () => {
   await attachMass();
-  fixture.boundary.confirm.mockImplementation(async () => {
+  fixture.authorize.mockImplementation(async () => {
     fixture.model.recipient = 'Replaced synthetic recipient';
-    return true;
+    return 'authorized';
   });
   await fixture.pressSend();
   await idle();
-  expect(fixture.boundary.confirm).toHaveBeenCalledTimes(1);
+  expect(fixture.authorize).toHaveBeenCalled();
   expect(fixture.generate).not.toHaveBeenCalled();
 });
 

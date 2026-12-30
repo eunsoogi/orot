@@ -1,3 +1,4 @@
+import { createScopedToolWriter } from './scopedToolWriter';
 import { createToolEventDiscard } from './toolEventDiscard';
 import { boundConversationToolReads } from './boundConversationToolReads';
 import {
@@ -67,6 +68,7 @@ export function createConversationToolEventStorage(
     }) {
       const { sessionId, sessionVersion, messageId, createdAt } = input;
       const identity = { sessionId, messageId, createdAt };
+      const scoped = createScopedToolWriter(input);
       const event = inspectConversationToolEvent(input.event);
       if (typeof event === 'string') rejectToolEventEntry(event);
       if (!messageId || messageId.length > 200)
@@ -103,11 +105,13 @@ export function createConversationToolEventStorage(
         finishDecode?.('failed');
         throw error;
       }
+      const scopedWriter = scoped?.checkDecoded(event, lineage.sources);
       await observeToolEventTransaction(database, async tx => {
         // A missing row denies the owner. An admitted owner with no prior event
         // has a null event ID from the left join, so it can start a new call.
-        const prior = await tx.execute(
-          `SELECT e.message_id, e.created_at, e.event_json, l.sources_json, p.status AS period_policy
+        const readOwner = () =>
+          tx.execute(
+            `SELECT e.message_id, e.created_at, e.event_json, l.sources_json, p.status AS period_policy
            FROM conversation_artifact_sessions s
            JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
            LEFT JOIN conversation_tool_events e ON e.session_id = s.id AND e.run_id = ? AND e.call_id = ?
@@ -116,17 +120,17 @@ export function createConversationToolEventStorage(
            WHERE s.id = ? AND s.hidden = 0 AND s.version = ?
              AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = ?)
              AND NOT EXISTS (SELECT 1 FROM conversation_tool_removed_calls r WHERE r.session_id = s.id AND r.run_id = ? AND r.call_id = ?)`,
-          [
-            event.operationRunId,
-            event.callId,
-            sessionId,
-            sessionVersion,
-            messageId,
-            event.operationRunId,
-            event.callId,
-          ],
-        );
-        const admitted = prior.rows[0];
+            [
+              event.operationRunId,
+              event.callId,
+              sessionId,
+              sessionVersion,
+              messageId,
+              event.operationRunId,
+              event.callId,
+            ],
+          );
+        const admitted = (await readOwner()).rows[0];
         if (!admitted) throw new Error('Conversation is unavailable.');
         const row = admitted.message_id === null ? undefined : admitted;
         if (
@@ -154,17 +158,27 @@ export function createConversationToolEventStorage(
           throw new Error('The legacy tool result must be regenerated.');
         const merged = mergeConversationToolEvents(old ? [old] : [], event)[0]!;
         // Validate the exact source revisions under the same lease as the event write.
-        if (!old || (old.status === 'started' && event.status !== 'started')) {
+        const writingLineage =
+          !old || (old.status === 'started' && event.status !== 'started');
+        const validate = async () => {
           const finishValidation =
             beginToolEventWriteStage('lineage_validation');
           try {
-            await assertToolLineage(tx, database, lineage, true);
+            await assertToolLineage(
+              tx,
+              database,
+              lineage,
+              true,
+              scopedWriter?.period,
+              scopedWriter?.filtered,
+            );
             finishValidation?.('completed');
           } catch (error) {
             finishValidation?.('failed');
             throw error;
           }
-        }
+        };
+        if (writingLineage && !scopedWriter) await validate();
         await tx.execute(
           'INSERT INTO conversation_tool_events (session_id, message_id, created_at, run_id, call_id, event_json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (session_id, run_id, call_id) DO UPDATE SET event_json = excluded.event_json',
           [
@@ -185,7 +199,7 @@ export function createConversationToolEventStorage(
           (!old || (old.status === 'started' && event.status !== 'started'))
         )
           await tx.execute(
-            'INSERT OR REPLACE INTO conversation_tool_lineage (session_id, run_id, call_id, sources_json) VALUES (?, ?, ?, ?)',
+            'INSERT INTO conversation_tool_lineage (session_id, run_id, call_id, sources_json) VALUES (?, ?, ?, ?) ON CONFLICT (session_id, run_id, call_id) DO UPDATE SET sources_json = excluded.sources_json',
             [sessionId, event.operationRunId, event.callId, lineageJson],
           );
         if (!old || (old.status === 'started' && event.status !== 'started'))
@@ -197,6 +211,19 @@ export function createConversationToolEventStorage(
             [sessionId, event.operationRunId, event.callId],
             true,
           );
+        if (writingLineage && scopedWriter) {
+          const final = (await readOwner()).rows[0];
+          if (
+            !final ||
+            final.message_id !== messageId ||
+            final.created_at !== createdAt ||
+            final.event_json !== JSON.stringify(merged) ||
+            final.sources_json !== lineageJson
+          )
+            throw new Error('Tool output ownership changed.');
+          await validate();
+          scopedWriter.commit(tx);
+        }
       });
     },
     recoverInterruptedToolEvents: toolEventRecovery(database, ensure),

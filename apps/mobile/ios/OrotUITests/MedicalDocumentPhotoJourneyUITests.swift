@@ -1,13 +1,14 @@
 import XCTest
 
-/// Verifies the saved-source detail uses the shared native Back control rather than a content link.
+/// Verifies the saved-source detail uses the shared native Back rather than a content link.
 @MainActor
 enum MedicalDocumentNavigationUITestConditions {
     static func assertSharedSavedSourceBack(_ app: XCUIApplication) throws {
-        let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
-        XCTAssertTrue(back.control.isHittable, app.debugDescription)
-        XCTAssertGreaterThanOrEqual(back.control.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(back.control.frame.height, 44)
+        if let back = try NavigationUITestConditions.backPresentation(app).action {
+            XCTAssertTrue(back.control.isHittable, app.debugDescription)
+            XCTAssertGreaterThanOrEqual(back.control.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(back.control.frame.height, 44)
+        }
         XCTAssertFalse(UITestConditions.element(app, "medical-document-source-back").exists, app.debugDescription)
     }
 }
@@ -33,13 +34,13 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
         XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "rag-conversation-screen"), in: app))
         NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
 
-        // Capture the existing Back control in the same window before entering the document detail.
+        // Capture the existing shared Back in the same window before entering the document detail.
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
         tap(app, "settings-open-permissions-and-sync")
         NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
-        let referenceBack = try NavigationUITestConditions.navigationAction(app, "navigation-back")
-        let referenceBackFrame = referenceBack.control.frame
-        let referenceToolbarFrame = referenceBack.toolbar.frame
+        let referenceBack = try NavigationUITestConditions.backPresentation(app)
+        let referenceBackFrame = (referenceBack.action?.control ?? referenceBack.surface).frame
+        let referenceToolbarFrame = referenceBack.surface.frame
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-title"])
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
@@ -81,10 +82,13 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
         tap(app, "medical-document-source-0", usesDuoViewport: isDuoPhotoValidation)
         try assertPhotoSource(app)
         assertPhotoViewerInteractions(app, usesDuoViewport: isDuoPhotoValidation)
-        let documentBack = try NavigationUITestConditions.navigationAction(app, "navigation-back")
-        let documentBackFrame = documentBack.control.frame
-        XCTAssertTrue(documentBack.control.isHittable, app.debugDescription)
-        XCTAssertEqual(documentBack.control.label, "이전 화면으로 돌아가기")
+        let documentBack = try NavigationUITestConditions.backPresentation(app)
+        let documentBackFrame = (documentBack.action?.control ?? documentBack.surface).frame
+        XCTAssertEqual(documentBack.action == nil, referenceBack.action == nil, app.debugDescription)
+        if let action = documentBack.action {
+            XCTAssertTrue(action.control.isHittable, app.debugDescription)
+            XCTAssertEqual(action.control.label, "이전 화면으로 돌아가기")
+        }
         XCTAssertFalse(node(app, "medical-document-source-back").exists, app.debugDescription)
         XCTAssertEqual(documentBackFrame.width, referenceBackFrame.width, accuracy: 0.5, app.debugDescription)
         XCTAssertEqual(documentBackFrame.height, referenceBackFrame.height, accuracy: 0.5, app.debugDescription)
@@ -92,12 +96,15 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
             // Compare the measured rail lane and visible Back target against the same native control.
             let firstRootTab = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
             XCTAssertEqual(referenceToolbarFrame.width, 48, accuracy: 0.5, app.debugDescription)
-            XCTAssertEqual(documentBack.toolbar.frame.width, referenceToolbarFrame.width, accuracy: 0.5, app.debugDescription)
+            XCTAssertEqual(documentBack.surface.frame.width, referenceToolbarFrame.width, accuracy: 0.5, app.debugDescription)
             XCTAssertEqual(documentBackFrame.width, 48, accuracy: 0.5, app.debugDescription)
             XCTAssertEqual(documentBackFrame.height, referenceBackFrame.height, accuracy: 0.5, app.debugDescription)
             XCTAssertEqual(documentBackFrame.midX, referenceBackFrame.midX, accuracy: 1, app.debugDescription)
             // The shared toolbar contains Back and tabs, so use the first tab to measure their actual gap.
             XCTAssertEqual(firstRootTab.control.frame.minY - documentBackFrame.maxY, 4, accuracy: 1, app.debugDescription)
+        } else if documentBack.action == nil {
+            XCTAssertEqual(documentBackFrame.minX, referenceBackFrame.minX, accuracy: 1, app.debugDescription)
+            XCTAssertEqual(documentBackFrame.minY, referenceBackFrame.minY, accuracy: 1, app.debugDescription)
         } else {
             // Root tabs reclaim part of the bottom safe area, so compare vertical placement with their row.
             let records = try NavigationUITestConditions.navigationAction(app, "navigation-tab-records")

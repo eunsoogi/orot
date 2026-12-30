@@ -73,8 +73,9 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
         let contentRegion = node(app, "navigation-content-region")
         XCTAssertTrue(contentRegion.exists && !contentRegion.frame.isEmpty)
         let hasRightRail = node(app, "navigation-right-rail").exists
-        let rightRail = try NavigationUITestConditions.navigationAction(app, "navigation-back").toolbar
+        let back = try NavigationUITestConditions.backPresentation(app)
         if hasRightRail {
+            let rightRail = try XCTUnwrap(back.action).toolbar
             // Content stops at its safe edge or the actual native bar, whichever comes first.
             XCTAssertFalse(rightRail.frame.isEmpty)
             XCTAssertEqual(contentRegion.frame.minX, root.minX, accuracy: 0.5)
@@ -92,8 +93,9 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
             XCTAssertFalse(action.frame.intersects(rightRail.frame))
         } else {
             XCTAssertEqual(scroll.frame.maxY, root.maxY, accuracy: 0.5)
-            let bar = try NavigationUITestConditions.navigationAction(app, "navigation-back").toolbar
-            XCTAssertLessThanOrEqual(action.frame.maxY, bar.frame.minY)
+            // Without a bar, the action must still clear the system bottom area.
+            let safeBottom = try root.maxY - NavigationUITestConditions.safeArea(app, testCase: self).bottom
+            XCTAssertLessThanOrEqual(action.frame.maxY, back.action?.toolbar.frame.minY ?? safeBottom + 0.5)
         }
         capture(app, "recording-inner-scroll-floating-bar-safe-area")
     }
@@ -117,8 +119,9 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
         let contentViewport = node(app, "navigation-content-region")
         XCTAssertTrue(contentViewport.exists && !contentViewport.frame.isEmpty)
         let hasRightRail = node(app, "navigation-right-rail").exists
-        let rightRail = try NavigationUITestConditions.navigationAction(app, "navigation-back").toolbar
+        let back = try NavigationUITestConditions.backPresentation(app)
         if hasRightRail {
+            let rightRail = try XCTUnwrap(back.action).toolbar
             // A contracted content root may end before the window-side native rail.
             XCTAssertFalse(rightRail.frame.isEmpty)
             let safeArea = try NavigationUITestConditions.safeArea(app, testCase: self)
@@ -151,13 +154,15 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
                                 navigationID: String = "navigation-back") throws
     {
         let content = node(app, contentID)
-        let navigation = try NavigationUITestConditions.navigationAction(app, navigationID)
+        let navigation = try navigationID == "navigation-back"
+            ? NavigationUITestConditions.backPresentation(app).surface
+            : NavigationUITestConditions.navigationAction(app, navigationID).toolbar
         try NavigationUITestConditions.panelSnapshot(app, frames: [
             "root": rootFrame(app, containing: content.frame),
             "contentRegion": node(app, "navigation-content-region").frame,
             "scrollViewport": node(app, scrollID).frame,
             "finalContent": content.frame,
-            "navigation": navigation.toolbar.frame,
+            "navigation": navigation.frame,
         ], testCase: self)
     }
 

@@ -125,9 +125,9 @@ export function settingsPermissionsForFeature(
   const values =
     feature === 'conversation'
       ? [
-          ...(reviewed.mealRecords
-            ? conversationSettingsPermissions
-            : baseConversationPermissions),
+          // The consent of a Conversation model always names meal records. Whether they
+          // go along is the switch in the diet settings.
+          ...conversationSettingsPermissions,
           ...(reviewed.directPhoto && direct ? [directPhotoPermission] : []),
           ...(reviewed.analysisPhotos &&
           providerId &&
@@ -217,7 +217,6 @@ export function isCatalogDomainPermission(
           ]
         : settingsPermissionsForFeature(feature, providerId, {
             directPhoto: true,
-            mealRecords: true,
             analysisPhotos: true,
           })
       : feature !== 'conversation'

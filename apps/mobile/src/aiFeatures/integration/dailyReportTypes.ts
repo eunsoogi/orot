@@ -96,6 +96,9 @@ export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
   /** New-report Conversation images and meals, bound to their own stores. */
   readonly conversationSupplement?: import('./dailyReportSupplement').DailyReportSupplement;
   readonly data: LocalEvidenceData;
+  readonly readScopedInitialSnapshot?: ReturnType<
+    typeof import('../../healthEvidence/healthContext/dailyReportScopedSnapshot').createDailyScopedSnapshotOwner
+  >['read'];
   /** DB-owned, generation-local proof refresh; custom readers remain strict. */
   readonly prepareSnapshotRefresh?: (
     ...args: Parameters<

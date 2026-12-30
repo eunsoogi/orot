@@ -193,7 +193,7 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
             XCTAssertTrue(scope.waitForAppearance())
             XCTAssertFalse(UITestConditions.text(scope).contains("SENTINEL_CALENDAR_EVENT_IDENTIFIER"))
             let close = node(app, "privacy-notice-modal-close-inference-disclosure")
-            FormUITestConditions.reveal(close, in: app, scrollID: "privacy-notice-modal-scroll-inference-disclosure")
+            XCTAssertTrue(ExternalConsentUITestConditions.waitUntilPressable(close), app.debugDescription)
             close.tap()
             tap(app, "inference-disclosure-cancel")
             tap(app, "provider-selection-cancel")

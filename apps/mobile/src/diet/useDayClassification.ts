@@ -125,6 +125,7 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
         info.fresh.filter(photo => foodIds.has(photo.assetLocalId)),
         signal,
         info.registered,
+        resolved.incompleteClassification,
       );
       return;
     }

@@ -1,4 +1,5 @@
 import {
+  normalizePublicWebPage,
   providerFailure,
   providerSuccess,
   type ProviderResult,
@@ -104,14 +105,15 @@ export function searchPublicWeb(
           // The public tool consumes only the final annotated evidence body.
         } else if (event.type === 'failed') finish(providerFailure(toProviderError(event.error)));
         else if (event.type === 'completed') {
+          const webSearch = normalizeResult(event.webSearch);
           if (
             typeof event.text !== 'string' ||
             !event.text.trim() ||
             event.toolCalls?.length ||
-            !validResult(event.webSearch)
+            !webSearch
           ) {
             finish(malformed(), true);
-          } else finish(providerSuccess({ text: event.text, ...event.webSearch }));
+          } else finish(providerSuccess({ text: event.text, ...webSearch }));
         } else finish(malformed(), true);
       });
       signal?.addEventListener('abort', abort, { once: true });
@@ -139,37 +141,20 @@ export function searchPublicWeb(
   });
 }
 
-/** Native bridge packets remain untrusted, including their links and bounded metadata. */
-function validResult(input: unknown): input is ChatGPTPlanWebSearchResult {
-  if (!input || typeof input !== 'object') return false;
+/** Native bridge packets remain untrusted. The shared page policy preserves each
+ * safe URL without promoting malformed metadata or rejecting the other pages. */
+function normalizeResult(input: unknown): ChatGPTPlanWebSearchResult | undefined {
+  if (!input || typeof input !== 'object') return;
   const value = input as ChatGPTPlanWebSearchResult;
-  return (
-    value !== undefined &&
-    Number.isSafeInteger(value.callCount) &&
-    value.callCount >= 1 &&
-    Array.isArray(value.citations) &&
-    value.citations.length > 0 &&
-    value.citations.every((citation) => {
-      if (
-        !citation ||
-        typeof citation.title !== 'string' ||
-        !citation.title.trim() ||
-        citation.title.length > 256 ||
-        typeof citation.url !== 'string' ||
-        citation.url.length > 2048
-      )
-        return false;
-      try {
-        const url = new URL(citation.url);
-        return (
-          ['https:', 'http:'].includes(url.protocol) &&
-          !!url.hostname &&
-          !url.username &&
-          !url.password
-        );
-      } catch {
-        return false;
-      }
-    })
-  );
+  if (
+    !Number.isSafeInteger(value.callCount) ||
+    value.callCount < 1 ||
+    !Array.isArray(value.citations)
+  )
+    return;
+  const citations = value.citations.flatMap((citation) => {
+    const page = normalizePublicWebPage(citation);
+    return page ? [page] : [];
+  });
+  return citations.length ? { callCount: value.callCount, citations } : undefined;
 }

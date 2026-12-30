@@ -43,8 +43,8 @@ export interface SettingsDisclosureSummary {
   readonly providerId: string;
   readonly modelId: string;
   readonly recipient: string;
-  /** Names the first item when this consent only adds to a stored one. */
-  readonly additionTitle?: string;
+  /** What the consent stored for this model did not name; the full text starts with it. */
+  readonly added?: readonly DisclosureKind[];
   readonly subtitle: string;
   /** Every full text of this consent, in order; the sheet groups them into rows. */
   readonly paragraphs: readonly DisclosureParagraph[];

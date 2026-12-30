@@ -1,6 +1,7 @@
 import { RejectedToolSourceError } from '../storage/toolEventWriteDiagnostic';
 import { observeToolRetention } from './conversationToolRetentionDiagnostic';
 import type { ConversationTurnRetentionInput } from './conversationTurnRetentionInput';
+import { bindScopedToolOwner } from '../storage/scopedToolWriter';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 export async function recordConversationToolEvent(
   input: ConversationTurnRetentionInput,
@@ -37,6 +38,7 @@ export async function recordConversationToolEvent(
     throw error;
   }
   try {
+    bindScopedToolOwner(captured.event, captured.dependencies, owner);
     await observeToolRetention('tool_event_write', () =>
       input.storage.appendToolEvent!({
         ...owner,

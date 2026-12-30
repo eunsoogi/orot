@@ -129,6 +129,9 @@ const candidateCatalogCountSql =
   `, (SELECT count(*) FROM ${STORAGE_TABLES.source_record.table}
     WHERE json_extract(payload_json, '$.sourceKind') = 'medical_document') AS medical_document_count`;
 
+/** The actual first observation page (plus existing one-row lookahead). */
+export const rankedObservationPageLimit = 16;
+
 /** Searches every stored kind natively, then transfers only a small, diversified candidate window. */
 export async function readEvidenceCandidates(
   database: SqlDatabase,
@@ -179,7 +182,7 @@ export async function readEvidenceCandidates(
         {
           limit:
             kind === 'health_observation'
-              ? 16
+              ? rankedObservationPageLimit
               : kind === 'transcript_segment' ||
                   (scope?.selection === 'medical_documents' &&
                     scope.documentBrowse)

@@ -8,6 +8,7 @@ export function apiKeyMediaFixture(
   id: ApiKeyProviderId,
   reply: ApiHttpResponse,
   supported = true,
+  declaredMaximum: number | null = 23_456,
 ) {
   const descriptor = apiKeyProviderDescriptor(id)!;
   const catalog = descriptor.wire.parseModels(
@@ -15,6 +16,7 @@ export function apiKeyMediaFixture(
       ? {
           data: [
             httpFixtures.syntheticAnthropicModel('synthetic', {
+              ...(declaredMaximum !== null && { max_tokens: declaredMaximum }),
               capabilities: {
                 image_input: { supported },
                 server_tools: { web_search: { supported } },
@@ -23,6 +25,7 @@ export function apiKeyMediaFixture(
           ],
         }
       : { models: [httpFixtures.syntheticGeminiCatalogModel()] },
+    id === 'anthropic-api',
   );
   const listed = catalog!.models[0]!;
   const model =
@@ -37,6 +40,7 @@ export function apiKeyMediaFixture(
     modelId: model.id,
     modelDisplayName: model.displayName,
     requestKey,
+    credentialCurrent: () => true,
     transport: http.transport,
   });
   const { input } = setupPhotoSend();

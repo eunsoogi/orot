@@ -1,4 +1,8 @@
 import {
+  scopedPhysicalColumns,
+  type ScopedHealthMembers,
+} from './scopedHealthMembers';
+import {
   healthContextCalendarParameter,
   healthContextCalendarSql,
 } from './calendarSql';
@@ -50,6 +54,7 @@ export async function addHeartRateActivityContext(
   acquirePrefix?: AcquireHeartWorkoutPrefix,
   calendarTimestampKeys?: string,
   storedTimeZone?: string,
+  scoped?: ScopedHealthMembers,
 ): Promise<readonly HealthQuantitySeries[]> {
   if (!series.some(item => item.concept === 'heart_rate')) return series;
   if (!days.length) throw new RangeError('Invalid health context days.');
@@ -63,6 +68,28 @@ export async function addHeartRateActivityContext(
     calendar: calendarTimestampKeys ?? healthContextCalendarParameter(days),
     acquirePrefix,
   };
+  await scoped?.read(
+    executor,
+    'heart_workouts',
+    'health_observation',
+    `${admittedWorkoutsSql('?', '?', input.cutoff && '?', scopedPhysicalColumns)} ORDER BY r.id`,
+    [input.to, input.from, ...(input.cutoff ? [input.cutoff] : [])],
+  );
+  await scoped?.read(
+    executor,
+    'heart_samples',
+    'health_observation',
+    `WITH days(date, from_key, to_key) AS MATERIALIZED (${healthContextCalendarSql}),
+      admitted AS (${admittedHeartSql('?', '?', input.cutoff && '?', false, 'days', true)})
+      SELECT ${scopedPhysicalColumns} FROM health_observations r
+      JOIN (SELECT DISTINCT member_id FROM admitted) h ON h.member_id = r.id ORDER BY r.id`,
+    [
+      input.calendar,
+      input.from,
+      input.to,
+      ...(input.cutoff ? [input.cutoff] : []),
+    ],
+  );
   // Completed dates with proven stored groups skip their raw rows in the
   // same statement. The restoration workspace keeps its own raw sweep.
   const stored =

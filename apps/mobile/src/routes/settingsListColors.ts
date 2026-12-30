@@ -11,6 +11,9 @@ export const settingsListColors = {
     Platform.OS === 'ios' ? PlatformColor('separator') : appColors.border,
 };
 
+/** Between two groups of a settings page. */
+export const settingsGroupGap = appSpacing.xl;
+
 /** Match the Settings root list's surface and clipping for inset lists. */
 export const settingsListSurface = {
   backgroundColor: settingsListColors.row,
@@ -21,4 +24,10 @@ export const settingsListSurface = {
 export const settingsInsetListSurface = {
   ...settingsListSurface,
   paddingHorizontal: appSpacing.lg,
+} as const;
+
+/** Running text on the same surface; a list keeps the height of its rows. */
+export const settingsTextSurface = {
+  ...settingsInsetListSurface,
+  paddingVertical: appSpacing.md,
 } as const;

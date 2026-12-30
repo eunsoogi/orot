@@ -11,7 +11,7 @@ enum RoutesVisibleContentUITestConditions {
         let label = text.label
         XCTAssertTrue(label.contains(expected))
         let initialSize = text.frame.size
-        guard let window = FormWindowOwnership.resolve(app, scroll: scroll, target: text) else {
+        guard let window = proseWindow(app, scroll: scroll, text: text, label: label) else {
             throw ObservationFailure.missingWindow
         }
         func viewport() -> CGRect {
@@ -84,6 +84,19 @@ enum RoutesVisibleContentUITestConditions {
         }
         XCTFail("Report text did not reach its final visible interval: covered=\(covered)")
         throw ObservationFailure.incompleteText
+    }
+
+    /// Some saved sections have no identifier. Their exact words must then appear in only the window that owns the route.
+    private static func proseWindow(_ app: XCUIApplication, scroll: XCUIElement, text: XCUIElement, label: String) -> XCUIElement? {
+        guard text.identifier.isEmpty else { return FormWindowOwnership.resolve(app, scroll: scroll, target: text) }
+        let windows = app.windows.allElementsBoundByIndex.filter(\.exists)
+        let scrollCounts = windows.map { $0.descendants(matching: .any).matching(identifier: scroll.identifier).count }
+        let textCounts = windows.map { $0.staticTexts.matching(NSPredicate(format: "label == %@", label)).firstMatch.exists ? 1 : 0 }
+        guard let owner = FormScrollGeometry.matchingOwnerIndex(scrollCounts: scrollCounts, targetCounts: textCounts) else {
+            XCTFail("Prose window unavailable: scrollCounts=\(scrollCounts), textCounts=\(textCounts)")
+            return nil
+        }
+        return windows[owner]
     }
 
     /// This root route intentionally floats the composer over the padded ScrollView.

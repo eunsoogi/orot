@@ -117,9 +117,10 @@ final class NextVisitReviewUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(node(app, "next-visit-probe-boundary")))
         tap(app, "next-visit-probe-close-tools")
         NavigationUITestConditions.route(app, markers: ["next-visit-questions-scroll"])
-        let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
-        XCTAssertEqual(back.control.label, "이전 화면으로 돌아가기")
+        let presentation = try NavigationUITestConditions.backPresentation(app)
+        presentation.action.map { XCTAssertEqual($0.control.label, "이전 화면으로 돌아가기") }
         if expectsRightRail {
+            let back = try XCTUnwrap(presentation.action)
             XCTAssertTrue(node(app, "next-visit-question-columns-primary").frame.contains(node(app, "next-visit-title").frame))
             XCTAssertEqual(back.toolbar.frame.width, 48, accuracy: 0.5)
             XCTAssertGreaterThan(back.toolbar.frame.midX, app.frame.midX)

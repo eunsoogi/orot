@@ -1,3 +1,4 @@
+import { dailyDocumentReadBatch as batch } from './dailyDocumentReadBatch';
 import type { EvidenceBatch, EvidenceSearchRequest } from '@orot/agent-runtime';
 import type { JsonObject, LanguageModelResponse } from '@orot/model-runtime';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
@@ -11,38 +12,19 @@ import {
 } from './dailyReportDocumentQuoteStage';
 import { selectDailyDocumentRead } from './dailyReportSharedReadExecution';
 import {
-  dailyReadAt,
   DAILY_NO_MATCH_REASON,
   DAILY_OUT_OF_WINDOW_REASON,
   type DailyRead,
 } from './dailyReportReadPolicy';
 import type { prepareDailyReportTaskEvidence } from './dailyReportTaskEvidence';
 import { stableJson } from './evidenceUtils';
+import {
+  dailyReadOrigin,
+  matchesDailyReadAfterProof,
+} from './dailyReportReadScopeProof';
 import { parseDailyReportToolCall } from './dailyReportToolOffer';
 
 type Seed = NonNullable<ReturnType<typeof prepareDailyReportTaskEvidence>>;
-
-function batch(
-  request: EvidenceSearchRequest,
-  items: EvidenceBatch['items'],
-  gaps: readonly string[] = [],
-  conflicts: readonly string[] = [],
-): EvidenceBatch {
-  return {
-    items,
-    conflicts,
-    coverage: [
-      {
-        sourceKind: 'personal_record',
-        searchedSourceIds: [...new Set(items.map(item => item.sourceId))],
-        gaps,
-        truncated: false,
-        resultLimit: request.resultLimit,
-        returnedCount: items.length,
-      },
-    ],
-  };
-}
 
 /** The page remains deferred until the common graph has consumed one exact
  * native callback with the owned quote schema. No model call occurs here. */
@@ -66,6 +48,7 @@ export function createDailyReportGraphDocumentTool(input: {
     : input.admitted;
   const ordinalOf = (canonical: number) =>
     input.ordinals ? input.ordinals.get(canonical) : canonical;
+  const original = dailyReadOrigin(input.admitted);
   const quoted = new Set<number>();
   const hasUnreadSpan = () =>
     [...modelAdmitted.values()].some(
@@ -103,10 +86,14 @@ export function createDailyReportGraphDocumentTool(input: {
     const reprove = async () => {
       if (!current()) return null;
       const latest = await input.reprove(signal);
-      if (!current() || !latest) return null;
-      const actual = dailyReadAt(latest, input.groups, input.day, read.index);
-      return actual?.stamp === read.stamp &&
-        stableJson(actual.span) === stableJson(expected)
+      if (!current() || !latest || !original) return null;
+      return matchesDailyReadAfterProof({
+        original,
+        latest,
+        read,
+        groups: input.groups,
+        day: input.day,
+      })
         ? latest
         : null;
     };
@@ -139,10 +126,12 @@ export function createDailyReportGraphDocumentTool(input: {
         }
         return batch(request, [], [DAILY_NO_MATCH_REASON]);
       }
-      const original = input.seed.facts[ordinal]?.fact;
-      if (original?.undeliveredDocumentEvidence !== true) return;
+      const originalFact = input.seed.facts[ordinal]?.fact;
+      if (originalFact?.undeliveredDocumentEvidence !== true) return;
       const content =
-        original.text + '\\n' + JSON.stringify({ exactExcerptQuotes: quotes });
+        originalFact.text +
+        '\\n' +
+        JSON.stringify({ exactExcerptQuotes: quotes });
       const item = input.seed.registerProjection(
         ordinal,
         content,

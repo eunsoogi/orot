@@ -18,15 +18,18 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         XCTAssertFalse(UITestConditions.element(app, "calendar-connect").exists)
         expectValue(UITestConditions.element(app, "calendar-title"), equals: "일정")
         // The route marker is a sibling of the pinned header and list in AX. Resolve their common window by independent markers.
+        let back = try NavigationUITestConditions.backPresentation(app)
         let window = try FormWindowOwnership.resolveStage(app, observed: nil, required: [
-            "navigation-visible-viewport", "schedule-continuous-route", "calendar-screen", "calendar-title", "navigation-back",
+            "navigation-visible-viewport", "schedule-continuous-route", "calendar-screen", "calendar-title",
+            back.action?.control.identifier ?? back.surface.identifier,
         ])
         let viewport = window.descendants(matching: .any).matching(identifier: "navigation-visible-viewport").firstMatch.frame
         let route = window.descendants(matching: .any).matching(identifier: "schedule-continuous-route").firstMatch.frame
         XCTAssertFalse(viewport.isEmpty || route.isEmpty, app.debugDescription)
         XCTAssertTrue(viewport.contains(route), app.debugDescription)
-        let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
-        XCTAssertTrue(back.control.isEnabled && back.control.isHittable, app.debugDescription)
+        if let action = back.action {
+            XCTAssertTrue(action.control.isEnabled && action.control.isHittable, app.debugDescription)
+        }
         for identifier in ["calendar-screen", "calendar-title"] {
             let target = window.descendants(matching: .any).matching(identifier: identifier).firstMatch
             let frame = target.frame

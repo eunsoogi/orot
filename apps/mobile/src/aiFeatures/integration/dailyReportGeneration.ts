@@ -39,11 +39,17 @@ export async function generateDailyReport(
     stableJson([calendar.context, request.scope]) === identity;
   const readSnapshot = () =>
     observeInitialDailyReportSnapshot(request.signal, () =>
-      input.data.readDailyReportSnapshot!(
-        calendar.context,
-        request.scope,
-        request.signal,
-      ),
+      input.readScopedInitialSnapshot
+        ? input.readScopedInitialSnapshot(
+            calendar.context,
+            request.scope,
+            request.signal,
+          )
+        : input.data.readDailyReportSnapshot!(
+            calendar.context,
+            request.scope,
+            request.signal,
+          ),
     );
   // Only a resolved, current model can start the protected local read. The
   // Calendar sample is optional and does not authorize this independent input.

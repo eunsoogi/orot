@@ -2,6 +2,7 @@ import { openSavedWebSettingsFixture } from '../../providers/selection/testSuppo
 import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { saveModelSettingsConsent } from '../../agent/execution/saveModelSettingsConsent';
+import { writeMealRecordSharing } from '../../agent/execution/mealRecordSharing';
 import type { PhotoSelection } from '../../agent/execution/analysisPhotoAuthorization';
 import {
   setupPhotoSend,
@@ -30,6 +31,19 @@ jest.mock('../../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 
+export const photoReplyProse =
+  'synthetic surrounding prose that must never become evidence';
+/** Deliberately untrusted text outside the one complete synthetic JSON answer. */
+export function wrappedPhotoReply(
+  json: string,
+  form: 'bare' | 'described' | 'fenced',
+) {
+  return form === 'bare'
+    ? json
+    : form === 'described'
+      ? `${photoReplyProse}\n\n${json}`
+      : `\`\`\`json\n${json}\n\`\`\`\n${photoReplyProse}`;
+}
 export const firstJPEG = syntheticDirectJPEG;
 // A second synthetic quantization table, keeping the same JPEG structure.
 export const secondJPEG = firstJPEG.replace('DAAoH', 'DAAsH');
@@ -112,11 +126,12 @@ export async function openPhotoAnalysis(
       [digit, '00000000-0000-4000-8000-000000000001'],
     );
   };
-  const approve = (
+  /** The model settings consent, and the meal record switch of the diet settings. */
+  const approve = async (
     mode: 'analysis' | 'text' | 'direct' | 'meal' = 'analysis',
     meals = mode === 'meal',
-  ) =>
-    saveModelSettingsConsent({
+  ) => {
+    await saveModelSettingsConsent({
       slot: 'conversation',
       selection: settings.selection,
       recipient: settings.recipient,
@@ -125,11 +140,12 @@ export async function openPhotoAnalysis(
       reviewedPhotoOption: mode === 'direct' ? selected.option : undefined,
       reviewedAnalysisPhotoOption:
         mode === 'analysis' ? selected.option : undefined,
-      reviewedMealRecords: meals ? true : undefined,
       store: providerSelectionStore,
       signal: photo.controller.signal,
       isCurrent: () => true,
     });
+    await writeMealRecordSharing(meals);
+  };
   const generate = jest.fn(
     async (
       observations: readonly PhotoObservation[],

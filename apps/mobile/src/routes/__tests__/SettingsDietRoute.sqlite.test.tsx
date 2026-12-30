@@ -162,18 +162,16 @@ test.each(['compact', 'measured Duo'] as const)(
       await back();
       await screen.findByTestId(title);
       await back();
-      const row = await screen.findByTestId('settings-open-privacy-consent');
-      expect(row).toHaveProp('accessibilityLabel', '개인정보');
+      const row = await screen.findByTestId(privacy);
+      expect(row).toHaveProp('accessibilityLabel', '개인정보 처리방침');
       await fireEvent.press(row);
       await screen.findByTestId('unified-consent-management');
       expect(controller.getSnapshot().currentRoute.name).toBe(
-        'settings-privacy-consent',
+        'settings-privacy-policy',
       );
-      await fireEvent.press(screen.getByTestId(privacy));
       expect(
-        await screen.findByTestId('settings-privacy-policy-summary'),
+        screen.getByTestId('settings-privacy-policy-summary'),
       ).toBeVisible();
-      expect(screen.queryByTestId('unified-consent-management')).toBeNull();
       expect(
         screen.getByTestId('settings-privacy-external-transfer'),
       ).toBeVisible();
@@ -181,8 +179,6 @@ test.each(['compact', 'measured Duo'] as const)(
       expect(
         screen.queryByTestId('settings-diet-record-sharing-toggle'),
       ).toBeNull();
-      await back();
-      await screen.findByTestId('unified-consent-management');
       await back();
       fake.check.mockResolvedValue(passedGate('ready'));
       await fireEvent.press(await screen.findByTestId(root));

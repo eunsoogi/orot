@@ -130,14 +130,22 @@ test('the command writes the choice, also without event details', () => {
 
 test('every shard gets the choice, and only an explicit choice shortens the sweeps', () => {
   const { jobs, on } = workflow('unit-test');
-  const step = jobs.selection.steps.find(({ id }) => id === 'sweep');
+  const action = yaml.load(
+    readFileSync(join(root, '.github/actions/select-unit-scope/action.yml'), 'utf8'),
+  );
+  const step = action.runs.steps.find(({ id }) => id === 'sweep');
+  const caller = jobs.selection.steps.find(
+    (step) => step.uses === './.github/actions/select-unit-scope',
+  );
+  assert.equal(caller.with['full-deletion-sweep'], '${{ vars.OROT_FULL_DELETION_SWEEP }}');
   assert.match(step.run, /select-deletion-sweep\.mjs$/);
   assert.equal(step['continue-on-error'], undefined);
-  assert.equal(step.env.OROT_FULL_DELETION_SWEEP, '${{ vars.OROT_FULL_DELETION_SWEEP }}');
+  assert.equal(step.env.OROT_FULL_DELETION_SWEEP, '${{ inputs.full-deletion-sweep }}');
   assert.equal(
-    jobs.selection.outputs.deletion_sweep,
+    action.outputs.deletion_sweep.value,
     '${{ steps.sweep.outputs.deletion_sweep }}-${{ steps.sweep.outputs.equal_files }}',
   );
+  assert.equal(jobs.selection.outputs.deletion_sweep, '${{ steps.scope.outputs.deletion_sweep }}');
   for (let id = 1; id <= MOBILE_SHARD_COUNT; id += 1)
     assert.equal(
       jobs[`mobile_shard_${id}`].with.deletion_sweep,

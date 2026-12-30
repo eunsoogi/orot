@@ -30,6 +30,7 @@ import { MealReviewGrid } from './MealReviewGrid';
 import { openMealDetail } from './dietMealNavigation';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
+import { dayReviewIncompleteMessage } from './dayReviewIncompleteMessage';
 
 /**
  * 등록 확인 for two or more album photos (SPEC 5.1): photos taken within 30 minutes of each
@@ -185,6 +186,15 @@ export function MealReviewRoute({
         />
       ) : null}
       {failed ? <DietNotice notice={{ message: failed }} /> : null}
+      {review.incompleteClassification ? (
+        <DietNotice
+          notice={{
+            message: dayReviewIncompleteMessage(
+              review.incompleteClassification,
+            ),
+          }}
+        />
+      ) : null}
       {notice ? (
         <DietNotice
           notice={notice}

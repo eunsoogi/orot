@@ -123,11 +123,8 @@ export const dietKo = {
   'settings.dietRecordSharing.checking': '공유 설정을 확인하는 중이에요.',
   'settings.dietRecordSharing.unavailable':
     '지금은 공유 상태를 확인할 수 없어요.',
-  'settings.dietRecordSharing.partial':
-    '일부 분석에 식단 기록 공유가 켜져 있어요.',
-  'settings.dietRecordSharing.turnOff': '식단 기록 공유 끄기',
-  'settings.dietRecordSharing.searchUnavailable':
-    '식단 기록 공유만 변경할 수 없어요. 설정 > 개인정보에서 기존 전송 동의를 직접 철회할 수 있어요.',
+  'settings.dietRecordSharing.needsConsent':
+    '모델 설정에서 대화 모델을 선택해 저장하고 동의하면 식단 기록 공유를 켤 수 있어요.',
   'settings.dietRecordSharing.saveFailed':
     '식단 기록 공유 설정을 저장하지 못했어요. 다시 시도해 주세요.',
   'settings.dietMenuAuto.title': '식사를 등록할 때 메뉴 자동 분석',

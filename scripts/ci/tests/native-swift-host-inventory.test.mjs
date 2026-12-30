@@ -73,8 +73,19 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   );
   assert.equal(
     unitWorkflow.jobs.selection.outputs.host_regressions,
+    '${{ steps.scope.outputs.host_regressions }}',
+  );
+  // The Linux selection job forwards the real changed-path decision through the shared action.
+  const scope = unitWorkflow.jobs.selection.steps.find((step) => step.id === 'scope');
+  assert.equal(scope.uses, './.github/actions/select-unit-scope');
+  const scopeAction = workflow(scope.uses + '/action.yml');
+  assert.equal(
+    scopeAction.outputs.host_regressions.value,
     '${{ steps.select.outputs.host_regressions }}',
   );
+  const selector = scopeAction.runs.steps.find((step) => step.id === 'select');
+  assert.equal(selector.run, 'node scripts/ci/select-changed-paths.mjs');
+  assert.equal(selector.env.SELECT_SWIFT_HOST, 'true');
   const reusable = workflow('.github/workflows/ios-swift-host-regressions.yml');
   const reusableHost = reusable.jobs.host_regressions;
   assert.deepEqual(Object.keys(reusable.on), ['workflow_call']);

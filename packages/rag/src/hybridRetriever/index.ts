@@ -36,6 +36,8 @@ export interface HybridRetrieverInput extends BaseRetrieverInput {
    */
   readonly createLexicalRetriever: (request: HybridCandidateRequest) => CandidateRetriever;
   readonly createVectorRetriever: (request: HybridCandidateRequest) => CandidateRetriever;
+  /** Optional shared owner setup, before either direct child starts. */
+  readonly prepareCandidateRetrievers?: (query: string) => Promise<void>;
   readonly filters?: EvidenceSearchFilters;
   readonly limit?: number;
   readonly ranking?: Partial<HybridSearchRankingConfig>;
@@ -215,10 +217,18 @@ export class HybridRetriever extends BaseRetriever<EvidenceChunkMetadata> {
     const ranking = resolveRanking(this.input.ranking);
     const candidateLimit = Math.max(limit, ranking.candidateLimit);
     const request = { chunks: searchable, filters: this.input.filters, limit: candidateLimit };
-    const [lexical, vector] = await Promise.all([
+    await this.input.prepareCandidateRetrievers?.(query);
+    abortIfNeeded(this.config?.signal);
+    const children = [
       this.retrieveChild(this.input.createLexicalRetriever, request, query),
       this.retrieveChild(this.input.createVectorRetriever, request, query),
-    ]);
+    ] as const;
+    const [lexical, vector] = await Promise.all(children).catch(async (error) => {
+      // A failed child does not transfer ownership of a still-running sibling
+      // to the caller. Settle both before the shared connection can close.
+      await Promise.allSettled(children);
+      throw error;
+    });
     abortIfNeeded(this.config?.signal);
     // A deletion may commit while a child is retrieving. Fence again before returning citations.
     const retained = await eligibleHybridChunks(searchable, this.input.removalReader);

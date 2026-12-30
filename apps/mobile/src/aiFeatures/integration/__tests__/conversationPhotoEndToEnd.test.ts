@@ -102,7 +102,7 @@ test('photo-only OCR crosses explicit consent, provider, protected save and fres
       validateConversationPhotoInput: validate,
     };
     const registry = new LocalEvidenceReferenceRegistry();
-    const photoConsent = jest
+    const admit = jest
       .fn()
       .mockResolvedValueOnce(false)
       .mockResolvedValue(true);
@@ -121,7 +121,7 @@ test('photo-only OCR crosses explicit consent, provider, protected save and fres
       photoInput: {
         submitted,
         stagingGeneration: currentMedicalDocumentGeneration(),
-        confirm: photoConsent,
+        admit,
       },
       onRetentionCandidate: async candidate => {
         await storage.append({
@@ -135,7 +135,7 @@ test('photo-only OCR crosses explicit consent, provider, protected save and fres
     };
     currentSelection = { ...selected, modelId: 'changed-model' };
     expect((await service('', [], undefined, observer)).status).toBe('failure');
-    expect(photoConsent).not.toHaveBeenCalled();
+    expect(admit).not.toHaveBeenCalled();
     expect(generate).not.toHaveBeenCalled();
     currentSelection = selected;
     expect(await service('', [], undefined, observer)).toMatchObject({
@@ -145,16 +145,8 @@ test('photo-only OCR crosses explicit consent, provider, protected save and fres
     expect(generate).not.toHaveBeenCalled();
     const outcome = await service('', [], undefined, observer);
     expect(outcome.status).toBe('answer');
-    expect(photoConsent).toHaveBeenCalledTimes(2);
-    expect(photoConsent).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        providerName: provider.displayName,
-        modelId: selected.modelId,
-        recipient: selected.recipient,
-        remoteProcessing: false,
-      }),
-      expect.any(AbortSignal),
-    );
+    expect(admit).toHaveBeenCalledTimes(2);
+    expect(admit).toHaveBeenLastCalledWith(expect.any(AbortSignal));
     const saved = await storage.read('request');
     expect(saved?.submittedInput?.question).toBe('');
     expect(saved?.sources).toEqual([
@@ -220,7 +212,7 @@ test('photo-only OCR crosses explicit consent, provider, protected save and fres
     expect(JSON.stringify(generate.mock.calls.at(-1))).not.toContain(
       'synthetic OCR',
     );
-    expect(photoConsent).toHaveBeenCalledTimes(2);
+    expect(admit).toHaveBeenCalledTimes(2);
     expect(
       await restoreConversationArtifact({
         id: 'follow-up',

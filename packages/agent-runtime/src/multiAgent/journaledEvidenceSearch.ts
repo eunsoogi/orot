@@ -1,3 +1,4 @@
+import { settleWorkflowOperation } from './workflowOperationJournal';
 import type {
   EvidenceBatch,
   EvidenceSearchOutcome,
@@ -113,7 +114,11 @@ export async function journaledEvidenceSearch<TResult>(
           utf8ByteLength(raw) > request.maxPayloadBytes) ||
         result.readMetadata !== undefined ||
         validateEvidenceBatch(result, request.allowedScope, context.options.execution.budget) ||
-        !(await journal.complete({ ...identity, claim: claim.claim, result: raw }))
+        (await settleWorkflowOperation(journal, {
+          ...identity,
+          claim: claim.claim,
+          result: raw,
+        })) === 'denied'
       ) {
         throw new Error('External evidence could not be saved safely.');
       }

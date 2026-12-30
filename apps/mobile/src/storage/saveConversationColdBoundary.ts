@@ -21,8 +21,14 @@ export function saveConversationColdBoundary(
   const store = createConversationColdResumeStorage(database);
   return async input => {
     let reconstruction: JsonObject | undefined;
+    let sourceEpoch: number | undefined;
     try {
-      const sourceEpoch = await store.sourceEpoch();
+      sourceEpoch = await store.sourceEpoch();
+      if (
+        input.recoverySourceEpoch !== undefined &&
+        sourceEpoch !== input.recoverySourceEpoch
+      )
+        return;
       const exactInput = continuationInput(input.options);
       reconstruction = await reconstruct(input);
       if (continuationInput(input.options) !== exactInput)
@@ -56,16 +62,18 @@ export function saveConversationColdBoundary(
       const memories = reconstruction
         ? memoriesInSnapshot(reconstruction)
         : memoriesReadBefore(error);
-      if (memories)
+      if (memories && sourceEpoch !== undefined)
         await database.execute(
           `UPDATE conversation_workflow_resumes
           SET boundary = json_set(boundary, '$.readMemories', json(?))
-          WHERE request_id = ? AND attempt = ? AND checkpoint_id = ?`,
+          WHERE request_id = ? AND attempt = ? AND checkpoint_id = ?
+          AND (SELECT value FROM conversation_journal_epoch WHERE id = 1) = ?`,
           [
             JSON.stringify(memories),
             identity.requestId,
             input.attempt,
             input.checkpointId,
+            sourceEpoch,
           ],
         );
       throw error;

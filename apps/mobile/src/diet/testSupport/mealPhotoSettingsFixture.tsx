@@ -1,6 +1,7 @@
 import {
   agreeOnDisclosureSheet,
-  openDisclosureFullText,
+  openedDisclosure,
+  textOnScreen,
 } from '../../agent/execution/testSupport/consentSheet';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/focusedRoute';
@@ -27,6 +28,10 @@ import {
   createInferenceConsentStorage,
   inferenceConsentReceipts,
 } from '../../storage/inferenceConsentStorage';
+import {
+  createMealRecordSharingStore,
+  mealRecordSharingStore,
+} from '../../storage/mealRecordSharingStorage';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../../storage/settingsConsentStorage';
 import {
@@ -86,6 +91,10 @@ export async function mealPhotoSettingsFixture(filename?: string) {
       unifiedConsentChoicesStore,
       createUnifiedConsentChoicesStore(meals.database),
     ),
+    ...delegate(
+      mealRecordSharingStore,
+      createMealRecordSharingStore(meals.database),
+    ),
   ];
   const removeFingerprint = installConsentFingerprint();
   const vendor = mealPhotoVendorDouble();
@@ -131,16 +140,6 @@ export async function mealPhotoSettingsFixture(filename?: string) {
     return [...results];
   }
 
-  /** The disclosed information with every row opened. */
-  const sheet = async () => {
-    await screen.findByTestId(
-      'inference-disclosure-recipient',
-      undefined,
-      wait,
-    );
-    await openDisclosureFullText();
-    return screen.getByTestId('inference-disclosure-scope');
-  };
   const confirmButton = () => screen.getByTestId('provider-selection-confirm');
   /** The menu or day sorting model section of the model settings. */
   const openPanel = (kind: 'menu' | 'diet', option: ProviderSelectionOption) =>
@@ -197,19 +196,11 @@ export async function mealPhotoSettingsFixture(filename?: string) {
     press: (node: Parameters<typeof fireEvent.press>[0]) =>
       fireEvent.press(node),
     confirm: () => fireEvent.press(confirmButton()),
-    sheet,
-    /** All text on screen once the consent is open, without line breaks. */
+    sheet: openedDisclosure,
+    /** All text on screen once the consent is open. */
     async shownText() {
-      const texts: string[] = [];
-      const walk = (node: unknown) => {
-        if (typeof node === 'string') texts.push(node);
-        else if (Array.isArray(node)) node.forEach(walk);
-        else if (node && typeof node === 'object' && 'children' in node)
-          walk(node.children);
-      };
-      await sheet();
-      walk(screen.toJSON());
-      return texts.join(' ').replace(/\s+/g, ' ');
+      await openedDisclosure();
+      return textOnScreen();
     },
     allow: agreeOnDisclosureSheet,
     cancel: () =>
@@ -227,6 +218,7 @@ export async function mealPhotoSettingsFixture(filename?: string) {
         await apiKeyCredentialStore(apiKeyProviderDescriptor(id)!).removeKey();
       // The first read of each table also creates it.
       await mealMenuAutoAnalysisStore.read();
+      await mealRecordSharingStore.read();
       await localMealMenuRecognitionConsent().recorded({
         providerId: 'synthetic',
         modelId: 'synthetic',
@@ -235,6 +227,7 @@ export async function mealPhotoSettingsFixture(filename?: string) {
       for (const table of [
         'inference_consent_receipts',
         'meal_menu_auto_analysis',
+        'meal_record_sharing',
       ])
         await meals.database.transaction(async tx => {
           await tx.execute(`DELETE FROM ${table}`);

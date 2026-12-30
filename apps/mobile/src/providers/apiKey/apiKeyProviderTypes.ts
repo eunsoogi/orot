@@ -150,11 +150,18 @@ export interface ApiKeyWireFormat {
     text: string,
     photos: readonly string[],
     responseFormat?: StructuredOutputFormat,
+    /** Mandatory wire maximum only when declared by the selected model. */
+    maxOutputTokens?: number,
   ) => ApiHttpRequest;
   /** The request builders place a verified PDF or UTF-8 TXT original inline. */
   readonly inlineDocuments?: true;
   readonly search?: {
-    request(key: string, model: string, query: string): ApiHttpRequest;
+    request(
+      key: string,
+      model: string,
+      query: string,
+      maxOutputTokens?: number,
+    ): ApiHttpRequest;
     parse(
       json: unknown,
     ): ProviderResult<import('@orot/model-runtime').PublicWebSearchResponse>;

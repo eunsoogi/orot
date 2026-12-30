@@ -1,9 +1,5 @@
-import {
-  memoryParentAvailable,
-  memoryParentQuarantineSources,
-  unavailableMemoryMetadata,
-} from './agentMemoryParentQuarantine';
-import { observeDatabaseOwner } from './databaseOwnerDiagnostics';
+import { readAgentMemoryRecords } from './readAgentMemoryRecords';
+import { unavailableMemoryMetadata } from './agentMemoryParentQuarantine';
 import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
 import { commitAgentMemoryWrites } from './agentMemoryStorageWrites';
 import {
@@ -15,31 +11,20 @@ import {
   checkSavedMemoryReadOwner,
   selectedSavedMemoryExecutor,
 } from './savedMemoryReadScope';
-import { listNotesWithoutConversation } from './conversationNoteSources';
 import { listInvalidatedMemorySources } from './agentMemoryInvalidatedSources';
-import {
-  deletedSymptomIds,
-  listAllMemoryRecords,
-  referencesDeletedSymptom,
-} from './agentMemorySymptomQuarantine';
+import { listAllMemoryRecords } from './agentMemorySymptomQuarantine';
 import { savedAgentMemoryRevision } from './savedAgentMemoryRevision';
 import { compactAgentMemory } from './agentMemoryCompaction';
-import { exactAgentMemoryDeletionRevision } from './agentMemoryDeletionMarkers';
 import type {
   AgentMemoryStorageAdapter,
   PersistedMemoryRecord,
 } from '@orot/agent-memory';
 import {
-  decodeAgentMemoryRecord,
   listRemovedAgentMemorySourceIds,
   listStoredAgentMemoryIds,
-  referencesAnySource,
 } from './agentMemoryStorageRecords';
 import { ensureAgentMemorySchema } from './agentMemorySchema';
-import {
-  settleBeforeRead,
-  settleRemovedMemorySources,
-} from './agentMemoryWithdrawal';
+import { settleBeforeRead } from './agentMemoryWithdrawal';
 /** Persists only Rememori records inside the app's existing SQLCipher database. */
 export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
   private tableReady: Promise<void> | null = null;
@@ -60,45 +45,14 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
     );
   }
 
-  async load(): Promise<PersistedMemoryRecord[]> {
-    checkSavedMemoryReadOwner(this.selectedReadCurrent);
-    await this.ensureTable();
-    checkSavedMemoryReadOwner(this.selectedReadCurrent);
-    const retained: PersistedMemoryRecord[] = [];
-    let changed = false;
-    await this.database.transaction(executor =>
-      observeDatabaseOwner('memory', async () => {
-        const tx = selectedSavedMemoryExecutor(
-          executor,
-          this.selectedReadCurrent,
-        );
-        ({ changed } = await settleRemovedMemorySources(tx));
-        const removedSymptoms = await deletedSymptomIds(tx);
-        const result = await tx.execute(
-          'SELECT id, record_json FROM agent_memory_records ORDER BY id',
-        );
-        const retired = new Set(await exactAgentMemoryDeletionRevision(tx));
-        const parents = await memoryParentQuarantineSources(tx);
-        const orphans = new Set(await listNotesWithoutConversation(tx));
-        for (const row of result.rows) {
-          if (retired.has(row.id)) continue;
-          const record = decodeAgentMemoryRecord(row.record_json);
-          if (
-            referencesDeletedSymptom(record, removedSymptoms) ||
-            referencesAnySource(record, orphans)
-          )
-            continue;
-          if (await memoryParentAvailable(tx, record, parents)) {
-            retained.push(record);
-            if (row.id === record.id && typeof row.record_json === 'string')
-              this.observeAdmitted?.(record.id, row.record_json);
-          }
-        }
-      }),
-    );
-    if (changed) notifyCommittedAgentMemoryVisibility(this.database);
-    checkSavedMemoryReadOwner(this.selectedReadCurrent);
-    return retained;
+  async load(modelEvidence = false) {
+    return readAgentMemoryRecords({
+      database: this.database,
+      selectedReadCurrent: this.selectedReadCurrent,
+      observeAdmitted: this.observeAdmitted,
+      ensureTable: () => this.ensureTable(),
+      modelEvidence,
+    });
   }
 
   listRecords = () => this.load();

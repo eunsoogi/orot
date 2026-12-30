@@ -10,6 +10,11 @@ import { t } from '../../i18n';
 import { ConversationToolEventSources } from '../ConversationToolEventSources';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { conversationToolEventFixtures } from '../testSupport/conversationToolEventFixtures';
+import {
+  firstWebPage,
+  thirdWebPage,
+  publicWebPageCases,
+} from '../../externalMedicalEvidence/testSupport/publicWebPageFixtures';
 
 const publicRef: EvidenceReference = {
   sourceKind: 'external_medical',
@@ -190,3 +195,56 @@ test('closing before presentation never begins source resolution', async () => {
   await act(async () => callback?.());
   expect(resolve).not.toHaveBeenCalled();
 });
+
+test.each(publicWebPageCases)(
+  'tool source sheet keeps only the exact verified pages: %s',
+  async (_name, bad, expected) => {
+    const reference: EvidenceReference = {
+      ...publicRef,
+      locator: {
+        kind: 'public_web_search',
+        sources: [firstWebPage, bad, thirdWebPage],
+      },
+    };
+    const resolve = jest.fn(async () => reference);
+    const browser = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    browser.mockClear();
+    const view = await render(
+      <ConversationToolEventSources
+        event={event}
+        sessionId="synthetic"
+        durableMessageId="turn"
+        allowSourceActions
+        resolveToolSource={resolve}
+        onOpenSource={jest.fn()}
+        onLinkError={jest.fn()}
+      />,
+    );
+    try {
+      await fireEvent.press(
+        screen.getByRole('button', { name: /원문 출처 확인/u }),
+      );
+      const sheet = screen.getByTestId('conversation-public-tool-source-sheet');
+      await fireEvent(sheet, 'show');
+      await screen.findByRole('link', {
+        name: `웹 출처 열기 ${expected[0]!.title}`,
+      });
+      expect(
+        within(sheet)
+          .getAllByRole('link')
+          .map(link => link.props.accessibilityLabel),
+      ).toEqual(expected.map(page => `웹 출처 열기 ${page.title}`));
+      for (const page of expected) {
+        await fireEvent.press(
+          within(sheet).getByRole('link', {
+            name: `웹 출처 열기 ${page.title}`,
+          }),
+        );
+        expect(browser).toHaveBeenLastCalledWith(page.url);
+      }
+      expect(browser.mock.calls).toEqual(expected.map(page => [page.url]));
+    } finally {
+      await view.unmount();
+    }
+  },
+);

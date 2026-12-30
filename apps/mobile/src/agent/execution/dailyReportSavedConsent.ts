@@ -64,7 +64,8 @@ export interface DailyReportGrantUses {
 }
 export interface DailyReportSettings {
   readonly identity: string;
-  /** Rows of the stored grant. Absent when nothing leaves the device. */
+  /** What the stored grant and the meal record switch let out. Absent when nothing
+   * leaves the device. */
   readonly coversMeals?: boolean;
   readonly coversPhotos?: boolean;
 }

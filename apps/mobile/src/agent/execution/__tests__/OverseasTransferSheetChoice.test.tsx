@@ -70,13 +70,14 @@ test('every item starts unticked, and approval waits for all of them', async () 
 
   // One item is not enough; the last one also ticks 전체 동의.
   await press('transfer-checkbox');
-  expect(checked()).toEqual([false, true, false]);
+  expect(checked()).toEqual(['mixed', true, false]);
   expectWaiting(true);
   await press('overseas-transfer-checkbox');
   expect(checked()).toEqual([true, true, true]);
   expectWaiting(false);
   await press('all-checkbox');
   expect(checked()).toEqual([false, false, false]);
+  // A mixed 전체 동의 ticks the rest.
   await press('transfer-checkbox');
   await press('all-checkbox');
   expect(checked()).toEqual([true, true, true]);
@@ -161,7 +162,7 @@ test('a choice that could not be saved approves nothing and says so', async () =
   expect(await screen.findByRole('alert')).toHaveTextContent(
     '선택을 저장하지 못했어요. 다시 눌러 주세요.',
   );
-  expect(checked()).toEqual([false, true, false]);
+  expect(checked()).toEqual(['mixed', true, false]);
   expectWaiting(true);
   expect(onDecision).not.toHaveBeenCalled();
   await press('overseas-transfer-checkbox');

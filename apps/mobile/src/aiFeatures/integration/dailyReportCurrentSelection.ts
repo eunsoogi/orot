@@ -193,7 +193,8 @@ export async function selectCurrentDailyReportFacts<
       !refresh
     ) {
       return fail(
-        !proof.dispatched && result?.status === 'stale_evidence'
+        (!proof.dispatched || proof.changed) &&
+          result?.status === 'stale_evidence'
           ? 'source_revision_changed'
           : dailyGraphFailure(result),
       );
