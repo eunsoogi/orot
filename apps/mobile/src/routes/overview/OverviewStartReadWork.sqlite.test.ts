@@ -10,6 +10,7 @@ import {
 import { readStoredOverview } from './selectedOverviewSnapshot';
 import { saveOverviewWidgetSelection } from './metricSelection';
 import { overviewAsleepIntervalCondition } from './overviewAsleepInterval';
+import { captureDefaultOverviewClock } from './overviewDefaultClockWitness';
 import { seedOverviewComparisonMembership } from './testSupport/overviewComparisonMembershipFixture';
 
 /** The stored start read of six measures over fourteen synthetic days. */
@@ -95,5 +96,32 @@ test('an older sleep record is ruled out by its index entry, before its row is r
           read.indexOf(overviewAsleepIntervalCondition),
         ),
       ).toMatch(/ >=? (\?|w\.start_key)/);
+  });
+});
+
+test('an unfinished heart reading is looked for only on the drawn days', async () => {
+  await withMigratedDatabase(async ({ database }) => {
+    const repository = createRecordRepository(database);
+    const { now } = await seedOverviewComparisonMembership(database);
+    const reading = (await repository.get(
+      'health_observation',
+      'heart-start-1',
+    ))!;
+    const validBefore = async () =>
+      (await captureDefaultOverviewClock(database, now, ['heartRate']))
+        ?.heartValidBefore;
+    const startsBefore = (days: number) =>
+      repository.put('health_observation', {
+        ...reading,
+        id: 'unfinished',
+        effectiveAt: new Date(now.getTime() - days * 86_400_000).toISOString(),
+        endedAt: new Date(now.getTime() + 60_000).toISOString(),
+      });
+    // It is drawn on no day, so its end changes nothing. Looking for it would
+    // read every heart reading ever stored.
+    await startsBefore(20);
+    expect(await validBefore()).toBe(new Date(now).setHours(24, 0, 0, 0));
+    await startsBefore(3);
+    expect(await validBefore()).toBe(now.getTime() + 1);
   });
 });
