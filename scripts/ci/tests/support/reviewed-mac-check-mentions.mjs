@@ -39,6 +39,9 @@ export const GUARDS = {
       'scripts/ci/mac-check-exclusions.mjs': ['scripts/ci/tests/'],
       'scripts/ci/main-check-health.mjs': ['tests'],
       'scripts/ci/medical-document-security-validation.mjs': ['tests'],
+      // These are mobile inventory fields and diagnostic text, not the policy test directory.
+      'scripts/ci/mobile-selected-commands.mjs': ['tests:'],
+      'scripts/ci/mobile-selected-dispatch.mjs': ['tests', 'tests'],
       'scripts/ci/mobile-selection-plan.mjs': ['tests'],
       'scripts/ci/mobile-test-map-collector.mjs': ['tests='],
       'scripts/ci/oauth-test-products.mjs': ['tests.log'],
@@ -61,7 +64,7 @@ export const GUARDS = {
         '"$directory/tests.log"',
       ],
       'scripts/ci/run-ios-test-cohort.mjs': ['tests.log', 'tests', 'tests.log'],
-      'scripts/ci/run-mobile-selection.mjs': ['tests:', 'tests:', 'tests:'],
+      'scripts/ci/run-mobile-selection.mjs': ['tests:', 'tests:'],
       'scripts/ci/run-mobile-shadow-pilot.mjs': ['Tests'],
       'scripts/ci/run-policy-tests.mjs': ['tests', 'tests:', 'tests'],
       'scripts/tests/native-swift-regressions-host.sh': [
@@ -88,12 +91,16 @@ export const GUARDS = {
   'scripts/ci/mobile-direct-reader-inventory.mjs': {
     pattern: /mobile-direct-(?!reader-discovery)|reader-inventory/,
     users: [
+      'scripts/ci/mobile-selected-commands.mjs',
       'scripts/ci/mobile-selection-inputs.mjs',
       'scripts/ci/run-mobile-selection.mjs',
       'scripts/ci/run-mobile-shadow-pilot.mjs',
     ],
     reviewed: {
       'scripts/ci/mac-check-exclusions.mjs': ['scripts/ci/mobile-direct-reader-inventory.mjs'],
+      // The selected-lane commands read the mobile inventory only on Linux; the graph guard
+      // checks that the Mac checks never reach these users.
+      'scripts/ci/mobile-selected-commands.mjs': ['./mobile-direct-reader-inventory.mjs'],
       'scripts/ci/mobile-selection-inputs.mjs': ['./mobile-direct-reader-inventory.mjs'],
       'scripts/ci/run-mobile-selection.mjs': ['./mobile-direct-reader-inventory.mjs'],
       'scripts/ci/run-mobile-shadow-pilot.mjs': ['./mobile-direct-reader-inventory.mjs'],

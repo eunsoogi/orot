@@ -22,7 +22,6 @@ import { conversationEntryForSession } from './useConversationEntryIntent';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import { bindVisitQuestionRenderer } from './conversationVisitRegenerate';
 import { useConversationScreenControls } from './useConversationScreenControls';
-import { ConversationPhotoConsentSurface } from './ConversationPhotoConsentSurface';
 import { createConversationScreenSources } from './conversationScreenSources';
 import { projectQuickChoice } from './conversationQuickChoicePreview';
 import { ConversationQuickChoices } from './ConversationQuickChoices';
@@ -123,7 +122,6 @@ export function ConversationScreen({
       style={[styles.screen, { paddingBottom: keyboard.paddingBottom }]}
       testID="rag-conversation-screen"
     >
-      <ConversationPhotoConsentSurface controller={store.photoConsent} />
       <View
         style={styles.content}
         testID="conversation-content-viewport"

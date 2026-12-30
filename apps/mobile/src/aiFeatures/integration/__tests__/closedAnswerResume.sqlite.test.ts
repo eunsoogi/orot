@@ -104,7 +104,6 @@ async function pausedAfterLookup(
   const photoInput = (submitted: ConversationSubmittedInput) => ({
     submitted,
     stagingGeneration: currentMedicalDocumentGeneration(),
-    confirm: async () => true,
   });
   const submitted = photo ? photoOf(await selectedModel()) : undefined;
   await f.storage.startRequest({
@@ -181,7 +180,6 @@ async function pausedAfterLookup(
             conversationScope: 'elsewhere-scope',
             retentionRequestId: 'pending',
             retentionSession: lease,
-            ...(photo ? { confirmPhotoResume: async () => true } : {}),
             onWorkflowPauseController: jest.fn(),
             onRetentionCandidate: retained.save,
           },

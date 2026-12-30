@@ -36,7 +36,7 @@ export function createRagConversationService(
     entry?: ConversationEntryContext,
   ): Promise<import('../../ragConversation/service').RagConversationOutcome> {
     const request = question.trim();
-    const photo = background.photo(observer);
+    const photo = observer?.photoInput;
     if (!voiceSelection.validConversationInput(request, photo))
       return { status: 'failure', kind: 'validation_failed' };
     const linked = background.scope(parentSignal, observer);

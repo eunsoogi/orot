@@ -90,29 +90,44 @@ export function countDispositions(plan) {
   return counts;
 }
 
-/**
- * Check a selected run against the results it actually produced. Every current test needs a known
- * disposition and every planned test a pass, so a stale plan or a lost result cannot look green.
- */
-export function selectedRunProblems({ plan, tests, results, revision }) {
-  if (plan?.schemaVersion !== PLAN_SCHEMA_VERSION || plan.mode !== 'selected')
+/** Verify the disposition ledger independent of whether any selected suite has run. */
+export function selectedPlanProblems({ plan, tests, revision }) {
+  if (
+    plan?.schemaVersion !== PLAN_SCHEMA_VERSION ||
+    plan.mode !== 'selected' ||
+    !plan.tests ||
+    typeof plan.tests !== 'object' ||
+    Array.isArray(plan.tests)
+  )
     return ['the selected-test plan is missing or invalid'];
   const problems = [];
   if (!revision || plan.revision !== revision)
     problems.push('the plan belongs to another revision');
-  if (results?.complete !== true) problems.push('the selected test results are incomplete');
-  const passed = new Set(results?.passedTests);
   const current = new Set(tests);
-  for (const test of results?.failedTests ?? []) problems.push(`failed: ${test}`);
   for (const test of Object.keys(plan.tests))
     if (!current.has(test)) problems.push(`unknown: ${test}`);
   for (const test of tests) {
     const disposition = plan.tests[test];
     const known =
-      (disposition?.action === 'run' && passed.has(test)) ||
+      disposition?.action === 'run' ||
       (disposition?.action === 'skip' && disposition.reason === 'not-affected') ||
       (disposition?.action === 'reuse' && disposition.runId > 0 && Boolean(disposition.headSha));
-    if (!known) problems.push(`no result: ${test}`);
+    if (!known) problems.push(`no disposition: ${test}`);
   }
+  return problems;
+}
+
+/**
+ * Check a selected run against the results it actually produced. Every current test needs a known
+ * disposition and every planned test a pass, so a stale plan or a lost result cannot look green.
+ */
+export function selectedRunProblems({ plan, tests, results, revision }) {
+  const problems = selectedPlanProblems({ plan, tests, revision });
+  if (problems.length) return problems;
+  if (results?.complete !== true) problems.push('the selected test results are incomplete');
+  const passed = new Set(results?.passedTests);
+  for (const test of results?.failedTests ?? []) problems.push(`failed: ${test}`);
+  for (const test of tests)
+    if (plan.tests[test].action === 'run' && !passed.has(test)) problems.push(`no result: ${test}`);
   return problems;
 }

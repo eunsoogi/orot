@@ -1,6 +1,10 @@
 import type { ProviderSelection } from '../../providers/selection/types';
 import { canReuseConsent, consentRevision } from './consentRevision';
-import { mealRecordPermissions } from './conversationSettingsPermissions';
+import {
+  grantCoversExtendedDailySummary,
+  mealRecordPermissions,
+} from './conversationSettingsPermissions';
+import type { DisclosureKind } from './settingsDisclosureSummary';
 import {
   isCatalogDomainPermission,
   SETTINGS_CONSENT_CATALOG_VERSION,
@@ -13,7 +17,8 @@ import {
 import type { SettingsConsentReadServices } from './SettingsConsentReadServices';
 import { settingsConsentRecipient } from './settingsConsentRecipient';
 
-/** Read only the current model owner's optional menu permissions. This never
+/** Read the parts of the current model owner's grant that an earlier consent can
+ * lack: the menu permissions and the wider Daily Summary. This never
  * approves an outbound payload. Dispatch still needs the exact request and
  * live Settings authorization, including the chosen meal policy version. */
 export async function readMealRecordGrant(
@@ -72,7 +77,15 @@ export async function readMealRecordGrant(
       recipient,
       isCurrent,
       permissions,
-      generation: identity.authorityGeneration,
+      /** What the next consent names in addition to this one. */
+      lacks: [
+        ...(grantCoversExtendedDailySummary(grant.permissions)
+          ? []
+          : ['daily-summary' as const]),
+        ...(permissions.length < mealRecordPermissions.length
+          ? ['meal-records' as const]
+          : []),
+      ] satisfies DisclosureKind[],
     };
   } catch {
     // A missing or unreadable optional receipt cannot block the original feature.

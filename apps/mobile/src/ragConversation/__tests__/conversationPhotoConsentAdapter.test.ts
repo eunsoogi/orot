@@ -63,9 +63,9 @@ const request = (signal: AbortSignal) => ({
 });
 afterEach(() => discardMedicalDocumentFromLifecycle(document.id));
 
-test('requires a separate explicit approval even for a local selected provider', async () => {
+test('a local selected provider needs the approval of its caller', async () => {
   trackStagedMedicalDocument(document.id);
-  const confirm = jest.fn().mockResolvedValue(true);
+  const approve = jest.fn().mockResolvedValue(true);
   const signal = new AbortController().signal;
   const result = await authorizeConversationPhoto({
     identity,
@@ -75,19 +75,10 @@ test('requires a separate explicit approval even for a local selected provider',
     selected,
     request: request(signal),
     isCurrent: async () => true,
-    confirm,
+    approve,
   });
   expect(result).toBe('authorized');
-  expect(confirm).toHaveBeenCalledTimes(1);
-  expect(confirm).toHaveBeenCalledWith(
-    {
-      providerName: 'Synthetic provider',
-      modelId: 'model',
-      recipient: 'recipient',
-      remoteProcessing: false,
-    },
-    signal,
-  );
+  expect(approve).toHaveBeenCalledTimes(1);
 });
 
 test('denial, changed payload and unsupported provider fail closed', async () => {
@@ -103,13 +94,13 @@ test('denial, changed payload and unsupported provider fail closed', async () =>
     isCurrent: async () => true,
   };
   expect(
-    await authorizeConversationPhoto({ ...base, confirm: async () => false }),
+    await authorizeConversationPhoto({ ...base, approve: async () => false }),
   ).toBe('consent_required');
   expect(
     await authorizeConversationPhoto({
       ...base,
       photoEvidence: [{ evidenceId: 'wrong-alias', content: 'synthetic OCR' }],
-      confirm: async () => true,
+      approve: async () => true,
     }),
   ).toBe('unavailable');
   expect(
@@ -119,7 +110,7 @@ test('denial, changed payload and unsupported provider fail closed', async () =>
         ...base.request,
         payload: { messages: [{ role: 'user', content: '{}' }] },
       },
-      confirm: async () => true,
+      approve: async () => true,
     }),
   ).toBe('unavailable');
   expect(
@@ -129,12 +120,12 @@ test('denial, changed payload and unsupported provider fail closed', async () =>
         ...selected,
         provider: { ...provider, capabilities: { inputTypes: ['image'] } },
       },
-      confirm: async () => true,
+      approve: async () => true,
     }),
   ).toBe('unavailable');
 });
 
-test('a changed payload or deleted source during confirmation cannot be approved', async () => {
+test('a changed payload or deleted source during approval cannot be approved', async () => {
   trackStagedMedicalDocument(document.id);
   const signal = new AbortController().signal;
   const outbound = request(signal);
@@ -147,7 +138,7 @@ test('a changed payload or deleted source during confirmation cannot be approved
     selected,
     request: outbound,
     isCurrent: async () => current,
-    confirm: async () => {
+    approve: async () => {
       current = false;
       return true;
     },
@@ -155,7 +146,7 @@ test('a changed payload or deleted source during confirmation cannot be approved
   expect(result).toBe('unavailable');
 });
 
-test('aborting while the explicit decision is pending stops authorization', async () => {
+test('aborting while the approval is pending stops authorization', async () => {
   trackStagedMedicalDocument(document.id);
   const controller = new AbortController();
   let finish!: (approved: boolean) => void;
@@ -170,7 +161,7 @@ test('aborting while the explicit decision is pending stops authorization', asyn
     selected,
     request: request(controller.signal),
     isCurrent: async () => true,
-    confirm: () => pending,
+    approve: () => pending,
   });
   await Promise.resolve();
   controller.abort();
@@ -190,7 +181,7 @@ test('a mutated provider payload cannot reuse an earlier approval', async () => 
     selected,
     request: outbound,
     isCurrent: async () => true,
-    confirm: async () => {
+    approve: async () => {
       outbound.payload.messages[0]!.content = '{}';
       return true;
     },

@@ -33,8 +33,7 @@ export interface ColdRagInput {
 export function restoreColdRagInvocation({
   descriptor: d,
   signal,
-  observer,
-}: Pick<ColdRagInput, 'descriptor' | 'signal' | 'observer'>) {
+}: Pick<ColdRagInput, 'descriptor' | 'signal'>) {
   const saved = d.reconstruction;
   const nativeReportOutput =
     saved.factoryVersion === coldRagFactoryVersions.native;
@@ -81,7 +80,7 @@ export function restoreColdRagInvocation({
   );
   if (!task || original.request !== d.request)
     throw new Error('Unsupported cold task or photo.');
-  const photo = readColdPhotoBinding(d, observer?.confirmPhotoResume);
+  const photo = readColdPhotoBinding(d);
   if (routedAnalysis && photo)
     throw new Error('Unsupported cold analysis photo.');
   if (

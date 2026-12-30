@@ -6,7 +6,6 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { t } from '../../i18n';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { ConversationSteeringComposer } from '../ConversationSteeringComposer';
 import { conversationHistoryPayload } from '../conversationHistoryPayload';
@@ -41,12 +40,8 @@ test('an image without text traverses the attached composer and only the dedicat
   await render(f.view);
   await attach();
   expect(screen.getByTestId('conversation-photo-preview')).toBeTruthy();
-  expect(
-    screen.queryByText(t('ragConversation.photo.imageDisclosure')),
-  ).toBeNull();
   expect(f.start).not.toHaveBeenCalled();
   await send();
-  expect(screen.queryByTestId('conversation-photo-consent')).toBeNull();
   expect(await screen.findByText('합성 이미지 설명')).toBeTruthy();
   expect(f.start).toHaveBeenCalledTimes(1);
   expect(f.start).toHaveBeenCalledWith('image-request', 'synthetic-owner', {
@@ -170,7 +165,6 @@ test('an accepted photo-only send does not consume or send the newly edited draf
   await act(() => f.release());
   await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
   expect(f.start.mock.calls[0]?.[2].directPhoto?.text).toBe('');
-  expect(screen.queryByTestId('conversation-photo-consent')).toBeNull();
   expect(f.session().draft).toBe('A newer synthetic question');
 });
 

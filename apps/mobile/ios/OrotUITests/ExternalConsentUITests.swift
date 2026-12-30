@@ -75,14 +75,12 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         XCTAssertFalse(allow.isEnabled, "Every item starts unticked")
 
         // The full text opens over the page and changes no tick.
-        app.buttons["\(item) 전체 보기"].tap()
-        XCTAssertTrue(UITestConditions.element(app, "inference-disclosure-full-text").waitForAppearance(), app.debugDescription)
-        capture(app, consent + "-full-text")
-        let close = UITestConditions.element(app, "privacy-notice-modal-close-inference-disclosure")
-        FormUITestConditions.reveal(close, in: app, scrollID: "privacy-notice-modal-scroll-inference-disclosure")
-        close.tap()
-        XCTAssertTrue(Consent.waitUntilPressable(UITestConditions.element(app, Consent.all)), app.debugDescription)
-        XCTAssertFalse(allow.isEnabled)
+        for (title, id) in [(item, "inference-disclosure"), ("개인정보 국외 이전 동의", "overseas")] {
+            app.buttons["\(title) 전체 보기"].tap()
+            readToTheEnd(app, id, name: consent + "-full-text-" + id)
+            XCTAssertTrue(Consent.waitUntilPressable(UITestConditions.element(app, Consent.all)), app.debugDescription)
+            XCTAssertFalse(allow.isEnabled)
+        }
 
         Consent.tickItems(app)
         for button in [allow, UITestConditions.element(app, Consent.cancel)] {
@@ -90,6 +88,25 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
         }
         capture(app, consent + "-ticked")
+    }
+
+    /// One close control stays in one place while the document scrolls below or beside it.
+    private func readToTheEnd(_ app: XCUIApplication, _ id: String, name: String) {
+        let close = UITestConditions.element(app, "privacy-notice-modal-close-" + id)
+        XCTAssertTrue(Consent.waitUntilPressable(close), app.debugDescription)
+        let place = close.frame
+        let document = UITestConditions.element(app, "privacy-notice-modal-scroll-" + id)
+        for position in ["top", "middle", "end"] {
+            XCTAssertTrue(close.isHittable, position)
+            XCTAssertEqual(close.frame, place, position)
+            let closes = app.buttons.matching(NSPredicate(format: "label IN %@", ["현재 화면 닫기", "닫기"]))
+            XCTAssertEqual(closes.allElementsBoundByIndex.filter(\.isHittable).count, 1, position)
+            capture(app, name + "-" + position)
+            for _ in 0 ..< (position == "top" ? 1 : 8) where position != "end" {
+                document.swipeUp(velocity: .fast)
+            }
+        }
+        close.tap()
     }
 
     /// The largest text scrolls as one page; every control is still a whole target.

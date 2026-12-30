@@ -107,21 +107,3 @@ export {
   createConversationBackgroundScope as scope,
   conversationConsentScope as consent,
 };
-
-/** Photo review is an explicit decision too; a backgrounded request must not present or auto-accept it. */
-export function photo(
-  observer?: RagConversationObserver,
-): RagConversationObserver['photoInput'] {
-  const input = observer?.photoInput;
-  return (
-    input && {
-      ...input,
-      confirm(details, signal) {
-        observer?.onExecutionState?.('decision');
-        return signal.aborted
-          ? Promise.resolve(false)
-          : input.confirm(details, signal);
-      },
-    }
-  );
-}

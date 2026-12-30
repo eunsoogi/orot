@@ -104,7 +104,6 @@ export default function ProviderSelectionScreen({
       pendingResolution,
       currentPendingOption,
       confirmationOption,
-      mealGeneration: search.mealGeneration,
       saving,
       setSaving,
       setSaveError,

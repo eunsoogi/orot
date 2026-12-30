@@ -29,7 +29,6 @@ export function useConversationModelConfirmation({
   pendingResolution,
   currentPendingOption,
   confirmationOption,
-  mealGeneration,
   saving,
   setSaving,
   setSaveError,
@@ -47,7 +46,6 @@ export function useConversationModelConfirmation({
   pendingResolution: ProviderSelectionResolution | null;
   currentPendingOption: ProviderSelectionOption | undefined;
   confirmationOption: ProviderSelectionOption | null;
-  mealGeneration?: string;
   saving: boolean;
   setSaving: (value: boolean) => void;
   setSaveError: (value: boolean) => void;
@@ -69,7 +67,6 @@ export function useConversationModelConfirmation({
       pendingResolution?.ok,
       confirmationOption?.privacyBoundary,
       Boolean(confirmationOption?.provider.searchPublicWeb),
-      mealGeneration,
     ]),
     selectionStore,
     true, // Only this disclosure may approve a photo.
@@ -150,7 +147,6 @@ export function useConversationModelConfirmation({
             reviewed,
           ),
         {
-          mealGeneration: remote ? mealGeneration : undefined,
           reviewSelectedFile: true,
           saveLocal,
         },
