@@ -110,15 +110,16 @@ export async function savedMealRecordSettingsFixture(earlierMealRows = 0) {
   jest
     .spyOn(providerSelectionStore, 'liveWitness')
     .mockImplementation(liveWitness);
+  // The shared setup of the host tests replaces this module.
+  const selection = jest.requireMock<
+    typeof import('../overseasTransferSelection')
+  >('../overseasTransferSelection');
   const readOverseas = jest
-    .spyOn(
-      // The shared setup of the host tests replaces this module.
-      jest.requireMock<typeof import('../overseasTransferSelection')>(
-        '../overseasTransferSelection',
-      ),
-      'overseasTransferSelected',
-    )
+    .spyOn(selection, 'overseasTransferStored')
     .mockImplementation(async () => overseas);
+  jest
+    .spyOn(selection, 'overseasTransferSelected')
+    .mockImplementation(() => selection.overseasTransferStored());
   const services: MealRecordSettingsServices = {
     selection: { loadStrict: async () => selected, liveWitness },
     protection: { confirmAvailable: async () => unlocked },

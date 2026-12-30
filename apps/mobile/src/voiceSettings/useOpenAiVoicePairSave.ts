@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useUnifiedConsent } from '../agent/execution/useUnifiedConsent';
 import { t } from '../i18n';
+import { finishEarlierWithdrawals } from '../storage/inferenceConsentStorage';
 import type { Preferences } from './liveVoicePreferences';
 import {
   reviewOpenAiVoicePair,
@@ -75,6 +76,7 @@ export function useOpenAiVoicePairSave(input: {
       setDeclined(false);
       try {
         live.current.onStarted?.();
+        await finishEarlierWithdrawals();
         let presented: () => boolean = () => false;
         let refused = false;
         let consents: Awaited<ReturnType<typeof ask>> = null;

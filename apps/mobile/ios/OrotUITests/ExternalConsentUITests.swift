@@ -18,6 +18,36 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         }
     }
 
+    /// The settings show both stored consents, withdraw each one and keep that after a relaunch.
+    func testStoredConsentRowsAreReadAndWithdrawnOnAnOrdinaryIPhone() throws {
+        typealias Page = SettingsConsentUITestConditions
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        defer { UITestConditions.terminateStandaloneApp(app) }
+        Page.launchWithStoredConsents(app)
+        try RoutesAppearanceUITestConditions.prepare(app)
+        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        func openPolicy() throws {
+            try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
+            Page.openPolicy(app)
+        }
+        try openPolicy()
+        Page.capture(app, "iphone", testCase: self)
+        Page.readBothNotices(app, testCase: self)
+        // The overseas row first here and the external AI row first on the Duo, so each is withdrawn alone.
+        Page.withdraw(app, Page.overseas, thenTransfer: true, overseas: false)
+        Page.relaunch(app)
+        try openPolicy()
+        Page.assertRows(app, transfer: true, overseas: false)
+        Page.capture(app, "iphone-overseas-withdrawn", testCase: self)
+        Page.withdraw(app, Page.transfer, thenTransfer: false, overseas: false)
+        Page.relaunch(app)
+        try openPolicy()
+        Page.assertRows(app, transfer: false, overseas: false)
+        Page.capture(app, "iphone-withdrawn", testCase: self)
+    }
+
     private func assertEveryConsentFitsOnePage(_ inspect: (CGRect) -> Void = { _ in }) {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
@@ -96,6 +126,18 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         XCTAssertTrue(Consent.waitUntilPressable(close), app.debugDescription)
         let place = close.frame
         let document = UITestConditions.element(app, "privacy-notice-modal-scroll-" + id)
+        let window = app.windows.firstMatch.frame
+        // The scroll indicator follows this edge, outside the side area of a Duo.
+        XCTAssertEqual(document.frame.maxX, window.maxX, accuracy: 1)
+        let title = UITestConditions.element(app, "privacy-notice-modal-title-" + id)
+        XCTAssertTrue(title.isHittable)
+        let titleTop = title.frame.minY
+        XCTAssertGreaterThanOrEqual(title.frame.height, 41)
+        // The frame of the title holds the room it leaves for a close control on its line.
+        if title.frame.intersects(place) {
+            // Its first line, 41 points high, stands beside the control; a long title goes on below.
+            XCTAssertEqual(title.frame.minY + 20.5, place.midY, accuracy: 2)
+        }
         for position in ["top", "middle", "end"] {
             XCTAssertTrue(close.isHittable, position)
             XCTAssertEqual(close.frame, place, position)
@@ -104,6 +146,15 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
             capture(app, name + "-" + position)
             for _ in 0 ..< (position == "top" ? 1 : 8) where position != "end" {
                 document.swipeUp(velocity: .fast)
+            }
+        }
+        // The last line rests above the home indicator, with no further empty space below its card.
+        // A text that fits the window does not scroll, so its title stays and the rest of the page is free.
+        if let last = document.staticTexts.allElementsBoundByIndex.last {
+            XCTAssertTrue(last.isHittable)
+            XCTAssertLessThanOrEqual(last.frame.maxY, window.maxY)
+            if abs(title.frame.minY - titleTop) > 1 {
+                XCTAssertLessThanOrEqual(window.maxY - last.frame.maxY, 68)
             }
         }
         close.tap()

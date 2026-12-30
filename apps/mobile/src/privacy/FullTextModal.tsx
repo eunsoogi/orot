@@ -2,11 +2,9 @@ import type { ReactNode, RefObject } from 'react';
 import { StyleSheet, View, type HostInstance } from 'react-native';
 import { navigationText } from '../i18n/navigation';
 import { appColors } from '../layout/appColors';
-import { appSpacing } from '../layout/appSpacing';
 import {
   FloatingTopActionHost,
   topCloseAction,
-  useTopActionClearance,
 } from '../layout/FloatingTopActionHost';
 import {
   fullWindowOrientations,
@@ -16,16 +14,21 @@ import {
 } from '../layout/MeasuredModalRail';
 import { ModalShortRailCloseEscape } from '../layout/ModalShortRailCloseEscape';
 import { moveAccessibilityFocus } from '../layout/moveAccessibilityFocus';
+import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 import { useMeasuredModalShortCloseContent } from '../layout/useMeasuredModalShortCloseContent';
+import { useModalRailContentInset } from '../layout/useModalRailContentInset';
 import {
   useRailPreservingFullscreenPresentation,
   type RailPreservingFullscreenPresentation,
 } from '../layout/useRailPreservingModal';
 import { NavigationModal } from '../navigation/NavigationModal';
+import { settingsGroupGap } from '../routes/settingsListColors';
 
 interface FullTextModalProps {
   readonly id: string;
+  readonly title: string;
   readonly visible: boolean;
   readonly onClose: () => void;
   /** The control that opened the text; VoiceOver goes back to it. */
@@ -57,14 +60,15 @@ export function FullTextModal({
   );
 }
 
-/** Close stands beside the document where the window has a side area, and otherwise
- * over its top. It never scrolls away with the text. */
+/** Close stands in the side area of a window that has one, and otherwise on the line of
+ * the title. It never scrolls away with the text. */
 function FullTextFrame({
   id,
+  title,
   onClose,
   presentation,
   children,
-}: Pick<FullTextModalProps, 'id' | 'onClose' | 'children'> & {
+}: Pick<FullTextModalProps, 'id' | 'title' | 'onClose' | 'children'> & {
   readonly presentation: RailPreservingFullscreenPresentation;
 }) {
   const testID = `privacy-notice-modal-close-${id}`;
@@ -81,7 +85,7 @@ function FullTextFrame({
     label,
     allowEscape: true,
   });
-  const clearance = useTopActionClearance();
+  const railInset = useModalRailContentInset(rail);
   const content = useMeasuredModalShortCloseContent(recoverClose, id);
   const closeAction = topCloseAction(`page:${testID}`, testID, label);
   return (
@@ -97,23 +101,21 @@ function FullTextFrame({
         actions={showCompactClose ? [closeAction] : []}
         onAction={activateCompactClose}
       >
-        <View style={[styles.window, rail?.content]}>
-          <SafeAreaLayout
-            outerScrollIndicator
-            scrollable
-            scrollTestID={`privacy-notice-modal-scroll-${id}`}
-            shortModalCloseMeasure={recoverClose ? content : undefined}
-          >
-            <View
-              style={[
-                styles.content,
-                showCompactClose && { paddingTop: clearance },
-              ]}
-            >
+        <SafeAreaLayout
+          outerScrollIndicator
+          scrollable
+          scrollTestID={`privacy-notice-modal-scroll-${id}`}
+          shortModalCloseMeasure={recoverClose ? content : undefined}
+        >
+          <View style={railInset}>
+            <View style={styles.content}>
+              <PageHeading testID={`privacy-notice-modal-title-${id}`}>
+                {title}
+              </PageHeading>
               {children}
             </View>
-          </SafeAreaLayout>
-        </View>
+          </View>
+        </SafeAreaLayout>
       </FloatingTopActionHost>
       {recoverClose && content.clearance ? (
         <ModalShortRailCloseEscape
@@ -136,11 +138,11 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.background,
   },
   content: {
-    gap: appSpacing.lg,
-    paddingHorizontal: appSpacing.lg,
-    paddingVertical: appSpacing.md,
     width: '100%',
     maxWidth: 680,
     alignSelf: 'center',
+    // The safe area adds the space below the last line.
+    ...pageHeadingStyles.inset,
+    gap: settingsGroupGap,
   },
 });
