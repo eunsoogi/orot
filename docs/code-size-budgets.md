@@ -144,7 +144,7 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `apps/mobile/src/replyNotifications` | 1077 |
 | `apps/mobile/src/replyNotifications (tests)` | 1798 |
 | `apps/mobile/src/routes` | 37253 |
-| `apps/mobile/src/routes (tests)` | 88899 |
+| `apps/mobile/src/routes (tests)` | 88959 |
 | `apps/mobile/src/storage` | 48766 |
 | `apps/mobile/src/storage (tests)` | 73824 |
 | `apps/mobile/src/transcription` | 2649 |

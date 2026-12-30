@@ -26,13 +26,18 @@ import {
   findSettledHeartPanel,
   holdOrdinaryHeartRead,
 } from './testSupport/overviewHeartForegroundFixture';
+import * as workoutAnswer from './testSupport/workoutAnswerFixture';
 
 // Pass-through unless a case holds the ordinary heart read.
 jest.mock('./useOverviewPendingTabRead', () =>
   require('./testSupport/overviewHeartForegroundFixture').holdableOverviewTabRead(),
 );
+jest.mock('./overviewWorkoutAnswer', () =>
+  require('./testSupport/workoutAnswerFixture').trackedWorkoutAnswer(),
+);
 
-test.each(['at-rest', 'workout-first', 'source', 'lock', 'owner'] as const)(
+const atRest = ['at-rest', 'workout-first', 'late-answer'];
+test.each([...atRest, 'source', 'lock', 'owner'])(
   'mounted heart rows keep their value on return and handle explicit events: %s',
   async mode => {
     const lane = await setup(openOpSqliteFileQueue());
@@ -44,7 +49,6 @@ test.each(['at-rest', 'workout-first', 'source', 'lock', 'owner'] as const)(
     );
     jest.mocked(openLocalStorage).mockResolvedValue(repository);
     const old = AppState.currentState;
-
     const report = jest.fn();
     const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     AppState.currentState = 'active';
@@ -115,6 +119,7 @@ test.each(['at-rest', 'workout-first', 'source', 'lock', 'owner'] as const)(
     bridge.querySampleChanges.mockClear();
     const releaseOrdinary =
       mode === 'workout-first' ? holdOrdinaryHeartRead() : () => {};
+    if (mode === 'late-answer') workoutAnswer.hold();
     const app = captureOverviewAppState();
     const view = await render(<OverviewMetrics />);
     const phase = bindFixturePhase(lane.transition);
@@ -126,7 +131,8 @@ test.each(['at-rest', 'workout-first', 'source', 'lock', 'owner'] as const)(
       if (mode === 'workout-first') await paintWorkoutFirst(releaseOrdinary);
       expect(await findSettledHeartPanel()).toHaveTextContent('120 BPM');
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-      if (mode === 'at-rest' || mode === 'workout-first') {
+      if (atRest.includes(mode)) {
+        await workoutAnswer.findStored(lane.statements);
         for (const move of [
           phase,
           app.move,
@@ -231,6 +237,7 @@ test.each(['at-rest', 'workout-first', 'source', 'lock', 'owner'] as const)(
       }
     } finally {
       releaseOrdinary();
+      workoutAnswer.release();
       releaseBridge();
       await view.unmount();
       app.restore();
