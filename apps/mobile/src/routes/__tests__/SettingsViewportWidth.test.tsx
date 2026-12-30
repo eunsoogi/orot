@@ -30,7 +30,7 @@ function settingsHome() {
         onOpenMemory={jest.fn()}
         onOpenDisplayMode={() => {}}
         onOpenNotifications={jest.fn()}
-        onOpenPrivacyConsent={jest.fn()}
+        onOpenPrivacyPolicy={jest.fn()}
       />
     </NavigationRouteScrollView>
   );

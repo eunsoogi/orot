@@ -1,4 +1,5 @@
-import { useWindowDimensions, View } from 'react-native';
+import { useRef } from 'react';
+import { View, type HostInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   apiKeyNoticeLine,
@@ -19,6 +20,8 @@ import type { RailPreservingFullscreenPresentation } from '../../layout/useRailP
 import { FullTextModal } from '../../privacy/FullTextModal';
 import { overseasTransferNotice } from '../../privacy/privacyNotices';
 import { PrivacyNoticeModal } from '../../privacy/PrivacyNoticeModal';
+import { SettingsListRowFrame } from '../../routes/SettingsListRowFrame';
+import { ConsentGroup, useStackedConsentRows } from './ConsentRows';
 import type { DisclosureContent } from './disclosureContent';
 import { InferenceDisclosureFullText } from './InferenceDisclosureFullText';
 import { InferenceDisclosureItems } from './InferenceDisclosureItems';
@@ -46,7 +49,11 @@ export default function InferenceDisclosureModalPanel({
   presentation,
 }: InferenceDisclosureModalPanelProps) {
   const insets = useSafeAreaInsets();
-  const stacked = useWindowDimensions().fontScale > 1.3;
+  const stacked = useStackedConsentRows();
+  const details = {
+    transfer: useRef<HostInstance>(null),
+    overseas: useRef<HostInstance>(null),
+  };
   const { rail, activateAccessibilityEscape } = useMeasuredModalClosePlacement(
     0,
     onClose,
@@ -90,28 +97,27 @@ export default function InferenceDisclosureModalPanel({
               <PageHeading testID="inference-disclosure-title">
                 {t('medicalAppointments.inferenceDisclosure.title')}
               </PageHeading>
-              <View
-                style={[
-                  styles.card,
-                  styles.recipients,
-                  stacked && styles.recipientsStacked,
-                ]}
-              >
-                <Text style={styles.label}>
-                  {t('medicalAppointments.inferenceDisclosure.recipient')}
-                </Text>
-                <Text
-                  style={[
-                    styles.recipientNames,
-                    !stacked && styles.recipientNamesInline,
-                  ]}
-                  testID="inference-disclosure-recipient"
+              <ConsentGroup testID="inference-disclosure-recipients">
+                <SettingsListRowFrame
+                  last
+                  style={stacked && styles.recipientsStacked}
                 >
-                  {[
-                    ...new Set(content.recipients.map(({ name }) => name)),
-                  ].join(', ')}
-                </Text>
-              </View>
+                  <Text style={styles.label}>
+                    {t('medicalAppointments.inferenceDisclosure.recipient')}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.recipientNames,
+                      !stacked && styles.recipientNamesInline,
+                    ]}
+                    testID="inference-disclosure-recipient"
+                  >
+                    {[
+                      ...new Set(content.recipients.map(({ name }) => name)),
+                    ].join(', ')}
+                  </Text>
+                </SettingsListRowFrame>
+              </ConsentGroup>
               <ApiKeyVendorNotices
                 notices={content.vendorNotices?.map(
                   notice => apiKeyNoticeLine(notice) ?? notice,
@@ -120,18 +126,12 @@ export default function InferenceDisclosureModalPanel({
               />
               <InferenceDisclosureItems
                 choice={choice}
-                stacked={stacked}
+                details={details}
                 titles={{
                   transfer: content.itemTitle,
                   overseas: t('unifiedConsent.overseasTransferTitle'),
                 }}
               />
-              <Text
-                style={styles.caption}
-                testID="inference-disclosure-caption"
-              >
-                {t('inferenceDisclosure.withdraw')}
-              </Text>
               {unsaved ? (
                 <Text accessibilityRole="alert" style={styles.error}>
                   {t('unifiedConsent.choiceUnsaved')}
@@ -169,6 +169,7 @@ export default function InferenceDisclosureModalPanel({
         <FullTextModal
           id="inference-disclosure"
           onClose={closeFullText}
+          returnFocus={details.transfer}
           visible={reading === 'transfer'}
         >
           <InferenceDisclosureFullText
@@ -177,8 +178,10 @@ export default function InferenceDisclosureModalPanel({
           />
         </FullTextModal>
         <PrivacyNoticeModal
-          document={reading === 'overseas' ? overseasTransferNotice : null}
+          document={overseasTransferNotice}
           onClose={closeFullText}
+          returnFocus={details.overseas}
+          visible={reading === 'overseas'}
         />
       </View>
     </FloatingSettingsInsetContext>

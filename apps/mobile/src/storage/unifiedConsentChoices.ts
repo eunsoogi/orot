@@ -2,23 +2,20 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { privacyNoticeVersion } from '../privacy/privacyNoticeVersion';
 
 /**
- * The two rows of the unified consent settings. No transfer happens while the overseas
- * row is unselected. Selecting it is not enough either: every transfer still needs its
- * own scoped grant. The policy row is an acknowledgment and allows nothing.
+ * No transfer happens while the overseas consent is unselected. Selecting it is not
+ * enough either: every transfer still needs its own scoped grant.
  */
 export interface UnifiedConsentChoices {
-  readonly privacyPolicy: boolean;
   readonly overseasTransfer: boolean;
 }
 
 export const noUnifiedConsentChoices: UnifiedConsentChoices = {
-  privacyPolicy: false,
   overseasTransfer: false,
 };
 
 export interface UnifiedConsentChoicesStore {
   read(): Promise<UnifiedConsentChoices>;
-  choose(choice: Partial<UnifiedConsentChoices>): Promise<void>;
+  choose(choice: UnifiedConsentChoices): Promise<void>;
 }
 
 const listeners = new Set<() => void>();
@@ -30,7 +27,8 @@ export function subscribeUnifiedConsentChoices(listener: () => void) {
   };
 }
 
-/** Installed at startup; no row means that nothing was selected. */
+/** Installed at startup; no row means that nothing was selected. `privacy_policy` is
+ * left from an earlier version: nothing reads it, and a stored value is not changed. */
 export async function setupUnifiedConsentChoices(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS unified_consent_choices (' +
@@ -47,16 +45,13 @@ async function readChoices(
 ): Promise<UnifiedConsentChoices> {
   const row = (
     await tx.execute(
-      'SELECT privacy_policy, overseas_transfer FROM unified_consent_choices ' +
+      'SELECT overseas_transfer FROM unified_consent_choices ' +
         'WHERE singleton = 1 AND notice_version = ?',
       [version],
     )
   ).rows[0];
   return row
-    ? {
-        privacyPolicy: row.privacy_policy === 1,
-        overseasTransfer: row.overseas_transfer === 1,
-      }
+    ? { overseasTransfer: row.overseas_transfer === 1 }
     : noUnifiedConsentChoices;
 }
 
@@ -80,15 +75,16 @@ export function createUnifiedConsentChoicesStore(
       });
       return choices;
     },
-    async choose(choice) {
+    async choose({ overseasTransfer }) {
       await ensure();
       await database.transaction(async tx => {
-        const next = { ...(await readChoices(tx, version)), ...choice };
         await tx.execute(
-          'INSERT OR REPLACE INTO unified_consent_choices ' +
+          'INSERT INTO unified_consent_choices ' +
             '(singleton, notice_version, privacy_policy, overseas_transfer) ' +
-            'VALUES (1, ?, ?, ?)',
-          [version, next.privacyPolicy ? 1 : 0, next.overseasTransfer ? 1 : 0],
+            'VALUES (1, ?, 0, ?) ON CONFLICT (singleton) DO UPDATE SET ' +
+            'notice_version = excluded.notice_version, ' +
+            'overseas_transfer = excluded.overseas_transfer',
+          [version, overseasTransfer ? 1 : 0],
         );
       });
       for (const listener of [...listeners]) listener();

@@ -1,27 +1,8 @@
-import { Pressable, View } from 'react-native';
+import type { RefObject } from 'react';
+import type { HostInstance } from 'react-native';
 import { t } from '../../i18n';
-import { appColors } from '../../layout/appColors';
-import { AppPill } from '../../layout/AppPill';
-import { AppSymbol } from '../../layout/AppSymbol';
-import { AppText as Text } from '../../layout/AppText';
-import { disclosureStyles as styles } from './InferenceDisclosureStyles';
+import { ConsentAllRow, ConsentGroup, ConsentItemRow } from './ConsentRows';
 import type { DisclosureItem, DisclosureItems } from './useDisclosureItems';
-
-function Tick({
-  checked,
-  symbol,
-}: {
-  readonly checked: boolean;
-  readonly symbol: string;
-}) {
-  return (
-    <AppSymbol
-      color={checked ? appColors.primaryText : appColors.secondary}
-      name={checked ? symbol : 'circle'}
-      size={22}
-    />
-  );
-}
 
 const testIDs = {
   transfer: 'inference-disclosure-transfer',
@@ -31,73 +12,44 @@ const testIDs = {
 /** One tick for everything, then each required item with its own full text. */
 export function InferenceDisclosureItems({
   choice: { items, ticks, all, toggle, toggleAll, open },
+  details,
   titles,
-  stacked,
 }: {
   readonly choice: DisclosureItems;
+  readonly details: Readonly<
+    Record<DisclosureItem, RefObject<HostInstance | null>>
+  >;
   readonly titles: Readonly<Record<DisclosureItem, string>>;
-  /** Large text puts the full-text button under its item. */
-  readonly stacked: boolean;
 }) {
   return (
     <>
-      <Pressable
-        accessibilityLabel={t('inferenceDisclosure.all')}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: all }}
-        onPress={toggleAll}
-        style={[styles.card, styles.all]}
-        testID="inference-disclosure-all-checkbox"
+      <ConsentGroup>
+        <ConsentAllRow
+          checked={all}
+          onToggle={toggleAll}
+          testID="inference-disclosure-all-checkbox"
+        />
+      </ConsentGroup>
+      <ConsentGroup
+        caption={{
+          text: t('inferenceDisclosure.withdraw'),
+          testID: 'inference-disclosure-caption',
+        }}
+        testID="inference-disclosure-items"
       >
-        <Tick checked={all} symbol="checkmark.circle.fill" />
-        <Text style={styles.allTitle}>{t('inferenceDisclosure.all')}</Text>
-      </Pressable>
-      <View style={styles.card} testID="inference-disclosure-items">
         {items.map((item, index) => (
-          <View
+          <ConsentItemRow
+            checked={ticks[item]}
+            detailRef={details[item]}
             key={item}
-            style={[
-              styles.item,
-              stacked && styles.itemStacked,
-              index > 0 && styles.itemDivider,
-            ]}
-          >
-            <Pressable
-              accessibilityLabel={`${t('inferenceDisclosure.required')}, ${titles[item]}`}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: ticks[item] }}
-              onPress={() => toggle(item)}
-              style={[styles.itemChoice, !stacked && styles.itemChoiceInline]}
-              testID={`${testIDs[item]}-checkbox`}
-            >
-              <Tick checked={ticks[item]} symbol="checkmark" />
-              <AppPill
-                label={t('inferenceDisclosure.required')}
-                tone="filled"
-              />
-              <Text style={styles.itemTitle}>{titles[item]}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityLabel={t('inferenceDisclosure.viewAllLabel', {
-                item: titles[item],
-              })}
-              accessibilityRole="button"
-              onPress={() => open(item)}
-              style={styles.itemDetail}
-              testID={`${testIDs[item]}-detail`}
-            >
-              <Text style={styles.itemDetailText}>
-                {t('inferenceDisclosure.viewAll')}
-              </Text>
-              <AppSymbol
-                color={appColors.secondary}
-                name="chevron.right"
-                size={12}
-              />
-            </Pressable>
-          </View>
+            last={index === items.length - 1}
+            onOpen={() => open(item)}
+            onToggle={() => toggle(item)}
+            testID={testIDs[item]}
+            title={titles[item]}
+          />
         ))}
-      </View>
+      </ConsentGroup>
     </>
   );
 }

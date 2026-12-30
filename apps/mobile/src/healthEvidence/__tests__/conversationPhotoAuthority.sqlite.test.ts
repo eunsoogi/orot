@@ -18,7 +18,8 @@ test.each(['text', 'direct', 'meal'] as const)(
       // The reopened Settings row holds exactly its own named choice.
       const saved = before?.permissions.flatMap(row => row.dataCategories);
       expect(saved).not.toContain('sent_conversation_image');
-      expect(saved?.includes('meal_records')).toBe(mode === 'meal');
+      // Meal records are always named; only the switch decides if they are sent.
+      expect(saved).toContain('meal_records');
       await f.add('1', [firstJPEG]);
       for (const kind of [
         'daily_report',

@@ -14,9 +14,10 @@ type Pending = {
 
 /**
  * Presents the unified Settings disclosure sheet without scope toggles.
- * Only the settings consent writer commits permissions after explicit approval.
+ * Only the settings consent writer commits permissions after explicit approval, and it
+ * also stores the overseas choice.
  */
-export function useSettingsDisclosure(callerStoresOverseas = false) {
+export function useSettingsDisclosure() {
   const [visible, setVisible] = useState<Pending | null>(null);
   const pending = useRef<Pending | null>(null);
   const active = useRef(false);
@@ -62,19 +63,13 @@ export function useSettingsDisclosure(callerStoresOverseas = false) {
     },
     [],
   );
-  const confirmDisclosure = useCallback(
-    async (summary: SettingsDisclosureSummary, signal?: AbortSignal) =>
-      (await reviewDisclosure(summary, signal)) === 'approve',
-    [reviewDisclosure],
-  );
   return {
-    confirmDisclosure,
     reviewDisclosure,
     cancelDisclosure,
     disclosureSheet: visible ? (
       <InferenceDisclosureSheet
         summary={visible.summary}
-        callerStoresOverseas={callerStoresOverseas}
+        callerStoresOverseas
         onDecision={approved => {
           const current = pending.current;
           if (current === visible)

@@ -2,10 +2,6 @@
 export const conversationAttachmentKo = {
   'ragConversation.attachment.unsupported':
     '선택한 모델로는 이 첨부 자료를 처리할 수 없어요. 다른 모델을 선택해 주세요.',
-  'ragConversation.attachment.remote':
-    '질문과 선택한 자료의 텍스트를 이 수신자에게 보내요. 녹음은 전사 내용만 사용해요.',
-  'ragConversation.attachment.local':
-    '질문과 선택한 자료의 텍스트를 이 기기에서 처리해요. 녹음은 전사 내용만 사용해요.',
   'ragConversation.attachment.open': '첨부 항목 선택',
   'ragConversation.attachment.photos': '사진',
   'ragConversation.attachment.files': '파일',
@@ -38,15 +34,6 @@ export const conversationAttachmentKo = {
   'ragConversation.photo.retryCleanup': '임시 사진 정리 다시 시도',
   'ragConversation.photo.cleanupFailed':
     '이전 임시 사진을 정리하지 못했어요. 다시 시도해 주세요.',
-  'ragConversation.photo.consentTitle':
-    '{provider}에서 사진의 글자를 처리해요.',
-  'ragConversation.photo.consentDestination':
-    '모델: {model}\n처리 대상: {recipient}',
-  'ragConversation.photo.consentRemote':
-    '추출한 글자가 선택한 서비스로 전송돼요. 사진 원본은 보내지 않아요.',
-  'ragConversation.photo.consentLocal':
-    '추출한 글자를 이 기기에서 처리해요. 사진 원본은 보내지 않아요.',
-  'ragConversation.photo.consentApprove': '동의하고 계속',
   'ragConversation.photo.consentCancel': '취소',
   'ragConversation.attachment.saved': '{time}:{seconds} {position}번',
   'ragConversation.material.select': '저장된 생성 자료 선택',

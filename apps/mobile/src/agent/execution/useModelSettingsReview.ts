@@ -16,6 +16,7 @@ import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority
 import { useUnifiedConsent } from './useUnifiedConsent';
 import type { JointCalendarReview } from './prepareJointCalendarReview';
 import { disclosureFor } from './modelSettingsDisclosure';
+import type { DisclosureKind } from './settingsDisclosureSummary';
 export { disclosureFor } from './modelSettingsDisclosure';
 import { apiKeyCredentialMutation } from '../../providers/apiKey/apiKeyCredentialMutation';
 
@@ -29,8 +30,12 @@ export function useModelSettingsReview(
   store: ProviderSelectionStore,
   settingsPhotoReview = false,
 ) {
-  const { reuseApproval, prepareJointCalendarReview, reviewMealPhotos } =
-    useModelSettingsServices();
+  const {
+    addedToStoredConsent,
+    reuseApproval,
+    prepareJointCalendarReview,
+    reviewMealPhotos,
+  } = useModelSettingsServices();
   const { ask, disclosureSheet, cancelDisclosure } = useUnifiedConsent();
   const latest = useRef({ owner, key });
   latest.current = { owner, key };
@@ -53,7 +58,7 @@ export function useModelSettingsReview(
       withoutConsent?: boolean,
     ) => Promise<void>,
     // Only the canonical Conversation save includes selected-file transfer in the unified sheet.
-    offered: Pick<ReviewedModelInputs, 'mealGeneration'> & {
+    offered: {
       readonly reviewSelectedFile?: boolean;
       readonly saveLocal?: (
         current: () => boolean,
@@ -102,17 +107,14 @@ export function useModelSettingsReview(
         analysisPhotos: settings && canDiscloseAnalysisPhoto(option),
         selectedFile,
       };
-      // Retain a saved meal permission; only Diet Settings can newly offer it.
-      const mealGeneration =
-        settings && option.privacyBoundary === 'selected-context-remote'
-          ? offered.mealGeneration
-          : undefined;
-      const mealRecords = mealGeneration !== undefined;
       const mealPhotos = settings
         ? ((await reviewMealPhotos?.(option, store)) ?? null)
         : null;
       if (!current()) return false;
-      const disclosureWith = (joined?: JointCalendarReview) =>
+      const disclosureWith = (
+        joined?: JointCalendarReview,
+        added?: readonly DisclosureKind[],
+      ) =>
         enabled
           ? disclosureFor(
               slot,
@@ -120,9 +122,10 @@ export function useModelSettingsReview(
               search,
               joined,
               reviewed.directPhoto,
-              { ...reviewed, mealRecords },
+              reviewed,
               // Its photo texts are parts of their own on the same sheet.
               mealPhotos && { paragraphs: [], menu: mealPhotos.menu },
+              added,
             )
           : null;
       const approved =
@@ -133,7 +136,6 @@ export function useModelSettingsReview(
             option,
             search,
             photoDisclosed: reviewed.directPhoto,
-            mealRecords,
             selectedFileDisclosed: selectedFile !== undefined,
             signal: controller.signal,
             isCurrent: current,
@@ -155,7 +157,12 @@ export function useModelSettingsReview(
         joint && !(await joint.alreadyApproved()) ? joint : undefined;
       const isCurrent = () => current() && (!calendar || calendar.isCurrent());
       if (!isCurrent()) return false;
-      const summary = disclosureWith(calendar);
+      const added =
+        enabled && slot === 'conversation' && !approved
+          ? await addedToStoredConsent?.(option, controller.signal, store)
+          : undefined;
+      if (!isCurrent()) return false;
+      const summary = disclosureWith(calendar, added);
       const photoParts = ((await mealPhotos?.parts()) ?? []).map(part => ({
         ...part,
         grant: (live: () => boolean) =>
@@ -211,9 +218,7 @@ export function useModelSettingsReview(
           : await commit(current, {}, true).then(() => true as const);
         return current() ? saved : false;
       }
-      const written = summary
-        ? { ...reviewed, mealRecords, mealGeneration }
-        : {};
+      const written = summary ? reviewed : {};
       if (calendar) await calendar.commit(written);
       else await commit(current, written);
       // The same tap, after the choice it belongs to was saved.

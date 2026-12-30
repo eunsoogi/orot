@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSettingsConsentReadServices } from '../../agent/execution/SettingsConsentReadServices';
 import { readSavedModelSearchChoices } from '../../agent/execution/savedModelSearchChoices';
-import { readMealRecordGrant } from '../../agent/execution/mealRecordGrant';
-import { mealRecordPermissions } from '../../agent/execution/conversationSettingsPermissions';
 import type { ProviderSelectionOption, ProviderSelectionStore } from './types';
 
 type State =
   | { status: 'loading' | 'unreadable' }
   | {
       status: 'ready';
-      mealGeneration?: string;
       current(): boolean;
     };
 
@@ -57,26 +54,10 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
           option,
           controller.signal,
         );
-        const grant =
-          result && option.privacyBoundary === 'selected-context-remote'
-            ? await readMealRecordGrant(services, selected, controller.signal)
-            : null;
         if (controller.signal.aborted || read.current !== controller) return;
-        // A partial or old owner must never preselect a wider permission.
-        const mealRecords =
-          grant?.permissions.length === mealRecordPermissions.length;
-        const current = () =>
-          witness() &&
-          result?.current() === true &&
-          (!mealRecords || grant?.isCurrent() === true);
+        const current = () => witness() && result?.current() === true;
         setState(
-          result && current()
-            ? {
-                status: 'ready',
-                mealGeneration: mealRecords ? grant?.generation : undefined,
-                current,
-              }
-            : { status: 'unreadable' },
+          current() ? { status: 'ready', current } : { status: 'unreadable' },
         );
       } catch {
         if (!controller.signal.aborted && read.current === controller)
@@ -87,7 +68,6 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
   return {
     choose,
     status: state.status,
-    mealGeneration: state.status === 'ready' ? state.mealGeneration : undefined,
     canConfirm() {
       if (state.status !== 'ready') return false;
       if (state.current()) return true;

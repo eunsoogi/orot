@@ -26,7 +26,7 @@ import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { settingsConsentCredential } from './settingsConsentCredential';
 import { commitSettingsConsent } from './commitSettingsConsent';
-import { reviewedGrantGeneration } from './reviewedModelInputs';
+import { settleMealRecordSharing } from './mealRecordSharing';
 import {
   SETTINGS_CONSENT_CATALOG_VERSION,
   settingsPermissionsForFeature,
@@ -43,8 +43,6 @@ export async function saveModelSettingsConsent(input: {
   reviewedPhotoOption?: DirectPhotoOption;
   reviewedAnalysisPhotoOption?: DirectPhotoOption;
   reviewedSelectedFileOption?: SelectedFileOption;
-  reviewedMealRecords?: true;
-  mealGeneration?: string;
   selectedFileGeneration?: string;
   selection: ProviderSelection;
   recipient: string;
@@ -92,17 +90,15 @@ export async function saveModelSettingsConsent(input: {
       : undefined;
   const authority = settingsConsentAuthority(input.slot);
   const prior = await input.store.load();
-  const expectedGeneration = reviewedGrantGeneration(input);
+  const expectedGeneration = input.selectedFileGeneration;
   if (
     expectedGeneration &&
     (!recipientMatches || !same(prior, input.selection))
   )
-    throw new Error(
-      input.mealGeneration
-        ? 'Saved meal permission owner changed'
-        : 'Saved file permission owner changed',
-    );
+    throw new Error('Saved file permission owner changed');
   const requestCurrent = () => !input.signal.aborted && input.isCurrent();
+  if (!requestCurrent()) throw new Error('Settings decision cancelled');
+  if (slot === 'conversation') await settleMealRecordSharing();
   if (!requestCurrent()) throw new Error('Settings decision cancelled');
   if (
     !input.remote &&
@@ -184,7 +180,6 @@ export async function saveModelSettingsConsent(input: {
             input.reviewedAnalysisPhotoOption,
             canDiscloseAnalysisPhoto,
           ),
-          mealRecords: input.reviewedMealRecords === true && recipientMatches,
           selectedFile: approvedFileTransfer,
         },
       ),

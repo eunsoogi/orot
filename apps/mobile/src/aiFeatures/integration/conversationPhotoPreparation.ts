@@ -51,9 +51,6 @@ export function createConversationPhotoPreparation(input: {
       readonly requestId: string;
       readonly question: string;
       readonly signal: AbortSignal;
-      readonly confirm: NonNullable<
-        RagConversationObserver['photoInput']
-      >['confirm'];
       readonly start: (submitted: ConversationSubmittedInput) => Promise<void>;
     }): Promise<NonNullable<RagConversationObserver['photoInput']>> {
       const lease = args.drafts.beginHandoff(args.sessionId, {
@@ -127,7 +124,7 @@ export function createConversationPhotoPreparation(input: {
         let committed = false;
         let decision: Promise<void> | undefined;
         const settleUnsent = () => {
-          // Serialize cancellation with approval before either changes ownership.
+          // Serialize cancellation with admission before either changes ownership.
           decision ??= (async () => {
             try {
               await storage.releaseUnsentPhotoRequest({
@@ -154,14 +151,8 @@ export function createConversationPhotoPreparation(input: {
             ? { previewData: lease.photo.previewData }
             : {}),
           settleUnsent,
-          confirm: async (details, signal) => {
-            let approved = false;
-            try {
-              approved = await args.confirm(details, signal);
-            } finally {
-              if (!approved) await settleUnsent();
-            }
-            if (!approved || signal.aborted) {
+          admit: async signal => {
+            if (signal.aborted) {
               await settleUnsent();
               return false;
             }

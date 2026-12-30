@@ -13,6 +13,7 @@ import { settingsConsentRepository } from '../../storage/settingsConsentReposito
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 import { alreadyApprovedModelSettings } from './alreadyApprovedModelSettings';
 import { productionSettingsConsentReadServices } from './SettingsConsentReadServices';
+import { settleMealRecordSharing } from './mealRecordSharing';
 import { settingsConsentCredential } from './settingsConsentCredential';
 import { settingsConsentRecipient } from './settingsConsentRecipient';
 import {
@@ -24,7 +25,6 @@ import {
   settingsSearchGrants,
   type SettingsSearchChoices,
 } from './settingsSearchGrants';
-import { reviewedGrantGeneration } from './reviewedModelInputs';
 import { commitJointExistingModelConsent } from './jointExistingModelConsent';
 import { canReuseConsent, consentRevision } from './consentRevision';
 
@@ -113,9 +113,10 @@ export async function prepareJointCalendarReview(
         isCurrent: initial,
       }),
     async commit(reviewed = {}) {
-      const expectedGeneration = reviewedGrantGeneration(reviewed);
+      const expectedGeneration = reviewed.selectedFileGeneration;
       if (!initial() || (changesSelection && expectedGeneration))
         throw new Error('Joint permission owner changed');
+      await settleMealRecordSharing();
       // First-time legacy epochs may be created only after the explicit joint review.
       const calendarCredential = await settingsConsentCredential(
         calendar.provider.id,
@@ -159,7 +160,6 @@ export async function prepareJointCalendarReview(
                         directPhoto:
                           reviewed.directPhoto &&
                           canDiscloseDirectPhoto(option),
-                        mealRecords: reviewed.mealRecords,
                         analysisPhotos:
                           reviewed.analysisPhotos &&
                           canDiscloseAnalysisPhoto(option),

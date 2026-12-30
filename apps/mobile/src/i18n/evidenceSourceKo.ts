@@ -1,8 +1,10 @@
 /** Source display copy preserves review status and generated-content limitations. */
 export const evidenceSourceKo = {
   'evidenceSource.meal': '식단 기록 · {time} · {slot}',
-  'evidenceSource.mealPermission':
-    '식단 기록 {count}건은 전송 동의가 없어 반영하지 않았어요. 설정의 모델 설정에서 대화 모델을 선택하고 식단 기록 전송을 허용할 수 있어요.',
+  'evidenceSource.mealSharingOff':
+    '식단 기록 {count}건은 식단 기록 공유가 꺼져 있어 반영하지 않았어요. 식단 설정에서 식단 기록 공유를 켜면 다음부터 반영해요.',
+  'evidenceSource.mealConsentMissing':
+    '식단 기록 {count}건은 전송 동의가 없어 반영하지 않았어요. 모델 설정에서 대화 모델을 선택해 저장하고 동의하면, 식단 설정의 식단 기록 공유가 켜져 있을 때 다음부터 반영해요.',
   'evidenceSource.mealLimit':
     '식단 기록 {count}건은 분석할 수 있는 분량을 초과해 반영하지 못했어요.',
   'evidenceSource.mealNotUsed':
