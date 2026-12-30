@@ -107,6 +107,10 @@ export const reviewedScreenObservers = {
   // Background backup, scheduled maintenance and recap jobs, independent of presentation.
   'src/backup/useICloudBackup.ts': 'phase',
   'src/healthEvidence/healthContext/quantityDayFillStartup.ts': 'phase',
+  // Standalone reads cannot certify scoped authority after protection loss; release the listener in finally.
+  'src/healthEvidence/healthContext/readScopedHealthContextAttempt.ts': 'lock',
+  // Own one protection listener for an active run; lock retires its original receipt, disposal unsubscribes.
+  'src/healthEvidence/healthContext/scopedHealthRun.ts': 'lock',
   'src/storage/useLegacyMemoryMaintenance.ts': 'execution',
   'src/transcription/useRecapRecovery.ts': 'phase',
   // Start the one summary request of a saved report on return. Nothing shown changes.

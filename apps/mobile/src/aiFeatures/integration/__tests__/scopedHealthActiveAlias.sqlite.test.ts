@@ -9,6 +9,8 @@ import {
   beginScopedHealthRun,
   disposeScopedHealthRun,
 } from '../scopedHealthRunRegistry';
+import { scopedHealthContextReader } from '../../../healthEvidence/healthContext/scopedHealthContextReader';
+import { scopedHealthReportReceipt } from '../../../healthEvidence/healthContext/scopedHealthReportReceipt';
 import { scopedHealthProofForAlias } from '../scopedHealthAliasBinding';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
@@ -216,3 +218,33 @@ test('native positive unlock cannot re-admit same original run after observed pr
     f.sqlite.close();
   }
 });
+
+test.each([false, true])(
+  'standalone scoped read releases its own native protection listener (loss=%s)',
+  async lost => {
+    const f = await fixture();
+    try {
+      if (lost)
+        addListener.mockImplementationOnce((_name, listener) => {
+          listener({ kind: 'protectedData', available: false });
+          return { remove };
+        });
+      const read = scopedHealthContextReader(f.read)!;
+      const report = await read(
+        {
+          fromInclusive: '2026-10-01T00:00:00Z',
+          toExclusive: '2026-10-02T00:00:00Z',
+          timeZone: 'UTC',
+        },
+        ['measurements'],
+        new AbortController().signal,
+      );
+      if (lost) expect(scopedHealthReportReceipt(report)).toBeUndefined();
+      else expect(scopedHealthReportReceipt(report)).toBeDefined();
+      expect(addListener).toHaveBeenCalledTimes(1);
+      expect(remove).toHaveBeenCalledTimes(1);
+    } finally {
+      f.sqlite.close();
+    }
+  },
+);

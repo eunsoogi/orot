@@ -1,10 +1,6 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { setupConversationOperationJournal } from './conversationOperationJournalSchema';
-
-/** Exact source-erasure trigger also audited by the scoped native witness. */
-export const coldResumeEpochChangedSql = `CREATE TRIGGER IF NOT EXISTS cold_resume_epoch_changed
-    AFTER UPDATE OF value ON conversation_journal_epoch BEGIN
-    DELETE FROM conversation_cold_resumes; END`;
+import { coldResumeEpochChangedSql } from './conversationWorkflowCatalogSql';
 
 /** Requires the journal epoch and workflow resume tables. */
 export async function installConversationColdResume(sql: SqlExecutor) {

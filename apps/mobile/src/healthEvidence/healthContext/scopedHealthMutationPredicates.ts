@@ -1,6 +1,6 @@
 import { localQueryTimestampKey } from '@orot/storage';
 import { currentEvidenceCondition } from '../evidenceCandidateScope';
-import { typedHeartRateSelection } from '../typedHeartRateEvidence';
+import { typedHeartRateSelection } from '../typedHeartRateSelection';
 import { scopedQuantityMutationPredicate } from './scopedQuantityMutationPredicate';
 import { scopedStockRowPredicate } from './scopedStockRowPredicate';
 import type { ScopedRowPredicate } from './scopedMutationSql';

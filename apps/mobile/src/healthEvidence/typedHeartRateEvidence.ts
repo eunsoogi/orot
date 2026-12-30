@@ -6,8 +6,6 @@ import {
   isAppleDerivedHeartRateCategory,
   classifyAppleDerivedHeartRate,
   localQueryTimestampKey,
-  localQueryTimestampKeyExpression,
-  type AppleDerivedHeartRateCategory,
   type SqlDatabase,
   type SqlExecutor,
 } from '@orot/storage';
@@ -16,7 +14,10 @@ import {
   typedHeartRateMaxSourceBytes,
 } from './typedHeartRateWindow';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
-import { currentEvidenceCondition } from './evidenceCandidateScope';
+import {
+  typedHeartRateSelection,
+  type TypedHeartRateCategory,
+} from './typedHeartRateSelection';
 import { ensureMemoryOnlyTempStore } from '../storage/memoryOnlyTempStore';
 import { provePreinstalledHealthGeneration } from './healthContext/preinstalledHealthGeneration';
 import {
@@ -26,11 +27,10 @@ import {
 import {
   checkHealthEvidenceAbort,
   decodeHealthEvidenceRecord,
-} from './localEvidenceQueries';
+} from './healthEvidenceRecordRow';
 import { visitTypedHeartRateRows } from './typedHeartRateRows';
 
-export type TypedHeartRateCategory =
-  'ordinary_average' | AppleDerivedHeartRateCategory;
+export type { TypedHeartRateCategory } from './typedHeartRateSelection';
 type Period = { readonly fromInclusive: string; readonly toExclusive: string };
 type Owner = { readonly current: () => boolean; readonly signal: AbortSignal };
 
@@ -198,23 +198,6 @@ export async function readTypedHeartRateSnapshot(
     deletionGeneration: generation.deletionGeneration,
     generation,
   });
-}
-
-export function typedHeartRateSelection(
-  category: TypedHeartRateCategory,
-  from: string,
-  to: string,
-) {
-  const at = localQueryTimestampKeyExpression('r.effective_at');
-  // Exactly the same candidate membership is used for bounds and the complete read.
-  const condition = `json_extract(r.payload_json, '$.concept') = ?
-        AND json_extract(r.payload_json, '$.observationKind') = 'measurement'
-        AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
-        AND json_extract(r.payload_json, '$.value.unit') = 'count/min'
-        AND ${currentEvidenceCondition('health_observation')}
-        AND (${at}) >= ? AND (${at}) < ?`;
-  const concept = category === 'ordinary_average' ? 'heart_rate' : category;
-  return { condition, at, parameters: [concept, from, to] };
 }
 
 /** No protected row contents cross the bridge if the entire explicit selection is too large. */

@@ -1,9 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
-
-/** Exact source-erasure trigger also audited by the scoped native witness. */
-export const actionRecoveryEpochChangedSql = `CREATE TRIGGER IF NOT EXISTS action_recovery_epoch_changed
-    AFTER UPDATE OF value ON conversation_journal_epoch BEGIN
-    DELETE FROM conversation_action_recovery; END`;
+import { actionRecoveryEpochChangedSql } from './conversationWorkflowCatalogSql';
 
 /** Staging grants no execution or takeover. Private snapshots share source invalidation. */
 export async function setupConversationActionRecovery(sql: SqlExecutor) {

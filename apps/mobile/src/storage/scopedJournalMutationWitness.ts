@@ -6,9 +6,9 @@ import {
   journalSourceGuard,
   journalSourceInvalidationSql,
   steeringEpochChangedSql,
+  actionRecoveryEpochChangedSql,
+  coldResumeEpochChangedSql,
 } from './conversationWorkflowCatalogSql';
-import { actionRecoveryEpochChangedSql } from './conversationActionRecoverySchema';
-import { coldResumeEpochChangedSql } from './conversationColdResumeSchema';
 import {
   proveDerivedCounterCatalog,
   type DerivedCounter,
