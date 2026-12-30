@@ -3,21 +3,23 @@ import {
   setupMealMenuAutoAnalysis,
   turnOffMealMenuAutoAnalysis,
 } from '../diet/mealMenuAutoAnalysisSetting';
+import { turnOffMealRecordSharing } from './mealRecordSharingStorage';
 import { clearSettingsConsentReceipts } from './settingsConsentCommitReceipt';
 
-/** Each table that stores a consent to send, and how it is taken back. The policy
- * row stays: it is an acknowledgment and allows no transfer. */
+/** Each table that stores a consent to send or the meal record switch, and how it is
+ * taken back. The policy row stays: it is an acknowledgment and allows no transfer. */
 const consentTables = {
   unified_consent_choices:
     'UPDATE unified_consent_choices SET overseas_transfer = 0 WHERE overseas_transfer = 1',
   inference_consent_receipts: 'DELETE FROM inference_consent_receipts',
   settings_inference_grants: 'DELETE FROM settings_inference_grants',
   settings_joint_activation_receipts: clearSettingsConsentReceipts,
+  meal_record_sharing: turnOffMealRecordSharing,
 };
 
 /**
- * Takes back every transfer consent stored in one database and turns the automatic
- * menu analysis off, inside the caller's transaction. It changes only the rows: the
+ * Takes back every transfer consent stored in one database and turns the meal record
+ * switch and the automatic menu analysis off, inside the caller's transaction. It changes only the rows: the
  * marks in this device's Keychain allow nothing without them. A database from an
  * earlier version may lack a consent table; that table holds no consent.
  * Returns whether a consent or the automatic analysis was there to stop.

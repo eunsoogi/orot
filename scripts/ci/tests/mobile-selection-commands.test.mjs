@@ -35,6 +35,7 @@ async function withLanes({ failed = [], shards = MOBILE_SHARD_COUNT, runtimes = 
       const own = TESTS.filter((_, index) => index % MOBILE_SHARD_COUNT === shard);
       write(`lanes/${shard}/jest-sanitized.json`, {
         complete: true,
+        totalSuites: own.length,
         passedTests: own.filter((name) => !failed.includes(name)),
         failedTests: own.filter((name) => failed.includes(name)),
       });
@@ -117,9 +118,13 @@ test('a pull request records comparable passes and reports what reuse would have
     { ...run, pull_requests: [{ number: 7 }] },
     { 'ci-mobile-pass-evidence-$RUN-1': earlier },
   );
-  const observed = (lanes) =>
+  const observed = (lanes, mode = 'full') =>
     withLanes(lanes, async ({ path, write, read }) => {
-      const env = { GITHUB_EVENT_PATH: write('event.json', pullRequest()), GITHUB_RUN_ID: '900' };
+      const env = {
+        GITHUB_EVENT_PATH: write('event.json', pullRequest()),
+        GITHUB_RUN_ID: '900',
+        MOBILE_MODE: mode,
+      };
       await observe(env, [path('lanes'), path('passes'), path('reuse.json')], {
         evidence: github.evidence,
         readInputs: ({ runtime }) => (runtime ? inputs : inputsFixture({ digests: {} })),
@@ -139,4 +144,5 @@ test('a pull request records comparable passes and reports what reuse would have
   const mixed = await observed({ runtimes: [RUNTIME, { ...RUNTIME, image: 'ubuntu24-2' }] });
   assert.deepEqual([mixed.passes.passed, mixed.reuse.proposedCount], [{}, 0]);
   assert.equal((await observed({ shards: 2 })).reuse.complete, false);
+  assert.equal((await observed({}, 'selected')).reuse.complete, false);
 });

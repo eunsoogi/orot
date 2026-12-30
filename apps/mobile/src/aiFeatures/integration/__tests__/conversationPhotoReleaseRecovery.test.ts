@@ -48,7 +48,6 @@ test('failed unsent release fences the photo and retains failed cleanup for retr
       requestId: 'request',
       question: '',
       signal: controller.signal,
-      confirm: async () => false,
       start: submittedInput =>
         storage.startRequest({
           id: 'request',

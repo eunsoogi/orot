@@ -105,7 +105,7 @@ const kinds: [
       ),
     '외부 AI 전송 동의',
     [
-      'Anthropic API사용할 AI: synthetic-a보내는 정보: 대화와 기록',
+      'Anthropic API사용할 AI: synthetic-a보내는 정보: 대화와 기록, 식단 기록',
       'Anthropic API사용할 AI: synthetic-b보내는 정보: 캘린더',
     ],
   ],
@@ -187,15 +187,13 @@ test('the parts stand in the order of the decision', async () => {
   expect([...at].sort((a, b) => a - b)).toEqual(at);
 });
 
-test('an addition starts with what is new and keeps its own second button', async () => {
+test('a consent that lacks material starts with what is new', async () => {
   const text = t('modelSettings.consentDailySummaryData', names);
   await render(
     <InferenceDisclosureSheet
       summary={{
         ...single('daily-summary', text),
-        additionTitle: '하루 요약에 쓰는 자료 추가 동의',
-        subtitle: '',
-        cancelLabel: '동의 없이 요약하기',
+        added: ['daily-summary'],
       }}
       onDecision={jest.fn()}
     />,
@@ -203,14 +201,9 @@ test('an addition starts with what is new and keeps its own second button', asyn
   expect(screen.getByTestId('inference-disclosure-title')).toHaveTextContent(
     '외부 전송 동의',
   );
-  expect(screen.getByText('하루 요약에 쓰는 자료 추가 동의')).toBeTruthy();
   expect(screen.getByTestId('inference-disclosure-allow')).toHaveProp(
     'accessibilityLabel',
     '동의',
-  );
-  expect(screen.getByTestId('inference-disclosure-cancel')).toHaveProp(
-    'accessibilityLabel',
-    '동의 없이 요약하기',
   );
   expect(screen.queryByText(text)).toBeNull();
   await openDisclosureFullText();

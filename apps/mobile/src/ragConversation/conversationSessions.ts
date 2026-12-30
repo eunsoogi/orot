@@ -84,7 +84,6 @@ export function createConversationSessions(
     {
       requested: false,
       drafts: photoSurface.photoDrafts,
-      consent: photoSurface.photoConsent,
       preparation: options.photoPreparation,
     },
     options.coldResume,

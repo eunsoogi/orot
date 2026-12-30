@@ -37,7 +37,7 @@ export function tallestConsent(vendorLine: boolean): SettingsDisclosureSummary {
       calendarProviderId: 'openai-api-decisions',
     } as Parameters<typeof disclosureFor>[3],
     true,
-    { mealRecords: true, analysisPhotos: true, selectedFile: 'extracted_text' },
+    { analysisPhotos: true, selectedFile: 'extracted_text' },
     mealPhotos,
   )!;
   return vendorLine ? summary : { ...summary, vendorNotices: [] };

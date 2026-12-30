@@ -105,8 +105,6 @@ export const healthkitSettingsKo = {
     '기록이 바뀌었거나 출처를 확인하지 못했어요. 보고서를 다시 확인해 주세요.',
   'dailyReport.empty':
     '이 날짜에 사용할 기록을 찾지 못했어요. 건강 기록을 확인하거나 가져온 뒤 다시 시도해 주세요.',
-  'dailyReport.consent':
-    '선택한 외부 AI로 기록을 보내야 할 때에는 요청을 확인하고 동의를 받아요.',
   'dailyReport.generate': '오늘 요약하기',
   'dailyReport.regenerate': '다시 요약하기',
   'dailyReport.selectToday': '오늘 선택하기',

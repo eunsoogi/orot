@@ -5,8 +5,6 @@ export {
   DAILY_REPORT_EXTENDED_CATEGORIES,
   DAILY_REPORT_EXTENDED_SOURCE_KINDS,
   dailyReportExtendedBasePermissions,
-  dailyReportExtendedMealPermissions,
-  dailyReportExtendedPermissionsToAppend,
   grantCoversExtendedDailySummary,
   grantCoversLegacyDailySummary,
 } from './dailyReportExtendedPermissions';

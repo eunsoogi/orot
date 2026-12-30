@@ -4,7 +4,7 @@ import type {
   EvidenceReference,
   TaskResponderContract,
 } from '@orot/agent-runtime';
-import { publicWebSources } from '../externalMedicalEvidence/publicWebSources';
+import { hasCanonicalPublicWebSources } from '../externalMedicalEvidence/publicWebSources';
 import type { ConversationA2UINode } from './conversationA2UI';
 import { acceptConversationA2UIFrameSequence } from './conversationA2UIFrameSequence';
 import {
@@ -24,7 +24,7 @@ const layouts = new WeakMap<
 >();
 
 function publicEvidenceKey(reference: EvidenceReference): string | undefined {
-  if (!publicWebSources(reference)) return;
+  if (!hasCanonicalPublicWebSources(reference)) return;
   return JSON.stringify([
     reference.evidenceId,
     reference.evidenceRevision,

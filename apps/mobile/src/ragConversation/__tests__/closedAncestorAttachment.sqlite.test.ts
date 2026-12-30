@@ -151,7 +151,6 @@ async function ask(database: SqlDatabase, kind: string) {
         ...picked,
         signal,
         isCurrent: () => !signal.aborted,
-        confirm: async () => true,
       },
       onRetentionCandidate: async candidate => {
         await storage.append({

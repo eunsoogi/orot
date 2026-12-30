@@ -1,10 +1,10 @@
+import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { readCoverageMaterial } from '../../../healthEvidence/healthContext/testSupport/coverageMaterial';
 import {
   coverageWindow,
   seedCoverageRecords,
 } from '../../../healthEvidence/healthContext/testSupport/coverageRecords';
-import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import {
   askAboutHealth,
   healthQuestions,

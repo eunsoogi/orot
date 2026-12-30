@@ -1,5 +1,5 @@
 import { attachLocalFileCitation } from '../../ragConversation/ephemeralLocalFileCitations';
-import { unsupportedSelectedSource } from '../../ragConversation/confirmSelectedSource';
+import { unsupportedSelectedSource } from '../../ragConversation/selectedSourceNotices';
 import { selectedSourceRetention } from './selectedSourceRetention';
 import { selectedMaterialCurrent } from './selectedMaterialTool';
 import {
@@ -7,7 +7,6 @@ import {
   selectedHealthRecordsFit,
 } from './selectedHealthRecordEvidence';
 import { selectedSourceTools } from './selectedSourceTools';
-import { recordingSelectionRecipient } from './recordingSelectionRecipient';
 import {
   isolateSelectedRecordingTurnWith,
   type SelectedAttachment,
@@ -75,7 +74,6 @@ async function runSelectedRecordingConversation(
     current,
     selectedAi: input.selectedAi,
     holdRevision: attachment.holdRevision,
-    needsConfirmation: Boolean(attachment.confirm),
     verifyParent: async () => !verifyParent || (await verifyParent()),
   });
   if (!(await protectedCurrent())) return failure();
@@ -89,10 +87,10 @@ async function runSelectedRecordingConversation(
         !input.consent.subscribeAuthorizationInvalidation))
   )
     return { status: 'failure', kind: 'consent_required' };
-  // Health records are read before consent, so an oversized choice is refused
-  // without asking a person to approve something that cannot be sent.
+  // Choosing the source is the decision to use it, so nothing is asked here. For
+  // an external model the stored consent decides when the request is sent.
   let health: readonly EvidenceItem[] | undefined;
-  if (attachment.confirm) {
+  if (!file) {
     if (
       !selected.provider.capabilities.toolCalling ||
       !selected.recipient.trim() ||
@@ -113,15 +111,6 @@ async function runSelectedRecordingConversation(
         // The current composer owns the existing size notice and draft recovery.
         return { status: 'failure', kind: 'selected_health_records_too_large' };
     }
-    observer.onExecutionState?.('decision');
-    if (
-      !(await attachment.confirm(
-        recordingSelectionRecipient(selected),
-        signal,
-      )) ||
-      !(await protectedCurrent())
-    )
-      return { status: 'failure', kind: 'consent_required' };
   }
   const local = await input.loadLocalData();
   const data = {

@@ -62,7 +62,6 @@ export function createConversationSessionRequests(
     ...app,
     conversationScope,
     cold,
-    confirmPhotoResume: photo?.consent.confirm,
     retention,
     controllers,
     pendingTurns,

@@ -3,83 +3,83 @@ import { t } from '../../i18n';
 import { appColors } from '../../layout/appColors';
 import { appSpacing } from '../../layout/appSpacing';
 import { AppText as Text } from '../../layout/AppText';
-import { appFontSizes, appLineHeights } from '../../layout/appTypography';
-import {
-  InferenceConsentResetControls,
-  useInferenceConsentReset,
-} from './InferenceConsentSettings';
-import { UnifiedConsentNoticeRows } from './UnifiedConsentManagementRows';
-import { useUnifiedConsentChoices } from './useUnifiedConsentChoices';
-
-interface UnifiedConsentManagementSectionProps {
-  readonly onClearingChange?: (clearing: boolean) => void;
-}
+import { appTypography } from '../../layout/appTypography';
+import { ConsentGroup, ConsentItemRow } from './ConsentRows';
+import { canReuseConsent } from './consentRevision';
+import { useInferenceConsentReset } from './useInferenceConsentReset';
+import { useOverseasTransferChoice } from './useOverseasTransferChoice';
 
 /**
- * Single settings surface for privacy-policy acknowledgment, optional overseas
- * transfer choice, full-text inspection, and clearing stored external transfer consent.
- * Selecting a row never grants outbound inference or search consent. Unselecting the
- * overseas row withdraws every stored transfer consent, after the same confirmation.
+ * The consent row of the settings. A consent is given on the sheet of a save only, so
+ * the row can be unticked and not ticked. Unticking withdraws the overseas consent and
+ * every stored transfer consent, after a confirmation. The row stays ticked until all
+ * of that is stored, so a withdrawal that failed can be tried again.
  */
 export function UnifiedConsentManagementSection({
   onClearingChange,
-}: UnifiedConsentManagementSectionProps) {
-  const { choices, status, choose, showWithdrawn } = useUnifiedConsentChoices();
-  const reset = useInferenceConsentReset({
-    onClearingChange,
-    onCleared: showWithdrawn,
-  });
+  onOpenOverseasNotice,
+}: {
+  readonly onClearingChange?: (clearing: boolean) => void;
+  readonly onOpenOverseasNotice: () => void;
+}) {
+  const { selected, status } = useOverseasTransferChoice();
+  const reset = useInferenceConsentReset(onClearingChange);
+  const checked = selected || !canReuseConsent();
 
   return (
     <View style={styles.container} testID="unified-consent-management">
-      <Text style={styles.description}>
-        {t('unifiedConsent.sectionDescription')}
-      </Text>
-      <UnifiedConsentNoticeRows
-        disabled={
-          reset.status === 'clearing' ||
-          status === 'loading' ||
-          status === 'unreadable'
-        }
-        onToggleOverseas={() =>
-          choices.overseasTransfer
-            ? reset.confirmClear()
-            : choose('overseasTransfer', true)
-        }
-        onTogglePolicy={() => choose('privacyPolicy', !choices.privacyPolicy)}
-        overseasChecked={choices.overseasTransfer}
-        policyChecked={choices.privacyPolicy}
-      />
-      {status === 'unreadable' || status === 'unsaved' ? (
+      <ConsentGroup
+        caption={{
+          text: t('unifiedConsent.managementCaption'),
+          testID: 'unified-consent-caption',
+        }}
+        testID="unified-consent-rows"
+      >
+        <ConsentItemRow
+          checked={checked}
+          disabled={
+            !checked || status !== 'ready' || reset.status === 'clearing'
+          }
+          last
+          onOpen={onOpenOverseasNotice}
+          onToggle={reset.confirmClear}
+          testID="unified-consent-overseas-transfer"
+          title={t('unifiedConsent.overseasTransferTitle')}
+        />
+      </ConsentGroup>
+      {status === 'unreadable' ? (
         <Text
           accessibilityRole="alert"
-          style={styles.error}
+          style={[styles.status, styles.error]}
           testID="unified-consent-choice-error"
         >
-          {t(
-            status === 'unreadable'
-              ? 'unifiedConsent.choicesUnreadable'
-              : 'unifiedConsent.choiceUnsaved',
-          )}
+          {t('unifiedConsent.choicesUnreadable')}
         </Text>
       ) : null}
-      <InferenceConsentResetControls {...reset} />
+      {reset.status === 'idle' ? null : (
+        <Text
+          accessibilityRole={
+            reset.status === 'clearing' ? 'progressbar' : 'alert'
+          }
+          key={reset.status}
+          style={[styles.status, reset.status === 'failed' && styles.error]}
+          testID={`inference-consent-${reset.status}`}
+        >
+          {t(resetTexts[reset.status])}
+        </Text>
+      )}
     </View>
   );
 }
 
+const resetTexts = {
+  clearing: 'medicalAppointments.inferenceDisclosure.clearing',
+  cleared: 'medicalAppointments.inferenceDisclosure.cleared',
+  failed: 'medicalAppointments.inferenceDisclosure.clearFailed',
+} as const;
+
 const styles = StyleSheet.create({
-  container: {
-    gap: appSpacing.md,
-  },
-  description: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.subhead,
-    lineHeight: appLineHeights.callout,
-  },
-  error: {
-    color: appColors.danger,
-    fontSize: appFontSizes.subhead,
-    lineHeight: appLineHeights.callout,
-  },
+  container: { gap: appSpacing.md },
+  status: { ...appTypography.subhead, paddingHorizontal: appSpacing.lg },
+  error: { color: appColors.danger },
 });

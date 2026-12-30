@@ -75,20 +75,17 @@ export const medicalAppointmentsKo = {
     '원격 제공자를 선택하면 일정 제목과 시간은 동의 후 전송됩니다.',
   'medicalAppointments.inferenceDisclosure.selectedModel': '사용할 AI',
   'medicalAppointments.inferenceDisclosure.information': '보내는 정보',
-  'medicalAppointments.inferenceDisclosure.clear': '외부 전송 동의 내역 지우기',
   'medicalAppointments.inferenceDisclosure.clearConfirmationTitle':
-    '외부 전송 동의 내역을 지울까요?',
+    '외부 전송 동의를 철회할까요?',
   'medicalAppointments.inferenceDisclosure.clearConfirmationBody':
-    '저장된 동의 내역을 지우고 진행 중인 자동 승인을 무효화해요. 진료 기록이나 다른 앱 자료는 삭제되지 않아요. 다음 외부 전송 전에 모델 설정에서 다시 동의해 주세요.',
-  'medicalAppointments.inferenceDisclosure.clearConfirmAction':
-    '동의 내역 지우기',
+    '국외 이전 동의와 저장된 외부 전송 동의를 모두 철회하고, 진행 중인 자동 승인을 무효화해요. 진료 기록이나 다른 앱 자료는 삭제되지 않아요. 다음 외부 전송 전에 모델 설정에서 다시 동의해 주세요.',
+  'medicalAppointments.inferenceDisclosure.clearConfirmAction': '동의 철회',
   'medicalAppointments.inferenceDisclosure.clearCancelAction': '취소',
-  'medicalAppointments.inferenceDisclosure.clearing':
-    '동의 내역을 지우고 있어요.',
+  'medicalAppointments.inferenceDisclosure.clearing': '동의를 철회하고 있어요.',
   'medicalAppointments.inferenceDisclosure.cleared':
-    '동의 내역을 지웠어요. 다음 외부 전송 전에 모델 설정에서 다시 동의해 주세요.',
+    '동의를 철회했어요. 다음 외부 전송 전에 모델 설정에서 다시 동의해 주세요.',
   'medicalAppointments.inferenceDisclosure.clearFailed':
-    '동의 내역을 지우지 못했어요. 자동 재사용은 중단했어요. 다시 시도해 주세요.',
+    '동의를 철회하지 못했어요. 자동 재사용은 중단했어요. 다시 시도해 주세요.',
   'medicalAppointments.inferenceDisclosure.title': '외부 전송 동의',
   'medicalAppointments.inferenceDisclosure.recipient': '받는 곳',
   'medicalAppointments.inferenceDisclosure.cancel': '취소',

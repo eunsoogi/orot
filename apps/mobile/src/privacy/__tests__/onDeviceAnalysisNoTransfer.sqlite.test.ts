@@ -49,14 +49,11 @@ afterEach(() => {
   startStream.mockClear();
 });
 
-const everyChoice = { privacyPolicy: true, overseasTransfer: true };
-
 test.each([
   ['declined', noUnifiedConsentChoices],
-  ['selected', everyChoice],
-  ['only the policy confirmed', { ...everyChoice, overseasTransfer: false }],
+  ['selected', { overseasTransfer: true }],
 ])(
-  'on-device analysis finishes and sends nothing with the rows %s',
+  'on-device analysis finishes and sends nothing with the overseas consent %s',
   async (_label, choices) => {
     await createUnifiedConsentChoicesStore(connection.database).choose(choices);
     const prepared = preparedContext();
@@ -103,9 +100,9 @@ test.each([
 ] as const)(
   'selecting both rows grants nothing to a remote %s request',
   async (domain, scope) => {
-    await createUnifiedConsentChoicesStore(connection.database).choose(
-      everyChoice,
-    );
+    await createUnifiedConsentChoicesStore(connection.database).choose({
+      overseasTransfer: true,
+    });
     const grants = createSettingsConsentStorage(connection.database);
     const readGrant = jest.fn(grants.read);
     const identity = {

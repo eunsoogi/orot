@@ -3,6 +3,7 @@ import { settingsConsentAuthority } from './settingsConsentAuthority';
 import { settingsConsentRepository } from './settingsConsentRepository';
 import { mealMenuAutoAnalysisStore } from '../diet/mealMenuAutoAnalysisSetting';
 import { unifiedConsentChoicesStore } from './unifiedConsentChoices';
+import { writeMealRecordSharing } from '../agent/execution/mealRecordSharing';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
 import {
@@ -119,6 +120,7 @@ export async function resetInferenceConsentReceipts() {
   await attempt(async () => (await settingsConsentRepository()).clear());
   // Off before its receipts go: a consent given later never restarts sending by itself.
   await attempt(() => mealMenuAutoAnalysisStore.write(false));
+  await attempt(() => writeMealRecordSharing(false));
   await attempt(() => inferenceConsentReceipts.clear());
   if (failures.length) throw failures[0];
   finishConsentReset();

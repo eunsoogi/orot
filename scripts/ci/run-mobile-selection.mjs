@@ -16,8 +16,13 @@ import {
   MOBILE_SHARD_COUNT,
   PLAN_SCHEMA_VERSION,
   reusablePass,
-  selectedRunProblems,
 } from './mobile-selection-plan.mjs';
+import {
+  createSelectedDispatch,
+  fullCoverageComplete,
+  MOBILE_LANES,
+} from './mobile-selected-dispatch.mjs';
+import { createSelectedCommands, identityFor } from './mobile-selected-commands.mjs';
 import { currentVersions, readQualification } from './mobile-selection-qualification.mjs';
 import { mergeAuthoritativeShardResults } from './mobile-shadow-compare.mjs';
 import { runGitUnifiedZeroDiff } from './mobile-test-diff-parser.mjs';
@@ -49,17 +54,24 @@ async function plan(env, [directory]) {
     evidence: () => reader(env),
   });
   const counts = countDispositions(decided);
-  writeJson(join(directory, 'plan.json'), {
+  const record = {
     schemaVersion: PLAN_SCHEMA_VERSION,
     revision: env.GITHUB_SHA,
     counts,
     ...decided,
-  });
+  };
+  if (record.mode === 'selected')
+    record.dispatch = createSelectedDispatch(record, identityFor(env));
+  writeJson(join(directory, 'plan.json'), record);
   report(env, [
     `Mobile tests: ${decided.mode} (${decided.reason})`,
     `Dispositions: run=${counts.run} reuse=${counts.reuse} skip=${counts.skip}`,
   ]);
   appendFileSync(env.GITHUB_OUTPUT, `mobile_mode=${decided.mode}\n`);
+  const lanes = MOBILE_LANES.filter(
+    (lane) => record.mode === 'full' || record.dispatch.lanes[lane].length > 0,
+  );
+  appendFileSync(env.GITHUB_OUTPUT, `mobile_lanes=${lanes.join(' ')}\n`);
 }
 
 function readLanes(directory, file) {
@@ -68,26 +80,7 @@ function readLanes(directory, file) {
     .map((path) => readJson(join(directory, path)));
 }
 
-function list(_env, [path]) {
-  const { mode, tests } = readJson(path);
-  if (mode !== 'selected') throw new Error('The plan selects the complete suite');
-  const selected = Object.keys(tests).filter((test) => tests[test].action === 'run');
-  process.stdout.write(selected.map((test) => `${resolve(ROOT, test)}\n`).join(''));
-}
-
-function verify(env, [planPath, lanes]) {
-  const results = readLanes(lanes, 'jest-sanitized.json');
-  const selected = readJson(planPath);
-  const problems = selectedRunProblems({
-    plan: selected,
-    tests: listMobileTestFiles(ROOT),
-    results: results.length === 1 ? results[0] : null,
-    revision: env.GITHUB_SHA,
-  });
-  if (problems.length)
-    throw new Error(`Selected mobile tests: ${problems.slice(0, 20).join('; ')}`);
-  report(env, [`Every mobile test has a verified disposition: ${JSON.stringify(selected.counts)}`]);
-}
+const selectedCommands = createSelectedCommands({ ROOT, readJson, writeJson, report, readLanes });
 
 /** Record this run's passes, and test reuse against the authoritative results without using it. */
 export async function observe(
@@ -129,17 +122,18 @@ export async function observe(
     (test) => !changed.has(test) && reusablePass(test, inputs, priorPasses),
   );
   const missed = proposed.filter((test) => results.failedTests.includes(test));
+  const authoritative = fullCoverageComplete(env.MOBILE_MODE, inputs.tests, shards);
   writeJson(comparisonPath, {
     schemaVersion: 1,
     reuseVersion: currentVersions().reuse,
     ...identity,
-    complete: results.complete,
+    complete: authoritative,
     proposedCount: proposed.length,
     totalTests: inputs.tests.length,
     missed,
   });
   report(env, [
-    `Reuse comparison: complete=${results.complete} proposed=${proposed.length}/${inputs.tests.length} missed=${missed.length}`,
+    `Reuse comparison: complete=${authoritative} proposed=${proposed.length}/${inputs.tests.length} missed=${missed.length}`,
     `Recorded passes: ${Object.keys(passed).length}`,
   ]);
 }
@@ -197,7 +191,13 @@ function runtime(env, [output]) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const commands = { plan, list, verify, observe, audit, runtime };
+  const commands = {
+    plan,
+    ...selectedCommands,
+    observe,
+    audit,
+    runtime,
+  };
   const [name, ...args] = process.argv.slice(2);
   try {
     if (!Object.hasOwn(commands, name)) throw new Error(`Use ${Object.keys(commands).join(', ')}`);

@@ -109,8 +109,10 @@ test('keeps formatting, unit, and policy checks as independent Linux leaves', ()
 
   const selection = jobBlock(unitTestWorkflow, 'selection');
   assert.match(selection, /fetch-depth: 0/);
-  assert.match(selection, /node scripts\/ci\/select-changed-paths\.mjs/);
-  assert.doesNotMatch(selection, /pnpm install|pnpm typecheck/);
+  const scope = readRepositoryFile('.github/actions/select-unit-scope/action.yml');
+  assert.match(selection, /uses: \.\/\.github\/actions\/select-unit-scope/);
+  assert.match(scope, /node scripts\/ci\/select-changed-paths\.mjs/);
+  assert.doesNotMatch(selection + scope, /pnpm install|pnpm typecheck/);
 
   const typecheck = jobBlock(unitTestWorkflow, 'typecheck');
   assert.match(typecheck, /name: TypeScript typecheck/);

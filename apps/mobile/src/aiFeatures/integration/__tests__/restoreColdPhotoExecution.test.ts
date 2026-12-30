@@ -61,7 +61,6 @@ test('cold photo binding requires a new decision and rejects changed ownership a
       registry,
       isCurrent: currentSignal => validate(submitted, currentSignal),
     });
-    const confirm = jest.fn().mockResolvedValue(true);
     const f = await coldRagFactoryFixture();
     const selected = {
       ...f.selected,
@@ -100,10 +99,8 @@ test('cold photo binding requires a new decision and rejects changed ownership a
       } as AiFeatureLocalData,
       registry,
       evidenceIds: [item!.evidenceId],
-      confirm,
       signal,
     });
-    expect(confirm).not.toHaveBeenCalled();
     const request = {
       operationRunId: 'run',
       providerId: 'provider',
@@ -125,15 +122,10 @@ test('cold photo binding requires a new decision and rejects changed ownership a
     expect(await binding.photoInput.consent.authorize(request)).toBe(
       'authorized',
     );
-    expect(confirm).toHaveBeenCalledTimes(1);
-    confirm.mockImplementationOnce(async () => {
-      await storage.invalidateRequestSource(submitted.ocr!.source.id);
-      return true;
-    });
+    await storage.invalidateRequestSource(submitted.ocr!.source.id);
     expect(await binding.photoInput.consent.authorize(request)).toBe(
       'renewal_required',
     );
-    expect(confirm).toHaveBeenCalledTimes(2);
   } finally {
     restoreDocumentImport();
     db.close();

@@ -171,31 +171,28 @@ export function useOverviewDailyReportArtifact(
     abort();
     refresh();
   };
-  const { busy, create, refused, scopeUpgradeSheet } = useOverviewDailyAnalysis(
-    {
-      store,
-      session,
-      send: services.sendRagMessage,
-      todayKey,
-      canCreate,
-      canAct,
-      ask,
-      saved: savedSummaryKey(read),
-      refusalRead: dailyRefusalRead(
-        read.status === 'saved' || read.status === 'unavailable'
-          ? read
-          : undefined,
-        services.overviewDailyEligibility,
-        ownerValid,
-      ),
-      // Every card but a failed one shows why nothing starts.
-      explained: read.status !== 'error' && read.status !== 'loading',
-      failedDate,
-      refresh,
-      settled: readAgain,
-      scopeUpgradeServices: services.dailyReportScopeUpgrade,
-    },
-  );
+  const { busy, create, refused } = useOverviewDailyAnalysis({
+    store,
+    session,
+    send: services.sendRagMessage,
+    todayKey,
+    canCreate,
+    canAct,
+    ask,
+    saved: savedSummaryKey(read),
+    refusalRead: dailyRefusalRead(
+      read.status === 'saved' || read.status === 'unavailable'
+        ? read
+        : undefined,
+      services.overviewDailyEligibility,
+      ownerValid,
+    ),
+    // Every card but a failed one shows why nothing starts.
+    explained: read.status !== 'error' && read.status !== 'loading',
+    failedDate,
+    refresh,
+    settled: readAgain,
+  });
   const { undecided, held, hold } = useHeldDailyAnalysis({
     ...{ store, session, todayKey, read, localRecords, create, failedDate },
     presentable: canPresentAction(),
@@ -240,7 +237,6 @@ export function useOverviewDailyReportArtifact(
             : undefined
         }
       />
-      {scopeUpgradeSheet}
     </>
   );
 }

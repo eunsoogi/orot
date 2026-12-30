@@ -149,12 +149,11 @@ test('the first screen says only what the design shows, with the names from the 
     `주의, ${warning}`,
   );
   expect(screen.getByTestId(id('caption'))).toHaveTextContent(
-    '동의 내용은 설정 > 개인정보에서 언제든 철회할 수 있어요.',
+    '동의 내용은 설정 > 개인정보 처리방침에서 언제든 철회할 수 있어요.',
   );
   for (const removed of [
     /사용할 AI/,
     /통합 동의/,
-    /개인정보 처리방침/,
     /\(필수\)/,
     /선택해야 승인할 수 있어요/,
   ])

@@ -58,6 +58,7 @@ export function useInferenceConsent(): InferenceConsentController {
       },
       readGrant: services.readGrant,
       overseasTransferSelected: services.overseasTransferSelected,
+      mealRecordSharing: services.mealRecordSharing,
     });
     markSettingsOnlyExecutionConsent(port);
     return port;

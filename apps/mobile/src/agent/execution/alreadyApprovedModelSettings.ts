@@ -43,7 +43,6 @@ export async function alreadyApprovedModelSettings(input: {
   option: ProviderSelectionOption;
   search?: SettingsSearchChoices;
   photoDisclosed?: boolean;
-  mealRecords?: boolean;
   selectedFileDisclosed?: boolean;
   signal: AbortSignal;
   isCurrent: () => boolean;
@@ -103,7 +102,6 @@ export async function alreadyApprovedModelSettings(input: {
             recipient,
             settingsPermissionsForFeature(slot, selected.providerId, {
               directPhoto: requiresPhoto,
-              mealRecords: input.mealRecords === true,
               selectedFile: requiredFileTransfer,
             }),
           ] as const,
