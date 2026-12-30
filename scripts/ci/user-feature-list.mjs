@@ -159,3 +159,45 @@ export function updateList(list, source, evidence, exists) {
   next.actions = new Map(actions.filter(([item]) => !placed.has(item)));
   return next;
 }
+
+/**
+ * Build a function that names an action by the identifier in product code. A row identifier such as
+ * `meal-row-${id}` becomes `#meal-row-*`, because its ending belongs to one record. The function
+ * returns null for an identifier that only a test uses: its stand-ins are not features.
+ */
+export function createActionResolver(source) {
+  const literals = new Set([...source.matchAll(/(['"])([\w:.-]+)\1/g)].map(([, , id]) => id));
+  const templates = [...source.matchAll(/`([\w.-]{3,}[-_.:])\$\{[^`]*`/g)]
+    .map(([template, start]) => {
+      const end = /\}([\w:.-]*)`$/.exec(template)?.[1] ?? '';
+      return { start, end, name: `#${start}*${end}` };
+    })
+    .sort((a, b) => b.start.length + b.end.length - (a.start.length + a.end.length));
+  const endings = new Set([...source.matchAll(/`\$\{[^`{}]+\}(-[\w-]+)`/g)].map(([, end]) => end));
+  // A single word is also ordinary text of the source, so it must be written as an identifier there.
+  const isWritten = (id) =>
+    /\W/.test(id)
+      ? literals.has(id)
+      : ['="', ": '"].some((use) => source.includes(`estID${use}${id}`));
+  // A shared row adds its own ending to the identifier that a screen gives it.
+  const isExtended = (id) =>
+    [...endings].some((end) => {
+      const given = id.endsWith(end) ? id.slice(0, -end.length) : '';
+      return given.includes('-') && isWritten(given);
+    });
+  const resolveId = (id) => {
+    if (isWritten(id) || isExtended(id) || source.includes(`}${id}\``)) return `#${id}`;
+    // The recorder already drops an ending that holds digits.
+    const matches = ({ start, end }) =>
+      (id.startsWith(start) && id.endsWith(end)) || (!end && start.slice(0, -1) === id);
+    // Some code joins the name to a record key with a plus sign.
+    return templates.find(matches)?.name ?? (source.includes(`${id}-' +`) ? `#${id}-*` : null);
+  };
+  const resolved = new Map();
+  return (action) => {
+    const id = /^.+? › \w+ › #(.+)$/.exec(action)?.[1];
+    if (!id) return action;
+    if (!resolved.has(id)) resolved.set(id, resolveId(id));
+    return resolved.get(id) && action.slice(0, -id.length - 1) + resolved.get(id);
+  };
+}

@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { checkoutFiles, commitFiles, git } from './repository-files.mjs';
 import { judge, LOSSES, mainLosses, originOf, ownStage, withCommit } from './user-feature-base.mjs';
 import {
+  createActionResolver,
   evidenceFindings,
   indexRecords,
   LIST_PATH,
@@ -85,41 +86,6 @@ async function catalogKeys(root) {
   } finally {
     hooks.deregister();
   }
-}
-
-/**
- * Build a function that names an action by the identifier in product code. A row identifier such as
- * `meal-row-${id}` becomes `#meal-row-*`, because its ending belongs to one record. The function
- * returns null for an identifier that only a test uses: its stand-ins are not features.
- */
-export function createActionResolver(source) {
-  const literals = new Set([...source.matchAll(/(['"])([\w:.-]+)\1/g)].map(([, , id]) => id));
-  const templates = [...source.matchAll(/`([\w.-]{3,}[-_.:])\$\{[^`]*`/g)]
-    .map(([template, start]) => {
-      const end = /\}([\w:.-]*)`$/.exec(template)?.[1] ?? '';
-      return { start, end, name: `#${start}*${end}` };
-    })
-    .sort((a, b) => b.start.length + b.end.length - (a.start.length + a.end.length));
-  // A single word is also ordinary text of the source, so it must be written as an identifier there.
-  const isWritten = (id) =>
-    /\W/.test(id)
-      ? literals.has(id)
-      : ['="', ": '"].some((use) => source.includes(`estID${use}${id}`));
-  const resolveId = (id) => {
-    if (isWritten(id) || source.includes(`}${id}\``)) return `#${id}`;
-    // The recorder already drops an ending that holds digits.
-    const matches = ({ start, end }) =>
-      (id.startsWith(start) && id.endsWith(end)) || (!end && start.slice(0, -1) === id);
-    // Some code joins the name to a record key with a plus sign.
-    return templates.find(matches)?.name ?? (source.includes(`${id}-' +`) ? `#${id}-*` : null);
-  };
-  const resolved = new Map();
-  return (action) => {
-    const id = /^.+? › \w+ › #(.+)$/.exec(action)?.[1];
-    if (!id) return action;
-    if (!resolved.has(id)) resolved.set(id, resolveId(id));
-    return resolved.get(id) && action.slice(0, -id.length - 1) + resolved.get(id);
-  };
 }
 
 function productSource() {

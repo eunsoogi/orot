@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import {
+  createActionResolver,
   evidenceFindings,
   indexRecords,
   parseList,
@@ -9,7 +10,7 @@ import {
   sourceProblems,
   updateList,
 } from '../user-feature-list.mjs';
-import { declaredScreens, createActionResolver } from '../user-features.mjs';
+import { declaredScreens } from '../user-features.mjs';
 
 const { createRecorder, textMatcher } = createRequire(import.meta.url)(
   '../../jest/user-feature-evidence.cjs',
@@ -143,12 +144,15 @@ test('the recorder names actions by catalog text and never by personal data', ()
     host('View', { ...press, accessibilityLabel: '3 meals' });
     host('View', { ...press, accessibilityLabel: 'Kim', testID: 'meal-row-12' });
     host('View', { ...press, accessibilityLabel: 'Kim' });
+    // The native switch reports only its change.
+    host('RCTSwitch', { accessibilityRole: 'switch', accessibilityLabel: 'min', onChange() {} });
   });
   assert.deepEqual(result.screens, ['diet']);
   assert.deepEqual(result.actions, [
     'diet › button › #meal-row',
     'diet › button › Add meal',
     'diet › button › {count} meals',
+    'diet › switch › min',
   ]);
 });
 
@@ -198,18 +202,20 @@ test('the recorder skips a hidden root tab and names a sheet by the component th
 
 test('identifiers are named as product code writes them, without record keys', () => {
   const source =
-    'testID="meal-save" testID={`meal-row-${id}`} testID={`meal-row-${id}-open`} tab = "diet"';
+    'testID="meal-save" testID={`meal-row-${id}`} testID={`meal-row-${id}-open`} tab = "diet" ' +
+    'testID={`${testID}-tick`}';
   const resolveAction = createActionResolver(source);
   for (const [seen, name] of [
     ['Add', 'Add'],
     ['#meal-save', '#meal-save'],
     ['#meal-row', '#meal-row-*'],
     ['#meal-row-soup', '#meal-row-*'],
+    ['#meal-save-tick', '#meal-save-tick'],
     ['#meal-row-soup-open', '#meal-row-*-open'],
   ])
     assert.equal(resolveAction(`diet › button › ${seen}`), `diet › button › ${name}`);
   // A stand-in that only a test draws is not an action of the app.
-  for (const standIn of ['#simulated-chart', '#save', '#diet'])
+  for (const standIn of ['#simulated-chart', '#save', '#diet', '#diet-tick', '#own-tick'])
     assert.equal(resolveAction(`diet › button › ${standIn}`), null);
 });
 

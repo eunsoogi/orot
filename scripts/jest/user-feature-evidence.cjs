@@ -22,7 +22,7 @@ const ACTION_ROLES = new Set([
   'togglebutton',
 ]);
 const ACTION_HANDLER =
-  /^on(?:Press|Click|ChangeText|EndEditing|ValueChange|AccessibilityAction|Refresh|\w+(?:Press|Choice|Action|Select|Toggle|Pick))$/;
+  /^on(?:Press|Click|Change|ChangeText|EndEditing|ValueChange|AccessibilityAction|Refresh|\w+(?:Press|Choice|Action|Select|Toggle|Pick))$/;
 // A test may show a part of the app without the route or sheet around it.
 const ANY_SCREEN = 'any screen';
 const LETTER = /\p{L}/gu;
