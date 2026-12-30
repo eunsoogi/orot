@@ -33,19 +33,16 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
             Page.openPolicy(app)
         }
         try openPolicy()
-        Page.capture(app, "iphone", testCase: self)
-        Page.readBothNotices(app, testCase: self)
+        Page.readBothNotices(app)
         // The overseas row first here and the external AI row first on the Duo, so each is withdrawn alone.
         Page.withdraw(app, Page.overseas, thenTransfer: true, overseas: false)
         Page.relaunch(app)
         try openPolicy()
         Page.assertRows(app, transfer: true, overseas: false)
-        Page.capture(app, "iphone-overseas-withdrawn", testCase: self)
         Page.withdraw(app, Page.transfer, thenTransfer: false, overseas: false)
         Page.relaunch(app)
         try openPolicy()
         Page.assertRows(app, transfer: false, overseas: false)
-        Page.capture(app, "iphone-withdrawn", testCase: self)
     }
 
     private func assertEveryConsentFitsOnePage(_ inspect: (CGRect) -> Void = { _ in }) {
@@ -71,10 +68,6 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.element(app, Consent.overseas).waitForAppearance(), app.debugDescription)
     }
 
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        NavigationGeometryUITestConditions.captureScreen(app, name: "external-consent-\(name)", testCase: self)
-    }
-
     private func assertOnePage(_ app: XCUIApplication, _ consent: String, item: String, vendor: Bool = false,
                                _ inspect: (CGRect) -> Void)
     {
@@ -83,7 +76,6 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         let parts = ["title", "recipient"] + (vendor ? ["vendor-line"] : []) +
             ["all-checkbox", "transfer-checkbox", "overseas-transfer-checkbox", "caption", "allow", "cancel"]
         recordFrames(app, consent, parts, window: window)
-        capture(app, consent)
         inspect(window)
         // An unknown text size draws every text at one small size, which would make any page fit.
         XCTAssertGreaterThanOrEqual(UITestConditions.element(app, "inference-disclosure-title").frame.height, 41)
@@ -107,7 +99,7 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         // The full text opens over the page and changes no tick.
         for (title, id) in [(item, "inference-disclosure"), ("개인정보 국외 이전 동의", "overseas")] {
             app.buttons["\(title) 전체 보기"].tap()
-            readToTheEnd(app, id, name: consent + "-full-text-" + id)
+            readToTheEnd(app, id)
             XCTAssertTrue(Consent.waitUntilPressable(UITestConditions.element(app, Consent.all)), app.debugDescription)
             XCTAssertFalse(allow.isEnabled)
         }
@@ -117,11 +109,10 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
             XCTAssertTrue(Consent.waitUntilPressable(button), app.debugDescription)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
         }
-        capture(app, consent + "-ticked")
     }
 
     /// One close control stays in one place while the document scrolls below or beside it.
-    private func readToTheEnd(_ app: XCUIApplication, _ id: String, name: String) {
+    private func readToTheEnd(_ app: XCUIApplication, _ id: String) {
         let close = UITestConditions.element(app, "privacy-notice-modal-close-" + id)
         XCTAssertTrue(Consent.waitUntilPressable(close), app.debugDescription)
         let place = close.frame
@@ -143,7 +134,6 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
             XCTAssertEqual(close.frame, place, position)
             let closes = app.buttons.matching(NSPredicate(format: "label IN %@", ["현재 화면 닫기", "닫기"]))
             XCTAssertEqual(closes.allElementsBoundByIndex.filter(\.isHittable).count, 1, position)
-            capture(app, name + "-" + position)
             for _ in 0 ..< (position == "top" ? 1 : 8) where position != "end" {
                 document.swipeUp(velocity: .fast)
             }
@@ -163,14 +153,12 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
     /// The largest text scrolls as one page; every control is still a whole target.
     private func assertLargestTextStaysReachable(_ app: XCUIApplication) {
         launch(app, "all-groups-with-vendor", size: "UICTContentSizeCategoryAccessibilityXXXL")
-        capture(app, "largest-text")
         for id in [Consent.all, Consent.transfer, Consent.overseas, Consent.cancel] {
             let control = UITestConditions.element(app, id)
             FormUITestConditions.reveal(control, in: app, scrollID: Consent.scroll)
             XCTAssertTrue(control.isHittable, id)
             XCTAssertGreaterThanOrEqual(control.frame.height, 44)
         }
-        capture(app, "largest-text-end")
     }
 
     /// Keeps the measured frames with the result.

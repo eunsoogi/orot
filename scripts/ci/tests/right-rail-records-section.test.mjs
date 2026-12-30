@@ -41,7 +41,7 @@ test('Schedule measures the contextual boundary, then returns to the retained Re
     'XCTAssertFalse(UITestConditions.element(app, "navigation-tab-records").exists)',
     'XCTAssertTrue(UITestConditions.element(app, "schedule-open-appointments").exists)',
     'XCTAssertTrue(UITestConditions.element(app, "open-medical-appointments").exists)',
-    'navigationID: "navigation-back", name: "duo-schedule-section-boundary"',
+    'captureBoundary(app, navigationID: "navigation-back", testCase: testCase)',
     'assertSameRailCenter(rootFrame, contextualFrames: [scheduleFrame])',
     'tapNavigation(app, "navigation-back")',
     'route(app, markers: ["records-open-schedule", "records-title"])',
@@ -129,7 +129,7 @@ test('Recording boundary waits for the actual fullscreen route without weakening
   assert.ok(helper.includes('route(app, markers: ["recording-controls-fullscreen"])'));
   assert.ok(
     helper.includes(
-      'return try captureBoundary(app, navigationID: "navigation-back", name: "recording-content-boundary", testCase: testCase)',
+      'return try captureBoundary(app, navigationID: "navigation-back", testCase: testCase)',
     ),
   );
   assert.ok(!helper.includes('recording-controls-scroll'));

@@ -63,10 +63,6 @@ final class OrientationPresentationAnchorUITests: OrotFailFastTestCase {
         XCTAssertNotEqual(landscape.width, portrait.width)
         XCTAssertTrue(sourceDetail.exists && app.frame.contains(sourceDetail.frame), app.debugDescription)
         assertGeometryEvidence(landscape)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "landscape-source-route-window-geometry"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])

@@ -110,7 +110,7 @@ for (const [name, answer, found] of [
       const line = value.log.split('\n').find((text) => text.startsWith('::error title=Simulator'));
       assert.match(line ?? '', found);
       assert.match(line, /at \d{4}-\d\d-\d\dT/);
-      assert.ok(line.includes(`screenshot" at ${value.lastCommand.at}`), line);
+      assert.ok(line.includes(`-b" at ${value.lastCommand.at}`), line);
       assert.equal(value.stopped(), false);
       assert.equal(value.stage().outcome, 'failed');
     },

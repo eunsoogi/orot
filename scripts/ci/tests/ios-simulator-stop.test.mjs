@@ -39,7 +39,7 @@ check(
       value.log,
       /::error title=Simulator stopped before the test::.*state Shutdown at \d{4}-/,
     );
-    assert.ok(value.log.includes(`screenshot" at ${value.lastCommand.at}`), value.log);
+    assert.ok(value.log.includes(`-b" at ${value.lastCommand.at}`), value.log);
     assert.match(value.log, /This is a setup failure, not a test result/);
     const stop = JSON.parse(value.read('simulator-stop.json'));
     assert.equal(stop.runtimeMount[0].mount, 'disk-image');

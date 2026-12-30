@@ -37,9 +37,7 @@ final class RecordsHubUITests: OrotFailFastTestCase {
 
         _ = try AppearanceUITestConditions.select(true, returningTo: standard, testCase: self)
         try assertRecordsPrimaryLane(in: standard)
-        capture(standard, "records-duo-dark-appearance")
         try assertRecentSourcesLane(in: standard)
-        capture(standard, "records-duo-dark-recent-sources")
 
         if let capturedAppearance = originalAppearance {
             try AppearanceUITestConditions.restore(capturedAppearance, returningTo: standard, testCase: self)
@@ -67,7 +65,6 @@ final class RecordsHubUITests: OrotFailFastTestCase {
         )
         try assertRecordsPrimaryLane(in: largeText)
         try assertRecentSourcesLane(in: largeText)
-        capture(largeText, "records-duo-large-text-content-lane")
     }
 
     /// Keeps the selected record type and period when the measured content lane changes.
@@ -108,7 +105,6 @@ final class RecordsHubUITests: OrotFailFastTestCase {
             UITestConditions.element(app, "health-record-period-year").isSelected,
             app.debugDescription,
         )
-        capture(app, "health-library-period-after-rotation")
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["health-records-title"])
@@ -233,13 +229,5 @@ final class RecordsHubUITests: OrotFailFastTestCase {
         } catch {
             XCTFail("Could not restore Simulator appearance: \(error)")
         }
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

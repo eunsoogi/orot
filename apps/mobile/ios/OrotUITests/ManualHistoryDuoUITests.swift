@@ -94,7 +94,6 @@ final class ManualHistoryDuoUITests: OrotFailFastTestCase {
         visible(app, "직접 입력 미확인")
 
         _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self)
-        NavigationGeometryUITestConditions.captureScreen(app, name: "manual-history-inline-dark-details", testCase: self)
         tap(app, "manual-history-correct")
         guard replace(app, "manual-history-title-input", with: "Synthetic corrected Duo history") else { return }
         guard replace(app, "manual-history-details-input", with: "Synthetic corrected user-entered details.", multiline: true) else { return }
