@@ -74,6 +74,7 @@ struct List { var isScrollEnabled = true }
     override init() {
         super.init()
         // @@ observers @@
+    }
 
     // @@ lifecycle @@
 
@@ -232,6 +233,8 @@ enum MealPhotos {
         check("the meal lookup sends only the copy without a time stamp", sent == ["/display/a", "/display/b"])
 
         print("native display failures \(failures) cases \(cases)")
-        if failures > 0 { exit(1) }
+        if failures > 0 {
+            exit(1)
+        }
     }
 }

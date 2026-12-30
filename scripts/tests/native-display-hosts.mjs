@@ -23,7 +23,7 @@ export function runDisplayHosts({ build, ios, member, read }) {
       view,
       '        // A protected-data lock is not a deletion',
       '    required init?(coder',
-    ),
+    ).replace(/ {4}\}\s*$/, ''),
     lifecycle:
       member(view, '    var isCurrentWindow: Bool', '        if let pending, admits(pending)') +
       '    }\n' +
