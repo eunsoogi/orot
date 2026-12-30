@@ -4,25 +4,15 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { HEALTH_ARTIFACT } from '../mobile-selection-health.mjs';
-import { currentVersions } from '../mobile-selection-qualification.mjs';
-import { audit, observe } from '../run-mobile-selection.mjs';
-import {
-  change,
-  HEAD,
-  inputsFixture,
-  pullRequest,
-  sha,
-  testPath,
-  TESTS,
-} from './mobile-selection-fixtures.mjs';
+import { audit } from '../run-mobile-selection.mjs';
+import { HEAD, inputsFixture, sha, testPath, TESTS } from './mobile-selection-fixtures.mjs';
 import { MOBILE_SHARD_COUNT } from '../mobile-selection-plan.mjs';
 import { hosted, mainRun, prediction, qualify } from './mobile-selection-hosted-fixture.mjs';
 
-const [ALPHA, BETA, GAMMA] = ['alpha', 'beta', 'gamma'].map(testPath);
-const RUNTIME = { node: '22.23.2', arch: 'x64', image: 'ubuntu24-1', timezone: 'UTC' };
+const [ALPHA, BETA] = ['alpha', 'beta'].map(testPath);
 
 /** Write the shard results the way the lanes publish them, then run one command on them. */
-async function withLanes({ failed = [], shards = MOBILE_SHARD_COUNT, runtimes = [RUNTIME] }, run) {
+async function withLanes({ failed = [], shards = MOBILE_SHARD_COUNT }, run) {
   const directory = mkdtempSync(join(tmpdir(), 'mobile-selection-commands-'));
   const write = (name, value) => {
     const path = join(directory, name);
@@ -39,7 +29,6 @@ async function withLanes({ failed = [], shards = MOBILE_SHARD_COUNT, runtimes = 
         passedTests: own.filter((name) => !failed.includes(name)),
         failedTests: own.filter((name) => failed.includes(name)),
       });
-      write(`lanes/${shard}/runtime.json`, runtimes[shard % runtimes.length]);
     }
     const read = (name) => JSON.parse(readFileSync(join(directory, name), 'utf8'));
     return await run({ path: (name) => join(directory, name), write, read });
@@ -101,48 +90,4 @@ test('rerunning a main audit keeps the miss that its first attempt recorded', as
     rerun.misses.map((miss) => miss.test),
     [BETA],
   );
-});
-
-test('a pull request records comparable passes and reports what reuse would have missed', async () => {
-  const github = hosted();
-  const inputs = inputsFixture();
-  const run = { event: 'pull_request', head_branch: 'work/topic', head_sha: HEAD };
-  const earlier = {
-    schemaVersion: 1,
-    runId: 1,
-    headSha: HEAD,
-    prNumber: 7,
-    passed: inputs.digests,
-  };
-  github.add(
-    { ...run, pull_requests: [{ number: 7 }] },
-    { 'ci-mobile-pass-evidence-$RUN-1': earlier },
-  );
-  const observed = (lanes, mode = 'full') =>
-    withLanes(lanes, async ({ path, write, read }) => {
-      const env = {
-        GITHUB_EVENT_PATH: write('event.json', pullRequest()),
-        GITHUB_RUN_ID: '900',
-        MOBILE_MODE: mode,
-      };
-      await observe(env, [path('lanes'), path('passes'), path('reuse.json')], {
-        evidence: github.evidence,
-        readInputs: ({ runtime }) => (runtime ? inputs : inputsFixture({ digests: {} })),
-        diff: () => [change(GAMMA)],
-      });
-      return { passes: read('passes/evidence.json'), reuse: read('reuse.json') };
-    });
-  const { passes, reuse } = await observed({ failed: [BETA] });
-  assert.deepEqual([passes.runId, passes.headSha, passes.prNumber], [900, HEAD, 7]);
-  assert.equal(passes.passed[ALPHA], inputs.digests[ALPHA]);
-  assert.equal(passes.passed[BETA], undefined);
-  // The changed test is never proposed; the seeded failure of an unchanged test is reported.
-  assert.equal(reuse.proposedCount, TESTS.length - 1);
-  assert.deepEqual([reuse.complete, reuse.missed], [true, [BETA]]);
-  assert.equal(reuse.reuseVersion, currentVersions().reuse);
-
-  const mixed = await observed({ runtimes: [RUNTIME, { ...RUNTIME, image: 'ubuntu24-2' }] });
-  assert.deepEqual([mixed.passes.passed, mixed.reuse.proposedCount], [{}, 0]);
-  assert.equal((await observed({ shards: 2 })).reuse.complete, false);
-  assert.equal((await observed({}, 'selected')).reuse.complete, false);
 });

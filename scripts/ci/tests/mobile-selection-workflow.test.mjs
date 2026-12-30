@@ -129,11 +129,14 @@ test('pull requests never save a map, and only main publishes the missed-failure
   const record = steps.find((step) => step.with?.name === 'ci-mobile-selection-health');
   assert.equal(record.if, "${{ github.event_name != 'pull_request' }}");
   assert.equal(record.with['if-no-files-found'], 'error');
-  // The reuse comparison must not change or stop the selection comparison.
-  const reuse = steps.findIndex((step) => step.run?.includes(' observe '));
   const pilot = steps.findIndex((step) =>
     step.run?.includes('run-mobile-shadow-pilot.mjs compare'),
   );
-  assert.ok(pilot >= 0 && reuse > pilot);
-  assert.equal(steps[reuse]['continue-on-error'], true);
+  assert.ok(pilot >= 0);
+  assert.ok(!steps.some((step) => step.run?.includes(' observe ')));
+  assert.ok(!steps.some((step) => step.with?.name?.includes('mobile-pass-evidence')));
+  assert.doesNotMatch(
+    readFileSync(join(root, 'scripts/ci/run-test-suite.sh'), 'utf8'),
+    /run-mobile-selection\.mjs runtime/,
+  );
 });

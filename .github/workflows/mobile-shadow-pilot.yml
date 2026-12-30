@@ -107,24 +107,6 @@ jobs:
             --output artifacts/mobile-shadow-pilot/comparison.json \
             "${shard_args[@]}"
 
-      # Reuse is compared separately, so it cannot alter or stop the selection comparison above.
-      - name: Record passes and compare same-PR reuse against authoritative results
-        if: ${{ github.event_name == 'pull_request' }}
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          MOBILE_MODE: ${{ inputs.mobile_mode }}
-        run: node scripts/ci/run-mobile-selection.mjs observe artifacts/mobile-shards artifacts/mobile-pass-evidence artifacts/mobile-shadow-pilot/reuse-comparison.json
-
-      - name: Upload recorded passes
-        if: ${{ github.event_name == 'pull_request' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: ci-mobile-pass-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/mobile-pass-evidence/
-          if-no-files-found: ignore
-          retention-days: 2
-
       - name: Compare the complete main run with its predicted tests
         if: ${{ github.event_name != 'pull_request' }}
         env:

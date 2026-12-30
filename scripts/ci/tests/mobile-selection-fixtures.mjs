@@ -40,10 +40,6 @@ export function inputsFixture(overrides = {}) {
   return {
     tests: TESTS,
     fileReaders: [],
-    alwaysRun: {},
-    digests: Object.fromEntries(
-      TESTS.map((test, index) => [test, (index + 1).toString(16).padStart(64, '0')]),
-    ),
     ...overrides,
   };
 }
@@ -62,20 +58,21 @@ export function pullRequest(overrides = {}) {
 }
 
 const REPORT = 'https://github.com/eunsoogi/orot/issues/4276#issuecomment-1';
-export const DIGESTS = { selection: 'a'.repeat(64), reuse: 'b'.repeat(64) };
+export const DIGESTS = { selection: 'a'.repeat(64) };
 
 /** A fabricated record for these tests only. It never leaves the test process. */
 export function qualificationRecord(overrides = {}) {
-  const rows = (width) =>
-    Array.from({ length: REQUIRED_QUALIFYING_PAIRED_RUNS }, (_, index) =>
-      [index + 1, sha(index + 1), 0, 3].slice(0, width),
-    );
+  const rows = () =>
+    Array.from({ length: REQUIRED_QUALIFYING_PAIRED_RUNS }, (_, index) => [
+      index + 1,
+      sha(index + 1),
+      0,
+    ]);
   return {
     schemaVersion: 1,
     report: REPORT,
     collectionSeconds: { main: [20, 20, 20, 20, 20], pullRequest: [15, 15, 15, 15, 15] },
-    selection: { source: DIGESTS.selection, comparisons: rows(3) },
-    reuse: { source: DIGESTS.reuse, comparisons: rows(4) },
+    selection: { source: DIGESTS.selection, comparisons: rows() },
     corrections: [],
     ...overrides,
   };

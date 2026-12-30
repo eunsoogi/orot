@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } f
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listMobileTestFiles } from './mobile-direct-reader-inventory.mjs';
-import { createEvidenceReader, PASS_SCHEMA_VERSION } from './mobile-selection-evidence.mjs';
+import { createEvidenceReader } from './mobile-selection-evidence.mjs';
 import { decidePlan, predict } from './mobile-selection-decision.mjs';
 import {
   findMissedFailures,
@@ -10,22 +10,16 @@ import {
   nextHealthState,
   readMainHistory,
 } from './mobile-selection-health.mjs';
-import { mobileTestInputs, runtimeIdentity } from './mobile-selection-inputs.mjs';
+import { mobileTestInputs } from './mobile-selection-inputs.mjs';
 import {
   countDispositions,
   MOBILE_SHARD_COUNT,
   PLAN_SCHEMA_VERSION,
-  reusablePass,
 } from './mobile-selection-plan.mjs';
-import {
-  createSelectedDispatch,
-  fullCoverageComplete,
-  MOBILE_LANES,
-} from './mobile-selected-dispatch.mjs';
+import { createSelectedDispatch, MOBILE_LANES } from './mobile-selected-dispatch.mjs';
 import { createSelectedCommands, identityFor } from './mobile-selected-commands.mjs';
-import { currentVersions, readQualification } from './mobile-selection-qualification.mjs';
+import { readQualification } from './mobile-selection-qualification.mjs';
 import { mergeAuthoritativeShardResults } from './mobile-shadow-compare.mjs';
-import { runGitUnifiedZeroDiff } from './mobile-test-diff-parser.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -65,7 +59,7 @@ async function plan(env, [directory]) {
   writeJson(join(directory, 'plan.json'), record);
   report(env, [
     `Mobile tests: ${decided.mode} (${decided.reason})`,
-    `Dispositions: run=${counts.run} reuse=${counts.reuse} skip=${counts.skip}`,
+    `Dispositions: run=${counts.run} skip=${counts.skip}`,
   ]);
   appendFileSync(env.GITHUB_OUTPUT, `mobile_mode=${decided.mode}\n`);
   const lanes = MOBILE_LANES.filter(
@@ -81,62 +75,6 @@ function readLanes(directory, file) {
 }
 
 const selectedCommands = createSelectedCommands({ ROOT, readJson, writeJson, report, readLanes });
-
-/** Record this run's passes, and test reuse against the authoritative results without using it. */
-export async function observe(
-  env,
-  [lanes, passDirectory, comparisonPath],
-  { evidence = reader(env), readInputs = mobileTestInputs, diff = runGitUnifiedZeroDiff } = {},
-) {
-  const { pull_request: pull } = readJson(env.GITHUB_EVENT_PATH);
-  const runtimes = [
-    ...new Set(readLanes(lanes, 'runtime.json').map((value) => JSON.stringify(value))),
-  ];
-  const runtime = runtimes.length === 1 ? JSON.parse(runtimes[0]) : null;
-  const inputs = readInputs({ root: ROOT, baseSha: pull.base.sha, runtime });
-  const shards = readLanes(lanes, 'jest-sanitized.json');
-  const results = mergeAuthoritativeShardResults(shards, MOBILE_SHARD_COUNT);
-  const identity = {
-    runId: Number(env.GITHUB_RUN_ID),
-    headSha: pull.head.sha,
-    prNumber: pull.number,
-  };
-  const passed = Object.fromEntries(
-    shards
-      .flatMap((shard) => (shard.complete ? shard.passedTests : []))
-      .filter((test) => inputs.digests[test] && !results.failedTests.includes(test))
-      .map((test) => [test, inputs.digests[test]]),
-  );
-  writeJson(join(passDirectory, 'evidence.json'), {
-    schemaVersion: PASS_SCHEMA_VERSION,
-    ...identity,
-    passed,
-  });
-  const priorPasses = await evidence.priorPasses({
-    prNumber: pull.number,
-    branch: pull.head.ref,
-    runId: env.GITHUB_RUN_ID,
-  });
-  const changed = new Set(diff(pull.base.sha, pull.head.sha, ROOT).map((entry) => entry.newPath));
-  const proposed = inputs.tests.filter(
-    (test) => !changed.has(test) && reusablePass(test, inputs, priorPasses),
-  );
-  const missed = proposed.filter((test) => results.failedTests.includes(test));
-  const authoritative = fullCoverageComplete(env.MOBILE_MODE, inputs.tests, shards);
-  writeJson(comparisonPath, {
-    schemaVersion: 1,
-    reuseVersion: currentVersions().reuse,
-    ...identity,
-    complete: authoritative,
-    proposedCount: proposed.length,
-    totalTests: inputs.tests.length,
-    missed,
-  });
-  report(env, [
-    `Reuse comparison: complete=${authoritative} proposed=${proposed.length}/${inputs.tests.length} missed=${missed.length}`,
-    `Recorded passes: ${Object.keys(passed).length}`,
-  ]);
-}
 
 /** Compare a complete main run with its predicted tests and carry missed failures forward. */
 export async function audit(
@@ -155,7 +93,7 @@ export async function audit(
     readLanes(lanes, 'jest-sanitized.json'),
     MOBILE_SHARD_COUNT,
   );
-  const inputs = readInputs({ root: ROOT, baseSha: revision, runtime: null });
+  const inputs = readInputs({ root: ROOT });
   const map = await evidence.mainMap(revision, { strict: true });
   const prediction = map
     ? predictTests(map, revision, inputs)
@@ -186,17 +124,11 @@ export async function audit(
   ]);
 }
 
-function runtime(env, [output]) {
-  writeJson(output, runtimeIdentity(env));
-}
-
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const commands = {
     plan,
     ...selectedCommands,
-    observe,
     audit,
-    runtime,
   };
   const [name, ...args] = process.argv.slice(2);
   try {

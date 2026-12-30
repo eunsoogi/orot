@@ -75,7 +75,7 @@ test('the selected lane and its gate fail on a missing, failed or partial result
     schemaVersion: 1,
     revision: REVISION,
     mode: 'selected',
-    counts: { run: 1, reuse: 0, skip: tests.length - 1 },
+    counts: { run: 1, skip: tests.length - 1 },
     tests: Object.fromEntries(
       tests.map((name) => [
         name,

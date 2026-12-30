@@ -4,9 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { mobileTestInputs, runtimeIdentity, scanInputs } from '../mobile-selection-inputs.mjs';
+import { mobileTestInputs, scanInputs } from '../mobile-selection-inputs.mjs';
 
-const RUNTIME = { node: '22.23.2', arch: 'x64', image: 'ubuntu24-1', timezone: 'UTC' };
 const FILES = {
   'apps/mobile/jest.config.js':
     "module.exports = { setupFilesAfterEnv: ['test-support/setup.js'] };",
@@ -34,7 +33,7 @@ const FILES = {
 };
 const testNamed = (name) => `apps/mobile/src/${name}.test.ts`;
 
-function digest(edits = {}, options = {}) {
+function discover(edits = {}) {
   const root = mkdtempSync(join(tmpdir(), 'mobile-inputs-'));
   const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
   try {
@@ -47,61 +46,29 @@ function digest(edits = {}, options = {}) {
     git('init', '-q');
     git('add', '-A');
     git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'fixture');
-    return mobileTestInputs({ root, baseSha: 'base', runtime: RUNTIME, ...options });
+    return mobileTestInputs({ root });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
 
-const original = digest();
-const changedTests = (after) =>
-  Object.keys(original.digests).filter((name) => after.digests[name] !== original.digests[name]);
-
-test('identical inputs repeat their digests', () => {
-  assert.deepEqual(digest(), original);
-  assert.deepEqual(
-    Object.keys(original.digests),
-    ['leaf', 'mocked', 'package', 'temporary'].map(testNamed),
-  );
-});
-
-test('a source edit changes only the tests that can load it', () => {
-  const edited = (path) => changedTests(digest({ [path]: `${FILES[path]}\n// edited` }));
-  assert.deepEqual(edited('apps/mobile/src/leaf.ts'), [testNamed('leaf')]);
-  assert.deepEqual(edited('apps/mobile/src/mocked.ts'), [testNamed('mocked')]);
-  assert.deepEqual(edited('packages/shared/src/index.ts'), [testNamed('package')]);
-  assert.deepEqual(edited(testNamed('leaf')), [testNamed('leaf')]);
-  assert.deepEqual(edited('apps/mobile/src/other.ts'), []);
-  assert.deepEqual(edited('docs/guide.md'), []);
-  // Setup files run before every test.
-  assert.equal(edited('apps/mobile/src/setupTarget.ts').length, 4);
-});
-
-test('shared files, new or removed modules, the base commit and the runtime change every digest', () => {
-  const variants = [
-    digest({ 'pnpm-lock.yaml': 'lock 2' }),
-    digest({ 'apps/mobile/src/copy.json': '{"a":1}' }),
-    digest({ 'apps/mobile/jest.config.js': `${FILES['apps/mobile/jest.config.js']}\n` }),
-    digest({ 'scripts/tool.mjs': '' }),
-    digest({ 'apps/mobile/src/leaf.ios.ts': 'export const leaf = 2;' }),
-    digest({ 'apps/mobile/src/other.ts': null }),
-    digest({}, { baseSha: 'next' }),
-    digest({}, { runtime: { ...RUNTIME, node: '22.23.3' } }),
-    digest({}, { runtime: { ...RUNTIME, image: 'ubuntu24-2' } }),
-  ];
-  for (const variant of variants) assert.equal(changedTests(variant).length, 4);
-  // Without a known runtime no earlier result is comparable.
-  assert.deepEqual(digest({}, { runtime: null }).digests, {});
-  assert.equal(runtimeIdentity({}), null);
-});
-
-test('tests with inputs outside the import graph always run', () => {
-  assert.match(original.alwaysRun[testNamed('reader')], /^reads-files/);
-  assert.match(original.alwaysRun[testNamed('dynamic')], /^dynamic-module-loader/);
+test('transitive actual file/program reads remain selected, ordinary temporary writes do not', () => {
+  const original = discover();
   assert.deepEqual(original.fileReaders, [testNamed('reader')]);
-  const broken = digest({ [testNamed('leaf')]: "import './missing';" });
-  assert.match(broken.alwaysRun[testNamed('leaf')], /^unresolved-import/);
-  assert.equal(scanInputs('jest.requireActual(name);').opaque, 'dynamic-jest-module');
-  assert.equal(scanInputs("jest.requireActual<typeof import('./a')>('./a');").opaque, null);
-  assert.match(scanInputs("import { spawn } from 'child_process';").opaque, /starts-programs/);
+  assert.deepEqual(discover(), original);
+  assert.deepEqual(Object.keys(original).sort(), ['fileReaders', 'tests']);
+  const viaPackage = discover({
+    'packages/shared/src/index.ts': "import { spawn } from 'node:child_process';",
+  });
+  assert.deepEqual(viaPackage.fileReaders, [testNamed('package'), testNamed('reader')]);
+  const viaMock = discover({
+    'apps/mobile/src/mocked.ts': "import { readFileSync } from 'node:fs'; readFileSync('x');",
+  });
+  assert.deepEqual(viaMock.fileReaders, [testNamed('mocked'), testNamed('reader')]);
+  const viaSetup = discover({
+    'apps/mobile/src/setupTarget.ts': "import { spawn } from 'node:child_process';",
+  });
+  assert.deepEqual(viaSetup.fileReaders, viaSetup.tests);
+  assert.equal(scanInputs("import { spawn } from 'child_process';").readsFiles, true);
+  assert.equal(scanInputs("import { rmSync } from 'node:fs'; rmSync('x');").readsFiles, false);
 });
