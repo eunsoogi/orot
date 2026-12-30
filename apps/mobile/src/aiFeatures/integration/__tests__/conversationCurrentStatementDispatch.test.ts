@@ -169,22 +169,14 @@ test.each(
   },
 );
 
-test('a refused source cannot negotiate the selected Health Summary', async () => {
+test('a refused statement is no request about the selected Health Summary', async () => {
   const f = setup('selected-summary');
-  await expect(
-    f.sendRagMessage(
-      'I do not want this saved. Please remember this.',
-      [],
-      signal,
-      f.observer,
-    ),
-  ).resolves.toMatchObject({
-    status: 'failure',
-    kind: 'protected_memory_not_saved',
-  });
-  expect([
-    ...f.forward.mock.calls,
-    ...f.select.mock.calls,
-    ...f.consent.mock.calls,
-  ]).toEqual([]);
+  await f.sendRagMessage(
+    'I do not want this saved. Please remember this.',
+    [],
+    signal,
+    f.observer,
+  );
+  expect(f.forward).toHaveBeenCalledTimes(1);
+  expect([...f.select.mock.calls, ...f.consent.mock.calls]).toEqual([]);
 });

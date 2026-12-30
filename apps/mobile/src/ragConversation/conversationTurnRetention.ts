@@ -95,7 +95,8 @@ export function createConversationTurnRetention(
       candidate,
       input,
       answerClock.value,
-      opening.openingMetadata(),
+      // Null: the save failed, and an opening may have announced it.
+      candidate.keptMemory === null ? {} : opening.openingMetadata(),
       metadata,
     );
   };

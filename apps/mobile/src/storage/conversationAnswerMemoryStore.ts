@@ -10,6 +10,7 @@ import {
   type AnswerMemoryTerminalOperation,
   confirmTerminalAnswerBookmark,
   isPlainCompleteAnswerArtifact,
+  readAnswerText,
   sameAnswerMemoryTerminalOperation,
   validAnswerMemoryTerminalOperation,
   writeLegacyAnswerBookmark,
@@ -20,8 +21,7 @@ type Owner = { readonly id: string; readonly version: number };
 type Source = { readonly id: string; readonly owner: Owner };
 type Request = Source & {
   readonly currentRequestId: string;
-  /** A call saves without a retained request of its own. The original, its
-   * session and the at-most-once receipt are still proved here. */
+  /** A call has no retained request of its own. All else is proved here. */
   readonly requestless?: boolean;
   readonly current: () => boolean;
 };
@@ -204,6 +204,7 @@ export function createConversationAnswerMemory(
   }
   return {
     prepareAnswerMemory,
+    readAnswerText: (id: string) => readAnswerText(database, id),
     /** Catalog only returns identity/time. Read the original only after selection. */
     async listSavedConversationAnswers() {
       if (!(await bookmarkExists())) return [];

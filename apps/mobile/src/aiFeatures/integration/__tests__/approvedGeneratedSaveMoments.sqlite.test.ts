@@ -127,8 +127,8 @@ describe('approved generated saves across departure and lock moments', () => {
     expect(result.triggered).toBe(1);
     expect(result.saved).toHaveLength(0);
     expect(result.first).toMatchObject({
-      status: 'failure',
-      kind: 'generated_report_unavailable',
+      status: 'answer',
+      unsavedAnswerMemory: true,
     });
   });
 

@@ -2,6 +2,7 @@ import { bindPreparedTemplateOpening } from './bindPreparedTemplateOpening';
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
 import { namesStoredOriginal } from '../../conversationTools/generatedSaveRequest';
 import * as intent from '../../manualHistory/conversationHistoryIntent';
+import { refusesToKeep } from '../../memory/conversationChangeText';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
 import { proposeOwnedComposerFeature } from './resolveComposerHealthPattern';
 import { createConversationDailyReport } from './conversationDailyReport';
@@ -113,15 +114,25 @@ export function createConversationSummaryIntegration(input: {
             : 'protected_memory_not_saved',
           discardUnverifiedDraft: true,
         } as const;
-      const scopedMemory = await rememberHealthSummarySection({
-        question,
-        protectedRequest: memoryCommand,
-        observer: originalObserver,
-        signal: operationSignal,
-        loadData: input.loadData,
-        select: input.selectText ?? input.selectedAi,
-        consent: input.consent,
-      });
+      // What the person states, or asks not to keep, is not about the summary.
+      const ownWords =
+        memoryCommand &&
+        Boolean(
+          intent.statementToRemember(question) ||
+          intent.currentStatementReminder(question) ||
+          refusesToKeep(question),
+        );
+      const scopedMemory = ownWords
+        ? undefined
+        : await rememberHealthSummarySection({
+            question,
+            protectedRequest: memoryCommand,
+            observer: originalObserver,
+            signal: operationSignal,
+            loadData: input.loadData,
+            select: input.selectText ?? input.selectedAi,
+            consent: input.consent,
+          });
       if (scopedMemory && typeof scopedMemory !== 'string') return scopedMemory;
       let observer =
         scopedMemory === 'ordinary' && originalObserver

@@ -104,8 +104,9 @@ describe.each(models)('a save that waits on %s', providerId => {
       },
     });
   const notSaved = {
-    status: 'failure',
-    kind: 'generated_report_unavailable',
+    status: 'answer',
+    answer: t('savedMemory.generatedReportUnavailable'),
+    unsavedAnswerMemory: true,
   };
 
   test.each([

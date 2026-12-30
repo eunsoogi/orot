@@ -162,9 +162,12 @@ export function conversationCompletedAnswer(input: {
           new Date().toISOString(),
         ...(clarification ? { localClarification: true as const } : {}),
         content,
-        initialResponse: session.pendingMessage?.withholdHealthBody
-          ? undefined
-          : session.pendingMessage?.initialResponse,
+        // An opening may announce a save that the app then could not make.
+        initialResponse:
+          session.pendingMessage?.withholdHealthBody ||
+          (outcome.status === 'answer' && outcome.unsavedAnswerMemory)
+            ? undefined
+            : session.pendingMessage?.initialResponse,
         previousOutputs:
           clarification || session.pendingMessage?.withholdHealthBody
             ? undefined

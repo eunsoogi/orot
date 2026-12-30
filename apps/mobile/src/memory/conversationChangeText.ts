@@ -85,12 +85,13 @@ const stem = (word: string) => {
   const bare = word.length > 1 ? word.replace(particles, '') || word : word;
   return [...bare].slice(0, 2).join('').toLowerCase();
 };
-const content = (text: string) =>
+/** The words that carry a fact, each cut to its first two letters. */
+export const content = (text: string) =>
   words(text)
     .filter(word => !fillers.test(word) && !fillers.test(stem(word)))
     .filter(word => !/^\d/u.test(word))
     .map(stem);
-const compact = (text: string) =>
+export const compact = (text: string) =>
   text.normalize('NFC').replace(/\s+/gu, '').toLowerCase();
 
 /** The complete sentences of a message that hold these words. */

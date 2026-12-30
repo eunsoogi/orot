@@ -26,6 +26,7 @@ import type { AiFeatureLocalData } from './localData';
 import {
   answerMemorySelection,
   answerSaveSessionHooks,
+  answerWhenAsked,
   conversationAnswerMemoryAdmission,
   finishAnswerSaveGuard,
   type PreparedAnswerSave,
@@ -93,6 +94,7 @@ export function conversationAnswerMemoryAction(input: {
       receipt: () => 'not_attempted' as const,
       kept: undefined,
     };
+  const asked = archived ? undefined : answerWhenAsked(data, target.id);
   const authorize = async (
     value: unknown,
     signal: AbortSignal,
@@ -144,7 +146,9 @@ export function conversationAnswerMemoryAction(input: {
       if (
         !source ||
         !current() ||
-        (archived && !archived.matches(source.preview)) ||
+        (archived
+          ? !archived.matches(source.preview)
+          : source.preview !== (await asked)) ||
         !(await guard.recheck())
       )
         return false;

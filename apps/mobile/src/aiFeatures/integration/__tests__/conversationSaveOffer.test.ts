@@ -105,7 +105,7 @@ test('a spoken request is offered the saves the same typed request is', async ()
 // to its target or answers its declared result, never both or neither.
 test.each([
   ['save combinations', saveCombinations, 1024],
-  ['further inputs and pairs', additionalSaveInputs, 209],
+  ['further inputs and pairs', additionalSaveInputs, 198],
 ] as const)('%s keep the complete list', async (_, cases, count) => {
   const everBuilt = new Set<string>();
   const differences: number[] = [];

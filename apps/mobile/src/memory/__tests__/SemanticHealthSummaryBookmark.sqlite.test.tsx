@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import { installConversationExecution } from '../../../test-support/installConversationExecution';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
@@ -30,6 +31,8 @@ import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixtu
 import { serializeTransactions } from '../../storage/testSupport/serializeTransactions';
 import { healthSummarySectionSelectedModel } from '../testSupport/healthSummarySectionSelectedModel';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
+import { readConversationChanges } from '../../storage/conversationChangeLines';
+import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 jest.mock('../openSavedGeneratedReportReferences');
 test.each([
   ['contextual', 'on-device'],
@@ -41,6 +44,7 @@ test.each([
   async (mode, where) => {
     const f = await setup();
     serializeTransactions(f.database);
+    jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(f.database);
     const before = AppState.currentState;
     AppState.currentState = 'active';
     const restore = installReceiptFixturePlatform(() => {});
@@ -197,11 +201,11 @@ test.each([
         );
         await fireEvent.press(screen.getByTestId('rag-conversation-send'));
         if (mode === 'exact-local') {
-          await waitFor(() =>
-            expect(alert).toHaveBeenCalledWith(
-              '보고서 링크를 기억에 보관했어요.',
-            ),
-          );
+          await waitFor(async () => {
+            const lines = await readConversationChanges(f.database, [reply.id]);
+            expect(lines.get(reply.id)).toMatchObject([{ state: 'done' }]);
+          });
+          expect(alert).not.toHaveBeenCalled();
           expect(observedTarget).not.toHaveBeenCalled();
           expect(generate).not.toHaveBeenCalled();
           expect(readback).not.toHaveBeenCalled();

@@ -1,5 +1,10 @@
 import type { SqlExecutor } from '@orot/storage';
-import { conversationHistoryIntent } from '../manualHistory/conversationHistoryIntent';
+import { statementToRemember } from '../manualHistory/conversationHistoryIntent';
+import {
+  asksToCorrect,
+  isAbout,
+  removalInMessage,
+} from '../memory/conversationChangeRequest';
 import {
   factKey,
   matchTarget,
@@ -24,8 +29,28 @@ type Admitted =
       readonly action: 'save' | 'change' | 'forget';
       readonly target?: ConversationChangeItem;
       readonly text: string;
+      /** The message only pointed at the item, so it can mean just this one. */
+      readonly pointed?: boolean;
       readonly origin: { sessionId: string; requestId: string };
     };
+
+/** A model can repeat a call. What this call has removed is not a failure. */
+async function removedHere(
+  tx: SqlExecutor,
+  source: ConversationChangeSource,
+  change: ProposedConversationChange,
+) {
+  const { rows } = await tx.execute(
+    `SELECT id, json_extract(copy_json, '$.text') AS text FROM conversation_changes
+     WHERE request_id = ? AND item = ? AND action = 'forget' AND state = 'done' AND copy_json IS NOT NULL`,
+    [source.requestId, change.item],
+  );
+  const removed = rows.map(row => ({
+    id: String(row.id),
+    text: String(row.text),
+  }));
+  return matchTarget(removed, change.target) !== undefined;
+}
 
 /** Decides about one proposal with what is stored now. */
 export async function admitConversationChange(
@@ -35,22 +60,42 @@ export async function admitConversationChange(
   automaticAllowed: boolean,
 ): Promise<Admitted> {
   const items = await listConversationChangeItems(tx, change.item);
-  const target =
+  const found =
     change.action === 'save' ? undefined : matchTarget(items, change.target);
-  if (target === 'several' || (change.action === 'forget' && !target))
-    return { status: 'refused' };
-  if (change.action === 'forget')
+  if (change.action === 'forget') {
+    const item = typeof found === 'object' ? found : undefined;
+    const asked = removalInMessage(source.question, item?.text ?? '');
+    // Only the model, or a text that it read, wants this removal.
+    if (asked === 'none') return { status: 'nothing' };
+    if (!item && found !== 'several' && (await removedHere(tx, source, change)))
+      return { status: 'nothing' };
+    if (!item || asked === 'other') return { status: 'refused' };
     return {
       status: 'admitted',
       action: 'forget',
-      target,
+      target: item,
       text: '',
+      pointed: asked === 'pointed',
       origin: source,
     };
+  }
+  if (found === 'several') return { status: 'refused' };
   // A changed fact that nothing holds yet is a new one.
-  if (!target && !automaticAllowed) return { status: 'nothing' };
+  if (!found && !automaticAllowed) return { status: 'nothing' };
   const from = change.from?.trim() ?? '';
   for (const origin of await findChangeOrigins(tx, source, from)) {
+    // Words that are not about the item leave it alone and are a fact of their
+    // own. Earlier words change something only when this message asks for it.
+    const target =
+      found && isAbout(origin.question, found.text) ? found : undefined;
+    if (
+      target &&
+      !source.call &&
+      origin.requestId !== source.requestId &&
+      !asksToCorrect(source.question)
+    )
+      return { status: 'nothing' };
+    if (!target && !automaticAllowed) continue;
     const text = textToKeep(
       { ...change, from: origin.from },
       origin.question,
@@ -86,17 +131,13 @@ export async function admitConversationChange(
   return { status: 'refused' };
 }
 
-// A sentence with a verb, so that "내 병을 기억해" alone states nothing.
-const statement =
-  /(?:[다요죠네음함임지야어아해])\s*[.!。]?$|^(?:i|my|i['’]m)\b.+\s/iu;
-
 /** "기억해" is carried out also when the model proposed nothing for it. */
 export function withAskedStatement(
   question: string,
   proposed: readonly ProposedConversationChange[],
 ): readonly ProposedConversationChange[] {
-  const own = proposed.length ? undefined : conversationHistoryIntent(question);
-  return own && statement.test(own)
+  const own = proposed.length ? undefined : statementToRemember(question);
+  return own
     ? [{ item: 'memory', action: 'save', from: own, text: own }]
     : proposed;
 }

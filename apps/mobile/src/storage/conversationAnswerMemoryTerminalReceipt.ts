@@ -218,3 +218,12 @@ export async function confirmTerminalAnswerBookmark(
     return input.current() ? matched : undefined;
   }
 }
+
+/** The answer as it is stored now, to notice a change before its save. */
+export async function readAnswerText(sql: SqlExecutor, id: string) {
+  const { rows } = await sql.execute(
+    "SELECT json_extract(result_json, '$.answer') AS answer FROM conversation_artifacts WHERE id = ?",
+    [id],
+  );
+  return rows[0]?.answer;
+}

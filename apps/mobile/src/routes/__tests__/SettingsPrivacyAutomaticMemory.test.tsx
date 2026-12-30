@@ -42,8 +42,8 @@ const turn = (value: boolean) =>
 test('one switch keeps memories by itself: it starts on, and stays as the person leaves it', async () => {
   const first = await openSettings();
   await waitForSwitch(true);
-  // The two report-link switches are the only others.
-  expect(screen.getAllByRole('switch')).toHaveLength(3);
+  // Only the switch for links to visit questions is beside it.
+  expect(screen.getAllByRole('switch')).toHaveLength(2);
   await turn(false);
   await waitForSwitch(false);
   await first.unmount();

@@ -46,24 +46,25 @@ describe.each(models)('spoken saves on %s', providerId => {
   );
 });
 
-// Leaving the app no longer ends a spoken save: nothing waits for an answer.
-test.each<[string, Options]>([
-  ['the original changes', { meanwhile: original => original.change() }],
-  [
-    'the app leaves the foreground',
-    {
-      meanwhile: () => {
-        AppState.currentState = 'background';
-      },
+test.each(tools)(
+  'claims no save when the original changes: %s',
+  async tool => {
+    const result = await speak(tool, 'anthropic-api', {
+      meanwhile: original => original.change(),
+    });
+    expect(result.saved).toEqual([]);
+    expect(result.outcome).not.toHaveProperty('committedAnswerMemory', true);
+  },
+);
+
+// Nothing on screen has to be answered, so leaving the app ends no save.
+test.each(tools)('saves also when the app is left: %s', async tool => {
+  const result = await speak(tool, 'anthropic-api', {
+    meanwhile: () => {
+      AppState.currentState = 'background';
     },
-  ],
-])('keeps and claims nothing when %s', async (_, options) => {
-  for (const tool of tools) {
-    const result = await speak(tool, 'anthropic-api', options);
-    expect([tool, result.saved]).toEqual([tool, []]);
-    expect(result.answer).toBeUndefined();
-    AppState.currentState = 'active';
-  }
+  });
+  expect(result.saved).toEqual([result.id]);
 });
 
 test.each(commands)(

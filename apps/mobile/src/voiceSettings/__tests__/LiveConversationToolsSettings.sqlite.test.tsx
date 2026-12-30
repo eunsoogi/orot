@@ -89,7 +89,7 @@ test('unified Settings review is one decision with one actual protected pair pub
       /OpenAI Live/,
     );
     expect(screen.getByTestId('inference-disclosure-scope')).toHaveTextContent(
-      /검토한 기억/,
+      /저장된 기억/,
     );
     await fireEvent.press(screen.getByTestId('inference-disclosure-cancel'));
     await waitFor(() =>

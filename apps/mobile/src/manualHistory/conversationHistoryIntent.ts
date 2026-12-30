@@ -97,6 +97,16 @@ export function conversationHistoryIntent(
     : undefined;
 }
 
+// A sentence with a verb, so that "내 병을 기억해" alone states nothing.
+const statement =
+  /(?:[다요죠네음함임지야어아해])\s*[.!。]?$|^(?:i|my|i['’]m)\b.+\s/iu;
+
+/** What a request to remember states itself, when it states something. */
+export function statementToRemember(question: string): string | undefined {
+  const own = conversationHistoryIntent(question);
+  return own && statement.test(own) ? own : undefined;
+}
+
 /** A referential save command is not itself a user fact or report-save authority. */
 export function isHistoryPointer(text: string): boolean {
   return /^(?:(?:이|그|저)(?:거|것| 내용| 보고서| 답변| 요약)|(?:방금|아까|위에서) 말한 (?:것|내용)|(?:위|방금|아까) (?:내용|답변|보고서|요약)|(?:this|that|the last|the previous) (?:answer|response|report|summary)|this|that)(?:을|를|은|는|도)?$/iu.test(

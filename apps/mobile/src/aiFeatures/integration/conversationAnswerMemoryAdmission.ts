@@ -1,6 +1,7 @@
 import type { RagConversationObserver } from '../../ragConversation/service';
 import { watchEncounterOperation } from '../../encounterReview/encounterOperation';
 import type { ArchivedConversationAnswerTarget } from '../../ragConversation/archivedConversationAnswerTarget';
+import type { AiFeatureLocalData } from './localData';
 import { observeAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
 
 type Owner = Parameters<typeof observeAnswerMemoryProviderOwner>[0];
@@ -41,6 +42,17 @@ export function answerMemorySelection(input: {
       : admittedAnswerIds.has(target.id));
   return { archived, target, providerOwner, eligible };
 }
+
+/** The stored answer when the person asked to keep it. Nobody confirms the text,
+ * so one that changes while a model answers is not saved. */
+export const answerWhenAsked = async (data: AiFeatureLocalData, id: string) => {
+  try {
+    const storage = await data.openConversationArtifactStorage?.();
+    return await storage?.readAnswerText(id);
+  } catch {
+    return undefined;
+  }
+};
 
 /** An archived selection is owned by its request and current target only.
  * Lock notifications and app phase take no part in the explicit save. */

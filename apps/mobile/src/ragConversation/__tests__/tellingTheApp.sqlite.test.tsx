@@ -65,7 +65,7 @@ describe.each(providers)('%s', provider => {
 
     await f.press('보기');
     expect(f.open).toHaveBeenCalledWith({
-      kind: 'memory',
+      kind: 'manual_history',
       id: expect.stringContaining('conversation-local-memory:'),
     });
   });
@@ -100,8 +100,8 @@ describe.each(providers)('%s', provider => {
     });
     await tell(medicine);
     await tell(less);
-    expect(await f.savedNotes()).toEqual([less]);
     expect(f.lines().at(-1)).toBe('기억을 수정했어요 | 보기 | 실행 취소');
+    expect(await f.savedNotes()).toEqual([less]);
     await f.press('실행 취소');
     expect(await f.savedNotes()).toEqual([medicine]);
     expect(f.lines().at(-1)).toBe('실행 취소했어요');

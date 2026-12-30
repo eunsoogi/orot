@@ -12,7 +12,7 @@ export const [liveToolsConsentSentence = '', ...liveToolsConsentLimits] =
 const healthRecord = '선택한 건강 기록';
 const documentText = '가져온 의료 문서에서 읽은 텍스트';
 const transcript = '녹음 전사문';
-const memory = '검토한 기억';
+const memory = '저장된 기억';
 const conversation = '이전 대화';
 const generated = '생성 결과';
 

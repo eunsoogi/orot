@@ -11,32 +11,67 @@ export const localNoteRange = (row: string) =>
   `${row}.id >= '${localConversationMemoryIdPrefix}' AND ${row}.id < '${localConversationMemoryIdPrefix.slice(0, -1)}' || char(59)`;
 
 const removedSessions = 'conversation_artifact_removed_sessions';
-const changeSources = 'conversation_change_sources';
 const required = [
   'conversation_artifact_sessions',
   'conversation_artifact_generation',
-  'conversation_history_receipts',
-  'ordinary_conversation_memory_notes',
 ];
+/** Where notes have their source: the current table and two that only an
+ * earlier version of the app filled, so a newer database can be without them. */
+const messageColumns = {
+  conversation_change_sources: 'request_id',
+  conversation_history_receipts: 'source_request_id',
+  ordinary_conversation_memory_notes: 'request_id',
+};
+const sources = Object.keys(
+  messageColumns,
+) as readonly (keyof typeof messageColumns)[];
+
+async function existing(sql: SqlExecutor, names: readonly string[]) {
+  const { rows } = await sql.execute(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${names.map(() => '?').join(', ')})`,
+    names,
+  );
+  return new Set<unknown>(rows.map(row => row.name));
+}
+
+/** The message or call that an entry was saved from, the current table first. */
+export async function sourceOfNote(sql: SqlExecutor, entryId: string) {
+  const tables = await existing(sql, sources);
+  const found = sources.filter(table => tables.has(table));
+  if (!found.length) return undefined;
+  const { rows } = await sql.execute(
+    `${found
+      .map(
+        table =>
+          `SELECT session_id, ${messageColumns[table]} AS request_id FROM ${table} WHERE entry_id = ?1`,
+      )
+      .join(' UNION ALL ')} LIMIT 1`,
+    [entryId],
+  );
+  return rows[0]
+    ? {
+        sessionId: String(rows[0].session_id),
+        requestId: String(rows[0].request_id),
+      }
+    : undefined;
+}
+
 /** Without this schema no conversation was ever stored or deleted here. */
 export const holdsConversationNotes = (tables: ReadonlySet<unknown>) =>
-  required.every(table => tables.has(table));
+  required.every(table => tables.has(table)) &&
+  sources.some(table => tables.has(table));
 
 /** Query: the IDs of the notes whose conversation the person deleted. */
 export const notesWithoutConversation = (tables: ReadonlySet<unknown>) =>
   // A leading SELECT keeps this a read for the protected read epoch.
   `SELECT id FROM (WITH RECURSIVE sourced(id) AS (
-       SELECT entry_id FROM conversation_history_receipts
-         WHERE ${visibleConversationOwner(tables, 'session_id')}
-       UNION
-       SELECT entry_id FROM ordinary_conversation_memory_notes
-         WHERE ${visibleConversationOwner(tables, 'session_id')}
-       ${
-         tables.has(changeSources)
-           ? `UNION SELECT entry_id FROM ${changeSources}
-         WHERE ${visibleConversationOwner(tables, 'session_id')}`
-           : ''
-       }
+       ${sources
+         .filter(table => tables.has(table))
+         .map(
+           table => `SELECT entry_id FROM ${table}
+         WHERE ${visibleConversationOwner(tables, 'session_id')}`,
+         )
+         .join(' UNION ')}
        UNION
        SELECT h.id FROM manual_history_entries h
          JOIN sourced ON h.supersedes_id = sourced.id
@@ -53,12 +88,11 @@ export const notesWithoutConversation = (tables: ReadonlySet<unknown>) =>
 export async function listNotesWithoutConversation(
   sql: SqlExecutor,
 ): Promise<string[]> {
-  const names = [...required, changeSources, removedSessions];
-  const { rows: found } = await sql.execute(
-    `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${names.map(() => '?').join(', ')})`,
-    names,
-  );
-  const tables = new Set(found.map(row => row.name));
+  const tables = await existing(sql, [
+    ...required,
+    ...sources,
+    removedSessions,
+  ]);
   if (!holdsConversationNotes(tables)) return [];
   const { rows } = await sql.execute(notesWithoutConversation(tables));
   return rows.map(row => String(row.id));

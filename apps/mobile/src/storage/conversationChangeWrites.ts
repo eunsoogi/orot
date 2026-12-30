@@ -24,6 +24,7 @@ import {
   type ConversationChangeItem,
   type ConversationChangeItemSource as Source,
 } from './conversationChangeItems';
+import { sourceOfNote } from './conversationNoteSources';
 import { SqlCipherRagEmbeddingStorage } from './ragEmbeddingStorage';
 import { enqueueManualHistoryMemory } from './userStatementMemoryJobs';
 
@@ -48,22 +49,6 @@ export async function forgetSearchText(
     ),
     tx,
   );
-}
-
-async function sourceOf(tx: SqlExecutor, id: string) {
-  const { rows } = await tx.execute(
-    `SELECT session_id, request_id FROM conversation_change_sources WHERE entry_id = ?1
-     UNION ALL SELECT session_id, source_request_id FROM conversation_history_receipts WHERE entry_id = ?1
-     UNION ALL SELECT session_id, request_id FROM ordinary_conversation_memory_notes WHERE entry_id = ?1
-     LIMIT 1`,
-    [id],
-  );
-  return rows[0]
-    ? {
-        sessionId: String(rows[0].session_id),
-        requestId: String(rows[0].request_id),
-      }
-    : undefined;
 }
 
 export async function linkSource(tx: SqlExecutor, id: string, source: Source) {
@@ -137,7 +122,7 @@ export async function takeNote(tx: SqlTransaction, id: string) {
   );
   const versions: ConversationChangeCopy['rows'][number][] = [];
   for (const row of rows) {
-    const source = await sourceOf(tx, String(row.id));
+    const source = await sourceOfNote(tx, String(row.id));
     versions.push({ payload: payload(row), ...(source && { source }) });
   }
   const last = versions.at(-1);

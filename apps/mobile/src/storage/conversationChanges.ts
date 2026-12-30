@@ -61,8 +61,10 @@ export async function applyConversationChanges(
   if (first && !source.call) return [];
   const results: ConversationChangeResult[] = [];
   let removed = false;
+  // A message that only points at an item means one item.
+  let pointed = false;
   for (const [index, change] of changes.entries()) {
-    const line = { source, position: first + index, change, asked };
+    const line = { source, position: first + index, change, asked, pointed };
     try {
       let done: Awaited<ReturnType<typeof carryOut>> | undefined;
       await database.transaction(async tx => {
@@ -70,6 +72,7 @@ export async function applyConversationChanges(
       });
       results.push(done!.result);
       removed ||= done!.removed;
+      pointed ||= done!.pointed === true;
     } catch {
       // The transaction left the stored items as they were. Say so in the row.
       results.push('failed');
@@ -95,13 +98,19 @@ async function carryOut(
     position,
     change,
     asked,
+    pointed,
   }: {
     readonly source: ConversationChangeSource;
     readonly position: number;
     readonly change: ProposedConversationChange;
     readonly asked: boolean;
+    readonly pointed: boolean;
   },
-): Promise<{ result: ConversationChangeResult; removed: boolean }> {
+): Promise<{
+  result: ConversationChangeResult;
+  removed: boolean;
+  pointed?: boolean;
+}> {
   await requireChangeSource(tx, source);
   const automaticAllowed =
     asked || (await readsConversationMemorySwitch(tx)) === 'on';
@@ -113,7 +122,7 @@ async function carryOut(
   );
   if (admitted.status === 'nothing')
     return { result: 'nothing', removed: false };
-  if (admitted.status === 'refused') {
+  if (admitted.status === 'refused' || (admitted.pointed && pointed)) {
     // Nobody asked for it, so there is nothing that was not done.
     if (change.action === 'save' && !asked)
       return { result: 'nothing', removed: false };
@@ -147,7 +156,11 @@ async function carryOut(
   }
   // Leave no gap between the last owner check of a call and the commit.
   if (source.call) await requireChangeSource(tx, source);
-  return { result: 'done', removed: Boolean(target) };
+  return {
+    result: 'done',
+    removed: Boolean(target),
+    pointed: admitted.pointed,
+  };
 }
 
 async function nextPosition(sql: SqlExecutor, requestId: string) {

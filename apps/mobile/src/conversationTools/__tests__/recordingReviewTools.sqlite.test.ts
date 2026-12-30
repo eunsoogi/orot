@@ -36,8 +36,13 @@ describe('recording review steps use the shared tools', () => {
         const { offer, tools, declaredResultTools } = prepare(data, feature);
         const names = [...tools, ...declaredResultTools].map(({ id }) => id);
         expect([...names].sort()).toEqual([...offer.offered].sort());
-        // No search consent of its own is the only reason to leave a tool out.
-        for (const { id, reason } of offer.excluded)
+        // A written answer carries the changes. Otherwise only a missing search
+        // consent of its own leaves a tool out.
+        const left = offer.excluded.filter(
+          ({ reason }) => reason !== 'answer-carries-it',
+        );
+        expect(offer.excluded.length - left.length).toBe(1);
+        for (const { id, reason } of left)
           expect([id, reason]).toEqual([
             expect.stringMatching(/search$/u),
             'consent-absent',

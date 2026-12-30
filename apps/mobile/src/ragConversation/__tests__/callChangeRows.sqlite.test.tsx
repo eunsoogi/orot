@@ -40,6 +40,7 @@ test('the end marker of a call says what the call kept and takes it back', async
           card={{
             id: marker,
             createdAt: '2026-11-22T00:00:00.000Z',
+            revision: 0,
             task: { kind: 'voice_end', durationSeconds: 65 },
           }}
           focus={undefined}

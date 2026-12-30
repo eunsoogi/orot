@@ -98,8 +98,7 @@ test('shows grouped, read-only tools with both route states', async () => {
     /글 대화에서 검색 동의 후 지원\. 음성 통화에서 검색 동의 후 지원\.$/,
   );
   expect(
-    screen.getByTestId('settings-ai-tool-statedMemory').props
-      .accessibilityLabel,
+    screen.getByTestId('settings-ai-tool-changes').props.accessibilityLabel,
   ).toMatch(/글 대화에서 지원\. 음성 통화에서 지원\.$/);
   expect(
     screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
