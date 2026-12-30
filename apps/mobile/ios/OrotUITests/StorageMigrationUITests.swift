@@ -25,9 +25,5 @@ final class StorageMigrationUITests: OrotFailFastTestCase {
         app.launch()
         UITestConditions.value(UITestConditions.element(app, "appointments-title"), equals: "예약")
         XCTAssertTrue(UITestConditions.element(app, "appointment-add").isHittable)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "appointments-after-legacy-schema-restart"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
     }
 }

@@ -2,7 +2,6 @@ import type { SqlDatabase } from '@orot/storage';
 import {
   protectedDatabaseOwnerIdentity,
   settledRecordMutation,
-  awaitIndependentReadSettlementResult,
 } from '../../storage/protectedReadEpoch';
 import {
   registerScopedHealthLiveProof,
@@ -21,8 +20,8 @@ import type { ScopedHealthRun } from './scopedHealthRun';
 import type { HealthContextTopic, HealthContextWindow } from './types';
 import type { HealthContextCalendarScope } from './calendarReadScope';
 
-/** Re-read the same fixed stock selector after a writer has borrowed its
- * actual native-owned transaction. Never start a nested reader or rearm. */
+/** Re-read the same fixed stock selector inside an already borrowed
+ * native-owned transaction. Never start a nested reader or rearm. */
 export async function readScopedHealthWriterProof(input: {
   tx: SqlExecutor;
   owner: object;
@@ -106,10 +105,6 @@ export function registerStockScopedHealthProofs(input: {
   calendar?: HealthContextCalendarScope;
   current(): boolean;
   available(): Promise<boolean>;
-  reread(
-    topic: HealthContextTopic,
-    signal: AbortSignal,
-  ): Promise<HealthContextReport | undefined>;
 }) {
   const {
     reports,
@@ -133,33 +128,21 @@ export function registerStockScopedHealthProofs(input: {
       owner: () => protectedDatabaseOwnerIdentity(database),
       settledEpoch: () => settledRecordMutation(database),
       transactionEpoch: tx => ownedScopedRecordEpoch(tx, owner),
-      waitForSettlement: async signal =>
-        (await awaitIndependentReadSettlementResult(
-          database,
-          undefined,
-          signal,
-        )) === 'settled',
+      borrow: operation => database.transaction(operation),
       protectedDataAvailable: available,
-      async reread(checkSignal, transaction, epochNow) {
-        if (transaction) {
-          if (epochNow === undefined) return;
-          return readScopedHealthWriterProof({
-            tx: transaction,
-            owner,
-            epoch: epochNow,
-            window,
-            topic,
-            run,
-            witness,
-            calendar,
-            signal: checkSignal,
-            current,
-          });
-        }
-        const fresh = await input.reread(topic, checkSignal);
-        const receipt = fresh && scopedHealthReportReceipt(fresh);
-        return fresh && receipt ? { report: fresh, receipt } : undefined;
-      },
+      reread: (checkSignal, transaction, epoch) =>
+        readScopedHealthWriterProof({
+          tx: transaction,
+          owner,
+          epoch,
+          window,
+          topic,
+          run,
+          witness,
+          calendar,
+          signal: checkSignal,
+          current,
+        }),
     });
     const proof = scopedHealthLiveProof(report);
     run.trackRead(

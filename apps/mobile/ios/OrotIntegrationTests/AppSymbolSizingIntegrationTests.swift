@@ -205,13 +205,6 @@ final class AppSymbolSizingIntegrationTests: OrotFailFastTestCase {
             }
 
             sizesByAppearance[appearance == .dark ? "dark" : "light"] = appearanceSizes
-            let screenshot = UIGraphicsImageRenderer(bounds: window.bounds).image { context in
-                window.layer.render(in: context.cgContext)
-            }
-            let attachment = XCTAttachment(image: screenshot)
-            attachment.name = "compact-symbol-gallery-\(appearance == .dark ? "dark" : "light")"
-            attachment.lifetime = .keepAlways
-            add(attachment)
             let data = try JSONSerialization.data(withJSONObject: measurements)
             let measurementsAttachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
             measurementsAttachment.name = "compact-symbol-glyph-bounds-\(appearance == .dark ? "dark" : "light")"

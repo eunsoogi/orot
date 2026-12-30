@@ -114,7 +114,8 @@ const cases: readonly [string, Step, Step][] = [
   [
     'all data is deleted',
     f => f.daily(),
-    f => sweepLocalData(f.database as never),
+    // One transaction, as in the app. Alone, every statement waits for the disk.
+    f => f.database.transaction(sweepLocalData),
   ],
 ];
 

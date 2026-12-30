@@ -1,0 +1,126 @@
+name: Integration Test
+# The daily run of every native test that needs a hosted Mac and drives no app UI. Nothing here may
+# start a UI or end-to-end test: only a person starts those, through e2e-test.yml.
+on:
+  schedule: [{ cron: '47 18 * * *' }]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # Share the Mac reservation of E2E Test, so a run that a person started and this one take turns.
+  group: ios-ci-macos-${{ github.repository }}
+  queue: max
+  cancel-in-progress: false
+jobs:
+  plan:
+    name: Plan / Integration
+    outputs:
+      selected_cohorts: ${{ steps.plan.outputs.selected_cohorts }}
+      debug_cohorts: ${{ steps.plan.outputs.debug_cohorts }}
+      release_cohorts: ${{ steps.plan.outputs.release_cohorts }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with: { node-version-file: .nvmrc }
+      - name: Validate the integration cohorts before Mac allocation
+        id: plan
+        env:
+          # A policy test compares this list with the inventory, so a new cohort cannot be forgotten.
+          OROT_IOS_TEST_COHORTS: '["core-integration","persistence","encounter-review-persistence","isolation","local-model","provider","speech-integration"]'
+          OROT_IOS_OAUTH_TESTS: 'true'
+        run: node scripts/ci/ios-test-cohort-plan-cli.mjs
+  production_validation:
+    name: Build
+    needs: plan
+    permissions: { actions: write, contents: read }
+    uses: ./.github/workflows/ios-production-validation.yml
+  oauth_products:
+    name: Build
+    needs: plan
+    uses: ./.github/workflows/ios-oauth-build.yml
+  oauth_execution:
+    name: Test
+    needs: oauth_products
+    uses: ./.github/workflows/ios-oauth-execution.yml
+    with:
+      artifact_name: ${{ needs.oauth_products.outputs.artifact_name }}
+      archive_digest: ${{ needs.oauth_products.outputs.archive_digest }}
+      manifest_digest: ${{ needs.oauth_products.outputs.manifest_digest }}
+  debug_products:
+    name: Build
+    needs: plan
+    uses: ./.github/workflows/ios-test-products-build.yml
+    with: { name: Debug, profile: provider-data, artifact_name: ios-test-debug-products }
+  release_products:
+    name: Build
+    needs: plan
+    uses: ./.github/workflows/ios-test-products-build.yml
+    with: { name: Release, profile: core, artifact_name: ios-test-release-products }
+  debug_execution:
+    name: Test
+    needs: [plan, debug_products]
+    uses: ./.github/workflows/ios-debug-tests.yml
+    with:
+      artifact_name: ${{ needs.debug_products.outputs.artifact_name }}
+      archive_digest: ${{ needs.debug_products.outputs.archive_digest }}
+      manifest_digest: ${{ needs.debug_products.outputs.manifest_digest }}
+      cohorts: ${{ needs.plan.outputs.debug_cohorts }}
+  release_execution:
+    name: Test
+    needs: [plan, release_products]
+    uses: ./.github/workflows/ios-release-tests.yml
+    with:
+      artifact_name: ${{ needs.release_products.outputs.artifact_name }}
+      archive_digest: ${{ needs.release_products.outputs.archive_digest }}
+      manifest_digest: ${{ needs.release_products.outputs.manifest_digest }}
+      cohorts: ${{ needs.plan.outputs.release_cohorts }}
+  speech_integration:
+    name: Test
+    needs: release_products
+    uses: ./.github/workflows/ios-speech-integration.yml
+    with:
+      artifact_name: ${{ needs.release_products.outputs.artifact_name }}
+      archive_digest: ${{ needs.release_products.outputs.archive_digest }}
+      manifest_digest: ${{ needs.release_products.outputs.manifest_digest }}
+  authentication:
+    name: Test / Keychain authentication
+    # It waits only to limit the Macs in use. It builds its own app, so another failure must not skip it.
+    needs:
+      [
+        plan,
+        production_validation,
+        oauth_execution,
+        debug_execution,
+        release_execution,
+        speech_integration,
+      ]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/ios-focused.yml
+    with:
+      profile: ios/core
+      scenario_file: apps/mobile/ios/OrotIntegrationTests/KeychainAuthenticationIntegrationTests.m
+      scenario_name: group/authentication
+  completeness:
+    name: Validate
+    needs:
+      - plan
+      - production_validation
+      - oauth_products
+      - oauth_execution
+      - debug_products
+      - release_products
+      - debug_execution
+      - release_execution
+      - speech_integration
+      - authentication
+    if: ${{ always() }}
+    permissions: { actions: read, contents: read }
+    uses: ./.github/workflows/ios-test-completeness.yml
+    with:
+      execution_results: ${{ toJSON(needs) }}
+      selected_cohorts: ${{ needs.plan.outputs.selected_cohorts }}
+      oauth_required: true
+      validation_tier: integration

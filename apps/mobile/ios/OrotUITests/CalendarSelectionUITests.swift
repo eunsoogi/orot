@@ -37,7 +37,6 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
             // The route starts below the top safe area; measure total clearance once from the shared viewport.
             XCTAssertGreaterThanOrEqual(frame.minY - viewport.minY, 44)
         }
-        capture(app, "calendar-top-safe-area")
         XCTAssertFalse(UITestConditions.element(app, "appointment-add").exists)
         XCTAssertFalse(UITestConditions.element(app, "calendar-connect").exists)
         let month = UITestConditions.element(app, "calendar-month-title")
@@ -50,7 +49,6 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         FormUITestConditions.reveal(month, in: app, scrollID: "calendar-screen")
         let day = UITestConditions.element(app, "calendar-day-2035-06-02")
         expectValue(day, equals: "2035년 6월 2일, 합성 외래 방문, 합성 후속 방문, 합성 세 번째 일정, 일정 1개 더 있음")
-        capture(app, "calendar-seven-column-grid")
         try tapClinicEvent(app, in: window)
         let candidate = app.buttons["calendar-candidate-calendar-synthetic-clinic"]
         XCTAssertTrue(candidate.waitForExistence(timeout: 15), app.debugDescription)
@@ -63,7 +61,6 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         let selectedBar = UITestConditions.element(app, "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
         XCTAssertTrue(selectedBar.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
-        capture(app, "calendar-selected-candidate-action")
         // The draft panel is a sibling of the calendar scroll area and stays fixed while it scrolls.
         let panel = UITestConditions.element(app, "calendar-selection")
         let confirmation = window.buttons["calendar-confirm-selected"]
@@ -80,7 +77,6 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         XCTAssertFalse(UITestConditions.element(app, "schedule-next-visit-summary").exists)
         XCTAssertTrue(selectedBar.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
-        capture(app, "calendar-selected-appointment")
 
         // The fourth event exceeds even the expanded grid's three inline slots.
         let overflowEventID = "calendar-synthetic-fourth"
@@ -99,7 +95,6 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         let detailTime = UITestConditions.element(app, "schedule-event-detail-time")
         expectValue(detailTime, equals: "2035년 6월 2일 15:00–16:00 Asia/Seoul")
         XCTAssertFalse(UITestConditions.element(app, "calendar-confirm-selected").exists)
-        capture(app, "calendar-overflow-event-detail")
         let close = UITestConditions.element(app, "schedule-event-sheet-close")
         XCTAssertTrue(close.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(close.isHittable, app.debugDescription)
@@ -124,7 +119,6 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         expectValue(UITestConditions.element(app, "calendar-selected-event-title"), equals: "합성 네 번째 일정")
         XCTAssertTrue(draftBar.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(draftBar.isSelected, app.debugDescription)
-        capture(app, "calendar-overflow-unsaved-draft")
     }
 
     @MainActor
@@ -215,13 +209,5 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [matches], timeout: 15), .completed,
                        "Expected \(expected). Last observation: \(last ?? "unavailable")", file: file, line: line)
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

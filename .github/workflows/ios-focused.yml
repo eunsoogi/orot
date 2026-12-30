@@ -12,7 +12,7 @@ on:
       evidence_artifact: { value: '${{ jobs.execution.outputs.evidence_artifact }}' }
 permissions: { contents: read }
 concurrency:
-  # Keep the authentication result scoped to its scheduled workflow run.
+  # Keep the authentication result scoped to its workflow run.
   group: focused-ios-${{ github.run_id }}-scenario
   cancel-in-progress: true
 env:

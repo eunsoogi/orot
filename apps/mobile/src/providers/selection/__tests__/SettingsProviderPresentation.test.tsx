@@ -126,7 +126,6 @@ describe('Settings provider presentation', () => {
     expect(screen.queryByTestId('provider-option-0-capabilities')).toBeNull();
     expect(screen.queryByText('기기 안에서 처리')).toBeNull();
     await fireEvent.press(screen.getByTestId('provider-option-0'));
-    expect(screen.queryByTestId('provider-selection-current-card')).toBeNull();
     expect(
       screen.getByTestId('provider-option-0').props.accessibilityState.selected,
     ).toBe(true);

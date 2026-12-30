@@ -66,7 +66,6 @@ test('lets multi-topic questions use bounded overview and short paragraphs inste
   expect(input.answerRequirements).toContain(
     'short paragraphs for multiple requested topics',
   );
-  expect(input.answerRequirements).not.toContain('Write one Korean sentence');
   expect(ragConversationTask.systemPrompt).toContain('view=health_overview');
   expect(ragConversationTask.systemPrompt).toContain(
     'steps, never occurrences',

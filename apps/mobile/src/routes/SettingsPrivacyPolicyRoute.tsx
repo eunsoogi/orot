@@ -1,16 +1,8 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { ScrollView, StyleSheet, View, type HostInstance } from 'react-native';
 import { UnifiedConsentManagementSection } from '../agent/execution/UnifiedConsentManagementSection';
 import { t } from '../i18n';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
-import { appColors } from '../layout/appColors';
-import { appSpacing } from '../layout/appSpacing';
-import {
-  appFontSizes,
-  appLineHeights,
-  appTypography,
-} from '../layout/appTypography';
-import { DocumentText as Text } from '../layout/DocumentText';
 import { moveAccessibilityFocus } from '../layout/moveAccessibilityFocus';
 import { PageHeading } from '../layout/PageHeading';
 import { settingsPageInsets } from '../layout/settingsPagePresentation';
@@ -22,7 +14,7 @@ import {
   overseasTransferNotice,
   privacyPolicyNotice,
 } from '../privacy/privacyNotices';
-import { settingsGroupGap, settingsTextSurface } from './settingsListColors';
+import { settingsGroupGap } from './settingsListColors';
 
 /** The one place that withdraws external transfer consents, with both notices in full. */
 export function SettingsPrivacyPolicyRoute() {
@@ -43,17 +35,19 @@ export function SettingsPrivacyPolicyRoute() {
   });
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const overseasHeading = useRef<HostInstance>(null);
-  function openOverseasNotice() {
+  const externalAiHeading = useRef<HostInstance>(null);
+  /** The settings name no model, so each row opens the part of the notices about it. */
+  function openNotice(heading: RefObject<HostInstance | null>) {
     const content = scroll.current?.getInnerViewRef();
     if (!content) return;
-    overseasHeading.current?.measureLayout(content, (_x, y) => {
+    heading.current?.measureLayout(content, (_x, y) => {
       // Without motion the heading is on screen before VoiceOver goes to it.
       scroll.current?.scrollTo({
         x: 0,
         y: Math.max(0, y - navigationInset.paddingTop),
         animated: false,
       });
-      moveAccessibilityFocus(overseasHeading);
+      moveAccessibilityFocus(heading);
     });
   }
 
@@ -77,24 +71,15 @@ export function SettingsPrivacyPolicyRoute() {
             </PageHeading>
             <UnifiedConsentManagementSection
               onClearingChange={setClearing}
-              onOpenOverseasNotice={openOverseasNotice}
+              onOpenOverseasNotice={() => openNotice(overseasHeading)}
+              onOpenTransferNotice={() => openNotice(externalAiHeading)}
             />
-            <View
-              style={styles.externalSection}
-              testID="settings-privacy-policy-summary"
-            >
-              <Text accessibilityRole="header" style={appTypography.bodyStrong}>
-                {t('settings.externalTransfer')}
-              </Text>
-              <Text style={styles.body}>
-                {t('settings.externalTransferSummary')}
-              </Text>
-              <Text style={styles.body}>
-                {t('settings.externalTransferPrivacy')}
-              </Text>
-            </View>
             <PrivacyNoticeDocument
               document={privacyPolicyNotice}
+              sectionHeading={{
+                id: 'ai-and-external-services',
+                ref: externalAiHeading,
+              }}
               testID="settings-privacy-policy-document"
             />
             <PrivacyNoticeDocument
@@ -115,10 +100,4 @@ const styles = StyleSheet.create({
   scrollView: { flex: 1 },
   container: { flexGrow: 1 },
   sections: { gap: settingsGroupGap, minWidth: 0 },
-  externalSection: { ...settingsTextSurface, gap: appSpacing.sm },
-  body: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.subhead,
-    lineHeight: appLineHeights.callout,
-  },
 });

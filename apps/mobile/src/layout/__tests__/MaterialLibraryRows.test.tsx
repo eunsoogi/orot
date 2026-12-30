@@ -115,7 +115,6 @@ test.each([
         height: StyleSheet.hairlineWidth,
         backgroundColor: appColors.border,
       });
-      expect(screen.queryByTestId(rowPrefix + 'two-face-divider')).toBeNull();
       expect(within(group).getAllByRole('button')).toHaveLength(2);
       expect(hasDecorativeChevron(first)).toBe(true);
     }

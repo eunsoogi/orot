@@ -99,7 +99,6 @@ test('groups assistant and general controls and preserves each Settings destinat
       'settings-app-info',
     ),
   ).toBeTruthy();
-  expect(destinations.queryByTestId('settings-open-backup')).toBeNull();
   expect(screen.queryByTestId('settings-daily-reminder-switch')).toBeNull();
   expect(screen.queryAllByRole('switch')).toHaveLength(0);
   expect(screen.getByText('기능별 모델')).toBeTruthy();

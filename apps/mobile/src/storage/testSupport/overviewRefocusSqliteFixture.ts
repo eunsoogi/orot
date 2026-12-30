@@ -29,7 +29,7 @@ export async function fixture() {
   await writer.database.execute('PRAGMA journal_mode = WAL');
   const db = guardedNativeDatabase(writer.database);
   await prepareBorrowedDatabase(db);
-  await ensureHealthContextGeneration(db);
+  await db.transaction(ensureHealthContextGeneration);
   const repository = createRecordRepository(db);
   for (const [id, effective] of [
     ['now', '2026-11-29T09:00:00.000Z'],

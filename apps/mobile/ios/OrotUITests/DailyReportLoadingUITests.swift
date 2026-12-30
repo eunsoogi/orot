@@ -70,10 +70,6 @@ enum DailyReportEvidenceUITestConditions {
     static let largeTextVisualArguments = visualArguments + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] + AppearanceUITestConditions.observationArguments
 
     static func attach(_ app: XCUIApplication, name: String, testCase: XCTestCase) {
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = name
-        screenshot.lifetime = .keepAlways
-        testCase.add(screenshot)
         let hierarchy = XCTAttachment(string: app.debugDescription)
         hierarchy.name = "\(name)-accessibility"
         hierarchy.lifetime = .keepAlways
@@ -220,7 +216,7 @@ enum DailyReportEvidenceUITestConditions {
             XCTAssertFalse(receipt.isEmpty)
             XCTAssertNil(native["systemTopBarFrame"])
             XCTAssertGreaterThan(bar.height, bar.width)
-            try NavigationGeometryUITestConditions.captureBoundary(app, navigationID: "navigation-tab-overview", name: "daily-report-side-boundary", testCase: testCase, requireCurrentNavigation: true)
+            try NavigationGeometryUITestConditions.captureBoundary(app, navigationID: "navigation-tab-overview", testCase: testCase, requireCurrentNavigation: true)
             switch side {
             case "right": XCTAssertLessThanOrEqual(target.frame.maxX, bar.minX + 0.5)
             case "left": XCTAssertGreaterThanOrEqual(target.frame.minX, bar.maxX - 0.5)

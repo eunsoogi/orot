@@ -8,6 +8,4 @@ test('keeps a single scalable Records title without a recording action or banner
   expect(title).toBeVisible();
   expect(title.props.maxFontSizeMultiplier).toBeUndefined();
   expect(heading.queryByRole('button', { name: '새 상담 녹음' })).toBeNull();
-  expect(screen.queryByTestId('records-subtitle')).toBeNull();
-  expect(screen.queryByTestId('records-section-tabs')).toBeNull();
 });

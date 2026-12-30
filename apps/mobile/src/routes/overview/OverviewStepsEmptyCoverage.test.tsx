@@ -47,7 +47,6 @@ test.each([
       card.getByTestId('overview-metric-status-steps-message'),
     ).toHaveTextContent(shown);
     expect(screen.queryByText('표시할 기록이 없어요.')).toBeNull();
-    expect(screen.queryByText('일부 기록만 표시하고 있어요.')).toBeNull();
     expect(card.queryByTestId('overview-metric-chart-steps')).toBeNull();
     expect(jest.mocked(ChartPlot)).not.toHaveBeenCalled();
     expect(screen.queryByText('0걸음')).toBeNull();

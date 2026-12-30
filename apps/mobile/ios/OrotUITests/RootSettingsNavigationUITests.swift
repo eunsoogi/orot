@@ -90,7 +90,6 @@ extension RootNavigationUITests {
         try verifySettingsPanels(app, expectsStacked: true)
         try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
         XCTAssertTrue(UITestConditions.element(app, "settings-open-privacy-policy").isHittable)
-        capture(app, "settings-duo-large-text")
     }
 
     /// Keep integration and recovery routes reachable in Settings after removing redundant import flows.
@@ -105,7 +104,6 @@ extension RootNavigationUITests {
             XCTAssertTrue(control.exists && control.isHittable)
         }
         XCTAssertFalse(app.buttons["settings-open-health-data"].exists)
-        capture(app, "settings-root-light")
 
         FormUITestConditions.reveal(app.buttons["settings-open-permissions-and-sync"], in: app, scrollID: "navigation-route-scroll")
         tap(app, "settings-open-permissions-and-sync")
@@ -122,20 +120,19 @@ extension RootNavigationUITests {
         XCTAssertTrue(UITestConditions.element(app, "settings-calendar-sync-section").exists)
         XCTAssertTrue(UITestConditions.element(app, "settings-sync-retry").exists)
         XCTAssertFalse(UITestConditions.element(app, "settings-sync-open-system-settings").exists)
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], name: "settings-sync-status-boundary", testCase: self)
-        capture(app, "settings-sync-status-light")
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], testCase: self)
         try backToSettings(app)
 
         tap(app, "settings-open-provider")
         NavigationUITestConditions.route(app, markers: ["settings-provider-screen"])
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-provider-screen"], name: "settings-provider-boundary", testCase: self)
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-provider-screen"], testCase: self)
         try backToSettings(app)
         tap(app, "settings-open-accounts")
         NavigationUITestConditions.route(app, markers: ["settings-accounts-screen"])
         XCTAssertTrue(app.staticTexts["외부 제공자"].exists)
         XCTAssertTrue(UITestConditions.element(app, "settings-external-provider-chatgpt").exists)
         XCTAssertFalse(UITestConditions.element(app, "chatgpt-account-setup").exists)
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-accounts-screen"], name: "settings-accounts-boundary", testCase: self)
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-accounts-screen"], testCase: self)
         try backToSettings(app)
         tap(app, "settings-open-permissions-and-sync")
         NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
@@ -144,7 +141,6 @@ extension RootNavigationUITests {
         FormUITestConditions.reveal(backupState, in: app, scrollID: "settings-permissions-and-sync-scroll")
         XCTAssertFalse(UITestConditions.text(backupState).isEmpty)
         try NavigationUITestConditions.contentClearOfNavigation(app, scrollID: "settings-permissions-and-sync-scroll", contentID: "settings-backup-status", testCase: self)
-        capture(app, "settings-backup-light")
         try backToSettings(app)
         tap(app, "settings-open-permissions-and-sync")
         NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
@@ -153,8 +149,7 @@ extension RootNavigationUITests {
         }
         try NavigationUITestConditions.contentClearOfNavigation(app, scrollID: "settings-permissions-and-sync-scroll", contentID: "privacy-open-system-settings", testCase: self)
         XCTAssertTrue(UITestConditions.element(app, "privacy-open-system-settings").isHittable)
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], name: "settings-privacy-boundary", testCase: self)
-        capture(app, "settings-privacy-light")
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], testCase: self)
         try backToSettings(app)
     }
 

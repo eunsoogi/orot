@@ -7,7 +7,7 @@ import { createQualityTools, filesFor } from './process.mjs';
 const actionlintCompatibility = [
   {
     diagnostic: 'unexpected key "queue" for "concurrency" section',
-    paths: ['.github/workflows/e2e-test.yml'],
+    paths: ['.github/workflows/e2e-test.yml', '.github/workflows/integration-test.yml'],
   },
   {
     diagnostic: 'unexpected key "background" for step to execute action',
@@ -19,6 +19,7 @@ const actionlintCompatibility = [
       '.github/workflows/ios-question-tests.yml',
       '.github/workflows/ios-recording-tests.yml',
       '.github/workflows/ios-release-tests.yml',
+      '.github/workflows/ios-speech-integration.yml',
     ],
   },
 ];

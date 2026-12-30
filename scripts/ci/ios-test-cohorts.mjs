@@ -20,6 +20,12 @@ const cohorts = {
     minutes: 90,
   },
   speech: { profiles: ['speech'], minutes: 20 },
+  // The daily integration run omits the journey, which starts with a UI test.
+  'speech-integration': {
+    profiles: ['speech'],
+    suites: ['preparation', 'integration'],
+    minutes: 20,
+  },
   debug: {
     profiles: ['provider-data', 'health-import', 'microphone', 'provider-selection'],
     minutes: 180,
@@ -158,7 +164,7 @@ export function iosTestCohort(name) {
 export function iosTestCohortTasks(name) {
   const definition = iosTestCohort(name);
   const tasks =
-    name === 'speech'
+    definition.profiles[0] === 'speech'
       ? [
           { profile: 'speech', suite: 'preparation', mode: 'plain' },
           { profile: 'speech', suite: 'integration', mode: 'plain' },
