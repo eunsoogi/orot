@@ -16,6 +16,9 @@ import {
   captureVisitConversationEvidenceSource,
   isVisitConversationEvidenceReference,
 } from './visitConversationArtifactSource';
+import { carryCapturedToolPeriod } from './scopedConversationPeriodCapture';
+import { bindScopedFilteredCapture } from '../../storage/scopedFilteredToolProof';
+import { bindScopedToolCapture } from '../../storage/scopedToolWriter';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 
 /** Capture source lineage locally; never persist a search input, result text, or opaque locator. */
@@ -133,6 +136,7 @@ export async function captureConversationToolSources(
         document.document.sourceKind !== 'health_context_period'
       )
         throw new Error('Filtered tool source is unavailable.');
+      bindScopedFilteredCapture(dependency, document.document.report);
       const saved = await storage.captureFilteredToolPeriod(
         dependency.reference,
         document.document.scope,
@@ -166,15 +170,23 @@ export async function captureConversationToolSources(
             type: (ref.locator as { type: string }).type,
           }
         : null;
-    dependencies.push({
+    const projectedDependency = {
       ...dependency,
       reference: {
         ...projected,
         locator: JSON.parse(JSON.stringify(locator)),
         effectiveTime: null,
-        reviewState: 'unknown',
+        reviewState: 'unknown' as const,
       },
-    });
+    };
+    if (
+      isPeriodSummarySource(dependency) &&
+      isPeriodSummarySource(projectedDependency)
+    )
+      carryCapturedToolPeriod(dependency, projectedDependency);
+    dependencies.push(projectedDependency);
   }
-  return { event: { ...event, sources: references }, dependencies };
+  const projectedEvent = { ...event, sources: references };
+  bindScopedToolCapture(projectedEvent, dependencies, sessionId);
+  return { event: projectedEvent, dependencies };
 }

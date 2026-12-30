@@ -3,6 +3,12 @@ import {
   localQueryTimestampKeyExpression,
   type SqlExecutor,
 } from '@orot/storage';
+import {
+  capturePatternMembership,
+  patternMembershipSignal,
+} from './scopedPatternMembership';
+import { scopedRowPredicate } from './scopedMutationSql';
+import { readScopedObservationMembers } from './readScopedObservationMembers';
 import { currentEvidenceCondition } from '../evidenceCandidateScope';
 import {
   healthContextCalendarParameter,
@@ -51,6 +57,24 @@ async function readStepDayCohorts(
     AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
     AND json_extract(r.payload_json, '$.value.unit') = 'count'
     ${dataAvailableThrough ? `AND ${ingestion} <= ?2` : ''}`;
+  const calendar = healthContextCalendarParameter(complete);
+  const parameters = [
+    calendar,
+    ...(dataAvailableThrough
+      ? [localQueryTimestampKey(dataAvailableThrough)]
+      : []),
+  ];
+  const packetScope = `${start} >= scope.lo AND ${start} < scope.hi`;
+  const priorScope = `${start} < scope.lo AND ${end} > scope.lo`;
+  const membershipQuery = (
+    rowSource: string,
+    includeCurrent: boolean,
+  ) => `SELECT * FROM (WITH days(date, lower_key, upper_key) AS (${healthContextCalendarSql}),
+    scope AS (SELECT min(lower_key) lo, max(upper_key) hi FROM days)
+    SELECT r.id, r.effective_at, r.recorded_at, r.ingested_at, r.payload_json
+    FROM scope CROSS JOIN ${rowSource} r
+    WHERE ((${packetScope}) OR (${priorScope})) AND ${includeCurrent ? sourcePredicate : sourcePredicate.replace(currentEvidenceCondition('health_observation'), '1')})
+    ORDER BY id`;
   const argumentsForSelection = dataAvailableThrough ? '?3' : '?2';
   const { rows } = await tx.execute(
     `SELECT * FROM (WITH days(date, lower_key, upper_key) AS (${healthContextCalendarSql}),
@@ -61,11 +85,11 @@ async function readStepDayCohorts(
          CASE WHEN ${validSource} IS NOT NULL AND ${validDevice} IS NOT NULL
            THEN ${quantitySensorSourceSql} END AS sensor
        FROM scope CROSS JOIN health_observations r
-       WHERE ${start} >= scope.lo AND ${start} < scope.hi AND ${sourcePredicate}
+       WHERE ${packetScope} AND ${sourcePredicate}
        LIMIT ${maximumPackets + 1}
      ), prior AS (
        SELECT max(${end}) AS last_key FROM scope CROSS JOIN health_observations r
-       WHERE ${start} < scope.lo AND ${end} > scope.lo AND ${sourcePredicate}
+       WHERE ${priorScope} AND ${sourcePredicate}
      ), sequenced AS (
        SELECT d.date, d.lower_key, p.sensor, p.amount,
          p.last_key, ${selectedDates ? 'p.packet_id,' : ''}
@@ -98,13 +122,30 @@ async function readStepDayCohorts(
      WHERE (SELECT count(*) FROM packets) <= ${maximumPackets}
      GROUP BY date ORDER BY date)`,
     [
-      healthContextCalendarParameter(complete),
-      ...(dataAvailableThrough
-        ? [localQueryTimestampKey(dataAvailableThrough)]
-        : []),
+      ...parameters,
       ...(selectedDates ? [JSON.stringify([...selectedDates])] : []),
     ],
   );
+  if (patternMembershipSignal(tx))
+    await capturePatternMembership(
+      tx,
+      'steps',
+      [calendar, dataAvailableThrough ?? null],
+      (key, signal) =>
+        readScopedObservationMembers(
+          tx,
+          membershipQuery('health_observations', true),
+          parameters,
+          signal,
+          key,
+        ),
+      scopedRowPredicate({
+        table: 'health_observations',
+        recordKind: 'health_observation',
+        parameters,
+        query: membershipQuery,
+      }),
+    );
   const sensors = new Set<string>();
   const usable: StepDay[] = [];
   for (const row of rows) {

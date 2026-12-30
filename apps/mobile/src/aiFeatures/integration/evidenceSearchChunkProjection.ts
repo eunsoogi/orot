@@ -1,6 +1,11 @@
 import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { ReviewState } from '@orot/domain';
-import type { ChunkRecordType, EvidenceChunk } from '@orot/rag';
+import {
+  STRUCTURED_RECORD_KINDS,
+  type ChunkRecordType,
+  type EvidenceChunk,
+} from '@orot/rag';
+import type { RecordKind } from '@orot/storage';
 import { fingerprint } from './evidenceUtils';
 
 export type EvidenceSearchChunkOptions = [
@@ -9,6 +14,39 @@ export type EvidenceSearchChunkOptions = [
   persistedId?: string,
   persisted?: EvidenceChunk,
 ];
+
+const chunkedPersonalKinds = new Set<RecordKind>([
+  ...STRUCTURED_RECORD_KINDS,
+  'evidence_span',
+  'transcript_segment',
+]);
+export const personalEvidenceRequiresPersistedChunk = (kind: RecordKind) =>
+  chunkedPersonalKinds.has(kind);
+
+export function personalEvidenceLocalSourceId(
+  recordId: string,
+  linkedIds: readonly string[],
+  persisted?: EvidenceChunk,
+) {
+  return persisted?.metadata.sourceId ?? linkedIds[0] ?? recordId;
+}
+
+/** The actual local index identity, including generated nonpersisted chunks. */
+export function localEvidenceSearchChunkId(
+  original: Pick<EvidenceReference, 'sourceKind' | 'sourceId' | 'evidenceId'>,
+  recordType: ChunkRecordType = 'evidence_span',
+  persistedId?: string,
+) {
+  return (
+    persistedId ??
+    `local-chunk-${fingerprint({
+      recordType,
+      sourceKind: original.sourceKind,
+      sourceId: original.sourceId,
+      evidenceId: original.evidenceId,
+    })}`
+  );
+}
 
 /** Builds the exact public and encrypted-local index projections from already redacted text.
  * The registry resolves the original and owns publication of the local chunk.
@@ -25,14 +63,7 @@ export function projectEvidenceSearchChunk(
   ]: EvidenceSearchChunkOptions,
 ) {
   // Hash stable local identity so fresh snapshots reuse vectors without exposing record IDs.
-  const id =
-    persistedId ??
-    `local-chunk-${fingerprint({
-      recordType,
-      sourceKind: original.sourceKind,
-      sourceId: original.sourceId,
-      evidenceId: original.evidenceId,
-    })}`;
+  const id = localEvidenceSearchChunkId(original, recordType, persistedId);
   const chunk: EvidenceChunk = {
     id,
     text: safeText,

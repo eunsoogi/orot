@@ -1,3 +1,4 @@
+import { confirmAgentMemoryEvidenceIncarnation } from '../../storage/agentMemoryEvidenceIncarnation';
 import { oncePerSentence } from '../../memory/noteSubject';
 import { isProviderVisibleMemory } from '../../memory/providerVisibleMemory';
 import { isAgentMemoryProvenance } from '@orot/agent-memory';
@@ -32,14 +33,14 @@ function validMetadata(value: unknown): ValidMemoryMetadata | undefined {
   return isAgentMemoryProvenance(provenance) ? { kind, provenance } : undefined;
 }
 
-/** Registers memory and linked-record IDs before any local text can reach a model payload. */
-export function registerMemoryIdentifiers(
+/** Exact stock sensitive identifier inventory; it is not model evidence. */
+function visitMemoryIdentifiers(
   records: readonly PersistedMemoryRecord[],
-  registry: LocalEvidenceReferenceRegistry,
-): void {
+  visit: (identifier: string) => void,
+) {
   for (const record of records) {
     if (typeof record.id === 'string') {
-      registry.registerSensitiveIdentifier(record.id);
+      visit(record.id);
     }
     if (!record.meta || typeof record.meta !== 'object') continue;
     const meta = record.meta as Record<string, unknown>;
@@ -49,11 +50,29 @@ export function registerMemoryIdentifiers(
     if (Array.isArray(sourceIds)) {
       for (const sourceId of sourceIds) {
         if (typeof sourceId === 'string') {
-          registry.registerSensitiveIdentifier(sourceId);
+          visit(sourceId);
         }
       }
     }
   }
+}
+
+export function memorySensitiveIdentifiers(
+  records: readonly PersistedMemoryRecord[],
+) {
+  const identifiers: string[] = [];
+  visitMemoryIdentifiers(records, id => identifiers.push(id));
+  return identifiers;
+}
+
+/** Registers memory and linked-record IDs before any local text can reach a model payload. */
+export function registerMemoryIdentifiers(
+  records: readonly PersistedMemoryRecord[],
+  registry: LocalEvidenceReferenceRegistry,
+) {
+  visitMemoryIdentifiers(records, identifier =>
+    registry.registerSensitiveIdentifier(identifier),
+  );
 }
 
 function persistedSnapshot(record: PersistedMemoryRecord): unknown {
@@ -149,13 +168,15 @@ export async function buildMemoryEvidence(input: {
               };
         },
         async validate(signal) {
-          if (signal.aborted) return false;
+          if (!(await confirmAgentMemoryEvidenceIncarnation(record, signal)))
+            return false;
           const current = (await input.storage.listRecords()).find(
             candidate => candidate.id === record.id,
           );
           return Boolean(
             current &&
             fingerprint(persistedSnapshot(current)) === revision &&
+            (await confirmAgentMemoryEvidenceIncarnation(record, signal)) &&
             !signal.aborted,
           );
         },

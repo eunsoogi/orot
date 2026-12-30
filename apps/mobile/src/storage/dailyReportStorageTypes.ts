@@ -1,3 +1,4 @@
+import type { DailyScopedWriterReceipt } from '../healthEvidence/healthContext/dailyReportScopedProofRegistry';
 import type { DailyReportContext } from '@orot/domain';
 import type { DailyReportHistoricalDisplayProof } from './dailyReportHistoricalDisplayProof';
 import type { DailyReportSaveStatus } from './dailyReportSaveCancellation';
@@ -31,6 +32,9 @@ export interface DailyReportSaveOptions {
   readonly current?: () => boolean;
   /** Revalidate already disclosed linked inputs on the same writer, not in a nested transaction. */
   readonly additionalCurrent?: (tx: SqlExecutor) => Promise<boolean>;
+  readonly liveScopedReproof?: (
+    tx: SqlExecutor,
+  ) => Promise<DailyScopedWriterReceipt | null>;
   readonly refreshInsideSave?: (
     tx: SqlExecutor,
   ) => Promise<Pick<

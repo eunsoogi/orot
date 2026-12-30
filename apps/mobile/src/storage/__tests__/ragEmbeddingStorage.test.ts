@@ -1,3 +1,4 @@
+import { hasExactEmbeddingSchema } from '../ragEmbeddingSchemaShape';
 import { LOCAL_EMBEDDING_IDENTITY } from '@orot/rag';
 import type { SqlDatabase, SqlTransaction } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -22,6 +23,36 @@ describe('SQLCipher RAG embedding storage', () => {
   });
 
   afterEach(() => close());
+
+  it('a failed schema installation rolls back and the same storage retries the actual setup', async () => {
+    let fail = true;
+    const wrapped: SqlDatabase = {
+      execute(sql, parameters) {
+        return database.execute(sql, parameters);
+      },
+      transaction(operation) {
+        return database.transaction(async tx => {
+          await operation(tx);
+          if (fail) throw Error('synthetic schema commit rejection');
+        });
+      },
+    };
+    const storage = new SqlCipherRagEmbeddingStorage(wrapped);
+    await expect(storage.prepare()).rejects.toThrow(
+      'synthetic schema commit rejection',
+    );
+    expect(
+      (
+        await database.execute(
+          "SELECT name FROM sqlite_master WHERE name GLOB 'rag_embedding*'",
+        )
+      ).rows,
+    ).toEqual([]);
+    expect(await hasExactEmbeddingSchema(database)).toBe(false);
+    fail = false;
+    await storage.prepare();
+    expect(await hasExactEmbeddingSchema(database)).toBe(true);
+  });
 
   it('reads only requested vectors and treats an empty candidate page as empty', async () => {
     const storage = new SqlCipherRagEmbeddingStorage(database);

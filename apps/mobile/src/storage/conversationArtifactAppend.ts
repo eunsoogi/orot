@@ -19,10 +19,11 @@ import { isGeneratedSummarySource } from '../conversationTools/conversationArtif
 import { withWritePeriodCalculations } from './writePeriodCalculationScope';
 import { beginConversationSave } from './conversationSaveDiagnostic';
 import { withWriteTypedFingerprints } from './writeTypedFingerprintScope';
-import {
-  canProveFinalTypedEvidence,
-  proveFinalTypedEvidence,
-} from './finalTypedConversationEvidence';
+import { canProveFinalTypedEvidence } from './finalTypedConversationEvidence';
+import { createConversationArtifactFinalSeal } from './conversationArtifactFinalSeal';
+import { scopedConversationWriter } from './scopedConversationArtifactProof';
+import { admitConversationWriter } from './scopedCanonicalWriterIdentity';
+import { insertConversationArtifactRow } from './scopedCanonicalWriterStatements';
 
 /** Pinned OP-SQLite rolls back a rejected COMMIT before propagating its error.
  * Require exact engine code 5, not LOCKED, an extended BUSY code or broad text. */
@@ -47,6 +48,7 @@ export function createConversationArtifactAppend(
     expectedSessionVersion: number,
     canRetry: boolean,
     mediaCurrent?: () => boolean,
+    scoped?: ReturnType<typeof scopedConversationWriter>,
   ): Promise<void> {
     let reachedCommit = false;
     const diagnostic = beginConversationSave();
@@ -55,6 +57,8 @@ export function createConversationArtifactAppend(
       const serialized = serialize();
       const decoded = decodeConversationArtifact(serialized);
       if (!decoded) throw new Error('The conversation output cannot be saved.');
+      const scopedWriter = scoped?.checkDecoded(decoded, signal);
+      // Install the parent lifecycle guards without materializing unrelated summary rows.
       if (decoded.sources.some(isGeneratedSummarySource))
         await createSymptomSummaryStorage(database).prepareRetentionGuards();
       assertConversationNotCancelled(signal);
@@ -93,7 +97,10 @@ export function createConversationArtifactAppend(
                     database,
                     decoded,
                     true,
-                    validate,
+                    (writer, source, required) =>
+                      required && scopedWriter?.owns(source)
+                        ? scopedWriter.validate(writer, source)
+                        : validate(writer, source, required),
                   ),
                 ),
               diagnostic?.beginPeriod,
@@ -103,45 +110,30 @@ export function createConversationArtifactAppend(
             if (mediaCurrent && (!mediaCurrent() || signal?.aborted))
               throw new Error('Media turn retired.');
           };
-          const lateProof = canProveFinalTypedEvidence(tx, decoded);
-          const seal = async () => {
-            diagnostic?.advance('lineage');
-            await proveFinalTypedEvidence(
-              tx,
-              async () => {
-                await assertAuthority();
-                const persisted = await tx.execute(
-                  'SELECT result_json FROM conversation_artifacts WHERE id = ? AND session_id = ?',
-                  [decoded.id, decoded.sessionId],
-                );
-                if (persisted.rows[0]?.result_json !== serialized)
-                  throw new Error('Conversation output ownership changed.');
-                await commitConversationRequest(
-                  tx,
-                  decoded,
-                  expectedSessionVersion,
-                  'verify-completed',
-                );
-                await assertLineage();
-                await assertPossibilityPhotoAttestationCurrent(
-                  tx,
-                  decoded.possibilityPhotoSources,
-                );
-              },
-              () => {
-                assertConversationNotCancelled(signal);
-                checkMedia();
-                reachedCommit = true;
-                tx.commit();
-              },
-            );
-          };
+          const lateProof =
+            !!scopedWriter || canProveFinalTypedEvidence(tx, decoded);
+          const seal = createConversationArtifactFinalSeal({
+            tx,
+            decoded,
+            serialized,
+            expectedSessionVersion,
+            assertAuthority,
+            assertLineage,
+            scopedWriter,
+            checkMedia,
+            signal,
+            advance: () => diagnostic?.advance('lineage'),
+            markCommit: () => {
+              reachedCommit = true;
+            },
+          });
           if (!lateProof) {
             diagnostic?.advance('lineage');
             await assertLineage();
           }
           diagnostic?.advance('persist');
           assertConversationNotCancelled(signal);
+          await admitConversationWriter(tx, decoded, expectedSessionVersion);
           const existing = await tx.execute(
             'SELECT result_json FROM conversation_artifacts WHERE id = ?',
             [decoded.id],
@@ -176,10 +168,7 @@ export function createConversationArtifactAppend(
             }
             return;
           }
-          await tx.execute(
-            'INSERT INTO conversation_artifacts (id, session_id, created_at, result_json) VALUES (?, ?, ?, ?)',
-            [decoded.id, decoded.sessionId, decoded.createdAt, serialized],
-          );
+          await insertConversationArtifactRow(tx, decoded, serialized);
           if (decoded.treatmentContext)
             await appendTreatmentTaskCard(tx, decoded);
           await appendConversationSourceRows(tx, decoded, serialized);
@@ -225,7 +214,14 @@ export function createConversationArtifactAppend(
         isCommitBusy(error)
       ) {
         // Reprove the exact same request and all its sources after a rolled-back commit.
-        await attempt(serialize, signal, expectedSessionVersion, false);
+        await attempt(
+          serialize,
+          signal,
+          expectedSessionVersion,
+          false,
+          undefined,
+          scoped,
+        );
         return;
       }
       throw error;
@@ -245,6 +241,7 @@ export function createConversationArtifactAppend(
       expectedSessionVersion,
       !mediaCurrent,
       mediaCurrent,
+      scopedConversationWriter(value, expectedSessionVersion),
     );
   };
 }

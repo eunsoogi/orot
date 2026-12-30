@@ -1,3 +1,8 @@
+import type {
+  DailyReportRunInput,
+  DailyReportServiceRequest,
+} from './dailyReportTypes';
+import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import type { Stage } from '../../providers/diagnosticTypes';
 
@@ -44,5 +49,22 @@ export function postProviderProof<T>(
 ) {
   return observeDailyReportData('daily_report_data_post_provider', signal, () =>
     refresh(signal),
+  );
+}
+
+/** Read the actual source owner once; instrumentation remains the same boundary. */
+export function readInitialDailyReportSnapshot(
+  input: DailyReportRunInput,
+  request: DailyReportServiceRequest,
+  calendar: DailyReportCalendarWindow,
+) {
+  return observeInitialDailyReportSnapshot(request.signal, () =>
+    input.readScopedInitialSnapshot
+      ? input.readScopedInitialSnapshot(calendar, request.scope, request.signal)
+      : input.data.readDailyReportSnapshot!(
+          calendar,
+          request.scope,
+          request.signal,
+        ),
   );
 }

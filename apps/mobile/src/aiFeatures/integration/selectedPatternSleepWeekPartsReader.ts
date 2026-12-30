@@ -1,3 +1,4 @@
+import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import { readHealthPatternSleepEpisodes } from '../../healthEvidence/healthContext/healthPatternSleepAggregate';
@@ -44,7 +45,7 @@ export function createSelectedPatternSleepWeekPartsReader(
       database,
       owner,
       input,
-      async (tx, current) => {
+      async (tx, current, signal) => {
         const episodes = await readHealthPatternSleepEpisodes(
           tx,
           healthContextDays(window),
@@ -66,10 +67,11 @@ export function createSelectedPatternSleepWeekPartsReader(
           scope,
           metric,
           new Set(episodes.map(episode => episode.wakeDate)),
-          input.signal,
+          signal,
         );
         return operand && { operand, mode };
       },
+      patternScopedSelection(plan.id, scope.window, ['sleep']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { operand, mode } = snapshot.value;

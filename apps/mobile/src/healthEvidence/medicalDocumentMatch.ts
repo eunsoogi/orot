@@ -165,3 +165,16 @@ export function medicalDocumentAdmission(
     ],
   };
 }
+
+/** A document title can change admission of another document, even if this
+ * one supplied no excerpt. Use exactly the stock whole-title and term tests. */
+export function medicalDocumentTitleDependency(
+  query: string,
+  terms: readonly string[],
+) {
+  const admissionTerms = medicalDocumentAdmissionTerms(terms);
+  return {
+    sql: `(${MEDICAL_DOCUMENT_SOURCE('r')} AND (${namedTitleSql('r')}${admissionTerms.map(() => ` OR instr(${lowerTitle('r')}, ?) > 0`).join('')}))`,
+    parameters: [query.normalize('NFKC').toLowerCase(), ...admissionTerms],
+  };
+}

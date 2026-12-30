@@ -1,3 +1,4 @@
+import type { PersonalEvidenceScopeProof } from '../../healthEvidence/scopedPersonalEvidenceRead';
 import { t } from '../../i18n';
 import type { ReadValidationChunks } from './evidenceValidationContext';
 import type { HealthEvidenceInventory } from '../../healthEvidence/coverage';
@@ -76,6 +77,7 @@ export async function createLocalEvidenceSnapshot(input: {
   readonly personalRecordsOnly?: boolean;
   readonly memoryStorage: Pick<AgentMemoryStorageAdapter, 'listRecords'>;
   readonly registry: LocalEvidenceReferenceRegistry;
+  readonly scopeCurrent?: PersonalEvidenceScopeProof;
 }): Promise<LocalEvidenceSnapshot> {
   // Register both stores before serializing any content so cross-record IDs are redacted too.
   registerMemoryIdentifiers(input.memoryRecords, input.registry);
@@ -90,6 +92,7 @@ export async function createLocalEvidenceSnapshot(input: {
         repository: input.manualHistory,
         registry: input.registry,
         calendarDates: input.calendarDates,
+        scopeCurrent: input.scopeCurrent,
       })
     : { items: [], chunks: [] };
   const memory = input.personalRecordsOnly

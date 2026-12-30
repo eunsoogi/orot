@@ -68,7 +68,7 @@ test.each([
       if (change === 'included edit') {
         expect(result).toEqual({
           status: 'failed',
-          code: 'source_unconfirmed_after_dispatch',
+          code: 'source_revision_changed',
         });
         const row = await repository.get(
           'health_observation',
@@ -80,10 +80,15 @@ test.each([
           unit: 'count/min',
         });
       }
-      if (change === 'outside delete')
+      if (change === 'outside delete') {
+        expect(result).toEqual({
+          status: 'failed',
+          code: 'source_unconfirmed_after_dispatch',
+        });
         expect(
           await repository.get('health_observation', outside.id),
         ).toBeNull();
+      }
     } finally {
       f.close();
     }

@@ -1,12 +1,8 @@
-import { defaultObservationEvidence } from './defaultObservationEvidence';
+import { candidateMembershipCondition } from './evidenceCandidateMembership';
 import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
 import { keptSymptom } from './usableSourceEvidence';
-import {
-  MEDICAL_DOCUMENT_SPAN_CONDITION,
-  periodCondition,
-  type EvidenceCandidatePeriod,
-} from './evidencePeriodCondition';
-import type { RecordKind, SqlValue } from '@orot/storage';
+import { type EvidenceCandidatePeriod } from './evidencePeriodCondition';
+import type { RecordKind } from '@orot/storage';
 
 export { MEDICAL_DOCUMENT_SPAN_CONDITION } from './evidencePeriodCondition';
 
@@ -40,47 +36,19 @@ export function currentEvidenceCondition(kind: RecordKind): string {
       AND json_extract(newer.payload_json, '$.revision') > json_extract(r.payload_json, '$.revision'))`;
 }
 
-/** Applies source and exact-instant constraints before ranking, never after selecting a page. */
+/** Applies current evidence and source/time cohort before ranking. */
 export function candidateScopeCondition(
   kind: RecordKind,
   scope?: EvidenceCandidateScope,
-  options: {
-    /** Keep undated imported-document excerpts inside a period; their chunks are labelled date-unknown. */
-    readonly includeDateUnknown?: boolean;
+  options: NonNullable<Parameters<typeof candidateMembershipCondition>[2]> & {
+    /** Native event proof reconstructs the same cohort before visibility. */
+    readonly includeCurrent?: boolean;
   } = {},
 ) {
-  const clauses = [currentEvidenceCondition(kind)];
-  const parameters: SqlValue[] = [];
-  if (scope?.selection === 'medical_documents') {
-    // Recording-derived excerpts share the span table; keep only imported documents.
-    clauses.push(
-      kind === 'evidence_span' ? MEDICAL_DOCUMENT_SPAN_CONDITION : '0 = 1',
-    );
-  }
-  if (scope?.sourceIds) {
-    if (!scope.sourceIds.length) clauses.push('0 = 1');
-    else {
-      const placeholders = scope.sourceIds.map(() => '?').join(', ');
-      const source =
-        kind === 'source_record'
-          ? 'r.id'
-          : kind === 'evidence_span'
-            ? "json_extract(r.payload_json, '$.sourceRecordId')"
-            : kind === 'transcript_segment'
-              ? "json_extract(r.payload_json, '$.recordingSourceId')"
-              : "COALESCE(json_extract(r.payload_json, '$.provenance.sourceRecordIds[0]'), r.id)";
-      clauses.push(`${source} IN (${placeholders})`);
-      parameters.push(...scope.sourceIds);
-    }
-  }
-  if (scope?.timeRange) {
-    const period = periodCondition(kind, scope, options.includeDateUnknown);
-    clauses.push(period.sql);
-    parameters.push(...period.parameters);
-  }
+  const cohort = candidateMembershipCondition(kind, scope, options);
   return {
-    sql: `${clauses.join(' AND ')} ${defaultObservationEvidence(kind)}`.trim(),
-    parameters,
+    sql: `${[options.includeCurrent === false ? '1 = 1' : currentEvidenceCondition(kind), ...cohort.clauses].join(' AND ')} ${cohort.observation}`.trim(),
+    parameters: cohort.parameters,
   };
 }
 

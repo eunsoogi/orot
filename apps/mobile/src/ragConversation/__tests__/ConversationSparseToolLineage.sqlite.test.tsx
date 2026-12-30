@@ -70,7 +70,12 @@ test('a mounted source-free tool start does not block another local read with an
     await storage.currentGeneration();
     let lineageWrites = 0;
     sqlite.delayWorker(async query => {
-      if (!query.startsWith('INSERT OR REPLACE INTO conversation_tool_lineage'))
+      // Count the lineage table write regardless of SQLite upsert syntax.
+      if (
+        !/^INSERT(?: OR REPLACE)? INTO conversation_tool_lineage\s*\(/i.test(
+          query.trimStart(),
+        )
+      )
         return;
       ++lineageWrites;
       enteredWrite.release();

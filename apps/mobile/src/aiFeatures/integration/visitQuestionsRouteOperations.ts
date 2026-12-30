@@ -10,7 +10,7 @@ import {
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import type { AiWorkflowObserver } from '../../agent/workflowActivity';
 import type { Appointment } from '@orot/domain';
-import { runVisitQuestionWorkflow } from '../../agent/visitQuestions/workflow';
+import { runScopedVisitQuestionWorkflow as runVisitQuestionWorkflow } from '../../agent/visitQuestions/scopedVisitQuestionWorkflow';
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
 import type { ProviderSelection } from '../../providers/selection/types';
 import type { SelectedAiResolution } from './provider';

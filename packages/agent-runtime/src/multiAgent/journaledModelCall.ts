@@ -1,3 +1,5 @@
+import { bindCurrentModelSteering } from './bindCurrentModelSteering';
+import { settleWorkflowOperation } from './workflowOperationJournal';
 import { bindLiveScoutGrant, prepareModelToolOffers } from './modelToolOffers';
 import { liveModelSteering } from './liveModelSteering';
 import { providerReportOutput, usesProviderReportOutput } from './providerReportOutput';
@@ -45,12 +47,6 @@ export async function journaledModelCall<TResult>(
       ? { status: 'cancelled', providerStop: 'not_started' }
       : { status: 'consent_required' };
   const journal = options.operationJournal;
-  // Keep auxiliary requests closed. Only an ordinary task call may consume
-  // a queued instruction or acknowledge it to the user.
-  const steering =
-    context.modelCallPurpose === 'preview_review' || context.correctingNativeRead
-      ? undefined
-      : journal?.steering;
   const offer = options.refreshExternalToolOffers
     ? await prepareModelToolOffers(options, initialRequest, signal)
     : { request: initialRequest, current: undefined, accepts: undefined };
@@ -98,11 +94,16 @@ export async function journaledModelCall<TResult>(
   }
   const operationId = `${operation.operationKey}:call-${++operation.callIndex}`;
   const evidenceReferences = referencesFromBatch(context.currentEvidence);
-  if (steering) {
-    const bound = await steering.bind(operationId, request, evidenceReferences);
-    if (!bound || signal.aborted) return { status: 'unavailable', errorCode: 'invalid_request' };
-    request = bound;
-  }
+  const binding = await bindCurrentModelSteering(
+    context,
+    journal,
+    operationId,
+    request,
+    evidenceReferences,
+  );
+  if (!binding || signal.aborted) return { status: 'unavailable', errorCode: 'invalid_request' };
+  const { steering } = binding;
+  request = binding.request;
   const identity = {
     ...(context.modelCallPurpose ? { purpose: context.modelCallPurpose } : {}),
     operationId,
@@ -214,7 +215,7 @@ export async function journaledModelCall<TResult>(
           providerStop: 'underlying_call_unconfirmed',
         };
       if (keepDecision && !grant.isCurrent()) return { status: 'consent_required' };
-      const stored = await journal.complete({
+      const stored = await settleWorkflowOperation(journal, {
         ...identity,
         claim: claimed.claim,
         result: JSON.stringify({
@@ -222,18 +223,21 @@ export async function journaledModelCall<TResult>(
           liveSteeringReserved: context.midTurnSteeringBudget?.used === true,
         }),
       });
-      if (!stored) {
+      if (stored === 'denied') {
         // A stale source may refuse the journal write, independently of the provider.
         if (revalidateRejectedCompletion && !(await revalidateRejectedCompletion())) return;
         return { status: 'unavailable', errorCode: 'invalid_request' };
       }
-      await steering?.acknowledge(operationId);
-      if (keepDecision) return { ...outcome, confirmAuthorization: grant.isCurrent };
+      if (stored === 'durable') await steering?.acknowledge(operationId);
+      if (stored === 'live-only' && !grant.isCurrent()) return { status: 'consent_required' };
+      if (keepDecision || stored === 'live-only')
+        return { ...outcome, confirmAuthorization: grant.isCurrent };
     }
     // Close the record of a cut reply without its text. The second request is a new
     // operation, which an open record would refuse, also after the app was closed.
     const cut = ending && cutReplyRecord(outcome);
-    if (cut) await journal.complete({ ...identity, claim: claimed.claim, result: cut });
+    if (cut)
+      await settleWorkflowOperation(journal, { ...identity, claim: claimed.claim, result: cut });
     // Any other unconfirmed failure leaves the durable intent untouched and cannot be replayed.
     return outcome;
   } finally {

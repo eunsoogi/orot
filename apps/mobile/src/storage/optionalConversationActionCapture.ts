@@ -65,7 +65,13 @@ export function optionalConversationActionCapture(
           ],
         )
       ).rows[0];
-      if (!row || typeof row.input !== 'string' || typeof row.refs !== 'string')
+      if (
+        !row ||
+        typeof row.input !== 'string' ||
+        typeof row.refs !== 'string' ||
+        (input.recoverySourceEpoch !== undefined &&
+          row.epoch !== input.recoverySourceEpoch)
+      )
         return;
       const selected = JSON.parse(row.input).researchInput?.userMessage;
       if (typeof selected !== 'string') return;
