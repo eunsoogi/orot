@@ -116,7 +116,7 @@ describe.each(models)('%s', providerId => {
     }));
 
   test.each(
-    pairRows([2, 3], models)
+    [...pairRows([2, 3], models), [3, APPLE_PROVIDER_ID] as const]
       .filter(([, own]) => own === providerId)
       .map(([row]) => row),
   )('of %i spoken answers without the person, none loses its memory', answers =>

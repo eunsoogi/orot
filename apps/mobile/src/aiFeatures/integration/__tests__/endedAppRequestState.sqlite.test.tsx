@@ -130,10 +130,16 @@ const ends: readonly [
   ],
 ];
 
-const cases = pairRows(
-  places.flatMap(place => ends.map(end => [place, end] as const)),
-  fileTurnModels,
-).map(
+const cases = [
+  ...pairRows(
+    places.flatMap(place => ends.map(end => [place, end] as const)),
+    fileTurnModels,
+  ),
+  // No paired row finds saved work again after this end of the app.
+  ...ends
+    .filter(([name]) => name.startsWith('swiped away between two model'))
+    .map(end => [['current', end], 'on-device'] as const),
+].map(
   ([[place, [name, ...rest]], kind]) => [name, place, kind, ...rest] as const,
 );
 test.each(cases)(
