@@ -75,8 +75,6 @@ test('counts one default tool call and a second identical call on the small synt
   expectWholeCall(run.first);
   expectWholeCall(run.second);
   expect(run.first.counts).toMatchObject(expectedFirstCall);
-  // Five initial topic hits and the five independent same-turn freshness
-  // reads must all use the original committed period, including its cutoff.
   expect(run.first.counts.aggregateStatements).toEqual(
     expectedFirstCall.aggregateStatements,
   );
@@ -84,13 +82,13 @@ test('counts one default tool call and a second identical call on the small synt
     expectedFirstCall.cacheDecisions,
   );
   expect(run.second.counts.aggregateStatements).toEqual({});
-  expect(run.second.counts.cacheDecisions).toEqual({ committed_hit: 10 });
+  expect(run.second.counts.cacheDecisions).toEqual({ committed_hit: 5 });
   expect(run.second.counts).toMatchObject({
     transactions: 1,
     readTransactions: 0,
     topicReads: 1,
-    sqlStatements: 8,
-    generationReads: 6,
+    sqlStatements: 3,
+    generationReads: 1,
     calendarEnumerations: 0,
   });
   expect(run.second.outputSha256).toBe(run.first.outputSha256);

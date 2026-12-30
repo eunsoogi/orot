@@ -15,7 +15,7 @@ const kindTriggers = `SELECT name, sql FROM sqlite_master
 const read = async (db: SqlDatabase, query: string) =>
   (await db.execute(query)).rows;
 
-test('an app update restores every per-kind trigger and all six period indexes', async () => {
+test('an app update restores every per-kind trigger and every period index', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'orot-measurement-kinds-'));
   const path = join(dir, 'synthetic.db');
   try {
@@ -25,6 +25,7 @@ test('an app update restores every per-kind trigger and all six period indexes',
     expect(indexes.map(row => row.tbl_name).sort()).toEqual([
       'conversation_artifact_periods',
       'conversation_voice_delivery_periods',
+      'conversation_waiting_periods',
       'research_artifact_periods',
       'saved_memory_periods',
       'symptom_summary_periods',

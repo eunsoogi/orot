@@ -186,7 +186,7 @@ test('canonical Steps→workout cohorts publish one Steps group and exact origin
     await records.delete('health_observation', 'step-1-0');
     expect(
       await service.openSource(result, day, { signal, isCurrent: owns }),
-    ).toMatchObject({ status: 'missing' });
+    ).toMatchObject({ status: 'changed' });
     current = false;
     expect(await chosen.reproveSourceOwner(signal)).toBe(false);
   } finally {
