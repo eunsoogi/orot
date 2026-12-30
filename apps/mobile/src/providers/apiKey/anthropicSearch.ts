@@ -1,5 +1,7 @@
 import {
   providerSuccess,
+  providerFailure,
+  carryTerminalGenerationLimit,
   type PublicWebSearchResponse,
   type ProviderResult,
 } from '@orot/model-runtime';
@@ -8,6 +10,7 @@ import {
   isPublicWebUrl,
   type PublicWebSource,
 } from '../../externalMedicalEvidence/publicWebSources';
+import { contextRefusalError } from './apiKeyHttp';
 import { isRecord, malformed } from './wireJson';
 
 // Server tools can fail inside a successful HTTP envelope. Only preserve cited
@@ -15,6 +18,23 @@ import { isRecord, malformed } from './wireJson';
 export function parseCitedSearch(
   json: unknown,
 ): ProviderResult<PublicWebSearchResponse> {
+  if (isRecord(json) && json.type === 'message') {
+    if (json.stop_reason === 'model_context_window_exceeded')
+      return providerFailure(
+        carryTerminalGenerationLimit(contextRefusalError(), 'context_window'),
+      );
+    if (json.stop_reason === 'max_tokens')
+      return providerFailure(
+        carryTerminalGenerationLimit(
+          {
+            code: 'output_length_limit' as const,
+            retryable: false,
+            message: 'The selected model ended its output early.',
+          },
+          'generation_length',
+        ),
+      );
+  }
   const invalid = () =>
     malformed('The search did not return usable citations.');
   if (

@@ -35,7 +35,6 @@ test('an opaque provider photo model sends one ordered Responses request without
     model: 'ft:future-menu:synthetic:snapshot',
     store: false,
     stream: true,
-    max_output_tokens: 1024,
     input: [
       {
         role: 'user',
@@ -136,3 +135,114 @@ test('only the completed terminal message becomes menu text; incomplete, refusal
     ),
   ).resolves.toBeNull();
 });
+
+test.each([
+  ['long final text', ['가'.repeat(12_001)]],
+  [
+    'many complete output parts',
+    Array.from({ length: 129 }, (_, index) => '음식 ' + index),
+  ],
+] as const)(
+  'preserves %s without an application output ceiling',
+  async (_, parts) => {
+    const terminal = event({
+      type: 'response.completed',
+      response: {
+        id: 'resp_synthetic',
+        status: 'completed',
+        output: [
+          {
+            ...message,
+            content: parts.map(text => ({ type: 'output_text', text })),
+          },
+        ],
+      },
+    });
+    await expect(
+      readResponsesPhoto(
+        () => wire([{ type: 'open' }, terminal, { type: 'end' }]),
+        request,
+        signal,
+        () => true,
+      ),
+    ).resolves.toEqual(parts.join('\n'));
+  },
+);
+
+const incomplete = (id: string) =>
+  event({
+    type: 'response.incomplete',
+    response: {
+      id,
+      status: 'incomplete',
+      incomplete_details: { reason: 'max_output_tokens' },
+    },
+  });
+const failed = (id: string) =>
+  event({
+    type: 'response.failed',
+    response: {
+      id,
+      status: 'failed',
+      error: { code: 'context_length_exceeded' },
+    },
+  });
+
+test.each([
+  [
+    'matching incomplete',
+    true,
+    incomplete('resp_synthetic'),
+    'output_length_limit',
+  ],
+  [
+    'unadmitted incomplete',
+    false,
+    incomplete('resp_synthetic'),
+    'provider_unavailable',
+  ],
+  [
+    'foreign incomplete',
+    true,
+    incomplete('resp_foreign'),
+    'provider_unavailable',
+  ],
+  ['matching failed', true, failed('resp_synthetic'), 'context_limit'],
+  ['foreign failed', true, failed('resp_foreign'), 'provider_unavailable'],
+] as const)(
+  'rejects %s provider terminal without publishing partial text',
+  async (_, admitted, terminal, code) => {
+    const onError = jest.fn();
+    const packets: ApiHttpStreamPacket[] = [
+      { type: 'open' },
+      ...(admitted
+        ? [
+            event({
+              type: 'response.created',
+              response: { id: 'resp_synthetic' },
+            }),
+          ]
+        : []),
+      event({
+        type: 'response.output_text.delta',
+        delta: 'private partial synthetic',
+      }),
+      terminal,
+      { type: 'end' },
+    ];
+    await expect(
+      readResponsesPhoto(
+        () => wire(packets),
+        request,
+        signal,
+        () => true,
+        onError,
+      ),
+    ).resolves.toBeNull();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code }));
+    expect(JSON.stringify(onError.mock.calls)).not.toContain(
+      'private partial synthetic',
+    );
+  },
+);
