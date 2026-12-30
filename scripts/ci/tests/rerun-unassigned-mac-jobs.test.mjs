@@ -78,6 +78,7 @@ async function decide({
       assert.match(path, new RegExp(`event=${current.event}&head_sha=${current.head_sha}&`));
       return { total_count: runTotal ?? runs.length, workflow_runs: runs };
     }
+    if (path === 'branches/main') return { commit: { sha: current.head_sha } };
     if (path.startsWith('pulls?')) {
       assert.match(path, /state=open&head=eunsoogi%3Awork%2Fexample&/);
       return pulls;

@@ -124,7 +124,18 @@ export async function listMainRuns(workflowPath, workflows, repository, readJson
     )
   )
     throw new Error('main run list has an unknown run');
-  return { runs: own, oldestListed: total > runs.length ? runs.at(-1).id : 0 };
+  // A newer push ends the run of an older main commit. That run has no result, and the newer one tests
+  // the same changes.
+  const newestPush = Math.max(
+    0,
+    ...own.filter(({ event }) => event === 'push').map(({ id }) => id),
+  );
+  const superseded = (run) =>
+    run.event === 'push' && run.conclusion === 'cancelled' && run.id < newestPush;
+  return {
+    runs: own.filter((run) => !superseded(run)),
+    oldestListed: total > runs.length ? runs.at(-1).id : 0,
+  };
 }
 
 /** An older run still matters if it finished after a pass, or tested a commit that the pass lacks. */
