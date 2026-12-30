@@ -20,34 +20,41 @@ const good = reply('합성 답변이에요.');
 
 describe.each(reportRoutes)('%s in a conversation about an analysis', route => {
   test.each([
-    [
-      'blank output',
-      isAppleRoute(route)
-        ? runawayReply([])
-        : reply('합성 답변이에요.', ' '.repeat(50_000)),
-    ],
+    ['blank output', reply('합성 답변이에요.', ' '.repeat(40_000))],
     ['text', reply('가'.repeat(50_000))],
-  ])(
-    'ends endless %s and answers a typed question from one second request',
-    async (_, endless) => {
-      const run = (last: string) =>
-        runLimitedTurn(
-          route,
-          'without a lookup',
-          [endless, last] as const,
-          question,
-        );
-      const turn = await run(good);
-      expect(turn.outcome).toMatchObject({
-        status: 'answer',
-        answer: expect.stringMatching(/^합성 답변이에요\./u),
-      });
-      expect(turn.asked).toHaveLength(2);
-      const cut = await run(endless);
-      expect(cut.outcome).toMatchObject({ status: 'failure' });
-      expect(cut.asked).toHaveLength(2);
-    },
-  );
+  ])('accepts completed %s without an artificial retry', async (_, text) => {
+    const turn = await runLimitedTurn(
+      route,
+      'without a lookup',
+      [text],
+      question,
+    );
+    expect(turn.outcome).toMatchObject({ status: 'answer' });
+    expect(turn.asked).toHaveLength(1);
+  });
+
+  test('repeats a real provider output cutoff and keeps its original terminal on a second cutoff', async () => {
+    const cut: Attempt = { cut: 'output', text: good };
+    const recovered = await runLimitedTurn(
+      route,
+      'without a lookup',
+      [cut, good],
+      question,
+    );
+    expect(recovered.outcome).toMatchObject({ status: 'answer' });
+    expect(recovered.asked).toHaveLength(2);
+    const failed = await runLimitedTurn(
+      route,
+      'without a lookup',
+      [cut, cut],
+      question,
+    );
+    expect(failed.outcome).toMatchObject({
+      status: 'failure',
+      kind: 'provider_output_length',
+    });
+    expect(failed.asked).toHaveLength(2);
+  });
 
   test.each(['typed question', 'report'] as const)(
     'does not repeat a context refusal after partial text in a %s',
@@ -81,3 +88,20 @@ describe.each(reportRoutes)('%s in a conversation about an analysis', route => {
     expect(long.asked).toHaveLength(1);
   });
 });
+
+test.each(reportRoutes.filter(isAppleRoute))(
+  '%s retains the SDK context refusal when hidden generation fills the real window',
+  async route => {
+    const turn = await runLimitedTurn(
+      route,
+      'without a lookup',
+      [runawayReply([])],
+      question,
+    );
+    expect(turn.outcome).toEqual({
+      status: 'failure',
+      kind: 'provider_context_limit',
+    });
+    expect(turn.asked).toHaveLength(1);
+  },
+);

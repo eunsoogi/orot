@@ -22,7 +22,7 @@ import type {
 } from './conversationWorkflowContinuation';
 import { providerDiagnostic } from '../providers/diagnostics';
 import { conversationWorkflowOutcome } from './conversationWorkflowOutcome';
-import { conversationReplyRules } from './conversationReplyLimit';
+import { conversationReplyRules } from './conversationReplyRules';
 import type {
   EvidenceBatch,
   EvidenceItem,
@@ -84,7 +84,7 @@ export interface RagConversationRunOptions {
    * conversation context workflow). Serializers must not trim it again, so
    * the model receives what the omission notice describes. */
   readonly priorDialogueBudgeted?: boolean;
-  /** The window the selected model declares. It alone sets how long an answer may be. */
+  /** The actual input window declared by the selected model, used for context sizing. */
   readonly contextWindowTokens?: number;
   readonly loadCurrentEvidence: (
     question: string,
@@ -194,7 +194,7 @@ export async function runRagConversationTurn(
         ...options.workflow,
         provider: reportOutputLengthProvider(provider, reportAttempt, scope),
         lookupAnswer,
-        ...conversationReplyRules(context, options.contextWindowTokens),
+        ...conversationReplyRules(context),
         ...(recovery
           ? { tools: recovery.tools(options.workflow.tools) }
           : guidedReadOptions(

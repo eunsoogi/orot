@@ -129,14 +129,24 @@ export async function resolveSelectedAiProvider(
         // Home report shortcuts need a genuine retained conversation lease.
         // A healthy existing text selection remains untouched. Only its
         // selected model metadata may be recovered if the inventory is cold.
-        if (purpose.kind === 'report-lease') {
+        if (
+          purpose.kind === 'report-lease' ||
+          purpose.kind === 'conversation-output'
+        ) {
           const existing = await savedText(
             selection,
             selectionStore,
             api,
             options,
           );
-          if (existing.status !== 'unavailable') return existing;
+          if (
+            purpose.kind === 'report-lease'
+              ? existing.status !== 'unavailable'
+              : existing.status === 'ready' &&
+                existing.provider.reportOutputMaximum?.(selection.modelId) !=
+                  null
+          )
+            return existing;
         }
         return await resolveSavedApiReport(
           api,

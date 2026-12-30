@@ -31,11 +31,8 @@ export interface LanguageModelExecutionOptions {
   /** The only complete replies the caller accepts, such as a review verdict. An
    * adapter may limit guided output to them. Never included in the request. */
   readonly expectedReplies?: readonly string[];
-  /** The most output tokens this reply may produce, blanks included and reasoning
-   * excluded. The runtime counts the text it receives. An adapter sends this value as
-   * its provider's own limit only when that limit counts the same output, because a
-   * limit that also counts reasoning can end a normal reply before its first word. */
-  readonly replyOutputLimit?: number;
+  /** Ordinary conversation reply presentation, not a size or request limit. */
+  readonly conversationReply?: true;
   /** The same request was sent before and its reply was cut. An adapter that hands tool
    * results to a waiting native call has already done so and must not do it again. */
   readonly repeated?: true;

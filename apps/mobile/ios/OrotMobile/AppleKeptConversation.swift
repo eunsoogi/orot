@@ -109,8 +109,8 @@ import Foundation
             var options = AppleFoundationModelsCodec.nativeToolOptions(request)
             options.toolCallingMode = nil
             do {
-                // No timer ends an answer. The request's own output limit does, and its
-                // token count tells the app that this happened.
+                // No timer or app limit ends an answer. Only a maximum that the request names
+                // does, and the token count tells the app that this happened.
                 let (text, tokens) = try await held.generate(history) {
                     try await AppleNativeToolSession.generate(
                         held.session, turn, schema: schema, inPrompt: false, options: options, snapshot: snapshot,

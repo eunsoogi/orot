@@ -5,6 +5,11 @@ import type {
 } from '../apiKeyProviderTypes';
 
 export const streamKey = 'synthetic-stream-key';
+export const streamToolCall: ToolCall = {
+  id: 'call-1',
+  name: 'read_records',
+  arguments: { count: 2 },
+};
 export const streamRequest: LanguageModelRequest = {
   messages: [{ role: 'user', content: 'Synthetic question.' }],
   tools: [
