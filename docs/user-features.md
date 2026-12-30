@@ -458,6 +458,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › radio › 걷기` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UICompositePlan.integration.test.tsx` |
 | `any screen › radio › 약 이름을 확인할 수 없어요.` | `apps/mobile/src/healthkit/__tests__/HealthRecordsDetailInvalidation.test.tsx` |
 | `any screen › radio › 자유 메모` | `apps/mobile/src/layout/__tests__/FilledSelectionGeometry.test.tsx` |
+| `any screen › switch › #settings-visit-questions-link-memory-toggle` | `apps/mobile/src/routes/__tests__/SettingsVisitQuestionsLinkMemory.sqlite.test.tsx` |
 | `any screen › switch › 식단 기록 공유` | `apps/mobile/src/routes/__tests__/SettingsDietRecordSharingSection.test.tsx` |
 | `any screen › switch › 일일 보고서 링크 자동 보관` | `apps/mobile/src/routes/__tests__/SettingsDailyReportMemorySection.test.tsx` |
 | `any screen › tab › 대화 모델` | `apps/mobile/src/routes/__tests__/SettingsAccountsRouteLayoutOwner.test.tsx` |
@@ -965,6 +966,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `sheet MealPartyPicker › button › 취소` | `apps/mobile/src/diet/__tests__/MealPartyPicker.test.tsx` |
 | `sheet MealTimeSection › button › 이 시각으로 저장` | `apps/mobile/src/diet/__tests__/MealTimeCompactActions.test.tsx` |
 | `sheet MealTimeSection › button › 취소` | `apps/mobile/src/diet/__tests__/MealTimeCompactActions.test.tsx` |
+| `sheet MealTimeSection › control › #diet-meal-time-picker` | `apps/mobile/src/diet/__tests__/MealTimeCompactActions.test.tsx` |
 | `sheet OverviewDailyReportDetail › button › ‹ 한눈에` | `apps/mobile/src/routes/overview/OverviewDailyRegenerationAction.test.tsx` |
 | `sheet OverviewDailyReportDetail › button › 기록 출처 확인` | `apps/mobile/src/routes/overview/OverviewDailyReportRefreshKeep.sqlite.test.tsx` |
 | `sheet OverviewDailyReportDetail › button › 다시 분석하기` | `apps/mobile/src/routes/overview/OverviewDailyRegenerationAction.test.tsx` |
@@ -1808,7 +1810,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `diet.day.allRegistered` | none |
 | `diet.day.allRegisteredToday` | none |
 | `diet.day.announcement` | none |
-| `diet.day.auth` | none |
+| `diet.day.auth` | `apps/mobile/src/diet/__tests__/DayClassificationPartialReview.test.tsx` |
 | `diet.day.cancelActive` | `apps/mobile/src/diet/__tests__/dayClassificationPause.test.tsx` |
 | `diet.day.cancelled` | `apps/mobile/src/diet/__tests__/dayClassificationInterruption.test.tsx` |
 | `diet.day.candidate` | none |
@@ -1836,10 +1838,9 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `diet.day.offline` | `apps/mobile/src/diet/__tests__/dayClassificationPause.test.tsx` |
 | `diet.day.openModel` | `apps/mobile/src/diet/__tests__/dayClassificationInterruption.test.tsx` |
 | `diet.day.other` | none |
-| `diet.day.partial` | none |
 | `diet.day.photosUnusable` | `apps/mobile/src/routes/__tests__/RetainedDietAddInterruption.sqlite.test.tsx` |
 | `diet.day.progressLabel` | none |
-| `diet.day.quota` | none |
+| `diet.day.quota` | `apps/mobile/src/diet/__tests__/DayClassificationPartialReview.test.tsx` |
 | `diet.day.refused` | `apps/mobile/src/diet/__tests__/DayClassificationInline.test.tsx` |
 | `diet.day.rescan` | none |
 | `diet.day.retryFailed` | `apps/mobile/src/diet/__tests__/DayImportRetry.test.tsx` |
@@ -1854,6 +1855,8 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `diet.day.summary` | none |
 | `diet.day.today` | `apps/mobile/src/diet/__tests__/mealPhotoLossScreens.test.tsx` |
 | `diet.day.unavailable` | `apps/mobile/src/diet/__tests__/DayClassification.test.tsx` |
+| `diet.day.uncheckedCount` | `apps/mobile/src/diet/__tests__/DayClassificationPartialReview.test.tsx` |
+| `diet.day.uncheckedRetry` | `apps/mobile/src/diet/__tests__/DayClassificationPartialReview.test.tsx` |
 | `diet.day.unselected` | none |
 | `diet.day.unsupported` | `apps/mobile/src/diet/__tests__/DayClassificationInline.test.tsx` |
 | `diet.day.unsure` | none |
