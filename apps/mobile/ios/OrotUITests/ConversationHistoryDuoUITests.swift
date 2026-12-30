@@ -82,7 +82,7 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         history.tap()
     }
 
-    /// Observe actual compositor pixels, not just AX frames, on the measured split host.
+    /// Observe the outgoing text and its bubble by their frames on the measured split host.
     @MainActor
     func testPreparedVisitKeepsRenderedOutgoingTextInsideItsBubble() {
         let app = XCUIApplication()

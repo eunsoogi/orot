@@ -76,8 +76,8 @@ are not evidence for a release.
 
 ## Automatic and manual runs
 
-Automatic CI runs unit and integration tests only. A person starts UI tests,
-end-to-end tests, screen captures and recordings during development. Their
+Automatic CI runs unit and integration tests only. A person starts UI tests
+and end-to-end tests during development. Their
 results are development evidence, not a condition for a merge. No schedule,
 push, pull request or finished workflow may start or repeat them.
 
@@ -104,8 +104,8 @@ pictures of the screen, also not for manual use, after a failure, or only in
 memory to read its pixels or text. Evidence is
 an assertion on state, accessibility, geometry, or a native result, with text or
 JSON receipts where a value must be kept. A pull request, issue, or review MUST
-NOT ask for a picture as evidence. The `screen-capture-code` policy test rejects
-new capture code; camera, photo, and recording features of the app are outside it.
+NOT ask for a picture as evidence. Camera, photo, and recording features of the
+app are outside this rule.
 
 ## Keep execution boundaries distinct
 

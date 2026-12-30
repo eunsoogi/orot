@@ -1,6 +1,6 @@
 import XCTest
 
-/// Observe the localized pixels and VoiceOver-facing properties of a read-only History transcript.
+/// Observe the localized labels and VoiceOver-facing properties of a read-only History transcript.
 @MainActor
 final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
     func testSavedHistoryShowsOnlyTimeOrDateWithMatchingAccessibilityText() throws {
