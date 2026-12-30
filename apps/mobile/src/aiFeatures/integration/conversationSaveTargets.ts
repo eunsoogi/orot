@@ -33,6 +33,7 @@ export interface ConversationSaveRequest {
   observer?: RagConversationObserver;
   question: string;
   history: FreshConversationHistory;
+  currentHistory?: () => FreshConversationHistory;
   standingAuthoredNote?: boolean;
   visitQuestionsLinkAdmission?: CapturedVisitQuestionsLinkAdmission;
   remoteMemory?: boolean | ConversationEntryContext;
@@ -91,7 +92,12 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     observer,
     terminalRunId: runId,
     providerOwner: owner,
-    admittedAnswerIds: admittedMutationAnswerIds(history, input.registry),
+    get admittedAnswerIds() {
+      return admittedMutationAnswerIds(
+        input.currentHistory?.() ?? history,
+        input.registry,
+      );
+    },
   };
   const prior = Boolean(
     observer &&

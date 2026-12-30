@@ -18,15 +18,12 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         XCTAssertEqual(fileAction.label, "파일에서 의료 문서 가져오기")
         XCTAssertGreaterThan(fileAction.frame.height, 70, "Accessibility text must wrap within the file action.")
         XCTAssertTrue(fileAction.isHittable && page.frame.contains(fileAction.frame), app.debugDescription)
-        capture(app, "medical-document-import-file-action-accessibility-xxxl")
         let photoAction = recordsImportPhotoBodyAction(app)
         XCTAssertEqual(photoAction.label, "사진에서 의료 문서 가져오기")
         XCTAssertGreaterThan(photoAction.frame.height, 70, "Accessibility text must wrap within the photo action.")
         XCTAssertTrue(photoAction.isHittable && page.frame.contains(photoAction.frame), app.debugDescription)
-        capture(app, "medical-document-import-photo-action-accessibility-xxxl")
         recordsImportPhotoBodyAction(app).tap()
         XCTAssertTrue(app.navigationBars["Photos"].waitForAppearance(), app.debugDescription)
-        capture(app, "medical-document-photo-picker")
         let photoPickerCancel = app.buttons["Cancel"]
         XCTAssertTrue(photoPickerCancel.waitForAppearance(), app.debugDescription)
         photoPickerCancel.tap()
@@ -62,14 +59,12 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         let cancel = node(app, "medical-document-cancel")
         FormUITestConditions.reveal(cancel, in: app, scroll: reviewPage)
         XCTAssertTrue(cancel.isHittable && reviewPage.frame.contains(cancel.frame), app.debugDescription)
-        capture(app, "medical-document-review-before-save")
         tap(app, "medical-document-save")
         let savedSource = node(app, "medical-document-source-0")
         XCTAssertTrue(savedSource.waitForAppearance(), app.debugDescription)
         XCTAssertTrue(UITestConditions.text(savedSource).contains("MedicalDocumentTextFixture.pdf"))
         tap(app, "medical-document-source-0")
         try assertSavedSource(app)
-        capture(app, "medical-document-source-with-provenance")
         MedicalDocumentViewerChromeUITestConditions.assertPdfPagesAndClose(app, in: recordsPage(app))
         try MedicalDocumentSwipeBackConditions.assertSwipeBackAndReopen(app)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
@@ -82,19 +77,16 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         tap(app, "medical-document-source-0")
         try assertSavedSource(app)
-        capture(app, "medical-document-source-after-relaunch")
         // The canvas reports a page only after painting the owned original.
         tap(app, "medical-document-file-open")
         let firstPage = app.images["페이지 1 / 12"]
         XCTAssertTrue(firstPage.waitForAppearance(), app.debugDescription)
-        capture(app, "medical-document-original-pdf-page-one-after-relaunch")
         let nextPage = app.buttons["다음 페이지"]
         XCTAssertTrue(nextPage.isEnabled && nextPage.isHittable, app.debugDescription)
         nextPage.tap()
         let secondPage = app.images["페이지 2 / 12"]
         XCTAssertTrue(secondPage.waitForAppearance(), app.debugDescription)
         XCTAssertFalse(firstPage.exists, app.debugDescription)
-        capture(app, "medical-document-original-pdf-page-two-after-relaunch")
     }
 
     @MainActor
@@ -129,7 +121,6 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         XCTAssertTrue(node(app, "medical-document-source-0").exists)
         tap(app, "medical-document-source-0")
         try assertSavedSource(app)
-        capture(app, "medical-document-source-after-duplicate-import")
     }
 
     @MainActor
@@ -147,7 +138,6 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         XCTAssertFalse(node(app, "medical-document-review-title").exists)
         XCTAssertTrue(node(app, "medical-document-source-empty-list").exists)
         XCTAssertFalse(node(app, "medical-document-source-0").exists)
-        capture(app, "medical-document-scanned-pdf-rejected")
     }
 
     @MainActor
@@ -238,13 +228,5 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         FormUITestConditions.reveal(target, in: app, scroll: recordsPage(app))
         XCTAssertTrue(target.isHittable, app.debugDescription)
         target.tap()
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

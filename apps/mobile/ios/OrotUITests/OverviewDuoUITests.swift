@@ -188,8 +188,8 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(navigation.control.isSelected)
         let homeScroll = UITestConditions.element(app, "navigation-route-scroll")
         XCTAssertTrue(homeScroll.waitForAppearance())
-        OverviewMetricScrollUITestConditions.revealAndCaptureCards(
-            in: app, homeScroll: homeScroll, navigation: navigation, testCase: self,
+        OverviewMetricScrollUITestConditions.revealAndVerifyCards(
+            in: app, homeScroll: homeScroll, navigation: navigation,
         )
         XCTAssertTrue(navigation.control.isSelected)
         OverviewMetricGeometryConditions.verify(app, testCase: self)

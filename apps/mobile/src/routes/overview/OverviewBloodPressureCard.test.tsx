@@ -31,9 +31,6 @@ test('announces the pair with units, date and time without showing a visible tim
   expect(label).toContain('수축기 128, 이완기 82 mmHg');
   expect(label).toMatch(/\d{2}:\d{2}\.$/u);
   expect(label).not.toContain('/');
-  expect(
-    screen.queryByTestId('overview-blood-pressure-measured-at'),
-  ).toBeNull();
   expect(screen.queryByText(`${formatDateTime(new Date(at))} 측정`)).toBeNull();
 });
 

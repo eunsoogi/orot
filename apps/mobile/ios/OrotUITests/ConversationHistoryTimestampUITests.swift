@@ -1,6 +1,6 @@
 import XCTest
 
-/// Observe the localized pixels and VoiceOver-facing properties of a read-only History transcript.
+/// Observe the localized labels and VoiceOver-facing properties of a read-only History transcript.
 @MainActor
 final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
     func testSavedHistoryShowsOnlyTimeOrDateWithMatchingAccessibilityText() throws {
@@ -58,13 +58,9 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
         if let value, !value.isEmpty {
             XCTAssertTrue(words(value) == words(visible) || words(value) == words(spoken), element.debugDescription)
         }
-        try RenderedTextUITestConditions.verify(
+        RenderedTextUITestConditions.verify(
             RenderedTextUITestConditions.sample(element, in: app),
-            equals: visible,
-            accessibleText: value.flatMap { $0.isEmpty ? nil : $0 } ?? spoken,
-            ocrAlternative: nil,
-            attachmentName: "saved-history-\(name)-timestamp",
-            testCase: self,
+            words: value.flatMap { $0.isEmpty ? nil : $0 } ?? spoken,
         )
         return ["fixture": name, "messageId": messageId, "label": label, "value": value as Any? ?? NSNull()]
     }

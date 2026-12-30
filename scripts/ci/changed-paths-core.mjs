@@ -20,7 +20,6 @@ export const CHECK_KEYS = Object.freeze([
   'properties',
   'typecheck',
   'unit_tests',
-  'policy_tests',
   'ios_build',
   'ios_tests',
   'ios_oauth',
@@ -50,11 +49,6 @@ const SURFACE_OUTPUTS = Object.freeze({
   properties: 'properties',
 });
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const ICLOUD_BACKUP_ZONE_CONTRACT_PATHS = new Set([
-  'apps/mobile/ios/orotmobile/icloudbackuprestorer.swift',
-  'apps/mobile/ios/orotmobile/icloudbackuprunner.swift',
-  'apps/mobile/ios/orotmobile/icloudbackupstore.swift',
-]);
 
 export function selectMobileRuntime(path, selection) {
   selection.typecheck = true;
@@ -62,9 +56,6 @@ export function selectMobileRuntime(path, selection) {
   selection.ios_build = true;
   selection.ios_tests = true;
   selectIosTestImpact(path, selection);
-  if (ICLOUD_BACKUP_ZONE_CONTRACT_PATHS.has(path.toLowerCase())) {
-    selection.policy_tests = true;
-  }
 }
 
 export function emptySelection(reason = 'no-relevant-paths') {

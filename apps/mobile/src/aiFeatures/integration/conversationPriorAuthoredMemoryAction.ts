@@ -25,6 +25,7 @@ export function conversationPriorAuthoredMemoryAction(input: {
   readonly observer: RagConversationObserver;
   readonly question: string;
   readonly history: FreshConversationHistory;
+  readonly currentHistory?: () => FreshConversationHistory;
   readonly runId: string;
 }) {
   const { data, observer, question, history, runId } = input;
@@ -58,7 +59,10 @@ export function conversationPriorAuthoredMemoryAction(input: {
     )
       return;
     const exact = value.userMessage;
-    const matches = candidates.filter(source => source.question === exact);
+    const admitted = input.currentHistory
+      ? priorAuthoredCandidates(observer, input.currentHistory())
+      : candidates;
+    const matches = admitted.filter(source => source.question === exact);
     return matches.length === 1 ? matches[0] : undefined;
   };
   let grant:

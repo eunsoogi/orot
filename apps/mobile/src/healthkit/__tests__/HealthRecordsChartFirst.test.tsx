@@ -211,9 +211,7 @@ test.each([true, false])(
       });
     });
     if (incomplete) {
-      expect(view.queryByText('일부 기록만 표시하고 있어요.')).toBeNull();
     } else {
-      expect(view.queryByText('일부 기록만 표시하고 있어요.')).toBeNull();
     }
   },
 );

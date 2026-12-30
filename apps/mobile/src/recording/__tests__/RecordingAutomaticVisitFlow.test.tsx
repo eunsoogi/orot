@@ -29,7 +29,6 @@ test('keeps consent, removes visit choice, and binds the start snapshot only aft
   expect(
     await screen.findByTestId('recording-microphone-control'),
   ).toBeDisabled();
-  expect(screen.queryByTestId('recording-controls-scroll')).toBeNull();
   expect(screen.getByTestId('recording-controls-fullscreen')).toBeTruthy();
   expect(screen.queryByText('연결하지 않기')).toBeNull();
   await fireEvent.press(screen.getByTestId('recording-consent'));

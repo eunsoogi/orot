@@ -41,19 +41,19 @@ const finishedPollMs = 1_000;
 export function readCommand(program, args, timeoutMs = commandTimeoutMs) {
   const started = performance.now();
   return new Promise((accept) => {
-    const finish = (output, failure = null) => {
+    const finish = (output) => {
       clearTimeout(timer);
-      accept({ output, failure, elapsedMs: Math.round(performance.now() - started) });
+      accept({ output, elapsedMs: Math.round(performance.now() - started) });
     };
     const child = execFile(program, args, { encoding: 'utf8' }, (error, stdout) =>
-      error ? finish(null, error.message) : finish(stdout),
+      finish(error ? null : stdout),
     );
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
       child.stdout?.destroy();
       child.stderr?.destroy();
       child.unref();
-      finish(null, `no answer within ${timeoutMs} ms`);
+      finish(null);
     }, timeoutMs);
   });
 }
@@ -132,7 +132,7 @@ function resourceFiles(directory, prefix = '') {
 const stageStart = (directory, name) =>
   readStages(stagesPath(directory)).find(({ stage }) => stage === name)?.startedAt ?? null;
 
-/** Copy only small text. Result bundles, screenshots and app data stay out of a progress upload. */
+/** Copy only small text. Result bundles and app data stay out of a progress upload. */
 export function writeCheckpoint(directory, name, now = Date.now(), root = devices) {
   const target = join(directory, 'progress', name);
   mkdirSync(target, { recursive: true });

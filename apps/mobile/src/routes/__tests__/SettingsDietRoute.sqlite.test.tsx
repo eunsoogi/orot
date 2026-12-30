@@ -170,7 +170,7 @@ test.each(['compact', 'measured Duo'] as const)(
         'settings-privacy-policy',
       );
       expect(
-        screen.getByTestId('settings-privacy-policy-summary'),
+        screen.getByTestId('settings-privacy-policy-document'),
       ).toBeVisible();
       expect(
         screen.getByTestId('settings-privacy-external-transfer'),

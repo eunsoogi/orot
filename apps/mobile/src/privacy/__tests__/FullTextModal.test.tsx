@@ -5,10 +5,16 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
-import { layoutScreen } from '../../layout/testSupport/measuredLayout';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
+import {
+  layoutScreen,
+  overlaps,
+} from '../../layout/testSupport/measuredLayout';
+import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
 import { modalGeometry } from '../../layout/testSupport/modalWindowGeometry';
 import InferenceDisclosureSheet from '../../agent/execution/InferenceDisclosureSheet';
+import { NAVIGATION_CONTENT_GAP } from '../../navigation/navigationLayout';
+import { settingsTextSurface } from '../../routes/settingsListColors';
 import { tallestConsent } from '../../agent/execution/testSupport/tallestConsent';
 
 const mockSelect = jest.fn(async () => {});
@@ -20,8 +26,8 @@ jest.mock('../../agent/execution/overseasTransferSelection', () => ({
 const hidden = { includeHiddenElements: true };
 const item = (name: string) => `inference-disclosure-${name}`;
 const documents = [
-  ['transfer', 'inference-disclosure'],
-  ['overseas-transfer', 'overseas'],
+  ['transfer', 'inference-disclosure', '외부 AI 전송 동의'],
+  ['overseas-transfer', 'overseas', '오롯 개인정보 국외 이전 안내'],
 ] as const;
 /** Every control that closes the document, wherever it stands. */
 const closes = (id: string) =>
@@ -64,7 +70,7 @@ async function openText(
 
 afterEach(() => jest.restoreAllMocks());
 
-describe.each(documents)('the full text of the %s row', (row, id) => {
+describe.each(documents)('the full text of the %s row', (row, id, title) => {
   test.each([undefined, 'compact', 'left', 'right'] as const)(
     'has one close beside or over the document, never in it, in a window with side %s',
     async side => {
@@ -87,12 +93,14 @@ describe.each(documents)('the full text of the %s row', (row, id) => {
         const button = nodes.find(({ testID }) => testID === close)!;
         expect(button.parents.some(({ scrolls }) => scrolls)).toBe(false);
         expect([button.width, button.height]).toEqual([44, 44]);
-        // The document starts below it.
+        // Only the title shares its line, and leaves it room.
         for (const node of nodes)
-          if (node.text && node.parents.some(({ scrolls }) => scrolls))
-            expect((node.drawn ?? node).y).toBeGreaterThanOrEqual(
-              button.y + 44,
-            );
+          if (node.text && node.parents.some(({ scrolls }) => scrolls)) {
+            const text = node.drawn ?? node;
+            expect(overlaps(text, button)).toBe(false);
+            if (node.testID !== `privacy-notice-modal-title-${id}`)
+              expect(text.y).toBeGreaterThanOrEqual(button.y + 44);
+          }
       }
 
       jest
@@ -114,6 +122,48 @@ describe.each(documents)('the full text of the %s row', (row, id) => {
       expect(ticks()).toEqual(['mixed', true, false]);
       expect(onDecision).not.toHaveBeenCalled();
       expect(mockSelect).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each(['compact', 'left', 'right'] as const)(
+    'reads like any other screen in a window with side %s',
+    async side => {
+      await openText(row, id, side);
+      const modal = within(
+        screen.getByTestId(`privacy-notice-modal-window-${id}`),
+      );
+      // One title, in the size and place of every screen, and not again in the text.
+      const heading = modal.getByTestId(`privacy-notice-modal-title-${id}`);
+      expect(modal.getAllByText(title)).toEqual([heading]);
+      expect(heading).toHaveProp('accessibilityRole', 'header');
+      expect(StyleSheet.flatten(heading.props.style)).toMatchObject(
+        pageHeadingStyles.title as object,
+      );
+      const width = side === 'compact' ? 360 : 880;
+      const nodes = layoutScreen({ width, height: 760, fontScale: 1 });
+      const scroll = nodes.find(
+        ({ testID }) => testID === `privacy-notice-modal-scroll-${id}`,
+      )!;
+      // The indicator is at the edge of the screen, outside the side area.
+      expect([scroll.x, scroll.x + scroll.width]).toEqual([0, width]);
+      const inside = nodes.filter(({ parents }) => parents.includes(scroll));
+      const texts = inside.filter(({ text }) => text);
+      const first = texts[0]!;
+      expect(first.testID).toBe(`privacy-notice-modal-title-${id}`);
+      expect(first.y).toBeCloseTo(pageHeadingStyles.inset.paddingTop, 0);
+      for (const text of texts) {
+        if (side === 'right')
+          expect(text.x + text.width).toBeLessThanOrEqual(816);
+        if (side === 'left') expect(text.x).toBeGreaterThanOrEqual(64);
+      }
+      // Below the last card is only the gap that every page keeps.
+      const content = inside.find(
+        ({ testID }) => testID === 'safe-area-scroll-readable-content',
+      )!;
+      const last = Math.max(...texts.map(text => text.y + text.height));
+      expect(content.y + content.height - last).toBeLessThanOrEqual(
+        NAVIGATION_CONTENT_GAP + settingsTextSurface.paddingVertical + 1,
+      );
     },
   );
 

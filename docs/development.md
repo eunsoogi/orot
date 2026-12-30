@@ -44,13 +44,13 @@ pnpm test:unit
 
 `pnpm format:write`는 검사 대상 파일을 정리합니다. 코드 표면과 제외 근거는 [코드 품질 검사 안내](code-quality.md)에 있습니다.
 
-macOS에서 배송 Swift 소스의 복약 용량 커서와 주입된 native tool lifecycle 단위 회귀를 실행합니다. CI에서는 별도 최상위 workflow가 아니라 `Unit Test`의 `Swift host regressions` macOS job으로 실행하며, Linux 선별 단계에서 입력 변경이 확인되면 단위·컴포넌트 검사와 병렬 실행합니다. PR은 기준 브랜치와의 공통 조상부터, main 푸시는 푸시 전후를 비교합니다. 야간·수동 Full `E2E Test`와 `Release`는 재사용 워크플로 `.github/workflows/ios-swift-host-regressions.yml`로 같은 전수 검사를 실행합니다. 선별 로그의 `Swift host regressions`에 실행 여부와 이유가 남습니다. iOS 소스(테스트 타깃 포함), `scripts/tests/`, `scripts/ci/`, `.github/actions/`, workflow 전체가 입력이며, iOS compile과 같은 [mac-check-exclusions.mjs](../scripts/ci/mac-check-exclusions.mjs)의 도구만 제외합니다. 입력 목록이나 비교가 불확실하면 실행하며 수동 실행도 항상 전수 검사합니다. 신뢰된 `main` 실행에서 `Swift host regressions`가 실패하면 이후 `Unit Test` 선별은 `missed-failure-recovery` 이유로 자동으로 전수 검사를 복귀하며, 더 최근 신뢰된 `main` 실행이 해당 커밋 또는 후손 커밋에서 통과할 때까지 유지합니다(기록을 모두 확인하지 못하면 `recovery-check-unavailable`과 원인을 남기고 실행). 추가로 누락이 의심되면 저장소 변수 `OROT_FORCE_SWIFT_HOST`를 `true`로 설정해 이후 실행부터 전수 검사로 복귀합니다. 파일 보호 지원 여부 출력은 환경 진단이며 보호 검증 성공을 뜻하지 않습니다.
+macOS에서 배송 Swift 소스의 복약 용량 커서와 주입된 native tool lifecycle 단위 회귀를 실행합니다. CI에서는 별도 최상위 workflow가 아니라 `Unit Test`의 `Swift host regressions` macOS job으로 실행하며, Linux 선별 단계에서 입력 변경이 확인되면 단위·컴포넌트 검사와 병렬 실행합니다. PR은 기준 브랜치와의 공통 조상부터, main 푸시는 푸시 전후를 비교합니다. `Unit Test`의 매일 실행은 변경과 관계없이 항상 이 검사를 포함합니다. 수동 Full `E2E Test`와 `Release`는 재사용 워크플로 `.github/workflows/ios-swift-host-regressions.yml`로 같은 전수 검사를 실행합니다. 선별 로그의 `Swift host regressions`에 실행 여부와 이유가 남습니다. iOS 소스(테스트 타깃 포함), `scripts/tests/`, `scripts/ci/`, `.github/actions/`, workflow 전체가 입력이며, iOS compile과 같은 [mac-check-exclusions.mjs](../scripts/ci/mac-check-exclusions.mjs)의 도구만 제외합니다. 입력 목록이나 비교가 불확실하면 실행하며 수동 실행도 항상 전수 검사합니다. 신뢰된 `main` 실행에서 `Swift host regressions`가 실패하면 이후 `Unit Test` 선별은 `missed-failure-recovery` 이유로 자동으로 전수 검사를 복귀하며, 더 최근 신뢰된 `main` 실행이 해당 커밋 또는 후손 커밋에서 통과할 때까지 유지합니다(기록을 모두 확인하지 못하면 `recovery-check-unavailable`과 원인을 남기고 실행). 추가로 누락이 의심되면 저장소 변수 `OROT_FORCE_SWIFT_HOST`를 `true`로 설정해 이후 실행부터 전수 검사로 복귀합니다. 파일 보호 지원 여부 출력은 환경 진단이며 보호 검증 성공을 뜻하지 않습니다.
 
 ```sh
 scripts/tests/native-swift-regressions-host.sh
 ```
 
-`scripts/tests/*-host.sh` 검사는 모두 `scripts/tests/standalone-host-checks.sh`를 통해 이 스크립트가 실행해야 하며, 빠진 검사가 있으면 `native-swift-host-inventory.test.mjs`가 실패합니다. Keychain과 SQLCipher 검사는 설치된 패치 패키지를 컴파일하므로 먼저 `pnpm install --frozen-lockfile`을 실행하고, 로컬에서는 Homebrew의 `openssl@3`과 `pkgconf`가 필요합니다.
+`scripts/tests/*-host.sh` 검사는 모두 `scripts/tests/standalone-host-checks.sh`를 통해 이 스크립트가 실행해야 하므로 새 검사는 이 목록에 추가합니다. 추가하지 않은 `*-host.sh`는 실행되지 않으며, 이를 자동으로 잡아 주는 검사는 없습니다. Keychain과 SQLCipher 검사는 설치된 패치 패키지를 컴파일하므로 먼저 `pnpm install --frozen-lockfile`을 실행하고, 로컬에서는 Homebrew의 `openssl@3`과 `pkgconf`가 필요합니다.
 
 이 검사는 실제 Foundation Models SDK, HealthKit 또는 iOS 브리지 동작을 대신 검증하지 않습니다. 해당 경계는 iOS 테스트에 유지합니다.
 
@@ -164,7 +164,7 @@ node scripts/ci/check-loc.mjs --all
 
 The repository policy is in [`scripts/ci/loc-policy.json`](../scripts/ci/loc-policy.json). It counts physical lines, including comments and blank lines: 250 passes and 251 fails. It includes maintained application and package source, tests, scripts, and executable configuration. Documentation, lockfiles, generated/vendor/build output, binary assets, and serialized Xcode project metadata have explicit exclusion reasons. Unknown changed file types and missing Git history fail the check.
 
-GitHub Actions runs this canonical check as the direct `Source LOC policy` job in the `Code Quality` workflow. Repository protection requires 16 direct job checks across Code Quality, Unit Test, and Policy Check. The nightly E2E workflow's `Validate / <target>` checks are not required PR checks. Repository protection reads each job check directly rather than a workflow summary; check-name changes require an authenticated comparison with the configured protection rules.
+GitHub Actions runs this canonical check as the direct `Source LOC policy` job in the `Code Quality` workflow. Repository protection requires 16 direct job checks across Code Quality, Unit Test, and Policy Check. The `Validate / <target>` checks of the manual E2E workflow are not required PR checks. Repository protection reads each job check directly rather than a workflow summary; check-name changes require an authenticated comparison with the configured protection rules.
 
 ## 로컬 Simulator 정책
 
@@ -198,7 +198,7 @@ xcodebuild \
 
 ## iOS 통합 및 UI 검증
 
-`OrotTests` scheme은 앱에서 실행되는 `OrotIntegrationTests`와 실제 화면을 조작하는 `OrotUITests`를 빌드합니다. 테스트 제품은 SDK 27, arm64와 테스트 전용 entry·컴파일 조건를 사용합니다. 기본 제품 빌드에는 테스트 명령 broker가 포함되지 않습니다. 프로필별 조건은 `scripts/ci/ios-test-config.mjs`, 실행할 정확한 test identifier는 `scripts/ci/ios-test-inventory.mjs`가 정의합니다.
+`OrotTests` scheme은 앱에서 실행되는 `OrotIntegrationTests`와 실제 화면을 조작하는 `OrotUITests`를 빌드합니다. 테스트 제품은 SDK 27, arm64와 테스트 전용 entry·컴파일 조건를 사용합니다. 기본 제품 빌드에는 테스트 명령 broker가 포함되지 않습니다. 프로필별 조건은 `scripts/ci/ios-test-config.mjs`, 실행할 정확한 test identifier는 `scripts/ci/ios-test-inventory.mjs`가 정의합니다. 새 iOS 테스트는 이 파일이 가져오는 프로필별 실행 목록(예: `scripts/ci/ios-core-test-inventory.mjs`)에 추가합니다. 추가하지 않은 테스트는 실행되지 않으며, 이를 자동으로 잡아 주는 검사는 없습니다.
 
 ### Production 기록 대화 검증
 
@@ -303,7 +303,7 @@ Simulator 테스트 작업도 제품 확인, Simulator 부팅, 앱 준비, 테�
 
 - 끝나지 않는 테스트는 checkout 시작 후 1,100초에 `xcodebuild`로 `SIGINT`를 보내 멈춥니다. 결과 번들을 저장할 시간으로 45초를 두고, 테스트 단계 전체는 1,155초에 끝냅니다. `xcodebuild`가 0으로 끝나도 멈춘 테스트는 124로 실패합니다.
 - 앱 준비(`app-preparation`)는 시작 후 480초가 지나면 멈춘 것으로 보고 끝냅니다. 124로 실패하고, 오류 주석과 실행 요약, `stage-times.json`이 멈춤과 단계 이름을 밝힙니다. 통과로 처리하거나 다시 시도하지 않으며 계획한 테스트는 시작하지 않습니다. Mac 전체가 완전히 멈추면 타이머도 늦어지므로 제때 끝난다고 보장할 수 없습니다.
-- 앱 준비의 host 테스트가 통과한 뒤 하는 Device Hub 열기와 Simulator 화면 찍기는 진단용입니다. 각각 30초와 60초 안에 끝나지 않으면 `unavailable`로 기록하고 계획한 테스트로 넘어갑니다.
+- 앱 준비의 host 테스트가 통과한 뒤 하는 Device Hub 열기는 진단용입니다. 30초 안에 끝나지 않으면 `unavailable`로 기록하고 계획한 테스트로 넘어갑니다.
 - 멈추는 동안 `ps`가 답하지 않으면 알고 있는 프로세스와 프로세스 그룹이 남았는지 커널에 직접 물어, 끝낼 것이 없으면 기다리지 않습니다.
 - 실패하거나 취소된 테스트 단계는 첨부 내보내기와 정리보다 먼저 로그, 단계 시간, 결과 번들을 올립니다. 멈춘 테스트에서는 첨부 내보내기를 하지 않습니다. 첨부는 결과 번들에 들어 있습니다.
 - 음성 테스트의 iOS 26.2 런타임은 디스크 이미지로 내려받고, 내려받을 때 생긴 등록을 지운 뒤 `simctl runtime add`로 다시 등록합니다. Xcode가 직접 설치하면 cryptex로 등록되는데, 임시 디스크 이미지 마운트로 시작한 뒤 다시 마운트되면서 켜져 있는 Simulator가 꺼질 수 있습니다(Apple 알려진 문제 191574717).
@@ -385,15 +385,15 @@ Backup runner의 소유 destination 검사가 실패하면 `artifacts/ios-cohort
 
 Core의 `state-persistence`는 명시적인 fresh-install 단계에서 실제 SQLCipher 저장소·메모리·UTF-8 checkpoint를 만들고, 세 개의 서로 다른 앱 프로세스에서 복원·노드 재실행 방지·삭제 후 검색 부재를 확인합니다. `isolation`은 실제 DB·파일·키·설정·권한 오염을 넣은 뒤 제거와 외부 sentinel 보존, 새 DB 키 생성을 확인합니다. 두 XCTest 앱 프로세스가 각각 React와 DB를 열기 전에 자기 상태를 초기화하고 같은 프로세스의 전후 영수증을 남깁니다. 별도 초기화 앱 실행의 상태를 다음 프로세스에 넘기지 않습니다. 호스트는 각 XCTest 전에 권한을 초기화하고, 실제 DB 프로세스가 종료된 뒤 파일·Keychain 오염을 한 번 주입합니다. 설정 오염과 외부 설정 sentinel은 초기화를 수행할 네이티브 프로세스가 직접 준비하며, 별도 프로세스의 설정 저장 상태를 전제로 하지 않습니다. 설정은 명시된 소유 키만 지우며 외부 파일·Keychain·설정 sentinel은 보존합니다. 초기화 직후와 React 시작 후의 실제 XCTest 프로세스에서 소유 키의 부재를 각각 확인합니다. `recording-persistence`는 수정 이력·stale evidence·메모리 무효화·삭제와 중단된 export 사본을 두 프로세스에서 확인합니다. 상태를 이어받는 단계 사이에는 초기화하지 않으며, 같은 프로세스이거나 앞 단계의 영수증이 없으면 실패합니다. Speech의 `journey`도 실제 화면 정지·저장과 실제 Apple Speech 연결을 한 번 실행한 뒤 별도 앱 프로세스에서 모든 저장 필드와 네이티브 Speech 요청 수 0을 확인합니다.
 
-화면 모드 검증은 XCTest의 공개 기기 API로 모드를 변경하고 실제 읽기 값을 확인합니다. 명시적으로 켠 테스트 진입점은 해당 값을 같은 앱 창에 다시 적용하고, 실제 UIKit trait으로 React Native 테마 알림을 갱신합니다. 실행기 호출마다 분리한 UUID 알림 채널을 사용하며 설정 앱이나 프로세스 재시작은 필요하지 않습니다. 기기·UIKit 창·앱의 실제 `useColorScheme` 값, 창 재적용 방식과 횟수, 앱 스크린샷을 남깁니다. 원래 기기 모드와 창의 override를 복원하고 기존 화면 동작·저장 상태·레이아웃 검증을 수행합니다. 이 보정은 테스트 제품에만 포함되며 OS가 모드를 앱에 자동 전달했다는 증거로 해석하지 않습니다.
+화면 모드 검증은 XCTest의 공개 기기 API로 모드를 변경하고 실제 읽기 값을 확인합니다. 명시적으로 켠 테스트 진입점은 해당 값을 같은 앱 창에 다시 적용하고, 실제 UIKit trait으로 React Native 테마 알림을 갱신합니다. 실행기 호출마다 분리한 UUID 알림 채널을 사용하며 설정 앱이나 프로세스 재시작은 필요하지 않습니다. 기기·UIKit 창·앱의 실제 `useColorScheme` 값, 창 재적용 방식과 횟수를 남깁니다. 원래 기기 모드와 창의 override를 복원하고 기존 화면 동작·저장 상태·레이아웃 검증을 수행합니다. 이 보정은 테스트 제품에만 포함되며 OS가 모드를 앱에 자동 전달했다는 증거로 해석하지 않습니다.
 
 마이크 진단은 첫 시스템 권한 응답이 앱의 비활성·활성 전환보다 먼저 도착할 수 있으므로, 권한 허용과 이후 앱 활성화를 모두 확인한 뒤 실제 녹음을 시작합니다. 이미 권한이 결정되어 있고 앱이 활성 상태이면 새 전환을 기다리지 않습니다. 거부나 취소는 한 번만 처리하며, 실제 녹음 중의 중단·파일 정리와 기존 25초 제한은 유지합니다. 이 준비 절차는 테스트 전용 모듈에만 적용합니다.
 
 전체 CI는 Core 목록에 포함된 원래 Hermes 연결 사례를 실행하며, 같은 사례를 별도 UI 준비 단계에서 반복하거나 Device Hub를 추가로 실행하지 않습니다. 연결 사례의 성공은 접근성 준비 완료를 뜻하지 않습니다. UI 검증은 실제 버튼·스크롤 영역·키보드와 시스템 창의 관측 조건을 기다립니다. 합성 Calendar·HealthKit 자료나 계정 응답을 사용한 결과는 실제 개인 자료·계정·물리 기기의 검증과 구분합니다. Apple 모델 준비 실패, 인식 실패와 UI 입력·복귀 실패도 별도로 기록합니다. Keychain 인증은 Full E2E 실행의 별도 인증 작업으로 검증합니다.
 
-CI의 공개 E2E 실행은 `main`에서 매일 09:47 KST로 예약된 nightly Full workflow와 `main`에서 수동으로 시작하는 Full workflow입니다. PR, push, 다른 브랜치의 수동 dispatch는 Mac E2E 실행을 시작하지 않습니다. 단일 사례의 개발 확인은 로컬 명령으로 수행하며, 수동 Full과 집중 결과는 release 증거로 사용할 수 없습니다.
+CI의 공개 E2E 실행은 `main`에서 사람이 시작하는 Full workflow입니다. PR, push, 다른 브랜치의 수동 dispatch는 Mac E2E 실행을 시작하지 않습니다. 단일 사례의 개발 확인은 로컬 명령으로 수행하며, 수동 Full과 집중 결과는 release 증거로 사용할 수 없습니다.
 
-Full E2E의 현재 계획은 28개 cohort에 207개의 고유 XCTest 사례를 각각 한 번씩 배정합니다. 두 Keychain authentication 사례는 별도 suite와 receipt로 기록합니다. 세 문서 가져오기 여정은 여러 profile에서 사용되더라도 전체 계획에서는 한 번만 배정합니다. 정확한 현재 identifier와 cohort 분배는 [iOS 실행 계획](../scripts/ci/ios-test-execution-plan.mjs)과 [inventory](../scripts/ci/ios-test-inventory.mjs)에 있습니다. PR과 main push는 Mac E2E runner를 시작하지 않으며, release 증거는 exact main SHA의 성공한 nightly 실행만 인정합니다.
+Full E2E의 현재 계획은 28개 cohort에 339개의 고유 XCTest 사례를 각각 한 번씩 배정합니다. 두 Keychain authentication 사례는 별도 suite와 receipt로 기록합니다. 세 문서 가져오기 여정은 여러 profile에서 사용되더라도 전체 계획에서는 한 번만 배정합니다. 정확한 현재 identifier와 cohort 분배는 [iOS 실행 계획](../scripts/ci/ios-test-execution-plan.mjs)과 [inventory](../scripts/ci/ios-test-inventory.mjs)에 있습니다. PR과 main push는 Mac E2E runner를 시작하지 않으며, E2E 실행은 release 증거로 쓰지 않습니다. release 조건은 [release 검증 안내](releasing.md#integration-test-evidence)에 있습니다.
 
 실제 실행·초기화 driver는 Apple 도구를 호출하기 전에 새 `simctl list -j` 응답의 runtime과 기기 정보를 함께 확인합니다. Simulator를 변경하지 않는 cohort 조정기는 소유권 계약만 확인하며 같은 상태 조회를 중복 실행하지 않습니다. fixture의 초기화·삭제 전 검증 결과를 다음 변경까지 캐시하지 않습니다. Simulator 명령은 시작·종료 시점과 소요 시간·종료 상태를 stderr에 남기며, stdout을 사용하는 기존 호출 결과와 분리합니다. UI 위치는 같은 판정이나 제스처 준비 안에서 한 번 읽고, 다음 판정이나 제스처 뒤에는 다시 관측합니다. 이 변경의 실제 시간 절감 여부는 동일한 검증 범위의 실행 자료로 판단합니다.
 
@@ -405,7 +405,7 @@ Full E2E graph는 Debug·Release·Production·OAuth 빌드 작업 4개, 기능�
 
 Release의 현재 175개 관측은 22개 기능 cohort에 배정됩니다. Debug의 28개와 Speech의 9개 관측은 각각 다섯 개 Debug cohort와 하나의 Speech cohort에서 실행합니다. Core UI cohort에는 루트 네비게이션, test-host, journal gesture와 공용 차트와 SVG 사례 7개가 포함됩니다. 녹음 내보내기, 전사 근거 및 후보 검토의 6개 사례는 별도의 `recording-evidence` cohort에 배정합니다. Navigation은 Features·Routes·Accessibility·Imports, Calendar는 Consent·Appointments·수동 병력 및 문서 가져오기, Questions는 Review·Conversation·Accessibility·Literature, Recordings는 Controls·Review·Playback으로 나누며 각 XCTest 메서드 안의 모드 변경·재시작·복원·동의 검증은 분리하지 않습니다. 각 작업은 전용 Simulator 하나를 사용합니다. UI fixture 63개는 Navigation·Recordings·Questions·Calendar와 독립된 사례별 초기화를 유지합니다. `run-ios-fixture-tests.mjs`를 사용하는 네 프로필의 독립 UI 사례와 Backup의 독립된 첫 세 사례는 선택한 묶음마다 XCTest 실행기를 한 번 시작합니다. 실행기의 공통 XCTest 준비·종료 경계는 호스트가 먼저 연 loopback 소켓에 사례마다 연결해 기존 초기화·정리를 기다립니다. 세션·요청 UUID가 일치하는 응답만 인정하며, 호스트 종료로 연결이 끊기거나 응답이 잘못되면 실패합니다. 파일 반복 조회나 별도 생존 확인, 고정 대기 제한은 추가하지 않습니다. 앱 재시작이나 assertion은 변경하지 않으며, 첫 실패 뒤의 기존 fail-fast 표식은 후속 준비를 막습니다. 요청·준비·정리 실패와 원본 xcresult의 실패·skip·미실행은 성공으로 처리하지 않습니다. Backup 복원과 local-model 재실행은 실제 데이터 의존이 있어 원래 순서를 유지합니다. Persistence는 저장 상태 3단계와 녹음 자료 2단계를 3개의 새 프로세스로 묶습니다. 첫 설치·키 생성은 첫 프로세스에서 단독 검증하고, 다음 두 프로세스는 서로 다른 UUID를 쓰는 저장 상태와 녹음 자료 검증을 함께 실행합니다. 단계 사이에는 초기화하지 않으며 두 영역의 실제 PID와 원래 판정 결과를 모두 확인합니다. 특정 fixture 묶음은 `focus_profile=ios/fixtures`, `focus_scenario_file=scripts/ci/ios-test-fixture-groups.mjs`, `focus_scenario_name=group/<group>`으로 선택하며, `all`은 UI 63개 전체를 14개 독립 작업으로 선택합니다. 독립 선택 실행의 상태 그룹은 각각 `scripts/ci/state-persistence-test-phases.mjs`와 `group/state-persistence`, `scripts/ci/fixture-isolation-test-phases.mjs`와 `group/isolation`, `scripts/ci/recording-persistence-test-phases.mjs`와 `group/recording-persistence`를 지정합니다. Speech는 `scripts/ci/speech-journey-test-phases.mjs`와 `group/journey`를 지정하며 단일 단계 선택은 허용하지 않습니다.
 
-각 cohort runner는 계획된 task의 실행 모드, suite와 XCTest target을 바탕으로 UI host 준비가 필요한지 판단합니다. UI 작업이 있으면 준비 helper를 한 번 실행하고, 같은 runner process의 이후 UI task에서는 완료 상태만 재사용합니다. 시작 시 기존 `artifacts/ios-cohort/ui-preparation` 디렉터리가 있으면 그 결과를 재사용하지 않고 실패합니다. 이번 실행에서 helper가 만든 host XCTest JSON과 원본 `.xcresult`의 정확한 host 사례가 모두 통과해야 계획된 테스트를 시작합니다. host XCTest 결과와 DeviceHub·Simulator screenshot 자료는 계획된 결과와 분리해 보존합니다.
+각 cohort runner는 계획된 task의 실행 모드, suite와 XCTest target을 바탕으로 UI host 준비가 필요한지 판단합니다. UI 작업이 있으면 준비 helper를 한 번 실행하고, 같은 runner process의 이후 UI task에서는 완료 상태만 재사용합니다. 시작 시 기존 `artifacts/ios-cohort/ui-preparation` 디렉터리가 있으면 그 결과를 재사용하지 않고 실패합니다. 이번 실행에서 helper가 만든 host XCTest JSON과 원본 `.xcresult`의 정확한 host 사례가 모두 통과해야 계획된 테스트를 시작합니다. host XCTest 결과와 DeviceHub 실행 여부는 계획된 결과와 분리해 보존합니다.
 
 ## 전체 CI와 제품 재사용
 
@@ -413,7 +413,7 @@ Production의 signing defaults 검증은 별도 20분 선행 작업에서 기존
 
 Full E2E graph의 각 독립 Mac 작업에는 최대 20분의 GitHub Actions 하드리밋을 적용합니다. Questions의 Conversation은 composer·화면 모드 전환 메서드를, Accessibility는 키보드·큰 글자 메서드를 완전한 단위로 나누어 실행합니다. 모든 28개 cohort를 실행하고 auth suite를 별도 job으로 마친 뒤 전체 receipt를 검증합니다. 빌드·Simulator 준비·테스트·정리를 포함한 작업 시간이며, 취소나 미실행은 통과로 집계하지 않습니다.
 
-`E2E Test`는 `47 0 * * *` UTC schedule과 수동 `workflow_dispatch`로 실행됩니다. Schedule은 기본 브랜치인 `main`에서 매일 09:47 KST로 예약된 Full 검증을 시작하며, 수동 Full dispatch도 `main`에서만 실행합니다. GitHub가 예약 실행을 몇 시간 늦게 시작하므로 실제 시작은 04:00~08:00 UTC(13:00~17:00 KST)를 목표로 합니다. 다른 브랜치는 명시적으로 candidate 모드를 선택한 경우에만 제한된 Mac 검증을 시작합니다. PR이나 main push는 E2E를 시작하지 않습니다. PR의 16개 필수 검사는 Code Quality, Unit Test, Policy Check 범위이며 E2E는 필수 검사에 포함하지 않습니다. release workflow는 대상 main SHA의 성공한 nightly Full 결과만 받아들입니다.
+`E2E Test`는 사람이 `workflow_dispatch`로만 시작합니다. 수동 Full은 `main`에서만 실행합니다. 다른 브랜치는 명시적으로 candidate 모드를 선택한 경우에만 제한된 Mac 검증을 시작합니다. PR이나 main push는 E2E를 시작하지 않습니다. E2E는 PR 필수 검사에 포함하지 않습니다. release workflow는 E2E 결과를 읽지 않습니다.
 
 Full E2E의 cohort 및 build job들은 기존 concurrency 그룹 안에서 실행합니다. Keychain authentication job은 네 제품 producer와 28개 cohort executor가 끝난 뒤 실행해 다섯 개 macOS 슬롯 안에서 이어집니다. 이 job이 만든 run·attempt별 focused artifact는 Full receipt에 검증되어 두 Keychain 관측과 실제 Face ID 입력 근거를 기록합니다.
 
@@ -429,15 +429,21 @@ cohort의 한 단계나 독립 fixture 사례가 실패하면 원래 로그와 �
 
 원래 55개 요구사항과 revision-scoped coverage evidence는 [iOS 검증 목록](ios-validation.md)에 보존합니다. 현재 full plan의 정확한 사례와 cohort는 [iOS 실행 계획](../scripts/ci/ios-test-execution-plan.mjs)과 [inventory](../scripts/ci/ios-test-inventory.mjs)에 정의합니다. Full receipt는 같은 workflow run·attempt의 cohort 결과와 별도 Keychain authentication receipt를 검증하며, 다른 실행의 결과를 Full 성공으로 재사용하지 않습니다.
 
-Release 검증은 해당 workflow가 실행된 정확한 main SHA에 대해 성공한 nightly Full E2E를 요구합니다. main이 앞서 나가면 새 SHA의 nightly 실행이 성공할 때까지 release가 실패합니다. 이전 SHA 또는 이전 attempt 결과를 새 SHA 증거로 재사용하지 않습니다.
+Release 검증은 해당 workflow가 실행된 정확한 main SHA에서 가장 최근 `Integration Test`가 성공했을 것을 요구합니다. 매일 예약된 실행과 `main`에서 사람이 시작한 실행을 모두 인정합니다. main이 앞서 나가면 새 SHA의 `Integration Test`가 성공할 때까지 release가 실패합니다. UI·E2E 실행은 개발 증거이며 Release가 읽지 않습니다. 이전 SHA 결과를 새 SHA 증거로 재사용하지 않습니다.
 
 ## PR 검사와 Full E2E
 
-PR의 정적 분석, 타입 검사, 단위 테스트는 계속 실행하지만 E2E workflow는 시작하지 않습니다. `main`의 E2E는 nightly schedule과 수동 `workflow_dispatch`에서 Full로 실행합니다.
+자동 CI는 단위·통합 테스트만 실행합니다. 화면 테스트와 E2E는 개발 중에 사람이 직접 실행하는 확인 자료이며, 머지 조건이 아닙니다.
+
+- **자동 실행 금지**: `schedule`, `push`, `pull_request`, `workflow_run`으로 화면 테스트나 E2E를 시작하거나 다시 실행하지 않습니다. `automatic-ui-test-starts.test.mjs`가 이 규칙을 지킵니다.
+- **직접 실행**: `E2E Test`를 `workflow_dispatch`로 시작합니다. `main`의 Full, Draft PR 하나의 candidate, 보관된 실행의 report 세 가지 모드가 있습니다.
+- **매일 실행하는 통합 테스트**: `Integration Test`(integration-test.yml)는 화면을 조작하지 않지만 Mac이 필요한 테스트를 매일 18:47 UTC에 실행합니다. `OrotIntegrationTests`의 Core, Persistence, Encounter review persistence, Isolation, Local model, Provider와 Speech, Keychain authentication, OAuth, Production 빌드 검사가 대상입니다. 손으로도 시작할 수 있습니다.
+- **예외**: `AutomaticSpeechPersistenceTests`는 앞선 화면 여정이 저장한 값을 읽으므로 그 여정과 함께 `E2E Test`에서만 실행합니다.
+- **실패 표시**: 하나라도 실패, 취소, 건너뜀 또는 누락이면 `Validate / Complete`가 실패합니다. PR 필수 검사는 아닙니다.
 
 Full E2E 내부의 Validate 결과는 전체 workflow의 성공을 구성하지만 PR branch protection 필수 상태는 아닙니다. 현재 PR 필수 검사 16개는 Code Quality, Unit Test, Policy Check에 속합니다. Full receipt는 현재 cohort plan의 모든 관측, OAuth 실행, 별도 Keychain authentication 결과와 Face ID 입력 근거가 성공했을 때만 생성됩니다.
 
-`Code Quality`·`Policy Check`·`Unit Test`는 PR과 main push에서 실행합니다. `E2E Test`는 `main`의 매일 09:47 KST schedule과 수동 `workflow_dispatch`만 사용하며 PR이나 push에서는 시작하지 않습니다. PR에서 E2E 필수 상태를 기다리지 않고, release workflow는 exact target SHA의 성공한 nightly E2E receipt를 요구합니다.
+`Code Quality`·`Policy Check`·`Unit Test`는 PR과 main push에서 실행합니다. `E2E Test`는 수동 `workflow_dispatch`만 사용하며, PR에서 E2E 결과를 기다리지 않습니다. release workflow는 E2E 대신 exact target SHA의 성공한 `Integration Test`를 요구합니다.
 
 ### 모바일 테스트 실행 시간
 
@@ -493,11 +499,11 @@ gh workflow run e2e-test.yml --ref <candidate-branch> \
 
 workflow나 `scripts/ci`가 비교 범위에 포함된 PR은 공유 영향이 불명확하므로 이 선택 검사에서 실패합니다. 이 경로 자체의 통과 실행을 merge 전에 검증하려면 구현 브랜치의 정확한 head를 base로 삼고, 그 위에 선택 가능한 테스트 변경만 둔 별도 Draft PR을 사용합니다. 그 PR의 head로 dispatch하며 구현 PR 자체의 변경을 테스트 전용 변경으로 취급하지 않습니다.
 
-완료 후 정확한 run과 attempt의 `ios-candidate-selection-*` 및 `ios-focused-result-*` artifact와 실행 로그, Simulator 정리 결과를 확인합니다. 결과에는 선택한 식별자, 제품 manifest digest와 실제 runtime 관측이 포함됩니다. 선택 실행은 기록된 사례만 증명하며 Full 또는 release 증거가 아닙니다. `ios-focused.yml`은 Full E2E의 Keychain authentication에도 재사용됩니다.
+완료 후 정확한 run과 attempt의 `ios-candidate-selection-*` 및 `ios-focused-result-*` artifact와 실행 로그, Simulator 정리 결과를 확인합니다. 결과에는 선택한 식별자, 제품 manifest digest와 실제 runtime 관측이 포함됩니다. 선택 실행은 기록된 사례만 증명하며 Full 또는 release 증거가 아닙니다. `ios-focused.yml`은 Full E2E와 매일 도는 `Integration Test`의 Keychain authentication에도 재사용됩니다.
 
 화면 전환 시간은 `ios/fixtures`의 `ForegroundResponsivenessUITests` 한 사례로 측정합니다. 여섯 화면을 실제 라우터로 오가며 합성 운동 200건 쓰기를 끈 실행과 켠 실행을 같은 데이터로 비교하고, 첨부한 `route-responsiveness-summary`에 실행 뒤 첫 표시, 이동, 백그라운드 복귀를 나눠 적습니다. 한 실행은 화면을 한 바퀴만 돌아 재방문은 재지 않습니다. 시간은 손을 뗀 뒤 저장된 내용을 처음 누를 수 있는 프레임까지입니다. `writer` 열이 `overlapped`인 행만 쓰기와 겹친 표본이며 `missed`는 비교에 쓰지 않습니다. 측정 결과에는 시간 합격 기준이 없습니다. 관측기는 테스트 제품에서 `OROT_TEST_ROUTE_RESPONSIVENESS=YES`로 실행할 때만 켜집니다.
 
-PR 상태 변경과 제목·본문 수정, main push는 E2E를 시작하지 않습니다. `main`의 수동 Full 실행은 동일한 검증 graph를 실행하지만 release 증거가 되지는 않습니다. 실패·누락·취소·오래된 결과가 있으면 nightly Full receipt와 release 검증은 실패하며, 다음 일일 schedule의 exact main SHA 결과를 기다려야 합니다.
+PR 상태 변경과 제목·본문 수정, main push는 E2E를 시작하지 않습니다. `main`의 수동 Full 실행은 동일한 검증 graph를 실행하지만 release 증거가 되지는 않습니다. 실패·누락·취소·오래된 결과가 있으면 Full receipt 검증은 실패합니다. Release는 이 결과를 읽지 않습니다.
 
 ## Separate protected-document security integration
 

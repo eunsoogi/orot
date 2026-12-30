@@ -1,27 +1,8 @@
-/** Listeners learn only that a write was committed, never which source. */
-function committedSignal() {
-  const listeners = new Set<() => void>();
-  return {
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    notify() {
-      for (const listener of listeners) {
-        try {
-          listener();
-        } catch {
-          // The saved source stays committed even when a scene observer has gone away.
-        }
-      }
-    },
-  };
-}
+import { createSignal } from './createSignal';
 
-const sources = committedSignal();
-const transcripts = committedSignal();
+/** Listeners learn only that a write was committed, never which source. */
+const sources = createSignal();
+const transcripts = createSignal();
 
 export const subscribeRecentSourceSaved = sources.subscribe;
 /** Signal only successful persisted imports/audio links, without exposing source identities. */

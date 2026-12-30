@@ -129,7 +129,19 @@ A refusal took at least 15 minutes and 22 minutes in the median. Of the 297 refu
 
 `rerun-unassigned-mac-jobs.yml` now repeats such a job, up to four attempts in total. If refusals were independent, 40% × 44% × 44% × 44%, about 3% of jobs, would still have no Mac after the fourth attempt. This is an estimate, because shortages last for hours. Applied to the recorded attempts of `iOS Compile` and `Unit Test`, the rule selects 439 of the 460 refused jobs and none of the 1,665 other Mac jobs. Of the 21 refused jobs that it leaves alone, 17 had reached the fourth attempt, three belonged to an outdated commit and one run had another cancelled job. How many repeated jobs get a Mac can only be measured after the workflow runs on `main`; each decision is one `unassigned_mac_rerun` line in its log.
 
-`E2E Test` is included since its test jobs can use the build of an earlier attempt. The rule was replayed on 11 unsuccessful runs that a person started on December 25, with 19 attempts. It selects seven attempts, and in each of them exactly one build or test job got no Mac. It leaves alone real failures, every attempt from the fourth on, and attempts that also hold a time limit or a cancellation by a person. The state of the pull request at that time is not on record, so the replay assumes that its commit was still the newest.
+`E2E Test` was included until #5031; since then only a person repeats it, and the daily `Integration Test` takes its place. Its test jobs can also use the build of an earlier attempt. The rule was replayed for E2E on 11 unsuccessful runs that a person started on December 25, with 19 attempts. It selects seven attempts, and in each of them exactly one build or test job got no Mac. It leaves alone real failures, every attempt from the fourth on, and attempts that also hold a time limit or a cancellation by a person. The state of the pull request at that time is not on record, so the replay assumes that its commit was still the newest.
+
+## Mac time without the nightly UI tests (#5031)
+
+`E2E Test` no longer starts by itself. The figures come from the GitHub job records of its 14 completed scheduled runs from 2026-12-16 to 2026-12-29. Many of those runs were cut short because jobs got no Mac or a build failed.
+
+| Mac minutes per night                      | All 14 runs, mean (range) | The 7 runs with at least 26 Mac jobs, mean (range) |
+| ------------------------------------------ | ------------------------: | -------------------------------------------------: |
+| Whole run                                  |              353 (21–681) |                                      596 (512–681) |
+| UI and E2E jobs, removed                   |               251 (0–517) |                                      442 (386–517) |
+| Builds and tests without a UI, still daily |              102 (21–239) |                                       154 (91–239) |
+
+The removed jobs are the saving: about 251 Mac minutes a day as the nights really ran, and about 442 when a night ran nearly complete. The remaining builds and tests moved to the daily `Integration Test` and `Unit Test`. Two costs are not in the table. The Keychain job never started in these runs, so its time is unknown, and the Speech time still contains the UI journey that is now manual. If the smaller run finishes more often than the old one, the saving against the 353-minute mean is lower.
 
 ## Hosted Simulator job limit (#4337)
 
@@ -192,7 +204,7 @@ A job that the deadline stops names it as the reason: an error annotation, the j
 
 ### App preparation stop (#4671)
 
-App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild`, reads its result and takes a screenshot. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
+App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild` and reads its result. Until #5032 it also took a screenshot, so the times below include it. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
 
 The stop alone does not free the Mac. In [run 51798831098](https://github.com/eunsoogi/orot/actions/runs/51798831098/attempts/4) the services of the Simulator went on using every processor, the evidence upload reached the job limit, and the job ended without naming the stall. The stalled step now names the stall itself and shuts down the Simulator of the job before the evidence is saved. It waits up to 20 seconds for the shutdown.
 
@@ -219,7 +231,7 @@ In run [51723382764](https://github.com/eunsoogi/orot/actions/runs/51723382764),
 | [162476763192](https://github.com/eunsoogi/orot/actions/runs/52475030199/job/162476763192) |         63 s | Screenshot                                             |                407 s |      69 s |
 | [161013529025](https://github.com/eunsoogi/orot/actions/runs/52069890598/job/161013529025) |        431 s | After `xcodebuild`, before the host result was written |                 55 s |      28 s |
 
-The screenshot is only a diagnostic, but it had no time limit. It now ends after 60 seconds and opening Device Hub after 30, and preparation goes on without them. The four screenshots with a recorded end took 14 to 31 seconds, and the slowest of them failed in a job that passed. A Mac that does not answer a screenshot can still be too slow for the planned tests, so this removes one stall and does not show that those tests pass.
+The screenshot was only a diagnostic without a time limit. #5039 removed it with the other development screen captures. Opening Device Hub, the diagnostic that is left there, now ends after 30 seconds, and preparation goes on without it. This removes one stall and does not show that the planned tests pass on such a slow Mac.
 
 In the three screenshot jobs `ps` did not answer during the stop. The stop then took its processes as alive and waited its whole grace period of 45 seconds. It now asks the kernel whether they and their process group are left, so the Simulator is shut down as soon as nothing is left to end.
 

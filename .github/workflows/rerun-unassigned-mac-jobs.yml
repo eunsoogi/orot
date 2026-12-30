@@ -4,8 +4,9 @@ name: Rerun unassigned Mac jobs
 # Such a run starts from the default branch, so a pull request can change neither this file nor the script.
 on:
   workflow_run:
-    # A job of E2E Test that runs alone in a new attempt uses the test products of the earlier one.
-    workflows: [iOS Compile, Unit Test, E2E Test]
+    # E2E Test is absent: only a person starts or repeats a UI test. A job of Integration Test that
+    # runs alone in a new attempt uses the test products of the earlier one.
+    workflows: [iOS Compile, Unit Test, Integration Test]
     types: [completed]
 
 permissions: {}

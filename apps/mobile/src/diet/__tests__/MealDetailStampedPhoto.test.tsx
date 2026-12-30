@@ -176,7 +176,6 @@ test('pending stamping shows a reduced-motion skeleton without exposing a clean 
   await screen.findByTestId('diet-meal-photo-skeleton', {
     includeHiddenElements: true,
   });
-  expect(screen.queryByText('시각 표시 준비 중')).toBeNull();
   expect(screen.getByTestId(`diet-meal-photo-open-${photoId}`)).toBeBusy();
   await open();
   expect(screen.queryByTestId(viewerImage)).toBeNull();

@@ -53,7 +53,10 @@ export function createNodes<TResult>(context: RuntimeContext<TResult>) {
     }
     const input = {
       request: options.request,
-      context: options.context,
+      context:
+        context.selectedConversationContext ??
+        options.conversationHistorySizing?.currentContext() ??
+        options.context,
       evidence: context.currentEvidence,
       research: responderResearchAvailability(
         options.execution,
@@ -84,7 +87,34 @@ export function createNodes<TResult>(context: RuntimeContext<TResult>) {
       );
       return completeState();
     }
-    return consumeTaskModelResponse(context, state, request.request, input, revised);
+    if (options.conversationHistorySizing) {
+      // The linked task input is mutable only inside this node. Every existing
+      // observer/validator sees the selected context before provider dispatch.
+      context.activeConversationTask = {
+        originalBase: request.request,
+        historyEnvelope: options.conversationHistorySizing.historyEnvelope,
+        base: request.request,
+        async build(selected) {
+          const rebuilt = await buildTaskRequest(
+            options.provider,
+            options.task,
+            { ...input, context: selected },
+            state.budget,
+          );
+          return rebuilt.status === 'ready' ? rebuilt.request : undefined;
+        },
+        accept(selected, base) {
+          input.context = selected;
+          context.selectedConversationContext = selected;
+          if (context.activeConversationTask) context.activeConversationTask.base = base;
+        },
+      };
+    }
+    try {
+      return await consumeTaskModelResponse(context, state, request.request, input, revised);
+    } finally {
+      context.activeConversationTask = undefined;
+    }
   };
 
   const invokeResponder = async (state: WorkflowState) => invokeTaskResponse(state, false);

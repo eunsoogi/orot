@@ -1,7 +1,7 @@
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
-import { overseasTransferSelected } from './overseasTransferSelection';
+import { overseasTransferStored } from './overseasTransferSelection';
 import { savedAccountEpoch } from './savedAccountEpoch';
 import { settingsConsentRecipient } from './settingsConsentRecipient';
 
@@ -23,7 +23,7 @@ export async function carriedConsentCounts(
   const { providerId, modelId, recipient, credentialEpoch } = grant.identity;
   const selectionCurrent = providerSelectionStore.liveWitness();
   const saved = await providerSelectionStore.load();
-  const overseas = await overseasTransferSelected();
+  const overseas = await overseasTransferStored();
   const epoch = await savedAccountEpoch(providerId);
   if (!authority.current() || !selectionCurrent?.()) return undefined;
   if (

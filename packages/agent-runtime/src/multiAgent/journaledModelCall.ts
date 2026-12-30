@@ -1,5 +1,6 @@
-import { bindCurrentModelSteering } from './bindCurrentModelSteering';
 import { settleWorkflowOperation } from './workflowOperationJournal';
+import { currentConversationRequest } from './conversationHistorySizing';
+import { conversationWirePlan } from './conversationWireSizing';
 import { bindLiveScoutGrant, prepareModelToolOffers } from './modelToolOffers';
 import { liveModelSteering } from './liveModelSteering';
 import { providerReportOutput, usesProviderReportOutput } from './providerReportOutput';
@@ -8,7 +9,6 @@ import { cutReplyRecord, recognizeReplyEnding, replyEnding } from './replyEnding
 import type { LanguageModelRequest, LanguageModelStreamEvent } from '@orot/model-runtime';
 import type { ExecutionConsentPort } from './contracts';
 import { referencesFromBatch } from './evidence';
-import { authorizeWithSessionContext } from './sessionContext';
 import { callModel, dispatchAuthorizedModelCall, type ModelCallOutcome } from './modelCall';
 import { canonicalJson } from './protocol';
 import type { RuntimeContext } from './runtimeContext';
@@ -47,9 +47,10 @@ export async function journaledModelCall<TResult>(
       ? { status: 'cancelled', providerStop: 'not_started' }
       : { status: 'consent_required' };
   const journal = options.operationJournal;
+  const currentRequest = currentConversationRequest(context.activeConversationTask, initialRequest);
   const offer = options.refreshExternalToolOffers
-    ? await prepareModelToolOffers(options, initialRequest, signal)
-    : { request: initialRequest, current: undefined, accepts: undefined };
+    ? await prepareModelToolOffers(options, currentRequest, signal)
+    : { request: currentRequest, current: undefined, accepts: undefined };
   if (!offer)
     return signal.aborted
       ? { status: 'cancelled', providerStop: 'not_started' }
@@ -60,8 +61,11 @@ export async function journaledModelCall<TResult>(
   if ('errorCode' in outputRequest)
     return { status: 'unavailable', errorCode: outputRequest.errorCode };
   let request = nativeReportRequest(options.provider, options.execution, outputRequest.request);
+  const size = conversationWirePlan(context);
   const checked = async (outcome: ModelCallOutcome, live = true): Promise<ModelCallOutcome> => {
     if (outcome.status !== 'response') return outcome;
+    if (context.finalizeForConversationSize && outcome.response.toolCalls.length)
+      return { status: 'unavailable', errorCode: 'invalid_request' };
     if (offer.accepts && !(await offer.accepts(outcome.response)))
       return { status: 'unavailable', errorCode: 'invalid_request' };
     if (confirmOffer?.() === false) return { status: 'consent_required' };
@@ -71,9 +75,11 @@ export async function journaledModelCall<TResult>(
   };
 
   const authorize = (asked: AbortSignal) =>
-    authorizeWithSessionContext(context, request, consent, asked, providerOwnedReport);
+    size.authorize(request, consent, asked, providerOwnedReport);
 
   if (!journal || !operation) {
+    request = await size.plan(request);
+    if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
     const prepared = prepare ? await prepare(signal, request) : 'ready';
     if (prepared !== 'ready') return prepared;
     return checked(
@@ -94,16 +100,11 @@ export async function journaledModelCall<TResult>(
   }
   const operationId = `${operation.operationKey}:call-${++operation.callIndex}`;
   const evidenceReferences = referencesFromBatch(context.currentEvidence);
-  const binding = await bindCurrentModelSteering(
-    context,
-    journal,
-    operationId,
-    request,
-    evidenceReferences,
-  );
-  if (!binding || signal.aborted) return { status: 'unavailable', errorCode: 'invalid_request' };
+  const binding = await size.bind(journal, operationId, request, evidenceReferences);
+  if (!binding) return { status: 'unavailable', errorCode: 'invalid_request' };
   const { steering } = binding;
   request = binding.request;
+  if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
   const identity = {
     ...(context.modelCallPurpose ? { purpose: context.modelCallPurpose } : {}),
     operationId,
@@ -122,7 +123,6 @@ export async function journaledModelCall<TResult>(
       }
     }
     await steering?.acknowledge(operationId);
-    // The adapter and caller source fence both revalidate evidence before completed values are used.
     return checked(
       (options.journalVerifiedModelDecisions
         ? restoreVerifiedModelDecision(record.result)

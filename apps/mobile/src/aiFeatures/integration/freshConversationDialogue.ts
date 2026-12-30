@@ -21,6 +21,8 @@ type DialogueTurn = HistoricalDialogueParent &
 type LegacyHistory = Awaited<ReturnType<typeof loadConversationHistory>>;
 export type FreshConversationHistory = LegacyHistory & {
   priorDialogueSummary?: string;
+  /** Actual summary attempt or current verified prefix; host-only. */
+  measuredSummaryEvidence?: true;
   excludedTurnIds?: ReadonlySet<string>;
   /** Turns were left out because no model may read them any more. */
   closedTurnsOmitted?: true;

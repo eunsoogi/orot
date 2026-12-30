@@ -16,7 +16,7 @@
 		39DBB18356D61F9D18F5FD9E /* MedicalDocumentViewerRailPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1830685614728E04C99533E3 /* MedicalDocumentViewerRailPresentation.swift */; };
 		EFB3AF2C70804B95BC41DAC3 /* MedicalDocumentRetainedViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DAC4 /* MedicalDocumentRetainedViewer.swift */; };
 		EFB3AF2C70804B95BC41DAC1 /* MedicalDocumentFileRaster.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DAC2 /* MedicalDocumentFileRaster.swift */; };
-		AABB00000000000000000001 /* HealthScrollCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABB00000000000000000002 /* HealthScrollCapture.swift */; };
+		AABB00000000000000000001 /* HealthScrollObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABB00000000000000000002 /* HealthScrollObservation.swift */; };
 		AABB00000000000000000003 /* HealthScrollIndicatorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABB00000000000000000004 /* HealthScrollIndicatorUITests.swift */; };
 		A49300000000000000000005 /* ConversationKeyboardTestTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A49300000000000000000006 /* ConversationKeyboardTestTrace.swift */; };
 		3E3AB846279546FA949978C2 /* ScheduleAnchorCommitMarker.mm in Sources */ = {isa = PBXBuildFile; fileRef = 3E3AB846279546FA949978C1 /* ScheduleAnchorCommitMarker.mm */; };
@@ -81,6 +81,7 @@
 		C7A8C3EFD30D42D2A9EFF001 /* RealtimeVoiceBatchTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A8C3EFD30D42D2A9EFF002 /* RealtimeVoiceBatchTransport.swift */; };
 		C7A8C3EFD30D42D2A9EFF003 /* RealtimeVoiceNativeResultBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A8C3EFD30D42D2A9EFF004 /* RealtimeVoiceNativeResultBatch.swift */; };
 		C7A8C3EFD30D42D2A9EF4A01 /* LiveInterruptedRounds.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A8C3EFD30D42D2A9EF4A02 /* LiveInterruptedRounds.swift */; };
+		B59B9042184C4C11AD28E101 /* LiveDeclaredResultTurn.swift in Sources */ = {isa = PBXBuildFile; fileRef = B59B9042184C4C11AD28E102 /* LiveDeclaredResultTurn.swift */; };
 		C7A8C3EFD30D42D2A9EF4A03 /* LiveInterruptedAnswers.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A8C3EFD30D42D2A9EF4A04 /* LiveInterruptedAnswers.swift */; };
 		234A515CF0115BDB807EA81C /* VoiceRealtimeCommonV3Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C344C90C9A215AE48D8CFF70 /* VoiceRealtimeCommonV3Bridge.swift */; };
 		6696823F1F6659B290098921 /* LiveCommonV3SourcePins.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8F2DE1F8945BC7AA40E99A /* LiveCommonV3SourcePins.swift */; };
@@ -405,6 +406,7 @@
 		89C30CB4DEC24D3A9122F705 /* MedicalDocumentViewerChromeUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89C30CB4DEC24D3A9122F706 /* MedicalDocumentViewerChromeUITestConditions.swift */; };
 		A87EAF0329384AAAB987CA11 /* MedicalDocumentPhotoJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87EAF0329384AAAB987CA12 /* MedicalDocumentPhotoJourneyUITests.swift */; };
 		E80FAE6C76A74169ABF07B24 /* ConversationSentPhotoRestoreUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E80FAE6C76A74169ABF07B25 /* ConversationSentPhotoRestoreUITests.swift */; };
+		F6D1A47CB3EC4AA58C237125 /* DietDayPhotoReviewUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6D1A47CB3EC4AA58C237126 /* DietDayPhotoReviewUITests.swift */; };
 		D418BC3C0E32215ECFE19281 /* ConversationPendingPhotoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D418BC3C0E32215ECFE19282 /* ConversationPendingPhotoUITests.swift */; };
 		A87EAF0329384AAAB987CC11 /* NavigationBottomGapUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87EAF0329384AAAB987CC12 /* NavigationBottomGapUITestConditions.swift */; };
 		A87EAF0329384AAAB987CB11 /* MedicalDocumentPhotoSelectionUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87EAF0329384AAAB987CB12 /* MedicalDocumentPhotoSelectionUITestConditions.swift */; };
@@ -568,6 +570,8 @@
 		E12A00000000000000000002 /* OpenAIProviderAuthSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E12A00000000000000000012 /* OpenAIProviderAuthSession.swift */; };
 		E12A00000000000000000003 /* OpenAIProviderRequestRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = E12A00000000000000000013 /* OpenAIProviderRequestRegistry.swift */; };
 		E12A00000000000000000004 /* OpenAIProviderModuleSimulatorFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = E12A00000000000000000014 /* OpenAIProviderModuleSimulatorFixture.swift */; };
+		F6D1A47CB3EC4AA58C237123 /* OwnedDietDayPhotoFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6D1A47CB3EC4AA58C237124 /* OwnedDietDayPhotoFixture.swift */; };
+		F6D1A47CB3EC4AA58C237121 /* OwnedPhotoFixturePixels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6D1A47CB3EC4AA58C237122 /* OwnedPhotoFixturePixels.swift */; };
 		A723AE3128DD543CA6378ABA /* PendingSentPhotoFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A723AE3128DD543CA6378ABB /* PendingSentPhotoFixture.swift */; };
 		E14B00000000000000000001 /* SpeechTranscriptionAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E14A00000000000000000001 /* SpeechTranscriptionAnalyzer.swift */; };
 		E14B00000000000000000002 /* SpeechTranscriptionAudioStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E14A00000000000000000002 /* SpeechTranscriptionAudioStore.swift */; };
@@ -711,7 +715,7 @@
 		1830685614728E04C99533E3 /* MedicalDocumentViewerRailPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentViewerRailPresentation.swift; path = OrotMobile/MedicalDocumentViewerRailPresentation.swift; sourceTree = "<group>"; };
 		EFB3AF2C70804B95BC41DAC4 /* MedicalDocumentRetainedViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentRetainedViewer.swift; path = OrotMobile/MedicalDocumentRetainedViewer.swift; sourceTree = "<group>"; };
 		EFB3AF2C70804B95BC41DAC2 /* MedicalDocumentFileRaster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileRaster.swift; path = OrotMobile/MedicalDocumentFileRaster.swift; sourceTree = "<group>"; };
-		AABB00000000000000000002 /* HealthScrollCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthScrollCapture.swift; path = OrotMobile/HealthScrollCapture.swift; sourceTree = "<group>"; };
+		AABB00000000000000000002 /* HealthScrollObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthScrollObservation.swift; path = OrotMobile/HealthScrollObservation.swift; sourceTree = "<group>"; };
 		AABB00000000000000000004 /* HealthScrollIndicatorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthScrollIndicatorUITests.swift; sourceTree = "<group>"; };
 		A49300000000000000000006 /* ConversationKeyboardTestTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationKeyboardTestTrace.swift; path = OrotMobile/ConversationKeyboardTestTrace.swift; sourceTree = "<group>"; };
 		3E3AB846279546FA949978C1 /* ScheduleAnchorCommitMarker.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = ScheduleAnchorCommitMarker.mm; path = Navigation/ScheduleAnchorCommitMarker.mm; sourceTree = "<group>"; };
@@ -776,6 +780,7 @@
 		C7A8C3EFD30D42D2A9EFF002 /* RealtimeVoiceBatchTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/RealtimeVoiceBatchTransport.swift; sourceTree = "<group>"; };
 		C7A8C3EFD30D42D2A9EFF004 /* RealtimeVoiceNativeResultBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/RealtimeVoiceNativeResultBatch.swift; sourceTree = "<group>"; };
 		C7A8C3EFD30D42D2A9EF4A02 /* LiveInterruptedRounds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveInterruptedRounds.swift; sourceTree = "<group>"; };
+		B59B9042184C4C11AD28E102 /* LiveDeclaredResultTurn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveDeclaredResultTurn.swift; sourceTree = "<group>"; };
 		C7A8C3EFD30D42D2A9EF4A04 /* LiveInterruptedAnswers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveInterruptedAnswers.swift; sourceTree = "<group>"; };
 		C344C90C9A215AE48D8CFF70 /* VoiceRealtimeCommonV3Bridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/VoiceRealtimeCommonV3Bridge.swift; sourceTree = "<group>"; };
 		ED8F2DE1F8945BC7AA40E99A /* LiveCommonV3SourcePins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveCommonV3SourcePins.swift; sourceTree = "<group>"; };
@@ -1131,6 +1136,7 @@
 		89C30CB4DEC24D3A9122F706 /* MedicalDocumentViewerChromeUITestConditions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentViewerChromeUITestConditions.swift; path = MedicalDocumentViewerChromeUITestConditions.swift; sourceTree = "<group>"; };
 		A87EAF0329384AAAB987CA12 /* MedicalDocumentPhotoJourneyUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentPhotoJourneyUITests.swift; sourceTree = "<group>"; };
 		E80FAE6C76A74169ABF07B25 /* ConversationSentPhotoRestoreUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationSentPhotoRestoreUITests.swift; sourceTree = "<group>"; };
+		F6D1A47CB3EC4AA58C237126 /* DietDayPhotoReviewUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DietDayPhotoReviewUITests.swift; sourceTree = "<group>"; };
 		D418BC3C0E32215ECFE19282 /* ConversationPendingPhotoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationPendingPhotoUITests.swift; sourceTree = "<group>"; };
 		A87EAF0329384AAAB987CC12 /* NavigationBottomGapUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationBottomGapUITestConditions.swift; sourceTree = "<group>"; };
 		A87EAF0329384AAAB987CB12 /* MedicalDocumentPhotoSelectionUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentPhotoSelectionUITestConditions.swift; sourceTree = "<group>"; };
@@ -1272,6 +1278,8 @@
 		E12A00000000000000000012 /* OpenAIProviderAuthSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenAIProviderAuthSession.swift; path = OrotMobile/OpenAIProviderAuthSession.swift; sourceTree = "<group>"; };
 		E12A00000000000000000013 /* OpenAIProviderRequestRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenAIProviderRequestRegistry.swift; path = OrotMobile/OpenAIProviderRequestRegistry.swift; sourceTree = "<group>"; };
 		E12A00000000000000000014 /* OpenAIProviderModuleSimulatorFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenAIProviderModuleSimulatorFixture.swift; path = OrotMobile/OpenAIProviderModuleSimulatorFixture.swift; sourceTree = "<group>"; };
+		F6D1A47CB3EC4AA58C237124 /* OwnedDietDayPhotoFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedDietDayPhotoFixture.swift; path = OrotMobile/OwnedDietDayPhotoFixture.swift; sourceTree = "<group>"; };
+		F6D1A47CB3EC4AA58C237122 /* OwnedPhotoFixturePixels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedPhotoFixturePixels.swift; path = OrotMobile/OwnedPhotoFixturePixels.swift; sourceTree = "<group>"; };
 		A723AE3128DD543CA6378ABB /* PendingSentPhotoFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PendingSentPhotoFixture.swift; path = OrotMobile/PendingSentPhotoFixture.swift; sourceTree = "<group>"; };
 		E14A00000000000000000001 /* SpeechTranscriptionAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpeechTranscriptionAnalyzer.swift; path = OrotMobile/SpeechTranscriptionAnalyzer.swift; sourceTree = "<group>"; };
 		E14A00000000000000000002 /* SpeechTranscriptionAudioStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpeechTranscriptionAudioStore.swift; path = OrotMobile/SpeechTranscriptionAudioStore.swift; sourceTree = "<group>"; };
@@ -1444,6 +1452,7 @@
 				C7A8C3EFD30D42D2A9EFF002 /* RealtimeVoiceBatchTransport.swift */,
 				C7A8C3EFD30D42D2A9EFF004 /* RealtimeVoiceNativeResultBatch.swift */,
 				C7A8C3EFD30D42D2A9EF4A02 /* LiveInterruptedRounds.swift */,
+				B59B9042184C4C11AD28E102 /* LiveDeclaredResultTurn.swift */,
 				C7A8C3EFD30D42D2A9EF4A04 /* LiveInterruptedAnswers.swift */,
 				C344C90C9A215AE48D8CFF70 /* VoiceRealtimeCommonV3Bridge.swift */,
 				ED8F2DE1F8945BC7AA40E99A /* LiveCommonV3SourcePins.swift */,
@@ -1531,6 +1540,8 @@
 				E12A00000000000000000012 /* OpenAIProviderAuthSession.swift */,
 				E12A00000000000000000013 /* OpenAIProviderRequestRegistry.swift */,
 				E12A00000000000000000014 /* OpenAIProviderModuleSimulatorFixture.swift */,
+				F6D1A47CB3EC4AA58C237124 /* OwnedDietDayPhotoFixture.swift */,
+				F6D1A47CB3EC4AA58C237122 /* OwnedPhotoFixturePixels.swift */,
 				A723AE3128DD543CA6378ABB /* PendingSentPhotoFixture.swift */,
 				E16A00000000000000000011 /* HealthKitBoundary.swift */,
 				E16A00000000000000000017 /* HealthKitWorkoutHeartRate.swift */,
@@ -1767,7 +1778,7 @@
 				44892EC51C723DE614851E5E /* NativeCacheFixtureState.h */,
 				A70BE2369868577CD6D9AA6D /* NativeCacheFixtureSetup.mm */,
 				9422961FF39A9392CEC9AE63 /* TestControl.swift */,
-				AABB00000000000000000002 /* HealthScrollCapture.swift */,
+				AABB00000000000000000002 /* HealthScrollObservation.swift */,
 				F94600000000000000000002 /* MenuPresentationTestObservation.swift */,
 				EA872EBEBD803A4EBFF48F37 /* RouteResponsivenessObservation.m */,
 				7BC3A01A309D816BD0D78265 /* RouteResponsivenessObservation.swift */,
@@ -2063,6 +2074,7 @@
 				2E85FDCEB79645C3A0C6B04A /* SavedDocumentGalleryRotationUITests.swift */,
 				A87EAF0329384AAAB987CA12 /* MedicalDocumentPhotoJourneyUITests.swift */,
 				E80FAE6C76A74169ABF07B25 /* ConversationSentPhotoRestoreUITests.swift */,
+				F6D1A47CB3EC4AA58C237126 /* DietDayPhotoReviewUITests.swift */,
 				D418BC3C0E32215ECFE19282 /* ConversationPendingPhotoUITests.swift */,
 				A87EAF0329384AAAB987CC12 /* NavigationBottomGapUITestConditions.swift */,
 				A87EAF0329384AAAB987CB12 /* MedicalDocumentPhotoSelectionUITestConditions.swift */,
@@ -2543,6 +2555,7 @@
 				C7A8C3EFD30D42D2A9EFF001 /* RealtimeVoiceBatchTransport.swift in Sources */,
 				C7A8C3EFD30D42D2A9EFF003 /* RealtimeVoiceNativeResultBatch.swift in Sources */,
 				C7A8C3EFD30D42D2A9EF4A01 /* LiveInterruptedRounds.swift in Sources */,
+				B59B9042184C4C11AD28E101 /* LiveDeclaredResultTurn.swift in Sources */,
 				C7A8C3EFD30D42D2A9EF4A03 /* LiveInterruptedAnswers.swift in Sources */,
 				234A515CF0115BDB807EA81C /* VoiceRealtimeCommonV3Bridge.swift in Sources */,
 				6696823F1F6659B290098921 /* LiveCommonV3SourcePins.swift in Sources */,
@@ -2676,6 +2689,8 @@
 				E12A00000000000000000002 /* OpenAIProviderAuthSession.swift in Sources */,
 				E12A00000000000000000003 /* OpenAIProviderRequestRegistry.swift in Sources */,
 				E12A00000000000000000004 /* OpenAIProviderModuleSimulatorFixture.swift in Sources */,
+				F6D1A47CB3EC4AA58C237123 /* OwnedDietDayPhotoFixture.swift in Sources */,
+				F6D1A47CB3EC4AA58C237121 /* OwnedPhotoFixturePixels.swift in Sources */,
 				A723AE3128DD543CA6378ABA /* PendingSentPhotoFixture.swift in Sources */,
 				E16A00000000000000000002 /* HealthKitBoundary.swift in Sources */,
 				E16A00000000000000000006 /* HealthKitWorkoutHeartRate.swift in Sources */,
@@ -2900,7 +2915,7 @@
 				FCADB0A344821DB7B348EBA4 /* NativeCacheTestModule.mm in Sources */,
 				FCFD0CB5F28B331D01263D28 /* NativeCacheFixtureSetup.mm in Sources */,
 				9352FF95C6EAF9A0517D5B83 /* TestControl.swift in Sources */,
-				AABB00000000000000000001 /* HealthScrollCapture.swift in Sources */,
+				AABB00000000000000000001 /* HealthScrollObservation.swift in Sources */,
 				074959A5631EC90A8EA8D999 /* EncounterInputObservation.m in Sources */,
 				A21C943F3620C9640A2BA285 /* EncounterInputObservationWindow.swift in Sources */,
 				2A485CA6142E56619E9E3BF0 /* EncounterInputObservation.swift in Sources */,
@@ -3082,6 +3097,7 @@
 				B826CCD32CA94F31AA27F0C8 /* SavedDocumentGalleryRotationUITests.swift in Sources */,
 				A87EAF0329384AAAB987CA11 /* MedicalDocumentPhotoJourneyUITests.swift in Sources */,
 				E80FAE6C76A74169ABF07B24 /* ConversationSentPhotoRestoreUITests.swift in Sources */,
+				F6D1A47CB3EC4AA58C237125 /* DietDayPhotoReviewUITests.swift in Sources */,
 				D418BC3C0E32215ECFE19281 /* ConversationPendingPhotoUITests.swift in Sources */,
 				A87EAF0329384AAAB987CC11 /* NavigationBottomGapUITestConditions.swift in Sources */,
 				A87EAF0329384AAAB987CB11 /* MedicalDocumentPhotoSelectionUITestConditions.swift in Sources */,

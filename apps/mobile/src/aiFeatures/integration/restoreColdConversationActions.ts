@@ -35,6 +35,7 @@ export async function restoreColdConversationActions(
     descriptor: ConversationColdResumeDescriptor;
     signal: AbortSignal;
     dialogueCurrent?: ColdDialogueCurrent;
+    currentHistory?: () => FreshConversationHistory;
     literatureOnly?: boolean;
   } & Pick<
     Mutation,
@@ -82,7 +83,9 @@ export async function restoreColdConversationActions(
     registry,
     observer,
     question: d.request,
-    history: await savedHistory(input, completion),
+    history:
+      input.currentHistory?.() ?? (await savedHistory(input, completion)),
+    currentHistory: input.currentHistory,
     remoteMemory:
       input.literatureOnly !== true && (completion.entryContext ?? true),
   });

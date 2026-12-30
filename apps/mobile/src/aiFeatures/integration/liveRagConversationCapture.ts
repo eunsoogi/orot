@@ -62,6 +62,15 @@ export function liveRagConversationCapture(
               ? 2
               : 1,
           remoteDialogue: saved.history.remoteDialogue,
+          ...(input.options.conversationHistorySizing &&
+          saved.history.remoteDialogue
+            ? {
+                measuredDialogue: true,
+                priorDialogueSummary: saved.history.priorDialogueSummary,
+                priorDialogueNoticeOmitted:
+                  saved.history.noticeOmitted ?? saved.history.omitted,
+              }
+            : {}),
           ...(saved.history.historicalDialogueParents
             ? {
                 historicalDialogueParents:

@@ -1,6 +1,7 @@
 import { t } from '../../i18n';
 import {
   disclosedInformation,
+  namesExternalModel,
   type SettingsDisclosureSummary,
 } from './settingsDisclosureSummary';
 
@@ -30,10 +31,7 @@ export function joinDisclosures(
   summaries: readonly SettingsDisclosureSummary[],
 ): SettingsDisclosureSummary | null {
   // A literature search runs no model, so it never stands for the whole sheet.
-  const first =
-    summaries.find(({ paragraphs }) =>
-      paragraphs.some(({ kind }) => kind !== 'medical'),
-    ) ?? summaries[0];
+  const first = summaries.find(namesExternalModel) ?? summaries[0];
   if (!first) return null;
   const ordered = [first, ...summaries.filter(summary => summary !== first)];
   // One model that is used in several places is one recipient with one list.

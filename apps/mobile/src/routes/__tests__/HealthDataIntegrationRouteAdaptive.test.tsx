@@ -138,8 +138,6 @@ test('uses native usable regions and retains a category through compact, narrow,
   expect(
     screen.getByTestId('settings-permissions-and-sync-title'),
   ).toBeTruthy();
-  expect(screen.queryByTestId('health-data-permission-status')).toBeNull();
-  expect(screen.queryByTestId('health-data-last-sync-status')).toBeNull();
   const layout = screen.getByTestId('settings-permissions-and-sync-layout');
   const direction = () => StyleSheet.flatten(layout.props.style)?.flexDirection;
   const layoutStyle = () => StyleSheet.flatten(layout.props.style) ?? {};

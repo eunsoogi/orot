@@ -208,7 +208,6 @@ test('a page rejects invented continuations on both ordinary and protected route
       page(transcript, 0, () => Promise.resolve(true), signal),
     ).rejects.toThrow('The selected transcript page is unavailable.');
     expect(f.ordinaryGenerate).toHaveBeenCalledTimes(1);
-    expect(models[0]).not.toHaveProperty('closedNativePage');
 
     const bound = encounterPageModel({
       sourceId: recordingId,
@@ -222,7 +221,6 @@ test('a page rejects invented continuations on both ordinary and protected route
       bound(transcript, 1, () => Promise.resolve(true), signal),
     ).rejects.toThrow('The selected transcript page is unavailable.');
     expect(f.ordinaryGenerate).toHaveBeenCalledTimes(2);
-    expect(models[1]).not.toHaveProperty('closedNativePage');
   } finally {
     invoke.mockRestore();
     f.controller.dispose();

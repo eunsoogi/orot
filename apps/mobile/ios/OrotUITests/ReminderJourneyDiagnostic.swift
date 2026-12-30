@@ -95,7 +95,6 @@ enum ReminderJourneyDiagnostic {
         // Preserve the actual marker and screen before the original success assertions can run.
         let value = try diagnosticValue(marker)
         attach(value, name: "selected-action-terminal", testCase: testCase)
-        ReminderJourneyObservation.capture(app, "selected-action-terminal", testCase: testCase)
         if writerFailed {
             try attach(diagnosticValue(UITestConditions.element(app, "reminder-diagnostic-readiness")), name: "diagnostic-writer-failure", testCase: testCase)
         }

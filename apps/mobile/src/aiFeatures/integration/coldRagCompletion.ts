@@ -11,6 +11,10 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 
 export interface ColdRagCompletion {
   version: 1 | 2 | 3;
+  measuredDialogue?: true;
+  priorDialogueSummary?: string;
+  /** User-facing notice is distinct from the model-only closed-turn marker. */
+  priorDialogueNoticeOmitted?: boolean;
   remoteDialogue?: import('./remoteDialogueGuard').RemoteDialogueProof;
   historicalDialogueParents?: readonly HistoricalDialogueParent[];
   entryContext: ConversationEntryContext | null;
@@ -33,6 +37,17 @@ export async function readColdRagCompletion(
   if (
     !saved ||
     ![1, 2, 3].includes(saved.version) ||
+    (saved.measuredDialogue !== undefined &&
+      (saved.measuredDialogue !== true || saved.version !== 3)) ||
+    (saved.priorDialogueSummary !== undefined &&
+      (saved.measuredDialogue !== true ||
+        typeof saved.priorDialogueSummary !== 'string' ||
+        !saved.priorDialogueSummary)) ||
+    (saved.priorDialogueNoticeOmitted !== undefined &&
+      (saved.measuredDialogue !== true ||
+        typeof saved.priorDialogueNoticeOmitted !== 'boolean' ||
+        (saved.priorDialogueNoticeOmitted &&
+          saved.priorDialogueOmitted !== true))) ||
     !Array.isArray(saved.priorDialogue) ||
     saved.priorDialogue.some(
       turn =>

@@ -104,6 +104,7 @@ export function withNativeTools<TResult>(
   const available =
     !closeReads &&
     !context.finalizeAfterUnchangedRead &&
+    !context.finalizeForConversationSize &&
     !context.declaredResults?.settled() &&
     offeredTools.length > 0 &&
     state.toolCalls < executionLimit(state.budget, 'maxToolCalls') &&
@@ -112,7 +113,9 @@ export function withNativeTools<TResult>(
   // Rebuild from this invocation's scope. No previous turn can supply declarations.
   const tools = available
     ? offeredTools
-    : request.conversationPrefix && provider.capabilities.toolChoiceNone
+    : !context.finalizeForConversationSize &&
+        request.conversationPrefix &&
+        provider.capabilities.toolChoiceNone
       ? orderTools([...reads, ...mutations, ...declaredResults], toolOrder)
       : [];
   return {
@@ -124,6 +127,7 @@ export function withNativeTools<TResult>(
       requiredKind,
       new Set([...reads, ...mutations, ...declaredResults].map((tool) => tool.id)),
       context.finalizeAfterUnchangedRead,
+      context.finalizeForConversationSize,
     ),
     ...(tools.length
       ? {

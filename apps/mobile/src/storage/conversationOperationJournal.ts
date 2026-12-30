@@ -129,12 +129,17 @@ export async function createConversationOperationJournal(
         evidenceReferences,
       })) !== undefined,
   });
-  const loadPrepared = preparedConversationOperation({
-    database,
-    live,
-    row,
-    valid,
-  });
+  const readPrepared = (includeCompleted?: true) => {
+    const read = preparedConversationOperation({
+      database,
+      live,
+      row,
+      valid,
+      includeCompleted,
+    });
+    return async (operationId: string) =>
+      !scoped || (await scoped.refresh()) ? read(operationId) : undefined;
+  };
   return {
     get steering() {
       return scoped && !scoped.recoverable ? undefined : steering;
@@ -143,10 +148,8 @@ export async function createConversationOperationJournal(
     disposeLiveScope: scoped?.dispose,
     recoverySourceEpoch: scoped?.origin,
     settle,
-    loadPrepared: async operationId =>
-      !scoped || (await scoped.refresh())
-        ? loadPrepared(operationId)
-        : undefined,
+    loadPrepared: readPrepared(),
+    loadRecordedInput: readPrepared(true),
     async loadOrCreate(identity) {
       let result: WorkflowOperationRecord = { status: 'invalidated' };
       await admitted(identity, async sql => {

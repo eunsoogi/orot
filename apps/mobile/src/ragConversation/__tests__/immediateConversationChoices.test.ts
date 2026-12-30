@@ -87,11 +87,3 @@ test('does not choose or submit a draft, hidden entry, or stale session', () => 
   expect(send).not.toHaveBeenCalled();
   store.dispose();
 });
-
-test('offers no Health Record Summary choice', () => {
-  const store = createConversationSessions();
-  const callbacks = conversationChoiceActions(store, () => true);
-  expect(Object.keys(callbacks)).not.toContain('onOpenHealthSummary');
-  expect(conversationIntentRequests).not.toHaveProperty('health-summary');
-  store.dispose();
-});

@@ -175,3 +175,40 @@ test('prepared external search settles live-only without replaying the authorize
   ).toBe('stale_evidence');
   expect(f.search).toHaveBeenCalledTimes(1);
 });
+test.each([false, true])(
+  'size final restores only an actually admitted completed read (%s corrupted)',
+  async (corrupt) => {
+    const f = fixture('model');
+    const options = { ...f.options, conversationReply: true as const, conversationWindowTokens: 1 };
+    const first = await runMultiAgentWorkflow(options, { config: f.config, pause: f.pause });
+    expect(first).toMatchObject({
+      status: 'paused',
+      checkpoint: { awaitingAuthorization: 'model-2' },
+    });
+    expect(f.requests).toHaveLength(1);
+    expect(f.search).toHaveBeenCalledTimes(1);
+    const privateRow = f.records.get('model-2:context')!;
+    const privateState = JSON.parse(privateRow.input);
+    expect(privateState.completedConversationRead).toEqual(expect.any(String));
+    const ready = f.records.get('model-2:call-1')!;
+    expect(JSON.parse(ready.input).request.tools).toBeUndefined();
+    if (corrupt)
+      privateRow.input = JSON.stringify({ ...privateState, completedConversationRead: '[]' });
+    const resumed = await runMultiAgentWorkflow(options, {
+      config: f.config,
+      pause: createMultiAgentPauseController(),
+    });
+    expect(f.search).toHaveBeenCalledTimes(1);
+    if (corrupt) {
+      expect(resumed.status).not.toBe('result');
+      expect(f.requests).toHaveLength(1);
+    } else {
+      expect(resumed.status).toBe('result');
+      expect(f.requests).toHaveLength(2);
+      expect(f.requests[1]!.tools).toBeUndefined();
+      expect(f.requests[1]!.messages.filter((message) => message.role === 'tool')).toEqual([
+        expect.objectContaining({ toolCallId: 'synthetic-call' }),
+      ]);
+    }
+  },
+);

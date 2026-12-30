@@ -3,6 +3,7 @@ import { finishConsentReset } from '../../agent/execution/consentRevision';
 import {
   inferenceConsentReceipts,
   resetInferenceConsentReceipts,
+  withdrawOverseasTransfer,
 } from '../../storage/inferenceConsentStorage';
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { unifiedConsentChoicesStore } from '../../storage/unifiedConsentChoices';
@@ -19,12 +20,11 @@ beforeAll(async () => {
   f = await mealPhotoSettingsFixture();
 });
 beforeEach(() => f.reset());
-afterEach(finishConsentReset);
+afterEach(() => finishConsentReset());
 afterAll(() => f.end());
 
 /** Makes one step of the next withdrawal fail once. The step itself is not run. */
 const failing = {
-  row: () => once(unifiedConsentChoicesStore, 'choose'),
   tombstone: () => once(settingsConsentAuthority('conversation'), 'revoke'),
   grants: () => once(f.grants, 'clear'),
   switch: () => once(mealMenuAutoAnalysisStore, 'write'),
@@ -38,15 +38,14 @@ function once<T extends object>(owner: T, name: keyof T) {
 }
 
 const cases: readonly (readonly Step[])[] = [
-  ['row'],
   ['tombstone'],
   ['grants'],
   ['switch'],
   ['receipts'],
-  ['row', 'grants'],
+  ['tombstone', 'grants'],
 ];
 test.each(cases.map(steps => [steps.join(' and '), steps] as const))(
-  'a withdrawal that fails at the %s sends no photo, also after a relaunch',
+  'a withdrawal that fails at the %s sends no photo and keeps the overseas choice',
   async (name, steps) => {
     await agreeToMealPhotos(f);
     const meal = 'failed-' + name.replaceAll(' ', '-');
@@ -74,7 +73,7 @@ test.each(cases.map(steps => [steps.join(' and '), steps] as const))(
     // Every other step was carried out.
     const failed = (step: Step) => steps.includes(step);
     expect((await unifiedConsentChoicesStore.read()).overseasTransfer).toBe(
-      failed('row'),
+      true,
     );
     if (!failed('tombstone'))
       expect(
@@ -90,8 +89,37 @@ test.each(cases.map(steps => [steps.join(' and '), steps] as const))(
     // Clearing again finishes the withdrawal.
     await resetInferenceConsentReceipts();
     expect(await unifiedConsentChoicesStore.read()).toMatchObject({
-      overseasTransfer: false,
+      overseasTransfer: true,
     });
+    await attempt();
+    finishConsentReset();
     await attempt();
   },
 );
+
+test('an overseas withdrawal that fails sends no photo until it is stored', async () => {
+  await agreeToMealPhotos(f);
+  await f.addMeal('overseas-failed');
+  const attempt = async () => {
+    expect(await f.sortDay()).toEqual([]);
+    for (const trigger of ['registration', 'manual'] as const)
+      expect(await f.findMenu('overseas-failed', trigger)).toBe(
+        'consent_required',
+      );
+    expect(f.requests).toEqual([]);
+  };
+  once(unifiedConsentChoicesStore, 'choose');
+  await expect(withdrawOverseasTransfer()).rejects.toThrow(
+    'Synthetic storage failure',
+  );
+  await attempt();
+  // The stored choice still says yes after a relaunch; the withdrawal was started.
+  finishConsentReset();
+  expect((await unifiedConsentChoicesStore.read()).overseasTransfer).toBe(true);
+  await attempt();
+  await withdrawOverseasTransfer();
+  await attempt();
+  finishConsentReset();
+  await attempt();
+  expect(await f.grants.read('conversation')).not.toBeNull();
+});

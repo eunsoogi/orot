@@ -1,94 +1,25 @@
-import '../../../../test-support/mocks/safeArea';
 import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
-import {
-  Alert,
-  AppState,
-  StyleSheet,
-  type AlertButton,
-  type AppStateStatus,
-} from 'react-native';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { resetInferenceConsentReceipts } from '../../../storage/inferenceConsentStorage';
-import {
-  createUnifiedConsentChoicesStore,
-  unifiedConsentChoicesStore,
-} from '../../../storage/unifiedConsentChoices';
-import { beginConsentReset, finishConsentReset } from '../consentRevision';
-import { UnifiedConsentManagementSection } from '../UnifiedConsentManagementSection';
-
-jest.mock('../../../storage/inferenceConsentStorage', () => ({
-  resetInferenceConsentReceipts: jest.fn(),
-}));
-
-const row = 'unified-consent-overseas-transfer';
-const reset = jest.mocked(resetInferenceConsentReceipts);
-const openNotice = jest.fn();
-let connection: ReturnType<typeof openSqliteTestDatabase>;
-
-beforeEach(() => {
-  connection = openSqliteTestDatabase(':memory:');
-  const store = createUnifiedConsentChoicesStore(connection.database);
-  jest.spyOn(unifiedConsentChoicesStore, 'read').mockImplementation(store.read);
-  jest
-    .spyOn(unifiedConsentChoicesStore, 'choose')
-    .mockImplementation(store.choose);
-  reset.mockImplementation(() => store.choose({ overseasTransfer: false }));
-});
-afterEach(() => {
-  finishConsentReset();
-  jest.restoreAllMocks();
-  reset.mockReset();
-  openNotice.mockReset();
-  connection.close();
-});
-
-const box = () => screen.getByTestId(`${row}-checkbox`);
-const state = () => box().props.accessibilityState;
-const stored = () => unifiedConsentChoicesStore.read();
-async function open(selected = true, onClearingChange?: jest.Mock) {
-  if (selected)
-    await unifiedConsentChoicesStore.choose({ overseasTransfer: true });
-  jest.mocked(unifiedConsentChoicesStore.choose).mockClear();
-  const view = await render(
-    <UnifiedConsentManagementSection
-      onClearingChange={onClearingChange}
-      onOpenOverseasNotice={openNotice}
-    />,
-  );
-  await waitFor(() =>
-    expect(state()).toEqual({ checked: selected, disabled: !selected }),
-  );
-  return view;
-}
-/** The press starts the reset; the test decides when it settles. */
-const answer = ({ onPress }: AlertButton) =>
-  act(async () => {
-    onPress?.();
-  });
-/** Unticks the row; the test presses a button of the confirmation. */
-async function untick() {
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  await fireEvent.press(box());
-  const call = alert.mock.calls.at(-1)!;
-  alert.mockRestore();
-  return {
-    texts: [call[0], call[1], ...call[2]!.map(({ text }) => text)],
-    cancel: () => answer(call[2]![0]!),
-    confirm: () => answer(call[2]![1]!),
-  };
-}
+  box,
+  open,
+  openNotice,
+  openTransferNotice,
+  row,
+  state,
+  stored,
+  transferRow,
+  transfers,
+} from '../testSupport/consentManagementFixture';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Alert, AppState, StyleSheet, type AppStateStatus } from 'react-native';
+import { unifiedConsentChoicesStore } from '../../../storage/unifiedConsentChoices';
 
 test('the consent cannot be given here, and reading changes no tick', async () => {
   const view = await open(false);
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await fireEvent.press(box());
+  await fireEvent.press(box(transferRow));
   expect(state()).toEqual({ checked: false, disabled: true });
+  expect(state(transferRow)).toEqual({ checked: false, disabled: true });
   expect(alert).not.toHaveBeenCalled();
   expect(unifiedConsentChoicesStore.choose).not.toHaveBeenCalled();
   expect(await stored()).toEqual({ overseasTransfer: false });
@@ -97,98 +28,84 @@ test('the consent cannot be given here, and reading changes no tick', async () =
   await open();
   await fireEvent.press(screen.getByTestId(`${row}-detail`));
   expect(openNotice).toHaveBeenCalledTimes(1);
+  expect(openTransferNotice).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId(`${transferRow}-detail`));
+  expect(openTransferNotice).toHaveBeenCalledTimes(1);
+  expect(openNotice).toHaveBeenCalledTimes(1);
+  expect(state(transferRow)?.checked).toBe(true);
   expect(state()?.checked).toBe(true);
   expect(unifiedConsentChoicesStore.choose).not.toHaveBeenCalled();
 });
 
-test('one row says what it is, how it is given and how it is withdrawn', async () => {
+test('both rows say what they are, how they are given and how they are withdrawn', async () => {
   await open();
   expect(
     screen
       .getAllByRole('checkbox')
       .map(({ props }) => [props.accessibilityLabel, props.testID]),
-  ).toEqual([['필수, 개인정보 국외 이전 동의', `${row}-checkbox`]]);
+  ).toEqual([
+    ['필수, 외부 AI 전송 동의', `${transferRow}-checkbox`],
+    ['필수, 개인정보 국외 이전 동의', `${row}-checkbox`],
+  ]);
   expect(
     screen.getAllByRole('button').map(({ props }) => props.accessibilityLabel),
-  ).toEqual(['개인정보 국외 이전 동의 전체 보기']);
-  for (const target of [box(), screen.getByTestId(`${row}-detail`)])
+  ).toEqual([
+    '외부 AI 전송 동의 전체 보기',
+    '개인정보 국외 이전 동의 전체 보기',
+  ]);
+  for (const target of [row, transferRow].flatMap(id => [
+    box(id),
+    screen.getByTestId(`${id}-detail`),
+  ]))
     expect(
       StyleSheet.flatten(target.props.style)?.minHeight,
     ).toBeGreaterThanOrEqual(44);
   expect(screen.getByTestId('unified-consent-caption')).toHaveTextContent(
-    '동의는 모델 설정에서 모델을 저장할 때 해요. 선택을 풀면 국외 이전 동의와 저장된 외부 전송 동의가 모두 철회돼요.',
+    '동의는 모델 설정에서 모델을 저장할 때 해요. 선택을 풀면 그 동의만 철회돼요. 둘 중 하나라도 풀려 있으면 외부로 보내지 않아요.',
     { exact: true },
   );
   expect(screen.queryAllByRole('header')).toHaveLength(0);
-  expect(
-    screen.queryByText(/통합 동의|외부 전송 동의$|처리방침 확인|전문 보기/),
-  ).toBeNull();
 });
 
-test('unticking asks first, then withdraws and shows its progress and result', async () => {
-  const onClearingChange = jest.fn();
-  let finish!: () => void;
-  reset.mockImplementation(async () => {
-    await new Promise<void>(resolve => {
-      finish = resolve;
-    });
+test.each([
+  [true, true],
+  [true, false],
+  [false, true],
+  [false, false],
+])(
+  'with a transfer consent %s and the overseas choice %s, each row shows its own state',
+  async (transfer, overseas) => {
     await unifiedConsentChoicesStore.choose({ overseasTransfer: false });
-  });
-  await open(true, onClearingChange);
-  const first = await untick();
-  expect(first.texts).toEqual([
-    '외부 전송 동의를 철회할까요?',
-    '국외 이전 동의와 저장된 외부 전송 동의를 모두 철회하고, 진행 중인 자동 승인을 무효화해요. 진료 기록이나 다른 앱 자료는 삭제되지 않아요. 다음 외부 전송 전에 모델 설정에서 다시 동의해 주세요.',
-    '취소',
-    '동의 철회',
-  ]);
-  await first.cancel();
-  expect(state()).toEqual({ checked: true, disabled: false });
-  expect(reset).not.toHaveBeenCalled();
-  expect(await stored()).toEqual({ overseasTransfer: true });
+    await open(overseas, undefined, transfer);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    for (const [id, checked] of [
+      [transferRow, transfer],
+      [row, overseas],
+    ] as const) {
+      // A press only asks about a ticked row, and never ticks one.
+      alert.mockClear();
+      await fireEvent.press(box(id));
+      expect(alert).toHaveBeenCalledTimes(checked ? 1 : 0);
+      expect(state(id)).toEqual({ checked, disabled: !checked });
+    }
+    expect(unifiedConsentChoicesStore.choose).not.toHaveBeenCalled();
+  },
+);
 
-  await (await untick()).confirm();
-  expect(reset).toHaveBeenCalledTimes(1);
-  expect(onClearingChange).toHaveBeenLastCalledWith(true);
-  expect(state()).toEqual({ checked: true, disabled: true });
-  expect(screen.getByRole('progressbar')).toHaveTextContent(
-    '동의를 철회하고 있어요.',
-  );
-
-  await act(async () => finish());
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    '동의를 철회했어요. 다음 외부 전송 전에 모델 설정에서 다시 동의해 주세요.',
-  );
-  expect(onClearingChange).toHaveBeenLastCalledWith(false);
-  expect(state()).toEqual({ checked: false, disabled: true });
-});
-
-test('the row stays ticked until the whole withdrawal is stored, so it can be tried again', async () => {
-  const store = unifiedConsentChoicesStore;
-  reset.mockImplementationOnce(async () => {
-    beginConsentReset();
-    await store.choose({ overseasTransfer: false });
-    throw new Error('Synthetic write failure');
-  });
-  const view = await open();
-  await (await untick()).confirm();
-  const failed =
-    '동의를 철회하지 못했어요. 자동 재사용은 중단했어요. 다시 시도해 주세요.';
-  expect(screen.getByRole('alert')).toHaveTextContent(failed);
-  expect(await stored()).toEqual({ overseasTransfer: false });
-  expect(state()).toEqual({ checked: true, disabled: false });
+test('each row follows its own stored state', async () => {
+  const view = await open(true, undefined, false);
   await view.unmount();
-
-  // Coming back to the page keeps the way to finish it.
-  await render(
-    <UnifiedConsentManagementSection onOpenOverseasNotice={openNotice} />,
-  );
-  await waitFor(() =>
-    expect(state()).toEqual({ checked: true, disabled: false }),
-  );
-  reset.mockImplementationOnce(async () => finishConsentReset());
-  await (await untick()).confirm();
-  expect(reset).toHaveBeenCalledTimes(2);
+  await unifiedConsentChoicesStore.choose({ overseasTransfer: false });
+  await open(false, undefined, true);
+  // A consent given elsewhere reaches its row alone, and one that cannot be read is not off.
+  transfers.read = () => Promise.reject(new Error('Synthetic read failure'));
+  await act(async () => transfers.notify());
+  expect(screen.getByTestId('unified-consent-choice-error')).toBeTruthy();
+  expect(state(transferRow)).toEqual({ checked: true, disabled: true });
+  transfers.read = async () => false;
+  await act(async () => transfers.notify());
+  expect(screen.queryByTestId('unified-consent-choice-error')).toBeNull();
+  expect(state(transferRow)).toEqual({ checked: false, disabled: true });
   expect(state()).toEqual({ checked: false, disabled: true });
 });
 

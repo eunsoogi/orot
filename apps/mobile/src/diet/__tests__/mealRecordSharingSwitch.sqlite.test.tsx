@@ -191,7 +191,6 @@ test('after a withdrawal the switch is off, and stays off under a new consent', 
   await agreeToMealPhotos(f);
   await press(true);
   await resetInferenceConsentReceipts();
-  await unifiedConsentChoicesStore.choose({ overseasTransfer: false });
   expect(await shown()).toEqual({
     value: false,
     disabled: true,

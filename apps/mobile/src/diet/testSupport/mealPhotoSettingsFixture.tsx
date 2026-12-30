@@ -38,6 +38,7 @@ import {
   createUnifiedConsentChoicesStore,
   unifiedConsentChoicesStore,
 } from '../../storage/unifiedConsentChoices';
+import { withdrawalMarks } from '../../storage/withdrawalMarks';
 import { classifyDay, dayModel } from '../classifyDayPhotos';
 import { dietClassificationModelStore } from '../dietClassificationModel';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
@@ -57,6 +58,10 @@ jest.mock(
   'react-native-keychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
+);
+// The marks of an unfinished withdrawal are in the same synthetic Keychain.
+jest.mock('../../storage/withdrawalMarks', () =>
+  jest.requireActual('../../storage/withdrawalMarks'),
 );
 jest.mock('../../storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(),
@@ -207,6 +212,8 @@ export async function mealPhotoSettingsFixture(filename?: string) {
       fireEvent.press(screen.getByTestId('inference-disclosure-cancel')),
     async reset() {
       requests.length = receivers.length = 0;
+      await withdrawalMarks.clear('transfers');
+      await withdrawalMarks.clear('overseas');
       for (const store of [
         providerSelectionStore,
         mealMenuClassificationModelStore,

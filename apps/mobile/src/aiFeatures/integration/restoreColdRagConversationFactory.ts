@@ -4,6 +4,7 @@ import { restoreColdPossibilityOptions } from './restoreColdRoutedPossibilityTas
 import { optionalPossibilityLiteratureForContext } from '../../ragConversation/literatureIntent';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
+import { restoreMeasuredColdDialogue } from './restoreMeasuredColdDialogue';
 import * as dialogue from './coldPromptDialogue';
 import {
   coldSelectedModelIdentity as modelIdentity,
@@ -17,7 +18,6 @@ import { readColdConversationSearch } from './coldConversationSearch';
 import { budgetAfterPublicSearch } from './defaultPublicSearch';
 import { validateColdRagBatches } from './validateColdRagBatches';
 import type * as Runtime from '@orot/agent-runtime';
-import type { JsonObject } from '@orot/model-runtime';
 import { continuationInput } from '../../storage/conversationWorkflowContinuationIdentity';
 import type { GroundedRagAnswer } from '../../ragConversation/task';
 import { restoreColdConversationRegistry } from './restoreColdConversationRegistry';
@@ -31,7 +31,7 @@ import { conversationExternalEvidence } from '../../conversationTools/conversati
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import { guardHistory } from './conversationHistoryProviderGuard';
 import { revalidateWithLocalDeletionGuard } from './deletionAwareEvidence';
-import { captureColdRagConversationState } from './coldRagConversationState';
+import { coldRestoredStateCapture } from './coldRestoredStateCapture';
 import {
   restoreColdRagInvocation,
   type ColdRagInput,
@@ -43,12 +43,6 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
   const { select, selected } = await coldPick(input, routedAnalysis);
   const data = await deps.loadLocalData();
   const lease = dialogue.coldSessionLease(d);
-  const dialogueCurrent = await dialogue.createColdPromptDialogueGuard(
-    saved.completion,
-    data,
-    lease,
-    { selected, context: original.context },
-  );
   const registry = await restoreColdConversationRegistry({
     snapshot: saved.registry as unknown as EvidenceRegistrySnapshot,
     sources: saved.sources as unknown as readonly ConversationArtifactSource[],
@@ -56,6 +50,23 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     data,
     signal,
   });
+  const measured = await restoreMeasuredColdDialogue({
+    completion: saved.completion,
+    data,
+    registry,
+    lease,
+    signal,
+    selected,
+    context: original.context,
+  });
+  const dialogueCurrent =
+    measured?.currentGuard ??
+    (await dialogue.createColdPromptDialogueGuard(
+      saved.completion,
+      data,
+      lease,
+      { selected, context: original.context },
+    ));
   const { sessionId, operationRunId } = d.manifest;
   const scope = { sessionId, operationRunId };
   const receipt = registry.toolReferences.restoreScope(
@@ -128,6 +139,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     ...{ ...input, data, registry, selected, dialogueCurrent },
     ...{ baseExecution: execution, readFacts: bundle.readFacts },
     literatureOnly: publicSearch?.literatureOnly,
+    currentHistory: measured?.current,
   });
   const aliases = registry.snapshot().entries.map(value => value.alias);
   const historyIsCurrent = async () =>
@@ -149,8 +161,9 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
           },
         }
       : {}),
+    ...measured?.workflow(execution),
     request: original.request,
-    context: original.context as JsonObject,
+    context: original.context,
     initialEvidence: original.initialEvidence as Runtime.EvidenceBatch,
     ...(original.initialSearch
       ? { initialSearch: original.initialSearch }
@@ -175,7 +188,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     routedAnalysis,
     registry,
   });
-  options = await dialogue.withColdSessionBlock(restored.options, {
+  options = await dialogue.withColdSelectedContext(restored.options, {
     data,
     lease,
     option: selected.option,
@@ -209,6 +222,8 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     bundle,
     historyIsCurrent,
     dialogueCurrent,
+    currentHistory: measured?.current,
+    currentCompletion: measured?.completion,
     async validateSelection(current: AbortSignal) {
       const selection = current.aborted ? undefined : await select(current);
       if (
@@ -221,25 +236,15 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
       )
         throw new Error('Cold selection or original sources changed.');
     },
-    capture: async (
-      batches: readonly Runtime.EvidenceBatch[],
-    ): Promise<JsonObject> => ({
-      ...(await captureColdRagConversationState({
-        registry,
-        tracker,
-        external,
-        ...scope,
-        knownCallIds: await input.readKnownCallIds(),
-        batches,
-        researchPaging: bundle.generated.researchPagingSnapshot?.(
-          scope.operationRunId,
-        ),
-        artifactPaging: bundle.generated.artifactPagingSnapshot?.(),
-        options,
-        origin: input.observer,
-        signal,
-      })),
-      ...(publicSearch ? { publicSearch: { ...publicSearch } } : {}),
+    capture: coldRestoredStateCapture({
+      input,
+      registry,
+      tracker,
+      external,
+      scope,
+      bundle,
+      options,
+      publicSearch,
     }),
   };
 }

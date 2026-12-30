@@ -244,6 +244,6 @@ extension DailyReportEvidenceUITestConditions {
         XCTAssertGreaterThanOrEqual(content.minY, top.maxY + offset.dy - 1)
         XCTAssertTrue(owner.frame.insetBy(dx: -1, dy: -1).contains(bar) && bar.width > bar.height && bar.midY > owner.frame.midY)
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isHittable)
-        try NavigationGeometryUITestConditions.captureBoundary(app, navigationID: "navigation-tab-overview", name: "daily-report-ordinary-top-boundary", testCase: testCase, requireCurrentNavigation: true)
+        try NavigationGeometryUITestConditions.captureBoundary(app, navigationID: "navigation-tab-overview", testCase: testCase, requireCurrentNavigation: true)
     }
 }

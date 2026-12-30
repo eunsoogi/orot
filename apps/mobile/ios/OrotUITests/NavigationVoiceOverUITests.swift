@@ -128,7 +128,7 @@ extension RootNavigationUITests {
             settings.doubleTap()
             NavigationUITestConditions.route(app, markers: ["settings-title"])
             XCTAssertTrue(settings.isSelected)
-            try NavigationGeometryUITestConditions.captureBoundary(app, navigationID: "navigation-tab-settings", name: "voiceover-settings-activation", testCase: self)
+            try NavigationGeometryUITestConditions.captureBoundary(app, navigationID: "navigation-tab-settings", testCase: self)
 
             let health = UITestConditions.element(app, "settings-open-permissions-and-sync")
             try focusWithVoiceOver(health, expected: "권한 및 동기화", service: service)

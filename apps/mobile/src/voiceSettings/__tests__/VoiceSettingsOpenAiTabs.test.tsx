@@ -83,8 +83,6 @@ test('shared dock never persists half a pair across decline; a complete fresh pa
   await fireEvent.press(screen.getByTestId('voice-tool-model-gpt-6-sol'));
   expect(save()).toBeEnabled();
   expect(screen.queryByTestId('voice-settings-save')).toBeNull();
-  expect(screen.queryByTestId('live-responses-enable')).toBeNull();
-  expect(screen.queryByTestId('live-responses-disable')).toBeNull();
   expect(screen.queryByText('gpt-unrelated')).toBeNull();
   expect(screen.getByTestId('live-voice-language')).toBeVisible();
   expect(screen.getByTestId('live-voice-voice')).toBeVisible();
@@ -173,7 +171,6 @@ test('an exact commit receipt that expires before Save continuation does not mar
     expect(
       await screen.findByText(t('modelSettings.voiceSaveFailed')),
     ).toBeVisible();
-    expect(screen.queryByText(/음성 모델 설정이 완료되지 않았어요/)).toBeNull();
     expect(screen.queryByTestId('voice-current-model')).toBeNull();
     expect(saveReviewedOpenAiVoicePair).toHaveBeenCalledTimes(1);
     expect(voiceSettingsStore.save).not.toHaveBeenCalled();

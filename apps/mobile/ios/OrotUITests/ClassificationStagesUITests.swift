@@ -82,7 +82,6 @@ extension AppointmentConsentUITests {
         XCTAssertTrue(readable.contains("분류근거:의료방문·검사일정"))
         XCTAssertEqual(node(app, "calendar-classification-synthetic-provider-calls").label, "syntheticProviderCalls=2")
         XCTAssertFalse(node(app, "inference-disclosure-sheet").exists)
-        NavigationGeometryUITestConditions.captureScreen(app, name: "classification-long-result-returned", testCase: self)
         assertClassificationCircleReturn(app, dock: dock, expectLeft: expectDuo)
     }
 
@@ -126,9 +125,8 @@ extension AppointmentConsentUITests {
         XCTAssertFalse(node(app, "inference-disclosure-sheet").exists)
         XCTAssertGreaterThanOrEqual(gate.frame.height, 44)
         XCTAssertTrue(gate.isHittable)
+        // The measured layout includes fixture controls: their 45pt gate and diagnostic text reduce the product stage height.
         try captureStageLayout(app, stage: "progress-\(percent)", anchor: anchor, measuredProgress: predicate)
-        // Evidence includes fixture controls: their 45pt gate and diagnostic text reduce the product stage height.
-        NavigationGeometryUITestConditions.captureScreen(app, name: "classification-progress-\(percent)", testCase: self)
     }
 
     /// The single detail surface has a dedicated Back action and no pagination.

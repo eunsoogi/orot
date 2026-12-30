@@ -39,7 +39,6 @@ extension RootNavigationUITests {
         XCTAssertGreaterThan(landscape.width, landscape.height)
         let rail = UITestConditions.element(app, "react-navigation-right-rail")
         XCTAssertTrue(rail.waitForAppearance(), app.debugDescription)
-        capture(app, "settings-provider-react-rail")
         XCTAssertGreaterThan(rail.frame.height, rail.frame.width)
 
         let option = UITestConditions.element(app, "provider-option-0")
@@ -75,7 +74,6 @@ extension RootNavigationUITests {
         XCTAssertGreaterThan(backFrame.minX, owner.midX)
         XCTAssertEqual(backFrame.maxX, saveFrame.maxX, accuracy: 1)
         XCTAssertLessThanOrEqual(backFrame.maxY, saveFrame.minY)
-        capture(app, "settings-provider-react-back-and-save")
 
         save.tap()
         XCTAssertTrue(app.buttons["inference-disclosure-allow"].waitForAppearance(), app.debugDescription)
@@ -122,7 +120,6 @@ extension RootNavigationUITests {
         XCTAssertEqual(UITestConditions.wait(for: [landscape], on: [app]), .completed, app.debugDescription)
         NavigationUITestConditions.route(app, markers: ["settings-provider-screen"])
         try verifyProviderSelectionLayout(app)
-        capture(app, "provider-selection-duo-landscape")
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])

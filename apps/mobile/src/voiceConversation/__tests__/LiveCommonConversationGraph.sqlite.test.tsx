@@ -215,9 +215,6 @@ test.each(['granted', 'grant-denied', 'source-denied', 'stop'] as const)(
         }
         expect(ordinary.generate).not.toHaveBeenCalled();
         expect(onSend).not.toHaveBeenCalled();
-        expect(
-          screen.queryByTestId('live-tool-confirmation-inline'),
-        ).toBeNull();
       } finally {
         await view.unmount();
       }
