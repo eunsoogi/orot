@@ -34,7 +34,6 @@ import {
   now,
   openFixture,
 } from './testSupport/overviewPossibilityFixture';
-import { expectOverviewHistoryAction } from './testSupport/overviewConsultedEntryCoverage';
 type Send = ConversationScreenProps['onSend'];
 const lease = { id: 'selected', version: 0 };
 test.each([
@@ -52,8 +51,6 @@ test.each([
   'ordinary-text',
   'replay',
   'prior-dialogue',
-  'existing-action',
-  'stock-history-port',
   'selection-retired',
   'lease-retired',
 ] as const)(
@@ -66,7 +63,7 @@ test.each([
     // real eligible entry and all owner/route negatives use the enabled branch.
     const enable = jest
       .spyOn(build, 'consultedPossibilityBuildEnabled')
-      .mockReturnValue(mode !== 'default' && mode !== 'existing-action');
+      .mockReturnValue(mode !== 'default');
     installProtection();
     const restoreNative = installNativeModule('OrotProviderDiagnostics', {
       enabled: mode === 'diagnostics',
@@ -110,14 +107,11 @@ test.each([
     let settle: ReturnType<Send> | undefined;
     const versions: string[] = [];
     const unmarkedVersions: string[] = [];
-    const saveConversationHistory = jest.fn(async () => 'not-written');
-    const stockHistoryPort =
-      mode === 'existing-action' || mode === 'stock-history-port';
     const useFinalRunner = jest.fn<
       ReturnType<typeof runRagConversationTurn>,
       Parameters<typeof runRagConversationTurn>
     >(async options => {
-      await expectOverviewHistoryAction(mode, options.workflow);
+      expect(options.workflow.actions ?? []).toHaveLength(0);
       const legacy = freshRoutedPossibilityVersion('82', { ...options });
       unmarkedVersions.push(legacy);
       versions.push(freshRoutedPossibilityVersion('82', options));
@@ -157,7 +151,6 @@ test.each([
             resolveHealthContextWindow: async () => window,
           }),
           openConversationArtifactStorage: async () => storage,
-          ...(stockHistoryPort ? { saveConversationHistory } : {}),
         };
       },
       registry: f.registry,
@@ -219,12 +212,7 @@ test.each([
         expect(submitted?.[3]?.retentionSession).toEqual(lease);
         if (mode === 'replay') await send(...submitted!);
       }
-      const enabled = [
-        'tap',
-        'diagnostics',
-        'replay',
-        'stock-history-port',
-      ].includes(mode);
+      const enabled = ['tap', 'diagnostics', 'replay'].includes(mode);
       expect(versions).toEqual(
         mode === 'selection-retired' || mode === 'lease-retired'
           ? []
@@ -233,8 +221,6 @@ test.each([
             : [enabled ? routedOverviewOwnedReadVersion : unmarkedVersions[0]],
       );
       expect(externalSearch).not.toHaveBeenCalled();
-      if (stockHistoryPort)
-        expect(saveConversationHistory).not.toHaveBeenCalled();
     } finally {
       await unmount?.();
       store.dispose();

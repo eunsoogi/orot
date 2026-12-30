@@ -20,17 +20,16 @@ const typedTarget = {
 
 function fixture() {
   const downstream = jest.fn(async () => ({ status: 'no_evidence' as const }));
-  const save = jest.fn(async () => 'local-only-key');
   const { sendRagMessage } = createConversationSummaryIntegration({
     consent: { authorize: jest.fn() },
     dependencies: {},
-    loadData: jest.fn(async () => ({ saveConversationHistory: save }) as never),
+    loadData: jest.fn(async () => ({}) as never),
     selectedAi: jest.fn(),
     registry: new LocalEvidenceReferenceRegistry(),
     sendRagMessage: downstream,
     loadSavedVisitQuestions: jest.fn(),
   });
-  return { sendRagMessage, save, downstream };
+  return { sendRagMessage, downstream };
 }
 
 it('attached questions reach only the closed recording route even with a leftover typed target', async () => {
@@ -55,7 +54,6 @@ it('attached questions reach only the closed recording route even with a leftove
     observer,
     typedTarget,
   );
-  expect(f.save).not.toHaveBeenCalled();
 });
 
 it('refuses a memory command with an attachment and sends a typed one to the selected model', async () => {
@@ -69,7 +67,6 @@ it('refuses a memory command with an attachment and sends a typed one to the sel
     await f.sendRagMessage(memoryQuestion, [], controller.signal, active),
   ).toEqual({ status: 'failure', kind: 'validation_failed' });
   expect(f.downstream).not.toHaveBeenCalled();
-  expect(f.save).not.toHaveBeenCalled();
   expect(
     await f.sendRagMessage(memoryQuestion, [], controller.signal, session),
   ).toEqual({ status: 'no_evidence' });
@@ -79,5 +76,4 @@ it('refuses a memory command with an attachment and sends a typed one to the sel
     controller.signal,
     { ...session, memoryCommand: true, suppressContextualOpening: true },
   );
-  expect(f.save).not.toHaveBeenCalled();
 });
