@@ -26,6 +26,17 @@ test('a web search states when it returned only links already found', async () =
     providerSuccess({ ...publicResponse, text: 'Another synthetic wording.' }),
   );
   expect(await search()).toEqual([true]);
+  // An unusable new address is not a new verified finding.
+  f.search.mockResolvedValueOnce(
+    providerSuccess({
+      ...publicResponse,
+      citations: [
+        ...publicResponse.citations,
+        { title: 'Unsafe', url: 'file:///synthetic/unsafe' },
+      ],
+    }),
+  );
+  expect(await search()).toEqual([true]);
   f.search.mockResolvedValueOnce(
     providerSuccess({
       ...publicResponse,

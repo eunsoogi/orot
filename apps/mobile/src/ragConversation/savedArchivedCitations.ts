@@ -1,4 +1,4 @@
-import { publicWebSources } from '../externalMedicalEvidence/publicWebSources';
+import { publicWebSourceEntries } from '../externalMedicalEvidence/publicWebSources';
 import type { EvidenceReference } from '@orot/agent-runtime';
 /** Presentation metadata only. No locator, URL, source ID, or executable alias. */
 export type SavedArchivedCitation = Readonly<{
@@ -58,13 +58,13 @@ export function projectSavedArchivedCitations(
           ? 'public_web'
           : sourceKind;
       if (kind === 'public_web' && typeof reference.sourceId === 'string') {
-        const links = publicWebSources({
+        const links = publicWebSourceEntries({
           sourceKind: 'external_medical',
           sourceId: reference.sourceId,
           locator: locator as EvidenceReference['locator'],
         });
-        if (links)
-          return links.map(({ title }, publicOrdinal) => ({
+        if (links.length)
+          return links.map(({ source: { title }, ordinal: publicOrdinal }) => ({
             kind,
             ordinal,
             publicOrdinal,
