@@ -203,15 +203,19 @@ const daily = rows.filter(([, { kind }]) =>
   ].includes(kind),
 );
 test.each(daily)('a Daily Summary fact of %s has them too', (_, row) => {
-  const [fact] = dailyReportFacts([row], [
-    {
-      source: row.kind,
-      recordId: row.record.id,
-      occurrence: { startInclusive: at, endExclusive: until },
-      ingestedAt: at,
-      revision: 'synthetic-revision',
-    },
-  ] as unknown as Parameters<typeof dailyReportFacts>[1]);
+  const [fact] = dailyReportFacts(
+    [row],
+    [
+      {
+        source: row.kind,
+        recordId: row.record.id,
+        occurrence: { startInclusive: at, endExclusive: until },
+        ingestedAt: at,
+        revision: 'synthetic-revision',
+      },
+    ] as unknown as Parameters<typeof dailyReportFacts>[1],
+    'Asia/Seoul',
+  );
   for (const text of [fact!.text, fact!.modelText]) {
     expect(text).toContain(local);
     expectAppWords(text);

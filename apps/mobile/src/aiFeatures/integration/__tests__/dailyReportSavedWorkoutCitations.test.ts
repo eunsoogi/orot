@@ -1,4 +1,5 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
+import { createDailyReportIdentity } from '@orot/domain';
 import * as civilTime from '../../../i18n/civilTime';
 import { dailyReportCitationPresentation } from '../dailyReportCitationPresentation';
 import { sensorSummaryText } from '../dailyReportSensorFacts';
@@ -6,8 +7,10 @@ import type { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { summarizeProviderObservations } from '../providerObservationProjection';
 import { workout, workoutLengths } from '../testSupport/timedRecords';
 
+const identity = createDailyReportIdentity('2026-12-23', 'Asia/Seoul');
+// The person travelled after the report was saved.
 beforeEach(() =>
-  jest.spyOn(civilTime, 'deviceTimeZone').mockReturnValue('Asia/Seoul'),
+  jest.spyOn(civilTime, 'deviceTimeZone').mockReturnValue('America/New_York'),
 );
 afterEach(() => jest.restoreAllMocks());
 
@@ -42,6 +45,7 @@ const registry = {
 const presented = (text: string, members: readonly number[]) =>
   dailyReportCitationPresentation(
     {
+      identity,
       observations: [
         {
           text,
@@ -66,7 +70,7 @@ const current =
   '기록된 운동 시간: 조회한 기록 4개 2026년 12월 23일 00:19 ~ 2026년 12월 23일 03:19 최솟값 21분, 최댓값 2시간 1분, 평균 1시간 11분';
 
 test('a report writes the workouts of a day in the words of the app', () =>
-  expect(sensorSummaryText(summary!.content)).toBe(current));
+  expect(sensorSummaryText(summary!.content, identity.timeZone)).toBe(current));
 
 test.each([
   ['an earlier version', earlier],

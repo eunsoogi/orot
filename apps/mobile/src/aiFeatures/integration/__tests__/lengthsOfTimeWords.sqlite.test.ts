@@ -122,8 +122,10 @@ async function dailyMaterial(unit: Unit, share?: number) {
   const data = { findIdentifiers: async () => [] };
   const single = rows.slice(0, 1);
   const facts = [
-    ...dailyReportSensorFacts(rows, sourcesOf(rows)).facts,
-    ...dailyReportSensorFacts(single, sourcesOf(single)).facts,
+    ...dailyReportSensorFacts(rows, sourcesOf(rows), timedWindow.timeZone)
+      .facts,
+    ...dailyReportSensorFacts(single, sourcesOf(single), timedWindow.timeZone)
+      .facts,
   ];
   const { signal } = new AbortController();
   return (await dailyReportProviderFacts(data, rows, facts, signal)).map(
@@ -184,9 +186,11 @@ test('the sentence on one workout says its length, and other amounts keep their 
     ...rows,
     { kind: 'health_observation' as const, record: steps },
   ];
-  const texts = dailyReportFacts(values, sourcesOf(values)).map(
-    ({ text }) => text,
-  );
+  const texts = dailyReportFacts(
+    values,
+    sourcesOf(values),
+    timedWindow.timeZone,
+  ).map(({ text }) => text);
   workoutLengths.forEach(({ shown }, index) =>
     expect(texts[index]).toMatch(
       new RegExp(`^기록된 운동 시간: ${shown} 시각: `, 'u'),

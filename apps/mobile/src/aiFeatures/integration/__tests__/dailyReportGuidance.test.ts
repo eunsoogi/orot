@@ -85,7 +85,7 @@ test('step observations create neither workout-absence claims nor exercise advic
 });
 test('a person and a model read the same names and units while the record keeps its own', () => {
   const values = [sample('step_count', 8, 'count')];
-  const facts = dailyReportFacts(values, sources(values));
+  const facts = dailyReportFacts(values, sources(values), 'UTC');
   expect(facts[0]?.text).toContain('걸음 수: 8 걸음');
   expect(facts[0]?.text).not.toContain('step_count');
   expect(facts[0]?.text).not.toContain('2035-01-01T');
