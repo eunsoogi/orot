@@ -162,6 +162,11 @@ jobs:
         background: true
         continue-on-error: true
         with: { directory: artifacts/ios-focus }
+      # Comparison of #4671, not for main.
+      - uses: ./.github/actions/ios-compare-evidence
+        background: true
+        continue-on-error: true
+        with: { directory: artifacts/ios-focus }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with: { node-version-file: .nvmrc }
       - run: node scripts/ci/ios-job-stages.mjs mark setup
@@ -184,7 +189,9 @@ jobs:
         if: needs.products.outputs.profile == 'speech'
         run: exec node scripts/ci/run-ios-stage.mjs speech-runtime -- bash scripts/ci/prepare-ios-test-runtime.sh speech
       - name: Boot the dedicated execution destination
-        env: { PROFILE: '${{ needs.products.outputs.profile }}' }
+        env:
+          PROFILE: ${{ needs.products.outputs.profile }}
+          OROT_SERVICE_COMPARISON: 'on'
         run: exec node scripts/ci/run-ios-stage.mjs simulator-boot -- scripts/ci/run-command.sh ios-focus-boot artifacts/ios-focus/simulator.log -- node scripts/ci/ios-test-simulator.mjs prepare "$PROFILE" artifacts/ios-focus/simulator-owner.json
       - name: Record hosted Simulator biometric controls
         if: needs.products.outputs.mode == 'authentication'

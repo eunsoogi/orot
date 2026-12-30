@@ -21,12 +21,14 @@ test('every hosted test job records in the background and always ends its record
     assert.match(steps[index - 1].uses, /ios-host-bootstrap$/, at);
     // Test steps stay in the foreground without an exemption, so their exit status decides the job.
     for (const key of ['background', 'continue-on-error']) {
+      // The comparison of #4671 adds one more recorder to the focused job, directly after the first.
+      const recorders = steps.slice(index, index + (file === 'ios-focused.yml' ? 2 : 1));
       assert.deepEqual(
         steps.filter((step) => key in step),
-        [steps[index]],
+        recorders,
         at,
       );
-      assert.equal(steps[index][key], true, at);
+      for (const recorder of recorders) assert.equal(recorder[key], true, at);
     }
     const last = steps.at(-1);
     assert.equal(last.if, 'always()', at);

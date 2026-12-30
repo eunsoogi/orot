@@ -13,6 +13,7 @@ import {
   stageRunEnvironment,
   stageStopGraceMs,
 } from './ios-job-stages.mjs';
+import { limitServices } from './ios-service-limits.mjs';
 import { endStall, lastOutcome } from './ios-stall-end.mjs';
 import { readProcessSnapshotAsync } from './ios-test-owned-process-supervisor.mjs';
 
@@ -195,6 +196,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (separator !== '--' || !command.length)
     throw new Error('Usage: run-ios-stage.mjs <stage> -- <command> [args...]');
   process.exitCode = await runStage(stage, command);
+  // Comparison of #4671, not for main. It runs after the clock of the boot and before that of the preparation.
+  if (
+    stage === 'simulator-boot' &&
+    !process.exitCode &&
+    process.env.OROT_SERVICE_COMPARISON === 'on'
+  )
+    await limitServices(dirname(process.env.OROT_JOB_STAGES)).catch((error) =>
+      console.error(error),
+    );
   if (process.env.OROT_JOB_STAGES && lastOutcome(process.env.OROT_JOB_STAGES) === 'stalled')
     await endStall(dirname(process.env.OROT_JOB_STAGES));
   // A killed process that the host has not reaped would otherwise keep this one alive.

@@ -192,7 +192,12 @@ test('focused consumer verifies exact products before its only boot and retains 
   );
   assert.deepEqual(
     tolerant.map((step) => step.uses),
-    ['./.github/actions/ios-test-attempts', './.github/actions/ios-progress-evidence'],
+    [
+      './.github/actions/ios-test-attempts',
+      './.github/actions/ios-progress-evidence',
+      // The comparison of #4671 adds this second background recorder. Not for main.
+      './.github/actions/ios-compare-evidence',
+    ],
   );
   assert.ok(jobs.every((job) => !('continue-on-error' in job)));
   assert.match(action, /build-ios-tests\.mjs "\$PROFILE"/);
