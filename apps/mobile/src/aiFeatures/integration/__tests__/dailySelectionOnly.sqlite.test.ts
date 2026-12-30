@@ -11,6 +11,7 @@ import {
 } from '../testSupport/dailySummaryRun';
 import { possibility } from '../testSupport/externalReportRuns';
 import { reportRoutes } from '../testSupport/reportRoutes';
+import { pairRows } from '../../../../test-support/pairRows';
 
 connectResponsesAccount();
 beforeEach(() => {
@@ -106,56 +107,6 @@ describe.each(reportRoutes)('Daily Summary with %s', route => {
       );
   });
 
-  test.each<
-    [string, readonly object[], (facts: readonly DailyFact[]) => object]
-  >([
-    [
-      'the measurement lies outside the workout',
-      [{ ...workout, ...at('02:00'), endedAt: '2035-01-01T03:00:00Z' }],
-      chooseHeartRate,
-    ],
-    [
-      'the measurement was taken minutes after the workout ended',
-      [{ ...workout, ...at('00:20'), endedAt: '2035-01-01T00:55:00Z' }],
-      chooseHeartRate,
-    ],
-    [
-      'the chosen value sums up several measurements',
-      [
-        workout,
-        { ...reportObservation, ...at('01:10'), id: 'synthetic-second' },
-      ],
-      chooseHeartRate,
-    ],
-    [
-      'the measurement was not chosen',
-      [workout],
-      facts => ({
-        indexes: [factOf(facts, materialConceptWord('workout_duration'))],
-      }),
-    ],
-    [
-      'another value exists for the same moment',
-      [
-        workout,
-        {
-          ...reportObservation,
-          id: 'synthetic-conflict',
-          value: { ...reportObservation.value, amount: 99 },
-        },
-      ],
-      chooseHeartRate,
-    ],
-  ])('says nothing about a workout when %s', async (_, records, value) => {
-    const { report } = await runDailySummary(route, {
-      seed: put(...records),
-      value,
-    });
-    expect(
-      report.supportedContext.filter(item => item.section === 'model'),
-    ).toEqual([]);
-  });
-
   test('lists no further sources under an action, and an earlier report keeps that line', async () => {
     const pressure = {
       ...reportObservation,
@@ -223,3 +174,60 @@ describe.each(reportRoutes)('Daily Summary with %s', route => {
     );
   });
 });
+
+const silent: readonly (readonly [
+  string,
+  readonly object[],
+  (facts: readonly DailyFact[]) => object,
+])[] = [
+  [
+    'the measurement lies outside the workout',
+    [{ ...workout, ...at('02:00'), endedAt: '2035-01-01T03:00:00Z' }],
+    chooseHeartRate,
+  ],
+  [
+    'the measurement was taken minutes after the workout ended',
+    [{ ...workout, ...at('00:20'), endedAt: '2035-01-01T00:55:00Z' }],
+    chooseHeartRate,
+  ],
+  [
+    'the chosen value sums up several measurements',
+    [workout, { ...reportObservation, ...at('01:10'), id: 'synthetic-second' }],
+    chooseHeartRate,
+  ],
+  [
+    'the measurement was not chosen',
+    [workout],
+    facts => ({
+      indexes: [factOf(facts, materialConceptWord('workout_duration'))],
+    }),
+  ],
+  [
+    'another value exists for the same moment',
+    [
+      workout,
+      {
+        ...reportObservation,
+        id: 'synthetic-conflict',
+        value: { ...reportObservation.value, amount: 99 },
+      },
+    ],
+    chooseHeartRate,
+  ],
+];
+test.each(
+  pairRows(silent, reportRoutes).map(
+    ([row, route]) => [...row, route] as const,
+  ),
+)(
+  'says nothing about a workout when %s: %s',
+  async (_, records, value, route) => {
+    const { report } = await runDailySummary(route, {
+      seed: put(...records),
+      value,
+    });
+    expect(
+      report.supportedContext.filter(item => item.section === 'model'),
+    ).toEqual([]);
+  },
+);

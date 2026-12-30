@@ -5,6 +5,7 @@ import type { FileTurnModel } from '../testSupport/selectedFileTurnModels';
 import { viewConversation } from '../testSupport/viewAnswerFixture';
 import { unrelatedChanges } from '../testSupport/unrelatedRecordChanges';
 import { recordViews, viewFixtures } from '../testSupport/viewAnswerRecords';
+import { pairRows } from '../../../../test-support/pairRows';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -12,11 +13,7 @@ const kinds: readonly FileTurnModel[] = [
   'on-device',
   'cloud without documents',
 ];
-test.each(
-  kinds.flatMap(kind =>
-    Object.keys(unrelatedChanges).map(change => [change, kind] as const),
-  ),
-)(
+test.each(pairRows(Object.keys(unrelatedChanges), kinds))(
   'every source opens with the records its answer used when %s: %s',
   async (change, kind) => {
     const conversation = await viewConversation(kind);
