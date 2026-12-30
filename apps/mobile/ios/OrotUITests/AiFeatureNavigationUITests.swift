@@ -122,6 +122,9 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
             try captureAppearance(app, "calendar-classification-\(suffix)")
             try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             NavigationUITestConditions.route(app, markers: ["calendar-title"])
+            // Schedule is a Records destination without root tabs; return to Records before changing the tab.
+            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+            NavigationUITestConditions.route(app, markers: NavigationUITestConditions.recordsMarkers)
             try NavigationUITestConditions.openTab(app, "overview", markers: ["rag-conversation-screen"])
             try NavigationUITestConditions.tapNavigation(app, "navigation-tab-settings")
             let modelSettings = node(app, "settings-open-provider")
