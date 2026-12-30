@@ -2,6 +2,7 @@ import type { AnalysisPhotoKind } from '../agent/execution/analysisPhotoScope';
 import { containsDefinitiveClinicalClaim } from '../diseaseHypotheses/clinicalClaimGuard';
 import { t } from '../i18n';
 import { isVisibleFeaturePhrase } from './visibleFeaturePhrase';
+import { singlePhotoAnswerBlock } from '../providers/photoAnswerBlock';
 import type { ConversationPhotoSubmission } from '../storage/conversationStoredPhotoLinks';
 import { summarizeConversationPhotos } from '../storage/conversationStoredPhotoLinks';
 import {
@@ -32,9 +33,12 @@ export function conversationImageInstruction(kind: AnalysisPhotoKind) {
 /** Reject an ambiguous ordering, instruction, image echo or clinical claim.
  * Absence of a safe observation must never trigger another image request. */
 function readObservations(text: string, size: number): unknown[] {
-  if (text.length > 1200) return [];
+  // Keep the existing bound on the reply; only the single JSON block, never
+  // its surrounding prose, can contain observations for the ordered photos.
+  const block = text.length > 1200 ? null : singlePhotoAnswerBlock(text);
+  if (!block) return [];
   try {
-    const values: unknown = JSON.parse(text);
+    const values: unknown = JSON.parse(block.json);
     return Array.isArray(values) && values.length === size ? values : [];
   } catch {
     return [];

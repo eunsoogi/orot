@@ -1,4 +1,5 @@
 import type { StructuredOutputFormat } from '@orot/model-runtime';
+import { singlePhotoAnswerBlock } from '../providers/photoAnswerBlock';
 
 /** What every classification model is asked for, and the only reply that counts. */
 const dayVerdicts = ['food', 'other', 'unsure'] as const;
@@ -33,24 +34,6 @@ export function classificationPrompt(count: number): string {
 
 /** Room for a short description of three photos around the answer. */
 const REPLY_LIMIT = 4096;
-
-/**
- * Models without a schema may describe the photos around the answer they were asked
- * for. The answer counts only when it is the one JSON block of the reply, on its own
- * lines or in one closed code fence. A bracket, fence or label in the text around it
- * could be a second or partial answer, so such a reply has no answer.
- */
-function answerBlock(reply: string): string | null {
-  const found =
-    /^[ \t]*(?:```[ \t]*[a-z]*\s*([[{"][\s\S]*[\]}"])\s*```|([[{"][\s\S]*[\]}"]))[ \t]*$/imu.exec(
-      reply,
-    );
-  if (!found) return null;
-  const around =
-    reply.slice(0, found.index) + reply.slice(found.index + found[0].length);
-  if (/[[\]{}`]|food|other|unsure/iu.test(around)) return null;
-  return found[1] ?? found[2] ?? null;
-}
 
 const PHOTO_KEY = /^(?:photo|image|사진)[ _-]?([1-9])$/iu;
 const NUMBER_KEY = /^(?:photo|image|index|number|사진|번호)$/iu;
@@ -102,8 +85,12 @@ const compactLength = (json: string) => json.replace(/\s/gu, '').length;
 
 /** One judgment per photo in input order, or `null` when the reply has no single meaning. */
 export function decisions(text: string, count: number): Verdict[] | null {
-  const block = text.length > REPLY_LIMIT ? null : answerBlock(text);
-  if (!block) return null;
+  const answerBlock =
+    text.length > REPLY_LIMIT ? null : singlePhotoAnswerBlock(text);
+  // Day verdict labels in the surrounding text could be alternative judgments.
+  if (!answerBlock || /food|other|unsure/iu.test(answerBlock.surrounding))
+    return null;
+  const block = answerBlock.json;
   try {
     const parsed: unknown = JSON.parse(block);
     // JSON.parse silently keeps the last value of a repeated key, so a shorter

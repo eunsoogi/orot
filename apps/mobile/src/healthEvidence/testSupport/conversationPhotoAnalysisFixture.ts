@@ -30,6 +30,19 @@ jest.mock('../../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 
+export const photoReplyProse =
+  'synthetic surrounding prose that must never become evidence';
+/** Deliberately untrusted text outside the one complete synthetic JSON answer. */
+export function wrappedPhotoReply(
+  json: string,
+  form: 'bare' | 'described' | 'fenced',
+) {
+  return form === 'bare'
+    ? json
+    : form === 'described'
+      ? `${photoReplyProse}\n\n${json}`
+      : `\`\`\`json\n${json}\n\`\`\`\n${photoReplyProse}`;
+}
 export const firstJPEG = syntheticDirectJPEG;
 // A second synthetic quantization table, keeping the same JPEG structure.
 export const secondJPEG = firstJPEG.replace('DAAoH', 'DAAsH');

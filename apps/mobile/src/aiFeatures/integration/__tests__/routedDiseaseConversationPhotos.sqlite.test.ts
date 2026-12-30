@@ -9,6 +9,8 @@ import {
   decoded,
   firstJPEG,
   openPhotoAnalysis,
+  photoReplyProse,
+  wrappedPhotoReply,
 } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
 import { conversationTaskInput } from '../../../ragConversation/conversationEntryContext';
 import { conversationWorkflowContext } from '../../../ragConversation/conversationWorkflowContext';
@@ -29,36 +31,46 @@ const photoTurn = {
   photoEvidence: [{ evidenceId: 'photo-1' }],
   workflow: { photoInput: { evidenceIds: ['photo-1'] } },
 } as unknown as RagConversationRunOptions;
-test('a Conversation-requested report gets earlier photos once as context it cannot cite', async () => {
-  const f = await openPhotoAnalysis();
-  try {
-    await f.approve();
-    await f.add('1', [firstJPEG]);
-    const run = await routed(f);
-    expect(sentImages(f)).toEqual([[decoded(firstJPEG)]]);
-    const context = conversationWorkflowContext(run.options);
-    // Still the routed report, never the photo-reading task.
-    expect(requestsRoutedPossibilityReport({ context })).toBe(true);
-    expect(context).not.toHaveProperty('photoAttachment');
-    const input = conversationTaskInput(question, context, []);
-    expect(input.conversationPhotoContext).toEqual([
-      expect.stringContaining('손등의 붉은 부위'),
-    ]);
-    expect(input.conversationPhotoContext![0]).toMatch(/^대화 사진 · 첨부일/);
-    expect(input).not.toHaveProperty('attachmentIntent');
-    expect(JSON.stringify(input)).not.toContain('photo-reply');
-    // The report lists the photo it used as an app-written line.
-    expect(run.outcome).toEqual({
-      ...answer,
-      answer: expect.stringMatching(
-        /^검토 보고서\n\n이 결과에 참고한 사진: 대화 사진 · 첨부일 \d{4}-\d{2}-\d{2} 1장$/,
-      ),
-    });
-    expect(f.photo.input.confirm).not.toHaveBeenCalled();
-  } finally {
-    f.close();
-  }
-});
+test.each(['bare', 'described', 'fenced'] as const)(
+  'a Conversation-requested report gets earlier photos once as context it cannot cite (%s)',
+  async form => {
+    const f = await openPhotoAnalysis(
+      form === 'bare'
+        ? {}
+        : { reply: () => wrappedPhotoReply('["손등의 붉은 부위"]', form) },
+    );
+    try {
+      await f.approve();
+      await f.add('1', [firstJPEG]);
+      const run = await routed(f);
+      expect(sentImages(f)).toEqual([[decoded(firstJPEG)]]);
+      const context = conversationWorkflowContext(run.options);
+      // Still the routed report, never the photo-reading task.
+      expect(requestsRoutedPossibilityReport({ context })).toBe(true);
+      expect(context).not.toHaveProperty('photoAttachment');
+      const input = conversationTaskInput(question, context, []);
+      expect(input.conversationPhotoContext).toEqual([
+        expect.stringContaining('손등의 붉은 부위'),
+      ]);
+      expect(input.conversationPhotoContext![0]).toMatch(/^대화 사진 · 첨부일/);
+      expect(input).not.toHaveProperty('attachmentIntent');
+      expect(JSON.stringify(input)).not.toContain('photo-reply');
+      expect(JSON.stringify([input, run.outcome])).not.toContain(
+        photoReplyProse,
+      );
+      // The report lists the photo it used as an app-written line.
+      expect(run.outcome).toEqual({
+        ...answer,
+        answer: expect.stringMatching(
+          /^검토 보고서\n\n이 결과에 참고한 사진: 대화 사진 · 첨부일 \d{4}-\d{2}-\d{2} 1장$/,
+        ),
+      });
+      expect(f.photo.input.confirm).not.toHaveBeenCalled();
+    } finally {
+      f.close();
+    }
+  },
+);
 
 test('a new photo turn starts no earlier-photo step and cannot carry its context', async () => {
   const f = await openPhotoAnalysis();
