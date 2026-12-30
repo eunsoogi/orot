@@ -14,7 +14,7 @@ import {
 } from '../../appEntry/StartupOverviewCanonicalEntry';
 import type { StartupOverviewFrame } from '../../appEntry/startupOverviewSettlement';
 import type { StartupOverviewReportOwner } from './StartupOverviewReportPreparation';
-import { useContext, useEffect } from 'react';
+import { useContext, useEffect, useLayoutEffect } from 'react';
 
 jest.mock('../../appEntry/StartupOverviewViewReceipts', () => {
   const actual = jest.requireActual(
@@ -93,6 +93,34 @@ test('a shown pending row stays for the minimum before its value', async () => {
   await act(async () => jest.advanceTimersByTime(499));
   expect(screen.queryByText('120 BPM')).toBeNull();
   await act(async () => jest.advanceTimersByTime(1));
+  expect(workoutRow()).toHaveTextContent('120 BPM');
+  expect(panel().queryAllByLabelText(loadingLabel)).toHaveLength(0);
+});
+
+/** End the delay after the value is drawn, before any passive effect runs: a
+ * busy device can run the due timer between those two steps. */
+function EndDelayWithValue({ drawn }: { readonly drawn: boolean }) {
+  useLayoutEffect(() => {
+    if (drawn) jest.advanceTimersByTime(1);
+  }, [drawn]);
+  return null;
+}
+
+test('a value drawn as the delay ends is not covered by a pending row', async () => {
+  const at = (drawn: boolean) => (
+    <>
+      <OverviewHeartPanel
+        width={304}
+        state={drawn ? 'ready' : 'loading'}
+        metrics={drawn ? { heartRate } : {}}
+        {...(drawn ? { workout } : {})}
+      />
+      <EndDelayWithValue drawn={drawn} />
+    </>
+  );
+  const view = await render(at(false));
+  await act(async () => jest.advanceTimersByTime(299));
+  await view.rerender(at(true));
   expect(workoutRow()).toHaveTextContent('120 BPM');
   expect(panel().queryAllByLabelText(loadingLabel)).toHaveLength(0);
 });

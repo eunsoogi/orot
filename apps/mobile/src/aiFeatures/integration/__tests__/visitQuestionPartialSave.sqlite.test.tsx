@@ -120,8 +120,10 @@ async function saveTwoOfThree(
 
 // At a Glance runs once for each model below, 'account' included.
 const otherSurfaces = visitSaveSurfaces.filter(name => name !== 'At a Glance');
+// The only row that rewords a question with a deleted source on this screen.
+const deletedOnScreen = ['question screen', refusals[0]!] as const;
 test.each(
-  pairRows(otherSurfaces, refusals).map(
+  [...pairRows(otherSurfaces, refusals), deletedOnScreen].map(
     ([surface, refusal]) => [surface, ...refusal] as const,
   ),
 )('%s: saves the other questions when %s', (surface, ...refusal) =>

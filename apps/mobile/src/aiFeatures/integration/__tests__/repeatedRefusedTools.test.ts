@@ -89,9 +89,13 @@ function conversation(
 }
 
 const sides = ['on-device', 'cloud'] as const;
-const cases = pairRows(endlessInputs, sides).map(
-  ([[input, calls], where]) => [input, where, calls] as const,
-);
+const cases = [
+  ...pairRows(endlessInputs, sides).map(
+    ([[input, calls], where]) => [input, where, calls] as const,
+  ),
+  // The most calls in the smallest context window.
+  ['a new input each time', 'on-device', 16] as const,
+];
 
 test.each(cases)(
   'Conversation answers a model that repeats a refused tool: %s, %s',
