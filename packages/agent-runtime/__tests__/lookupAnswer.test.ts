@@ -10,11 +10,14 @@ const kinds = [
   ['an unmarked answer', { lookup: false }],
   ['a report', { report: true }],
 ] as const;
-const cases = kinds.flatMap(([kind, settings]) =>
-  [false, true].flatMap((remote) =>
-    [undefined, 'Partial'].map((partial) => ({ kind, settings, remote, partial })),
-  ),
-);
+// Separate code reads the kind, the location and the partial text, so every value
+// runs, but not every combination.
+const cases = [
+  { kind: kinds[0][0], settings: kinds[0][1], remote: false, partial: undefined },
+  { kind: kinds[0][0], settings: kinds[0][1], remote: true, partial: 'Partial' },
+  { kind: kinds[1][0], settings: kinds[1][1], remote: true, partial: undefined },
+  { kind: kinds[2][0], settings: kinds[2][1], remote: false, partial: 'Partial' },
+];
 
 test.each(cases)(
   '$kind that is silent for ten minutes completes, remote=$remote after=$partial',
@@ -57,7 +60,10 @@ test.each(
       'provider_unavailable',
       'internal_error',
     ] as const
-  ).flatMap((code) => kinds.map(([kind, settings]) => ({ code, kind, settings }))),
+  ).map((code, row) => {
+    const [kind, settings] = kinds[row % kinds.length]!;
+    return { code, kind, settings };
+  }),
 )('a real $code failure still ends $kind', async ({ code, settings }) => {
   const { result, asked } = run({ ...settings, code });
   expect(await result).toMatchObject({ status: 'unavailable', providerErrorCode: code });

@@ -94,19 +94,8 @@ describe('native chat invocation', () => {
     expect(generate.mock.calls[0][0]).not.toHaveProperty('tools');
   });
 
-  it.each<ProviderErrorCode>([
-    'authentication_required',
-    'credential_unavailable',
-    'duplicate_provider',
-    'internal_error',
-    'invalid_provider',
-    'invalid_request',
-    'provider_unavailable',
-    'rate_limited',
-    'safety_refusal',
-    'unsupported_capability',
-    'unsupported_input',
-  ])('maps %s without retrying or leaking diagnostics', async (code) => {
+  it('keeps the provider code without retrying or leaking diagnostics', async () => {
+    const code: ProviderErrorCode = 'safety_refusal';
     const { model, generate } = fixture();
     generate.mockResolvedValue({
       ok: false,

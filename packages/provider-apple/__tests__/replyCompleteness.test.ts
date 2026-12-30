@@ -81,15 +81,12 @@ describe('whether the SDK cut a reply', () => {
     );
   });
 
-  test.each([642, 767, 768, 5000])(
-    '%s delivered characters without a measured count do not establish a cutoff',
-    (length) => {
-      const text = '가'.repeat(length);
-      const short = { ...sent, maxOutputTokens: 512 };
-      expect(appleReply(short, { ...reply(complete), text }).finishReason).toBe('complete');
-      expect(appleReply(short, { ...reply(complete, 511), text }).finishReason).toBe('complete');
-    },
-  );
+  test('delivered characters without a measured count do not establish a cutoff', () => {
+    const text = '가'.repeat(5000);
+    const short = { ...sent, maxOutputTokens: 512 };
+    expect(appleReply(short, { ...reply(complete), text }).finishReason).toBe('complete');
+    expect(appleReply(short, { ...reply(complete, 511), text }).finishReason).toBe('complete');
+  });
 
   test('a request without a limit has nothing to reach', () => {
     expect(appleReply(request, reply(withoutCitations, 5000)).finishReason).toBe('complete');

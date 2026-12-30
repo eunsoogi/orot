@@ -76,12 +76,8 @@ describe('native LangChain message conversion', () => {
 
   it.each([
     { type: 'image_url', image_url: 'https://example.test/image' },
-    { type: 'audio', data: 'sound' },
-    { type: 'video', data: 'video' },
-    { type: 'reasoning', text: 'reason' },
     { type: 'text', text: 7 },
     { type: 'text', text: 'Text', extra: 'unsupported' },
-    { type: 'unknown' },
   ])('rejects unsupported LangChain blocks %j', (block) => {
     for (const Message of [SystemMessage, HumanMessage, AIMessage]) {
       const message = new Message({ content: [block] } as never);

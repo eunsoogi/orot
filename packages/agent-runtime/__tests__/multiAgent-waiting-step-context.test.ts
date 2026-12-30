@@ -23,9 +23,11 @@ const locations = [
   { recipient: 'device', remoteProcessing: false },
   { recipient: 'selected-account', remoteProcessing: true },
 ] as const;
-const cases = waitingSteps.flatMap((waiting) =>
-  locations.map((location) => ({ ...waiting, ...location })),
-);
+// The step and the recipient are read by separate code, so every value of both runs once.
+const cases = waitingSteps.map((waiting, row) => ({
+  ...waiting,
+  ...locations[row % locations.length]!,
+}));
 
 describe.each(cases)('$step waiting for a decision ($recipient)', (waiting) => {
   test.each(Object.keys(contextFaults) as (keyof typeof contextFaults)[])(
