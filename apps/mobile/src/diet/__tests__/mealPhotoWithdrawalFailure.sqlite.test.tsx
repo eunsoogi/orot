@@ -66,12 +66,9 @@ test.each(cases.map(steps => [steps.join(' and '), steps] as const))(
       expect(f.requests).toEqual([]);
     };
     await attempt();
-    // A new process knows only what was stored, not the stop held in memory. Then a
-    // photo receipt that could not be deleted is a stored consent, which the row shows.
-    if (!steps.includes('receipts')) {
-      finishConsentReset();
-      await attempt();
-    }
+    // A new process knows only what was stored, not the stop held in memory.
+    finishConsentReset();
+    await attempt();
 
     // Every other step was carried out.
     const failed = (step: Step) => steps.includes(step);
@@ -116,7 +113,13 @@ test('an overseas withdrawal that fails sends no photo until it is stored', asyn
     'Synthetic storage failure',
   );
   await attempt();
+  // The stored choice still says yes after a relaunch; the withdrawal was started.
+  finishConsentReset();
+  expect((await unifiedConsentChoicesStore.read()).overseasTransfer).toBe(true);
+  await attempt();
   await withdrawOverseasTransfer();
+  await attempt();
+  finishConsentReset();
   await attempt();
   expect(await f.grants.read('conversation')).not.toBeNull();
 });

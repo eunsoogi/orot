@@ -9,9 +9,11 @@ import {
 } from '../agent/execution/mealRecordSharing';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
+import { withdrawalMarks, withdrawalUnfinished } from './withdrawalMarks';
 import {
   beginConsentReset,
   finishConsentReset,
+  type ConsentWithdrawal,
 } from '../agent/execution/consentRevision';
 
 /** An empty table grants nothing. */
@@ -111,65 +113,83 @@ export const inferenceConsentReceipts: StoredInferenceConsentReceipts = {
   clear: async () => (await load()).clear(),
 };
 
-/** Each step is tried, also after another one failed; the first failure is reported. */
-function collectFailures() {
+/**
+ * Runs one withdrawal. Reuse stops before anything is awaited, and a mark outside the
+ * database keeps it stopped after a relaunch until every step is stored. Each step is
+ * tried, also after another one failed; the first failure is reported.
+ */
+async function withdraw(
+  withdrawal: ConsentWithdrawal,
+  steps: (
+    attempt: (step: () => unknown) => Promise<void>,
+    marked: Promise<unknown>,
+  ) => Promise<void>,
+) {
+  beginConsentReset(withdrawal);
   const failures: unknown[] = [];
-  return {
-    // Each step starts synchronously; even a synchronous owner failure is collected.
-    async attempt(step: () => unknown) {
-      try {
-        await step();
-      } catch (error) {
-        failures.push(error);
-      }
-    },
-    report() {
-      if (failures.length) throw failures[0];
-    },
-  };
+  // Without the mark the withdrawal still counts when all of its steps are stored.
+  const marked = withdrawalMarks.write(withdrawal).then(
+    () => true,
+    () => false,
+  );
+  // Each step starts synchronously; even a synchronous owner failure is collected.
+  await steps(async step => {
+    try {
+      await step();
+    } catch (error) {
+      failures.push(error);
+    }
+  }, marked);
+  if (failures.length) throw failures[0];
+  if (await marked) await withdrawalMarks.clear(withdrawal);
+  finishConsentReset(withdrawal);
 }
 
 /**
  * Withdraws every stored transfer consent, for external AI and for external search. The
  * overseas choice is a consent of its own and stays as it is.
- * Disable reuse before asynchronous deletion, including every active in-memory registry.
- * A failed step never holds back the others, because the stop in memory ends with this
- * process.
  */
-export async function resetInferenceConsentReceipts() {
-  beginConsentReset('transfers');
-  const { attempt, report } = collectFailures();
-  // The tombstones precede the cleanup. They keep a grant that could not be deleted
-  // from sending after a relaunch.
-  await Promise.all(
-    settingsConsentSlots.map(slot =>
-      attempt(() => settingsConsentAuthority(slot).revoke()),
-    ),
-  );
-  await attempt(async () => (await settingsConsentRepository()).clear());
-  // Off before its receipts go: a consent given later never restarts sending by itself.
-  await attempt(() => mealMenuAutoAnalysisStore.write(false));
-  await attempt(() => writeMealRecordSharing(false));
-  await attempt(() => inferenceConsentReceipts.clear());
-  report();
-  finishConsentReset('transfers');
-}
+export const resetInferenceConsentReceipts = () =>
+  withdraw('transfers', async (attempt, marked) => {
+    // The tombstones precede the cleanup. They keep a grant that could not be deleted
+    // from sending after a relaunch, and the mark does so for the photo receipts.
+    await Promise.all([
+      marked,
+      ...settingsConsentSlots.map(slot =>
+        attempt(() => settingsConsentAuthority(slot).revoke()),
+      ),
+    ]);
+    await attempt(async () => (await settingsConsentRepository()).clear());
+    // Off before its receipts go: a consent given later never restarts sending by itself.
+    await attempt(() => mealMenuAutoAnalysisStore.write(false));
+    await attempt(() => writeMealRecordSharing(false));
+    await attempt(() => inferenceConsentReceipts.clear());
+  });
 
 /**
  * Withdraws the overseas choice alone. The transfer consents and the two meal switches stay
  * stored, and send nothing: every send asks for this choice as well. Work that runs with an
  * approval stops at once, as at a withdrawal of the transfer consents.
  */
-export async function withdrawOverseasTransfer() {
-  beginConsentReset('overseas');
-  const { attempt, report } = collectFailures();
-  for (const slot of settingsConsentSlots)
-    attempt(() => settingsConsentAuthority(slot).interrupt());
-  // A switch value carried from an earlier version is told from the choices stored until now.
-  await settleMealRecordSharing().catch(() => undefined);
-  await attempt(() =>
-    unifiedConsentChoicesStore.choose({ overseasTransfer: false }),
-  );
-  report();
-  finishConsentReset('overseas');
+export const withdrawOverseasTransfer = () =>
+  withdraw('overseas', async (attempt, marked) => {
+    for (const slot of settingsConsentSlots)
+      attempt(() => settingsConsentAuthority(slot).interrupt());
+    await marked;
+    // A switch value carried from an earlier version is told from the choices stored until now.
+    await settleMealRecordSharing().catch(() => undefined);
+    await attempt(() =>
+      unifiedConsentChoicesStore.choose({ overseasTransfer: false }),
+    );
+  });
+
+/**
+ * Before a save asks for new consents: the person already confirmed these withdrawals, so
+ * nothing they could not remove may count beside a new consent. It rejects while one of
+ * them still fails, and the save then fails too.
+ */
+export async function finishEarlierWithdrawals() {
+  if (await withdrawalUnfinished('transfers'))
+    await resetInferenceConsentReceipts();
+  if (await withdrawalUnfinished('overseas')) await withdrawOverseasTransfer();
 }

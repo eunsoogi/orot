@@ -7,6 +7,7 @@ import {
   subscribeUnifiedConsentChoices,
   unifiedConsentChoicesStore,
 } from '../../storage/unifiedConsentChoices';
+import { withdrawalUnfinished } from '../../storage/withdrawalMarks';
 
 /** One saved consent. It follows a change made elsewhere, such as on a consent sheet over
  * the same page; what is shown stays until the new state was read. */
@@ -41,17 +42,18 @@ function useSavedConsent(
   return { selected, status, readAgain };
 }
 
-const overseasStored = async () =>
+// A withdrawal that was left unfinished keeps its own row ticked, so it can be tried again.
+const transferShown = async () =>
+  (await withdrawalUnfinished('transfers')) || transferConsentStored();
+const overseasShown = async () =>
+  (await withdrawalUnfinished('overseas')) ||
   (await unifiedConsentChoicesStore.read()).overseasTransfer;
 
 /** Both consents of the settings as they are stored now. */
 export function useSavedConsents() {
-  const transfer = useSavedConsent(
-    transferConsentStored,
-    subscribeTransferConsents,
-  );
+  const transfer = useSavedConsent(transferShown, subscribeTransferConsents);
   const overseas = useSavedConsent(
-    overseasStored,
+    overseasShown,
     subscribeUnifiedConsentChoices,
   );
   return {
