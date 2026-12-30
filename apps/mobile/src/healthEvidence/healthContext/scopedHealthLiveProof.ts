@@ -16,7 +16,10 @@ type LiveProof = Readonly<{
   ): Promise<{
     status: ScopedEvidenceStatus;
     report?: HealthContextReport;
+    /** Nothing at all has committed since this proof. */
     current?: () => boolean;
+    /** The original owner, run and protection still hold. A later commit is
+     * for the event witness to judge, not a reason to reject this read. */
     commitCurrent?: () => boolean;
   }>;
 }>;
@@ -34,82 +37,99 @@ export function registerScopedHealthLiveProof(input: {
   isCurrent(): boolean;
   owner(): object | undefined;
   settledEpoch(): number | undefined;
-  waitForSettlement(signal: AbortSignal): Promise<boolean>;
+  /** One exclusive transaction of the same native owner. */
+  borrow(operation: (tx: SqlExecutor) => Promise<void>): Promise<void>;
   transactionEpoch(tx: SqlExecutor): number | undefined;
   protectedDataAvailable(): Promise<boolean>;
   reread(
     signal: AbortSignal,
-    transaction?: SqlExecutor,
-    epoch?: number,
+    transaction: SqlExecutor,
+    epoch: number,
   ): Promise<
     { report: HealthContextReport; receipt: ScopedEvidenceReceipt } | undefined
   >;
 }) {
+  const live = (signal: AbortSignal, owner: object | undefined) => {
+    const protection = input.run.nativeProtection();
+    return (
+      input.run.current() &&
+      input.isCurrent() &&
+      !signal.aborted &&
+      !!protection &&
+      !protection.signal.aborted &&
+      owner !== undefined &&
+      input.owner() === owner
+    );
+  };
+  /** Every step runs in one transaction, so no other writer can move the
+   * epoch between the event witness check and the reread it certifies. */
+  const prove = async (
+    signal: AbortSignal,
+    transaction: SqlExecutor,
+    fresh: boolean,
+  ) => {
+    let latest: HealthContextReport | undefined;
+    let epoch: number | undefined;
+    const owner = input.owner();
+    const epochNow = () => input.transactionEpoch(transaction);
+    const status = await proveScopedEvidenceCurrent({
+      receipt: input.receipt,
+      signal,
+      isCurrent: () => input.run.current() && input.isCurrent(),
+      owner: input.owner,
+      settledEpoch: epochNow,
+      transaction,
+      ...(fresh ? { requireFreshRead: true as const } : {}),
+      onCurrent: value => {
+        epoch = value;
+      },
+      protectedDataAvailable: input.protectedDataAvailable,
+      async read(currentSignal) {
+        const now = epochNow();
+        if (now === undefined) return;
+        const value = await input.reread(currentSignal, transaction, now);
+        latest = value?.report;
+        return value?.receipt;
+      },
+    });
+    const commitCurrent = () => live(signal, owner);
+    const current = () =>
+      commitCurrent() && epoch !== undefined && epochNow() === epoch;
+    if (status !== 'current') return { status } as const;
+    if (!current()) return { status: 'unavailable' } as const;
+    return {
+      status,
+      owner: owner!,
+      epoch: epoch!,
+      report: latest ?? input.report,
+      current,
+      commitCurrent,
+    } as const;
+  };
   const proof: LiveProof = {
     run: input.run,
     async readCurrent(signal, transaction) {
-      let latest: HealthContextReport | undefined;
-      const owner = input.owner();
-      let epoch: number | undefined;
-      let ownsWitness = false;
-      const protection = input.run.nativeProtection();
-      const epochNow = () =>
-        transaction
-          ? input.transactionEpoch(transaction)
-          : input.settledEpoch();
-      const commitCurrent = () =>
-        input.run.current() &&
-        input.isCurrent() &&
-        !signal.aborted &&
-        !!protection &&
-        !protection.signal.aborted &&
-        owner !== undefined &&
-        input.owner() === owner;
-      const current = () =>
-        commitCurrent() && epoch !== undefined && epochNow() === epoch;
-      const status = await proveScopedEvidenceCurrent({
-        receipt: input.receipt,
-        signal,
-        isCurrent: () => input.run.current() && input.isCurrent(),
-        owner: input.owner,
-        settledEpoch: epochNow,
-        ...(transaction
-          ? { transaction, requireFreshRead: true as const }
-          : { waitForSettlement: input.waitForSettlement }),
-        onCurrent: value => {
-          epoch = value;
-        },
-        onWitnessCurrent: () => {
-          ownsWitness = true;
-        },
-        protectedDataAvailable: input.protectedDataAvailable,
-        async read(currentSignal) {
-          const value = await input.reread(
-            currentSignal,
-            transaction,
-            epochNow(),
-          );
-          latest = value?.report;
-          return value?.receipt;
-        },
-      });
-      if (status !== 'current') return { status };
-      if (!current()) return { status: 'unavailable' };
-      if (
-        !transaction &&
-        owner !== undefined &&
-        epoch !== undefined &&
-        ownsWitness
-      )
-        registerScopedValidationStamp(current, {
-          owner,
-          epoch,
-          signal,
-          live: commitCurrent,
-          settledEpoch: input.settledEpoch,
-          waitForSettlement: input.waitForSettlement,
+      if (transaction) return prove(signal, transaction, true);
+      let proved: Awaited<ReturnType<typeof prove>> | undefined;
+      try {
+        await input.borrow(async tx => {
+          proved = await prove(signal, tx, false);
         });
-      return { status, report: latest ?? input.report, current, commitCurrent };
+      } catch {
+        return { status: signal.aborted ? 'cancelled' : 'unavailable' };
+      }
+      if (proved?.status !== 'current')
+        return { status: proved?.status ?? 'unavailable' };
+      const { status, owner, epoch, report, commitCurrent } = proved;
+      const current = () => commitCurrent() && input.settledEpoch() === epoch;
+      registerScopedValidationStamp(current, {
+        owner,
+        live: commitCurrent,
+        borrow: input.borrow,
+        prove: async tx =>
+          (await prove(signal, tx, false)).status === 'current',
+      });
+      return { status, report, current, commitCurrent };
     },
   };
   proofs.set(input.report, proof);
