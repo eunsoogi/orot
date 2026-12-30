@@ -98,6 +98,14 @@ describe.each(providers)('%s', provider => {
         }),
       },
     });
+    // Whatever happens to the memory, the open conversation stays as it is.
+    let most = 0;
+    const lost: number[] = [];
+    f.conversations().subscribe(() => {
+      const { length } = f.session().messages;
+      if (length < most) lost.push(length);
+      most = Math.max(most, length);
+    });
     await tell(medicine);
     await tell(less);
     expect(f.lines().at(-1)).toBe('기억을 수정했어요 | 보기 | 실행 취소');
@@ -117,6 +125,8 @@ describe.each(providers)('%s', provider => {
     expect(await f.savedNotes()).toEqual([medicine]);
     expect(f.lines().at(-1)).toBe('실행 취소했어요');
     expect(f.alert).not.toHaveBeenCalled();
+    expect(lost).toEqual([]);
+    expect(f.session().messages).toHaveLength(6);
   });
 
   test('a save that fails leaves the answer and says that it failed', async () => {

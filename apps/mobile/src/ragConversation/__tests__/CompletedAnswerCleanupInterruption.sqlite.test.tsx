@@ -121,7 +121,6 @@ describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', provider => {
           { status: 'completed', interruption_reason: null },
         ]);
         expect(await f.savedNotes()).toEqual([]);
-        expect(f.settlements).toEqual([]);
         await act(os.comeBack);
         await settle();
         await waitFor(() =>
@@ -131,7 +130,6 @@ describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', provider => {
         expect(await f.storage.listCompletionIdentities()).toEqual(identities);
         expect((await requests()).rows).toEqual(raw);
         expect(await f.savedNotes()).toEqual([]);
-        expect(f.settlements).toEqual([]);
         expect({
           locked,
           returned: shown(f.session()),

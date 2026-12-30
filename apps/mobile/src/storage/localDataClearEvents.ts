@@ -64,6 +64,9 @@ export type SourceDeletionDetails = {
    * revalidate. Empty when nothing committed (a failed or rolled-back delete).
    * Owners matching saved record IDs may scope to it. */
   readonly sourceRecordIds?: ReadonlySet<string>;
+  /** The conversation itself changed the item. Its messages stay as stored,
+   * so an open conversation keeps what it shows and what it is sending. */
+  readonly fromConversation?: true;
 };
 const listeners = new Set<Listener>();
 // Removed rows no longer exist as they were, so a committer records what
@@ -113,6 +116,16 @@ export function subscribeLocalSourceDeletion(
   return () => {
     sourceListeners.delete(subscription);
   };
+}
+
+/** For what an open conversation shows. A change that the conversation itself
+ * made removes none of its messages, so nothing there is withdrawn. */
+export function subscribeConversationSourceDeletion(
+  listener: SourceDeletionListener,
+) {
+  return subscribeLocalSourceDeletion((origin, ids) => {
+    if (!dispatching?.fromConversation) listener(origin, ids);
+  });
 }
 
 export function notifyLocalSourceDeleted(

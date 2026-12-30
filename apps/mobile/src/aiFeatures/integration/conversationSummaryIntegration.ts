@@ -123,7 +123,7 @@ export function createConversationSummaryIntegration(input: {
           refusesToKeep(question),
         );
       const scopedMemory = ownWords
-        ? undefined
+        ? 'ordinary'
         : await rememberHealthSummarySection({
             question,
             protectedRequest: memoryCommand,

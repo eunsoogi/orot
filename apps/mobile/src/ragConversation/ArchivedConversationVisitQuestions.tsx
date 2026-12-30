@@ -18,7 +18,7 @@ import {
 } from '../storage/archivedVisitBookmarkIdentity';
 import {
   subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
+  subscribeConversationSourceDeletion,
 } from '../storage/localDataClearEvents';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import type { ConversationSessions } from './conversationSessions';
@@ -122,7 +122,7 @@ export function ArchivedConversationVisitQuestions({
     });
     const retireClear = subscribeLocalDataClear(lost);
     // The deletion may have changed this turn, its visit or a saved question.
-    const retireSource = subscribeLocalSourceDeletion(() => {
+    const retireSource = subscribeConversationSourceDeletion(() => {
       lost();
       setGeneration(previous => previous + 1);
     });

@@ -15,7 +15,7 @@ import { openArchivedPairedDetail } from './openArchivedPairedDetail';
 import type { ConversationA2UINode } from './conversationA2UI';
 import {
   subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
+  subscribeConversationSourceDeletion,
 } from '../storage/localDataClearEvents';
 
 /** Only the explicit tap asks for one exact, already visible read-only panel.
@@ -73,7 +73,7 @@ export function ArchivedPairedDetailsSurface({
       return;
     }
     const data = subscribeLocalDataClear(close);
-    const removed = subscribeLocalSourceDeletion(close);
+    const removed = subscribeConversationSourceDeletion(close);
     const flight = () => {
       data();
       removed();

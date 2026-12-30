@@ -66,10 +66,13 @@ export async function writeChangeLine(
 /** Lists, lookups and open screens read the changed items again. */
 export function announceConversationChange(
   database: SqlDatabase,
-  removed: boolean,
+  removed: readonly string[],
 ) {
   notifyCommittedAgentMemoryVisibility(database);
-  if (removed) notifyLocalSourceDeleted('local');
+  if (removed.length)
+    notifyLocalSourceDeleted('local', new Set(removed), {
+      fromConversation: true,
+    });
 }
 
 /** The status lines of these answers, each in the order of its changes. */
@@ -119,6 +122,7 @@ export async function undoConversationChange(
 ): Promise<boolean> {
   let requestId: string | undefined;
   let done = false;
+  const removed: string[] = [];
   try {
     const { rows } = await database.execute(
       `SELECT request_id, item_kind, item_id,
@@ -129,6 +133,7 @@ export async function undoConversationChange(
     const row = rows[0];
     if (!row) return false;
     requestId = String(row.request_id);
+    removed.push(String(row.item_id));
     if (row.item_kind === 'bookmark') {
       if (row.open !== 1 || !(await removeBookmark?.(String(row.item_id))))
         throw new Error('The kept answer could not be removed.');
@@ -154,7 +159,7 @@ export async function undoConversationChange(
         await settleUndo(tx, id);
       });
     done = true;
-    announceConversationChange(database, true);
+    announceConversationChange(database, removed);
   } catch {
     await database
       .execute(

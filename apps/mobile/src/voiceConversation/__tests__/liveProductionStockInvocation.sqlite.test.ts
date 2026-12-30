@@ -138,7 +138,7 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
               .map(tool => tool.name)
               .filter(name => !isLiveSaveTool(name)),
           );
-          expect(registration.tools).toHaveLength(19);
+          expect(registration.tools).toHaveLength(16);
           {
             // Drift: the generated Live reads equal the stock Chat tools.
             const reads = accepted.mock.calls[0]![0].workflow.tools.slice(1);

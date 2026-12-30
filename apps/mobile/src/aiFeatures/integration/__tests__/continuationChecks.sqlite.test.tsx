@@ -20,6 +20,11 @@ import { pairRows } from '../../../../test-support/pairRows';
 
 afterEach(() => jest.restoreAllMocks());
 const ask = askedBeforeFirstRequest();
+/** With an answer before it, the question also offers to keep that answer. */
+const askAfterAnswer: typeof ask = async (f, app) => {
+  await app.askText('What did the earlier view say?');
+  return ask(f, app);
+};
 const shown = () => waitFor(() => expect(continueButton()).not.toBeNull());
 const answered = () => screen.findByText(new RegExp(viewAnswer));
 
@@ -102,7 +107,11 @@ test.each(places)(
   async place => {
     const f = await endedApp('on-device');
     try {
-      const { app, view, identity } = await restartedScreen(f, ask, place);
+      const { app, view, identity } = await restartedScreen(
+        f,
+        askAfterAnswer,
+        place,
+      );
       await shown();
       const prepare = mutation.prepareConversationMutation;
       // The saves come back without the hook that confirms them.
@@ -141,7 +150,10 @@ test.each(places)(
       broken.mockRestore();
       await shown();
       await fireEvent.press(continueButton()!);
-      expect(await answered()).toBeTruthy();
+      // The earlier question has the same answer.
+      await waitFor(() =>
+        expect(screen.getAllByText(new RegExp(viewAnswer))).toHaveLength(2),
+      );
       expect(app.requests).toHaveLength(1);
       await view.unmount();
     } finally {

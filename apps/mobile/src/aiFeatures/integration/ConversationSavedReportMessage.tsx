@@ -6,7 +6,7 @@ import {
 } from '../../storage/unreadDisplay';
 import {
   subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
+  subscribeConversationSourceDeletion,
 } from '../../storage/localDataClearEvents';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -141,7 +141,7 @@ function SavedReportMessage({
       if (unread) start();
     });
     const unsubscribeClear = subscribeLocalDataClear(refresh);
-    const unsubscribeSource = subscribeLocalSourceDeletion(refresh);
+    const unsubscribeSource = subscribeConversationSourceDeletion(refresh);
     refresh();
     return () => {
       controller?.abort();

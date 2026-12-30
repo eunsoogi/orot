@@ -60,7 +60,7 @@ export async function applyConversationChanges(
   // call adds its changes one after the other.
   if (first && !source.call) return [];
   const results: ConversationChangeResult[] = [];
-  let removed = false;
+  const removed: string[] = [];
   // A message that only points at an item means one item.
   let pointed = false;
   for (const [index, change] of changes.entries()) {
@@ -71,7 +71,7 @@ export async function applyConversationChanges(
         done = await carryOut(tx, line);
       });
       results.push(done!.result);
-      removed ||= done!.removed;
+      if (done!.removed) removed.push(done!.removed);
       pointed ||= done!.pointed === true;
     } catch {
       // The transaction left the stored items as they were. Say so in the row.
@@ -108,7 +108,7 @@ async function carryOut(
   },
 ): Promise<{
   result: ConversationChangeResult;
-  removed: boolean;
+  removed?: string;
   pointed?: boolean;
 }> {
   await requireChangeSource(tx, source);
@@ -120,14 +120,12 @@ async function carryOut(
     change,
     automaticAllowed,
   );
-  if (admitted.status === 'nothing')
-    return { result: 'nothing', removed: false };
+  if (admitted.status === 'nothing') return { result: 'nothing' };
   if (admitted.status === 'refused' || (admitted.pointed && pointed)) {
     // Nobody asked for it, so there is nothing that was not done.
-    if (change.action === 'save' && !asked)
-      return { result: 'nothing', removed: false };
+    if (change.action === 'save' && !asked) return { result: 'nothing' };
     await writeChangeLine(tx, source, position, change, undefined);
-    return { result: 'failed', removed: false };
+    return { result: 'failed' };
   }
   const { action, target, text, origin } = admitted;
   const item = target?.item ?? change.item;
@@ -158,7 +156,7 @@ async function carryOut(
   if (source.call) await requireChangeSource(tx, source);
   return {
     result: 'done',
-    removed: Boolean(target),
+    ...(target && { removed: target.id }),
     pointed: admitted.pointed,
   };
 }

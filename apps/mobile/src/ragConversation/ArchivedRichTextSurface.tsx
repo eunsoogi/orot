@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from 'react';
 import { watchEncounterOperation } from '../encounterReview/encounterOperation';
 import {
   subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
+  subscribeConversationSourceDeletion,
 } from '../storage/localDataClearEvents';
 import { ConversationA2UILocalDraftOwner } from './conversationA2UILocalDraftOwner';
 import { ConversationA2UISurface } from './ConversationA2UISurface';
@@ -42,7 +42,7 @@ export function ArchivedRichTextSurface({
       if (!isCurrent()) retire();
     });
     const stopClear = subscribeLocalDataClear(retire);
-    const stopDelete = subscribeLocalSourceDeletion(retire);
+    const stopDelete = subscribeConversationSourceDeletion(retire);
     const invalidate = () => {
       retire();
       setReceipt(undefined);

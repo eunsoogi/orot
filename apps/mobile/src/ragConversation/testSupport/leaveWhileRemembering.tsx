@@ -38,6 +38,8 @@ export async function leaveWhileRemembering(
     /** The model writes its answer only after `release`. */
     readonly heldAnswer?: true;
     readonly failingSave?: true;
+    /** What the model looks up before it answers. */
+    readonly calls?: InApp['model']['calls'];
   },
 ) {
   let app!: App;
@@ -57,6 +59,7 @@ export async function leaveWhileRemembering(
       return app.execution;
     },
     model: {
+      calls: input.calls,
       changes: [savedWords(preference)],
       async onAsk(proposes) {
         if (!proposes) return;

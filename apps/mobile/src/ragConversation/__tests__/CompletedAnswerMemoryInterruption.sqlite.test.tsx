@@ -85,6 +85,10 @@ describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', providerId => {
     try {
       f = await leaveWhileRemembering(providerId, {
         databasePath: path,
+        // A lookup leaves tool activity to store beside the answer.
+        calls: [
+          { name: 'local-personal-records', arguments: { query: 'synthetic' } },
+        ],
         // Keep the real tool-activity flush open, not the answer commit.
         retention: fixture => ({
           openStorage: async () => ({
@@ -98,7 +102,7 @@ describe.each([APPLE_PROVIDER_ID, 'anthropic-api'])('%s', providerId => {
           now: () => at(1),
           createId: () => `synthetic-completed-memory-${++nextId}`,
         }),
-        // Actual stock save was started; lock before its pending commit.
+        // The save after the stored answer was started; lock before its pending commit.
         writing: app => {
           leasesAtLock = app.heldLeases();
           callsAtLock = activityEntered;

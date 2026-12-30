@@ -3,6 +3,7 @@ import {
   conversationToolIds as ids,
 } from '../../../conversationTools/conversationToolDeclarations';
 import { conversationToolPreconditions } from '../../../conversationTools/conversationToolPreconditions';
+import { changeDeclaration } from '../../../conversationTools/changeDeclaration';
 import type { ConversationToolOffer } from '../../../conversationTools/conversationToolOffer';
 import { bindOwnedLiveConversationInvocation } from '../../../voiceConversation/ownedLiveConversationInvocation';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -47,8 +48,9 @@ test.each(Array.from({ length: 16 }, (_, index) => index))(
       beforeRead: noIO,
     })!;
     const bound = live.tools.map(tool => tool.id);
-    // What there is to read never changes either list.
-    checkOffer(live.toolOffer, text.ids);
+    // What there is to read never changes either list. A call changes memories
+    // with a tool; a typed answer carries its changes itself.
+    checkOffer(live.toolOffer, [...text.ids, changeDeclaration.name]);
     expect(bound).toEqual(text.bound.filter(id => !text.actions.includes(id)));
     // A citation source is usable with any one of the three catalogs.
     for (const id of [ids.recordSource, ids.memorySource])

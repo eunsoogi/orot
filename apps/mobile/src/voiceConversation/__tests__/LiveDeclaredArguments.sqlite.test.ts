@@ -80,7 +80,8 @@ const accepted: Record<string, readonly object[]> = {
       changeFields.properties.item.enum.map(item => ({
         action,
         item,
-        target: long(''),
+        // Longer than what people say in one message.
+        target: '가'.repeat(200),
         from: long(''),
         text: long(''),
       })),

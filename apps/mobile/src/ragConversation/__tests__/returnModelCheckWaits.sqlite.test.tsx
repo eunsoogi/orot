@@ -1,6 +1,7 @@
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
+import { modelReply } from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
   leaveWhileRemembering,
@@ -120,7 +121,14 @@ test.each(cases)(
       expect(f.modelCheck.mock.calls.length).toBeGreaterThan(checks);
       finishRead();
       await f.happens(f.release);
-      expect(await f.savedNotes()).toEqual([]);
+      await f.answered();
+      // The answer stays in the conversation, so what the person said is kept
+      // too. The memory is written on the device and needs no model.
+      expect(f.shown().messages).toEqual([
+        preference,
+        expect.stringContaining(modelReply),
+      ]);
+      expect(await f.savedNotes()).toEqual([preference]);
     }),
 );
 

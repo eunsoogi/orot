@@ -158,11 +158,15 @@ export async function submitHealthSummaryMemoryMessage(question: string) {
 export function expectedHealthSummaryMemoryTools(
   mode: (typeof healthSummarySectionCases)[number]['mode'],
 ) {
-  if (mode === 'no-selection-proof' || mode === 'no-artifact-consent')
+  if (
+    mode === 'no-selection-proof' ||
+    mode === 'no-artifact-consent' ||
+    // The app sees that the person states a fact, so it asks no model.
+    mode === 'authored'
+  )
     return [];
   if (
     mode === 'ordinary' ||
-    mode === 'authored' ||
     mode === 'whole-summary' ||
     mode === 'selection-before' ||
     mode === 'selection-during-classifier'
