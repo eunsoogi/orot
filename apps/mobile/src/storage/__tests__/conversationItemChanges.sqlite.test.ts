@@ -79,6 +79,38 @@ describe.each(['memory', 'record'] as const)('a %s', item => {
     expect(await read()).toEqual([text]);
   });
 
+  test('comes back once when the undo is pressed twice', async () => {
+    const { requestId, lines } = await f.say('메트포르민 얘기는 잊어줘.', [
+      forget('메트포르민', item),
+    ]);
+    const undo = () => undoConversationChange(f.database, lines[0].id);
+    expect((await Promise.all([undo(), undo()])).sort()).toEqual([false, true]);
+    expect(await read()).toEqual([text]);
+    expect(shape(await f.lines(requestId))).toEqual([`${item} forget undone`]);
+  });
+
+  test('keeps what the person wrote after the change', async () => {
+    const { requestId, lines } = await f.say('이제 그 약은 안 먹어요.', [
+      change(
+        '메트포르민',
+        '이제 메트포르민을 안 먹어요.',
+        '이제 그 약은 안 먹어요',
+        item,
+      ),
+    ]);
+    const own = '메트포르민을 반으로 줄였어요.';
+    const [{ kind, title, effectiveDate }] = await f.history.list();
+    await f.history.correct(lines[0].opens!.id, {
+      kind,
+      title,
+      effectiveDate,
+      details: own,
+    });
+    expect((await f.lines(requestId))[0].undoable).toBe(false);
+    expect(await undoConversationChange(f.database, lines[0].id)).toBe(false);
+    expect(await read()).toEqual([own]);
+  });
+
   test('stays when the request fits no item or several', async () => {
     await f.say('저는 비타민도 먹어요.', [
       save('비타민도 먹어요.', '비타민도 먹어요', item),
