@@ -29,7 +29,7 @@ const sources = Object.keys(
 async function existing(sql: SqlExecutor, names: readonly string[]) {
   const { rows } = await sql.execute(
     `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${names.map(() => '?').join(', ')})`,
-    names,
+    [...names],
   );
   return new Set<unknown>(rows.map(row => row.name));
 }

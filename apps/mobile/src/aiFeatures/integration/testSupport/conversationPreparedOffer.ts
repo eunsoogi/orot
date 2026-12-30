@@ -107,11 +107,12 @@ export async function prepareTextOffer(request: TextOfferInput) {
         researchInputs,
       } as never).tools
     : [];
+  // A call that saves a stored original prepares no lookups.
+  const lookupObserver = { ...observer, liveSaveCurrent: undefined };
   const bundle = createConversationToolBundle({
     data,
     registry,
-    // A call that saves a stored original prepares no lookups.
-    observer: { ...observer, liveSaveCurrent: undefined },
+    observer: lookupObserver,
     researchInputs,
     selected,
     externalTools: external,
