@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { IOS_TEST_COHORT_NAMES } from '../ios-test-execution-plan.mjs';
+import {
+  IOS_INTEGRATION_COHORT_NAMES,
+  IOS_TEST_COHORT_NAMES,
+} from '../ios-test-execution-plan.mjs';
 import { iosTestCohortTasks } from '../ios-test-cohorts.mjs';
 import {
   aggregate as run,
@@ -92,6 +95,31 @@ test('candidate result artifacts retain their tier and require the complete suit
 
   const partialReports = reports(t, ['core-ui']);
   assert.notEqual(run(partialReports.root, ['core-ui'], 'candidate', true).status, 0);
+});
+
+test('daily integration results require every cohort without a UI, Speech and Keychain evidence', (t) => {
+  const names = IOS_INTEGRATION_COHORT_NAMES;
+  const daily = reports(t, names);
+  const outcome = run(daily.root, names, 'integration', true);
+  assert.equal(outcome.status, 0, outcome.stderr);
+  const complete = JSON.parse(readFileSync(join(daily.root, 'complete.json'), 'utf8'));
+  assert.equal(complete.validationTier, 'integration');
+  assert.equal(complete.authenticationObservations.length, 2);
+  assert.ok(
+    complete.observations.every(({ identifier }) => !identifier.startsWith('OrotUITests/')),
+  );
+
+  const rejected = (change, selected = names, oauth = true) => {
+    const current = reports(t, selected);
+    change(current);
+    assert.notEqual(run(current.root, selected, 'integration', oauth).status, 0);
+  };
+  const same = () => {};
+  rejected(same, names.slice(1));
+  rejected(same, names, false);
+  rejected(({ attachments }) => rmSync(join(attachments, 'manifest.json')));
+  rejected(({ authentication }) => rmSync(authentication, { recursive: true }));
+  rejected(({ root }) => rmSync(join(root, artifact('isolation')), { recursive: true }));
 });
 
 for (const failure of [

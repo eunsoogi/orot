@@ -16,19 +16,19 @@ export const NOT_ACQUIRED =
 const ANNOTATION_PAGE = 50;
 const MAC_LABEL = 'xcode-27';
 const REPOSITORY_ID = 1400991370;
-const E2E_WORKFLOW = '.github/workflows/e2e-test.yml';
+const INTEGRATION_WORKFLOW = '.github/workflows/integration-test.yml';
 /**
- * The only Mac job of each workflow, by exact name. E2E Test has many, so there the label decides. A
- * rerun cannot reach any other workflow.
+ * The only Mac job of each workflow, by exact name. Integration Test has many, so there the label
+ * decides. A rerun cannot reach any other workflow, so no UI test is ever repeated here.
  */
 export const MAC_JOBS = Object.freeze({
   [IOS_COMPILE_WORKFLOW]: REAL_COMPILE_JOB,
   '.github/workflows/unit-test.yml': 'Swift host regressions',
-  [E2E_WORKFLOW]: null,
+  [INTEGRATION_WORKFLOW]: null,
 });
 const EVENTS = ['pull_request', 'push', 'schedule'];
-/** E2E Test never starts for a pull request or a push. A person starts all of it or one candidate. */
-const E2E_EVENTS = ['schedule', 'workflow_dispatch'];
+/** Integration Test runs daily, or when a person starts it. */
+const INTEGRATION_EVENTS = ['schedule', 'workflow_dispatch'];
 /** These Linux jobs only judge the others, so they fail with a missed job and repeat with it. */
 const VERDICT = /(?:^| \/ )Validate \/ [^/]+$/;
 
@@ -60,7 +60,8 @@ function runProblem(run, { runId, attempt }) {
   if (run.repository?.id !== REPOSITORY_ID || run.head_repository?.id !== REPOSITORY_ID)
     return 'other-repository';
   if (!Object.hasOwn(MAC_JOBS, run.path)) return 'other-workflow';
-  if (!(run.path === E2E_WORKFLOW ? E2E_EVENTS : EVENTS).includes(run.event)) return 'other-event';
+  const events = run.path === INTEGRATION_WORKFLOW ? INTEGRATION_EVENTS : EVENTS;
+  if (!events.includes(run.event)) return 'other-event';
   if (run.status !== 'completed' || run.conclusion === 'success') return 'nothing-missing';
   if (!SHA.test(run.head_sha ?? '') || !run.head_branch) return 'invalid-run';
   if (['push', 'schedule'].includes(run.event) && run.head_branch !== 'main') return 'other-branch';

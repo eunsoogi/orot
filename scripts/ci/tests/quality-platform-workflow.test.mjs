@@ -202,11 +202,10 @@ test('uses singular workflow names and matching paths with direct checks and can
     assert.match(workflow, /^permissions:\n[ ]{2}contents: read/m);
     assert.doesNotMatch(workflow, /workflow_call/);
   }
-  assert.deepEqual(Object.keys(yaml.load(e2eWorkflow).on), ['schedule', 'workflow_dispatch']);
-  assert.deepEqual(yaml.load(e2eWorkflow).on.schedule, [{ cron: '47 0 * * *' }]);
+  assert.deepEqual(Object.keys(yaml.load(e2eWorkflow).on), ['workflow_dispatch']);
   assert.doesNotMatch(e2eWorkflow, /^[ ]{2}(pull_request|push):/m);
   assert.match(e2eWorkflow, /format\('ios-ci-macos-\{0\}', github\.repository\)/);
-  // Nightly and manual Full runs share the Mac reservation; authentication remains serialized.
+  // Manual runs and the daily integration run share the Mac reservation; authentication remains serialized.
   assert.doesNotMatch(e2eWorkflow, /group:.*pull_request\.draft/);
   assert.match(e2eWorkflow, /cancel-in-progress: false/);
   assert.match(e2eWorkflow, /runs-on: ubuntu-24\.04/);

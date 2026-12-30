@@ -87,7 +87,7 @@ export function writeSelectionReport(selection, eventName, payload, fullValidati
   const disposition = selection.metadata_only_edit
     ? 'metadata-only edit; no new E2E run is scheduled for the unchanged source head'
     : selection.validation_tier === 'pr'
-      ? 'PR impact selection is report-only; Full E2E runs on the nightly schedule or a manual dispatch from main'
+      ? 'PR impact selection is report-only; Full E2E runs only on a manual dispatch from main'
       : fullValidationDeferred
         ? 'deferred until the pull request is ready for review'
         : selection.validation_tier === 'candidate'

@@ -5,7 +5,11 @@ import { verifyFocusedIosResults } from './ios-focused-results.mjs';
 import { artifactAttempt, newestCohortReports } from './ios-run-artifact.mjs';
 import { IOS_TEST_COHORT_NAMES, iosTestExecutionPlan } from './ios-test-execution-plan.mjs';
 import { verifyIosTestCohortResults } from './ios-test-cohort-results.mjs';
-import { isIosValidationTier, validateFullIosSelection } from './ios-validation-tier.mjs';
+import {
+  isIosValidationTier,
+  tierIncludesAuthentication,
+  validateTierSelection,
+} from './ios-validation-tier.mjs';
 
 // Verify only the exact selected cohort reports, then preserve executed and excluded inventory separately.
 const [directory, ...extra] = process.argv.slice(2);
@@ -31,9 +35,7 @@ if (!isIosValidationTier(validationTier))
 if (oauthValue !== 'true' && oauthValue !== 'false')
   throw new Error('Integration aggregation requires the OAuth selection decision');
 const oauthRequired = oauthValue === 'true';
-// Candidate artifacts repeat the Full boundary without changing their separate provenance tier.
-if (validationTier === 'full' || validationTier === 'candidate')
-  validateFullIosSelection(selectedCohorts, oauthRequired);
+validateTierSelection(validationTier, selectedCohorts, oauthRequired);
 const notSelectedCohorts = IOS_TEST_COHORT_NAMES.filter(
   (cohort) => !selectedCohorts.includes(cohort),
 );
@@ -58,7 +60,7 @@ const observations = plan.flatMap((entry) => {
 });
 const authenticationDirectory = process.env.OROT_IOS_AUTHENTICATION_EVIDENCE;
 let authentication;
-if (validationTier === 'full' || validationTier === 'candidate') {
+if (tierIncludesAuthentication(validationTier)) {
   if (!authenticationDirectory)
     throw new Error(
       'Full integration aggregation requires same-run Keychain authentication evidence',
@@ -79,13 +81,14 @@ if (validationTier === 'full' || validationTier === 'candidate') {
 } else if (authenticationDirectory) {
   throw new Error('Focused integration aggregation cannot include full authentication evidence');
 }
-if (selectedCohorts.includes('speech')) {
+const speech = selectedCohorts.find((cohort) => /^speech(?:-integration)?$/.test(cohort));
+if (speech) {
   // Speech assets and new-process persistence are verified only when that cohort ran.
   execFileSync(
     process.execPath,
     [
       'scripts/ci/speech-test-evidence.mjs',
-      join(directory, reports.get('speech').name, 'speech-integration/attachments'),
+      join(directory, reports.get(speech).name, 'speech-integration/attachments'),
       join(directory, 'speech-accuracy.json'),
     ],
     { stdio: 'inherit' },

@@ -6,18 +6,21 @@ import { workflow } from './fixtures/ios-workflow.mjs';
 const workflowDirectory = '.github/workflows';
 const focusedPath = './.github/workflows/ios-focused.yml';
 
-test('nightly and manual main Full runs execute the serialized Keychain suite', () => {
-  const nightly = workflow(`${workflowDirectory}/e2e-test.yml`);
-  assert.deepEqual(Object.keys(nightly.on), ['schedule', 'workflow_dispatch']);
-  assert.deepEqual(nightly.on.schedule, [{ cron: '47 0 * * *' }]);
-  assert.equal(nightly.on.workflow_dispatch.inputs.mode.default, 'full');
-  assert.match(nightly.jobs.candidate.if, /workflow_dispatch.*candidate/);
-  assert.match(nightly.jobs.selection.if, /schedule.*full/);
+test('daily integration and manual main Full runs execute the serialized Keychain suite', () => {
+  const full = workflow(`${workflowDirectory}/e2e-test.yml`);
+  const daily = workflow(`${workflowDirectory}/integration-test.yml`);
+  assert.deepEqual(Object.keys(full.on), ['workflow_dispatch']);
+  assert.equal(daily.on.schedule.length, 1);
+  assert.deepEqual(daily.jobs.authentication.with, full.jobs.authentication.with);
+  assert.equal(daily.jobs.authentication.uses, focusedPath);
+  assert.equal(full.on.workflow_dispatch.inputs.mode.default, 'full');
+  assert.match(full.jobs.candidate.if, /workflow_dispatch.*candidate/);
+  assert.match(full.jobs.selection.if, /inputs\.mode == 'full'/);
   assert.match(
     workflow(`${workflowDirectory}/ios-full-selection.yml`).jobs.selection.outputs.run_ios,
     /refs\/heads\/main/,
   );
-  assert.equal(nightly.jobs.candidate.uses, './.github/workflows/ios-candidate.yml');
+  assert.equal(full.jobs.candidate.uses, './.github/workflows/ios-candidate.yml');
   assert.equal(
     workflow(`${workflowDirectory}/ios-candidate.yml`).jobs.execution.needs,
     'selection',
@@ -28,17 +31,17 @@ test('nightly and manual main Full runs execute the serialized Keychain suite', 
     selection.runs.steps.some((step) => step.id === 'verify_candidate'),
     false,
   );
-  assert.deepEqual(nightly.jobs.authentication.with, {
+  assert.deepEqual(full.jobs.authentication.with, {
     profile: 'ios/core',
     scenario_file: 'apps/mobile/ios/OrotIntegrationTests/KeychainAuthenticationIntegrationTests.m',
     scenario_name: 'group/authentication',
   });
-  assert.equal(nightly.jobs.authentication.uses, focusedPath);
+  assert.equal(full.jobs.authentication.uses, focusedPath);
   assert.equal(
-    nightly.jobs.authentication.if,
+    full.jobs.authentication.if,
     "${{ needs.selection.outputs.validation_tier == 'full' }}",
   );
-  assert.deepEqual(nightly.jobs.authentication.needs, [
+  assert.deepEqual(full.jobs.authentication.needs, [
     'selection',
     'plan',
     'production_validation',
@@ -49,7 +52,8 @@ test('nightly and manual main Full runs execute the serialized Keychain suite', 
     'debug_execution',
     'release_execution',
   ]);
-  assert.ok(nightly.jobs.completeness.needs.includes('authentication'));
+  assert.ok(full.jobs.completeness.needs.includes('authentication'));
+  assert.ok(daily.jobs.completeness.needs.includes('authentication'));
   assert.equal(existsSync(`${workflowDirectory}/e2e-selected.yml`), false);
 
   const callers = readdirSync(workflowDirectory)
@@ -61,6 +65,7 @@ test('nightly and manual main Full runs execute the serialized Keychain suite', 
     );
   assert.deepEqual(callers, [
     ['e2e-test.yml', 'authentication'],
+    ['integration-test.yml', 'authentication'],
     ['ios-candidate.yml', 'execution'],
   ]);
 });

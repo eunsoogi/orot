@@ -177,6 +177,19 @@ test('active readers, consumer runs, and unknown workflows block until drained',
       runs: [run(600, '.github/workflows/e2e-test.yml', 'in_progress')],
     },
   });
+  const daily = '.github/workflows/integration-test.yml';
+  const dailySelf = { complete: true, runs: [run(600, daily, 'in_progress')] };
+  const cleanup = { currentRunId: '600', saveOutcome: 'success', receiptOutcome: 'success' };
+  const dailyOk = plan([older, newer], {
+    ...cleanup,
+    expectedRetainedKey: newer.key,
+    activeRuns: dailySelf,
+  });
+  assert.deepEqual([dailyOk.blocked, dailyOk.evictIds], [false, [10]]);
+  assert.equal(
+    plan([older, newer], { ...cleanup, currentRunId: '1', activeRuns: dailySelf }).blocked,
+    true,
+  );
   assert.equal(selfOk.blocked, false);
   assert.equal(selfOk.selfRuns.length, 1);
   assert.deepEqual(selfOk.evictIds, [10]);
