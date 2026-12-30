@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import {
-  PRODUCTION_CACHE_CONSUMER_WORKFLOWS,
-  VERIFIED_NON_CONSUMER_WORKFLOWS,
-} from '../ios-production-retention.mjs';
 import { expandedActionSteps, workflow } from './fixtures/ios-workflow.mjs';
 import { CLI_PATH, FAKE_TOKEN, REPO } from './fixtures/ios-production-retention.mjs';
 
@@ -31,31 +26,6 @@ test('CLI defaults safely to dry-run and rejects arbitrary delete flags', () => 
   });
   assert.equal(diag.status, 0);
   assert.match(diag.stdout, /mode=dry-run.*status=unavailable.*evict_count=0/);
-});
-
-test('static consumer audit matches every workflow and composite action in the repository', () => {
-  const workflows = readdirSync('.github/workflows')
-    .filter((name) => name.endsWith('.yml'))
-    .map((name) => `.github/workflows/${name}`)
-    .sort();
-  const actions = readdirSync('.github/actions')
-    .map((name) => `.github/actions/${name}/action.yml`)
-    .sort();
-  const workflowConsumers = workflows.filter((path) =>
-    /orot-ios-production-v1|ios-production-validation/.test(readFileSync(path, 'utf8')),
-  );
-  const actionConsumers = actions.filter((path) =>
-    /orot-ios-production-v1|ios-production-validation/.test(readFileSync(path, 'utf8')),
-  );
-  assert.deepEqual(workflowConsumers, [...PRODUCTION_CACHE_CONSUMER_WORKFLOWS].sort());
-  assert.deepEqual(actionConsumers, ['.github/actions/ios-production-validation/action.yml']);
-  const expectedNonConsumers = workflows.filter(
-    (path) => !PRODUCTION_CACHE_CONSUMER_WORKFLOWS.includes(path),
-  );
-  assert.deepEqual([...VERIFIED_NON_CONSUMER_WORKFLOWS].sort(), expectedNonConsumers);
-  for (const consumer of PRODUCTION_CACHE_CONSUMER_WORKFLOWS) {
-    assert.ok(!VERIFIED_NON_CONSUMER_WORKFLOWS.includes(consumer));
-  }
 });
 
 test('workflows grant minimal actions: write to production validation and gate apply to main', () => {

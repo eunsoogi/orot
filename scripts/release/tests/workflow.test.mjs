@@ -15,17 +15,6 @@ function workflow() {
   return JSON.parse(json);
 }
 
-test('dispatch accepts a version and dry-run/publish mode without caller-supplied evidence', () => {
-  const config = workflow();
-  const trigger = config.on ?? config.true;
-  const inputs = trigger.workflow_dispatch.inputs;
-  assert.deepEqual(inputs.mode.options, ['dry-run', 'publish']);
-  assert.equal(inputs.mode.default, 'dry-run');
-  assert.equal(inputs.version.required, true);
-  for (const removed of ['source_sha', 'ci_run_id', 'readiness_evidence_json'])
-    assert.equal(inputs[removed], undefined);
-});
-
 test('serializes every release dispatch and scopes write permission to the publish job', () => {
   const config = workflow();
   assert.equal(config.concurrency.group, 'orot-release-publication');

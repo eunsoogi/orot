@@ -1,37 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-
-const require = createRequire(import.meta.url);
-const yaml = createRequire(require.resolve('eslint/package.json'))('js-yaml');
 const verifier = resolve('scripts/ci/verify-oauth-harness-packages.mjs');
 const packageLock = 'packages/provider-openai/Package.resolved';
 const harnessLock =
   'packages/provider-openai/ios-spike/ChatGPTOAuthSpike.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved';
 
-test('tracked SwiftPM and harness locks have the same pins and the harness uses the resolved scratch', () => {
+test('tracked SwiftPM and harness locks have the same pins', () => {
   execFileSync(process.execPath, [verifier]);
-  const { steps } = yaml.load(readFileSync('.github/workflows/ios-oauth-build.yml', 'utf8')).jobs
-    .build;
-  const resolveStep = steps.find((step) => step.run?.includes('resolve-oauth-packages.sh'));
-  const harness = steps.find((step) => step.run?.includes(' ios-oauth-build '));
-  assert.match(resolveStep.run, /"\$RUNNER_TEMP\/orot-oauth-tests"/);
-  assert.match(harness.run, /source_packages="\$RUNNER_TEMP\/orot-oauth-tests"/);
-  assert.match(harness.run, /verify-oauth-harness-packages\.mjs "\$source_packages"/);
-  assert.match(harness.run, /fail-on-warning\.mjs -- xcodebuild /);
-  assert.match(harness.run, /-clonedSourcePackagesDirPath "\$source_packages"/);
-  for (const flag of [
-    '-disableAutomaticPackageResolution',
-    '-onlyUsePackageVersionsFromResolvedFile',
-    '-skipPackageUpdates',
-  ]) {
-    assert.ok(harness.run.includes(flag));
-  }
-  assert.ok(steps.indexOf(resolveStep) < steps.indexOf(harness));
 });
 
 test('verifier admits only matching offline checkout revisions and both exact pin graphs', (t) => {

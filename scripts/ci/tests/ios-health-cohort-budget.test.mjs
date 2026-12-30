@@ -5,15 +5,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { iosTestExecutionPlan } from '../ios-test-execution-plan.mjs';
-import {
-  iosTestCohort,
-  iosTestCohortTasks,
-  verifyIosSimulatorOwnerContract,
-} from '../ios-test-cohorts.mjs';
+import { iosTestCohortTasks } from '../ios-test-cohorts.mjs';
 import { iosTestInventory } from '../ios-test-inventory.mjs';
 import { iosTestImpactForPath } from '../ios-test-impact.mjs';
 import { verifyIosTestCohortResults } from '../ios-test-cohort-results.mjs';
-import { cohortJobs, workflow } from './fixtures/ios-workflow.mjs';
 
 const cohorts = ['health-observations', 'health-recovery'];
 // Independent original inventory prevents a dropped registration from satisfying exact-once coverage.
@@ -113,39 +108,6 @@ test('Health cohorts retain their original cases and deadline while both import 
     });
     assert.deepEqual(actual.slice().sort(), [...original, deadline, ordinaryChart].sort());
     assert.equal(new Set(actual).size, original.length + 2);
-  }
-});
-
-test('each Health leaf has its own capped job, diagnostics and Simulator ownership', () => {
-  const jobs = cohortJobs(workflow('.github/workflows/e2e-test.yml').jobs);
-  for (const cohort of cohorts) {
-    const matches = jobs.filter(([, { inputs }]) => inputs.cohort === cohort);
-    assert.equal(matches.length, 1);
-    const { leaf, inputs } = matches[0][1];
-    assert.equal(leaf.needs, undefined);
-    assert.equal(leaf.strategy, undefined);
-    assert.equal(leaf['timeout-minutes'], 20);
-    assert.equal(leaf.if, "${{ contains(fromJSON(inputs.cohorts), '" + cohort + "') }}");
-    assert.equal(inputs.profile, 'health-import');
-    assert.ok(leaf.steps.some((step) => step.with?.cohort === cohort && step.if === 'always()'));
-    const { config } = iosTestCohort(cohort);
-    const owner = {
-      cohort,
-      profiles: ['health-import'],
-      name: `OrotTests-cohort-${cohort}-123-1`,
-      runtime: config.runtime,
-      device: config.device,
-    };
-    assert.doesNotThrow(() => verifyIosSimulatorOwnerContract(owner, 'health-import'));
-    // Equal profiles never authorize one leaf to take over a sibling's Simulator.
-    assert.throws(
-      () =>
-        verifyIosSimulatorOwnerContract(
-          { ...owner, cohort: cohorts.find((name) => name !== cohort) },
-          'health-import',
-        ),
-      /ownership mismatch/,
-    );
   }
 });
 

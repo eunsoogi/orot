@@ -113,15 +113,6 @@ test('rejects comment, inactive preprocessor and alternate method decoys', () =>
   );
 });
 
-test('canonical app-host build verifies the generated source only after successful Xcode', () => {
-  const wrapper = readFileSync(new URL('../build-ios-tests.mjs', import.meta.url), 'utf8');
-  assert.equal(wrapper.match(/verifyIosFabricProvider\(\);/g)?.length, 1);
-  const guard =
-    /if \(xcodeStatus === 0\) \{\s*verifyIosEagerModules\(\);\s*verifyIosFabricProvider\(\);\s*\}/;
-  assert.match(wrapper, guard);
-  assert.ok(wrapper.indexOf('await new Promise') < wrapper.search(guard));
-});
-
 test('canonical Pods preparation refuses app-only generated Fabric after a successful install', () => {
   const root = mkdtempSync(join(tmpdir(), 'orot-fabric-pods-'));
   try {

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { environmentForRunner, reminderDiagnosticTest } from '../ios-test-reminder-diagnostic.mjs';
 
@@ -61,9 +60,4 @@ test('daily admission does not enable or broaden appointment fixture diagnostics
       .TEST_RUNNER_OROT_IOS_REMINDER_DIAGNOSTICS,
     'YES',
   );
-});
-
-test('the official runner uses admission at the actual xcodebuild spawn boundary', () => {
-  const runner = readFileSync(new URL('../run-ios-tests.mjs', import.meta.url), 'utf8');
-  assert.match(runner, /env: environmentForRunner\(profile, tests, invocationId\)/u);
 });

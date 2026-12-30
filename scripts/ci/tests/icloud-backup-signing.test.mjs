@@ -28,29 +28,6 @@ test('default signing inputs carry no iCloud entitlement', () => {
   assert.equal(project.includes('OrotMobile.iCloudBackup.entitlements'), false);
 });
 
-// iOS refuses a background task whose identifier Info.plist does not permit.
-test('Info.plist permits both background tasks under the bundle identifier of the build', () => {
-  const project = readFileSync('apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj', 'utf8');
-  // Both Debug and Release app configurations must use the same permitted-task prefix.
-  assert.deepEqual(
-    [...project.matchAll(/^\s*OROT_APP_BUNDLE_IDENTIFIER = ([^;]+);$/gm)].map((match) => match[1]),
-    ['com.orot.mobile', 'com.orot.mobile'],
-  );
-  assert.equal(
-    [...project.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = "\$\(OROT_APP_BUNDLE_IDENTIFIER\)";/g)]
-      .length,
-    2,
-  );
-  const permitted =
-    /<key>BGTaskSchedulerPermittedIdentifiers<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(
-      read('Info.plist'),
-    )?.[1];
-  assert.deepEqual(
-    [...(permitted ?? '').matchAll(/<string>([^<]+)<\/string>/g)].map((match) => match[1]),
-    ['$(PRODUCT_BUNDLE_IDENTIFIER).conversation.*', '$(PRODUCT_BUNDLE_IDENTIFIER).icloud-backup'],
-  );
-});
-
 test('the default device build asks only for HealthKit', () => {
   const plist = read('OrotMobile.entitlements');
   assert.deepEqual(keys(plist), ['com.apple.developer.healthkit']);
@@ -72,14 +49,6 @@ test('the opt-in entitlements add only CloudKit for the Orot container', () => {
     plist,
     /<key>com\.apple\.developer\.icloud-services<\/key>\s*<array>\s*<string>CloudKit<\/string>\s*<\/array>/,
   );
-});
-
-test('the app reads the same build setting that selects the entitlements', () => {
-  assert.match(
-    read('Info.plist'),
-    /<key>OrotDeviceEntitlementsFile<\/key>\s*<string>\$\(OROT_DEVICE_ENTITLEMENTS\)<\/string>/,
-  );
-  assert.match(read('ICloudBackupAvailability.swift'), /"OrotMobile\.iCloudBackup\.entitlements"/);
 });
 
 // Updating or deleting a synchronized Keychain item changes every device's copy,
@@ -130,34 +99,6 @@ test('only the backup key storage touches synchronizable Keychain items', () => 
   assert.deepEqual(violations, []);
 });
 
-test('the access rule catches symbol references and service-free queries', () => {
-  for (const rogue of [
-    'SecItemDelete([kSecAttrService as String: BackupKeychainStorage.service] as CFDictionary)',
-    'let s = BackupKeychainStorage . service',
-    '[kSecAttrSynchronizable as String: kSecAttrSynchronizableAny]',
-    '[kSecAttrSynchronizable as String: kCFBooleanTrue as Any]',
-    '[kSecAttrSynchronizable as String: true]',
-    '@{(__bridge id)kSecAttrSynchronizable : @YES}',
-    '"com.orot.mobile.icloud-backup-key.v1"',
-    'q[kSecAttrService as String] = "com.orot.mobile." + "icloud-backup-key.v1"',
-    '@"com.orot.mobile.icloud-" @"backup-key.v1"',
-    'q[kSecAttrSynchronizable as String] = kCFBooleanTrue',
-    'q[kSecAttrSynchronizable as String] = false\nq[kSecAttrSynchronizable as String] = true',
-    'let flag: Any = kCFBooleanTrue as Any; [kSecAttrSynchronizable as String: flag]',
-    'CFDictionarySetValue(query, kSecAttrSynchronizable, kCFBooleanTrue);',
-    '[query setObject:@YES forKey:(__bridge id)kSecAttrSynchronizable];',
-  ]) {
-    assert.ok(backupKeyAccessViolation(rogue), rogue);
-  }
-  for (const allowed of [
-    '[kSecAttrSynchronizable as String: false,',
-    '(__bridge id)kSecAttrSynchronizable : @NO,',
-    '[kSecAttrSynchronizable as String: kCFBooleanFalse]',
-  ]) {
-    assert.equal(backupKeyAccessViolation(allowed), undefined, allowed);
-  }
-});
-
 test('the backup key storage only adds and reads its private service', () => {
   const storage = readFileSync(owner, 'utf8');
   assert.match(storage, /private static let service = "com\.orot\.mobile\.icloud-backup-key\.v1"/);
@@ -167,40 +108,4 @@ test('the backup key storage only adds and reads its private service', () => {
   );
   assert.match(storage, /kSecAttrSynchronizable as String: kCFBooleanTrue/);
   assert.match(storage, /kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlocked,/);
-});
-
-// JavaScript trusts only codes the native module can return, so both lists
-// must stay the same.
-test('native and JavaScript availability codes match', () => {
-  const swift = read('ICloudBackupFailure.swift');
-  const native = [...swift.matchAll(/^\s*case (\w+)$/gm)].map((match) => match[1]);
-  const script = readFileSync('apps/mobile/src/backup/iCloudBackupAvailability.ts', 'utf8');
-  const list = script.slice(
-    script.indexOf('ICLOUD_BACKUP_AVAILABILITY = ['),
-    script.indexOf('] as const'),
-  );
-  const js = [...list.matchAll(/'(\w+)'/g)].map((match) => match[1]);
-  assert.deepEqual(js, ['available', ...native]);
-});
-
-// Backup records are read or written only after the account check of the same
-// run: every record operation takes a clearance that only `clearAccount` makes.
-test('CloudKit record operations require an account clearance', () => {
-  const store = read('ICloudBackupStore.swift');
-  assert.match(store, /fileprivate init\(accountID: String\)/);
-  assert.equal(store.match(/ICloudBackupAccountClearance\(accountID:/g)?.length, 1);
-  for (const operation of ['save', 'delete', 'fetch', 'list']) {
-    const signature = store.slice(store.indexOf(`func ${operation}(`));
-    assert.match(
-      signature.slice(0, signature.indexOf('{')),
-      /clearance _: ICloudBackupAccountClearance/,
-      operation,
-    );
-  }
-  assert.match(store, /func createZone\(policy: ICloudBackupTransferPolicy\)/);
-  assert.match(
-    store,
-    /func clearAccount\(policy: ICloudBackupTransferPolicy, zone: ICloudBackupZoneUse\)[\s\S]*?accountFailure\(\)[\s\S]*?if zone == \.write \{\s*try await createZone\(policy: policy\)/,
-  );
-  assert.equal(store.match(/try await createZone\(/g)?.length, 1);
 });

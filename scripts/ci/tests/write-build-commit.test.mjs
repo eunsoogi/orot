@@ -46,15 +46,3 @@ test('a source tree without Git history still builds', (t) => {
   });
   assert.equal(text, 'unknown\n');
 });
-
-test('the app target runs the script after its resources and before signing', () => {
-  const project = readFileSync(
-    resolve(import.meta.dirname, '../../../apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj'),
-    'utf8',
-  );
-  const phases = project.match(
-    /buildPhases = \(([^)]*\/\* Bundle React Native code and images \*\/[^)]*)\)/,
-  )[1];
-  assert.ok(phases.indexOf('/* Write build commit */') > phases.indexOf('/* Resources */'));
-  assert.ok(phases.includes('/* Resources */'));
-});

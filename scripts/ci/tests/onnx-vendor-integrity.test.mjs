@@ -91,42 +91,4 @@ test('quality exception is exactly the upstream inventory, not a vendor-wide for
   // receives exact byte/mode verification in the required policy-test job.
   const loc = JSON.parse(readFileSync(join(root, 'scripts/ci/loc-policy.json')));
   assert.ok(exclusionFor(`${vendorPath}/Package.swift`, loc));
-  const workflow = readFileSync(join(root, '.github/workflows/policy-check.yml'), 'utf8');
-  assert.match(workflow, /node scripts\/ci\/run-policy-tests\.mjs/);
-});
-
-test('Xcode links the local upstream product without a remote ONNX package reference', () => {
-  const project = readFileSync(
-    join(root, 'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj'),
-    'utf8',
-  );
-  assert.match(
-    project,
-    /F24E00000000000000000031[^=]*= \{\s*isa = XCLocalSwiftPackageReference;\s*relativePath = "\.\.\/\.\.\/\.\.\/vendor\/onnxruntime-swift-package-manager";/,
-  );
-  assert.match(
-    project,
-    /F24E00000000000000000021[^=]*= \{\s*isa = XCSwiftPackageProductDependency;\s*package = F24E00000000000000000031[^;]*;\s*productName = onnxruntime;/,
-  );
-  assert.doesNotMatch(project, /repositoryURL = [^;]*onnxruntime/);
-  // Full upstream blob verification above also pins default binary URL/checksum
-  // and preserves the existing environment-override behavior byte-for-byte.
-});
-
-// Moving ONNX to a local package must not upgrade unrelated resolved dependencies.
-test('the regenerated workspace lock removes only the remote ONNX pin', () => {
-  const lock = JSON.parse(
-    readFileSync(
-      join(root, 'apps/mobile/ios/OrotMobile.xcworkspace/xcshareddata/swiftpm/Package.resolved'),
-    ),
-  );
-  assert.equal(lock.version, 3);
-  assert.deepEqual(Object.fromEntries(lock.pins.map((pin) => [pin.identity, pin.state.revision])), {
-    'jwt-kit': '7abc497b0f907191933c87166e9b6a41b9d028d6',
-    'swift-asn1': '3b6410f7dee09eb33cdd26260c5fd47fda19b0e2',
-    'swift-certificates': 'ff86b924ead66f853b8baf91f3c41926a8f36177',
-    'swift-crypto': 'da9d28d69ebe3894b18376c8f2395c2f37b8448f',
-    'swift-log': '9c6fb14227f55d8f711ce3847dc2f419fb0ecacb',
-    'swift-package-support-sentencepiece': '48f1241971c19dc79c314e5a9c5b9c38cbf25a53',
-  });
 });

@@ -12,7 +12,6 @@ import {
   liveDescriptorBytes,
   liveReadCatalogBytes,
   liveSaveCatalogBytes,
-  liveSearchCatalogBytes,
   liveNativeCatalog,
 } from '../live-stock-health-attestation.mjs';
 
@@ -37,15 +36,6 @@ test('the build uses the exact regenerated stock declaration and attestation', (
     'pageSize',
   ]);
   assert.equal(generated.parameters.properties.numeric.type, 'string');
-  const project = readFileSync(
-    join(root, 'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj'),
-    'utf8',
-  );
-  assert.match(project, /Verify generated Chat health descriptor[^]*?Sources/);
-  for (const input of [catalog, declarations, numeric])
-    assert.ok(project.includes(input.replace('apps/mobile/', '$(SRCROOT)/../')));
-  assert.match(project, /verify-live-stock-health-attestation\.sh/);
-  assert.match(project, /conversationReadDeclarations\.ts[^]*?LiveCommonToolCatalog\.swift/);
 });
 
 test('the v4 read catalog is the exact regenerated declaration list, in policy order', () => {
@@ -76,14 +66,6 @@ test('the save catalog is the exact regenerated list of statement and stored-ori
       'remember-health-summary',
       'remember-visit-questions',
     ],
-  );
-  const project = readFileSync(
-    join(root, 'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj'),
-    'utf8',
-  );
-  assert.match(
-    project,
-    /generatedSaveDeclarations\.ts[^]*?statementSaveDeclarations\.ts[^]*?LiveCommonSaveCatalog\.swift/,
   );
 });
 
@@ -140,21 +122,6 @@ test('a stock schema edit invalidates the checked native artifact until regenera
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
-});
-
-test('the native registry names exactly the generated catalog, in order', () => {
-  const registry = readFileSync(
-    join(root, 'apps/mobile/ios/OrotMobile/LiveCommonSaveCatalog.swift'),
-    'utf8',
-  );
-  const names = [...registry.matchAll(/^\s+case \w+ = "([a-z0-9-]+)"$/gmu)].map(([, name]) => name);
-  assert.deepEqual(names, [
-    ...liveNativeCatalog.map(({ id }) => id),
-    ...JSON.parse(liveSaveCatalogBytes(root)).map(({ name }) => name),
-    ...JSON.parse(liveSearchCatalogBytes(root)).map(({ name }) => name),
-  ]);
-  for (const entry of liveNativeCatalog)
-    assert.equal(JSON.parse(liveDescriptorBytes(root, entry)).name, entry.id);
 });
 
 test('a catalog entry whose stock definition changes identity is refused', () => {

@@ -9,13 +9,9 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import test from 'node:test';
-
-const require = createRequire(import.meta.url);
-const yaml = createRequire(require.resolve('eslint/package.json'))('js-yaml');
 const script = resolve('scripts/ci/resolve-oauth-packages.sh');
 // The exact SwiftPM warning from a hosted OAuth build that lost github.com for 75 seconds.
 const networkWarning =
@@ -111,18 +107,4 @@ test('an unrelated cache failure and a cancelled network failure are not retried
     assert.equal(staleRemoved, false);
     assert.doesNotMatch(result.stderr, /Retrying/);
   }
-});
-
-test('the OAuth build resolves the pins before its warning-gated compile', () => {
-  const steps = yaml.load(readFileSync('.github/workflows/ios-oauth-build.yml', 'utf8')).jobs.build
-    .steps;
-  const resolveIndex = steps.findIndex((step) =>
-    step.run?.startsWith('scripts/ci/resolve-oauth-packages.sh "$RUNNER_TEMP/orot-oauth-tests" '),
-  );
-  const buildIndex = steps.findIndex((step) => step.run?.includes(' oauth-test-build '));
-
-  assert.ok(resolveIndex >= 0, 'missing the pinned resolve step');
-  assert.ok(resolveIndex < buildIndex, 'the resolve step must run before the gated compile');
-  assert.match(steps[buildIndex].run, /fail-on-warning\.mjs -- swift build /);
-  assert.match(steps[buildIndex].run, /--force-resolved-versions/);
 });

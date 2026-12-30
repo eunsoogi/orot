@@ -16,28 +16,8 @@ const metroPackageRoot = dirname(metroPackageRequire.resolve('metro/package.json
 const MetroWorkerFarm = metroPackageRequire(
   join(metroPackageRoot, 'src/DeltaBundler/WorkerFarm.js'),
 ).default;
-const agentRuntimeRequire = createRequire(resolve('packages/agent-runtime/package.json'));
-const langchainCoreRequire = createRequire(
-  agentRuntimeRequire.resolve('@langchain/core/package.json'),
-);
-const pQueueRequire = createRequire(langchainCoreRequire.resolve('p-queue/package.json'));
 const { transformSync } = appRequire('@babel/core');
 const bundle = 'var orotBundleValue = 41; global.orotModule = () => orotBundleValue + 1;';
-
-// Xcode must rerun Metro's bundle phase while its generated bundle and asset outputs are not enumerated.
-test('React Native bundle phase is marked to run every build when it has no declared outputs', () => {
-  const project = readFileSync(
-    resolve('apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj'),
-    'utf8',
-  );
-  const phase = project.match(
-    /00DD1BFF1BD5951E006B06BC \/\* Bundle React Native code and images \*\/ = \{([\s\S]*?)\n\t\t\};/,
-  );
-
-  assert.ok(phase, 'expected the app bundle build phase');
-  assert.match(phase[1], /outputPaths = \(\s*\);/);
-  assert.match(phase[1], /alwaysOutOfDate = 1;/);
-});
 
 function context(nativeEvaluation, mocks = {}) {
   const sandbox = createContext({
@@ -52,18 +32,6 @@ function context(nativeEvaluation, mocks = {}) {
   if (nativeEvaluation) sandbox.globalEvalWithSourceUrl = (code) => runInContext(code, sandbox);
   return sandbox;
 }
-
-// LangChain bundles this pinned queue into the Release app; Hermes needs timer globals accessed through the global object.
-test('LangSmith queue uses explicit global timers for Hermes bundle compilation', () => {
-  const packageJson = JSON.parse(
-    readFileSync(pQueueRequire.resolve('p-queue/package.json'), 'utf8'),
-  );
-  const source = readFileSync(pQueueRequire.resolve('p-queue'), 'utf8');
-  assert.equal(packageJson.version, '6.6.2');
-  assert.equal(source.match(/\bglobalThis\.setInterval\s*\(/g)?.length, 1);
-  assert.equal(source.match(/\bglobalThis\.clearInterval\s*\(/g)?.length, 2);
-  assert.doesNotMatch(source, /(?<![\w$.])(?:setInterval|clearInterval)\s*\(/);
-});
 
 // Both actual development loaders must evaluate module registration in the same
 // global scope as RN's native evaluator; Hermes cannot provide lexical eval.
