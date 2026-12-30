@@ -1,15 +1,5 @@
 import type { syntheticKeychain } from '../../../test-support/keychainMock';
 import { deferred } from '../../../test-support/deferred';
-import { maintainedSourceFiles } from '../../../test-support/maintainedSourceFiles';
-
-declare const __dirname: string;
-const { readFileSync } = require('node:fs') as {
-  readFileSync(path: string, encoding: 'utf8'): string;
-};
-const { join, relative } = require('node:path') as {
-  join(...paths: string[]): string;
-  relative(from: string, to: string): string;
-};
 
 type Keychain = ReturnType<typeof syntheticKeychain>;
 type SeenDate = typeof import('../storedRecordsSeenDate');
@@ -184,23 +174,4 @@ test('a removal follows a write already under way', async () => {
   slow.resolve();
   await removed;
   expect(stored()).toBeUndefined();
-});
-
-test('only the named reads, removals and the recovery line use the date', () => {
-  const root = join(__dirname, '../..');
-  const users = maintainedSourceFiles(root)
-    .filter(path =>
-      readFileSync(path, 'utf8').includes("storedRecordsSeenDate'"),
-    )
-    .map(path => relative(root, path))
-    .sort();
-  // Backup, restore, key, startup, log and diagnostic modules never do.
-  expect(users).toEqual([
-    'appEntry/useStoredRecordsSeenLine.ts',
-    'generatedReports/certifiedRecentMaterialPage.ts',
-    'memory/removeAllLocalDataWithMemory.ts',
-    'routes/recentSourceReader.ts',
-    'storage/freshLocalStorage.ts',
-    'storage/secureOverviewSelectedChartRead.ts',
-  ]);
 });

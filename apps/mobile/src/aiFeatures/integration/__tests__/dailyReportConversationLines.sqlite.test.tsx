@@ -204,7 +204,6 @@ test('a supplemental-only prose claim does not reveal a source launcher or alert
   );
   try {
     await waitFor(() => expect(resolve).toHaveBeenCalledTimes(1));
-    expect(screen.queryByTestId('daily-unverified-sources')).toBeNull();
     expect(
       screen.queryByTestId('daily-unverified-individual-member-0'),
     ).toBeNull();

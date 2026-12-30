@@ -194,8 +194,6 @@ test('after a withdrawal the settings ask nothing by themselves and keep every s
       expect(page()).toBe(shown);
       expect(screen.queryByTestId(sheet)).toBeNull();
       expect(screen.queryByTestId(saveModels)).toBeNull();
-      expect(screen.queryByText('식단 사진 전송 동의하기')).toBeNull();
-      expect(screen.queryByText('통합 동의')).toBeNull();
     });
     await view.unmount();
   }

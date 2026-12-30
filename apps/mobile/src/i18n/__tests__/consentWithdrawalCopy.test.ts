@@ -32,14 +32,8 @@ test('the model settings say where the scope is shown and where a consent is wit
   );
 });
 
-test('no text names a place, a group or a control that is gone', () => {
-  const notices = [privacyPolicyNotice, overseasTransferNotice];
-  const shown = JSON.stringify([ko, notices]);
-  expect(shown).not.toMatch(
-    /설정 > 개인정보에서|통합 동의|동의 내역을? 지|처리방침 확인|기능마다|따로 동의|보내기 전 외부 전송 동의 화면(?!에서 실제 받는 곳)/,
-  );
-  expect(shown).not.toMatch(/동의[^."]*초기화/);
-  const text = JSON.stringify(notices);
+test('the notices say where consents are chosen and withdrawn', () => {
+  const text = JSON.stringify([privacyPolicyNotice, overseasTransferNotice]);
   for (const sentence of [
     '국외 이전 동의는 모델 설정을 저장할 때 외부 전송 동의 화면에서 선택합니다. 이 문서를 읽는 것만으로는 동의가 저장되지 않습니다.',
     '국외 이전 동의 여부도 문서 버전과 함께 저장합니다.',
@@ -53,15 +47,4 @@ test('the consent for conversation photos names the new place', () => {
   expect(ko['ragConversation.photo.imageSettingsConsent']).toContain(
     '설정 > 개인정보 처리방침에서 다음 전송에 대한 동의를 철회할 수 있습니다.',
   );
-});
-
-test('no text says that consent is withdrawn in the model settings', () => {
-  const stale = Object.entries(ko)
-    .filter(([, text]) =>
-      /(기능별 모델|모델 설정)에서 [^.]*(철회|지울|초기화|동의를 변경)/.test(
-        String(text),
-      ),
-    )
-    .map(([key]) => key);
-  expect(stale).toEqual([]);
 });

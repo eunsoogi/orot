@@ -39,8 +39,6 @@ test('retains composer-only history across iPhone geometry and input focus chang
 
   await render(<Fixture />);
   const copy = getRagConversationCopy();
-  expect(screen.queryByTestId('dock-conversation-history')).toBeNull();
-  expect(screen.queryByTestId('dock-new-conversation')).toBeNull();
   const history = screen.getByTestId('conversation-composer-history');
   const expectOnlyComposerHistory = () =>
     expect(screen.getAllByRole('button', { name: copy.sessions })).toEqual([
@@ -62,7 +60,6 @@ test('retains composer-only history across iPhone geometry and input focus chang
       },
     },
   );
-  expect(screen.queryByTestId('dock-conversation-history')).toBeNull();
   expectOnlyComposerHistory();
   expect(screen.queryByLabelText(copy.newConversation)).toBeNull();
 

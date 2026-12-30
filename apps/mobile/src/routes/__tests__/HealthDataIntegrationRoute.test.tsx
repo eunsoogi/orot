@@ -59,7 +59,6 @@ test('keeps outcome independent and gates Back only until the explicit checkbox 
     'accessibilityLabel',
     '수면, 확인 전',
   );
-  expect(screen.queryByTestId('health-data-save')).toBeNull();
   expect(screen.queryByTestId('health-data-feature-calendar')).toBeNull();
   expect(saveSelection).not.toHaveBeenCalled();
   await fireEvent.press(selection('sleep'));

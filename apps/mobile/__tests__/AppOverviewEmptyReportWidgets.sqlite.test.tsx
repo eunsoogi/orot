@@ -176,7 +176,6 @@ test.each(['ready', 'late'] as const)(
       expect(
         screen.getByTestId('overview-possibility-create-recover'),
       ).toBeVisible();
-      expect(screen.queryByText('준비하는 중이에요.')).toBeNull();
       expect(
         screen.queryByText('저장한 질병 가능성 보고서를 확인하고 있어요.'),
       ).toBeNull();

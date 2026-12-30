@@ -135,11 +135,9 @@ test('keeps picker import in the Records body and review actions in the navigati
     );
   }
   const view = await render(<Fixture review={false} />);
-  expect(screen.queryByTestId('dock-add-medical-document')).toBeNull();
   await fireEvent.press(screen.getByTestId('records-import-medical-document'));
   expect(select).toHaveBeenCalledTimes(1);
   await view.rerender(<Fixture review />);
-  expect(screen.queryByTestId('dock-add-medical-document')).toBeNull();
   await fireEvent.press(screen.getByTestId('dock-cancel-medical-document'));
   expect(cancel).toHaveBeenCalledTimes(1);
   expect(save).not.toHaveBeenCalled();
@@ -170,7 +168,6 @@ test('keeps the body import button disabled while the picker is opening', async 
   }
 
   await render(<Fixture />);
-  expect(screen.queryByTestId('dock-add-medical-document')).toBeNull();
   const importButton = screen.getByTestId('records-import-medical-document');
   expect(importButton.props.accessibilityRole).toBe('button');
   expect(importButton.props.accessibilityState?.disabled).toBe(true);

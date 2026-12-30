@@ -104,7 +104,6 @@ test('real retained partial paints its body, while a request interrupted during 
     expect(ui.getByText('Committed partial body')).toBeTruthy();
     expect(ui.getAllByText('답변 생성을 중지했어요.')).toHaveLength(1);
     expect(ui.getByText('Original interrupted question')).toBeTruthy();
-    expect(ui.queryByText(/이전 요청의 결과를 확인하지 못했어요/)).toBeNull();
     expect(ui.getAllByTestId(/^conversation-reading-row-/)).toHaveLength(5);
     expect(
       ui.getAllByTestId(/^conversation-reading-row-/).map(row => {

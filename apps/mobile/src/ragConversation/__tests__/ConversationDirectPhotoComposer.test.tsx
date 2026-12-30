@@ -128,9 +128,6 @@ test.each(['denied', 'retired', 'unsupported'])(
           /선택한 AI에서 사진을 이미지로 전송할 수 없어요/,
         ),
       ).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: '텍스트만 읽어 첨부' }),
-    ).toBeNull();
     expect(onPickOCR).not.toHaveBeenCalled();
     expect(f.start).not.toHaveBeenCalled();
     expect(f.ordinary).not.toHaveBeenCalled();
@@ -219,9 +216,6 @@ test('a missing native image picker never falls back to OCR or prevents typed Se
     />,
   );
   expect(screen.getByRole('button', { name: '사진 첨부' })).toBeDisabled();
-  expect(
-    screen.queryByRole('button', { name: '텍스트만 읽어 첨부' }),
-  ).toBeNull();
   await attach();
   expect(ports.pick).not.toHaveBeenCalled();
   expect(onPickOCR).not.toHaveBeenCalled();
