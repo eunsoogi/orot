@@ -38,62 +38,25 @@ function predict(entries, { map = mapFixture(), inputs = inputsFixture() } = {})
 function plan(entries, options = {}) {
   const inputs = options.inputs ?? inputsFixture();
   const prediction = predict(entries, { ...options, inputs });
-  return planMobileTests({ tests: inputs.tests, prediction, inputs, reuse: true, ...options });
+  return planMobileTests({ tests: inputs.tests, prediction });
 }
-
-const pass = (inputs, tests = TESTS) => ({
-  runId: 11,
-  headSha: HEAD,
-  passed: Object.fromEntries(tests.map((name) => [name, inputs.digests[name]])),
-});
 
 test('a mapped edit runs its tests in one job and reports a disposition for every test', () => {
   const result = plan([change(sourcePath('alpha')), change('docs/guide.md')]);
   assert.equal(result.mode, 'selected');
   assert.deepEqual(Object.keys(result.tests).sort(), TESTS);
-  assert.deepEqual(countDispositions(result), { run: 1, reuse: 0, skip: 19 });
+  assert.deepEqual(countDispositions(result), { run: 1, skip: 19 });
   assert.equal(result.tests[ALPHA].action, 'run');
 });
 
-test('an identical input reuses a pass; a changed or unknown input runs again', () => {
-  const inputs = inputsFixture();
-  const edited = [change(sourcePath('alpha')), change(sourcePath('beta'))];
-  const earlier = pass(inputs);
-  const changedBeta = { ...earlier, passed: { ...earlier.passed, [BETA]: 'f'.repeat(64) } };
-  const result = plan(edited, { inputs, priorPasses: [changedBeta] });
-  assert.deepEqual(result.tests[ALPHA], {
-    action: 'reuse',
-    reason: 'identical-inputs',
-    runId: 11,
-    headSha: HEAD,
-  });
-  assert.equal(result.tests[BETA].action, 'run');
-
-  for (const options of [
-    { priorPasses: [] },
-    { priorPasses: [pass(inputs, [BETA])] },
-    { priorPasses: [earlier], reuse: false },
-    { priorPasses: [earlier], inputs: { ...inputs, digests: {} } },
-    {
-      priorPasses: [earlier],
-      inputs: { ...inputs, alwaysRun: { [ALPHA]: 'dynamic-code-loader' } },
-    },
-  ])
-    assert.equal(
-      plan([change(sourcePath('alpha'))], { inputs, ...options }).tests[ALPHA].action,
-      'run',
-    );
-});
-
-test('changed tests, direct file readers and tests without recorded lines never reuse a pass', () => {
+test('changed tests, direct file readers and tests without recorded lines always run', () => {
   const inputs = inputsFixture({ fileReaders: [BETA] });
-  const priorPasses = [pass(inputs)];
   const empty = mapFixture();
   empty.tests[testPath('gamma')].files = {};
   const absent = mapFixture();
   delete absent.tests[testPath('gamma')];
   for (const map of [empty, absent]) {
-    const result = plan([change(ALPHA)], { inputs, map, priorPasses });
+    const result = plan([change(ALPHA)], { inputs, map });
     assert.deepEqual(
       [ALPHA, BETA, testPath('gamma')].map((name) => result.tests[name]),
       [
@@ -207,4 +170,27 @@ test('a selected run passes only with a verified result for every current test',
     { plan: { ...selected, tests: { ...selected.tests, [BETA]: { action: 'skip' } } } },
   ])
     assert.notEqual(problems(overrides).length, 0, JSON.stringify(overrides).slice(0, 80));
+});
+
+test('a plausible historic reuse disposition is never a valid fresh result', () => {
+  const selected = {
+    schemaVersion: 1,
+    revision: MERGE,
+    ...plan([change(sourcePath('alpha'))]),
+  };
+  selected.tests[BETA] = {
+    action: 'reuse',
+    reason: 'identical-inputs',
+    runId: 11,
+    headSha: HEAD,
+  };
+  assert.notEqual(
+    selectedRunProblems({
+      plan: selected,
+      tests: TESTS,
+      results: { complete: true, passedTests: [ALPHA], failedTests: [] },
+      revision: MERGE,
+    }).length,
+    0,
+  );
 });

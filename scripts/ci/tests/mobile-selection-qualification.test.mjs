@@ -10,7 +10,6 @@ import {
   evaluateQualification,
   QUALIFICATION_PATH,
   readQualification,
-  REUSE_SOURCES,
 } from '../mobile-selection-qualification.mjs';
 import { MOBILE_SHARD_COUNT } from '../mobile-selection-plan.mjs';
 import {
@@ -26,11 +25,11 @@ const evaluate = (record) =>
 
 test('the tracked record qualifies the selector that it names and never enables reuse', () => {
   const text = readFileSync(join(root, QUALIFICATION_PATH), 'utf8');
-  const { selection, reuse } = JSON.parse(text);
-  // Judge the record against its own versions: a later selector change must only switch it off.
-  const result = evaluateQualification(text, { selection: selection.source, reuse: reuse.source });
+  const { selection } = JSON.parse(text);
+  // Judge the record against its own version: a later selector change must only switch it off.
+  const result = evaluateQualification(text, { selection: selection.source });
   assert.equal(result.selection, true, result.reason);
-  assert.equal(result.reuse, false);
+  assert.equal(Object.hasOwn(result, 'reuse'), false);
 });
 
 test('missing, unreadable, short, missed, costly or outdated evidence permits nothing', () => {
@@ -65,53 +64,35 @@ test('missing, unreadable, short, missed, costly or outdated evidence permits no
   for (const [record, reason] of refused) {
     const result = evaluate(record);
     assert.equal(result.selection, false, String(reason));
-    assert.equal(result.reuse, false, String(reason));
     assert.match(result.reason, reason);
   }
   assert.equal(evaluateQualification(null, DIGESTS).reason, 'qualification-missing');
 });
 
-test('200 clean comparisons permit selection, and reuse needs its own measured comparisons', () => {
-  const clean = qualificationRecord();
-  assert.deepEqual([evaluate(clean).selection, evaluate(clean).reuse], [true, true]);
-  // The pilot proposed no reuse in any hosted run, so such rows must not qualify reuse.
-  const idle = clean.reuse.comparisons.map(([run, head, missed]) => [run, head, missed, 0]);
-  for (const reuse of [
-    undefined,
-    { ...clean.reuse, comparisons: idle },
-    { ...clean.reuse, comparisons: clean.reuse.comparisons.slice(1) },
-    { ...clean.reuse, source: 'c'.repeat(64) },
-  ]) {
-    const result = evaluate({ ...clean, reuse });
-    assert.deepEqual([result.selection, result.reuse], [true, false]);
-  }
-});
-
-test('editing any selector or reuse source invalidates the comparisons it made', () => {
+test('editing any selector source invalidates the comparisons it made', () => {
   const root = mkdtempSync(join(tmpdir(), 'mobile-selection-versions-'));
   const write = (path, text) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   };
   try {
-    for (const path of [...SELECTOR_SOURCES, ...REUSE_SOURCES]) write(path, 'same');
-    const { selection, reuse } = currentVersions(root);
+    for (const path of SELECTOR_SOURCES) write(path, 'same');
+    const { selection } = currentVersions(root);
     const clean = qualificationRecord();
     const record = {
       ...clean,
       selection: { ...clean.selection, source: selection },
-      reuse: { ...clean.reuse, source: reuse },
     };
     assert.equal(readQualification(root).reason, 'qualification-missing');
     write(QUALIFICATION_PATH, JSON.stringify(record));
     const permitted = () => {
       const result = readQualification(root);
-      return [result.selection, result.reuse];
+      return result.selection;
     };
-    assert.deepEqual(permitted(), [true, true]);
-    for (const path of new Set([...SELECTOR_SOURCES, ...REUSE_SOURCES])) {
+    assert.equal(permitted(), true);
+    for (const path of new Set(SELECTOR_SOURCES)) {
       write(path, 'edited');
-      assert.deepEqual(permitted(), [!SELECTOR_SOURCES.includes(path), false], path);
+      assert.equal(permitted(), false, path);
       write(path, 'same');
     }
   } finally {
@@ -122,25 +103,20 @@ test('editing any selector or reuse source invalidates the comparisons it made',
     assert.ok(SELECTOR_SOURCES.includes(`scripts/ci/mobile-${name}.mjs`), name);
 });
 
-test('only comparisons that recorded the current versions are counted', () => {
+test('only comparisons that recorded the current selector version are counted', () => {
   const compared = (selectorVersion, ...falseNegatives) => ({ selectorVersion, falseNegatives });
-  const reused = (reuseVersion, proposedCount, ...missed) => ({
-    reuseVersion,
-    proposedCount,
-    missed,
-  });
   const [current, other] = [DIGESTS.selection, 'c'.repeat(64)];
   const runs = [
-    { selection: [compared(current)], reuse: [reused(DIGESTS.reuse, 5)] },
+    { selection: [compared(current)], reuse: [{ proposedCount: 5, missed: [] }] },
     // Records of the first selector carry no version, and their misses describe that selector.
-    { selection: [compared(undefined, 'a.test.ts')], reuse: [reused(undefined, 5, 'a.test.ts')] },
-    { selection: [compared(other)], reuse: [reused(other, 5)] },
-    { selection: [], reuse: [] },
+    { selection: [compared(undefined, 'a.test.ts')] },
+    { selection: [compared(other)] },
+    { selection: [] },
     // A rerun counts once and keeps the miss of its first attempt.
-    { selection: [compared(current, 'b.test.ts'), compared(current)], reuse: [] },
-    { selection: [compared(current)], reuse: [reused(DIGESTS.reuse, 0)] },
+    { selection: [compared(current, 'b.test.ts'), compared(current)] },
+    { selection: [compared(current)] },
   ].map((run, index) => ({ id: index + 1, head: sha(index + 1), main: false, ...run }));
-  const { selection, reuse, excluded } = countComparisons(runs, DIGESTS);
+  const { selection, excluded, ...otherFields } = countComparisons(runs, DIGESTS);
   assert.deepEqual(selection, {
     source: current,
     comparisons: [
@@ -149,7 +125,7 @@ test('only comparisons that recorded the current versions are counted', () => {
       [6, sha(6), 0],
     ],
   });
-  assert.deepEqual(reuse, { source: DIGESTS.reuse, comparisons: [[1, sha(1), 0, 5]] });
+  assert.equal(Object.hasOwn(otherFields, 'reuse'), false);
   assert.deepEqual(excluded, { 'another-selector': 2, incomplete: 1 });
 });
 
@@ -198,7 +174,6 @@ test('a comparison of three results out of five shards never joins the sample', 
           main: false,
           seconds: null,
           selection: [comparison].filter((value) => value.comparisonStatus === 'completed'),
-          reuse: [],
         },
       ],
       DIGESTS,
@@ -208,4 +183,24 @@ test('a comparison of three results out of five shards never joins the sample', 
     assert.equal(compare(ids).qualifying, false);
     assert.equal(count(compare(ids)), 0);
   }
+});
+
+test('a historical fully qualified reuse record cannot enable a fresh earlier pass', () => {
+  const record = qualificationRecord({
+    reuse: {
+      source: 'b'.repeat(64),
+      comparisons: Array.from({ length: 200 }, (_, index) => [
+        index + 1,
+        (index + 1).toString(16).padStart(40, '0'),
+        0,
+        3,
+      ]),
+    },
+  });
+  const result = evaluateQualification(JSON.stringify(record), {
+    selection: DIGESTS.selection,
+    reuse: 'b'.repeat(64),
+  });
+  assert.equal(result.selection, true);
+  assert.equal(Object.hasOwn(result, 'reuse'), false);
 });

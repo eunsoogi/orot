@@ -43,6 +43,22 @@ test('a healthy main and a qualifying report are both needed for a selected run'
     assert.equal((await decide(github, qualification, { env })).mode, 'full');
 });
 
+test('a legacy reuse flag cannot read earlier passes or skip an affected test', async () => {
+  const github = hosted();
+  const qualification = { ...qualify(), reuse: true };
+  await mainRun(github, 1);
+  await mainRun(github, 2, { qualification });
+  let priorReads = 0;
+  github.evidence.priorPasses = async () => {
+    priorReads++;
+    throw new Error('Historical pass evidence must not be read.');
+  };
+  const result = await decide(github, qualification);
+  assert.equal(result.mode, 'selected');
+  assert.deepEqual(result.tests[ALPHA], { action: 'run', reason: 'affected' });
+  assert.equal(priorReads, 0);
+});
+
 test('the shared comparison keeps the complete suite for stacked bases and unclear changes', async () => {
   const github = hosted();
   const qualification = qualify();
