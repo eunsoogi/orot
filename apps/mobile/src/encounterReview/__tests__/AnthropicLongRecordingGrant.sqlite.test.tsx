@@ -9,30 +9,10 @@ import {
 } from '../../providers/apiKey/testSupport/syntheticApiHttp';
 import {
   anthropicEncounter,
+  serializedTranscriptBlock,
   withAnthropicRecordingDetail,
 } from '../testSupport/ownedAnthropicRecordingDetail';
 import { reviewCopy } from '../strings';
-
-function serializedTranscriptBlock(init: RequestInit | undefined) {
-  if (typeof init?.body !== 'string') throw new Error('Expected JSON request');
-  const body = JSON.parse(init.body) as {
-    model: string;
-    messages: { role: string; content: { type: string; text?: string }[] }[];
-  };
-  expect(body.model).toBe(anthropicEncounter.modelId);
-  const blocks = body.messages.flatMap(({ role, content }) =>
-    role === 'user' ? content : [],
-  );
-  const matching = blocks.flatMap(block => {
-    if (block.type !== 'text' || !block.text?.startsWith('{')) return [];
-    const value: unknown = JSON.parse(block.text);
-    if (typeof value !== 'object' || value === null || !('segments' in value))
-      return [];
-    return [value.segments];
-  });
-  expect(matching).toHaveLength(1);
-  return matching[0];
-}
 
 const wireResponse = (value: unknown) =>
   ({
@@ -99,6 +79,7 @@ test.each(['save and reopen', 'revoke before the second page'] as const)(
       },
     });
     let catalogGets = 0;
+    let selectedModelGets = 0;
     const pages: unknown[] = [];
     let ordered: readonly TranscriptEvidenceSegment[] = [];
     const pageEntered = gate();
@@ -117,6 +98,22 @@ test.each(['save and reopen', 'revoke before the second page'] as const)(
           has_more: false,
           data: [syntheticAnthropicModel(anthropicEncounter.modelId)],
         });
+      }
+      // The list deliberately lacks the output declaration. Recover it once
+      // for the exact authorized model before sending the first transcript.
+      if (
+        endpoint ===
+          'https://api.anthropic.com/v1/models/' + anthropicEncounter.modelId &&
+        init?.method === 'GET'
+      ) {
+        expect(init?.body).toBeUndefined();
+        expect(pages).toHaveLength(0);
+        expect(++selectedModelGets).toBe(1);
+        return wireResponse(
+          syntheticAnthropicModel(anthropicEncounter.modelId, {
+            max_tokens: 23_456,
+          }),
+        );
       }
       if (
         endpoint !== 'https://api.anthropic.com/v1/messages' ||
@@ -237,6 +234,7 @@ test.each(['save and reopen', 'revoke before the second page'] as const)(
         }
       });
       expect(catalogGets).toBe(1);
+      expect(selectedModelGets).toBe(1);
       expect(denyNative).not.toHaveBeenCalled();
     } finally {
       jest.restoreAllMocks();

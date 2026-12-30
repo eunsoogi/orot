@@ -2,7 +2,7 @@ import { bindLiveScoutGrant, prepareModelToolOffers } from './modelToolOffers';
 import { liveModelSteering } from './liveModelSteering';
 import { providerReportOutput, usesProviderReportOutput } from './providerReportOutput';
 import { nativeReportRequest } from './nativeReportContext';
-import { cutReplyRecord, limitReplyOutput, replyEnding } from './replyOutputLimit';
+import { cutReplyRecord, recognizeReplyEnding, replyEnding } from './replyEnding';
 import type { LanguageModelRequest, LanguageModelStreamEvent } from '@orot/model-runtime';
 import type { ExecutionConsentPort } from './contracts';
 import { referencesFromBatch } from './evidence';
@@ -82,7 +82,7 @@ export async function journaledModelCall<TResult>(
     if (prepared !== 'ready') return prepared;
     return checked(
       await callModel(
-        limitReplyOutput(options.provider, ending),
+        recognizeReplyEnding(options.provider, ending),
         request,
         options.execution,
         consent,
@@ -184,7 +184,7 @@ export async function journaledModelCall<TResult>(
     let outcome: ModelCallOutcome;
     try {
       outcome = await dispatchAuthorizedModelCall(
-        limitReplyOutput(live.provider, ending),
+        recognizeReplyEnding(live.provider, ending),
         sent,
         options.execution,
         grant,

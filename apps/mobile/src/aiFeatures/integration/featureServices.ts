@@ -61,9 +61,8 @@ export function createAiFeatureServices(
     data: privateLocalData,
     storage: dependencies.summaryStorage,
   });
-  const { selectedAi, selectedAiForReport } = createFeatureSelectors(
-    dependencies.selectedAi,
-  );
+  const { selectedAi, selectedAiForReport, selectConversationDispatch } =
+    createFeatureSelectors(dependencies.selectedAi);
   const dailyReport = createDailyReportFeature(consent, dependencies);
   const { dailyReportSources, readSource } = createDailyReportSourceRouting({
     data: privateLocalData,
@@ -75,8 +74,8 @@ export function createAiFeatureServices(
     queryConsent,
     externalEvidence: literatureService,
     loadLocalData: privateLocalData,
-    selectedAi: () => selectedAi('conversation-text'),
-    selectedAiForImages: selectedAi,
+    selectedAi: selectConversationDispatch,
+    selectedAiForImages: () => selectedAi(),
     selectedAiForReport: (signal: AbortSignal, allowPendingContext?: boolean) =>
       selectedAi(
         { kind: 'report', signal, basePurpose: 'conversation-text' },
@@ -106,7 +105,7 @@ export function createAiFeatureServices(
     loadData: privateLocalData,
     ordinaryMemory: !dependencies.loadLocalData,
     selectedAi,
-    selectText: conversationDependencies.selectedAi,
+    selectText: () => selectConversationDispatch(),
     selectRetainedSession: selectReportSession(selectedAi),
     registry,
     sendRagMessage,

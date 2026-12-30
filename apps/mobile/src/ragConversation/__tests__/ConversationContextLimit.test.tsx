@@ -154,6 +154,11 @@ test.each(['window', 'limited'] as const)(
     const actual = createApiKeyLanguageModelProvider({
       descriptor: apiKeyProviderDescriptor('anthropic-api')!,
       modelId: 'synthetic-claude',
+      catalogModel: {
+        id: 'synthetic-claude',
+        displayName: 'Synthetic Claude',
+        reportOutputMaximum: 23_456,
+      },
       modelDisplayName: 'Synthetic Claude',
       requestKey: async () => 'synthetic-key',
       transport: http.transport,
