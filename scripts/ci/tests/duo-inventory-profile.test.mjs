@@ -154,6 +154,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     'OrotUITests/ConversationHistoryDuoUITests/testSavedOutputActionsOpenAndReturnFromHistory',
     'OrotUITests/ConversationComposerDockUITests/testFailureKeepsComposerReachable',
     'OrotUITests/ConversationComposerDockUITests/testDuoComposerAndActionsRemainReachable',
+    'OrotUITests/ConversationComposerDockUITests/testNoticeStaysReadableOverScrolledMessages',
     syncStatusReflow,
     recordingLiveReflow,
     recordingReviewReflow,
