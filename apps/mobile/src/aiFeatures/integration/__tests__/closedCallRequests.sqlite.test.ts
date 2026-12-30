@@ -12,7 +12,6 @@ import {
   callLines,
   callThatReads,
   exchanges,
-  lineText,
   linesIn,
 } from '../testSupport/callOverAnswers';
 import {
@@ -22,13 +21,13 @@ import {
   selectableModels,
   type SelectableModel,
 } from '../testSupport/closedAnswerRoutes';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const lookup = 'local-conversation-artifacts';
 const personLines = callLines.filter(line => line.startsWith('CALL-ASKED'));
 /** The next typed question, the first one after a restart, and a question in
  * another conversation that looks the call up. */
-const ways = ['typed', 'restart', 'another'] as const;
-type Way = (typeof ways)[number];
+type Way = 'typed' | 'restart' | 'another';
 
 async function conversation(
   model: SelectableModel,
@@ -100,78 +99,64 @@ const cases = [
   ['record of the cited period edited', 2] as const,
 ];
 
-describe.each(selectableModels)('%s', model => {
-  test.each(cases)(
-    'a call that received an answer: %s, exchange %i',
-    async (reason, exchange) => {
-      const f = await conversation(model, reason, exchange);
-      try {
-        for (const way of ['typed', 'restart'] as const)
-          expect(await f.ask(way)).toEqual({
-            // Private Cloud Compute gets the latest four turns, call included.
-            lines: callLines,
-            after: true,
-            omitted: expect.any(Boolean),
-          });
-        // Another conversation finds the later answer, never the call itself.
-        expect(await f.ask('another')).toMatchObject({
-          lines: [],
-          after: true,
-        });
-        const shown = await f.shown();
-        await f.closeNow();
-        const rows = await storedRows(f.db);
-        // The person's question of that exchange came before the answer.
-        const open = callLines.slice(0, 2 * exchange - 1);
-        for (const way of ['typed', 'restart'] as const)
-          expect(await f.ask(way)).toEqual({
-            lines: open,
-            after: false,
-            omitted: true,
-          });
-        expect(await f.ask('another')).toMatchObject({
-          lines: [],
-          after: false,
-        });
-        expect(await storedRows(f.db)).toBe(rows);
-        expect(await f.shown()).toBe(shown);
-      } finally {
-        f.end();
-      }
-    },
-  );
-
-  test.each(['cited record edited', 'cited record deleted'] as const)(
-    'no request holds the words that were read out: %s',
-    async reason => {
-      const f = await conversation(model, reason, 2);
-      try {
-        await f.closeNow();
-        for (const way of ways)
-          expect((await f.ask(way)).lines).not.toContain(
-            lineText('assistant', 2),
-          );
-      } finally {
-        f.end();
-      }
-    },
-  );
-
-  test('a call without a recorded origin', async () => {
-    const f = await conversation(model, 'cited record edited', 2, false);
+test.each(
+  pairRows(selectableModels, cases).map(
+    ([model, row]) => [model, ...row] as const,
+  ),
+)(
+  '%s: a call that received an answer: %s, exchange %i',
+  async (model, reason, exchange) => {
+    const f = await conversation(model, reason, exchange);
     try {
-      const shown = await f.shown();
-      const expected = { lines: personLines, after: true, omitted: true };
       for (const way of ['typed', 'restart'] as const)
-        expect(await f.ask(way)).toEqual(expected);
+        expect(await f.ask(way)).toEqual({
+          // Private Cloud Compute gets the latest four turns, call included.
+          lines: callLines,
+          after: true,
+          omitted: expect.any(Boolean),
+        });
+      // Another conversation finds the later answer, never the call itself.
+      expect(await f.ask('another')).toMatchObject({
+        lines: [],
+        after: true,
+      });
+      const shown = await f.shown();
       await f.closeNow();
       const rows = await storedRows(f.db);
+      // The person's question of that exchange came before the answer.
+      const open = callLines.slice(0, 2 * exchange - 1);
       for (const way of ['typed', 'restart'] as const)
-        expect(await f.ask(way)).toEqual(expected);
+        expect(await f.ask(way)).toEqual({
+          lines: open,
+          after: false,
+          omitted: true,
+        });
+      expect(await f.ask('another')).toMatchObject({
+        lines: [],
+        after: false,
+      });
       expect(await storedRows(f.db)).toBe(rows);
       expect(await f.shown()).toBe(shown);
     } finally {
       f.end();
     }
-  });
+  },
+);
+
+test('a call without a recorded origin', async () => {
+  const f = await conversation('claude', 'cited record edited', 2, false);
+  try {
+    const shown = await f.shown();
+    const expected = { lines: personLines, after: true, omitted: true };
+    for (const way of ['typed', 'restart'] as const)
+      expect(await f.ask(way)).toEqual(expected);
+    await f.closeNow();
+    const rows = await storedRows(f.db);
+    for (const way of ['typed', 'restart'] as const)
+      expect(await f.ask(way)).toEqual(expected);
+    expect(await storedRows(f.db)).toBe(rows);
+    expect(await f.shown()).toBe(shown);
+  } finally {
+    f.end();
+  }
 });

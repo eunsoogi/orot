@@ -12,6 +12,7 @@ import {
 import { viewConversation } from '../testSupport/viewAnswerFixture';
 import { viewAnswerLock } from '../testSupport/viewAnswerLock';
 import { recordViews } from '../testSupport/viewAnswerRecords';
+import { pairRows } from '../../../../test-support/pairRows';
 
 jest.setTimeout(30_000);
 afterEach(() => jest.restoreAllMocks());
@@ -186,8 +187,8 @@ const changes: Record<string, Change> = {
   'data is cleared, restored or backed up': turn => turn.suspend(),
 };
 test.each(
-  fileTurnModels.flatMap(kind =>
-    Object.entries(changes).map(([name, run]) => [name, kind, run] as const),
+  pairRows(Object.entries(changes), fileTurnModels).map(
+    ([[name, run], kind]) => [name, kind, run] as const,
   ),
 )(
   'an answer ends as before, with its connection closed, when %s: %s',

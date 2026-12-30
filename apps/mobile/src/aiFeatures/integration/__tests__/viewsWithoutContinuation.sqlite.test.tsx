@@ -13,6 +13,7 @@ import {
   earlierResultViews,
   recordViews,
 } from '../testSupport/viewAnswerRecords';
+import { pairRows } from '../../../../test-support/pairRows';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -25,8 +26,8 @@ const views = [
   })),
 ];
 test.each(
-  views.flatMap(({ view, tool }) =>
-    fileTurnModels.map(kind => [view, kind, tool] as const),
+  pairRows(views, fileTurnModels).map(
+    ([{ view, tool }, kind]) => [view, kind, tool] as const,
   ),
 )(
   'a question that read %s shows no button in either conversation: %s',

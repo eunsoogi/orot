@@ -21,6 +21,7 @@ import {
   lookupAnswer,
   withoutRunNames,
 } from '../testSupport/healthLookupScript';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const added = {
   'read by the lookup': lookupRecords.measurements.added,
@@ -173,11 +174,7 @@ async function afterAddition(
 const same = (value: unknown) => withoutRunNames(JSON.stringify(value));
 
 test.each(
-  selectableModels.flatMap(model =>
-    (Object.keys(added) as (keyof typeof added)[]).map(
-      add => [model, add] as const,
-    ),
-  ),
+  pairRows(selectableModels, Object.keys(added) as (keyof typeof added)[]),
 )(
   'an answer of %s stays as it was after a record %s',
   async (model, add) => {

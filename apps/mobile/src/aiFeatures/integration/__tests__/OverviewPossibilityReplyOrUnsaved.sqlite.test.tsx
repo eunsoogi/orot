@@ -8,6 +8,7 @@ import {
   possibilityModels,
   replyNotice,
 } from '../testSupport/possibilityReportScreen';
+import { pairRows } from '../../../../test-support/pairRows';
 
 jest.setTimeout(60_000);
 registerOverviewNativeSceneFixture();
@@ -16,11 +17,7 @@ afterEach(() => jest.restoreAllMocks());
 const saveFailed = '답변을 저장하지 못했어요.';
 
 test.each(
-  possibilityModels.flatMap(model =>
-    (['shortcut', 'button', 'typed'] as const).map(
-      entry => [model, entry] as const,
-    ),
-  ),
+  pairRows(possibilityModels, ['shortcut', 'button', 'typed'] as const),
 )(
   '%s: a partial answer to the %s is a reply and the earlier report stays',
   async (model, entry) => {
@@ -72,11 +69,7 @@ test.each(['shortcut', 'button', 'typed'] as const)(
   },
 );
 
-test.each(
-  possibilityModels.flatMap(model =>
-    (['shortcut', 'button'] as const).map(entry => [model, entry] as const),
-  ),
-)(
+test.each(pairRows(possibilityModels, ['shortcut', 'button'] as const))(
   '%s: a report from the %s that was not saved stays a card, and saving it again shows it',
   async (model, entry) => {
     const feature = await mountPossibilityReportScreen(model);

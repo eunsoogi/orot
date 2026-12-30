@@ -17,6 +17,7 @@ import {
   withLockedDailyReport,
   type DailyReportCites,
 } from '../testSupport/withLockedDailyReport';
+import { pairRows } from '../../../../test-support/pairRows';
 
 jest.mock('../../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -43,11 +44,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 const reports = { 'photo and meal': 3, calendar: 2 };
-const cases = models.flatMap(kind =>
-  (Object.keys(reports) as DailyReportCites[]).map(
-    cites => [cites, kind] as const,
-  ),
-);
+const cases = pairRows(Object.keys(reports) as DailyReportCites[], models);
 const { signal } = new AbortController();
 
 const failed = () => screen.queryByText(t('aiFeatures.source.unavailable'));
