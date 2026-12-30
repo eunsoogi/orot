@@ -13,7 +13,10 @@ import {
   unifiedConsentChoicesStore,
 } from '../../../storage/unifiedConsentChoices';
 import InferenceDisclosureSheet from '../InferenceDisclosureSheet';
-import { tallestConsent } from '../testSupport/tallestConsent';
+import {
+  literatureConsent,
+  tallestConsent,
+} from '../testSupport/tallestConsent';
 
 // The gate reads its real store here, not the shared "already selected" setup.
 jest.mock('../overseasTransferSelection', () =>
@@ -104,18 +107,34 @@ test('every item starts unticked, and approval waits for all of them', async () 
   expect(await stored()).toBe(true);
   await view.unmount();
 
-  // The next consent, of any feature, asks only for its own item, unticked again.
+  // The next consent for a model outside the device asks for both again, unticked.
   const next = await open();
   await act(async () => {});
-  expect(screen.queryByTestId(`${row}-checkbox`)).toBeNull();
-  expect(get('transfer-checkbox').props.accessibilityState?.checked).toBe(
-    false,
-  );
-  expectWaiting(true);
+  expect(checked()).toEqual([false, false, false]);
+  for (const only of ['transfer-checkbox', 'overseas-transfer-checkbox']) {
+    await press(only);
+    expectWaiting(true);
+    await fireEvent.press(allow());
+    expect(next.onDecision).not.toHaveBeenCalled();
+    await press(only);
+  }
   await press('all-checkbox');
   await fireEvent.press(allow());
   expect(next.onDecision).toHaveBeenCalledWith(true);
   expect(choose).toHaveBeenCalledTimes(1);
+});
+
+test('a search beside an on-device model asks for the overseas item only while it is not stored', async () => {
+  const first = await open(literatureConsent());
+  await settled();
+  expect(checked()).toEqual([false, false, false]);
+  await first.view.unmount();
+  await unifiedConsentChoicesStore.choose({ overseasTransfer: true });
+  await open(literatureConsent());
+  await act(async () => {});
+  expect(screen.queryByTestId(`${row}-checkbox`)).toBeNull();
+  await press('transfer-checkbox');
+  expectWaiting(false);
 });
 
 test('a raised notice version asks for the overseas item again', async () => {

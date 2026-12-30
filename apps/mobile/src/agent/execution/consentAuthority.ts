@@ -3,6 +3,7 @@ import {
   parseConsentAuthorityState as parse,
   type ConsentAuthorityState,
 } from './consentAuthorityState';
+import { createSignal } from '../../storage/createSignal';
 export type { ConsentAuthorityState };
 export interface ConsentAuthorityPersistence {
   read(): Promise<unknown>;
@@ -20,18 +21,17 @@ export function createConsentAuthority(
   let blocked = false;
   let revision = 0;
   let observedGeneration: string | null = null;
-  const listeners = new Set<() => void>();
-  const serialized = <T>(work: (owner: number) => Promise<T>) => {
-    const owner = ++revision;
-    blocked = true;
+  const observers = createSignal();
+  /** Every witness ends and every observer hears it before anything is awaited. */
+  const retire = () => {
+    revision += 1;
     observedGeneration = null;
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch {
-        /* Observers cannot block revocation. */
-      }
-    }
+    observers.notify();
+  };
+  const serialized = <T>(work: (owner: number) => Promise<T>) => {
+    const owner = revision + 1;
+    blocked = true;
+    retire();
     const next = tail.catch(() => undefined).then(() => work(owner));
     tail = next;
     return next;
@@ -74,12 +74,7 @@ export function createConsentAuthority(
     reviewState: (observeActive = true) => reviewState(observeActive),
     /** Observe consent for a local Settings read without issuing a dispatch witness. */
     reviewPresentationState: () => reviewState('presentation'),
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe: observers.subscribe,
     async current(): Promise<ConsentAuthorityState | null> {
       await tail.catch(() => undefined);
       if (blocked) return null;
@@ -144,6 +139,8 @@ export function createConsentAuthority(
         return true;
       });
     },
+    /** Stops the work that holds this consent now. What is stored does not change. */
+    interrupt: retire,
     suspend: () => transition('suspended'),
     /** Check old generation and capture rollback provenance in the same queue operation. */
     suspendForJointReplacement(valid: () => boolean, expected?: string) {

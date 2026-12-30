@@ -95,8 +95,8 @@ const covers = (
 /** No prompt or cached execution verdict: each remote call rechecks its settings owner,
  * durable permission and exact payload. Source/deletion validation remains upstream.
  * The resolver must return null for pending/suspended/legacy or unavailable accounts.
- * A grant counts only while the overseas transfer row is selected. Unselecting it
- * resets the consent, so the revision retires every earlier answer. */
+ * A grant counts only while the overseas transfer row is selected. Withdrawing either
+ * one raises the revision, which retires every earlier answer. */
 export function createSettingsConsentAuthorization(input: {
   readonly catalogVersion: string;
   readonly resolveOwner: (

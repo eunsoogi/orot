@@ -3,7 +3,10 @@ import { settingsConsentAuthority } from './settingsConsentAuthority';
 import { settingsConsentRepository } from './settingsConsentRepository';
 import { mealMenuAutoAnalysisStore } from '../diet/mealMenuAutoAnalysisSetting';
 import { unifiedConsentChoicesStore } from './unifiedConsentChoices';
-import { writeMealRecordSharing } from '../agent/execution/mealRecordSharing';
+import {
+  settleMealRecordSharing,
+  writeMealRecordSharing,
+} from '../agent/execution/mealRecordSharing';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
 import {
@@ -18,10 +21,15 @@ export async function setupInferenceConsentReceipts(tx: SqlExecutor) {
   );
 }
 
+/** The receipts, with whether any transfer was agreed to at all. */
+interface StoredInferenceConsentReceipts extends InferenceConsentReceipts {
+  any(): Promise<boolean>;
+}
+
 /** Receipt rows contain SHA-256 values only, in the existing encrypted database. */
 export function createInferenceConsentStorage(
   database: SqlDatabase,
-): InferenceConsentReceipts {
+): StoredInferenceConsentReceipts {
   let ready: Promise<unknown> | undefined;
   const ensure = () =>
     (ready ??= database
@@ -44,6 +52,17 @@ export function createInferenceConsentStorage(
         const result = await tx.execute(
           'SELECT digest FROM inference_consent_receipts WHERE digest = ? LIMIT 1',
           [digest],
+        );
+        found = result.rows.length === 1;
+      });
+      return found;
+    },
+    async any() {
+      await ensure();
+      let found = false;
+      await database.transaction(async tx => {
+        const result = await tx.execute(
+          'SELECT digest FROM inference_consent_receipts LIMIT 1',
         );
         found = result.rows.length === 1;
       });
@@ -75,7 +94,7 @@ export function createInferenceConsentStorage(
   };
 }
 
-let store: Promise<InferenceConsentReceipts> | undefined;
+let store: Promise<StoredInferenceConsentReceipts> | undefined;
 const load = () =>
   (store ??= import('./secureDatabase')
     .then(module => module.openLocalAgentMemoryDatabase())
@@ -85,43 +104,72 @@ const load = () =>
       throw error;
     }));
 
-export const inferenceConsentReceipts: InferenceConsentReceipts = {
+export const inferenceConsentReceipts: StoredInferenceConsentReceipts = {
+  any: async () => (await load()).any(),
   has: async digest => (await load()).has(digest),
   save: async (digest, valid, more) => (await load()).save(digest, valid, more),
   clear: async () => (await load()).clear(),
 };
 
+/** Each step is tried, also after another one failed; the first failure is reported. */
+function collectFailures() {
+  const failures: unknown[] = [];
+  return {
+    // Each step starts synchronously; even a synchronous owner failure is collected.
+    async attempt(step: () => unknown) {
+      try {
+        await step();
+      } catch (error) {
+        failures.push(error);
+      }
+    },
+    report() {
+      if (failures.length) throw failures[0];
+    },
+  };
+}
+
 /**
+ * Withdraws every stored transfer consent, for external AI and for external search. The
+ * overseas choice is a consent of its own and stays as it is.
  * Disable reuse before asynchronous deletion, including every active in-memory registry.
  * A failed step never holds back the others, because the stop in memory ends with this
- * process. The first failure is reported after all of them were tried.
+ * process.
  */
 export async function resetInferenceConsentReceipts() {
-  beginConsentReset();
-  const failures: unknown[] = [];
-  // Each step starts synchronously; even a synchronous owner failure is collected.
-  const attempt = async (step: () => Promise<unknown>) => {
-    try {
-      await step();
-    } catch (error) {
-      failures.push(error);
-    }
-  };
-  // The unselected row and the tombstones precede the cleanup. Either one alone keeps
-  // a grant or receipt that could not be deleted from sending after a relaunch.
-  await Promise.all([
-    attempt(() =>
-      unifiedConsentChoicesStore.choose({ overseasTransfer: false }),
-    ),
-    ...settingsConsentSlots.map(slot =>
+  beginConsentReset('transfers');
+  const { attempt, report } = collectFailures();
+  // The tombstones precede the cleanup. They keep a grant that could not be deleted
+  // from sending after a relaunch.
+  await Promise.all(
+    settingsConsentSlots.map(slot =>
       attempt(() => settingsConsentAuthority(slot).revoke()),
     ),
-  ]);
+  );
   await attempt(async () => (await settingsConsentRepository()).clear());
   // Off before its receipts go: a consent given later never restarts sending by itself.
   await attempt(() => mealMenuAutoAnalysisStore.write(false));
   await attempt(() => writeMealRecordSharing(false));
   await attempt(() => inferenceConsentReceipts.clear());
-  if (failures.length) throw failures[0];
-  finishConsentReset();
+  report();
+  finishConsentReset('transfers');
+}
+
+/**
+ * Withdraws the overseas choice alone. The transfer consents and the two meal switches stay
+ * stored, and send nothing: every send asks for this choice as well. Work that runs with an
+ * approval stops at once, as at a withdrawal of the transfer consents.
+ */
+export async function withdrawOverseasTransfer() {
+  beginConsentReset('overseas');
+  const { attempt, report } = collectFailures();
+  for (const slot of settingsConsentSlots)
+    attempt(() => settingsConsentAuthority(slot).interrupt());
+  // A switch value carried from an earlier version is told from the choices stored until now.
+  await settleMealRecordSharing().catch(() => undefined);
+  await attempt(() =>
+    unifiedConsentChoicesStore.choose({ overseasTransfer: false }),
+  );
+  report();
+  finishConsentReset('overseas');
 }

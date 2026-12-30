@@ -26,10 +26,7 @@ test.each<[TranslationKey, string]>([
   expect(t(key as 'settings.privacyPolicy')).toBe(text);
 });
 
-test('the settings summary says when a consent is asked and where it is withdrawn', () => {
-  expect(t('settings.externalTransferSummary')).toBe(
-    '외부 전송 동의는 모델 설정을 저장할 때 한 번에 받아요. 동의를 철회했거나 받는 곳·계정·보내는 정보의 종류와 범위가 달라지면 다음 저장에서 다시 물어요. 동의 내역에는 전송 원문 대신 해시값만 저장해요.',
-  );
+test('the model settings say where the scope is shown and where a consent is withdrawn', () => {
   expect(t('settings.externalTransferPrivacy')).toMatch(
     / 받는 곳과 범위는 모델 설정을 저장할 때 동의 화면에서 확인하고, 동의는 설정 > 개인정보 처리방침에서 철회할 수 있어요\.$/,
   );
@@ -46,7 +43,7 @@ test('no text names a place, a group or a control that is gone', () => {
   for (const sentence of [
     '국외 이전 동의는 모델 설정을 저장할 때 외부 전송 동의 화면에서 선택합니다. 이 문서를 읽는 것만으로는 동의가 저장되지 않습니다.',
     '국외 이전 동의 여부도 문서 버전과 함께 저장합니다.',
-    '기기 설정에서 접근 권한을 바꾸고, 오롯의 설정 > 개인정보 처리방침에서 전송 동의를 철회할 수 있습니다. 국외 이전 동의의 선택을 풀면 저장된 동의와 자동 승인이 해제됩니다. 다음 외부 전송에는 다시 동의해야 합니다.',
+    '기기 설정에서 접근 권한을 바꾸고, 오롯의 설정 > 개인정보 처리방침에서 전송 동의를 철회할 수 있습니다. 외부 AI 전송 동의와 국외 이전 동의는 각각 철회할 수 있고, 하나라도 철회하면 자동 승인이 해제되어 외부로 보내지 않습니다. 다음 외부 전송에는 다시 동의해야 합니다.',
     '외부 전송 동의는 설정 > 개인정보 처리방침에서 철회할 수 있으며, 이때 외부 AI와 외부 검색 동의가 함께 철회됩니다.',
   ])
     expect(text).toContain(sentence);

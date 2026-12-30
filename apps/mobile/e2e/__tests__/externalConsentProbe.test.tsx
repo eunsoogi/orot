@@ -5,10 +5,11 @@ import {
   attached,
   ordinary,
 } from '../../src/navigation/testSupport/physicalRailHarness';
+import { inferenceConsentReceipts } from '../../src/storage/inferenceConsentStorage';
 import { unifiedConsentChoicesStore } from '../../src/storage/unifiedConsentChoices';
 import {
   ExternalConsentProbe,
-  StoredOverseasConsent,
+  StoredConsents,
 } from '../externalConsentProbeEntry';
 import { selectTestRoute } from '../testRoute';
 
@@ -56,7 +57,7 @@ test.each([
   },
 );
 
-test('the stored overseas consent of the next launch is written before it is reported', async () => {
+test('the stored consents of the next launch are written before they are reported', async () => {
   let finish!: () => void;
   const choose = jest
     .spyOn(unifiedConsentChoicesStore, 'choose')
@@ -66,7 +67,9 @@ test('the stored overseas consent of the next launch is written before it is rep
           finish = resolve;
         }),
     );
-  await render(<StoredOverseasConsent />);
+  const save = jest.spyOn(inferenceConsentReceipts, 'save').mockResolvedValue();
+  await render(<StoredConsents />);
+  expect(save.mock.calls.map(([digest]) => digest)).toEqual(['0'.repeat(64)]);
   expect(choose.mock.calls).toEqual([[{ overseasTransfer: true }]]);
   expect(screen.queryByTestId('external-consent-stored')).toBeNull();
   await act(async () => finish());

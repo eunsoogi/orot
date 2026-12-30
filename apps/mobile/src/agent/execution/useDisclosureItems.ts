@@ -5,6 +5,10 @@ import {
   selectOverseasTransfer,
 } from './overseasTransferSelection';
 import { useSettingsConsentReadServices } from './SettingsConsentReadServices';
+import {
+  namesExternalModel,
+  type SettingsDisclosureSummary,
+} from './settingsDisclosureSummary';
 
 export type DisclosureItem = 'transfer' | 'overseas';
 interface Ticks {
@@ -19,13 +23,15 @@ const unticked = { transfer: false, overseas: false, unsaved: false };
 
 /**
  * The items of one consent sheet. A tick belongs to this sheet only: nothing is stored
- * before the approval, and every new subject starts without a tick. The overseas
- * transfer item is shown only while the stored choice is not selected. Its tick is
- * stored first, and nothing is approved when that fails, unless the caller stores it
- * itself after everything else that was agreed to.
+ * before the approval, and every new subject starts without a tick. A consent for a model
+ * outside the device always asks for both items, also when the overseas choice is stored:
+ * an earlier choice never stands for a new consent. A search on its own names no such
+ * model, so it asks for the overseas item only while that choice is not stored. A choice
+ * that is not stored yet is stored first, and nothing is approved when that fails, unless
+ * the caller stores it itself after everything else that was agreed to.
  */
 export function useDisclosureItems(
-  subject: object | null,
+  subject: SettingsDisclosureSummary,
   callerStoresOverseas = false,
 ) {
   const read =
@@ -55,7 +61,9 @@ export function useDisclosureItems(
   }, [read]);
 
   const items: readonly DisclosureItem[] =
-    stored === false ? ['transfer', 'overseas'] : ['transfer'];
+    stored === false || namesExternalModel(subject)
+      ? ['transfer', 'overseas']
+      : ['transfer'];
   const ticked = items.filter(item => ticks[item]).length;
   const all: CheckboxValue =
     ticked > 0 && ticked < items.length ? 'mixed' : ticked > 0;
@@ -83,7 +91,7 @@ export function useDisclosureItems(
       saving.current = true;
       try {
         await selectOverseasTransfer();
-        // A second sheet may follow in this one; it does not ask again.
+        // A second sheet may follow in this one; it does not store the choice again.
         setStored(true);
         if (shown.current === subject) decide();
       } catch {

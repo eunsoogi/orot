@@ -31,12 +31,7 @@ describe('Privacy notices and neutral summary', () => {
   test('renders read-only privacy and overseas notices without fixed vendor, placeholders, or operator fields', async () => {
     await render(<SettingsPrivacyPolicyRoute />);
 
-    const summary = screen.getByTestId('settings-privacy-policy-summary');
-    expect(summary).toHaveTextContent(
-      /기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않아요/,
-    );
-    expect(summary).not.toHaveTextContent(/OpenAI|ChatGPT/);
-
+    expect(screen.queryByTestId('settings-privacy-policy-summary')).toBeNull();
     expect(screen.getByTestId('settings-privacy-policy-document')).toBeTruthy();
     expect(
       screen.getByTestId('settings-privacy-external-transfer'),
