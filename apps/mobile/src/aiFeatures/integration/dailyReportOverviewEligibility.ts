@@ -1,5 +1,4 @@
 import type { DailyReportIdentity } from '@orot/domain';
-import type { SqlExecutor } from '@orot/storage';
 import { readDailyReportImports } from '../../healthEvidence/healthContext/dailyReportImports';
 import { hasDailyReportRecordOfAnyDay } from '../../healthEvidence/healthContext/dailyReportRecordPresence';
 import { readDailyReportPrimarySources } from '../../healthEvidence/healthContext/dailyReportPrimarySources';
@@ -23,7 +22,7 @@ export type DailyRecordPresence = 'today' | 'other-day' | 'none';
 
 /** Midnight itself is an empty data window, which cannot be told apart from a
  * day that was not read. Ask for the first millisecond of that day instead. */
-export function eligibilityDay(now: string, timeZone: string) {
+function eligibilityDay(now: string, timeZone: string) {
   for (const at of [now, new Date(Date.parse(now) + 1).toISOString()]) {
     const request = currentDailyReportContextRequest(at, timeZone);
     if (request.status !== 'ready') return;
@@ -31,36 +30,6 @@ export function eligibilityDay(now: string, timeZone: string) {
     if (result.status !== 'ready') return;
     if (result.context.dataWindow) return result.context;
   }
-}
-
-/** The answer of one snapshot. The first Overview asks it beside the charts. */
-export async function readDailyRecordPresence(
-  tx: SqlExecutor,
-  day: NonNullable<ReturnType<typeof eligibilityDay>>,
-  signal: AbortSignal,
-  current = () => !signal.aborted,
-): Promise<DailyRecordPresence | undefined> {
-  const read = (purpose: 'any' | 'eligibility') =>
-    readDailyReportPrimarySources(tx, day, {}, signal, purpose);
-  let primary = await read('any');
-  if (!current()) return;
-  if (primary.opened && !primary.values.length)
-    primary = await read('eligibility');
-  if (!current()) return;
-  if (primary.values.length) return 'today';
-  const imports = await readDailyReportImports(tx, day, {});
-  if (!current()) return;
-  const eligible = dailyReportLocalEligibility(
-    imports.values.length,
-    [...primary.coverage, ...imports.coverage],
-    true,
-  );
-  if (eligible) return 'today';
-  if (eligible !== false) return;
-  // Asked only for a day without records, so a day that has some never
-  // pays for it.
-  const any = await hasDailyReportRecordOfAnyDay(tx, current);
-  if (any !== undefined) return any ? 'other-day' : 'none';
 }
 
 /** Only reads the sources that can make the current day eligible. It must not
@@ -100,7 +69,31 @@ export async function readDailyOverviewEligibility(input: {
         // change connection state just to render the passive widget.
         const memoryOnly = await hasMemoryOnlyTempStore(tx);
         if (!current() || !memoryOnly) return;
-        presence = await readDailyRecordPresence(tx, day, signal, current);
+        const primary = await readDailyReportPrimarySources(
+          tx,
+          day,
+          {},
+          signal,
+          'eligibility',
+        );
+        if (!current()) return;
+        if (primary.values.length) {
+          presence = 'today';
+          return;
+        }
+        const imports = await readDailyReportImports(tx, day, {});
+        if (!current()) return;
+        const eligible = dailyReportLocalEligibility(
+          imports.values.length,
+          [...primary.coverage, ...imports.coverage],
+          true,
+        );
+        if (eligible) presence = 'today';
+        if (eligible !== false) return;
+        // Asked only for a day without records, so a day that has some never
+        // pays for it.
+        const any = await hasDailyReportRecordOfAnyDay(tx, current);
+        if (any !== undefined) presence = any ? 'other-day' : 'none';
       });
       return current() ? presence : undefined;
     } finally {

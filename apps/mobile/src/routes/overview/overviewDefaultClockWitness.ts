@@ -8,7 +8,6 @@ import {
   type SqlExecutor,
 } from '@orot/storage';
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
-import { healthObservationIntervals } from '../../healthEvidence/healthContext/healthContextCoveringIndexes';
 import { overviewAsleepIntervalCondition } from './overviewAsleepInterval';
 import { overviewQuantityConcept } from './overviewQuantityMetric';
 import { overviewMetricWindow } from './overviewMetricWindow';
@@ -27,10 +26,7 @@ export type OverviewClockWitness = Readonly<{
 }>;
 
 const movingOverviewFacets = {
-  // Every heart reading is drawn on the day it starts, so one that started
-  // before the window cannot change the display when it ends. A sleep can.
   heart: {
-    ongoingFromWindow: true,
     condition: "json_extract(r.payload_json, '$.concept') IN (?, ?, ?)",
     concepts: [
       overviewQuantityConcept.heartRate,
@@ -38,11 +34,7 @@ const movingOverviewFacets = {
       overviewQuantityConcept.walkingHeartRate,
     ],
   },
-  sleep: {
-    ongoingFromWindow: false,
-    condition: overviewAsleepIntervalCondition,
-    concepts: [],
-  },
+  sleep: { condition: overviewAsleepIntervalCondition, concepts: [] },
 } as const;
 
 /** Read separate time edges inside the same protected chart admission. An
@@ -52,7 +44,6 @@ async function captureOverviewMovingEdges(
   now: Date,
   midnight: Date,
   selection: readonly string[],
-  fromInclusive: string,
 ) {
   const facets = (['heart', 'sleep'] as const).filter(facet =>
     selection.includes(facet === 'heart' ? 'heartRate' : 'sleep'),
@@ -65,28 +56,22 @@ async function captureOverviewMovingEdges(
   );
   const cutoff = localQueryTimestampKey(now.toISOString());
   const edge = localQueryTimestampKey(midnight.toISOString());
-  const from = localQueryTimestampKey(fromInclusive);
   const current = currentEvidenceCondition('health_observation');
-  const observations = await healthObservationIntervals(tx);
   const { rows } = await tx.execute(
     `SELECT ${facets
       .map(facet => {
-        const { condition, ongoingFromWindow } = movingOverviewFacets[facet];
-        return `(SELECT r.effective_at FROM ${observations}
+        const { condition } = movingOverviewFacets[facet];
+        return `(SELECT r.effective_at FROM health_observations r
         WHERE ${current} AND ${at} >= ? AND ${at} < ? AND (${condition})
         ORDER BY ${at} LIMIT 1) AS ${facet}_next,
-        EXISTS(SELECT 1 FROM ${observations}
-        WHERE ${ongoingFromWindow ? `${at} >= ? AND ` : ''}${at} < ? AND ${end} >= ?
-          AND ${current} AND (${condition})) AS ${facet}_ongoing`;
+        EXISTS(SELECT 1 FROM health_observations r
+        WHERE ${current} AND (${condition})
+          AND ${at} < ? AND ${end} >= ?) AS ${facet}_ongoing`;
       })
       .join(', ')}`,
     facets.flatMap(facet => {
-      const { concepts, ongoingFromWindow } = movingOverviewFacets[facet];
-      const lower = ongoingFromWindow ? [from] : [];
-      return [
-        ...[cutoff, edge, ...concepts],
-        ...[...lower, cutoff, cutoff, ...concepts],
-      ];
+      const { concepts } = movingOverviewFacets[facet];
+      return [cutoff, edge, ...concepts, ...concepts, cutoff, cutoff];
     }),
   );
   const row = rows[0];
@@ -142,7 +127,6 @@ export async function captureDefaultOverviewClock(
       now,
       midnight,
       selection,
-      window.fromInclusive,
     );
     if (!edges) return;
     const bodyMassValidBefore = bodyMass

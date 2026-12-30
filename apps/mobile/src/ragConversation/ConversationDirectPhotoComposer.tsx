@@ -13,7 +13,6 @@ import {
 } from 'react';
 import { captureDirectPhotoGroup } from '@orot/model-runtime';
 import { ConversationComposer } from './ConversationComposer';
-import { onlyChecksModel } from './conversationComposerDisabled';
 import { useConversationDirectPhoto } from './useConversationDirectPhoto';
 import type {
   ConversationSession,
@@ -73,19 +72,10 @@ export function ConversationDirectPhotoComposer({
       />
     );
   const selected = Boolean(image || picking || sending || message);
-  // The first model check after a start takes a moment. The menu button looks
-  // the same meanwhile, and a press during the check opens the menu after it.
-  const checking =
-    chooser &&
-    !selected &&
-    !composer.busy &&
-    onlyChecksModel(session, store.continuous);
   const photoOverride: Props['photo'] = {
     ...photo,
-    pickerHolds: checking,
     pickerDisabled:
-      photo.pickerDisabled ||
-      (!checking && !direct.available && !(chooser && references)),
+      photo.pickerDisabled || (!direct.available && !(chooser && references)),
     onSelect: () => {
       if (direct.available && !photo.pickerDisabled) direct.pick();
     },

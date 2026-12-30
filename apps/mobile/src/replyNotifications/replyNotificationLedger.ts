@@ -15,18 +15,6 @@ export function createReplyNotificationLedger(database: SqlDatabase) {
       throw error;
     }));
   return {
-    /** Read only: a launch with nothing to recover writes nothing, because even
-     * a write that changes no row discards the prepared first Overview. */
-    async unsettled(): Promise<boolean> {
-      const stored = await database.execute(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'reply_notification_claims'",
-      );
-      if (!stored.rows.length) return false;
-      const open = await database.execute(
-        "SELECT 1 FROM reply_notification_claims WHERE state <> 'done' LIMIT 1",
-      );
-      return open.rows.length > 0;
-    },
     async claim(requestId: string, eligible = true): Promise<boolean> {
       if (!requestId) throw new Error('Invalid reply identity.');
       await ensure();

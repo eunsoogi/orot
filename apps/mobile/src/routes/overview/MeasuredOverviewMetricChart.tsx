@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { t } from '../../i18n';
-import { useLaidOutSize } from '../../layout/useLaidOutSize';
 import { ChartPlot, type ChartData } from '../../ui/charts';
 import { workoutRecordsChartKind } from '../../ui/charts/workoutRecordsChart';
 import { isOverviewHeartRate, type OverviewMetric } from './metricSelection';
@@ -18,13 +17,16 @@ export function MeasuredOverviewMetricChart({
   readonly compactDashboard: boolean;
 }) {
   const [chartWidth, setChartWidth] = useState(0);
-  const host = useLaidOutSize(({ width }) => setChartWidth(width));
   return (
     <View
-      ref={host}
       style={styles.chart}
       testID={`overview-metric-chart-container-${metric}`}
-      onLayout={({ nativeEvent }) => setChartWidth(nativeEvent.layout.width)}
+      onLayout={event => {
+        const measuredWidth = event.nativeEvent.layout.width;
+        setChartWidth(current =>
+          current === measuredWidth ? current : measuredWidth,
+        );
+      }}
     >
       <ChartPlot
         data={data}

@@ -4,12 +4,11 @@ import {
   type SqlExecutor,
 } from '@orot/storage';
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
-import { healthObservationIntervals } from '../../healthEvidence/healthContext/healthContextCoveringIndexes';
 import { workoutDurationSqlAmount } from '../../healthkit/workoutDurationAggregation';
 import { overviewAsleepIntervalCondition } from './overviewAsleepInterval';
 import type { overviewMetricWindow } from './overviewMetricWindow';
 
-export async function readOverviewMetricSourceNames(
+export function readOverviewMetricSourceNames(
   tx: SqlExecutor,
   window: ReturnType<typeof overviewMetricWindow>,
   scope: 'sleep' | 'bodyMass' | 'workouts' | undefined,
@@ -47,7 +46,6 @@ export async function readOverviewMetricSourceNames(
       ],
     );
   const sleepOnly = scope === 'sleep';
-  const observations = await healthObservationIntervals(tx);
   return tx.execute(
     `SELECT * FROM (
     WITH ${
@@ -55,7 +53,7 @@ export async function readOverviewMetricSourceNames(
         ? ''
         : `quantity_sources AS (
       SELECT DISTINCT ${sourceFields}
-      FROM ${observations} WHERE ${current}
+      FROM health_observations r WHERE ${current}
         AND json_extract(r.payload_json, '$.concept') IN ('heart_rate', 'body_mass', 'weight', 'step_count', 'workout_duration')
         AND ${at} >= ? AND ${at} < ?
         AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
@@ -70,9 +68,9 @@ export async function readOverviewMetricSourceNames(
     ),`
     } sleep_candidates AS (
       SELECT ${sourceFields}, r.effective_at AS measured_at, ${at} AS at_key
-      FROM ${observations} WHERE ${at} < ? AND ${end} > ?
-        AND ${current}
+      FROM health_observations r WHERE ${current}
         AND ${overviewAsleepIntervalCondition}
+        AND ${at} < ? AND ${end} > ?
     ), ranked_sleep AS (
       SELECT *, row_number() OVER (PARTITION BY concept, unit, sensor, name, identifier ORDER BY at_key DESC) AS rank
       FROM sleep_candidates

@@ -53,8 +53,6 @@ export function ConversationAttachmentChooser({
   const [sheet, setSheet] = useState<Choice | null>(null);
   const [visible, setVisible] = useState(false);
   const { photo } = composer;
-  const checking = Boolean(photo?.pickerHolds);
-  const [held, setHeld] = useState(false);
   const enabled =
     photo && !composer.disabled && !composer.busy && !photo.pickerDisabled;
   const ownsDraft = isEntryCurrent?.routeOwnsDraft ?? isEntryCurrent;
@@ -94,13 +92,6 @@ export function ConversationAttachmentChooser({
     setSheet(choice);
     setVisible(true);
   };
-  const openHeld = useRef(open);
-  openHeld.current = open;
-  useLayoutEffect(() => {
-    if (!held || checking) return;
-    setHeld(false);
-    openHeld.current();
-  }, [held, checking]);
   const close = (outcome: 'cancel' | 'photos' | ReferenceSource) => {
     if (!sheet || active.current?.choice !== sheet || active.current.outcome)
       return;
@@ -148,7 +139,7 @@ export function ConversationAttachmentChooser({
             ...photo,
             pickerAnchor: anchor,
             pickerCopy: { label: t('ragConversation.attachment.open') },
-            onSelect: checking ? () => setHeld(true) : open,
+            onSelect: open,
           }
         }
       />

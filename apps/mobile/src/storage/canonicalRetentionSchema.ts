@@ -1,5 +1,4 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import { skipInstalledDefinitions } from './schemaCatalogCache';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import type { RetentionAdmission } from './publishedRetentionAdmission';
 import { setupConversationArtifactSchema } from './conversationArtifactSchema';
@@ -118,9 +117,8 @@ export function enrollCanonicalRetentionSchema(
           assertCurrent();
           let installed: number | undefined;
           let installedCatalog: RetentionCatalog | undefined;
-          await database.transaction(async native => {
+          await database.transaction(async tx => {
             assertCurrent();
-            const tx = skipInstalledDefinitions(native);
             resumeTriggerDefinitions(database, tx);
             await setupSummaryRetentionSchema(tx);
             assertCurrent();

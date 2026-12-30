@@ -1,7 +1,8 @@
 import { bindOverviewComparisonSource } from './overviewComparisonSource';
 import {
-  captureObservationMember,
+  overviewObservationMember,
   overviewObservationMemberSql,
+  setObservationMembers,
 } from '../../healthEvidence/overviewObservationMembers';
 import {
   localQueryTimestampKey,
@@ -98,7 +99,8 @@ export async function readOverviewBloodPressure(
           : null,
       name: typeof row.name === 'string' ? row.name : null,
     };
-    return [captureObservationMember(component, row.source_member)];
+    const member = overviewObservationMember(row.source_member);
+    return [member ? setObservationMembers(component, [member]) : component];
   });
   const { projection, unpaired } = projectOverviewBloodPressure(
     report,

@@ -4,7 +4,6 @@ import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIden
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { pendingPresentationRead } from '../../storage/pendingPresentationRead';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
-import { useStoredFirstDisplay } from './storedFirstDisplay';
 import { subscribeDailyRecordChanges } from './subscribeDailyRecordChanges';
 import type { DailyRecordAnswer } from './useDailyAnalysisPress';
 
@@ -26,9 +25,6 @@ export function useOverviewDailyEligibility(
     owner: () => boolean;
     records: DailyRecordPresence | undefined;
   }>();
-  // The records of the first display answer until a write or an own answer.
-  const stored = useStoredFirstDisplay();
-  const [written, setWritten] = useState(false);
   const asked = useRef<
     (() => DailyRecordAnswer | Promise<DailyRecordAnswer>) | undefined
   >(undefined);
@@ -71,7 +67,6 @@ export function useOverviewDailyEligibility(
       tell(records);
     };
     const recheck = (write: 'added' | 'changed') => {
-      setWritten(true);
       // The new day is another card state, which starts its own check.
       if (todayIdentity()?.key !== day) showNewDay();
       else if (running) stale = stale === 'changed' ? stale : write;
@@ -106,13 +101,5 @@ export function useOverviewDailyEligibility(
     return check(identity, controller.signal);
   };
   const shown = owner?.() && result?.owner === owner && result.day === day;
-  const own = shown ? result.records : undefined;
-  return {
-    records:
-      own ??
-      (owner?.() && !written && stored?.dailyKey === day
-        ? stored?.records
-        : undefined),
-    ask,
-  };
+  return { records: shown ? result.records : undefined, ask };
 }

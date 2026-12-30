@@ -1,10 +1,5 @@
-import {
-  STORAGE_TABLES,
-  type SqlDatabase,
-  type SqlExecutor,
-} from '@orot/storage';
+import { STORAGE_TABLES, type SqlDatabase } from '@orot/storage';
 import { captureIndependentReadRevision } from '../../storage/protectedReadRevision';
-import { awaitIndependentReadSettlement } from '../../storage/protectedReadEpoch';
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
 
 // Conservatively include every typed evidence table, plus the manual and diet
@@ -17,41 +12,6 @@ const tables = [
 const sql = `SELECT (${tables
   .map(table => `EXISTS (SELECT 1 FROM ${table} LIMIT 1)`)
   .join(' OR ')}) AS has_source`;
-
-export async function hasNoStoredHistory(tx: SqlExecutor) {
-  const { rows } = await tx.execute(sql);
-  return rows.length === 1 && rows[0]?.has_source === 0;
-}
-
-/** Tell once when an empty history of the first display gets a first record.
- * A write that adds none, such as a sync mark, changes nothing on screen. */
-export async function watchStoredAbsence(
-  database: SqlDatabase,
-  signal: AbortSignal,
-  found: () => void,
-) {
-  while (!signal.aborted) {
-    if (!(await awaitIndependentReadSettlement(database, undefined, signal)))
-      return;
-    const revision = captureIndependentReadRevision(database);
-    const empty = await hasNoStoredHistory(database);
-    if (signal.aborted) return;
-    // Without a revision nothing could tell when the first record arrives.
-    if (!empty || !revision) return found();
-    await new Promise<void>(resolve => {
-      const stop = revision.watch(resolve);
-      if (!stop) return resolve();
-      signal.addEventListener(
-        'abort',
-        () => {
-          stop();
-          resolve();
-        },
-        { once: true },
-      );
-    });
-  }
-}
 
 export async function readInitialOverviewAllHistoryAbsence(
   database: SqlDatabase,

@@ -1,7 +1,7 @@
 import { bindOverviewComparisonSource } from './overviewComparisonSource';
 import {
-  captureObservationMember,
   combineObservationMembers,
+  overviewObservationMember,
   overviewObservationMemberSql,
   setObservationMembers,
 } from '../../healthEvidence/overviewObservationMembers';
@@ -14,7 +14,6 @@ import {
   healthContextCalendarParameter,
   healthContextCalendarSql,
 } from '../../healthEvidence/healthContext/calendarSql';
-import { healthObservationIntervals } from '../../healthEvidence/healthContext/healthContextCoveringIndexes';
 import { quantitySensorSourceSql } from '../../healthEvidence/healthContext/quantitySensorSourceSql';
 import type { OverviewStepReadPlan } from './overviewStepReadPlan';
 import {
@@ -57,7 +56,15 @@ export async function projectOverviewDisplaySteps(
   if (!report.days.length) return null;
   const end = `CASE WHEN typeof(${endedAt}) = 'text'
     THEN ${localQueryTimestampKeyExpression(endedAt)} ELSE ${start} END`;
-  const priorSource = await healthObservationIntervals(tx);
+  const hasCoveringIndex =
+    (
+      await tx.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'health_context_heart_covering'",
+      )
+    ).rows.length === 1;
+  const priorSource = hasCoveringIndex
+    ? 'health_observations r INDEXED BY health_context_heart_covering'
+    : 'health_observations r';
   // Match the existing partial index predicate verbatim; the Steps equality
   // still excludes every other activity concept.
   const result = await tx.execute(
@@ -138,7 +145,10 @@ export async function projectOverviewDisplaySteps(
           ? row.name
           : t('overview.sourceUnknown'),
     };
-    group.packets.push(captureObservationMember(packet, row.source_member));
+    const member = overviewObservationMember(row.source_member);
+    group.packets.push(
+      member ? setObservationMembers(packet, [member]) : packet,
+    );
   }
   const names = new Set<string>();
   const sensors = new Set<string>();

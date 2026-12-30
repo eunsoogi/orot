@@ -2,7 +2,6 @@ import {
   captureObservationMembers,
   overviewObservationMemberSql,
 } from '../overviewObservationMembers';
-import { healthObservationIntervals } from './healthContextCoveringIndexes';
 import { sleepCalendarConnector } from './sleepIntervalCalendarSql';
 import {
   healthContextCalendarParameter,
@@ -48,9 +47,6 @@ export async function readHealthSleepContext(
   const toKey = localQueryTimestampKeyExpression(
     "json_extract(r.payload_json, '$.endedAt')",
   );
-  const observations = captureMembers
-    ? await healthObservationIntervals(executor)
-    : 'health_observations r';
   const result = await executor.execute(
     `SELECT * FROM (
     WITH RECURSIVE calendar(date, from_at, to_at) AS (${healthContextCalendarSql}),
@@ -68,7 +64,7 @@ export async function readHealthSleepContext(
           WHEN '4' THEN 'asleepDeep' WHEN 'asleepDeep' THEN 'asleepDeep'
           WHEN '5' THEN 'asleepREM' WHEN 'asleepREM' THEN 'asleepREM'
           ELSE 'unsupported' END AS stage${captureMembers ? `, ${overviewObservationMemberSql} AS source_member` : ''}
-      FROM ${observations}
+      FROM health_observations r
       WHERE json_extract(r.payload_json, '$.observationKind') NOT IN ('diagnosis', 'allergy', 'procedure')
         AND json_extract(r.payload_json, '$.concept') IN ('HKCategoryTypeIdentifierSleepAnalysis', 'sleep')
         AND ${currentEvidenceCondition('health_observation')}

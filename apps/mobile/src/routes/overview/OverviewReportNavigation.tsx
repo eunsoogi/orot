@@ -1,7 +1,4 @@
-import {
-  useInitialOverviewAllHistoryAbsence,
-  useStoredHistoryAbsence,
-} from './useInitialOverviewAllHistoryAbsence';
+import { useInitialOverviewAllHistoryAbsence } from './useInitialOverviewAllHistoryAbsence';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import type { StartupOverviewCommittedGroup } from '../../appEntry/startupOverviewSettlement';
 import { createContext, useContext, useLayoutEffect, useState } from 'react';
@@ -75,14 +72,12 @@ export function OverviewReportLauncher({
   kind,
   savedDate,
   receipt,
-  keepsEmpty,
   startupPreview,
   onOpen,
 }: {
   readonly kind: 'possibilities';
   readonly savedDate?: string;
   readonly receipt?: StartupOverviewCommittedGroup;
-  readonly keepsEmpty?: boolean;
   readonly startupPreview?: boolean;
   readonly onOpen: () => void;
 }) {
@@ -93,7 +88,7 @@ export function OverviewReportLauncher({
   // An unknown/failed archive is not empty, and saved reports stay open.
   const needsRecords =
     !date &&
-    (keepsEmpty || receipt === 'verified-empty') &&
+    receipt === 'verified-empty' &&
     sourceEligibility === 'verified-empty';
   const supporting = date
     ? t('overview.analysis.savedReportDate', { date })
@@ -214,9 +209,7 @@ export function OverviewRetainedDashboard({
   readonly checkSources: boolean;
   readonly children: ReactNode;
 }) {
-  const stored = useStoredHistoryAbsence();
-  const eligibility =
-    useInitialOverviewAllHistoryAbsence(checkSources) ?? stored;
+  const eligibility = useInitialOverviewAllHistoryAbsence(checkSources);
   return (
     <OverviewAllHistoryEligibility.Provider value={eligibility}>
       <View style={[styles.dashboard, hidden && styles.hidden]}>

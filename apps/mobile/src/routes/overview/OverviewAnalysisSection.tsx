@@ -3,7 +3,6 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../../assistantAppearance/appearance';
 import { t } from '../../i18n';
-import { useLaidOutSize } from '../../layout/useLaidOutSize';
 import { AppText as Text } from '../../layout/AppText';
 import { appSpacing } from '../../layout/appSpacing';
 import { appTypography } from '../../layout/appTypography';
@@ -26,7 +25,6 @@ export function OverviewAnalysisSection({
 }) {
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
-  const host = useLaidOutSize(size => setWidth(size.width));
   // Measure the launcher lane after app gutters and the navigation rail. Window
   // width only guards a fold before the new lane measurement arrives.
   const twoColumns =
@@ -42,7 +40,6 @@ export function OverviewAnalysisSection({
       {daily}
       {widgets.length > 0 ? (
         <View
-          ref={host}
           testID="overview-report-launchers"
           onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
           style={[

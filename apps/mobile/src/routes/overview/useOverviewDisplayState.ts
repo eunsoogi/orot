@@ -117,7 +117,7 @@ export function useOverviewDisplayState(
         bloodPressureEmpty: snapshot.chart.bloodPressureEmpty,
         ownerCurrent: prove?.ownerCurrent,
       }));
-      showAnswer(snapshot);
+      showAnswer(snapshot.workoutAnswer);
       if (attempt !== undefined)
         markColdOverview('ordinary', 'publication', 'completed', attempt);
       setQuantityTruncated(snapshot.chart.quantityTruncated);

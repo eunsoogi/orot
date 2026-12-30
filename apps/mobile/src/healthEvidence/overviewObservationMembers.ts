@@ -38,82 +38,44 @@ export function overviewObservationMember(
   return { id: value[0], revision: fingerprint(value) };
 }
 
-type Members = () => readonly ObservationMember[];
-const memberships = new WeakMap<object, Members>();
-
+const memberships = new WeakMap<object, readonly ObservationMember[]>();
 export function setObservationMembers<T extends object>(
   target: T,
-  members: Members | undefined,
+  members: readonly ObservationMember[],
 ) {
-  if (members) memberships.set(target, members);
+  if (members.length) memberships.set(target, members);
   return target;
 }
 
-/** Only an opened source sheet needs the members. Decoding thousands of rows
- * for every chart read held the JavaScript thread before the first display. */
-export function onDemand<T>(read: () => T): () => T {
-  let held: { readonly value: T } | undefined;
-  return () => (held ??= { value: read() }).value;
-}
-
 export function observationMembers(target: object | null | undefined) {
-  const members = target ? memberships.get(target)?.() : undefined;
-  return members?.length ? members : undefined;
-}
-
-/** Whether the row values name members, without decoding any of them. */
-export function hasObservationMembers(target: object | null | undefined) {
-  return !!target && memberships.has(target);
-}
-
-function decodeMembers(values: readonly unknown[]) {
-  const members = values.map(overviewObservationMember);
-  return members.every(member => member !== undefined) ? members : [];
-}
-
-export function captureObservationMember<T extends object>(
-  target: T,
-  value: unknown,
-) {
-  return setObservationMembers(
-    target,
-    typeof value === 'string'
-      ? onDemand(() => decodeMembers([value]))
-      : undefined,
-  );
+  return target ? memberships.get(target) : undefined;
 }
 
 export function captureObservationMembers<T extends object>(
   target: T,
   grouped: unknown,
 ) {
-  return setObservationMembers(
-    target,
-    typeof grouped === 'string' && grouped !== '[]'
-      ? onDemand(() => {
-          const rows: unknown = JSON.parse(grouped);
-          return Array.isArray(rows) ? decodeMembers(rows) : [];
-        })
-      : undefined,
-  );
+  if (typeof grouped !== 'string') return target;
+  const rows: unknown = JSON.parse(grouped);
+  if (!Array.isArray(rows)) return target;
+  const members = rows.map(overviewObservationMember);
+  return members.every(member => member !== undefined)
+    ? setObservationMembers(target, members)
+    : target;
 }
 
 export function combineObservationMembers(
   groups: readonly (object | undefined)[],
-): Members | undefined {
-  if (!groups.length || !groups.every(hasObservationMembers)) return;
-  const reads = groups.map(group => memberships.get(group!)!);
-  return onDemand(() => {
-    const members = new Map<string, ObservationMember>();
-    for (const read of reads) {
-      const selected = read();
-      if (!selected.length) return [];
-      for (const member of selected) {
-        const previous = members.get(member.id);
-        if (previous && previous.revision !== member.revision) return [];
-        members.set(member.id, member);
-      }
+) {
+  const members = new Map<string, ObservationMember>();
+  for (const group of groups) {
+    const selected = observationMembers(group);
+    if (!selected?.length) return [];
+    for (const member of selected) {
+      const previous = members.get(member.id);
+      if (previous && previous.revision !== member.revision) return [];
+      members.set(member.id, member);
     }
-    return [...members.values()].sort((a, b) => a.id.localeCompare(b.id));
-  });
+  }
+  return [...members.values()].sort((a, b) => a.id.localeCompare(b.id));
 }

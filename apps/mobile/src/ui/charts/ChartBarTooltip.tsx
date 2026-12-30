@@ -34,8 +34,6 @@ export function ChartBarTooltip({
   const source = useRef<ComponentRef<typeof View>>(null);
   const owner = useRef(Symbol()).current;
   const touchedIndex = useRef(-1);
-  const marked = useRef(false);
-  const [markEpoch, setMarkEpoch] = useState(0);
   const measuredOnly =
     (data.metric === 'workouts' && kind === 'bar') ||
     data.presentation === 'paired-blood-pressure-overview';
@@ -85,18 +83,6 @@ export function ChartBarTooltip({
       .join(', ');
   }
   useLayoutEffect(() => () => tooltip?.close(owner), [owner, tooltip]);
-  // A new width moves every mark, so it ends a selection. The chart itself stays mounted;
-  // only a mark that the chart library still highlights needs a new plot.
-  const laidOutWidth = useRef(width);
-  useLayoutEffect(() => {
-    if (laidOutWidth.current === width) return;
-    laidOutWidth.current = width;
-    touchedIndex.current = -1;
-    setSelected(null);
-    tooltip?.close(owner);
-    if (marked.current) setMarkEpoch(epoch => epoch + 1);
-    marked.current = false;
-  }, [width, owner, tooltip]);
   const move = (direction: number) => {
     tooltip?.close(owner);
     touchedIndex.current = -1;
@@ -147,7 +133,6 @@ export function ChartBarTooltip({
         testID={testID}
       >
         <ChartRenderer
-          key={markEpoch}
           data={data}
           width={width}
           height={height}
@@ -155,7 +140,6 @@ export function ChartBarTooltip({
           lineAxis="day"
           onBarSelect={selection => {
             if (!allowPointerPress()) return;
-            marked.current = true;
             const index = selection
               ? entries.findIndex(
                   item =>

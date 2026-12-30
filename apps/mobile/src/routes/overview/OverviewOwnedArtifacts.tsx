@@ -183,10 +183,6 @@ export function OverviewOwnedArtifacts({
   const patternFinder = Boolean(
     openReportAnalysis && services.healthPatternRoute,
   );
-  // A missing model says nothing about the archive, which was read empty.
-  const keepsEmpty =
-    health.possibilitySettledWithoutArchiveLease &&
-    startup.possibilityReceipt === 'verified-empty';
   const checkSources =
     active && runtimeActive && health.possibilityReceipt === 'verified-empty';
   return (
@@ -211,7 +207,6 @@ export function OverviewOwnedArtifacts({
               (useStagedPossibility && startup.possibilityReceipt) ||
               health.possibilityReceipt
             }
-            keepsEmpty={keepsEmpty}
             onOpen={() => open('possibilities')}
           />
         ) : (

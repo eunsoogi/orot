@@ -169,7 +169,7 @@ export function ChartPlot({
       positions.length > 0 &&
       width > 0 ? (
         <ChartBarTooltip
-          key={JSON.stringify([visible, height, fontScale])}
+          key={JSON.stringify([visible, width, height, fontScale])}
           data={visible}
           width={width}
           height={height}

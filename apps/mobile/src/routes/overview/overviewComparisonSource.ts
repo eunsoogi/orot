@@ -3,9 +3,7 @@ import type { EvidenceSourceReadResult } from '../../aiFeatures/integration/evid
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import {
-  hasObservationMembers,
   observationMembers,
-  onDemand,
   overviewObservationMember,
   overviewObservationMemberSql,
   type ObservationMember,
@@ -38,31 +36,21 @@ export function bindOverviewComparisonSource(
   const ownerCurrent = owners.get(tx);
   if (!ownerCurrent) return metric;
   for (const comparison of [metric.comparison, metric.sameTimeSteps]) {
-    if (!comparison || !hasObservationMembers(comparison)) continue;
-    const members = onDemand(() => observationMembers(comparison) ?? []);
-    const reference = onDemand((): EvidenceReference => {
-      const revision = fingerprint(members());
-      const id = 'overview-comparison-' + revision;
-      return {
-        sourceKind: 'personal_record',
-        sourceId: id,
-        evidenceId: id,
-        sourceRevision: revision,
-        evidenceRevision: revision,
-        locator: { kind: 'local-evidence', token: id },
-        effectiveTime: null,
-        reviewState: 'unknown',
-      };
-    });
-    sources.set(comparison, {
-      ownerCurrent,
-      get members() {
-        return members();
-      },
-      get reference() {
-        return reference();
-      },
-    });
+    const members = observationMembers(comparison);
+    if (!comparison || !members?.length) continue;
+    const revision = fingerprint(members);
+    const id = 'overview-comparison-' + revision;
+    const reference: EvidenceReference = {
+      sourceKind: 'personal_record',
+      sourceId: id,
+      evidenceId: id,
+      sourceRevision: revision,
+      evidenceRevision: revision,
+      locator: { kind: 'local-evidence', token: id },
+      effectiveTime: null,
+      reviewState: 'unknown',
+    };
+    sources.set(comparison, { members, ownerCurrent, reference });
   }
   return metric;
 }

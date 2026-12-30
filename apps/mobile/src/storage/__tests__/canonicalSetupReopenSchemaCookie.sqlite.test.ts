@@ -1,10 +1,5 @@
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import {
-  createRecordRepository,
-  type SqlDatabase,
-  type SqlExecutor,
-  type SqlValue,
-} from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import {
   join,
   mkdtempSync,
@@ -20,32 +15,12 @@ import { setupVisitQuestionPeriods } from '../visitQuestionPeriods';
  * migrations, then the canonical app-level setup on the guarded owner. */
 async function launch(path: string) {
   const source = openSqliteTestDatabase(path);
-  const statements: string[] = [];
-  const recorded = <T extends SqlExecutor>(target: T): T =>
-    new Proxy(target, {
-      get(inner, key) {
-        if (key === 'execute')
-          return (sql: string, binds?: SqlValue[]) => {
-            statements.push(sql.trim());
-            return inner.execute(sql, binds);
-          };
-        if (key === 'transaction')
-          return (work: (tx: SqlExecutor) => Promise<void>) =>
-            (inner as unknown as SqlDatabase).transaction(tx =>
-              work(recorded(tx)),
-            );
-        const value = Reflect.get(inner, key, inner);
-        return typeof value === 'function' ? value.bind(inner) : value;
-      },
-    });
-  const owner = guardedNativeDatabase(recorded(source.database));
+  const owner = guardedNativeDatabase(source.database);
   await prepareBorrowedDatabase(owner);
   const read = async (statement: string) =>
     (await owner.execute(statement)).rows;
-  statements.length = 0;
   return {
     owner,
-    statements,
     close: () => source.close(),
     setup: () =>
       completeCanonicalLocalStorageSetup(
@@ -83,23 +58,6 @@ test('a relaunch of an installed database keeps the schema cookie and guards', a
     await second.setup();
     expect(await second.cookie()).toBe(before);
     expect(await second.triggers()).toEqual(definitions);
-  } finally {
-    second.close();
-  }
-});
-
-test('a relaunch asks the stored catalog once instead of repeating every definition', async () => {
-  const path = join(dir, 'synthetic.db');
-  const first = await launch(path);
-  await first.setup();
-  first.close();
-  const second = await launch(path);
-  try {
-    await second.setup();
-    const repeated = second.statements.filter(sql =>
-      /^(CREATE|DROP) (?!TEMP)/iu.test(sql),
-    );
-    expect(repeated).toHaveLength(0);
   } finally {
     second.close();
   }

@@ -1,16 +1,5 @@
-import {
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import {
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type HostInstance,
-} from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   isOverviewArtifactChoice,
   isOverviewSnapshotMetric,
@@ -24,7 +13,6 @@ import {
   overviewWidgetLiftPaint,
   overviewWidgetLiftSurfaceId,
 } from './overviewWidgetLift';
-import { useLaidOutSize } from '../../layout/useLaidOutSize';
 import { useMeasuredTileHeights } from '../../layout/useMeasuredTileHeights';
 import { t } from '../../i18n';
 import { overviewWidgetInsertionSlots } from './overviewWidgetInsertionSlots';
@@ -66,17 +54,6 @@ export function OverviewMetricTiles({
     compactDashboard,
   );
   const { heightOf, record } = useMeasuredTileHeights(layout.cardWidth);
-  useLaidOutSize(size => setWidth(size.width), reorder.grid);
-  const hosts = useRef(new Map<OverviewWidgetChoice, HostInstance>());
-  // The heights of the first display place the tiles before it is drawn.
-  useLayoutEffect(() => {
-    if (reorder.lift) return;
-    for (const [choice, host] of hosts.current)
-      host.measure((_x, _y, tileWidth, height) => {
-        if (tileWidth > 0 && height > 0)
-          record(choice, { width: tileWidth, height });
-      });
-  });
   const heights = choices.map(choice => heightOf(choice));
   const measuredHeights = heights.every(
     (height): height is number => height !== undefined,
@@ -149,10 +126,6 @@ export function OverviewMetricTiles({
         return (
           <View
             key={choice}
-            ref={host => {
-              if (host) hosts.current.set(choice, host);
-              else hosts.current.delete(choice);
-            }}
             testID={`overview-metric-tile-${choice}`}
             collapsable={false}
             style={[

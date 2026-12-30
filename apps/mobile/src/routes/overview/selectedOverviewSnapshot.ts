@@ -11,10 +11,6 @@ import {
   type OverviewWorkoutAnswer,
 } from './overviewWorkoutAnswer';
 import {
-  readStoredFirstDisplay,
-  type StoredFirstDisplay,
-} from './storedFirstDisplay';
-import {
   createRecordRepository,
   type SqlDatabase,
   type SqlExecutor,
@@ -43,8 +39,6 @@ export type SelectedOverviewSnapshot = {
   settledSteps?: 'partial-empty' | 'unavailable';
   /** The stored answer of the workout heart rate row; `stale` is to delete. */
   workoutAnswer?: OverviewWorkoutAnswer | 'stale';
-  /** The first display of the parts beside the charts. */
-  beside?: StoredFirstDisplay;
   chart: Awaited<ReturnType<typeof projectOverviewMetricSnapshot>>;
 };
 
@@ -81,8 +75,7 @@ async function snapshotOverviewPreferences(tx: SqlExecutor) {
 }
 
 /** Everything the first frame draws from storage, in one guarded snapshot:
- * the selected charts, the stored answer of the workout heart rate row and what
- * the parts beside the charts show. */
+ * the selected charts and the stored answer of the workout heart rate row. */
 export async function readStoredOverview(
   tx: SqlExecutor,
   now: Date,
@@ -90,11 +83,7 @@ export async function readStoredOverview(
 ): Promise<SelectedOverviewSnapshot> {
   const snapshot = await readSelectedOverviewProjection(tx, now, settleSteps);
   const workoutAnswer = await readStoredWorkoutAnswer(tx, now);
-  return {
-    ...snapshot,
-    ...(workoutAnswer ? { workoutAnswer } : {}),
-    ...(settleSteps ? { beside: await readStoredFirstDisplay(tx, now) } : {}),
-  };
+  return workoutAnswer ? { ...snapshot, workoutAnswer } : snapshot;
 }
 
 /** Selection and chart values must describe the same guarded snapshot. */

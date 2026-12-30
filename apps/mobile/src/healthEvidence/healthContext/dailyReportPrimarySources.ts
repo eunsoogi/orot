@@ -35,23 +35,18 @@ export const dailyReportPrimarySourceKinds = [
 export const dailyReportObservationFamily =
   "(json_extract(r.payload_json, '$.observationKind') = 'measurement' OR json_extract(r.payload_json, '$.concept') IN ('sleep', 'HKCategoryTypeIdentifierSleepAnalysis'))";
 
-/** Same current-day admissions for saved preparation and the read-only Overview check.
- * `any` stops at one admitted record, so a day full of records costs no more
- * than one. If it opened one and admitted none, `eligibility` reads them all. */
+/** Same current-day admissions for saved preparation and the read-only Overview check. */
 export async function readDailyReportPrimarySources(
   tx: SqlExecutor,
   calendar: DailyReportCalendarWindow,
   scope: EvidenceCandidateScope,
   signal?: AbortSignal,
-  purpose: 'report' | 'eligibility' | 'any' = 'report',
+  purpose: 'report' | 'eligibility' = 'report',
 ) {
   const revisions: SnapshotRevisionInput[] = [];
   const values: LocalHealthEvidenceRecord[] = [];
   const coverage: DailyReportSourceCoverage[] = [];
-  const any = purpose === 'any';
-  let opened = 0;
   for (const kind of dailyReportPrimarySourceKinds) {
-    if (any && values.length) break;
     if (signal?.aborted) throw new Error('Daily report snapshot cancelled.');
     const selected = candidateScopeCondition(kind, scope);
     const start = localQueryTimestampKeyExpression(
@@ -82,9 +77,9 @@ export async function readDailyReportPrimarySources(
     const from = cohort?.from ?? `${STORAGE_TABLES[kind].table} r`;
     const rows = calendar.dataWindow
       ? (
-          await (any ? readOneRow : readSelectedEvidenceRows)(
+          await readSelectedEvidenceRows(
             tx,
-            `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes FROM ${from} WHERE ${selected.sql} ${family} AND ${ingestion} <= ? AND ${start} < ? AND (${start} >= ? OR (${end} > ?) ${kind === 'symptom_entry' ? "OR (json_extract(r.payload_json, '$.status') = 'active' AND json_extract(r.payload_json, '$.resolvedAt') IS NULL)" : ''}) ${any ? '' : `ORDER BY ${order}`}`,
+            `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes FROM ${from} WHERE ${selected.sql} ${family} AND ${ingestion} <= ? AND ${start} < ? AND (${start} >= ? OR (${end} > ?) ${kind === 'symptom_entry' ? "OR (json_extract(r.payload_json, '$.status') = 'active' AND json_extract(r.payload_json, '$.resolvedAt') IS NULL)" : ''}) ORDER BY ${order}`,
             [
               ...(cohort?.parameters ?? []),
               ...selected.parameters,
@@ -101,7 +96,6 @@ export async function readDailyReportPrimarySources(
           )
         ).rows
       : [];
-    opened += rows.length;
     let partial = false;
     for (const row of rows) {
       if (
@@ -155,8 +149,5 @@ export async function readDailyReportPrimarySources(
       ],
     });
   }
-  return { values, revisions, coverage, opened };
+  return { values, revisions, coverage };
 }
-
-const readOneRow: typeof readSelectedEvidenceRows = (tx, sql, parameters) =>
-  tx.execute(`${sql} LIMIT 1`, [...parameters]);
