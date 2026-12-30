@@ -5,7 +5,6 @@ import {
   rmSync,
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import {
   contents,
@@ -14,6 +13,7 @@ import {
   tablesHoldingText,
   type State,
 } from './deletedMemoryText';
+import { keptConnections } from './keptConnections';
 import { withSavedReports } from './savedReportsOverOneRecord';
 
 /** Another memory, which the person keeps. */
@@ -30,13 +30,15 @@ export interface SavedMemoryFiles {
 /** The database file `seed` holds the memory and one that the person keeps.
  * A test copies it for each of its runs. `open` passes the database as the app
  * uses it, and the connection below it, on which a look of the test stays
- * unnoticed by the app. */
+ * unnoticed by the app. The copies are opened on one connection for each name,
+ * and the app gets a new database object each time. */
 export async function withSavedMemory<T>(
   state: State,
   work: (files: SavedMemoryFiles) => Promise<T>,
 ) {
   const directory = mkdtempSync(join(tmpdir(), 'saved-memory-'));
   const file = (name: string) => join(directory, `${name}.sqlite`);
+  const connections = keptConnections(file('seed'));
   try {
     // The saved reports hold the AI result that a memory can be built on.
     await withSavedReports(
@@ -50,21 +52,13 @@ export async function withSavedMemory<T>(
     );
     return await work({
       file,
-      open: async (name, run) => {
-        const connection = openSqliteTestDatabase(file(name));
-        try {
-          // Only the order of the writes matters here, not a power loss.
-          await connection.database.execute('PRAGMA synchronous = OFF');
-          return await run(
-            guardedNativeDatabase(connection.database),
-            connection.database,
-          );
-        } finally {
-          connection.close();
-        }
-      },
+      open: (name, run) =>
+        connections.use(file(name), connection =>
+          run(guardedNativeDatabase(connection), connection),
+        ),
     });
   } finally {
+    connections.close();
     rmSync(directory, { recursive: true, force: true });
   }
 }

@@ -38,13 +38,7 @@ function e2eImpact(path) {
     return impact(workflowProgressCohorts, 'workflow-progress-probe');
   if (/^standardadapters(?:apple|openai)?probe\.ts$/.test(file))
     return impact(['provider'], 'standard-adapter-probe');
-  if (
-    [
-      'capabilitytestentry.tsx',
-      'domaintestoperations.ts',
-      'fixtureisolationtestoperation.ts',
-    ].includes(file)
-  )
+  if (['capabilitytestentry.tsx', 'domaintestoperations.ts'].includes(file))
     return full('shared-test-driver');
   if (file === 'appearancetestobservation.tsx') return impact(ui, 'shared-ui-observation');
   if (file.includes('calendar') || file.includes('appointment'))
@@ -59,8 +53,7 @@ function e2eImpact(path) {
     return impact(questions, 'question-e2e-helper');
   if (file.includes('navigation') || file.includes('appearance') || file.includes('keyboard'))
     return impact(ui, 'shared-ui-observation');
-  if (file.includes('backup'))
-    return impact(['backup', 'persistence', 'isolation'], 'backup-e2e-helper');
+  if (file.includes('backup')) return impact(['backup', 'persistence'], 'backup-e2e-helper');
   if (file.includes('localmodel') || file.includes('retrieval'))
     return impact(['core-integration', 'local-model', 'provider'], 'local-model-e2e-helper');
   return full('unknown-e2e-impact');
@@ -149,8 +142,7 @@ function nativeTestImpact(path) {
       return impact(provider, 'provider-ui-test', true);
     if (lower.includes('unifiedimport'))
       return impact([...health, 'selection'], 'unified-import-ui-test');
-    if (lower.includes('storage'))
-      return impact(['persistence', 'isolation', 'backup'], 'storage-ui-test');
+    if (lower.includes('storage')) return impact(['persistence', 'backup'], 'storage-ui-test');
     if (
       lower.includes('recording') ||
       lower.includes('transcript') ||
@@ -182,11 +174,8 @@ function nativeTestImpact(path) {
       return impact(provider, 'provider-integration-test');
     if (lower.includes('navigation')) return impact(ui, 'shared-ui-integration-test');
     if (lower.includes('recording')) return impact(recording, 'recording-integration-test');
-    if (lower.includes('statepersistence') || lower.includes('fixtureisolation'))
-      return impact(
-        ['core-integration', 'persistence', 'isolation', 'backup'],
-        'state-integration-test',
-      );
+    if (lower.includes('statepersistence'))
+      return impact(['core-integration', 'persistence', 'backup'], 'state-integration-test');
     if (lower.includes('hermesdomain'))
       return impact(
         ['core-integration', 'local-model', 'provider', 'health', 'calendar', 'questions'],
@@ -219,10 +208,7 @@ function nativeTestImpact(path) {
     if (/provider|openai|applefoundationmodels|languageModel|rag/i.test(file))
       return impact(provider, 'provider-native-module', /oauth|auth|openai/i.test(file));
     if (/backup/i.test(file))
-      return impact(
-        ['core-integration', 'persistence', 'isolation', 'backup'],
-        'backup-native-module',
-      );
+      return impact(['core-integration', 'persistence', 'backup'], 'backup-native-module');
     if (/navigation|glass|layout/i.test(file)) return impact(ui, 'shared-ui-native-module');
   }
   return full('unknown-native-impact');

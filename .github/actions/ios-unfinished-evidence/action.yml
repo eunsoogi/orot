@@ -31,7 +31,6 @@ runs:
           ${{ inputs.directory }}/backup
           ${{ inputs.directory }}/local-model
           ${{ inputs.directory }}/speech-journey
-          ${{ inputs.directory }}/fixture-isolation
           ${{ inputs.directory }}/recording-persistence
           ${{ inputs.directory }}/state-persistence
           ${{ inputs.directory }}/encounter-review-persistence
