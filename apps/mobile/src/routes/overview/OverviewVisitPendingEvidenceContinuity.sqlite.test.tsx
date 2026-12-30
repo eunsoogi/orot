@@ -69,7 +69,7 @@ describe.each(pairRows(visitModelKinds, [true, false]))(
               expect(await f.records.list('visit_question')).toEqual(before);
               expect(screen.queryByText(generated)).toBeNull();
               await visitCard.failedGeneration(savedQuestion);
-              if (model === 'on-device' && boundary === 'after retention') {
+              if (boundary === 'after retention') {
                 await expectVisitAfterRestart(scene, {
                   home: savedQuestion ? [f.question.questionText] : [],
                   conversation: [],
