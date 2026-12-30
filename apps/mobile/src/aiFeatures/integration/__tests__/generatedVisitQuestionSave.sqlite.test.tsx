@@ -2,6 +2,7 @@ import '../testSupport/mockVisitSaveOwners';
 import { visitModelKinds } from '../../../routes/overview/testSupport/syntheticVisitReplies';
 import { saveGeneratedVisitQuestions } from '../testSupport/visitQuestionSaveScene';
 import { visitSaveSurfaces } from '../testSupport/visitQuestionSaveSurface';
+import { pairRows } from '../../../../test-support/pairRows';
 
 type Saved = Awaited<ReturnType<typeof saveGeneratedVisitQuestions>>;
 
@@ -39,16 +40,9 @@ function expectSavedWhole(
 }
 
 describe.each(visitSaveSurfaces)('%s', surface => {
-  test.each(
-    [3, 4, 5, 6, 8]
-      .flatMap(earlier => [1, 2, 3].map(cited => ({ earlier, cited })))
-      // The model rows below hold this one, 'account' included.
-      .filter(
-        row => surface !== glance || row.earlier !== 5 || row.cited !== 2,
-      ),
-  )(
-    'saves an unedited question after $earlier earlier AI results were read, with $cited cited sources',
-    async ({ earlier, cited }) => {
+  test.each(pairRows([3, 4, 5, 6, 8], [1, 2, 3]))(
+    'saves an unedited question after %i earlier AI results were read, with %i cited sources',
+    async (earlier, cited) => {
       const cites = firstPeriods(cited);
       const saved = await saveGeneratedVisitQuestions({
         ...{ surface, earlier, cites },

@@ -5,6 +5,7 @@ import { createConversationSummaryIntegration } from '../conversationSummaryInte
 import { createConversationDailyReport } from '../conversationDailyReport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { SelectedAiResolution } from '../provider';
+import { pairRows } from '../../../../test-support/pairRows';
 jest.mock('../conversationDailyReport');
 
 const today = createDailyReportIdentity('2035-01-02', 'Asia/Seoul');
@@ -36,9 +37,7 @@ const typed = {
   'changed-owner': '다음 진료에서 물어볼 질문을 준비해 줘.',
   'owner-recheck-stopped': '기록에서 최근 흐름을 알려 줘.',
 } satisfies Record<(typeof intents)[number], string>;
-const cases = (['chatgpt', 'apple'] as const).flatMap(adapter =>
-  intents.map(intent => [adapter, intent] as const),
-);
+const cases = pairRows(['chatgpt', 'apple'] as const, intents);
 test.each(cases)(
   'the same template contract uses only selected %s on %s',
   async (adapter, intent) => {

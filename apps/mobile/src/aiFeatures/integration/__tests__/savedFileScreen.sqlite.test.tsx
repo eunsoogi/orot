@@ -15,6 +15,7 @@ import {
 } from '../testSupport/savedFileScreenFixture';
 import { fileTurnText } from '../testSupport/selectedFileTurnFixture';
 import { fileTurnModels } from '../testSupport/selectedFileTurnModels';
+import { pairRows } from '../../../../test-support/pairRows';
 
 jest.mock('../../../ragConversation/ConversationSavedRecaps', () => ({
   ConversationSavedRecaps: () => null,
@@ -60,29 +61,28 @@ const events: Record<string, (app: MountedFileConversation) => Promise<void>> =
     },
   };
 
-test.each(
-  Object.keys(events).flatMap(event =>
-    fileTurnModels.map(model => [event, model] as const),
-  ),
-)('the file source still opens on its text after %s: %s', (event, model) =>
-  withMigratedDatabase(async ({ database }) => {
-    const app = await mountFileConversation(model, database);
-    try {
-      await expect(app.openSource()).resolves.toEqual([fileTurnText]);
-      const { id } = app.session();
-      await events[event]!(app);
-      await app.settle();
-      expect(app.session().id).toBe(id);
-      await expect(app.openSource()).resolves.toEqual([fileTurnText]);
-    } finally {
-      await app.close();
-    }
-  }),
+test.each(pairRows(Object.keys(events), fileTurnModels))(
+  'the file source still opens on its text after %s: %s',
+  (event, model) =>
+    withMigratedDatabase(async ({ database }) => {
+      const app = await mountFileConversation(model, database);
+      try {
+        await expect(app.openSource()).resolves.toEqual([fileTurnText]);
+        const { id } = app.session();
+        await events[event]!(app);
+        await app.settle();
+        expect(app.session().id).toBe(id);
+        await expect(app.openSource()).resolves.toEqual([fileTurnText]);
+      } finally {
+        await app.close();
+      }
+    }),
 );
 
 test.each(
-  (['one failed write', 'writes that fail until the retry'] as const).flatMap(
-    failure => fileTurnModels.map(model => [failure, model] as const),
+  pairRows(
+    ['one failed write', 'writes that fail until the retry'] as const,
+    fileTurnModels,
   ),
 )(
   'an unsaved answer keeps its file source when deleting the conversation fails too and the answer is then saved: %s, %s',

@@ -11,6 +11,7 @@ import { prepareConversationMutation } from '../prepareConversationMutation';
 import type { AiFeatureLocalData } from '../localData';
 import { currentModelOwner } from '../testSupport/currentModelOwner';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
+import { pairRows } from '../../../../test-support/pairRows';
 const sessionId = 'owned-restored-conversation';
 const sourceId = 'latest-visible-ordinary';
 const olderId = 'older-prompt-only';
@@ -134,11 +135,7 @@ const models = [
   'chatgpt-plan:fixture',
 ];
 test.each(
-  models.flatMap(id =>
-    (['save', 'source reproof', 'lock during consent'] as const).map(
-      mode => [id, mode] as const,
-    ),
-  ),
+  pairRows(models, ['save', 'source reproof', 'lock during consent'] as const),
 )(
   'keeps a nonmatching contextual request on its archive with %s: %s',
   async (providerId, mode) => {

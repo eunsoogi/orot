@@ -13,10 +13,10 @@ on:
 permissions:
   contents: read
 
-# Isolate main commits because push events can be delivered out of order.
-# Keep per-PR supersession and same-commit deduplication.
+# A newer commit of the pull request or of main ends the older run and returns its runners.
+# Scheduled and manual runs stay alone, so a push cannot end them.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'schedule' && github.run_id) || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: true
 
 env:
