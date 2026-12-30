@@ -57,11 +57,7 @@ pnpm exec prettier --write apps/mobile/src/nutritionReference/nutritionReference
 
 The new manifest pins the new hashes and counts; commit only the manifest and code changes. The database it writes to `apps/mobile/ios/build/nutrition-reference/` is ignored by git. The manifest's `database.sha256` records the reference build for comparison; app builds do not require it, because a different SQLite version may lay out identical rows in different bytes.
 
-The data version is `kr-food-<latest portal modification date>`. The tests do not download anything:
-
-- `nutrition-reference-bundle.test.mjs` checks the attribution of a build that bundles only some datasets.
-- `nutrition-reference-download.test.mjs` exercises download, verification, caching, failure, and fixture mode with a fake `fetch`.
-- The refine and search tests use small synthetic data.
+The data version is `kr-food-<latest portal modification date>`. The refine and search tests use small synthetic data and do not download anything.
 
 ## Search index and measurements
 
